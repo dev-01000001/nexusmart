@@ -93,7 +93,7 @@ pdb:
 
 ingress:
   enabled: false
-  className: nginx
+  className: traefik
   annotations: {}
   hosts: []
   tls: []

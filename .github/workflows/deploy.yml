@@ -125,9 +125,65 @@ jobs:
       - name: Lint Helm charts, K8s manifests, and deploy scripts
         run: ./deploy/k8s/scripts/lint.sh
 
+  go-vuln-scan:
+    name: Go Dependency Scan (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.2"
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+      - name: Run govulncheck across all Go modules
+        run: |
+          set -euo pipefail
+          for mod in pkg/common gen/go services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant; do
+            if [ ! -f "$mod/go.mod" ]; then
+              continue
+            fi
+            echo "==> govulncheck $mod"
+            (cd "$mod" && govulncheck ./...)
+          done
+
+  rust-audit:
+    name: Rust Dependency Scan (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Run cargo audit across Rust services
+        run: |
+          set -euo pipefail
+          for crate in services/payment services/aiops; do
+            if [ ! -f "$crate/Cargo.toml" ]; then
+              continue
+            fi
+            echo "==> cargo audit $crate"
+            (cd "$crate" && cargo audit)
+          done
+
+  web-audit:
+    name: Web Dependency Scan (npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Run npm audit
+        run: npm audit --omit=dev --audit-level=high
+
   build-and-push:
     name: Build, Scan & Push (${{ matrix.service }})
-    needs: validate
+    needs: [validate, go-vuln-scan, rust-audit, web-audit]
     if: inputs.push_images == true
     runs-on: ubuntu-latest
     permissions:
@@ -181,8 +237,8 @@ jobs:
 
   deploy-staging:
     name: Deploy to Staging (nexusmart-staging)
-    needs: [validate, build-and-push]
-    if: always() && needs.validate.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+    needs: [validate, go-vuln-scan, rust-audit, web-audit, build-and-push]
+    if: always() && needs.validate.result == 'success' && needs.go-vuln-scan.result == 'success' && needs.rust-audit.result == 'success' && needs.web-audit.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
     runs-on: ubuntu-latest
     environment: staging
     steps:
@@ -240,6 +296,24 @@ jobs:
             exit 0
           fi
           ./deploy/k8s/scripts/deploy.sh
+
+      - name: Run staging smoke & integration test (blocks production on failure)
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
+          K8S_NAMESPACE: nexusmart-staging
+        run: ./deploy/k8s/scripts/smoke-test.sh
+
+      - name: Record Grafana deploy annotation (staging)
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_API_TOKEN: ${{ secrets.GRAFANA_API_TOKEN }}
+          DEPLOY_ENV: staging
+          DEPLOY_SERVICE: ${{ inputs.service }}
+          DEPLOY_IMAGE_TAG: ${{ needs.validate.outputs.image_tag }}
+          DEPLOY_COMMIT: ${{ github.sha }}
+        run: ./deploy/k8s/scripts/grafana-annotate.sh
 
   deploy-production:
     name: Deploy to Production (nexusmart-production)
@@ -303,3 +377,14 @@ jobs:
             exit 0
           fi
           ./deploy/k8s/scripts/deploy.sh
+
+      - name: Record Grafana deploy annotation (production)
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_API_TOKEN: ${{ secrets.GRAFANA_API_TOKEN }}
+          DEPLOY_ENV: production
+          DEPLOY_SERVICE: ${{ inputs.service }}
+          DEPLOY_IMAGE_TAG: ${{ needs.validate.outputs.image_tag }}
+          DEPLOY_COMMIT: ${{ github.sha }}
+        run: ./deploy/k8s/scripts/grafana-annotate.sh

@@ -92,7 +92,7 @@ pdb:
 
 ingress:
   enabled: false
-  className: nginx
+  className: traefik
   annotations: {}
   hosts: []
   tls: []
@@ -110,7 +110,7 @@ config:
   S3_ENDPOINT: "http://seaweedfs-s3:8333"
   S3_BUCKET: "nexusmart-media-public"
   S3_REGION: "us-east-1"
-  # Before deploy, narrow TRUSTED_PROXIES to exact ingress-nginx + web pod CIDRs and restrict gateway:8080 via NetworkPolicy.
+  # Before deploy, narrow TRUSTED_PROXIES to exact Traefik/edge gateway + web pod CIDRs and restrict gateway:8080 via NetworkPolicy.
   TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12"
   SITE_ROOT_DOMAIN: "nexusmart.local"
   USER_GRPC_ADDR: "user:50051"
@@ -145,5 +145,5 @@ affinity: {}
 
 networkPolicy:
   enabled: true
-  ingressControllerNamespace: "ingress-nginx"
+  ingressControllerNamespace: "traefik"
   monitoringNamespace: "monitoring"

@@ -43,19 +43,26 @@ bash -n "${K8S_DIR}/create-secrets.sh"
 bash -n "${K8S_DIR}/scripts/lint.sh"
 bash -n "${K8S_DIR}/scripts/deploy.sh"
 bash -n "${K8S_DIR}/scripts/rollback.sh"
+bash -n "${K8S_DIR}/scripts/smoke-test.sh"
+bash -n "${K8S_DIR}/scripts/grafana-annotate.sh"
 echo "  OK: all deploy/k8s shell scripts pass bash -n"
 
-echo "==> [2/5] Checking repository hygiene (no committed kind: Secret or binary .tgz charts)"
+echo "==> [2/5] Checking repository hygiene (no committed kind: Secret, EOL ingress-nginx, or binary .tgz charts)"
 if find "${HELM_DIR}" "${K8S_DIR}" -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.tpl' \) \
     -exec grep -En '^[[:space:]]*kind:[[:space:]]*Secret([[:space:]]|$)' {} + 2>/dev/null; then
   echo "ERROR: committed 'kind: Secret' manifest found under deploy/helm/ or deploy/k8s/!" >&2
+  exit 1
+fi
+if find "${HELM_DIR}" -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.tpl' \) \
+    -exec grep -En 'ingress-nginx|className:[[:space:]]*nginx|nginx\.ingress\.kubernetes\.io/' {} + 2>/dev/null; then
+  echo "ERROR: EOL ingress-nginx reference found under deploy/helm/ (ADR-0008 forbids ingress-nginx)!" >&2
   exit 1
 fi
 if find "${HELM_DIR}" -type f -name '*.tgz' | grep -q .; then
   echo "ERROR: binary .tgz chart archive found under deploy/helm/!" >&2
   exit 1
 fi
-echo "  OK: 0 committed kind: Secret manifests, 0 .tgz archives"
+echo "  OK: 0 committed kind: Secret manifests, 0 EOL ingress-nginx refs, 0 .tgz archives"
 
 echo "==> [3/5] Validating deploy/k8s/namespaces.yaml with kubeconform (K8s ${K8S_VERSION})"
 kubeconform -strict -summary -kubernetes-version "${K8S_VERSION}" "${K8S_DIR}/namespaces.yaml"
@@ -85,6 +92,11 @@ for svc in "${SERVICES[@]}"; do
 
     if printf '%s\n' "${rendered}" | grep -Eq '^[[:space:]]*kind:[[:space:]]*Secret([[:space:]]|$)'; then
       echo "ERROR: chart ${svc} (${env}) rendered a 'kind: Secret' resource!" >&2
+      exit 1
+    fi
+
+    if printf '%s\n' "${rendered}" | grep -Eq 'ingressClassName:[[:space:]]*nginx|nginx\.ingress\.kubernetes\.io/|ingress-nginx'; then
+      echo "ERROR: chart ${svc} (${env}) rendered EOL ingress-nginx configuration!" >&2
       exit 1
     fi
 

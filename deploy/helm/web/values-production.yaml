@@ -19,14 +19,16 @@ pdb:
 
 ingress:
   enabled: true
-  className: nginx
+  # ADR-0008: Traefik ingress controller.
+  className: traefik
   annotations:
-    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
-    nginx.ingress.kubernetes.io/affinity: "cookie"
-    nginx.ingress.kubernetes.io/session-cookie-name: "nm_route"
-    nginx.ingress.kubernetes.io/session-cookie-samesite: "Lax"
-    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
-    nginx.ingress.kubernetes.io/session-cookie-httponly: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: "nm_route"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: "lax"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
   hosts:
     - host: "nexusmart.vn"
       paths:
@@ -44,7 +46,7 @@ ingress:
 
 config:
   COOKIE_SECURE: "true"
-  # ingress-nginx overwrites X-Forwarded-For by default when use-forwarded-headers=false.
+  # Traefik forwards X-Forwarded-* from trusted entrypoints when configured on the cluster edge.
   TRUST_PROXY_HEADERS: "true"
   APP_ORIGIN: "https://nexusmart.vn"
   SITE_ROOT_DOMAIN: "nexusmart.vn"

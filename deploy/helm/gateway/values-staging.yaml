@@ -25,11 +25,10 @@ pdb:
 
 ingress:
   enabled: true
-  className: nginx
+  # ADR-0008: Traefik ingress controller (k3s/k3d native); streams SSE & WebSocket without response buffering.
+  className: traefik
   annotations:
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
   hosts:
     - host: "api.staging.nexusmart.local"
       paths:

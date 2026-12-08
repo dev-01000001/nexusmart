@@ -92,7 +92,7 @@ pdb:
 
 ingress:
   enabled: false
-  className: nginx
+  className: traefik
   annotations: {}
   hosts: []
   tls: []
@@ -125,5 +125,5 @@ affinity: {}
 
 networkPolicy:
   enabled: true
-  ingressControllerNamespace: "ingress-nginx"
+  ingressControllerNamespace: "traefik"
   monitoringNamespace: "monitoring"

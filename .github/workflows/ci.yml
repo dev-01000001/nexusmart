@@ -126,7 +126,7 @@ jobs:
         run: cargo test
 
   web:
-    name: Web Frontend (lint, format, typecheck, data, build)
+    name: Web Frontend (lint, format, typecheck, data, unit tests, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -148,6 +148,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Data integrity check
         run: npm run check:data
+      - name: Unit tests
+        run: npm run test:unit
       - name: Production build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
@@ -262,7 +264,7 @@ jobs:
   docker-build:
     name: Docker Build & Image Scan (${{ matrix.target.service }})
     runs-on: ubuntu-latest
-    needs: [proto-lint, go-lint-and-test, rust-lint-and-test, web]
+    needs: [proto-lint, go-lint-and-test, rust-lint-and-test, web, helm-lint, go-vuln-scan, rust-audit, web-audit]
     strategy:
       fail-fast: false
       matrix:
