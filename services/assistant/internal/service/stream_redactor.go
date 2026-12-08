@@ -2,38 +2,28 @@ package service
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 )
 
-const (
-	streamBaseLookaheadRunes   = 32
-	streamSecretLookaheadRunes = 512
-)
+const streamBaseLookaheadRunes = 32
 
-var sensitiveStreamTriggers = []string{
-	"eyj",
-	"sk-",
-	"pa-",
-	"ghp_",
-	"bearer",
-	"postgres",
-	"redis://",
-	"rediss://",
-	"nats://",
-	"-----begin",
-	"</system",
-	"<system",
-	"api_key",
-	"apikey",
-	"secret",
-	"password",
-	"token",
+var multiTokenSecretLeadIns = map[string]bool{
+	"bearer":            true,
+	"anthropic_api_key": true,
+	"jwt_secret":        true,
+	"database_url":      true,
+	"redis_password":    true,
+	"voyage_api_key":    true,
 }
 
-// streamingOutputRedactor buffers a sliding rune window across streamed LLM token chunks
-// so secrets, JWTs, DSNs, or prompt delimiters split across 1-6 character SSE chunks are
-// caught and redacted by guardrail.FilterOutput before being flushed to the browser (H-18).
+// streamingOutputRedactor keeps unemitted raw output in r.buf and only runs
+// guardrail.FilterOutput on complete token prefixes before a whitespace boundary
+// (or on Flush). It never writes filtered "[REDACTED]" text back into r.buf, so
+// multi-chunk secrets (DSNs, API keys, env vars, JWTs, Bearer tokens) remain intact
+// until terminated and cannot leak trailing characters across SSE chunks (H-18).
 type streamingOutputRedactor struct {
 	g   guardrail.Engine
 	buf strings.Builder
@@ -71,55 +61,68 @@ func (r *streamingOutputRedactor) drain(flushAll bool) (string, bool) {
 		return raw, false
 	}
 
-	filtered, redacted := r.g.FilterOutput(raw)
 	if flushAll {
 		r.buf.Reset()
-		return filtered, redacted
+		return r.g.FilterOutput(raw)
 	}
 
-	runes := []rune(filtered)
-	hold := streamBaseLookaheadRunes
-	if hasSensitiveStreamPrefix(filtered) {
-		hold = streamSecretLookaheadRunes
-	}
-	if len(runes) <= hold {
-		// Keep the filtered buffer in place so already-caught secrets stay redacted.
-		r.buf.Reset()
-		r.buf.WriteString(filtered)
-		return "", redacted
+	cut := safeEmitBoundary(raw, streamBaseLookaheadRunes)
+	if cut <= 0 {
+		return "", false
 	}
 
-	emitLen := len(runes) - hold
-	emitText := string(runes[:emitLen])
-	tailText := string(runes[emitLen:])
+	emitRaw := raw[:cut]
+	tailRaw := raw[cut:]
 	r.buf.Reset()
-	r.buf.WriteString(tailText)
-	return emitText, redacted
+	r.buf.WriteString(tailRaw)
+	return r.g.FilterOutput(emitRaw)
 }
 
-func hasSensitiveStreamPrefix(text string) bool {
-	lower := strings.ToLower(text)
-	for _, trig := range sensitiveStreamTriggers {
-		if strings.Contains(lower, trig) {
-			return true
-		}
+// safeEmitBoundary returns the largest byte index cut in raw ending right after
+// whitespace such that raw[cut:] retains at least holdRunes runes and raw[:cut]
+// does not end with a multi-token secret lead-in (e.g. "Bearer", "DATABASE_URL =").
+func safeEmitBoundary(raw string, holdRunes int) int {
+	totalRunes := utf8.RuneCountInString(raw)
+	if totalRunes <= holdRunes {
+		return 0
 	}
-	// Also hold if the tail could be the opening characters of a trigger or XML/tag delimiter.
-	n := len(lower)
-	tail := lower
-	if n > 12 {
-		tail = lower[n-12:]
+	maxCut := 0
+	target := totalRunes - holdRunes
+	for i := 0; i < target; i++ {
+		_, size := utf8.DecodeRuneInString(raw[maxCut:])
+		maxCut += size
 	}
-	for _, trig := range sensitiveStreamTriggers {
-		maxPref := len(trig) - 1
-		if maxPref > len(tail) {
-			maxPref = len(tail)
-		}
-		for k := 1; k <= maxPref; k++ {
-			if strings.HasSuffix(tail, trig[:k]) {
-				return true
-			}
-		}
+	cut := lastWhitespaceEnd(raw[:maxCut])
+	for cut > 0 && endsWithSecretLeadIn(raw[:cut]) {
+		trimmed := strings.TrimRightFunc(raw[:cut], unicode.IsSpace)
+		cut = lastWhitespaceEnd(trimmed)
 	}
-	return false
+	return cut
+}
+
+func lastWhitespaceEnd(s string) int {
+	i := len(s)
+	for i > 0 {
+		r, size := utf8.DecodeLastRuneInString(s[:i])
+		if unicode.IsSpace(r) {
+			return i
+		}
+		i -= size
+	}
+	return 0
+}
+
+func endsWithSecretLeadIn(prefix string) bool {
+	trimmed := strings.TrimRightFunc(prefix, unicode.IsSpace)
+	if trimmed == "" {
+		return false
+	}
+	tokStart := lastWhitespaceEnd(trimmed)
+	tok := strings.ToLower(trimmed[tokStart:])
+	if tok == "=" || tok == ":" {
+		return true
+	}
+	tok = strings.TrimLeft(tok, "([{\"'`")
+	tok = strings.TrimRight(tok, ":=")
+	return multiTokenSecretLeadIns[tok]
 }

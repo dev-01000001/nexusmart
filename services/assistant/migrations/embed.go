@@ -5,7 +5,9 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"sort"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -15,7 +17,41 @@ var files embed.FS
 
 // migrationAdvisoryLockKey is a fixed session-level advisory lock key serializing
 // concurrent startup migrations across multiple assistant replicas (M-25).
-const migrationAdvisoryLockKey int64 = 0x6e6d5f6173736973 // "nm_assis"
+const (
+	migrationAdvisoryLockKey int64 = 0x6e6d5f6173736973 // "nm_assis"
+	migrationUnlockTimeout         = 5 * time.Second
+)
+
+func releaseMigrationLock(
+	ctx context.Context,
+	timeout time.Duration,
+	unlockFn func(context.Context) error,
+	closeFn func(context.Context) error,
+	log *slog.Logger,
+) {
+	if timeout <= 0 {
+		timeout = migrationUnlockTimeout
+	}
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+
+	if err := unlockFn(unlockCtx); err != nil {
+		if log == nil {
+			log = slog.Default()
+		}
+		log.ErrorContext(unlockCtx, "failed to release migration advisory lock; closing connection before pool release",
+			slog.Int64("lock_key", migrationAdvisoryLockKey),
+			slog.String("error", err.Error()),
+		)
+		closeCtx, closeCancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer closeCancel()
+		if closeErr := closeFn(closeCtx); closeErr != nil {
+			log.WarnContext(closeCtx, "failed to close migration connection after advisory unlock error",
+				slog.String("error", closeErr.Error()),
+			)
+		}
+	}
+}
 
 // Apply executes embedded SQL migrations idempotently in lexical filename order.
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
@@ -29,7 +65,18 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("acquire migration advisory lock: %w", err)
 	}
 	defer func() {
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, migrationAdvisoryLockKey)
+		releaseMigrationLock(
+			ctx,
+			migrationUnlockTimeout,
+			func(unlockCtx context.Context) error {
+				_, unlockErr := conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, migrationAdvisoryLockKey)
+				return unlockErr
+			},
+			func(closeCtx context.Context) error {
+				return conn.Conn().Close(closeCtx)
+			},
+			slog.Default(),
+		)
 	}()
 
 	if _, err := conn.Exec(ctx, `

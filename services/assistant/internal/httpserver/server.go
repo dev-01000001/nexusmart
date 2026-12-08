@@ -304,16 +304,20 @@ func extractClientIP(r *http.Request) string {
 	if isTrustedInternalPeer(remoteHost) {
 		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
 			parts := strings.Split(xff, ",")
+			var rightmostValid string
 			for i := len(parts) - 1; i >= 0; i-- {
 				cand := strings.TrimSpace(parts[i])
 				if parsed := net.ParseIP(cand); parsed != nil {
+					if rightmostValid == "" {
+						rightmostValid = parsed.String()
+					}
 					if !parsed.IsLoopback() && !parsed.IsPrivate() {
 						return parsed.String()
 					}
 				}
 			}
-			if first, _, _ := strings.Cut(xff, ","); net.ParseIP(strings.TrimSpace(first)) != nil {
-				return net.ParseIP(strings.TrimSpace(first)).String()
+			if rightmostValid != "" {
+				return rightmostValid
 			}
 		}
 		if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
