@@ -16,6 +16,9 @@ import (
 	"testing"
 	"time"
 
+	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
+	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/auth/authtest"
 	"github.com/nexusmart/core/services/search/internal/db"
 	"github.com/nexusmart/core/services/search/internal/embedder"
 	"github.com/nexusmart/core/services/search/internal/meili"
@@ -162,10 +165,48 @@ func (tx *memProductBatchTx) TryInsertProcessedEvent(_ context.Context, arg db.T
 	return 1, nil
 }
 
-func (tx *memProductBatchTx) SeedSuspendedShopIfMissing(_ context.Context, shopID string) error {
-	if _, ok := tx.state.shops[shopID]; !ok {
-		tx.state.shops[shopID] = db.SearchShop{ShopID: shopID, Status: "SUSPENDED"}
+func (tx *memProductBatchTx) UpsertShopMetadata(_ context.Context, arg db.UpsertShopMetadataParams) error {
+	existing, ok := tx.state.shops[arg.ShopID]
+	if !ok {
+		tx.state.shops[arg.ShopID] = db.SearchShop{
+			ShopID:        arg.ShopID,
+			Name:          arg.Name,
+			NameFolded:    arg.NameFolded,
+			Slug:          arg.Slug,
+			Status:        arg.Status,
+			StatusVersion: arg.StatusVersion,
+		}
+		return nil
 	}
+	if arg.Name != "" {
+		existing.Name = arg.Name
+	}
+	if arg.NameFolded != "" {
+		existing.NameFolded = arg.NameFolded
+	}
+	if arg.Slug != "" {
+		existing.Slug = arg.Slug
+	}
+	if arg.StatusVersion > existing.StatusVersion ||
+		(arg.StatusVersion == existing.StatusVersion && arg.Status == "SUSPENDED") ||
+		(existing.StatusVersion == 0 && arg.StatusVersion == 0) {
+		existing.Status = arg.Status
+	}
+	if arg.StatusVersion > existing.StatusVersion {
+		existing.StatusVersion = arg.StatusVersion
+	}
+	tx.state.shops[arg.ShopID] = existing
+	return nil
+}
+
+func (tx *memProductBatchTx) UpsertSuspendedShop(_ context.Context, shopID string) error {
+	existing, ok := tx.state.shops[shopID]
+	if !ok {
+		tx.state.shops[shopID] = db.SearchShop{ShopID: shopID, Status: "SUSPENDED"}
+		return nil
+	}
+	existing.Status = "SUSPENDED"
+	tx.state.shops[shopID] = existing
 	return nil
 }
 
@@ -742,4 +783,160 @@ func TestHandleProductBatch_StaleEventsIntraBatchDuplicatesAndRealMeiliClient(t 
 			t.Fatalf("processed_events missing %s", wantEV)
 		}
 	}
+}
+
+func TestHandleProductBatch_OutOfOrderCoalescingKeepsNewerAndPrefersDeleteOnTie(t *testing.T) {
+	ctx := context.Background()
+	t1 := time.Now().UTC().Truncate(time.Second)
+	t2 := t1.Add(10 * time.Second)
+
+	repo := newMemProductBatchRepo()
+	meiliStub := newStubBatchMeili()
+	meiliStub.docs["p-ooo-del"] = meili.ProductDoc{ID: "p-ooo-del", Name: "Old"}
+	meiliStub.docs["p-tie-del"] = meili.ProductDoc{ID: "p-tie-del", Name: "Old"}
+	idx := newTestBatchIndexer(repo, meiliStub, &stubBatchEmbedder{})
+	defer idx.Stop()
+
+	batch := []ProductBatchEvent{
+		// Newer delete(t2) followed by older upsert(t1) -> MUST keep delete!
+		{
+			EventID: "ev-ooo-del", Subject: "product.deleted", Kind: ProductBatchDelete,
+			ProductID: "p-ooo-del", ShopID: "shop-1", UpdatedAt: t2,
+		},
+		{
+			EventID: "ev-ooo-old-up", Subject: "product.upserted", Kind: ProductBatchUpsert,
+			Upsert: ProductUpsertInput{
+				ProductID: "p-ooo-del", ShopID: "shop-1", Name: "Stale Resurrection", Slug: "stale",
+				MinPriceVND: 100000, MaxPriceVND: 100000, Status: "APPROVED", TotalStock: 5, UpdatedAt: t1,
+			},
+		},
+		// Equal timestamp delete(t1) followed by upsert(t1) -> MUST prefer delete!
+		{
+			EventID: "ev-tie-del", Subject: "product.deleted", Kind: ProductBatchDelete,
+			ProductID: "p-tie-del", ShopID: "shop-1", UpdatedAt: t1,
+		},
+		{
+			EventID: "ev-tie-up", Subject: "product.upserted", Kind: ProductBatchUpsert,
+			Upsert: ProductUpsertInput{
+				ProductID: "p-tie-del", ShopID: "shop-1", Name: "Tie Upsert", Slug: "tie",
+				MinPriceVND: 100000, MaxPriceVND: 100000, Status: "APPROVED", TotalStock: 5, UpdatedAt: t1,
+			},
+		},
+		// Newer upsert(t2) followed by older delete(t1) -> MUST keep newer upsert!
+		{
+			EventID: "ev-ooo-new-up", Subject: "product.upserted", Kind: ProductBatchUpsert,
+			Upsert: ProductUpsertInput{
+				ProductID: "p-ooo-up", ShopID: "shop-1", Name: "Newer Upsert", Slug: "newer",
+				MinPriceVND: 250000, MaxPriceVND: 250000, Status: "APPROVED", TotalStock: 3, UpdatedAt: t2,
+			},
+		},
+		{
+			EventID: "ev-ooo-old-del", Subject: "product.deleted", Kind: ProductBatchDelete,
+			ProductID: "p-ooo-up", ShopID: "shop-1", UpdatedAt: t1,
+		},
+	}
+
+	if err := idx.HandleProductBatch(ctx, batch); err != nil {
+		t.Fatalf("HandleProductBatch failed: %v", err)
+	}
+
+	if !repo.state.products["p-ooo-del"].deleted {
+		t.Fatalf("H-16: newer delete followed by older upsert must stay deleted")
+	}
+	if _, ok := meiliStub.docs["p-ooo-del"]; ok {
+		t.Fatalf("H-16: p-ooo-del must be removed from Meilisearch")
+	}
+
+	if !repo.state.products["p-tie-del"].deleted {
+		t.Fatalf("H-16: equal-timestamp delete vs upsert must prefer delete")
+	}
+	if _, ok := meiliStub.docs["p-tie-del"]; ok {
+		t.Fatalf("H-16: p-tie-del must be removed from Meilisearch")
+	}
+
+	if repo.state.products["p-ooo-up"].deleted || repo.state.products["p-ooo-up"].name != "Newer Upsert" {
+		t.Fatalf("H-16: newer upsert followed by older delete must stay upserted, got %+v", repo.state.products["p-ooo-up"])
+	}
+	if _, ok := meiliStub.docs["p-ooo-up"]; !ok {
+		t.Fatalf("H-16: p-ooo-up must be present in Meilisearch")
+	}
+}
+
+func TestHandleProductBatch_ReconcilesSuspendedShopAlreadyCachedAsActive(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	t.Run("updates cached ACTIVE shop to SUSPENDED without GetShopInternal", func(t *testing.T) {
+		repo := newMemProductBatchRepo()
+		repo.state.shops["shop-existing"] = db.SearchShop{
+			ShopID: "shop-existing", Name: "Shop Existing", Slug: "shop-existing", Status: "ACTIVE", StatusVersion: 2,
+		}
+		meiliStub := newStubBatchMeili()
+		idx := newTestBatchIndexer(repo, meiliStub, &stubBatchEmbedder{})
+		defer idx.Stop()
+
+		err := idx.HandleProductBatch(ctx, []ProductBatchEvent{
+			{
+				EventID: "ev-susp-1", Subject: "product.upserted", Kind: ProductBatchUpsert,
+				Upsert: ProductUpsertInput{
+					ProductID: "p-susp-1", ShopID: "shop-existing", Name: "Item", Slug: "item",
+					MinPriceVND: 100000, MaxPriceVND: 100000, Status: "APPROVED", TotalStock: 2,
+					ShopSuspended: true, UpdatedAt: now,
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("HandleProductBatch failed: %v", err)
+		}
+		if got := repo.state.shops["shop-existing"].Status; got != "SUSPENDED" {
+			t.Fatalf("M-21: expected shop-existing status SUSPENDED, got %q", got)
+		}
+	})
+
+	t.Run("refreshes authoritative status via GetShopInternal when available", func(t *testing.T) {
+		repo := newMemProductBatchRepo()
+		repo.state.shops["shop-auth"] = db.SearchShop{
+			ShopID: "shop-auth", Name: "Old Name", Slug: "old", Status: "ACTIVE", StatusVersion: 2,
+		}
+		meiliStub := newStubBatchMeili()
+		svcMgr, err := authtest.NewServiceManager("search-service", "test-secret", auth.ServiceTokenTTL)
+		if err != nil {
+			t.Fatalf("NewServiceManager: %v", err)
+		}
+		userClient := &pagedUserClient{
+			internalByID: map[string]*userv1.Shop{
+				"shop-auth": {
+					Id:            "shop-auth",
+					Name:          "Suspended Shop Auth",
+					Slug:          "suspended-shop-auth",
+					Status:        userv1.ShopStatus_SHOP_STATUS_SUSPENDED,
+					StatusVersion: 9,
+				},
+			},
+		}
+		idx := New(context.Background(), nil, meiliStub, &stubBatchEmbedder{}, nil, userClient, svcMgr, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		idx.batchRepo = repo
+		defer idx.Stop()
+
+		err = idx.HandleProductBatch(ctx, []ProductBatchEvent{
+			{
+				EventID: "ev-susp-auth", Subject: "product.upserted", Kind: ProductBatchUpsert,
+				Upsert: ProductUpsertInput{
+					ProductID: "p-susp-auth", ShopID: "shop-auth", Name: "Item", Slug: "item",
+					MinPriceVND: 100000, MaxPriceVND: 100000, Status: "APPROVED", TotalStock: 2,
+					ShopSuspended: true, UpdatedAt: now,
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("HandleProductBatch failed: %v", err)
+		}
+		got := repo.state.shops["shop-auth"]
+		if got.Status != "SUSPENDED" || got.StatusVersion != 9 || got.Name != "Suspended Shop Auth" {
+			t.Fatalf("M-21: expected authoritative GetShopInternal update, got %+v", got)
+		}
+		if userClient.getShopInternalCalls != 1 {
+			t.Fatalf("expected 1 GetShopInternal call, got %d", userClient.getShopInternalCalls)
+		}
+	})
 }

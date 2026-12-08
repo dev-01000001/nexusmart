@@ -49,7 +49,8 @@ type productBatchRepo interface {
 type productBatchTx interface {
 	ListProcessedEventIDs(ctx context.Context, eventIDs []string) (map[string]struct{}, error)
 	TryInsertProcessedEvent(ctx context.Context, arg db.TryInsertProcessedEventParams) (int64, error)
-	SeedSuspendedShopIfMissing(ctx context.Context, shopID string) error
+	UpsertShopMetadata(ctx context.Context, arg db.UpsertShopMetadataParams) error
+	UpsertSuspendedShop(ctx context.Context, shopID string) error
 	UpsertProductFromEvent(ctx context.Context, arg db.UpsertProductFromEventParams) (int64, error)
 	TombstoneProduct(ctx context.Context, arg db.TombstoneProductParams) (int64, error)
 }
@@ -112,8 +113,12 @@ func (t *pgProductBatchTx) TryInsertProcessedEvent(ctx context.Context, arg db.T
 	return t.q.TryInsertProcessedEvent(ctx, arg)
 }
 
-func (t *pgProductBatchTx) SeedSuspendedShopIfMissing(ctx context.Context, shopID string) error {
-	return t.q.SeedSuspendedShopIfMissing(ctx, shopID)
+func (t *pgProductBatchTx) UpsertShopMetadata(ctx context.Context, arg db.UpsertShopMetadataParams) error {
+	return t.q.UpsertShopMetadata(ctx, arg)
+}
+
+func (t *pgProductBatchTx) UpsertSuspendedShop(ctx context.Context, shopID string) error {
+	return t.q.UpsertSuspendedShop(ctx, shopID)
 }
 
 func (t *pgProductBatchTx) UpsertProductFromEvent(ctx context.Context, arg db.UpsertProductFromEventParams) (int64, error) {
@@ -197,11 +202,28 @@ func (idx *Indexer) HandleProductBatch(ctx context.Context, events []ProductBatc
 		return nil
 	}
 
-	// Coalesce by product_id keeping the LAST unprocessed event in stream order.
+	// Coalesce by product_id keeping the strictly newer updatedAt (and preferring delete on tie).
 	coalesced, winnerIdx, sortedIDs := coalesceNormalizedEvents(unprocessed)
 
 	// Prepare embeddings and Meilisearch documents outside DB TX (S1/S3).
 	preparedUpserts := idx.prepareBatchUpserts(ctx, coalesced, sortedIDs)
+
+	// Resolve authoritative status for any suspended shops outside the DB transaction (M-21).
+	authSuspendedShops := make(map[string]db.UpsertShopMetadataParams)
+	for _, pid := range sortedIDs {
+		item := coalesced[pid]
+		if item.kind != ProductBatchUpsert {
+			continue
+		}
+		prep := preparedUpserts[pid]
+		if prep.shopSuspended && prep.shopID != "" {
+			if _, checked := authSuspendedShops[prep.shopID]; !checked {
+				if resolved, ok := idx.fetchAuthoritativeShop(ctx, prep.shopID); ok {
+					authSuspendedShops[prep.shopID] = *resolved
+				}
+			}
+		}
+	}
 
 	unprocessedIDs := collectNonEmptyEventIDs(unprocessed)
 
@@ -249,7 +271,11 @@ func (idx *Indexer) HandleProductBatch(ctx context.Context, events []ProductBatc
 		}
 		sort.Strings(suspendedShops)
 		for _, sid := range suspendedShops {
-			if err := tx.SeedSuspendedShopIfMissing(ctx, sid); err != nil {
+			if authShop, ok := authSuspendedShops[sid]; ok {
+				if err := tx.UpsertShopMetadata(ctx, authShop); err != nil {
+					return err
+				}
+			} else if err := tx.UpsertSuspendedShop(ctx, sid); err != nil {
 				return err
 			}
 		}
@@ -431,6 +457,14 @@ func coalesceNormalizedEvents(events []normalizedBatchEvent) (map[string]normali
 	coalesced := make(map[string]normalizedBatchEvent, len(events))
 	winnerIdx := make(map[string]int, len(events))
 	for _, ev := range events {
+		if existing, ok := coalesced[ev.productID]; ok {
+			if ev.updatedAt.Before(existing.updatedAt) {
+				continue
+			}
+			if ev.updatedAt.Equal(existing.updatedAt) && existing.kind == ProductBatchDelete && ev.kind != ProductBatchDelete {
+				continue
+			}
+		}
 		coalesced[ev.productID] = ev
 		winnerIdx[ev.productID] = ev.origIdx
 	}

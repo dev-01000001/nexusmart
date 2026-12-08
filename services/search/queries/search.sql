@@ -111,6 +111,7 @@ ON CONFLICT (shop_id) DO UPDATE SET
     slug = CASE WHEN EXCLUDED.slug <> '' THEN EXCLUDED.slug ELSE search_shops.slug END,
     status = CASE
         WHEN EXCLUDED.status_version > search_shops.status_version THEN EXCLUDED.status
+        WHEN EXCLUDED.status_version = search_shops.status_version AND EXCLUDED.status = 'SUSPENDED' THEN 'SUSPENDED'
         WHEN search_shops.status_version = 0 AND EXCLUDED.status_version = 0 THEN EXCLUDED.status
         ELSE search_shops.status
     END,
@@ -121,6 +122,13 @@ ON CONFLICT (shop_id) DO UPDATE SET
 INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)
 VALUES ($1, '', '', '', 'SUSPENDED', 0, NOW())
 ON CONFLICT (shop_id) DO NOTHING;
+
+-- name: UpsertSuspendedShop :exec
+INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)
+VALUES ($1, '', '', '', 'SUSPENDED', 0, NOW())
+ON CONFLICT (shop_id) DO UPDATE SET
+    status = 'SUSPENDED',
+    updated_at = NOW();
 
 -- name: UpsertShopStatus :execrows
 INSERT INTO search_shops (shop_id, name, name_folded, slug, status, status_version, updated_at)

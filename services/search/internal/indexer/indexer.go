@@ -396,6 +396,13 @@ func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, i
 
 	doc := buildMeiliDoc(in, nameFolded, ancestors, inStock, skuCodes, skuIDs, colors, colorsFolded, colorCodes, sizes, sizesFolded, catMap, shopMap)
 
+	var authShop *db.UpsertShopMetadataParams
+	if in.ShopSuspended && in.ShopID != "" {
+		if resolved, ok := idx.fetchAuthoritativeShop(ctx, in.ShopID); ok {
+			authShop = resolved
+		}
+	}
+
 	// S1: Hold product_embeddings row lock through Meilisearch sync before committing processed_events.
 	return idx.store.WithTx(ctx, func(q *db.Queries, _ pgx.Tx) error {
 		if eventID != "" {
@@ -412,7 +419,7 @@ func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, i
 		}
 
 		if in.ShopSuspended && in.ShopID != "" {
-			if err := q.SeedSuspendedShopIfMissing(ctx, in.ShopID); err != nil {
+			if err := idx.reconcileSuspendedShopTx(ctx, q, in.ShopID, authShop); err != nil {
 				return err
 			}
 		}
@@ -911,11 +918,61 @@ func (idx *Indexer) syncCategories(ctx context.Context) error {
 	return nil
 }
 
+func (idx *Indexer) fetchAuthoritativeShop(ctx context.Context, shopID string) (*db.UpsertShopMetadataParams, bool) {
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" || idx.userClient == nil || idx.svcAuth == nil {
+		return nil, false
+	}
+	token, err := idx.svcAuth.SignServiceToken("search-service")
+	if err != nil {
+		idx.logger.Warn("sign service token for GetShopInternal failed; falling back to suspended upsert",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return nil, false
+	}
+	callCtx, cancel := context.WithTimeout(auth.InjectOutgoingGRPC(ctx, token), 3*time.Second)
+	resp, err := idx.userClient.GetShopInternal(callCtx, &userv1.GetShopInternalRequest{ShopId: shopID})
+	cancel()
+	if err != nil {
+		idx.logger.Warn("GetShopInternal failed during shop reconciliation; falling back to suspended upsert",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return nil, false
+	}
+	s := resp.GetShop()
+	if s == nil {
+		return nil, false
+	}
+	st := NormalizeShopStatus(s.GetStatus().String())
+	if st != "ACTIVE" {
+		st = "SUSPENDED"
+	}
+	name := strings.TrimSpace(s.GetName())
+	return &db.UpsertShopMetadataParams{
+		ShopID:        shopID,
+		Name:          name,
+		NameFolded:    textnorm.NormalizeSearchText(name),
+		Slug:          strings.TrimSpace(s.GetSlug()),
+		Status:        st,
+		StatusVersion: s.GetStatusVersion(),
+	}, true
+}
+
+func (idx *Indexer) reconcileSuspendedShopTx(ctx context.Context, q *db.Queries, shopID string, authShop *db.UpsertShopMetadataParams) error {
+	if authShop != nil {
+		return q.UpsertShopMetadata(ctx, *authShop)
+	}
+	return q.UpsertSuspendedShop(ctx, shopID)
+}
+
 func (idx *Indexer) syncShops(ctx context.Context) error {
 	if idx.userClient == nil {
 		return nil
 	}
 	seen := make(map[string]struct{})
+	completed := false
 	for page := int32(1); page <= maxShopSyncPages; page++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -932,7 +989,8 @@ func (idx *Indexer) syncShops(ctx context.Context) error {
 		}
 		shops := resp.GetShops()
 		if len(shops) == 0 {
-			return nil
+			completed = true
+			break
 		}
 		newInPage := 0
 		for _, s := range shops {
@@ -963,10 +1021,47 @@ func (idx *Indexer) syncShops(ctx context.Context) error {
 			return fmt.Errorf("list public shops page %d made no forward progress", page)
 		}
 		if resp.GetTotal() > 0 && int64(len(seen)) >= resp.GetTotal() {
-			return nil
+			completed = true
+			break
 		}
 	}
-	return fmt.Errorf("list public shops exceeded max pages (%d)", maxShopSyncPages)
+	if !completed {
+		return fmt.Errorf("list public shops exceeded max pages (%d)", maxShopSyncPages)
+	}
+	return idx.reconcileAbsentActiveShops(ctx, seen)
+}
+
+func (idx *Indexer) reconcileAbsentActiveShops(ctx context.Context, seen map[string]struct{}) error {
+	cached, err := idx.store.Queries().ListAllShops(ctx)
+	if err != nil {
+		return fmt.Errorf("list cached shops for reconciliation: %w", err)
+	}
+	absent := make([]string, 0)
+	for _, sh := range cached {
+		if NormalizeShopStatus(sh.Status) != "ACTIVE" {
+			continue
+		}
+		if _, ok := seen[sh.ShopID]; ok {
+			continue
+		}
+		absent = append(absent, sh.ShopID)
+	}
+	sort.Strings(absent)
+	for _, sid := range absent {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if authShop, ok := idx.fetchAuthoritativeShop(ctx, sid); ok {
+			if err := idx.store.Queries().UpsertShopMetadata(ctx, *authShop); err != nil {
+				return fmt.Errorf("reconcile shop %s metadata: %w", sid, err)
+			}
+			continue
+		}
+		if err := idx.store.Queries().UpsertSuspendedShop(ctx, sid); err != nil {
+			return fmt.Errorf("mark absent shop %s suspended: %w", sid, err)
+		}
+	}
+	return nil
 }
 
 func (idx *Indexer) syncProductsKeyset(
@@ -1359,14 +1454,31 @@ func (idx *Indexer) processReindexBatch(
 		embeddedCount int64
 	)
 
+	authSuspendedShops := make(map[string]*db.UpsertShopMetadataParams)
+	for _, p := range prepared {
+		if p.input.ShopSuspended && p.input.ShopID != "" {
+			if _, checked := authSuspendedShops[p.input.ShopID]; !checked {
+				if resolved, ok := idx.fetchAuthoritativeShop(ctx, p.input.ShopID); ok {
+					authSuspendedShops[p.input.ShopID] = resolved
+				} else {
+					authSuspendedShops[p.input.ShopID] = nil
+				}
+			}
+		}
+	}
+
 	// S1/S4: Commit PG batch upserts and Meilisearch batch upsert together under PG row locks
 	// (acquired in ascending product_id order), so concurrent product.deleted cannot be resurrected.
 	if err := idx.store.WithTx(ctx, func(q *db.Queries, _ pgx.Tx) error {
 		docsToPush := make([]meili.ProductDoc, 0, len(prepared))
+		reconciledShops := make(map[string]struct{})
 		for _, p := range prepared {
 			if p.input.ShopSuspended && p.input.ShopID != "" {
-				if err := q.SeedSuspendedShopIfMissing(ctx, p.input.ShopID); err != nil {
-					return err
+				if _, done := reconciledShops[p.input.ShopID]; !done {
+					reconciledShops[p.input.ShopID] = struct{}{}
+					if err := idx.reconcileSuspendedShopTx(ctx, q, p.input.ShopID, authSuspendedShops[p.input.ShopID]); err != nil {
+						return err
+					}
 				}
 			}
 
