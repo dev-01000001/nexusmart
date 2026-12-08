@@ -705,6 +705,7 @@ message PublicShop {
   string name = 2;
   string description = 3;
   ShopStatus status = 4;
+  google.protobuf.Timestamp created_at = 5;
 }
 
 message Site {

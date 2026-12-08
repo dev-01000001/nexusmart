@@ -123,6 +123,7 @@ func mapSitePublicShop(s *userv1.PublicShop) *publicShopDTO {
 		Name:        s.GetName(),
 		Description: s.GetDescription(),
 		Status:      shopStatusString(s.GetStatus()),
+		CreatedAt:   httpx.FormatTimestamp(s.GetCreatedAt()),
 	}
 }
 

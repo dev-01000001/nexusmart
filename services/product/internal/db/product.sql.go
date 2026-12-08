@@ -1889,6 +1889,30 @@ func (q *Queries) GetSKUsBatch(ctx context.Context, arg GetSKUsBatchParams) ([]G
 	return items, nil
 }
 
+const getShopRatingSummary = `-- name: GetShopRatingSummary :one
+SELECT
+    COUNT(*)::bigint AS rating_count,
+    CASE
+        WHEN COUNT(*) = 0 THEN 0::int
+        ELSE LEAST(500, ((COALESCE(SUM(rating), 0)::bigint * 100 + COUNT(*)::bigint / 2) / COUNT(*)::bigint))::int
+    END AS rating_avg_x100
+FROM product_reviews
+WHERE shop_id = $1
+  AND status = 'PUBLISHED'
+`
+
+type GetShopRatingSummaryRow struct {
+	RatingCount   int64
+	RatingAvgX100 int32
+}
+
+func (q *Queries) GetShopRatingSummary(ctx context.Context, shopID string) (GetShopRatingSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getShopRatingSummary, shopID)
+	var i GetShopRatingSummaryRow
+	err := row.Scan(&i.RatingCount, &i.RatingAvgX100)
+	return i, err
+}
+
 const getShopSuspensionState = `-- name: GetShopSuspensionState :one
 SELECT shop_id, suspended, version, updated_at
 FROM shop_suspension_state

@@ -1108,6 +1108,17 @@ WHERE product_id = $1
   AND status = 'PUBLISHED'
 GROUP BY rating;
 
+-- name: GetShopRatingSummary :one
+SELECT
+    COUNT(*)::bigint AS rating_count,
+    CASE
+        WHEN COUNT(*) = 0 THEN 0::int
+        ELSE LEAST(500, ((COALESCE(SUM(rating), 0)::bigint * 100 + COUNT(*)::bigint / 2) / COUNT(*)::bigint))::int
+    END AS rating_avg_x100
+FROM product_reviews
+WHERE shop_id = $1
+  AND status = 'PUBLISHED';
+
 -- name: ListReviewsByOrderAndBuyer :many
 SELECT id, product_id, shop_id, order_id, order_item_id, sku_id, sku_name,
        buyer_id, buyer_name, rating, comment, image_urls, status, created_at, updated_at

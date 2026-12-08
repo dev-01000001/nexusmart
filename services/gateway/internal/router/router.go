@@ -223,6 +223,7 @@ func New(deps Dependencies) http.Handler {
 
 			api.Get("/shops", h.handleListPublicShops)
 			api.Get("/shops/slug/{slug}", h.handleGetShopBySlug)
+			api.Get("/shops/{id}/rating-summary", h.handleGetShopRatingSummary)
 			api.Get("/categories", h.handleListCategories)
 			api.Get("/products", h.handleListProducts)
 			api.Get("/products/slug/{slug}", h.handleGetProductBySlug)

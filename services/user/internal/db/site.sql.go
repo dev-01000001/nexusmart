@@ -323,6 +323,7 @@ SELECT
     sh.name AS shop_name,
     sh.description AS shop_description,
     sh.status AS shop_status,
+    sh.created_at AS shop_created_at,
     s.subdomain,
     COALESCE(pd.host, d.host) AS primary_host,
     s.status,
@@ -351,6 +352,7 @@ type GetPublishedSiteByHostRow struct {
 	ShopName               string     `json:"shop_name"`
 	ShopDescription        string     `json:"shop_description"`
 	ShopStatus             string     `json:"shop_status"`
+	ShopCreatedAt          time.Time  `json:"shop_created_at"`
 	Subdomain              string     `json:"subdomain"`
 	PrimaryHost            string     `json:"primary_host"`
 	Status                 string     `json:"status"`
@@ -371,6 +373,7 @@ func (q *Queries) GetPublishedSiteByHost(ctx context.Context, lower string) (Get
 		&i.ShopName,
 		&i.ShopDescription,
 		&i.ShopStatus,
+		&i.ShopCreatedAt,
 		&i.Subdomain,
 		&i.PrimaryHost,
 		&i.Status,
@@ -391,6 +394,7 @@ SELECT
     sh.name AS shop_name,
     sh.description AS shop_description,
     sh.status AS shop_status,
+    sh.created_at AS shop_created_at,
     s.subdomain,
     COALESCE(pd.host, '') AS primary_host,
     s.status,
@@ -417,6 +421,7 @@ type GetPublishedSiteByShopIDRow struct {
 	ShopName               string     `json:"shop_name"`
 	ShopDescription        string     `json:"shop_description"`
 	ShopStatus             string     `json:"shop_status"`
+	ShopCreatedAt          time.Time  `json:"shop_created_at"`
 	Subdomain              string     `json:"subdomain"`
 	PrimaryHost            string     `json:"primary_host"`
 	Status                 string     `json:"status"`
@@ -437,6 +442,7 @@ func (q *Queries) GetPublishedSiteByShopID(ctx context.Context, shopID string) (
 		&i.ShopName,
 		&i.ShopDescription,
 		&i.ShopStatus,
+		&i.ShopCreatedAt,
 		&i.Subdomain,
 		&i.PrimaryHost,
 		&i.Status,

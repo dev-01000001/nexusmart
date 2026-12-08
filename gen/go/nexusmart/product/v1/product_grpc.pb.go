@@ -41,6 +41,7 @@ const (
 	ProductService_CreateReview_FullMethodName                   = "/nexusmart.product.v1.ProductService/CreateReview"
 	ProductService_ListProductReviews_FullMethodName             = "/nexusmart.product.v1.ProductService/ListProductReviews"
 	ProductService_ListOrderReviews_FullMethodName               = "/nexusmart.product.v1.ProductService/ListOrderReviews"
+	ProductService_GetShopRatingSummary_FullMethodName           = "/nexusmart.product.v1.ProductService/GetShopRatingSummary"
 	ProductService_ListBannedKeywords_FullMethodName             = "/nexusmart.product.v1.ProductService/ListBannedKeywords"
 	ProductService_CreateBannedKeyword_FullMethodName            = "/nexusmart.product.v1.ProductService/CreateBannedKeyword"
 	ProductService_UpdateBannedKeyword_FullMethodName            = "/nexusmart.product.v1.ProductService/UpdateBannedKeyword"
@@ -87,6 +88,7 @@ type ProductServiceClient interface {
 	CreateReview(ctx context.Context, in *CreateReviewRequest, opts ...grpc.CallOption) (*CreateReviewResponse, error)
 	ListProductReviews(ctx context.Context, in *ListProductReviewsRequest, opts ...grpc.CallOption) (*ListProductReviewsResponse, error)
 	ListOrderReviews(ctx context.Context, in *ListOrderReviewsRequest, opts ...grpc.CallOption) (*ListOrderReviewsResponse, error)
+	GetShopRatingSummary(ctx context.Context, in *GetShopRatingSummaryRequest, opts ...grpc.CallOption) (*GetShopRatingSummaryResponse, error)
 	ListBannedKeywords(ctx context.Context, in *ListBannedKeywordsRequest, opts ...grpc.CallOption) (*ListBannedKeywordsResponse, error)
 	CreateBannedKeyword(ctx context.Context, in *CreateBannedKeywordRequest, opts ...grpc.CallOption) (*CreateBannedKeywordResponse, error)
 	UpdateBannedKeyword(ctx context.Context, in *UpdateBannedKeywordRequest, opts ...grpc.CallOption) (*UpdateBannedKeywordResponse, error)
@@ -335,6 +337,16 @@ func (c *productServiceClient) ListOrderReviews(ctx context.Context, in *ListOrd
 	return out, nil
 }
 
+func (c *productServiceClient) GetShopRatingSummary(ctx context.Context, in *GetShopRatingSummaryRequest, opts ...grpc.CallOption) (*GetShopRatingSummaryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShopRatingSummaryResponse)
+	err := c.cc.Invoke(ctx, ProductService_GetShopRatingSummary_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *productServiceClient) ListBannedKeywords(ctx context.Context, in *ListBannedKeywordsRequest, opts ...grpc.CallOption) (*ListBannedKeywordsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListBannedKeywordsResponse)
@@ -541,6 +553,7 @@ type ProductServiceServer interface {
 	CreateReview(context.Context, *CreateReviewRequest) (*CreateReviewResponse, error)
 	ListProductReviews(context.Context, *ListProductReviewsRequest) (*ListProductReviewsResponse, error)
 	ListOrderReviews(context.Context, *ListOrderReviewsRequest) (*ListOrderReviewsResponse, error)
+	GetShopRatingSummary(context.Context, *GetShopRatingSummaryRequest) (*GetShopRatingSummaryResponse, error)
 	ListBannedKeywords(context.Context, *ListBannedKeywordsRequest) (*ListBannedKeywordsResponse, error)
 	CreateBannedKeyword(context.Context, *CreateBannedKeywordRequest) (*CreateBannedKeywordResponse, error)
 	UpdateBannedKeyword(context.Context, *UpdateBannedKeywordRequest) (*UpdateBannedKeywordResponse, error)
@@ -634,6 +647,9 @@ func (UnimplementedProductServiceServer) ListProductReviews(context.Context, *Li
 }
 func (UnimplementedProductServiceServer) ListOrderReviews(context.Context, *ListOrderReviewsRequest) (*ListOrderReviewsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListOrderReviews not implemented")
+}
+func (UnimplementedProductServiceServer) GetShopRatingSummary(context.Context, *GetShopRatingSummaryRequest) (*GetShopRatingSummaryResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShopRatingSummary not implemented")
 }
 func (UnimplementedProductServiceServer) ListBannedKeywords(context.Context, *ListBannedKeywordsRequest) (*ListBannedKeywordsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListBannedKeywords not implemented")
@@ -1106,6 +1122,24 @@ func _ProductService_ListOrderReviews_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProductService_GetShopRatingSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShopRatingSummaryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceServer).GetShopRatingSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductService_GetShopRatingSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceServer).GetShopRatingSummary(ctx, req.(*GetShopRatingSummaryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ProductService_ListBannedKeywords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListBannedKeywordsRequest)
 	if err := dec(in); err != nil {
@@ -1524,6 +1558,10 @@ var ProductService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListOrderReviews",
 			Handler:    _ProductService_ListOrderReviews_Handler,
+		},
+		{
+			MethodName: "GetShopRatingSummary",
+			Handler:    _ProductService_GetShopRatingSummary_Handler,
 		},
 		{
 			MethodName: "ListBannedKeywords",

@@ -1374,6 +1374,22 @@ func (m *MemoryStore) GetProductReviewRatingCounts(_ context.Context, productID 
 	return counts, nil
 }
 
+func (m *MemoryStore) GetShopRatingSummary(_ context.Context, shopID string) (ShopRatingSummary, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var sum, count int64
+	for _, r := range m.reviews {
+		if r.ShopID == shopID && r.Status == ReviewStatusPublished {
+			sum += int64(r.Rating)
+			count++
+		}
+	}
+	return ShopRatingSummary{
+		RatingAvgX100: ComputeRatingAvgX100Int64(sum, count),
+		RatingCount:   count,
+	}, nil
+}
+
 func (m *MemoryStore) ListReviewsByOrderAndBuyer(_ context.Context, orderID, buyerID string) ([]ProductReview, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -3171,6 +3187,10 @@ func (t *memTx) ListProductReviews(ctx context.Context, filter ListProductReview
 
 func (t *memTx) GetProductReviewRatingCounts(ctx context.Context, productID string) (map[int32]int32, error) {
 	return t.store.GetProductReviewRatingCounts(ctx, productID)
+}
+
+func (t *memTx) GetShopRatingSummary(ctx context.Context, shopID string) (ShopRatingSummary, error) {
+	return t.store.GetShopRatingSummary(ctx, shopID)
 }
 
 func (t *memTx) ListReviewsByOrderAndBuyer(ctx context.Context, orderID, buyerID string) ([]ProductReview, error) {

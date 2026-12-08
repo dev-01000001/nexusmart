@@ -1347,6 +1347,17 @@ func (p *pgQueries) GetProductReviewRatingCounts(ctx context.Context, productID 
 	return counts, nil
 }
 
+func (p *pgQueries) GetShopRatingSummary(ctx context.Context, shopID string) (ShopRatingSummary, error) {
+	row, err := p.q.GetShopRatingSummary(ctx, shopID)
+	if err != nil {
+		return ShopRatingSummary{}, mapPgError(err)
+	}
+	return ShopRatingSummary{
+		RatingAvgX100: row.RatingAvgX100,
+		RatingCount:   row.RatingCount,
+	}, nil
+}
+
 func (p *pgQueries) ListReviewsByOrderAndBuyer(ctx context.Context, orderID, buyerID string) ([]ProductReview, error) {
 	rows, err := p.q.ListReviewsByOrderAndBuyer(ctx, db.ListReviewsByOrderAndBuyerParams{
 		OrderID: orderID,

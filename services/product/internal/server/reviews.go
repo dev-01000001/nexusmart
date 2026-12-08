@@ -516,6 +516,24 @@ func (s *Server) ListProductReviews(ctx context.Context, req *productv1.ListProd
 	}, nil
 }
 
+// GetShopRatingSummary returns the weighted average rating (x100) and count across all
+// published reviews for a shop (Public — UC-B21). Returns 0/0 when the shop has no published reviews.
+func (s *Server) GetShopRatingSummary(ctx context.Context, req *productv1.GetShopRatingSummaryRequest) (*productv1.GetShopRatingSummaryResponse, error) {
+	shopID := strings.TrimSpace(req.GetShopId())
+	if shopID == "" {
+		return nil, status.Error(codes.InvalidArgument, "shop_id is required")
+	}
+
+	summary, err := s.store.GetShopRatingSummary(ctx, shopID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "get shop rating summary: %v", err)
+	}
+	return &productv1.GetShopRatingSummaryResponse{
+		RatingAvgX100: summary.RatingAvgX100,
+		RatingCount:   summary.RatingCount,
+	}, nil
+}
+
 // ListOrderReviews returns reviews submitted by the authenticated buyer for a given order (E6/E6-bis).
 func (s *Server) ListOrderReviews(ctx context.Context, req *productv1.ListOrderReviewsRequest) (*productv1.ListOrderReviewsResponse, error) {
 	claims, err := requireEndUser(ctx)

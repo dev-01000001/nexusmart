@@ -99,6 +99,19 @@ func toProtoSiteFields(
 	return out
 }
 
+func toProtoSitePublicShop(id, name, desc, status string, createdAt time.Time) *userv1.PublicShop {
+	out := &userv1.PublicShop{
+		Id:          id,
+		Name:        name,
+		Description: desc,
+		Status:      shopStatusToProto(status),
+	}
+	if !createdAt.IsZero() {
+		out.CreatedAt = timestamppb.New(createdAt)
+	}
+	return out
+}
+
 // GetSiteByHost is PUBLIC (no JWT). Returns ONLY published config of a PUBLISHED site
 // whose shop is ACTIVE, with public shop fields only. Never leaks draft_config.
 func (s *Server) GetSiteByHost(ctx context.Context, req *userv1.GetSiteByHostRequest) (*userv1.GetSiteByHostResponse, error) {
@@ -126,12 +139,7 @@ func (s *Server) GetSiteByHost(ctx context.Context, req *userv1.GetSiteByHostReq
 			row.PublishedVersionID, row.PublishedVersionNumber, row.PublishedAt,
 			"", row.CreatedAt, row.UpdatedAt,
 		),
-		Shop: &userv1.PublicShop{
-			Id:          row.ShopID,
-			Name:        row.ShopName,
-			Description: row.ShopDescription,
-			Status:      shopStatusToProto(row.ShopStatus),
-		},
+		Shop: toProtoSitePublicShop(row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt),
 	}, nil
 }
 
@@ -162,12 +170,7 @@ func (s *Server) GetSiteByShop(ctx context.Context, req *userv1.GetSiteByShopReq
 			row.PublishedVersionID, row.PublishedVersionNumber, row.PublishedAt,
 			"", row.CreatedAt, row.UpdatedAt,
 		),
-		Shop: &userv1.PublicShop{
-			Id:          row.ShopID,
-			Name:        row.ShopName,
-			Description: row.ShopDescription,
-			Status:      shopStatusToProto(row.ShopStatus),
-		},
+		Shop: toProtoSitePublicShop(row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt),
 	}, nil
 }
 

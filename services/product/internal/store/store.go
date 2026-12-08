@@ -193,12 +193,12 @@ type DeadLetterEvent struct {
 }
 
 // ComputeRatingAvgX100 computes integer average rating scaled by 100 (0..500) using integer arithmetic only (E6/E14).
-func ComputeRatingAvgX100(ratingSum int64, reviewCount int32) int32 {
+// ComputeRatingAvgX100Int64 computes the integer half-up average rating scaled by 100 (0..500).
+func ComputeRatingAvgX100Int64(ratingSum, reviewCount int64) int32 {
 	if reviewCount <= 0 || ratingSum <= 0 {
 		return 0
 	}
-	rc := int64(reviewCount)
-	avg := (ratingSum*100 + rc/2) / rc
+	avg := (ratingSum*100 + reviewCount/2) / reviewCount
 	if avg < 0 {
 		return 0
 	}
@@ -206,6 +206,15 @@ func ComputeRatingAvgX100(ratingSum int64, reviewCount int32) int32 {
 		return 500
 	}
 	return int32(avg)
+}
+
+func ComputeRatingAvgX100(ratingSum int64, reviewCount int32) int32 {
+	return ComputeRatingAvgX100Int64(ratingSum, int64(reviewCount))
+}
+
+type ShopRatingSummary struct {
+	RatingAvgX100 int32
+	RatingCount   int64
 }
 
 // RatingAvgX100 returns the integer average rating scaled by 100 (0..500).
@@ -498,6 +507,7 @@ type Queries interface {
 	CreateProductReview(ctx context.Context, r ProductReview) (ProductReview, error)
 	ListProductReviews(ctx context.Context, filter ListProductReviewsFilter) ([]ProductReview, int64, error)
 	GetProductReviewRatingCounts(ctx context.Context, productID string) (map[int32]int32, error)
+	GetShopRatingSummary(ctx context.Context, shopID string) (ShopRatingSummary, error)
 	ListReviewsByOrderAndBuyer(ctx context.Context, orderID, buyerID string) ([]ProductReview, error)
 
 	CreateBannedKeyword(ctx context.Context, kw BannedKeyword) (BannedKeyword, error)

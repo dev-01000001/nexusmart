@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
+	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -1263,6 +1264,43 @@ func (h *handler) handleGetShopBySlug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"shop": mapPublicShop(shop)})
+}
+
+// handleGetShopRatingSummary serves the public weighted rating summary across all published
+// reviews for an ACTIVE shop (UC-B21). Missing or non-ACTIVE shops return 404.
+func (h *handler) handleGetShopRatingSummary(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if shopID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop id is required")
+		return
+	}
+	ctx, cancel := h.clients.PublicOutgoingContext(r.Context())
+	defer cancel()
+
+	shopResp, err := h.clients.User.GetShop(ctx, &userv1.GetShopRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	shop := shopResp.GetShop()
+	if shop == nil || shop.GetStatus() != userv1.ShopStatus_SHOP_STATUS_ACTIVE {
+		httpx.WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "shop not found")
+		return
+	}
+
+	ratingResp, err := h.clients.Product.GetShopRatingSummary(ctx, &productv1.GetShopRatingSummaryRequest{
+		ShopId: shop.GetId(),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"rating_avg_x100": ratingResp.GetRatingAvgX100(),
+		"rating_count":    ratingResp.GetRatingCount(),
+	})
 }
 
 func (h *handler) handleGetMyShop(w http.ResponseWriter, r *http.Request) {

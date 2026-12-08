@@ -408,6 +408,15 @@ message ListOrderReviewsResponse {
   repeated ProductReview reviews = 1;
 }
 
+message GetShopRatingSummaryRequest {
+  string shop_id = 1;
+}
+
+message GetShopRatingSummaryResponse {
+  int32 rating_avg_x100 = 1;
+  int64 rating_count = 2;
+}
+
 message BannedKeyword {
   string id = 1;
   string term = 2;
@@ -845,6 +854,7 @@ service ProductService {
   rpc CreateReview(CreateReviewRequest) returns (CreateReviewResponse);
   rpc ListProductReviews(ListProductReviewsRequest) returns (ListProductReviewsResponse);
   rpc ListOrderReviews(ListOrderReviewsRequest) returns (ListOrderReviewsResponse);
+  rpc GetShopRatingSummary(GetShopRatingSummaryRequest) returns (GetShopRatingSummaryResponse);
   rpc ListBannedKeywords(ListBannedKeywordsRequest) returns (ListBannedKeywordsResponse);
   rpc CreateBannedKeyword(CreateBannedKeywordRequest) returns (CreateBannedKeywordResponse);
   rpc UpdateBannedKeyword(UpdateBannedKeywordRequest) returns (UpdateBannedKeywordResponse);

@@ -102,7 +102,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.user.v1.UserService/RequestEmailOTP":             nil,
 	"/nexusmart.user.v1.UserService/VerifyEmailOTP":              nil,
 	"/nexusmart.user.v1.UserService/ListShopViolations":          nil,
-	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetCollection, ListCollections)
+	// ProductService (public: ListCategories, GetProduct, ListProducts, GetSKUsBatch, ListProductReviews, GetShopRatingSummary, GetCollection, ListCollections)
 	"/nexusmart.product.v1.ProductService/ReleaseStock":                   {"order-service"},
 	"/nexusmart.product.v1.ProductService/ConfirmStock":                   {"order-service"},
 	"/nexusmart.product.v1.ProductService/RestockOrderItems":              {"order-service"},
@@ -268,6 +268,7 @@ var publicRPCs = map[string]bool{
 	"/nexusmart.product.v1.ProductService/ListProducts":                true,
 	"/nexusmart.product.v1.ProductService/GetSKUsBatch":                true,
 	"/nexusmart.product.v1.ProductService/ListProductReviews":          true,
+	"/nexusmart.product.v1.ProductService/GetShopRatingSummary":        true,
 	"/nexusmart.product.v1.ProductService/GetCollection":               true,
 	"/nexusmart.product.v1.ProductService/ListCollections":             true,
 	"/nexusmart.promotion.v1.PromotionService/ListAvailableVouchers":   true,
