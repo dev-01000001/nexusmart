@@ -12,12 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /workspace
 
 # Copy only aiops sources (never host target/)
-COPY services/aiops/Cargo.toml services/aiops/Cargo.lock* ./services/aiops/
+COPY services/aiops/Cargo.toml services/aiops/Cargo.lock ./services/aiops/
 COPY services/aiops/src ./services/aiops/src
 
 WORKDIR /workspace/services/aiops
 
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # Final minimal runtime stage running as non-root user
 FROM debian:bookworm-slim AS runtime

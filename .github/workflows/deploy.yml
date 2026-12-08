@@ -47,7 +47,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: cd-${{ inputs.environment }}-${{ inputs.service }}
@@ -110,9 +109,18 @@ jobs:
 
       - name: Install kubeconform
         run: |
+          set -euo pipefail
           KUBECONFORM_VERSION=v0.6.7
-          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin kubeconform
+          KUBECONFORM_SHA256=95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL -o "${TMP_DIR}/kubeconform.tar.gz" \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  ${TMP_DIR}/kubeconform.tar.gz" | sha256sum --check -
+          mkdir -p "${HOME}/.local/bin"
+          tar -xzf "${TMP_DIR}/kubeconform.tar.gz" -C "${HOME}/.local/bin" kubeconform
+          chmod +x "${HOME}/.local/bin/kubeconform"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
 
       - name: Lint Helm charts, K8s manifests, and deploy scripts
         run: ./deploy/k8s/scripts/lint.sh
@@ -122,6 +130,9 @@ jobs:
     needs: validate
     if: inputs.push_images == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.validate.outputs.matrix) }}
@@ -162,13 +173,11 @@ jobs:
 
       - name: Push scanned image to GHCR
         if: inputs.dry_run == false
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/nexusmart/${{ matrix.service }}:${{ needs.validate.outputs.image_tag }}
-          cache-from: type=gha,scope=${{ matrix.service }}
+        env:
+          IMAGE_REF: ghcr.io/${{ github.repository_owner }}/nexusmart/${{ matrix.service }}:${{ needs.validate.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          docker push "${IMAGE_REF}"
 
   deploy-staging:
     name: Deploy to Staging (nexusmart-staging)

@@ -22,7 +22,7 @@ COPY services/payment/migrations ./services/payment/migrations
 
 WORKDIR /workspace/services/payment
 
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # Final minimal runtime stage running as non-root user
 FROM debian:bookworm-slim AS runtime

@@ -5,6 +5,7 @@
 # exact per-table row counts in manifest.tsv, writes SHA256SUMS, and applies
 # retention pruning.
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -275,6 +276,7 @@ for db in "${DATABASES[@]}"; do
 done
 
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 if [[ -e "${BACKUP_DIR}/${TIMESTAMP}" ]]; then
@@ -284,6 +286,7 @@ fi
 SNAPSHOT_DIR="${BACKUP_DIR}/${TIMESTAMP}"
 STAGING_DIR="${BACKUP_DIR}/.${TIMESTAMP}.$$.tmp"
 mkdir -p "$STAGING_DIR"
+chmod 700 "$STAGING_DIR"
 
 SOURCE_DESC="${PG_HOST}:${PG_PORT}"
 if [[ "$USE_DOCKER" == "true" ]]; then
@@ -432,16 +435,23 @@ if [[ "$UPLOAD_S3" == "true" ]]; then
 
   if [[ -n "$BACKUP_ENCRYPTION_KEY_FILE" ]]; then
     ENC_TMP_DIR="$(mktemp -d)"
+    chmod 700 "$ENC_TMP_DIR"
     enc_archive="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc"
     enc_sha="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc.sha256"
+    enc_hmac="${ENC_TMP_DIR}/${TIMESTAMP}.tar.gz.enc.hmac"
     tar -C "$BACKUP_DIR" -czf - "$TIMESTAMP" \
-      | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" -out "$enc_archive"
+      | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:${BACKUP_ENCRYPTION_KEY_FILE}" -out "$enc_archive"
     (cd "$ENC_TMP_DIR" && sha256sum "${TIMESTAMP}.tar.gz.enc" > "$enc_sha")
+    # Authenticate ciphertext with HMAC-SHA256 keyed by the encryption key material (Encrypt-then-MAC, M-35).
+    hmac_key_hex="$(openssl dgst -sha256 -r "$BACKUP_ENCRYPTION_KEY_FILE" | awk '{print $1}')"
+    openssl dgst -sha256 -mac HMAC -macopt "hexkey:${hmac_key_hex}" -r "$enc_archive" \
+      | awk -v f="${TIMESTAMP}.tar.gz.enc" '{print $1 "  " f}' > "$enc_hmac"
     aws "${s3_args[@]}" s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
     aws "${s3_args[@]}" s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
+    aws "${s3_args[@]}" s3 cp "$enc_hmac" "${s3_base}/${TIMESTAMP}.tar.gz.enc.hmac" --only-show-errors
     rm -rf "$ENC_TMP_DIR"
     ENC_TMP_DIR=""
-    log "Uploaded encrypted snapshot -> ${s3_base}/${TIMESTAMP}.tar.gz.enc"
+    log "Uploaded encrypted snapshot + HMAC tag -> ${s3_base}/${TIMESTAMP}.tar.gz.enc"
   else
     aws "${s3_args[@]}" s3 cp "$SNAPSHOT_DIR" "${s3_base}/${TIMESTAMP}/" --recursive --only-show-errors
     log "Uploaded snapshot directory -> ${s3_base}/${TIMESTAMP}/"

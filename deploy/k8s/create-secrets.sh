@@ -39,17 +39,49 @@ is_placeholder_secret() {
   case "${lower}" in
     dev-webhook-secret-change-me|\
     dev-only-payment-webhook-hmac-secret|\
+    dev-only-shipping-webhook-hmac-secret|\
     dev-only-chat-ws-ticket-secret-change-me|\
+    dev-only-aiops-api-token|\
+    nexusmart_dev_password|\
+    admindevpassword123!|\
+    buyerdemo123!|\
+    sellerdemo123!|\
+    nexusmart_obs_dev|\
     zalopay-mock-key1-dev|\
     zalopay-mock-key2-dev|\
     sandbox-client-id|\
     sandbox-api-key|\
     sandbox-checksum-key|\
     sandbox-sepay-token|\
-    dev-only-*|your_*|your-*|'<'*|\
+    user-dev-1|*-dev-1|\
+    zgv2lw9ubhkt*|\
+    clb5jrfnltk2hyk1o_fosx_alagaotbj1_53uk0uzb4|\
+    jysskah4xska8nawidyoiakfyj47_yi0lfrrwql3d3s|\
+    txj37t06tydkf8wxvdyevkyfrhot-uyd0mcj5vvjj7w|\
+    hwfl6qmr6rfojcj_k7ij1fws2ct7wlkyce8oz_vwu84|\
+    lakc3od2siknz_d5zthda0ymexagypqwwvkjmv8mlxo|\
+    wykqxzrtua6hg6opkduzhyd0vuzny9jn8moqlfkiu-8|\
+    y9rn1ovvr5n-ugvariwdlrx8t_9cctzhmcgtoyzq1-m|\
+    lwnewbqc9hwcxym0wxea0cqwg8bse0whbakf50s3jpu|\
+    1anukixjuew2jbif7augefljc9m1joluhptmdqd9vqs|\
+    6sdwtxl7valdlr0b16woskvgbw3l4h4wt68p6_evk_4|\
+    bbgrptbinhzvo3cohh8ryf2qioypzuitihg9l60nm4y|\
+    ansl7unyo1apkdukugpl52bgu2ogwozvezr_tut9wpi|\
+    dev-only-*|sandbox-*|your_*|your-*|'<'*|\
     *placeholder*|*change-me*|*changeme*|\
     *xuqnci4mcdftgbtzurkycxyxssbnofqxcbgx-zviqr8*|\
-    *spkgjuycibrzwsbtdipslw6ild2wzbj4vre3y8sa4le*)
+    *spkgjuycibrzwsbtdipslw6ild2wzbj4vre3y8sa4le*|\
+    *ad2lgy3assaynl2imsuuh9-cb_a61gteftyl6avzyaq*|\
+    *qxb7redkc5puyqpvtdnz_tdj--8vj_ejf0z8ii0cudw*|\
+    *aa5s1hjm9qifjban9woq84z6rvaqiamezbfnvwoydsw*|\
+    *vnn2ey8ta6bhhkqokwbvbgwyjqxzd99kuib5yaq-ruy*|\
+    *rewkdroxerf7ipdnz72lfh4-jco_xc-rxesmk6om6fu*|\
+    *psjip7qwyrqs2kgokv_i4rqxjkq-voqpcaoumwtvw9i*|\
+    *zh8hrcppvnqkhzhl9oyccezoxnekzi4mlgjz-paoffq*|\
+    *7cvhfbwr3biijutnqhtdvxlbz7o-mjantn2wem0kvga*|\
+    *k2hgbquqzfcnnh7zovhzwshnbdrno28x2a6goipp9_g*|\
+    *k2hgbquqzfcnbh7zovhzwshnbdrno28x2a6goipp9_g*|\
+    *zipjntqkqt7hkje_c1qh90dfdkizi_zouclrz-ik068*)
       return 0
       ;;
     *)
@@ -129,6 +161,10 @@ VIETQR_MODE_NORM="$(printf '%s' "${VIETQR_MODE}" | tr '[:upper:]' '[:lower:]' | 
 
 if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var POSTGRES_PASSWORD
+  require_prod_var REDIS_PASSWORD "required for Redis AUTH in production"
+  require_prod_var S3_ACCESS_KEY "required for gateway media uploads in production"
+  require_prod_var S3_SECRET_KEY "required for gateway media uploads in production"
+  require_prod_var AIOPS_API_TOKEN "required to authenticate AIOps control plane & alert webhooks"
   require_prod_var USER_JWT_KID "EdDSA key ID for services/user"
   require_prod_var USER_JWT_PRIVATE_KEY "Ed25519 seed for services/user"
   require_prod_var USER_JWT_PUBLIC_JWKS "Ed25519 JWKS for verifying end-user JWTs"
@@ -183,6 +219,9 @@ fi
 
 POSTGRES_PASSWORD="$(require_or_generate POSTGRES_PASSWORD)"
 REDIS_PASSWORD="$(optional_env REDIS_PASSWORD)"
+S3_ACCESS_KEY="$(optional_env S3_ACCESS_KEY)"
+S3_SECRET_KEY="$(optional_env S3_SECRET_KEY)"
+AIOPS_API_TOKEN="$(require_or_generate AIOPS_API_TOKEN)"
 CHAT_WS_TICKET_SECRET="$(require_or_generate CHAT_WS_TICKET_SECRET)"
 ADMIN_BOOTSTRAP_PASSWORD="$(require_or_generate ADMIN_BOOTSTRAP_PASSWORD)"
 BANK_ACCOUNT_KEY="$(require_or_generate_base64_32 BANK_ACCOUNT_KEY)"
@@ -231,15 +270,27 @@ db_url() {
 apply_secret() {
   local name="$1"
   shift
+  local env_file
+  env_file="$(mktemp)"
+  chmod 600 "${env_file}"
+  local pair
+  for pair in "$@"; do
+    printf '%s\n' "${pair}" >> "${env_file}"
+  done
+  local rc=0
   kubectl create secret generic "${name}" \
     --namespace "${NAMESPACE}" \
-    "$@" \
+    --from-env-file="${env_file}" \
     --dry-run=client -o yaml \
     | kubectl label --local -f - \
         app.kubernetes.io/part-of=nexusmart \
         app.kubernetes.io/managed-by=create-secrets \
         -o yaml \
-    | kubectl apply -f - >/dev/null
+    | kubectl apply --server-side --field-manager=create-secrets --force-conflicts -f - >/dev/null || rc=$?
+  rm -f "${env_file}"
+  if [[ "${rc}" -ne 0 ]]; then
+    return "${rc}"
+  fi
   echo "  applied secret/${name} in namespace ${NAMESPACE}"
 }
 
@@ -249,103 +300,106 @@ kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1 || kubectl create namespace
 echo "==> Creating per-service least-privilege Kubernetes Secrets in ${NAMESPACE}"
 
 apply_secret nexusmart-gateway-secret \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}"
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "S3_ACCESS_KEY=${S3_ACCESS_KEY}" \
+  "S3_SECRET_KEY=${S3_SECRET_KEY}"
 
 apply_secret nexusmart-user-secret \
-  --from-literal="DATABASE_URL=$(db_url user_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PRIVATE_KEY=${USER_JWT_PRIVATE_KEY}" \
-  --from-literal="USER_JWT_KID=${USER_JWT_KID}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD}" \
-  --from-literal="BANK_ACCOUNT_KEY=${BANK_ACCOUNT_KEY}" \
-  --from-literal="CF_API_TOKEN=${CF_API_TOKEN}" \
-  --from-literal="CF_ZONE_ID=${CF_ZONE_ID}"
+  "DATABASE_URL=$(db_url user_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PRIVATE_KEY=${USER_JWT_PRIVATE_KEY}" \
+  "USER_JWT_KID=${USER_JWT_KID}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD}" \
+  "BANK_ACCOUNT_KEY=${BANK_ACCOUNT_KEY}" \
+  "CF_API_TOKEN=${CF_API_TOKEN}" \
+  "CF_ZONE_ID=${CF_ZONE_ID}"
 
 apply_secret nexusmart-product-secret \
-  --from-literal="DATABASE_URL=$(db_url product_db)" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
+  "DATABASE_URL=$(db_url product_db)" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-cart-secret \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-promotion-secret \
-  --from-literal="DATABASE_URL=$(db_url promotion_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${PROMOTION_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
+  "DATABASE_URL=$(db_url promotion_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${PROMOTION_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-order-secret \
-  --from-literal="DATABASE_URL=$(db_url order_db)" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${ORDER_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
+  "DATABASE_URL=$(db_url order_db)" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${ORDER_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-payment-secret \
-  --from-literal="DATABASE_URL=$(db_url payment_db)" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${PAYMENT_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}" \
-  --from-literal="ZALOPAY_APP_ID=${ZALOPAY_APP_ID}" \
-  --from-literal="ZALOPAY_KEY1=${ZALOPAY_KEY1}" \
-  --from-literal="ZALOPAY_KEY2=${ZALOPAY_KEY2}" \
-  --from-literal="PAYOS_CLIENT_ID=${PAYOS_CLIENT_ID}" \
-  --from-literal="PAYOS_API_KEY=${PAYOS_API_KEY}" \
-  --from-literal="PAYOS_CHECKSUM_KEY=${PAYOS_CHECKSUM_KEY}" \
-  --from-literal="SEPAY_API_TOKEN=${SEPAY_API_TOKEN}"
+  "DATABASE_URL=$(db_url payment_db)" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${PAYMENT_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}" \
+  "ZALOPAY_APP_ID=${ZALOPAY_APP_ID}" \
+  "ZALOPAY_KEY1=${ZALOPAY_KEY1}" \
+  "ZALOPAY_KEY2=${ZALOPAY_KEY2}" \
+  "PAYOS_CLIENT_ID=${PAYOS_CLIENT_ID}" \
+  "PAYOS_API_KEY=${PAYOS_API_KEY}" \
+  "PAYOS_CHECKSUM_KEY=${PAYOS_CHECKSUM_KEY}" \
+  "SEPAY_API_TOKEN=${SEPAY_API_TOKEN}"
 
 apply_secret nexusmart-shipping-secret \
-  --from-literal="DATABASE_URL=$(db_url shipping_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${SHIPPING_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="SHIPPING_WEBHOOK_SECRET=${SHIPPING_WEBHOOK_SECRET}" \
-  --from-literal="SHIPPING_CONFIG_KEY=${SHIPPING_CONFIG_KEY}" \
-  --from-literal="GHN_TOKEN=${GHN_TOKEN}" \
-  --from-literal="GHTK_TOKEN=${GHTK_TOKEN}"
+  "DATABASE_URL=$(db_url shipping_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${SHIPPING_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "SHIPPING_WEBHOOK_SECRET=${SHIPPING_WEBHOOK_SECRET}" \
+  "SHIPPING_CONFIG_KEY=${SHIPPING_CONFIG_KEY}" \
+  "GHN_TOKEN=${GHN_TOKEN}" \
+  "GHTK_TOKEN=${GHTK_TOKEN}"
 
 apply_secret nexusmart-notification-secret \
-  --from-literal="DATABASE_URL=$(db_url notification_db)" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${NOTIFICATION_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="SMTP_PASSWORD=${SMTP_PASSWORD}"
+  "DATABASE_URL=$(db_url notification_db)" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${NOTIFICATION_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "SMTP_PASSWORD=${SMTP_PASSWORD}"
 
 apply_secret nexusmart-search-secret \
-  --from-literal="DATABASE_URL=$(db_url search_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="MEILI_MASTER_KEY=${MEILI_MASTER_KEY}" \
-  --from-literal="EMBEDDING_API_KEY=${EMBEDDING_API_KEY}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_JWT_PRIVATE_KEY=${SEARCH_SERVICE_JWT_PRIVATE_KEY}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
+  "DATABASE_URL=$(db_url search_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "MEILI_MASTER_KEY=${MEILI_MASTER_KEY}" \
+  "EMBEDDING_API_KEY=${EMBEDDING_API_KEY}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${SEARCH_SERVICE_JWT_PRIVATE_KEY}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}"
 
 apply_secret nexusmart-chat-secret \
-  --from-literal="DATABASE_URL=$(db_url chat_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="CHAT_WS_TICKET_SECRET=${CHAT_WS_TICKET_SECRET}"
+  "DATABASE_URL=$(db_url chat_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "CHAT_WS_TICKET_SECRET=${CHAT_WS_TICKET_SECRET}"
 
 apply_secret nexusmart-assistant-secret \
-  --from-literal="DATABASE_URL=$(db_url assistant_db)" \
-  --from-literal="REDIS_PASSWORD=${REDIS_PASSWORD}" \
-  --from-literal="USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
-  --from-literal="SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  --from-literal="ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
-  --from-literal="VOYAGE_API_KEY=${VOYAGE_API_KEY}"
+  "DATABASE_URL=$(db_url assistant_db)" \
+  "REDIS_PASSWORD=${REDIS_PASSWORD}" \
+  "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
+  "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
+  "VOYAGE_API_KEY=${VOYAGE_API_KEY}"
 
 apply_secret nexusmart-aiops-secret \
-  --from-literal="ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
-  --from-literal="TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}" \
-  --from-literal="TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}"
+  "AIOPS_API_TOKEN=${AIOPS_API_TOKEN}" \
+  "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
+  "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}" \
+  "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}"
 
 echo "==> Done: 13 per-service secrets ready in ${NAMESPACE}"
