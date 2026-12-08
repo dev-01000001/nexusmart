@@ -144,8 +144,5 @@ test("S2 (UC-B19): email-changed and password-changed reauth targets stay host-r
     "Email đã đổi, vui lòng đăng nhập lại bằng email mới."
   );
   assert.equal(ACCOUNT_TYPES.PASSWORD_CHANGED_LOGIN_HREF, "/login?passwordChanged=1");
-  assert.equal(
-    ACCOUNT_TYPES.PASSWORD_CHANGED_NOTICE,
-    "Đã đổi mật khẩu. Vui lòng đăng nhập lại."
-  );
+  assert.equal(ACCOUNT_TYPES.PASSWORD_CHANGED_NOTICE, "Đã đổi mật khẩu. Vui lòng đăng nhập lại.");
 });

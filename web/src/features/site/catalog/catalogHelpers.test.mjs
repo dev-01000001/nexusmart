@@ -42,10 +42,7 @@ test("S5 (UC-B20): parseCatalogQueryParams and buildCatalogUrl handle price rang
   }
 
   // Invalid rating > 500 or min_price > max_price rejected
-  assert.equal(
-    parseCatalogQueryParams(new URLSearchParams({ min_rating_x100: "600" })).ok,
-    false
-  );
+  assert.equal(parseCatalogQueryParams(new URLSearchParams({ min_rating_x100: "600" })).ok, false);
   assert.equal(
     parseCatalogQueryParams(new URLSearchParams({ min_price: "500000", max_price: "100000" })).ok,
     false
@@ -156,7 +153,13 @@ test("S5 (UC-B20): selectRelatedNonEmptyCategories suggests non-empty sibling ca
     { slug: "do-gom", name: "Đồ gốm", description: "", featuredImage: "" },
     { slug: "am-tra", name: "Ấm trà", parentSlug: "do-gom", description: "", featuredImage: "" },
     { slug: "bat-dia", name: "Bát đĩa", parentSlug: "do-gom", description: "", featuredImage: "" },
-    { slug: "binh-hoa", name: "Bình hoa", parentSlug: "do-gom", description: "", featuredImage: "" },
+    {
+      slug: "binh-hoa",
+      name: "Bình hoa",
+      parentSlug: "do-gom",
+      description: "",
+      featuredImage: "",
+    },
     { slug: "phu-kien", name: "Phụ kiện", description: "", featuredImage: "" },
   ];
   const counts = new Map([

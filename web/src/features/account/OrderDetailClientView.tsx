@@ -90,6 +90,7 @@ import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
 import { RetryPaymentBox } from "@/features/commerce/RetryPaymentBox";
 import { formatAddressLine, splitVariantParts } from "@/features/commerce/cartEnrich";
 import { usePageStateParam } from "@/features/commerce/usePageStateParam";
+import { resolveDeletedTargetState } from "@/features/site/deletedTargetCopy";
 import {
   MAX_REVIEW_COMMENT_LEN,
   MAX_REVIEW_IMAGES,
@@ -117,6 +118,8 @@ import type { OrderView } from "./orderView";
 import {
   MAX_EVIDENCE_URLS,
   VN_BANK_OPTIONS,
+  appendEscalateEvidenceUrl,
+  buildEscalateReturnPayload,
   buildShippingLabelHref,
   canRequestRedelivery,
   canSubmitBuyerRefundBankAccount,
@@ -134,6 +137,7 @@ import {
   needsVietQrPayment,
   normalizeEnumSuffix,
   parseSafeEvidenceUrl,
+  resolveShippingInTransitGuidance,
   shouldShowSeparatePaymentBadge,
   validateBankAccountNumber,
   validateEvidenceUrls,
@@ -414,6 +418,9 @@ function OrderDetailInner({
 
   // Return escalate & additional evidence
   const [escalateReason, setEscalateReason] = useState("");
+  const [escalateEvidenceUrls, setEscalateEvidenceUrls] = useState<string[]>([]);
+  const [escalateEvidenceInput, setEscalateEvidenceInput] = useState("");
+  const [escalateEvidenceError, setEscalateEvidenceError] = useState<string | null>(null);
   const [escalating, setEscalating] = useState(false);
   const [escalateFeedback, setEscalateFeedback] = useState<{ ok: boolean; message: string } | null>(
     null
@@ -719,23 +726,45 @@ function OrderDetailInner({
     }
   };
 
+  const handleAddEscalateEvidenceUrl = () => {
+    setEscalateEvidenceError(null);
+    const check = appendEscalateEvidenceUrl(
+      escalateEvidenceUrls,
+      escalateEvidenceInput,
+      returnRequest?.evidence_urls ?? []
+    );
+    if (!check.ok) {
+      setEscalateEvidenceError(check.error ?? "Liên kết bằng chứng không hợp lệ.");
+      return;
+    }
+    setEscalateEvidenceUrls(check.urls);
+    setEscalateEvidenceInput("");
+  };
+
   const handleEscalateReturn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!order || !returnRequest || escalating) return;
-    const clean = escalateReason.trim();
-    if (clean.length < 10) {
-      setEscalateFeedback({
-        ok: false,
-        message: "Vui lòng nhập lý do khiếu nại chi tiết (tối thiểu 10 ký tự).",
-      });
+    const built = buildEscalateReturnPayload({
+      reason: escalateReason,
+      evidenceUrls: escalateEvidenceUrls,
+      existingEvidenceUrls: returnRequest.evidence_urls ?? [],
+      pendingEvidenceInput: escalateEvidenceInput,
+    });
+    if (!built.ok) {
+      if (built.field === "evidence") {
+        setEscalateEvidenceError(built.error);
+      } else {
+        setEscalateFeedback({ ok: false, message: built.error });
+      }
       return;
     }
+    setEscalateEvidenceError(null);
     setEscalateFeedback(null);
     setEscalating(true);
     try {
       const res = await api<{ return_request?: GatewayReturnRequest | null }>(
         `/api/returns/${encodeURIComponent(returnRequest.id)}/escalate`,
-        { method: "POST", body: { reason: clean } }
+        { method: "POST", body: built.payload }
       );
       const resolvedReturnRequest = await resolveReturnRequest(res.return_request, () =>
         api<{ return_request?: GatewayReturnRequest | null }>(
@@ -746,6 +775,9 @@ function OrderDetailInner({
         setReturnRequest(resolvedReturnRequest);
       }
       setEscalateReason("");
+      setEscalateEvidenceUrls([]);
+      setEscalateEvidenceInput("");
+      setEscalateEvidenceError(null);
       setEscalateFeedback({ ok: true, message: "Đã gửi khiếu nại lên NexusMart." });
       showToast("Đã gửi khiếu nại trả hàng/hoàn tiền.");
       router.refresh();
@@ -1163,17 +1195,20 @@ function OrderDetailInner({
   }
 
   if (viewState === "empty" || !order) {
+    const emptyOrderCopy = resolveDeletedTargetState("order");
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-4")}>
         {renderBreadcrumb()}
         <div className="mx-auto max-w-[1000px]">
           <EmptyState
             icon={PackageSearch}
-            title="Không tìm thấy đơn hàng này"
-            description="Đơn hàng không tồn tại hoặc không thuộc tài khoản đang đăng nhập."
+            title={emptyOrderCopy.title}
+            description={emptyOrderCopy.description}
             action={
               <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href="/orders">Về danh sách đơn hàng</Link>
+                <Link href={emptyOrderCopy.primaryAction.href}>
+                  {emptyOrderCopy.primaryAction.label}
+                </Link>
               </Button>
             }
             className="border border-border shadow-none"
@@ -1252,6 +1287,22 @@ function OrderDetailInner({
     status: order.backendStatus,
     shipment_job_status: order.shipmentJobStatus,
   });
+  const shippingGuidance = resolveShippingInTransitGuidance({
+    orderStatus: order.backendStatus,
+    canCancel: order.canCancel,
+    canUpdateAddress,
+    trackingCode: shipment?.tracking_code || order.trackingCode,
+    carrierLabel: shipment?.carrier_code
+      ? formatCarrierLabel(shipment.carrier_code)
+      : order.carrier,
+  });
+  const existingReturnEvidenceCount = (returnRequest?.evidence_urls ?? []).filter((u) =>
+    u.trim()
+  ).length;
+  const remainingEscalateEvidenceSlots = Math.max(
+    0,
+    MAX_EVIDENCE_URLS - existingReturnEvidenceCount - escalateEvidenceUrls.length
+  );
   const addrPreviewCls = addrPreview
     ? classifyAddressUpdatePreview(order.paymentMethodRaw, addrPreview)
     : null;
@@ -1709,6 +1760,79 @@ function OrderDetailInner({
                     disabled={escalating}
                     className="bg-card"
                   />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="escalate-evidence-url">
+                    Liên kết bằng chứng bổ sung (tối đa {MAX_EVIDENCE_URLS} liên kết)
+                  </FieldLabel>
+                  <FieldDescription>
+                    {existingReturnEvidenceCount >= MAX_EVIDENCE_URLS
+                      ? `Yêu cầu trả hàng đã đạt giới hạn ${MAX_EVIDENCE_URLS} liên kết bằng chứng.`
+                      : "Hiện chưa hỗ trợ tải ảnh trực tiếp; vui lòng dán đường dẫn https:// của ảnh hoặc video minh chứng (không bắt buộc)."}
+                  </FieldDescription>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="escalate-evidence-url"
+                      type="url"
+                      aria-describedby={
+                        escalateEvidenceError ? "escalate-evidence-error" : undefined
+                      }
+                      value={escalateEvidenceInput}
+                      onChange={(e) => {
+                        setEscalateEvidenceInput(e.target.value);
+                        if (escalateEvidenceError) setEscalateEvidenceError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddEscalateEvidenceUrl();
+                        }
+                      }}
+                      placeholder="https://..."
+                      disabled={escalating || remainingEscalateEvidenceSlots <= 0}
+                      className="h-10 bg-card"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-10 shrink-0"
+                      disabled={escalating || remainingEscalateEvidenceSlots <= 0}
+                      onClick={handleAddEscalateEvidenceUrl}
+                    >
+                      Thêm
+                    </Button>
+                  </div>
+                  {escalateEvidenceError && (
+                    <FieldError id="escalate-evidence-error">{escalateEvidenceError}</FieldError>
+                  )}
+                  {escalateEvidenceUrls.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      {escalateEvidenceUrls.map((url, idx) => (
+                        <div
+                          key={url}
+                          className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs"
+                        >
+                          <span className="min-w-0 truncate text-foreground">{url}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Xóa liên kết khiếu nại ${idx + 1}`}
+                            disabled={escalating}
+                            onClick={() => {
+                              setEscalateEvidenceUrls((prev) => prev.filter((u) => u !== url));
+                              setEscalateEvidenceError(null);
+                            }}
+                            className="h-8 shrink-0 text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                            <span>Xóa</span>
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </Field>
                 {escalateFeedback && (
                   <Alert
@@ -2223,6 +2347,37 @@ function OrderDetailInner({
             })}
           </CardContent>
         </Card>
+      )}
+
+      {/* In-transit SHIPPING guidance (replaces hidden cancel & address-edit actions) */}
+      {shippingGuidance && (
+        <Alert className="border-border shadow-none" role="status">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{shippingGuidance.title}</AlertTitle>
+          <AlertDescription className="space-y-1.5">
+            <p>{shippingGuidance.summary}</p>
+            <p>{shippingGuidance.returnHint}</p>
+            <p>{shippingGuidance.carrierHint}</p>
+            {shippingGuidance.trackingCode && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs text-muted-foreground">Mã vận đơn:</span>
+                <code className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+                  {shippingGuidance.trackingCode}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 shadow-none sm:min-h-8"
+                  onClick={() => void copyValue(shippingGuidance.trackingCode!, "mã vận đơn")}
+                >
+                  <Copy className="size-3.5" aria-hidden="true" />
+                  <span>Sao chép mã vận đơn</span>
+                </Button>
+              </div>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
 
       {/* Pre-pickup Shipping Address Update */}

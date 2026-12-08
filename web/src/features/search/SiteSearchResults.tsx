@@ -214,6 +214,7 @@ export function SiteSearchResults({
   const router = useRouter();
   const hasMountedRef = useRef(false);
   const prevInitialQueryRef = useRef(initialQuery);
+  const prevInitialCategoryRef = useRef(initialCategory);
   const prevInitialPageRef = useRef(Math.max(1, Math.trunc(initialPage || 1)));
 
   const [query, setQuery] = useState(initialQuery);
@@ -279,18 +280,24 @@ export function SiteSearchResults({
     const sync = resolveSearchPropSync({
       prevInitialQuery: prevInitialQueryRef.current,
       nextInitialQuery: initialQuery,
+      prevInitialCategory: prevInitialCategoryRef.current,
+      nextInitialCategory: initialCategory,
       prevInitialPage: prevInitialPageRef.current,
       nextInitialPage: initialPage,
     });
     prevInitialQueryRef.current = initialQuery;
+    prevInitialCategoryRef.current = initialCategory;
     prevInitialPageRef.current = Math.max(1, Math.trunc(initialPage || 1));
     if (sync.nextQuery !== undefined) {
       setQuery(sync.nextQuery);
     }
+    if (sync.nextCategory !== undefined) {
+      setCategory(sync.nextCategory);
+    }
     if (sync.nextPage !== undefined) {
       setPage(sync.nextPage);
     }
-  }, [initialQuery, initialPage]);
+  }, [initialQuery, initialCategory, initialPage]);
 
   // Preserve scroll position on every filter/page change
   useEffect(() => {
@@ -438,8 +445,11 @@ export function SiteSearchResults({
 
   const hasActiveFilters = Boolean(query.trim() || activeFilterCount > 0);
 
-  const handleSearchNavigate = useCallback((nextQ: string) => {
+  const handleSearchNavigate = useCallback((nextQ: string, meta?: { categorySlug?: string }) => {
     setQuery(nextQ);
+    if (meta?.categorySlug !== undefined) {
+      setCategory(meta.categorySlug);
+    }
     setPage(1);
   }, []);
 

@@ -7,6 +7,7 @@ import { loadPublicSitePageBundle } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { fetchBuyerOrder } from "@/features/account/orders.server";
 import { OrderDetailClientView } from "@/features/account/OrderDetailClientView";
+import { classifyOrderDetailErrorKind } from "@/features/site/deletedTargetCopy";
 import { loadShopSkuAttributesMap, loadSiteContext } from "@/features/site/siteContext.server";
 
 export const dynamic = "force-dynamic";
@@ -70,10 +71,11 @@ export default async function SiteOrderDetailPage({ params }: PageProps) {
     );
   } catch (err) {
     if (err instanceof GatewayError) {
-      if (err.kind === "unauthenticated") {
+      const outcome = classifyOrderDetailErrorKind(err.kind);
+      if (outcome === "redirect_login") {
         redirect(loginPath(`/orders/${encodeURIComponent(id)}`));
       }
-      if (err.kind === "not_found" || err.kind === "forbidden") {
+      if (outcome === "not_found") {
         notFound();
       }
       return (

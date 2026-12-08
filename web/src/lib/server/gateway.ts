@@ -11,12 +11,7 @@ import {
 import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
 import { buildSafeGatewayUrl } from "./proxy-security";
-import {
-  clearAuthCookies,
-  rotateRefreshToken,
-  setAuthCookies,
-  type TokenPair,
-} from "./tokens";
+import { clearAuthCookies, rotateRefreshToken, setAuthCookies, type TokenPair } from "./tokens";
 import { resolveTraceContext, type TraceContext } from "./trace";
 
 type QueryValue = string | number | boolean | null | undefined;

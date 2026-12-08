@@ -160,7 +160,9 @@ test("S4 (UC-B03): BFF GET /api/search falls back to Product service when Search
             max_price_vnd: 450_000,
             rating_avg_x100: 490,
             review_count: 12,
-            skus: [{ id: "sku-1", is_active: true, stock: 10, reserved_stock: 2, available_stock: 8 }],
+            skus: [
+              { id: "sku-1", is_active: true, stock: 10, reserved_stock: 2, available_stock: 8 },
+            ],
           },
           {
             // Foreign shop item must be filtered out fail-closed
@@ -176,7 +178,9 @@ test("S4 (UC-B03): BFF GET /api/search falls back to Product service when Search
             min_price_vnd: 200_000,
             max_price_vnd: 200_000,
             rating_avg_x100: 500,
-            skus: [{ id: "sku-f", is_active: true, stock: 5, reserved_stock: 0, available_stock: 5 }],
+            skus: [
+              { id: "sku-f", is_active: true, stock: 5, reserved_stock: 0, available_stock: 5 },
+            ],
           },
         ],
         total: 1,

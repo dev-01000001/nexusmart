@@ -975,6 +975,176 @@ export function validateEvidenceUrls(rawUrls: readonly string[]): {
   return { ok: true, urls: cleaned };
 }
 
+export interface ShippingInTransitGuidance {
+  title: string;
+  summary: string;
+  returnHint: string;
+  carrierHint: string;
+  trackingCode: string | null;
+  carrierLabel: string | null;
+}
+
+/**
+ * Concise buyer guidance shown when an order is already in `SHIPPING` (in-transit)
+ * and both pre-pickup address edit and order cancellation are closed.
+ */
+export function resolveShippingInTransitGuidance(input: {
+  orderStatus?: string | null;
+  canCancel?: boolean;
+  canUpdateAddress?: boolean;
+  trackingCode?: string | null;
+  carrierLabel?: string | null;
+}): ShippingInTransitGuidance | null {
+  const status = (input.orderStatus ?? "").trim().toUpperCase();
+  if (status !== "SHIPPING") return null;
+  if (input.canCancel || input.canUpdateAddress) return null;
+
+  const trackingCode = (input.trackingCode ?? "").trim() || null;
+  const carrierLabel = (input.carrierLabel ?? "").trim() || null;
+  const carrierTarget = carrierLabel ? `đơn vị vận chuyển (${carrierLabel})` : "đơn vị vận chuyển";
+
+  return {
+    title: "Đơn hàng đang giao — không thể hủy hoặc sửa địa chỉ",
+    summary:
+      "Đơn hàng đã được bàn giao cho đơn vị vận chuyển nên hiện không thể hủy đơn hoặc thay đổi địa chỉ nhận hàng.",
+    returnHint:
+      "Nếu không còn nhu cầu, bạn có thể nhận hàng trước rồi gửi yêu cầu trả hàng/hoàn tiền ngay tại trang đơn hàng này.",
+    carrierHint: trackingCode
+      ? `Nếu cần hỗ trợ điều phối giao hàng, vui lòng liên hệ ${carrierTarget} kèm mã vận đơn ${trackingCode}.`
+      : `Nếu cần hỗ trợ điều phối giao hàng, vui lòng liên hệ ${carrierTarget} khi có mã vận đơn.`,
+    trackingCode,
+    carrierLabel,
+  };
+}
+
+function isStrictHttpsEvidenceUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Appends a single `https://` evidence link for return dispute escalation,
+ * enforcing deduplication and the backend merged cap (`MAX_EVIDENCE_URLS` = 5).
+ */
+export function appendEscalateEvidenceUrl(
+  currentUrls: readonly string[],
+  rawInput: string,
+  existingUrls: readonly string[] = []
+): { ok: boolean; urls: string[]; error?: string } {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      urls: [...currentUrls],
+      error: "Vui lòng nhập đường dẫn https:// của ảnh hoặc video trước khi thêm.",
+    };
+  }
+  const existingSet = new Set(existingUrls.map((u) => u.trim()).filter(Boolean));
+  if (currentUrls.includes(trimmed) || existingSet.has(trimmed)) {
+    return {
+      ok: false,
+      urls: [...currentUrls],
+      error: "Liên kết này đã được thêm.",
+    };
+  }
+  if (!isStrictHttpsEvidenceUrl(trimmed)) {
+    return {
+      ok: false,
+      urls: [...currentUrls],
+      error: "Liên kết bằng chứng phải là đường dẫn hợp lệ bắt đầu bằng https://.",
+    };
+  }
+  const check = validateEvidenceUrls([...currentUrls, trimmed]);
+  if (!check.ok) {
+    return { ok: false, urls: [...currentUrls], error: check.error };
+  }
+  if (existingSet.size + check.urls.length > MAX_EVIDENCE_URLS) {
+    return {
+      ok: false,
+      urls: [...currentUrls],
+      error: `Tổng số liên kết bằng chứng (bao gồm liên kết đã gửi) tối đa ${MAX_EVIDENCE_URLS} liên kết.`,
+    };
+  }
+  return { ok: true, urls: check.urls };
+}
+
+/**
+ * Validates and builds the `POST /api/returns/[id]/escalate` request body,
+ * including optional `https://` evidence links (auto-consuming any valid link left in the input).
+ */
+export function buildEscalateReturnPayload(input: {
+  reason: string;
+  evidenceUrls: readonly string[];
+  existingEvidenceUrls?: readonly string[];
+  pendingEvidenceInput?: string;
+}):
+  | { ok: true; payload: { reason: string; evidence_urls: string[] } }
+  | { ok: false; error: string; field: "reason" | "evidence" } {
+  const cleanReason = input.reason.trim();
+  if (cleanReason.length < 10) {
+    return {
+      ok: false,
+      field: "reason",
+      error: "Vui lòng nhập lý do khiếu nại chi tiết (tối thiểu 10 ký tự).",
+    };
+  }
+
+  let urls = [...input.evidenceUrls];
+  const pending = (input.pendingEvidenceInput ?? "").trim();
+  if (pending) {
+    const appended = appendEscalateEvidenceUrl(urls, pending, input.existingEvidenceUrls);
+    if (!appended.ok) {
+      return {
+        ok: false,
+        field: "evidence",
+        error: appended.error ?? "Liên kết bằng chứng không hợp lệ.",
+      };
+    }
+    urls = appended.urls;
+  } else {
+    for (const raw of urls) {
+      if (!isStrictHttpsEvidenceUrl(raw.trim())) {
+        return {
+          ok: false,
+          field: "evidence",
+          error: "Liên kết bằng chứng phải là đường dẫn hợp lệ bắt đầu bằng https://.",
+        };
+      }
+    }
+    const evCheck = validateEvidenceUrls(urls);
+    if (!evCheck.ok) {
+      return {
+        ok: false,
+        field: "evidence",
+        error: evCheck.error ?? "Liên kết bằng chứng không hợp lệ.",
+      };
+    }
+    const existingSet = new Set(
+      (input.existingEvidenceUrls ?? []).map((u) => u.trim()).filter(Boolean)
+    );
+    if (existingSet.size + evCheck.urls.length > MAX_EVIDENCE_URLS) {
+      return {
+        ok: false,
+        field: "evidence",
+        error: `Tổng số liên kết bằng chứng (bao gồm liên kết đã gửi) tối đa ${MAX_EVIDENCE_URLS} liên kết.`,
+      };
+    }
+    urls = evCheck.urls;
+  }
+
+  return {
+    ok: true,
+    payload: {
+      reason: cleanReason,
+      evidence_urls: urls,
+    },
+  };
+}
+
 export function normalizeEnumSuffix(raw: string | undefined, prefix: string): string {
   const upper = (raw ?? "").trim().toUpperCase();
   return upper.startsWith(prefix) ? upper.slice(prefix.length) : upper;

@@ -121,8 +121,12 @@ test("POST /api/auth/reset-password reads gateway { ok } field and clears auth c
   }
 });
 
-test("POST /api/auth/reset-password respects gateway { ok: false } instead of defaulting true", async () => {
+test("POST /api/auth/reset-password fails closed with 409 when gateway returns { ok: false } and keeps cookies intact", async () => {
   const prevFetch = globalThis.fetch;
+  mockState.cookies.set(ACCESS_COOKIE, "acc");
+  mockState.cookies.set(REFRESH_COOKIE, "ref");
+  mockState.setCalls.length = 0;
+
   globalThis.fetch = async () =>
     new Response(JSON.stringify({ ok: false }), {
       status: 200,
@@ -131,9 +135,12 @@ test("POST /api/auth/reset-password respects gateway { ok: false } instead of de
 
   try {
     const res = await POST(makeReq({ token: "reset-tok-2", newPassword: "NewStrongPassword123!" }));
-    assert.equal(res.status, 200);
+    assert.equal(res.status, 409);
     const data = await res.json();
-    assert.deepEqual(data, { ok: false, reset: false });
+    assert.equal(data.error?.code, "FAILED_PRECONDITION");
+    assert.match(data.error?.message ?? "", /Liên kết đặt lại mật khẩu không hợp lệ/);
+    assert.equal(mockState.cookies.has(ACCESS_COOKIE), true);
+    assert.equal(mockState.cookies.has(REFRESH_COOKIE), true);
   } finally {
     globalThis.fetch = prevFetch;
   }

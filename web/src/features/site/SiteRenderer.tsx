@@ -29,6 +29,7 @@ import {
 import { SafeActionLink } from "./SafeActionLink";
 import { SiteProductCard } from "./SiteProductCard";
 import { renderHeroSection } from "./sections/SiteHeroSection";
+import { SiteVoucherStripClient } from "./sections/SiteVoucherStripClient";
 import {
   renderInlineBlocks,
   renderMaskedHeading,
@@ -87,14 +88,6 @@ const CRAFT_FILMSTRIP_IMAGES: readonly string[] = [
   "/atmosphere/cotton-jersey-drape.webp",
   "/banners/vietnam-workshop.jpg",
 ];
-
-function formatVoucherBenefit(voucher: Voucher): string {
-  if (voucher.discountType === "percent") {
-    const cap = voucher.maxDiscount ? ` (tối đa ${formatVnd(voucher.maxDiscount)})` : "";
-    return `Giảm ${voucher.discountValue}%${cap}`;
-  }
-  return `Giảm ${formatVnd(voucher.discountValue)}`;
-}
 
 function selectFeaturedProducts(
   allProducts: Product[],
@@ -721,102 +714,12 @@ function renderVoucherStripSection(
           )}
         </div>
 
-        {shopOnlyVouchers.length === 1 ? (
-          <article className="grid grid-cols-1 items-center gap-x-8 gap-y-3.5 rounded-lg border border-border bg-background p-[clamp(22px,3vw,36px)] text-foreground md:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <div className="flex items-center">
-              <span className="text-[clamp(28px,3.6vw,44px)] leading-[1.04] font-extrabold tracking-[0.02em] text-brand">
-                {shopOnlyVouchers[0].code}
-              </span>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="text-lg font-semibold text-foreground">
-                {formatVoucherBenefit(shopOnlyVouchers[0])}
-              </h3>
-              <p className="text-sm leading-[1.5] text-muted-foreground tabular-nums">
-                {shopOnlyVouchers[0].minOrderValue > 0
-                  ? `Đơn từ ${formatVnd(shopOnlyVouchers[0].minOrderValue)}`
-                  : "Áp dụng toàn cửa hàng"}
-                {`, còn ${formatInt(shopOnlyVouchers[0].remainingUses)} lượt`}
-              </p>
-            </div>
-            <div className="flex items-center">
-              {previewMode ? (
-                <span className={SITE_PRIMARY_BTN_CLS}>Lưu mã</span>
-              ) : (
-                <Link href="/vouchers" className={SITE_PRIMARY_BTN_CLS}>
-                  Lưu mã
-                </Link>
-              )}
-            </div>
-          </article>
-        ) : shopOnlyVouchers.length > 1 ? (
-          variant === "compact-bar" ? (
-            <div
-              className={cn(
-                "grid grid-cols-1 gap-3 sm:grid-cols-2",
-                shopOnlyVouchers.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"
-              )}
-              data-reveal="rows"
-            >
-              {shopOnlyVouchers.map((voucher) => (
-                <article
-                  key={voucher.id || voucher.code}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-card-foreground"
-                >
-                  <div className="min-w-0">
-                    <p className="text-lg font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
-                    <p className="text-sm leading-[1.5] text-muted-foreground">
-                      {formatVoucherBenefit(voucher)}
-                    </p>
-                  </div>
-                  {previewMode ? (
-                    <span className={SITE_SECTION_LINK_CLS}>Lưu mã</span>
-                  ) : (
-                    <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
-                      Lưu mã
-                    </Link>
-                  )}
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div
-              className={cn(
-                "grid grid-cols-1 gap-4 sm:grid-cols-2",
-                shopOnlyVouchers.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"
-              )}
-              data-reveal="rows"
-            >
-              {shopOnlyVouchers.map((voucher) => (
-                <article
-                  key={voucher.id || voucher.code}
-                  className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background p-[clamp(20px,2.4vw,28px)] text-foreground"
-                >
-                  <p className="text-xl font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
-                  <h3 className="text-lg font-semibold text-foreground">
-                    {formatVoucherBenefit(voucher)}
-                  </h3>
-                  <p className="text-sm leading-[1.5] text-muted-foreground">
-                    {voucher.minOrderValue > 0
-                      ? `Đơn từ ${formatVnd(voucher.minOrderValue)}`
-                      : "Áp dụng toàn cửa hàng"}
-                  </p>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 pt-2">
-                    <span className="text-sm text-muted-foreground tabular-nums">
-                      Còn {formatInt(voucher.remainingUses)} lượt
-                    </span>
-                    {previewMode ? (
-                      <span className={SITE_SECTION_LINK_CLS}>Lưu mã</span>
-                    ) : (
-                      <Link href="/vouchers" className={SITE_SECTION_LINK_CLS}>
-                        Lưu mã
-                      </Link>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )
+        {shopOnlyVouchers.length > 0 ? (
+          <SiteVoucherStripClient
+            vouchers={shopOnlyVouchers}
+            variant={variant}
+            previewMode={previewMode}
+          />
         ) : (
           <EmptyState
             icon={Ticket}

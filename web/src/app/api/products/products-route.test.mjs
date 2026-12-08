@@ -69,7 +69,9 @@ test("S5 (UC-B20): GET /api/products requests only the requested page from gatew
             max_price_vnd: 250_000,
             rating_avg_x100: 480,
             review_count: 5,
-            skus: [{ id: "sku-2", sku_code: "AM-2", price_vnd: 250_000, stock: 5, is_active: true }],
+            skus: [
+              { id: "sku-2", sku_code: "AM-2", price_vnd: 250_000, stock: 5, is_active: true },
+            ],
           },
           {
             // Foreign shop product must never leak
@@ -83,7 +85,9 @@ test("S5 (UC-B20): GET /api/products requests only the requested page from gatew
             status: "APPROVED",
             min_price_vnd: 200_000,
             max_price_vnd: 200_000,
-            skus: [{ id: "sku-e", sku_code: "EVIL", price_vnd: 200_000, stock: 5, is_active: true }],
+            skus: [
+              { id: "sku-e", sku_code: "EVIL", price_vnd: 200_000, stock: 5, is_active: true },
+            ],
           },
         ],
         total: 16,

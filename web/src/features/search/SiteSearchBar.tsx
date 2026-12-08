@@ -17,6 +17,7 @@ import {
   normalizeSuggestResponse,
   parseRecentSearches,
   recentSearchStorageKey,
+  resolveSuggestionNavigationTarget,
   type SearchSuggestion,
   type SiteSearchBarProps,
 } from "./searchTypes";
@@ -30,6 +31,7 @@ interface DropdownOption {
   id: string;
   text: string;
   kind: "recent" | "trending" | "query" | "product" | "category";
+  categorySlug?: string;
   minPriceVnd?: number;
   maxPriceVnd?: number;
 }
@@ -297,6 +299,7 @@ export function SiteSearchBar({
       id: `${listboxId}-suggest-${idx}`,
       text: item.text,
       kind: item.kind,
+      categorySlug: item.categorySlug,
       minPriceVnd: item.minPriceVnd,
       maxPriceVnd: item.maxPriceVnd,
     }));
@@ -329,6 +332,34 @@ export function SiteSearchBar({
     [localRecentQueries, onNavigate, persistRecent, router]
   );
 
+  const executeOption = useCallback(
+    (opt: Pick<DropdownOption, "kind" | "text" | "categorySlug">) => {
+      if (opt.kind === "recent" || opt.kind === "trending") {
+        executeSearch(opt.text);
+        return;
+      }
+      const target = resolveSuggestionNavigationTarget({
+        kind: opt.kind,
+        text: opt.text,
+        categorySlug: opt.categorySlug,
+      });
+      setValue(target.queryText);
+      setOpen(false);
+      setCommandOpen(false);
+      setActiveIndex(-1);
+      if (target.recordRecentQuery && target.queryText) {
+        persistRecent(addRecentSearch(localRecentQueries, target.queryText));
+        historyFetchedRef.current = false;
+      }
+      router.push(target.href);
+      onNavigate?.(
+        target.queryText,
+        target.categorySlug ? { categorySlug: target.categorySlug } : undefined
+      );
+    },
+    [executeSearch, localRecentQueries, onNavigate, persistRecent, router]
+  );
+
   const handleQuickLink = useCallback(
     (href: string) => {
       setOpen(false);
@@ -342,7 +373,7 @@ export function SiteSearchBar({
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (showDropdown && activeIndex >= 0 && options[activeIndex]) {
-      executeSearch(options[activeIndex].text);
+      executeOption(options[activeIndex]);
       return;
     }
     executeSearch(value);
@@ -375,7 +406,7 @@ export function SiteSearchBar({
       }
     } else if (event.key === "Enter" && showDropdown && activeIndex >= 0 && options[activeIndex]) {
       event.preventDefault();
-      executeSearch(options[activeIndex].text);
+      executeOption(options[activeIndex]);
     }
   };
 
@@ -664,7 +695,7 @@ export function SiteSearchBar({
                         onMouseEnter={() => setActiveIndex(idx)}
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          executeSearch(opt.text);
+                          executeOption(opt);
                         }}
                       >
                         <span className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
@@ -716,6 +747,7 @@ export function SiteSearchBar({
           recentQueries={recentQueries}
           trendingQueries={visibleTrendingQueries}
           onSelectQuery={executeSearch}
+          onSelectSuggestion={executeOption}
           onClearHistory={() => handleClearHistory()}
           onQuickLink={handleQuickLink}
         />

@@ -73,8 +73,49 @@ export function resolvePdpVoucherButtonState(input: {
   return "available";
 }
 
-/** Build the site login redirect URL so guests return to the exact PDP after signing in. */
+/** Build the site login redirect URL so guests return to the exact page after signing in. */
 export function buildPdpVoucherLoginHref(pathname: string | null | undefined): string {
   const clean = typeof pathname === "string" && pathname.startsWith("/") ? pathname : "/products";
   return `/login?next=${encodeURIComponent(clean)}`;
+}
+
+export type InlineVoucherSaveOutcome =
+  | { outcome: "noop" }
+  | { outcome: "login"; href: string }
+  | { outcome: "saved"; addedKeys: string[] }
+  | { outcome: "failed" };
+
+/**
+ * Shared inline voucher save orchestration reused by PDP and homepage `voucher_strip`:
+ * - Preview mode -> noop.
+ * - Unauthenticated guest -> redirect to `/login?next=<currentPath>`.
+ * - Authenticated buyer -> delegates to `StoreContext.saveVoucher` (`POST /api/vouchers/[id]/save`).
+ */
+export async function executeInlineVoucherSave(input: {
+  voucher: PdpVoucherLike;
+  isAuthenticated: boolean;
+  previewMode?: boolean;
+  pathname: string | null | undefined;
+  saveVoucher: (idOrCode: string) => Promise<{ ok: boolean; unauthenticated?: boolean }>;
+}): Promise<InlineVoucherSaveOutcome> {
+  if (input.previewMode) return { outcome: "noop" };
+  if (!input.isAuthenticated) {
+    return { outcome: "login", href: buildPdpVoucherLoginHref(input.pathname) };
+  }
+  const targetId = (input.voucher.id || input.voucher.code || "").trim();
+  if (!targetId) return { outcome: "noop" };
+
+  const res = await input.saveVoucher(targetId);
+  if (res.unauthenticated) {
+    return { outcome: "login", href: buildPdpVoucherLoginHref(input.pathname) };
+  }
+  if (res.ok) {
+    const addedKeys = new Set<string>();
+    const key = getPdpVoucherKey(input.voucher);
+    if (key) addedKeys.add(key);
+    if (input.voucher.id?.trim()) addedKeys.add(input.voucher.id.trim());
+    if (input.voucher.code.trim()) addedKeys.add(input.voucher.code.trim().toUpperCase());
+    return { outcome: "saved", addedKeys: [...addedKeys] };
+  }
+  return { outcome: "failed" };
 }

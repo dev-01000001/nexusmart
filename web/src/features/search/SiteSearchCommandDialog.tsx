@@ -26,6 +26,7 @@ export interface SiteSearchCommandDialogProps {
   recentQueries: string[];
   trendingQueries?: string[];
   onSelectQuery: (query: string) => void;
+  onSelectSuggestion?: (suggestion: SearchSuggestion) => void;
   onClearHistory: () => void;
   onQuickLink: (href: string) => void;
 }
@@ -47,6 +48,7 @@ export function SiteSearchCommandDialog({
   recentQueries,
   trendingQueries = [],
   onSelectQuery,
+  onSelectSuggestion,
   onClearHistory,
   onQuickLink,
 }: SiteSearchCommandDialogProps) {
@@ -102,7 +104,9 @@ export function SiteSearchCommandDialog({
                     foldSearchTerm(item.text),
                   ]}
                   className="items-start sm:items-center"
-                  onSelect={() => onSelectQuery(item.text)}
+                  onSelect={() =>
+                    onSelectSuggestion ? onSelectSuggestion(item) : onSelectQuery(item.text)
+                  }
                 >
                   <Search
                     className="mt-0.5 size-4 shrink-0 text-muted-foreground sm:mt-0"

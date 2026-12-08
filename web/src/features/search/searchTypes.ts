@@ -131,7 +131,7 @@ export interface SiteSearchBarProps {
   /** Tự đặt con trỏ vào ô nhập khi gắn component (dùng trong modal tìm kiếm). */
   autoFocus?: boolean;
   /** Gọi sau khi người mua chọn gợi ý hoặc gửi tìm kiếm (vd: đóng mobile drawer). */
-  onNavigate?: (query: string) => void;
+  onNavigate?: (query: string, meta?: { categorySlug?: string }) => void;
   className?: string;
 }
 
@@ -860,16 +860,59 @@ function isFallbackSearchDegradedMode(degradedMode?: string | null): boolean {
  * Returns `{}` on initial mount / StrictMode re-runs so direct links like `/search?page=2`
  * are never reset back to page 1.
  */
+export interface SuggestionNavigationTarget {
+  href: string;
+  recordRecentQuery: boolean;
+  queryText: string;
+  categorySlug?: string;
+}
+
+/**
+ * Resolves the destination URL when a buyer clicks or submits a suggestion in `SiteSearchBar`
+ * or `SiteSearchCommandDialog`:
+ * - Category suggestion with `categorySlug` -> `/search?category=<slug>` (filter by category, not `?q=`).
+ * - Query/product suggestions (or category missing slug) -> `/search?q=<text>`.
+ */
+export function resolveSuggestionNavigationTarget(
+  suggestion: Pick<SearchSuggestion, "kind" | "text" | "categorySlug">
+): SuggestionNavigationTarget {
+  const cleanText = (suggestion.text ?? "").trim();
+  const cleanCategorySlug = (suggestion.categorySlug ?? "").trim();
+  if (suggestion.kind === "category" && cleanCategorySlug) {
+    return {
+      href: buildSearchFilterUrl({ category: cleanCategorySlug }),
+      recordRecentQuery: false,
+      queryText: "",
+      categorySlug: cleanCategorySlug,
+    };
+  }
+  return {
+    href: cleanText ? `/search?q=${encodeURIComponent(cleanText)}` : "/search",
+    recordRecentQuery: Boolean(cleanText),
+    queryText: cleanText,
+  };
+}
+
 export function resolveSearchPropSync(input: {
   prevInitialQuery: string;
   nextInitialQuery: string;
+  prevInitialCategory?: string;
+  nextInitialCategory?: string;
   prevInitialPage: number;
   nextInitialPage: number;
-}): { nextQuery?: string; nextPage?: number } {
+}): { nextQuery?: string; nextCategory?: string; nextPage?: number } {
   const safePrevPage = Math.max(1, Math.trunc(input.prevInitialPage || 1));
   const safeNextPage = Math.max(1, Math.trunc(input.nextInitialPage || 1));
-  if (input.prevInitialQuery !== input.nextInitialQuery) {
-    return { nextQuery: input.nextInitialQuery, nextPage: safeNextPage };
+  const queryChanged = input.prevInitialQuery !== input.nextInitialQuery;
+  const categoryChanged =
+    input.nextInitialCategory !== undefined &&
+    input.prevInitialCategory !== input.nextInitialCategory;
+  if (queryChanged || categoryChanged) {
+    return {
+      ...(queryChanged ? { nextQuery: input.nextInitialQuery } : {}),
+      ...(categoryChanged ? { nextCategory: input.nextInitialCategory } : {}),
+      nextPage: safeNextPage,
+    };
   }
   if (safePrevPage !== safeNextPage) {
     return { nextPage: safeNextPage };
