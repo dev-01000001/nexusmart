@@ -135,3 +135,31 @@ func TestSendMessageOfflineNotificationOutbox(t *testing.T) {
 		t.Fatalf("unexpected seller->buyer payload: %+v", p2)
 	}
 }
+
+func TestSendMessageOutboxDisabledSkipsOutboxEvents(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemStore()
+	h := hub.New(nil, "chat-no-nats", nil, nil)
+	pres := &fakePresence{users: map[string]bool{}, shops: map[string]bool{}}
+	svc := NewChatService(st, h, nil, nil, nil,
+		WithPresenceChecker(pres),
+		WithOutboxEnabled(false),
+	)
+
+	buyerClaims := &auth.Claims{Role: "buyer"}
+	buyerClaims.Subject = "buyer-no-nats"
+	conv, _, _, err := svc.CreateOrGetConversation(ctx, buyerClaims, "shop-no-nats", "", "")
+	if err != nil {
+		t.Fatalf("CreateOrGetConversation: %v", err)
+	}
+	if _, err := svc.SendMessage(ctx, buyerClaims, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Offline recipient without NATS",
+	}); err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	if got := len(st.PendingOutboxEvents()); got != 0 {
+		t.Fatalf("L24: expected 0 outbox events when outboxEnabled=false, got %d", got)
+	}
+}

@@ -747,3 +747,114 @@ func TestWebSocketBearerWSTokenAndUserJWTAuth(t *testing.T) {
 		t.Fatalf("revoked ws_token JTI: expected HTTP 401, got resp=%v err=%v", resp, dErr)
 	}
 }
+
+func TestWebSocketM22_ClosesOnLiveTokenRevocationAndExpiration(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+
+	const secret = "ws-m22-live-revocation-secret"
+	jwtMgr, err := authtest.NewManager(secret, 300*time.Millisecond)
+	if err != nil {
+		t.Fatalf("jwt manager: %v", err)
+	}
+	longJWTMgr, err := authtest.NewManager(secret+"-long", auth.DefaultAccessTTL)
+	if err != nil {
+		t.Fatalf("long jwt manager: %v", err)
+	}
+	ticketMgr, err := ticket.NewManager(rdb, secret, 60*time.Second)
+	if err != nil {
+		t.Fatalf("ticket manager: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	st := store.NewMemStore()
+	h := hub.New(rdb, "ws-m22-inst", nil, nil)
+	go h.Run(ctx)
+	waitCtx, waitCancel := context.WithTimeout(ctx, 3*time.Second)
+	defer waitCancel()
+	if err := h.WaitSubscribed(waitCtx); err != nil {
+		t.Fatalf("hub subscribe: %v", err)
+	}
+
+	svc := service.NewChatService(st, h, ticketMgr, nil, nil)
+
+	// Case 1: Live connection revoked mid-session -> closed with StatusPolicyViolation on send frame.
+	hSend := NewHandler(svc, h, longJWTMgr, ticketMgr, Config{
+		SiteRootDomain:    "nexusmart.localhost",
+		PingInterval:      5 * time.Second,
+		AuthCheckInterval: 5 * time.Second,
+		ShutdownCtx:       ctx,
+	}, nil)
+	srvSend := httptest.NewServer(hSend)
+	defer srvSend.Close()
+	wsURLSend := "ws" + strings.TrimPrefix(srvSend.URL, "http")
+
+	buyerTok, buyerJTI, _, err := longJWTMgr.SignAccessToken("buyer-m22-send", "buyer", "")
+	if err != nil {
+		t.Fatalf("sign buyer token: %v", err)
+	}
+	buyerClaims, _ := longJWTMgr.VerifyAccessToken(buyerTok)
+	conv, _, _, err := svc.CreateOrGetConversation(ctx, buyerClaims, "shop-m22", "", "")
+	if err != nil {
+		t.Fatalf("create conv: %v", err)
+	}
+
+	connSend, _, err := websocket.Dial(ctx, wsURLSend, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + buyerTok}},
+	})
+	if err != nil {
+		t.Fatalf("dial send conn: %v", err)
+	}
+	defer connSend.CloseNow()
+	_ = readJSONFrame(ctx, t, connSend) // connected
+
+	// Revoke token AFTER upgrade, then send a message frame.
+	_ = mr.Set("user:revoked_jti:"+buyerJTI, "1")
+	writeJSONFrame(ctx, t, connSend, map[string]any{
+		"type":            "send",
+		"request_id":      "rev-send-1",
+		"conversation_id": conv.ID,
+		"kind":            "text",
+		"body":            "should be rejected",
+	})
+	readCtx, readCancel := context.WithTimeout(ctx, 2*time.Second)
+	_, _, readErr := connSend.Read(readCtx)
+	readCancel()
+	if got := websocket.CloseStatus(readErr); got != websocket.StatusPolicyViolation {
+		t.Fatalf("M-22 send after revocation: close status = %v (err=%v), want StatusPolicyViolation", got, readErr)
+	}
+
+	// Case 2: Live connection whose JWT expires -> periodic check closes with StatusPolicyViolation.
+	hPeriodic := NewHandler(svc, h, jwtMgr, ticketMgr, Config{
+		SiteRootDomain:    "nexusmart.localhost",
+		PingInterval:      5 * time.Second,
+		AuthCheckInterval: 50 * time.Millisecond,
+		ShutdownCtx:       ctx,
+	}, nil)
+	srvPeriodic := httptest.NewServer(hPeriodic)
+	defer srvPeriodic.Close()
+	wsURLPeriodic := "ws" + strings.TrimPrefix(srvPeriodic.URL, "http")
+
+	shortTok, _, _, err := jwtMgr.SignAccessToken("buyer-m22-exp", "buyer", "")
+	if err != nil {
+		t.Fatalf("sign short token: %v", err)
+	}
+	connExp, _, err := websocket.Dial(ctx, wsURLPeriodic, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + shortTok}},
+	})
+	if err != nil {
+		t.Fatalf("dial exp conn: %v", err)
+	}
+	defer connExp.CloseNow()
+	_ = readJSONFrame(ctx, t, connExp) // connected
+
+	expCtx, expCancel := context.WithTimeout(ctx, 2*time.Second)
+	_, _, expErr := connExp.Read(expCtx)
+	expCancel()
+	if got := websocket.CloseStatus(expErr); got != websocket.StatusPolicyViolation {
+		t.Fatalf("M-22 expired token periodic close: close status = %v (err=%v), want StatusPolicyViolation", got, expErr)
+	}
+}

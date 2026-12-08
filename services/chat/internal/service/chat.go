@@ -142,6 +142,12 @@ func WithOutboxNotify(fn func()) Option {
 	return func(s *ChatService) { s.outboxNotify = fn }
 }
 
+// WithOutboxEnabled toggles persistence of offline notification events into outbox_events.
+// Callers in production should enable it only when NATS / OutboxRelay is configured (L24).
+func WithOutboxEnabled(enabled bool) Option {
+	return func(s *ChatService) { s.outboxEnabled = enabled }
+}
+
 // WithNowFunc overrides the wall clock for deterministic tests.
 func WithNowFunc(fn func() time.Time) Option {
 	return func(s *ChatService) {
@@ -158,6 +164,7 @@ type ChatService struct {
 	pub            Publisher
 	presence       PresenceChecker
 	outboxNotify   func()
+	outboxEnabled  bool
 	tickets        TicketStore
 	imgValidator   *validator.ImageValidator
 	shopChecker    ShopChecker
@@ -183,12 +190,13 @@ func NewChatService(
 		log = slog.Default()
 	}
 	s := &ChatService{
-		store:        st,
-		pub:          pub,
-		tickets:      tickets,
-		imgValidator: imgVal,
-		log:          log,
-		nowFn:        func() time.Time { return time.Now().UTC() },
+		store:         st,
+		pub:           pub,
+		outboxEnabled: true,
+		tickets:       tickets,
+		imgValidator:  imgVal,
+		log:           log,
+		nowFn:         func() time.Time { return time.Now().UTC() },
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -406,7 +414,7 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		return SendMessageOutput{}, ErrForbidden
 	}
 
-	meta, err := parseMetadata(in.Metadata, in.MetadataJSON)
+	rawMeta, err := parseMetadata(in.Metadata, in.MetadataJSON)
 	if err != nil {
 		return SendMessageOutput{}, err
 	}
@@ -414,6 +422,7 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
 	body := strings.TrimSpace(in.Body)
 	refID := strings.TrimSpace(in.RefID)
+	meta := sanitizeClientMetadata(kind, rawMeta)
 
 	switch kind {
 	case store.KindText:
@@ -434,7 +443,7 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		if body == "" {
 			return SendMessageOutput{}, fmt.Errorf("%w: image message requires url in body", ErrInvalidArgument)
 		}
-		valRes, valErr := s.imgValidator.Validate(ctx, body, meta)
+		valRes, valErr := s.imgValidator.Validate(ctx, body, rawMeta)
 		if valErr != nil {
 			return SendMessageOutput{}, fmt.Errorf("%w: %w", ErrInvalidArgument, valErr)
 		}
@@ -451,6 +460,14 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		if utf8.RuneCountInString(body) > MaxBodyRunes {
 			return SendMessageOutput{}, fmt.Errorf("%w: body exceeds %d characters", ErrInvalidArgument, MaxBodyRunes)
 		}
+		productName, _ := meta["name"].(string)
+		if validator.DetectExternalContactWarning(body, s.siteRootDomain) ||
+			validator.DetectExternalContactWarning(productName, s.siteRootDomain) {
+			if meta == nil {
+				meta = make(map[string]any)
+			}
+			meta["warning"] = "external_transaction_warning"
+		}
 
 	case store.KindOrder:
 		if refID == "" {
@@ -458,6 +475,12 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		}
 		if utf8.RuneCountInString(body) > MaxBodyRunes {
 			return SendMessageOutput{}, fmt.Errorf("%w: body exceeds %d characters", ErrInvalidArgument, MaxBodyRunes)
+		}
+		if validator.DetectExternalContactWarning(body, s.siteRootDomain) {
+			if meta == nil {
+				meta = make(map[string]any)
+			}
+			meta["warning"] = "external_transaction_warning"
 		}
 
 	default:
@@ -467,7 +490,7 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 	senderRole := callerRoleForConv(claims, conv)
 	now := s.nowFn().UTC()
 
-	recipientOffline := !s.isRecipientOnline(ctx, conv, senderRole)
+	recipientOffline := s.outboxEnabled && !s.isRecipientOnline(ctx, conv, senderRole)
 	var buildOutboxFn func(msg store.Message) *store.OutboxEventInput
 	if recipientOffline {
 		recipientRole := store.RoleSeller
@@ -871,6 +894,36 @@ func callerRoleForConv(claims *auth.Claims, conv store.Conversation) string {
 		return store.RoleBuyer
 	}
 	return store.RoleSeller
+}
+
+// sanitizeClientMetadata copies only strictly allowlisted client keys per message kind
+// so callers cannot spoof server-owned metadata fields such as warning or warning_type (M-23).
+func sanitizeClientMetadata(kind string, raw map[string]any) map[string]any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var allowed []string
+	switch kind {
+	case store.KindImage:
+		allowed = []string{"width", "height", "alt"}
+	case store.KindProduct:
+		allowed = []string{"name", "slug", "price_vnd", "priceVnd", "image"}
+	case store.KindOrder:
+		allowed = []string{"order_code", "orderCode", "status", "total_vnd"}
+	default:
+		// KindText and unknown kinds accept no client-supplied metadata.
+		return nil
+	}
+	var out map[string]any
+	for _, key := range allowed {
+		if val, ok := raw[key]; ok {
+			if out == nil {
+				out = make(map[string]any, len(allowed))
+			}
+			out[key] = val
+		}
+	}
+	return out
 }
 
 func parseMetadata(metaMap map[string]any, metaJSON string) (map[string]any, error) {

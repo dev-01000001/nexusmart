@@ -184,11 +184,126 @@ func TestDetectExternalContactWarning(t *testing.T) {
 		{"Goi cho minh so 0901234567 nhe", true},
 		{"Nhan zalo +84 912.345.678 de giam gia", true},
 		{"Vao zalo.me/0901234567 nhe", true},
+		{"Inbox t.me/shopbanhang de dat ngoai", true},
+		{"Nhan wa.me/84901234567 nhe", true},
+		{"Lien he m.me/myshop de giam gia", true},
+		{"Link rut gon bit.ly/3abcxyz", true},
+		{"Dat tren shopee.vn/myshop re hon", true},
+		{"Xem lazada.vn/shop/abc", true},
 		{"Mua o https://external-scam.example.com/deal", true},
 	}
 	for _, tc := range cases {
 		if got := DetectExternalContactWarning(tc.text, "nexusmart.localhost"); got != tc.want {
 			t.Errorf("DetectExternalContactWarning(%q) = %v, want %v", tc.text, got, tc.want)
 		}
+	}
+}
+
+func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
+	ctx := context.Background()
+	pngBytes := makeTestPNG(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/disguised.png":
+			w.Header().Set("Content-Type", "image/png")
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Length", "32")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("<html>not a png</html>"))
+		case "/partial-unknown-total.png":
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Range", "bytes 0-511/*")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(pngBytes)
+		case "/partial-missing-range.png":
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(pngBytes)
+		case "/partial-valid.png":
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Range", "bytes 0-"+strconv.Itoa(len(pngBytes)-1)+"/"+strconv.Itoa(len(pngBytes)))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(pngBytes)
+		case "/partial-oversized.png":
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Range", "bytes 0-511/99999999")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(pngBytes)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	u, _ := url.Parse(srv.URL)
+	forgedMeta := map[string]any{"content_type": "image/png", "size_bytes": 128}
+
+	// 1. Hybrid mode with EMPTY AllowedHosts MUST NOT skip probeURL via forged client metadata!
+	vEmptyAllow := NewImageValidator(ImageValidatorConfig{
+		Mode: ModeHybrid,
+		LookupIPAddr: func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("169.254.169.254")}}, nil
+		},
+	})
+	if _, err := vEmptyAllow.Validate(ctx, "https://untrusted.example.com/evil.png", forgedMeta); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("H-17: hybrid mode with empty AllowedHosts must still probe and reject forged metadata, got %v", err)
+	}
+
+	// 2. Hybrid mode with AllowedHosts set MUST still probe hosts NOT in AllowedHosts.
+	vDifferentAllow := NewImageValidator(ImageValidatorConfig{
+		Mode:         ModeHybrid,
+		AllowedHosts: []string{"cdn.nexusmart.vn"},
+		LookupIPAddr: func(_ context.Context, _ string) ([]net.IPAddr, error) {
+			return []net.IPAddr{{IP: net.ParseIP("10.0.0.5")}}, nil
+		},
+	})
+	if _, err := vDifferentAllow.Validate(ctx, "https://other-host.example.com/a.png", forgedMeta); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("H-17: hybrid mode must probe non-allowlisted host even with client metadata, got %v", err)
+	}
+
+	// 3. Hybrid mode trusts metadata ONLY when host explicitly matches non-empty AllowedHosts.
+	vAllowed := NewImageValidator(ImageValidatorConfig{
+		Mode:         ModeHybrid,
+		MaxBytes:     2 * 1024 * 1024,
+		AllowedHosts: []string{u.Host},
+	})
+	if res, err := vAllowed.Validate(ctx, srv.URL+"/disguised.png", forgedMeta); err != nil || res.ContentType != "image/png" || res.SizeBytes != 128 {
+		t.Fatalf("expected allowlisted host with valid metadata to pass hybrid mode, got res=%+v err=%v", res, err)
+	}
+
+	// 4. HTTP 206 Partial Content lacking valid total length in HEAD Content-Length or Content-Range MUST be rejected!
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-unknown-total.png", nil); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("H-17: 206 with Content-Range /* must be rejected, got %v", err)
+	}
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-missing-range.png", nil); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("H-17: 206 without Content-Range or HEAD Content-Length must be rejected, got %v", err)
+	}
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-oversized.png", nil); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("H-17: 206 with oversized Content-Range total must be rejected, got %v", err)
+	}
+	// Valid 206 with exact Content-Range total passes.
+	res, err := vAllowed.Validate(ctx, srv.URL+"/partial-valid.png", nil)
+	if err != nil || res.ContentType != "image/png" || res.SizeBytes != int64(len(pngBytes)) {
+		t.Fatalf("expected valid 206 with Content-Range total to pass, got res=%+v err=%v", res, err)
 	}
 }

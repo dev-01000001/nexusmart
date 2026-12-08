@@ -537,7 +537,7 @@ func (s *PGStore) MarkRead(ctx context.Context, conversationID, readerRole strin
 		}
 	} else if lastReadSeq > 0 {
 		targetSeq = lastReadSeq
-		if convLastSeq > 0 && targetSeq > convLastSeq {
+		if targetSeq > convLastSeq {
 			targetSeq = convLastSeq
 		}
 	}

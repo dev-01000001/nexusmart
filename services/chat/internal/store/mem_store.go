@@ -468,7 +468,7 @@ func (m *MemStore) MarkRead(_ context.Context, conversationID, readerRole string
 		}
 	} else if lastReadSeq > 0 {
 		targetSeq = lastReadSeq
-		if c.LastMessageSeq > 0 && targetSeq > c.LastMessageSeq {
+		if targetSeq > c.LastMessageSeq {
 			targetSeq = c.LastMessageSeq
 		}
 	}

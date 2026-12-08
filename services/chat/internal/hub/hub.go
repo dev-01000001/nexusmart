@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"hash/fnv"
 	"log/slog"
+	"strconv"
 	"sync"
 	"time"
 
@@ -26,7 +28,15 @@ const (
 	presenceKeyTTL        = 5 * time.Minute
 	presenceHeartbeatTick = 2 * time.Minute
 	presenceOpTimeout     = 500 * time.Millisecond
+	presenceLockStripes   = 64
 )
+
+// presenceCheckScript atomically prunes expired instance members (score <= now_ms)
+// and returns the remaining active instance count in the ZSET.
+var presenceCheckScript = redis.NewScript(`
+redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", ARGV[1])
+return redis.call("ZCARD", KEYS[1])
+`)
 
 // Event is the envelope published on Redis Pub/Sub to fan out messages and read receipts
 // across horizontally scaled Chat instances.
@@ -76,6 +86,12 @@ type Hub struct {
 	byShop map[string]map[*Client]struct{}
 	active int
 
+	// Striped locks serialize Redis presence mutations per user/shop key while keeping
+	// network I/O outside h.mu, eliminating Register/Unregister race conditions.
+	presenceLocks [presenceLockStripes]sync.Mutex
+	presenceTTL   time.Duration
+	nowFn         func() time.Time
+
 	subOnce  sync.Once
 	subReady chan struct{}
 }
@@ -86,14 +102,16 @@ func New(rdb *redis.Client, instanceID string, m *chatmetrics.Metrics, log *slog
 		log = slog.Default()
 	}
 	return &Hub{
-		rdb:        rdb,
-		channel:    DefaultChannel,
-		instanceID: instanceID,
-		log:        log,
-		metrics:    m,
-		byUser:     make(map[string]map[*Client]struct{}),
-		byShop:     make(map[string]map[*Client]struct{}),
-		subReady:   make(chan struct{}),
+		rdb:         rdb,
+		channel:     DefaultChannel,
+		instanceID:  instanceID,
+		log:         log,
+		metrics:     m,
+		byUser:      make(map[string]map[*Client]struct{}),
+		byShop:      make(map[string]map[*Client]struct{}),
+		presenceTTL: presenceKeyTTL,
+		nowFn:       time.Now,
+		subReady:    make(chan struct{}),
 	}
 }
 
@@ -161,8 +179,13 @@ func (h *Hub) Register(c *Client) {
 	shopFirst := c.ShopID != "" && len(h.byShop[c.ShopID]) == 1
 	h.mu.Unlock()
 
-	if h.rdb != nil && (userFirst || shopFirst) {
-		h.markPresenceOnline(c.UserID, userFirst, c.ShopID, shopFirst)
+	if h.rdb != nil {
+		if userFirst {
+			h.syncPresenceKey(false, c.UserID)
+		}
+		if shopFirst {
+			h.syncPresenceKey(true, c.ShopID)
+		}
 	}
 }
 
@@ -207,8 +230,13 @@ func (h *Hub) Unregister(c *Client) {
 	}
 	h.mu.Unlock()
 
-	if h.rdb != nil && (userEmpty || shopEmpty) {
-		h.markPresenceOffline(c.UserID, userEmpty, c.ShopID, shopEmpty)
+	if h.rdb != nil {
+		if userEmpty {
+			h.syncPresenceKey(false, c.UserID)
+		}
+		if shopEmpty {
+			h.syncPresenceKey(true, c.ShopID)
+		}
 	}
 }
 
@@ -226,10 +254,7 @@ func (h *Hub) IsUserOnline(ctx context.Context, userID string) bool {
 	if h.rdb == nil {
 		return false
 	}
-	checkCtx, cancel := context.WithTimeout(ctx, presenceOpTimeout)
-	defer cancel()
-	n, err := h.rdb.SCard(checkCtx, presenceUserKey(userID)).Result()
-	return err == nil && n > 0
+	return h.isPresenceKeyOnline(ctx, presenceUserKey(userID))
 }
 
 // IsShopOnline reports whether shopID has at least one active seller WebSocket connection on any Chat instance.
@@ -246,9 +271,14 @@ func (h *Hub) IsShopOnline(ctx context.Context, shopID string) bool {
 	if h.rdb == nil {
 		return false
 	}
+	return h.isPresenceKeyOnline(ctx, presenceShopKey(shopID))
+}
+
+func (h *Hub) isPresenceKeyOnline(ctx context.Context, key string) bool {
 	checkCtx, cancel := context.WithTimeout(ctx, presenceOpTimeout)
 	defer cancel()
-	n, err := h.rdb.SCard(checkCtx, presenceShopKey(shopID)).Result()
+	nowMs := strconv.FormatInt(h.now().UnixMilli(), 10)
+	n, err := presenceCheckScript.Run(checkCtx, h.rdb, []string{key}, nowMs).Int64()
 	return err == nil && n > 0
 }
 
@@ -260,34 +290,55 @@ func presenceShopKey(shopID string) string {
 	return "chat:presence:shop:" + shopID
 }
 
-func (h *Hub) markPresenceOnline(userID string, setUser bool, shopID string, setShop bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), presenceOpTimeout)
-	defer cancel()
-	pipe := h.rdb.Pipeline()
-	if setUser && userID != "" {
-		key := presenceUserKey(userID)
-		pipe.SAdd(ctx, key, h.instanceID)
-		pipe.Expire(ctx, key, presenceKeyTTL)
+func (h *Hub) now() time.Time {
+	if h.nowFn != nil {
+		return h.nowFn()
 	}
-	if setShop && shopID != "" {
-		key := presenceShopKey(shopID)
-		pipe.SAdd(ctx, key, h.instanceID)
-		pipe.Expire(ctx, key, presenceKeyTTL)
-	}
-	_, _ = pipe.Exec(ctx)
+	return time.Now()
 }
 
-func (h *Hub) markPresenceOffline(userID string, clearUser bool, shopID string, clearShop bool) {
+func (h *Hub) presenceLockFor(key string) *sync.Mutex {
+	hasher := fnv.New32a()
+	_, _ = hasher.Write([]byte(key))
+	return &h.presenceLocks[hasher.Sum32()%presenceLockStripes]
+}
+
+// syncPresenceKey serializes Redis ZSET presence updates per key and re-checks local
+// connection counts under h.mu so concurrent Register/Unregister calls never leave stale state.
+func (h *Hub) syncPresenceKey(isShop bool, id string) {
+	if h.rdb == nil || id == "" {
+		return
+	}
+	key := presenceUserKey(id)
+	if isShop {
+		key = presenceShopKey(id)
+	}
+
+	lock := h.presenceLockFor(key)
+	lock.Lock()
+	defer lock.Unlock()
+
+	h.mu.RLock()
+	var online bool
+	if isShop {
+		online = len(h.byShop[id]) > 0
+	} else {
+		online = len(h.byUser[id]) > 0
+	}
+	h.mu.RUnlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), presenceOpTimeout)
 	defer cancel()
-	pipe := h.rdb.Pipeline()
-	if clearUser && userID != "" {
-		pipe.SRem(ctx, presenceUserKey(userID), h.instanceID)
+
+	if online {
+		expiresAtMs := float64(h.now().Add(h.presenceTTL).UnixMilli())
+		pipe := h.rdb.Pipeline()
+		pipe.ZAdd(ctx, key, redis.Z{Score: expiresAtMs, Member: h.instanceID})
+		pipe.PExpire(ctx, key, h.presenceTTL+time.Minute)
+		_, _ = pipe.Exec(ctx)
+		return
 	}
-	if clearShop && shopID != "" {
-		pipe.SRem(ctx, presenceShopKey(shopID), h.instanceID)
-	}
-	_, _ = pipe.Exec(ctx)
+	_ = h.rdb.ZRem(ctx, key, h.instanceID).Err()
 }
 
 func (h *Hub) refreshPresenceHeartbeat(ctx context.Context) {
@@ -307,20 +358,44 @@ func (h *Hub) refreshPresenceHeartbeat(ctx context.Context) {
 	if len(users) == 0 && len(shops) == 0 {
 		return
 	}
+	expiresAtMs := float64(h.now().Add(h.presenceTTL).UnixMilli())
+	keyTTL := h.presenceTTL + time.Minute
 	opCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	pipe := h.rdb.Pipeline()
 	for _, uid := range users {
 		k := presenceUserKey(uid)
-		pipe.SAdd(opCtx, k, h.instanceID)
-		pipe.Expire(opCtx, k, presenceKeyTTL)
+		pipe.ZAdd(opCtx, k, redis.Z{Score: expiresAtMs, Member: h.instanceID})
+		pipe.PExpire(opCtx, k, keyTTL)
 	}
 	for _, sid := range shops {
 		k := presenceShopKey(sid)
-		pipe.SAdd(opCtx, k, h.instanceID)
-		pipe.Expire(opCtx, k, presenceKeyTTL)
+		pipe.ZAdd(opCtx, k, redis.Z{Score: expiresAtMs, Member: h.instanceID})
+		pipe.PExpire(opCtx, k, keyTTL)
 	}
 	_, _ = pipe.Exec(opCtx)
+
+	// Re-verify under h.mu so any user/shop that disconnected while the heartbeat
+	// pipeline was in flight does not linger as ghost-online in Redis.
+	var staleUsers, staleShops []string
+	h.mu.RLock()
+	for _, uid := range users {
+		if len(h.byUser[uid]) == 0 {
+			staleUsers = append(staleUsers, uid)
+		}
+	}
+	for _, sid := range shops {
+		if len(h.byShop[sid]) == 0 {
+			staleShops = append(staleShops, sid)
+		}
+	}
+	h.mu.RUnlock()
+	for _, uid := range staleUsers {
+		h.syncPresenceKey(false, uid)
+	}
+	for _, sid := range staleShops {
+		h.syncPresenceKey(true, sid)
+	}
 }
 
 func (h *Hub) cleanupAllPresence() {
@@ -344,10 +419,10 @@ func (h *Hub) cleanupAllPresence() {
 	defer cancel()
 	pipe := h.rdb.Pipeline()
 	for _, uid := range users {
-		pipe.SRem(opCtx, presenceUserKey(uid), h.instanceID)
+		pipe.ZRem(opCtx, presenceUserKey(uid), h.instanceID)
 	}
 	for _, sid := range shops {
-		pipe.SRem(opCtx, presenceShopKey(sid), h.instanceID)
+		pipe.ZRem(opCtx, presenceShopKey(sid), h.instanceID)
 	}
 	_, _ = pipe.Exec(opCtx)
 }
@@ -381,8 +456,14 @@ func (h *Hub) Run(ctx context.Context) {
 		return
 	}
 
-	defer h.cleanupAllPresence()
+	var hbWG sync.WaitGroup
+	defer func() {
+		hbWG.Wait()
+		h.cleanupAllPresence()
+	}()
+	hbWG.Add(1)
 	go func() {
+		defer hbWG.Done()
 		ticker := time.NewTicker(presenceHeartbeatTick)
 		defer ticker.Stop()
 		for {

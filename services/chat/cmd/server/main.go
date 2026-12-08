@@ -120,7 +120,31 @@ func run() error {
 	cm := chatmetrics.New(prometheus.DefaultRegisterer)
 
 	chatHub := hub.New(rdb, cfg.InstanceID, cm, log)
-	go chatHub.Run(ctx)
+	hubCtx, hubCancel := context.WithCancel(ctx)
+	var (
+		hubWG       sync.WaitGroup
+		stopHubOnce sync.Once
+	)
+	hubWG.Add(1)
+	go func() {
+		defer hubWG.Done()
+		chatHub.Run(hubCtx)
+	}()
+	stopHub := func() {
+		hubCancel()
+		done := make(chan struct{})
+		go func() {
+			hubWG.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			log.Warn("timed out waiting for chat hub presence cleanup")
+		}
+	}
+	// Deferred after rdb.Close() so hub presence cleanup always finishes before Redis closes (H-05).
+	defer stopHubOnce.Do(stopHub)
 	subWaitCtx, subWaitCancel := context.WithTimeout(ctx, 5*time.Second)
 	if subErr := chatHub.WaitSubscribed(subWaitCtx); subErr != nil {
 		log.Warn("redis pubsub initial subscribe still pending", slog.String("error", subErr.Error()))
@@ -131,6 +155,7 @@ func run() error {
 	svcOpts = append(svcOpts,
 		service.WithSiteRootDomain(cfg.SiteRootDomain),
 		service.WithMetrics(cm),
+		service.WithOutboxEnabled(cfg.NATSURL != ""),
 	)
 	if cfg.UserGRPCAddr != "" {
 		uc, ucErr := userclient.New(cfg.UserGRPCAddr, cfg.ServiceName)
@@ -271,6 +296,7 @@ func run() error {
 	defer cancel()
 	_ = httpSrv.Shutdown(shutCtx)
 	grpcSrv.GracefulStop()
+	stopHubOnce.Do(stopHub)
 	if relayCancel != nil {
 		relayCancel()
 		relayWG.Wait()

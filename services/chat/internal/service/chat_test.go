@@ -314,3 +314,111 @@ func TestChatServiceUnrepliedWithAutoReply(t *testing.T) {
 		t.Fatalf("seller unread count after 2 buyer messages: want 2, got %d", unreplied3.Conversations[0].UnreadCount)
 	}
 }
+
+func TestChatServiceM23_WarningAcrossKindsAndMetadataAllowlist(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemStore()
+	h := hub.New(nil, "inst-m23", nil, nil)
+	imgVal := validator.NewImageValidator(validator.ImageValidatorConfig{Mode: validator.ModeMetadata})
+	svc := NewChatService(st, h, nil, imgVal, nil, WithSiteRootDomain("nexusmart.localhost"))
+
+	buyer := makeClaims("buyer-m23", "buyer", "")
+	conv, _, _, err := svc.CreateOrGetConversation(ctx, buyer, "shop-m23", "", "")
+	if err != nil {
+		t.Fatalf("CreateOrGetConversation: %v", err)
+	}
+
+	// 1. Clean text with spoofed warning/warning_type metadata -> stripped!
+	outClean, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Shop cho mình hỏi size M ạ",
+		Metadata: map[string]any{
+			"warning":      "spoofed_warning",
+			"warning_type": "fake_type",
+			"evil":         true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("send clean text: %v", err)
+	}
+	if len(outClean.Message.Metadata) != 0 {
+		t.Fatalf("M-23: spoofed metadata on KindText must be stripped, got %+v", outClean.Message.Metadata)
+	}
+
+	// 2. KindProduct with off-platform contact in body + spoofed keys -> warning attached, spoofed keys stripped, allowed keys kept!
+	outProd, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindProduct,
+		RefID:          "prod-1",
+		Body:           "Mua ngoai qua shopee.vn/myshop giam 20%",
+		Metadata: map[string]any{
+			"name":         "Áo sơ mi",
+			"slug":         "ao-so-mi",
+			"price_vnd":    250000,
+			"warning_type": "spoofed",
+			"admin_note":   "spoofed",
+		},
+	})
+	if err != nil {
+		t.Fatalf("send product with external link: %v", err)
+	}
+	if outProd.Message.Metadata["warning"] != "external_transaction_warning" {
+		t.Fatalf("M-23: expected external_transaction_warning on KindProduct, got %+v", outProd.Message.Metadata)
+	}
+	if _, hasSpoof := outProd.Message.Metadata["warning_type"]; hasSpoof {
+		t.Fatalf("M-23: spoofed warning_type must be stripped on KindProduct")
+	}
+	if _, hasAdmin := outProd.Message.Metadata["admin_note"]; hasAdmin {
+		t.Fatalf("M-23: non-allowlisted key must be stripped on KindProduct")
+	}
+	if outProd.Message.Metadata["name"] != "Áo sơ mi" || outProd.Message.Metadata["slug"] != "ao-so-mi" {
+		t.Fatalf("M-23: legitimate product metadata keys lost: %+v", outProd.Message.Metadata)
+	}
+
+	// 3. KindOrder with off-platform contact (wa.me/) + spoofed keys -> warning attached, order_code kept, spoofed stripped!
+	outOrd, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindOrder,
+		RefID:          "ord-1",
+		Body:           "Nhan wa.me/84901234567 de doi dia chi",
+		Metadata: map[string]any{
+			"order_code":   "ORD-100",
+			"warning_type": "spoofed",
+		},
+	})
+	if err != nil {
+		t.Fatalf("send order with external link: %v", err)
+	}
+	if outOrd.Message.Metadata["warning"] != "external_transaction_warning" {
+		t.Fatalf("M-23: expected external_transaction_warning on KindOrder, got %+v", outOrd.Message.Metadata)
+	}
+	if _, hasSpoof := outOrd.Message.Metadata["warning_type"]; hasSpoof {
+		t.Fatalf("M-23: spoofed warning_type must be stripped on KindOrder")
+	}
+	if outOrd.Message.Metadata["order_code"] != "ORD-100" {
+		t.Fatalf("M-23: order_code metadata lost: %+v", outOrd.Message.Metadata)
+	}
+
+	// 4. KindImage strips spoofed warning/warning_type while keeping server-validated content_type/size_bytes.
+	outImg, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindImage,
+		Body:           "https://cdn.example.com/ok.png",
+		Metadata: map[string]any{
+			"content_type": "image/png",
+			"size_bytes":   2048,
+			"warning":      "spoofed",
+			"warning_type": "spoofed",
+		},
+	})
+	if err != nil {
+		t.Fatalf("send image: %v", err)
+	}
+	if _, hasWarn := outImg.Message.Metadata["warning"]; hasWarn {
+		t.Fatalf("M-23: spoofed warning must be stripped on KindImage")
+	}
+	if outImg.Message.Metadata["content_type"] != "image/png" {
+		t.Fatalf("expected validated image content_type, got %+v", outImg.Message.Metadata)
+	}
+}

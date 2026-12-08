@@ -50,7 +50,7 @@ var (
 	cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
 
 	vnPhonePattern = regexp.MustCompile(`(?i)(?:^|[^\d])(?:\+?84|0)[\s.\-]*(?:3|5|7|8|9)(?:[\s.\-]*\d){8}(?:$|[^\d])`)
-	urlPattern     = regexp.MustCompile(`(?i)(?:https?://[^\s<>"]+|(?:^|[\s(])(?:www\.|zalo\.me/|t\.me/|fb\.com/|facebook\.com/)[^\s<>"]+)`)
+	urlPattern     = regexp.MustCompile(`(?i)(?:https?://[^\s<>"]+|(?:^|[\s(,;:])(?:www\.|zalo\.me/|t\.me/|wa\.me/|m\.me/|fb\.com/|facebook\.com/|bit\.ly/|shopee\.vn/|lazada\.vn/)[^\s<>"]+)`)
 )
 
 // LookupIPAddrFunc allows injecting a deterministic DNS resolver in tests.
@@ -185,7 +185,8 @@ func (v *ImageValidator) Validate(ctx context.Context, rawURL string, metadata m
 		return ImageValidationResult{ContentType: metaCT, SizeBytes: metaSize}, nil
 
 	case ModeHybrid:
-		if hasCT && hasSize {
+		host := strings.ToLower(strings.TrimSpace(parsedURL.Hostname()))
+		if hasCT && hasSize && len(v.allowedHosts) > 0 && v.isHostAllowed(host, parsedURL.Host) {
 			return ImageValidationResult{ContentType: metaCT, SizeBytes: metaSize}, nil
 		}
 		return v.probeURL(ctx, parsedURL.String())
@@ -371,8 +372,8 @@ func (v *ImageValidator) probeURL(ctx context.Context, targetURL string) (ImageV
 	}
 
 	size := headSize
-	if size <= 0 {
-		if total, ok := parseContentRangeTotal(getResp.Header.Get("Content-Range")); ok {
+	if total, ok := parseContentRangeTotal(getResp.Header.Get("Content-Range")); ok {
+		if total > size {
 			size = total
 		}
 	}
@@ -389,6 +390,9 @@ func (v *ImageValidator) probeURL(ctx context.Context, targetURL string) (ImageV
 		}
 	}
 	if size <= 0 {
+		if getResp.StatusCode == http.StatusPartialContent {
+			return ImageValidationResult{}, fmt.Errorf("%w: partial content response missing valid total image length", ErrInvalidImage)
+		}
 		size = int64(n)
 	}
 	if size > v.maxBytes {
@@ -534,7 +538,7 @@ func DetectExternalContactWarning(text, siteRootDomain string) bool {
 	matches := urlPattern.FindAllString(text, -1)
 	for _, m := range matches {
 		candidate := strings.TrimSpace(m)
-		candidate = strings.TrimLeft(candidate, "(")
+		candidate = strings.TrimLeft(candidate, "(,;:")
 		candidate = strings.TrimRight(candidate, ".,);!?")
 		if !strings.HasPrefix(strings.ToLower(candidate), "http://") && !strings.HasPrefix(strings.ToLower(candidate), "https://") {
 			candidate = "https://" + candidate

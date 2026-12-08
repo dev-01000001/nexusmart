@@ -40,20 +40,23 @@ var (
 )
 
 type storedPayload struct {
-	UserID   string `json:"user_id"`
-	Role     string `json:"role"`
-	ShopID   string `json:"shop_id,omitempty"`
-	JTI      string `json:"jti,omitempty"`
-	IssuedAt int64  `json:"iat,omitempty"`
+	UserID    string `json:"user_id"`
+	Role      string `json:"role"`
+	ShopID    string `json:"shop_id,omitempty"`
+	JTI       string `json:"jti,omitempty"`
+	IssuedAt  int64  `json:"iat,omitempty"`
+	ExpiresAt int64  `json:"exp,omitempty"`
 }
 
 // Redeemed holds the authenticated identity and freshly minted short-lived WS ticket token.
 type Redeemed struct {
-	UserID  string
-	Role    string
-	ShopID  string
-	JTI     string
-	WSToken string
+	UserID    string
+	Role      string
+	ShopID    string
+	JTI       string
+	IssuedAt  int64
+	ExpiresAt int64
+	WSToken   string
 }
 
 // Manager issues and atomically redeems short-lived single-use WebSocket tickets via Redis,
@@ -109,17 +112,21 @@ func (m *Manager) Create(ctx context.Context, claims *auth.Claims) (string, time
 	}
 	rawTicket := base64.RawURLEncoding.EncodeToString(rawBytes)
 
-	var issuedAt int64
+	var issuedAt, claimExpiresAt int64
 	if claims.IssuedAt != nil && !claims.IssuedAt.Time.IsZero() {
 		issuedAt = claims.IssuedAt.Unix()
 	}
+	if claims.ExpiresAt != nil && !claims.ExpiresAt.Time.IsZero() {
+		claimExpiresAt = claims.ExpiresAt.Unix()
+	}
 
 	payload := storedPayload{
-		UserID:   claims.UserID(),
-		Role:     claims.Role,
-		ShopID:   claims.ShopID,
-		JTI:      claims.JTI(),
-		IssuedAt: issuedAt,
+		UserID:    claims.UserID(),
+		Role:      claims.Role,
+		ShopID:    claims.ShopID,
+		JTI:       claims.JTI(),
+		IssuedAt:  issuedAt,
+		ExpiresAt: claimExpiresAt,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -181,11 +188,13 @@ func (m *Manager) Redeem(ctx context.Context, rawTicket string) (Redeemed, error
 	}
 
 	return Redeemed{
-		UserID:  payload.UserID,
-		Role:    payload.Role,
-		ShopID:  payload.ShopID,
-		JTI:     payload.JTI,
-		WSToken: wsToken,
+		UserID:    payload.UserID,
+		Role:      payload.Role,
+		ShopID:    payload.ShopID,
+		JTI:       payload.JTI,
+		IssuedAt:  payload.IssuedAt,
+		ExpiresAt: payload.ExpiresAt,
+		WSToken:   wsToken,
 	}, nil
 }
 

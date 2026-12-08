@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -21,10 +23,12 @@ import (
 )
 
 const (
-	maxReadBytes        = 64 << 10 // 64 KiB
-	defaultPingInterval = 30 * time.Second
-	defaultWriteTimeout = 10 * time.Second
-	opTimeout           = 10 * time.Second
+	maxReadBytes             = 64 << 10 // 64 KiB
+	defaultPingInterval      = 30 * time.Second
+	defaultAuthCheckInterval = 30 * time.Second
+	defaultFrameAuthInterval = 5 * time.Second
+	defaultWriteTimeout      = 10 * time.Second
+	opTimeout                = 10 * time.Second
 
 	cookieSecureAT   = "__Host-nm_at"
 	cookieDevAT      = "nm_at"
@@ -45,12 +49,13 @@ type WSTokenVerifier interface {
 
 // Config configures the WebSocket handler.
 type Config struct {
-	SiteRootDomain  string
-	AllowedOrigins  []string
-	PingInterval    time.Duration
-	WriteTimeout    time.Duration
-	ShutdownCtx     context.Context
-	WSTokenVerifier WSTokenVerifier
+	SiteRootDomain    string
+	AllowedOrigins    []string
+	PingInterval      time.Duration
+	AuthCheckInterval time.Duration
+	WriteTimeout      time.Duration
+	ShutdownCtx       context.Context
+	WSTokenVerifier   WSTokenVerifier
 }
 
 // ClientFrame is the JSON protocol sent by WebSocket clients.
@@ -71,16 +76,18 @@ type ClientFrame struct {
 
 // Handler upgrades authenticated HTTP requests to WebSocket and bridges them to ChatService + Hub.
 type Handler struct {
-	svc             *service.ChatService
-	hub             *hub.Hub
-	jwtMgr          *auth.Manager
-	wsTokenVerifier WSTokenVerifier
-	revoker         RevocationChecker
-	originPatterns  []string
-	pingInterval    time.Duration
-	writeTimeout    time.Duration
-	shutdownCtx     context.Context
-	log             *slog.Logger
+	svc               *service.ChatService
+	hub               *hub.Hub
+	jwtMgr            *auth.Manager
+	wsTokenVerifier   WSTokenVerifier
+	revoker           RevocationChecker
+	originPatterns    []string
+	pingInterval      time.Duration
+	authCheckInterval time.Duration
+	frameAuthInterval time.Duration
+	writeTimeout      time.Duration
+	shutdownCtx       context.Context
+	log               *slog.Logger
 }
 
 // NewHandler creates a Chat WebSocket HTTP handler.
@@ -99,6 +106,14 @@ func NewHandler(
 	if pingInterval <= 0 {
 		pingInterval = defaultPingInterval
 	}
+	authCheckInterval := cfg.AuthCheckInterval
+	if authCheckInterval <= 0 {
+		authCheckInterval = defaultAuthCheckInterval
+	}
+	frameAuthInterval := defaultFrameAuthInterval
+	if authCheckInterval < frameAuthInterval {
+		frameAuthInterval = authCheckInterval
+	}
 	writeTimeout := cfg.WriteTimeout
 	if writeTimeout <= 0 {
 		writeTimeout = defaultWriteTimeout
@@ -114,16 +129,18 @@ func NewHandler(
 	}
 
 	return &Handler{
-		svc:             svc,
-		hub:             h,
-		jwtMgr:          jwtMgr,
-		wsTokenVerifier: wsTokenVerifier,
-		revoker:         revoker,
-		originPatterns:  buildOriginPatterns(cfg.SiteRootDomain, cfg.AllowedOrigins),
-		pingInterval:    pingInterval,
-		writeTimeout:    writeTimeout,
-		shutdownCtx:     shutdownCtx,
-		log:             log,
+		svc:               svc,
+		hub:               h,
+		jwtMgr:            jwtMgr,
+		wsTokenVerifier:   wsTokenVerifier,
+		revoker:           revoker,
+		originPatterns:    buildOriginPatterns(cfg.SiteRootDomain, cfg.AllowedOrigins),
+		pingInterval:      pingInterval,
+		authCheckInterval: authCheckInterval,
+		frameAuthInterval: frameAuthInterval,
+		writeTimeout:      writeTimeout,
+		shutdownCtx:       shutdownCtx,
+		log:               log,
 	}
 }
 
@@ -166,10 +183,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client := hub.NewClient(uuid.NewString(), claims.UserID(), claims.ShopID)
 	h.hub.Register(client)
 
+	var (
+		closeOnce       sync.Once
+		lastRevokeCheck atomic.Int64
+	)
+	closeConn := func(status websocket.StatusCode, reason string) {
+		closeOnce.Do(func() {
+			_ = conn.Close(status, reason)
+		})
+	}
+
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
-		h.writeLoop(connCtx, connCancel, conn, client)
+		h.writeLoop(connCtx, connCancel, conn, client, claims, &lastRevokeCheck, closeConn)
 	}()
 
 	// Emit initial connected handshake frame.
@@ -186,7 +213,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleSync(connCtx, claims, client, "", convID, after, 100)
 	}
 
-	// Read loop processes client frames until disconnect or shutdown.
+	// Read loop processes client frames until disconnect, auth expiration/revocation, or shutdown.
 	for {
 		msgType, raw, readErr := conn.Read(connCtx)
 		if readErr != nil {
@@ -201,13 +228,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.sendError(client, "", "INVALID_ARGUMENT", "Dữ liệu tin nhắn không hợp lệ. Vui lòng thử lại.")
 			continue
 		}
-		h.dispatchClientFrame(connCtx, claims, client, frame)
+		if !h.dispatchClientFrame(connCtx, claims, client, frame, &lastRevokeCheck, closeConn) {
+			break
+		}
 	}
 
 	connCancel()
 	h.hub.Unregister(client)
 	<-writerDone
-	_ = conn.Close(websocket.StatusNormalClosure, "")
+	closeConn(websocket.StatusNormalClosure, "")
 }
 
 func (h *Handler) authenticate(r *http.Request) (claims *auth.Claims, usedCookie bool, httpStatus int, errCode, errMsg string) {
@@ -228,14 +257,21 @@ func (h *Handler) authenticate(r *http.Request) (claims *auth.Claims, usedCookie
 			h.log.ErrorContext(r.Context(), "ws ticket exchange error", slog.String("error", err.Error()))
 			return nil, false, http.StatusServiceUnavailable, "UNAVAILABLE", "authentication service unavailable"
 		}
-		return &auth.Claims{
+		ticketClaims := &auth.Claims{
 			Role:   redeemed.Role,
 			ShopID: redeemed.ShopID,
 			RegisteredClaims: jwt.RegisteredClaims{
 				Subject: redeemed.UserID,
 				ID:      redeemed.JTI,
 			},
-		}, false, http.StatusOK, "", ""
+		}
+		if redeemed.IssuedAt > 0 {
+			ticketClaims.IssuedAt = jwt.NewNumericDate(time.Unix(redeemed.IssuedAt, 0).UTC())
+		}
+		if redeemed.ExpiresAt > 0 {
+			ticketClaims.ExpiresAt = jwt.NewNumericDate(time.Unix(redeemed.ExpiresAt, 0).UTC())
+		}
+		return ticketClaims, false, http.StatusOK, "", ""
 	}
 
 	// 3. BFF access-token cookies (__Host-nm_at preferred, fallback nm_at; end-user JWT only)
@@ -283,9 +319,53 @@ func (h *Handler) verifyJWTAndRevocation(ctx context.Context, rawToken string, a
 	return claims, http.StatusOK, "", ""
 }
 
-func (h *Handler) writeLoop(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, client *hub.Client) {
+func (h *Handler) checkSessionValid(ctx context.Context, claims *auth.Claims, lastRevokeCheck *atomic.Int64, force bool) (bool, string) {
+	if claims == nil {
+		return false, "session invalid"
+	}
+	now := time.Now().UTC()
+	if claims.ExpiresAt != nil && !claims.ExpiresAt.Time.IsZero() && !now.Before(claims.ExpiresAt.Time) {
+		return false, "session expired"
+	}
+	if h.revoker == nil {
+		return true, ""
+	}
+	nowNano := now.UnixNano()
+	last := lastRevokeCheck.Load()
+	if !force && last > 0 && time.Duration(nowNano-last) < h.frameAuthInterval {
+		return true, ""
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	revoked, err := h.revoker.IsTokenRevoked(checkCtx, claims)
+	cancel()
+	if err != nil {
+		if ctx.Err() != nil {
+			return false, "session closed"
+		}
+		h.log.WarnContext(ctx, "periodic ws token revocation check failed", slog.String("error", err.Error()))
+		return true, ""
+	}
+	lastRevokeCheck.Store(nowNano)
+	if revoked {
+		return false, "session revoked"
+	}
+	return true, ""
+}
+
+func (h *Handler) writeLoop(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	conn *websocket.Conn,
+	client *hub.Client,
+	claims *auth.Claims,
+	lastRevokeCheck *atomic.Int64,
+	closeConn func(websocket.StatusCode, string),
+) {
 	ticker := time.NewTicker(h.pingInterval)
 	defer ticker.Stop()
+
+	authTicker := time.NewTicker(h.authCheckInterval)
+	defer authTicker.Stop()
 
 	for {
 		select {
@@ -296,6 +376,12 @@ func (h *Handler) writeLoop(ctx context.Context, cancel context.CancelFunc, conn
 			err := conn.Write(wCtx, websocket.MessageText, payload)
 			wCancel()
 			if err != nil {
+				cancel()
+				return
+			}
+		case <-authTicker.C:
+			if ok, reason := h.checkSessionValid(ctx, claims, lastRevokeCheck, true); !ok {
+				closeConn(websocket.StatusPolicyViolation, reason)
 				cancel()
 				return
 			}
@@ -311,7 +397,14 @@ func (h *Handler) writeLoop(ctx context.Context, cancel context.CancelFunc, conn
 	}
 }
 
-func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, client *hub.Client, frame ClientFrame) {
+func (h *Handler) dispatchClientFrame(
+	ctx context.Context,
+	claims *auth.Claims,
+	client *hub.Client,
+	frame ClientFrame,
+	lastRevokeCheck *atomic.Int64,
+	closeConn func(websocket.StatusCode, string),
+) bool {
 	opCtx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
 
@@ -324,6 +417,10 @@ func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, 
 		})
 
 	case "send":
+		if ok, reason := h.checkSessionValid(opCtx, claims, lastRevokeCheck, false); !ok {
+			closeConn(websocket.StatusPolicyViolation, reason)
+			return false
+		}
 		out, err := h.svc.SendMessage(opCtx, claims, service.SendMessageInput{
 			ConversationID: frame.ConversationID,
 			Kind:           frame.Kind,
@@ -335,7 +432,7 @@ func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, 
 		if err != nil {
 			code, msg := classifyFrameError(err)
 			h.sendError(client, frame.RequestID, code, msg)
-			return
+			return true
 		}
 		ack := map[string]any{
 			"type":       "ack",
@@ -352,7 +449,7 @@ func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, 
 		if err != nil {
 			code, msg := classifyFrameError(err)
 			h.sendError(client, frame.RequestID, code, msg)
-			return
+			return true
 		}
 		enqueueJSON(client, map[string]any{
 			"type":            "read_ack",
@@ -368,6 +465,7 @@ func (h *Handler) dispatchClientFrame(ctx context.Context, claims *auth.Claims, 
 	default:
 		h.sendError(client, frame.RequestID, "INVALID_ARGUMENT", "Yêu cầu không được hỗ trợ.")
 	}
+	return true
 }
 
 func (h *Handler) handleSync(

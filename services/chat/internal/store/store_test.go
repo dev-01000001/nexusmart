@@ -265,3 +265,37 @@ func TestMemStoreUnrepliedIgnoresAutoReply(t *testing.T) {
 		t.Fatalf("seller unread count after 2 buyer messages: want 2, got %d", unrepliedAgain.Conversations[0].UnreadCount)
 	}
 }
+
+func TestMarkReadClampsSeqOnEmptyConversation(t *testing.T) {
+	ctx := context.Background()
+	st := NewMemStore()
+
+	conv, _, err := st.CreateOrGetConversation(ctx, "buyer-empty", "shop-empty", "")
+	if err != nil {
+		t.Fatalf("CreateOrGetConversation: %v", err)
+	}
+
+	// Passing a future lastReadSeq on an empty conversation (LastMessageSeq == 0) must clamp to 0.
+	res, err := st.MarkRead(ctx, conv.ID, RoleBuyer, 999999, "")
+	if err != nil {
+		t.Fatalf("MarkRead on empty conv: %v", err)
+	}
+	if res.LastReadSeq != 0 {
+		t.Fatalf("L23: expected LastReadSeq clamped to 0 on empty conversation, got %d", res.LastReadSeq)
+	}
+
+	// Subsequent seller message must be counted as unread (not hidden by a huge cursor).
+	if _, _, err := st.CreateMessage(ctx, CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       "seller-empty",
+		SenderRole:     RoleSeller,
+		Kind:           KindText,
+		Body:           "Hello!",
+	}); err != nil {
+		t.Fatalf("CreateMessage: %v", err)
+	}
+	unread, err := st.CountUnread(ctx, conv.ID, RoleBuyer)
+	if err != nil || unread != 1 {
+		t.Fatalf("L23: expected 1 unread after clamped MarkRead, got unread=%d err=%v", unread, err)
+	}
+}
