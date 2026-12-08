@@ -39,6 +39,10 @@ const (
 	mediaCacheControl                = "public, max-age=31536000, immutable"
 	mediaCSPHeader                   = "default-src 'none'; frame-ancestors 'none'"
 	defaultMediaStorageTimeout       = 15 * time.Second
+	userMediaRoutePath               = "/api/v1/me/media"
+	userMediaRatePerMin              = 10
+	userMediaDailyLimit              = 30
+	userMediaDailyWindow             = 24 * time.Hour
 )
 
 const (
@@ -58,9 +62,10 @@ func (h *handler) mediaOpTimeout() time.Duration {
 }
 
 var (
-	mediaKeyPattern    = regexp.MustCompile(`^shops/[0-9a-f-]{36}/[0-9a-f]{64}\.(jpg|png|webp)$`)
-	mediaShopIDPattern = regexp.MustCompile(`^[0-9a-f-]{36}$`)
-	pngMagicBytes      = []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	mediaKeyPattern     = regexp.MustCompile(`^(shops|users)/[0-9a-f-]{36}/[0-9a-f]{64}\.(jpg|png|webp)$`)
+	userMediaURLPattern = regexp.MustCompile(`^/media/users/[0-9a-f-]{36}/[0-9a-f]{64}\.(jpg|png|webp)$`)
+	mediaShopIDPattern  = regexp.MustCompile(`^[0-9a-f-]{36}$`)
+	pngMagicBytes       = []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
 )
 
 type mediaUploadDTO struct {
@@ -114,6 +119,52 @@ func (h *handler) handleSellerUploadMedia(w http.ResponseWriter, req *http.Reque
 		}
 	}
 
+	h.uploadPublicMedia(w, req, "shops/"+shopID)
+}
+
+// handleUserUploadMedia uploads a public image (JPEG, PNG, or WebP, <= 5 MiB) for any authenticated user
+// (review photos UC-B10, chat images UC-B14, profile avatar UC-B19) under users/<user_id>/<sha256>.<ext>.
+func (h *handler) handleUserUploadMedia(w http.ResponseWriter, req *http.Request) {
+	if h.mediaStore == nil {
+		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "media storage not configured")
+		return
+	}
+
+	claims, ok := auth.ClaimsFromContext(req.Context())
+	if !ok {
+		httpx.WriteError(w, req, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return
+	}
+	userID := strings.ToLower(strings.TrimSpace(claims.UserID()))
+	if !mediaShopIDPattern.MatchString(userID) {
+		httpx.WriteError(w, req, http.StatusForbidden, "PERMISSION_DENIED", "invalid user identity")
+		return
+	}
+	if _, err := uuid.Parse(userID); err != nil {
+		httpx.WriteError(w, req, http.StatusForbidden, "PERMISSION_DENIED", "invalid user identity")
+		return
+	}
+
+	// Fail-closed per-user upload limits (10/min + 30/24h); Redis outage returns 503.
+	if !h.allowFailClosedRateLimit(w, req, "rl:user_media:"+userID, userMediaRatePerMin, time.Minute,
+		"user media upload rate limit unavailable",
+		"Bạn tải ảnh lên quá nhanh. Vui lòng thử lại sau.",
+	) {
+		return
+	}
+	// ponytail: chưa có job dọn ảnh users/* mồ côi (trần tối đa 30 ảnh × 5 MiB = 150 MiB/người dùng/ngày);
+	// nâng cấp: cron dọn object quá 72 giờ không được tham chiếu bởi users.avatar_url, product_reviews.image_urls hoặc tin nhắn chat.
+	if !h.allowFailClosedRateLimit(w, req, "rl:user_media_24h:"+userID, userMediaDailyLimit, userMediaDailyWindow,
+		"user media daily quota unavailable",
+		"Bạn đã vượt hạn mức tải lên 30 ảnh trong 24 giờ. Vui lòng thử lại sau.",
+	) {
+		return
+	}
+
+	h.uploadPublicMedia(w, req, "users/"+userID)
+}
+
+func (h *handler) uploadPublicMedia(w http.ResponseWriter, req *http.Request, keyPrefix string) {
 	if req.ContentLength > mediaMaxUploadBytes {
 		httpx.WriteError(w, req, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "image exceeds 5 MB limit")
 		return
@@ -192,7 +243,7 @@ func (h *handler) handleSellerUploadMedia(w http.ResponseWriter, req *http.Reque
 
 	sum := sha256.Sum256(cleanData)
 	hashHex := hex.EncodeToString(sum[:])
-	key := fmt.Sprintf("shops/%s/%s.%s", shopID, hashHex, extForImageMIME(detectedMIME))
+	key := fmt.Sprintf("%s/%s.%s", keyPrefix, hashHex, extForImageMIME(detectedMIME))
 
 	storeCtx, cancel := context.WithTimeout(req.Context(), h.mediaOpTimeout())
 	defer cancel()
@@ -301,12 +352,25 @@ func extractStrictMediaKey(req *http.Request) (string, bool) {
 	if !mediaKeyPattern.MatchString(key) {
 		return "", false
 	}
-	// shops/<36-char-uuid>/<64-hex>.<ext>
-	shopSeg := key[len("shops/") : len("shops/")+36]
-	if _, err := uuid.Parse(shopSeg); err != nil {
+	// (shops|users)/<36-char-uuid>/<64-hex>.<ext>
+	slash := strings.IndexByte(key, '/')
+	if slash < 0 || slash+1+36 > len(key) {
+		return "", false
+	}
+	ownerSeg := key[slash+1 : slash+1+36]
+	if _, err := uuid.Parse(ownerSeg); err != nil {
 		return "", false
 	}
 	return key, true
+}
+
+func isStrictUserMediaURL(u string) bool {
+	if !userMediaURLPattern.MatchString(u) {
+		return false
+	}
+	const prefix = "/media/users/"
+	_, err := uuid.Parse(u[len(prefix) : len(prefix)+36])
+	return err == nil
 }
 
 func parseAllowedImageContentType(raw string) (string, bool) {

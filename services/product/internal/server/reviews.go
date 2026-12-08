@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -120,16 +121,20 @@ func MaskBuyerName(fullName string) string {
 	return firstInitial + ". " + last
 }
 
-// validateReviewImageURLs validates review image URLs per E7:
-// at most 5 URLs, each <= 500 characters, strictly https:// (valid host, no credentials)
-// or internal /products/... relative path (no traversal or whitespace).
-func validateReviewImageURLs(raw []string) ([]string, error) {
+var reviewUserMediaURLPattern = regexp.MustCompile(`^/media/users/([0-9a-f-]{36})/[0-9a-f]{64}\.(jpg|png|webp)$`)
+
+// validateReviewImageURLs validates review image URLs per E7 & UC-B10:
+// at most 5 URLs, each <= 500 characters, strictly https:// (valid host, no credentials),
+// internal /products/... relative path (no traversal or whitespace), or buyer-uploaded
+// /media/users/<caller_user_id>/<64hex>.(jpg|png|webp) owned by callerUserID.
+func validateReviewImageURLs(raw []string, callerUserID string) ([]string, error) {
 	if len(raw) > maxReviewImageURLs {
 		return nil, status.Errorf(codes.InvalidArgument, "at most %d image URLs are allowed", maxReviewImageURLs)
 	}
 	if len(raw) == 0 {
 		return []string{}, nil
 	}
+	callerNorm := strings.ToLower(strings.TrimSpace(callerUserID))
 	out := make([]string, 0, len(raw))
 	for i, item := range raw {
 		u := strings.TrimSpace(item)
@@ -149,9 +154,24 @@ func validateReviewImageURLs(raw []string) ([]string, error) {
 			out = append(out, u)
 			continue
 		}
+		if strings.HasPrefix(u, "/media/users/") {
+			m := reviewUserMediaURLPattern.FindStringSubmatch(u)
+			if len(m) < 2 {
+				return nil, status.Errorf(codes.InvalidArgument, "image_urls[%d] is not a valid /media/users/ image path", i)
+			}
+			ownerUUID := m[1]
+			if _, err := uuid.Parse(ownerUUID); err != nil {
+				return nil, status.Errorf(codes.InvalidArgument, "image_urls[%d] is not a valid /media/users/ image path", i)
+			}
+			if callerNorm == "" || ownerUUID != callerNorm {
+				return nil, status.Errorf(codes.InvalidArgument, "image_urls[%d] must belong to the authenticated buyer", i)
+			}
+			out = append(out, u)
+			continue
+		}
 		parsed, err := url.Parse(u)
 		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || strings.TrimSpace(parsed.Host) == "" || parsed.User != nil {
-			return nil, status.Errorf(codes.InvalidArgument, "image_urls[%d] must be an https:// URL or /products/... path", i)
+			return nil, status.Errorf(codes.InvalidArgument, "image_urls[%d] must be an https://, /products/..., or /media/users/... URL", i)
 		}
 		out = append(out, u)
 	}
@@ -271,7 +291,7 @@ func (s *Server) CreateReview(ctx context.Context, req *productv1.CreateReviewRe
 	if utf8.RuneCountInString(comment) > maxReviewCommentRunes {
 		return nil, status.Errorf(codes.InvalidArgument, "comment exceeds maximum length of %d characters", maxReviewCommentRunes)
 	}
-	imageURLs, err := validateReviewImageURLs(req.GetImageUrls())
+	imageURLs, err := validateReviewImageURLs(req.GetImageUrls(), claims.UserID())
 	if err != nil {
 		return nil, err
 	}

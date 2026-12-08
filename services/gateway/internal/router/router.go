@@ -294,6 +294,7 @@ func New(deps Dependencies) http.Handler {
 				authed.Post("/auth/logout", h.handleLogout)
 				authed.Get("/users/me", h.handleGetMe)
 				authed.Patch("/users/me", h.handleUpdateMe)
+				authed.Post("/me/media", h.handleUserUploadMedia)
 				authed.Group(func(pwChange chi.Router) {
 					pwChange.Use(middleware.RateLimitPasswordChange(deps.RateLimiter, deps.RateLimitPasswordChangePer15Min, deps.Logger))
 					pwChange.Post("/users/me/password", h.handleChangePassword)
@@ -633,7 +634,7 @@ func (h *handler) requestBodyLimit(r *http.Request) int64 {
 		}
 	}
 	switch r.URL.Path {
-	case sellerMediaRoutePath:
+	case sellerMediaRoutePath, userMediaRoutePath:
 		return mediaMaxUploadBytes
 	case kycDocUploadRoutePath:
 		return kycDocMaxUploadBytes

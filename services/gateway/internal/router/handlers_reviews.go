@@ -108,8 +108,9 @@ func mapOrderReview(r *productv1.ProductReview) *orderReviewDTO {
 	}
 }
 
-// validateReviewImageURL validates E7 constraints: <= 500 chars, no control/whitespace chars,
-// strictly https:// with non-empty host or internal /products/... path.
+// validateReviewImageURL validates E7 + UC-B10 constraints: <= 500 chars, no control/whitespace chars,
+// strictly https:// with non-empty host, internal /products/... path, or buyer-uploaded
+// /media/users/<uuid>/<64hex>.(jpg|png|webp) path (ownership enforced in ProductService).
 func validateReviewImageURL(raw string) (string, bool) {
 	u := strings.TrimSpace(raw)
 	if u == "" || len(u) > maxReviewImageURLLen {
@@ -122,6 +123,12 @@ func validateReviewImageURL(raw string) (string, bool) {
 	}
 	if strings.HasPrefix(u, "/products/") {
 		if strings.Contains(u, "..") || strings.Contains(u, `\`) {
+			return "", false
+		}
+		return u, true
+	}
+	if strings.HasPrefix(u, "/media/users/") {
+		if !isStrictUserMediaURL(u) {
 			return "", false
 		}
 		return u, true
@@ -227,7 +234,7 @@ func (h *handler) handleCreateOrderReview(w http.ResponseWriter, r *http.Request
 	for _, raw := range body.ImageURLs {
 		u, ok := validateReviewImageURL(raw)
 		if !ok {
-			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "image_urls must contain valid https:// or /products/... URLs up to 500 characters")
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "image_urls must contain valid https://, /products/..., or /media/users/... URLs up to 500 characters")
 			return
 		}
 		cleanURLs = append(cleanURLs, u)

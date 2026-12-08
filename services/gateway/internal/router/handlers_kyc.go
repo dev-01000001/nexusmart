@@ -377,13 +377,17 @@ func detectAllowedKYCMIME(data []byte) string {
 }
 
 func (h *handler) allowKYCRateLimit(w http.ResponseWriter, req *http.Request, key string, limit int, window time.Duration, limitedMsg string) bool {
+	return h.allowFailClosedRateLimit(w, req, key, limit, window, "kyc upload rate limit unavailable", limitedMsg)
+}
+
+func (h *handler) allowFailClosedRateLimit(w http.ResponseWriter, req *http.Request, key string, limit int, window time.Duration, logMsg, limitedMsg string) bool {
 	if h.rateLimiter == nil {
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "Dịch vụ giới hạn tải tệp tạm thời không khả dụng, vui lòng thử lại sau.")
 		return false
 	}
 	res, rlErr := h.rateLimiter.Allow(req.Context(), key, limit, window)
 	if rlErr != nil {
-		h.logMediaError(req, "kyc upload rate limit unavailable", key, rlErr)
+		h.logMediaError(req, logMsg, key, rlErr)
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "Dịch vụ giới hạn tải tệp tạm thời không khả dụng, vui lòng thử lại sau.")
 		return false
 	}
