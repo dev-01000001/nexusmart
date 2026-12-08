@@ -48,6 +48,8 @@ import { useStore } from "@/context/StoreContext";
 import { DetailLayout } from "@/components/app/DetailLayout";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
+import { MediaUploader } from "@/components/app/MediaUploader";
+import { USER_MEDIA_UPLOAD_ENDPOINT } from "@/components/app/mediaUploadUtils";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Timeline, type TimelineItem } from "@/components/app/Timeline";
@@ -2243,92 +2245,30 @@ function OrderDetailInner({
                       </Field>
 
                       <Field>
-                        <FieldLabel htmlFor={`rev-img-${orderItemId}`}>
-                          Liên kết ảnh thực tế (tùy chọn, tối đa {MAX_REVIEW_IMAGES} ảnh)
+                        <FieldLabel>
+                          Ảnh thực tế (tùy chọn, tối đa {MAX_REVIEW_IMAGES} ảnh)
                         </FieldLabel>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Input
-                            id={`rev-img-${orderItemId}`}
-                            type="text"
-                            value={draft.imageInput}
-                            onChange={(e) =>
-                              setReviewDraftByItem((prev) => ({
-                                ...prev,
-                                [orderItemId]: { ...draft, imageInput: e.target.value },
-                              }))
-                            }
-                            placeholder="https://..."
-                            disabled={
-                              submittingReviewItemId === orderItemId ||
-                              draft.imageUrls.length >= MAX_REVIEW_IMAGES
-                            }
-                            className="h-10 bg-card"
-                          />
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="min-h-10 shrink-0"
-                            disabled={
-                              submittingReviewItemId === orderItemId ||
-                              draft.imageUrls.length >= MAX_REVIEW_IMAGES
-                            }
-                            onClick={() => {
-                              const candidate = draft.imageInput.trim();
-                              const safe = parseSafeReviewImageUrl(candidate);
-                              if (!safe) {
-                                setReviewErrorByItem((prev) => ({
-                                  ...prev,
-                                  [orderItemId]:
-                                    "Chỉ chấp nhận đường dẫn hình ảnh hợp lệ bắt đầu bằng https://.",
-                                }));
-                                return;
-                              }
-                              setReviewErrorByItem((prev) => {
-                                const next = { ...prev };
-                                delete next[orderItemId];
-                                return next;
-                              });
-                              setReviewDraftByItem((prev) => ({
-                                ...prev,
-                                [orderItemId]: {
-                                  ...draft,
-                                  imageInput: "",
-                                  imageUrls: [...draft.imageUrls, safe],
-                                },
-                              }));
-                            }}
-                          >
-                            Thêm ảnh
-                          </Button>
-                        </div>
+                        <MediaUploader
+                          endpoint={USER_MEDIA_UPLOAD_ENDPOINT}
+                          maxFiles={MAX_REVIEW_IMAGES}
+                          showPrimaryControls={false}
+                          imageAltPrefix="Ảnh đánh giá"
+                          value={draft.imageUrls}
+                          disabled={submittingReviewItemId === orderItemId}
+                          onChange={(nextUrls) => {
+                            setReviewErrorByItem((prev) => {
+                              if (!prev[orderItemId]) return prev;
+                              const next = { ...prev };
+                              delete next[orderItemId];
+                              return next;
+                            });
+                            setReviewDraftByItem((prev) => ({
+                              ...prev,
+                              [orderItemId]: { ...draft, imageUrls: nextUrls },
+                            }));
+                          }}
+                        />
                       </Field>
-
-                      {draft.imageUrls.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {draft.imageUrls.map((imgUrl, idx) => (
-                            <Button
-                              key={imgUrl}
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="shadow-none"
-                              onClick={() =>
-                                setReviewDraftByItem((prev) => ({
-                                  ...prev,
-                                  [orderItemId]: {
-                                    ...draft,
-                                    imageUrls: draft.imageUrls.filter((x) => x !== imgUrl),
-                                  },
-                                }))
-                              }
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                              <span>Xóa ảnh {idx + 1}</span>
-                            </Button>
-                          ))}
-                        </div>
-                      )}
 
                       {itemError && <FieldError>{itemError}</FieldError>}
 

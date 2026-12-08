@@ -49,6 +49,7 @@ const SiteChatWidget = dynamic(
 export interface SiteSupportDockProps {
   shopId: string;
   brandName: string;
+  platformOrigin?: string;
   showChat: boolean;
   showAssistant: boolean;
 }
@@ -63,6 +64,7 @@ type DockMode = "closed" | "chooser" | "assistant" | "chat";
 export function SiteSupportDock({
   shopId,
   brandName,
+  platformOrigin,
   showChat,
   showAssistant,
 }: SiteSupportDockProps) {
@@ -274,6 +276,7 @@ export function SiteSupportDock({
           <SiteChatWidget
             shopId={shopId}
             brandName={brandName}
+            platformOrigin={platformOrigin}
             productContext={chatContext?.productContext}
             orderContext={chatContext?.orderContext}
             externalConversationId={handoffConversationId}

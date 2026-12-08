@@ -33,6 +33,8 @@ import { useSession, type SessionUser } from "@/components/SessionProvider";
 import { useStore } from "@/context/StoreContext";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
+import { SingleMediaUploadButton } from "@/components/app/MediaUploader";
+import { USER_MEDIA_UPLOAD_ENDPOINT } from "@/components/app/mediaUploadUtils";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -1149,41 +1151,58 @@ function AccountClientInner({
                           className="sm:col-span-2"
                           data-invalid={Boolean(profileError) || undefined}
                         >
-                          <FieldLabel htmlFor="acc-profile-avatar">
-                            Ảnh đại diện (đường dẫn https://)
-                          </FieldLabel>
-                          <div className="flex items-center gap-3">
+                          <FieldLabel>Ảnh đại diện</FieldLabel>
+                          <div className="flex flex-wrap items-center gap-3">
                             {avatarDraftPreviewUrl ? (
                               <img
                                 src={avatarDraftPreviewUrl}
                                 alt="Xem trước ảnh đại diện"
-                                width={40}
-                                height={40}
-                                className="size-10 shrink-0 rounded-full border border-border object-cover"
+                                width={48}
+                                height={48}
+                                className="size-12 shrink-0 rounded-full border border-border object-cover"
                               />
                             ) : (
                               <span
                                 aria-hidden="true"
-                                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold text-muted-foreground"
+                                className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-muted-foreground"
                               >
                                 {profileInitial}
                               </span>
                             )}
-                            <Input
-                              id="acc-profile-avatar"
-                              type="url"
-                              inputMode="url"
-                              aria-describedby={profileError ? "acc-profile-err" : undefined}
-                              value={avatarUrlDraft}
-                              onChange={(e) => setAvatarUrlDraft(e.target.value)}
-                              placeholder="https://example.com/avatar.jpg"
-                              disabled={savingProfile}
-                              maxLength={500}
-                              className="h-10 flex-1 bg-background"
-                            />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <SingleMediaUploadButton
+                                  endpoint={USER_MEDIA_UPLOAD_ENDPOINT}
+                                  label={
+                                    avatarDraftPreviewUrl ? "Đổi ảnh đại diện" : "Tải ảnh đại diện"
+                                  }
+                                  disabled={savingProfile}
+                                  onUploaded={(url) => {
+                                    setAvatarUrlDraft(url);
+                                    setProfileError(null);
+                                  }}
+                                />
+                                {avatarDraftPreviewUrl && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={savingProfile}
+                                    onClick={() => {
+                                      setAvatarUrlDraft("");
+                                      setProfileError(null);
+                                    }}
+                                    className="min-h-10 text-destructive hover:text-destructive sm:min-h-8"
+                                  >
+                                    Xóa ảnh
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Tùy chọn. Dán đường dẫn ảnh https://. Để trống để dùng chữ cái đầu.
+                            Tùy chọn. Tải ảnh từ thiết bị rồi bấm Lưu thay đổi để cập nhật ảnh đại
+                            diện.
                           </p>
                         </Field>
                       </div>

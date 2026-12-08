@@ -1,5 +1,10 @@
 // Pure chat types, DTO normalizers, message validation, UC-B14 off-platform guard,
 // and WebSocket reconnect/frame helpers. Zero Next.js imports so Node 22 tests run directly.
+import {
+  MEDIA_MAX_BYTES,
+  isValidMediaKey,
+  normalizeMediaContentType,
+} from "../../components/app/mediaUploadUtils.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
 
 export type ChatMessageKind = "text" | "image" | "product" | "order";
@@ -160,6 +165,8 @@ export interface SiteChatOrderContext {
 export interface SiteChatWidgetProps {
   shopId: string;
   brandName: string;
+  /** Platform root origin (e.g. `https://nexusmart.vn` or `http://nexusmart.localhost:3300`), never a shop subdomain. */
+  platformOrigin?: string;
   productContext?: SiteChatProductContext;
   orderContext?: SiteChatOrderContext;
   /** Khi truyền từ ngoài (vd: sau khi handoff từ trợ lý), tự mở tới hội thoại này. */
@@ -378,6 +385,160 @@ export function mergeMessages(
   });
 }
 
+const LOCAL_DEV_HTTP_MEDIA_HOSTS = new Set(["localhost", "nexusmart.localhost"]);
+
+function isLocalDevHttpHostname(hostname: string): boolean {
+  const lower = hostname.trim().toLowerCase();
+  return LOCAL_DEV_HTTP_MEDIA_HOSTS.has(lower) || lower.endsWith(".localhost");
+}
+
+function isStrictPlatformMediaPath(pathname: string): boolean {
+  if (!pathname.startsWith("/media/")) return false;
+  return isValidMediaKey(pathname.slice("/media/".length));
+}
+
+/**
+ * Sanitizes chat image URLs:
+ * - Allows safe `https://` URLs and safe relative paths via `sanitizeSafeUrl`.
+ * - Also allows local dev HTTP platform media URLs (`http://<localhost|*.localhost>[:port]/media/(shops|users)/...`)
+ *   so dev `CHAT_IMAGE_ALLOWED_HOSTS` (`nexusmart.localhost`) works without opening external `http://`.
+ */
+export function sanitizeChatImageUrl(raw: string | undefined | null): string {
+  const safe = sanitizeSafeUrl(raw);
+  if (safe) return safe;
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("\\")) return "";
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return "";
+  }
+  if (
+    parsed.protocol === "http:" &&
+    !parsed.username &&
+    !parsed.password &&
+    !parsed.search &&
+    !parsed.hash &&
+    isLocalDevHttpHostname(parsed.hostname) &&
+    isStrictPlatformMediaPath(parsed.pathname)
+  ) {
+    return parsed.toString();
+  }
+  return "";
+}
+
+/**
+ * Resolves the safe browser `<img>`/`<a>` URL for a chat image message.
+ * Converts local dev HTTP `/media/...` URLs to same-origin `/media/...` paths so they pass
+ * strict CSP `img-src 'self' https: data: blob:` when viewed on shop subdomains.
+ */
+export function resolveChatImageDisplaySrc(raw: string | undefined | null): string {
+  const safe = sanitizeChatImageUrl(raw);
+  if (!safe) return "";
+  if (safe.startsWith("http://")) {
+    try {
+      const parsed = new URL(safe);
+      if (isStrictPlatformMediaPath(parsed.pathname)) {
+        return parsed.pathname;
+      }
+    } catch {
+      return "";
+    }
+  }
+  return safe;
+}
+
+export interface UploadedChatMediaInput {
+  url: string;
+  content_type: string;
+  bytes: number;
+}
+
+/**
+ * Builds an outgoing `kind: "image"` chat payload from a `POST /api/me/media` response,
+ * combining the platform root origin (`SITE_ROOT_DOMAIN`, never a shop subdomain) with the
+ * uploaded `/media/users/...` path and passing `{ content_type, size_bytes }` metadata for
+ * `services/chat` hybrid allowlist validation.
+ */
+export function buildChatUploadedImagePayload(
+  uploaded: UploadedChatMediaInput,
+  platformOrigin: string | null | undefined
+): ValidationResult<{
+  kind: "image";
+  body: string;
+  metadata: { content_type: string; size_bytes: number };
+}> {
+  const cleanPath = (uploaded?.url ?? "").trim();
+  if (!isStrictPlatformMediaPath(cleanPath)) {
+    return {
+      ok: false,
+      code: "INVALID_IMAGE_URL",
+      message: "Đường dẫn ảnh tải lên không hợp lệ. Vui lòng thử lại.",
+    };
+  }
+  const normalizedCt = normalizeMediaContentType(uploaded?.content_type);
+  const sizeBytes =
+    typeof uploaded?.bytes === "number" && Number.isFinite(uploaded.bytes)
+      ? Math.trunc(uploaded.bytes)
+      : 0;
+  if (!normalizedCt || sizeBytes <= 0 || sizeBytes > MEDIA_MAX_BYTES) {
+    return {
+      ok: false,
+      code: "INVALID_IMAGE_METADATA",
+      message: "Thông tin tệp ảnh không hợp lệ. Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP tối đa 5 MB.",
+    };
+  }
+
+  const rawOrigin = (platformOrigin ?? "").trim();
+  if (!rawOrigin) {
+    return {
+      ok: false,
+      code: "MISSING_PLATFORM_ORIGIN",
+      message: "Không thể xác định địa chỉ máy chủ ảnh. Vui lòng tải lại trang và thử lại.",
+    };
+  }
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(rawOrigin);
+  } catch {
+    return {
+      ok: false,
+      code: "INVALID_PLATFORM_ORIGIN",
+      message: "Địa chỉ máy chủ ảnh không hợp lệ. Vui lòng tải lại trang và thử lại.",
+    };
+  }
+
+  const isSafeOrigin =
+    Boolean(parsedOrigin.hostname) &&
+    !parsedOrigin.username &&
+    !parsedOrigin.password &&
+    (parsedOrigin.protocol === "https:" ||
+      (parsedOrigin.protocol === "http:" && isLocalDevHttpHostname(parsedOrigin.hostname)));
+
+  if (!isSafeOrigin) {
+    return {
+      ok: false,
+      code: "INVALID_PLATFORM_ORIGIN",
+      message: "Địa chỉ máy chủ ảnh không hợp lệ. Vui lòng tải lại trang và thử lại.",
+    };
+  }
+
+  return {
+    ok: true,
+    value: {
+      kind: "image",
+      body: `${parsedOrigin.origin}${cleanPath}`,
+      metadata: {
+        content_type: normalizedCt,
+        size_bytes: sizeBytes,
+      },
+    },
+  };
+}
+
 export function validateOutgoingMessage(
   input: unknown
 ): ValidationResult<ValidatedOutgoingMessage> {
@@ -439,12 +600,13 @@ export function validateOutgoingMessage(
   }
 
   if (kind === "image") {
-    const safeImageUrl = sanitizeSafeUrl(rawBody);
+    const safeImageUrl = sanitizeChatImageUrl(rawBody);
     if (!safeImageUrl) {
       return {
         ok: false,
         code: "INVALID_IMAGE_URL",
-        message: "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận liên kết bắt đầu bằng https://.",
+        message:
+          "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận ảnh tải lên hệ thống hoặc liên kết HTTPS.",
       };
     }
     return {

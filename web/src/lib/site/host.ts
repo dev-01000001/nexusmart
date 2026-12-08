@@ -276,6 +276,7 @@ const SITE_ALLOWED_API_PREFIXES = [
   "/api/chat",
   "/api/checkout",
   "/api/collections",
+  "/api/me/media",
   "/api/notifications",
   "/api/orders",
   "/api/payment-methods",

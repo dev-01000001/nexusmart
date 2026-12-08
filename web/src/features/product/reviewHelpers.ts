@@ -1,3 +1,5 @@
+import { USER_MEDIA_URL_REGEX } from "../../components/app/mediaUploadUtils.ts";
+
 export const MAX_REVIEW_IMAGES = 5;
 export const MAX_REVIEW_IMAGE_URL_LEN = 500;
 export const MAX_REVIEW_COMMENT_LEN = 2000;
@@ -5,8 +7,9 @@ export const MAX_REVIEW_COMMENT_LEN = 2000;
 const CONTROL_OR_WHITESPACE_RE = /[\u0000-\u001f\u007f]|\s/u;
 
 /**
- * Validates a single review image URL per E7:
- * strictly `https://...` or internal `/products/...` (no `http:`, `javascript:`, `data:`,
+ * Validates a single review image URL per E7 + Vòng 5 buyer media contract:
+ * strictly `https://...`, internal `/products/...`, or uploaded buyer media
+ * `/media/users/<uuid>/<64hex>.(jpg|png|webp)` (no `http:`, `javascript:`, `data:`,
  * protocol-relative `//`, userinfo `user:pass@`, Unicode whitespace, or path traversal `..`),
  * length <= 500 characters.
  */
@@ -20,15 +23,13 @@ export function parseSafeReviewImageUrl(raw: string): string | null {
   }
 
   if (trimmed.startsWith("/")) {
-    if (
-      !trimmed.startsWith("/products/") ||
-      trimmed.startsWith("//") ||
-      trimmed.includes("..") ||
-      trimmed.includes("\\")
-    ) {
+    if (trimmed.startsWith("//") || trimmed.includes("..") || trimmed.includes("\\")) {
       return null;
     }
-    if (trimmed.length <= "/products/".length) {
+    if (USER_MEDIA_URL_REGEX.test(trimmed)) {
+      return trimmed;
+    }
+    if (!trimmed.startsWith("/products/") || trimmed.length <= "/products/".length) {
       return null;
     }
     return trimmed;

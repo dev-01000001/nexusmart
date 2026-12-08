@@ -3,10 +3,26 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, ImagePlus, MessageCircle, Package, RefreshCw, Send, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ImagePlus,
+  Loader2,
+  MessageCircle,
+  Package,
+  RefreshCw,
+  Send,
+  X,
+} from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
+import { uploadMediaFile } from "@/components/app/MediaUploader";
+import {
+  MEDIA_ACCEPT_ATTR,
+  USER_MEDIA_UPLOAD_ENDPOINT,
+  validateMediaFileClient,
+} from "@/components/app/mediaUploadUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { stripInternalSitePrefix } from "@/features/site/siteNav";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi, formatVnd } from "@/lib/format";
@@ -16,12 +32,14 @@ import { createChatSocketManager, type ChatSocketManager } from "./chatClient";
 import {
   OPEN_SITE_CHAT_EVENT,
   applyReadReceiptCursor,
+  buildChatUploadedImagePayload,
   detectOffPlatformContact,
   mergeMessages,
   normalizeConversation,
   normalizeMessage,
   parseOrderRefCard,
   parseProductRefCard,
+  resolveChatImageDisplaySrc,
   resolveLastSeenOwnMessageId,
   resolveMarkReadTarget,
   validateOutgoingMessage,
@@ -92,6 +110,7 @@ function connectionStatusMeta(status: ChatConnectionStatus): {
 export function SiteChatWidget({
   shopId,
   brandName,
+  platformOrigin,
   productContext,
   orderContext,
   externalConversationId,
@@ -113,8 +132,8 @@ export function SiteChatWidget({
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
-  const [imagePanelOpen, setImagePanelOpen] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
   const [sellerLastReadSeq, setSellerLastReadSeq] = useState<number>(0);
 
@@ -124,6 +143,7 @@ export function SiteChatWidget({
   const buyerMarkedReadSeqRef = useRef<number>(0);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
@@ -543,13 +563,39 @@ export function SiteChatWidget({
     }
   };
 
-  const handleSendImage = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    if (sending) return;
-    const ok = await dispatchOutgoing({ kind: "image", body: imageUrl.trim() });
-    if (ok) {
-      setImageUrl("");
-      setImagePanelOpen(false);
+  const handlePickImageFile = async (file: File) => {
+    if (sending || uploadingImage || !conversationIdRef.current.trim()) return;
+    const check = validateMediaFileClient(file);
+    if (!check.ok) {
+      setSendError(check.message);
+      return;
+    }
+
+    setSendError(null);
+    setUploadingImage(true);
+    setUploadProgress(10);
+    try {
+      const uploaded = await uploadMediaFile(
+        file,
+        check.contentType,
+        setUploadProgress,
+        USER_MEDIA_UPLOAD_ENDPOINT
+      );
+      const built = buildChatUploadedImagePayload(uploaded, platformOrigin);
+      if (!built.ok) {
+        setSendError(built.message);
+        return;
+      }
+      await dispatchOutgoing(built.value);
+    } catch (err) {
+      setSendError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Không thể tải ảnh lên. Vui lòng thử lại sau."
+      );
+    } finally {
+      setUploadingImage(false);
+      setUploadProgress(0);
     }
   };
 
@@ -795,7 +841,7 @@ export function SiteChatWidget({
                         >
                           {msg.kind === "image" ? (
                             (() => {
-                              const safeImg = sanitizeSafeUrl(msg.body);
+                              const safeImg = resolveChatImageDisplaySrc(msg.body);
                               if (!safeImg) {
                                 return (
                                   <span className="text-xs opacity-75">
@@ -916,58 +962,53 @@ export function SiteChatWidget({
                 </div>
               )}
 
-              {imagePanelOpen && (
-                <form
-                  className="flex shrink-0 items-center gap-1.5 border-t border-border bg-card px-3 py-2"
-                  onSubmit={handleSendImage}
+              {uploadingImage && (
+                <div
+                  className="shrink-0 space-y-1.5 border-t border-border bg-card px-3.5 py-2"
+                  role="status"
+                  aria-live="polite"
                 >
-                  <Input
-                    type="text"
-                    className="h-9 flex-1 bg-background text-xs"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="Dán liên kết ảnh (https://...)"
-                    aria-label="Liên kết ảnh cần gửi"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={sending || !imageUrl.trim()}
-                    className="h-9 shrink-0 shadow-none"
-                  >
-                    Gửi
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 shrink-0"
-                    onClick={() => {
-                      setImagePanelOpen(false);
-                      setImageUrl("");
-                      setSendError(null);
-                    }}
-                  >
-                    Hủy
-                  </Button>
-                </form>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                    <span>Đang tải ảnh lên...</span>
+                    <span className="font-medium text-foreground">{uploadProgress}%</span>
+                  </div>
+                  <Progress value={uploadProgress} className="h-1.5" />
+                </div>
               )}
 
               <form
                 className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 py-2.5"
                 onSubmit={handleSubmitText}
               >
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept={MEDIA_ACCEPT_ATTR}
+                  className="sr-only"
+                  disabled={!conversationId || uploadingImage || sending}
+                  aria-label="Chọn ảnh từ thiết bị để gửi"
+                  onChange={(e) => {
+                    const picked = e.currentTarget.files?.[0];
+                    if (picked) {
+                      void handlePickImageFile(picked);
+                    }
+                    e.currentTarget.value = "";
+                  }}
+                />
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="h-10 shrink-0 px-2.5 shadow-none"
-                  onClick={() => setImagePanelOpen((v) => !v)}
+                  onClick={() => imageInputRef.current?.click()}
                   aria-label="Đính kèm ảnh"
-                  aria-expanded={imagePanelOpen}
-                  disabled={!conversationId}
+                  disabled={!conversationId || uploadingImage || sending}
                 >
-                  <ImagePlus className="size-4" aria-hidden="true" />
+                  {uploadingImage ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="size-4" aria-hidden="true" />
+                  )}
                   <span className="text-xs">Ảnh</span>
                 </Button>
                 <Input

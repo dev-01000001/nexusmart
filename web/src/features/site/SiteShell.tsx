@@ -832,6 +832,7 @@ export function SiteShell({
         <SiteSupportDock
           shopId={shopId}
           brandName={brandName}
+          platformOrigin={platformOrigin}
           showChat={showChatSlot}
           showAssistant={showAssistantSlot}
         />

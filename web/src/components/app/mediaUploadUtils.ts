@@ -4,6 +4,8 @@
 export const MEDIA_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB (matches gateway mediaMaxUploadBytes)
 export const MEDIA_MAX_PRODUCT_IMAGES = 9;
 export const MEDIA_MAX_IF_NONE_MATCH_LENGTH = 256; // SEC-11 cap on forwarded If-None-Match header
+export const DEFAULT_MEDIA_UPLOAD_ENDPOINT = "/api/seller/media";
+export const USER_MEDIA_UPLOAD_ENDPOINT = "/api/me/media";
 
 export const MEDIA_ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type AllowedMediaMime = (typeof MEDIA_ALLOWED_MIME_TYPES)[number];
@@ -12,9 +14,13 @@ export const MEDIA_ACCEPT_ATTR = "image/jpeg,image/png,image/webp";
 
 const MEDIA_ALLOWED_MIME_SET: ReadonlySet<string> = new Set(MEDIA_ALLOWED_MIME_TYPES);
 
-/** Matches backend gateway regex `^shops/[0-9a-f-]{36}/[0-9a-f]{64}\.(jpg|png|webp)$` with canonical UUID hyphens. */
+/** Matches backend gateway regex `^(shops|users)/[0-9a-f-]{36}/[0-9a-f]{64}\.(jpg|png|webp)$` with canonical UUID hyphens. */
 export const MEDIA_KEY_REGEX =
-  /^shops\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{64}\.(jpg|png|webp)$/;
+  /^(?:shops|users)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{64}\.(jpg|png|webp)$/;
+
+/** Strict relative URL for authenticated buyer media (`/media/users/<uuid>/<64hex>.(jpg|png|webp)`). */
+export const USER_MEDIA_URL_REGEX =
+  /^\/media\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{64}\.(jpg|png|webp)$/;
 
 export function normalizeMediaContentType(raw: string | null | undefined): AllowedMediaMime | null {
   if (!raw) return null;

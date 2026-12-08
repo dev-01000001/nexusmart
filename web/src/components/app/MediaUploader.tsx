@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
+  DEFAULT_MEDIA_UPLOAD_ENDPOINT,
   MEDIA_ACCEPT_ATTR,
   MEDIA_MAX_PRODUCT_IMAGES,
   appendUniqueMediaUrl,
@@ -52,14 +53,15 @@ interface UploadMediaApiResponse {
   error?: { code?: string; message?: string };
 }
 
-function uploadSellerMediaFile(
+export function uploadMediaFile(
   file: File,
   contentType: AllowedMediaMime,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  endpoint: string = DEFAULT_MEDIA_UPLOAD_ENDPOINT
 ): Promise<UploadedMediaInfo> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/seller/media", true);
+    xhr.open("POST", endpoint, true);
     xhr.withCredentials = true;
     xhr.setRequestHeader("Content-Type", contentType);
     xhr.setRequestHeader("Accept", "application/json");
@@ -104,19 +106,25 @@ export interface MediaUploaderProps {
   value: string[];
   onChange: (next: string[]) => void;
   maxFiles?: number;
+  endpoint?: string;
+  showPrimaryControls?: boolean;
+  imageAltPrefix?: string;
   disabled?: boolean;
   className?: string;
 }
 
 /**
- * Multi-image uploader for Seller Center (drag-and-drop, multi-select up to `maxFiles`,
- * real upload progress, preview, drag or button reorder, "Đặt làm ảnh chính", remove,
- * and Vietnamese error messages).
+ * Multi-image uploader supporting drag-and-drop, multi-select up to `maxFiles`,
+ * real upload progress, preview thumbnails, reorder, optional primary selection, remove,
+ * and Vietnamese error messages. Defaults to Seller Center `/api/seller/media`.
  */
 export function MediaUploader({
   value,
   onChange,
   maxFiles = MEDIA_MAX_PRODUCT_IMAGES,
+  endpoint = DEFAULT_MEDIA_UPLOAD_ENDPOINT,
+  showPrimaryControls = true,
+  imageAltPrefix = "Ảnh sản phẩm",
   disabled = false,
   className,
 }: MediaUploaderProps) {
@@ -195,11 +203,16 @@ export function MediaUploader({
 
     for (const entry of accepted) {
       try {
-        const uploaded = await uploadSellerMediaFile(entry.file, entry.contentType, (pct) => {
-          setQueue((prev) =>
-            prev.map((q) => (q.id === entry.item.id ? { ...q, progress: pct } : q))
-          );
-        });
+        const uploaded = await uploadMediaFile(
+          entry.file,
+          entry.contentType,
+          (pct) => {
+            setQueue((prev) =>
+              prev.map((q) => (q.id === entry.item.id ? { ...q, progress: pct } : q))
+            );
+          },
+          endpoint
+        );
         const next = appendUniqueMediaUrl(latestUrlsRef.current, uploaded.url, maxFiles);
         latestUrlsRef.current = next;
         onChange(next);
@@ -341,12 +354,12 @@ export function MediaUploader({
       {(value.length > 0 || queue.length > 0) && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {value.map((url, idx) => {
-            const isPrimary = idx === 0;
+            const isPrimary = showPrimaryControls && idx === 0;
             const isDropTarget = dropTargetIdx === idx && draggedIdx !== null && draggedIdx !== idx;
             return (
               <div
                 key={url}
-                draggable={!disabled && value.length > 1}
+                draggable={!disabled && showPrimaryControls && value.length > 1}
                 onDragStart={(e) => {
                   if (disabled) return;
                   setDraggedIdx(idx);
@@ -386,7 +399,7 @@ export function MediaUploader({
                 <div className="relative aspect-square bg-muted">
                   <img
                     src={url}
-                    alt={isPrimary ? "Ảnh chính sản phẩm" : `Ảnh sản phẩm ${idx + 1}`}
+                    alt={isPrimary ? "Ảnh chính sản phẩm" : `${imageAltPrefix} ${idx + 1}`}
                     className="size-full object-cover"
                     width={240}
                     height={240}
@@ -413,52 +426,54 @@ export function MediaUploader({
                   </Button>
                 </div>
 
-                <div className="flex items-center justify-between gap-1 border-t border-border bg-card px-1.5 py-1.5">
-                  {isPrimary ? (
-                    <span className="inline-flex items-center gap-1 px-1 text-[11px] font-medium text-brand">
-                      <Star className="size-3 fill-current" aria-hidden="true" />
-                      <span>Ảnh chính</span>
-                    </span>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      disabled={disabled}
-                      onClick={() => handleSetPrimary(url)}
-                      className="h-7 px-1.5 text-[11px] text-foreground"
-                    >
-                      Đặt ảnh chính
-                    </Button>
-                  )}
+                {showPrimaryControls && (
+                  <div className="flex items-center justify-between gap-1 border-t border-border bg-card px-1.5 py-1.5">
+                    {isPrimary ? (
+                      <span className="inline-flex items-center gap-1 px-1 text-[11px] font-medium text-brand">
+                        <Star className="size-3 fill-current" aria-hidden="true" />
+                        <span>Ảnh chính</span>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={disabled}
+                        onClick={() => handleSetPrimary(url)}
+                        className="h-7 px-1.5 text-[11px] text-foreground"
+                      >
+                        Đặt ảnh chính
+                      </Button>
+                    )}
 
-                  {value.length > 1 && (
-                    <div className="flex items-center gap-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled={disabled || idx === 0}
-                        aria-label={`Di chuyển ảnh ${idx + 1} sang trái`}
-                        onClick={() => handleReorder(idx, idx - 1)}
-                        className="size-7 text-muted-foreground"
-                      >
-                        <ArrowLeft className="size-3" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled={disabled || idx === value.length - 1}
-                        aria-label={`Di chuyển ảnh ${idx + 1} sang phải`}
-                        onClick={() => handleReorder(idx, idx + 1)}
-                        className="size-7 text-muted-foreground"
-                      >
-                        <ArrowRight className="size-3" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                    {value.length > 1 && (
+                      <div className="flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={disabled || idx === 0}
+                          aria-label={`Di chuyển ảnh ${idx + 1} sang trái`}
+                          onClick={() => handleReorder(idx, idx - 1)}
+                          className="size-7 text-muted-foreground"
+                        >
+                          <ArrowLeft className="size-3" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={disabled || idx === value.length - 1}
+                          aria-label={`Di chuyển ảnh ${idx + 1} sang phải`}
+                          onClick={() => handleReorder(idx, idx + 1)}
+                          className="size-7 text-muted-foreground"
+                        >
+                          <ArrowRight className="size-3" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -502,17 +517,19 @@ export function MediaUploader({
 
 export interface SingleMediaUploadButtonProps {
   onUploaded: (url: string, meta: UploadedMediaInfo) => void;
+  endpoint?: string;
   label?: string;
   disabled?: boolean;
   className?: string;
 }
 
 /**
- * Compact single-image upload button (with progress & Vietnamese inline error) for Site Studio
- * logo, banner, and section hero/image URL fields.
+ * Compact single-image upload button (with progress & Vietnamese inline error).
+ * Defaults to Seller Center `/api/seller/media`; buyers pass `/api/me/media`.
  */
 export function SingleMediaUploadButton({
   onUploaded,
+  endpoint = DEFAULT_MEDIA_UPLOAD_ENDPOINT,
   label = "Tải ảnh lên",
   disabled = false,
   className,
@@ -534,7 +551,7 @@ export function SingleMediaUploadButton({
     setUploading(true);
     setProgress(10);
     try {
-      const uploaded = await uploadSellerMediaFile(file, check.contentType, setProgress);
+      const uploaded = await uploadMediaFile(file, check.contentType, setProgress, endpoint);
       onUploaded(uploaded.url, uploaded);
     } catch (err) {
       setErrorMsg(
