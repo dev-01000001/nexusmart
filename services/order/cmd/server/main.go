@@ -139,6 +139,7 @@ func run() error {
 		collectors.NewGoCollector(),
 	)
 	red := metrics.NewRED(cfg.ServiceName, reg)
+	orderSvc.SetMetrics(red)
 
 	readyCheck := func(rCtx context.Context) error {
 		if err := pgStore.Ping(rCtx); err != nil {

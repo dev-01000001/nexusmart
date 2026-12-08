@@ -11,8 +11,6 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type mockShopViolationState struct {
@@ -66,7 +64,7 @@ func (m *mockUserClient) RecordShopViolation(ctx context.Context, req *userv1.Re
 	}, nil
 }
 
-func TestB1_OrderAutoCancel_RecordsViolationBeforeCancelling(t *testing.T) {
+func TestB1_OrderAutoCancel_RecordsViolationAfterCancelling(t *testing.T) {
 	buyerCtx := ctxWithUser("buyer-1", "buyer", "")
 	h := newTestHarness()
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -88,33 +86,10 @@ func TestB1_OrderAutoCancel_RecordsViolationBeforeCancelling(t *testing.T) {
 	// Advance past 48h seller confirmation deadline.
 	now = now.Add(48*time.Hour + time.Minute)
 
-	// 1. Violation RPC failure -> order MUST NOT be cancelled in this pass (retry on next scan).
+	// F-04/F-05: auto-cancel commits CANCELLED FIRST, then records violation with order-service identity.
+	var statusDuringViolation string
 	vState := h.user.shopViolationState()
 	vState.mu.Lock()
-	vState.err = status.Error(codes.Unavailable, "user service unavailable")
-	vState.mu.Unlock()
-
-	handled, err := h.svc.ScanAutoCancelUnconfirmedOrders(context.Background())
-	if err != nil {
-		t.Fatalf("ScanAutoCancelUnconfirmedOrders (RPC failure): %v", err)
-	}
-	if handled != 0 {
-		t.Fatalf("want handled=0 when RecordShopViolation fails, got %d", handled)
-	}
-	gotAfterFail, err := h.store.GetOrderWithDetails(context.Background(), ord.GetId())
-	if err != nil {
-		t.Fatalf("GetOrderWithDetails: %v", err)
-	}
-	if gotAfterFail.Order.Status != "CONFIRMED" {
-		t.Fatalf("order must remain CONFIRMED when violation RPC fails, got %q", gotAfterFail.Order.Status)
-	}
-
-	// 2. Recover user service -> next scan records violation BEFORE cancelling order with order-service identity.
-	var statusDuringViolation string
-	vState.mu.Lock()
-	vState.calls = nil
-	vState.auth = nil
-	vState.err = nil
 	vState.onCall = func(req *userv1.RecordShopViolationRequest) {
 		agg, gErr := h.store.GetOrderWithDetails(context.Background(), req.GetRefId())
 		if gErr == nil {
@@ -123,15 +98,15 @@ func TestB1_OrderAutoCancel_RecordsViolationBeforeCancelling(t *testing.T) {
 	}
 	vState.mu.Unlock()
 
-	handled, err = h.svc.ScanAutoCancelUnconfirmedOrders(context.Background())
+	handled, err := h.svc.ScanAutoCancelUnconfirmedOrders(context.Background())
 	if err != nil {
-		t.Fatalf("ScanAutoCancelUnconfirmedOrders (recovery): %v", err)
+		t.Fatalf("ScanAutoCancelUnconfirmedOrders: %v", err)
 	}
 	if handled != 1 {
-		t.Fatalf("want handled=1 on recovery pass, got %d", handled)
+		t.Fatalf("want handled=1, got %d", handled)
 	}
-	if statusDuringViolation != "CONFIRMED" {
-		t.Fatalf("violation must be recorded BEFORE cancelOrderInternal, saw order status=%q during RPC", statusDuringViolation)
+	if statusDuringViolation != "CANCELLED" {
+		t.Fatalf("violation must be recorded AFTER cancelOrderInternal commits, saw order status=%q during RPC", statusDuringViolation)
 	}
 	gotAfterOK, err := h.store.GetOrderWithDetails(context.Background(), ord.GetId())
 	if err != nil {
@@ -144,7 +119,7 @@ func TestB1_OrderAutoCancel_RecordsViolationBeforeCancelling(t *testing.T) {
 	vState.mu.Lock()
 	defer vState.mu.Unlock()
 	if len(vState.calls) != 1 {
-		t.Fatalf("want 1 RecordShopViolation call on recovery, got %d", len(vState.calls))
+		t.Fatalf("want 1 RecordShopViolation call, got %d", len(vState.calls))
 	}
 	call := vState.calls[0]
 	if call.GetShopId() != ord.GetShopId() || call.GetKind() != "ORDER_CONFIRM_TIMEOUT" || call.GetRefType() != "order" || call.GetRefId() != ord.GetId() {

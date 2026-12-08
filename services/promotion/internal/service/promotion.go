@@ -1163,7 +1163,7 @@ func (s *PromotionService) ListActiveFlashSales(ctx context.Context, req *promot
 
 // GetCoinBalance returns the user's ledger balance (SUM(delta)) and recent coin transactions.
 func (s *PromotionService) GetCoinBalance(ctx context.Context, req *promotionv1.GetCoinBalanceRequest) (*promotionv1.GetCoinBalanceResponse, error) {
-	userID, err := resolveUserID(ctx, req.GetUserId())
+	userID, err := resolveUserIDWithCapability(ctx, req.GetUserId(), auth.CapCoinsCredit)
 	if err != nil {
 		return nil, err
 	}
@@ -2887,6 +2887,12 @@ func (s *PromotionService) validateStorefrontPromotion(
 // resolveUserID requires valid authentication claims and enforces user_id ownership.
 // Anonymous callers and service tokens are always rejected.
 func resolveUserID(ctx context.Context, reqUserID string) (string, error) {
+	return resolveUserIDWithCapability(ctx, reqUserID, "")
+}
+
+// resolveUserIDWithCapability enforces user_id ownership while also permitting full admins
+// or staff holding capName (from capabilities.json) to inspect reqUserID.
+func resolveUserIDWithCapability(ctx context.Context, reqUserID, capName string) (string, error) {
 	reqUserID = strings.TrimSpace(reqUserID)
 	claims, ok := auth.ClaimsFromContext(ctx)
 	if !ok {
@@ -2895,7 +2901,7 @@ func resolveUserID(ctx context.Context, reqUserID string) (string, error) {
 	if claims.Service != "" {
 		return "", status.Error(codes.PermissionDenied, "service identity not allowed for this RPC")
 	}
-	if isAdmin(claims) {
+	if isAdmin(claims) || (capName != "" && auth.HasCapability(claims, capName)) {
 		if reqUserID != "" {
 			return reqUserID, nil
 		}

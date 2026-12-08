@@ -65,6 +65,17 @@ func toProtoShopViolation(v db.ShopViolation) *userv1.ShopViolation {
 	}
 }
 
+func allowedServiceForShopViolationKind(kind string) string {
+	switch kind {
+	case ShopViolationKindProhibitedCategoryProduct:
+		return "product-service"
+	case ShopViolationKindOrderConfirmTimeout:
+		return "order-service"
+	default:
+		return ""
+	}
+}
+
 // RecordShopViolation records a shop violation idempotently per (kind, ref_id).
 // Internal service-token only (allowlisted: product-service, order-service).
 func (s *Server) RecordShopViolation(ctx context.Context, req *userv1.RecordShopViolationRequest) (*userv1.RecordShopViolationResponse, error) {
@@ -94,6 +105,9 @@ func (s *Server) RecordShopViolation(ctx context.Context, req *userv1.RecordShop
 	expectedRefType, ok := expectedShopViolationRefType(kind)
 	if !ok {
 		return nil, status.Error(codes.InvalidArgument, "invalid violation kind")
+	}
+	if allowedSvc := allowedServiceForShopViolationKind(kind); allowedSvc == "" || claims.Service != allowedSvc {
+		return nil, status.Error(codes.PermissionDenied, "service identity not allowed for this violation kind")
 	}
 	if refType == "" {
 		refType = expectedRefType

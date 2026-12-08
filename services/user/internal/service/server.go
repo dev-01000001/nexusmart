@@ -636,7 +636,14 @@ func (s *Server) ForgotPassword(ctx context.Context, req *userv1.ForgotPasswordR
 			if siteRow, sErr := s.store.GetPublishedSiteByHost(ctx, normalizedHost); sErr == nil {
 				sub := strings.ToLower(strings.TrimSpace(siteRow.Subdomain))
 				if sub != "" && s.opts.SiteRootDomain != "" {
-					verifiedSiteHost = sub + "." + s.opts.SiteRootDomain
+					platformHost := sub + "." + s.opts.SiteRootDomain
+					primaryHost := strings.ToLower(strings.TrimSpace(s.sitePrimaryHost(sub, siteRow.PrimaryHost)))
+					// Only emit site_host when the site has no active custom primary domain;
+					// web middleware 308-redirects subdomain GETs to primary_host preserving ?token=,
+					// which would expose reset tokens to a seller-DNS-controlled custom domain.
+					if primaryHost == platformHost {
+						verifiedSiteHost = platformHost
+					}
 				}
 			}
 		}

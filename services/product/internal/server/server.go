@@ -23,6 +23,7 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/product/internal/events"
 	"github.com/nexusmart/core/services/product/internal/resilience"
@@ -48,6 +49,7 @@ type Server struct {
 	productv1.UnimplementedProductServiceServer
 	store           store.Store
 	logger          *slog.Logger
+	redMetrics      *metrics.RED
 	orderClient     OrderClient
 	userClient      UserClient
 	svcAuth         *auth.Manager
@@ -86,6 +88,11 @@ func New(st store.Store, logger *slog.Logger) *Server {
 		importLease:     DefaultProductImportLease,
 		importTrigger:   make(chan struct{}, 1),
 	}
+}
+
+// SetMetrics attaches the service RED collector for operational error counters.
+func (s *Server) SetMetrics(red *metrics.RED) {
+	s.redMetrics = red
 }
 
 // SetClock overrides the server clock (used in unit tests for deterministic time-based logic).
@@ -1347,126 +1354,26 @@ func (s *Server) AdminReviewProduct(ctx context.Context, req *productv1.AdminRev
 	ctx = store.WithAsOf(ctx, now)
 	traceID, traceparent := traceMetaFromContext(ctx)
 
-	var violationRecorded bool
-	if !isApprove {
-		preCur, preErr := s.store.GetProductByID(ctx, productID)
-		if preErr != nil {
-			if errors.Is(preErr, store.ErrNotFound) {
-				return nil, status.Error(codes.NotFound, "product not found")
-			}
-			return nil, status.Errorf(codes.Internal, "load product: %v", preErr)
-		}
-		if preCur.Status != store.ProductStatusRejected || preCur.RejectionReason != reason {
-			isProhib, pErr := s.store.IsCategoryProhibited(ctx, preCur.CategoryID)
-			if pErr != nil {
-				return nil, status.Errorf(codes.Internal, "check category prohibition: %v", pErr)
-			}
-			if isProhib {
-				if vErr := s.recordProhibitedCategoryViolation(ctx, preCur.ShopID, preCur.ID, reason); vErr != nil {
-					return nil, vErr
-				}
-				violationRecorded = true
-			}
-		}
-	}
-
 	var (
-		updated             store.Product
-		skus                []store.SKU
-		emittedOutbox       bool
-		needViolationShopID string
+		updated         store.Product
+		skus            []store.SKU
+		emittedOutbox   bool
+		violationShopID string
 	)
-	runReviewTx := func() error {
-		return s.store.WithTx(ctx, func(q store.Queries) error {
-			// Lock product row (excludes soft-deleted rows -> ErrNotFound).
-			cur, getErr := q.GetProductByIDForUpdate(ctx, productID)
-			if getErr != nil {
-				return getErr
+	err := s.store.WithTx(ctx, func(q store.Queries) error {
+		// Lock product row (excludes soft-deleted rows -> ErrNotFound).
+		cur, getErr := q.GetProductByIDForUpdate(ctx, productID)
+		if getErr != nil {
+			return getErr
+		}
+
+		if isApprove {
+			// Seller-hidden product must not be silently re-opened by admin APPROVE.
+			if cur.Status == store.ProductStatusHidden {
+				return status.Error(codes.FailedPrecondition, "cannot approve a product hidden by seller; seller must unhide or resubmit it")
 			}
-
-			if isApprove {
-				// Seller-hidden product must not be silently re-opened by admin APPROVE.
-				if cur.Status == store.ProductStatusHidden {
-					return status.Error(codes.FailedPrecondition, "cannot approve a product hidden by seller; seller must unhide or resubmit it")
-				}
-				// Idempotent no-op when already APPROVED or OUT_OF_STOCK: do not emit duplicate product.reviewed.
-				if cur.Status == store.ProductStatusApproved || cur.Status == store.ProductStatusOutOfStock {
-					loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
-					if skuErr != nil {
-						return skuErr
-					}
-					updated = cur
-					skus = loadedSKUs
-					return nil
-				}
-
-				// E10 & P1-1: AdminReviewProduct(APPROVE) blocks prohibited categories and content BLOCK keywords
-				// (name/description/SKUs), while permitting REVIEW-flagged and slug-only BLOCK products after
-				// moderator inspection using the same evaluation as RescanProductsForBannedContent.
-				loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
-				if skuErr != nil {
-					return skuErr
-				}
-				modMatch, modErr := s.checkStoredProductApprovalModeration(ctx, q, cur, toModerationSKUsFromStore(loadedSKUs))
-				if modErr != nil {
-					return modErr
-				}
-
-				p, updErr := q.UpdateProductReview(ctx, productID, store.ProductStatusApproved, "", modMatch.effectiveReviewTerms)
-				if updErr != nil {
-					return updErr
-				}
-				// Transition to OUT_OF_STOCK immediately if all active SKUs have zero stock.
-				if syncErr := syncProductStockStatus(ctx, q, productID, p.Status, 0); syncErr != nil {
-					return syncErr
-				}
-				refreshed, refErr := q.GetProductByID(ctx, productID)
-				if refErr != nil {
-					return refErr
-				}
-				p = refreshed
-				refreshedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
-				if skuErr != nil {
-					return skuErr
-				}
-
-				payloadBytes, mErr := json.Marshal(events.ProductReviewedPayload{
-					ProductID:   p.ID,
-					ProductName: p.Name,
-					ShopID:      p.ShopID,
-					Decision:    decisionStr,
-					Reason:      reason,
-					OccurredAt:  now.Format(time.RFC3339),
-				})
-				if mErr != nil {
-					return fmt.Errorf("marshal product.reviewed payload: %w", mErr)
-				}
-				if obErr := q.InsertOutboxEvent(ctx, store.OutboxEvent{
-					ID:          uuid.NewString(),
-					EventType:   events.SubjectProductReviewed,
-					AggregateID: p.ID,
-					TraceID:     traceID,
-					Traceparent: traceparent,
-					PayloadJSON: payloadBytes,
-					CreatedAt:   now,
-				}); obErr != nil {
-					return obErr
-				}
-				if obErr := emitProductUpsertedOutbox(ctx, q, p, refreshedSKUs, p.UpdatedAt, now); obErr != nil {
-					return obErr
-				}
-				if evErr := s.enqueueProductEvent(ctx, q, events.SubjectProductUpdated, p.ID, p.ShopID); evErr != nil {
-					return evErr
-				}
-				updated = p
-				skus = refreshedSKUs
-				emittedOutbox = true
-				return nil
-			}
-
-			// Decision == REJECT: idempotent no-op when already REJECTED with the same reason.
-			// Admin takedown from APPROVED / OUT_OF_STOCK / HIDDEN -> REJECTED remains permitted.
-			if cur.Status == store.ProductStatusRejected && cur.RejectionReason == reason {
+			// Idempotent no-op when already APPROVED or OUT_OF_STOCK: do not emit duplicate product.reviewed.
+			if cur.Status == store.ProductStatusApproved || cur.Status == store.ProductStatusOutOfStock {
 				loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
 				if skuErr != nil {
 					return skuErr
@@ -1476,21 +1383,36 @@ func (s *Server) AdminReviewProduct(ctx context.Context, req *productv1.AdminRev
 				return nil
 			}
 
-			if !violationRecorded {
-				isProhibNow, pErr := q.IsCategoryProhibited(ctx, cur.CategoryID)
-				if pErr != nil {
-					return pErr
-				}
-				if isProhibNow {
-					needViolationShopID = cur.ShopID
-					return errNeedProhibitedViolation
-				}
+			// E10 & P1-1: AdminReviewProduct(APPROVE) blocks prohibited categories and content BLOCK keywords
+			// (name/description/SKUs), while permitting REVIEW-flagged and slug-only BLOCK products after
+			// moderator inspection using the same evaluation as RescanProductsForBannedContent.
+			loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
+			if skuErr != nil {
+				return skuErr
+			}
+			modMatch, modErr := s.checkStoredProductApprovalModeration(ctx, q, cur, toModerationSKUsFromStore(loadedSKUs))
+			if modErr != nil {
+				return modErr
 			}
 
-			p, updErr := q.UpdateProductReview(ctx, productID, store.ProductStatusRejected, reason, cur.FlaggedKeywords)
+			p, updErr := q.UpdateProductReview(ctx, productID, store.ProductStatusApproved, "", modMatch.effectiveReviewTerms)
 			if updErr != nil {
 				return updErr
 			}
+			// Transition to OUT_OF_STOCK immediately if all active SKUs have zero stock.
+			if syncErr := syncProductStockStatus(ctx, q, productID, p.Status, 0); syncErr != nil {
+				return syncErr
+			}
+			refreshed, refErr := q.GetProductByID(ctx, productID)
+			if refErr != nil {
+				return refErr
+			}
+			p = refreshed
+			refreshedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
+			if skuErr != nil {
+				return skuErr
+			}
+
 			payloadBytes, mErr := json.Marshal(events.ProductReviewedPayload{
 				ProductID:   p.ID,
 				ProductName: p.Name,
@@ -1513,30 +1435,83 @@ func (s *Server) AdminReviewProduct(ctx context.Context, req *productv1.AdminRev
 			}); obErr != nil {
 				return obErr
 			}
-			if obErr := emitProductDeletedOutbox(ctx, q, p.ID, p.ShopID, "admin_rejected", p.UpdatedAt, now); obErr != nil {
+			if obErr := emitProductUpsertedOutbox(ctx, q, p, refreshedSKUs, p.UpdatedAt, now); obErr != nil {
 				return obErr
 			}
 			if evErr := s.enqueueProductEvent(ctx, q, events.SubjectProductUpdated, p.ID, p.ShopID); evErr != nil {
 				return evErr
 			}
+			updated = p
+			skus = refreshedSKUs
+			emittedOutbox = true
+			return nil
+		}
+
+		// Decision == REJECT: idempotent no-op when already REJECTED with the same reason.
+		// Admin takedown from APPROVED / OUT_OF_STOCK / HIDDEN -> REJECTED remains permitted.
+		if cur.Status == store.ProductStatusRejected && cur.RejectionReason == reason {
 			loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
 			if skuErr != nil {
 				return skuErr
 			}
-			updated = p
+			updated = cur
 			skus = loadedSKUs
-			emittedOutbox = true
 			return nil
-		})
-	}
-	err := runReviewTx()
-	if errors.Is(err, errNeedProhibitedViolation) {
-		if vErr := s.recordProhibitedCategoryViolation(ctx, needViolationShopID, productID, reason); vErr != nil {
-			return nil, vErr
 		}
-		violationRecorded = true
-		err = runReviewTx()
-	}
+
+		isProhibNow := false
+		if cur.Status != store.ProductStatusRejected {
+			var pErr error
+			isProhibNow, pErr = q.IsCategoryProhibited(ctx, cur.CategoryID)
+			if pErr != nil {
+				return pErr
+			}
+		}
+
+		p, updErr := q.UpdateProductReview(ctx, productID, store.ProductStatusRejected, reason, cur.FlaggedKeywords)
+		if updErr != nil {
+			return updErr
+		}
+		payloadBytes, mErr := json.Marshal(events.ProductReviewedPayload{
+			ProductID:   p.ID,
+			ProductName: p.Name,
+			ShopID:      p.ShopID,
+			Decision:    decisionStr,
+			Reason:      reason,
+			OccurredAt:  now.Format(time.RFC3339),
+		})
+		if mErr != nil {
+			return fmt.Errorf("marshal product.reviewed payload: %w", mErr)
+		}
+		if obErr := q.InsertOutboxEvent(ctx, store.OutboxEvent{
+			ID:          uuid.NewString(),
+			EventType:   events.SubjectProductReviewed,
+			AggregateID: p.ID,
+			TraceID:     traceID,
+			Traceparent: traceparent,
+			PayloadJSON: payloadBytes,
+			CreatedAt:   now,
+		}); obErr != nil {
+			return obErr
+		}
+		if obErr := emitProductDeletedOutbox(ctx, q, p.ID, p.ShopID, "admin_rejected", p.UpdatedAt, now); obErr != nil {
+			return obErr
+		}
+		if evErr := s.enqueueProductEvent(ctx, q, events.SubjectProductUpdated, p.ID, p.ShopID); evErr != nil {
+			return evErr
+		}
+		loadedSKUs, skuErr := q.ListSKUsByProductIDs(ctx, []string{productID})
+		if skuErr != nil {
+			return skuErr
+		}
+		updated = p
+		skus = loadedSKUs
+		emittedOutbox = true
+		if isProhibNow {
+			violationShopID = p.ShopID
+		}
+		return nil
+	})
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
 			return nil, err
@@ -1549,6 +1524,19 @@ func (s *Server) AdminReviewProduct(ctx context.Context, req *productv1.AdminRev
 
 	if emittedOutbox {
 		s.triggerOutbox()
+	}
+
+	// F-04/F-05: Record prohibited-category violation ONLY after the rejection tx commits cleanly.
+	// ponytail: vi phạm có thể mất nếu user-service lỗi kéo dài sau khi đã huỷ/từ chối; nâng cấp: outbox event + consumer ở user
+	if violationShopID != "" {
+		if vErr := s.recordProhibitedCategoryViolation(ctx, violationShopID, updated.ID, reason); vErr != nil {
+			s.logger.ErrorContext(ctx, "admin review: record shop violation failed after product rejection",
+				slog.String("product_id", updated.ID),
+				slog.String("shop_id", violationShopID),
+				slog.String("error", vErr.Error()),
+			)
+			s.redMetrics.IncShopViolationRecordError(shopViolationKindProhibitedCat)
+		}
 	}
 
 	return &productv1.AdminReviewProductResponse{

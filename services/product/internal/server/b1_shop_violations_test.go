@@ -67,7 +67,7 @@ func (c *violationSpyUserClient) RecordShopViolation(ctx context.Context, in *us
 	}, nil
 }
 
-func TestB1_ProductRejectProhibitedCategory_RecordsViolationFirst(t *testing.T) {
+func TestB1_ProductRejectProhibitedCategory_RecordsViolationAfterReject(t *testing.T) {
 	mem := store.NewMemoryStore()
 	srv := New(mem, nil)
 
@@ -128,25 +128,8 @@ func TestB1_ProductRejectProhibitedCategory_RecordsViolationFirst(t *testing.T) 
 		t.Fatalf("rejecting non-prohibited product must not record violation, got %d calls", len(spy.calls))
 	}
 
-	// 2. When RecordShopViolation fails, AdminReviewProduct(REJECT) MUST fail and keep product PENDING.
-	spy.failErr = status.Error(codes.Unavailable, "user service down")
-	if _, err := srv.AdminReviewProduct(adminCtx, &productv1.AdminReviewProductRequest{
-		ProductId: prohibProd.GetProduct().GetId(),
-		Decision:  productv1.ProductReviewDecision_PRODUCT_REVIEW_DECISION_REJECT,
-		Reason:    "Sản phẩm thuộc danh mục cấm",
-	}); status.Code(err) != codes.Unavailable {
-		t.Fatalf("want Unavailable when RecordShopViolation fails, got %v", err)
-	}
-	stillPending, err := mem.GetProductByID(context.Background(), prohibProd.GetProduct().GetId())
-	if err != nil || stillPending.Status != store.ProductStatusPending {
-		t.Fatalf("product must stay PENDING when violation RPC fails, got status=%q err=%v", stillPending.Status, err)
-	}
-
-	// 3. Once user service recovers, retry records violation BEFORE committing REJECTED and sends valid product-service JWT.
+	// 2. Rejecting a prohibited-category product commits REJECTED FIRST, then records violation with valid product-service JWT.
 	spy.mu.Lock()
-	spy.calls = nil
-	spy.authHeaders = nil
-	spy.failErr = nil
 	var statusDuringViolationRPC string
 	spy.onCall = func(req *userv1.RecordShopViolationRequest) {
 		p, gErr := mem.GetProductByID(context.Background(), req.GetRefId())
@@ -162,13 +145,13 @@ func TestB1_ProductRejectProhibitedCategory_RecordsViolationFirst(t *testing.T) 
 		Reason:    "Sản phẩm thuộc danh mục cấm",
 	})
 	if err != nil {
-		t.Fatalf("retry AdminReviewProduct(REJECT): %v", err)
+		t.Fatalf("AdminReviewProduct(REJECT): %v", err)
 	}
 	if rejResp.GetProduct().GetStatus() != productv1.ProductStatus_PRODUCT_STATUS_REJECTED {
 		t.Fatalf("want REJECTED, got %v", rejResp.GetProduct().GetStatus())
 	}
-	if statusDuringViolationRPC != store.ProductStatusPending {
-		t.Fatalf("violation must be recorded BEFORE rejecting product, saw product status=%q during RPC", statusDuringViolationRPC)
+	if statusDuringViolationRPC != store.ProductStatusRejected {
+		t.Fatalf("violation must be recorded AFTER committing REJECTED, saw product status=%q during RPC", statusDuringViolationRPC)
 	}
 	if len(spy.calls) != 1 {
 		t.Fatalf("want 1 RecordShopViolation call, got %d", len(spy.calls))
@@ -183,7 +166,7 @@ func TestB1_ProductRejectProhibitedCategory_RecordsViolationFirst(t *testing.T) 
 	}
 }
 
-func TestB1_ProductRescanProhibitedCategory_RecordsViolationFirst(t *testing.T) {
+func TestB1_ProductRescanProhibitedCategory_RecordsViolationAfterReject(t *testing.T) {
 	mem := store.NewMemoryStore()
 	srv := New(mem, nil)
 
@@ -221,24 +204,23 @@ func TestB1_ProductRescanProhibitedCategory_RecordsViolationFirst(t *testing.T) 
 		t.Fatalf("dry run must not call RecordShopViolation, got %d", len(spy.calls))
 	}
 
-	// Failing violation RPC aborts rescan without rejecting the product.
-	spy.failErr = status.Error(codes.Unavailable, "user down")
-	if _, err := srv.RescanProductsForBannedContent(adminCtx, &productv1.RescanProductsForBannedContentRequest{}); status.Code(err) != codes.Unavailable {
-		t.Fatalf("want Unavailable from rescan on violation RPC failure, got %v", err)
-	}
-	pAfterFail, _ := mem.GetProductByID(context.Background(), prod.GetProduct().GetId())
-	if pAfterFail.Status != store.ProductStatusApproved {
-		t.Fatalf("product must stay APPROVED when rescan violation RPC fails, got %q", pAfterFail.Status)
-	}
-
-	// Succeeding violation RPC records violation first and then rejects product.
+	// Rescan commits REJECTED FIRST in tx, then calls RecordShopViolation after commit.
+	var statusDuringRescanRPC string
 	spy.mu.Lock()
-	spy.calls = nil
-	spy.failErr = nil
+	spy.onCall = func(req *userv1.RecordShopViolationRequest) {
+		p, gErr := mem.GetProductByID(context.Background(), req.GetRefId())
+		if gErr == nil {
+			statusDuringRescanRPC = p.Status
+		}
+	}
 	spy.mu.Unlock()
+
 	resp, err := srv.RescanProductsForBannedContent(adminCtx, &productv1.RescanProductsForBannedContentRequest{})
 	if err != nil || resp.GetBlockedCount() != 1 {
-		t.Fatalf("rescan retry: resp=%+v err=%v", resp, err)
+		t.Fatalf("rescan: resp=%+v err=%v", resp, err)
+	}
+	if statusDuringRescanRPC != store.ProductStatusRejected {
+		t.Fatalf("rescan violation must run AFTER rejecting product, saw status=%q", statusDuringRescanRPC)
 	}
 	if len(spy.calls) != 1 || spy.calls[0].GetRefId() != prod.GetProduct().GetId() || spy.calls[0].GetKind() != shopViolationKindProhibitedCat {
 		t.Fatalf("unexpected rescan violation calls: %+v", spy.calls)

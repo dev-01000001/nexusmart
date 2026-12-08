@@ -98,20 +98,42 @@ func TestUCB11_ForgotPasswordVerifiesSiteHostBeforePublishing(t *testing.T) {
 		}
 	})
 
-	t.Run("VerifiedCustomDomain_ResolvesToVerifiedPlatformSiteHost", func(t *testing.T) {
+	t.Run("ActiveCustomPrimaryDomain_FallsBackToPlatformRootForBothCustomAndSubdomainHost", func(t *testing.T) {
+		// Site hanoi-knit has an active custom primary domain (hanoiknit.vn). Because web middleware
+		// 308-redirects GET requests from subdomain -> primary_host preserving ?token=, ForgotPassword
+		// MUST fall back to platform root (SiteHost="") so reset tokens are never sent to seller-DNS domains.
+		for _, host := range []string{"hanoiknit.vn", "hanoi-knit.nexusmart.localhost"} {
+			before := len(pub.passwordResetRequested)
+			resp, err := srv.ForgotPassword(ctx, &userv1.ForgotPasswordRequest{
+				Email:    "reset-buyer@nexusmart.vn",
+				SiteHost: host,
+			})
+			if err != nil || !resp.GetSent() {
+				t.Fatalf("ForgotPassword(%q): resp=%+v err=%v", host, resp, err)
+			}
+			if len(pub.passwordResetRequested) != before+1 {
+				t.Fatalf("ForgotPassword(%q): expected 1 new password reset event", host)
+			}
+			if got := pub.passwordResetRequested[len(pub.passwordResetRequested)-1].SiteHost; got != "" {
+				t.Fatalf("ForgotPassword(%q) on site with active custom primary domain must fall back to root (SiteHost=\"\"), got %q", host, got)
+			}
+		}
+	})
+
+	t.Run("PendingCustomDomain_SubdomainStillPrimaryUsesVerifiedPlatformSiteHost", func(t *testing.T) {
 		before := len(pub.passwordResetRequested)
 		resp, err := srv.ForgotPassword(ctx, &userv1.ForgotPasswordRequest{
 			Email:    "reset-buyer@nexusmart.vn",
-			SiteHost: "hanoiknit.vn",
+			SiteHost: "danang-tea.nexusmart.localhost",
 		})
 		if err != nil || !resp.GetSent() {
-			t.Fatalf("ForgotPassword(custom): resp=%+v err=%v", resp, err)
+			t.Fatalf("ForgotPassword(danang-tea): resp=%+v err=%v", resp, err)
+		}
+		if got := pub.passwordResetRequested[len(pub.passwordResetRequested)-1].SiteHost; got != "danang-tea.nexusmart.localhost" {
+			t.Fatalf("pending custom domain leaves subdomain as primary: got %q, want %q", got, "danang-tea.nexusmart.localhost")
 		}
 		if len(pub.passwordResetRequested) != before+1 {
-			t.Fatalf("expected 1 new password reset event, got %d", len(pub.passwordResetRequested)-before)
-		}
-		if got := pub.passwordResetRequested[len(pub.passwordResetRequested)-1].SiteHost; got != "hanoi-knit.nexusmart.localhost" {
-			t.Fatalf("published SiteHost for custom domain = %q, want %q", got, "hanoi-knit.nexusmart.localhost")
+			t.Fatalf("expected 1 new password reset event")
 		}
 	})
 

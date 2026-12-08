@@ -29,7 +29,10 @@ const (
 	kycDocUploadRoutePath          = "/api/v1/shops/kyc-documents"
 	kycDocMaxUploadBytes     int64 = 5 << 20 // 5 MiB
 	kycDocUploadRatePerMin         = 10
+	kycDocUploadDailyLimit         = 20
+	kycDocUploadDailyWindow        = 24 * time.Hour
 	kycDocPrivateCacheHeader       = "private, no-store"
+	pdfEOFTailBytes                = 1024
 )
 
 var (
@@ -37,6 +40,15 @@ var (
 	pdfMagicPrefix1    = []byte("%PDF-1.")
 	pdfMagicPrefix2    = []byte("%PDF-2.")
 	pdfEOFMarker       = []byte("%%EOF")
+	forbiddenPDFTokens = [][]byte{
+		[]byte("/JavaScript"),
+		[]byte("/JS"),
+		[]byte("/OpenAction"),
+		[]byte("/AA"),
+		[]byte("/Launch"),
+		[]byte("/EmbeddedFile"),
+		[]byte("/RichMedia"),
+	}
 )
 
 type kycDocumentUploadDTO struct {
@@ -70,21 +82,12 @@ func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.R
 		return
 	}
 
-	// Dedicated per-user KYC upload rate limit (on top of global RateLimitByUser middleware).
-	if h.rateLimiter != nil {
-		res, rlErr := h.rateLimiter.Allow(req.Context(), "rl:kyc_upload:"+userID, kycDocUploadRatePerMin, time.Minute)
-		if rlErr == nil && !res.Allowed {
-			sec := int(math.Ceil(res.RetryAfter.Seconds()))
-			if sec < 1 {
-				sec = 1
-			}
-			w.Header().Set("Retry-After", strconv.Itoa(sec))
-			httpx.WriteError(w, req, http.StatusTooManyRequests, "RATE_LIMITED", "too many KYC document uploads, please retry later")
-			return
-		}
+	// Dedicated per-user KYC upload rate limit (fail-closed on Redis outage — F-01).
+	if !h.allowKYCRateLimit(w, req, "rl:kyc_upload:"+userID, kycDocUploadRatePerMin, time.Minute, "Bạn thao tác tải giấy tờ quá nhanh, vui lòng thử lại sau.") {
+		return
 	}
 
-	// Verify caller is eligible to upload KYC documents (no shop yet, PENDING, or REJECTED).
+	// Verify caller is eligible to upload KYC documents (no shop yet, REJECTED, or PENDING with REQUEST_INFO).
 	if h.clients == nil || h.clients.User == nil {
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "user verification service unavailable")
 		return
@@ -98,15 +101,21 @@ func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.R
 			return
 		}
 		// NotFound means user has not created a shop yet (currently onboarding) -> allowed.
-	} else if shopResp.GetShop() != nil {
-		switch shopResp.GetShop().GetStatus() {
-		case userv1.ShopStatus_SHOP_STATUS_PENDING, userv1.ShopStatus_SHOP_STATUS_REJECTED:
-			// Allowed for initial pending application, REQUEST_INFO, or resubmission after REJECTED.
+	} else if sh := shopResp.GetShop(); sh != nil {
+		switch sh.GetStatus() {
+		case userv1.ShopStatus_SHOP_STATUS_REJECTED:
+			// Allowed for resubmission after REJECTED.
+		case userv1.ShopStatus_SHOP_STATUS_PENDING:
+			// Match RegisterShop: PENDING may upload only when reviewer requested additional info.
+			if strings.TrimSpace(sh.GetRejectionReason()) == "" {
+				httpx.WriteError(w, req, http.StatusConflict, "SHOP_PENDING_REVIEW", "Hồ sơ cửa hàng đang chờ duyệt, không thể tải thêm giấy tờ.")
+				return
+			}
 		case userv1.ShopStatus_SHOP_STATUS_SUSPENDED:
-			httpx.WriteError(w, req, http.StatusConflict, "SHOP_SUSPENDED", "suspended shop cannot upload KYC documents")
+			httpx.WriteError(w, req, http.StatusConflict, "SHOP_SUSPENDED", "Cửa hàng đang bị tạm khóa, không thể tải giấy tờ.")
 			return
 		default:
-			httpx.WriteError(w, req, http.StatusConflict, "SHOP_ALREADY_ACTIVE", "active shop cannot upload onboarding KYC documents")
+			httpx.WriteError(w, req, http.StatusConflict, "SHOP_ALREADY_ACTIVE", "Cửa hàng đã hoạt động, không thể tải giấy tờ đăng ký.")
 			return
 		}
 	}
@@ -188,6 +197,17 @@ func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.R
 			return
 		}
 		cleanData = sanitized
+	} else if detectedMIME == "application/pdf" {
+		if containsForbiddenPDFToken(data) {
+			httpx.WriteError(w, req, http.StatusBadRequest, "INVALID_ARGUMENT", "Tệp PDF chứa nội dung chủ động không được phép.")
+			return
+		}
+	}
+
+	// Per-user 24-hour KYC upload quota (max 20 files/24h, fail-closed on Redis outage — F-01).
+	// ponytail: chưa có job dọn tệp kyc/* mồ côi (trần tối đa 20 tệp/24 giờ/user × 5 MiB); nâng cấp: cron dọn object quá 72 giờ không nằm trong shops.kyc_doc_keys và xóa tệp cũ khi nộp lại.
+	if !h.allowKYCRateLimit(w, req, "rl:kyc_upload_24h:"+userID, kycDocUploadDailyLimit, kycDocUploadDailyWindow, "Bạn đã vượt hạn mức tải lên 20 tệp giấy tờ cửa hàng trong 24 giờ, vui lòng thử lại sau.") {
+		return
 	}
 
 	filename := fmt.Sprintf("%s.%s", uuid.NewString(), extForKYCMIME(detectedMIME))
@@ -276,12 +296,13 @@ func (h *handler) handleGetShopKYCDocument(w http.ResponseWriter, req *http.Requ
 	}
 	defer func() { _ = obj.Body.Close() }()
 
+	servedMIME := safeServedKYCContentType(obj.ContentType, key)
 	disp := "inline"
-	if req.URL.Query().Get("download") == "1" {
+	if req.URL.Query().Get("download") == "1" || servedMIME == "application/pdf" {
 		disp = "attachment"
 	}
 	hdr := w.Header()
-	hdr.Set("Content-Type", safeServedKYCContentType(obj.ContentType, key))
+	hdr.Set("Content-Type", servedMIME)
 	hdr.Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", disp, filename))
 	hdr.Set("Cache-Control", kycDocPrivateCacheHeader)
 	hdr.Set("Pragma", "no-cache")
@@ -348,11 +369,51 @@ func detectAllowedKYCMIME(data []byte) string {
 		return "image/png"
 	case len(data) >= 12 &&
 		(bytes.HasPrefix(data, pdfMagicPrefix1) || bytes.HasPrefix(data, pdfMagicPrefix2)) &&
-		bytes.Contains(data, pdfEOFMarker):
+		hasPDFEOFInTail(data):
 		return "application/pdf"
 	default:
 		return ""
 	}
+}
+
+func (h *handler) allowKYCRateLimit(w http.ResponseWriter, req *http.Request, key string, limit int, window time.Duration, limitedMsg string) bool {
+	if h.rateLimiter == nil {
+		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "Dịch vụ giới hạn tải tệp tạm thời không khả dụng, vui lòng thử lại sau.")
+		return false
+	}
+	res, rlErr := h.rateLimiter.Allow(req.Context(), key, limit, window)
+	if rlErr != nil {
+		h.logMediaError(req, "kyc upload rate limit unavailable", key, rlErr)
+		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "Dịch vụ giới hạn tải tệp tạm thời không khả dụng, vui lòng thử lại sau.")
+		return false
+	}
+	if !res.Allowed {
+		sec := int(math.Ceil(res.RetryAfter.Seconds()))
+		if sec < 1 {
+			sec = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(sec))
+		httpx.WriteError(w, req, http.StatusTooManyRequests, "RATE_LIMITED", limitedMsg)
+		return false
+	}
+	return true
+}
+
+func hasPDFEOFInTail(data []byte) bool {
+	tail := data
+	if len(tail) > pdfEOFTailBytes {
+		tail = tail[len(tail)-pdfEOFTailBytes:]
+	}
+	return bytes.Contains(tail, pdfEOFMarker)
+}
+
+func containsForbiddenPDFToken(data []byte) bool {
+	for _, tok := range forbiddenPDFTokens {
+		if bytes.Contains(data, tok) {
+			return true
+		}
+	}
+	return false
 }
 
 func extForKYCMIME(mimeType string) string {

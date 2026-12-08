@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/config"
@@ -77,6 +78,7 @@ type OrderService struct {
 	methodConfigs         PaymentMethodConfigSource
 	userShopBreaker       *resilience.CircuitBreaker
 	logger                *slog.Logger
+	redMetrics            *metrics.RED
 	outboxTrigger         chan struct{}
 	idemLocks             *keyedLocker
 	nowFn                 func() time.Time
@@ -113,6 +115,11 @@ func NewOrderService(cfg config.Config, st store.Store, cl *clients.Bundle, logg
 		idemLocks:       newKeyedLocker(),
 		nowFn:           func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// SetMetrics attaches the service RED collector for custom operational error counters.
+func (s *OrderService) SetMetrics(red *metrics.RED) {
+	s.redMetrics = red
 }
 
 // OutboxTrigger returns a signal channel notified whenever new outbox rows are committed.

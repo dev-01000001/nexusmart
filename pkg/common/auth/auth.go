@@ -121,7 +121,7 @@ var internalRPCs = map[string][]string{
 	"/nexusmart.product.v1.ProductService/ReserveStock":                   nil,
 	"/nexusmart.product.v1.ProductService/CreateReview":                   nil,
 	"/nexusmart.product.v1.ProductService/ListOrderReviews":               nil,
-	"/nexusmart.product.v1.ProductService/ListBannedKeywords":             nil,
+	"/nexusmart.product.v1.ProductService/ListBannedKeywords":             {"chat-service"},
 	"/nexusmart.product.v1.ProductService/CreateBannedKeyword":            nil,
 	"/nexusmart.product.v1.ProductService/UpdateBannedKeyword":            nil,
 	"/nexusmart.product.v1.ProductService/DeleteBannedKeyword":            nil,

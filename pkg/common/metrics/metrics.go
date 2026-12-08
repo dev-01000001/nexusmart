@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -26,6 +27,10 @@ type RED struct {
 	grpcRequestsTotal   *prometheus.CounterVec
 	grpcErrorsTotal     *prometheus.CounterVec
 	grpcRequestDuration *prometheus.HistogramVec
+
+	shopViolationRecordErrors *prometheus.CounterVec
+	violationErrMu            sync.Mutex
+	violationErrCounts        map[string]int64
 }
 
 // NewRED registers RED metrics for service on reg (defaults to prometheus.DefaultRegisterer).
@@ -62,6 +67,10 @@ func NewRED(service string, reg prometheus.Registerer) *RED {
 			Help:    "gRPC unary request latency in seconds.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"service", "method"}),
+		shopViolationRecordErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "shop_violation_record_errors_total",
+			Help: "Total failed RecordShopViolation calls after order auto-cancel or product rejection.",
+		}, []string{"service", "kind"}),
 	}
 
 	reg.MustRegister(
@@ -71,9 +80,39 @@ func NewRED(service string, reg prometheus.Registerer) *RED {
 		r.grpcRequestsTotal,
 		r.grpcErrorsTotal,
 		r.grpcRequestDuration,
+		r.shopViolationRecordErrors,
 	)
 
 	return r
+}
+
+// NewIsolatedRED registers RED metrics on a fresh isolated Registry (handy for unit tests).
+func NewIsolatedRED(service string) *RED {
+	return NewRED(service, prometheus.NewRegistry())
+}
+
+// IncShopViolationRecordError increments the counter of failed post-action RecordShopViolation RPCs.
+func (r *RED) IncShopViolationRecordError(kind string) {
+	if r == nil || r.shopViolationRecordErrors == nil {
+		return
+	}
+	r.shopViolationRecordErrors.WithLabelValues(r.service, kind).Inc()
+	r.violationErrMu.Lock()
+	if r.violationErrCounts == nil {
+		r.violationErrCounts = make(map[string]int64)
+	}
+	r.violationErrCounts[kind]++
+	r.violationErrMu.Unlock()
+}
+
+// ShopViolationRecordErrors returns the current failed RecordShopViolation counter for kind.
+func (r *RED) ShopViolationRecordErrors(kind string) float64 {
+	if r == nil {
+		return 0
+	}
+	r.violationErrMu.Lock()
+	defer r.violationErrMu.Unlock()
+	return float64(r.violationErrCounts[kind])
 }
 
 // HTTPMiddleware records HTTP RED metrics compatible with chi routers.

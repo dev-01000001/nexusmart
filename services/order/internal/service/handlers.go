@@ -1258,8 +1258,23 @@ func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int
 		if confirmRefTime.After(cutoff) {
 			continue
 		}
-		// UC-S04: Record shop violation BEFORE auto-cancelling the order (idempotent by kind + order_id).
-		// On RPC failure, skip cancelling in this pass so the next scan retries cleanly.
+		// F-04/F-05: Action FIRST (cancel order under FOR UPDATE expectedStatus=CONFIRMED),
+		// then record shop violation AFTER cancel commits so TOCTOU races never create false
+		// violations and user-service errors never block auto-cancel or buyer refunds.
+		if _, cErr := s.cancelOrderInternal(ctx, agg, "order-auto-cancel-job", "system", "seller_confirm_timeout", cancelOrderOptions{
+			expectedStatus:         orderv1.OrderStatus_ORDER_STATUS_CONFIRMED,
+			requireConfirmedBefore: &cutoff,
+		}); cErr != nil {
+			if status.Code(cErr) == codes.FailedPrecondition {
+				// Already confirmed/cancelled concurrently or shipment already picked up.
+				continue
+			}
+			s.logger.WarnContext(ctx, "auto-cancel order failed, continuing batch", "order_id", orderID, "error", cErr)
+			continue
+		}
+		handled++
+
+		// ponytail: vi phạm có thể mất nếu user-service lỗi kéo dài sau khi đã huỷ/từ chối; nâng cấp: outbox event + consumer ở user
 		if s.clients != nil && s.clients.User != nil {
 			orderRef := strings.TrimSpace(agg.Order.OrderCode)
 			if orderRef == "" {
@@ -1280,23 +1295,11 @@ func (s *OrderService) ScanAutoCancelUnconfirmedOrders(ctx context.Context) (int
 				})
 				return err
 			}); vErr != nil {
-				s.logger.WarnContext(ctx, "auto-cancel record shop violation failed, deferring cancel to next pass",
+				s.logger.ErrorContext(ctx, "auto-cancel record shop violation failed after order cancel",
 					"order_id", orderID, "shop_id", agg.Order.ShopID, "error", vErr)
-				continue
+				s.redMetrics.IncShopViolationRecordError("ORDER_CONFIRM_TIMEOUT")
 			}
 		}
-		if _, cErr := s.cancelOrderInternal(ctx, agg, "order-auto-cancel-job", "system", "seller_confirm_timeout", cancelOrderOptions{
-			expectedStatus:         orderv1.OrderStatus_ORDER_STATUS_CONFIRMED,
-			requireConfirmedBefore: &cutoff,
-		}); cErr != nil {
-			if status.Code(cErr) == codes.FailedPrecondition {
-				// Already confirmed/cancelled concurrently or shipment already picked up.
-				continue
-			}
-			s.logger.WarnContext(ctx, "auto-cancel order failed, continuing batch", "order_id", orderID, "error", cErr)
-			continue
-		}
-		handled++
 	}
 	return handled, nil
 }

@@ -233,6 +233,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 			"promotion-service",
 		},
 		"/nexusmart.product.v1.ProductService/ListProductsForIndex": {"search-service"},
+		"/nexusmart.product.v1.ProductService/ListBannedKeywords":   {"chat-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReservePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop": {
@@ -316,7 +317,6 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/ReserveStock",
 		"/nexusmart.product.v1.ProductService/CreateReview",
 		"/nexusmart.product.v1.ProductService/ListOrderReviews",
-		"/nexusmart.product.v1.ProductService/ListBannedKeywords",
 		"/nexusmart.product.v1.ProductService/CreateBannedKeyword",
 		"/nexusmart.product.v1.ProductService/UpdateBannedKeyword",
 		"/nexusmart.product.v1.ProductService/DeleteBannedKeyword",
@@ -844,10 +844,10 @@ func unquoteASTString(t *testing.T, filePath string, expr ast.Expr) string {
 func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 	ts := newEd25519TestSuite(t)
 	userTok, _, _, _ := ts.userSigner.SignAccessToken("buyer-1", "buyer", "")
-	chatTok := ts.signService(t, "chat-service")
+	assistantTok := ts.signService(t, "assistant-service")
 
 	// Every internal RPC must reject anonymous callers with Unauthenticated, accept valid end-user JWTs,
-	// accept ONLY its allowlisted service callers, and reject non-allowlisted services (e.g. chat-service).
+	// accept ONLY its allowlisted service callers, and reject non-allowlisted services (e.g. assistant-service).
 	for method, allowedServices := range internalRPCs {
 		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method); status.Code(err) != codes.Unauthenticated {
 			t.Errorf("anonymous %s: want Unauthenticated, got %v", method, err)
@@ -863,9 +863,9 @@ func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 				t.Errorf("allowed service %s on %s: want claims, got claims=%+v err=%v", svcName, method, svcClaims, svcErr)
 			}
 		}
-		// chat-service is not in any internalRPCs allowlist -> always PermissionDenied.
-		if _, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+chatTok); status.Code(svcErr) != codes.PermissionDenied {
-			t.Errorf("disallowed chat-service on %s: want PermissionDenied, got %v", method, svcErr)
+		// assistant-service is not in any internalRPCs allowlist -> always PermissionDenied.
+		if _, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+assistantTok); status.Code(svcErr) != codes.PermissionDenied {
+			t.Errorf("disallowed assistant-service on %s: want PermissionDenied, got %v", method, svcErr)
 		}
 	}
 

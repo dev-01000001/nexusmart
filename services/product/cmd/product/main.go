@@ -127,6 +127,7 @@ func run(serviceName string, log *slog.Logger) error {
 		),
 	)
 	productSrv := server.New(pgStore, log)
+	productSrv.SetMetrics(red)
 	productSrv.SetServiceAuth(svcMgr)
 	productSrv.SetImportLimits(importMaxBytes, importMaxRows)
 	if orderGRPCAddr != "" {
