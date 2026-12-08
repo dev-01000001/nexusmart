@@ -1,7 +1,8 @@
-import { GATEWAY_TIMEOUT_MS } from "@/lib/server/config";
+import { GATEWAY_TIMEOUT_MS, getSiteRootDomain } from "@/lib/server/config";
 import { gw } from "@/lib/server/gateway";
 import { GatewayError } from "@/lib/server/errors";
-import { apiRoute, readJson } from "@/lib/server/http";
+import { apiRoute, readJson, resolveRequestHost } from "@/lib/server/http";
+import { classifyHost, isTenantSiteHost } from "@/lib/site/host";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,14 @@ export const POST = apiRoute(
       throw new GatewayError("invalid", "INVALID_ARGUMENT");
     }
 
+    // Derive site_host strictly from the verified HTTP Host header (never X-Forwarded-Host or body).
+    const hostClass = classifyHost(resolveRequestHost(req.headers), getSiteRootDomain());
+    const siteHost = isTenantSiteHost(hostClass) ? hostClass.hostname : undefined;
+
     const res = await gw<GatewayForgotPasswordResponse>("/api/v1/auth/forgot-password", {
       method: "POST",
       auth: "none",
-      body: { email },
+      body: siteHost ? { email, site_host: siteHost } : { email },
       timeoutMs: Math.max(GATEWAY_TIMEOUT_MS, 12_000),
     });
 

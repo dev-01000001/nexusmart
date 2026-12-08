@@ -47,7 +47,7 @@ import {
   selectRelatedSiteProducts,
 } from "@/features/site/homeDiscovery";
 import {
-  filterAndSortCatalogProducts,
+  buildGatewayCatalogProductsQuery,
   type CatalogSortKey,
 } from "@/features/site/catalog/catalogHelpers";
 import { GATEWAY_TIMEOUT_MS, GATEWAY_URL, getSiteRootDomain } from "./config";
@@ -732,9 +732,9 @@ function extendCategoryIndexByRefs(
 
 /**
  * Server-paged storefront catalog loader for `/products` SSR and `GET /api/products` BFF.
- * Uses gateway `/api/v1/products` server pagination & filtering (`shop_id`, `category_slug`,
- * `keyword`, `min_price_vnd`, `max_price_vnd`, `sort_by`) instead of dumping 500 products.
- * Applies bounded BFF post-filtering only when `minRatingX100` or `sort=rating_desc` is requested.
+ * Forwards all filters (`shop_id`, `category_slug`, `keyword`, `min_price_vnd`, `max_price_vnd`,
+ * `min_rating_x100`, `sort_by` including `rating_desc`) directly to gateway `/api/v1/products`
+ * with server-side pagination and zero BFF post-filtering.
  */
 export async function loadShopCatalogPage(
   shop: Pick<SitePublicShopDTO, "id" | "name" | "description" | "status">,
@@ -742,43 +742,9 @@ export async function loadShopCatalogPage(
 ): Promise<ShopCatalogPageResult> {
   const safePage = Math.max(1, Math.trunc(params.page || 1));
   const safePageSize = Math.max(1, Math.min(48, Math.trunc(params.pageSize || 12)));
-  const needsBffRatingPass = Boolean(
-    (params.minRatingX100 ?? 0) > 0 || params.sort === "rating_desc"
-  );
-  const serverSort =
-    params.sort === "price_asc" || params.sort === "price_desc" || params.sort === "newest"
-      ? params.sort
-      : undefined;
-
-  const baseProductQuery = {
-    shop_id: shop.id,
-    category_slug: params.cat?.trim() || undefined,
-    keyword: params.q?.trim() || undefined,
-    min_price_vnd: params.minPrice,
-    max_price_vnd: params.maxPrice,
-    sort_by: serverSort,
-  };
+  const baseProductQuery = buildGatewayCatalogProductsQuery(shop.id, params);
 
   const fetchProductsPromise = (async (): Promise<{ items: GwProduct[]; total: number }> => {
-    if (needsBffRatingPass) {
-      // ponytail: bounded BFF post-filter up to 200 items until Product ListProducts supports
-      // min_rating_x100 and sort_by=rating_desc natively on the backend.
-      const collected: GwProduct[] = [];
-      let totalFromServer = 0;
-      for (let p = 1; p <= 2; p += 1) {
-        const res = await gw<PagedProductsResponse>("/api/v1/products", {
-          auth: "none",
-          query: { ...baseProductQuery, page: p, page_size: 100 },
-        });
-        const rawBatch = res.items ?? [];
-        const batch = rawBatch.filter((item) => item.shop_id === shop.id);
-        collected.push(...batch);
-        totalFromServer = typeof res.total === "number" ? res.total : collected.length;
-        if (rawBatch.length < 100 || p * 100 >= totalFromServer) break;
-      }
-      return { items: collected, total: totalFromServer };
-    }
-
     if (params.upToPage && safePage > 1) {
       const pageCap = Math.min(safePage, 5);
       const pages = Array.from({ length: pageCap }, (_, idx) => idx + 1);
@@ -907,27 +873,10 @@ export async function loadShopCatalogPage(
       ? enrichProductsWithLiveFlashSale(mergedProducts, liveFlashSlots, nowMs)
       : mergedProducts;
 
-  let items: Product[];
-  let total: number;
-  let hasMore: boolean;
-  let ratingFilterUnavailable = false;
-
-  if (needsBffRatingPass) {
-    const filtered = filterAndSortCatalogProducts(enrichedProducts, {
-      minRatingX100: params.minRatingX100,
-      sort: params.sort,
-    });
-    ratingFilterUnavailable = filtered.ratingFilterUnavailable;
-    total = filtered.items.length;
-    const end = safePage * safePageSize;
-    const start = params.upToPage ? 0 : (safePage - 1) * safePageSize;
-    items = filtered.items.slice(start, end);
-    hasMore = end < total;
-  } else {
-    items = enrichedProducts;
-    total = productsRes.value.total;
-    hasMore = safePage * safePageSize < total && items.length > 0;
-  }
+  const items = enrichedProducts;
+  const total = productsRes.value.total;
+  const hasMore = safePage * safePageSize < total && items.length > 0;
+  const ratingFilterUnavailable = false;
 
   let categories: CategoryInfo[] = [];
   const categoryCounts: Record<string, number> = {};

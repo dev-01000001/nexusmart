@@ -142,8 +142,9 @@ test("S5 (UC-B20): GET /api/products requests only the requested page from gatew
   }
 });
 
-test("S5 (UC-B20): GET /api/products filters by min_rating_x100 and sorts by rating_desc on BFF", async () => {
+test("S5 (UC-B20): GET /api/products forwards min_rating_x100 and sort_by=rating_desc directly to gateway with server paging", async () => {
   const origFetch = globalThis.fetch;
+  const productCalls = [];
 
   globalThis.fetch = async (rawUrl) => {
     const url = new URL(String(rawUrl));
@@ -167,38 +168,9 @@ test("S5 (UC-B20): GET /api/products filters by min_rating_x100 and sorts by rat
       return jsonRes({ flash_sales: [] });
     }
     if (url.pathname === "/api/v1/products") {
+      productCalls.push(Object.fromEntries(url.searchParams.entries()));
       return jsonRes({
         items: [
-          {
-            id: "p-low",
-            shop_id: "shop-a",
-            category_id: "cat-1",
-            name: "Chén thấp sao",
-            slug: "chen-thap-sao",
-            description: "",
-            images: [],
-            status: "APPROVED",
-            min_price_vnd: 100_000,
-            max_price_vnd: 100_000,
-            rating_avg_x100: 320,
-            review_count: 3,
-            skus: [{ id: "s1", sku_code: "S1", price_vnd: 100_000, stock: 5, is_active: true }],
-          },
-          {
-            id: "p-mid",
-            shop_id: "shop-a",
-            category_id: "cat-1",
-            name: "Chén 4.5 sao",
-            slug: "chen-45-sao",
-            description: "",
-            images: [],
-            status: "APPROVED",
-            min_price_vnd: 150_000,
-            max_price_vnd: 150_000,
-            rating_avg_x100: 450,
-            review_count: 8,
-            skus: [{ id: "s2", sku_code: "S2", price_vnd: 150_000, stock: 5, is_active: true }],
-          },
           {
             id: "p-top",
             shop_id: "shop-a",
@@ -215,9 +187,9 @@ test("S5 (UC-B20): GET /api/products filters by min_rating_x100 and sorts by rat
             skus: [{ id: "s3", sku_code: "S3", price_vnd: 200_000, stock: 5, is_active: true }],
           },
         ],
-        total: 3,
+        total: 2,
         page: 1,
-        page_size: 100,
+        page_size: 1,
       });
     }
     throw new Error(`Unexpected upstream call: ${url.pathname}`);
@@ -229,6 +201,14 @@ test("S5 (UC-B20): GET /api/products filters by min_rating_x100 and sorts by rat
     );
     assert.equal(res.status, 200);
     const data = await res.json();
+    assert.equal(productCalls.length, 1);
+    assert.deepEqual(productCalls[0], {
+      shop_id: "shop-a",
+      min_rating_x100: "400",
+      sort_by: "rating_desc",
+      page: "1",
+      page_size: "1",
+    });
     assert.equal(data.total, 2);
     assert.equal(data.has_more, true);
     assert.equal(data.items.length, 1);

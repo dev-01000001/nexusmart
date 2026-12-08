@@ -45,6 +45,55 @@ export const MAX_CATALOG_PAGE_SIZE = 48;
 const MAX_PRICE_VND = 1_000_000_000;
 const MAX_QUERY_LEN = 200;
 
+export interface GatewayCatalogProductsQuery {
+  shop_id: string;
+  category_slug?: string;
+  keyword?: string;
+  min_price_vnd?: number;
+  max_price_vnd?: number;
+  min_rating_x100?: number;
+  sort_by?: CatalogSortKey;
+}
+
+/**
+ * Maps storefront catalog filters to native `GET /api/v1/products` query parameters.
+ * `min_rating_x100` (int 1..500; 0/unset omitted) and `sort_by=rating_desc` are handled
+ * directly by `services/product` with server-side pagination (no BFF post-filtering).
+ */
+export function buildGatewayCatalogProductsQuery(
+  shopId: string,
+  params: {
+    cat?: string;
+    q?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    minRatingX100?: number;
+    sort?: CatalogSortKey;
+  }
+): GatewayCatalogProductsQuery {
+  const minRating =
+    typeof params.minRatingX100 === "number" &&
+    Number.isInteger(params.minRatingX100) &&
+    params.minRatingX100 > 0 &&
+    params.minRatingX100 <= 500
+      ? params.minRatingX100
+      : undefined;
+  const sortBy =
+    params.sort && (VALID_CATALOG_SORTS as readonly string[]).includes(params.sort)
+      ? params.sort
+      : undefined;
+
+  return {
+    shop_id: shopId,
+    category_slug: params.cat?.trim() || undefined,
+    keyword: params.q?.trim() || undefined,
+    min_price_vnd: params.minPrice,
+    max_price_vnd: params.maxPrice,
+    min_rating_x100: minRating,
+    sort_by: sortBy,
+  };
+}
+
 export function foldVietnameseCatalog(input: string): string {
   return input
     .normalize("NFD")

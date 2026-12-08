@@ -1,4 +1,8 @@
 // Server-side address DTO & mapper between gateway (/api/v1/users/me/addresses) and BFF/UI.
+import type {
+  GatewayLegacyAddressCandidate,
+  GatewayMapLegacyAddressResponse,
+} from "../gateway-types";
 
 export interface GatewayAddress {
   id: string;
@@ -95,5 +99,60 @@ export function toGatewayAddressBody(input: AddressPayloadInput) {
     legacy_district_code: (input.legacyDistrictCode ?? input.legacy_district_code ?? "").trim(),
     legacy_ward_code: (input.legacyWardCode ?? input.legacy_ward_code ?? "").trim(),
     is_default: Boolean(input.isDefault ?? input.is_default),
+  };
+}
+
+function cleanStr(val: unknown): string {
+  return typeof val === "string" ? val.trim() : "";
+}
+
+function normalizeLegacyCandidate(raw: unknown): GatewayLegacyAddressCandidate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as Record<string, unknown>;
+  const province_code = cleanStr(c.province_code);
+  const ward_code = cleanStr(c.ward_code);
+  if (!province_code || !ward_code) return null;
+  return {
+    province_code,
+    province_name: cleanStr(c.province_name),
+    ward_code,
+    ward_name: cleanStr(c.ward_name),
+    legacy_province: cleanStr(c.legacy_province),
+    legacy_district: cleanStr(c.legacy_district),
+    legacy_ward: cleanStr(c.legacy_ward),
+    legacy_province_code: cleanStr(c.legacy_province_code),
+    legacy_district_code: cleanStr(c.legacy_district_code),
+    legacy_ward_code: cleanStr(c.legacy_ward_code),
+    merge_scope: cleanStr(c.merge_scope),
+    is_default: Boolean(c.is_default),
+  };
+}
+
+/**
+ * Normalizes `POST /api/v1/shipping/addresses/map-legacy` responses including UC-SHIP01
+ * `ambiguous`, `match_level`, and 12-field `candidates[]`, staying backward-compatible
+ * when an older gateway omits the new fields.
+ */
+export function normalizeMapLegacyAddressResponse(
+  raw: GatewayMapLegacyAddressResponse | null | undefined
+): GatewayMapLegacyAddressResponse {
+  const candidates: GatewayLegacyAddressCandidate[] = Array.isArray(raw?.candidates)
+    ? raw.candidates
+        .map((item) => normalizeLegacyCandidate(item))
+        .filter((item): item is GatewayLegacyAddressCandidate => item !== null)
+    : [];
+
+  return {
+    found: Boolean(raw?.found),
+    province_code: cleanStr(raw?.province_code),
+    province_name: cleanStr(raw?.province_name),
+    ward_code: cleanStr(raw?.ward_code),
+    ward_name: cleanStr(raw?.ward_name),
+    legacy_province_code: cleanStr(raw?.legacy_province_code),
+    legacy_district_code: cleanStr(raw?.legacy_district_code),
+    legacy_ward_code: cleanStr(raw?.legacy_ward_code),
+    ambiguous: Boolean(raw?.ambiguous),
+    match_level: cleanStr(raw?.match_level).toLowerCase(),
+    candidates,
   };
 }

@@ -11,10 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { AddressFieldsForm, type AddressFieldValues } from "./AddressFieldsForm";
+import { LegacyWardCandidatePicker } from "./LegacyWardCandidatePicker";
 import {
+  type LegacyCandidateOption,
+  type LegacyCandidateSelection,
   type MappedLegacyAddressCodes,
+  buildSelectionFromLegacyCandidate,
   resolveLegacyCodesForPayload,
   resolveLoadedWardSelection,
+  resolveMapLegacyAddressOutcome,
 } from "./addressHelpers";
 import type { GwAddress, GwProvince, GwWard } from "./types";
 
@@ -79,6 +84,8 @@ export function AddressForm({
   const [legacyDistrict, setLegacyDistrict] = useState("");
   const [legacyWard, setLegacyWard] = useState("");
   const [mappedLegacyCodes, setMappedLegacyCodes] = useState<MappedLegacyAddressCodes | null>(null);
+  const [legacyCandidates, setLegacyCandidates] = useState<LegacyCandidateOption[]>([]);
+  const [selectedLegacyCandidateKey, setSelectedLegacyCandidateKey] = useState("");
   const [mappingLegacy, setMappingLegacy] = useState(false);
   const [legacyMapError, setLegacyMapError] = useState<string | null>(null);
   const [legacyMapNotice, setLegacyMapNotice] = useState<string | null>(null);
@@ -182,6 +189,7 @@ export function AddressForm({
   const handleProvinceChange = (nextCode: string) => {
     pendingMappedWardRef.current = null;
     setMappedLegacyCodes(null);
+    setSelectedLegacyCandidateKey("");
     setLegacyWardInactiveNotice(null);
     setProvinceCode(nextCode);
     setWardCode("");
@@ -191,7 +199,37 @@ export function AddressForm({
     setWardCode(nextWardCode);
     if (mappedLegacyCodes && nextWardCode !== mappedLegacyCodes.targetWardCode) {
       setMappedLegacyCodes(null);
+      setSelectedLegacyCandidateKey("");
     }
+  };
+
+  const applyLegacySelection = (
+    selection: LegacyCandidateSelection,
+    opts?: { notice?: string; showSuccessToast?: boolean }
+  ) => {
+    setMappedLegacyCodes(selection.legacyCodes);
+    setLegacyWardInactiveNotice(null);
+    if (selection.provinceCode === provinceCode && !loadingWards) {
+      pendingMappedWardRef.current = null;
+      setWardCode(selection.wardCode);
+    } else {
+      pendingMappedWardRef.current = selection.wardCode;
+      if (selection.provinceCode !== provinceCode) {
+        setProvinceCode(selection.provinceCode);
+      }
+    }
+    setLegacyMapNotice(opts?.notice ?? selection.notice);
+    if (opts?.showSuccessToast) {
+      showToast(`Đã quy đổi sang ${selection.wardName}, ${selection.provinceName}.`);
+    }
+  };
+
+  const handleSelectLegacyCandidate = (option: LegacyCandidateOption) => {
+    setSelectedLegacyCandidateKey(option.key);
+    setLegacyMapError(null);
+    applyLegacySelection(buildSelectionFromLegacyCandidate(option.candidate), {
+      showSuccessToast: true,
+    });
   };
 
   const handleMapLegacyAddress = async () => {
@@ -206,6 +244,8 @@ export function AddressForm({
 
     setLegacyMapError(null);
     setLegacyMapNotice(null);
+    setLegacyCandidates([]);
+    setSelectedLegacyCandidateKey("");
     setMappingLegacy(true);
     try {
       const res = await api<GatewayMapLegacyAddressResponse>("/api/shipping/addresses/map-legacy", {
@@ -218,33 +258,52 @@ export function AddressForm({
         retryOn401: false,
       });
 
-      if (!res?.found || !res.province_code || !res.ward_code) {
+      const outcome = resolveMapLegacyAddressOutcome(res);
+      if (outcome.kind === "not_found") {
         setMappedLegacyCodes(null);
-        setLegacyMapError(
-          "Chưa tìm thấy địa chỉ tương ứng trong bảng quy đổi. Vui lòng chọn trực tiếp tỉnh/thành phố và phường/xã mới bên dưới."
-        );
+        setLegacyMapError(outcome.error);
         return;
       }
 
-      setMappedLegacyCodes({
-        provinceCode: (res.legacy_province_code ?? "").trim(),
-        districtCode: (res.legacy_district_code ?? "").trim(),
-        wardCode: (res.legacy_ward_code ?? "").trim(),
-        targetProvinceCode: res.province_code,
-        targetWardCode: res.ward_code,
-      });
-      pendingMappedWardRef.current = res.ward_code;
-      setLegacyWardInactiveNotice(null);
-      if (res.province_code === provinceCode) {
-        setWardCode(res.ward_code);
-        pendingMappedWardRef.current = null;
-      } else {
-        setProvinceCode(res.province_code);
+      if (outcome.kind === "exact") {
+        applyLegacySelection(outcome, { showSuccessToast: true });
+        return;
       }
-      setLegacyMapNotice(
-        `Đã quy đổi sang địa chỉ mới: ${res.ward_name}, ${res.province_name}. Bạn có thể kiểm tra lại trước khi lưu.`
-      );
-      showToast(`Đã quy đổi sang ${res.ward_name}, ${res.province_name}.`);
+
+      if (outcome.kind === "ambiguous") {
+        setLegacyCandidates(outcome.candidates);
+        if (outcome.defaultSelection) {
+          setSelectedLegacyCandidateKey(outcome.defaultCandidateKey ?? "");
+          applyLegacySelection(outcome.defaultSelection, {
+            notice: outcome.notice,
+            showSuccessToast: true,
+          });
+        } else {
+          setMappedLegacyCodes(null);
+          pendingMappedWardRef.current = null;
+          setLegacyWardInactiveNotice(null);
+          if (outcome.provinceCode) {
+            if (outcome.provinceCode === provinceCode) {
+              setWardCode("");
+            } else {
+              setProvinceCode(outcome.provinceCode);
+            }
+          }
+          setLegacyMapNotice(outcome.notice);
+        }
+        return;
+      }
+
+      // match_level === "province": fill new province and require manual ward selection
+      setMappedLegacyCodes(null);
+      pendingMappedWardRef.current = null;
+      setLegacyWardInactiveNotice(null);
+      if (outcome.provinceCode === provinceCode) {
+        setWardCode("");
+      } else {
+        setProvinceCode(outcome.provinceCode);
+      }
+      setLegacyMapNotice(outcome.notice);
     } catch (err) {
       setMappedLegacyCodes(null);
       setLegacyMapError(
@@ -383,12 +442,31 @@ export function AddressForm({
           {legacyMapError ? <FieldError>{legacyMapError}</FieldError> : null}
 
           {legacyMapNotice ? (
-            <Alert className="border-badge-success-ink/20 bg-badge-success-bg text-badge-success-ink shadow-none">
-              <AlertDescription className="text-xs text-badge-success-ink">
+            <Alert
+              role="status"
+              className={
+                mappedLegacyCodes
+                  ? "border-badge-success-ink/20 bg-badge-success-bg text-badge-success-ink shadow-none"
+                  : "border-border bg-card text-foreground shadow-none"
+              }
+            >
+              <AlertDescription
+                className={
+                  mappedLegacyCodes ? "text-xs text-badge-success-ink" : "text-xs text-foreground"
+                }
+              >
                 {legacyMapNotice}
               </AlertDescription>
             </Alert>
           ) : null}
+
+          <LegacyWardCandidatePicker
+            idPrefix="addr"
+            candidates={legacyCandidates}
+            selectedKey={selectedLegacyCandidateKey}
+            disabled={mappingLegacy || submitting}
+            onSelect={handleSelectLegacyCandidate}
+          />
 
           <div>
             <Button

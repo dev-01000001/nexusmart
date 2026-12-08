@@ -962,6 +962,23 @@ export interface GatewayWard {
   cod_supported?: boolean;
 }
 
+export type LegacyAddressMatchLevel = "" | "province" | "district" | "ward";
+
+export interface GatewayLegacyAddressCandidate {
+  province_code: string;
+  province_name: string;
+  ward_code: string;
+  ward_name: string;
+  legacy_province: string;
+  legacy_district: string;
+  legacy_ward: string;
+  legacy_province_code: string;
+  legacy_district_code: string;
+  legacy_ward_code: string;
+  merge_scope: string;
+  is_default: boolean;
+}
+
 export interface GatewayMapLegacyAddressResponse {
   found: boolean;
   province_code: string;
@@ -971,6 +988,9 @@ export interface GatewayMapLegacyAddressResponse {
   legacy_province_code?: string;
   legacy_district_code?: string;
   legacy_ward_code?: string;
+  ambiguous?: boolean;
+  match_level?: LegacyAddressMatchLevel | string;
+  candidates?: GatewayLegacyAddressCandidate[];
 }
 
 export interface GatewayCarrierQuote {

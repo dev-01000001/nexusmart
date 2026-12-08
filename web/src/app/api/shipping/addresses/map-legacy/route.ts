@@ -1,3 +1,4 @@
+import { normalizeMapLegacyAddressResponse } from "@/lib/server/address";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
@@ -34,5 +35,7 @@ export const POST = apiRoute(async (req) => {
     },
   });
 
-  return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(normalizeMapLegacyAddressResponse(data), {
+    headers: { "Cache-Control": "no-store" },
+  });
 });
