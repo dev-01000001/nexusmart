@@ -407,6 +407,7 @@ type ProductImportJob struct {
 	FinishedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Attempts     int32
 }
 
 type ProductImportRow struct {

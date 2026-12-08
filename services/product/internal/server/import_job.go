@@ -23,11 +23,15 @@ import (
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/product/internal/events"
 	"github.com/nexusmart/core/services/product/internal/moderation"
 	"github.com/nexusmart/core/services/product/internal/store"
 )
 
-const maxImportFilenameRunes = 255
+const (
+	maxImportFilenameRunes = 255
+	maxImportJobAttempts   = 5
+)
 
 var (
 	utf8BOM              = []byte{0xef, 0xbb, 0xbf}
@@ -492,14 +496,49 @@ func (s *Server) processClaimedImportJob(ctx context.Context, job store.ProductI
 		}
 	}()
 
+	// M-11: Guard against crash loops (e.g. pod OOM/SIGKILL) so an import job cannot lock out
+	// the shop forever across repeated lease expiries.
+	if job.Attempts > maxImportJobAttempts {
+		failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		failCtx = store.WithAsOf(failCtx, s.now())
+		if _, _, failErr := s.store.MarkProductImportJobFailed(
+			failCtx, job.ID, claimToken, "MAX_RETRIES_EXCEEDED: import job failed after maximum retry attempts",
+		); failErr != nil {
+			return fmt.Errorf("mark import job %s failed after max retries: %w", job.ID, failErr)
+		}
+		return nil
+	}
+
+	var procErr error
 	switch job.Status {
 	case store.ImportJobStatusValidating:
-		return s.processValidatingImportJob(ctx, job, claimToken)
+		procErr = s.processValidatingImportJob(ctx, job, claimToken)
 	case store.ImportJobStatusConfirming:
-		return s.processConfirmingImportJob(ctx, job, claimToken)
+		procErr = s.processConfirmingImportJob(ctx, job, claimToken)
 	default:
 		return nil
 	}
+	if procErr != nil && ctx.Err() == nil {
+		// Re-read current attempts in case confirmSingleImportRow made forward progress (which resets attempts=0).
+		curAttempts := job.Attempts
+		failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		failCtx = store.WithAsOf(failCtx, s.now())
+		if latest, gErr := s.store.GetProductImportJobByID(failCtx, job.ID); gErr == nil {
+			curAttempts = latest.Attempts
+		}
+		if curAttempts >= maxImportJobAttempts {
+			errMsg := fmt.Sprintf("MAX_RETRIES_EXCEEDED: import job failed after %d attempts: %v", curAttempts, procErr)
+			if _, _, failErr := s.store.MarkProductImportJobFailed(failCtx, job.ID, claimToken, errMsg); failErr != nil {
+				s.logger.ErrorContext(ctx, "failed to mark repeatedly failing import job as FAILED",
+					slog.String("job_id", job.ID),
+					slog.String("error", failErr.Error()),
+				)
+			}
+		}
+	}
+	return procErr
 }
 
 func (s *Server) processValidatingImportJob(ctx context.Context, job store.ProductImportJob, claimToken string) error {
@@ -643,7 +682,10 @@ func (s *Server) confirmSingleImportRow(
 ) (bool, error) {
 	now := s.now()
 	ctx = store.WithAsOf(ctx, now)
-	var leaseLost bool
+	var (
+		leaseLost      bool
+		createdProduct bool
+	)
 
 	err := s.store.WithTx(ctx, func(q store.Queries) error {
 		// Consistent lock order: shop_suspension -> product_import_jobs -> product_import_rows -> products -> skus.
@@ -799,6 +841,10 @@ func (s *Server) confirmSingleImportRow(
 		}); phErr != nil {
 			return phErr
 		}
+		// L2: Emit product.created outbox event atomically inside the row creation transaction.
+		if evErr := s.enqueueProductEvent(ctx, q, events.SubjectProductCreated, p.ID, p.ShopID); evErr != nil {
+			return evErr
+		}
 
 		updated, updErr := q.UpdateProductImportRowOutcome(ctx, curRow.ID, store.ImportRowStatusCreated, "", "", p.ID)
 		if updErr != nil {
@@ -813,9 +859,13 @@ func (s *Server) confirmSingleImportRow(
 				leaseLost = true
 			}
 		}
+		createdProduct = true
 		return nil
 	})
 	if err == nil {
+		if createdProduct {
+			s.triggerOutbox()
+		}
 		return leaseLost, nil
 	}
 

@@ -400,6 +400,7 @@ func fromDBProductImportJob(j db.ProductImportJob) ProductImportJob {
 		FinishedAt:   j.FinishedAt,
 		CreatedAt:    j.CreatedAt,
 		UpdatedAt:    j.UpdatedAt,
+		Attempts:     j.Attempts,
 	}
 }
 

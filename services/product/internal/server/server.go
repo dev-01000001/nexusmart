@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/url"
 	"regexp"
 	"sort"
@@ -33,6 +34,7 @@ const (
 	maxPageSize           = 100
 	maxImportRowsPageSize = 1000
 	maxListProductsSKUIDs = 200
+	maxGetSKUsBatchIDs    = 500
 	maxOptimisticRetries  = 16
 	retryBaseDelay        = 5 * time.Millisecond
 
@@ -592,7 +594,12 @@ func (s *Server) ListCategoryFeeSchedules(ctx context.Context, req *productv1.Li
 		pageSize = maxPageSize
 	}
 
-	schedules, total, err := s.store.ListCategoryFeeSchedules(ctx, strings.TrimSpace(req.GetCategoryId()), pageSize, (page-1)*pageSize)
+	offset, err := safePaginationOffset(page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	schedules, total, err := s.store.ListCategoryFeeSchedules(ctx, strings.TrimSpace(req.GetCategoryId()), pageSize, offset)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list category fee schedules: %v", err)
 	}
@@ -1620,6 +1627,11 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 		}
 	}
 
+	offset, err := safePaginationOffset(page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
 	filter := store.ListProductsFilter{
 		CategoryID:   strings.TrimSpace(req.GetCategoryId()),
 		Keyword:      strings.TrimSpace(req.GetKeyword()),
@@ -1633,7 +1645,7 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 		SKUIDs:       skuIDs,
 		SortBy:       normalizeSortBy(req.GetSortBy()),
 		Limit:        pageSize,
-		Offset:       (page - 1) * pageSize,
+		Offset:       offset,
 	}
 
 	prods, total, err := s.store.ListProducts(ctx, filter)
@@ -1675,6 +1687,9 @@ func (s *Server) GetSKUsBatch(ctx context.Context, req *productv1.GetSKUsBatchRe
 	rawIDs := req.GetSkuIds()
 	if len(rawIDs) == 0 {
 		return &productv1.GetSKUsBatchResponse{Skus: []*productv1.SKU{}}, nil
+	}
+	if len(rawIDs) > maxGetSKUsBatchIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "sku_ids exceeds maximum batch size of %d", maxGetSKUsBatchIDs)
 	}
 
 	seen := make(map[string]struct{}, len(rawIDs))
@@ -2942,7 +2957,11 @@ func normalizeAndSortReservationItems(raw []*productv1.StockReservationItem) ([]
 			if cur.flashSaleItemID != fsID {
 				return nil, status.Errorf(codes.InvalidArgument, "items[%d] has conflicting flash_sale_item_id for sku %s", i, skuID)
 			}
-			cur.quantity += it.GetQuantity()
+			nextQty := int64(cur.quantity) + int64(it.GetQuantity())
+			if nextQty > math.MaxInt32 {
+				return nil, status.Errorf(codes.InvalidArgument, "merged quantity for sku %s exceeds supported limit", skuID)
+			}
+			cur.quantity = int32(nextQty)
 		} else {
 			merged[skuID] = &sortedReservationItem{
 				skuID:           skuID,
@@ -3250,4 +3269,20 @@ func fromProtoProductStatus(s productv1.ProductStatus) string {
 	default:
 		return ""
 	}
+}
+
+// safePaginationOffset computes (page-1)*pageSize using int64 arithmetic and rejects overflow
+// past int32 bounds so crafted high page values cannot wrap to negative SQL OFFSETs (L2).
+func safePaginationOffset(page, pageSize int32) (int32, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = defaultPageSize
+	}
+	off := int64(page-1) * int64(pageSize)
+	if off < 0 || off > math.MaxInt32 {
+		return 0, status.Error(codes.InvalidArgument, "page offset out of range")
+	}
+	return int32(off), nil
 }

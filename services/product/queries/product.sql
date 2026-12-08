@@ -1241,7 +1241,7 @@ INSERT INTO product_import_jobs (
 VALUES ($1, $2, $3, $4, $5, 'QUEUED', $6, $7, $7)
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
 
 -- name: HasActiveProductImportJob :one
 SELECT EXISTS (
@@ -1255,14 +1255,14 @@ SELECT EXISTS (
 -- name: GetProductImportJobByID :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
 FROM product_import_jobs
 WHERE id = $1;
 
 -- name: GetProductImportJobByIDForUpdate :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
 FROM product_import_jobs
 WHERE id = $1
 FOR UPDATE;
@@ -1281,12 +1281,13 @@ UPDATE product_import_jobs j
 SET status = CASE WHEN j.status = 'QUEUED' THEN 'VALIDATING' ELSE j.status END,
     claimed_until = NOW() + (sqlc.arg(lease_ms)::bigint * INTERVAL '1 millisecond'),
     claim_token = sqlc.arg(claim_token)::text,
+    attempts = j.attempts + 1,
     updated_at = NOW()
 FROM candidate c
 WHERE j.id = c.id
 RETURNING j.id, j.shop_id, j.created_by, j.filename, j.raw_csv, j.status,
           j.total_rows, j.valid_rows, j.invalid_rows, j.created_rows, j.failed_rows,
-          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at;
+          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at, j.attempts;
 
 -- name: MarkProductImportJobReady :one
 UPDATE product_import_jobs
@@ -1297,6 +1298,7 @@ SET status = 'READY',
     raw_csv = NULL,
     claimed_until = NULL,
     claim_token = '',
+    attempts = 0,
     error_message = '',
     updated_at = NOW()
 WHERE id = $1
@@ -1304,7 +1306,7 @@ WHERE id = $1
   AND status = 'VALIDATING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
 
 -- name: MarkProductImportJobFailed :one
 UPDATE product_import_jobs
@@ -1320,7 +1322,7 @@ WHERE id = $1
   AND status IN ('VALIDATING', 'CONFIRMING')
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
 
 -- name: TransitionProductImportJobConfirming :one
 UPDATE product_import_jobs
@@ -1328,19 +1330,21 @@ SET status = 'CONFIRMING',
     confirmed_at = NOW(),
     claimed_until = NULL,
     claim_token = '',
+    attempts = 0,
     updated_at = NOW()
 WHERE id = $1
   AND status = 'READY'
   AND valid_rows > 0
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
 
 -- name: UpdateProductImportJobProgress :execrows
 UPDATE product_import_jobs
 SET created_rows = created_rows + sqlc.arg(created_delta)::int,
     failed_rows = failed_rows + sqlc.arg(failed_delta)::int,
     claimed_until = NOW() + (sqlc.arg(lease_ms)::bigint * INTERVAL '1 millisecond'),
+    attempts = CASE WHEN sqlc.arg(created_delta)::int > 0 OR sqlc.arg(failed_delta)::int > 0 THEN 0 ELSE attempts END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::text
   AND claim_token = sqlc.arg(claim_token)::text
@@ -1361,7 +1365,7 @@ WHERE id = $1
   AND status = 'CONFIRMING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
 
 -- name: DeleteProductImportRowsByJob :exec
 DELETE FROM product_import_rows

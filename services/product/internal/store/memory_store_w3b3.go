@@ -296,6 +296,7 @@ func (m *MemoryStore) ClaimNextProductImportJob(ctx context.Context, claimToken 
 	until := now.Add(lease)
 	j.ClaimedUntil = &until
 	j.ClaimToken = claimToken
+	j.Attempts++
 	j.UpdatedAt = now
 	m.importJobs[j.ID] = cloneImportJob(j)
 	return j, true, nil
@@ -596,6 +597,7 @@ func (t *memTx) MarkProductImportJobReady(ctx context.Context, id, claimToken st
 	cur.RawCSV = nil
 	cur.ClaimedUntil = nil
 	cur.ClaimToken = ""
+	cur.Attempts = 0
 	cur.ErrorMessage = ""
 	cur.UpdatedAt = now
 	t.stagedImportJobs[id] = cloneImportJob(cur)
@@ -637,6 +639,7 @@ func (t *memTx) TransitionProductImportJobConfirming(ctx context.Context, id str
 	cur.ConfirmedAt = &now
 	cur.ClaimedUntil = nil
 	cur.ClaimToken = ""
+	cur.Attempts = 0
 	cur.UpdatedAt = now
 	t.stagedImportJobs[id] = cloneImportJob(cur)
 	return cloneImportJob(cur), true, nil
@@ -659,6 +662,9 @@ func (t *memTx) UpdateProductImportJobProgress(ctx context.Context, id, claimTok
 	cur.CreatedRows += createdDelta
 	cur.FailedRows += failedDelta
 	cur.ClaimedUntil = &until
+	if createdDelta > 0 || failedDelta > 0 {
+		cur.Attempts = 0
+	}
 	cur.UpdatedAt = now
 	t.stagedImportJobs[id] = cloneImportJob(cur)
 	return true, nil

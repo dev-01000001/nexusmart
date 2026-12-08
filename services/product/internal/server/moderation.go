@@ -59,12 +59,17 @@ func (s *Server) ListBannedKeywords(ctx context.Context, req *productv1.ListBann
 		pageSize = maxPageSize
 	}
 
+	offset, err := safePaginationOffset(page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, total, err := s.store.ListBannedKeywords(ctx, store.ListBannedKeywordsFilter{
 		Query:           strings.TrimSpace(req.GetQuery()),
 		Action:          actionFilter,
 		IncludeInactive: req.GetIncludeInactive(),
 		Limit:           pageSize,
-		Offset:          (page - 1) * pageSize,
+		Offset:          offset,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list banned keywords: %v", err)

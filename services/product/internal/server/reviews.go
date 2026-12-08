@@ -459,12 +459,17 @@ func (s *Server) ListProductReviews(ctx context.Context, req *productv1.ListProd
 		return nil, status.Error(codes.NotFound, "product not found")
 	}
 
+	offset, err := safePaginationOffset(page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
 	reviews, total, err := s.store.ListProductReviews(ctx, store.ListProductReviewsFilter{
 		ProductID:    productID,
 		RatingFilter: ratingFilter,
 		HasImages:    req.GetHasImages(),
 		Limit:        pageSize,
-		Offset:       (page - 1) * pageSize,
+		Offset:       offset,
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list product reviews: %v", err)
