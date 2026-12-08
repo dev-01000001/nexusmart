@@ -46,21 +46,21 @@ func (d *trgmEvalDBTX) Query(_ context.Context, sql string, args ...interface{})
 		return &stringSliceRows{items: ids}, nil
 
 	case strings.Contains(sql, "SuggestCategoriesByShop"):
-		shopID, _ := args[0].(string)
-		q, _ := args[1].(string)
+		q, _ := args[0].(string)
 		limit, _ := args[2].(int32)
+		shopID, _ := args[3].(string)
 		rows := evalCategorySuggest(d.shopCats[shopID], q, int(limit), hasTrgm)
 		return &entityRows{items: rows}, nil
 
 	case strings.Contains(sql, "SuggestCategories"):
 		q, _ := args[0].(string)
-		limit, _ := args[1].(int32)
+		limit, _ := args[2].(int32)
 		rows := evalCategorySuggest(d.categories, q, int(limit), hasTrgm)
 		return &entityRows{items: rows}, nil
 
 	case strings.Contains(sql, "SuggestActiveShops"):
 		q, _ := args[0].(string)
-		limit, _ := args[1].(int32)
+		limit, _ := args[2].(int32)
 		rows := evalShopSuggest(d.shops, q, int(limit), hasTrgm)
 		return &entityRows{items: rows}, nil
 

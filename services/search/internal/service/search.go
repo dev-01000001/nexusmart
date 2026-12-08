@@ -685,9 +685,10 @@ func (s *Service) Suggest(ctx context.Context, req *searchv1.SuggestRequest) (*s
 		}
 		if shopID != "" {
 			rows, qErr := s.store.SuggestCategoriesByShop(ctx, db.SuggestCategoriesByShopParams{
-				ShopID:  shopID,
-				Column2: qLike,
-				Limit:   int32(entityLimit),
+				ShopID:      shopID,
+				QueryFolded: qFolded,
+				QueryLike:   qLike,
+				Limit:       int32(entityLimit),
 			})
 			if qErr != nil {
 				return
@@ -703,8 +704,9 @@ func (s *Service) Suggest(ctx context.Context, req *searchv1.SuggestRequest) (*s
 			return
 		}
 		rows, qErr := s.store.SuggestCategories(ctx, db.SuggestCategoriesParams{
-			Column1: qLike,
-			Limit:   int32(entityLimit),
+			QueryFolded: qFolded,
+			QueryLike:   qLike,
+			Limit:       int32(entityLimit),
 		})
 		if qErr != nil {
 			return
@@ -727,8 +729,9 @@ func (s *Service) Suggest(ctx context.Context, req *searchv1.SuggestRequest) (*s
 		}
 		// G10: SuggestActiveShops strictly filters status = 'ACTIVE' (excludes SUSPENDED).
 		rows, qErr := s.store.SuggestActiveShops(ctx, db.SuggestActiveShopsParams{
-			Column1: qLike,
-			Limit:   int32(entityLimit),
+			QueryFolded: qFolded,
+			QueryLike:   qLike,
+			Limit:       int32(entityLimit),
 		})
 		if qErr != nil {
 			return

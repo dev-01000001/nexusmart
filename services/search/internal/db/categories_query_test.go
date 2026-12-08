@@ -27,7 +27,7 @@ func TestShopCategoryQueries_SingleScanShape(t *testing.T) {
 			name: "SuggestCategoriesByShop",
 			sql:  suggestCategoriesByShop,
 			mustContains: []string{
-				"pe.shop_id = $1",
+				"pe.shop_id = $4",
 				"pe.deleted = FALSE",
 				"pe.status IN ('APPROVED', 'OUT_OF_STOCK')",
 				"unnest(array_append(s.category_ancestor_ids, s.category_id))",

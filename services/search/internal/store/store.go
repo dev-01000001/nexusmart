@@ -106,7 +106,15 @@ func OpenPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	cfg.MinConns = 2
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.AfterConnect = func(cctx context.Context, conn *pgx.Conn) error {
-		return pgxvec.RegisterTypes(cctx, conn)
+		if err := pgxvec.RegisterTypes(cctx, conn); err != nil {
+			return err
+		}
+		// Align pg_trgm operator thresholds with Suggest* SQL (similarity >= 0.3,
+		// word_similarity >= 0.4) so GIN-indexed `<%` matches rows in [0.4, 0.6).
+		if _, err := conn.Exec(cctx, `SELECT set_config('pg_trgm.similarity_threshold', '0.3', false), set_config('pg_trgm.word_similarity_threshold', '0.4', false)`); err != nil {
+			return fmt.Errorf("configure pg_trgm thresholds: %w", err)
+		}
+		return nil
 	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

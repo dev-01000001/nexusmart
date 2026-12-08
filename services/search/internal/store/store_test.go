@@ -183,6 +183,7 @@ func TestMigrations_Phase0BPreservedAndUpgradeSQL(t *testing.T) {
 		"000002_w3b3_search_schema.sql",
 		"000003_search_history_shop_scope.sql",
 		"000004_suggest_pg_trgm.sql",
+		"000005_suggest_slug_pg_trgm.sql",
 	}
 	if !slices.Equal(sqlFiles, wantFiles) {
 		t.Fatalf("embedded migration files = %v, want %v", sqlFiles, wantFiles)
@@ -860,9 +861,10 @@ func TestPG_ListAndSuggestCategoriesByShop(t *testing.T) {
 	}
 
 	sugAO, err := st.Queries().SuggestCategoriesByShop(ctx, db.SuggestCategoriesByShopParams{
-		ShopID:  "shop-1",
-		Column2: "ao",
-		Limit:   10,
+		ShopID:      "shop-1",
+		QueryFolded: "ao",
+		QueryLike:   "ao",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategoriesByShop(shop-1, ao): %v", err)
@@ -877,9 +879,10 @@ func TestPG_ListAndSuggestCategoriesByShop(t *testing.T) {
 	}
 
 	sugExcluded, err := st.Queries().SuggestCategoriesByShop(ctx, db.SuggestCategoriesByShopParams{
-		ShopID:  "shop-1",
-		Column2: "da",
-		Limit:   10,
+		ShopID:      "shop-1",
+		QueryFolded: "da",
+		QueryLike:   "da",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategoriesByShop(shop-1, da): %v", err)
@@ -889,9 +892,10 @@ func TestPG_ListAndSuggestCategoriesByShop(t *testing.T) {
 	}
 
 	sugTop, err := st.Queries().SuggestCategoriesByShop(ctx, db.SuggestCategoriesByShopParams{
-		ShopID:  "shop-1",
-		Column2: "",
-		Limit:   3,
+		ShopID:      "shop-1",
+		QueryFolded: "",
+		QueryLike:   "",
+		Limit:       3,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategoriesByShop(shop-1, empty, limit=3): %v", err)

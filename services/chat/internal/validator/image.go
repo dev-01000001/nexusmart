@@ -186,7 +186,7 @@ func (v *ImageValidator) Validate(ctx context.Context, rawURL string, metadata m
 
 	case ModeHybrid:
 		host := strings.ToLower(strings.TrimSpace(parsedURL.Hostname()))
-		if hasCT && hasSize && len(v.allowedHosts) > 0 && v.isHostAllowed(host, parsedURL.Host) {
+		if hasCT && hasSize && len(v.allowedHosts) > 0 && v.isHostAllowed(host, parsedURL.Host) && isAllowedMediaPath(parsedURL) {
 			return ImageValidationResult{ContentType: metaCT, SizeBytes: metaSize}, nil
 		}
 		return v.probeURL(ctx, parsedURL.String())
@@ -218,6 +218,9 @@ func (v *ImageValidator) validateURL(rawURL string) (*url.URL, error) {
 	}
 
 	if v.isHostAllowed(host, u.Host) {
+		if !isAllowedMediaPath(u) {
+			return nil, fmt.Errorf("%w: allowed host %q only permits /media/ paths", ErrInvalidImage, host)
+		}
 		return u, nil
 	}
 
@@ -238,6 +241,53 @@ func (v *ImageValidator) isHostAllowed(hostname, hostPort string) bool {
 	}
 	if _, ok := v.allowedHosts[strings.ToLower(hostPort)]; ok {
 		return true
+	}
+	return false
+}
+
+func isAllowedMediaPath(u *url.URL) bool {
+	if u == nil {
+		return false
+	}
+	if !isSafeMediaPathString(u.Path) {
+		return false
+	}
+	if u.RawPath != "" && !isSafeMediaPathString(u.RawPath) {
+		return false
+	}
+	return true
+}
+
+func isSafeMediaPathString(p string) bool {
+	cur := p
+	for i := 0; i < 5; i++ {
+		if cur == "" || strings.ContainsAny(cur, "\\\x00") {
+			return false
+		}
+		if !strings.HasPrefix(cur, "/media/") || hasDotDotSegment(cur) {
+			return false
+		}
+		cleaned := path.Clean(cur)
+		if !strings.HasPrefix(cleaned, "/media/") || len(cleaned) <= len("/media/") {
+			return false
+		}
+		next, err := url.PathUnescape(cur)
+		if err != nil {
+			return false
+		}
+		if next == cur {
+			return true
+		}
+		cur = next
+	}
+	return false
+}
+
+func hasDotDotSegment(p string) bool {
+	for _, seg := range strings.Split(p, "/") {
+		if seg == ".." {
+			return true
+		}
 	}
 	return false
 }

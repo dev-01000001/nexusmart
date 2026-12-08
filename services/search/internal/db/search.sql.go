@@ -847,41 +847,52 @@ func (q *Queries) SeedSuspendedShopIfMissing(ctx context.Context, shopID string)
 
 const suggestActiveShops = `-- name: SuggestActiveShops :many
 SELECT shop_id, name, slug
-FROM search_shops
-WHERE status = 'ACTIVE'
-  AND name <> ''
-  AND (
-      $1::text = ''
-      OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\'
-      OR slug LIKE '%' || $1::text || '%' ESCAPE '\'
-      OR (
-          char_length($1::text) >= 3
-          AND (
-              (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
-              OR word_similarity($1::text, name_folded) >= 0.4::real
+FROM (
+    SELECT shop_id, name, slug, 0 AS rank_bucket, 0::real AS sim_score
+    FROM search_shops
+    WHERE status = 'ACTIVE'
+      AND name <> ''
+      AND $1::text = ''
+    UNION ALL
+    SELECT shop_id, name, slug,
+        CASE
+            WHEN name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0
+            WHEN name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                 OR slug LIKE '%' || $2::text || '%' ESCAPE '\' THEN 1
+            ELSE 2
+        END AS rank_bucket,
+        CASE
+            WHEN NOT (
+                name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                OR slug LIKE '%' || $2::text || '%' ESCAPE '\'
+            )
+            THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
+            ELSE 0::real
+        END AS sim_score
+    FROM search_shops
+    WHERE status = 'ACTIVE'
+      AND name <> ''
+      AND $1::text <> ''
+      AND (
+          name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR slug LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR (
+              char_length($1::text) >= 3
+              AND (
+                  (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
+                  OR ($1::text <% name_folded AND word_similarity($1::text, name_folded) >= 0.4::real)
+              )
           )
       )
-  )
-ORDER BY
-    CASE
-        WHEN $1::text = '' THEN 0
-        WHEN name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0
-        WHEN name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\' THEN 1
-        ELSE 2
-    END,
-    CASE
-        WHEN $1::text <> ''
-             AND NOT (name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
-        THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
-        ELSE 0::real
-    END DESC,
-    name ASC
-LIMIT $2
+) AS matched
+ORDER BY rank_bucket ASC, sim_score DESC, name ASC
+LIMIT $3::int
 `
 
 type SuggestActiveShopsParams struct {
-	Column1 string `json:"column_1"`
-	Limit   int32  `json:"limit"`
+	QueryFolded string `json:"query_folded"`
+	QueryLike   string `json:"query_like"`
+	Limit       int32  `json:"limit"`
 }
 
 type SuggestActiveShopsRow struct {
@@ -891,7 +902,7 @@ type SuggestActiveShopsRow struct {
 }
 
 func (q *Queries) SuggestActiveShops(ctx context.Context, arg SuggestActiveShopsParams) ([]SuggestActiveShopsRow, error) {
-	rows, err := q.db.Query(ctx, suggestActiveShops, arg.Column1, arg.Limit)
+	rows, err := q.db.Query(ctx, suggestActiveShops, arg.QueryFolded, arg.QueryLike, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -912,40 +923,48 @@ func (q *Queries) SuggestActiveShops(ctx context.Context, arg SuggestActiveShops
 
 const suggestCategories = `-- name: SuggestCategories :many
 SELECT category_id, name, slug
-FROM search_categories
-WHERE (
-    $1::text = ''
-    OR name_folded LIKE '%' || $1::text || '%' ESCAPE '\'
-    OR slug LIKE '%' || $1::text || '%' ESCAPE '\'
-    OR (
-        char_length($1::text) >= 3
-        AND (
-            (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
-            OR word_similarity($1::text, name_folded) >= 0.4::real
-        )
-    )
-)
-ORDER BY
-    CASE
-        WHEN $1::text = '' THEN 0
-        WHEN name_folded LIKE $1::text || '%' ESCAPE '\' THEN 0
-        WHEN name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\' THEN 1
-        ELSE 2
-    END,
-    CASE
-        WHEN $1::text <> ''
-             AND NOT (name_folded LIKE '%' || $1::text || '%' ESCAPE '\' OR slug LIKE '%' || $1::text || '%' ESCAPE '\')
-        THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
-        ELSE 0::real
-    END DESC,
-    sort_order ASC,
-    name ASC
-LIMIT $2
+FROM (
+    SELECT category_id, name, slug, sort_order, 0 AS rank_bucket, 0::real AS sim_score
+    FROM search_categories
+    WHERE $1::text = ''
+    UNION ALL
+    SELECT category_id, name, slug, sort_order,
+        CASE
+            WHEN name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0
+            WHEN name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                 OR slug LIKE '%' || $2::text || '%' ESCAPE '\' THEN 1
+            ELSE 2
+        END AS rank_bucket,
+        CASE
+            WHEN NOT (
+                name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                OR slug LIKE '%' || $2::text || '%' ESCAPE '\'
+            )
+            THEN GREATEST(similarity(name_folded, $1::text), word_similarity($1::text, name_folded))
+            ELSE 0::real
+        END AS sim_score
+    FROM search_categories
+    WHERE $1::text <> ''
+      AND (
+          name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR slug LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR (
+              char_length($1::text) >= 3
+              AND (
+                  (name_folded % $1::text AND similarity(name_folded, $1::text) >= 0.3::real)
+                  OR ($1::text <% name_folded AND word_similarity($1::text, name_folded) >= 0.4::real)
+              )
+          )
+      )
+) AS matched
+ORDER BY rank_bucket ASC, sim_score DESC, sort_order ASC, name ASC
+LIMIT $3::int
 `
 
 type SuggestCategoriesParams struct {
-	Column1 string `json:"column_1"`
-	Limit   int32  `json:"limit"`
+	QueryFolded string `json:"query_folded"`
+	QueryLike   string `json:"query_like"`
+	Limit       int32  `json:"limit"`
 }
 
 type SuggestCategoriesRow struct {
@@ -955,7 +974,7 @@ type SuggestCategoriesRow struct {
 }
 
 func (q *Queries) SuggestCategories(ctx context.Context, arg SuggestCategoriesParams) ([]SuggestCategoriesRow, error) {
-	rows, err := q.db.Query(ctx, suggestCategories, arg.Column1, arg.Limit)
+	rows, err := q.db.Query(ctx, suggestCategories, arg.QueryFolded, arg.QueryLike, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -978,7 +997,7 @@ const suggestCategoriesByShop = `-- name: SuggestCategoriesByShop :many
 WITH shop_cat_sets AS (
     SELECT DISTINCT pe.category_id, pe.category_ancestor_ids
     FROM product_embeddings pe
-    WHERE pe.shop_id = $1
+    WHERE pe.shop_id = $4
       AND pe.deleted = FALSE
       AND pe.status IN ('APPROVED', 'OUT_OF_STOCK')
 ),
@@ -987,43 +1006,52 @@ shop_cats AS (
     FROM shop_cat_sets s
     CROSS JOIN LATERAL unnest(array_append(s.category_ancestor_ids, s.category_id)) AS u(cat_id)
 )
-SELECT c.category_id, c.name, c.slug
-FROM search_categories c
-JOIN shop_cats sc ON sc.cat_id = c.category_id
-WHERE (
-    $2::text = ''
-    OR c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
-    OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\'
-    OR (
-        char_length($2::text) >= 3
-        AND (
-            (c.name_folded % $2::text AND similarity(c.name_folded, $2::text) >= 0.3::real)
-            OR word_similarity($2::text, c.name_folded) >= 0.4::real
-        )
-    )
-)
-ORDER BY
-    CASE
-        WHEN $2::text = '' THEN 0
-        WHEN c.name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0
-        WHEN c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\' OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\' THEN 1
-        ELSE 2
-    END,
-    CASE
-        WHEN $2::text <> ''
-             AND NOT (c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\' OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\')
-        THEN GREATEST(similarity(c.name_folded, $2::text), word_similarity($2::text, c.name_folded))
-        ELSE 0::real
-    END DESC,
-    c.sort_order ASC,
-    c.name ASC
-LIMIT $3
+SELECT category_id, name, slug
+FROM (
+    SELECT c.category_id, c.name, c.slug, c.sort_order, 0 AS rank_bucket, 0::real AS sim_score
+    FROM search_categories c
+    JOIN shop_cats sc ON sc.cat_id = c.category_id
+    WHERE $1::text = ''
+    UNION ALL
+    SELECT c.category_id, c.name, c.slug, c.sort_order,
+        CASE
+            WHEN c.name_folded LIKE $2::text || '%' ESCAPE '\' THEN 0
+            WHEN c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                 OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\' THEN 1
+            ELSE 2
+        END AS rank_bucket,
+        CASE
+            WHEN NOT (
+                c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+                OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\'
+            )
+            THEN GREATEST(similarity(c.name_folded, $1::text), word_similarity($1::text, c.name_folded))
+            ELSE 0::real
+        END AS sim_score
+    FROM search_categories c
+    JOIN shop_cats sc ON sc.cat_id = c.category_id
+    WHERE $1::text <> ''
+      AND (
+          c.name_folded LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR c.slug LIKE '%' || $2::text || '%' ESCAPE '\'
+          OR (
+              char_length($1::text) >= 3
+              AND (
+                  (c.name_folded % $1::text AND similarity(c.name_folded, $1::text) >= 0.3::real)
+                  OR ($1::text <% c.name_folded AND word_similarity($1::text, c.name_folded) >= 0.4::real)
+              )
+          )
+      )
+) AS matched
+ORDER BY rank_bucket ASC, sim_score DESC, sort_order ASC, name ASC
+LIMIT $3::int
 `
 
 type SuggestCategoriesByShopParams struct {
-	ShopID  string `json:"shop_id"`
-	Column2 string `json:"column_2"`
-	Limit   int32  `json:"limit"`
+	QueryFolded string `json:"query_folded"`
+	QueryLike   string `json:"query_like"`
+	Limit       int32  `json:"limit"`
+	ShopID      string `json:"shop_id"`
 }
 
 type SuggestCategoriesByShopRow struct {
@@ -1033,7 +1061,12 @@ type SuggestCategoriesByShopRow struct {
 }
 
 func (q *Queries) SuggestCategoriesByShop(ctx context.Context, arg SuggestCategoriesByShopParams) ([]SuggestCategoriesByShopRow, error) {
-	rows, err := q.db.Query(ctx, suggestCategoriesByShop, arg.ShopID, arg.Column2, arg.Limit)
+	rows, err := q.db.Query(ctx, suggestCategoriesByShop,
+		arg.QueryFolded,
+		arg.QueryLike,
+		arg.Limit,
+		arg.ShopID,
+	)
 	if err != nil {
 		return nil, err
 	}

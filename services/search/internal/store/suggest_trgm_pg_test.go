@@ -105,8 +105,9 @@ func TestPG_SuggestCategoriesAndShops_PGTrgmTypoTolerance(t *testing.T) {
 	// 1. SuggestCategories: typo "thoi trnag" matches BOTH exact LIKE ("thoi trnag") AND fuzzy pg_trgm ("thoi trang"),
 	//    with exact LIKE match ranked strictly BEFORE fuzzy match despite higher sort_order!
 	catRows, err := q.SuggestCategories(ctx, db.SuggestCategoriesParams{
-		Column1: "thoi trnag",
-		Limit:   10,
+		QueryFolded: "thoi trnag",
+		QueryLike:   "thoi trnag",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategories(thoi trnag): %v", err)
@@ -124,8 +125,9 @@ func TestPG_SuggestCategoriesAndShops_PGTrgmTypoTolerance(t *testing.T) {
 
 	// 2. SuggestCategories: typo "ao khoak" matches "ao khoac" without falsely matching "ao thun".
 	jacketRows, err := q.SuggestCategories(ctx, db.SuggestCategoriesParams{
-		Column1: "ao khoak",
-		Limit:   10,
+		QueryFolded: "ao khoak",
+		QueryLike:   "ao khoak",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategories(ao khoak): %v", err)
@@ -142,9 +144,10 @@ func TestPG_SuggestCategoriesAndShops_PGTrgmTypoTolerance(t *testing.T) {
 
 	// 3. SuggestCategoriesByShop: typo "ao thnu" matches shopActive's "ao thun", never leaks shopOther's category.
 	shopCatRows, err := q.SuggestCategoriesByShop(ctx, db.SuggestCategoriesByShopParams{
-		ShopID:  shopActive,
-		Column2: "ao thnu",
-		Limit:   10,
+		ShopID:      shopActive,
+		QueryFolded: "ao thnu",
+		QueryLike:   "ao thnu",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestCategoriesByShop(ao thnu): %v", err)
@@ -160,8 +163,9 @@ func TestPG_SuggestCategoriesAndShops_PGTrgmTypoTolerance(t *testing.T) {
 	// 4. SuggestActiveShops: typo "bat trnag" returns exact LIKE match first, then fuzzy active shop,
 	//    and NEVER returns SUSPENDED shop.
 	shopRows, err := q.SuggestActiveShops(ctx, db.SuggestActiveShopsParams{
-		Column1: "bat trnag",
-		Limit:   10,
+		QueryFolded: "bat trnag",
+		QueryLike:   "bat trnag",
+		Limit:       10,
 	})
 	if err != nil {
 		t.Fatalf("SuggestActiveShops(bat trnag): %v", err)

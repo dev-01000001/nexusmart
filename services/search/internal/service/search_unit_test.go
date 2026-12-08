@@ -123,7 +123,7 @@ func (b *stubSearchBackend) SuggestCategories(_ context.Context, arg db.SuggestC
 	defer b.mu.Unlock()
 	var out []db.SuggestCategoriesRow
 	for _, c := range b.categories {
-		if arg.Column1 == "" || strings.Contains(c.NameFolded, arg.Column1) || strings.Contains(c.Slug, arg.Column1) {
+		if arg.QueryFolded == "" || strings.Contains(c.NameFolded, arg.QueryFolded) || strings.Contains(c.Slug, arg.QueryFolded) {
 			out = append(out, db.SuggestCategoriesRow{CategoryID: c.CategoryID, Name: c.Name, Slug: c.Slug})
 		}
 	}
@@ -135,7 +135,7 @@ func (b *stubSearchBackend) SuggestCategoriesByShop(_ context.Context, arg db.Su
 	defer b.mu.Unlock()
 	var out []db.SuggestCategoriesByShopRow
 	for _, c := range b.shopCategories[arg.ShopID] {
-		if arg.Column2 == "" || strings.Contains(c.NameFolded, arg.Column2) || strings.Contains(c.Slug, arg.Column2) {
+		if arg.QueryFolded == "" || strings.Contains(c.NameFolded, arg.QueryFolded) || strings.Contains(c.Slug, arg.QueryFolded) {
 			out = append(out, db.SuggestCategoriesByShopRow{CategoryID: c.CategoryID, Name: c.Name, Slug: c.Slug})
 		}
 	}

@@ -112,7 +112,7 @@ func TestImageValidatorHybridAndStrictProbe(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/ok.png":
+		case "/media/ok.png":
 			w.Header().Set("Content-Type", "image/png")
 			w.Header().Set("Content-Length", strconv.Itoa(len(pngBytes)))
 			if r.Method == http.MethodHead {
@@ -121,7 +121,7 @@ func TestImageValidatorHybridAndStrictProbe(t *testing.T) {
 			}
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(pngBytes)
-		case "/fake.png":
+		case "/media/fake.png":
 			// Disguised HTML pretending to be image/png -> magic byte sniff MUST reject!
 			w.Header().Set("Content-Type", "image/png")
 			if r.Method == http.MethodHead {
@@ -130,7 +130,7 @@ func TestImageValidatorHybridAndStrictProbe(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte("<html><body>not an image</body></html>"))
-		case "/huge.png":
+		case "/media/huge.png":
 			w.Header().Set("Content-Type", "image/png")
 			w.Header().Set("Content-Length", strconv.FormatInt(10*1024*1024, 10))
 			w.WriteHeader(http.StatusOK)
@@ -148,7 +148,7 @@ func TestImageValidatorHybridAndStrictProbe(t *testing.T) {
 	})
 
 	// Missing metadata triggers HTTP probe -> succeeds on real PNG.
-	res, err := v.Validate(ctx, srv.URL+"/ok.png", nil)
+	res, err := v.Validate(ctx, srv.URL+"/media/ok.png", nil)
 	if err != nil {
 		t.Fatalf("expected hybrid probe to pass for real png, got %v", err)
 	}
@@ -157,18 +157,18 @@ func TestImageValidatorHybridAndStrictProbe(t *testing.T) {
 	}
 
 	// Disguised HTML rejected by magic byte sniff.
-	if _, err := v.Validate(ctx, srv.URL+"/fake.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := v.Validate(ctx, srv.URL+"/media/fake.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("expected disguised HTML to fail magic sniff, got %v", err)
 	}
 
 	// Oversized rejected by HEAD Content-Length.
-	if _, err := v.Validate(ctx, srv.URL+"/huge.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := v.Validate(ctx, srv.URL+"/media/huge.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("expected oversized image to be rejected, got %v", err)
 	}
 
 	// Without AllowedHosts, loopback httptest server is blocked by SSRF policy.
 	vNoAllow := NewImageValidator(ImageValidatorConfig{Mode: ModeStrict})
-	if _, err := vNoAllow.Validate(ctx, srv.URL+"/ok.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := vNoAllow.Validate(ctx, srv.URL+"/media/ok.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("expected loopback server without AllowedHosts to be blocked, got %v", err)
 	}
 }
@@ -205,7 +205,7 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/disguised.png":
+		case "/media/disguised.png":
 			w.Header().Set("Content-Type", "image/png")
 			if r.Method == http.MethodHead {
 				w.Header().Set("Content-Length", "32")
@@ -214,7 +214,7 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 			}
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte("<html>not a png</html>"))
-		case "/partial-unknown-total.png":
+		case "/media/partial-unknown-total.png":
 			if r.Method == http.MethodHead {
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
@@ -223,7 +223,7 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 			w.Header().Set("Content-Range", "bytes 0-511/*")
 			w.WriteHeader(http.StatusPartialContent)
 			_, _ = w.Write(pngBytes)
-		case "/partial-missing-range.png":
+		case "/media/partial-missing-range.png":
 			if r.Method == http.MethodHead {
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
@@ -231,7 +231,7 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 			w.Header().Set("Content-Type", "image/png")
 			w.WriteHeader(http.StatusPartialContent)
 			_, _ = w.Write(pngBytes)
-		case "/partial-valid.png":
+		case "/media/partial-valid.png":
 			if r.Method == http.MethodHead {
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
@@ -240,7 +240,7 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 			w.Header().Set("Content-Range", "bytes 0-"+strconv.Itoa(len(pngBytes)-1)+"/"+strconv.Itoa(len(pngBytes)))
 			w.WriteHeader(http.StatusPartialContent)
 			_, _ = w.Write(pngBytes)
-		case "/partial-oversized.png":
+		case "/media/partial-oversized.png":
 			if r.Method == http.MethodHead {
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
@@ -287,22 +287,22 @@ func TestImageValidatorH17_HybridMetadataBypassAndHTTP206(t *testing.T) {
 		MaxBytes:     2 * 1024 * 1024,
 		AllowedHosts: []string{u.Host},
 	})
-	if res, err := vAllowed.Validate(ctx, srv.URL+"/disguised.png", forgedMeta); err != nil || res.ContentType != "image/png" || res.SizeBytes != 128 {
+	if res, err := vAllowed.Validate(ctx, srv.URL+"/media/disguised.png", forgedMeta); err != nil || res.ContentType != "image/png" || res.SizeBytes != 128 {
 		t.Fatalf("expected allowlisted host with valid metadata to pass hybrid mode, got res=%+v err=%v", res, err)
 	}
 
 	// 4. HTTP 206 Partial Content lacking valid total length in HEAD Content-Length or Content-Range MUST be rejected!
-	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-unknown-total.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/media/partial-unknown-total.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("H-17: 206 with Content-Range /* must be rejected, got %v", err)
 	}
-	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-missing-range.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/media/partial-missing-range.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("H-17: 206 without Content-Range or HEAD Content-Length must be rejected, got %v", err)
 	}
-	if _, err := vAllowed.Validate(ctx, srv.URL+"/partial-oversized.png", nil); !errors.Is(err, ErrInvalidImage) {
+	if _, err := vAllowed.Validate(ctx, srv.URL+"/media/partial-oversized.png", nil); !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("H-17: 206 with oversized Content-Range total must be rejected, got %v", err)
 	}
 	// Valid 206 with exact Content-Range total passes.
-	res, err := vAllowed.Validate(ctx, srv.URL+"/partial-valid.png", nil)
+	res, err := vAllowed.Validate(ctx, srv.URL+"/media/partial-valid.png", nil)
 	if err != nil || res.ContentType != "image/png" || res.SizeBytes != int64(len(pngBytes)) {
 		t.Fatalf("expected valid 206 with Content-Range total to pass, got res=%+v err=%v", res, err)
 	}

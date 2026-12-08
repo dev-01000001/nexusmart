@@ -142,7 +142,7 @@ func TestChatIntegrationPostgresRedisAndTwoInstances(t *testing.T) {
 	pngBytes := makePNGBytes(t)
 	imgSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/valid.png":
+		case "/media/valid.png":
 			w.Header().Set("Content-Type", "image/png")
 			w.Header().Set("Content-Length", strconv.Itoa(len(pngBytes)))
 			if r.Method == http.MethodHead {
@@ -150,11 +150,11 @@ func TestChatIntegrationPostgresRedisAndTwoInstances(t *testing.T) {
 				return
 			}
 			_, _ = w.Write(pngBytes)
-		case "/oversized.png":
+		case "/media/oversized.png":
 			w.Header().Set("Content-Type", "image/png")
 			w.Header().Set("Content-Length", strconv.Itoa(6*1024*1024))
 			w.WriteHeader(http.StatusOK)
-		case "/badmime.png":
+		case "/media/badmime.png":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte("<html>nope</html>"))
 		default:
@@ -311,14 +311,14 @@ func TestChatIntegrationPostgresRedisAndTwoInstances(t *testing.T) {
 	imgResp, err := instA.grpc.SendMessage(buyerCtx, &chatv1.SendMessageRequest{
 		ConversationId: convID,
 		Kind:           chatv1.MessageKind_MESSAGE_KIND_IMAGE,
-		Body:           imgSrv.URL + "/valid.png",
+		Body:           imgSrv.URL + "/media/valid.png",
 	})
 	if err != nil || !strings.Contains(imgResp.GetMessage().GetMetadataJson(), "image/png") {
 		t.Fatalf("valid image message failed: resp=%+v err=%v", imgResp, err)
 	}
 	for name, badURL := range map[string]string{
-		"oversized": imgSrv.URL + "/oversized.png",
-		"badmime":   imgSrv.URL + "/badmime.png",
+		"oversized": imgSrv.URL + "/media/oversized.png",
+		"badmime":   imgSrv.URL + "/media/badmime.png",
 		"ssrf":      "http://169.254.169.254/latest/meta-data/pic.png",
 		"svg":       "https://cdn.example.com/x.svg",
 	} {
