@@ -10,20 +10,42 @@ use crate::config::Config;
 use crate::http_client::ResilientHttpClient;
 use crate::models::{DeployRecord, GatheredContext, LokiLogEntry, TempoTraceSummary};
 
-/// Redacts PII and secrets (emails, phone numbers, JWTs, Bearer/Basic tokens,
-/// DSN credentials, API keys, password/secret key-value fields, bank/ID PII)
-/// from log lines before storing or forwarding to any LLM.
+/// Redacts PII and secrets (PEM blocks, Telegram bot tokens, JWTs, Bearer/Basic tokens,
+/// DSN credentials, API/Voyage keys, password/secret/OTP/session/DB/Redis/Meili key-value fields,
+/// bank/account/ID/name/address PII, emails, and VN mobile/02x landline/international phone numbers)
+/// from telemetry data before storing or forwarding to any LLM.
 pub fn redact_pii_and_secrets(input: &str) -> String {
+    static PEM_FULL_RE: OnceLock<Regex> = OnceLock::new();
+    static PEM_PARTIAL_RE: OnceLock<Regex> = OnceLock::new();
+    static TELEGRAM_BOT_RE: OnceLock<Regex> = OnceLock::new();
     static JWT_RE: OnceLock<Regex> = OnceLock::new();
     static BEARER_RE: OnceLock<Regex> = OnceLock::new();
     static DSN_RE: OnceLock<Regex> = OnceLock::new();
     static API_KEY_RE: OnceLock<Regex> = OnceLock::new();
     static SECRET_KV_RE: OnceLock<Regex> = OnceLock::new();
     static PHONE_KV_RE: OnceLock<Regex> = OnceLock::new();
-    static PII_KV_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_ID_QUOTED_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_ID_ESCAPED_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_ID_UNQUOTED_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_TEXT_QUOTED_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_TEXT_ESCAPED_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_TEXT_SINGLE_RE: OnceLock<Regex> = OnceLock::new();
+    static PII_TEXT_UNQUOTED_RE: OnceLock<Regex> = OnceLock::new();
     static EMAIL_RE: OnceLock<Regex> = OnceLock::new();
     static PHONE_RE: OnceLock<Regex> = OnceLock::new();
 
+    let pem_full = PEM_FULL_RE.get_or_init(|| {
+        Regex::new(
+            r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+        )
+        .expect("pem full regex")
+    });
+    let pem_partial = PEM_PARTIAL_RE.get_or_init(|| {
+        Regex::new(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:\\n|\\r|[A-Za-z0-9+/=\r\n\s])*")
+            .expect("pem partial regex")
+    });
+    let telegram_bot = TELEGRAM_BOT_RE
+        .get_or_init(|| Regex::new(r"/bot\d+:[A-Za-z0-9_-]+").expect("telegram bot regex"));
     let jwt = JWT_RE.get_or_init(|| {
         Regex::new(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
             .expect("jwt regex")
@@ -32,49 +54,94 @@ pub fn redact_pii_and_secrets(input: &str) -> String {
         Regex::new(r"(?i)(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}").expect("bearer regex")
     });
     let dsn = DSN_RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)(postgres(?:ql)?|mysql|redis|amqp|nats|mongodb|https?)://[^:\s/@]+:[^@\s/]+@",
-        )
-        .expect("dsn regex")
+        Regex::new(r"(?i)(postgres(?:ql)?|mysql|redis|amqp|nats|mongodb|https?)://[^@\s/]+@")
+            .expect("dsn regex")
     });
     let api_key = API_KEY_RE.get_or_init(|| {
-        Regex::new(r"(?:sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})")
+        Regex::new(r"(?:sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|\bpa-[A-Za-z0-9_-]{10,})")
             .expect("api key regex")
     });
     let secret_kv = SECRET_KV_RE.get_or_init(|| {
-        Regex::new(r#"(?i)("?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|webhook[_-]?secret|client[_-]?secret|private[_-]?key|x-signature|signature|x-api-key|cookie|authorization)"?\s*[:=]\s*"?)([^"\s,;}{]+)"#)
+        Regex::new(r#"(?i)((?:\\?")?\b(?:password|passwd|pwd|secret|api[_-]?key|api[_-]?token|access[_-]?token|refresh[_-]?token|auth[_-]?token|reset[_-]?token|ws[_-]?token|session[_-]?id|otp|database[_-]?url|redis[_-]?password|meili[_-]?master[_-]?key|webhook[_-]?secret|client[_-]?secret|private[_-]?key|x-signature|signature|x-api-key|x-aiops-token|cookie|authorization)\b(?:\\?")?\s*[:=]\s*(?:\\?")?)([^"\\\s,;}{]+)"#)
             .expect("secret kv regex")
     });
     let phone_kv = PHONE_KV_RE.get_or_init(|| {
         Regex::new(
-            r#"(?i)("?(?:phone|recipient_phone|mobile|tel)"?\s*[:=]\s*"?)([+\d][\d\s().-]{6,18})"#,
+            r#"(?i)((?:\\?")?\b(?:phone|recipient_phone|mobile|tel)\b(?:\\?")?\s*[:=]\s*(?:\\?")?)([+\d][\d\s().-]{6,18})"#,
         )
         .expect("phone kv regex")
     });
-    let pii_kv = PII_KV_RE.get_or_init(|| {
-        Regex::new(r#"(?i)("?(?:bank_account|card_number|id_card|cccd|cmnd|tax_code)"?\s*[:=]\s*"?)([A-Za-z0-9-]{6,24})"#)
-            .expect("pii kv regex")
+    let pii_id_quoted = PII_ID_QUOTED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)("(?:bank_account(?:_number)?|account_number|card_number|id_card|cccd|cmnd|tax_code)"\s*[:=]\s*"|\b(?:bank_account(?:_number)?|account_number|card_number|id_card|cccd|cmnd|tax_code)\s*[:=]\s*")([^"]+)"#)
+            .expect("pii id quoted regex")
+    });
+    let pii_id_escaped = PII_ID_ESCAPED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)(\\"(?:bank_account(?:_number)?|account_number|card_number|id_card|cccd|cmnd|tax_code)\\"\s*[:=]\s*\\")((?:[^"\\]|\\[^"])+)"#)
+            .expect("pii id escaped regex")
+    });
+    let pii_id_unquoted = PII_ID_UNQUOTED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)(\b(?:bank_account(?:_number)?|account_number|card_number|id_card|cccd|cmnd|tax_code)\s*[:=]\s*)([A-Za-z0-9-]{4,32})"#)
+            .expect("pii id unquoted regex")
+    });
+    let pii_text_quoted = PII_TEXT_QUOTED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)("(?:full_name|recipient_name|street_address|address)"\s*[:=]\s*"|\b(?:full_name|recipient_name|street_address|address)\s*[:=]\s*")([^"]+)"#)
+            .expect("pii text quoted regex")
+    });
+    let pii_text_escaped = PII_TEXT_ESCAPED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)(\\"(?:full_name|recipient_name|street_address|address)\\"\s*[:=]\s*\\")((?:[^"\\]|\\[^"])+)"#)
+            .expect("pii text escaped regex")
+    });
+    let pii_text_single = PII_TEXT_SINGLE_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?i)(\b(?:full_name|recipient_name|street_address|address)\s*[:=]\s*')([^']+)'"#,
+        )
+        .expect("pii text single regex")
+    });
+    let pii_text_unquoted = PII_TEXT_UNQUOTED_RE.get_or_init(|| {
+        Regex::new(r#"(?i)(\b(?:full_name|recipient_name|street_address|address)\s*[:=]\s*)([^"'\\\s,;}{]+)"#)
+            .expect("pii text unquoted regex")
     });
     let email = EMAIL_RE.get_or_init(|| {
         Regex::new(r"(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b").expect("email regex")
     });
     let phone = PHONE_RE.get_or_init(|| {
         Regex::new(
-            r"(?i)(?:(?:\+84|84|0)(?:3|5|7|8|9)\d(?:[-.\s]?\d){7}\b|\+\d{1,3}[-.\s]?\(?\d{2,4}\)?[-.\s]?\d{3,4}[-.\s]?\d{3,4}\b)",
+            r"(?i)(?:(?:\+84[-.\s]?|\b84[-.\s]?|\b0)(?:3|5|7|8|9)\d(?:[-.\s]?\d){7}\b|(?:\+84[-.\s]?|\b84[-.\s]?|\b0)2\d(?:[-.\s]?\d){7,8}\b|\(02\d{1,2}\)[-.\s]?\d{3,4}[-.\s]?\d{3,4}\b|\+\d{1,3}[-.\s]?\(?\d{2,4}\)?[-.\s]?\d{3,4}[-.\s]?\d{3,4}\b)",
         )
         .expect("phone regex")
     });
 
-    let s = jwt.replace_all(input, "[REDACTED_JWT]");
+    let s = pem_full.replace_all(input, "[REDACTED_PRIVATE_KEY]");
+    let s = pem_partial.replace_all(&s, "[REDACTED_PRIVATE_KEY]");
+    let s = telegram_bot.replace_all(&s, "/bot[REDACTED_TELEGRAM_TOKEN]");
+    let s = jwt.replace_all(&s, "[REDACTED_JWT]");
     let s = bearer.replace_all(&s, "$1 [REDACTED_TOKEN]");
     let s = dsn.replace_all(&s, "$1://[REDACTED_CREDENTIALS]@");
     let s = api_key.replace_all(&s, "[REDACTED_API_KEY]");
     let s = secret_kv.replace_all(&s, "${1}[REDACTED]");
     let s = phone_kv.replace_all(&s, "${1}[REDACTED_PHONE]");
-    let s = pii_kv.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_id_quoted.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_id_escaped.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_id_unquoted.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_text_quoted.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_text_escaped.replace_all(&s, "${1}[REDACTED_PII]");
+    let s = pii_text_single.replace_all(&s, "${1}[REDACTED_PII]'");
+    let s = pii_text_unquoted.replace_all(&s, "${1}[REDACTED_PII]");
     let s = email.replace_all(&s, "[REDACTED_EMAIL]");
     let s = phone.replace_all(&s, "[REDACTED_PHONE]");
     s.into_owned()
+}
+
+pub fn redact_deploy_record(deploy: &DeployRecord) -> DeployRecord {
+    DeployRecord {
+        id: deploy.id,
+        service: redact_pii_and_secrets(&deploy.service),
+        version: redact_pii_and_secrets(&deploy.version),
+        image: redact_pii_and_secrets(&deploy.image),
+        deployed_at: deploy.deployed_at,
+        commit: deploy.commit.as_deref().map(redact_pii_and_secrets),
+        has_db_migration: deploy.has_db_migration,
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,7 +211,7 @@ impl ContextCollector {
         ctx.recent_deploys = all_deploys
             .iter()
             .filter(|d| d.service == service && d.deployed_at >= cutoff)
-            .cloned()
+            .map(redact_deploy_record)
             .collect();
 
         let (logs_res, traces_res) =
@@ -152,7 +219,9 @@ impl ContextCollector {
 
         match logs_res {
             Ok(logs) => ctx.logs = logs,
-            Err(e) => ctx.errors.push(format!("loki: {e}")),
+            Err(e) => ctx
+                .errors
+                .push(redact_pii_and_secrets(&format!("loki: {e}"))),
         }
 
         match traces_res {
@@ -165,7 +234,9 @@ impl ContextCollector {
                 traces.truncate(10);
                 ctx.slow_traces = traces;
             }
-            Err(e) => ctx.errors.push(format!("tempo: {e}")),
+            Err(e) => ctx
+                .errors
+                .push(redact_pii_and_secrets(&format!("tempo: {e}"))),
         }
 
         ctx
@@ -262,8 +333,8 @@ impl ContextCollector {
             .into_iter()
             .map(|t| TempoTraceSummary {
                 trace_id: t.trace_id,
-                root_service_name: t.root_service_name,
-                root_trace_name: t.root_trace_name,
+                root_service_name: redact_pii_and_secrets(&t.root_service_name),
+                root_trace_name: redact_pii_and_secrets(&t.root_trace_name),
                 duration_ms: t.duration_ms,
                 start_time_unix_nano: t.start_time_unix_nano,
             })
@@ -297,5 +368,74 @@ mod tests {
         assert!(clean.contains("[REDACTED_PHONE]"));
         assert!(clean.contains("[REDACTED_JWT]"));
         assert!(clean.contains("postgres://[REDACTED_CREDENTIALS]@postgres:5432/promotion_db"));
+    }
+
+    #[test]
+    fn test_redact_pii_and_secrets_extended_patterns() {
+        let raw = concat!(
+            r#"{"bank_account_number":"1903 4567 8901 23","account_number":"987654321012","#,
+            r#""otp":"482910","reset_token":"rst_secret_9911","ws_token":"ws_live_778899","#,
+            r#""session_id":"sess_abc123xyz","database_url":"postgres://admin:DbPass123@pg:5432/app","#,
+            r#""redis_password":"RedisSecret99","meili_master_key":"MeiliMasterKeySecret","#,
+            r#""full_name":"Nguyễn Văn An","recipient_name":"Trần Thị B","#,
+            r#""street_address":"123 Lê Lợi, Quận 1, TP.HCM","address":"456 Nguyễn Huệ, Hà Nội","#,
+            r#""voyage":"pa-1234567890abcdefXYZ","telegram":"https://api.telegram.org/bot123456789:AAH_BotTokenSecret-99/sendMessage","#,
+            r#""pem":"-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAsecretbody==\n-----END RSA PRIVATE KEY-----","#,
+            r#""landline1":"028-3822-1234","landline2":"02438251234","landline3":"+842838221234","landline4":"(028) 3822 5678"}"#,
+        );
+
+        let clean = redact_pii_and_secrets(raw);
+        for secret in [
+            "1903 4567 8901 23",
+            "987654321012",
+            "482910",
+            "rst_secret_9911",
+            "ws_live_778899",
+            "sess_abc123xyz",
+            "DbPass123",
+            "RedisSecret99",
+            "MeiliMasterKeySecret",
+            "Nguyễn Văn An",
+            "Trần Thị B",
+            "123 Lê Lợi",
+            "456 Nguyễn Huệ",
+            "pa-1234567890abcdefXYZ",
+            "AAH_BotTokenSecret-99",
+            "MIIEpAIBAAKCAQEAsecretbody==",
+            "028-3822-1234",
+            "02438251234",
+            "+842838221234",
+            "(028) 3822 5678",
+        ] {
+            assert!(
+                !clean.contains(secret),
+                "expected '{secret}' to be redacted, got: {clean}"
+            );
+        }
+        assert!(clean.contains("[REDACTED_PRIVATE_KEY]"));
+        assert!(clean.contains("/bot[REDACTED_TELEGRAM_TOKEN]/sendMessage"));
+        assert!(clean.contains("[REDACTED_API_KEY]"));
+        assert!(clean.contains("[REDACTED_PII]"));
+        assert!(clean.contains("[REDACTED_PHONE]"));
+    }
+
+    #[test]
+    fn test_redact_deploy_record() {
+        let deploy = DeployRecord {
+            id: uuid::Uuid::new_v4(),
+            service: "payment".to_string(),
+            version: "v2.0.0 otp=123456".to_string(),
+            image: "https://user:RegistrySecret@registry.internal/payment:v2".to_string(),
+            deployed_at: Utc::now(),
+            commit: Some("fix by dev@nexusmart.vn pa-1234567890abcdef".to_string()),
+            has_db_migration: false,
+        };
+        let clean = redact_deploy_record(&deploy);
+        assert_eq!(clean.service, "payment");
+        assert!(!clean.version.contains("123456"));
+        assert!(!clean.image.contains("RegistrySecret"));
+        let commit = clean.commit.unwrap();
+        assert!(!commit.contains("dev@nexusmart.vn"));
+        assert!(!commit.contains("pa-1234567890abcdef"));
     }
 }

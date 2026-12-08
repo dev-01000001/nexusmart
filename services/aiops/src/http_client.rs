@@ -7,6 +7,9 @@ use serde::de::DeserializeOwned;
 use thiserror::Error;
 use tracing::warn;
 
+use crate::context::redact_pii_and_secrets;
+use crate::telemetry::sanitize_urls_in_text;
+
 #[derive(Debug, Error)]
 pub enum HttpError {
     #[error("circuit breaker open for dependency '{0}'")]
@@ -79,8 +82,20 @@ impl ResilientHttpClient {
         s
     }
 
+    pub fn with_custom_client(&self, client: Client) -> Self {
+        Self {
+            client,
+            probe_client: self.probe_client.clone(),
+            max_retries: self.max_retries,
+            base_backoff: self.base_backoff,
+            failure_threshold: self.failure_threshold,
+            reset_timeout: self.reset_timeout,
+            breakers: self.breakers.clone(),
+        }
+    }
+
     fn check_circuit(&self, dep: &str) -> Result<(), HttpError> {
-        let mut map = self.breakers.lock().expect("breaker lock");
+        let mut map = self.breakers.lock().unwrap_or_else(|e| e.into_inner());
         let entry = map.entry(dep.to_string()).or_default();
         if let Some(opened) = entry.opened_at {
             if opened.elapsed() < self.reset_timeout {
@@ -93,7 +108,7 @@ impl ResilientHttpClient {
     }
 
     fn record_success(&self, dep: &str) {
-        let mut map = self.breakers.lock().expect("breaker lock");
+        let mut map = self.breakers.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = map.get_mut(dep) {
             entry.consecutive_failures = 0;
             entry.opened_at = None;
@@ -101,7 +116,7 @@ impl ResilientHttpClient {
     }
 
     fn record_failure(&self, dep: &str) {
-        let mut map = self.breakers.lock().expect("breaker lock");
+        let mut map = self.breakers.lock().unwrap_or_else(|e| e.into_inner());
         let entry = map.entry(dep.to_string()).or_default();
         entry.consecutive_failures = entry.consecutive_failures.saturating_add(1);
         if entry.consecutive_failures >= self.failure_threshold {
@@ -146,7 +161,9 @@ impl ResilientHttpClient {
                     let status = resp.status().as_u16();
                     let bytes = resp.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
                     if status == 429 || status >= 500 {
-                        let snippet = truncate_str(&String::from_utf8_lossy(&bytes), 240);
+                        let snippet = redact_pii_and_secrets(&sanitize_urls_in_text(
+                            &truncate_str(&String::from_utf8_lossy(&bytes), 240),
+                        ));
                         last_err = Some(HttpError::HttpStatus {
                             dependency: dep.to_string(),
                             status,
@@ -160,7 +177,7 @@ impl ResilientHttpClient {
                 Err(e) => {
                     last_err = Some(HttpError::Request {
                         dependency: dep.to_string(),
-                        message: e.to_string(),
+                        message: sanitize_urls_in_text(&e.to_string()),
                     });
                 }
             }
@@ -184,12 +201,15 @@ impl ResilientHttpClient {
             return Err(HttpError::HttpStatus {
                 dependency: dep.to_string(),
                 status,
-                body: truncate_str(&String::from_utf8_lossy(&bytes), 240),
+                body: redact_pii_and_secrets(&sanitize_urls_in_text(&truncate_str(
+                    &String::from_utf8_lossy(&bytes),
+                    240,
+                ))),
             });
         }
         serde_json::from_slice(&bytes).map_err(|e| HttpError::Decode {
             dependency: dep.to_string(),
-            message: e.to_string(),
+            message: sanitize_urls_in_text(&e.to_string()),
         })
     }
 
@@ -227,7 +247,7 @@ impl ResilientHttpClient {
     pub async fn probe_http(&self, url: &str) -> Result<bool, String> {
         match self.probe_client.get(url).send().await {
             Ok(resp) => Ok(resp.status().is_success()),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(sanitize_urls_in_text(&e.to_string())),
         }
     }
 }
@@ -422,5 +442,39 @@ mod tests {
         assert!(client.check_circuit("prom").is_ok());
         client.record_success("prom");
         assert!(client.check_circuit("prom").is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_http_error_scrubs_credentials_query_and_bot_token() {
+        let client = ResilientHttpClient::with_policy(
+            Duration::from_millis(200),
+            0,
+            Duration::from_millis(1),
+            5,
+            Duration::from_secs(10),
+        );
+        let err = client
+            .send(
+                "telegram",
+                Method::POST,
+                "http://botuser:SuperSecretPass@127.0.0.1:1/bot123456789:AAH_SecretToken_99/sendMessage?chat_id=42&api_key=leakme",
+                &[],
+                Some(b"{}"),
+            )
+            .await
+            .unwrap_err();
+        let msg = err.to_string();
+        for forbidden in [
+            "SuperSecretPass",
+            "botuser",
+            "AAH_SecretToken_99",
+            "chat_id=42",
+            "leakme",
+        ] {
+            assert!(
+                !msg.contains(forbidden),
+                "HttpError must scrub '{forbidden}': {msg}"
+            );
+        }
     }
 }

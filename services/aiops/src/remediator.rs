@@ -21,6 +21,8 @@ pub enum RemediationPolicyError {
     BlockedAllowlist(String),
     #[error("invalid remediation input: {0}")]
     BlockedInvalidInput(String),
+    #[error("incident already resolved: {0}")]
+    BlockedIncidentResolved(String),
     #[error("blocked by hourly rate limit: {0}")]
     BlockedRateLimit(String),
     #[error("remediation execution failed: {0}")]
@@ -44,27 +46,43 @@ impl RateLimitState {
         }
     }
 
-    fn check_and_record(&mut self, service: &str, max_per_hour: u32) -> Result<(), String> {
-        let now = Instant::now();
+    fn prune_all(&mut self, now: Instant) {
         Self::prune(&mut self.global, now);
-        let svc_q = self.per_service.entry(service.to_string()).or_default();
-        Self::prune(svc_q, now);
+        self.per_service.retain(|_, q| {
+            Self::prune(q, now);
+            !q.is_empty()
+        });
+    }
 
-        let limit = max_per_hour as usize;
-        if svc_q.len() >= limit {
+    fn check_and_record(
+        &mut self,
+        service: &str,
+        per_service_limit: u32,
+        global_limit: u32,
+    ) -> Result<(), String> {
+        let now = Instant::now();
+        self.prune_all(now);
+
+        let svc_limit = per_service_limit as usize;
+        let glob_limit = global_limit as usize;
+        let svc_count = self.per_service.get(service).map_or(0, VecDeque::len);
+
+        if svc_count >= svc_limit {
             return Err(format!(
-                "service '{service}' reached hourly remediation limit ({}/{limit})",
-                svc_q.len()
+                "service '{service}' reached per-service hourly remediation limit ({svc_count}/{svc_limit})"
             ));
         }
-        if self.global.len() >= limit {
+        if self.global.len() >= glob_limit {
             return Err(format!(
-                "global hourly remediation limit reached ({}/{limit})",
+                "global hourly remediation limit reached ({}/{glob_limit})",
                 self.global.len()
             ));
         }
 
-        svc_q.push_back(now);
+        self.per_service
+            .entry(service.to_string())
+            .or_default()
+            .push_back(now);
         self.global.push_back(now);
         Ok(())
     }
@@ -119,7 +137,7 @@ impl Remediator {
             detail: detail.into(),
             incident_id,
         };
-        let mut guard = self.audit.write().expect("audit write lock");
+        let mut guard = self.audit.write().unwrap_or_else(|e| e.into_inner());
         if guard.len() >= MAX_AUDIT_ENTRIES {
             guard.pop_back();
         }
@@ -127,13 +145,74 @@ impl Remediator {
     }
 
     pub fn list_audit(&self, service: Option<&str>, outcome: Option<&str>) -> Vec<AuditEntry> {
-        let guard = self.audit.read().expect("audit read lock");
+        let guard = self.audit.read().unwrap_or_else(|e| e.into_inner());
         guard
             .iter()
             .filter(|e| service.is_none_or(|s| e.service == s))
             .filter(|e| outcome.is_none_or(|o| e.outcome == o))
             .cloned()
             .collect()
+    }
+
+    fn metric_labels<'a>(
+        &self,
+        normalized_service: &'a str,
+        normalized_action: &'a str,
+    ) -> (&'a str, &'a str) {
+        let metric_service = if self.config.allowed_services.contains(normalized_service) {
+            normalized_service
+        } else {
+            "__disallowed__"
+        };
+        let metric_action = if normalized_action == "restart" || normalized_action == "scale" {
+            normalized_action
+        } else {
+            "__disallowed__"
+        };
+        (metric_service, metric_action)
+    }
+
+    /// Records a remediation policy rejection decided before runtime execution (e.g. scope/state checks)
+    /// while preserving bounded Prometheus metric labels and the audit log.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_policy_rejection(
+        &self,
+        incident_id: Option<Uuid>,
+        service: &str,
+        action: &str,
+        replicas: Option<u32>,
+        outcome: &str,
+        msg: &str,
+    ) -> RemediationRecord {
+        let mode = if self.config.dry_run {
+            "dry_run"
+        } else {
+            "live"
+        };
+        let normalized_service = service.trim().to_ascii_lowercase();
+        let normalized_action = action.trim().to_ascii_lowercase();
+        let (metric_service, metric_action) =
+            self.metric_labels(&normalized_service, &normalized_action);
+        self.metrics
+            .record_remediation(metric_service, metric_action, mode, outcome);
+        self.record_audit_event(
+            "remediation",
+            &normalized_service,
+            Some(&normalized_action),
+            Some(mode),
+            outcome,
+            msg.to_string(),
+            incident_id,
+        );
+        self.build_record(
+            incident_id,
+            &normalized_service,
+            &normalized_action,
+            replicas,
+            mode,
+            outcome,
+            msg,
+        )
     }
 
     pub async fn remediate(
@@ -150,6 +229,8 @@ impl Remediator {
         };
         let normalized_action = action.trim().to_ascii_lowercase();
         let normalized_service = service.trim().to_ascii_lowercase();
+        let (metric_service, metric_action) =
+            self.metric_labels(&normalized_service, &normalized_action);
 
         // 1. Strict action allowlist
         if normalized_action != "restart" && normalized_action != "scale" {
@@ -157,8 +238,12 @@ impl Remediator {
                 "action '{action}' is not in remediation allowlist (allowed: restart, scale)"
             );
             warn!(service = "aiops", target = %normalized_service, action = %action, "remediation blocked by action allowlist");
-            self.metrics
-                .record_remediation(&normalized_service, action, mode, "blocked_allowlist");
+            self.metrics.record_remediation(
+                metric_service,
+                metric_action,
+                mode,
+                "blocked_allowlist",
+            );
             self.record_audit_event(
                 "remediation",
                 &normalized_service,
@@ -185,8 +270,8 @@ impl Remediator {
             let msg = format!("service '{normalized_service}' is not in remediation allowlist");
             warn!(service = "aiops", target = %normalized_service, action = %normalized_action, "remediation blocked by service allowlist");
             self.metrics.record_remediation(
-                &normalized_service,
-                &normalized_action,
+                metric_service,
+                metric_action,
                 mode,
                 "blocked_allowlist",
             );
@@ -219,8 +304,8 @@ impl Remediator {
                     "scale replicas must be within {MIN_REPLICAS}..={MAX_REPLICAS}, got {r}"
                 );
                 self.metrics.record_remediation(
-                    &normalized_service,
-                    &normalized_action,
+                    metric_service,
+                    metric_action,
                     mode,
                     "blocked_invalid_input",
                 );
@@ -249,16 +334,63 @@ impl Remediator {
             None
         };
 
-        // 4. Sliding 1-hour rate limit (per-service + global)
+        // 4. Dry-run check (default true) — MUST NOT consume live hourly action slots
+        if self.config.dry_run {
+            let msg = match target_replicas {
+                Some(r) => format!(
+                    "dry-run: would scale '{normalized_service}' to {r} replicas via {} adapter",
+                    self.adapter.name()
+                ),
+                None => format!(
+                    "dry-run: would restart '{normalized_service}' via {} adapter",
+                    self.adapter.name()
+                ),
+            };
+            info!(
+                service = "aiops",
+                target = %normalized_service,
+                action = %normalized_action,
+                mode = "dry_run",
+                adapter = self.adapter.name(),
+                "{msg}"
+            );
+            self.metrics
+                .record_remediation(metric_service, metric_action, mode, "ok");
+            self.record_audit_event(
+                "remediation",
+                &normalized_service,
+                Some(&normalized_action),
+                Some(mode),
+                "dry_run_skipped",
+                msg.clone(),
+                incident_id,
+            );
+            let rec = self.build_record(
+                incident_id,
+                &normalized_service,
+                &normalized_action,
+                target_replicas,
+                mode,
+                "dry_run_skipped",
+                &msg,
+            );
+            return (rec, Ok(()));
+        }
+
+        // 5. Sliding 1-hour rate limit (separate per-service + global limits, live actions only)
         let rate_check = {
-            let mut guard = self.rate_state.lock().expect("rate limit lock");
-            guard.check_and_record(&normalized_service, self.config.max_actions_per_hour)
+            let mut guard = self.rate_state.lock().unwrap_or_else(|e| e.into_inner());
+            guard.check_and_record(
+                &normalized_service,
+                self.config.max_actions_per_hour,
+                self.config.max_global_actions_per_hour,
+            )
         };
         if let Err(msg) = rate_check {
             warn!(service = "aiops", target = %normalized_service, action = %normalized_action, "remediation blocked by hourly rate limit");
             self.metrics.record_remediation(
-                &normalized_service,
-                &normalized_action,
+                metric_service,
+                metric_action,
                 mode,
                 "blocked_rate_limit",
             );
@@ -283,49 +415,6 @@ impl Remediator {
             return (rec, Err(RemediationPolicyError::BlockedRateLimit(msg)));
         }
 
-        // 5. Dry-run check (default true)
-        if self.config.dry_run {
-            let msg = match target_replicas {
-                Some(r) => format!(
-                    "dry-run: would scale '{normalized_service}' to {r} replicas via {} adapter",
-                    self.adapter.name()
-                ),
-                None => format!(
-                    "dry-run: would restart '{normalized_service}' via {} adapter",
-                    self.adapter.name()
-                ),
-            };
-            info!(
-                service = "aiops",
-                target = %normalized_service,
-                action = %normalized_action,
-                mode = "dry_run",
-                adapter = self.adapter.name(),
-                "{msg}"
-            );
-            self.metrics
-                .record_remediation(&normalized_service, &normalized_action, mode, "ok");
-            self.record_audit_event(
-                "remediation",
-                &normalized_service,
-                Some(&normalized_action),
-                Some(mode),
-                "dry_run_skipped",
-                msg.clone(),
-                incident_id,
-            );
-            let rec = self.build_record(
-                incident_id,
-                &normalized_service,
-                &normalized_action,
-                target_replicas,
-                mode,
-                "dry_run_skipped",
-                &msg,
-            );
-            return (rec, Ok(()));
-        }
-
         // 6. Live execution via selected RuntimeAdapter
         let exec_res = match normalized_action.as_str() {
             "restart" => self.adapter.restart(&normalized_service).await,
@@ -348,12 +437,8 @@ impl Remediator {
                     detail = %detail,
                     "remediation executed"
                 );
-                self.metrics.record_remediation(
-                    &normalized_service,
-                    &normalized_action,
-                    mode,
-                    "ok",
-                );
+                self.metrics
+                    .record_remediation(metric_service, metric_action, mode, "ok");
                 self.record_audit_event(
                     "remediation",
                     &normalized_service,
@@ -385,12 +470,8 @@ impl Remediator {
                     error = %detail,
                     "remediation execution failed"
                 );
-                self.metrics.record_remediation(
-                    &normalized_service,
-                    &normalized_action,
-                    mode,
-                    "error",
-                );
+                self.metrics
+                    .record_remediation(metric_service, metric_action, mode, "error");
                 self.record_audit_event(
                     "remediation",
                     &normalized_service,
@@ -481,14 +562,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_allowlist_rate_limit_and_dry_run_default() {
+    async fn test_allowlist_disallowed_labels_and_dry_run_does_not_consume_live_quota() {
         let cfg = Config::default();
         assert!(cfg.dry_run, "dry_run must default to true");
         let adapter = Arc::new(CountingAdapter::new());
-        let rem = Remediator::new(cfg, adapter.clone(), Metrics::new());
+        let metrics = Metrics::new();
+        let rem = Remediator::new(cfg, adapter.clone(), metrics.clone());
 
-        // Blocked actions
-        for bad_action in ["drop_db", "exec", "rollback_migration"] {
+        // Blocked actions (including high-cardinality attacker strings)
+        for bad_action in [
+            "drop_db",
+            "exec",
+            "rollback_migration",
+            "arbitrary-cmd-9999",
+        ] {
             let (rec, res) = rem.remediate(None, "order", bad_action, None).await;
             assert!(matches!(
                 res,
@@ -497,8 +584,8 @@ mod tests {
             assert_eq!(rec.outcome, "blocked_allowlist");
         }
 
-        // Blocked services
-        for bad_svc in ["postgres", "nats", "redis"] {
+        // Blocked services (including arbitrary attacker strings)
+        for bad_svc in ["postgres", "nats", "redis", "attacker-svc-12345"] {
             let (rec, res) = rem.remediate(None, bad_svc, "restart", None).await;
             assert!(matches!(
                 res,
@@ -507,25 +594,85 @@ mod tests {
             assert_eq!(rec.outcome, "blocked_allowlist");
         }
 
-        // Dry-run allows up to max_actions_per_hour (3), never invokes adapter
-        for _ in 0..3 {
+        // Prometheus labels must map non-allowlisted service/action to "__disallowed__"
+        let rendered = metrics.render_prometheus();
+        assert!(!rendered.contains("arbitrary-cmd-9999"));
+        assert!(!rendered.contains("attacker-svc-12345"));
+        assert!(!rendered.contains(r#"action="drop_db""#));
+        assert!(!rendered.contains(r#"service="postgres""#));
+        assert!(rendered.contains(r#"action="__disallowed__""#));
+        assert!(rendered.contains(r#"service="__disallowed__""#));
+
+        // Dry-run does NOT consume live hourly action slots (even > max_actions_per_hour calls succeed)
+        for _ in 0..5 {
             let (rec, res) = rem.remediate(None, "order", "restart", None).await;
             assert!(res.is_ok());
             assert_eq!(rec.mode, "dry_run");
             assert_eq!(rec.outcome, "dry_run_skipped");
         }
         assert_eq!(adapter.restarts.load(Ordering::SeqCst), 0);
-
-        // 4th attempt within the hour is rate-limited
-        let (rec, res) = rem.remediate(None, "order", "restart", None).await;
-        assert!(matches!(
-            res,
-            Err(RemediationPolicyError::BlockedRateLimit(_))
-        ));
-        assert_eq!(rec.outcome, "blocked_rate_limit");
+        {
+            let state = rem.rate_state.lock().unwrap_or_else(|e| e.into_inner());
+            assert!(
+                state.global.is_empty(),
+                "dry_run must not consume global slots"
+            );
+            assert!(
+                state.per_service.is_empty(),
+                "dry_run must not consume per-service slots"
+            );
+        }
 
         // All attempts recorded in audit log
         let audit = rem.list_audit(None, None);
-        assert_eq!(audit.len(), 10);
+        assert_eq!(audit.len(), 13);
+    }
+
+    #[tokio::test]
+    async fn test_live_rate_limit_separates_per_service_and_global_limits() {
+        let cfg = Config {
+            dry_run: false,
+            max_actions_per_hour: 2,
+            max_global_actions_per_hour: 3,
+            ..Default::default()
+        };
+        let adapter = Arc::new(CountingAdapter::new());
+        let rem = Remediator::new(cfg, adapter.clone(), Metrics::new());
+
+        // 2 actions on 'order' succeed
+        for _ in 0..2 {
+            let (rec, res) = rem.remediate(None, "order", "restart", None).await;
+            assert!(res.is_ok());
+            assert_eq!(rec.outcome, "executed");
+        }
+
+        // 3rd action on 'order' hits per-service limit (2/2), NOT global (2/3)
+        let (rec, res) = rem.remediate(None, "order", "restart", None).await;
+        match res {
+            Err(RemediationPolicyError::BlockedRateLimit(msg)) => {
+                assert!(
+                    msg.contains("per-service"),
+                    "expected per-service limit error: {msg}"
+                );
+            }
+            other => panic!("expected BlockedRateLimit, got {other:?}"),
+        }
+        assert_eq!(rec.outcome, "blocked_rate_limit");
+
+        // Another service ('payment') still has per-service quota (0/2) and global quota (2/3)
+        let (rec, res) = rem.remediate(None, "payment", "restart", None).await;
+        assert!(res.is_ok());
+        assert_eq!(rec.outcome, "executed");
+
+        // Next action on 'payment' (1/2) hits global limit (3/3)
+        let (rec, res) = rem.remediate(None, "payment", "restart", None).await;
+        match res {
+            Err(RemediationPolicyError::BlockedRateLimit(msg)) => {
+                assert!(msg.contains("global"), "expected global limit error: {msg}");
+            }
+            other => panic!("expected BlockedRateLimit, got {other:?}"),
+        }
+        assert_eq!(rec.outcome, "blocked_rate_limit");
+        assert_eq!(adapter.restarts.load(Ordering::SeqCst), 3);
     }
 }

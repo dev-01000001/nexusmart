@@ -214,12 +214,17 @@ pub async fn red_metrics_middleware(
     req: Request,
     next: Next,
 ) -> Response {
-    let method = req.method().as_str().to_string();
+    let method = match req.method().as_str() {
+        "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" => {
+            req.method().as_str().to_string()
+        }
+        _ => "OTHER".to_string(),
+    };
     let route = req
         .extensions()
         .get::<MatchedPath>()
         .map(|mp| mp.as_str().to_string())
-        .unwrap_or_else(|| req.uri().path().to_string());
+        .unwrap_or_else(|| "__unmatched__".to_string());
 
     let start = Instant::now();
     let response = next.run(req).await;

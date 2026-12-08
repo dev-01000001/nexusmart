@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::adapter::build_runtime_adapter;
 use crate::config::Config;
-use crate::context::ContextCollector;
+use crate::context::{redact_deploy_record, ContextCollector};
 use crate::detector::{
     Detector, PollSnapshot, METRIC_DEPENDENCY_UP, METRIC_ERROR_RATE, METRIC_HTTP_503_RATE,
     METRIC_LATENCY_P95, METRIC_SERVICE_UP,
@@ -23,7 +23,16 @@ use crate::models::{
 };
 use crate::remediator::{RemediationPolicyError, Remediator};
 
+pub const MIN_MAINTENANCE_DURATION_MINUTES: i64 = 1;
+pub const MAX_MAINTENANCE_DURATION_MINUTES: i64 = 43_200;
+
 const MAX_INCIDENTS_RETAINED: usize = 500;
+const MAX_MAINTENANCE_WINDOWS: usize = 256;
+const MAX_FEEDBACK_PER_INCIDENT: usize = 50;
+const MAX_CORRELATED_ALERTS_PER_INCIDENT: usize = 100;
+const MAX_REMEDIATIONS_PER_INCIDENT: usize = 50;
+const MAX_ANOMALIES_PER_INCIDENT: usize = 100;
+const MIN_AUTO_SCALE_REPLICAS: u32 = 2;
 const HEALTHY_POLLS_TO_RESOLVE: u32 = 2;
 
 #[derive(Clone)]
@@ -181,7 +190,7 @@ impl AiopsEngine {
                         context: context.clone(),
                     };
                     let rca_eval = self.run_rca(&rca_req).await;
-                    let mut guard = self.incidents.write().expect("incidents write lock");
+                    let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                     if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
                         inc.updated_at = scanned_at;
                         inc.healthy_polls = 0;
@@ -202,7 +211,7 @@ impl AiopsEngine {
                         active_services.insert(inc.root_cause_service.clone());
                     }
                 } else {
-                    let mut guard = self.incidents.write().expect("incidents write lock");
+                    let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                     if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
                         inc.updated_at = scanned_at;
                         inc.healthy_polls = 0;
@@ -247,7 +256,7 @@ impl AiopsEngine {
             // Secondary deduplication if RCA resolved to a root_cause_service that already has an open incident
             if let Some((dedup_id, _)) = self.find_open_incident_for(&root_cause_service, &signals)
             {
-                let mut guard = self.incidents.write().expect("incidents write lock");
+                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                 if let Some(inc) = guard.iter_mut().find(|i| i.id == dedup_id) {
                     inc.updated_at = scanned_at;
                     inc.healthy_polls = 0;
@@ -257,7 +266,7 @@ impl AiopsEngine {
                             .iter()
                             .any(|e| e.service == s.service && e.metric == s.metric)
                         {
-                            inc.anomalies.push(s);
+                            push_bounded(&mut inc.anomalies, s, MAX_ANOMALIES_PER_INCIDENT);
                         }
                     }
                     inc.metrics_snapshot.extend(metrics_snap);
@@ -298,16 +307,82 @@ impl AiopsEngine {
             };
 
             if let Some(rec_act) = auto_action {
-                let (record, _) = self
-                    .remediator
-                    .remediate(
+                let target_svc = rec_act.service.trim().to_ascii_lowercase();
+                let target_action = rec_act.action.trim().to_ascii_lowercase();
+                let in_scope = incident.service.eq_ignore_ascii_case(&target_svc)
+                    || incident
+                        .anomalies
+                        .iter()
+                        .any(|a| a.service.eq_ignore_ascii_case(&target_svc));
+
+                if !in_scope {
+                    let msg = format!(
+                        "auto-remediation blocked: recommended service '{target_svc}' is outside incident '{incident_id}' affected service/anomalies ('{}')",
+                        incident.service
+                    );
+                    warn!(
+                        service = "aiops",
+                        incident_id = %incident_id,
+                        incident_service = %incident.service,
+                        recommended_service = %target_svc,
+                        "{msg}"
+                    );
+                    let record = self.remediator.record_policy_rejection(
                         Some(incident_id),
-                        &rec_act.service,
-                        &rec_act.action,
+                        &target_svc,
+                        &target_action,
                         rec_act.replicas,
-                    )
-                    .await;
-                incident.remediations.push(record);
+                        "blocked_scope",
+                        &msg,
+                    );
+                    push_bounded(
+                        &mut incident.remediations,
+                        record,
+                        MAX_REMEDIATIONS_PER_INCIDENT,
+                    );
+                } else if target_action == "scale"
+                    && rec_act.replicas.unwrap_or(0) < MIN_AUTO_SCALE_REPLICAS
+                {
+                    let msg = format!(
+                        "auto-remediation blocked: automatic scale-down to {:?} replicas is forbidden without manual approval (minimum auto-scale replicas: {MIN_AUTO_SCALE_REPLICAS})",
+                        rec_act.replicas
+                    );
+                    warn!(
+                        service = "aiops",
+                        incident_id = %incident_id,
+                        target_service = %target_svc,
+                        replicas = ?rec_act.replicas,
+                        "{msg}"
+                    );
+                    let record = self.remediator.record_policy_rejection(
+                        Some(incident_id),
+                        &target_svc,
+                        &target_action,
+                        rec_act.replicas,
+                        "blocked_scale_down",
+                        &msg,
+                    );
+                    push_bounded(
+                        &mut incident.remediations,
+                        record,
+                        MAX_REMEDIATIONS_PER_INCIDENT,
+                    );
+                } else {
+                    let (record, _) = self
+                        .remediator
+                        .remediate(
+                            Some(incident_id),
+                            &target_svc,
+                            &target_action,
+                            rec_act.replicas,
+                        )
+                        .await;
+                    push_bounded(
+                        &mut incident.remediations,
+                        record,
+                        MAX_REMEDIATIONS_PER_INCIDENT,
+                    );
+                }
             }
 
             info!(
@@ -326,7 +401,7 @@ impl AiopsEngine {
             );
 
             {
-                let mut guard = self.incidents.write().expect("incidents write lock");
+                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                 guard.push(incident);
                 trim_incidents(&mut guard);
             }
@@ -338,7 +413,7 @@ impl AiopsEngine {
         self.refresh_open_incidents_metric();
 
         let touched_incidents = {
-            let guard = self.incidents.read().expect("incidents read lock");
+            let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
             touched_ids
                 .iter()
                 .filter_map(|id| guard.iter().find(|i| i.id == *id).cloned())
@@ -379,7 +454,7 @@ impl AiopsEngine {
         active_services: &HashSet<String>,
         now: chrono::DateTime<Utc>,
     ) {
-        let mut guard = self.incidents.write().expect("incidents write lock");
+        let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
         for inc in guard.iter_mut() {
             if inc.status != IncidentStatus::Open {
                 continue;
@@ -419,7 +494,7 @@ impl AiopsEngine {
         service: &str,
         incoming_signals: &[AnomalySignal],
     ) -> Option<(Uuid, bool)> {
-        let guard = self.incidents.read().expect("incidents read lock");
+        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
         guard
             .iter()
             .rev()
@@ -443,7 +518,7 @@ impl AiopsEngine {
     }
 
     fn refresh_open_incidents_metric(&self) {
-        let guard = self.incidents.read().expect("incidents read lock");
+        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
         let open = guard
             .iter()
             .filter(|i| i.status == IncidentStatus::Open)
@@ -452,7 +527,7 @@ impl AiopsEngine {
     }
 
     pub fn list_incidents(&self, service: Option<&str>, status: Option<&str>) -> Vec<Incident> {
-        let guard = self.incidents.read().expect("incidents read lock");
+        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
         let mut items: Vec<Incident> = guard
             .iter()
             .filter(|i| {
@@ -475,19 +550,23 @@ impl AiopsEngine {
     }
 
     pub fn get_incident(&self, id: Uuid) -> Option<Incident> {
-        let guard = self.incidents.read().expect("incidents read lock");
+        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
         guard.iter().find(|i| i.id == id).cloned()
     }
 
     pub fn submit_feedback(&self, id: Uuid, correct: bool, note: String) -> Option<Incident> {
-        let mut guard = self.incidents.write().expect("incidents write lock");
+        let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
         let inc = guard.iter_mut().find(|i| i.id == id)?;
         let now = Utc::now();
-        inc.feedback.push(FeedbackRecord {
-            correct,
-            note: note.clone(),
-            submitted_at: now,
-        });
+        push_bounded(
+            &mut inc.feedback,
+            FeedbackRecord {
+                correct,
+                note: note.clone(),
+                submitted_at: now,
+            },
+            MAX_FEEDBACK_PER_INCIDENT,
+        );
         inc.updated_at = now;
         let cloned = inc.clone();
         drop(guard);
@@ -515,10 +594,86 @@ impl AiopsEngine {
         action: &str,
         replicas: Option<u32>,
     ) -> Option<(RemediationRecord, Result<(), RemediationPolicyError>)> {
-        let target_service = {
-            let guard = self.incidents.read().expect("incidents read lock");
+        let (inc_status, inc_root_cause, affected_services) = {
+            let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
             let inc = guard.iter().find(|i| i.id == id)?;
-            service_override.unwrap_or_else(|| inc.root_cause_service.clone())
+            let mut affected = HashSet::new();
+            affected.insert(inc.service.trim().to_ascii_lowercase());
+            affected.insert(inc.root_cause_service.trim().to_ascii_lowercase());
+            for sig in &inc.anomalies {
+                affected.insert(sig.service.trim().to_ascii_lowercase());
+            }
+            (inc.status, inc.root_cause_service.clone(), affected)
+        };
+
+        if inc_status == IncidentStatus::Resolved {
+            let target_svc = service_override
+                .as_deref()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| inc_root_cause.clone());
+            let msg = format!("cannot remediate resolved incident '{id}'");
+            let record = self.remediator.record_policy_rejection(
+                Some(id),
+                &target_svc,
+                action,
+                replicas,
+                "blocked_incident_resolved",
+                &msg,
+            );
+            return Some((
+                record,
+                Err(RemediationPolicyError::BlockedIncidentResolved(msg)),
+            ));
+        }
+
+        let target_service = match service_override {
+            Some(raw_svc) => {
+                let normalized = raw_svc.trim().to_ascii_lowercase();
+                if normalized.is_empty() {
+                    let msg = "service override must not be empty".to_string();
+                    let record = self.remediator.record_policy_rejection(
+                        Some(id),
+                        &inc_root_cause,
+                        action,
+                        replicas,
+                        "blocked_invalid_input",
+                        &msg,
+                    );
+                    return Some((
+                        record,
+                        Err(RemediationPolicyError::BlockedInvalidInput(msg)),
+                    ));
+                }
+                if !self.config.allowed_services.contains(&normalized) {
+                    let msg = format!("service '{normalized}' is not in remediation allowlist");
+                    let record = self.remediator.record_policy_rejection(
+                        Some(id),
+                        &normalized,
+                        action,
+                        replicas,
+                        "blocked_allowlist",
+                        &msg,
+                    );
+                    return Some((record, Err(RemediationPolicyError::BlockedAllowlist(msg))));
+                }
+                if !affected_services.contains(&normalized) {
+                    let msg = format!(
+                        "service '{normalized}' is outside incident '{id}' affected services"
+                    );
+                    let record = self.remediator.record_policy_rejection(
+                        Some(id),
+                        &normalized,
+                        action,
+                        replicas,
+                        "blocked_scope",
+                        &msg,
+                    );
+                    return Some((record, Err(RemediationPolicyError::BlockedAllowlist(msg))));
+                }
+                normalized
+            }
+            None => inc_root_cause,
         };
 
         let (record, res) = self
@@ -527,9 +682,13 @@ impl AiopsEngine {
             .await;
 
         {
-            let mut guard = self.incidents.write().expect("incidents write lock");
+            let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
             if let Some(inc) = guard.iter_mut().find(|i| i.id == id) {
-                inc.remediations.push(record.clone());
+                push_bounded(
+                    &mut inc.remediations,
+                    record.clone(),
+                    MAX_REMEDIATIONS_PER_INCIDENT,
+                );
                 inc.updated_at = Utc::now();
             }
         }
@@ -538,7 +697,8 @@ impl AiopsEngine {
     }
 
     pub fn record_deploy(&self, deploy: DeployRecord) -> DeployRecord {
-        let mut guard = self.deploys.write().expect("deploys write lock");
+        let deploy = redact_deploy_record(&deploy);
+        let mut guard = self.deploys.write().unwrap_or_else(|e| e.into_inner());
         guard.push(deploy.clone());
         if guard.len() > 500 {
             let excess = guard.len() - 500;
@@ -561,7 +721,7 @@ impl AiopsEngine {
     }
 
     pub fn list_deploys(&self, service: Option<&str>) -> Vec<DeployRecord> {
-        let guard = self.deploys.read().expect("deploys read lock");
+        let guard = self.deploys.read().unwrap_or_else(|e| e.into_inner());
         let mut out: Vec<DeployRecord> = guard
             .iter()
             .filter(|d| service.is_none_or(|s| d.service.eq_ignore_ascii_case(s)))
@@ -582,11 +742,33 @@ impl AiopsEngine {
         reason: String,
         duration_minutes: Option<i64>,
         until: Option<chrono::DateTime<Utc>>,
-    ) -> MaintenanceWindow {
+    ) -> Result<MaintenanceWindow, String> {
+        if let Some(mins) = duration_minutes {
+            if !(MIN_MAINTENANCE_DURATION_MINUTES..=MAX_MAINTENANCE_DURATION_MINUTES)
+                .contains(&mins)
+            {
+                return Err(format!(
+                    "duration_minutes must be between {MIN_MAINTENANCE_DURATION_MINUTES} and {MAX_MAINTENANCE_DURATION_MINUTES}"
+                ));
+            }
+        }
+
         let now = Utc::now();
         let effective_until = if active {
-            until
-                .or_else(|| duration_minutes.map(|mins| now + ChronoDuration::minutes(mins.max(1))))
+            match until {
+                Some(ts) => Some(ts),
+                None => match duration_minutes {
+                    Some(mins) => {
+                        let ts = ChronoDuration::try_minutes(mins)
+                            .and_then(|d| now.checked_add_signed(d))
+                            .ok_or_else(|| {
+                                "duration_minutes overflowed valid timestamp range".to_string()
+                            })?;
+                        Some(ts)
+                    }
+                    None => None,
+                },
+            }
         } else {
             None
         };
@@ -598,8 +780,18 @@ impl AiopsEngine {
             until: effective_until,
         };
         {
-            let mut guard = self.maintenance.write().expect("maintenance write lock");
+            let mut guard = self.maintenance.write().unwrap_or_else(|e| e.into_inner());
             if active {
+                guard.retain(|_, w| w.active && w.until.is_none_or(|u| u > now));
+                if !guard.contains_key(&window.service) && guard.len() >= MAX_MAINTENANCE_WINDOWS {
+                    if let Some(oldest_key) = guard
+                        .iter()
+                        .min_by_key(|(_, w)| w.set_at)
+                        .map(|(k, _)| k.clone())
+                    {
+                        guard.remove(&oldest_key);
+                    }
+                }
                 guard.insert(window.service.clone(), window.clone());
             } else {
                 guard.remove(&window.service);
@@ -614,12 +806,12 @@ impl AiopsEngine {
             reason,
             None,
         );
-        window
+        Ok(window)
     }
 
     pub fn list_maintenance(&self) -> Vec<MaintenanceWindow> {
         let now = Utc::now();
-        let mut guard = self.maintenance.write().expect("maintenance write lock");
+        let mut guard = self.maintenance.write().unwrap_or_else(|e| e.into_inner());
         guard.retain(|_, w| w.active && w.until.is_none_or(|u| u > now));
         guard.values().cloned().collect()
     }
@@ -627,7 +819,7 @@ impl AiopsEngine {
     pub fn is_in_maintenance(&self, service: &str) -> bool {
         let key = service.trim().to_ascii_lowercase();
         let now = Utc::now();
-        let guard = self.maintenance.read().expect("maintenance read lock");
+        let guard = self.maintenance.read().unwrap_or_else(|e| e.into_inner());
         guard
             .get(&key)
             .is_some_and(|w| w.active && w.until.is_none_or(|u| u > now))
@@ -689,12 +881,16 @@ impl AiopsEngine {
             processed += 1;
 
             if alert_status.eq_ignore_ascii_case("resolved") {
-                let mut guard = self.incidents.write().expect("incidents write lock");
+                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                 if let Some(inc) = guard.iter_mut().rev().find(|i| {
                     i.status == IncidentStatus::Open
                         && (i.service == service || i.root_cause_service == service)
                 }) {
-                    inc.correlated_alerts.push(correlated);
+                    push_bounded(
+                        &mut inc.correlated_alerts,
+                        correlated,
+                        MAX_CORRELATED_ALERTS_PER_INCIDENT,
+                    );
                     inc.updated_at = now;
                     if inc.anomalies.is_empty() {
                         inc.status = IncidentStatus::Resolved;
@@ -708,9 +904,13 @@ impl AiopsEngine {
             // Firing alert: correlate with existing open incident; do not open empty
             // `anomalies: []` phantom incidents without verified metric evidence.
             if let Some((existing_id, _)) = self.find_open_incident_for(&service, &[]) {
-                let mut guard = self.incidents.write().expect("incidents write lock");
+                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
                 if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
-                    inc.correlated_alerts.push(correlated);
+                    push_bounded(
+                        &mut inc.correlated_alerts,
+                        correlated,
+                        MAX_CORRELATED_ALERTS_PER_INCIDENT,
+                    );
                     inc.updated_at = now;
                     inc.healthy_polls = 0;
                 }
@@ -833,6 +1033,14 @@ fn correlate_anomalies(anomalies: &[AnomalySignal]) -> Vec<(String, Vec<AnomalyS
     out
 }
 
+fn push_bounded<T>(vec: &mut Vec<T>, item: T, max_len: usize) {
+    vec.push(item);
+    if vec.len() > max_len {
+        let excess = vec.len() - max_len;
+        vec.drain(0..excess);
+    }
+}
+
 fn trim_incidents(incidents: &mut Vec<Incident>) {
     if incidents.len() <= MAX_INCIDENTS_RETAINED {
         return;
@@ -847,4 +1055,158 @@ fn trim_incidents(incidents: &mut Vec<Incident>) {
             true
         }
     });
+    // Also bound open incidents when all retained incidents remain Open.
+    if incidents.len() > MAX_INCIDENTS_RETAINED {
+        let remaining_excess = incidents.len() - MAX_INCIDENTS_RETAINED;
+        incidents.drain(0..remaining_excess);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::Metrics;
+    use crate::models::{AlertmanagerAlert, AlertmanagerWebhook, GatheredContext};
+
+    fn dummy_incident(service: &str, status: IncidentStatus) -> Incident {
+        let now = Utc::now();
+        Incident {
+            id: Uuid::new_v4(),
+            service: service.to_string(),
+            root_cause_service: service.to_string(),
+            category: "service_unavailable".to_string(),
+            status,
+            opened_at: now,
+            updated_at: now,
+            resolved_at: if status == IncidentStatus::Resolved {
+                Some(now)
+            } else {
+                None
+            },
+            anomalies: Vec::new(),
+            metrics_snapshot: HashMap::new(),
+            context: GatheredContext::default(),
+            rca: None,
+            rca_error: None,
+            feedback: Vec::new(),
+            remediations: Vec::new(),
+            correlated_alerts: Vec::new(),
+            healthy_polls: 0,
+        }
+    }
+
+    #[test]
+    fn test_trim_incidents_bounds_open_incidents() {
+        let mut list: Vec<Incident> = (0..(MAX_INCIDENTS_RETAINED + 25))
+            .map(|i| dummy_incident(&format!("svc-{i}"), IncidentStatus::Open))
+            .collect();
+        trim_incidents(&mut list);
+        assert_eq!(list.len(), MAX_INCIDENTS_RETAINED);
+        // Oldest open incidents evicted; newest retained
+        assert_eq!(list.first().unwrap().service, "svc-25");
+    }
+
+    #[test]
+    fn test_maintenance_duration_validation_and_bounds() {
+        let engine = AiopsEngine::new(Config::default(), Metrics::new());
+
+        // Invalid durations rejected without panicking
+        for bad in [
+            0,
+            -10,
+            MAX_MAINTENANCE_DURATION_MINUTES + 1,
+            i64::MAX,
+            i64::MIN,
+        ] {
+            assert!(
+                engine
+                    .set_maintenance("order".into(), true, "test".into(), Some(bad), None)
+                    .is_err(),
+                "expected duration_minutes={bad} to be rejected"
+            );
+        }
+
+        // Valid boundary values succeed
+        assert!(engine
+            .set_maintenance("order".into(), true, "min".into(), Some(1), None)
+            .is_ok());
+        assert!(engine
+            .set_maintenance(
+                "payment".into(),
+                true,
+                "max".into(),
+                Some(MAX_MAINTENANCE_DURATION_MINUTES),
+                None
+            )
+            .is_ok());
+
+        // Map size is bounded to MAX_MAINTENANCE_WINDOWS
+        for i in 0..(MAX_MAINTENANCE_WINDOWS + 20) {
+            engine
+                .set_maintenance(format!("svc-{i}"), true, "cap test".into(), Some(10), None)
+                .unwrap();
+        }
+        assert!(engine.list_maintenance().len() <= MAX_MAINTENANCE_WINDOWS);
+    }
+
+    #[tokio::test]
+    async fn test_feedback_correlated_alerts_bounds_and_poison_recovery() {
+        let engine = AiopsEngine::new(Config::default(), Metrics::new());
+        let inc = dummy_incident("order", IncidentStatus::Open);
+        let inc_id = inc.id;
+        {
+            let mut guard = engine.incidents.write().unwrap_or_else(|e| e.into_inner());
+            guard.push(inc);
+        }
+
+        // Feedback bounded to MAX_FEEDBACK_PER_INCIDENT
+        for i in 0..(MAX_FEEDBACK_PER_INCIDENT + 15) {
+            engine
+                .submit_feedback(inc_id, true, format!("note-{i}"))
+                .unwrap();
+        }
+        let updated = engine.get_incident(inc_id).unwrap();
+        assert_eq!(updated.feedback.len(), MAX_FEEDBACK_PER_INCIDENT);
+        assert_eq!(
+            updated.feedback.last().unwrap().note,
+            format!("note-{}", MAX_FEEDBACK_PER_INCIDENT + 14)
+        );
+
+        // Correlated alerts bounded to MAX_CORRELATED_ALERTS_PER_INCIDENT
+        let mut alerts = Vec::new();
+        for i in 0..(MAX_CORRELATED_ALERTS_PER_INCIDENT + 15) {
+            let mut labels = HashMap::new();
+            labels.insert("service".to_string(), "order".to_string());
+            labels.insert("alertname".to_string(), format!("Alert{i}"));
+            alerts.push(AlertmanagerAlert {
+                status: "firing".to_string(),
+                labels,
+                annotations: HashMap::new(),
+                starts_at: None,
+                ends_at: None,
+                fingerprint: Some(format!("fp-{i}")),
+            });
+        }
+        let _ = engine
+            .handle_alertmanager_webhook(AlertmanagerWebhook {
+                status: "firing".to_string(),
+                alerts,
+            })
+            .await;
+        let updated = engine.get_incident(inc_id).unwrap();
+        assert_eq!(
+            updated.correlated_alerts.len(),
+            MAX_CORRELATED_ALERTS_PER_INCIDENT
+        );
+
+        // Poison incidents RwLock in another thread and verify engine recovers without panicking
+        let lock_clone = engine.incidents.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = lock_clone.write().unwrap();
+            panic!("simulated lock poisoning");
+        })
+        .join();
+        assert!(engine.incidents.is_poisoned());
+        assert_eq!(engine.list_incidents(None, None).len(), 1);
+    }
 }

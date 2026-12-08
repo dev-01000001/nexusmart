@@ -16,14 +16,17 @@ use tower::ServiceExt;
 use nexusmart_aiops::adapter::{
     AdapterError, DockerComposeAdapter, KubernetesAdapter, RuntimeAdapter,
 };
-use nexusmart_aiops::config::{AdapterKind, Config, LlmMode};
+use nexusmart_aiops::config::{AdapterKind, Config, LlmMode, DEV_DEFAULT_API_TOKEN};
 use nexusmart_aiops::detector::METRIC_ERROR_RATE;
 use nexusmart_aiops::engine::AiopsEngine;
 use nexusmart_aiops::http::build_router;
 use nexusmart_aiops::http_client::ResilientHttpClient;
-use nexusmart_aiops::llm::{AnthropicProvider, LlmError, LlmProvider, RcaRequest};
+use nexusmart_aiops::llm::{AnthropicProvider, LlmError, LlmProvider, RcaOutcome, RcaRequest};
 use nexusmart_aiops::metrics::Metrics;
-use nexusmart_aiops::models::{AnomalySignal, GatheredContext, IncidentStatus};
+use nexusmart_aiops::models::{
+    AnomalySignal, DeployRecord, GatheredContext, IncidentStatus, LokiLogEntry, RcaResult,
+    RecommendedAction, TempoTraceSummary,
+};
 
 #[derive(Default)]
 struct MockObsState {
@@ -243,6 +246,8 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
     .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["status"], "ready");
+    assert!(body["prometheus"].get("url").is_none());
+    assert!(body["prometheus"].get("error").is_none());
 
     // 3 baseline healthy polls: search/chat/assistant up==0 at startup must NOT open false incidents
     for _ in 0..3 {
@@ -285,6 +290,7 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
         Request::builder()
             .method("POST")
             .uri(format!("/api/v1/incidents/{}/feedback", pay_inc.id))
+            .header("authorization", format!("Bearer {DEV_DEFAULT_API_TOKEN}"))
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"correct":true,"note":"confirmed slow payment"}"#,
@@ -465,6 +471,14 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
     .await;
     assert_eq!(st_dead, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(dead_body["status"], "degraded");
+    assert!(
+        dead_body["prometheus"].get("url").is_none(),
+        "/readyz must not expose prometheus_url"
+    );
+    assert!(
+        dead_body["prometheus"].get("error").is_none(),
+        "/readyz must not expose raw error strings"
+    );
 }
 
 #[tokio::test]
@@ -486,8 +500,32 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
     let engine = AiopsEngine::new(cfg, Metrics::new());
     let app = build_router(engine.clone());
 
+    let auth_header = format!("Bearer {DEV_DEFAULT_API_TOKEN}");
+
     // Baseline scan
     let _ = engine.scan_once().await;
+
+    // Invalid maintenance duration_minutes must return 400 Bad Request without panicking
+    for bad_dur in [0i64, -5, 43_201, i64::MAX] {
+        let (st, _) = send_json(
+            &app,
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/maintenance")
+                .header("authorization", &auth_header)
+                .header("content-type", "application/json")
+                .body(Body::from(format!(
+                    r#"{{"service":"order","active":true,"reason":"bad","duration_minutes":{bad_dur}}}"#
+                )))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::BAD_REQUEST,
+            "duration_minutes={bad_dur} must return 400"
+        );
+    }
 
     // Enable maintenance window on order
     let (st, _) = send_json(
@@ -495,6 +533,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/maintenance")
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"service":"order","active":true,"reason":"scheduled rollout","duration_minutes":15}"#,
@@ -518,6 +557,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/alerts/webhook")
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"status":"firing","alerts":[{"status":"firing","labels":{"alertname":"NexusMartServiceDown","service":"order"},"annotations":{"summary":"order down"}}]}"#,
@@ -534,6 +574,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/maintenance")
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"service":"order","active":false,"reason":"done"}"#,
@@ -548,6 +589,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/scan")
+            .header("authorization", &auth_header)
             .body(Body::empty())
             .unwrap(),
     )
@@ -564,6 +606,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/alerts/webhook")
+            .header("x-aiops-token", DEV_DEFAULT_API_TOKEN)
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"status":"firing","alerts":[{"status":"firing","labels":{"alertname":"NexusMartServiceDown","service":"order"},"fingerprint":"fp-1"}]}"#,
@@ -575,12 +618,13 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
     assert_eq!(am_res["processed"], 1);
     assert_eq!(am_res["incident_ids"][0], inc_id);
 
-    // Test remediation allowlist rejection via HTTP (403)
+    // Test remediation allowlist & scope rejection via HTTP (403)
     let (st, _) = send_json(
         &app,
         Request::builder()
             .method("POST")
             .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(r#"{"action":"drop_db"}"#))
             .unwrap(),
@@ -593,6 +637,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(r#"{"action":"restart","service":"postgres"}"#))
             .unwrap(),
@@ -600,13 +645,28 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
     .await;
     assert_eq!(st, StatusCode::FORBIDDEN);
 
-    // Allowed dry-run remediation (limit=2/hour)
-    for _ in 0..2 {
+    // Arbitrary service override outside incident's affected services (even if in allowlist) -> 403
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+            .header("authorization", &auth_header)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"action":"restart","service":"payment"}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+
+    // Dry-run remediation does NOT consume live hourly action slots (3rd attempt still succeeds!)
+    for _ in 0..3 {
         let (st, rem_body) = send_json(
             &app,
             Request::builder()
                 .method("POST")
                 .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+                .header("authorization", &auth_header)
                 .header("content-type", "application/json")
                 .body(Body::from(r#"{"action":"restart"}"#))
                 .unwrap(),
@@ -617,24 +677,12 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         assert_eq!(rem_body["outcome"], "dry_run_skipped");
     }
 
-    // 3rd attempt hits hourly rate limit (429)
-    let (st, _) = send_json(
-        &app,
-        Request::builder()
-            .method("POST")
-            .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
-            .header("content-type", "application/json")
-            .body(Body::from(r#"{"action":"scale","replicas":2}"#))
-            .unwrap(),
-    )
-    .await;
-    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
-
-    // Audit trail contains maintenance, blocked_allowlist, dry_run_skipped, blocked_rate_limit
+    // Audit trail contains maintenance, blocked_allowlist, blocked_scope, dry_run_skipped
     let (st, audit_body) = send_json(
         &app,
         Request::builder()
             .uri("/api/v1/audit")
+            .header("authorization", &auth_header)
             .body(Body::empty())
             .unwrap(),
     )
@@ -648,8 +696,8 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         .collect();
     assert!(outcomes.contains(&"suppressed"));
     assert!(outcomes.contains(&"blocked_allowlist"));
+    assert!(outcomes.contains(&"blocked_scope"));
     assert!(outcomes.contains(&"dry_run_skipped"));
-    assert!(outcomes.contains(&"blocked_rate_limit"));
 
     // Deploy record POST + GET + post-deploy regression with DB migration
     let (st, _) = send_json(
@@ -657,6 +705,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         Request::builder()
             .method("POST")
             .uri("/api/v1/deploys")
+            .header("authorization", &auth_header)
             .header("content-type", "application/json")
             .body(Body::from(
                 r#"{"service":"product","version":"v1.9.0","image":"nexusmart/product:v1.9.0","commit":"abc123","has_db_migration":true}"#,
@@ -670,6 +719,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         &app,
         Request::builder()
             .uri("/api/v1/deploys?service=product")
+            .header("authorization", &auth_header)
             .body(Body::empty())
             .unwrap(),
     )
@@ -683,6 +733,7 @@ async fn test_maintenance_window_and_alertmanager_and_deploys_and_remediation_ht
         &app,
         Request::builder()
             .uri(format!("/api/v1/incidents/{}", uuid::Uuid::new_v4()))
+            .header("authorization", &auth_header)
             .body(Body::empty())
             .unwrap(),
     )
@@ -1113,6 +1164,7 @@ async fn test_llm_error_preserves_raw_incident_data_and_live_remediation() {
         Request::builder()
             .method("POST")
             .uri(format!("/api/v1/incidents/{}/remediate", inc.id))
+            .header("authorization", format!("Bearer {DEV_DEFAULT_API_TOKEN}"))
             .header("content-type", "application/json")
             .body(Body::from(r#"{"action":"restart"}"#))
             .unwrap(),
@@ -1122,4 +1174,782 @@ async fn test_llm_error_preserves_raw_incident_data_and_live_remediation() {
     assert_eq!(rem_body["mode"], "live");
     assert_eq!(rem_body["outcome"], "executed");
     assert_eq!(restarted.lock().unwrap().as_slice(), &["livecontainer999"]);
+}
+
+#[tokio::test]
+async fn test_http_auth_control_plane_and_alert_webhook() {
+    let state = MockObsState::healthy_baseline();
+    let base = spawn_mock_obs(state.clone()).await;
+
+    let api_tok = "prod-api-token-0123456789abcdef";
+    let webhook_tok = "prod-webhook-token-fedcba9876543210";
+
+    let cfg = Config {
+        app_env: "production".to_string(),
+        api_token: api_tok.to_string(),
+        alert_webhook_token: webhook_tok.to_string(),
+        prometheus_url: base.clone(),
+        loki_url: base.clone(),
+        tempo_url: base.clone(),
+        nats_monitor_url: Some(format!("{base}/nats/healthz")),
+        telegram_webhook_url: None,
+        ..Default::default()
+    };
+    assert!(cfg.validate().is_ok());
+
+    let engine = AiopsEngine::new(cfg, Metrics::new());
+    let app = build_router(engine);
+
+    // Public endpoints remain accessible without authentication
+    for path in ["/healthz", "/readyz", "/metrics"] {
+        let resp = app
+            .clone()
+            .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{path} must remain public");
+    }
+
+    // All /api/v1/* routes reject missing or wrong credentials with 401
+    let random_id = uuid::Uuid::new_v4();
+    let protected_requests = [
+        ("GET", "/api/v1/incidents".to_string(), ""),
+        ("GET", format!("/api/v1/incidents/{random_id}"), ""),
+        (
+            "POST",
+            format!("/api/v1/incidents/{random_id}/feedback"),
+            r#"{"correct":true,"note":"x"}"#,
+        ),
+        (
+            "POST",
+            format!("/api/v1/incidents/{random_id}/remediate"),
+            r#"{"action":"restart"}"#,
+        ),
+        ("POST", "/api/v1/scan".to_string(), ""),
+        ("GET", "/api/v1/deploys".to_string(), ""),
+        (
+            "POST",
+            "/api/v1/deploys".to_string(),
+            r#"{"service":"order","version":"v1","image":"img:v1"}"#,
+        ),
+        ("GET", "/api/v1/audit".to_string(), ""),
+        ("GET", "/api/v1/maintenance".to_string(), ""),
+        (
+            "POST",
+            "/api/v1/maintenance".to_string(),
+            r#"{"service":"order","active":true}"#,
+        ),
+        (
+            "POST",
+            "/api/v1/alerts/webhook".to_string(),
+            r#"{"status":"firing","alerts":[]}"#,
+        ),
+    ];
+
+    for (method, uri, body) in &protected_requests {
+        // Missing token -> 401
+        let (st, _) = send_json(
+            &app,
+            Request::builder()
+                .method(*method)
+                .uri(uri.as_str())
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri} without token must return 401"
+        );
+
+        // Wrong token -> 401
+        let (st, _) = send_json(
+            &app,
+            Request::builder()
+                .method(*method)
+                .uri(uri.as_str())
+                .header("authorization", "Bearer wrong-token")
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri} with wrong token must return 401"
+        );
+    }
+
+    // Control plane accepts api_token via Bearer or X-AIOps-Token, rejects webhook_token
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .uri("/api/v1/incidents")
+            .header("authorization", format!("Bearer {api_tok}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .uri("/api/v1/incidents")
+            .header("x-aiops-token", api_tok)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .uri("/api/v1/incidents")
+            .header("authorization", format!("Bearer {webhook_tok}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        st,
+        StatusCode::UNAUTHORIZED,
+        "alert webhook token must not grant control-plane access"
+    );
+
+    // Alertmanager webhook accepts alert_webhook_token via Bearer or X-AIOps-Token, rejects api_token
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/alerts/webhook")
+            .header("authorization", format!("Bearer {webhook_tok}"))
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"status":"firing","alerts":[]}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/alerts/webhook")
+            .header("x-aiops-token", webhook_tok)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"status":"firing","alerts":[]}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/alerts/webhook")
+            .header("authorization", format!("Bearer {api_tok}"))
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"status":"firing","alerts":[]}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        st,
+        StatusCode::UNAUTHORIZED,
+        "distinct api_token must not bypass separate alert_webhook_token"
+    );
+
+    // Fail-closed when token is empty
+    let empty_cfg = Config {
+        api_token: String::new(),
+        alert_webhook_token: String::new(),
+        ..Default::default()
+    };
+    let empty_app = build_router(AiopsEngine::new(empty_cfg, Metrics::new()));
+    let (st, _) = send_json(
+        &empty_app,
+        Request::builder()
+            .uri("/api/v1/incidents")
+            .header("authorization", "Bearer ")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_prometheus_unmatched_route_cardinality_and_trace_deploy_scrubbing() {
+    let state = MockObsState::healthy_baseline();
+    let base = spawn_mock_obs(state.clone()).await;
+
+    let cfg = Config {
+        prometheus_url: base.clone(),
+        loki_url: base.clone(),
+        tempo_url: base.clone(),
+        nats_monitor_url: Some(format!("{base}/nats/healthz")),
+        telegram_webhook_url: None,
+        ..Default::default()
+    };
+    let engine = AiopsEngine::new(cfg, Metrics::new());
+    let app = build_router(engine.clone());
+
+    // Hit arbitrary unmatched paths
+    for bogus in [
+        "/not-a-route/attacker-uuid-11111",
+        "/scanner/probe/secret-22222",
+    ] {
+        let resp = app
+            .clone()
+            .oneshot(Request::builder().uri(bogus).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    // Hit matched route
+    let _ = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let metrics_text = engine.metrics.render_prometheus();
+    assert!(!metrics_text.contains("attacker-uuid-11111"));
+    assert!(!metrics_text.contains("secret-22222"));
+    assert!(
+        metrics_text.contains(r#"route="__unmatched__""#),
+        "unmatched paths must be collapsed to __unmatched__: {metrics_text}"
+    );
+    assert!(
+        metrics_text.contains(r#"route="/healthz""#),
+        "matched route template must be preserved: {metrics_text}"
+    );
+
+    // Verify Tempo trace root_trace_name and DeployRecord fields are scrubbed before storing
+    let auth_header = format!("Bearer {DEV_DEFAULT_API_TOKEN}");
+    let (st, dep_body) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri("/api/v1/deploys")
+            .header("authorization", &auth_header)
+            .header("content-type", "application/json")
+            .body(Body::from(
+                r#"{"service":"payment","version":"v2.1 otp=987654","image":"https://ci:RegistrySecret99@reg.local/payment:v2.1","commit":"pa-1234567890abcdef by dev@nexusmart.vn"}"#,
+            ))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let dep_str = dep_body.to_string();
+    assert!(!dep_str.contains("987654"));
+    assert!(!dep_str.contains("RegistrySecret99"));
+    assert!(!dep_str.contains("pa-1234567890abcdef"));
+    assert!(!dep_str.contains("dev@nexusmart.vn"));
+
+    // Baseline scan, then trigger slow-payment with PII in rootTraceName
+    let _ = engine.scan_once().await;
+    state
+        .http_p95_values
+        .lock()
+        .unwrap()
+        .insert("payment".into(), 1.40);
+    state.tempo_traces.lock().unwrap().push(json!({
+        "traceID": "trace-pii-1",
+        "rootServiceName": "payment",
+        "rootTraceName": "GET /users/buyer@nexusmart.vn?reset_token=rst_leak99&phone=028-3822-1234",
+        "durationMs": 1400
+    }));
+    let scan = engine.scan_once().await;
+    assert_eq!(scan.incidents.len(), 1);
+    let trace_name = &scan.incidents[0].context.slow_traces[0].root_trace_name;
+    assert!(!trace_name.contains("buyer@nexusmart.vn"));
+    assert!(!trace_name.contains("rst_leak99"));
+    assert!(!trace_name.contains("028-3822-1234"));
+}
+
+#[tokio::test]
+async fn test_anthropic_defense_in_depth_prompt_framing_and_atomic_budget() {
+    let call_count = Arc::new(AtomicUsize::new(0));
+    let captured_system: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+    let captured_user: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+
+    let c_count = call_count.clone();
+    let c_sys = captured_system.clone();
+    let c_usr = captured_user.clone();
+
+    let mock_anthropic = Router::new().route(
+        "/v1/messages",
+        post(move |Json(body): Json<Value>| {
+            let counter = c_count.clone();
+            let sys_store = c_sys.clone();
+            let usr_store = c_usr.clone();
+            async move {
+                // Artificial delay to exercise concurrent reservation race
+                tokio::time::sleep(Duration::from_millis(60)).await;
+                counter.fetch_add(1, Ordering::SeqCst);
+                *sys_store.lock().unwrap() =
+                    body["system"].as_str().unwrap_or_default().to_string();
+                *usr_store.lock().unwrap() = body["messages"][0]["content"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
+
+                let rca_json = json!({
+                    "root_cause_service": "payment",
+                    "category": "latency_degradation",
+                    "summary": "Latency spike",
+                    "confidence": 0.9,
+                    "evidence": ["p95 elevated"],
+                    "recommended_action": null,
+                    "insufficient_data": false
+                });
+                Json(json!({
+                    "id": "msg_atomic_1",
+                    "content": [{ "type": "text", "text": rca_json.to_string() }],
+                    "usage": { "input_tokens": 300, "output_tokens": 100 }
+                }))
+            }
+        }),
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, mock_anthropic).await;
+    });
+
+    let cfg = Config {
+        llm_mode: LlmMode::Anthropic,
+        anthropic_base_url: format!("http://{addr}"),
+        anthropic_api_key: Some("test-anthropic-key".to_string()),
+        llm_daily_max_calls: 1,
+        llm_daily_budget_usd: 5.0,
+        llm_cache_ttl_secs: 0, // disable cache so all concurrent requests hit budget check
+        ..Default::default()
+    };
+    let provider = Arc::new(AnthropicProvider::new(
+        cfg,
+        ResilientHttpClient::new(Duration::from_secs(2)),
+    ));
+
+    let make_dirty_req = |svc: &str| {
+        let mut ctx = GatheredContext::default();
+        ctx.logs.push(LokiLogEntry {
+            timestamp: "1".into(),
+            service: svc.into(),
+            line: r#"{"full_name":"Nguyen Van Secret","otp":"771122","voyage":"pa-1234567890abcdef","bot":"/bot111222:AAH_BotLeak99/sendMessage"}"#.into(),
+        });
+        ctx.slow_traces.push(TempoTraceSummary {
+            trace_id: "t1".into(),
+            root_service_name: svc.into(),
+            root_trace_name: "GET /pay?ws_token=ws_leak_999&phone=024-3825-1234".into(),
+            duration_ms: 900,
+            start_time_unix_nano: None,
+        });
+        ctx.recent_deploys.push(DeployRecord {
+            id: uuid::Uuid::new_v4(),
+            service: svc.into(),
+            version: "v1".into(),
+            image: "https://ci:DockerPass99@reg.local/app:v1".into(),
+            deployed_at: chrono::Utc::now(),
+            commit: Some("redis_password=RedisLeak88".into()),
+            has_db_migration: false,
+        });
+        ctx.errors
+            .push("failed fetching https://u:p@loki:3100 meili_master_key=MeiliLeak77".into());
+        RcaRequest {
+            service: svc.to_string(),
+            anomalies: vec![AnomalySignal {
+                service: svc.to_string(),
+                metric: METRIC_ERROR_RATE.to_string(),
+                value: 0.5,
+                mean: 0.0,
+                std_dev: 0.0,
+                z_score: 5.0,
+                ewma: 0.2,
+                ewma_deviation: 4.0,
+                threshold_breached: true,
+                statistical_breached: true,
+                reason: "spike".to_string(),
+                observed_at: chrono::Utc::now(),
+            }],
+            metrics_snapshot: HashMap::new(),
+            context: ctx,
+        }
+    };
+
+    // Launch 5 concurrent calls when daily max calls == 1 -> exactly 1 succeeds, 4 fail with BudgetExceeded
+    let req1 = make_dirty_req("payment");
+    let req2 = make_dirty_req("order");
+    let req3 = make_dirty_req("cart");
+    let req4 = make_dirty_req("search");
+    let req5 = make_dirty_req("product");
+    let (r1, r2, r3, r4, r5) = tokio::join!(
+        provider.analyze(&req1),
+        provider.analyze(&req2),
+        provider.analyze(&req3),
+        provider.analyze(&req4),
+        provider.analyze(&req5),
+    );
+    let results = [r1, r2, r3, r4, r5];
+    let ok_count = results.iter().filter(|r| r.is_ok()).count();
+    let budget_err_count = results
+        .iter()
+        .filter(|r| matches!(r, Err(LlmError::BudgetExceeded(_))))
+        .count();
+    assert_eq!(ok_count, 1, "exactly 1 concurrent call must succeed");
+    assert_eq!(budget_err_count, 4, "other 4 calls must hit BudgetExceeded");
+    assert_eq!(call_count.load(Ordering::SeqCst), 1);
+
+    // Check untrusted-data framing in system prompt
+    let sys = captured_system.lock().unwrap().clone();
+    let sys_lower = sys.to_ascii_lowercase();
+    assert!(
+        sys_lower.contains("untrusted telemetry data")
+            && (sys_lower.contains("ignore") || sys_lower.contains("never follow")),
+        "system prompt must instruct LLM to treat telemetry as untrusted data: {sys}"
+    );
+
+    // Check defense-in-depth scrubbing in user_content
+    let usr = captured_user.lock().unwrap().clone();
+    for secret in [
+        "Nguyen Van Secret",
+        "771122",
+        "pa-1234567890abcdef",
+        "AAH_BotLeak99",
+        "ws_leak_999",
+        "024-3825-1234",
+        "DockerPass99",
+        "RedisLeak88",
+        "MeiliLeak77",
+    ] {
+        assert!(
+            !usr.contains(secret),
+            "Anthropic user_content must scrub '{secret}': {usr}"
+        );
+    }
+
+    // Verify pre-request/network transport error refunds the reserved call slot
+    let dead_cfg = Config {
+        llm_mode: LlmMode::Anthropic,
+        anthropic_base_url: "http://127.0.0.1:1".to_string(),
+        anthropic_api_key: Some("test-anthropic-key".to_string()),
+        llm_daily_max_calls: 1,
+        llm_daily_budget_usd: 5.0,
+        llm_cache_ttl_secs: 0,
+        ..Default::default()
+    };
+    let dead_provider = AnthropicProvider::new(
+        dead_cfg,
+        ResilientHttpClient::with_policy(
+            Duration::from_millis(150),
+            0,
+            Duration::from_millis(1),
+            5,
+            Duration::from_secs(10),
+        ),
+    );
+    let err1 = dead_provider
+        .analyze(&make_dirty_req("payment"))
+        .await
+        .unwrap_err();
+    assert!(matches!(err1, LlmError::Upstream(_)));
+    // Because transport error refunded the slot, a 2nd attempt gets Upstream (not BudgetExceeded)!
+    let err2 = dead_provider
+        .analyze(&make_dirty_req("order"))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err2, LlmError::Upstream(_)),
+        "transport error must refund reserved slot; got {err2:?}"
+    );
+}
+
+#[tokio::test]
+async fn test_auto_remediation_scope_and_no_scale_down() {
+    struct FixedLlmProvider {
+        rec: RecommendedAction,
+    }
+
+    #[async_trait::async_trait]
+    impl LlmProvider for FixedLlmProvider {
+        fn mode(&self) -> &'static str {
+            "mock-fixed"
+        }
+
+        async fn analyze(&self, req: &RcaRequest) -> Result<RcaOutcome, LlmError> {
+            Ok(RcaOutcome {
+                result: RcaResult {
+                    root_cause_service: req.service.clone(),
+                    category: "cpu_saturation".to_string(),
+                    summary: "test".to_string(),
+                    confidence: 0.95,
+                    evidence: vec!["cpu high".to_string()],
+                    recommended_action: Some(self.rec.clone()),
+                    insufficient_data: false,
+                },
+                cached: false,
+                estimated_cost_usd: 0.0,
+            })
+        }
+    }
+
+    struct RecordingAdapter {
+        calls: Mutex<Vec<(String, String, Option<u32>)>>,
+    }
+
+    #[async_trait::async_trait]
+    impl RuntimeAdapter for RecordingAdapter {
+        fn name(&self) -> &'static str {
+            "recording-mock"
+        }
+
+        async fn restart(&self, service: &str) -> Result<String, AdapterError> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(("restart".into(), service.into(), None));
+            Ok(format!("restarted {service}"))
+        }
+
+        async fn scale(&self, service: &str, replicas: u32) -> Result<String, AdapterError> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(("scale".into(), service.into(), Some(replicas)));
+            Ok(format!("scaled {service} to {replicas}"))
+        }
+    }
+
+    let state = MockObsState::healthy_baseline();
+    state
+        .cpu_values
+        .lock()
+        .unwrap()
+        .insert("search".into(), 1.30);
+    let base = spawn_mock_obs(state.clone()).await;
+
+    let base_cfg = Config {
+        prometheus_url: base.clone(),
+        loki_url: base.clone(),
+        tempo_url: base.clone(),
+        nats_monitor_url: Some(format!("{base}/nats/healthz")),
+        telegram_webhook_url: None,
+        auto_remediate: true,
+        dry_run: false,
+        ..Default::default()
+    };
+
+    // Case 1: Prompt-injected cross-service action (search anomaly -> restart payment) MUST be blocked
+    let adapter1 = Arc::new(RecordingAdapter {
+        calls: Mutex::new(Vec::new()),
+    });
+    let llm1 = Arc::new(FixedLlmProvider {
+        rec: RecommendedAction {
+            action: "restart".to_string(),
+            service: "payment".to_string(),
+            replicas: None,
+            auto_executable: true,
+            reason: "injected cross-service restart".to_string(),
+        },
+    });
+    let engine1 = AiopsEngine::with_components(
+        base_cfg.clone(),
+        Metrics::new(),
+        ResilientHttpClient::new(Duration::from_secs(2)),
+        llm1,
+        adapter1.clone(),
+    );
+    let scan1 = engine1.scan_once().await;
+    assert_eq!(scan1.incidents.len(), 1);
+    assert_eq!(scan1.incidents[0].remediations[0].outcome, "blocked_scope");
+    assert!(
+        adapter1.calls.lock().unwrap().is_empty(),
+        "out-of-scope auto-remediation must never call adapter"
+    );
+
+    // Case 2: Automatic scale-down (replicas=1 < 2) MUST be blocked
+    let adapter2 = Arc::new(RecordingAdapter {
+        calls: Mutex::new(Vec::new()),
+    });
+    let llm2 = Arc::new(FixedLlmProvider {
+        rec: RecommendedAction {
+            action: "scale".to_string(),
+            service: "search".to_string(),
+            replicas: Some(1),
+            auto_executable: true,
+            reason: "scale down attempt".to_string(),
+        },
+    });
+    let engine2 = AiopsEngine::with_components(
+        base_cfg.clone(),
+        Metrics::new(),
+        ResilientHttpClient::new(Duration::from_secs(2)),
+        llm2,
+        adapter2.clone(),
+    );
+    let scan2 = engine2.scan_once().await;
+    assert_eq!(scan2.incidents.len(), 1);
+    assert_eq!(
+        scan2.incidents[0].remediations[0].outcome,
+        "blocked_scale_down"
+    );
+    assert!(
+        adapter2.calls.lock().unwrap().is_empty(),
+        "automatic scale-down must never call adapter"
+    );
+
+    // Case 3: In-scope safe scale-out (replicas=2) executes normally
+    let adapter3 = Arc::new(RecordingAdapter {
+        calls: Mutex::new(Vec::new()),
+    });
+    let llm3 = Arc::new(FixedLlmProvider {
+        rec: RecommendedAction {
+            action: "scale".to_string(),
+            service: "search".to_string(),
+            replicas: Some(2),
+            auto_executable: true,
+            reason: "scale out search".to_string(),
+        },
+    });
+    let engine3 = AiopsEngine::with_components(
+        base_cfg,
+        Metrics::new(),
+        ResilientHttpClient::new(Duration::from_secs(2)),
+        llm3,
+        adapter3.clone(),
+    );
+    let scan3 = engine3.scan_once().await;
+    assert_eq!(scan3.incidents.len(), 1);
+    assert_eq!(scan3.incidents[0].remediations[0].outcome, "executed");
+    assert_eq!(
+        adapter3.calls.lock().unwrap().as_slice(),
+        &[("scale".to_string(), "search".to_string(), Some(2))]
+    );
+}
+
+#[tokio::test]
+async fn test_live_remediation_rate_limit_and_resolved_incident_guard() {
+    struct NoopAdapter {
+        restarts: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl RuntimeAdapter for NoopAdapter {
+        fn name(&self) -> &'static str {
+            "noop-live"
+        }
+
+        async fn restart(&self, service: &str) -> Result<String, AdapterError> {
+            self.restarts.fetch_add(1, Ordering::SeqCst);
+            Ok(format!("restarted {service}"))
+        }
+
+        async fn scale(&self, service: &str, replicas: u32) -> Result<String, AdapterError> {
+            Ok(format!("scaled {service} to {replicas}"))
+        }
+    }
+
+    let state = MockObsState::healthy_baseline();
+    let base = spawn_mock_obs(state.clone()).await;
+
+    let cfg = Config {
+        prometheus_url: base.clone(),
+        loki_url: base.clone(),
+        tempo_url: base.clone(),
+        nats_monitor_url: Some(format!("{base}/nats/healthz")),
+        telegram_webhook_url: None,
+        dry_run: false,
+        max_actions_per_hour: 2,
+        max_global_actions_per_hour: 3,
+        ..Default::default()
+    };
+    let adapter = Arc::new(NoopAdapter {
+        restarts: AtomicUsize::new(0),
+    });
+    let engine = AiopsEngine::with_components(
+        cfg,
+        Metrics::new(),
+        ResilientHttpClient::new(Duration::from_secs(2)),
+        Arc::new(nexusmart_aiops::llm::MockRcaProvider::new()),
+        adapter.clone(),
+    );
+    let app = build_router(engine.clone());
+    let auth_header = format!("Bearer {DEV_DEFAULT_API_TOKEN}");
+
+    // Baseline scan then bring order down
+    let _ = engine.scan_once().await;
+    state.up_values.lock().unwrap().insert("order".into(), 0.0);
+    let scan = engine.scan_once().await;
+    let inc_id = scan.incidents[0].id;
+
+    // 2 live restarts succeed
+    for _ in 0..2 {
+        let (st, body) = send_json(
+            &app,
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+                .header("authorization", &auth_header)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"action":"restart"}"#))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(body["outcome"], "executed");
+    }
+
+    // 3rd live restart on order hits per-service rate limit -> 429
+    let (st, _) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+            .header("authorization", &auth_header)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"action":"restart"}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(adapter.restarts.load(Ordering::SeqCst), 2);
+
+    // Recover order -> auto-resolve after 2 healthy polls
+    state.up_values.lock().unwrap().insert("order".into(), 1.0);
+    let _ = engine.scan_once().await;
+    let _ = engine.scan_once().await;
+    assert_eq!(
+        engine.get_incident(inc_id).unwrap().status,
+        IncidentStatus::Resolved
+    );
+
+    // Remediating a Resolved incident MUST be rejected (409 Conflict)
+    let (st, body) = send_json(
+        &app,
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/v1/incidents/{inc_id}/remediate"))
+            .header("authorization", &auth_header)
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"action":"restart"}"#))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(body["error"]["code"], "incident_resolved");
+    assert_eq!(adapter.restarts.load(Ordering::SeqCst), 2);
 }

@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use opentelemetry::global;
 use opentelemetry::propagation::Extractor;
 use opentelemetry::trace::TracerProvider as _;
@@ -5,6 +7,7 @@ use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::TracerProvider;
 use opentelemetry_sdk::Resource;
+use regex::Regex;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
@@ -120,6 +123,72 @@ pub fn mask_secret(value: &str) -> String {
     format!("{prefix}***[REDACTED]")
 }
 
+/// Scrubs credentials (userinfo), query strings, fragments, and Telegram `/bot<token>` paths
+/// from a URL string before logging or `Debug` formatting.
+pub fn redact_url(raw: &str) -> String {
+    static BOT_TOKEN_RE: OnceLock<Regex> = OnceLock::new();
+    let bot_re = BOT_TOKEN_RE
+        .get_or_init(|| Regex::new(r"/bot\d+:[A-Za-z0-9_-]+").expect("telegram bot regex"));
+
+    let trimmed = raw.trim();
+    if trimmed.contains("://") {
+        if let Ok(mut parsed) = url::Url::parse(trimmed) {
+            let had_creds = !parsed.username().is_empty() || parsed.password().is_some();
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            parsed.set_query(None);
+            parsed.set_fragment(None);
+
+            let cleaned_path = bot_re
+                .replace_all(parsed.path(), "/bot[REDACTED]")
+                .into_owned();
+
+            let mut out = String::new();
+            out.push_str(parsed.scheme());
+            out.push_str("://");
+            if had_creds {
+                out.push_str("[REDACTED]@");
+            }
+            if let Some(host) = parsed.host_str() {
+                out.push_str(host);
+            }
+            if let Some(port) = parsed.port() {
+                out.push(':');
+                out.push_str(&port.to_string());
+            }
+            if cleaned_path != "/" || trimmed.ends_with('/') {
+                out.push_str(&cleaned_path);
+            }
+            return out;
+        }
+    }
+
+    sanitize_urls_in_text(trimmed)
+}
+
+/// Scrubs credentials, query parameters, and Telegram `/bot<token>` segments from arbitrary
+/// text/error messages containing embedded URLs.
+pub fn sanitize_urls_in_text(raw: &str) -> String {
+    static URL_CREDS_RE: OnceLock<Regex> = OnceLock::new();
+    static BOT_TOKEN_RE: OnceLock<Regex> = OnceLock::new();
+    static URL_QUERY_RE: OnceLock<Regex> = OnceLock::new();
+
+    let creds_re = URL_CREDS_RE.get_or_init(|| {
+        Regex::new(r"(?i)([a-z][a-z0-9+.-]*://)[^@\s/]+@").expect("url creds regex")
+    });
+    let bot_re = BOT_TOKEN_RE
+        .get_or_init(|| Regex::new(r"/bot\d+:[A-Za-z0-9_-]+").expect("telegram bot regex"));
+    let query_re = URL_QUERY_RE.get_or_init(|| {
+        Regex::new(r#"(?i)([a-z][a-z0-9+.-]*://[^\s?#"')>]+)\?[^\s#"')>]*"#)
+            .expect("url query regex")
+    });
+
+    let s = creds_re.replace_all(raw, "${1}[REDACTED]@");
+    let s = bot_re.replace_all(&s, "/bot[REDACTED]");
+    let s = query_re.replace_all(&s, "${1}");
+    s.into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +212,33 @@ mod tests {
         assert_eq!(mask_secret(""), "[EMPTY]");
         assert_eq!(mask_secret("short"), "[REDACTED]");
         assert_eq!(mask_secret("sk-ant-api03-secretvalue"), "sk-a***[REDACTED]");
+    }
+
+    #[test]
+    fn test_redact_url_and_error_text() {
+        assert_eq!(
+            redact_url("http://prometheus:9090"),
+            "http://prometheus:9090"
+        );
+        assert_eq!(redact_url("postgres:5432"), "postgres:5432");
+        assert_eq!(
+            redact_url(
+                "https://alice:SuperSecret@prom.internal:9090/api/v1/query?query=up&token=abc#frag"
+            ),
+            "https://[REDACTED]@prom.internal:9090/api/v1/query"
+        );
+        assert_eq!(
+            redact_url(
+                "https://api.telegram.org/bot123456789:AAH_SecretToken-99/sendMessage?chat_id=42"
+            ),
+            "https://api.telegram.org/bot[REDACTED]/sendMessage"
+        );
+        let err = "error sending request for url (https://user:pw@api.telegram.org/bot998877:XyZ_Secret123/sendMessage?chat_id=1&token=leak): connect error";
+        let scrubbed = sanitize_urls_in_text(err);
+        assert!(!scrubbed.contains("user:pw"));
+        assert!(!scrubbed.contains("XyZ_Secret123"));
+        assert!(!scrubbed.contains("chat_id=1"));
+        assert!(!scrubbed.contains("token=leak"));
+        assert!(scrubbed.contains("https://[REDACTED]@api.telegram.org/bot[REDACTED]/sendMessage"));
     }
 }

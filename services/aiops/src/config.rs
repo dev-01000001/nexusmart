@@ -2,7 +2,10 @@ use std::collections::HashSet;
 use std::env;
 use std::fmt;
 
-use crate::telemetry::mask_secret;
+use crate::telemetry::{mask_secret, redact_url};
+
+pub const DEV_DEFAULT_API_TOKEN: &str = "dev-only-aiops-api-token";
+pub const MIN_PROD_TOKEN_LEN: usize = 16;
 
 pub const DEFAULT_MONITORED_SERVICES: &[&str] = &[
     "gateway",
@@ -51,6 +54,10 @@ impl fmt::Debug for AdapterKind {
 
 #[derive(Clone)]
 pub struct Config {
+    pub app_env: String,
+    pub api_token: String,
+    pub alert_webhook_token: String,
+
     pub service_name: String,
     pub http_port: u16,
     pub prometheus_url: String,
@@ -85,6 +92,7 @@ pub struct Config {
     pub adapter_kind: AdapterKind,
     pub allowed_services: HashSet<String>,
     pub max_actions_per_hour: u32,
+    pub max_global_actions_per_hour: u32,
 
     pub docker_socket: String,
     pub docker_host: Option<String>,
@@ -98,16 +106,37 @@ pub struct Config {
 impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
+            .field("app_env", &self.app_env)
+            .field("api_token", &mask_secret(&self.api_token))
+            .field(
+                "alert_webhook_token",
+                &mask_secret(&self.alert_webhook_token),
+            )
             .field("service_name", &self.service_name)
             .field("http_port", &self.http_port)
-            .field("prometheus_url", &self.prometheus_url)
-            .field("loki_url", &self.loki_url)
-            .field("tempo_url", &self.tempo_url)
-            .field("nats_monitor_url", &self.nats_monitor_url)
-            .field("postgres_tcp_addr", &self.postgres_tcp_addr)
-            .field("redis_tcp_addr", &self.redis_tcp_addr)
-            .field("telegram_webhook_url", &self.telegram_webhook_url)
-            .field("otel_endpoint", &self.otel_endpoint)
+            .field("prometheus_url", &redact_url(&self.prometheus_url))
+            .field("loki_url", &redact_url(&self.loki_url))
+            .field("tempo_url", &redact_url(&self.tempo_url))
+            .field(
+                "nats_monitor_url",
+                &self.nats_monitor_url.as_deref().map(redact_url),
+            )
+            .field(
+                "postgres_tcp_addr",
+                &self.postgres_tcp_addr.as_deref().map(redact_url),
+            )
+            .field(
+                "redis_tcp_addr",
+                &self.redis_tcp_addr.as_deref().map(redact_url),
+            )
+            .field(
+                "telegram_webhook_url",
+                &self.telegram_webhook_url.as_deref().map(redact_url),
+            )
+            .field(
+                "otel_endpoint",
+                &self.otel_endpoint.as_deref().map(redact_url),
+            )
             .field("poll_interval_secs", &self.poll_interval_secs)
             .field("monitored_services", &self.monitored_services)
             .field("zscore_threshold", &self.zscore_threshold)
@@ -123,7 +152,7 @@ impl fmt::Debug for Config {
                 "anthropic_api_key",
                 &self.anthropic_api_key.as_deref().map(mask_secret),
             )
-            .field("anthropic_base_url", &self.anthropic_base_url)
+            .field("anthropic_base_url", &redact_url(&self.anthropic_base_url))
             .field("llm_daily_max_calls", &self.llm_daily_max_calls)
             .field("llm_daily_budget_usd", &self.llm_daily_budget_usd)
             .field("llm_cache_ttl_secs", &self.llm_cache_ttl_secs)
@@ -132,10 +161,14 @@ impl fmt::Debug for Config {
             .field("adapter_kind", &self.adapter_kind)
             .field("allowed_services", &self.allowed_services)
             .field("max_actions_per_hour", &self.max_actions_per_hour)
+            .field(
+                "max_global_actions_per_hour",
+                &self.max_global_actions_per_hour,
+            )
             .field("docker_socket", &self.docker_socket)
-            .field("docker_host", &self.docker_host)
+            .field("docker_host", &self.docker_host.as_deref().map(redact_url))
             .field("docker_swarm_mode", &self.docker_swarm_mode)
-            .field("kube_api_url", &self.kube_api_url)
+            .field("kube_api_url", &redact_url(&self.kube_api_url))
             .field("kube_token", &self.kube_token.as_deref().map(mask_secret))
             .field("kube_namespace", &self.kube_namespace)
             .finish()
@@ -150,6 +183,10 @@ impl Default for Config {
             .collect();
         let allowed_services: HashSet<String> = services.iter().cloned().collect();
         Self {
+            app_env: "development".to_string(),
+            api_token: DEV_DEFAULT_API_TOKEN.to_string(),
+            alert_webhook_token: DEV_DEFAULT_API_TOKEN.to_string(),
+
             service_name: "aiops".to_string(),
             http_port: 8092,
             prometheus_url: "http://prometheus:9090".to_string(),
@@ -184,6 +221,7 @@ impl Default for Config {
             adapter_kind: AdapterKind::Docker,
             allowed_services,
             max_actions_per_hour: 3,
+            max_global_actions_per_hour: 9,
 
             docker_socket: "/var/run/docker.sock".to_string(),
             docker_host: None,
@@ -197,8 +235,50 @@ impl Default for Config {
 }
 
 impl Config {
+    pub fn is_production(&self) -> bool {
+        matches!(
+            self.app_env.trim().to_ascii_lowercase().as_str(),
+            "production" | "prod"
+        )
+    }
+
+    pub fn effective_alert_webhook_token(&self) -> &str {
+        let tok = self.alert_webhook_token.trim();
+        if !tok.is_empty() {
+            tok
+        } else {
+            self.api_token.trim()
+        }
+    }
+
+    /// Validates security-critical configuration invariants at startup.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.is_production() {
+            validate_prod_token("AIOPS_API_TOKEN", &self.api_token)?;
+            let webhook_tok = self.effective_alert_webhook_token();
+            validate_prod_token("AIOPS_ALERT_WEBHOOK_TOKEN", webhook_tok)?;
+        }
+        Ok(())
+    }
+
     pub fn from_env() -> Self {
         let mut cfg = Self::default();
+
+        if let Some(v) = env_non_empty("APP_ENV") {
+            cfg.app_env = v.to_ascii_lowercase();
+        }
+        if let Some(v) = env_non_empty("AIOPS_API_TOKEN") {
+            cfg.api_token = v;
+        } else if cfg.is_production() {
+            cfg.api_token = String::new();
+        } else {
+            cfg.api_token = DEV_DEFAULT_API_TOKEN.to_string();
+        }
+        if let Some(v) = env_non_empty("AIOPS_ALERT_WEBHOOK_TOKEN") {
+            cfg.alert_webhook_token = v;
+        } else {
+            cfg.alert_webhook_token = cfg.api_token.clone();
+        }
 
         if let Some(v) = env_non_empty("SERVICE_NAME") {
             cfg.service_name = v;
@@ -318,6 +398,11 @@ impl Config {
         if let Some(v) = env_parse::<u32>("AIOPS_MAX_ACTIONS_PER_HOUR") {
             cfg.max_actions_per_hour = v;
         }
+        if let Some(v) = env_parse::<u32>("AIOPS_MAX_GLOBAL_ACTIONS_PER_HOUR") {
+            cfg.max_global_actions_per_hour = v;
+        } else {
+            cfg.max_global_actions_per_hour = cfg.max_actions_per_hour.saturating_mul(3);
+        }
 
         if let Some(v) = env_non_empty("DOCKER_SOCKET") {
             cfg.docker_socket = v;
@@ -365,4 +450,140 @@ fn parse_csv(raw: &str) -> Vec<String> {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .collect()
+}
+
+fn is_dev_default_token(token: &str) -> bool {
+    let lower = token.trim().to_ascii_lowercase();
+    lower == DEV_DEFAULT_API_TOKEN
+        || lower.starts_with("dev-only-")
+        || matches!(
+            lower.as_str(),
+            "changeme" | "change-me" | "dev-token" | "default" | "secret" | "test" | "password"
+        )
+}
+
+fn validate_prod_token(name: &str, token: &str) -> Result<(), String> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return Err(format!("{name} must be configured when APP_ENV=production"));
+    }
+    if trimmed.chars().count() < MIN_PROD_TOKEN_LEN {
+        return Err(format!(
+            "{name} must be at least {MIN_PROD_TOKEN_LEN} characters when APP_ENV=production"
+        ));
+    }
+    if is_dev_default_token(trimmed) {
+        return Err(format!(
+            "{name} must not use a development default value when APP_ENV=production"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_validate_dev_vs_prod() {
+        let dev_cfg = Config::default();
+        assert!(!dev_cfg.is_production());
+        assert_eq!(dev_cfg.api_token, DEV_DEFAULT_API_TOKEN);
+        assert_eq!(dev_cfg.alert_webhook_token, DEV_DEFAULT_API_TOKEN);
+        assert!(dev_cfg.validate().is_ok());
+
+        // Production with empty token fails fast
+        let prod_empty = Config {
+            app_env: "production".to_string(),
+            api_token: String::new(),
+            alert_webhook_token: String::new(),
+            ..Default::default()
+        };
+        assert!(prod_empty.validate().is_err());
+
+        // Production with short token (< 16 chars) fails fast
+        let prod_short = Config {
+            app_env: "production".to_string(),
+            api_token: "too-short-123".to_string(),
+            alert_webhook_token: "too-short-123".to_string(),
+            ..Default::default()
+        };
+        assert!(prod_short.validate().is_err());
+
+        // Production with dev default token fails fast
+        let prod_dev_default = Config {
+            app_env: "production".to_string(),
+            api_token: DEV_DEFAULT_API_TOKEN.to_string(),
+            alert_webhook_token: DEV_DEFAULT_API_TOKEN.to_string(),
+            ..Default::default()
+        };
+        assert!(prod_dev_default.validate().is_err());
+
+        // Production with strong API token but leftover dev webhook token fails fast
+        let prod_weak_webhook = Config {
+            app_env: "production".to_string(),
+            api_token: "prod-strong-random-token-9f8e7d6c".to_string(),
+            ..Default::default()
+        };
+        assert!(prod_weak_webhook.validate().is_err());
+
+        // Production with strong API token and matching/strong webhook token succeeds
+        let prod_ok = Config {
+            app_env: "production".to_string(),
+            api_token: "prod-strong-random-token-9f8e7d6c".to_string(),
+            alert_webhook_token: "prod-webhook-strong-token-1a2b3c4d".to_string(),
+            ..Default::default()
+        };
+        assert!(prod_ok.validate().is_ok());
+
+        // Empty alert_webhook_token falls back to validated api_token
+        let prod_fallback = Config {
+            app_env: "production".to_string(),
+            api_token: "prod-strong-random-token-9f8e7d6c".to_string(),
+            alert_webhook_token: String::new(),
+            ..Default::default()
+        };
+        assert!(prod_fallback.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_debug_scrubs_secrets_and_urls() {
+        let cfg = Config {
+            api_token: "super-secret-api-token-value".to_string(),
+            alert_webhook_token: "super-secret-webhook-token-value".to_string(),
+            prometheus_url: "https://promuser:PromPass99@prometheus:9090/prom?token=leak1"
+                .to_string(),
+            loki_url: "https://lokiuser:LokiPass99@loki:3100?api_key=leak2".to_string(),
+            tempo_url: "https://tempouser:TempoPass99@tempo:3200?sig=leak3".to_string(),
+            telegram_webhook_url: Some(
+                "https://api.telegram.org/bot123456789:AAH_SecretTelegramToken/sendMessage?chat_id=999"
+                    .to_string(),
+            ),
+            anthropic_api_key: Some("sk-ant-api03-secretvalue".to_string()),
+            kube_token: Some("k8s-secret-bearer-token".to_string()),
+            ..Default::default()
+        };
+
+        let dbg = format!("{cfg:?}");
+        for forbidden in [
+            "super-secret-api-token-value",
+            "super-secret-webhook-token-value",
+            "PromPass99",
+            "LokiPass99",
+            "TempoPass99",
+            "leak1",
+            "leak2",
+            "leak3",
+            "AAH_SecretTelegramToken",
+            "chat_id=999",
+            "sk-ant-api03-secretvalue",
+            "k8s-secret-bearer-token",
+        ] {
+            assert!(
+                !dbg.contains(forbidden),
+                "Config Debug output must not contain '{forbidden}': {dbg}"
+            );
+        }
+        assert!(dbg.contains("/bot[REDACTED]/sendMessage"));
+    }
 }

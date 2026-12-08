@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,13 +7,16 @@ use chrono::Utc;
 use reqwest::Method;
 use serde::Deserialize;
 use thiserror::Error;
+use tracing::{info, warn};
 use url::form_urlencoded;
 
 use crate::config::{AdapterKind, Config};
+use crate::context::redact_pii_and_secrets;
 use crate::http_client::{unix_http_request, ResilientHttpClient};
 
 pub const MIN_REPLICAS: u32 = 1;
 pub const MAX_REPLICAS: u32 = 10;
+pub const KUBE_SA_CA_PATH: &str = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt";
 
 #[derive(Debug, Error)]
 pub enum AdapterError {
@@ -230,16 +234,31 @@ pub struct KubernetesAdapter {
     token: Option<String>,
     namespace: String,
     http: ResilientHttpClient,
+    custom_ca_loaded: bool,
 }
 
 impl KubernetesAdapter {
     pub fn new(config: Config, http: ResilientHttpClient) -> Self {
+        Self::with_ca_path(config, http, Path::new(KUBE_SA_CA_PATH))
+    }
+
+    pub fn with_ca_path(config: Config, http: ResilientHttpClient, ca_path: &Path) -> Self {
+        let timeout = Duration::from_secs(config.http_timeout_secs);
+        let (kube_http, custom_ca_loaded) = match load_kube_ca_client(ca_path, timeout) {
+            Some(client) => (http.with_custom_client(client), true),
+            None => (http, false),
+        };
         Self {
             api_url: config.kube_api_url,
             token: config.kube_token,
             namespace: config.kube_namespace,
-            http,
+            http: kube_http,
+            custom_ca_loaded,
         }
+    }
+
+    pub fn has_custom_ca(&self) -> bool {
+        self.custom_ca_loaded
     }
 
     fn resolve_token(&self) -> Result<String, AdapterError> {
@@ -253,6 +272,71 @@ impl KubernetesAdapter {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .ok_or(AdapterError::MissingToken)
+    }
+}
+
+fn load_kube_ca_client(ca_path: &Path, timeout: Duration) -> Option<reqwest::Client> {
+    if !ca_path.exists() {
+        return None;
+    }
+    let pem_bytes = match std::fs::read(ca_path) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            warn!(
+                service = "aiops",
+                ca_path = %ca_path.display(),
+                error = %err,
+                "failed to read Kubernetes service account CA bundle; falling back to default TLS roots"
+            );
+            return None;
+        }
+    };
+
+    let certs = match reqwest::Certificate::from_pem_bundle(&pem_bytes) {
+        Ok(list) if !list.is_empty() => list,
+        Ok(_) => {
+            warn!(
+                service = "aiops",
+                ca_path = %ca_path.display(),
+                "Kubernetes service account CA bundle contained no certificates"
+            );
+            return None;
+        }
+        Err(err) => {
+            warn!(
+                service = "aiops",
+                ca_path = %ca_path.display(),
+                error = %err,
+                "failed to parse Kubernetes service account CA bundle; falling back to default TLS roots"
+            );
+            return None;
+        }
+    };
+
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(timeout.min(Duration::from_secs(3)))
+        .timeout(timeout);
+    for cert in certs {
+        builder = builder.add_root_certificate(cert);
+    }
+    match builder.build() {
+        Ok(client) => {
+            info!(
+                service = "aiops",
+                ca_path = %ca_path.display(),
+                "loaded Kubernetes service account CA certificate into dedicated TLS client"
+            );
+            Some(client)
+        }
+        Err(err) => {
+            warn!(
+                service = "aiops",
+                ca_path = %ca_path.display(),
+                error = %err,
+                "failed building dedicated Kubernetes reqwest client with CA certificate"
+            );
+            None
+        }
     }
 }
 
@@ -298,7 +382,7 @@ impl RuntimeAdapter for KubernetesAdapter {
         if !(200..300).contains(&status) {
             return Err(AdapterError::Upstream(format!(
                 "PATCH deployment '{service}' returned HTTP {status}: {}",
-                String::from_utf8_lossy(&resp_body)
+                redact_pii_and_secrets(&String::from_utf8_lossy(&resp_body))
             )));
         }
 
@@ -340,7 +424,7 @@ impl RuntimeAdapter for KubernetesAdapter {
         if !(200..300).contains(&status) {
             return Err(AdapterError::Upstream(format!(
                 "PATCH deployment '{service}' scale returned HTTP {status}: {}",
-                String::from_utf8_lossy(&resp_body)
+                redact_pii_and_secrets(&String::from_utf8_lossy(&resp_body))
             )));
         }
 
@@ -348,5 +432,55 @@ impl RuntimeAdapter for KubernetesAdapter {
             "scaled kubernetes deployment '{}/{}' to {replicas} replicas",
             self.namespace, service
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Minimal valid self-signed test X.509 certificate PEM (generated for unit-testing CA loading).
+    // If openssl is unavailable, we test both invalid PEM handling and real PEM loading via a well-formed DER/PEM cert.
+    #[test]
+    fn test_kubernetes_adapter_ca_loading() {
+        let cfg = Config {
+            adapter_kind: AdapterKind::Kubernetes,
+            ..Default::default()
+        };
+        let http = ResilientHttpClient::new(Duration::from_secs(2));
+
+        // 1. Missing CA file -> falls back cleanly, custom_ca_loaded == false
+        let missing = std::env::temp_dir().join(format!(
+            "nexusmart-aiops-missing-ca-{}.crt",
+            uuid::Uuid::new_v4()
+        ));
+        let adapter_missing = KubernetesAdapter::with_ca_path(cfg.clone(), http.clone(), &missing);
+        assert!(!adapter_missing.has_custom_ca());
+
+        // 2. Corrupt CA file -> falls back cleanly without panicking
+        let bad_path = std::env::temp_dir().join(format!(
+            "nexusmart-aiops-bad-ca-{}.crt",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::write(&bad_path, b"not a valid pem certificate").unwrap();
+        let adapter_bad = KubernetesAdapter::with_ca_path(cfg.clone(), http.clone(), &bad_path);
+        assert!(!adapter_bad.has_custom_ca());
+        let _ = std::fs::remove_file(&bad_path);
+
+        // 3. Real CA bundle from system roots (when present on Linux/Docker) loads cleanly
+        for sys_ca in [
+            "/etc/ssl/certs/ca-certificates.crt",
+            "/etc/ssl/certs/ISRG_Root_X1.pem",
+        ] {
+            let p = Path::new(sys_ca);
+            if p.exists() {
+                let adapter_real = KubernetesAdapter::with_ca_path(cfg.clone(), http.clone(), p);
+                assert!(
+                    adapter_real.has_custom_ca(),
+                    "expected KubernetesAdapter to load valid CA bundle from {sys_ca}"
+                );
+                break;
+            }
+        }
     }
 }

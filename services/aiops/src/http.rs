@@ -1,20 +1,22 @@
-use axum::extract::{Path, Query, Request, State};
-use axum::http::{HeaderValue, StatusCode};
+use axum::extract::{MatchedPath, Path, Query, Request, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use tracing::{info_span, Instrument};
+use tracing::{info_span, warn, Instrument};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
-use crate::engine::AiopsEngine;
+use crate::engine::{
+    AiopsEngine, MAX_MAINTENANCE_DURATION_MINUTES, MIN_MAINTENANCE_DURATION_MINUTES,
+};
 use crate::metrics::red_metrics_middleware;
 use crate::models::{AlertmanagerWebhook, DeployRecord};
 use crate::remediator::RemediationPolicyError;
-use crate::telemetry::{extract_or_generate_trace_id, extract_otel_context};
+use crate::telemetry::{extract_or_generate_trace_id, extract_otel_context, sanitize_urls_in_text};
 
 pub fn build_router(engine: AiopsEngine) -> Router {
     let metrics = engine.metrics.clone();
@@ -36,11 +38,98 @@ pub fn build_router(engine: AiopsEngine) -> Router {
             get(list_maintenance).post(set_maintenance),
         )
         .layer(middleware::from_fn_with_state(
+            engine.clone(),
+            api_auth_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
             metrics,
             red_metrics_middleware,
         ))
         .layer(middleware::from_fn(trace_context_middleware))
         .with_state(engine)
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let len_diff = a.len() ^ b.len();
+    let max_len = a.len().max(b.len());
+    let mut diff: u8 = 0;
+    for i in 0..max_len {
+        let ab = if i < a.len() { a[i] } else { 0 };
+        let bb = if i < b.len() { b[i] } else { 0 };
+        diff |= ab ^ bb;
+    }
+    std::hint::black_box(len_diff) == 0 && std::hint::black_box(diff) == 0
+}
+
+fn extract_auth_token(headers: &HeaderMap) -> Option<&str> {
+    if let Some(auth_val) = headers.get(axum::http::header::AUTHORIZATION) {
+        if let Ok(raw) = auth_val.to_str() {
+            let trimmed = raw.trim();
+            if let Some((scheme, rest)) = trimmed.split_once(char::is_whitespace) {
+                if scheme.eq_ignore_ascii_case("bearer") {
+                    let token = rest.trim();
+                    if !token.is_empty() {
+                        return Some(token);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(tok_val) = headers.get("x-aiops-token") {
+        if let Ok(raw) = tok_val.to_str() {
+            let token = raw.trim();
+            if !token.is_empty() {
+                return Some(token);
+            }
+        }
+    }
+    None
+}
+
+async fn api_auth_middleware(
+    State(engine): State<AiopsEngine>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let path = req.uri().path();
+    let matched_path = req.extensions().get::<MatchedPath>().map(|mp| mp.as_str());
+
+    let is_alert_webhook = matched_path == Some("/api/v1/alerts/webhook")
+        || path == "/api/v1/alerts/webhook"
+        || path == "/api/v1/alerts/webhook/";
+
+    let is_api_route = matched_path.is_some_and(|p| p.starts_with("/api/v1/"))
+        || path == "/api/v1"
+        || path.starts_with("/api/v1/");
+
+    if !is_api_route {
+        return next.run(req).await;
+    }
+
+    let expected = if is_alert_webhook {
+        engine.config.effective_alert_webhook_token()
+    } else {
+        engine.config.api_token.trim()
+    };
+
+    let authorized = !expected.is_empty()
+        && extract_auth_token(req.headers())
+            .is_some_and(|provided| constant_time_eq(provided.as_bytes(), expected.as_bytes()));
+
+    if !authorized {
+        let mut resp = json_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "missing or invalid authentication token",
+        );
+        resp.headers_mut().insert(
+            axum::http::header::WWW_AUTHENTICATE,
+            HeaderValue::from_static("Bearer"),
+        );
+        return resp;
+    }
+
+    next.run(req).await
 }
 
 async fn trace_context_middleware(req: Request, next: Next) -> Response {
@@ -92,22 +181,26 @@ async fn readyz(State(engine): State<AiopsEngine>) -> impl IntoResponse {
                 "service": "aiops",
                 "prometheus": {
                     "reachable": true,
-                    "url": engine.config.prometheus_url,
                 }
             })),
         ),
-        Err(err) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({
-                "status": "degraded",
-                "service": "aiops",
-                "prometheus": {
-                    "reachable": false,
-                    "url": engine.config.prometheus_url,
-                    "error": err,
-                }
-            })),
-        ),
+        Err(err) => {
+            warn!(
+                service = "aiops",
+                error = %sanitize_urls_in_text(&err),
+                "readiness check failed: prometheus unreachable"
+            );
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "status": "degraded",
+                    "service": "aiops",
+                    "prometheus": {
+                        "reachable": false,
+                    }
+                })),
+            )
+        }
     }
 }
 
@@ -217,6 +310,17 @@ async fn remediate_incident(
             Json(serde_json::json!({
                 "error": {
                     "code": "invalid_input",
+                    "message": msg,
+                },
+                "remediation": record,
+            })),
+        )
+            .into_response(),
+        Err(RemediationPolicyError::BlockedIncidentResolved(msg)) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": {
+                    "code": "incident_resolved",
                     "message": msg,
                 },
                 "remediation": record,
@@ -369,14 +473,27 @@ async fn set_maintenance(
             "service is required",
         );
     }
-    let window = engine.set_maintenance(
+    if let Some(mins) = body.duration_minutes {
+        if !(MIN_MAINTENANCE_DURATION_MINUTES..=MAX_MAINTENANCE_DURATION_MINUTES).contains(&mins) {
+            return json_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_input",
+                format!(
+                    "duration_minutes must be between {MIN_MAINTENANCE_DURATION_MINUTES} and {MAX_MAINTENANCE_DURATION_MINUTES}"
+                ),
+            );
+        }
+    }
+    match engine.set_maintenance(
         body.service,
         body.active,
         body.reason,
         body.duration_minutes,
         body.until,
-    );
-    (StatusCode::OK, Json(window)).into_response()
+    ) {
+        Ok(window) => (StatusCode::OK, Json(window)).into_response(),
+        Err(msg) => json_error(StatusCode::BAD_REQUEST, "invalid_input", msg),
+    }
 }
 
 async fn list_maintenance(State(engine): State<AiopsEngine>) -> impl IntoResponse {
@@ -386,4 +503,46 @@ async fn list_maintenance(State(engine): State<AiopsEngine>) -> impl IntoRespons
         "windows": windows,
         "total": total,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_constant_time_eq() {
+        assert!(constant_time_eq(b"secret-token-1234", b"secret-token-1234"));
+        assert!(!constant_time_eq(
+            b"secret-token-1234",
+            b"secret-token-1235"
+        ));
+        assert!(!constant_time_eq(b"short", b"longer-token"));
+        assert!(constant_time_eq(b"", b""));
+    }
+
+    #[test]
+    fn test_extract_auth_token_variants() {
+        let mut h = HeaderMap::new();
+        assert_eq!(extract_auth_token(&h), None);
+
+        h.insert("authorization", HeaderValue::from_static("Bearer tok-abc"));
+        assert_eq!(extract_auth_token(&h), Some("tok-abc"));
+
+        h.insert(
+            "authorization",
+            HeaderValue::from_static("bearer tok-lower"),
+        );
+        assert_eq!(extract_auth_token(&h), Some("tok-lower"));
+
+        h.clear();
+        h.insert("x-aiops-token", HeaderValue::from_static("custom-hdr-tok"));
+        assert_eq!(extract_auth_token(&h), Some("custom-hdr-tok"));
+
+        h.clear();
+        h.insert(
+            "authorization",
+            HeaderValue::from_static("Basic dXNlcjpwYXNz"),
+        );
+        assert_eq!(extract_auth_token(&h), None);
+    }
 }

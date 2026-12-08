@@ -14,6 +14,10 @@ use nexusmart_aiops::telemetry::init_telemetry;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let config = Config::from_env();
+    if let Err(err) = config.validate() {
+        eprintln!("FATAL: invalid NexusMart AIOps configuration: {err}");
+        anyhow::bail!("invalid NexusMart AIOps configuration: {err}");
+    }
     let _tracer_provider = init_telemetry(&config.service_name, config.otel_endpoint.as_deref());
 
     info!(
