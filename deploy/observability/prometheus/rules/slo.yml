@@ -229,36 +229,9 @@ groups:
             Dependency probe nexusmart_dependency_up reported {{ $labels.dependency }}
             down for more than 20 seconds.
 
-      # Explicit web storefront availability SLO (99.5% 30-day target, multi-window burn rates)
-      - alert: NexusMartWebSLOFastBurn
-        expr: >-
-          nexusmart:http_error_ratio:5m{service="web"} > (14.4 * 0.005)
-          and nexusmart:http_error_ratio:1h{service="web"} > (14.4 * 0.005)
-        for: 2m
-        labels:
-          severity: critical
-          slo: availability
-        annotations:
-          summary: "Fast availability SLO error budget burn on web"
-          description: >-
-            Frontend web is burning its 30-day 99.5% availability error budget at >14.4x
-            across 5m and 1h windows (current error ratio: {{ printf "%.4f" $value }}).
-
-      - alert: NexusMartWebSLOSlowBurn
-        expr: >-
-          nexusmart:http_error_ratio:30m{service="web"} > (6 * 0.005)
-          and nexusmart:http_error_ratio:6h{service="web"} > (6 * 0.005)
-        for: 15m
-        labels:
-          severity: warning
-          slo: availability
-        annotations:
-          summary: "Slow availability SLO error budget burn on web"
-          description: >-
-            Frontend web is burning its 30-day 99.5% availability error budget at >6x
-            across 30m and 6h windows (current error ratio: {{ printf "%.4f" $value }}).
-
-      # Latency SLOs: gateway & read services >300ms, order >1s, payment/aiops/web >500ms
+      # SLO cho frontend 'web' tạm hoãn (chờ web xuất /metrics hoặc cấu hình scrape Traefik/blackbox)
+      # để không giữ rule chết không bao giờ kích hoạt (F-19).
+      # Latency SLOs: gateway & read services >300ms, order >1s, payment & aiops >500ms
       - alert: NexusMartHighLatencyP95
         expr: >-
           (
@@ -287,10 +260,6 @@ groups:
           or
           (
             nexusmart:http_latency_p95:5m{service="aiops"} > 0.5
-          )
-          or
-          (
-            nexusmart:http_latency_p95:5m{service="web"} > 0.5
           )
         for: 1m
         labels:

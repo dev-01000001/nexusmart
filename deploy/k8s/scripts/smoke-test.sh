@@ -46,7 +46,8 @@ check_http_200() {
     http_code="$(curl -sS -o "${body_file}" -w '%{http_code}' \
       --connect-timeout "${SMOKE_CONNECT_TIMEOUT}" \
       --max-time "${SMOKE_MAX_TIME}" \
-      "${url}" || echo "000")"
+      "${url}" || true)"
+    http_code="${http_code:-000}"
 
     if [[ "${http_code}" == "200" ]]; then
       if [[ "${expect_json}" == "true" ]]; then

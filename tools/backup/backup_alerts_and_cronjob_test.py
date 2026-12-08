@@ -20,6 +20,7 @@ BACKUP_DIR_SRC = REPO_ROOT / "tools" / "backup"
 BACKUP_SH = BACKUP_DIR_SRC / "backup.sh"
 RESTORE_SH = BACKUP_DIR_SRC / "restore-drill.sh"
 CRONJOB_YAML = BACKUP_DIR_SRC / "k8s-cronjob.yaml"
+BACKUP_DOCKERFILE = BACKUP_DIR_SRC / "Dockerfile"
 BACKUP_RULES_YAML = REPO_ROOT / "deploy" / "observability" / "prometheus" / "rules" / "backup.yml"
 
 
@@ -140,12 +141,36 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
         self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
         self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
 
+        # F-20: CronJob must not use bare postgres:16-alpine (missing python3/awscli);
+        # must reference dedicated multi-stage non-root backup image backed by tools/backup/Dockerfile.
+        self.assertNotEqual(
+            container["image"],
+            "postgres:16-alpine",
+            "F-20: k8s-cronjob.yaml must not default to bare postgres:16-alpine lacking python3/aws",
+        )
+        self.assertTrue(
+            BACKUP_DOCKERFILE.is_file(),
+            "F-20: tools/backup/Dockerfile must exist for the pg-backup CronJob image",
+        )
+        df_text = BACKUP_DOCKERFILE.read_text(encoding="utf-8")
+        self.assertGreaterEqual(
+            sum(1 for line in df_text.splitlines() if line.strip().upper().startswith("FROM ")),
+            2,
+            "tools/backup/Dockerfile must be multi-stage",
+        )
+        self.assertIn("USER 70", df_text, "tools/backup/Dockerfile must run as non-root UID 70")
+        for tool in ("openssl", "python3", "aws-cli"):
+            self.assertIn(tool, df_text, f"tools/backup/Dockerfile must install {tool}")
+
         env_by_name = {e["name"]: e for e in container["env"]}
         for secret_env in (
             "BACKUP_S3_BUCKET",
             "BACKUP_S3_ENDPOINT",
             "AWS_ACCESS_KEY_ID",
             "AWS_SECRET_ACCESS_KEY",
+            "SEARCH_PGHOST",
+            "SEARCH_PGUSER",
+            "SEARCH_PGPASSWORD",
         ):
             self.assertIn(secret_env, env_by_name, f"CronJob missing env {secret_env}")
             self.assertIn(
@@ -154,6 +179,8 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                 f"{secret_env} must come from a Kubernetes Secret",
             )
         self.assertIn("BACKUP_ENCRYPTION_KEY_FILE", env_by_name)
+        self.assertEqual(env_by_name.get("SEARCH_PG_DB", {}).get("value"), "search_db")
+        self.assertEqual(env_by_name.get("REQUIRE_SEARCH_DB", {}).get("value"), "true")
 
         secret_vols = [v for v in pod_spec.get("volumes", []) if "secret" in v]
         self.assertTrue(secret_vols, "CronJob must mount encryption key from a Secret volume")
@@ -205,6 +232,12 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                 "PGPORT": "5432",
                 "PGUSER": "nexusmart",
                 "PGPASSWORD": "test-pg-password",
+                "SEARCH_PGHOST": "search-postgres",
+                "SEARCH_PGPORT": "5432",
+                "SEARCH_PGUSER": "nexusmart",
+                "SEARCH_PGPASSWORD": "test-search-pg-password",
+                "SEARCH_PG_DB": "search_db",
+                "REQUIRE_SEARCH_DB": "true",
                 "BACKUP_DIR": str(backup_root),
                 "RETENTION_DAYS": "7",
                 "TMPDIR": str(tmp_dir),
@@ -232,6 +265,24 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
             self.assertNotIn("hexkey:", cli_log, "CronJob must not leak HMAC hexkey in argv")
             self.assertNotIn(passphrase, cli_log, "CronJob must not leak passphrase in argv")
 
+            # F-20: ZERO plaintext dumps/dirs may remain on PVC (/backups) or /tmp after upload
+            leftover_plaintext = [
+                p
+                for p in list(backup_root.rglob("*")) + list(tmp_dir.rglob("*"))
+                if p.suffix in (".dump", ".sql", ".tsv") or p.name == "SHA256SUMS"
+            ]
+            self.assertEqual(
+                leftover_plaintext,
+                [],
+                f"F-20: CronJob left plaintext backup files on PVC/tmp: {leftover_plaintext}",
+            )
+            pvc_enc_files = list(backup_root.glob("*.tar.gz.enc"))
+            self.assertEqual(
+                len(pvc_enc_files),
+                1,
+                f"PVC should retain encrypted archive (.tar.gz.enc) only, got: {list(backup_root.iterdir())}",
+            )
+
             enc_files = list((s3_root / "nm-prod-backups" / "k8s-pg").glob("*.tar.gz.enc"))
             self.assertEqual(len(enc_files), 1, "CronJob must upload encrypted archive to S3")
             enc_name = enc_files[0].name
@@ -239,6 +290,7 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
             self.assertTrue((enc_files[0].with_suffix(".enc.hmac")).is_file())
 
             # Verify restore-drill.sh can download, verify HMAC/SHA256, and decrypt the CronJob archive
+            # including BOTH primary DBs and search_db (F-20).
             drill = subprocess.run(
                 [
                     "bash",
@@ -262,6 +314,23 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                 f"restore-drill.sh failed on K8s CronJob archive:\nstdout={drill.stdout}\nstderr={drill.stderr}",
             )
             self.assertIn("order_db.dump", drill.stdout)
+            self.assertIn("search_db.dump", drill.stdout, "F-20: CronJob archive must include search_db.dump")
+
+            # F-20 fail-closed: REQUIRE_SEARCH_DB=true with missing SEARCH_PGHOST must fail cleanly
+            env_no_search = {**env, "SEARCH_PGHOST": ""}
+            res_no_search = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", script_body],
+                env=env_no_search,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(
+                res_no_search.returncode,
+                0,
+                "CronJob must fail when REQUIRE_SEARCH_DB=true and SEARCH_PGHOST is unset",
+            )
+            self.assertIn("SEARCH_PGHOST", res_no_search.stderr)
 
     def test_prometheus_backup_alert_rule_monitors_kube_job_status_failed(self) -> None:
         self.assertTrue(BACKUP_RULES_YAML.is_file(), f"missing {BACKUP_RULES_YAML}")

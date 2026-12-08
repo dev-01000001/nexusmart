@@ -1,4 +1,4 @@
-"""Unit tests for UC-OPS07 SLO coverage checker, web/aiops SLO rules, and CI gates."""
+"""Unit tests for UC-OPS07 & F-19 SLO coverage checker, dead-rule guard, and CI gates."""
 
 import pathlib
 import subprocess
@@ -12,11 +12,12 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 PROM_DIR = pathlib.Path(__file__).resolve().parent
 CHECKER_SCRIPT = PROM_DIR / "check_slo_coverage.py"
 SLO_FILE = PROM_DIR / "rules" / "slo.yml"
+PROM_CONFIG = PROM_DIR / "prometheus.yml"
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 
 class TestOps07SloCoverageAndCiGate(unittest.TestCase):
-    def test_repo_services_and_web_have_complete_slo_coverage(self) -> None:
+    def test_repo_services_have_complete_live_slo_coverage_without_dead_rules(self) -> None:
         res = subprocess.run(
             [sys.executable, str(CHECKER_SCRIPT)],
             capture_output=True,
@@ -29,7 +30,6 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
             f"check_slo_coverage.py failed on repo:\nstdout={res.stdout}\nstderr={res.stderr}",
         )
         self.assertIn("aiops", res.stdout)
-        self.assertIn("web", res.stdout)
 
     def test_checker_fails_and_names_uncovered_service_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -45,7 +45,8 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
                     str(services_dir),
                     "--slo-file",
                     str(SLO_FILE),
-                    "--no-web",
+                    "--prometheus-config",
+                    str(PROM_CONFIG),
                 ],
                 capture_output=True,
                 text=True,
@@ -92,7 +93,8 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
                     str(services_dir),
                     "--slo-file",
                     str(fake_slo),
-                    "--no-web",
+                    "--prometheus-config",
+                    str(PROM_CONFIG),
                 ],
                 capture_output=True,
                 text=True,
@@ -101,7 +103,57 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("phantom", res.stderr)
 
-    def test_slo_yml_includes_aiops_latency_and_web_slo_alerts(self) -> None:
+    def test_checker_rejects_dead_slo_rule_for_unscraped_service_f19(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            services_dir = tmp_path / "services"
+            (services_dir / "order").mkdir(parents=True)
+            fake_slo = tmp_path / "slo.yml"
+            fake_slo.write_text(
+                """groups:
+  - name: test_alerts
+    rules:
+      - alert: NexusMartServiceNoData
+        expr: absent(up{job="nexusmart-services", service="order"})
+        labels:
+          no_data: "true"
+      - alert: NexusMartWebSLOFastBurn
+        expr: nexusmart:http_error_ratio:5m{service="web"} > 0.072
+        labels:
+          slo: availability
+      - alert: NexusMartHighLatencyP95
+        expr: >-
+          nexusmart:http_latency_p95:5m{service="order"} > 1.0
+          or nexusmart:http_latency_p95:5m{service="web"} > 0.5
+        labels:
+          slo: latency
+""",
+                encoding="utf-8",
+            )
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(CHECKER_SCRIPT),
+                    "--services-dir",
+                    str(services_dir),
+                    "--slo-file",
+                    str(fake_slo),
+                    "--prometheus-config",
+                    str(PROM_CONFIG),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertNotEqual(
+                res.returncode,
+                0,
+                "check_slo_coverage.py must reject dead SLO rules targeting unscraped service 'web' (F-19)",
+            )
+            self.assertIn("unscraped", res.stderr.lower())
+            self.assertIn("web", res.stderr)
+
+    def test_slo_yml_includes_aiops_latency_and_has_no_dead_unscraped_web_rules_f19(self) -> None:
         slo = yaml.safe_load(SLO_FILE.read_text(encoding="utf-8"))
         alerts = {
             rule["alert"]: rule
@@ -115,21 +167,17 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
             latency_expr,
             "NexusMartHighLatencyP95 must include latency threshold for aiops",
         )
-        self.assertIn(
-            "web",
-            latency_expr,
-            "NexusMartHighLatencyP95 must include latency threshold for web",
-        )
-        web_avail_alerts = [
-            name
-            for name, rule in alerts.items()
-            if rule.get("labels", {}).get("slo") == "availability"
-            and 'service="web"' in rule.get("expr", "")
-        ]
-        self.assertTrue(
-            web_avail_alerts,
-            "slo.yml must define an explicit availability SLO alert for web",
-        )
+        # F-19: web does not expose /metrics and is not scraped in prometheus.yml -> no dead web SLO rules
+        prom = yaml.safe_load(PROM_CONFIG.read_text(encoding="utf-8"))
+        svc_job = next(j for j in prom["scrape_configs"] if j["job_name"] == "nexusmart-services")
+        scraped = {sc["labels"]["service"] for sc in svc_job["static_configs"]}
+        self.assertNotIn("web", scraped)
+        for name, rule in alerts.items():
+            self.assertNotIn(
+                'service="web"',
+                rule.get("expr", ""),
+                f"F-19: dead unscraped web rule still present in alert {name}",
+            )
 
     def test_ci_runs_promtool_slo_rules_tests_and_coverage_check(self) -> None:
         ci = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))

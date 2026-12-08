@@ -50,7 +50,8 @@ HTTP_CODE="$(printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type
       --retry-delay 2 \
       -X POST \
       -d "${PAYLOAD}" \
-      "${ENDPOINT}" || echo "000")"
+      "${ENDPOINT}" || true)"
+HTTP_CODE="${HTTP_CODE:-000}"
 
 if [[ "${HTTP_CODE}" -lt 200 || "${HTTP_CODE}" -ge 300 ]]; then
   echo "ERROR: Grafana annotation request to ${ENDPOINT} failed with HTTP ${HTTP_CODE}" >&2

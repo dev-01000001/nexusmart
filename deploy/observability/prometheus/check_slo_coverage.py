@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Verify every service in services/<x> (and web/ if present) has SLO coverage in rules/slo.yml.
+"""Verify every service in services/<x> has live SLO coverage in rules/slo.yml and no dead unscraped SLO rules.
 
 Zero third-party dependencies (stdlib only) so it runs cleanly in CI and local environments.
-Exits non-zero listing every missing service name if any SLO rule is incomplete.
+Frontend 'web' is intentionally excluded until web exposes /metrics or an ingress/blackbox scrape target exists (F-19).
+Exits non-zero listing every missing or unscraped service name if any check fails.
 """
 
 from __future__ import annotations
@@ -14,8 +15,8 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 DEFAULT_SERVICES_DIR = REPO_ROOT / "services"
-DEFAULT_WEB_DIR = REPO_ROOT / "web"
 DEFAULT_SLO_FILE = pathlib.Path(__file__).resolve().parent / "rules" / "slo.yml"
+DEFAULT_PROM_CONFIG = pathlib.Path(__file__).resolve().parent / "prometheus.yml"
 
 SERVICE_EXACT_RE = re.compile(r'service\s*=\s*"([A-Za-z0-9_-]+)"')
 SERVICE_REGEX_RE = re.compile(r'service\s*=~\s*"([^"]+)"')
@@ -94,6 +95,31 @@ def parse_alert_rules(slo_text: str) -> dict[str, dict[str, str]]:
     return alerts
 
 
+def parse_scraped_services(prom_text: str) -> set[str]:
+    """Extract service label values under job_name: nexusmart-services from prometheus.yml."""
+    scraped: set[str] = set()
+    in_services_job = False
+    job_indent = 0
+    for raw_line in prom_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        job_match = re.match(r'^-\s+job_name:\s*["\']?([A-Za-z0-9_.-]+)["\']?\s*$', stripped)
+        if job_match:
+            in_services_job = job_match.group(1) == "nexusmart-services"
+            job_indent = indent
+            continue
+        if in_services_job:
+            if indent <= job_indent:
+                in_services_job = False
+                continue
+            svc_match = re.match(r'^service:\s*["\']?([A-Za-z0-9_-]+)["\']?\s*$', stripped)
+            if svc_match:
+                scraped.add(svc_match.group(1))
+    return scraped
+
+
 def extract_named_services(expr: str) -> set[str]:
     """Return concrete service names referenced via service=\"x\" or service=~\"a|b\"."""
     found: set[str] = set()
@@ -120,9 +146,9 @@ def discover_services(services_dir: pathlib.Path) -> list[str]:
 def check_slo_coverage(
     services_dir: pathlib.Path,
     slo_file: pathlib.Path,
-    web_dir: pathlib.Path | None = None,
+    prom_config: pathlib.Path | None = None,
 ) -> list[str]:
-    """Return list of human-readable coverage errors (empty list means all services covered)."""
+    """Return list of human-readable coverage errors (empty list means all checks pass)."""
     errors: list[str] = []
     if not slo_file.is_file():
         return [f"SLO rules file not found: {slo_file}"]
@@ -135,17 +161,18 @@ def check_slo_coverage(
 
     latency_services: set[str] = set()
     no_data_services: set[str] = set()
-    availability_services: set[str] = set()
+    all_named_slo_services: set[str] = set()
 
     for name, info in alerts.items():
         expr = info["expr"]
         named = extract_named_services(expr)
+        if info["slo"] in ("latency", "availability") or "Latency" in name:
+            all_named_slo_services.update(named)
         if info["slo"] == "latency" or "Latency" in name:
             latency_services.update(named)
         if info["no_data"] == "true" or name == "NexusMartServiceNoData":
             no_data_services.update(named)
-        if info["slo"] == "availability":
-            availability_services.update(named)
+            all_named_slo_services.update(named)
 
     missing_latency = [svc for svc in services if svc not in latency_services]
     if missing_latency:
@@ -161,51 +188,49 @@ def check_slo_coverage(
             + ", ".join(missing_no_data)
         )
 
-    if web_dir is not None and web_dir.is_dir():
-        web_missing: list[str] = []
-        if "web" not in latency_services:
-            web_missing.append("latency SLO")
-        if "web" not in availability_services:
-            web_missing.append("availability SLO")
-        if web_missing:
-            errors.append(
-                f"Missing SLO coverage in slo.yml for 'web': {', '.join(web_missing)}"
-            )
+    if prom_config is not None:
+        if not prom_config.is_file():
+            errors.append(f"Prometheus config not found: {prom_config}")
+        else:
+            scraped = parse_scraped_services(prom_config.read_text(encoding="utf-8"))
+            unscraped_slo_targets = sorted(all_named_slo_services - scraped)
+            if unscraped_slo_targets:
+                errors.append(
+                    "Dead SLO rule(s) in slo.yml target unscraped service(s) missing from prometheus.yml: "
+                    + ", ".join(unscraped_slo_targets)
+                )
 
     return errors
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Verify every services/<x> (and web/) has SLO rules in rules/slo.yml."
+        description="Verify every services/<x> has live SLO rules in rules/slo.yml and no dead unscraped SLO targets."
     )
     parser.add_argument("--services-dir", type=pathlib.Path, default=DEFAULT_SERVICES_DIR)
     parser.add_argument("--slo-file", type=pathlib.Path, default=DEFAULT_SLO_FILE)
     parser.add_argument(
-        "--web-dir",
+        "--prometheus-config",
         type=pathlib.Path,
-        default=DEFAULT_WEB_DIR,
-        help="Optional web frontend directory to enforce web SLO coverage when present.",
-    )
-    parser.add_argument(
-        "--no-web",
-        action="store_true",
-        help="Skip web/ SLO check (only check services/*).",
+        default=DEFAULT_PROM_CONFIG,
+        help="Prometheus config to cross-check scraped services (prevents dead SLO rules).",
     )
     args = parser.parse_args(argv)
 
-    web_dir = None if args.no_web else args.web_dir
-    errors = check_slo_coverage(args.services_dir, args.slo_file, web_dir=web_dir)
+    errors = check_slo_coverage(
+        args.services_dir,
+        args.slo_file,
+        prom_config=args.prometheus_config,
+    )
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
 
     services = discover_services(args.services_dir)
-    extra = " + web" if (web_dir is not None and web_dir.is_dir()) else ""
     print(
-        f"OK: SLO coverage verified for all {len(services)} service(s){extra} "
-        f"({', '.join(services)})."
+        f"OK: Live SLO coverage verified for all {len(services)} scraped service(s) "
+        f"({', '.join(services)}); web SLO deferred until web exposes /metrics."
     )
     return 0
 

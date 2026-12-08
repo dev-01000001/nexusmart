@@ -41,7 +41,9 @@ ATOMIC="${DEPLOY_ATOMIC:-true}"
 AIOPS_URL="${AIOPS_URL:-}"
 AIOPS_API_TOKEN="${AIOPS_API_TOKEN:-}"
 DEPLOY_COMMIT="${DEPLOY_COMMIT:-${GITHUB_SHA:-}}"
+PREVIOUS_DEPLOY_COMMIT="${PREVIOUS_DEPLOY_COMMIT:-}"
 HAS_DB_MIGRATION="${HAS_DB_MIGRATION:-false}"
+MIGRATION_BREAKING="${MIGRATION_BREAKING:-false}"
 AIOPS_NOTIFY_TIMEOUT="${AIOPS_NOTIFY_TIMEOUT:-5}"
 AIOPS_NOTIFY_RETRIES="${AIOPS_NOTIFY_RETRIES:-2}"
 AIOPS_NOTIFY_RETRY_DELAY="${AIOPS_NOTIFY_RETRY_DELAY:-1}"
@@ -64,6 +66,7 @@ Environment variables:
   AIOPS_URL       Optional AIOps base URL for POST /api/v1/deploys notifications
   AIOPS_API_TOKEN Optional Bearer token for AIOps API (never logged or passed in argv)
   HAS_DB_MIGRATION Set 'true' if this release includes a DB migration (default: false)
+  PREVIOUS_DEPLOY_COMMIT Optional baseline commit SHA for migration-change detection fallback
 
 Valid services:
   all ${VALID_SERVICES[*]}
@@ -122,8 +125,105 @@ if [[ "${DRY_RUN}" != "true" ]]; then
   fi
 fi
 
+if [[ -z "${DEPLOY_COMMIT}" ]] && command -v git >/dev/null 2>&1; then
+  DEPLOY_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || true)"
+fi
+
+compute_service_migrations_hash() {
+  local svc="$1"
+  local svc_dir="${REPO_ROOT}/services/${svc}"
+  if [[ ! -d "${svc_dir}" ]]; then
+    return 0
+  fi
+  local -a mig_files=()
+  while IFS= read -r f; do
+    [[ -n "${f}" ]] && mig_files+=("${f}")
+  done < <(find "${svc_dir}" -type f -path '*/migrations/*' | LC_ALL=C sort)
+  if [[ "${#mig_files[@]}" -eq 0 ]]; then
+    return 0
+  fi
+  (
+    cd "${REPO_ROOT}"
+    local rel
+    for f in "${mig_files[@]}"; do
+      rel="${f#"${REPO_ROOT}/"}"
+      sha256sum "${rel}"
+    done | sha256sum | awk '{print $1}'
+  )
+}
+
+extract_annotation_from_manifest() {
+  local manifest="$1"
+  local key="$2"
+  printf '%s\n' "${manifest}" \
+    | sed -nE "s|^[[:space:]]*${key}:[[:space:]]*[\"']?([^\"'#[:space:]]+)[\"']?.*$|\1|p" \
+    | head -n 1
+}
+
+detect_service_migration_breaking() {
+  local svc="$1"
+  local curr_mig_hash="$2"
+
+  if [[ "${HAS_DB_MIGRATION}" == "true" || "${MIGRATION_BREAKING}" == "true" ]]; then
+    return 0
+  fi
+  if [[ -z "${curr_mig_hash}" ]]; then
+    return 1
+  fi
+
+  local prev_manifest=""
+  prev_manifest="$(helm get manifest "${svc}" --namespace "${NAMESPACE}" 2>/dev/null || true)"
+  local prev_mig_hash=""
+  local prev_commit=""
+
+  if [[ -n "${prev_manifest}" ]]; then
+    prev_mig_hash="$(extract_annotation_from_manifest "${prev_manifest}" 'nexusmart\.io/migrations-sha256')"
+    prev_commit="$(extract_annotation_from_manifest "${prev_manifest}" 'nexusmart\.io/deploy-commit')"
+  fi
+
+  if [[ -z "${prev_mig_hash}" ]]; then
+    prev_mig_hash="$(kubectl get deployment "${svc}" --namespace "${NAMESPACE}" \
+      -o 'jsonpath={.spec.template.metadata.annotations.nexusmart\.io/migrations-sha256}' \
+      2>/dev/null || true)"
+  fi
+  if [[ -z "${prev_commit}" ]]; then
+    prev_commit="$(kubectl get deployment "${svc}" --namespace "${NAMESPACE}" \
+      -o 'jsonpath={.spec.template.metadata.annotations.nexusmart\.io/deploy-commit}' \
+      2>/dev/null || true)"
+  fi
+
+  if [[ -n "${prev_mig_hash}" ]]; then
+    [[ "${prev_mig_hash}" != "${curr_mig_hash}" ]]
+    return $?
+  fi
+
+  # Fallback when upgrading a legacy release that predates nexusmart.io/migrations-sha256:
+  # inspect git diff against PREVIOUS_DEPLOY_COMMIT, deploy-commit annotation, or HEAD~1 (if existing release).
+  local base_commit="${PREVIOUS_DEPLOY_COMMIT:-${prev_commit}}"
+  if [[ -z "${base_commit}" && -n "${DEPLOY_COMMIT}" ]]; then
+    local existing_hist=""
+    existing_hist="$(helm history "${svc}" --namespace "${NAMESPACE}" --max 1 -o json 2>/dev/null || true)"
+    if [[ -n "${prev_manifest}" || "${existing_hist}" == *'"revision"'* ]]; then
+      base_commit="${DEPLOY_COMMIT}~1"
+    fi
+  fi
+
+  if [[ -n "${base_commit}" && -n "${DEPLOY_COMMIT}" ]] && command -v git >/dev/null 2>&1; then
+    if git -C "${REPO_ROOT}" cat-file -e "${base_commit}^{commit}" 2>/dev/null \
+      && git -C "${REPO_ROOT}" cat-file -e "${DEPLOY_COMMIT}^{commit}" 2>/dev/null; then
+      if git -C "${REPO_ROOT}" diff --name-only "${base_commit}" "${DEPLOY_COMMIT}" -- "services/${svc}" 2>/dev/null \
+        | grep -Eq '(^|/)migrations/'; then
+        return 0
+      fi
+    fi
+  fi
+
+  return 1
+}
+
 notify_aiops_deploy() {
   local svc="$1"
+  local svc_has_mig="${2:-${HAS_DB_MIGRATION}}"
   local version="${IMAGE_TAG:-latest}"
   local image
   if [[ -n "${IMAGE_REGISTRY}" ]]; then
@@ -133,7 +233,7 @@ notify_aiops_deploy() {
   fi
 
   local has_mig="false"
-  if [[ "${HAS_DB_MIGRATION}" == "true" ]]; then
+  if [[ "${svc_has_mig}" == "true" ]]; then
     has_mig="true"
   fi
 
@@ -189,7 +289,8 @@ print(json.dumps(body))
       --max-time "${AIOPS_NOTIFY_TIMEOUT}" \
       -X POST \
       -d "${payload}" \
-      "${endpoint}" 2>/dev/null || echo "000")"
+      "${endpoint}" 2>/dev/null || true)"
+    http_code="${http_code:-000}"
 
     if [[ "${http_code}" =~ ^2[0-9][0-9]$ ]]; then
       echo "OK: AIOps notified of deploy '${svc}' (${version}) -> HTTP ${http_code}."
@@ -240,6 +341,20 @@ for svc in "${TARGET_SERVICES[@]}"; do
     helm_args+=(--set "image.repository=${IMAGE_REGISTRY%/}/${svc}")
   fi
 
+  curr_mig_hash="$(compute_service_migrations_hash "${svc}")"
+  svc_migration_breaking="false"
+  if detect_service_migration_breaking "${svc}" "${curr_mig_hash}"; then
+    svc_migration_breaking="true"
+    helm_args+=(--set-string 'podAnnotations.nexusmart\.io/migration-breaking=true')
+    echo "INFO: [${ENV_NAME}] DB migration change detected for '${svc}'; annotating nexusmart.io/migration-breaking=true"
+  fi
+  if [[ -n "${curr_mig_hash}" ]]; then
+    helm_args+=(--set-string "podAnnotations.nexusmart\.io/migrations-sha256=${curr_mig_hash}")
+  fi
+  if [[ -n "${DEPLOY_COMMIT}" ]]; then
+    helm_args+=(--set-string "podAnnotations.nexusmart\.io/deploy-commit=${DEPLOY_COMMIT}")
+  fi
+
   if [[ "${DRY_RUN}" == "true" ]]; then
     helm_args+=(--dry-run)
   elif [[ "${ATOMIC}" == "true" ]]; then
@@ -257,7 +372,7 @@ for svc in "${TARGET_SERVICES[@]}"; do
       --timeout="${TIMEOUT}"
     helm history "${svc}" --namespace "${NAMESPACE}" --max 3
     if [[ -n "${AIOPS_URL}" ]]; then
-      notify_aiops_deploy "${svc}"
+      notify_aiops_deploy "${svc}" "${svc_migration_breaking}"
     fi
   fi
 done

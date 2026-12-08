@@ -243,6 +243,8 @@ jobs:
     environment: staging
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: azure/setup-helm@v4
         with:
@@ -313,18 +315,12 @@ jobs:
         env:
           SERVICE: ${{ inputs.service }}
           NAMESPACE: nexusmart-staging
+          K8S_NAMESPACE: nexusmart-staging
           GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
         run: |
           set -euo pipefail
-          echo "::warning::Staging smoke test failed; rolling back ${SERVICE} in ${NAMESPACE}."
-          if [[ "${SERVICE}" == "all" ]]; then
-            for svc in aiops web gateway assistant chat search order notification shipping payment promotion cart product user; do
-              ROLLBACK_RUN_SMOKE=false ./deploy/k8s/scripts/rollback.sh "${svc}" "" "${NAMESPACE}"
-            done
-            K8S_NAMESPACE="${NAMESPACE}" ./deploy/k8s/scripts/smoke-test.sh
-          else
-            ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
-          fi
+          echo "::warning::Staging smoke test failed; running pre-flighted rollback for ${SERVICE} in ${NAMESPACE}."
+          ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
 
       - name: Record Grafana deploy annotation (staging)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
@@ -346,6 +342,8 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: azure/setup-helm@v4
         with:
@@ -416,18 +414,12 @@ jobs:
         env:
           SERVICE: ${{ inputs.service }}
           NAMESPACE: nexusmart-production
+          K8S_NAMESPACE: nexusmart-production
           GATEWAY_BASE_URL: ${{ secrets.PRODUCTION_GATEWAY_URL }}
         run: |
           set -euo pipefail
-          echo "::warning::Production smoke test failed; rolling back ${SERVICE} in ${NAMESPACE}."
-          if [[ "${SERVICE}" == "all" ]]; then
-            for svc in aiops web gateway assistant chat search order notification shipping payment promotion cart product user; do
-              ROLLBACK_RUN_SMOKE=false ./deploy/k8s/scripts/rollback.sh "${svc}" "" "${NAMESPACE}"
-            done
-            K8S_NAMESPACE="${NAMESPACE}" ./deploy/k8s/scripts/smoke-test.sh
-          else
-            ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
-          fi
+          echo "::warning::Production smoke test failed; running pre-flighted rollback for ${SERVICE} in ${NAMESPACE}."
+          ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
 
       - name: Record Grafana deploy annotation (production)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'

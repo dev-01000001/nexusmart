@@ -34,6 +34,10 @@ def create_fake_k8s_shims(bin_dir: pathlib.Path, log_file: pathlib.Path, migrati
         bin_dir / "helm",
         f"""#!/usr/bin/env bash
 printf 'helm %s\\n' "$*" >> {str(log_file)!r}
+if [[ "${{1:-}}" == "history" ]]; then
+  echo '[{{"revision":1,"status":"superseded"}},{{"revision":2,"status":"superseded"}},{{"revision":3,"status":"deployed"}}]'
+  exit 0
+fi
 if [[ "${{1:-}}" == "get" && "${{2:-}}" == "manifest" ]]; then
   exit 0
 fi

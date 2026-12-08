@@ -1,9 +1,11 @@
 # NexusMart PostgreSQL daily encrypted backup CronJob (K8s production).
+# Build backup image from repo root:
+#   docker build -f tools/backup/Dockerfile -t ghcr.io/nexusmart/pg-backup:16-alpine .
 # Pre-create required Secrets out-of-band (NEVER commit kind: Secret to Git):
 #   - nexusmart-postgres-credentials (host, port, username, password)
+#   - nexusmart-search-postgres-credentials (host, port, username, password)
 #   - nexusmart-backup-encryption-key (passphrase)
 #   - nexusmart-backup-s3 (bucket, access_key_id, secret_access_key; optional: endpoint, prefix, region)
-# Note: Production clusters should point image to an internal pg16 image bundling openssl, python3, and awscli.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -47,7 +49,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: pg-backup
-              image: postgres:16-alpine
+              image: ghcr.io/nexusmart/pg-backup:16-alpine
               imagePullPolicy: IfNotPresent
               securityContext:
                 allowPrivilegeEscalation: false
@@ -77,6 +79,34 @@ spec:
                     secretKeyRef:
                       name: nexusmart-postgres-credentials
                       key: password
+                - name: SEARCH_PGHOST
+                  valueFrom:
+                    secretKeyRef:
+                      name: nexusmart-search-postgres-credentials
+                      key: host
+                      optional: true
+                - name: SEARCH_PGPORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: nexusmart-search-postgres-credentials
+                      key: port
+                      optional: true
+                - name: SEARCH_PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: nexusmart-search-postgres-credentials
+                      key: username
+                      optional: true
+                - name: SEARCH_PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: nexusmart-search-postgres-credentials
+                      key: password
+                      optional: true
+                - name: SEARCH_PG_DB
+                  value: search_db
+                - name: REQUIRE_SEARCH_DB
+                  value: "true"
                 - name: BACKUP_ENCRYPTION_KEY_FILE
                   value: /run/secrets/backup-key/backup.key
                 - name: BACKUP_S3_BUCKET
@@ -126,12 +156,14 @@ spec:
                 - |
                   umask 077
                   export PGPORT="${PGPORT:-5432}"
+                  SEARCH_PG_DB="${SEARCH_PG_DB:-search_db}"
+                  REQUIRE_SEARCH_DB="${REQUIRE_SEARCH_DB:-true}"
                   BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-postgres-backups}"
                   BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX#/}"
                   BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX%/}"
                   TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-                  SNAPSHOT_DIR="${BACKUP_DIR}/${TIMESTAMP}"
                   STAGING_DIR="${BACKUP_DIR}/.${TIMESTAMP}.$$.tmp"
+                  SNAPSHOT_STAGE="${STAGING_DIR}/${TIMESTAMP}"
                   ENC_TMP_DIR=""
                   ACTIVE_SNAP_PID=""
 
@@ -158,12 +190,39 @@ spec:
                   done
                   [[ -n "${BACKUP_S3_BUCKET:-}" ]] || { echo "ERROR: BACKUP_S3_BUCKET is required" >&2; exit 1; }
                   [[ -r "${BACKUP_ENCRYPTION_KEY_FILE:-}" ]] || { echo "ERROR: BACKUP_ENCRYPTION_KEY_FILE is not readable" >&2; exit 1; }
+                  if ! [[ "$SEARCH_PG_DB" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+                    echo "ERROR: unsafe SEARCH_PG_DB name '${SEARCH_PG_DB}'" >&2
+                    exit 1
+                  fi
 
-                  mkdir -p "$STAGING_DIR"
-                  printf 'database\tschema.table\trow_count\n' > "${STAGING_DIR}/manifest.tsv"
+                  mkdir -p "$SNAPSHOT_STAGE"
+                  printf 'database\tschema.table\trow_count\n' > "${SNAPSHOT_STAGE}/manifest.tsv"
 
-                  pg_dumpall --globals-only > "${STAGING_DIR}/globals.sql"
+                  pg_dumpall --globals-only > "${SNAPSHOT_STAGE}/globals.sql"
                   declare -a CHECKSUM_FILES=("globals.sql")
+
+                  ROW_COUNT_SQL="SELECT n.nspname || '.' || c.relname || E'\t' || (xpath('/row/cnt/text()', query_to_xml(format('SELECT count(*) AS cnt FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' ORDER BY n.nspname, c.relname;"
+
+                  dump_one_db() {
+                    local host="$1" port="$2" user="$3" pass="$4" db="$5"
+                    coproc PSQL_SNAP { PGHOST="$host" PGPORT="$port" PGUSER="$user" PGPASSWORD="$pass" psql -d "$db" -X -q -v ON_ERROR_STOP=1 -At; }
+                    ACTIVE_SNAP_PID="$PSQL_SNAP_PID"
+                    exec 3>&"${PSQL_SNAP[1]}" 4<&"${PSQL_SNAP[0]}"
+                    printf 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&3
+                    IFS= read -r -t 30 snap_id <&4
+                    PGHOST="$host" PGPORT="$port" PGUSER="$user" PGPASSWORD="$pass" \
+                      pg_dump -d "$db" --snapshot="$snap_id" --format=custom --compress=6 > "${SNAPSHOT_STAGE}/${db}.dump"
+                    CHECKSUM_FILES+=("${db}.dump")
+                    printf '%s\nCOMMIT;\n\\q\n' "$ROW_COUNT_SQL" >&3
+                    exec 3>&-
+                    while IFS=$'\t' read -r tbl cnt; do
+                      [[ -n "$tbl" ]] && printf '%s\t%s\t%s\n' "$db" "$tbl" "$cnt" >> "${SNAPSHOT_STAGE}/manifest.tsv"
+                    done <&4
+                    exec 4<&-
+                    wait "$ACTIVE_SNAP_PID"
+                    ACTIVE_SNAP_PID=""
+                    echo "[backup] dumped ${db}.dump from ${host}:${port} ($(wc -c < "${SNAPSHOT_STAGE}/${db}.dump") bytes)"
+                  }
 
                   mapfile -t DATABASES < <(
                     psql -d postgres -X -Atc \
@@ -171,35 +230,34 @@ spec:
                   )
                   [[ ${#DATABASES[@]} -gt 0 ]] || { echo "No databases discovered" >&2; exit 1; }
 
-                  ROW_COUNT_SQL="SELECT n.nspname || '.' || c.relname || E'\t' || (xpath('/row/cnt/text()', query_to_xml(format('SELECT count(*) AS cnt FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' ORDER BY n.nspname, c.relname;"
-
+                  has_search_db="false"
                   for db in "${DATABASES[@]}"; do
-                    coproc PSQL_SNAP { psql -d "$db" -X -q -v ON_ERROR_STOP=1 -At; }
-                    ACTIVE_SNAP_PID="$PSQL_SNAP_PID"
-                    exec 3>&"${PSQL_SNAP[1]}" 4<&"${PSQL_SNAP[0]}"
-                    printf 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&3
-                    IFS= read -r -t 30 snap_id <&4
-                    pg_dump -d "$db" --snapshot="$snap_id" --format=custom --compress=6 > "${STAGING_DIR}/${db}.dump"
-                    CHECKSUM_FILES+=("${db}.dump")
-                    printf '%s\nCOMMIT;\n\\q\n' "$ROW_COUNT_SQL" >&3
-                    exec 3>&-
-                    while IFS=$'\t' read -r tbl cnt; do
-                      [[ -n "$tbl" ]] && printf '%s\t%s\t%s\n' "$db" "$tbl" "$cnt" >> "${STAGING_DIR}/manifest.tsv"
-                    done <&4
-                    exec 4<&-
-                    wait "$ACTIVE_SNAP_PID"
-                    ACTIVE_SNAP_PID=""
-                    echo "[backup] dumped ${db}.dump ($(wc -c < "${STAGING_DIR}/${db}.dump") bytes)"
+                    if [[ "$db" == "$SEARCH_PG_DB" ]]; then
+                      has_search_db="true"
+                    fi
+                    dump_one_db "$PGHOST" "$PGPORT" "$PGUSER" "$PGPASSWORD" "$db"
                   done
+
+                  # Back up dedicated pgvector search-postgres instance (search_db), matching tools/backup/backup.sh.
+                  if [[ "$has_search_db" == "false" ]]; then
+                    if [[ -n "${SEARCH_PGHOST:-}" ]]; then
+                      dump_one_db \
+                        "$SEARCH_PGHOST" \
+                        "${SEARCH_PGPORT:-5432}" \
+                        "${SEARCH_PGUSER:-$PGUSER}" \
+                        "${SEARCH_PGPASSWORD:-$PGPASSWORD}" \
+                        "$SEARCH_PG_DB"
+                    elif [[ "$REQUIRE_SEARCH_DB" == "true" ]]; then
+                      echo "ERROR: SEARCH_PGHOST is required when REQUIRE_SEARCH_DB=true to back up '${SEARCH_PG_DB}'" >&2
+                      exit 1
+                    else
+                      echo "[backup] WARN: SEARCH_PGHOST unset; skipping ${SEARCH_PG_DB}" >&2
+                    fi
+                  fi
 
                   CHECKSUM_FILES+=("manifest.tsv")
                   mapfile -t SORTED_FILES < <(printf '%s\n' "${CHECKSUM_FILES[@]}" | LC_ALL=C sort)
-                  (cd "$STAGING_DIR" && sha256sum "${SORTED_FILES[@]}" > SHA256SUMS)
-
-                  mv "$STAGING_DIR" "$SNAPSHOT_DIR"
-                  STAGING_DIR=""
-                  ln -sfn "$TIMESTAMP" "${BACKUP_DIR}/latest"
-                  echo "[backup] snapshot published: ${SNAPSHOT_DIR}"
+                  (cd "$SNAPSHOT_STAGE" && sha256sum "${SORTED_FILES[@]}" > SHA256SUMS)
 
                   # Encrypt archive (AES-256-CBC PBKDF2 + Encrypt-then-MAC HMAC-SHA256) matching backup.sh
                   ENC_TMP_DIR="$(mktemp -d)"
@@ -217,8 +275,12 @@ spec:
                   chmod 600 "$enc_key_tmp"
                   unset first_key_line
 
-                  tar -C "$BACKUP_DIR" -czf - "$TIMESTAMP" \
+                  tar -C "$STAGING_DIR" -czf - "$TIMESTAMP" \
                     | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:${enc_key_tmp}" -out "$enc_archive"
+                  # Remove plaintext staging dumps immediately after encryption so no plaintext remains on PVC (F-20).
+                  rm -rf "$STAGING_DIR"
+                  STAGING_DIR=""
+
                   (cd "$ENC_TMP_DIR" && sha256sum "${TIMESTAMP}.tar.gz.enc" > "$enc_sha")
                   hmac_hex="$(
                     python3 - "$enc_key_tmp" "$enc_archive" <<'PY'
@@ -251,13 +313,19 @@ spec:
                   aws "${s3_args[@]}" s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
                   aws "${s3_args[@]}" s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
                   aws "${s3_args[@]}" s3 cp "$enc_hmac" "${s3_base}/${TIMESTAMP}.tar.gz.enc.hmac" --only-show-errors
-                  rm -rf "$ENC_TMP_DIR"
-                  ENC_TMP_DIR=""
                   echo "[backup] uploaded encrypted archive to ${s3_base}/${TIMESTAMP}.tar.gz.enc"
 
-                  find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d \
-                    -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z' \
-                    -mtime "+${RETENTION_DAYS}" -exec rm -rf {} +
+                  # Retain only encrypted artifacts on PVC (zero plaintext dumps on disk) and apply retention pruning.
+                  mv "$enc_archive" "${BACKUP_DIR}/${TIMESTAMP}.tar.gz.enc"
+                  mv "$enc_sha" "${BACKUP_DIR}/${TIMESTAMP}.tar.gz.enc.sha256"
+                  mv "$enc_hmac" "${BACKUP_DIR}/${TIMESTAMP}.tar.gz.enc.hmac"
+                  ln -sfn "${TIMESTAMP}.tar.gz.enc" "${BACKUP_DIR}/latest.enc"
+                  rm -rf "$ENC_TMP_DIR"
+                  ENC_TMP_DIR=""
+
+                  find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type f \
+                    -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.tar.gz.enc*' \
+                    -mtime "+${RETENTION_DAYS}" -exec rm -f {} +
               resources:
                 requests:
                   cpu: 100m
