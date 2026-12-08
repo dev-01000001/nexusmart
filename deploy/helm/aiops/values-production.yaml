@@ -1,5 +1,8 @@
 # Production overrides for aiops (namespace: nexusmart-production)
-replicaCount: 2
+# Single replica required: incidents, rolling baselines, maintenance windows, and remediation
+# rate limits live in-memory; running >1 replica without shared storage or leader election
+# causes split-brain state and duplicate Telegram alerts.
+replicaCount: 1
 
 image:
   tag: "0.1.0"
@@ -14,8 +17,10 @@ resources:
     memory: 512Mi
 
 pdb:
+  # Keep PDB rendered with maxUnavailable=1 while replicaCount=1 so node drains are not blocked.
   enabled: true
-  minAvailable: 1
+  minAvailable: null
+  maxUnavailable: 1
 
 config:
   APP_ENV: "production"

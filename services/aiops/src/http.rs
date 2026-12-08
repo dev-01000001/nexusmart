@@ -484,13 +484,16 @@ async fn set_maintenance(
             );
         }
     }
-    match engine.set_maintenance(
-        body.service,
-        body.active,
-        body.reason,
-        body.duration_minutes,
-        body.until,
-    ) {
+    match engine
+        .set_maintenance(
+            body.service,
+            body.active,
+            body.reason,
+            body.duration_minutes,
+            body.until,
+        )
+        .await
+    {
         Ok(window) => (StatusCode::OK, Json(window)).into_response(),
         Err(msg) => json_error(StatusCode::BAD_REQUEST, "invalid_input", msg),
     }

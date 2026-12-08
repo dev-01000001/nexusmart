@@ -106,7 +106,7 @@ async fn spawn_mock_obs(state: Arc<MockObsState>) -> String {
             st.up_values.lock().unwrap().clone()
         } else if q.contains("status=\"503\"") {
             st.http_503_values.lock().unwrap().clone()
-        } else if q.contains("http_requests_total{status=~\"5..\"}") {
+        } else if q.contains("http_requests_total") && q.contains("status=~\"5..\"") {
             st.http_err_values.lock().unwrap().clone()
         } else if q.contains("http_request_duration_seconds_bucket") {
             st.http_p95_values.lock().unwrap().clone()

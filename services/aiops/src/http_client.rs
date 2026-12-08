@@ -243,6 +243,15 @@ impl ResilientHttpClient {
             .await
     }
 
+    pub async fn delete_raw(
+        &self,
+        dep: &str,
+        url: &str,
+        headers: &[(String, String)],
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        self.send(dep, Method::DELETE, url, headers, None).await
+    }
+
     /// Lightweight health probe (2s timeout, no circuit lockout so recovery is observed immediately).
     pub async fn probe_http(&self, url: &str) -> Result<bool, String> {
         match self.probe_client.get(url).send().await {

@@ -206,18 +206,20 @@ impl Detector {
             self.metrics.set_dependency_up("redis", up);
         }
 
-        // 2. Query Prometheus concurrently
+        // 2. Query Prometheus concurrently (filter job="nexusmart-services" to prevent double-counting)
         let q_up = r#"up{job="nexusmart-services"}"#;
-        let q_http_err = r#"sum by (service) (rate(http_requests_total{status=~"5.."}[1m])) / clamp_min(sum by (service) (rate(http_requests_total[1m])), 0.001)"#;
-        let q_grpc_err = r#"sum by (service) (rate(grpc_errors_total{code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[1m])) / clamp_min(sum by (service) (rate(grpc_requests_total[1m])), 0.001)"#;
-        let q_http_503 = r#"sum by (service) (rate(http_requests_total{status="503"}[1m]))"#;
-        let q_http_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m])))) and (sum by (service) (rate(http_request_duration_seconds_count[1m])) > 0.35)"#;
-        let q_grpc_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket[1m])))) and (sum by (service) (rate(grpc_request_duration_seconds_count[1m])) > 0.35)"#;
-        let q_cpu_cadv = r#"sum by (service) (rate(container_cpu_usage_seconds_total[1m]))"#;
-        let q_cpu_proc = r#"sum by (service) (rate(process_cpu_seconds_total[1m]))"#;
-        let q_mem_cadv = r#"sum by (service) (container_memory_working_set_bytes)"#;
-        let q_mem_proc = r#"sum by (service) (process_resident_memory_bytes)"#;
-        let q_dep_up = r#"nexusmart_dependency_up"#;
+        let q_http_err = r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[1m])) / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
+        let q_grpc_err = r#"sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[1m])) / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
+        let q_http_503 = r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status="503"}[1m]))"#;
+        let q_http_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(http_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
+        let q_grpc_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(grpc_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
+        let q_cpu_cadv = r#"sum by (service) (rate(container_cpu_usage_seconds_total{job!="otel-collector",service!=""}[1m]))"#;
+        let q_cpu_proc =
+            r#"sum by (service) (rate(process_cpu_seconds_total{job="nexusmart-services"}[1m]))"#;
+        let q_mem_cadv = r#"sum by (service) (container_memory_working_set_bytes{job!="otel-collector",service!=""})"#;
+        let q_mem_proc =
+            r#"sum by (service) (process_resident_memory_bytes{job="nexusmart-services"})"#;
+        let q_dep_up = r#"nexusmart_dependency_up{job="nexusmart-services"}"#;
 
         let (
             r_up,

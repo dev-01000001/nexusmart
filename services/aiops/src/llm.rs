@@ -853,6 +853,97 @@ fn extract_json_object(raw: &str) -> &str {
     trimmed
 }
 
+const MIB_BYTES: f64 = 1024.0 * 1024.0;
+
+fn format_metric_value(metric: &str, value: f64) -> String {
+    match metric {
+        "error_rate" | "http_error_rate" | "grpc_error_rate" => {
+            format!("{metric}={:.2}% ({value:.4})", value * 100.0)
+        }
+        "http_503_rate" => format!("{metric}={value:.2}/s"),
+        "latency_p95" | "http_latency_p95" | "grpc_latency_p95" => {
+            format!("{metric}={value:.3}s")
+        }
+        "cpu_cores" => format!("{metric}={value:.3} cores"),
+        "memory_bytes" => format!("{metric}={:.1} MiB", value / MIB_BYTES),
+        "service_up" | "dependency_up" => {
+            if value < 0.5 {
+                format!("{metric}=0 (DOWN)")
+            } else {
+                format!("{metric}=1 (UP)")
+            }
+        }
+        _ => format!("{metric}={value:.4}"),
+    }
+}
+
+/// Formats concrete anomaly and snapshot metric values for operator notifications.
+pub fn format_incident_metrics(incident: &Incident) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for sig in incident.anomalies.iter().take(6) {
+        let base = format_metric_value(&sig.metric, sig.value);
+        if sig.statistical_breached {
+            parts.push(format!("{base} [z={:.2}]", sig.z_score));
+        } else {
+            parts.push(base);
+        }
+    }
+    if parts.is_empty() && !incident.metrics_snapshot.is_empty() {
+        let mut keys: Vec<&String> = incident.metrics_snapshot.keys().collect();
+        keys.sort();
+        for key in keys.into_iter().take(6) {
+            if let Some(&val) = incident.metrics_snapshot.get(key) {
+                parts.push(format_metric_value(key, val));
+            }
+        }
+    }
+    parts.join(", ")
+}
+
+/// Builds the Alertmanager-compatible webhook payload sent to the Telegram relay.
+pub fn build_telegram_alert_payload(incident: &Incident) -> serde_json::Value {
+    let summary = incident
+        .rca
+        .as_ref()
+        .map(|r| r.summary.clone())
+        .unwrap_or_else(|| {
+            format!(
+                "Incident opened on '{}' ({})",
+                incident.root_cause_service, incident.category
+            )
+        });
+    let metrics_text = format_incident_metrics(incident);
+    let description = if metrics_text.is_empty() {
+        format!(
+            "Service '{}' incident ({})",
+            incident.root_cause_service, incident.category
+        )
+    } else {
+        format!("Metrics: {metrics_text}")
+    };
+    serde_json::json!({
+        "status": "firing",
+        "alerts": [
+            {
+                "status": "firing",
+                "labels": {
+                    "alertname": format!("AIOps_{}", incident.category),
+                    "service": incident.root_cause_service,
+                    "severity": "critical",
+                    "incident_id": incident.id.to_string(),
+                },
+                "annotations": {
+                    "summary": summary,
+                    "description": description,
+                    "metrics": metrics_text,
+                    "category": incident.category,
+                },
+                "startsAt": incident.opened_at.to_rfc3339(),
+            }
+        ]
+    })
+}
+
 /// Sends a best-effort non-blocking notification to the Telegram relay webhook when an incident opens.
 pub fn notify_telegram_async(
     webhook_url: Option<String>,
@@ -863,35 +954,7 @@ pub fn notify_telegram_async(
         return;
     };
     tokio::spawn(async move {
-        let summary = incident
-            .rca
-            .as_ref()
-            .map(|r| r.summary.clone())
-            .unwrap_or_else(|| {
-                format!(
-                    "Incident opened on '{}' ({})",
-                    incident.root_cause_service, incident.category
-                )
-            });
-        let payload = serde_json::json!({
-            "status": "firing",
-            "alerts": [
-                {
-                    "status": "firing",
-                    "labels": {
-                        "alertname": format!("AIOps_{}", incident.category),
-                        "service": incident.root_cause_service,
-                        "severity": "critical",
-                        "incident_id": incident.id.to_string(),
-                    },
-                    "annotations": {
-                        "summary": summary,
-                        "category": incident.category,
-                    },
-                    "startsAt": incident.opened_at.to_rfc3339(),
-                }
-            ]
-        });
+        let payload = build_telegram_alert_payload(&incident);
         if let Ok(bytes) = serde_json::to_vec(&payload) {
             if let Err(e) = http.post_json_raw("telegram", &url, &[], &bytes).await {
                 warn!(

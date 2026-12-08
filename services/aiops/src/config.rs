@@ -61,6 +61,7 @@ pub struct Config {
     pub service_name: String,
     pub http_port: u16,
     pub prometheus_url: String,
+    pub alertmanager_url: Option<String>,
     pub loki_url: String,
     pub tempo_url: String,
     pub nats_monitor_url: Option<String>,
@@ -115,6 +116,10 @@ impl fmt::Debug for Config {
             .field("service_name", &self.service_name)
             .field("http_port", &self.http_port)
             .field("prometheus_url", &redact_url(&self.prometheus_url))
+            .field(
+                "alertmanager_url",
+                &self.alertmanager_url.as_deref().map(redact_url),
+            )
             .field("loki_url", &redact_url(&self.loki_url))
             .field("tempo_url", &redact_url(&self.tempo_url))
             .field(
@@ -190,6 +195,7 @@ impl Default for Config {
             service_name: "aiops".to_string(),
             http_port: 8092,
             prometheus_url: "http://prometheus:9090".to_string(),
+            alertmanager_url: None,
             loki_url: "http://loki:3100".to_string(),
             tempo_url: "http://tempo:3200".to_string(),
             nats_monitor_url: Some("http://nats:8222/healthz".to_string()),
@@ -291,6 +297,17 @@ impl Config {
         if let Some(v) = env_non_empty("PROMETHEUS_URL") {
             cfg.prometheus_url = v.trim_end_matches('/').to_string();
         }
+        cfg.alertmanager_url = match env::var("ALERTMANAGER_URL") {
+            Ok(v) => {
+                let trimmed = v.trim();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed.trim_end_matches('/').to_string())
+                }
+            }
+            Err(_) => Some("http://alertmanager:9093".to_string()),
+        };
         if let Some(v) = env_non_empty("LOKI_URL") {
             cfg.loki_url = v.trim_end_matches('/').to_string();
         }

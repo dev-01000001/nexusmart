@@ -92,7 +92,7 @@ pdb:
 
 ingress:
   enabled: false
-  className: nginx
+  className: traefik
   annotations: {}
   hosts: []
   tls: []
@@ -102,6 +102,7 @@ config:
   SERVICE_NAME: "aiops"
   HTTP_PORT: "8092"
   PROMETHEUS_URL: "http://prometheus:9090"
+  ALERTMANAGER_URL: "http://alertmanager:9093"
   LOKI_URL: "http://loki:3100"
   TEMPO_URL: "http://tempo:3200"
   LLM_MODE: "mock"

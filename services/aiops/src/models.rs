@@ -129,6 +129,8 @@ pub struct MaintenanceWindow {
     pub reason: String,
     pub set_at: DateTime<Utc>,
     pub until: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silence_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

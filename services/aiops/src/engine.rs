@@ -735,7 +735,7 @@ impl AiopsEngine {
         self.remediator.list_audit(service, outcome)
     }
 
-    pub fn set_maintenance(
+    pub async fn set_maintenance(
         &self,
         service: String,
         active: bool,
@@ -753,6 +753,7 @@ impl AiopsEngine {
             }
         }
 
+        let service_key = service.trim().to_ascii_lowercase();
         let now = Utc::now();
         let effective_until = if active {
             match until {
@@ -772,13 +773,31 @@ impl AiopsEngine {
         } else {
             None
         };
+
+        let silence_id = if active {
+            if let Some(ref am_url) = self.config.alertmanager_url {
+                let ends_at = effective_until
+                    .filter(|ts| *ts > now)
+                    .unwrap_or_else(|| now + ChronoDuration::hours(24));
+                self.create_alertmanager_silence(am_url, &service_key, &reason, now, ends_at)
+                    .await
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         let window = MaintenanceWindow {
-            service: service.trim().to_ascii_lowercase(),
+            service: service_key.clone(),
             active,
             reason: reason.clone(),
             set_at: now,
             until: effective_until,
+            silence_id: silence_id.clone(),
         };
+
+        let mut stale_silences: Vec<(String, String)> = Vec::new();
         {
             let mut guard = self.maintenance.write().unwrap_or_else(|e| e.into_inner());
             if active {
@@ -789,14 +808,33 @@ impl AiopsEngine {
                         .min_by_key(|(_, w)| w.set_at)
                         .map(|(k, _)| k.clone())
                     {
-                        guard.remove(&oldest_key);
+                        if let Some(evicted) = guard.remove(&oldest_key) {
+                            if let Some(sid) = evicted.silence_id {
+                                stale_silences.push((evicted.service, sid));
+                            }
+                        }
                     }
                 }
-                guard.insert(window.service.clone(), window.clone());
-            } else {
-                guard.remove(&window.service);
+                if let Some(prev) = guard.insert(window.service.clone(), window.clone()) {
+                    if let Some(old_sid) = prev.silence_id {
+                        if silence_id.as_deref() != Some(old_sid.as_str()) {
+                            stale_silences.push((prev.service, old_sid));
+                        }
+                    }
+                }
+            } else if let Some(prev) = guard.remove(&window.service) {
+                if let Some(old_sid) = prev.silence_id {
+                    stale_silences.push((prev.service, old_sid));
+                }
             }
         }
+
+        if let Some(ref am_url) = self.config.alertmanager_url {
+            for (svc, sid) in stale_silences {
+                self.delete_alertmanager_silence(am_url, &sid, &svc).await;
+            }
+        }
+
         self.remediator.record_audit_event(
             "maintenance_window",
             &window.service,
@@ -807,6 +845,198 @@ impl AiopsEngine {
             None,
         );
         Ok(window)
+    }
+
+    async fn create_alertmanager_silence(
+        &self,
+        alertmanager_url: &str,
+        service: &str,
+        reason: &str,
+        starts_at: chrono::DateTime<Utc>,
+        ends_at: chrono::DateTime<Utc>,
+    ) -> Option<String> {
+        #[derive(serde::Deserialize)]
+        struct SilenceCreateResponse {
+            #[serde(rename = "silenceID")]
+            silence_id: String,
+        }
+
+        let comment = if reason.trim().is_empty() {
+            format!("AIOps maintenance window for service '{service}'")
+        } else {
+            format!("AIOps maintenance window: {}", reason.trim())
+        };
+        let payload = serde_json::json!({
+            "matchers": [
+                {
+                    "name": "service",
+                    "value": service,
+                    "isRegex": false,
+                    "isEqual": true,
+                }
+            ],
+            "startsAt": starts_at.to_rfc3339(),
+            "endsAt": ends_at.to_rfc3339(),
+            "createdBy": "aiops",
+            "comment": comment,
+        });
+        let bytes = match serde_json::to_vec(&payload) {
+            Ok(b) => b,
+            Err(e) => {
+                warn!(
+                    service = "aiops",
+                    target = service,
+                    error = %e,
+                    "failed to serialize Alertmanager silence request"
+                );
+                return None;
+            }
+        };
+        let url = format!("{}/api/v2/silences", alertmanager_url.trim_end_matches('/'));
+        match self
+            .http
+            .post_json_raw("alertmanager", &url, &[], &bytes)
+            .await
+        {
+            Ok((status, body)) if (200..300).contains(&status) => {
+                match serde_json::from_slice::<SilenceCreateResponse>(&body) {
+                    Ok(resp) if !resp.silence_id.trim().is_empty() => {
+                        let sid = resp.silence_id.trim().to_string();
+                        self.remediator.record_audit_event(
+                            "alertmanager_silence",
+                            service,
+                            None,
+                            None,
+                            "created",
+                            format!("silence_id={sid}"),
+                            None,
+                        );
+                        Some(sid)
+                    }
+                    Ok(_) | Err(_) => {
+                        warn!(
+                            service = "aiops",
+                            target = service,
+                            status,
+                            "Alertmanager returned invalid silence create response"
+                        );
+                        None
+                    }
+                }
+            }
+            Ok((status, _)) => {
+                warn!(
+                    service = "aiops",
+                    target = service,
+                    status,
+                    "Alertmanager rejected silence creation"
+                );
+                self.remediator.record_audit_event(
+                    "alertmanager_silence",
+                    service,
+                    None,
+                    None,
+                    "failed",
+                    format!("create silence HTTP {status}"),
+                    None,
+                );
+                None
+            }
+            Err(e) => {
+                warn!(
+                    service = "aiops",
+                    target = service,
+                    error = %e,
+                    "failed to create Alertmanager silence"
+                );
+                self.remediator.record_audit_event(
+                    "alertmanager_silence",
+                    service,
+                    None,
+                    None,
+                    "failed",
+                    format!("create silence error: {e}"),
+                    None,
+                );
+                None
+            }
+        }
+    }
+
+    async fn delete_alertmanager_silence(
+        &self,
+        alertmanager_url: &str,
+        silence_id: &str,
+        service: &str,
+    ) {
+        let sid = silence_id.trim();
+        if sid.is_empty()
+            || sid.contains('/')
+            || sid.contains('?')
+            || sid.contains('#')
+            || sid.contains("..")
+            || sid.chars().any(char::is_whitespace)
+        {
+            warn!(
+                service = "aiops",
+                target = service,
+                "skipping Alertmanager silence deletion for invalid silence_id"
+            );
+            return;
+        }
+        let url = format!(
+            "{}/api/v2/silence/{sid}",
+            alertmanager_url.trim_end_matches('/')
+        );
+        match self.http.delete_raw("alertmanager", &url, &[]).await {
+            Ok((status, _)) if (200..300).contains(&status) || status == 404 => {
+                self.remediator.record_audit_event(
+                    "alertmanager_silence",
+                    service,
+                    None,
+                    None,
+                    "deleted",
+                    format!("silence_id={sid}"),
+                    None,
+                );
+            }
+            Ok((status, _)) => {
+                warn!(
+                    service = "aiops",
+                    target = service,
+                    silence_id = sid,
+                    status,
+                    "Alertmanager failed to expire silence"
+                );
+                self.remediator.record_audit_event(
+                    "alertmanager_silence",
+                    service,
+                    None,
+                    None,
+                    "failed",
+                    format!("delete silence {sid} HTTP {status}"),
+                    None,
+                );
+            }
+            Err(e) => {
+                warn!(
+                    service = "aiops",
+                    target = service,
+                    silence_id = sid,
+                    error = %e,
+                    "failed to delete Alertmanager silence"
+                );
+                self.remediator.record_audit_event(
+                    "alertmanager_silence",
+                    service,
+                    None,
+                    None,
+                    "failed",
+                    format!("delete silence {sid} error: {e}"),
+                    None,
+                );
+            }
+        }
     }
 
     pub fn list_maintenance(&self) -> Vec<MaintenanceWindow> {
@@ -1106,8 +1336,8 @@ mod tests {
         assert_eq!(list.first().unwrap().service, "svc-25");
     }
 
-    #[test]
-    fn test_maintenance_duration_validation_and_bounds() {
+    #[tokio::test]
+    async fn test_maintenance_duration_validation_and_bounds() {
         let engine = AiopsEngine::new(Config::default(), Metrics::new());
 
         // Invalid durations rejected without panicking
@@ -1121,6 +1351,7 @@ mod tests {
             assert!(
                 engine
                     .set_maintenance("order".into(), true, "test".into(), Some(bad), None)
+                    .await
                     .is_err(),
                 "expected duration_minutes={bad} to be rejected"
             );
@@ -1129,6 +1360,7 @@ mod tests {
         // Valid boundary values succeed
         assert!(engine
             .set_maintenance("order".into(), true, "min".into(), Some(1), None)
+            .await
             .is_ok());
         assert!(engine
             .set_maintenance(
@@ -1138,12 +1370,14 @@ mod tests {
                 Some(MAX_MAINTENANCE_DURATION_MINUTES),
                 None
             )
+            .await
             .is_ok());
 
         // Map size is bounded to MAX_MAINTENANCE_WINDOWS
         for i in 0..(MAX_MAINTENANCE_WINDOWS + 20) {
             engine
                 .set_maintenance(format!("svc-{i}"), true, "cap test".into(), Some(10), None)
+                .await
                 .unwrap();
         }
         assert!(engine.list_maintenance().len() <= MAX_MAINTENANCE_WINDOWS);
