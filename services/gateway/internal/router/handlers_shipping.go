@@ -29,6 +29,21 @@ type wardDTO struct {
 	CODSupported bool   `json:"cod_supported"`
 }
 
+type legacyCandidateDTO struct {
+	ProvinceCode       string `json:"province_code"`
+	ProvinceName       string `json:"province_name"`
+	WardCode           string `json:"ward_code"`
+	WardName           string `json:"ward_name"`
+	LegacyProvince     string `json:"legacy_province"`
+	LegacyDistrict     string `json:"legacy_district"`
+	LegacyWard         string `json:"legacy_ward"`
+	LegacyProvinceCode string `json:"legacy_province_code"`
+	LegacyDistrictCode string `json:"legacy_district_code"`
+	LegacyWardCode     string `json:"legacy_ward_code"`
+	MergeScope         string `json:"merge_scope"`
+	IsDefault          bool   `json:"is_default"`
+}
+
 type carrierQuoteDTO struct {
 	CarrierCode   string `json:"carrier_code"`
 	CarrierName   string `json:"carrier_name"`
@@ -304,6 +319,26 @@ func (h *handler) handleMapLegacyAddress(w http.ResponseWriter, r *http.Request)
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
+	candidates := make([]*legacyCandidateDTO, 0, len(resp.GetCandidates()))
+	for _, c := range resp.GetCandidates() {
+		if c == nil {
+			continue
+		}
+		candidates = append(candidates, &legacyCandidateDTO{
+			ProvinceCode:       c.GetProvinceCode(),
+			ProvinceName:       c.GetProvinceName(),
+			WardCode:           c.GetWardCode(),
+			WardName:           c.GetWardName(),
+			LegacyProvince:     c.GetLegacyProvince(),
+			LegacyDistrict:     c.GetLegacyDistrict(),
+			LegacyWard:         c.GetLegacyWard(),
+			LegacyProvinceCode: c.GetLegacyProvinceCode(),
+			LegacyDistrictCode: c.GetLegacyDistrictCode(),
+			LegacyWardCode:     c.GetLegacyWardCode(),
+			MergeScope:         c.GetMergeScope(),
+			IsDefault:          c.GetIsDefault(),
+		})
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"found":                resp.GetFound(),
 		"province_code":        resp.GetProvinceCode(),
@@ -313,6 +348,9 @@ func (h *handler) handleMapLegacyAddress(w http.ResponseWriter, r *http.Request)
 		"legacy_province_code": resp.GetLegacyProvinceCode(),
 		"legacy_district_code": resp.GetLegacyDistrictCode(),
 		"legacy_ward_code":     resp.GetLegacyWardCode(),
+		"ambiguous":            resp.GetAmbiguous(),
+		"match_level":          resp.GetMatchLevel(),
+		"candidates":           candidates,
 	})
 }
 
