@@ -24,7 +24,10 @@ import (
 const (
 	unavailableReasonSKUInactive = "SKU_INACTIVE"
 	unavailableReasonSKUNotFound = "SKU_NOT_FOUND"
+	unavailableReasonOutOfStock  = "OUT_OF_STOCK"
 	maxSelectionSKUIDs           = 200
+	maxCartDistinctSKUs          = 100
+	maxProductBatchSize          = 500
 )
 
 // ProductClient is the subset of productv1.ProductServiceClient required by CartService.
@@ -102,39 +105,19 @@ func (s *Server) AddItem(ctx context.Context, req *cartv1.AddItemRequest) (*cart
 		return nil, status.Errorf(codes.FailedPrecondition, "OUT_OF_STOCK: sku %s has 0 available stock", skuID)
 	}
 
-	existing, existed, err := s.store.Get(ctx, userID, skuID)
+	_, clamped, err := s.store.AddItemAtomic(
+		ctx,
+		userID,
+		skuID,
+		req.GetQuantity(),
+		sku.GetAvailableStock(),
+		sku.GetPriceVnd(),
+		maxCartDistinctSKUs,
+	)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "read cart item: %v", err)
-	}
-
-	desiredQty := int64(req.GetQuantity())
-	addedPrice := sku.GetPriceVnd()
-	if existed {
-		if existing.Quantity > 0 {
-			desiredQty += int64(existing.Quantity)
+		if errors.Is(err, store.ErrCartLimitExceeded) {
+			return nil, status.Errorf(codes.FailedPrecondition, "CART_LIMIT_EXCEEDED: cart cannot contain more than %d distinct items", maxCartDistinctSKUs)
 		}
-		if existing.AddedPriceVND > 0 {
-			addedPrice = existing.AddedPriceVND
-		}
-	}
-
-	avail := int64(sku.GetAvailableStock())
-	clamped := false
-	if desiredQty > avail {
-		desiredQty = avail
-		clamped = true
-	}
-	if desiredQty > math.MaxInt32 {
-		desiredQty = math.MaxInt32
-		clamped = true
-	}
-	finalQty := int32(desiredQty)
-
-	if err := s.store.Set(ctx, userID, skuID, store.Item{
-		Quantity:      finalQty,
-		AddedPriceVND: addedPrice,
-		Selected:      true,
-	}); err != nil {
 		return nil, status.Errorf(codes.Internal, "save cart item: %v", err)
 	}
 
@@ -186,32 +169,19 @@ func (s *Server) UpdateItemQty(ctx context.Context, req *cartv1.UpdateItemQtyReq
 		return nil, status.Errorf(codes.FailedPrecondition, "OUT_OF_STOCK: sku %s has 0 available stock", skuID)
 	}
 
-	existing, existed, err := s.store.Get(ctx, userID, skuID)
+	_, clamped, err := s.store.UpdateItemQtyAtomic(
+		ctx,
+		userID,
+		skuID,
+		req.GetQuantity(),
+		sku.GetAvailableStock(),
+		sku.GetPriceVnd(),
+		maxCartDistinctSKUs,
+	)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "read cart item: %v", err)
-	}
-
-	addedPrice := sku.GetPriceVnd()
-	selected := true
-	if existed {
-		if existing.AddedPriceVND > 0 {
-			addedPrice = existing.AddedPriceVND
+		if errors.Is(err, store.ErrCartLimitExceeded) {
+			return nil, status.Errorf(codes.FailedPrecondition, "CART_LIMIT_EXCEEDED: cart cannot contain more than %d distinct items", maxCartDistinctSKUs)
 		}
-		selected = existing.Selected
-	}
-
-	clamped := false
-	finalQty := req.GetQuantity()
-	if finalQty > sku.GetAvailableStock() {
-		finalQty = sku.GetAvailableStock()
-		clamped = true
-	}
-
-	if err := s.store.Set(ctx, userID, skuID, store.Item{
-		Quantity:      finalQty,
-		AddedPriceVND: addedPrice,
-		Selected:      selected,
-	}); err != nil {
 		return nil, status.Errorf(codes.Internal, "update cart item: %v", err)
 	}
 
@@ -412,32 +382,38 @@ func (s *Server) SetItemsSelected(ctx context.Context, req *cartv1.SetItemsSelec
 // --- Internal helpers ---
 
 func (s *Server) fetchSKUsBatch(ctx context.Context, skuIDs []string) (map[string]*productv1.SKU, error) {
-	resp, err := resilience.CallWithRetry(
-		ctx,
-		s.productBreaker,
-		3,
-		50*time.Millisecond,
-		3*time.Second,
-		func(attemptCtx context.Context) (*productv1.GetSKUsBatchResponse, error) {
-			return s.productClient.GetSKUsBatch(attemptCtx, &productv1.GetSKUsBatchRequest{SkuIds: skuIDs})
-		},
-	)
-	if err != nil {
-		if errors.Is(err, resilience.ErrCircuitOpen) {
-			return nil, status.Error(codes.Unavailable, "product service temporarily unavailable")
+	byID := make(map[string]*productv1.SKU, len(skuIDs))
+	for start := 0; start < len(skuIDs); start += maxProductBatchSize {
+		end := start + maxProductBatchSize
+		if end > len(skuIDs) {
+			end = len(skuIDs)
 		}
-		if _, ok := status.FromError(err); ok {
-			return nil, err
+		chunk := skuIDs[start:end]
+		resp, err := resilience.CallWithRetry(
+			ctx,
+			s.productBreaker,
+			3,
+			50*time.Millisecond,
+			3*time.Second,
+			func(attemptCtx context.Context) (*productv1.GetSKUsBatchResponse, error) {
+				return s.productClient.GetSKUsBatch(attemptCtx, &productv1.GetSKUsBatchRequest{SkuIds: chunk})
+			},
+		)
+		if err != nil {
+			if errors.Is(err, resilience.ErrCircuitOpen) {
+				return nil, status.Error(codes.Unavailable, "product service temporarily unavailable")
+			}
+			if _, ok := status.FromError(err); ok {
+				return nil, err
+			}
+			return nil, status.Errorf(codes.Unavailable, "product service error: %v", err)
 		}
-		return nil, status.Errorf(codes.Unavailable, "product service error: %v", err)
-	}
-
-	byID := make(map[string]*productv1.SKU, len(resp.GetSkus()))
-	for _, sk := range resp.GetSkus() {
-		if sk == nil || sk.GetId() == "" {
-			continue
+		for _, sk := range resp.GetSkus() {
+			if sk == nil || sk.GetId() == "" {
+				continue
+			}
+			byID[sk.GetId()] = sk
 		}
-		byID[sk.GetId()] = sk
 	}
 	return byID, nil
 }
@@ -556,6 +532,25 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 				Unavailable:       true,
 				UnavailableReason: unavailableReasonSKUInactive,
 			}
+		case sku.GetAvailableStock() <= 0:
+			shopID = sku.GetShopId()
+			item = &cartv1.CartItem{
+				SkuId:             skuID,
+				ProductId:         sku.GetProductId(),
+				ShopId:            shopID,
+				ProductName:       sku.GetProductName(),
+				SkuName:           sku.GetName(),
+				ImageUrl:          sku.GetImageUrl(),
+				PriceVnd:          sku.GetPriceVnd(),
+				AddedPriceVnd:     stItem.AddedPriceVND,
+				PriceChanged:      stItem.AddedPriceVND > 0 && sku.GetPriceVnd() != stItem.AddedPriceVND,
+				Quantity:          stItem.Quantity,
+				AvailableStock:    0,
+				WeightGrams:       sku.GetWeightGrams(),
+				Selected:          stItem.Selected,
+				Unavailable:       true,
+				UnavailableReason: unavailableReasonOutOfStock,
+			}
 		default:
 			shopID = sku.GetShopId()
 			livePrice := sku.GetPriceVnd()
@@ -592,7 +587,11 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 		grp.Items = append(grp.Items, item)
 		if !item.Unavailable {
 			grp.SubtotalVnd += item.PriceVnd * int64(item.Quantity)
-			grp.TotalWeightGrams += item.WeightGrams * item.Quantity
+			nextWeight := int64(grp.TotalWeightGrams) + int64(item.WeightGrams)*int64(item.Quantity)
+			if nextWeight > math.MaxInt32 {
+				nextWeight = math.MaxInt32
+			}
+			grp.TotalWeightGrams = int32(nextWeight)
 		}
 	}
 
@@ -611,9 +610,9 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 	})
 
 	shopGroups := make([]*cartv1.CartShopGroup, 0, len(shopIDs))
-	var totalItems int32
+	var totalItems64 int64
 	var totalVND int64
-	var selectedTotalItems int32
+	var selectedTotalItems64 int64
 	var selectedSubtotalVND int64
 	for _, shopID := range shopIDs {
 		grp := groupsByShop[shopID]
@@ -622,9 +621,9 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 		})
 		for _, it := range grp.Items {
 			if !it.Unavailable {
-				totalItems += it.Quantity
+				totalItems64 += int64(it.Quantity)
 				if it.Selected {
-					selectedTotalItems += it.Quantity
+					selectedTotalItems64 += int64(it.Quantity)
 					selectedSubtotalVND += it.PriceVnd * int64(it.Quantity)
 				}
 			}
@@ -632,13 +631,19 @@ func (s *Server) buildCart(ctx context.Context, userID, shopFilter string) (*car
 		totalVND += grp.SubtotalVnd
 		shopGroups = append(shopGroups, grp)
 	}
+	if totalItems64 > math.MaxInt32 {
+		totalItems64 = math.MaxInt32
+	}
+	if selectedTotalItems64 > math.MaxInt32 {
+		selectedTotalItems64 = math.MaxInt32
+	}
 
 	return &cartv1.Cart{
 		UserId:              userID,
 		ShopGroups:          shopGroups,
-		TotalItems:          totalItems,
+		TotalItems:          int32(totalItems64),
 		TotalVnd:            totalVND,
-		SelectedTotalItems:  selectedTotalItems,
+		SelectedTotalItems:  int32(selectedTotalItems64),
 		SelectedSubtotalVnd: selectedSubtotalVND,
 	}, nil
 }

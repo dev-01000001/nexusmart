@@ -504,6 +504,59 @@ func (m *rawMemoryStore) Set(_ context.Context, userID, skuID string, item store
 	return nil
 }
 
+func (m *rawMemoryStore) AddItemAtomic(_ context.Context, userID, skuID string, deltaQty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (store.Item, bool, error) {
+	if m.items[userID] == nil {
+		m.items[userID] = make(map[string]store.Item)
+	}
+	existing, existed := m.items[userID][skuID]
+	if !existed && maxDistinctSKUs > 0 && len(m.items[userID]) >= maxDistinctSKUs {
+		return store.Item{}, false, store.ErrCartLimitExceeded
+	}
+	desired := int64(deltaQty)
+	addedPrice := livePriceVND
+	if existed && existing.Quantity > 0 {
+		desired += int64(existing.Quantity)
+		if existing.AddedPriceVND > 0 {
+			addedPrice = existing.AddedPriceVND
+		}
+	}
+	clamped := false
+	if desired > int64(maxAvail) {
+		desired = int64(maxAvail)
+		clamped = true
+	}
+	it := store.Item{Quantity: int32(desired), AddedPriceVND: addedPrice, Selected: true}
+	m.items[userID][skuID] = it
+	return it, clamped, nil
+}
+
+func (m *rawMemoryStore) UpdateItemQtyAtomic(_ context.Context, userID, skuID string, qty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (store.Item, bool, error) {
+	if m.items[userID] == nil {
+		m.items[userID] = make(map[string]store.Item)
+	}
+	existing, existed := m.items[userID][skuID]
+	if !existed && maxDistinctSKUs > 0 && len(m.items[userID]) >= maxDistinctSKUs {
+		return store.Item{}, false, store.ErrCartLimitExceeded
+	}
+	addedPrice := livePriceVND
+	selected := true
+	if existed && existing.Quantity > 0 {
+		if existing.AddedPriceVND > 0 {
+			addedPrice = existing.AddedPriceVND
+		}
+		selected = existing.Selected
+	}
+	clamped := false
+	finalQty := qty
+	if finalQty > maxAvail {
+		finalQty = maxAvail
+		clamped = true
+	}
+	it := store.Item{Quantity: finalQty, AddedPriceVND: addedPrice, Selected: selected}
+	m.items[userID][skuID] = it
+	return it, clamped, nil
+}
+
 func (m *rawMemoryStore) SetSelected(_ context.Context, userID string, skuIDs []string, selected bool) error {
 	for _, skuID := range skuIDs {
 		if it, ok := m.items[userID][skuID]; ok && it.Quantity > 0 {
@@ -830,6 +883,16 @@ func (s *writeCountingStore) Get(ctx context.Context, userID, skuID string) (sto
 func (s *writeCountingStore) Set(ctx context.Context, userID, skuID string, item store.Item) error {
 	s.writes.Add(1)
 	return s.inner.Set(ctx, userID, skuID, item)
+}
+
+func (s *writeCountingStore) AddItemAtomic(ctx context.Context, userID, skuID string, deltaQty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (store.Item, bool, error) {
+	s.writes.Add(1)
+	return s.inner.AddItemAtomic(ctx, userID, skuID, deltaQty, maxAvail, livePriceVND, maxDistinctSKUs)
+}
+
+func (s *writeCountingStore) UpdateItemQtyAtomic(ctx context.Context, userID, skuID string, qty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (store.Item, bool, error) {
+	s.writes.Add(1)
+	return s.inner.UpdateItemQtyAtomic(ctx, userID, skuID, qty, maxAvail, livePriceVND, maxDistinctSKUs)
 }
 
 func (s *writeCountingStore) SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error {

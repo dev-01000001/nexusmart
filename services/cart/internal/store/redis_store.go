@@ -15,6 +15,9 @@ const (
 	defaultTTL    = 30 * 24 * time.Hour
 )
 
+// ErrCartLimitExceeded is returned when adding a distinct SKU would exceed the maximum cart SKU cap (M-12).
+var ErrCartLimitExceeded = errors.New("cart distinct SKU limit exceeded")
+
 // Item is the JSON payload stored per SKU field inside Redis hash cart:<user_id>.
 type Item struct {
 	Quantity      int32 `json:"quantity"`
@@ -27,11 +30,133 @@ type Store interface {
 	GetAll(ctx context.Context, userID string) (map[string]Item, error)
 	Get(ctx context.Context, userID, skuID string) (Item, bool, error)
 	Set(ctx context.Context, userID, skuID string, item Item) error
+	AddItemAtomic(ctx context.Context, userID, skuID string, deltaQty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (Item, bool, error)
+	UpdateItemQtyAtomic(ctx context.Context, userID, skuID string, qty, maxAvail int32, livePriceVND int64, maxDistinctSKUs int) (Item, bool, error)
 	SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error
 	Delete(ctx context.Context, userID string, skuIDs ...string) error
 	ClearAll(ctx context.Context, userID string) error
 	Ping(ctx context.Context) error
 }
+
+// addItemAtomicScript atomically increments an item's quantity in Redis hash `cart:<user_id>`,
+// enforcing maxDistinctSKUs for new SKUs, preserving added_price_vnd, clamping to maxAvail,
+// and refreshing key TTL without lost updates (M-12).
+var addItemAtomicScript = redis.NewScript(`
+local key = KEYS[1]
+local sku = ARGV[1]
+local delta = tonumber(ARGV[2])
+local maxAvail = tonumber(ARGV[3])
+local livePrice = tonumber(ARGV[4])
+local maxSKUs = tonumber(ARGV[5])
+local ttl = tonumber(ARGV[6])
+local maxInt32 = 2147483647
+
+local raw = redis.call("HGET", key, sku)
+local existingQty = 0
+local addedPrice = livePrice
+local existed = false
+if raw then
+	local ok, obj = pcall(cjson.decode, raw)
+	if ok and type(obj) == "table" and tonumber(obj.quantity or 0) > 0 then
+		existed = true
+		existingQty = tonumber(obj.quantity)
+		if tonumber(obj.added_price_vnd or 0) > 0 then
+			addedPrice = tonumber(obj.added_price_vnd)
+		end
+	end
+end
+
+if (not existed) and maxSKUs > 0 then
+	local curLen = tonumber(redis.call("HLEN", key))
+	if curLen >= maxSKUs then
+		return { -1, 0, 0, 0 }
+	end
+end
+
+local desired = existingQty + delta
+local clamped = 0
+if desired > maxAvail then
+	desired = maxAvail
+	clamped = 1
+end
+if desired > maxInt32 then
+	desired = maxInt32
+	clamped = 1
+end
+
+local payload = cjson.encode({
+	quantity = desired,
+	added_price_vnd = addedPrice,
+	selected = true,
+})
+redis.call("HSET", key, sku, payload)
+if ttl and ttl > 0 then
+	redis.call("EXPIRE", key, ttl)
+end
+return { desired, clamped, addedPrice, 1 }
+`)
+
+// updateItemQtyAtomicScript atomically updates an item's quantity in Redis hash `cart:<user_id>`,
+// preserving concurrent `selected` flag updates and added_price_vnd while enforcing maxDistinctSKUs (M-12).
+var updateItemQtyAtomicScript = redis.NewScript(`
+local key = KEYS[1]
+local sku = ARGV[1]
+local desired = tonumber(ARGV[2])
+local maxAvail = tonumber(ARGV[3])
+local livePrice = tonumber(ARGV[4])
+local maxSKUs = tonumber(ARGV[5])
+local ttl = tonumber(ARGV[6])
+local maxInt32 = 2147483647
+
+local raw = redis.call("HGET", key, sku)
+local addedPrice = livePrice
+local selected = true
+local existed = false
+if raw then
+	local ok, obj = pcall(cjson.decode, raw)
+	if ok and type(obj) == "table" and tonumber(obj.quantity or 0) > 0 then
+		existed = true
+		if tonumber(obj.added_price_vnd or 0) > 0 then
+			addedPrice = tonumber(obj.added_price_vnd)
+		end
+		if obj.selected ~= nil then
+			selected = obj.selected == true
+		end
+	end
+end
+
+if (not existed) and maxSKUs > 0 then
+	local curLen = tonumber(redis.call("HLEN", key))
+	if curLen >= maxSKUs then
+		return { -1, 0, 0, 0 }
+	end
+end
+
+local clamped = 0
+if desired > maxAvail then
+	desired = maxAvail
+	clamped = 1
+end
+if desired > maxInt32 then
+	desired = maxInt32
+	clamped = 1
+end
+
+local payload = cjson.encode({
+	quantity = desired,
+	added_price_vnd = addedPrice,
+	selected = selected,
+})
+redis.call("HSET", key, sku, payload)
+if ttl and ttl > 0 then
+	redis.call("EXPIRE", key, ttl)
+end
+local selNum = 0
+if selected then
+	selNum = 1
+end
+return { desired, clamped, addedPrice, selNum }
+`)
 
 // setItemsSelectedScript atomically updates the `selected` flag on existing cart items
 // inside Redis hash `cart:<user_id>` without clobbering concurrent quantity/price updates
@@ -131,6 +256,62 @@ func (s *RedisStore) Set(ctx context.Context, userID, skuID string, item Item) e
 		return fmt.Errorf("redis hset cart item: %w", err)
 	}
 	return nil
+}
+
+func (s *RedisStore) AddItemAtomic(
+	ctx context.Context,
+	userID, skuID string,
+	deltaQty, maxAvail int32,
+	livePriceVND int64,
+	maxDistinctSKUs int,
+) (Item, bool, error) {
+	return s.runAtomicQtyScript(ctx, addItemAtomicScript, userID, skuID, deltaQty, maxAvail, livePriceVND, maxDistinctSKUs)
+}
+
+func (s *RedisStore) UpdateItemQtyAtomic(
+	ctx context.Context,
+	userID, skuID string,
+	qty, maxAvail int32,
+	livePriceVND int64,
+	maxDistinctSKUs int,
+) (Item, bool, error) {
+	return s.runAtomicQtyScript(ctx, updateItemQtyAtomicScript, userID, skuID, qty, maxAvail, livePriceVND, maxDistinctSKUs)
+}
+
+func (s *RedisStore) runAtomicQtyScript(
+	ctx context.Context,
+	script *redis.Script,
+	userID, skuID string,
+	qty, maxAvail int32,
+	livePriceVND int64,
+	maxDistinctSKUs int,
+) (Item, bool, error) {
+	ttlSecs := int64(s.ttl / time.Second)
+	res, err := script.Run(
+		ctx,
+		s.client,
+		[]string{cartKey(userID)},
+		skuID,
+		int64(qty),
+		int64(maxAvail),
+		livePriceVND,
+		int64(maxDistinctSKUs),
+		ttlSecs,
+	).Int64Slice()
+	if err != nil {
+		return Item{}, false, fmt.Errorf("redis lua update cart item: %w", err)
+	}
+	if len(res) < 4 {
+		return Item{}, false, fmt.Errorf("unexpected redis lua cart response length: %d", len(res))
+	}
+	if res[0] < 0 {
+		return Item{}, false, ErrCartLimitExceeded
+	}
+	return Item{
+		Quantity:      int32(res[0]),
+		AddedPriceVND: res[2],
+		Selected:      res[3] == 1,
+	}, res[1] == 1, nil
 }
 
 func (s *RedisStore) SetSelected(ctx context.Context, userID string, skuIDs []string, selected bool) error {
