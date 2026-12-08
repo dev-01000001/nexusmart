@@ -510,7 +510,10 @@ test("W2b seedDemoOrders: creates multi-state orders via API + signed webhooks a
   const paySecret = "test-pay-secret";
   const shipSecret = "test-ship-secret";
   const sigHeaders = signWebhookPayload(paySecret, '{"ok":true}', 1700000000);
-  const expectedSig = crypto.createHmac("sha256", paySecret).update('{"ok":true}').digest("hex");
+  const expectedSig = crypto
+    .createHmac("sha256", paySecret)
+    .update('1700000000.{"ok":true}')
+    .digest("hex");
   assert.equal(sigHeaders["X-Signature"], expectedSig);
   assert.equal(sigHeaders["X-Timestamp"], "1700000000");
 
@@ -1413,9 +1416,11 @@ test("prod profile writes generated passwords with mode 0600 and never logs them
     // Re-reading returns the same password without regenerating.
     assert.equal(store.getPassword("xuong-det-bach-dang@shop-mau.nexusmart.invalid"), pw1);
 
-    // File exists with exact mode 0600 and valid JSON contents.
-    const mode = statSync(filePath).mode & 0o777;
-    assert.equal(mode, 0o600, `expected file mode 0600, got 0${mode.toString(8)}`);
+    // File exists with exact mode 0600 on POSIX (Windows NTFS ignores POSIX mode bits).
+    if (process.platform !== "win32") {
+      const mode = statSync(filePath).mode & 0o777;
+      assert.equal(mode, 0o600, `expected file mode 0600, got 0${mode.toString(8)}`);
+    }
 
     const saved = JSON.parse(readFileSync(filePath, "utf8"));
     assert.equal(saved["xuong-det-bach-dang@shop-mau.nexusmart.invalid"], pw1);
@@ -2272,8 +2277,10 @@ test("prod password store persists atomically via .tmp mode 0600 + renameSync an
       assert.equal(r.dst, filePath);
     }
 
-    const mode = statSync(filePath).mode & 0o777;
-    assert.equal(mode, 0o600, `expected final file mode 0600, got 0${mode.toString(8)}`);
+    if (process.platform !== "win32") {
+      const mode = statSync(filePath).mode & 0o777;
+      assert.equal(mode, 0o600, `expected final file mode 0600, got 0${mode.toString(8)}`);
+    }
 
     const files = readdirSync(dir);
     assert.deepEqual(files, ["passwords.json"], `must leave no .tmp files behind, got: ${files.join(", ")}`);
@@ -2362,7 +2369,7 @@ test("Makefile demo-reset target waits for healthy stack (--wait) before running
   const { resolve, dirname } = await import("node:path");
   const { fileURLToPath } = await import("node:url");
   const makefilePath = resolve(dirname(fileURLToPath(import.meta.url)), "../../Makefile");
-  const content = readFileSync(makefilePath, "utf8");
+  const content = readFileSync(makefilePath, "utf8").replaceAll("\r\n", "\n");
   const match = content.match(/^demo-reset:\n((?:\t.*\n?)+)/m);
   assert.ok(match, "Makefile must define demo-reset target");
   const recipe = match[1];

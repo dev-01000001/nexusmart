@@ -1,15 +1,16 @@
 import crypto from "node:crypto";
 
 /**
- * Constant-format HMAC-SHA256 webhook signer (docs/contracts.md §4.9).
- * Signs rawBody ONLY; X-Timestamp is sent separately for replay protection.
+ * Constant-format timestamp-bound HMAC-SHA256 webhook signer (docs/contracts.md §4.9, H-09).
+ * Signs "{timestamp}.{rawBody}" so X-Timestamp cannot be forged independently of X-Signature.
  * Never log the secret or returned signature.
  */
 export function signWebhookPayload(secret, rawBody, timestampSec = Math.floor(Date.now() / 1000)) {
-  const sig = crypto.createHmac("sha256", String(secret)).update(rawBody, "utf8").digest("hex");
+  const ts = String(Math.trunc(timestampSec));
+  const sig = crypto.createHmac("sha256", String(secret)).update(`${ts}.${rawBody}`, "utf8").digest("hex");
   return {
     "X-Signature": sig,
-    "X-Timestamp": String(Math.trunc(timestampSec)),
+    "X-Timestamp": ts,
   };
 }
 

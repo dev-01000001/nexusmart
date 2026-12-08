@@ -9,24 +9,24 @@ import {
 } from "./webhook.mjs";
 import { apiRequest } from "../seed.mjs";
 
-test("webhook: signWebhookPayload signs rawBody only (matching shipping and payment backends)", () => {
+test("webhook: signWebhookPayload signs {ts}.{rawBody} (matching shipping and payment backends)", () => {
   const secret = "dev-webhook-secret";
   const rawBody = JSON.stringify({ event_id: "ev-1", raw_status: "delivering" });
   const ts = 1700000123;
 
   const headers = signWebhookPayload(secret, rawBody, ts);
-  const expectedBodyOnly = crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
-  const wrongWithTsPrefix = crypto
+  const wrongBodyOnly = crypto.createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
+  const expectedWithTsPrefix = crypto
     .createHmac("sha256", secret)
     .update(`${ts}.${rawBody}`, "utf8")
     .digest("hex");
 
   assert.equal(headers["X-Timestamp"], String(ts));
-  assert.equal(headers["X-Signature"], expectedBodyOnly);
-  assert.notEqual(headers["X-Signature"], wrongWithTsPrefix);
+  assert.equal(headers["X-Signature"], expectedWithTsPrefix);
+  assert.notEqual(headers["X-Signature"], wrongBodyOnly);
 });
 
-test("webhook: postSignedWebhook sends rawBody and valid raw-body X-Signature", async () => {
+test("webhook: postSignedWebhook sends rawBody and valid timestamp-bound X-Signature", async () => {
   const calls = [];
   const payload = { order_id: "ord-1", raw_status: "delivered" };
   await postSignedWebhook(
@@ -44,9 +44,10 @@ test("webhook: postSignedWebhook sends rawBody and valid raw-body X-Signature", 
   assert.equal(method, "POST");
   assert.equal(path, "/webhooks/shipping/ghn");
   assert.equal(opts.rawBody, JSON.stringify(payload));
+  const ts = opts.headers["X-Timestamp"];
   const expectedSig = crypto
     .createHmac("sha256", "ship-secret")
-    .update(opts.rawBody, "utf8")
+    .update(`${ts}.${opts.rawBody}`, "utf8")
     .digest("hex");
   assert.equal(opts.headers["X-Signature"], expectedSig);
 });
@@ -135,10 +136,15 @@ test("webhook: postSignedWebhook re-signs fresh X-Timestamp on each 429 retry of
   assert.equal(attempts.length, 2);
   assert.equal(attempts[0].sentTs, 1_700_000_000);
   assert.equal(attempts[1].sentTs, 1_700_000_360);
-  const expectedSig = crypto
+  const expectedSig0 = crypto
     .createHmac("sha256", secret)
-    .update(JSON.stringify(payload), "utf8")
+    .update(`${attempts[0].sentTs}.${JSON.stringify(payload)}`, "utf8")
     .digest("hex");
-  assert.equal(attempts[0].sentSig, expectedSig);
-  assert.equal(attempts[1].sentSig, expectedSig);
+  const expectedSig1 = crypto
+    .createHmac("sha256", secret)
+    .update(`${attempts[1].sentTs}.${JSON.stringify(payload)}`, "utf8")
+    .digest("hex");
+  assert.equal(attempts[0].sentSig, expectedSig0);
+  assert.equal(attempts[1].sentSig, expectedSig1);
+  assert.notEqual(attempts[0].sentSig, attempts[1].sentSig);
 });

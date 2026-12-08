@@ -299,13 +299,14 @@ async function pollUntil(label, fn, timeoutMs = 25_000, intervalMs = 600) {
 
 async function signedWebhook(url, secret, payload) {
   const body = JSON.stringify(payload);
-  const sig = createHmac("sha256", secret).update(body, "utf8").digest("hex");
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = createHmac("sha256", secret).update(`${ts}.${body}`, "utf8").digest("hex");
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-signature": sig,
-      "x-timestamp": String(Math.floor(Date.now() / 1000)),
+      "x-timestamp": ts,
     },
     body,
   });

@@ -266,13 +266,14 @@ export async function payVietQrViaGateway(params: {
     reference: `NEXUSMART ${params.checkoutGroupId}`,
     occurred_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
   });
-  const sig = await hmacSha256Hex(getPaymentWebhookSecret(), body);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = await hmacSha256Hex(getPaymentWebhookSecret(), `${ts}.${body}`);
   const res = await fetch(`${getGatewayUrl()}/webhooks/payment`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-signature": sig,
-      "x-timestamp": String(Math.floor(Date.now() / 1000)),
+      "x-timestamp": ts,
     },
     body,
     signal: AbortSignal.timeout(20_000),
@@ -287,7 +288,8 @@ async function postShippingWebhook(
   payload: Record<string, unknown>
 ): Promise<void> {
   const body = JSON.stringify(payload);
-  const sig = await hmacSha256Hex(getShippingWebhookSecret(), body);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = await hmacSha256Hex(getShippingWebhookSecret(), `${ts}.${body}`);
   const res = await fetch(
     `${getGatewayUrl()}/webhooks/shipping/${encodeURIComponent(carrierCode || "mock_express")}`,
     {
@@ -295,7 +297,7 @@ async function postShippingWebhook(
       headers: {
         "content-type": "application/json",
         "x-signature": sig,
-        "x-timestamp": String(Math.floor(Date.now() / 1000)),
+        "x-timestamp": ts,
       },
       body,
       signal: AbortSignal.timeout(20_000),

@@ -35,10 +35,10 @@ async function fetchJsonWith429(url, initFactory) {
 export async function postSignedPaymentWebhook(payload, options = {}) {
   const secret = options.secret ?? config.paymentWebhookSecret;
   const rawBody = JSON.stringify(payload);
+  const timestamp = String(options.timestampSec ?? Math.floor(Date.now() / 1000));
   const signature =
     options.overrideSignature ??
-    createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
-  const timestamp = String(options.timestampSec ?? Math.floor(Date.now() / 1000));
+    createHmac("sha256", secret).update(`${timestamp}.${rawBody}`, "utf8").digest("hex");
 
   return fetchJsonWith429(`${config.gatewayURL}/webhooks/payment`, () => ({
     method: "POST",
@@ -77,10 +77,10 @@ export async function payVietQR({ paymentId, groupId, amountVND, providerTxId })
 export async function postSignedShippingWebhook(carrier, payload, options = {}) {
   const secret = options.secret ?? config.shippingWebhookSecret;
   const rawBody = JSON.stringify(payload);
+  const timestamp = String(options.timestampSec ?? Math.floor(Date.now() / 1000));
   const signature =
     options.overrideSignature ??
-    createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
-  const timestamp = String(options.timestampSec ?? Math.floor(Date.now() / 1000));
+    createHmac("sha256", secret).update(`${timestamp}.${rawBody}`, "utf8").digest("hex");
 
   return fetchJsonWith429(
     `${config.gatewayURL}/webhooks/shipping/${encodeURIComponent(carrier || "mock_express")}`,

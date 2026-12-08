@@ -8,23 +8,27 @@ import test from "node:test";
 import { loadActivitySpec, seedActivity } from "./activity.mjs";
 
 /**
- * Simulates backend webhook HMAC-SHA256 verification:
- * - shipping: services/shipping/internal/webhook/handler.go:85 (VerifySignature: hmac(secret, rawBody))
- * - payment:  services/payment/src/webhook_security.rs:34 (compute_hmac_hex(secret, payload))
- * - contract: docs/contracts.md:104 (X-Signature = HMAC-SHA256(secret, rawBody), X-Timestamp separate)
+ * Simulates backend webhook HMAC-SHA256 verification (H-09):
+ * - shipping: services/shipping/internal/webhook/handler.go (VerifySignature: hmac(secret, "{ts}.{rawBody}"))
+ * - payment:  services/payment/src/webhook_security.rs (compute_timestamped_hmac_hex(secret, ts, payload))
+ * - contract: docs/contracts.md §4.9 (X-Signature = HMAC-SHA256(secret, "{X-Timestamp}.{rawBody}"))
  * Throws HTTP 401 INVALID_SIGNATURE like apiRequest() when signature or timestamp is invalid.
  */
 function assertValidWebhookSignature(path, secret, { headers, body, rawBody }) {
+  const tsRaw = String(headers?.["X-Timestamp"] || "").trim();
+  const ts = Number.parseInt(tsRaw, 10);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!tsRaw || !Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) {
+    throw new Error(`POST ${path} failed (HTTP 401): INVALID_TIMESTAMP: missing or stale X-Timestamp`);
+  }
   const payload = rawBody ?? JSON.stringify(body);
-  const expectedSig = crypto.createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+  const expectedSig = crypto
+    .createHmac("sha256", secret)
+    .update(`${tsRaw}.${payload}`, "utf8")
+    .digest("hex");
   const providedSig = String(headers?.["X-Signature"] || "").trim().toLowerCase();
   if (!providedSig || providedSig !== expectedSig) {
     throw new Error(`POST ${path} failed (HTTP 401): INVALID_SIGNATURE: invalid or missing webhook signature`);
-  }
-  const ts = Number.parseInt(String(headers?.["X-Timestamp"] || ""), 10);
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) {
-    throw new Error(`POST ${path} failed (HTTP 401): INVALID_TIMESTAMP: missing or stale X-Timestamp`);
   }
 }
 

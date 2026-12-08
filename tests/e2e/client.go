@@ -339,7 +339,7 @@ func DecodeJSON(resp *RawResponse, dst any) error {
 	return nil
 }
 
-// PostSignedWebhook sends a raw JSON webhook with X-Signature (HMAC-SHA256) and X-Timestamp headers.
+// PostSignedWebhook sends a raw JSON webhook with X-Signature (timestamp-bound HMAC-SHA256 over "{ts}.{rawBody}") and X-Timestamp headers.
 func (c *Client) PostSignedWebhook(
 	ctx context.Context,
 	path string,
@@ -353,17 +353,30 @@ func (c *Client) PostSignedWebhook(
 		return nil, fmt.Errorf("marshal webhook payload: %w", err)
 	}
 
+	tsStr := ""
+	if !timestamp.IsZero() {
+		tsStr = strconv.FormatInt(timestamp.Unix(), 10)
+	}
+
 	sig := overrideSig
 	if sig == "" && secret != "" {
-		sig = ComputeHMACSHA256(secret, rawBody)
+		if tsStr != "" {
+			signedPayload := make([]byte, 0, len(tsStr)+1+len(rawBody))
+			signedPayload = append(signedPayload, tsStr...)
+			signedPayload = append(signedPayload, '.')
+			signedPayload = append(signedPayload, rawBody...)
+			sig = ComputeHMACSHA256(secret, signedPayload)
+		} else {
+			sig = ComputeHMACSHA256(secret, rawBody)
+		}
 	}
 
 	headers := map[string]string{}
 	if sig != "" {
 		headers["X-Signature"] = sig
 	}
-	if !timestamp.IsZero() {
-		headers["X-Timestamp"] = strconv.FormatInt(timestamp.Unix(), 10)
+	if tsStr != "" {
+		headers["X-Timestamp"] = tsStr
 	}
 
 	return c.DoJSON(ctx, http.MethodPost, path, "", headers, rawBody)
