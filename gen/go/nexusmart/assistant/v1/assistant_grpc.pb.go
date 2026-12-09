@@ -32,6 +32,11 @@ const (
 	AssistantService_UpdateShopSettings_FullMethodName            = "/nexusmart.assistant.v1.AssistantService/UpdateShopSettings"
 	AssistantService_RecordReplySuggestionFeedback_FullMethodName = "/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback"
 	AssistantService_GetReplySuggestionStats_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats"
+	AssistantService_GetSupportTicket_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/GetSupportTicket"
+	AssistantService_AdminListPolicyDocs_FullMethodName           = "/nexusmart.assistant.v1.AssistantService/AdminListPolicyDocs"
+	AssistantService_AdminUpsertPolicyDoc_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminUpsertPolicyDoc"
+	AssistantService_AdminDeletePolicyDoc_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminDeletePolicyDoc"
+	AssistantService_AdminGetQualityStats_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminGetQualityStats"
 )
 
 // AssistantServiceClient is the client API for AssistantService service.
@@ -51,6 +56,11 @@ type AssistantServiceClient interface {
 	UpdateShopSettings(ctx context.Context, in *UpdateShopSettingsRequest, opts ...grpc.CallOption) (*UpdateShopSettingsResponse, error)
 	RecordReplySuggestionFeedback(ctx context.Context, in *RecordReplySuggestionFeedbackRequest, opts ...grpc.CallOption) (*RecordReplySuggestionFeedbackResponse, error)
 	GetReplySuggestionStats(ctx context.Context, in *GetReplySuggestionStatsRequest, opts ...grpc.CallOption) (*GetReplySuggestionStatsResponse, error)
+	GetSupportTicket(ctx context.Context, in *GetSupportTicketRequest, opts ...grpc.CallOption) (*GetSupportTicketResponse, error)
+	AdminListPolicyDocs(ctx context.Context, in *AdminListPolicyDocsRequest, opts ...grpc.CallOption) (*AdminListPolicyDocsResponse, error)
+	AdminUpsertPolicyDoc(ctx context.Context, in *AdminUpsertPolicyDocRequest, opts ...grpc.CallOption) (*AdminUpsertPolicyDocResponse, error)
+	AdminDeletePolicyDoc(ctx context.Context, in *AdminDeletePolicyDocRequest, opts ...grpc.CallOption) (*AdminDeletePolicyDocResponse, error)
+	AdminGetQualityStats(ctx context.Context, in *AdminGetQualityStatsRequest, opts ...grpc.CallOption) (*AdminGetQualityStatsResponse, error)
 }
 
 type assistantServiceClient struct {
@@ -191,6 +201,56 @@ func (c *assistantServiceClient) GetReplySuggestionStats(ctx context.Context, in
 	return out, nil
 }
 
+func (c *assistantServiceClient) GetSupportTicket(ctx context.Context, in *GetSupportTicketRequest, opts ...grpc.CallOption) (*GetSupportTicketResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSupportTicketResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetSupportTicket_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminListPolicyDocs(ctx context.Context, in *AdminListPolicyDocsRequest, opts ...grpc.CallOption) (*AdminListPolicyDocsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminListPolicyDocsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminListPolicyDocs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminUpsertPolicyDoc(ctx context.Context, in *AdminUpsertPolicyDocRequest, opts ...grpc.CallOption) (*AdminUpsertPolicyDocResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminUpsertPolicyDocResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminUpsertPolicyDoc_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminDeletePolicyDoc(ctx context.Context, in *AdminDeletePolicyDocRequest, opts ...grpc.CallOption) (*AdminDeletePolicyDocResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminDeletePolicyDocResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminDeletePolicyDoc_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminGetQualityStats(ctx context.Context, in *AdminGetQualityStatsRequest, opts ...grpc.CallOption) (*AdminGetQualityStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminGetQualityStatsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminGetQualityStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AssistantServiceServer is the server API for AssistantService service.
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
@@ -208,6 +268,11 @@ type AssistantServiceServer interface {
 	UpdateShopSettings(context.Context, *UpdateShopSettingsRequest) (*UpdateShopSettingsResponse, error)
 	RecordReplySuggestionFeedback(context.Context, *RecordReplySuggestionFeedbackRequest) (*RecordReplySuggestionFeedbackResponse, error)
 	GetReplySuggestionStats(context.Context, *GetReplySuggestionStatsRequest) (*GetReplySuggestionStatsResponse, error)
+	GetSupportTicket(context.Context, *GetSupportTicketRequest) (*GetSupportTicketResponse, error)
+	AdminListPolicyDocs(context.Context, *AdminListPolicyDocsRequest) (*AdminListPolicyDocsResponse, error)
+	AdminUpsertPolicyDoc(context.Context, *AdminUpsertPolicyDocRequest) (*AdminUpsertPolicyDocResponse, error)
+	AdminDeletePolicyDoc(context.Context, *AdminDeletePolicyDocRequest) (*AdminDeletePolicyDocResponse, error)
+	AdminGetQualityStats(context.Context, *AdminGetQualityStatsRequest) (*AdminGetQualityStatsResponse, error)
 	mustEmbedUnimplementedAssistantServiceServer()
 }
 
@@ -256,6 +321,21 @@ func (UnimplementedAssistantServiceServer) RecordReplySuggestionFeedback(context
 }
 func (UnimplementedAssistantServiceServer) GetReplySuggestionStats(context.Context, *GetReplySuggestionStatsRequest) (*GetReplySuggestionStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetReplySuggestionStats not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetSupportTicket(context.Context, *GetSupportTicketRequest) (*GetSupportTicketResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSupportTicket not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminListPolicyDocs(context.Context, *AdminListPolicyDocsRequest) (*AdminListPolicyDocsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminListPolicyDocs not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminUpsertPolicyDoc(context.Context, *AdminUpsertPolicyDocRequest) (*AdminUpsertPolicyDocResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminUpsertPolicyDoc not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminDeletePolicyDoc(context.Context, *AdminDeletePolicyDocRequest) (*AdminDeletePolicyDocResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminDeletePolicyDoc not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminGetQualityStats(context.Context, *AdminGetQualityStatsRequest) (*AdminGetQualityStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminGetQualityStats not implemented")
 }
 func (UnimplementedAssistantServiceServer) mustEmbedUnimplementedAssistantServiceServer() {}
 func (UnimplementedAssistantServiceServer) testEmbeddedByValue()                          {}
@@ -512,6 +592,96 @@ func _AssistantService_GetReplySuggestionStats_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_GetSupportTicket_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSupportTicketRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetSupportTicket(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetSupportTicket_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetSupportTicket(ctx, req.(*GetSupportTicketRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminListPolicyDocs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminListPolicyDocsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminListPolicyDocs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminListPolicyDocs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminListPolicyDocs(ctx, req.(*AdminListPolicyDocsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminUpsertPolicyDoc_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminUpsertPolicyDocRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminUpsertPolicyDoc(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminUpsertPolicyDoc_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminUpsertPolicyDoc(ctx, req.(*AdminUpsertPolicyDocRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminDeletePolicyDoc_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminDeletePolicyDocRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminDeletePolicyDoc(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminDeletePolicyDoc_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminDeletePolicyDoc(ctx, req.(*AdminDeletePolicyDocRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminGetQualityStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminGetQualityStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminGetQualityStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminGetQualityStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminGetQualityStats(ctx, req.(*AdminGetQualityStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AssistantService_ServiceDesc is the grpc.ServiceDesc for AssistantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -570,6 +740,26 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetReplySuggestionStats",
 			Handler:    _AssistantService_GetReplySuggestionStats_Handler,
+		},
+		{
+			MethodName: "GetSupportTicket",
+			Handler:    _AssistantService_GetSupportTicket_Handler,
+		},
+		{
+			MethodName: "AdminListPolicyDocs",
+			Handler:    _AssistantService_AdminListPolicyDocs_Handler,
+		},
+		{
+			MethodName: "AdminUpsertPolicyDoc",
+			Handler:    _AssistantService_AdminUpsertPolicyDoc_Handler,
+		},
+		{
+			MethodName: "AdminDeletePolicyDoc",
+			Handler:    _AssistantService_AdminDeletePolicyDoc_Handler,
+		},
+		{
+			MethodName: "AdminGetQualityStats",
+			Handler:    _AssistantService_AdminGetQualityStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

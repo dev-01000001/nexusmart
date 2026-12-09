@@ -66,6 +66,8 @@ message Voucher {
   VoucherStatus status = 23;
   // Optional platform voucher category restriction (evaluated across all descendant categories).
   repeated string category_ids = 24;
+  // When true, only buyers with zero non-cancelled orders in this shop (or platform for PLATFORM scope) may save/use (UC-B22).
+  bool new_user_only = 25;
 }
 
 message FlashSaleItem {
@@ -92,6 +94,8 @@ message FlashSale {
   int32 min_discount_percent = 6;
   repeated string category_ids = 7;
   string status = 8;
+  // When true, buyers must obtain a short-lived admission_token via JoinFlashSaleQueue before checkout (UC-B16).
+  bool queue_enabled = 9;
 }
 
 message ShopDiscountProgramItemInput {
@@ -239,6 +243,7 @@ message CreateVoucherRequest {
   google.protobuf.Timestamp ends_at = 14;
   string created_by = 15;
   repeated string category_ids = 16;
+  bool new_user_only = 17;
 }
 
 message CreateVoucherResponse {
@@ -261,6 +266,7 @@ message UpdateVoucherRequest {
   repeated string category_ids = 13;
   // When true, replaces category_ids with the provided list (including empty to clear restriction).
   bool replace_category_ids = 14;
+  optional bool new_user_only = 15;
 }
 
 message UpdateVoucherResponse {
@@ -321,6 +327,7 @@ message CreateFlashSaleRequest {
   string created_by = 4;
   int32 min_discount_percent = 5;
   repeated string category_ids = 6;
+  bool queue_enabled = 7;
 }
 
 message CreateFlashSaleResponse {
@@ -543,6 +550,88 @@ message ReleasePromotionShopResponse {
   int32 shop_program_quantity_released = 7;
 }
 
+// --- UC-A07: Flash Sale Campaign Report ---
+
+message FlashSaleCampaignItemReport {
+  string item_id = 1;
+  string shop_id = 2;
+  string sku_id = 3;
+  int64 original_price_vnd = 4;
+  int64 flash_price_vnd = 5;
+  int32 total_slots = 6;
+  int32 remaining_slots = 7;
+  int32 sold_slots = 8;
+  int32 per_user_limit = 9;
+  FlashSaleItemStatus status = 10;
+}
+
+message GetFlashSaleCampaignReportRequest {
+  string flash_sale_id = 1;
+}
+
+message GetFlashSaleCampaignReportResponse {
+  FlashSale flash_sale = 1;
+  int32 total_items = 2;
+  int32 approved_items = 3;
+  int32 total_slots = 4;
+  int32 sold_slots = 5;
+  int32 remaining_slots = 6;
+  repeated FlashSaleCampaignItemReport items = 7;
+}
+
+// --- UC-B16: Flash Sale Waiting Queue ---
+
+enum FlashSaleQueueStatus {
+  FLASH_SALE_QUEUE_STATUS_UNSPECIFIED = 0;
+  FLASH_SALE_QUEUE_STATUS_NOT_IN_QUEUE = 1;
+  FLASH_SALE_QUEUE_STATUS_WAITING = 2;
+  FLASH_SALE_QUEUE_STATUS_ADMITTED = 3;
+  FLASH_SALE_QUEUE_STATUS_ENDED = 4;
+}
+
+message JoinFlashSaleQueueRequest {
+  string flash_sale_id = 1;
+}
+
+message JoinFlashSaleQueueResponse {
+  string flash_sale_id = 1;
+  FlashSaleQueueStatus status = 2;
+  int32 position = 3;
+  int32 total_waiting = 4;
+  // Populated when status == FLASH_SALE_QUEUE_STATUS_ADMITTED (single-use, TTL <= 120s, bound to user + flash_sale_id).
+  string admission_token = 5;
+  google.protobuf.Timestamp admission_expires_at = 6;
+  int32 retry_after_ms = 7;
+}
+
+message GetFlashSaleQueueStatusRequest {
+  string flash_sale_id = 1;
+}
+
+message GetFlashSaleQueueStatusResponse {
+  string flash_sale_id = 1;
+  FlashSaleQueueStatus status = 2;
+  int32 position = 3;
+  int32 total_waiting = 4;
+  string admission_token = 5;
+  google.protobuf.Timestamp admission_expires_at = 6;
+  int32 retry_after_ms = 7;
+}
+
+message ConsumeFlashSaleAdmissionRequest {
+  string user_id = 1;
+  string flash_sale_id = 2;
+  string admission_token = 3;
+  // Optional: order passes checkout flash_sale_item_ids so promotion resolves the window(s) and checks queue_enabled.
+  repeated string flash_sale_item_ids = 4;
+}
+
+message ConsumeFlashSaleAdmissionResponse {
+  bool admitted = 1;
+  bool queue_required = 2;
+  string flash_sale_id = 3;
+}
+
 service PromotionService {
   rpc CreateVoucher(CreateVoucherRequest) returns (CreateVoucherResponse);
   rpc UpdateVoucher(UpdateVoucherRequest) returns (UpdateVoucherResponse);
@@ -568,4 +657,8 @@ service PromotionService {
   rpc ReservePromotion(ReservePromotionRequest) returns (ReservePromotionResponse);
   rpc ReleasePromotion(ReleasePromotionRequest) returns (ReleasePromotionResponse);
   rpc ReleasePromotionShop(ReleasePromotionShopRequest) returns (ReleasePromotionShopResponse);
+  rpc GetFlashSaleCampaignReport(GetFlashSaleCampaignReportRequest) returns (GetFlashSaleCampaignReportResponse);
+  rpc JoinFlashSaleQueue(JoinFlashSaleQueueRequest) returns (JoinFlashSaleQueueResponse);
+  rpc GetFlashSaleQueueStatus(GetFlashSaleQueueStatusRequest) returns (GetFlashSaleQueueStatusResponse);
+  rpc ConsumeFlashSaleAdmission(ConsumeFlashSaleAdmissionRequest) returns (ConsumeFlashSaleAdmissionResponse);
 }

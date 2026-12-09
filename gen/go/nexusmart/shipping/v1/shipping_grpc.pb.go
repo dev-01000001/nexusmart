@@ -33,6 +33,7 @@ const (
 	ShippingService_AdminListCarriers_FullMethodName          = "/nexusmart.shipping.v1.ShippingService/AdminListCarriers"
 	ShippingService_AdminUpdateCarrier_FullMethodName         = "/nexusmart.shipping.v1.ShippingService/AdminUpdateCarrier"
 	ShippingService_AdminTestCarrier_FullMethodName           = "/nexusmart.shipping.v1.ShippingService/AdminTestCarrier"
+	ShippingService_UpdateShipment_FullMethodName             = "/nexusmart.shipping.v1.ShippingService/UpdateShipment"
 )
 
 // ShippingServiceClient is the client API for ShippingService service.
@@ -53,6 +54,7 @@ type ShippingServiceClient interface {
 	AdminListCarriers(ctx context.Context, in *AdminListCarriersRequest, opts ...grpc.CallOption) (*AdminListCarriersResponse, error)
 	AdminUpdateCarrier(ctx context.Context, in *AdminUpdateCarrierRequest, opts ...grpc.CallOption) (*AdminUpdateCarrierResponse, error)
 	AdminTestCarrier(ctx context.Context, in *AdminTestCarrierRequest, opts ...grpc.CallOption) (*AdminTestCarrierResponse, error)
+	UpdateShipment(ctx context.Context, in *UpdateShipmentRequest, opts ...grpc.CallOption) (*UpdateShipmentResponse, error)
 }
 
 type shippingServiceClient struct {
@@ -203,6 +205,16 @@ func (c *shippingServiceClient) AdminTestCarrier(ctx context.Context, in *AdminT
 	return out, nil
 }
 
+func (c *shippingServiceClient) UpdateShipment(ctx context.Context, in *UpdateShipmentRequest, opts ...grpc.CallOption) (*UpdateShipmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShipmentResponse)
+	err := c.cc.Invoke(ctx, ShippingService_UpdateShipment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ShippingServiceServer is the server API for ShippingService service.
 // All implementations must embed UnimplementedShippingServiceServer
 // for forward compatibility.
@@ -221,6 +233,7 @@ type ShippingServiceServer interface {
 	AdminListCarriers(context.Context, *AdminListCarriersRequest) (*AdminListCarriersResponse, error)
 	AdminUpdateCarrier(context.Context, *AdminUpdateCarrierRequest) (*AdminUpdateCarrierResponse, error)
 	AdminTestCarrier(context.Context, *AdminTestCarrierRequest) (*AdminTestCarrierResponse, error)
+	UpdateShipment(context.Context, *UpdateShipmentRequest) (*UpdateShipmentResponse, error)
 	mustEmbedUnimplementedShippingServiceServer()
 }
 
@@ -272,6 +285,9 @@ func (UnimplementedShippingServiceServer) AdminUpdateCarrier(context.Context, *A
 }
 func (UnimplementedShippingServiceServer) AdminTestCarrier(context.Context, *AdminTestCarrierRequest) (*AdminTestCarrierResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AdminTestCarrier not implemented")
+}
+func (UnimplementedShippingServiceServer) UpdateShipment(context.Context, *UpdateShipmentRequest) (*UpdateShipmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShipment not implemented")
 }
 func (UnimplementedShippingServiceServer) mustEmbedUnimplementedShippingServiceServer() {}
 func (UnimplementedShippingServiceServer) testEmbeddedByValue()                         {}
@@ -546,6 +562,24 @@ func _ShippingService_AdminTestCarrier_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ShippingService_UpdateShipment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShipmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).UpdateShipment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_UpdateShipment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).UpdateShipment(ctx, req.(*UpdateShipmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ShippingService_ServiceDesc is the grpc.ServiceDesc for ShippingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -608,6 +642,10 @@ var ShippingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AdminTestCarrier",
 			Handler:    _ShippingService_AdminTestCarrier_Handler,
+		},
+		{
+			MethodName: "UpdateShipment",
+			Handler:    _ShippingService_UpdateShipment_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

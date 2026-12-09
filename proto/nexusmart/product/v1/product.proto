@@ -523,6 +523,12 @@ enum ProductImportJobStatus {
   PRODUCT_IMPORT_JOB_STATUS_FAILED = 6;
 }
 
+enum ProductImportMode {
+  PRODUCT_IMPORT_MODE_UNSPECIFIED = 0;
+  PRODUCT_IMPORT_MODE_CREATE = 1;
+  PRODUCT_IMPORT_MODE_UPSERT = 2;
+}
+
 enum ProductImportRowStatus {
   PRODUCT_IMPORT_ROW_STATUS_UNSPECIFIED = 0;
   PRODUCT_IMPORT_ROW_STATUS_PENDING = 1;
@@ -530,6 +536,7 @@ enum ProductImportRowStatus {
   PRODUCT_IMPORT_ROW_STATUS_INVALID = 3;
   PRODUCT_IMPORT_ROW_STATUS_CREATED = 4;
   PRODUCT_IMPORT_ROW_STATUS_FAILED = 5;
+  PRODUCT_IMPORT_ROW_STATUS_UPDATED = 6;
 }
 
 message StockHistoryItem {
@@ -586,6 +593,9 @@ message ProductImportJob {
   google.protobuf.Timestamp updated_at = 13;
   google.protobuf.Timestamp confirmed_at = 14;
   google.protobuf.Timestamp finished_at = 15;
+  // PRODUCT_IMPORT_MODE_UNSPECIFIED defaults to PRODUCT_IMPORT_MODE_CREATE (UC-S13).
+  ProductImportMode mode = 16;
+  int32 updated_rows = 17;
 }
 
 message ProductImportRow {
@@ -603,12 +613,16 @@ message ProductImportRow {
   int32 weight_grams = 12;
   string created_product_id = 13;
   string raw_row_json = 14;
+  // Populated when mode == UPSERT and an existing SKU/product in the shop was updated (UC-S13).
+  string updated_product_id = 15;
 }
 
 message CreateProductImportJobRequest {
   string filename = 1;
-  // UTF-8 CSV (optional UTF-8 BOM), max 1 MiB, max 1,000 data rows; create-only, two-step confirm required (UC-S13, G6).
+  // UTF-8 CSV (optional UTF-8 BOM), max 1 MiB, max 1,000 data rows; two-step confirm required (UC-S13, G6).
   bytes csv_content = 2;
+  // PRODUCT_IMPORT_MODE_UNSPECIFIED defaults to PRODUCT_IMPORT_MODE_CREATE; UPSERT matches existing sku_code in shop.
+  ProductImportMode mode = 3;
 }
 
 message CreateProductImportJobResponse {
@@ -831,6 +845,21 @@ message ListCollectionsResponse {
   int64 total = 2;
 }
 
+// --- UC-A06: Platform Product Stats for Admin Reports ---
+
+message GetPlatformProductStatsRequest {
+  // Optional Vietnam dates YYYY-MM-DD inclusive (max span 1825 days / ~5 years).
+  string from_date = 1;
+  string to_date = 2;
+}
+
+message GetPlatformProductStatsResponse {
+  int64 active_products = 1;
+  int64 new_products_in_range = 2;
+  int64 pending_moderation = 3;
+  int64 total_products = 4;
+}
+
 service ProductService {
   rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
   rpc UpdateCategory(UpdateCategoryRequest) returns (UpdateCategoryResponse);
@@ -873,4 +902,5 @@ service ProductService {
   rpc SetCollectionProducts(SetCollectionProductsRequest) returns (SetCollectionProductsResponse);
   rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse);
   rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+  rpc GetPlatformProductStats(GetPlatformProductStatsRequest) returns (GetPlatformProductStatsResponse);
 }

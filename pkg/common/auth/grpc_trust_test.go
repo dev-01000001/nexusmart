@@ -223,7 +223,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/GetAddress":                  {"order-service", "shipping-service"},
 		"/nexusmart.user.v1.UserService/GetProfile":                  {"notification-service"},
 		"/nexusmart.user.v1.UserService/RecordCODRejection":          {"order-service"},
-		"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service"},
+		"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service", "promotion-service"},
 		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
 		"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
 		"/nexusmart.product.v1.ProductService/ReleaseStock":          {"order-service"},
@@ -239,12 +239,15 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop": {
 			"order-service",
 		},
-		"/nexusmart.order.v1.OrderService/MarkPaymentResult":             {"payment-service"},
-		"/nexusmart.shipping.v1.ShippingService/GetShipment":             {"order-service"},
-		"/nexusmart.shipping.v1.ShippingService/CancelShipment":          {"order-service"},
-		"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment":    {"order-service"},
-		"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings": {"order-service"},
-		"/nexusmart.shipping.v1.ShippingService/CreateShipment":          {"order-service"},
+		"/nexusmart.promotion.v1.PromotionService/ConsumeFlashSaleAdmission": {"order-service"},
+		"/nexusmart.order.v1.OrderService/MarkPaymentResult":                 {"payment-service"},
+		"/nexusmart.order.v1.OrderService/HasBuyerOrders":                    {"promotion-service"},
+		"/nexusmart.shipping.v1.ShippingService/GetShipment":                 {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CancelShipment":              {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CreateReturnShipment":        {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/GetShopShippingSettings":     {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/CreateShipment":              {"order-service"},
+		"/nexusmart.shipping.v1.ShippingService/UpdateShipment":              {"order-service"},
 	}
 
 	userOnlyInternalRPCs := []string{
@@ -303,6 +306,10 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/RequestEmailOTP",
 		"/nexusmart.user.v1.UserService/VerifyEmailOTP",
 		"/nexusmart.user.v1.UserService/ListShopViolations",
+		"/nexusmart.user.v1.UserService/FollowShop",
+		"/nexusmart.user.v1.UserService/UnfollowShop",
+		"/nexusmart.user.v1.UserService/UpdateShopVacation",
+		"/nexusmart.user.v1.UserService/CreateLoginHandoff",
 		// ProductService
 		"/nexusmart.product.v1.ProductService/CreateCategory",
 		"/nexusmart.product.v1.ProductService/UpdateCategory",
@@ -331,6 +338,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/UpdateCollection",
 		"/nexusmart.product.v1.ProductService/DeleteCollection",
 		"/nexusmart.product.v1.ProductService/SetCollectionProducts",
+		"/nexusmart.product.v1.ProductService/GetPlatformProductStats",
 		// CartService
 		"/nexusmart.cart.v1.CartService/GetCart",
 		"/nexusmart.cart.v1.CartService/AddItem",
@@ -357,6 +365,9 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms",
 		"/nexusmart.promotion.v1.PromotionService/GetCoinBalance",
 		"/nexusmart.promotion.v1.PromotionService/PreviewDiscounts",
+		"/nexusmart.promotion.v1.PromotionService/GetFlashSaleCampaignReport",
+		"/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue",
+		"/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus",
 		// OrderService
 		"/nexusmart.order.v1.OrderService/CreateCheckout",
 		"/nexusmart.order.v1.OrderService/GetOrder",
@@ -386,6 +397,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.order.v1.OrderService/ListShopCustomers",
 		"/nexusmart.order.v1.OrderService/GetShopCustomer",
 		"/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM",
+		"/nexusmart.order.v1.OrderService/GetFlashSaleOrderStats",
 		// ShippingService
 		"/nexusmart.shipping.v1.ShippingService/RequestRedelivery",
 		"/nexusmart.shipping.v1.ShippingService/UpdateShopShippingSettings",
@@ -397,6 +409,9 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.notification.v1.NotificationService/MarkRead",
 		"/nexusmart.notification.v1.NotificationService/GetPreferences",
 		"/nexusmart.notification.v1.NotificationService/UpdatePreferences",
+		"/nexusmart.notification.v1.NotificationService/GetPushConfig",
+		"/nexusmart.notification.v1.NotificationService/RegisterPushSubscription",
+		"/nexusmart.notification.v1.NotificationService/UnregisterPushSubscription",
 		// SearchService
 		"/nexusmart.search.v1.SearchService/HybridSearch",
 		"/nexusmart.search.v1.SearchService/ReindexAll",
@@ -413,6 +428,12 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.chat.v1.ChatService/CreateWSTicket",
 		"/nexusmart.chat.v1.ChatService/GetAutoReplyConfig",
 		"/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig",
+		"/nexusmart.chat.v1.ChatService/BlockBuyer",
+		"/nexusmart.chat.v1.ChatService/UnblockBuyer",
+		"/nexusmart.chat.v1.ChatService/ListBlockedBuyers",
+		"/nexusmart.chat.v1.ChatService/AdminListCaseMessages",
+		"/nexusmart.chat.v1.ChatService/SupportListMessages",
+		"/nexusmart.chat.v1.ChatService/SupportSendMessage",
 		// AssistantService
 		"/nexusmart.assistant.v1.AssistantService/Handoff",
 		"/nexusmart.assistant.v1.AssistantService/SellerReport",
@@ -426,6 +447,11 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/UpdateShopSettings",
 		"/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback",
 		"/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats",
+		"/nexusmart.assistant.v1.AssistantService/GetSupportTicket",
+		"/nexusmart.assistant.v1.AssistantService/AdminListPolicyDocs",
+		"/nexusmart.assistant.v1.AssistantService/AdminUpsertPolicyDoc",
+		"/nexusmart.assistant.v1.AssistantService/AdminDeletePolicyDoc",
+		"/nexusmart.assistant.v1.AssistantService/AdminGetQualityStats",
 	}
 	expectedPublicRPCs := []string{
 		"/nexusmart.user.v1.UserService/Register",
@@ -434,8 +460,11 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/ForgotPassword",
 		"/nexusmart.user.v1.UserService/ResetPassword",
 		"/nexusmart.user.v1.UserService/Login",
+		"/nexusmart.user.v1.UserService/LoginWithGoogle",
+		"/nexusmart.user.v1.UserService/RedeemLoginHandoff",
 		"/nexusmart.user.v1.UserService/RefreshToken",
 		"/nexusmart.user.v1.UserService/GetShop",
+		"/nexusmart.user.v1.UserService/GetShopFollowState",
 		"/nexusmart.user.v1.UserService/ListPublicShops",
 		"/nexusmart.user.v1.UserService/GetSiteByHost",
 		"/nexusmart.user.v1.UserService/GetSiteByShop",
@@ -464,6 +493,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.search.v1.SearchService/Suggest",
 		"/nexusmart.search.v1.SearchService/SimilarProducts",
 		"/nexusmart.chat.v1.ChatService/ExchangeWSTicket",
+		"/nexusmart.chat.v1.ChatService/GetShopResponseStats",
 		"/nexusmart.assistant.v1.AssistantService/GetReviewSummary",
 	}
 

@@ -95,6 +95,13 @@ const (
 	UserService_VerifyEmailOTP_FullMethodName              = "/nexusmart.user.v1.UserService/VerifyEmailOTP"
 	UserService_RecordShopViolation_FullMethodName         = "/nexusmart.user.v1.UserService/RecordShopViolation"
 	UserService_ListShopViolations_FullMethodName          = "/nexusmart.user.v1.UserService/ListShopViolations"
+	UserService_FollowShop_FullMethodName                  = "/nexusmart.user.v1.UserService/FollowShop"
+	UserService_UnfollowShop_FullMethodName                = "/nexusmart.user.v1.UserService/UnfollowShop"
+	UserService_GetShopFollowState_FullMethodName          = "/nexusmart.user.v1.UserService/GetShopFollowState"
+	UserService_UpdateShopVacation_FullMethodName          = "/nexusmart.user.v1.UserService/UpdateShopVacation"
+	UserService_LoginWithGoogle_FullMethodName             = "/nexusmart.user.v1.UserService/LoginWithGoogle"
+	UserService_CreateLoginHandoff_FullMethodName          = "/nexusmart.user.v1.UserService/CreateLoginHandoff"
+	UserService_RedeemLoginHandoff_FullMethodName          = "/nexusmart.user.v1.UserService/RedeemLoginHandoff"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -177,6 +184,13 @@ type UserServiceClient interface {
 	VerifyEmailOTP(ctx context.Context, in *VerifyEmailOTPRequest, opts ...grpc.CallOption) (*VerifyEmailOTPResponse, error)
 	RecordShopViolation(ctx context.Context, in *RecordShopViolationRequest, opts ...grpc.CallOption) (*RecordShopViolationResponse, error)
 	ListShopViolations(ctx context.Context, in *ListShopViolationsRequest, opts ...grpc.CallOption) (*ListShopViolationsResponse, error)
+	FollowShop(ctx context.Context, in *FollowShopRequest, opts ...grpc.CallOption) (*FollowShopResponse, error)
+	UnfollowShop(ctx context.Context, in *UnfollowShopRequest, opts ...grpc.CallOption) (*UnfollowShopResponse, error)
+	GetShopFollowState(ctx context.Context, in *GetShopFollowStateRequest, opts ...grpc.CallOption) (*GetShopFollowStateResponse, error)
+	UpdateShopVacation(ctx context.Context, in *UpdateShopVacationRequest, opts ...grpc.CallOption) (*UpdateShopVacationResponse, error)
+	LoginWithGoogle(ctx context.Context, in *LoginWithGoogleRequest, opts ...grpc.CallOption) (*LoginWithGoogleResponse, error)
+	CreateLoginHandoff(ctx context.Context, in *CreateLoginHandoffRequest, opts ...grpc.CallOption) (*CreateLoginHandoffResponse, error)
+	RedeemLoginHandoff(ctx context.Context, in *RedeemLoginHandoffRequest, opts ...grpc.CallOption) (*RedeemLoginHandoffResponse, error)
 }
 
 type userServiceClient struct {
@@ -947,6 +961,76 @@ func (c *userServiceClient) ListShopViolations(ctx context.Context, in *ListShop
 	return out, nil
 }
 
+func (c *userServiceClient) FollowShop(ctx context.Context, in *FollowShopRequest, opts ...grpc.CallOption) (*FollowShopResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FollowShopResponse)
+	err := c.cc.Invoke(ctx, UserService_FollowShop_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UnfollowShop(ctx context.Context, in *UnfollowShopRequest, opts ...grpc.CallOption) (*UnfollowShopResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnfollowShopResponse)
+	err := c.cc.Invoke(ctx, UserService_UnfollowShop_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) GetShopFollowState(ctx context.Context, in *GetShopFollowStateRequest, opts ...grpc.CallOption) (*GetShopFollowStateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShopFollowStateResponse)
+	err := c.cc.Invoke(ctx, UserService_GetShopFollowState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) UpdateShopVacation(ctx context.Context, in *UpdateShopVacationRequest, opts ...grpc.CallOption) (*UpdateShopVacationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShopVacationResponse)
+	err := c.cc.Invoke(ctx, UserService_UpdateShopVacation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) LoginWithGoogle(ctx context.Context, in *LoginWithGoogleRequest, opts ...grpc.CallOption) (*LoginWithGoogleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LoginWithGoogleResponse)
+	err := c.cc.Invoke(ctx, UserService_LoginWithGoogle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) CreateLoginHandoff(ctx context.Context, in *CreateLoginHandoffRequest, opts ...grpc.CallOption) (*CreateLoginHandoffResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateLoginHandoffResponse)
+	err := c.cc.Invoke(ctx, UserService_CreateLoginHandoff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) RedeemLoginHandoff(ctx context.Context, in *RedeemLoginHandoffRequest, opts ...grpc.CallOption) (*RedeemLoginHandoffResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RedeemLoginHandoffResponse)
+	err := c.cc.Invoke(ctx, UserService_RedeemLoginHandoff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -1027,6 +1111,13 @@ type UserServiceServer interface {
 	VerifyEmailOTP(context.Context, *VerifyEmailOTPRequest) (*VerifyEmailOTPResponse, error)
 	RecordShopViolation(context.Context, *RecordShopViolationRequest) (*RecordShopViolationResponse, error)
 	ListShopViolations(context.Context, *ListShopViolationsRequest) (*ListShopViolationsResponse, error)
+	FollowShop(context.Context, *FollowShopRequest) (*FollowShopResponse, error)
+	UnfollowShop(context.Context, *UnfollowShopRequest) (*UnfollowShopResponse, error)
+	GetShopFollowState(context.Context, *GetShopFollowStateRequest) (*GetShopFollowStateResponse, error)
+	UpdateShopVacation(context.Context, *UpdateShopVacationRequest) (*UpdateShopVacationResponse, error)
+	LoginWithGoogle(context.Context, *LoginWithGoogleRequest) (*LoginWithGoogleResponse, error)
+	CreateLoginHandoff(context.Context, *CreateLoginHandoffRequest) (*CreateLoginHandoffResponse, error)
+	RedeemLoginHandoff(context.Context, *RedeemLoginHandoffRequest) (*RedeemLoginHandoffResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -1264,6 +1355,27 @@ func (UnimplementedUserServiceServer) RecordShopViolation(context.Context, *Reco
 }
 func (UnimplementedUserServiceServer) ListShopViolations(context.Context, *ListShopViolationsRequest) (*ListShopViolationsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListShopViolations not implemented")
+}
+func (UnimplementedUserServiceServer) FollowShop(context.Context, *FollowShopRequest) (*FollowShopResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FollowShop not implemented")
+}
+func (UnimplementedUserServiceServer) UnfollowShop(context.Context, *UnfollowShopRequest) (*UnfollowShopResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UnfollowShop not implemented")
+}
+func (UnimplementedUserServiceServer) GetShopFollowState(context.Context, *GetShopFollowStateRequest) (*GetShopFollowStateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShopFollowState not implemented")
+}
+func (UnimplementedUserServiceServer) UpdateShopVacation(context.Context, *UpdateShopVacationRequest) (*UpdateShopVacationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopVacation not implemented")
+}
+func (UnimplementedUserServiceServer) LoginWithGoogle(context.Context, *LoginWithGoogleRequest) (*LoginWithGoogleResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LoginWithGoogle not implemented")
+}
+func (UnimplementedUserServiceServer) CreateLoginHandoff(context.Context, *CreateLoginHandoffRequest) (*CreateLoginHandoffResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateLoginHandoff not implemented")
+}
+func (UnimplementedUserServiceServer) RedeemLoginHandoff(context.Context, *RedeemLoginHandoffRequest) (*RedeemLoginHandoffResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RedeemLoginHandoff not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -2654,6 +2766,132 @@ func _UserService_ListShopViolations_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_FollowShop_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FollowShopRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).FollowShop(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_FollowShop_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).FollowShop(ctx, req.(*FollowShopRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UnfollowShop_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnfollowShopRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UnfollowShop(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UnfollowShop_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UnfollowShop(ctx, req.(*UnfollowShopRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_GetShopFollowState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShopFollowStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetShopFollowState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetShopFollowState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetShopFollowState(ctx, req.(*GetShopFollowStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_UpdateShopVacation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShopVacationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).UpdateShopVacation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_UpdateShopVacation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).UpdateShopVacation(ctx, req.(*UpdateShopVacationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_LoginWithGoogle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LoginWithGoogleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).LoginWithGoogle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_LoginWithGoogle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).LoginWithGoogle(ctx, req.(*LoginWithGoogleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_CreateLoginHandoff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateLoginHandoffRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).CreateLoginHandoff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_CreateLoginHandoff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).CreateLoginHandoff(ctx, req.(*CreateLoginHandoffRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_RedeemLoginHandoff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedeemLoginHandoffRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).RedeemLoginHandoff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_RedeemLoginHandoff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).RedeemLoginHandoff(ctx, req.(*RedeemLoginHandoffRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -2964,6 +3202,34 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListShopViolations",
 			Handler:    _UserService_ListShopViolations_Handler,
+		},
+		{
+			MethodName: "FollowShop",
+			Handler:    _UserService_FollowShop_Handler,
+		},
+		{
+			MethodName: "UnfollowShop",
+			Handler:    _UserService_UnfollowShop_Handler,
+		},
+		{
+			MethodName: "GetShopFollowState",
+			Handler:    _UserService_GetShopFollowState_Handler,
+		},
+		{
+			MethodName: "UpdateShopVacation",
+			Handler:    _UserService_UpdateShopVacation_Handler,
+		},
+		{
+			MethodName: "LoginWithGoogle",
+			Handler:    _UserService_LoginWithGoogle_Handler,
+		},
+		{
+			MethodName: "CreateLoginHandoff",
+			Handler:    _UserService_CreateLoginHandoff_Handler,
+		},
+		{
+			MethodName: "RedeemLoginHandoff",
+			Handler:    _UserService_RedeemLoginHandoff_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

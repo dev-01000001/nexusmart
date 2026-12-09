@@ -19,30 +19,34 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PromotionService_CreateVoucher_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/CreateVoucher"
-	PromotionService_UpdateVoucher_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/UpdateVoucher"
-	PromotionService_SetVoucherStatus_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/SetVoucherStatus"
-	PromotionService_DeleteVoucher_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/DeleteVoucher"
-	PromotionService_ListAvailableVouchers_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/ListAvailableVouchers"
-	PromotionService_SaveVoucher_FullMethodName               = "/nexusmart.promotion.v1.PromotionService/SaveVoucher"
-	PromotionService_CreateFlashSale_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/CreateFlashSale"
-	PromotionService_RegisterFlashSaleItem_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/RegisterFlashSaleItem"
-	PromotionService_ApproveFlashSaleItem_FullMethodName      = "/nexusmart.promotion.v1.PromotionService/ApproveFlashSaleItem"
-	PromotionService_EndFlashSaleWindow_FullMethodName        = "/nexusmart.promotion.v1.PromotionService/EndFlashSaleWindow"
-	PromotionService_ListActiveFlashSales_FullMethodName      = "/nexusmart.promotion.v1.PromotionService/ListActiveFlashSales"
-	PromotionService_ListFlashSaleItems_FullMethodName        = "/nexusmart.promotion.v1.PromotionService/ListFlashSaleItems"
-	PromotionService_ListAllFlashSales_FullMethodName         = "/nexusmart.promotion.v1.PromotionService/ListAllFlashSales"
-	PromotionService_CreateShopDiscountProgram_FullMethodName = "/nexusmart.promotion.v1.PromotionService/CreateShopDiscountProgram"
-	PromotionService_UpdateShopDiscountProgram_FullMethodName = "/nexusmart.promotion.v1.PromotionService/UpdateShopDiscountProgram"
-	PromotionService_EndShopDiscountProgram_FullMethodName    = "/nexusmart.promotion.v1.PromotionService/EndShopDiscountProgram"
-	PromotionService_ListShopDiscountPrograms_FullMethodName  = "/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms"
-	PromotionService_ListActiveShopDiscounts_FullMethodName   = "/nexusmart.promotion.v1.PromotionService/ListActiveShopDiscounts"
-	PromotionService_GetCoinBalance_FullMethodName            = "/nexusmart.promotion.v1.PromotionService/GetCoinBalance"
-	PromotionService_CreditCoins_FullMethodName               = "/nexusmart.promotion.v1.PromotionService/CreditCoins"
-	PromotionService_PreviewDiscounts_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/PreviewDiscounts"
-	PromotionService_ReservePromotion_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/ReservePromotion"
-	PromotionService_ReleasePromotion_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/ReleasePromotion"
-	PromotionService_ReleasePromotionShop_FullMethodName      = "/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop"
+	PromotionService_CreateVoucher_FullMethodName              = "/nexusmart.promotion.v1.PromotionService/CreateVoucher"
+	PromotionService_UpdateVoucher_FullMethodName              = "/nexusmart.promotion.v1.PromotionService/UpdateVoucher"
+	PromotionService_SetVoucherStatus_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/SetVoucherStatus"
+	PromotionService_DeleteVoucher_FullMethodName              = "/nexusmart.promotion.v1.PromotionService/DeleteVoucher"
+	PromotionService_ListAvailableVouchers_FullMethodName      = "/nexusmart.promotion.v1.PromotionService/ListAvailableVouchers"
+	PromotionService_SaveVoucher_FullMethodName                = "/nexusmart.promotion.v1.PromotionService/SaveVoucher"
+	PromotionService_CreateFlashSale_FullMethodName            = "/nexusmart.promotion.v1.PromotionService/CreateFlashSale"
+	PromotionService_RegisterFlashSaleItem_FullMethodName      = "/nexusmart.promotion.v1.PromotionService/RegisterFlashSaleItem"
+	PromotionService_ApproveFlashSaleItem_FullMethodName       = "/nexusmart.promotion.v1.PromotionService/ApproveFlashSaleItem"
+	PromotionService_EndFlashSaleWindow_FullMethodName         = "/nexusmart.promotion.v1.PromotionService/EndFlashSaleWindow"
+	PromotionService_ListActiveFlashSales_FullMethodName       = "/nexusmart.promotion.v1.PromotionService/ListActiveFlashSales"
+	PromotionService_ListFlashSaleItems_FullMethodName         = "/nexusmart.promotion.v1.PromotionService/ListFlashSaleItems"
+	PromotionService_ListAllFlashSales_FullMethodName          = "/nexusmart.promotion.v1.PromotionService/ListAllFlashSales"
+	PromotionService_CreateShopDiscountProgram_FullMethodName  = "/nexusmart.promotion.v1.PromotionService/CreateShopDiscountProgram"
+	PromotionService_UpdateShopDiscountProgram_FullMethodName  = "/nexusmart.promotion.v1.PromotionService/UpdateShopDiscountProgram"
+	PromotionService_EndShopDiscountProgram_FullMethodName     = "/nexusmart.promotion.v1.PromotionService/EndShopDiscountProgram"
+	PromotionService_ListShopDiscountPrograms_FullMethodName   = "/nexusmart.promotion.v1.PromotionService/ListShopDiscountPrograms"
+	PromotionService_ListActiveShopDiscounts_FullMethodName    = "/nexusmart.promotion.v1.PromotionService/ListActiveShopDiscounts"
+	PromotionService_GetCoinBalance_FullMethodName             = "/nexusmart.promotion.v1.PromotionService/GetCoinBalance"
+	PromotionService_CreditCoins_FullMethodName                = "/nexusmart.promotion.v1.PromotionService/CreditCoins"
+	PromotionService_PreviewDiscounts_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/PreviewDiscounts"
+	PromotionService_ReservePromotion_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/ReservePromotion"
+	PromotionService_ReleasePromotion_FullMethodName           = "/nexusmart.promotion.v1.PromotionService/ReleasePromotion"
+	PromotionService_ReleasePromotionShop_FullMethodName       = "/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop"
+	PromotionService_GetFlashSaleCampaignReport_FullMethodName = "/nexusmart.promotion.v1.PromotionService/GetFlashSaleCampaignReport"
+	PromotionService_JoinFlashSaleQueue_FullMethodName         = "/nexusmart.promotion.v1.PromotionService/JoinFlashSaleQueue"
+	PromotionService_GetFlashSaleQueueStatus_FullMethodName    = "/nexusmart.promotion.v1.PromotionService/GetFlashSaleQueueStatus"
+	PromotionService_ConsumeFlashSaleAdmission_FullMethodName  = "/nexusmart.promotion.v1.PromotionService/ConsumeFlashSaleAdmission"
 )
 
 // PromotionServiceClient is the client API for PromotionService service.
@@ -73,6 +77,10 @@ type PromotionServiceClient interface {
 	ReservePromotion(ctx context.Context, in *ReservePromotionRequest, opts ...grpc.CallOption) (*ReservePromotionResponse, error)
 	ReleasePromotion(ctx context.Context, in *ReleasePromotionRequest, opts ...grpc.CallOption) (*ReleasePromotionResponse, error)
 	ReleasePromotionShop(ctx context.Context, in *ReleasePromotionShopRequest, opts ...grpc.CallOption) (*ReleasePromotionShopResponse, error)
+	GetFlashSaleCampaignReport(ctx context.Context, in *GetFlashSaleCampaignReportRequest, opts ...grpc.CallOption) (*GetFlashSaleCampaignReportResponse, error)
+	JoinFlashSaleQueue(ctx context.Context, in *JoinFlashSaleQueueRequest, opts ...grpc.CallOption) (*JoinFlashSaleQueueResponse, error)
+	GetFlashSaleQueueStatus(ctx context.Context, in *GetFlashSaleQueueStatusRequest, opts ...grpc.CallOption) (*GetFlashSaleQueueStatusResponse, error)
+	ConsumeFlashSaleAdmission(ctx context.Context, in *ConsumeFlashSaleAdmissionRequest, opts ...grpc.CallOption) (*ConsumeFlashSaleAdmissionResponse, error)
 }
 
 type promotionServiceClient struct {
@@ -323,6 +331,46 @@ func (c *promotionServiceClient) ReleasePromotionShop(ctx context.Context, in *R
 	return out, nil
 }
 
+func (c *promotionServiceClient) GetFlashSaleCampaignReport(ctx context.Context, in *GetFlashSaleCampaignReportRequest, opts ...grpc.CallOption) (*GetFlashSaleCampaignReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFlashSaleCampaignReportResponse)
+	err := c.cc.Invoke(ctx, PromotionService_GetFlashSaleCampaignReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) JoinFlashSaleQueue(ctx context.Context, in *JoinFlashSaleQueueRequest, opts ...grpc.CallOption) (*JoinFlashSaleQueueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(JoinFlashSaleQueueResponse)
+	err := c.cc.Invoke(ctx, PromotionService_JoinFlashSaleQueue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) GetFlashSaleQueueStatus(ctx context.Context, in *GetFlashSaleQueueStatusRequest, opts ...grpc.CallOption) (*GetFlashSaleQueueStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFlashSaleQueueStatusResponse)
+	err := c.cc.Invoke(ctx, PromotionService_GetFlashSaleQueueStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *promotionServiceClient) ConsumeFlashSaleAdmission(ctx context.Context, in *ConsumeFlashSaleAdmissionRequest, opts ...grpc.CallOption) (*ConsumeFlashSaleAdmissionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConsumeFlashSaleAdmissionResponse)
+	err := c.cc.Invoke(ctx, PromotionService_ConsumeFlashSaleAdmission_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PromotionServiceServer is the server API for PromotionService service.
 // All implementations must embed UnimplementedPromotionServiceServer
 // for forward compatibility.
@@ -351,6 +399,10 @@ type PromotionServiceServer interface {
 	ReservePromotion(context.Context, *ReservePromotionRequest) (*ReservePromotionResponse, error)
 	ReleasePromotion(context.Context, *ReleasePromotionRequest) (*ReleasePromotionResponse, error)
 	ReleasePromotionShop(context.Context, *ReleasePromotionShopRequest) (*ReleasePromotionShopResponse, error)
+	GetFlashSaleCampaignReport(context.Context, *GetFlashSaleCampaignReportRequest) (*GetFlashSaleCampaignReportResponse, error)
+	JoinFlashSaleQueue(context.Context, *JoinFlashSaleQueueRequest) (*JoinFlashSaleQueueResponse, error)
+	GetFlashSaleQueueStatus(context.Context, *GetFlashSaleQueueStatusRequest) (*GetFlashSaleQueueStatusResponse, error)
+	ConsumeFlashSaleAdmission(context.Context, *ConsumeFlashSaleAdmissionRequest) (*ConsumeFlashSaleAdmissionResponse, error)
 	mustEmbedUnimplementedPromotionServiceServer()
 }
 
@@ -432,6 +484,18 @@ func (UnimplementedPromotionServiceServer) ReleasePromotion(context.Context, *Re
 }
 func (UnimplementedPromotionServiceServer) ReleasePromotionShop(context.Context, *ReleasePromotionShopRequest) (*ReleasePromotionShopResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReleasePromotionShop not implemented")
+}
+func (UnimplementedPromotionServiceServer) GetFlashSaleCampaignReport(context.Context, *GetFlashSaleCampaignReportRequest) (*GetFlashSaleCampaignReportResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFlashSaleCampaignReport not implemented")
+}
+func (UnimplementedPromotionServiceServer) JoinFlashSaleQueue(context.Context, *JoinFlashSaleQueueRequest) (*JoinFlashSaleQueueResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method JoinFlashSaleQueue not implemented")
+}
+func (UnimplementedPromotionServiceServer) GetFlashSaleQueueStatus(context.Context, *GetFlashSaleQueueStatusRequest) (*GetFlashSaleQueueStatusResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFlashSaleQueueStatus not implemented")
+}
+func (UnimplementedPromotionServiceServer) ConsumeFlashSaleAdmission(context.Context, *ConsumeFlashSaleAdmissionRequest) (*ConsumeFlashSaleAdmissionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConsumeFlashSaleAdmission not implemented")
 }
 func (UnimplementedPromotionServiceServer) mustEmbedUnimplementedPromotionServiceServer() {}
 func (UnimplementedPromotionServiceServer) testEmbeddedByValue()                          {}
@@ -886,6 +950,78 @@ func _PromotionService_ReleasePromotionShop_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PromotionService_GetFlashSaleCampaignReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFlashSaleCampaignReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).GetFlashSaleCampaignReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_GetFlashSaleCampaignReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).GetFlashSaleCampaignReport(ctx, req.(*GetFlashSaleCampaignReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_JoinFlashSaleQueue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(JoinFlashSaleQueueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).JoinFlashSaleQueue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_JoinFlashSaleQueue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).JoinFlashSaleQueue(ctx, req.(*JoinFlashSaleQueueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_GetFlashSaleQueueStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFlashSaleQueueStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).GetFlashSaleQueueStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_GetFlashSaleQueueStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).GetFlashSaleQueueStatus(ctx, req.(*GetFlashSaleQueueStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PromotionService_ConsumeFlashSaleAdmission_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConsumeFlashSaleAdmissionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PromotionServiceServer).ConsumeFlashSaleAdmission(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PromotionService_ConsumeFlashSaleAdmission_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PromotionServiceServer).ConsumeFlashSaleAdmission(ctx, req.(*ConsumeFlashSaleAdmissionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PromotionService_ServiceDesc is the grpc.ServiceDesc for PromotionService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -988,6 +1124,22 @@ var PromotionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReleasePromotionShop",
 			Handler:    _PromotionService_ReleasePromotionShop_Handler,
+		},
+		{
+			MethodName: "GetFlashSaleCampaignReport",
+			Handler:    _PromotionService_GetFlashSaleCampaignReport_Handler,
+		},
+		{
+			MethodName: "JoinFlashSaleQueue",
+			Handler:    _PromotionService_JoinFlashSaleQueue_Handler,
+		},
+		{
+			MethodName: "GetFlashSaleQueueStatus",
+			Handler:    _PromotionService_GetFlashSaleQueueStatus_Handler,
+		},
+		{
+			MethodName: "ConsumeFlashSaleAdmission",
+			Handler:    _PromotionService_ConsumeFlashSaleAdmission_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

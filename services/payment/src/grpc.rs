@@ -44,17 +44,19 @@ use pb::{
     DecideRefundApprovalResponse, DecideSellerPayoutRequest, DecideSellerPayoutResponse,
     GetFeeConfigRequest, GetFeeConfigResponse, GetLedgerSummaryRequest, GetLedgerSummaryResponse,
     GetPaymentMethodConfigsRequest, GetPaymentMethodConfigsResponse, GetPaymentRequest,
-    GetPaymentResponse, GetSellerBalanceRequest, GetSellerBalanceResponse,
-    ImportCodReconciliationRequest, ImportCodReconciliationResponse,
-    ListReconciliationQueueRequest, ListReconciliationQueueResponse,
-    ListReconciliationReportsRequest, ListReconciliationReportsResponse,
-    ListReconciliationRunsRequest, ListReconciliationRunsResponse, ListRefundsRequest,
-    ListRefundsResponse, ListSellerLedgerRequest, ListSellerLedgerResponse,
-    ListSellerPayoutsRequest, ListSellerPayoutsResponse, Payment, PaymentFeeConfigItem,
-    PaymentMethod, PaymentMethodConfig, PaymentStatus, ReconciliationAction, ReconciliationItem,
-    ReconciliationQueueItem, ReconciliationReportSummary, ReconciliationRunSummary,
-    ReconciliationStatus, Refund, RefundStatus, ReleaseEscrowRequest, ReleaseEscrowResponse,
-    RequestSellerPayoutRequest, RequestSellerPayoutResponse, ResolveReconciliationItemRequest,
+    GetPaymentResponse, GetReconciliationRunItemsRequest, GetReconciliationRunItemsResponse,
+    GetSellerBalanceRequest, GetSellerBalanceResponse, ImportCodReconciliationRequest,
+    ImportCodReconciliationResponse, ListReconciliationQueueRequest,
+    ListReconciliationQueueResponse, ListReconciliationReportsRequest,
+    ListReconciliationReportsResponse, ListReconciliationRunsRequest,
+    ListReconciliationRunsResponse, ListRefundsRequest, ListRefundsResponse,
+    ListSellerLedgerRequest, ListSellerLedgerResponse, ListSellerPayoutsRequest,
+    ListSellerPayoutsResponse, Payment, PaymentFeeConfigItem, PaymentMethod, PaymentMethodConfig,
+    PaymentStatus, ReconciliationAction, ReconciliationItem, ReconciliationQueueItem,
+    ReconciliationReportSummary, ReconciliationRunSummary, ReconciliationStatus,
+    RecordReturnShippingFeeRequest, RecordReturnShippingFeeResponse, Refund, RefundStatus,
+    ReleaseEscrowRequest, ReleaseEscrowResponse, RequestSellerPayoutRequest,
+    RequestSellerPayoutResponse, ResolveReconciliationItemRequest,
     ResolveReconciliationItemResponse, RunReconciliationRequest, RunReconciliationResponse,
     SellerLedgerEntry, SellerPayout, SetFeeConfigRequest, SetFeeConfigResponse,
     SettleRefundRequest, SettleRefundResponse, ShopAllocation, SubmitRefundBankAccountRequest,
@@ -1514,6 +1516,24 @@ impl PaymentServiceTrait for PaymentGrpcServer {
         self.finish_rpc(&span, "DecideSellerPayout", start, &trace_id, &result);
         result
     }
+
+    async fn get_reconciliation_run_items(
+        &self,
+        _request: Request<GetReconciliationRunItemsRequest>,
+    ) -> Result<Response<GetReconciliationRunItemsResponse>, Status> {
+        Err(Status::unimplemented(
+            "GetReconciliationRunItems is not implemented yet",
+        ))
+    }
+
+    async fn record_return_shipping_fee(
+        &self,
+        _request: Request<RecordReturnShippingFeeRequest>,
+    ) -> Result<Response<RecordReturnShippingFeeResponse>, Status> {
+        Err(Status::unimplemented(
+            "RecordReturnShippingFee is not implemented yet",
+        ))
+    }
 }
 
 // =============================================================================
@@ -1652,6 +1672,8 @@ fn to_proto_method_config(
             updated_at: Some(chrono_to_proto(rec.updated_at)),
             note: rec.note,
             version: rec.version,
+            credential_previews: Default::default(),
+            credentials_updated_at: None,
         }
     } else {
         // Public / service projection: strip admin/credential metadata per F6/F8.
@@ -1667,6 +1689,8 @@ fn to_proto_method_config(
             updated_at: None,
             note: String::new(),
             version: rec.version,
+            credential_previews: Default::default(),
+            credentials_updated_at: None,
         }
     }
 }
@@ -4714,6 +4738,7 @@ mod tests {
                         expiry_minutes: 15,
                         note: String::new(),
                         expected_version: 1,
+                        credentials: Default::default(),
                     },
                     role,
                     &uid,
@@ -4735,6 +4760,7 @@ mod tests {
                     expiry_minutes: 15,
                     note: String::new(),
                     expected_version: 1,
+                    credentials: Default::default(),
                 }))
                 .await
                 .unwrap_err()

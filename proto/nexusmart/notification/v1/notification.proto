@@ -80,9 +80,51 @@ message UpdatePreferencesResponse {
   NotificationPreferences preferences = 1;
 }
 
+// --- UC-B23 / UC-B14: Web Push VAPID Configuration & Subscriptions ---
+
+message PushSubscription {
+  string id = 1;
+  string user_id = 2;
+  string endpoint = 3;
+  string user_agent = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message GetPushConfigRequest {}
+
+message GetPushConfigResponse {
+  string vapid_public_key = 1;
+  bool enabled = 2;
+}
+
+message RegisterPushSubscriptionRequest {
+  string endpoint = 1;
+  // Write-only client ECDH public key (base64url) and auth secret; never returned or logged.
+  string p256dh = 2;
+  string auth = 3;
+  string user_agent = 4;
+}
+
+message RegisterPushSubscriptionResponse {
+  PushSubscription subscription = 1;
+}
+
+message UnregisterPushSubscriptionRequest {
+  string endpoint = 1;
+}
+
+message UnregisterPushSubscriptionResponse {
+  bool ok = 1;
+  bool removed = 2;
+}
+
 service NotificationService {
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
   rpc MarkRead(MarkReadRequest) returns (MarkReadResponse);
   rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
   rpc UpdatePreferences(UpdatePreferencesRequest) returns (UpdatePreferencesResponse);
+  rpc GetPushConfig(GetPushConfigRequest) returns (GetPushConfigResponse);
+  rpc RegisterPushSubscription(RegisterPushSubscriptionRequest) returns (RegisterPushSubscriptionResponse);
+  rpc UnregisterPushSubscription(UnregisterPushSubscriptionRequest) returns (UnregisterPushSubscriptionResponse);
 }

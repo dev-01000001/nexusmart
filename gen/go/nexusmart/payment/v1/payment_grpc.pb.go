@@ -45,6 +45,8 @@ const (
 	PaymentService_RequestSellerPayout_FullMethodName       = "/nexusmart.payment.v1.PaymentService/RequestSellerPayout"
 	PaymentService_ListSellerPayouts_FullMethodName         = "/nexusmart.payment.v1.PaymentService/ListSellerPayouts"
 	PaymentService_DecideSellerPayout_FullMethodName        = "/nexusmart.payment.v1.PaymentService/DecideSellerPayout"
+	PaymentService_GetReconciliationRunItems_FullMethodName = "/nexusmart.payment.v1.PaymentService/GetReconciliationRunItems"
+	PaymentService_RecordReturnShippingFee_FullMethodName   = "/nexusmart.payment.v1.PaymentService/RecordReturnShippingFee"
 )
 
 // PaymentServiceClient is the client API for PaymentService service.
@@ -77,6 +79,8 @@ type PaymentServiceClient interface {
 	RequestSellerPayout(ctx context.Context, in *RequestSellerPayoutRequest, opts ...grpc.CallOption) (*RequestSellerPayoutResponse, error)
 	ListSellerPayouts(ctx context.Context, in *ListSellerPayoutsRequest, opts ...grpc.CallOption) (*ListSellerPayoutsResponse, error)
 	DecideSellerPayout(ctx context.Context, in *DecideSellerPayoutRequest, opts ...grpc.CallOption) (*DecideSellerPayoutResponse, error)
+	GetReconciliationRunItems(ctx context.Context, in *GetReconciliationRunItemsRequest, opts ...grpc.CallOption) (*GetReconciliationRunItemsResponse, error)
+	RecordReturnShippingFee(ctx context.Context, in *RecordReturnShippingFeeRequest, opts ...grpc.CallOption) (*RecordReturnShippingFeeResponse, error)
 }
 
 type paymentServiceClient struct {
@@ -347,6 +351,26 @@ func (c *paymentServiceClient) DecideSellerPayout(ctx context.Context, in *Decid
 	return out, nil
 }
 
+func (c *paymentServiceClient) GetReconciliationRunItems(ctx context.Context, in *GetReconciliationRunItemsRequest, opts ...grpc.CallOption) (*GetReconciliationRunItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReconciliationRunItemsResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetReconciliationRunItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) RecordReturnShippingFee(ctx context.Context, in *RecordReturnShippingFeeRequest, opts ...grpc.CallOption) (*RecordReturnShippingFeeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordReturnShippingFeeResponse)
+	err := c.cc.Invoke(ctx, PaymentService_RecordReturnShippingFee_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentServiceServer is the server API for PaymentService service.
 // All implementations must embed UnimplementedPaymentServiceServer
 // for forward compatibility.
@@ -377,6 +401,8 @@ type PaymentServiceServer interface {
 	RequestSellerPayout(context.Context, *RequestSellerPayoutRequest) (*RequestSellerPayoutResponse, error)
 	ListSellerPayouts(context.Context, *ListSellerPayoutsRequest) (*ListSellerPayoutsResponse, error)
 	DecideSellerPayout(context.Context, *DecideSellerPayoutRequest) (*DecideSellerPayoutResponse, error)
+	GetReconciliationRunItems(context.Context, *GetReconciliationRunItemsRequest) (*GetReconciliationRunItemsResponse, error)
+	RecordReturnShippingFee(context.Context, *RecordReturnShippingFeeRequest) (*RecordReturnShippingFeeResponse, error)
 	mustEmbedUnimplementedPaymentServiceServer()
 }
 
@@ -464,6 +490,12 @@ func (UnimplementedPaymentServiceServer) ListSellerPayouts(context.Context, *Lis
 }
 func (UnimplementedPaymentServiceServer) DecideSellerPayout(context.Context, *DecideSellerPayoutRequest) (*DecideSellerPayoutResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DecideSellerPayout not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetReconciliationRunItems(context.Context, *GetReconciliationRunItemsRequest) (*GetReconciliationRunItemsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetReconciliationRunItems not implemented")
+}
+func (UnimplementedPaymentServiceServer) RecordReturnShippingFee(context.Context, *RecordReturnShippingFeeRequest) (*RecordReturnShippingFeeResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RecordReturnShippingFee not implemented")
 }
 func (UnimplementedPaymentServiceServer) mustEmbedUnimplementedPaymentServiceServer() {}
 func (UnimplementedPaymentServiceServer) testEmbeddedByValue()                        {}
@@ -954,6 +986,42 @@ func _PaymentService_DecideSellerPayout_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentService_GetReconciliationRunItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReconciliationRunItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetReconciliationRunItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetReconciliationRunItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetReconciliationRunItems(ctx, req.(*GetReconciliationRunItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_RecordReturnShippingFee_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordReturnShippingFeeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).RecordReturnShippingFee(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_RecordReturnShippingFee_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).RecordReturnShippingFee(ctx, req.(*RecordReturnShippingFeeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentService_ServiceDesc is the grpc.ServiceDesc for PaymentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1064,6 +1132,14 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecideSellerPayout",
 			Handler:    _PaymentService_DecideSellerPayout_Handler,
+		},
+		{
+			MethodName: "GetReconciliationRunItems",
+			Handler:    _PaymentService_GetReconciliationRunItems_Handler,
+		},
+		{
+			MethodName: "RecordReturnShippingFee",
+			Handler:    _PaymentService_RecordReturnShippingFee_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

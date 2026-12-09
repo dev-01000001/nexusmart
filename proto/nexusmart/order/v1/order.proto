@@ -46,6 +46,14 @@ enum ReturnStatus {
   RETURN_STATUS_ESCALATED = 8;
   RETURN_STATUS_EVIDENCE_REQUESTED = 9;
   RETURN_STATUS_CLOSED = 10;
+  // Replacement 0-VND order created for an approved EXCHANGE return request (UC-B09/A05).
+  RETURN_STATUS_EXCHANGED = 11;
+}
+
+enum ReturnType {
+  RETURN_TYPE_UNSPECIFIED = 0;
+  RETURN_TYPE_REFUND = 1;
+  RETURN_TYPE_EXCHANGE = 2;
 }
 
 enum ReturnSellerDecision {
@@ -53,6 +61,7 @@ enum ReturnSellerDecision {
   RETURN_SELLER_DECISION_ACCEPT_REFUND = 1;
   RETURN_SELLER_DECISION_ACCEPT_RETURN = 2;
   RETURN_SELLER_DECISION_REJECT = 3;
+  RETURN_SELLER_DECISION_EXCHANGE = 4;
 }
 
 enum ReturnAdminDecision {
@@ -61,6 +70,7 @@ enum ReturnAdminDecision {
   RETURN_ADMIN_DECISION_RETURN_AND_REFUND = 2;
   RETURN_ADMIN_DECISION_REJECT = 3;
   RETURN_ADMIN_DECISION_REQUEST_EVIDENCE = 4;
+  RETURN_ADMIN_DECISION_EXCHANGE = 5;
 }
 
 message OrderItem {
@@ -146,6 +156,10 @@ message Order {
   string sales_channel = 39;
   // Immutable shop ID for STOREFRONT orders; empty for MARKETPLACE orders.
   string storefront_shop_id = 40;
+  // Original order ID when this is a 0-VND replacement order created for an EXCHANGE return (UC-B09/A05).
+  string replacement_for_order_id = 41;
+  // Active prepaid address-change surcharge payment ID while awaiting additional shipping fee payment (UC-B26).
+  string pending_address_change_payment_id = 42;
 }
 
 message ReturnEvent {
@@ -182,6 +196,15 @@ message ReturnRequest {
   google.protobuf.Timestamp created_at = 20;
   google.protobuf.Timestamp updated_at = 21;
   repeated ReturnEvent events = 22;
+  // RETURN_TYPE_UNSPECIFIED defaults to RETURN_TYPE_REFUND (UC-B09/A05).
+  ReturnType return_type = 23;
+  // Requested replacement SKU ID in the same shop when return_type == RETURN_TYPE_EXCHANGE.
+  string exchange_sku_id = 24;
+  // Created 0-VND replacement order ID once EXCHANGE is accepted and stock is reserved.
+  string replacement_order_id = 25;
+  // Private evidence object keys (evidence/<order_id>/<sha256>.<ext>); evidence_urls kept for compatibility (UC-B09).
+  repeated string evidence_keys = 26;
+  repeated string seller_evidence_keys = 27;
 }
 
 message CheckoutItemInput {
@@ -214,6 +237,9 @@ message CreateCheckoutRequest {
   string sales_channel = 12;
   // Required active shop ID when sales_channel is "STOREFRONT"; must be empty for "MARKETPLACE".
   string storefront_shop_id = 13;
+  // Optional single-use Flash Sale queue admission token (<= 120s, bound to user + flash_sale_id),
+  // required when checkout contains items from a Flash Sale with waiting queue enabled (UC-B16).
+  string admission_token = 14;
 }
 
 message CreateCheckoutResponse {
@@ -263,6 +289,13 @@ message ListOrdersRequest {
   string sales_channel = 13;
   // Optional storefront filter: only orders placed on this shop's own site (STOREFRONT channel).
   string storefront_shop_id = 14;
+  // Admin-only filters for reconciliation order lookup (UC-A14); ignored for non-admin callers.
+  // Exact match on total_payable_vnd (> 0; 0 = unset).
+  int64 amount_vnd = 15;
+  // Last 4..10 digits of recipient/buyer phone (digits only).
+  string buyer_phone_suffix = 16;
+  // Case-insensitive prefix match on order_code (e.g. "NM-202612").
+  string order_code_prefix = 17;
 }
 
 message ListOrdersResponse {
@@ -325,6 +358,12 @@ message RequestReturnRequest {
   string buyer_id = 2;
   string reason = 3;
   repeated string evidence_urls = 4;
+  // RETURN_TYPE_UNSPECIFIED defaults to RETURN_TYPE_REFUND (UC-B09).
+  ReturnType return_type = 5;
+  // Required when return_type == RETURN_TYPE_EXCHANGE (must be an active SKU of the same shop).
+  string exchange_sku_id = 6;
+  // Private evidence keys (evidence/<order_id>/<sha256>.<ext>).
+  repeated string evidence_keys = 7;
 }
 
 message RequestReturnResponse {
@@ -402,6 +441,9 @@ message RespondReturnRequest {
   ReturnSellerDecision decision = 2;
   string note = 3;
   repeated string evidence_urls = 4;
+  repeated string evidence_keys = 5;
+  // Optional override when decision == RETURN_SELLER_DECISION_EXCHANGE; defaults to return_request.exchange_sku_id.
+  string exchange_sku_id = 6;
 }
 
 message RespondReturnResponse {
@@ -412,6 +454,7 @@ message EscalateReturnRequest {
   string return_request_id = 1;
   string reason = 2;
   repeated string evidence_urls = 3;
+  repeated string evidence_keys = 4;
 }
 
 message EscalateReturnResponse {
@@ -422,6 +465,7 @@ message AddReturnEvidenceRequest {
   string return_request_id = 1;
   string note = 2;
   repeated string evidence_urls = 3;
+  repeated string evidence_keys = 4;
 }
 
 message AddReturnEvidenceResponse {
@@ -440,6 +484,7 @@ message DisputeReturnGoodsRequest {
   string return_request_id = 1;
   string reason = 2;
   repeated string evidence_urls = 3;
+  repeated string evidence_keys = 4;
 }
 
 message DisputeReturnGoodsResponse {
@@ -452,6 +497,8 @@ message AdminResolveReturnRequest {
   string note = 3;
   // Valid values: SELLER, BUYER, PLATFORM.
   string return_fee_bearer = 4;
+  // Optional override when decision == RETURN_ADMIN_DECISION_EXCHANGE; defaults to return_request.exchange_sku_id.
+  string exchange_sku_id = 5;
 }
 
 message AdminResolveReturnResponse {
@@ -517,7 +564,7 @@ message GetSellerReportResponse {
 }
 
 message GetPlatformReportRequest {
-  // Vietnam dates YYYY-MM-DD inclusive (max span 366 days).
+  // Vietnam dates YYYY-MM-DD inclusive (max span 1825 days / ~5 years; spans > 90 days read daily rollups; UC-A06).
   string from_date = 1;
   string to_date = 2;
   int32 top_limit = 3;
@@ -640,9 +687,9 @@ message UpdateOrderAddressResponse {
   bool preview_only = 7;
   // True when shipping fee & total payable were (or will be) adjusted (COD); false when prepaid total stays unchanged.
   bool fee_adjusted = 8;
-  // True in preview when COD fee_delta_vnd > 0 and buyer must confirm accept_fee_increase + expected_new_shipping_fee_vnd.
+  // True in preview when COD/prepaid/PENDING order fee_delta_vnd > 0 and buyer must confirm accept_fee_increase + expected_new_shipping_fee_vnd.
   bool requires_fee_confirmation = 9;
-  // True in preview when prepaid order fee_delta_vnd > 0 (applying returns 409 ADDRESS_FEE_INCREASE_PREPAID, G2).
+  // Legacy preview flag; false once prepaid surcharge flow is enabled (UC-B26).
   bool blocked_prepaid_increase = 10;
   // True when an active forward shipment was cancelled and recreated synchronously (G3).
   bool shipment_recreated = 11;
@@ -650,6 +697,14 @@ message UpdateOrderAddressResponse {
   bool shipment_queued = 12;
   string shipment_job_id = 13;
   OrderAddressSnapshot resolved_address = 14;
+  // Populated when a prepaid (or PENDING unpaid online) address change incurs fee_delta_vnd > 0 and requires
+  // paying the shipping difference (or superseding payment) before applying the new address (UC-B26).
+  string address_change_payment_id = 15;
+  int64 surcharge_amount_vnd = 16;
+  string surcharge_qr_url = 17;
+  string surcharge_qr_code = 18;
+  string surcharge_pay_url = 19;
+  google.protobuf.Timestamp surcharge_expires_at = 20;
 }
 
 message BatchShipOrderResult {
@@ -780,6 +835,47 @@ message UpdateShopCustomerCRMResponse {
   ShopCustomer customer = 1;
 }
 
+// --- UC-A07: Flash Sale Order Stats ---
+
+message FlashSaleItemOrderStat {
+  string flash_sale_item_id = 1;
+  string sku_id = 2;
+  int64 orders_count = 3;
+  int64 units_sold = 4;
+  int64 gross_vnd = 5;
+  int64 net_vnd = 6;
+  int64 subsidy_vnd = 7;
+}
+
+message GetFlashSaleOrderStatsRequest {
+  string flash_sale_id = 1;
+  // Flash sale item IDs belonging to flash_sale_id (passed by gateway from PromotionService.GetFlashSaleCampaignReport).
+  repeated string flash_sale_item_ids = 2;
+}
+
+message GetFlashSaleOrderStatsResponse {
+  string flash_sale_id = 1;
+  int64 orders_count = 2;
+  int64 units_sold = 3;
+  int64 gross_vnd = 4;
+  int64 net_vnd = 5;
+  int64 unique_buyers = 6;
+  int64 subsidy_vnd = 7;
+  repeated FlashSaleItemOrderStat items = 8;
+}
+
+// --- UC-B22: New-User Voucher Eligibility Check ---
+
+message HasBuyerOrdersRequest {
+  string user_id = 1;
+  // Optional: when empty, checks across all shops; when set, checks non-cancelled orders in that shop.
+  string shop_id = 2;
+}
+
+message HasBuyerOrdersResponse {
+  bool has_orders = 1;
+}
+
 service OrderService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
@@ -811,4 +907,6 @@ service OrderService {
   rpc ListShopCustomers(ListShopCustomersRequest) returns (ListShopCustomersResponse);
   rpc GetShopCustomer(GetShopCustomerRequest) returns (GetShopCustomerResponse);
   rpc UpdateShopCustomerCRM(UpdateShopCustomerCRMRequest) returns (UpdateShopCustomerCRMResponse);
+  rpc GetFlashSaleOrderStats(GetFlashSaleOrderStatsRequest) returns (GetFlashSaleOrderStatsResponse);
+  rpc HasBuyerOrders(HasBuyerOrdersRequest) returns (HasBuyerOrdersResponse);
 }

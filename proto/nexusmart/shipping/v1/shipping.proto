@@ -303,6 +303,27 @@ message UpdateShopShippingSettingsRequest {
 
 message UpdateShopShippingSettingsResponse {
   ShopShippingSettings settings = 1;
+  // Vietnamese warnings when carriers are auto-disabled for the shop's pickup address (resolved internally via UserService; UC-SHIP06).
+  repeated string warnings = 2;
+  // Carrier codes automatically disabled because they do not support pickup at the shop's warehouse address (UC-SHIP06).
+  repeated string disabled_carrier_codes = 3;
+}
+
+// --- UC-B26: In-Place Carrier Shipment Update ---
+
+message UpdateShipmentRequest {
+  // Shipment UUID (optional if order_id is supplied for the active forward shipment).
+  string shipment_id = 1;
+  string order_id = 2;
+  ShipmentAddress new_address = 3;
+  // Optional updated COD collection amount (>= 0; applied only when has_cod_amount_vnd = true).
+  int64 cod_amount_vnd = 4;
+  bool has_cod_amount_vnd = 5;
+}
+
+message UpdateShipmentResponse {
+  Shipment shipment = 1;
+  bool updated = 2;
 }
 
 message AdminListCarriersRequest {}
@@ -347,4 +368,5 @@ service ShippingService {
   rpc AdminListCarriers(AdminListCarriersRequest) returns (AdminListCarriersResponse);
   rpc AdminUpdateCarrier(AdminUpdateCarrierRequest) returns (AdminUpdateCarrierResponse);
   rpc AdminTestCarrier(AdminTestCarrierRequest) returns (AdminTestCarrierResponse);
+  rpc UpdateShipment(UpdateShipmentRequest) returns (UpdateShipmentResponse);
 }

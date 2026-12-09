@@ -92,6 +92,7 @@ const SERVICE_METHOD_ALLOWLIST: &[(&str, &[&str])] = &[
     ("GetFeeConfig", &["order-service"]),
     ("GetPaymentMethodConfigs", &["order-service"]),
     ("AdjustCODShippingFee", &["order-service"]),
+    ("RecordReturnShippingFee", &["order-service"]),
 ];
 
 #[derive(Deserialize)]
@@ -1322,6 +1323,7 @@ mod tests {
             "GetFeeConfig",
             "GetPaymentMethodConfigs",
             "AdjustCODShippingFee",
+            "RecordReturnShippingFee",
         ] {
             let ok = a
                 .authenticate(&md(&[bearer(svc(exp_in(60)))]), method)
@@ -1815,6 +1817,7 @@ mod tests {
             "GetFeeConfig",
             "GetPaymentMethodConfigs",
             "AdjustCODShippingFee",
+            "RecordReturnShippingFee",
         ] {
             // Only `order-service` is authorized to call PaymentService internal RPCs.
             let ok = a

@@ -247,6 +247,87 @@ message UpdateHandoffTicketResponse {
   HandoffTicketItem ticket = 1;
 }
 
+// --- UC-AI12: Single Support Ticket Read (also used by chat for assignee/status verification) ---
+
+message GetSupportTicketRequest {
+  string ticket_id = 1;
+}
+
+message GetSupportTicketResponse {
+  HandoffTicketItem ticket = 1;
+}
+
+// --- UC-AI11: Admin Policy Document Management (immediate RAG reload) ---
+
+message PolicyDoc {
+  string slug = 1;
+  string title = 2;
+  string body_markdown = 3;
+  string updated_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message AdminListPolicyDocsRequest {}
+
+message AdminListPolicyDocsResponse {
+  repeated PolicyDoc docs = 1;
+  google.protobuf.Timestamp rag_reloaded_at = 2;
+}
+
+message AdminUpsertPolicyDocRequest {
+  string slug = 1;
+  string title = 2;
+  string body_markdown = 3;
+}
+
+message AdminUpsertPolicyDocResponse {
+  PolicyDoc doc = 1;
+  bool created = 2;
+  bool rag_reloaded = 3;
+}
+
+message AdminDeletePolicyDocRequest {
+  string slug = 1;
+}
+
+message AdminDeletePolicyDocResponse {
+  bool ok = 1;
+  bool rag_reloaded = 2;
+}
+
+// --- UC-AI13: Assistant Quality & Eval Stats ---
+
+message QualityStatsBucket {
+  string prompt_version = 1;
+  string model = 2;
+  int64 total_feedback = 3;
+  int64 helpful_count = 4;
+  int64 unhelpful_count = 5;
+  double helpful_rate_pct = 6;
+  bool has_eval = 7;
+  double latest_eval_pass_rate = 8;
+  double latest_eval_recall_at_k = 9;
+  double latest_eval_mrr = 10;
+  double latest_eval_hallucination_rate = 11;
+  google.protobuf.Timestamp latest_eval_at = 12;
+}
+
+message AdminGetQualityStatsRequest {
+  // Optional UTC time window (defaults to last 30 days, max span 366 days).
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+}
+
+message AdminGetQualityStatsResponse {
+  google.protobuf.Timestamp from_time = 1;
+  google.protobuf.Timestamp to_time = 2;
+  int64 total_feedback = 3;
+  int64 helpful_count = 4;
+  double overall_helpful_rate_pct = 5;
+  repeated QualityStatsBucket buckets = 6;
+}
+
 service AssistantService {
   rpc Handoff(HandoffRequest) returns (HandoffResponse);
   rpc SellerReport(SellerReportRequest) returns (SellerReportResponse);
@@ -261,4 +342,9 @@ service AssistantService {
   rpc UpdateShopSettings(UpdateShopSettingsRequest) returns (UpdateShopSettingsResponse);
   rpc RecordReplySuggestionFeedback(RecordReplySuggestionFeedbackRequest) returns (RecordReplySuggestionFeedbackResponse);
   rpc GetReplySuggestionStats(GetReplySuggestionStatsRequest) returns (GetReplySuggestionStatsResponse);
+  rpc GetSupportTicket(GetSupportTicketRequest) returns (GetSupportTicketResponse);
+  rpc AdminListPolicyDocs(AdminListPolicyDocsRequest) returns (AdminListPolicyDocsResponse);
+  rpc AdminUpsertPolicyDoc(AdminUpsertPolicyDocRequest) returns (AdminUpsertPolicyDocResponse);
+  rpc AdminDeletePolicyDoc(AdminDeletePolicyDocRequest) returns (AdminDeletePolicyDocResponse);
+  rpc AdminGetQualityStats(AdminGetQualityStatsRequest) returns (AdminGetQualityStatsResponse);
 }

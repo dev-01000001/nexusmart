@@ -76,6 +76,8 @@ message User {
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
   string lock_reason = 13;
+  // Optional date of birth in YYYY-MM-DD (empty when unset; age 13..120 enforced on update; UC-B19).
+  string date_of_birth = 14;
 }
 
 message Shop {
@@ -100,6 +102,12 @@ message Shop {
   int64 status_version = 16;
   // Private KYC document object keys (kyc/<owner_user_id>/<uuid>.<ext>); omitted from public shop responses.
   repeated string kyc_doc_keys = 17;
+  // Shop vacation mode (UC-B21): checkout is rejected with SHOP_ON_VACATION while vacation_mode is true
+  // and (vacation_until is unset or now < vacation_until).
+  bool vacation_mode = 18;
+  string vacation_message = 19;
+  google.protobuf.Timestamp vacation_until = 20;
+  int64 follower_count = 21;
 }
 
 message Address {
@@ -212,6 +220,9 @@ message UpdateProfileRequest {
   string phone = 3;
   string avatar_url = 4;
   bool clear_avatar_url = 5;
+  // Optional YYYY-MM-DD date of birth (age 13..120); omitted preserves existing value unless clear_date_of_birth is true (UC-B19).
+  string date_of_birth = 6;
+  bool clear_date_of_birth = 7;
 }
 
 message UpdateProfileResponse {
@@ -393,6 +404,10 @@ message UpdateAddressRequest {
   string ward_name = 8;
   string street_address = 9;
   bool is_default = 10;
+  // Optional legacy 3-level administrative codes carried from legacy address mapping (UC-SHIP01).
+  string legacy_province_code = 11;
+  string legacy_district_code = 12;
+  string legacy_ward_code = 13;
 }
 
 message UpdateAddressResponse {
@@ -476,11 +491,20 @@ message ResetPasswordResponse {
 message ChangePasswordRequest {
   string current_password = 1;
   string new_password = 2;
+  // Optional current refresh token (forwarded by gateway from X-Refresh-Token header) matching
+  // ListSessions/RevokeSession so ChangePassword revokes only other sessions and rotates the current session (UC-B19).
+  string current_refresh_token = 3;
+  string user_agent = 4;
 }
 
 message ChangePasswordResponse {
   bool ok = 1;
   bool reauth_required = 2;
+  // Populated when current_refresh_token matched an active session (reauth_required = false),
+  // providing fresh credentials issued after revoked_before.
+  string access_token = 3;
+  string refresh_token = 4;
+  int64 expires_in_seconds = 5;
 }
 
 message ShopBankAccount {
@@ -556,7 +580,7 @@ message DailyUserShopStat {
 }
 
 message GetPlatformUserStatsRequest {
-  // Vietnam dates YYYY-MM-DD inclusive (max span 366 days).
+  // Vietnam dates YYYY-MM-DD inclusive (max span 1825 days / ~5 years; UC-A06).
   string from_date = 1;
   string to_date = 2;
 }
@@ -706,6 +730,10 @@ message PublicShop {
   string description = 3;
   ShopStatus status = 4;
   google.protobuf.Timestamp created_at = 5;
+  int64 follower_count = 6;
+  bool vacation_mode = 7;
+  string vacation_message = 8;
+  google.protobuf.Timestamp vacation_until = 9;
 }
 
 message Site {
@@ -1124,6 +1152,8 @@ message VerifyEmailOTPResponse {
 message ShopViolation {
   string id = 1;
   string shop_id = 2;
+  // Allowed kinds: "PROHIBITED_CATEGORY_PRODUCT" (product-service), "ORDER_CONFIRM_TIMEOUT" (order-service),
+  // "PRICE_INFLATION" (promotion-service; UC-S18).
   string kind = 3;
   string ref_type = 4;
   string ref_id = 5;
@@ -1134,6 +1164,10 @@ message ShopViolation {
 
 message RecordShopViolationRequest {
   string shop_id = 1;
+  // Allowed kinds paired strictly to caller service identity:
+  // "PROHIBITED_CATEGORY_PRODUCT" (product-service, ref_type="product"),
+  // "ORDER_CONFIRM_TIMEOUT" (order-service, ref_type="order"),
+  // "PRICE_INFLATION" (promotion-service, ref_type="shop_discount_program").
   string kind = 2;
   string ref_type = 3;
   string ref_id = 4;
@@ -1154,6 +1188,89 @@ message ListShopViolationsRequest {
 message ListShopViolationsResponse {
   repeated ShopViolation violations = 1;
   int64 total = 2;
+}
+
+// --- UC-B21: Shop Follow & Vacation Mode ---
+
+message FollowShopRequest {
+  string shop_id = 1;
+}
+
+message FollowShopResponse {
+  bool following = 1;
+  int64 follower_count = 2;
+}
+
+message UnfollowShopRequest {
+  string shop_id = 1;
+}
+
+message UnfollowShopResponse {
+  bool following = 1;
+  int64 follower_count = 2;
+}
+
+message GetShopFollowStateRequest {
+  string shop_id = 1;
+}
+
+message GetShopFollowStateResponse {
+  bool following = 1;
+  int64 follower_count = 2;
+}
+
+message UpdateShopVacationRequest {
+  bool vacation_mode = 1;
+  // Optional notice displayed on storefront (<= 200 runes).
+  string vacation_message = 2;
+  // Optional auto-resume timestamp (must be in the future when vacation_mode = true).
+  google.protobuf.Timestamp vacation_until = 3;
+}
+
+message UpdateShopVacationResponse {
+  Shop shop = 1;
+}
+
+// --- UC-B11: Google OAuth & Cross-Host Login Handoff ---
+
+message LoginWithGoogleRequest {
+  string code = 1;
+  string code_verifier = 2;
+  string redirect_uri = 3;
+  string nonce = 4;
+  string user_agent = 5;
+}
+
+message LoginWithGoogleResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_in_seconds = 3;
+  User user = 4;
+  bool is_new_user = 5;
+}
+
+message CreateLoginHandoffRequest {
+  // Verified published storefront host or platform root host receiving the one-time handoff code (60s TTL).
+  string target_host = 1;
+}
+
+message CreateLoginHandoffResponse {
+  string code = 1;
+  int32 expires_in_seconds = 2;
+  string target_host = 3;
+}
+
+message RedeemLoginHandoffRequest {
+  string code = 1;
+  string host = 2;
+  string user_agent = 3;
+}
+
+message RedeemLoginHandoffResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_in_seconds = 3;
+  User user = 4;
 }
 
 service UserService {
@@ -1233,4 +1350,11 @@ service UserService {
   rpc VerifyEmailOTP(VerifyEmailOTPRequest) returns (VerifyEmailOTPResponse);
   rpc RecordShopViolation(RecordShopViolationRequest) returns (RecordShopViolationResponse);
   rpc ListShopViolations(ListShopViolationsRequest) returns (ListShopViolationsResponse);
+  rpc FollowShop(FollowShopRequest) returns (FollowShopResponse);
+  rpc UnfollowShop(UnfollowShopRequest) returns (UnfollowShopResponse);
+  rpc GetShopFollowState(GetShopFollowStateRequest) returns (GetShopFollowStateResponse);
+  rpc UpdateShopVacation(UpdateShopVacationRequest) returns (UpdateShopVacationResponse);
+  rpc LoginWithGoogle(LoginWithGoogleRequest) returns (LoginWithGoogleResponse);
+  rpc CreateLoginHandoff(CreateLoginHandoffRequest) returns (CreateLoginHandoffResponse);
+  rpc RedeemLoginHandoff(RedeemLoginHandoffRequest) returns (RedeemLoginHandoffResponse);
 }

@@ -46,6 +46,10 @@ message SearchProductHit {
   string default_sku_id = 21;
   repeated string colors = 22;
   repeated string sizes = 23;
+  // Lowest active shop-discount price in VND (0 when no active shop discount applies; UC-S18).
+  int64 effective_price_vnd = 24;
+  // Original SKU price in VND corresponding to effective_price_vnd for strikethrough display (0 when undiscounted; UC-S18).
+  int64 original_price_vnd = 25;
 }
 
 message FacetCount {

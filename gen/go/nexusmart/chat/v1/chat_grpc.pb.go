@@ -29,6 +29,13 @@ const (
 	ChatService_ExchangeWSTicket_FullMethodName        = "/nexusmart.chat.v1.ChatService/ExchangeWSTicket"
 	ChatService_GetAutoReplyConfig_FullMethodName      = "/nexusmart.chat.v1.ChatService/GetAutoReplyConfig"
 	ChatService_UpsertAutoReplyConfig_FullMethodName   = "/nexusmart.chat.v1.ChatService/UpsertAutoReplyConfig"
+	ChatService_BlockBuyer_FullMethodName              = "/nexusmart.chat.v1.ChatService/BlockBuyer"
+	ChatService_UnblockBuyer_FullMethodName            = "/nexusmart.chat.v1.ChatService/UnblockBuyer"
+	ChatService_ListBlockedBuyers_FullMethodName       = "/nexusmart.chat.v1.ChatService/ListBlockedBuyers"
+	ChatService_GetShopResponseStats_FullMethodName    = "/nexusmart.chat.v1.ChatService/GetShopResponseStats"
+	ChatService_AdminListCaseMessages_FullMethodName   = "/nexusmart.chat.v1.ChatService/AdminListCaseMessages"
+	ChatService_SupportListMessages_FullMethodName     = "/nexusmart.chat.v1.ChatService/SupportListMessages"
+	ChatService_SupportSendMessage_FullMethodName      = "/nexusmart.chat.v1.ChatService/SupportSendMessage"
 )
 
 // ChatServiceClient is the client API for ChatService service.
@@ -45,6 +52,13 @@ type ChatServiceClient interface {
 	ExchangeWSTicket(ctx context.Context, in *ExchangeWSTicketRequest, opts ...grpc.CallOption) (*ExchangeWSTicketResponse, error)
 	GetAutoReplyConfig(ctx context.Context, in *GetAutoReplyConfigRequest, opts ...grpc.CallOption) (*GetAutoReplyConfigResponse, error)
 	UpsertAutoReplyConfig(ctx context.Context, in *UpsertAutoReplyConfigRequest, opts ...grpc.CallOption) (*UpsertAutoReplyConfigResponse, error)
+	BlockBuyer(ctx context.Context, in *BlockBuyerRequest, opts ...grpc.CallOption) (*BlockBuyerResponse, error)
+	UnblockBuyer(ctx context.Context, in *UnblockBuyerRequest, opts ...grpc.CallOption) (*UnblockBuyerResponse, error)
+	ListBlockedBuyers(ctx context.Context, in *ListBlockedBuyersRequest, opts ...grpc.CallOption) (*ListBlockedBuyersResponse, error)
+	GetShopResponseStats(ctx context.Context, in *GetShopResponseStatsRequest, opts ...grpc.CallOption) (*GetShopResponseStatsResponse, error)
+	AdminListCaseMessages(ctx context.Context, in *AdminListCaseMessagesRequest, opts ...grpc.CallOption) (*AdminListCaseMessagesResponse, error)
+	SupportListMessages(ctx context.Context, in *SupportListMessagesRequest, opts ...grpc.CallOption) (*SupportListMessagesResponse, error)
+	SupportSendMessage(ctx context.Context, in *SupportSendMessageRequest, opts ...grpc.CallOption) (*SupportSendMessageResponse, error)
 }
 
 type chatServiceClient struct {
@@ -155,6 +169,76 @@ func (c *chatServiceClient) UpsertAutoReplyConfig(ctx context.Context, in *Upser
 	return out, nil
 }
 
+func (c *chatServiceClient) BlockBuyer(ctx context.Context, in *BlockBuyerRequest, opts ...grpc.CallOption) (*BlockBuyerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BlockBuyerResponse)
+	err := c.cc.Invoke(ctx, ChatService_BlockBuyer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) UnblockBuyer(ctx context.Context, in *UnblockBuyerRequest, opts ...grpc.CallOption) (*UnblockBuyerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnblockBuyerResponse)
+	err := c.cc.Invoke(ctx, ChatService_UnblockBuyer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) ListBlockedBuyers(ctx context.Context, in *ListBlockedBuyersRequest, opts ...grpc.CallOption) (*ListBlockedBuyersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBlockedBuyersResponse)
+	err := c.cc.Invoke(ctx, ChatService_ListBlockedBuyers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) GetShopResponseStats(ctx context.Context, in *GetShopResponseStatsRequest, opts ...grpc.CallOption) (*GetShopResponseStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetShopResponseStatsResponse)
+	err := c.cc.Invoke(ctx, ChatService_GetShopResponseStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) AdminListCaseMessages(ctx context.Context, in *AdminListCaseMessagesRequest, opts ...grpc.CallOption) (*AdminListCaseMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminListCaseMessagesResponse)
+	err := c.cc.Invoke(ctx, ChatService_AdminListCaseMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) SupportListMessages(ctx context.Context, in *SupportListMessagesRequest, opts ...grpc.CallOption) (*SupportListMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SupportListMessagesResponse)
+	err := c.cc.Invoke(ctx, ChatService_SupportListMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *chatServiceClient) SupportSendMessage(ctx context.Context, in *SupportSendMessageRequest, opts ...grpc.CallOption) (*SupportSendMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SupportSendMessageResponse)
+	err := c.cc.Invoke(ctx, ChatService_SupportSendMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ChatServiceServer is the server API for ChatService service.
 // All implementations must embed UnimplementedChatServiceServer
 // for forward compatibility.
@@ -169,6 +253,13 @@ type ChatServiceServer interface {
 	ExchangeWSTicket(context.Context, *ExchangeWSTicketRequest) (*ExchangeWSTicketResponse, error)
 	GetAutoReplyConfig(context.Context, *GetAutoReplyConfigRequest) (*GetAutoReplyConfigResponse, error)
 	UpsertAutoReplyConfig(context.Context, *UpsertAutoReplyConfigRequest) (*UpsertAutoReplyConfigResponse, error)
+	BlockBuyer(context.Context, *BlockBuyerRequest) (*BlockBuyerResponse, error)
+	UnblockBuyer(context.Context, *UnblockBuyerRequest) (*UnblockBuyerResponse, error)
+	ListBlockedBuyers(context.Context, *ListBlockedBuyersRequest) (*ListBlockedBuyersResponse, error)
+	GetShopResponseStats(context.Context, *GetShopResponseStatsRequest) (*GetShopResponseStatsResponse, error)
+	AdminListCaseMessages(context.Context, *AdminListCaseMessagesRequest) (*AdminListCaseMessagesResponse, error)
+	SupportListMessages(context.Context, *SupportListMessagesRequest) (*SupportListMessagesResponse, error)
+	SupportSendMessage(context.Context, *SupportSendMessageRequest) (*SupportSendMessageResponse, error)
 	mustEmbedUnimplementedChatServiceServer()
 }
 
@@ -208,6 +299,27 @@ func (UnimplementedChatServiceServer) GetAutoReplyConfig(context.Context, *GetAu
 }
 func (UnimplementedChatServiceServer) UpsertAutoReplyConfig(context.Context, *UpsertAutoReplyConfigRequest) (*UpsertAutoReplyConfigResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpsertAutoReplyConfig not implemented")
+}
+func (UnimplementedChatServiceServer) BlockBuyer(context.Context, *BlockBuyerRequest) (*BlockBuyerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BlockBuyer not implemented")
+}
+func (UnimplementedChatServiceServer) UnblockBuyer(context.Context, *UnblockBuyerRequest) (*UnblockBuyerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UnblockBuyer not implemented")
+}
+func (UnimplementedChatServiceServer) ListBlockedBuyers(context.Context, *ListBlockedBuyersRequest) (*ListBlockedBuyersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListBlockedBuyers not implemented")
+}
+func (UnimplementedChatServiceServer) GetShopResponseStats(context.Context, *GetShopResponseStatsRequest) (*GetShopResponseStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetShopResponseStats not implemented")
+}
+func (UnimplementedChatServiceServer) AdminListCaseMessages(context.Context, *AdminListCaseMessagesRequest) (*AdminListCaseMessagesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminListCaseMessages not implemented")
+}
+func (UnimplementedChatServiceServer) SupportListMessages(context.Context, *SupportListMessagesRequest) (*SupportListMessagesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SupportListMessages not implemented")
+}
+func (UnimplementedChatServiceServer) SupportSendMessage(context.Context, *SupportSendMessageRequest) (*SupportSendMessageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SupportSendMessage not implemented")
 }
 func (UnimplementedChatServiceServer) mustEmbedUnimplementedChatServiceServer() {}
 func (UnimplementedChatServiceServer) testEmbeddedByValue()                     {}
@@ -410,6 +522,132 @@ func _ChatService_UpsertAutoReplyConfig_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ChatService_BlockBuyer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BlockBuyerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).BlockBuyer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_BlockBuyer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).BlockBuyer(ctx, req.(*BlockBuyerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_UnblockBuyer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnblockBuyerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).UnblockBuyer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_UnblockBuyer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).UnblockBuyer(ctx, req.(*UnblockBuyerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_ListBlockedBuyers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBlockedBuyersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).ListBlockedBuyers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_ListBlockedBuyers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).ListBlockedBuyers(ctx, req.(*ListBlockedBuyersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_GetShopResponseStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetShopResponseStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).GetShopResponseStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_GetShopResponseStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).GetShopResponseStats(ctx, req.(*GetShopResponseStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_AdminListCaseMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminListCaseMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).AdminListCaseMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_AdminListCaseMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).AdminListCaseMessages(ctx, req.(*AdminListCaseMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_SupportListMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SupportListMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).SupportListMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_SupportListMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).SupportListMessages(ctx, req.(*SupportListMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ChatService_SupportSendMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SupportSendMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ChatServiceServer).SupportSendMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ChatService_SupportSendMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ChatServiceServer).SupportSendMessage(ctx, req.(*SupportSendMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ChatService_ServiceDesc is the grpc.ServiceDesc for ChatService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -456,6 +694,34 @@ var ChatService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpsertAutoReplyConfig",
 			Handler:    _ChatService_UpsertAutoReplyConfig_Handler,
+		},
+		{
+			MethodName: "BlockBuyer",
+			Handler:    _ChatService_BlockBuyer_Handler,
+		},
+		{
+			MethodName: "UnblockBuyer",
+			Handler:    _ChatService_UnblockBuyer_Handler,
+		},
+		{
+			MethodName: "ListBlockedBuyers",
+			Handler:    _ChatService_ListBlockedBuyers_Handler,
+		},
+		{
+			MethodName: "GetShopResponseStats",
+			Handler:    _ChatService_GetShopResponseStats_Handler,
+		},
+		{
+			MethodName: "AdminListCaseMessages",
+			Handler:    _ChatService_AdminListCaseMessages_Handler,
+		},
+		{
+			MethodName: "SupportListMessages",
+			Handler:    _ChatService_SupportListMessages_Handler,
+		},
+		{
+			MethodName: "SupportSendMessage",
+			Handler:    _ChatService_SupportSendMessage_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

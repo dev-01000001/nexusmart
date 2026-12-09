@@ -12,6 +12,9 @@ enum MessageKind {
   MESSAGE_KIND_IMAGE = 2;
   MESSAGE_KIND_PRODUCT = 3;
   MESSAGE_KIND_ORDER = 4;
+  // Seller-only voucher card; body = voucher code, ref_id = voucher_id,
+  // metadata_json = {"voucher_id","code","title","discount_label","min_order_vnd","ends_at"} (UC-S09/B22).
+  MESSAGE_KIND_VOUCHER = 5;
 }
 
 message Conversation {
@@ -51,6 +54,14 @@ message KeywordRule {
   string reply = 2;
 }
 
+message QuickReply {
+  string id = 1;
+  // Short label (1..40 runes).
+  string title = 2;
+  // Reply template text (1..1000 runes).
+  string text = 3;
+}
+
 message AutoReplyConfig {
   string shop_id = 1;
   bool enabled = 2;
@@ -63,6 +74,8 @@ message AutoReplyConfig {
   int32 cooldown_minutes = 9;
   repeated KeywordRule keyword_rules = 10;
   google.protobuf.Timestamp updated_at = 11;
+  // Max 20 quick reply templates per shop (UC-S09).
+  repeated QuickReply quick_replies = 12;
 }
 
 message CreateOrGetConversationRequest {
@@ -179,6 +192,97 @@ message UpsertAutoReplyConfigResponse {
   AutoReplyConfig config = 1;
 }
 
+message BlockedBuyer {
+  string shop_id = 1;
+  string buyer_id = 2;
+  string reason = 3;
+  string blocked_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message BlockBuyerRequest {
+  string buyer_id = 1;
+  string reason = 2;
+}
+
+message BlockBuyerResponse {
+  BlockedBuyer blocked = 1;
+  bool already_blocked = 2;
+}
+
+message UnblockBuyerRequest {
+  string buyer_id = 1;
+}
+
+message UnblockBuyerResponse {
+  bool ok = 1;
+  bool was_blocked = 2;
+}
+
+message ListBlockedBuyersRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message ListBlockedBuyersResponse {
+  repeated BlockedBuyer items = 1;
+  int64 total = 2;
+}
+
+message GetShopResponseStatsRequest {
+  string shop_id = 1;
+}
+
+message GetShopResponseStatsResponse {
+  string shop_id = 1;
+  // Integer percentage 0..100 over window_days (excluding auto-replies; UC-S09/B21).
+  int32 response_rate_pct = 2;
+  int64 avg_first_response_seconds = 3;
+  int32 window_days = 4;
+  int32 conversations_considered = 5;
+}
+
+message AdminListCaseMessagesRequest {
+  string return_id = 1;
+  string page_token = 2;
+  int32 page_size = 3;
+}
+
+message AdminListCaseMessagesResponse {
+  Conversation conversation = 1;
+  repeated ChatMessage messages = 2;
+  string next_page_token = 3;
+  bool has_more = 4;
+}
+
+message SupportListMessagesRequest {
+  string ticket_id = 1;
+  string before = 2;
+  string after = 3;
+  int32 limit = 4;
+}
+
+message SupportListMessagesResponse {
+  Conversation conversation = 1;
+  repeated ChatMessage messages = 2;
+  string next_before = 3;
+  string latest_cursor = 4;
+  bool has_more = 5;
+}
+
+message SupportSendMessageRequest {
+  string ticket_id = 1;
+  string client_msg_id = 2;
+  MessageKind kind = 3;
+  string body = 4;
+  string ref_id = 5;
+  string metadata_json = 6;
+}
+
+message SupportSendMessageResponse {
+  ChatMessage message = 1;
+}
+
 service ChatService {
   rpc CreateOrGetConversation(CreateOrGetConversationRequest) returns (CreateOrGetConversationResponse);
   rpc GetConversation(GetConversationRequest) returns (GetConversationResponse);
@@ -190,4 +294,11 @@ service ChatService {
   rpc ExchangeWSTicket(ExchangeWSTicketRequest) returns (ExchangeWSTicketResponse);
   rpc GetAutoReplyConfig(GetAutoReplyConfigRequest) returns (GetAutoReplyConfigResponse);
   rpc UpsertAutoReplyConfig(UpsertAutoReplyConfigRequest) returns (UpsertAutoReplyConfigResponse);
+  rpc BlockBuyer(BlockBuyerRequest) returns (BlockBuyerResponse);
+  rpc UnblockBuyer(UnblockBuyerRequest) returns (UnblockBuyerResponse);
+  rpc ListBlockedBuyers(ListBlockedBuyersRequest) returns (ListBlockedBuyersResponse);
+  rpc GetShopResponseStats(GetShopResponseStatsRequest) returns (GetShopResponseStatsResponse);
+  rpc AdminListCaseMessages(AdminListCaseMessagesRequest) returns (AdminListCaseMessagesResponse);
+  rpc SupportListMessages(SupportListMessagesRequest) returns (SupportListMessagesResponse);
+  rpc SupportSendMessage(SupportSendMessageRequest) returns (SupportSendMessageResponse);
 }

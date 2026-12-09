@@ -60,6 +60,7 @@ const (
 	ProductService_SetCollectionProducts_FullMethodName          = "/nexusmart.product.v1.ProductService/SetCollectionProducts"
 	ProductService_GetCollection_FullMethodName                  = "/nexusmart.product.v1.ProductService/GetCollection"
 	ProductService_ListCollections_FullMethodName                = "/nexusmart.product.v1.ProductService/ListCollections"
+	ProductService_GetPlatformProductStats_FullMethodName        = "/nexusmart.product.v1.ProductService/GetPlatformProductStats"
 )
 
 // ProductServiceClient is the client API for ProductService service.
@@ -107,6 +108,7 @@ type ProductServiceClient interface {
 	SetCollectionProducts(ctx context.Context, in *SetCollectionProductsRequest, opts ...grpc.CallOption) (*SetCollectionProductsResponse, error)
 	GetCollection(ctx context.Context, in *GetCollectionRequest, opts ...grpc.CallOption) (*GetCollectionResponse, error)
 	ListCollections(ctx context.Context, in *ListCollectionsRequest, opts ...grpc.CallOption) (*ListCollectionsResponse, error)
+	GetPlatformProductStats(ctx context.Context, in *GetPlatformProductStatsRequest, opts ...grpc.CallOption) (*GetPlatformProductStatsResponse, error)
 }
 
 type productServiceClient struct {
@@ -527,6 +529,16 @@ func (c *productServiceClient) ListCollections(ctx context.Context, in *ListColl
 	return out, nil
 }
 
+func (c *productServiceClient) GetPlatformProductStats(ctx context.Context, in *GetPlatformProductStatsRequest, opts ...grpc.CallOption) (*GetPlatformProductStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPlatformProductStatsResponse)
+	err := c.cc.Invoke(ctx, ProductService_GetPlatformProductStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProductServiceServer is the server API for ProductService service.
 // All implementations must embed UnimplementedProductServiceServer
 // for forward compatibility.
@@ -572,6 +584,7 @@ type ProductServiceServer interface {
 	SetCollectionProducts(context.Context, *SetCollectionProductsRequest) (*SetCollectionProductsResponse, error)
 	GetCollection(context.Context, *GetCollectionRequest) (*GetCollectionResponse, error)
 	ListCollections(context.Context, *ListCollectionsRequest) (*ListCollectionsResponse, error)
+	GetPlatformProductStats(context.Context, *GetPlatformProductStatsRequest) (*GetPlatformProductStatsResponse, error)
 	mustEmbedUnimplementedProductServiceServer()
 }
 
@@ -704,6 +717,9 @@ func (UnimplementedProductServiceServer) GetCollection(context.Context, *GetColl
 }
 func (UnimplementedProductServiceServer) ListCollections(context.Context, *ListCollectionsRequest) (*ListCollectionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListCollections not implemented")
+}
+func (UnimplementedProductServiceServer) GetPlatformProductStats(context.Context, *GetPlatformProductStatsRequest) (*GetPlatformProductStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetPlatformProductStats not implemented")
 }
 func (UnimplementedProductServiceServer) mustEmbedUnimplementedProductServiceServer() {}
 func (UnimplementedProductServiceServer) testEmbeddedByValue()                        {}
@@ -1464,6 +1480,24 @@ func _ProductService_ListCollections_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProductService_GetPlatformProductStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPlatformProductStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProductServiceServer).GetPlatformProductStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProductService_GetPlatformProductStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProductServiceServer).GetPlatformProductStats(ctx, req.(*GetPlatformProductStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProductService_ServiceDesc is the grpc.ServiceDesc for ProductService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1634,6 +1668,10 @@ var ProductService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListCollections",
 			Handler:    _ProductService_ListCollections_Handler,
+		},
+		{
+			MethodName: "GetPlatformProductStats",
+			Handler:    _ProductService_GetPlatformProductStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

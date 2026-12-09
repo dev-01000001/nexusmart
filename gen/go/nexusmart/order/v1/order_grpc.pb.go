@@ -49,6 +49,8 @@ const (
 	OrderService_ListShopCustomers_FullMethodName       = "/nexusmart.order.v1.OrderService/ListShopCustomers"
 	OrderService_GetShopCustomer_FullMethodName         = "/nexusmart.order.v1.OrderService/GetShopCustomer"
 	OrderService_UpdateShopCustomerCRM_FullMethodName   = "/nexusmart.order.v1.OrderService/UpdateShopCustomerCRM"
+	OrderService_GetFlashSaleOrderStats_FullMethodName  = "/nexusmart.order.v1.OrderService/GetFlashSaleOrderStats"
+	OrderService_HasBuyerOrders_FullMethodName          = "/nexusmart.order.v1.OrderService/HasBuyerOrders"
 )
 
 // OrderServiceClient is the client API for OrderService service.
@@ -85,6 +87,8 @@ type OrderServiceClient interface {
 	ListShopCustomers(ctx context.Context, in *ListShopCustomersRequest, opts ...grpc.CallOption) (*ListShopCustomersResponse, error)
 	GetShopCustomer(ctx context.Context, in *GetShopCustomerRequest, opts ...grpc.CallOption) (*GetShopCustomerResponse, error)
 	UpdateShopCustomerCRM(ctx context.Context, in *UpdateShopCustomerCRMRequest, opts ...grpc.CallOption) (*UpdateShopCustomerCRMResponse, error)
+	GetFlashSaleOrderStats(ctx context.Context, in *GetFlashSaleOrderStatsRequest, opts ...grpc.CallOption) (*GetFlashSaleOrderStatsResponse, error)
+	HasBuyerOrders(ctx context.Context, in *HasBuyerOrdersRequest, opts ...grpc.CallOption) (*HasBuyerOrdersResponse, error)
 }
 
 type orderServiceClient struct {
@@ -395,6 +399,26 @@ func (c *orderServiceClient) UpdateShopCustomerCRM(ctx context.Context, in *Upda
 	return out, nil
 }
 
+func (c *orderServiceClient) GetFlashSaleOrderStats(ctx context.Context, in *GetFlashSaleOrderStatsRequest, opts ...grpc.CallOption) (*GetFlashSaleOrderStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFlashSaleOrderStatsResponse)
+	err := c.cc.Invoke(ctx, OrderService_GetFlashSaleOrderStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *orderServiceClient) HasBuyerOrders(ctx context.Context, in *HasBuyerOrdersRequest, opts ...grpc.CallOption) (*HasBuyerOrdersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasBuyerOrdersResponse)
+	err := c.cc.Invoke(ctx, OrderService_HasBuyerOrders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrderServiceServer is the server API for OrderService service.
 // All implementations must embed UnimplementedOrderServiceServer
 // for forward compatibility.
@@ -429,6 +453,8 @@ type OrderServiceServer interface {
 	ListShopCustomers(context.Context, *ListShopCustomersRequest) (*ListShopCustomersResponse, error)
 	GetShopCustomer(context.Context, *GetShopCustomerRequest) (*GetShopCustomerResponse, error)
 	UpdateShopCustomerCRM(context.Context, *UpdateShopCustomerCRMRequest) (*UpdateShopCustomerCRMResponse, error)
+	GetFlashSaleOrderStats(context.Context, *GetFlashSaleOrderStatsRequest) (*GetFlashSaleOrderStatsResponse, error)
+	HasBuyerOrders(context.Context, *HasBuyerOrdersRequest) (*HasBuyerOrdersResponse, error)
 	mustEmbedUnimplementedOrderServiceServer()
 }
 
@@ -528,6 +554,12 @@ func (UnimplementedOrderServiceServer) GetShopCustomer(context.Context, *GetShop
 }
 func (UnimplementedOrderServiceServer) UpdateShopCustomerCRM(context.Context, *UpdateShopCustomerCRMRequest) (*UpdateShopCustomerCRMResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopCustomerCRM not implemented")
+}
+func (UnimplementedOrderServiceServer) GetFlashSaleOrderStats(context.Context, *GetFlashSaleOrderStatsRequest) (*GetFlashSaleOrderStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFlashSaleOrderStats not implemented")
+}
+func (UnimplementedOrderServiceServer) HasBuyerOrders(context.Context, *HasBuyerOrdersRequest) (*HasBuyerOrdersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method HasBuyerOrders not implemented")
 }
 func (UnimplementedOrderServiceServer) mustEmbedUnimplementedOrderServiceServer() {}
 func (UnimplementedOrderServiceServer) testEmbeddedByValue()                      {}
@@ -1090,6 +1122,42 @@ func _OrderService_UpdateShopCustomerCRM_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OrderService_GetFlashSaleOrderStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFlashSaleOrderStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).GetFlashSaleOrderStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_GetFlashSaleOrderStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).GetFlashSaleOrderStats(ctx, req.(*GetFlashSaleOrderStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrderService_HasBuyerOrders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasBuyerOrdersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrderServiceServer).HasBuyerOrders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrderService_HasBuyerOrders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrderServiceServer).HasBuyerOrders(ctx, req.(*HasBuyerOrdersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OrderService_ServiceDesc is the grpc.ServiceDesc for OrderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1216,6 +1284,14 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateShopCustomerCRM",
 			Handler:    _OrderService_UpdateShopCustomerCRM_Handler,
+		},
+		{
+			MethodName: "GetFlashSaleOrderStats",
+			Handler:    _OrderService_GetFlashSaleOrderStats_Handler,
+		},
+		{
+			MethodName: "HasBuyerOrders",
+			Handler:    _OrderService_HasBuyerOrders_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -61,6 +61,8 @@
     "sites.suspend": ["super_admin", "admin", "moderator", "ops"],
     "sites.domains.write": ["super_admin", "admin", "ops"],
     "support_tickets.read": ["super_admin", "admin", "cskh", "ops"],
-    "support_tickets.write": ["super_admin", "admin", "cskh"]
+    "support_tickets.write": ["super_admin", "admin", "cskh"],
+    "assistant_policies.read": ["super_admin", "admin", "moderator", "cskh", "ops"],
+    "assistant_policies.write": ["super_admin", "admin", "moderator", "ops"]
   }
 }
