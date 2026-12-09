@@ -54,6 +54,16 @@ import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Timeline, type TimelineItem } from "@/components/app/Timeline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
@@ -116,6 +126,7 @@ import {
   resolveReturnRequest,
   resolveReturnWizardSubmitAction,
 } from "./orderReturnSync";
+import { buildOrderDetailNextPath, shouldPromptAutoReorder } from "./orderReorderHelpers";
 import type { OrderView } from "./orderView";
 import {
   MAX_EVIDENCE_URLS,
@@ -269,6 +280,7 @@ export interface OrderDetailClientViewProps {
   initialAddresses?: GatewayAddress[];
   initialError?: string | null;
   chatEnabled?: boolean;
+  autoReorder?: boolean;
 }
 
 function OrderDetailInner({
@@ -285,6 +297,7 @@ function OrderDetailInner({
   initialAddresses = [],
   initialError = null,
   chatEnabled = true,
+  autoReorder = false,
 }: OrderDetailClientViewProps) {
   const router = useRouter();
   const viewState = usePageStateParam();
@@ -406,6 +419,20 @@ function OrderDetailInner({
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
+  const [reorderConfirmOpen, setReorderConfirmOpen] = useState(false);
+  const promptedReorderKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!autoReorder) {
+      promptedReorderKeyRef.current = null;
+      setReorderConfirmOpen(false);
+      return;
+    }
+    if (shouldPromptAutoReorder(order, autoReorder) && promptedReorderKeyRef.current !== orderId) {
+      promptedReorderKeyRef.current = orderId;
+      setReorderConfirmOpen(true);
+    }
+  }, [autoReorder, order, orderId]);
 
   // Return request creation Sheet wizard (3 guided steps, singular POST /api/orders/[id]/return)
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
@@ -552,7 +579,9 @@ function OrderDetailInner({
           size: item.size || undefined,
         });
         if (res.unauthenticated) {
-          router.push(`/login?next=${encodeURIComponent(`/orders/${order.id}`)}`);
+          router.push(
+            `/login?next=${encodeURIComponent(buildOrderDetailNextPath(order.id, autoReorder))}`
+          );
           return;
         }
         if (res.ok) added += 1;
@@ -3168,6 +3197,40 @@ function OrderDetailInner({
           </SheetContent>
         </Sheet>
       )}
+
+      <AlertDialog
+        open={reorderConfirmOpen}
+        onOpenChange={(open) => {
+          if (!reordering) setReorderConfirmOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mua lại đơn hàng {order.orderCode}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Đơn hàng này đã hủy. Chọn{" "}
+              <strong className="font-semibold text-foreground">Mua lại</strong> để thêm{" "}
+              <span className="tabular-nums">{order.items.length}</span> sản phẩm vào giỏ hàng và
+              đặt hàng mới.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={reordering} className="min-h-10 shadow-none">
+              Đóng
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={reordering}
+              className="min-h-10 shadow-none"
+              onClick={(e) => {
+                e.preventDefault();
+                void handleReorder().then(() => setReorderConfirmOpen(false));
+              }}
+            >
+              {reordering ? "Đang thêm..." : "Mua lại"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

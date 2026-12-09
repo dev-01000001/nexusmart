@@ -7,6 +7,10 @@ import { loadPublicSitePageBundle } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { fetchBuyerOrder } from "@/features/account/orders.server";
 import { OrderDetailClientView } from "@/features/account/OrderDetailClientView";
+import {
+  buildOrderDetailNextPath,
+  isReorderActionParam,
+} from "@/features/account/orderReorderHelpers";
 import { classifyOrderDetailErrorKind } from "@/features/site/deletedTargetCopy";
 import { loadShopSkuAttributesMap, loadSiteContext } from "@/features/site/siteContext.server";
 
@@ -14,6 +18,7 @@ export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ host: string; id: string }>;
+  searchParams: Promise<{ action?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -32,8 +37,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function SiteOrderDetailPage({ params }: PageProps) {
-  const { host, id } = await params;
+export default async function SiteOrderDetailPage({ params, searchParams }: PageProps) {
+  const [{ host, id }, sp] = await Promise.all([params, searchParams]);
+  const autoReorder = isReorderActionParam(sp.action);
+  const nextPath = buildOrderDetailNextPath(id, autoReorder);
   const decodedHost = decodeURIComponent(host);
   const [ctx, bundle] = await Promise.all([
     loadSiteContext(host),
@@ -41,7 +48,7 @@ export default async function SiteOrderDetailPage({ params }: PageProps) {
   ]);
   if (!bundle) notFound();
 
-  const session = await requireSession(`/orders/${encodeURIComponent(id)}`);
+  const session = await requireSession(nextPath);
   const brandName = bundle.payload.config.theme.brand_name?.trim() || bundle.payload.shop.name;
   const shopId = bundle.payload.site.shop_id;
   const chatEnabled = ctx ? ctx.templateConfig.layout.slots?.chat !== false : true;
@@ -67,13 +74,14 @@ export default async function SiteOrderDetailPage({ params }: PageProps) {
         initialReviews={res.reviews}
         initialAddresses={res.addresses}
         chatEnabled={chatEnabled}
+        autoReorder={autoReorder}
       />
     );
   } catch (err) {
     if (err instanceof GatewayError) {
       const outcome = classifyOrderDetailErrorKind(err.kind);
       if (outcome === "redirect_login") {
-        redirect(loginPath(`/orders/${encodeURIComponent(id)}`));
+        redirect(loginPath(nextPath));
       }
       if (outcome === "not_found") {
         notFound();

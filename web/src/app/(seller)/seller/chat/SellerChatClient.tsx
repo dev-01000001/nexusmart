@@ -33,7 +33,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi, formatInt, formatTimeVi, formatVnd } from "@/lib/format";
-import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
@@ -71,6 +70,7 @@ import {
   normalizeMessage,
   parseOrderRefCard,
   parseProductRefCard,
+  resolveChatImageDisplaySrc,
   resolveLastSeenOwnMessageId,
   resolveMarkReadTarget,
   validateOutgoingMessage,
@@ -1403,7 +1403,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           >
                             {msg.kind === "image" ? (
                               (() => {
-                                const safeImg = sanitizeSafeUrl(msg.body);
+                                const safeImg = resolveChatImageDisplaySrc(msg.body);
                                 if (!safeImg) {
                                   return (
                                     <span className="text-xs opacity-80">

@@ -91,6 +91,7 @@ import {
   type GwWard,
 } from "./accountTypes";
 import type { OrderView } from "./orderView";
+import { isReorderNotificationLink, stripReorderActionFromLink } from "./orderReorderHelpers";
 import { SITE_PAGE_CONTAINER, orderStatusTone } from "./ui/siteStatus";
 
 const ACCOUNT_TABS: Array<{ key: AccountTabKey; label: string }> = [
@@ -1899,46 +1900,63 @@ function AccountClientInner({
                           </div>
 
                           <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-                            {item.link && (
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="sm"
-                                className="min-h-10 shadow-none sm:min-h-8"
-                              >
-                                {item.link.startsWith("/") ? (
-                                  <Link
-                                    href={item.link}
-                                    onClick={() => {
-                                      if (!item.isRead) {
-                                        void handleMarkNotificationRead(item.id);
-                                      }
-                                    }}
+                            {item.link &&
+                              (() => {
+                                const hasReorder = isReorderNotificationLink(item.link);
+                                const detailHref = hasReorder
+                                  ? stripReorderActionFromLink(item.link)
+                                  : item.link;
+                                const renderLinkBtn = (
+                                  href: string,
+                                  label: string,
+                                  variant: "default" | "outline"
+                                ) => (
+                                  <Button
+                                    asChild
+                                    variant={variant}
+                                    size="sm"
+                                    className="min-h-10 shadow-none sm:min-h-8"
                                   >
-                                    Xem chi tiết
-                                  </Link>
-                                ) : (
-                                  <a
-                                    href={item.link}
-                                    onClick={() => {
-                                      if (!item.isRead) {
-                                        setNotifState((curr) =>
-                                          applyMarkReadLocally(curr, {
-                                            notificationIds: [item.id],
-                                          })
-                                        );
-                                        void fetch(
-                                          "/api/notifications/read",
-                                          buildMarkNotificationReadKeepaliveInit(item.id)
-                                        ).catch(() => {});
-                                      }
-                                    }}
-                                  >
-                                    Xem chi tiết
-                                  </a>
-                                )}
-                              </Button>
-                            )}
+                                    {href.startsWith("/") ? (
+                                      <Link
+                                        href={href}
+                                        onClick={() => {
+                                          if (!item.isRead) {
+                                            void handleMarkNotificationRead(item.id);
+                                          }
+                                        }}
+                                      >
+                                        {label}
+                                      </Link>
+                                    ) : (
+                                      <a
+                                        href={href}
+                                        onClick={() => {
+                                          if (!item.isRead) {
+                                            setNotifState((curr) =>
+                                              applyMarkReadLocally(curr, {
+                                                notificationIds: [item.id],
+                                              })
+                                            );
+                                            void fetch(
+                                              "/api/notifications/read",
+                                              buildMarkNotificationReadKeepaliveInit(item.id)
+                                            ).catch(() => {});
+                                          }
+                                        }}
+                                      >
+                                        {label}
+                                      </a>
+                                    )}
+                                  </Button>
+                                );
+                                return (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {hasReorder && renderLinkBtn(item.link, "Mua lại", "default")}
+                                    {renderLinkBtn(detailHref, "Xem chi tiết", "outline")}
+                                  </div>
+                                );
+                              })()}
                             {!item.isRead && (
                               <Button
                                 type="button"
