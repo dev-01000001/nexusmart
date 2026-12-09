@@ -1,0 +1,9 @@
+[Unit]
+Description=NexusMart production health-check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/Document/nexusmart/tools/healthcheck/prod_healthcheck.py
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal
