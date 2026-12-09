@@ -204,6 +204,14 @@ func run(cfg config.Config, log *slog.Logger) error {
 			auth.GRPCUnaryServerInterceptor(authMgr, svcMgr),
 		),
 	)
+	googleOAuthClient := service.NewGoogleOAuthClient(service.GoogleOAuthConfig{
+		ClientID:     cfg.GoogleOAuthClientID,
+		ClientSecret: cfg.GoogleOAuthClientSecret,
+		TokenURL:     cfg.GoogleOAuthTokenURL,
+		JWKSURL:      cfg.GoogleOAuthJWKSURL,
+		Issuer:       cfg.GoogleOAuthIssuer,
+	})
+
 	outboxTrigger := make(chan struct{}, 1)
 	userSrv := service.NewServer(store, secStore, hasher, authMgr, pub, log, service.Options{
 		AccessTTL:              cfg.JWTAccessTTL,
@@ -223,6 +231,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		Cloudflare:             cfClient,
 		CFMode:                 cfg.CFMode,
 		CFPollInterval:         cfg.CFPollInterval,
+		GoogleOAuth:            googleOAuthClient,
 	})
 	userv1.RegisterUserServiceServer(grpcSrv, userSrv)
 	reflection.Register(grpcSrv)

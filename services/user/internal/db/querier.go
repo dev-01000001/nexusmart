@@ -18,6 +18,7 @@ type Querier interface {
 	CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) (int64, error)
 	CountPublishedSites(ctx context.Context) (int64, error)
 	CountShopBankAccountsCreatedSince(ctx context.Context, arg CountShopBankAccountsCreatedSinceParams) (int64, error)
+	CountShopFollowers(ctx context.Context, shopID string) (int64, error)
 	CountShopSuspensionApprovals(ctx context.Context, arg CountShopSuspensionApprovalsParams) (int64, error)
 	CountShopViolations(ctx context.Context, shopID string) (int64, error)
 	CountShops(ctx context.Context, status string) (int64, error)
@@ -38,12 +39,14 @@ type Querier interface {
 	CreateSitePage(ctx context.Context, arg CreateSitePageParams) (SitePage, error)
 	CreateSiteVersion(ctx context.Context, arg CreateSiteVersionParams) (SiteVersion, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	CreateUserOAuthIdentity(ctx context.Context, arg CreateUserOAuthIdentityParams) (UserOauthIdentity, error)
 	DecideShopSuspensionApproval(ctx context.Context, arg DecideShopSuspensionApprovalParams) (ShopSuspensionApproval, error)
 	DeleteAddress(ctx context.Context, id string) error
 	DeleteCustomSitePage(ctx context.Context, arg DeleteCustomSitePageParams) (int64, error)
 	DeleteDomain(ctx context.Context, id string) error
 	DeleteExpiredUserActivityLogs(ctx context.Context, arg DeleteExpiredUserActivityLogsParams) (int64, error)
 	DeletePendingUserByID(ctx context.Context, id string) (int64, error)
+	DeleteShopFollower(ctx context.Context, arg DeleteShopFollowerParams) (int64, error)
 	ExistsActiveShopByPickupAddressID(ctx context.Context, pickupAddressID string) (bool, error)
 	ExistsPendingBankReviewByShopID(ctx context.Context, shopID string) (bool, error)
 	GetAddressByID(ctx context.Context, id string) (Address, error)
@@ -91,6 +94,7 @@ type Querier interface {
 	GetUserByIDForUpdate(ctx context.Context, id string) (User, error)
 	// E19-bis: looks up the verified owner of a canonical non-empty phone number.
 	GetUserByPhone(ctx context.Context, phone string) (User, error)
+	GetUserOAuthIdentity(ctx context.Context, arg GetUserOAuthIdentityParams) (UserOauthIdentity, error)
 	GetUserPlatformCounts(ctx context.Context) (GetUserPlatformCountsRow, error)
 	GetVerifiedShopBankAccountByShopID(ctx context.Context, shopID string) (ShopBankAccount, error)
 	GrantUserSellerShop(ctx context.Context, arg GrantUserSellerShopParams) (User, error)
@@ -99,9 +103,11 @@ type Querier interface {
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) (AuditLog, error)
 	InsertCODRejection(ctx context.Context, arg InsertCODRejectionParams) (int64, error)
 	InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) error
+	InsertShopFollower(ctx context.Context, arg InsertShopFollowerParams) (int64, error)
 	InsertShopViolation(ctx context.Context, arg InsertShopViolationParams) (int64, error)
 	InsertUserActivityLog(ctx context.Context, arg InsertUserActivityLogParams) (UserActivityLog, error)
 	InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error
+	IsShopFollowedByUser(ctx context.Context, arg IsShopFollowedByUserParams) (bool, error)
 	ListActiveSiteTemplates(ctx context.Context) ([]SiteTemplate, error)
 	ListActiveUserSessions(ctx context.Context, userID string) ([]RefreshToken, error)
 	ListAddressesByUserID(ctx context.Context, userID string) ([]Address, error)
@@ -153,6 +159,7 @@ type Querier interface {
 	UpdateShopKYCDocKeys(ctx context.Context, arg UpdateShopKYCDocKeysParams) (Shop, error)
 	UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPickupAddressParams) (Shop, error)
 	UpdateShopReview(ctx context.Context, arg UpdateShopReviewParams) (Shop, error)
+	UpdateShopVacation(ctx context.Context, arg UpdateShopVacationParams) (Shop, error)
 	UpdateSiteDraft(ctx context.Context, arg UpdateSiteDraftParams) (Site, error)
 	UpdateSitePageDraft(ctx context.Context, arg UpdateSitePageDraftParams) (SitePage, error)
 	UpdateSitePublished(ctx context.Context, arg UpdateSitePublishedParams) (Site, error)
@@ -160,6 +167,7 @@ type Querier interface {
 	UpdateSiteStatus(ctx context.Context, arg UpdateSiteStatusParams) (Site, error)
 	UpdateSiteTemplateID(ctx context.Context, arg UpdateSiteTemplateIDParams) error
 	UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (User, error)
+	UpdateUserOAuthIdentityEmail(ctx context.Context, arg UpdateUserOAuthIdentityEmailParams) (UserOauthIdentity, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (User, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (User, error)

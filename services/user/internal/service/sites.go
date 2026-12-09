@@ -99,12 +99,25 @@ func toProtoSiteFields(
 	return out
 }
 
-func toProtoSitePublicShop(id, name, desc, status string, createdAt time.Time) *userv1.PublicShop {
+func toProtoSitePublicShop(
+	id, name, desc, status string,
+	createdAt time.Time,
+	followerCount int64,
+	vacationMode bool,
+	vacationMessage string,
+	vacationUntil *time.Time,
+	now time.Time,
+) *userv1.PublicShop {
+	vacMode, vacMsg, vacUntil := effectiveShopVacation(vacationMode, vacationMessage, vacationUntil, now)
 	out := &userv1.PublicShop{
-		Id:          id,
-		Name:        name,
-		Description: desc,
-		Status:      shopStatusToProto(status),
+		Id:              id,
+		Name:            name,
+		Description:     desc,
+		Status:          shopStatusToProto(status),
+		FollowerCount:   followerCount,
+		VacationMode:    vacMode,
+		VacationMessage: vacMsg,
+		VacationUntil:   vacUntil,
 	}
 	if !createdAt.IsZero() {
 		out.CreatedAt = timestamppb.New(createdAt)
@@ -139,7 +152,10 @@ func (s *Server) GetSiteByHost(ctx context.Context, req *userv1.GetSiteByHostReq
 			row.PublishedVersionID, row.PublishedVersionNumber, row.PublishedAt,
 			"", row.CreatedAt, row.UpdatedAt,
 		),
-		Shop: toProtoSitePublicShop(row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt),
+		Shop: toProtoSitePublicShop(
+			row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt,
+			row.ShopFollowerCount, row.ShopVacationMode, row.ShopVacationMessage, row.ShopVacationUntil, s.now(),
+		),
 	}, nil
 }
 
@@ -170,7 +186,10 @@ func (s *Server) GetSiteByShop(ctx context.Context, req *userv1.GetSiteByShopReq
 			row.PublishedVersionID, row.PublishedVersionNumber, row.PublishedAt,
 			"", row.CreatedAt, row.UpdatedAt,
 		),
-		Shop: toProtoSitePublicShop(row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt),
+		Shop: toProtoSitePublicShop(
+			row.ShopID, row.ShopName, row.ShopDescription, row.ShopStatus, row.ShopCreatedAt,
+			row.ShopFollowerCount, row.ShopVacationMode, row.ShopVacationMessage, row.ShopVacationUntil, s.now(),
+		),
 	}, nil
 }
 

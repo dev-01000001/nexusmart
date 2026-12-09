@@ -66,6 +66,7 @@ type Options struct {
 	Cloudflare              cloudflare.Client
 	CFMode                  string
 	CFPollInterval          time.Duration
+	GoogleOAuth             *GoogleOAuthClient
 	Now                     func() time.Time
 }
 
@@ -157,6 +158,7 @@ type Server struct {
 	shipping      AddressCatalog
 	outboxTrigger chan<- struct{}
 	cf            cloudflare.Client
+	googleOAuth   *GoogleOAuthClient
 	log           *slog.Logger
 	opts          Options
 }
@@ -182,6 +184,7 @@ func NewServer(
 		shipping:      resolved.AddressCatalog,
 		outboxTrigger: resolved.OutboxTrigger,
 		cf:            resolved.Cloudflare,
+		googleOAuth:   resolved.GoogleOAuth,
 		log:           log,
 		opts:          resolved,
 	}
@@ -822,7 +825,12 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 	}
 
 	rawIP := auditIPFromContext(ctx, nil, "")
-	ok, err := s.hasher.Verify(plainPassword, user.PasswordHash)
+	var ok bool
+	if user.PasswordHash == "" {
+		s.hasher.VerifyDummy(plainPassword)
+	} else {
+		ok, err = s.hasher.Verify(plainPassword, user.PasswordHash)
+	}
 	if err != nil || !ok {
 		nowLocked, _, recErr := s.sec.RecordLoginFailure(ctx, email, s.opts.LoginMaxFailedAttempts, s.opts.LoginLockoutDuration)
 		if recErr != nil {
@@ -1210,12 +1218,30 @@ func (s *Server) UpdateProfile(ctx context.Context, req *userv1.UpdateProfileReq
 			}
 		}
 
+		dateOfBirth := existing.DateOfBirth
+		if req.GetClearDateOfBirth() {
+			if existing.DateOfBirth != nil {
+				changedFields = append(changedFields, "date_of_birth")
+			}
+			dateOfBirth = nil
+		} else if rawDOB := req.GetDateOfBirth(); rawDOB != "" {
+			parsedDOB, dobErr := parseAndValidateDateOfBirth(strings.TrimSpace(rawDOB), s.now())
+			if dobErr != nil {
+				return status.Error(codes.InvalidArgument, dobErr.Error())
+			}
+			if existing.DateOfBirth == nil || existing.DateOfBirth.UTC().Format(vnDateLayout) != parsedDOB.Format(vnDateLayout) {
+				changedFields = append(changedFields, "date_of_birth")
+			}
+			dateOfBirth = &parsedDOB
+		}
+
 		updated, txErr = q.UpdateUserProfile(ctx, db.UpdateUserProfileParams{
 			ID:            existing.ID,
 			FullName:      fullName,
 			Phone:         phone,
 			AvatarURL:     avatarURL,
 			PhoneVerified: phoneVerified,
+			DateOfBirth:   dateOfBirth,
 		})
 		if txErr != nil {
 			if isUniqueViolation(txErr) {
@@ -1782,14 +1808,23 @@ func (s *Server) GetShop(ctx context.Context, req *userv1.GetShopRequest) (*user
 	}
 
 	isOwner := claims != nil && claims.UserID() != "" && claims.UserID() == shop.OwnerUserID
-	if isOwner || isAdmin {
-		return &userv1.GetShopResponse{Shop: toProtoShop(shop)}, nil
-	}
-
-	if shop.Status != ShopStatusActive {
+	if !isOwner && !isAdmin && shop.Status != ShopStatusActive {
 		return nil, status.Error(codes.NotFound, "shop not found")
 	}
-	return &userv1.GetShopResponse{Shop: toPublicProtoShop(shop)}, nil
+
+	followerCount, err := s.store.CountShopFollowers(ctx, shop.ID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "failed to count shop followers")
+	}
+
+	var protoShop *userv1.Shop
+	if isOwner || isAdmin {
+		protoShop = toProtoShopAt(shop, s.now())
+	} else {
+		protoShop = toPublicProtoShopAt(shop, s.now())
+	}
+	protoShop.FollowerCount = followerCount
+	return &userv1.GetShopResponse{Shop: protoShop}, nil
 }
 
 func (s *Server) GetShopInternal(ctx context.Context, req *userv1.GetShopInternalRequest) (*userv1.GetShopInternalResponse, error) {
@@ -1810,7 +1845,7 @@ func (s *Server) GetShopInternal(ctx context.Context, req *userv1.GetShopInterna
 	if err != nil {
 		return nil, err
 	}
-	return &userv1.GetShopInternalResponse{Shop: toProtoShop(shop)}, nil
+	return &userv1.GetShopInternalResponse{Shop: toProtoShopAt(shop, s.now())}, nil
 }
 
 func (s *Server) ListPublicShops(ctx context.Context, req *userv1.ListPublicShopsRequest) (*userv1.ListPublicShopsResponse, error) {
@@ -1832,9 +1867,10 @@ func (s *Server) ListPublicShops(ctx context.Context, req *userv1.ListPublicShop
 		return nil, status.Error(codes.Internal, "failed to count public shops")
 	}
 
+	now := s.now()
 	out := make([]*userv1.Shop, 0, len(shops))
 	for _, sh := range shops {
-		out = append(out, toPublicProtoShop(sh))
+		out = append(out, toPublicProtoShopAt(sh, now))
 	}
 	return &userv1.ListPublicShopsResponse{
 		Shops: out,
@@ -1893,9 +1929,10 @@ func (s *Server) AdminListShops(ctx context.Context, req *userv1.AdminListShopsR
 		return nil, status.Error(codes.Internal, "failed to count shops")
 	}
 
+	now := s.now()
 	out := make([]*userv1.Shop, 0, len(shops))
 	for _, sh := range shops {
-		out = append(out, toAdminProtoShop(shopFromAdminListRow(sh), sh.BankReviewPending))
+		out = append(out, toAdminProtoShopAt(shopFromAdminListRow(sh), sh.BankReviewPending, now))
 	}
 	return &userv1.AdminListShopsResponse{
 		Shops: out,
@@ -2361,6 +2398,26 @@ func (s *Server) UpdateAddress(ctx context.Context, req *userv1.UpdateAddressReq
 		isDefault = true
 	}
 
+	reqLegacyProvince := strings.TrimSpace(req.GetLegacyProvinceCode())
+	reqLegacyDistrict := strings.TrimSpace(req.GetLegacyDistrictCode())
+	reqLegacyWard := strings.TrimSpace(req.GetLegacyWardCode())
+	hasNewLegacy := reqLegacyProvince != "" || reqLegacyDistrict != "" || reqLegacyWard != ""
+	locationChanged := provinceCode != existing.ProvinceCode || wardCode != existing.WardCode
+
+	legacyProvinceCode := existing.LegacyProvinceCode
+	legacyDistrictCode := existing.LegacyDistrictCode
+	legacyWardCode := existing.LegacyWardCode
+	switch {
+	case hasNewLegacy:
+		legacyProvinceCode = reqLegacyProvince
+		legacyDistrictCode = reqLegacyDistrict
+		legacyWardCode = reqLegacyWard
+	case locationChanged:
+		legacyProvinceCode = ""
+		legacyDistrictCode = ""
+		legacyWardCode = ""
+	}
+
 	var updated db.Address
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		if req.GetIsDefault() {
@@ -2370,15 +2427,18 @@ func (s *Server) UpdateAddress(ctx context.Context, req *userv1.UpdateAddressReq
 		}
 		var txErr error
 		updated, txErr = q.UpdateAddress(ctx, db.UpdateAddressParams{
-			ID:             existing.ID,
-			RecipientName:  recipientName,
-			RecipientPhone: recipientPhone,
-			ProvinceCode:   provinceCode,
-			ProvinceName:   provinceName,
-			WardCode:       wardCode,
-			WardName:       wardName,
-			StreetAddress:  streetAddress,
-			IsDefault:      isDefault,
+			ID:                 existing.ID,
+			RecipientName:      recipientName,
+			RecipientPhone:     recipientPhone,
+			ProvinceCode:       provinceCode,
+			ProvinceName:       provinceName,
+			WardCode:           wardCode,
+			WardName:           wardName,
+			StreetAddress:      streetAddress,
+			LegacyProvinceCode: legacyProvinceCode,
+			LegacyDistrictCode: legacyDistrictCode,
+			LegacyWardCode:     legacyWardCode,
+			IsDefault:          isDefault,
 		})
 		return txErr
 	})

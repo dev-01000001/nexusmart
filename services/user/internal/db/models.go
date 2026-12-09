@@ -122,6 +122,9 @@ type Shop struct {
 	SuspendedReason    string     `json:"suspended_reason"`
 	StatusVersion      int64      `json:"status_version"`
 	KycDocKeys         []string   `json:"kyc_doc_keys"`
+	VacationMode       bool       `json:"vacation_mode"`
+	VacationMessage    string     `json:"vacation_message"`
+	VacationUntil      *time.Time `json:"vacation_until"`
 }
 
 type ShopBankAccount struct {
@@ -144,6 +147,12 @@ type ShopBankAccount struct {
 	UpdatedAt           time.Time  `json:"updated_at"`
 	OTPPublishFailed    bool       `json:"otp_publish_failed"`
 	AccountNumberEnc    []byte     `json:"account_number_enc"`
+}
+
+type ShopFollower struct {
+	ShopID    string    `json:"shop_id"`
+	UserID    string    `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type ShopSuspensionApproval struct {
@@ -235,20 +244,21 @@ type SiteVersion struct {
 }
 
 type User struct {
-	ID               string    `json:"id"`
-	FullName         string    `json:"full_name"`
-	Email            string    `json:"email"`
-	Phone            string    `json:"phone"`
-	PasswordHash     string    `json:"password_hash"`
-	Role             string    `json:"role"`
-	Status           string    `json:"status"`
-	ShopID           *string   `json:"shop_id"`
-	PhoneVerified    bool      `json:"phone_verified"`
-	CODRejectedCount int32     `json:"cod_rejected_count"`
-	AvatarURL        string    `json:"avatar_url"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	LockReason       string    `json:"lock_reason"`
+	ID               string     `json:"id"`
+	FullName         string     `json:"full_name"`
+	Email            string     `json:"email"`
+	Phone            string     `json:"phone"`
+	PasswordHash     string     `json:"password_hash"`
+	Role             string     `json:"role"`
+	Status           string     `json:"status"`
+	ShopID           *string    `json:"shop_id"`
+	PhoneVerified    bool       `json:"phone_verified"`
+	CODRejectedCount int32      `json:"cod_rejected_count"`
+	AvatarURL        string     `json:"avatar_url"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	LockReason       string     `json:"lock_reason"`
+	DateOfBirth      *time.Time `json:"date_of_birth"`
 }
 
 type UserActivityLog struct {
@@ -259,4 +269,14 @@ type UserActivityLog struct {
 	IPAddress    string    `json:"ip_address"`
 	MetadataJSON string    `json:"metadata_json"`
 	CreatedAt    time.Time `json:"created_at"`
+}
+
+type UserOauthIdentity struct {
+	ID          string    `json:"id"`
+	UserID      string    `json:"user_id"`
+	Provider    string    `json:"provider"`
+	ProviderSub string    `json:"provider_sub"`
+	Email       string    `json:"email"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }

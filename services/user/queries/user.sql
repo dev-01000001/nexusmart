@@ -52,6 +52,7 @@ SET full_name = $2,
     phone = $3,
     avatar_url = $4,
     phone_verified = $5,
+    date_of_birth = $6,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -291,6 +292,9 @@ SELECT
     s.suspended_reason,
     s.status_version,
     s.kyc_doc_keys,
+    s.vacation_mode,
+    s.vacation_message,
+    s.vacation_until,
     EXISTS (
         SELECT 1 FROM shop_bank_accounts sba
         WHERE sba.shop_id = s.id
@@ -462,7 +466,10 @@ SET recipient_name = $2,
     ward_code = $6,
     ward_name = $7,
     street_address = $8,
-    is_default = $9,
+    legacy_province_code = $9,
+    legacy_district_code = $10,
+    legacy_ward_code = $11,
+    is_default = $12,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -872,5 +879,54 @@ WHERE shop_id = $1;
 UPDATE shops
 SET kyc_doc_keys = $2,
     updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: InsertShopFollower :execrows
+INSERT INTO shop_followers (shop_id, user_id, created_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (shop_id, user_id) DO NOTHING;
+
+-- name: DeleteShopFollower :execrows
+DELETE FROM shop_followers
+WHERE shop_id = $1 AND user_id = $2;
+
+-- name: CountShopFollowers :one
+SELECT COUNT(*)::bigint FROM shop_followers
+WHERE shop_id = $1;
+
+-- name: IsShopFollowedByUser :one
+SELECT EXISTS (
+    SELECT 1 FROM shop_followers
+    WHERE shop_id = $1 AND user_id = $2
+)::boolean AS following;
+
+-- name: UpdateShopVacation :one
+UPDATE shops
+SET vacation_mode = $2,
+    vacation_message = $3,
+    vacation_until = $4,
+    updated_at = $5
+WHERE id = $1
+  AND status = 'ACTIVE'
+RETURNING *;
+
+-- name: GetUserOAuthIdentity :one
+SELECT * FROM user_oauth_identities
+WHERE provider = $1 AND provider_sub = $2
+LIMIT 1;
+
+-- name: CreateUserOAuthIdentity :one
+INSERT INTO user_oauth_identities (
+    id, user_id, provider, provider_sub, email, created_at, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7
+)
+RETURNING *;
+
+-- name: UpdateUserOAuthIdentityEmail :one
+UPDATE user_oauth_identities
+SET email = $2,
+    updated_at = $3
 WHERE id = $1
 RETURNING *;

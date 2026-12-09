@@ -82,11 +82,13 @@ type ShopBankAccountOTPPayload struct {
 }
 
 // PhoneOTPRequestedPayload is emitted on `user.phone_otp_requested`.
-// SECURITY: OTP must never be logged by publisher or consumer.
+// SECURITY: Both OTP and raw Phone must never be logged by publisher or consumer,
+// and must be redacted before persisting to dead_letter_events or publishing to NEXUSMART_DLQ.
 type PhoneOTPRequestedPayload struct {
 	UserID      string `json:"user_id"`
 	Email       string `json:"email"`
 	FullName    string `json:"full_name"`
+	Phone       string `json:"phone"`
 	PhoneMasked string `json:"phone_masked"`
 	OTP         string `json:"otp"`
 	ExpiresAt   string `json:"expires_at"`

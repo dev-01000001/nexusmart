@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -203,6 +204,7 @@ var (
 	ErrPhoneOTPRateLimitReached  = errors.New("too many phone otp requests")
 	ErrEmailOTPCooldown          = errors.New("email otp cooldown active")
 	ErrEmailOTPRateLimitReached  = errors.New("too many email otp requests")
+	ErrLoginHandoffNotFound      = errors.New("login handoff not found or expired")
 )
 
 // Store manages OTP codes, password reset rate limits, login brute-force lockouts, and token revocations.
@@ -236,6 +238,8 @@ type Store interface {
 	SetRevokedBefore(ctx context.Context, userID string, unixSec int64, ttl time.Duration) error
 	GetRevokedBefore(ctx context.Context, userID string) (int64, error)
 	IsTokenRevoked(ctx context.Context, userID, jti string, issuedAt *time.Time) (bool, error)
+	SaveLoginHandoff(ctx context.Context, codeHash, userID, targetHost string, ttl time.Duration) error
+	ConsumeLoginHandoff(ctx context.Context, codeHash string) (userID string, targetHost string, err error)
 	Ping(ctx context.Context) error
 }
 
@@ -822,6 +826,55 @@ func evalTokenRevocation(jtiVal, revokedBeforeVal any, issuedAt *time.Time) (boo
 		return true, nil
 	}
 	return issuedAt.Unix() <= revokedBefore, nil
+}
+
+func loginHandoffKey(codeHash string) string {
+	return "user:login_handoff:" + strings.TrimSpace(codeHash)
+}
+
+type loginHandoffRecord struct {
+	UserID     string `json:"user_id"`
+	TargetHost string `json:"target_host"`
+}
+
+func (s *RedisStore) SaveLoginHandoff(ctx context.Context, codeHash, userID, targetHost string, ttl time.Duration) error {
+	codeHash = strings.TrimSpace(codeHash)
+	if codeHash == "" {
+		return errors.New("empty handoff code hash")
+	}
+	if ttl <= 0 {
+		ttl = 60 * time.Second
+	}
+	raw, err := json.Marshal(loginHandoffRecord{
+		UserID:     strings.TrimSpace(userID),
+		TargetHost: strings.TrimSpace(targetHost),
+	})
+	if err != nil {
+		return fmt.Errorf("marshal login handoff: %w", err)
+	}
+	if err := s.client.Set(ctx, loginHandoffKey(codeHash), string(raw), ttl).Err(); err != nil {
+		return fmt.Errorf("save login handoff: %w", err)
+	}
+	return nil
+}
+
+func (s *RedisStore) ConsumeLoginHandoff(ctx context.Context, codeHash string) (string, string, error) {
+	codeHash = strings.TrimSpace(codeHash)
+	if codeHash == "" {
+		return "", "", ErrLoginHandoffNotFound
+	}
+	raw, err := s.client.GetDel(ctx, loginHandoffKey(codeHash)).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", "", ErrLoginHandoffNotFound
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("consume login handoff: %w", err)
+	}
+	var rec loginHandoffRecord
+	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+		return "", "", ErrLoginHandoffNotFound
+	}
+	return rec.UserID, rec.TargetHost, nil
 }
 
 func (s *RedisStore) Ping(ctx context.Context) error {

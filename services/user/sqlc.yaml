@@ -31,6 +31,11 @@ sql:
             go_type:
               type: "time.Time"
               pointer: true
+          - db_type: "date"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
           - db_type: "uuid"
             go_type: "string"
           - db_type: "uuid"

@@ -176,6 +176,7 @@ func (s *Server) RequestPhoneOTP(ctx context.Context, req *userv1.RequestPhoneOT
 			UserID:      user.ID,
 			Email:       user.Email,
 			FullName:    user.FullName,
+			Phone:       targetPhone,
 			PhoneMasked: masked,
 			OTP:         otpCode,
 			ExpiresAt:   expiresAt.Format(time.RFC3339),

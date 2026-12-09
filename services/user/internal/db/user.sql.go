@@ -16,7 +16,7 @@ SET status = 'ACTIVE',
     phone_verified = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type ActivateUserParams struct {
@@ -42,6 +42,7 @@ func (q *Queries) ActivateUser(ctx context.Context, arg ActivateUserParams) (Use
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -102,6 +103,9 @@ SELECT
     s.suspended_reason,
     s.status_version,
     s.kyc_doc_keys,
+    s.vacation_mode,
+    s.vacation_message,
+    s.vacation_until,
     EXISTS (
         SELECT 1 FROM shop_bank_accounts sba
         WHERE sba.shop_id = s.id
@@ -160,6 +164,9 @@ type AdminListShopsRow struct {
 	SuspendedReason    string     `json:"suspended_reason"`
 	StatusVersion      int64      `json:"status_version"`
 	KycDocKeys         []string   `json:"kyc_doc_keys"`
+	VacationMode       bool       `json:"vacation_mode"`
+	VacationMessage    string     `json:"vacation_message"`
+	VacationUntil      *time.Time `json:"vacation_until"`
 	BankReviewPending  bool       `json:"bank_review_pending"`
 }
 
@@ -197,6 +204,9 @@ func (q *Queries) AdminListShops(ctx context.Context, arg AdminListShopsParams) 
 			&i.SuspendedReason,
 			&i.StatusVersion,
 			&i.KycDocKeys,
+			&i.VacationMode,
+			&i.VacationMessage,
+			&i.VacationUntil,
 			&i.BankReviewPending,
 		); err != nil {
 			return nil, err
@@ -409,6 +419,18 @@ type CountShopBankAccountsCreatedSinceParams struct {
 
 func (q *Queries) CountShopBankAccountsCreatedSince(ctx context.Context, arg CountShopBankAccountsCreatedSinceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countShopBankAccountsCreatedSince, arg.ShopID, arg.CreatedAt)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countShopFollowers = `-- name: CountShopFollowers :one
+SELECT COUNT(*)::bigint FROM shop_followers
+WHERE shop_id = $1
+`
+
+func (q *Queries) CountShopFollowers(ctx context.Context, shopID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countShopFollowers, shopID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -671,7 +693,7 @@ INSERT INTO shops (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type CreateShopParams struct {
@@ -717,6 +739,9 @@ func (q *Queries) CreateShop(ctx context.Context, arg CreateShopParams) (Shop, e
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -845,7 +870,7 @@ INSERT INTO users (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type CreateUserParams struct {
@@ -886,6 +911,49 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
+	)
+	return i, err
+}
+
+const createUserOAuthIdentity = `-- name: CreateUserOAuthIdentity :one
+INSERT INTO user_oauth_identities (
+    id, user_id, provider, provider_sub, email, created_at, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7
+)
+RETURNING id, user_id, provider, provider_sub, email, created_at, updated_at
+`
+
+type CreateUserOAuthIdentityParams struct {
+	ID          string    `json:"id"`
+	UserID      string    `json:"user_id"`
+	Provider    string    `json:"provider"`
+	ProviderSub string    `json:"provider_sub"`
+	Email       string    `json:"email"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (q *Queries) CreateUserOAuthIdentity(ctx context.Context, arg CreateUserOAuthIdentityParams) (UserOauthIdentity, error) {
+	row := q.db.QueryRow(ctx, createUserOAuthIdentity,
+		arg.ID,
+		arg.UserID,
+		arg.Provider,
+		arg.ProviderSub,
+		arg.Email,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i UserOauthIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.ProviderSub,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -978,6 +1046,24 @@ WHERE id = $1 AND status = 'PENDING_VERIFICATION'
 
 func (q *Queries) DeletePendingUserByID(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, deletePendingUserByID, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteShopFollower = `-- name: DeleteShopFollower :execrows
+DELETE FROM shop_followers
+WHERE shop_id = $1 AND user_id = $2
+`
+
+type DeleteShopFollowerParams struct {
+	ShopID string `json:"shop_id"`
+	UserID string `json:"user_id"`
+}
+
+func (q *Queries) DeleteShopFollower(ctx context.Context, arg DeleteShopFollowerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteShopFollower, arg.ShopID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -1299,7 +1385,7 @@ func (q *Queries) GetShopBankAccountByIDForUpdate(ctx context.Context, id string
 }
 
 const getShopByID = `-- name: GetShopByID :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE id = $1
 LIMIT 1
 `
@@ -1325,12 +1411,15 @@ func (q *Queries) GetShopByID(ctx context.Context, id string) (Shop, error) {
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
 
 const getShopByIDForUpdate = `-- name: GetShopByIDForUpdate :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE id = $1
 LIMIT 1
 FOR UPDATE
@@ -1357,12 +1446,15 @@ func (q *Queries) GetShopByIDForUpdate(ctx context.Context, id string) (Shop, er
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
 
 const getShopByName = `-- name: GetShopByName :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE LOWER(name) = LOWER($1)
 LIMIT 1
 `
@@ -1388,12 +1480,15 @@ func (q *Queries) GetShopByName(ctx context.Context, lower string) (Shop, error)
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
 
 const getShopByOwnerID = `-- name: GetShopByOwnerID :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE owner_user_id = $1
 ORDER BY created_at DESC
 LIMIT 1
@@ -1420,12 +1515,15 @@ func (q *Queries) GetShopByOwnerID(ctx context.Context, ownerUserID string) (Sho
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
 
 const getShopBySlug = `-- name: GetShopBySlug :one
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE slug = $1
 LIMIT 1
 `
@@ -1451,6 +1549,9 @@ func (q *Queries) GetShopBySlug(ctx context.Context, slug string) (Shop, error) 
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -1554,7 +1655,7 @@ func (q *Queries) GetShopViolationByKindAndRef(ctx context.Context, arg GetShopV
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE LOWER(email) = LOWER($1)
 LIMIT 1
 `
@@ -1577,12 +1678,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE id = $1
 LIMIT 1
 `
@@ -1605,12 +1707,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id string) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
 
 const getUserByIDForShare = `-- name: GetUserByIDForShare :one
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE id = $1
 LIMIT 1
 FOR SHARE
@@ -1634,12 +1737,13 @@ func (q *Queries) GetUserByIDForShare(ctx context.Context, id string) (User, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
 
 const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE id = $1
 LIMIT 1
 FOR UPDATE
@@ -1663,12 +1767,13 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id string) (User, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
 
 const getUserByPhone = `-- name: GetUserByPhone :one
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE phone = $1 AND phone <> '' AND phone_verified = TRUE
 LIMIT 1
 `
@@ -1692,6 +1797,33 @@ func (q *Queries) GetUserByPhone(ctx context.Context, phone string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
+	)
+	return i, err
+}
+
+const getUserOAuthIdentity = `-- name: GetUserOAuthIdentity :one
+SELECT id, user_id, provider, provider_sub, email, created_at, updated_at FROM user_oauth_identities
+WHERE provider = $1 AND provider_sub = $2
+LIMIT 1
+`
+
+type GetUserOAuthIdentityParams struct {
+	Provider    string `json:"provider"`
+	ProviderSub string `json:"provider_sub"`
+}
+
+func (q *Queries) GetUserOAuthIdentity(ctx context.Context, arg GetUserOAuthIdentityParams) (UserOauthIdentity, error) {
+	row := q.db.QueryRow(ctx, getUserOAuthIdentity, arg.Provider, arg.ProviderSub)
+	var i UserOauthIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.ProviderSub,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -1757,7 +1889,7 @@ SET role = CASE WHEN role = 'buyer' THEN 'seller' ELSE role END,
     shop_id = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type GrantUserSellerShopParams struct {
@@ -1783,6 +1915,7 @@ func (q *Queries) GrantUserSellerShop(ctx context.Context, arg GrantUserSellerSh
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -1792,7 +1925,7 @@ UPDATE users
 SET cod_rejected_count = cod_rejected_count + 1,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 func (q *Queries) IncrementUserCODRejectedCount(ctx context.Context, id string) (User, error) {
@@ -1813,6 +1946,7 @@ func (q *Queries) IncrementUserCODRejectedCount(ctx context.Context, id string) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -1920,6 +2054,26 @@ func (q *Queries) InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventPa
 	return err
 }
 
+const insertShopFollower = `-- name: InsertShopFollower :execrows
+INSERT INTO shop_followers (shop_id, user_id, created_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (shop_id, user_id) DO NOTHING
+`
+
+type InsertShopFollowerParams struct {
+	ShopID    string    `json:"shop_id"`
+	UserID    string    `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (q *Queries) InsertShopFollower(ctx context.Context, arg InsertShopFollowerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertShopFollower, arg.ShopID, arg.UserID, arg.CreatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertShopViolation = `-- name: InsertShopViolation :execrows
 INSERT INTO shop_violations (id, shop_id, kind, ref_type, ref_id, note, created_by_service, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -2011,6 +2165,25 @@ type InvalidateUserPasswordResetsParams struct {
 func (q *Queries) InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error {
 	_, err := q.db.Exec(ctx, invalidateUserPasswordResets, arg.UserID, arg.UsedAt)
 	return err
+}
+
+const isShopFollowedByUser = `-- name: IsShopFollowedByUser :one
+SELECT EXISTS (
+    SELECT 1 FROM shop_followers
+    WHERE shop_id = $1 AND user_id = $2
+)::boolean AS following
+`
+
+type IsShopFollowedByUserParams struct {
+	ShopID string `json:"shop_id"`
+	UserID string `json:"user_id"`
+}
+
+func (q *Queries) IsShopFollowedByUser(ctx context.Context, arg IsShopFollowedByUserParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isShopFollowedByUser, arg.ShopID, arg.UserID)
+	var following bool
+	err := row.Scan(&following)
+	return following, err
 }
 
 const listActiveUserSessions = `-- name: ListActiveUserSessions :many
@@ -2369,7 +2542,7 @@ func (q *Queries) ListShopViolations(ctx context.Context, arg ListShopViolations
 }
 
 const listShops = `-- name: ListShops :many
-SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys FROM shops
+SELECT id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until FROM shops
 WHERE ($1::text = '' OR status = $1::text)
 ORDER BY created_at DESC
 LIMIT $3 OFFSET $2
@@ -2408,6 +2581,9 @@ func (q *Queries) ListShops(ctx context.Context, arg ListShopsParams) ([]Shop, e
 			&i.SuspendedReason,
 			&i.StatusVersion,
 			&i.KycDocKeys,
+			&i.VacationMode,
+			&i.VacationMessage,
+			&i.VacationUntil,
 		); err != nil {
 			return nil, err
 		}
@@ -2474,7 +2650,7 @@ func (q *Queries) ListUserActivityLogs(ctx context.Context, arg ListUserActivity
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason FROM users
+SELECT id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth FROM users
 WHERE (
     $1::text = ''
     OR CASE
@@ -2531,6 +2707,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.LockReason,
+			&i.DateOfBirth,
 		); err != nil {
 			return nil, err
 		}
@@ -2649,7 +2826,7 @@ SET phone = $2,
     phone_verified = TRUE,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type MarkUserPhoneVerifiedParams struct {
@@ -2675,6 +2852,7 @@ func (q *Queries) MarkUserPhoneVerified(ctx context.Context, arg MarkUserPhoneVe
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -2770,7 +2948,7 @@ SET name = $2,
     updated_at = NOW()
 WHERE id = $1
   AND (status = 'REJECTED' OR (status = 'PENDING' AND btrim(rejection_reason) <> ''))
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type ResubmitShopParams struct {
@@ -2812,6 +2990,9 @@ func (q *Queries) ResubmitShop(ctx context.Context, arg ResubmitShopParams) (Sho
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -2984,7 +3165,7 @@ SET status = 'SUSPENDED',
     updated_at = $4
 WHERE id = $1
   AND status = 'ACTIVE'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type SuspendShopParams struct {
@@ -3020,6 +3201,9 @@ func (q *Queries) SuspendShop(ctx context.Context, arg SuspendShopParams) (Shop,
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -3033,7 +3217,7 @@ SET status = 'ACTIVE',
     updated_at = $2
 WHERE id = $1
   AND status = 'SUSPENDED'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type UnsuspendShopParams struct {
@@ -3062,6 +3246,9 @@ func (q *Queries) UnsuspendShop(ctx context.Context, arg UnsuspendShopParams) (S
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -3075,22 +3262,28 @@ SET recipient_name = $2,
     ward_code = $6,
     ward_name = $7,
     street_address = $8,
-    is_default = $9,
+    legacy_province_code = $9,
+    legacy_district_code = $10,
+    legacy_ward_code = $11,
+    is_default = $12,
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, user_id, recipient_name, recipient_phone, province_code, province_name, ward_code, ward_name, street_address, legacy_province_code, legacy_district_code, legacy_ward_code, is_default, created_at, updated_at
 `
 
 type UpdateAddressParams struct {
-	ID             string `json:"id"`
-	RecipientName  string `json:"recipient_name"`
-	RecipientPhone string `json:"recipient_phone"`
-	ProvinceCode   string `json:"province_code"`
-	ProvinceName   string `json:"province_name"`
-	WardCode       string `json:"ward_code"`
-	WardName       string `json:"ward_name"`
-	StreetAddress  string `json:"street_address"`
-	IsDefault      bool   `json:"is_default"`
+	ID                 string `json:"id"`
+	RecipientName      string `json:"recipient_name"`
+	RecipientPhone     string `json:"recipient_phone"`
+	ProvinceCode       string `json:"province_code"`
+	ProvinceName       string `json:"province_name"`
+	WardCode           string `json:"ward_code"`
+	WardName           string `json:"ward_name"`
+	StreetAddress      string `json:"street_address"`
+	LegacyProvinceCode string `json:"legacy_province_code"`
+	LegacyDistrictCode string `json:"legacy_district_code"`
+	LegacyWardCode     string `json:"legacy_ward_code"`
+	IsDefault          bool   `json:"is_default"`
 }
 
 func (q *Queries) UpdateAddress(ctx context.Context, arg UpdateAddressParams) (Address, error) {
@@ -3103,6 +3296,9 @@ func (q *Queries) UpdateAddress(ctx context.Context, arg UpdateAddressParams) (A
 		arg.WardCode,
 		arg.WardName,
 		arg.StreetAddress,
+		arg.LegacyProvinceCode,
+		arg.LegacyDistrictCode,
+		arg.LegacyWardCode,
 		arg.IsDefault,
 	)
 	var i Address
@@ -3186,7 +3382,7 @@ UPDATE shops
 SET kyc_doc_keys = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type UpdateShopKYCDocKeysParams struct {
@@ -3215,6 +3411,9 @@ func (q *Queries) UpdateShopKYCDocKeys(ctx context.Context, arg UpdateShopKYCDoc
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -3225,7 +3424,7 @@ SET pickup_address_id = $2,
     updated_at = $3
 WHERE id = $1
   AND status = 'ACTIVE'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type UpdateShopPickupAddressParams struct {
@@ -3255,6 +3454,9 @@ func (q *Queries) UpdateShopPickupAddress(ctx context.Context, arg UpdateShopPic
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -3268,7 +3470,7 @@ SET status = $2,
     updated_at = NOW()
 WHERE id = $1
   AND status = 'PENDING'
-RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
 `
 
 type UpdateShopReviewParams struct {
@@ -3304,6 +3506,62 @@ func (q *Queries) UpdateShopReview(ctx context.Context, arg UpdateShopReviewPara
 		&i.SuspendedReason,
 		&i.StatusVersion,
 		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
+	)
+	return i, err
+}
+
+const updateShopVacation = `-- name: UpdateShopVacation :one
+UPDATE shops
+SET vacation_mode = $2,
+    vacation_message = $3,
+    vacation_until = $4,
+    updated_at = $5
+WHERE id = $1
+  AND status = 'ACTIVE'
+RETURNING id, owner_user_id, name, description, pickup_address_id, contact_phone, business_license_doc, status, rejection_reason, created_at, updated_at, slug, verified_owner_name, suspended_at, suspended_reason, status_version, kyc_doc_keys, vacation_mode, vacation_message, vacation_until
+`
+
+type UpdateShopVacationParams struct {
+	ID              string     `json:"id"`
+	VacationMode    bool       `json:"vacation_mode"`
+	VacationMessage string     `json:"vacation_message"`
+	VacationUntil   *time.Time `json:"vacation_until"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdateShopVacation(ctx context.Context, arg UpdateShopVacationParams) (Shop, error) {
+	row := q.db.QueryRow(ctx, updateShopVacation,
+		arg.ID,
+		arg.VacationMode,
+		arg.VacationMessage,
+		arg.VacationUntil,
+		arg.UpdatedAt,
+	)
+	var i Shop
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerUserID,
+		&i.Name,
+		&i.Description,
+		&i.PickupAddressID,
+		&i.ContactPhone,
+		&i.BusinessLicenseDoc,
+		&i.Status,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Slug,
+		&i.VerifiedOwnerName,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.StatusVersion,
+		&i.KycDocKeys,
+		&i.VacationMode,
+		&i.VacationMessage,
+		&i.VacationUntil,
 	)
 	return i, err
 }
@@ -3313,7 +3571,7 @@ UPDATE users
 SET email = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type UpdateUserEmailParams struct {
@@ -3339,6 +3597,36 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
+	)
+	return i, err
+}
+
+const updateUserOAuthIdentityEmail = `-- name: UpdateUserOAuthIdentityEmail :one
+UPDATE user_oauth_identities
+SET email = $2,
+    updated_at = $3
+WHERE id = $1
+RETURNING id, user_id, provider, provider_sub, email, created_at, updated_at
+`
+
+type UpdateUserOAuthIdentityEmailParams struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateUserOAuthIdentityEmail(ctx context.Context, arg UpdateUserOAuthIdentityEmailParams) (UserOauthIdentity, error) {
+	row := q.db.QueryRow(ctx, updateUserOAuthIdentityEmail, arg.ID, arg.Email, arg.UpdatedAt)
+	var i UserOauthIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.ProviderSub,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -3348,7 +3636,7 @@ UPDATE users
 SET password_hash = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type UpdateUserPasswordParams struct {
@@ -3374,6 +3662,7 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -3384,17 +3673,19 @@ SET full_name = $2,
     phone = $3,
     avatar_url = $4,
     phone_verified = $5,
+    date_of_birth = $6,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type UpdateUserProfileParams struct {
-	ID            string `json:"id"`
-	FullName      string `json:"full_name"`
-	Phone         string `json:"phone"`
-	AvatarURL     string `json:"avatar_url"`
-	PhoneVerified bool   `json:"phone_verified"`
+	ID            string     `json:"id"`
+	FullName      string     `json:"full_name"`
+	Phone         string     `json:"phone"`
+	AvatarURL     string     `json:"avatar_url"`
+	PhoneVerified bool       `json:"phone_verified"`
+	DateOfBirth   *time.Time `json:"date_of_birth"`
 }
 
 func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
@@ -3404,6 +3695,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		arg.Phone,
 		arg.AvatarURL,
 		arg.PhoneVerified,
+		arg.DateOfBirth,
 	)
 	var i User
 	err := row.Scan(
@@ -3421,6 +3713,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -3430,7 +3723,7 @@ UPDATE users
 SET role = $2,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type UpdateUserRoleParams struct {
@@ -3456,6 +3749,7 @@ func (q *Queries) UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }
@@ -3466,7 +3760,7 @@ SET status = $2,
     lock_reason = $3,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason
+RETURNING id, full_name, email, phone, password_hash, role, status, shop_id, phone_verified, cod_rejected_count, avatar_url, created_at, updated_at, lock_reason, date_of_birth
 `
 
 type UpdateUserStatusParams struct {
@@ -3493,6 +3787,7 @@ func (q *Queries) UpdateUserStatus(ctx context.Context, arg UpdateUserStatusPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LockReason,
+		&i.DateOfBirth,
 	)
 	return i, err
 }

@@ -19,6 +19,7 @@ import (
 const (
 	ShopViolationKindProhibitedCategoryProduct = "PROHIBITED_CATEGORY_PRODUCT"
 	ShopViolationKindOrderConfirmTimeout       = "ORDER_CONFIRM_TIMEOUT"
+	ShopViolationKindPriceInflation            = "PRICE_INFLATION"
 
 	maxShopViolationRefIDLen = 128
 	maxShopViolationNoteRune = 1000
@@ -30,6 +31,8 @@ func expectedShopViolationRefType(kind string) (string, bool) {
 		return "product", true
 	case ShopViolationKindOrderConfirmTimeout:
 		return "order", true
+	case ShopViolationKindPriceInflation:
+		return "shop_discount_program", true
 	default:
 		return "", false
 	}
@@ -71,13 +74,15 @@ func allowedServiceForShopViolationKind(kind string) string {
 		return "product-service"
 	case ShopViolationKindOrderConfirmTimeout:
 		return "order-service"
+	case ShopViolationKindPriceInflation:
+		return "promotion-service"
 	default:
 		return ""
 	}
 }
 
 // RecordShopViolation records a shop violation idempotently per (kind, ref_id).
-// Internal service-token only (allowlisted: product-service, order-service).
+// Internal service-token only (allowlisted: product-service, order-service, promotion-service).
 func (s *Server) RecordShopViolation(ctx context.Context, req *userv1.RecordShopViolationRequest) (*userv1.RecordShopViolationResponse, error) {
 	claims, err := requireAuthClaims(ctx)
 	if err != nil {
@@ -86,7 +91,7 @@ func (s *Server) RecordShopViolation(ctx context.Context, req *userv1.RecordShop
 	if claims.Service == "" {
 		return nil, status.Error(codes.PermissionDenied, "service token required")
 	}
-	if claims.Service != "product-service" && claims.Service != "order-service" {
+	if claims.Service != "product-service" && claims.Service != "order-service" && claims.Service != "promotion-service" {
 		return nil, status.Error(codes.PermissionDenied, "service identity not allowed to record shop violations")
 	}
 

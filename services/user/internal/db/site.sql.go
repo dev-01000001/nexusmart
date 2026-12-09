@@ -324,6 +324,10 @@ SELECT
     sh.description AS shop_description,
     sh.status AS shop_status,
     sh.created_at AS shop_created_at,
+    sh.vacation_mode AS shop_vacation_mode,
+    sh.vacation_message AS shop_vacation_message,
+    sh.vacation_until AS shop_vacation_until,
+    (SELECT COUNT(*)::bigint FROM shop_followers sf WHERE sf.shop_id = sh.id) AS shop_follower_count,
     s.subdomain,
     COALESCE(pd.host, d.host) AS primary_host,
     s.status,
@@ -353,6 +357,10 @@ type GetPublishedSiteByHostRow struct {
 	ShopDescription        string     `json:"shop_description"`
 	ShopStatus             string     `json:"shop_status"`
 	ShopCreatedAt          time.Time  `json:"shop_created_at"`
+	ShopVacationMode       bool       `json:"shop_vacation_mode"`
+	ShopVacationMessage    string     `json:"shop_vacation_message"`
+	ShopVacationUntil      *time.Time `json:"shop_vacation_until"`
+	ShopFollowerCount      int64      `json:"shop_follower_count"`
 	Subdomain              string     `json:"subdomain"`
 	PrimaryHost            string     `json:"primary_host"`
 	Status                 string     `json:"status"`
@@ -374,6 +382,10 @@ func (q *Queries) GetPublishedSiteByHost(ctx context.Context, lower string) (Get
 		&i.ShopDescription,
 		&i.ShopStatus,
 		&i.ShopCreatedAt,
+		&i.ShopVacationMode,
+		&i.ShopVacationMessage,
+		&i.ShopVacationUntil,
+		&i.ShopFollowerCount,
 		&i.Subdomain,
 		&i.PrimaryHost,
 		&i.Status,
@@ -395,6 +407,10 @@ SELECT
     sh.description AS shop_description,
     sh.status AS shop_status,
     sh.created_at AS shop_created_at,
+    sh.vacation_mode AS shop_vacation_mode,
+    sh.vacation_message AS shop_vacation_message,
+    sh.vacation_until AS shop_vacation_until,
+    (SELECT COUNT(*)::bigint FROM shop_followers sf WHERE sf.shop_id = sh.id) AS shop_follower_count,
     s.subdomain,
     COALESCE(pd.host, '') AS primary_host,
     s.status,
@@ -422,6 +438,10 @@ type GetPublishedSiteByShopIDRow struct {
 	ShopDescription        string     `json:"shop_description"`
 	ShopStatus             string     `json:"shop_status"`
 	ShopCreatedAt          time.Time  `json:"shop_created_at"`
+	ShopVacationMode       bool       `json:"shop_vacation_mode"`
+	ShopVacationMessage    string     `json:"shop_vacation_message"`
+	ShopVacationUntil      *time.Time `json:"shop_vacation_until"`
+	ShopFollowerCount      int64      `json:"shop_follower_count"`
 	Subdomain              string     `json:"subdomain"`
 	PrimaryHost            string     `json:"primary_host"`
 	Status                 string     `json:"status"`
@@ -443,6 +463,10 @@ func (q *Queries) GetPublishedSiteByShopID(ctx context.Context, shopID string) (
 		&i.ShopDescription,
 		&i.ShopStatus,
 		&i.ShopCreatedAt,
+		&i.ShopVacationMode,
+		&i.ShopVacationMessage,
+		&i.ShopVacationUntil,
+		&i.ShopFollowerCount,
 		&i.Subdomain,
 		&i.PrimaryHost,
 		&i.Status,

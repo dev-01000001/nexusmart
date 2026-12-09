@@ -730,6 +730,11 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 
 	rawIP := auditIPFromContext(ctx, claims, "")
 	traceID, traceparent := outboxTraceFromContext(ctx)
+	var (
+		updatedUser     db.User
+		keptCurrent     bool
+		newRefreshPlain string
+	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		u, txErr := q.GetUserByIDForUpdate(ctx, userID)
 		if txErr != nil {
@@ -762,11 +767,68 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 		}); txErr != nil {
 			return txErr
 		}
-		if txErr = q.RevokeAllUserRefreshTokens(ctx, u.ID); txErr != nil {
-			return txErr
+
+		keptCurrent = false
+		newRefreshPlain = ""
+		if rawCurTok := strings.TrimSpace(req.GetCurrentRefreshToken()); rawCurTok != "" {
+			rt, rtErr := q.GetRefreshTokenByHash(ctx, hashToken(rawCurTok))
+			if rtErr != nil && !isNotFoundErr(rtErr) {
+				return rtErr
+			}
+			if rtErr == nil && rt.UserID == u.ID && rt.RevokedAt == nil && !revokedAt.After(rt.ExpiresAt) {
+				rPlain, rHash, genErr := generateOpaqueToken()
+				if genErr != nil {
+					return genErr
+				}
+				newID := uuid.NewString()
+				rows, repErr := q.RevokeRefreshTokenWithReplacement(ctx, db.RevokeRefreshTokenWithReplacementParams{
+					ID:           rt.ID,
+					ReplacedByID: &newID,
+				})
+				if repErr != nil {
+					return repErr
+				}
+				if rows > 0 {
+					if _, revErr := q.RevokeOtherUserSessions(ctx, db.RevokeOtherUserSessionsParams{
+						UserID:   u.ID,
+						FamilyID: rt.FamilyID,
+					}); revErr != nil {
+						return revErr
+					}
+					ua := sanitizeUserAgent(req.GetUserAgent())
+					if ua == "" {
+						ua = rt.UserAgent
+					}
+					ip := rawIP
+					if ip == "" {
+						ip = rt.IPAddress
+					}
+					if _, crErr := q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
+						ID:         newID,
+						UserID:     u.ID,
+						FamilyID:   rt.FamilyID,
+						TokenHash:  rHash,
+						ExpiresAt:  revokedAt.Add(s.opts.RefreshTTL),
+						UserAgent:  ua,
+						IPAddress:  ip,
+						LastUsedAt: revokedAt,
+					}); crErr != nil {
+						return crErr
+					}
+					keptCurrent = true
+					newRefreshPlain = rPlain
+				}
+			}
 		}
+		if !keptCurrent {
+			if txErr = q.RevokeAllUserRefreshTokens(ctx, u.ID); txErr != nil {
+				return txErr
+			}
+		}
+
 		if txErr = s.recordActivityTx(ctx, q, u.ID, ActivityEventPasswordChanged, ActivityCategoryAuth, rawIP, map[string]any{
-			"source": "self",
+			"source":               "self",
+			"kept_current_session": keptCurrent,
 		}); txErr != nil {
 			return txErr
 		}
@@ -782,6 +844,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 				return status.Error(codes.Unavailable, "failed to revoke active sessions")
 			}
 		}
+		updatedUser = u
 		return nil
 	})
 	if err != nil {
@@ -801,7 +864,35 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 		_ = s.sec.DeleteEmailOTP(ctx, userID)
 	}
 	s.notifyOutbox()
-	s.log.InfoContext(ctx, "user password changed", slog.String("user_id", userID))
+	s.log.InfoContext(ctx, "user password changed",
+		slog.String("user_id", userID),
+		slog.Bool("kept_current_session", keptCurrent),
+	)
+
+	if keptCurrent {
+		if waitErr := s.waitPastRevokedBefore(ctx, updatedUser.ID); waitErr == nil {
+			tok, _, _, signErr := s.authMgr.SignAccessToken(updatedUser.ID, updatedUser.Role, effectiveSellerShopID(updatedUser))
+			if signErr == nil {
+				return &userv1.ChangePasswordResponse{
+					Ok:               true,
+					ReauthRequired:   false,
+					AccessToken:      tok,
+					RefreshToken:     newRefreshPlain,
+					ExpiresInSeconds: int64(s.opts.AccessTTL.Seconds()),
+				}, nil
+			}
+			s.log.WarnContext(ctx, "change_password: failed to sign refreshed access token; requiring reauth",
+				slog.String("user_id", userID),
+				slog.String("error", signErr.Error()),
+			)
+		} else {
+			s.log.WarnContext(ctx, "change_password: waitPastRevokedBefore interrupted; requiring reauth",
+				slog.String("user_id", userID),
+				slog.String("error", waitErr.Error()),
+			)
+		}
+	}
+
 	return &userv1.ChangePasswordResponse{
 		Ok:             true,
 		ReauthRequired: true,

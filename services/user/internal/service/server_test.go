@@ -37,6 +37,8 @@ type memStore struct {
 	refreshTokens           map[string]db.RefreshToken
 	passwordResets          map[string]db.PasswordReset
 	shops                   map[string]db.Shop
+	shopFollowers           map[string]map[string]time.Time // shopID -> userID -> createdAt
+	oauthIdentities         map[string]db.UserOauthIdentity // id -> row
 	shopBankAccounts        map[string]db.ShopBankAccount
 	shopSuspensionApprovals map[string]db.ShopSuspensionApproval
 	addresses               map[string]db.Address
@@ -63,6 +65,8 @@ func newMemStore() *memStore {
 		refreshTokens:           make(map[string]db.RefreshToken),
 		passwordResets:          make(map[string]db.PasswordReset),
 		shops:                   make(map[string]db.Shop),
+		shopFollowers:           make(map[string]map[string]time.Time),
+		oauthIdentities:         make(map[string]db.UserOauthIdentity),
 		shopBankAccounts:        make(map[string]db.ShopBankAccount),
 		shopSuspensionApprovals: make(map[string]db.ShopSuspensionApproval),
 		addresses:               make(map[string]db.Address),
@@ -518,6 +522,108 @@ func (t *memTx) RevokeAllUserRefreshTokens(ctx context.Context, userID string) e
 		})
 	}
 	return err
+}
+
+func (t *memTx) RevokeOtherUserSessions(ctx context.Context, arg db.RevokeOtherUserSessionsParams) (int64, error) {
+	t.mu.Lock()
+	var prevs []db.RefreshToken
+	for _, rt := range t.refreshTokens {
+		if rt.UserID == arg.UserID && rt.FamilyID != arg.FamilyID && rt.RevokedAt == nil {
+			prevs = append(prevs, rt)
+		}
+	}
+	t.mu.Unlock()
+	n, err := t.memStore.RevokeOtherUserSessions(ctx, arg)
+	if err == nil && len(prevs) > 0 {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			for _, p := range prevs {
+				t.refreshTokens[p.ID] = p
+			}
+			t.mu.Unlock()
+		})
+	}
+	return n, err
+}
+
+func (t *memTx) UpdateShopVacation(ctx context.Context, arg db.UpdateShopVacationParams) (db.Shop, error) {
+	t.lockShop(arg.ID)
+	t.mu.Lock()
+	prev, hadPrev := t.shops[arg.ID]
+	t.mu.Unlock()
+	sh, err := t.memStore.UpdateShopVacation(ctx, arg)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.shops[arg.ID] = prev
+			t.mu.Unlock()
+		})
+	}
+	return sh, err
+}
+
+func (t *memTx) InsertShopFollower(ctx context.Context, arg db.InsertShopFollowerParams) (int64, error) {
+	n, err := t.memStore.InsertShopFollower(ctx, arg)
+	if err == nil && n > 0 {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			if m, ok := t.shopFollowers[arg.ShopID]; ok {
+				delete(m, arg.UserID)
+			}
+			t.mu.Unlock()
+		})
+	}
+	return n, err
+}
+
+func (t *memTx) DeleteShopFollower(ctx context.Context, arg db.DeleteShopFollowerParams) (int64, error) {
+	t.mu.Lock()
+	var prevTime time.Time
+	var hadPrev bool
+	if m, ok := t.shopFollowers[arg.ShopID]; ok {
+		prevTime, hadPrev = m[arg.UserID]
+	}
+	t.mu.Unlock()
+	n, err := t.memStore.DeleteShopFollower(ctx, arg)
+	if err == nil && n > 0 && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			if t.shopFollowers[arg.ShopID] == nil {
+				t.shopFollowers[arg.ShopID] = make(map[string]time.Time)
+			}
+			t.shopFollowers[arg.ShopID][arg.UserID] = prevTime
+			t.mu.Unlock()
+		})
+	}
+	return n, err
+}
+
+func (t *memTx) CreateUserOAuthIdentity(ctx context.Context, arg db.CreateUserOAuthIdentityParams) (db.UserOauthIdentity, error) {
+	row, err := t.memStore.CreateUserOAuthIdentity(ctx, arg)
+	if err == nil {
+		id := row.ID
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			delete(t.oauthIdentities, id)
+			t.mu.Unlock()
+		})
+	}
+	return row, err
+}
+
+func (t *memTx) UpdateUserOAuthIdentityEmail(ctx context.Context, arg db.UpdateUserOAuthIdentityEmailParams) (db.UserOauthIdentity, error) {
+	t.mu.Lock()
+	prev, hadPrev := t.oauthIdentities[arg.ID]
+	t.mu.Unlock()
+	row, err := t.memStore.UpdateUserOAuthIdentityEmail(ctx, arg)
+	if err == nil && hadPrev {
+		t.undo = append(t.undo, func() {
+			t.mu.Lock()
+			t.oauthIdentities[arg.ID] = prev
+			t.mu.Unlock()
+		})
+	}
+	return row, err
 }
 
 func (t *memTx) CreatePasswordReset(ctx context.Context, arg db.CreatePasswordResetParams) (db.PasswordReset, error) {
@@ -1100,6 +1206,12 @@ func (m *memStore) UpdateUserProfile(_ context.Context, arg db.UpdateUserProfile
 	u.Phone = arg.Phone
 	u.AvatarURL = arg.AvatarURL
 	u.PhoneVerified = arg.PhoneVerified
+	if arg.DateOfBirth != nil {
+		d := *arg.DateOfBirth
+		u.DateOfBirth = &d
+	} else {
+		u.DateOfBirth = nil
+	}
 	u.UpdatedAt = time.Now().UTC()
 	m.users[u.ID] = u
 	return u, nil
@@ -1596,6 +1708,10 @@ func (m *memStore) AdminListShops(_ context.Context, arg db.AdminListShopsParams
 			SuspendedAt:        sh.SuspendedAt,
 			SuspendedReason:    sh.SuspendedReason,
 			StatusVersion:      sh.StatusVersion,
+			KycDocKeys:         append([]string(nil), sh.KycDocKeys...),
+			VacationMode:       sh.VacationMode,
+			VacationMessage:    sh.VacationMessage,
+			VacationUntil:      sh.VacationUntil,
 			BankReviewPending:  pending,
 		})
 	}
@@ -1873,6 +1989,9 @@ func (m *memStore) UpdateAddress(_ context.Context, arg db.UpdateAddressParams) 
 	a.WardCode = arg.WardCode
 	a.WardName = arg.WardName
 	a.StreetAddress = arg.StreetAddress
+	a.LegacyProvinceCode = arg.LegacyProvinceCode
+	a.LegacyDistrictCode = arg.LegacyDistrictCode
+	a.LegacyWardCode = arg.LegacyWardCode
 	a.IsDefault = arg.IsDefault
 	a.UpdatedAt = time.Now().UTC()
 	m.addresses[a.ID] = a
@@ -2774,6 +2893,10 @@ func (m *memStore) GetPublishedSiteByHost(_ context.Context, lower string) (db.G
 			ShopDescription:        sh.Description,
 			ShopStatus:             sh.Status,
 			ShopCreatedAt:          sh.CreatedAt,
+			ShopVacationMode:       sh.VacationMode,
+			ShopVacationMessage:    sh.VacationMessage,
+			ShopVacationUntil:      sh.VacationUntil,
+			ShopFollowerCount:      int64(len(m.shopFollowers[sh.ID])),
 			Subdomain:              st.Subdomain,
 			PrimaryHost:            pHost,
 			Status:                 st.Status,
@@ -2810,6 +2933,10 @@ func (m *memStore) GetPublishedSiteByShopID(_ context.Context, shopID string) (d
 			ShopDescription:        sh.Description,
 			ShopStatus:             sh.Status,
 			ShopCreatedAt:          sh.CreatedAt,
+			ShopVacationMode:       sh.VacationMode,
+			ShopVacationMessage:    sh.VacationMessage,
+			ShopVacationUntil:      sh.VacationUntil,
+			ShopFollowerCount:      int64(len(m.shopFollowers[sh.ID])),
 			Subdomain:              st.Subdomain,
 			PrimaryHost:            m.primaryHostLocked(st.ID),
 			Status:                 st.Status,
@@ -2822,6 +2949,108 @@ func (m *memStore) GetPublishedSiteByShopID(_ context.Context, shopID string) (d
 		}, nil
 	}
 	return db.GetPublishedSiteByShopIDRow{}, pgx.ErrNoRows
+}
+
+func (m *memStore) InsertShopFollower(_ context.Context, arg db.InsertShopFollowerParams) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.shopFollowers == nil {
+		m.shopFollowers = make(map[string]map[string]time.Time)
+	}
+	if m.shopFollowers[arg.ShopID] == nil {
+		m.shopFollowers[arg.ShopID] = make(map[string]time.Time)
+	}
+	if _, exists := m.shopFollowers[arg.ShopID][arg.UserID]; exists {
+		return 0, nil
+	}
+	m.shopFollowers[arg.ShopID][arg.UserID] = arg.CreatedAt
+	return 1, nil
+}
+
+func (m *memStore) DeleteShopFollower(_ context.Context, arg db.DeleteShopFollowerParams) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.shopFollowers == nil {
+		return 0, nil
+	}
+	if _, exists := m.shopFollowers[arg.ShopID][arg.UserID]; !exists {
+		return 0, nil
+	}
+	delete(m.shopFollowers[arg.ShopID], arg.UserID)
+	return 1, nil
+}
+
+func (m *memStore) CountShopFollowers(_ context.Context, shopID string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return int64(len(m.shopFollowers[shopID])), nil
+}
+
+func (m *memStore) IsShopFollowedByUser(_ context.Context, arg db.IsShopFollowedByUserParams) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.shopFollowers[arg.ShopID][arg.UserID]
+	return ok, nil
+}
+
+func (m *memStore) UpdateShopVacation(_ context.Context, arg db.UpdateShopVacationParams) (db.Shop, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sh, ok := m.shops[arg.ID]
+	if !ok || sh.Status != ShopStatusActive {
+		return db.Shop{}, pgx.ErrNoRows
+	}
+	sh.VacationMode = arg.VacationMode
+	sh.VacationMessage = arg.VacationMessage
+	if arg.VacationUntil != nil {
+		u := *arg.VacationUntil
+		sh.VacationUntil = &u
+	} else {
+		sh.VacationUntil = nil
+	}
+	sh.UpdatedAt = arg.UpdatedAt
+	m.shops[sh.ID] = sh
+	return sh, nil
+}
+
+func (m *memStore) GetUserOAuthIdentity(_ context.Context, arg db.GetUserOAuthIdentityParams) (db.UserOauthIdentity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, row := range m.oauthIdentities {
+		if row.Provider == arg.Provider && row.ProviderSub == arg.ProviderSub {
+			return row, nil
+		}
+	}
+	return db.UserOauthIdentity{}, pgx.ErrNoRows
+}
+
+func (m *memStore) CreateUserOAuthIdentity(_ context.Context, arg db.CreateUserOAuthIdentityParams) (db.UserOauthIdentity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.oauthIdentities == nil {
+		m.oauthIdentities = make(map[string]db.UserOauthIdentity)
+	}
+	for _, existing := range m.oauthIdentities {
+		if existing.Provider == arg.Provider && existing.ProviderSub == arg.ProviderSub {
+			return db.UserOauthIdentity{}, &pgconn.PgError{Code: "23505", ConstraintName: "user_oauth_identities_provider_provider_sub_key"}
+		}
+	}
+	row := db.UserOauthIdentity(arg)
+	m.oauthIdentities[row.ID] = row
+	return row, nil
+}
+
+func (m *memStore) UpdateUserOAuthIdentityEmail(_ context.Context, arg db.UpdateUserOAuthIdentityEmailParams) (db.UserOauthIdentity, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	row, ok := m.oauthIdentities[arg.ID]
+	if !ok {
+		return db.UserOauthIdentity{}, pgx.ErrNoRows
+	}
+	row.Email = arg.Email
+	row.UpdatedAt = arg.UpdatedAt
+	m.oauthIdentities[row.ID] = row
+	return row, nil
 }
 
 func (m *memStore) UpdateSitePublished(_ context.Context, arg db.UpdateSitePublishedParams) (db.Site, error) {
@@ -3358,6 +3587,9 @@ type memSecurity struct {
 	revokedJTIs          map[string]bool
 	revokedBefore        map[string]int64
 	revokedBeforeTTL     map[string]time.Duration
+	loginHandoffs        map[string]memLoginHandoff
+	saveHandoffErr       error
+	consumeHandoffErr    error
 	nowFn                func() time.Time
 	setRevokedBeforeErr  error
 	isTokenRevokedErr    error
@@ -3391,6 +3623,7 @@ func newMemSecurity() *memSecurity {
 		revokedJTIs:      make(map[string]bool),
 		revokedBefore:    make(map[string]int64),
 		revokedBeforeTTL: make(map[string]time.Duration),
+		loginHandoffs:    make(map[string]memLoginHandoff),
 	}
 }
 
@@ -3727,6 +3960,46 @@ func (s *memSecurity) IsTokenRevoked(_ context.Context, userID, jti string, issu
 		return issuedAt.Unix() <= ts, nil
 	}
 	return false, nil
+}
+
+type memLoginHandoff struct {
+	userID     string
+	targetHost string
+	expiresAt  time.Time
+}
+
+func (s *memSecurity) SaveLoginHandoff(_ context.Context, codeHash, userID, targetHost string, ttl time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.saveHandoffErr != nil {
+		return s.saveHandoffErr
+	}
+	if s.loginHandoffs == nil {
+		s.loginHandoffs = make(map[string]memLoginHandoff)
+	}
+	s.loginHandoffs[codeHash] = memLoginHandoff{
+		userID:     userID,
+		targetHost: targetHost,
+		expiresAt:  s.now().Add(ttl),
+	}
+	return nil
+}
+
+func (s *memSecurity) ConsumeLoginHandoff(_ context.Context, codeHash string) (string, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.consumeHandoffErr != nil {
+		return "", "", s.consumeHandoffErr
+	}
+	rec, ok := s.loginHandoffs[codeHash]
+	if !ok {
+		return "", "", security.ErrLoginHandoffNotFound
+	}
+	delete(s.loginHandoffs, codeHash)
+	if !s.now().Before(rec.expiresAt) {
+		return "", "", security.ErrLoginHandoffNotFound
+	}
+	return rec.userID, rec.targetHost, nil
 }
 
 func (s *memSecurity) Ping(_ context.Context) error { return nil }

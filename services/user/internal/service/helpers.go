@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/google/uuid"
@@ -456,6 +457,10 @@ func toProtoUser(u db.User) *userv1.User {
 	if u.ShopID != nil {
 		shopID = *u.ShopID
 	}
+	var dob string
+	if u.DateOfBirth != nil {
+		dob = u.DateOfBirth.UTC().Format(vnDateLayout)
+	}
 	return &userv1.User{
 		Id:               u.ID,
 		FullName:         u.FullName,
@@ -470,10 +475,16 @@ func toProtoUser(u db.User) *userv1.User {
 		CreatedAt:        timestamppb.New(u.CreatedAt),
 		UpdatedAt:        timestamppb.New(u.UpdatedAt),
 		LockReason:       u.LockReason,
+		DateOfBirth:      dob,
 	}
 }
 
 func toProtoShop(s db.Shop) *userv1.Shop {
+	return toProtoShopAt(s, time.Now().UTC())
+}
+
+func toProtoShopAt(s db.Shop, now time.Time) *userv1.Shop {
+	vacMode, vacMsg, vacUntil := effectiveShopVacation(s.VacationMode, s.VacationMessage, s.VacationUntil, now)
 	out := &userv1.Shop{
 		Id:                 s.ID,
 		OwnerUserId:        s.OwnerUserID,
@@ -490,6 +501,9 @@ func toProtoShop(s db.Shop) *userv1.Shop {
 		SuspendedReason:    s.SuspendedReason,
 		StatusVersion:      s.StatusVersion,
 		KycDocKeys:         append([]string(nil), s.KycDocKeys...),
+		VacationMode:       vacMode,
+		VacationMessage:    vacMsg,
+		VacationUntil:      vacUntil,
 	}
 	if s.SuspendedAt != nil {
 		out.SuspendedAt = timestamppb.New(*s.SuspendedAt)
@@ -551,7 +565,11 @@ func toProtoShopSuspensionApprovalFromRow(r db.ListShopSuspensionApprovalsRow) *
 }
 
 func toAdminProtoShop(s db.Shop, bankReviewPending bool) *userv1.Shop {
-	out := toProtoShop(s)
+	return toAdminProtoShopAt(s, bankReviewPending, time.Now().UTC())
+}
+
+func toAdminProtoShopAt(s db.Shop, bankReviewPending bool, now time.Time) *userv1.Shop {
+	out := toProtoShopAt(s, now)
 	out.BankReviewPending = bankReviewPending
 	return out
 }
@@ -574,19 +592,26 @@ func shopFromAdminListRow(r db.AdminListShopsRow) db.Shop {
 		SuspendedReason:    r.SuspendedReason,
 		StatusVersion:      r.StatusVersion,
 		KycDocKeys:         append([]string(nil), r.KycDocKeys...),
+		VacationMode:       r.VacationMode,
+		VacationMessage:    r.VacationMessage,
+		VacationUntil:      r.VacationUntil,
 	}
 }
 
-// toPublicProtoShop strips private owner/contact/license fields for unauthenticated storefront listings.
-func toPublicProtoShop(s db.Shop) *userv1.Shop {
+// toPublicProtoShopAt strips private owner/contact/license fields for unauthenticated storefront listings.
+func toPublicProtoShopAt(s db.Shop, now time.Time) *userv1.Shop {
+	vacMode, vacMsg, vacUntil := effectiveShopVacation(s.VacationMode, s.VacationMessage, s.VacationUntil, now)
 	return &userv1.Shop{
-		Id:          s.ID,
-		Name:        s.Name,
-		Slug:        s.Slug,
-		Description: s.Description,
-		Status:      shopStatusToProto(s.Status),
-		CreatedAt:   timestamppb.New(s.CreatedAt),
-		UpdatedAt:   timestamppb.New(s.UpdatedAt),
+		Id:              s.ID,
+		Name:            s.Name,
+		Slug:            s.Slug,
+		Description:     s.Description,
+		Status:          shopStatusToProto(s.Status),
+		CreatedAt:       timestamppb.New(s.CreatedAt),
+		UpdatedAt:       timestamppb.New(s.UpdatedAt),
+		VacationMode:    vacMode,
+		VacationMessage: vacMsg,
+		VacationUntil:   vacUntil,
 	}
 }
 
@@ -827,7 +852,34 @@ func auditDomainSnapshot(d db.Domain) map[string]any {
 	}
 }
 
-const maxAvatarURLLength = 500
+const (
+	maxAvatarURLLength       = 500
+	minProfileAgeYears       = 13
+	maxProfileAgeYears       = 120
+	errMsgInvalidDateOfBirth = "INVALID_DATE_OF_BIRTH: Ngày sinh không hợp lệ. Vui lòng nhập theo định dạng YYYY-MM-DD (độ tuổi từ 13 đến 120)."
+)
+
+// parseAndValidateDateOfBirth parses a strict YYYY-MM-DD date and enforces age 13..120 in Asia/Ho_Chi_Minh.
+func parseAndValidateDateOfBirth(raw string, now time.Time) (time.Time, error) {
+	if len(raw) != len(vnDateLayout) {
+		return time.Time{}, errors.New(errMsgInvalidDateOfBirth)
+	}
+	parsed, err := time.Parse(vnDateLayout, raw)
+	if err != nil || parsed.Format(vnDateLayout) != raw {
+		return time.Time{}, errors.New(errMsgInvalidDateOfBirth)
+	}
+	nowVN := now.In(vietnamLocation)
+	ty, tm, td := nowVN.Date()
+	by, bm, bd := parsed.Date()
+	age := ty - by
+	if tm < bm || (tm == bm && td < bd) {
+		age--
+	}
+	if age < minProfileAgeYears || age > maxProfileAgeYears {
+		return time.Time{}, errors.New(errMsgInvalidDateOfBirth)
+	}
+	return time.Date(by, bm, bd, 0, 0, 0, 0, time.UTC), nil
+}
 
 var internalAvatarMediaPathRe = regexp.MustCompile(`^/media/[A-Za-z0-9._/-]+$`)
 
