@@ -22,13 +22,16 @@ import (
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
+	"github.com/nexusmart/core/services/chat/internal/assistantclient"
 	"github.com/nexusmart/core/services/chat/internal/config"
 	"github.com/nexusmart/core/services/chat/internal/db"
 	"github.com/nexusmart/core/services/chat/internal/events"
 	"github.com/nexusmart/core/services/chat/internal/grpcserver"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	chatmetrics "github.com/nexusmart/core/services/chat/internal/metrics"
+	"github.com/nexusmart/core/services/chat/internal/orderclient"
 	"github.com/nexusmart/core/services/chat/internal/productclient"
+	"github.com/nexusmart/core/services/chat/internal/promotionclient"
 	"github.com/nexusmart/core/services/chat/internal/service"
 	"github.com/nexusmart/core/services/chat/internal/store"
 	"github.com/nexusmart/core/services/chat/internal/ticket"
@@ -167,6 +170,7 @@ func run() error {
 		service.WithSiteRootDomain(cfg.SiteRootDomain),
 		service.WithMetrics(cm),
 		service.WithOutboxEnabled(cfg.NATSURL != ""),
+		service.WithResponseStatsCacheTTL(cfg.ResponseStatsCacheTTL),
 	)
 	if bannedChecker != nil {
 		svcOpts = append(svcOpts, service.WithBannedKeywordChecker(bannedChecker))
@@ -179,6 +183,39 @@ func run() error {
 			svcOpts = append(svcOpts, service.WithShopChecker(uc))
 			defer func() { _ = uc.Close() }()
 		}
+	}
+	if cfg.PromotionGRPCAddr != "" {
+		prc, prcErr := promotionclient.New(cfg.PromotionGRPCAddr, cfg.ServiceName)
+		if prcErr != nil {
+			log.Warn("promotion gRPC client unavailable; voucher chat cards disabled", slog.String("error", prcErr.Error()))
+		} else {
+			svcOpts = append(svcOpts, service.WithVoucherVerifier(prc))
+			defer func() { _ = prc.Close() }()
+		}
+	} else {
+		log.Warn("PROMOTION_GRPC_ADDR not configured; voucher chat cards disabled")
+	}
+	if cfg.OrderGRPCAddr != "" {
+		oc, ocErr := orderclient.New(cfg.OrderGRPCAddr, cfg.ServiceName)
+		if ocErr != nil {
+			log.Warn("order gRPC client unavailable; admin return case chat lookup disabled", slog.String("error", ocErr.Error()))
+		} else {
+			svcOpts = append(svcOpts, service.WithReturnCaseReader(oc))
+			defer func() { _ = oc.Close() }()
+		}
+	} else {
+		log.Warn("ORDER_GRPC_ADDR not configured; admin return case chat lookup disabled")
+	}
+	if cfg.AssistantGRPCAddr != "" {
+		ac, acErr := assistantclient.New(cfg.AssistantGRPCAddr, cfg.ServiceName)
+		if acErr != nil {
+			log.Warn("assistant gRPC client unavailable; CSKH support ticket messaging disabled", slog.String("error", acErr.Error()))
+		} else {
+			svcOpts = append(svcOpts, service.WithSupportTicketReader(ac))
+			defer func() { _ = ac.Close() }()
+		}
+	} else {
+		log.Warn("ASSISTANT_GRPC_ADDR not configured; CSKH support ticket messaging disabled")
 	}
 
 	imgValidator := validator.NewImageValidator(validator.ImageValidatorConfig{

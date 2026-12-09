@@ -8,15 +8,20 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	_ "time/tzdata" // Embed IANA timezone DB so Asia/Ho_Chi_Minh works in minimal Alpine containers.
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/telemetry"
+	"github.com/nexusmart/core/services/chat/internal/assistantclient"
 	"github.com/nexusmart/core/services/chat/internal/events"
 	"github.com/nexusmart/core/services/chat/internal/hub"
 	chatmetrics "github.com/nexusmart/core/services/chat/internal/metrics"
+	"github.com/nexusmart/core/services/chat/internal/orderclient"
+	"github.com/nexusmart/core/services/chat/internal/promotionclient"
 	"github.com/nexusmart/core/services/chat/internal/store"
 	"github.com/nexusmart/core/services/chat/internal/ticket"
 	"github.com/nexusmart/core/services/chat/internal/userclient"
@@ -24,26 +29,58 @@ import (
 )
 
 const (
-	MaxBodyRunes        = 4000
-	MaxAutoReplyRunes   = 2000
-	MaxMetadataBytes    = 16 * 1024
-	MaxKeywordRules     = 20
-	MaxCooldownMinutes  = 24 * 60
-	DefaultShopTimezone = "Asia/Ho_Chi_Minh"
+	MaxBodyRunes               = 4000
+	MaxAutoReplyRunes          = 2000
+	MaxMetadataBytes           = 16 * 1024
+	MaxKeywordRules            = 20
+	MaxQuickReplies            = 20
+	MaxQuickReplyTitleRunes    = 40
+	MaxQuickReplyTextRunes     = 1000
+	MaxQuickReplyIDRunes       = 64
+	MaxBlockReasonRunes        = 300
+	MaxCooldownMinutes         = 24 * 60
+	DefaultShopTimezone        = "Asia/Ho_Chi_Minh"
+	ResponseStatsWindowDays    = 30
+	DefaultResponseStatsTTL    = 2 * time.Minute
+	MaxResponseStatsTTL        = 5 * time.Minute
+	maxResponseStatsCacheItems = 4096
 )
 
 var (
-	ErrUnauthenticated = errors.New("authentication required")
-	ErrForbidden       = errors.New("forbidden: access denied")
-	ErrNotFound        = errors.New("not found")
-	ErrInvalidArgument = errors.New("invalid argument")
-	ErrBannedContent   = errors.New("BANNED_CONTENT: Nội dung tin nhắn chứa từ khóa không được phép. Vui lòng chỉnh sửa và thử lại.")
-	ErrShopInactive    = errors.New("shop is not active")
+	ErrUnauthenticated          = errors.New("authentication required")
+	ErrForbidden                = errors.New("forbidden: access denied")
+	ErrNotFound                 = errors.New("not found")
+	ErrInvalidArgument          = errors.New("invalid argument")
+	ErrBannedContent            = errors.New("BANNED_CONTENT: Nội dung tin nhắn chứa từ khóa không được phép. Vui lòng chỉnh sửa và thử lại.")
+	ErrShopInactive             = errors.New("shop is not active")
+	ErrBuyerBlockedByShop       = errors.New("BUYER_BLOCKED_BY_SHOP: Cửa hàng đã chặn tin nhắn từ tài khoản của bạn.")
+	ErrVoucherMessageSellerOnly = errors.New("VOUCHER_MESSAGE_SELLER_ONLY: Chỉ cửa hàng mới có thể gửi thẻ mã giảm giá trong tin nhắn.")
+	ErrVoucherUnavailable       = errors.New("Mã giảm giá không tồn tại, không thuộc cửa hàng hoặc đã hết hiệu lực.")
+	ErrCaseNotOpen              = errors.New("CASE_NOT_OPEN: Yêu cầu trả hàng/hoàn tiền đã đóng, không thể xem hội thoại.")
+	ErrSupportTicketClosed      = errors.New("SUPPORT_TICKET_CLOSED: Phiếu hỗ trợ đã đóng, không thể tiếp tục nhắn tin.")
+	ErrSupportTicketNotAssigned = errors.New("SUPPORT_TICKET_NOT_ASSIGNED: Chỉ nhân viên được phân công xử lý phiếu hỗ trợ mới có quyền truy cập hội thoại này.")
+	ErrSupportTicketNoConv      = errors.New("SUPPORT_TICKET_NO_CONVERSATION: Phiếu hỗ trợ này chưa có hội thoại tin nhắn liên kết.")
+	ErrServiceUnavailable       = errors.New("upstream verification service unavailable")
 )
 
 // ShopChecker verifies that a target shop exists and is ACTIVE before creating a conversation.
 type ShopChecker interface {
 	VerifyActiveShop(ctx context.Context, shopID string) error
+}
+
+// VoucherVerifier verifies a shop voucher belongs to shopID and is currently active & valid (UC-S09/B22).
+type VoucherVerifier interface {
+	VerifyShopVoucher(ctx context.Context, shopID, voucherID, code string) (promotionclient.VerifiedVoucher, error)
+}
+
+// ReturnCaseReader reads a return request under the caller's JWT for admin dispute chat review (UC-A05).
+type ReturnCaseReader interface {
+	GetReturnRequest(ctx context.Context, returnID string) (orderclient.ReturnCase, error)
+}
+
+// SupportTicketReader reads a support ticket under the caller's JWT for CSKH live messaging (UC-AI12).
+type SupportTicketReader interface {
+	GetSupportTicket(ctx context.Context, ticketID string) (assistantclient.SupportTicket, error)
 }
 
 // BannedKeywordChecker checks text messages against active platform banned keywords (UC-A15),
@@ -134,6 +171,31 @@ func WithBannedKeywordChecker(bc BannedKeywordChecker) Option {
 	return func(s *ChatService) { s.bannedChecker = bc }
 }
 
+// WithVoucherVerifier configures promotion voucher verification for MESSAGE_KIND_VOUCHER (UC-S09/B22).
+func WithVoucherVerifier(vv VoucherVerifier) Option {
+	return func(s *ChatService) { s.voucherVerifier = vv }
+}
+
+// WithReturnCaseReader configures OrderService return lookup for AdminListCaseMessages (UC-A05).
+func WithReturnCaseReader(rc ReturnCaseReader) Option {
+	return func(s *ChatService) { s.returnReader = rc }
+}
+
+// WithSupportTicketReader configures AssistantService ticket lookup for SupportListMessages/SupportSendMessage (UC-AI12).
+func WithSupportTicketReader(st SupportTicketReader) Option {
+	return func(s *ChatService) { s.ticketReader = st }
+}
+
+// WithResponseStatsCacheTTL sets the short in-memory TTL for public shop response stats (capped at 5m; <=0 disables caching).
+func WithResponseStatsCacheTTL(ttl time.Duration) Option {
+	return func(s *ChatService) {
+		if ttl > MaxResponseStatsTTL {
+			ttl = MaxResponseStatsTTL
+		}
+		s.statsCacheTTL = ttl
+	}
+}
+
 // WithSiteRootDomain configures the platform root domain for off-platform link warnings.
 func WithSiteRootDomain(domain string) Option {
 	return func(s *ChatService) { s.siteRootDomain = strings.TrimSpace(domain) }
@@ -169,22 +231,36 @@ func WithNowFunc(fn func() time.Time) Option {
 	}
 }
 
+type cachedResponseStats struct {
+	stats     store.ShopResponseStats
+	expiresAt time.Time
+}
+
 // ChatService implements chat domain logic, strict object-level authorization,
 // content/image validation, auto-reply automation, and real-time event fan-out.
 type ChatService struct {
-	store          store.Store
-	pub            Publisher
-	presence       PresenceChecker
-	outboxNotify   func()
-	outboxEnabled  bool
-	tickets        TicketStore
-	imgValidator   *validator.ImageValidator
-	shopChecker    ShopChecker
-	bannedChecker  BannedKeywordChecker
-	siteRootDomain string
-	metrics        *chatmetrics.Metrics
-	log            *slog.Logger
-	nowFn          func() time.Time
+	store           store.Store
+	pub             Publisher
+	presence        PresenceChecker
+	outboxNotify    func()
+	outboxEnabled   bool
+	tickets         TicketStore
+	imgValidator    *validator.ImageValidator
+	shopChecker     ShopChecker
+	bannedChecker   BannedKeywordChecker
+	voucherVerifier VoucherVerifier
+	returnReader    ReturnCaseReader
+	ticketReader    SupportTicketReader
+	siteRootDomain  string
+	metrics         *chatmetrics.Metrics
+	log             *slog.Logger
+	nowFn           func() time.Time
+
+	// ponytail: per-instance bounded TTL cache (<= 5m) for public shop response stats.
+	// Upgrade path: move to Redis cache key per shop_id if multi-instance DB read load becomes noticeable.
+	statsCacheTTL time.Duration
+	statsMu       sync.RWMutex
+	statsCache    map[string]cachedResponseStats
 }
 
 // NewChatService constructs a ChatService.
@@ -210,6 +286,8 @@ func NewChatService(
 		imgValidator:  imgVal,
 		log:           log,
 		nowFn:         func() time.Time { return time.Now().UTC() },
+		statsCacheTTL: DefaultResponseStatsTTL,
+		statsCache:    make(map[string]cachedResponseStats),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -412,7 +490,7 @@ func (s *ChatService) ListMissedMessages(
 	return res, nil
 }
 
-// SendMessage validates permissions, message payload (text/image/product/order), persists
+// SendMessage validates permissions, message payload (text/image/product/order/voucher), persists
 // atomically, broadcasts via Redis Pub/Sub Hub, and runs the shop auto-reply engine for buyer messages.
 func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in SendMessageInput) (SendMessageOutput, error) {
 	if err := requireClaims(claims); err != nil {
@@ -425,6 +503,17 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 	}
 	if !CanAccessConversation(claims, conv) {
 		return SendMessageOutput{}, ErrForbidden
+	}
+
+	senderRole := callerRoleForConv(claims, conv)
+	if senderRole == store.RoleBuyer {
+		blocked, bErr := s.store.IsBuyerBlocked(ctx, conv.ShopID, conv.BuyerID)
+		if bErr != nil {
+			return SendMessageOutput{}, mapStoreError(bErr)
+		}
+		if blocked {
+			return SendMessageOutput{}, ErrBuyerBlockedByShop
+		}
 	}
 
 	rawMeta, err := parseMetadata(in.Metadata, in.MetadataJSON)
@@ -445,37 +534,8 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 		if utf8.RuneCountInString(body) > MaxBodyRunes {
 			return SendMessageOutput{}, fmt.Errorf("%w: text body exceeds %d characters", ErrInvalidArgument, MaxBodyRunes)
 		}
-		if s.bannedChecker != nil {
-			blocked, reviewMatch, checkErr := s.bannedChecker.CheckBannedKeyword(ctx, body)
-			if checkErr != nil {
-				// ponytail: fail-open when product service is unavailable so chat stays operational;
-				// surface degraded moderation via Warn log + chat_banned_keyword_checks_total{result="fail_open"}.
-				s.log.WarnContext(ctx, "banned keyword check failed; failing open",
-					slog.String("conversation_id", conv.ID),
-					slog.String("error", checkErr.Error()),
-				)
-				if s.metrics != nil {
-					s.metrics.BannedKeywordChecksTotal.WithLabelValues("fail_open").Inc()
-				}
-			} else if blocked {
-				s.log.WarnContext(ctx, "chat text message blocked by banned keyword rule",
-					slog.String("conversation_id", conv.ID),
-					slog.String("sender_id", claims.UserID()),
-				)
-				if s.metrics != nil {
-					s.metrics.BannedKeywordChecksTotal.WithLabelValues("blocked").Inc()
-				}
-				return SendMessageOutput{}, ErrBannedContent
-			} else if reviewMatch {
-				// UC-A15 step 2 distinguishes BLOCK ("chặn") vs REVIEW ("chờ duyệt"). Realtime chat has no
-				// moderator approval queue, so REVIEW-only matches are NOT blocked; track via metric only
-				// without logging raw message content.
-				if s.metrics != nil {
-					s.metrics.BannedKeywordChecksTotal.WithLabelValues("review_match").Inc()
-				}
-			} else if s.metrics != nil {
-				s.metrics.BannedKeywordChecksTotal.WithLabelValues("allowed").Inc()
-			}
+		if err := s.checkBannedKeyword(ctx, conv.ID, claims.UserID(), body); err != nil {
+			return SendMessageOutput{}, err
 		}
 		if validator.DetectExternalContactWarning(body, s.siteRootDomain) {
 			if meta == nil {
@@ -528,53 +588,52 @@ func (s *ChatService) SendMessage(ctx context.Context, claims *auth.Claims, in S
 			meta["warning"] = "external_transaction_warning"
 		}
 
+	case store.KindVoucher:
+		if senderRole != store.RoleSeller || strings.TrimSpace(claims.ShopID) == "" || claims.ShopID != conv.ShopID {
+			return SendMessageOutput{}, ErrVoucherMessageSellerOnly
+		}
+		if refID == "" && body == "" {
+			return SendMessageOutput{}, fmt.Errorf("%w: voucher message requires ref_id or voucher code in body", ErrInvalidArgument)
+		}
+		if s.voucherVerifier == nil {
+			return SendMessageOutput{}, fmt.Errorf("%w: promotion client not configured", ErrServiceUnavailable)
+		}
+		verified, vErr := s.voucherVerifier.VerifyShopVoucher(ctx, conv.ShopID, refID, body)
+		if vErr != nil {
+			if errors.Is(vErr, promotionclient.ErrVoucherUnavailable) {
+				return SendMessageOutput{}, ErrVoucherUnavailable
+			}
+			return SendMessageOutput{}, fmt.Errorf("verify shop voucher: %w", vErr)
+		}
+		title := strings.TrimSpace(verified.Title)
+		if title == "" {
+			if rawTitle, ok := rawMeta["title"].(string); ok {
+				title = strings.TrimSpace(rawTitle)
+			}
+		}
+		if title == "" {
+			title = verified.Code
+		}
+		if err := s.checkBannedKeyword(ctx, conv.ID, claims.UserID(), title); err != nil {
+			return SendMessageOutput{}, err
+		}
+		refID = verified.ID
+		body = verified.Code
+		meta = map[string]any{
+			"voucher_id":     verified.ID,
+			"code":           verified.Code,
+			"title":          title,
+			"discount_label": verified.DiscountLabel,
+			"min_order_vnd":  verified.MinOrderVND,
+			"ends_at":        verified.EndsAt,
+		}
+
 	default:
 		return SendMessageOutput{}, fmt.Errorf("%w: unsupported message kind %q", ErrInvalidArgument, in.Kind)
 	}
 
-	senderRole := callerRoleForConv(claims, conv)
 	now := s.nowFn().UTC()
-
-	recipientOffline := s.outboxEnabled && !s.isRecipientOnline(ctx, conv, senderRole)
-	var buildOutboxFn func(msg store.Message) *store.OutboxEventInput
-	if recipientOffline {
-		recipientRole := store.RoleSeller
-		if senderRole == store.RoleSeller {
-			recipientRole = store.RoleBuyer
-		}
-		traceID := telemetry.TraceIDFromContext(ctx)
-		carrier := map[string]string{}
-		telemetry.InjectTraceHeaders(ctx, carrier)
-		traceparent := carrier["traceparent"]
-		buildOutboxFn = func(msg store.Message) *store.OutboxEventInput {
-			payload, pErr := json.Marshal(events.MessageCreatedPayload{
-				MessageID:        msg.ID,
-				ConversationID:   conv.ID,
-				Seq:              msg.Seq,
-				ShopID:           conv.ShopID,
-				BuyerID:          conv.BuyerID,
-				SiteHost:         conv.SiteHost,
-				SenderID:         msg.SenderID,
-				SenderRole:       msg.SenderRole,
-				RecipientRole:    recipientRole,
-				Kind:             msg.Kind,
-				Preview:          store.BuildMessagePreview(msg.Kind, msg.Body, msg.RefID),
-				RecipientOffline: true,
-				CreatedAt:        msg.CreatedAt.UTC().Format(time.RFC3339),
-			})
-			if pErr != nil {
-				return nil
-			}
-			return &store.OutboxEventInput{
-				AggregateType: "chat_conversation",
-				AggregateID:   conv.ID,
-				EventType:     events.SubjectMessageCreated,
-				PayloadJSON:   payload,
-				TraceID:       traceID,
-				Traceparent:   traceparent,
-			}
-		}
-	}
+	buildOutboxFn := s.makeOfflineOutboxBuilder(ctx, conv, senderRole)
 
 	msg, created, err := s.store.CreateMessage(ctx, store.CreateMessageInput{
 		ConversationID: conv.ID,
@@ -748,6 +807,45 @@ func (s *ChatService) UpsertAutoReplyConfig(ctx context.Context, claims *auth.Cl
 	}
 	cfg.KeywordRules = cleanRules
 
+	if len(cfg.QuickReplies) > MaxQuickReplies {
+		return store.AutoReplyConfig{}, fmt.Errorf("%w: at most %d quick replies allowed", ErrInvalidArgument, MaxQuickReplies)
+	}
+	cleanQuickReplies := make([]store.QuickReply, 0, len(cfg.QuickReplies))
+	seenQuickIDs := make(map[string]struct{}, len(cfg.QuickReplies))
+	for _, qr := range cfg.QuickReplies {
+		title := strings.TrimSpace(qr.Title)
+		text := strings.TrimSpace(qr.Text)
+		if title == "" || utf8.RuneCountInString(title) > MaxQuickReplyTitleRunes {
+			return store.AutoReplyConfig{}, fmt.Errorf("%w: quick reply title must be 1..%d characters", ErrInvalidArgument, MaxQuickReplyTitleRunes)
+		}
+		if text == "" || utf8.RuneCountInString(text) > MaxQuickReplyTextRunes {
+			return store.AutoReplyConfig{}, fmt.Errorf("%w: quick reply text must be 1..%d characters", ErrInvalidArgument, MaxQuickReplyTextRunes)
+		}
+		id := strings.TrimSpace(qr.ID)
+		if id == "" {
+			id = uuid.NewString()
+		} else if utf8.RuneCountInString(id) > MaxQuickReplyIDRunes {
+			return store.AutoReplyConfig{}, fmt.Errorf("%w: quick reply id exceeds %d characters", ErrInvalidArgument, MaxQuickReplyIDRunes)
+		}
+		if _, dup := seenQuickIDs[id]; dup {
+			return store.AutoReplyConfig{}, fmt.Errorf("%w: duplicate quick reply id %q", ErrInvalidArgument, id)
+		}
+		seenQuickIDs[id] = struct{}{}
+
+		if err := s.checkBannedKeyword(ctx, cfg.ShopID, claims.UserID(), title); err != nil {
+			return store.AutoReplyConfig{}, err
+		}
+		if err := s.checkBannedKeyword(ctx, cfg.ShopID, claims.UserID(), text); err != nil {
+			return store.AutoReplyConfig{}, err
+		}
+		cleanQuickReplies = append(cleanQuickReplies, store.QuickReply{
+			ID:    id,
+			Title: title,
+			Text:  text,
+		})
+	}
+	cfg.QuickReplies = cleanQuickReplies
+
 	saved, err := s.store.UpsertAutoReplyConfig(ctx, cfg)
 	if err != nil {
 		return store.AutoReplyConfig{}, mapStoreError(err)
@@ -755,7 +853,411 @@ func (s *ChatService) UpsertAutoReplyConfig(ctx context.Context, claims *auth.Cl
 	return saved, nil
 }
 
+// BlockBuyer blocks buyerID from messaging the authenticated seller's shop (UC-S09).
+func (s *ChatService) BlockBuyer(ctx context.Context, claims *auth.Claims, buyerID, reason string) (store.BlockedBuyer, bool, error) {
+	shopID, err := requireSellerShopID(claims)
+	if err != nil {
+		return store.BlockedBuyer{}, false, err
+	}
+	buyerID = strings.TrimSpace(buyerID)
+	if _, err := uuid.Parse(buyerID); err != nil {
+		return store.BlockedBuyer{}, false, fmt.Errorf("%w: buyer_id must be a valid UUID", ErrInvalidArgument)
+	}
+	if buyerID == claims.UserID() {
+		return store.BlockedBuyer{}, false, fmt.Errorf("%w: cannot block own account", ErrInvalidArgument)
+	}
+	reason = strings.TrimSpace(reason)
+	if utf8.RuneCountInString(reason) > MaxBlockReasonRunes {
+		return store.BlockedBuyer{}, false, fmt.Errorf("%w: reason exceeds %d characters", ErrInvalidArgument, MaxBlockReasonRunes)
+	}
+
+	rec, alreadyBlocked, err := s.store.BlockBuyer(ctx, store.BlockBuyerInput{
+		ShopID:    shopID,
+		BuyerID:   buyerID,
+		Reason:    reason,
+		BlockedBy: claims.UserID(),
+		Now:       s.nowFn().UTC(),
+	})
+	if err != nil {
+		return store.BlockedBuyer{}, false, mapStoreError(err)
+	}
+	return rec, alreadyBlocked, nil
+}
+
+// UnblockBuyer removes buyerID from the authenticated seller's shop block list (UC-S09).
+func (s *ChatService) UnblockBuyer(ctx context.Context, claims *auth.Claims, buyerID string) (bool, error) {
+	shopID, err := requireSellerShopID(claims)
+	if err != nil {
+		return false, err
+	}
+	buyerID = strings.TrimSpace(buyerID)
+	if _, err := uuid.Parse(buyerID); err != nil {
+		return false, fmt.Errorf("%w: buyer_id must be a valid UUID", ErrInvalidArgument)
+	}
+	wasBlocked, err := s.store.UnblockBuyer(ctx, shopID, buyerID)
+	if err != nil {
+		return false, mapStoreError(err)
+	}
+	return wasBlocked, nil
+}
+
+// ListBlockedBuyers returns paginated buyers blocked by the authenticated seller's shop (UC-S09).
+func (s *ChatService) ListBlockedBuyers(ctx context.Context, claims *auth.Claims, page, pageSize int32) (store.ListBlockedBuyersResult, error) {
+	shopID, err := requireSellerShopID(claims)
+	if err != nil {
+		return store.ListBlockedBuyersResult{}, err
+	}
+	res, err := s.store.ListBlockedBuyers(ctx, shopID, page, pageSize)
+	if err != nil {
+		return store.ListBlockedBuyersResult{}, mapStoreError(err)
+	}
+	return res, nil
+}
+
+// GetShopResponseStats returns public 30-day shop chat response rate & average first-response time (UC-S09/B21).
+func (s *ChatService) GetShopResponseStats(ctx context.Context, shopID string) (store.ShopResponseStats, error) {
+	shopID = strings.TrimSpace(shopID)
+	if _, err := uuid.Parse(shopID); err != nil {
+		return store.ShopResponseStats{}, fmt.Errorf("%w: shop_id must be a valid UUID", ErrInvalidArgument)
+	}
+
+	now := s.nowFn().UTC()
+	if s.statsCacheTTL > 0 {
+		s.statsMu.RLock()
+		cached, ok := s.statsCache[shopID]
+		s.statsMu.RUnlock()
+		if ok && now.Before(cached.expiresAt) {
+			return cached.stats, nil
+		}
+	}
+
+	since := now.Add(-time.Duration(ResponseStatsWindowDays) * 24 * time.Hour)
+	stats, err := s.store.GetShopResponseStats(ctx, shopID, since, ResponseStatsWindowDays)
+	if err != nil {
+		return store.ShopResponseStats{}, mapStoreError(err)
+	}
+
+	if s.statsCacheTTL > 0 {
+		s.statsMu.Lock()
+		if len(s.statsCache) >= maxResponseStatsCacheItems {
+			s.statsCache = make(map[string]cachedResponseStats)
+		}
+		s.statsCache[shopID] = cachedResponseStats{
+			stats:     stats,
+			expiresAt: now.Add(s.statsCacheTTL),
+		}
+		s.statsMu.Unlock()
+	}
+	return stats, nil
+}
+
+// AdminListCaseMessages provides read-only paginated dispute chat access for staff with returns.read (UC-A05).
+// Verifies the return case is open via OrderService.GetReturnRequest under the caller's JWT and never marks messages read.
+func (s *ChatService) AdminListCaseMessages(
+	ctx context.Context,
+	claims *auth.Claims,
+	returnID, pageToken string,
+	pageSize int32,
+) (*store.Conversation, store.ListMessagesResult, error) {
+	if err := requireClaims(claims); err != nil {
+		return nil, store.ListMessagesResult{}, err
+	}
+	if !auth.HasCapability(claims, auth.CapReturnsRead) {
+		return nil, store.ListMessagesResult{}, ErrForbidden
+	}
+	returnID = strings.TrimSpace(returnID)
+	if returnID == "" {
+		return nil, store.ListMessagesResult{}, fmt.Errorf("%w: return_id is required", ErrInvalidArgument)
+	}
+	if s.returnReader == nil {
+		return nil, store.ListMessagesResult{}, fmt.Errorf("%w: order client not configured", ErrServiceUnavailable)
+	}
+
+	retCase, err := s.returnReader.GetReturnRequest(ctx, returnID)
+	if err != nil {
+		return nil, store.ListMessagesResult{}, mapOrderClientError(err)
+	}
+	if !retCase.IsOpen() {
+		return nil, store.ListMessagesResult{}, ErrCaseNotOpen
+	}
+	if retCase.BuyerID == "" || retCase.ShopID == "" {
+		return nil, store.ListMessagesResult{}, ErrNotFound
+	}
+
+	conv, err := s.store.GetConversationByBuyerAndShop(ctx, retCase.BuyerID, retCase.ShopID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, store.ListMessagesResult{Messages: []store.Message{}}, nil
+		}
+		return nil, store.ListMessagesResult{}, mapStoreError(err)
+	}
+
+	res, err := s.store.ListMessages(ctx, store.ListMessagesInput{
+		ConversationID: conv.ID,
+		Before:         strings.TrimSpace(pageToken),
+		Limit:          pageSize,
+	})
+	if err != nil {
+		return nil, store.ListMessagesResult{}, mapStoreError(err)
+	}
+	return &conv, res, nil
+}
+
+// SupportListMessages lists messages in the conversation linked to an open support ticket assigned to claims (UC-AI12).
+func (s *ChatService) SupportListMessages(
+	ctx context.Context,
+	claims *auth.Claims,
+	ticketID, before, after string,
+	limit int32,
+) (store.Conversation, store.ListMessagesResult, error) {
+	if err := requireClaims(claims); err != nil {
+		return store.Conversation{}, store.ListMessagesResult{}, err
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsRead) {
+		return store.Conversation{}, store.ListMessagesResult{}, ErrForbidden
+	}
+
+	conv, err := s.resolveAssignedSupportConversation(ctx, claims, ticketID)
+	if err != nil {
+		return store.Conversation{}, store.ListMessagesResult{}, err
+	}
+	res, err := s.store.ListMessages(ctx, store.ListMessagesInput{
+		ConversationID: conv.ID,
+		Before:         strings.TrimSpace(before),
+		After:          strings.TrimSpace(after),
+		Limit:          limit,
+	})
+	if err != nil {
+		return store.Conversation{}, store.ListMessagesResult{}, mapStoreError(err)
+	}
+	return conv, res, nil
+}
+
+// SupportSendMessage persists a sender_role="support" message on the conversation linked to an open
+// support ticket assigned to claims, fans it out via Hub/WS, and enqueues offline notification for the buyer (UC-AI12).
+func (s *ChatService) SupportSendMessage(
+	ctx context.Context,
+	claims *auth.Claims,
+	ticketID string,
+	in SendMessageInput,
+) (store.Message, error) {
+	if err := requireClaims(claims); err != nil {
+		return store.Message{}, err
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsWrite) {
+		return store.Message{}, ErrForbidden
+	}
+
+	conv, err := s.resolveAssignedSupportConversation(ctx, claims, ticketID)
+	if err != nil {
+		return store.Message{}, err
+	}
+
+	rawMeta, err := parseMetadata(in.Metadata, in.MetadataJSON)
+	if err != nil {
+		return store.Message{}, err
+	}
+
+	kind := strings.ToLower(strings.TrimSpace(in.Kind))
+	body := strings.TrimSpace(in.Body)
+	refID := strings.TrimSpace(in.RefID)
+	meta := sanitizeClientMetadata(kind, rawMeta)
+
+	switch kind {
+	case store.KindText:
+		if body == "" {
+			return store.Message{}, fmt.Errorf("%w: text message body must not be empty", ErrInvalidArgument)
+		}
+		if utf8.RuneCountInString(body) > MaxBodyRunes {
+			return store.Message{}, fmt.Errorf("%w: text body exceeds %d characters", ErrInvalidArgument, MaxBodyRunes)
+		}
+		if err := s.checkBannedKeyword(ctx, conv.ID, claims.UserID(), body); err != nil {
+			return store.Message{}, err
+		}
+		if validator.DetectExternalContactWarning(body, s.siteRootDomain) {
+			if meta == nil {
+				meta = make(map[string]any)
+			}
+			meta["warning"] = "external_transaction_warning"
+		}
+	case store.KindImage:
+		if body == "" {
+			return store.Message{}, fmt.Errorf("%w: image message requires url in body", ErrInvalidArgument)
+		}
+		valRes, valErr := s.imgValidator.Validate(ctx, body, rawMeta)
+		if valErr != nil {
+			return store.Message{}, fmt.Errorf("%w: %w", ErrInvalidArgument, valErr)
+		}
+		if meta == nil {
+			meta = make(map[string]any)
+		}
+		meta["content_type"] = valRes.ContentType
+		meta["size_bytes"] = valRes.SizeBytes
+	default:
+		return store.Message{}, fmt.Errorf("%w: support messages only support text or image kind", ErrInvalidArgument)
+	}
+
+	now := s.nowFn().UTC()
+	buildOutboxFn := s.makeOfflineOutboxBuilder(ctx, conv, store.RoleSupport)
+
+	msg, created, err := s.store.CreateMessage(ctx, store.CreateMessageInput{
+		ConversationID: conv.ID,
+		SenderID:       claims.UserID(),
+		SenderRole:     store.RoleSupport,
+		Kind:           kind,
+		Body:           body,
+		RefID:          refID,
+		Metadata:       meta,
+		IsAutoReply:    false,
+		ClientMsgID:    strings.TrimSpace(in.ClientMsgID),
+		Now:            now,
+		BuildOutboxFn:  buildOutboxFn,
+	})
+	if err != nil {
+		return store.Message{}, mapStoreError(err)
+	}
+	if !created {
+		return msg, nil
+	}
+
+	if buildOutboxFn != nil && s.outboxNotify != nil {
+		s.outboxNotify()
+	}
+	if s.metrics != nil {
+		s.metrics.MessagesTotal.WithLabelValues(msg.Kind, msg.SenderRole, "false").Inc()
+	}
+	s.publishMessage(ctx, conv, msg)
+	return msg, nil
+}
+
+func (s *ChatService) resolveAssignedSupportConversation(
+	ctx context.Context,
+	claims *auth.Claims,
+	ticketID string,
+) (store.Conversation, error) {
+	ticketID = strings.TrimSpace(ticketID)
+	if ticketID == "" {
+		return store.Conversation{}, fmt.Errorf("%w: ticket_id is required", ErrInvalidArgument)
+	}
+	if s.ticketReader == nil {
+		return store.Conversation{}, fmt.Errorf("%w: assistant client not configured", ErrServiceUnavailable)
+	}
+
+	tk, err := s.ticketReader.GetSupportTicket(ctx, ticketID)
+	if err != nil {
+		return store.Conversation{}, mapAssistantClientError(err)
+	}
+	if !tk.IsOpen() {
+		return store.Conversation{}, ErrSupportTicketClosed
+	}
+	if strings.TrimSpace(tk.AssignedTo) == "" || strings.TrimSpace(tk.AssignedTo) != claims.UserID() {
+		return store.Conversation{}, ErrSupportTicketNotAssigned
+	}
+	if strings.TrimSpace(tk.ChatConversationID) == "" {
+		return store.Conversation{}, ErrSupportTicketNoConv
+	}
+
+	conv, err := s.store.GetConversation(ctx, tk.ChatConversationID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return store.Conversation{}, ErrSupportTicketNoConv
+		}
+		return store.Conversation{}, mapStoreError(err)
+	}
+	if (tk.UserID != "" && conv.BuyerID != tk.UserID) || (tk.ShopID != "" && conv.ShopID != tk.ShopID) {
+		return store.Conversation{}, ErrForbidden
+	}
+	return conv, nil
+}
+
+func (s *ChatService) checkBannedKeyword(ctx context.Context, scopeID, actorID, text string) error {
+	if s.bannedChecker == nil || strings.TrimSpace(text) == "" {
+		return nil
+	}
+	blocked, reviewMatch, checkErr := s.bannedChecker.CheckBannedKeyword(ctx, text)
+	if checkErr != nil {
+		// ponytail: fail-open when product service is unavailable so chat stays operational;
+		// surface degraded moderation via Warn log + chat_banned_keyword_checks_total{result="fail_open"}.
+		s.log.WarnContext(ctx, "banned keyword check failed; failing open",
+			slog.String("scope_id", scopeID),
+			slog.String("error", checkErr.Error()),
+		)
+		if s.metrics != nil {
+			s.metrics.BannedKeywordChecksTotal.WithLabelValues("fail_open").Inc()
+		}
+		return nil
+	}
+	if blocked {
+		s.log.WarnContext(ctx, "chat content blocked by banned keyword rule",
+			slog.String("scope_id", scopeID),
+			slog.String("sender_id", actorID),
+		)
+		if s.metrics != nil {
+			s.metrics.BannedKeywordChecksTotal.WithLabelValues("blocked").Inc()
+		}
+		return ErrBannedContent
+	}
+	if reviewMatch {
+		// UC-A15 step 2 distinguishes BLOCK ("chặn") vs REVIEW ("chờ duyệt"). Realtime chat has no
+		// moderator approval queue, so REVIEW-only matches are NOT blocked; track via metric only
+		// without logging raw message content.
+		if s.metrics != nil {
+			s.metrics.BannedKeywordChecksTotal.WithLabelValues("review_match").Inc()
+		}
+		return nil
+	}
+	if s.metrics != nil {
+		s.metrics.BannedKeywordChecksTotal.WithLabelValues("allowed").Inc()
+	}
+	return nil
+}
+
+func (s *ChatService) makeOfflineOutboxBuilder(ctx context.Context, conv store.Conversation, senderRole string) func(msg store.Message) *store.OutboxEventInput {
+	if !s.outboxEnabled || s.isRecipientOnline(ctx, conv, senderRole) {
+		return nil
+	}
+	recipientRole := store.RoleSeller
+	if senderRole == store.RoleSeller || senderRole == store.RoleSupport {
+		recipientRole = store.RoleBuyer
+	}
+	traceID := telemetry.TraceIDFromContext(ctx)
+	carrier := map[string]string{}
+	telemetry.InjectTraceHeaders(ctx, carrier)
+	traceparent := carrier["traceparent"]
+	return func(msg store.Message) *store.OutboxEventInput {
+		payload, pErr := json.Marshal(events.MessageCreatedPayload{
+			MessageID:        msg.ID,
+			ConversationID:   conv.ID,
+			Seq:              msg.Seq,
+			ShopID:           conv.ShopID,
+			BuyerID:          conv.BuyerID,
+			SiteHost:         conv.SiteHost,
+			SenderID:         msg.SenderID,
+			SenderRole:       msg.SenderRole,
+			RecipientRole:    recipientRole,
+			Kind:             msg.Kind,
+			Preview:          store.BuildMessagePreview(msg.Kind, msg.Body, msg.RefID),
+			RecipientOffline: true,
+			CreatedAt:        msg.CreatedAt.UTC().Format(time.RFC3339),
+		})
+		if pErr != nil {
+			return nil
+		}
+		return &store.OutboxEventInput{
+			AggregateType: "chat_conversation",
+			AggregateID:   conv.ID,
+			EventType:     events.SubjectMessageCreated,
+			PayloadJSON:   payload,
+			TraceID:       traceID,
+			Traceparent:   traceparent,
+		}
+	}
+}
+
 func (s *ChatService) maybeSendAutoReply(ctx context.Context, conv store.Conversation, buyerMsg store.Message, now time.Time) *store.Message {
+	if blocked, bErr := s.store.IsBuyerBlocked(ctx, conv.ShopID, conv.BuyerID); bErr != nil || blocked {
+		return nil
+	}
 	cfg, err := s.store.GetAutoReplyConfig(ctx, conv.ShopID)
 	if err != nil || !cfg.Enabled {
 		return nil
@@ -932,6 +1434,47 @@ func requireClaims(claims *auth.Claims) error {
 		return ErrUnauthenticated
 	}
 	return nil
+}
+
+func requireSellerShopID(claims *auth.Claims) (string, error) {
+	if err := requireClaims(claims); err != nil {
+		return "", err
+	}
+	shopID := strings.TrimSpace(claims.ShopID)
+	if shopID == "" || !strings.EqualFold(claims.Role, auth.RoleSeller) {
+		return "", ErrForbidden
+	}
+	return shopID, nil
+}
+
+func mapOrderClientError(err error) error {
+	switch {
+	case errors.Is(err, orderclient.ErrReturnNotFound):
+		return ErrNotFound
+	case errors.Is(err, orderclient.ErrPermissionDenied):
+		return ErrForbidden
+	case errors.Is(err, orderclient.ErrUnauthenticated):
+		return ErrUnauthenticated
+	case errors.Is(err, orderclient.ErrInvalidArgument):
+		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+	default:
+		return err
+	}
+}
+
+func mapAssistantClientError(err error) error {
+	switch {
+	case errors.Is(err, assistantclient.ErrTicketNotFound):
+		return ErrNotFound
+	case errors.Is(err, assistantclient.ErrPermissionDenied):
+		return ErrForbidden
+	case errors.Is(err, assistantclient.ErrUnauthenticated):
+		return ErrUnauthenticated
+	case errors.Is(err, assistantclient.ErrInvalidArgument):
+		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+	default:
+		return err
+	}
 }
 
 func callerRoleForConv(claims *auth.Claims, conv store.Conversation) string {

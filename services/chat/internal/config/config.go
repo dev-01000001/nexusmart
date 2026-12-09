@@ -35,7 +35,11 @@ type Config struct {
 	AllowDevKeys           bool
 	UserGRPCAddr           string
 	ProductGRPCAddr        string
+	PromotionGRPCAddr      string
+	OrderGRPCAddr          string
+	AssistantGRPCAddr      string
 	BannedKeywordsCacheTTL time.Duration
+	ResponseStatsCacheTTL  time.Duration
 	SiteRootDomain         string
 	WSTicketTTL            time.Duration
 	WSAllowedOrigins       []string
@@ -73,6 +77,13 @@ func Load() Config {
 		bannedCacheTTL = 5 * time.Minute
 	}
 
+	statsCacheTTL := env.EnvDuration("CHAT_RESPONSE_STATS_CACHE_TTL", 2*time.Minute)
+	if statsCacheTTL < 0 {
+		statsCacheTTL = 0
+	} else if statsCacheTTL > 5*time.Minute {
+		statsCacheTTL = 5 * time.Minute
+	}
+
 	return Config{
 		AppEnv:                 strings.ToLower(strings.TrimSpace(env.EnvString("APP_ENV", "development"))),
 		ServiceName:            env.EnvString("SERVICE_NAME", "chat"),
@@ -92,7 +103,11 @@ func Load() Config {
 		AllowDevKeys:           auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 		UserGRPCAddr:           env.EnvString("USER_GRPC_ADDR", ""),
 		ProductGRPCAddr:        env.EnvString("PRODUCT_GRPC_ADDR", ""),
+		PromotionGRPCAddr:      env.EnvString("PROMOTION_GRPC_ADDR", ""),
+		OrderGRPCAddr:          env.EnvString("ORDER_GRPC_ADDR", ""),
+		AssistantGRPCAddr:      env.EnvString("ASSISTANT_GRPC_ADDR", ""),
 		BannedKeywordsCacheTTL: bannedCacheTTL,
+		ResponseStatsCacheTTL:  statsCacheTTL,
 		SiteRootDomain:         env.EnvString("SITE_ROOT_DOMAIN", "nexusmart.localhost"),
 		WSTicketTTL:            ticketTTL,
 		WSAllowedOrigins:       splitCSV(env.EnvString("CHAT_WS_ALLOWED_ORIGINS", "")),

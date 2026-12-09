@@ -527,6 +527,14 @@ func classifyFrameError(err error) (string, string) {
 	switch {
 	case errors.Is(err, service.ErrUnauthenticated):
 		return "UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+	case errors.Is(err, service.ErrBuyerBlockedByShop):
+		return "BUYER_BLOCKED_BY_SHOP", "Cửa hàng đã chặn tin nhắn từ tài khoản của bạn."
+	case errors.Is(err, service.ErrVoucherMessageSellerOnly):
+		return "VOUCHER_MESSAGE_SELLER_ONLY", "Chỉ cửa hàng mới có thể gửi thẻ mã giảm giá trong tin nhắn."
+	case errors.Is(err, service.ErrVoucherUnavailable):
+		return "FAILED_PRECONDITION", "Mã giảm giá không tồn tại, không thuộc cửa hàng hoặc đã hết hiệu lực."
+	case errors.Is(err, service.ErrServiceUnavailable):
+		return "UNAVAILABLE", "Dịch vụ xác minh tạm thời không khả dụng. Vui lòng thử lại sau."
 	case errors.Is(err, service.ErrForbidden):
 		return "FORBIDDEN", "Bạn không có quyền thao tác trên hội thoại này."
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, store.ErrNotFound):

@@ -101,6 +101,30 @@ func (s *PGStore) GetConversation(ctx context.Context, conversationID string) (C
 	return conv, nil
 }
 
+func (s *PGStore) GetConversationByBuyerAndShop(ctx context.Context, buyerID, shopID string) (Conversation, error) {
+	buyerID = strings.TrimSpace(buyerID)
+	shopID = strings.TrimSpace(shopID)
+	if buyerID == "" || shopID == "" {
+		return Conversation{}, ErrNotFound
+	}
+	row := s.pool.QueryRow(ctx, `
+		SELECT id, buyer_id, shop_id, site_host,
+		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
+		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
+		       last_auto_reply_at, created_at, updated_at
+		FROM chat_conversations
+		WHERE buyer_id = $1 AND shop_id = $2
+	`, buyerID, shopID)
+	conv, err := scanConversation(row)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Conversation{}, ErrNotFound
+		}
+		return Conversation{}, fmt.Errorf("get conversation by buyer and shop: %w", err)
+	}
+	return conv, nil
+}
+
 func (s *PGStore) CountUnread(ctx context.Context, conversationID, viewerRole string) (int64, error) {
 	id, err := uuid.Parse(strings.TrimSpace(conversationID))
 	if err != nil {
@@ -619,12 +643,13 @@ func (s *PGStore) GetAutoReplyConfig(ctx context.Context, shopID string) (AutoRe
 		return AutoReplyConfig{}, ErrNotFound
 	}
 	var (
-		cfg       AutoReplyConfig
-		rulesJSON []byte
+		cfg             AutoReplyConfig
+		rulesJSON       []byte
+		quickRepliesRaw []byte
 	)
 	err := s.pool.QueryRow(ctx, `
 		SELECT shop_id, enabled, greeting_message, offline_enabled, offline_message,
-		       work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, updated_at
+		       work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, quick_replies, updated_at
 		FROM chat_shop_auto_replies
 		WHERE shop_id = $1
 	`, shopID).Scan(
@@ -638,6 +663,7 @@ func (s *PGStore) GetAutoReplyConfig(ctx context.Context, shopID string) (AutoRe
 		&cfg.Timezone,
 		&cfg.CooldownMinutes,
 		&rulesJSON,
+		&quickRepliesRaw,
 		&cfg.UpdatedAt,
 	)
 	if err != nil {
@@ -654,6 +680,14 @@ func (s *PGStore) GetAutoReplyConfig(ctx context.Context, shopID string) (AutoRe
 	if cfg.KeywordRules == nil {
 		cfg.KeywordRules = []KeywordRule{}
 	}
+	if len(quickRepliesRaw) > 0 {
+		if err := json.Unmarshal(quickRepliesRaw, &cfg.QuickReplies); err != nil {
+			return AutoReplyConfig{}, fmt.Errorf("unmarshal quick replies: %w", err)
+		}
+	}
+	if cfg.QuickReplies == nil {
+		cfg.QuickReplies = []QuickReply{}
+	}
 	return cfg, nil
 }
 
@@ -665,18 +699,28 @@ func (s *PGStore) UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig
 	if cfg.KeywordRules == nil {
 		cfg.KeywordRules = []KeywordRule{}
 	}
+	if cfg.QuickReplies == nil {
+		cfg.QuickReplies = []QuickReply{}
+	}
 	rulesJSON, err := json.Marshal(cfg.KeywordRules)
 	if err != nil {
 		return AutoReplyConfig{}, fmt.Errorf("marshal keyword rules: %w", err)
 	}
+	quickRepliesJSON, err := json.Marshal(cfg.QuickReplies)
+	if err != nil {
+		return AutoReplyConfig{}, fmt.Errorf("marshal quick replies: %w", err)
+	}
 	now := time.Now().UTC()
-	var savedRules []byte
-	var out AutoReplyConfig
+	var (
+		savedRules        []byte
+		savedQuickReplies []byte
+		out               AutoReplyConfig
+	)
 	err = s.pool.QueryRow(ctx, `
 		INSERT INTO chat_shop_auto_replies (
 			shop_id, enabled, greeting_message, offline_enabled, offline_message,
-			work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+			work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, quick_replies, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12)
 		ON CONFLICT (shop_id) DO UPDATE SET
 			enabled = EXCLUDED.enabled,
 			greeting_message = EXCLUDED.greeting_message,
@@ -687,11 +731,12 @@ func (s *PGStore) UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig
 			timezone = EXCLUDED.timezone,
 			cooldown_minutes = EXCLUDED.cooldown_minutes,
 			keyword_rules = EXCLUDED.keyword_rules,
+			quick_replies = EXCLUDED.quick_replies,
 			updated_at = EXCLUDED.updated_at
 		RETURNING shop_id, enabled, greeting_message, offline_enabled, offline_message,
-		          work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, updated_at
+		          work_start_hour, work_end_hour, timezone, cooldown_minutes, keyword_rules, quick_replies, updated_at
 	`, cfg.ShopID, cfg.Enabled, cfg.GreetingMessage, cfg.OfflineEnabled, cfg.OfflineMessage,
-		cfg.WorkStartHour, cfg.WorkEndHour, cfg.Timezone, cfg.CooldownMinutes, string(rulesJSON), now,
+		cfg.WorkStartHour, cfg.WorkEndHour, cfg.Timezone, cfg.CooldownMinutes, string(rulesJSON), string(quickRepliesJSON), now,
 	).Scan(
 		&out.ShopID,
 		&out.Enabled,
@@ -703,6 +748,7 @@ func (s *PGStore) UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig
 		&out.Timezone,
 		&out.CooldownMinutes,
 		&savedRules,
+		&savedQuickReplies,
 		&out.UpdatedAt,
 	)
 	if err != nil {
@@ -716,6 +762,224 @@ func (s *PGStore) UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig
 	if out.KeywordRules == nil {
 		out.KeywordRules = []KeywordRule{}
 	}
+	if len(savedQuickReplies) > 0 {
+		if err := json.Unmarshal(savedQuickReplies, &out.QuickReplies); err != nil {
+			return AutoReplyConfig{}, fmt.Errorf("unmarshal saved quick replies: %w", err)
+		}
+	}
+	if out.QuickReplies == nil {
+		out.QuickReplies = []QuickReply{}
+	}
+	return out, nil
+}
+
+func (s *PGStore) BlockBuyer(ctx context.Context, in BlockBuyerInput) (BlockedBuyer, bool, error) {
+	shopID := strings.TrimSpace(in.ShopID)
+	buyerID := strings.TrimSpace(in.BuyerID)
+	if shopID == "" || buyerID == "" {
+		return BlockedBuyer{}, false, fmt.Errorf("%w: shop_id and buyer_id are required", ErrInvalidArgument)
+	}
+	now := in.Now.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	var rec BlockedBuyer
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO chat_blocked_buyers (shop_id, buyer_id, reason, blocked_by, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (shop_id, buyer_id) DO NOTHING
+		RETURNING shop_id, buyer_id, reason, blocked_by, created_at
+	`, shopID, buyerID, strings.TrimSpace(in.Reason), strings.TrimSpace(in.BlockedBy), now).Scan(
+		&rec.ShopID,
+		&rec.BuyerID,
+		&rec.Reason,
+		&rec.BlockedBy,
+		&rec.CreatedAt,
+	)
+	if err == nil {
+		rec.CreatedAt = rec.CreatedAt.UTC()
+		return rec, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return BlockedBuyer{}, false, fmt.Errorf("insert blocked buyer: %w", err)
+	}
+
+	err = s.pool.QueryRow(ctx, `
+		SELECT shop_id, buyer_id, reason, blocked_by, created_at
+		FROM chat_blocked_buyers
+		WHERE shop_id = $1 AND buyer_id = $2
+	`, shopID, buyerID).Scan(
+		&rec.ShopID,
+		&rec.BuyerID,
+		&rec.Reason,
+		&rec.BlockedBy,
+		&rec.CreatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return BlockedBuyer{}, false, ErrNotFound
+		}
+		return BlockedBuyer{}, false, fmt.Errorf("get existing blocked buyer: %w", err)
+	}
+	rec.CreatedAt = rec.CreatedAt.UTC()
+	return rec, true, nil
+}
+
+func (s *PGStore) UnblockBuyer(ctx context.Context, shopID, buyerID string) (bool, error) {
+	shopID = strings.TrimSpace(shopID)
+	buyerID = strings.TrimSpace(buyerID)
+	if shopID == "" || buyerID == "" {
+		return false, fmt.Errorf("%w: shop_id and buyer_id are required", ErrInvalidArgument)
+	}
+	tag, err := s.pool.Exec(ctx, `
+		DELETE FROM chat_blocked_buyers
+		WHERE shop_id = $1 AND buyer_id = $2
+	`, shopID, buyerID)
+	if err != nil {
+		return false, fmt.Errorf("delete blocked buyer: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (s *PGStore) ListBlockedBuyers(ctx context.Context, shopID string, page, pageSize int32) (ListBlockedBuyersResult, error) {
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return ListBlockedBuyersResult{Items: []BlockedBuyer{}}, nil
+	}
+	page, pageSize = normalizePagination(page, pageSize)
+
+	var total int64
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM chat_blocked_buyers WHERE shop_id = $1
+	`, shopID).Scan(&total); err != nil {
+		return ListBlockedBuyersResult{}, fmt.Errorf("count blocked buyers: %w", err)
+	}
+
+	offset := (page - 1) * pageSize
+	rows, err := s.pool.Query(ctx, `
+		SELECT shop_id, buyer_id, reason, blocked_by, created_at
+		FROM chat_blocked_buyers
+		WHERE shop_id = $1
+		ORDER BY created_at DESC, buyer_id ASC
+		LIMIT $2 OFFSET $3
+	`, shopID, pageSize, offset)
+	if err != nil {
+		return ListBlockedBuyersResult{}, fmt.Errorf("list blocked buyers: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]BlockedBuyer, 0)
+	for rows.Next() {
+		var rec BlockedBuyer
+		if scanErr := rows.Scan(&rec.ShopID, &rec.BuyerID, &rec.Reason, &rec.BlockedBy, &rec.CreatedAt); scanErr != nil {
+			return ListBlockedBuyersResult{}, fmt.Errorf("scan blocked buyer: %w", scanErr)
+		}
+		rec.CreatedAt = rec.CreatedAt.UTC()
+		items = append(items, rec)
+	}
+	if err := rows.Err(); err != nil {
+		return ListBlockedBuyersResult{}, fmt.Errorf("iterate blocked buyers: %w", err)
+	}
+	return ListBlockedBuyersResult{
+		Items: items,
+		Total: total,
+	}, nil
+}
+
+func (s *PGStore) IsBuyerBlocked(ctx context.Context, shopID, buyerID string) (bool, error) {
+	shopID = strings.TrimSpace(shopID)
+	buyerID = strings.TrimSpace(buyerID)
+	if shopID == "" || buyerID == "" {
+		return false, nil
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM chat_blocked_buyers
+			WHERE shop_id = $1 AND buyer_id = $2
+		)
+	`, shopID, buyerID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check buyer blocked: %w", err)
+	}
+	return exists, nil
+}
+
+func (s *PGStore) GetShopResponseStats(ctx context.Context, shopID string, since time.Time, windowDays int32) (ShopResponseStats, error) {
+	shopID = strings.TrimSpace(shopID)
+	out := ShopResponseStats{
+		ShopID:     shopID,
+		WindowDays: windowDays,
+	}
+	if shopID == "" {
+		return out, nil
+	}
+	since = since.UTC()
+
+	var (
+		considered       int32
+		repliedWithin24h int32
+		avgFirstRespSec  int64
+	)
+	err := s.pool.QueryRow(ctx, `
+		WITH shop_convs AS (
+			SELECT id
+			FROM chat_conversations
+			WHERE shop_id = $1
+			  AND COALESCE(last_message_at, created_at) >= $2
+		),
+		buyer_first AS (
+			SELECT
+				m.conversation_id,
+				MIN(m.seq) AS first_buyer_seq
+			FROM chat_messages m
+			JOIN shop_convs c ON c.id = m.conversation_id
+			WHERE m.is_auto_reply = FALSE
+			  AND m.sender_role = 'buyer'
+			  AND m.created_at >= $2
+			GROUP BY m.conversation_id
+		),
+		conv_pairs AS (
+			SELECT
+				bf.conversation_id,
+				bm.created_at AS first_buyer_at,
+				fr.created_at AS first_reply_at
+			FROM buyer_first bf
+			JOIN chat_messages bm ON bm.seq = bf.first_buyer_seq
+			LEFT JOIN LATERAL (
+				SELECT r.created_at
+				FROM chat_messages r
+				WHERE r.conversation_id = bf.conversation_id
+				  AND r.seq > bf.first_buyer_seq
+				  AND r.is_auto_reply = FALSE
+				  AND r.sender_role IN ('seller', 'support')
+				ORDER BY r.seq ASC
+				LIMIT 1
+			) fr ON TRUE
+		)
+		SELECT
+			COUNT(*)::INT,
+			COUNT(*) FILTER (
+				WHERE first_reply_at IS NOT NULL
+				  AND first_reply_at <= first_buyer_at + INTERVAL '24 hours'
+			)::INT,
+			COALESCE(
+				ROUND(
+					AVG(GREATEST(0, EXTRACT(EPOCH FROM (first_reply_at - first_buyer_at))))
+					FILTER (WHERE first_reply_at IS NOT NULL)
+				),
+				0
+			)::BIGINT
+		FROM conv_pairs
+	`, shopID, since).Scan(&considered, &repliedWithin24h, &avgFirstRespSec)
+	if err != nil {
+		return ShopResponseStats{}, fmt.Errorf("get shop response stats: %w", err)
+	}
+
+	out.ConversationsConsidered = considered
+	out.ResponseRatePct = computeResponseRatePct(repliedWithin24h, considered)
+	out.AvgFirstResponseSeconds = avgFirstRespSec
 	return out, nil
 }
 

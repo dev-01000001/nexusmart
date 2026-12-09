@@ -8,6 +8,9 @@ import (
 
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/chat/internal/assistantclient"
+	"github.com/nexusmart/core/services/chat/internal/orderclient"
+	"github.com/nexusmart/core/services/chat/internal/promotionclient"
 	"github.com/nexusmart/core/services/chat/internal/service"
 	"github.com/nexusmart/core/services/chat/internal/store"
 	"github.com/nexusmart/core/services/chat/internal/ticket"
@@ -175,8 +178,8 @@ func (s *Server) CreateWSTicket(ctx context.Context, _ *chatv1.CreateWSTicketReq
 	}, nil
 }
 
-// ExchangeWSTicket is the ONLY Chat RPC that does not require JWT claims in context:
-// the 256-bit random single-use ticket itself is the credential, atomically consumed via Redis GETDEL.
+// ExchangeWSTicket does not require JWT claims in context: the 256-bit random
+// single-use ticket itself is the credential, atomically consumed via Redis GETDEL.
 func (s *Server) ExchangeWSTicket(ctx context.Context, req *chatv1.ExchangeWSTicketRequest) (*chatv1.ExchangeWSTicketResponse, error) {
 	if strings.TrimSpace(req.GetTicket()) == "" {
 		return nil, status.Error(codes.InvalidArgument, "ticket is required")
@@ -222,6 +225,136 @@ func (s *Server) UpsertAutoReplyConfig(ctx context.Context, req *chatv1.UpsertAu
 	}
 	return &chatv1.UpsertAutoReplyConfigResponse{
 		Config: toProtoAutoReplyConfig(saved),
+	}, nil
+}
+
+func (s *Server) BlockBuyer(ctx context.Context, req *chatv1.BlockBuyerRequest) (*chatv1.BlockBuyerResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rec, alreadyBlocked, err := s.svc.BlockBuyer(ctx, claims, req.GetBuyerId(), req.GetReason())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.BlockBuyerResponse{
+		Blocked:        toProtoBlockedBuyer(rec),
+		AlreadyBlocked: alreadyBlocked,
+	}, nil
+}
+
+func (s *Server) UnblockBuyer(ctx context.Context, req *chatv1.UnblockBuyerRequest) (*chatv1.UnblockBuyerResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	wasBlocked, err := s.svc.UnblockBuyer(ctx, claims, req.GetBuyerId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.UnblockBuyerResponse{
+		Ok:         true,
+		WasBlocked: wasBlocked,
+	}, nil
+}
+
+func (s *Server) ListBlockedBuyers(ctx context.Context, req *chatv1.ListBlockedBuyersRequest) (*chatv1.ListBlockedBuyersResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.ListBlockedBuyers(ctx, claims, req.GetPage(), req.GetPageSize())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*chatv1.BlockedBuyer, 0, len(res.Items))
+	for _, b := range res.Items {
+		items = append(items, toProtoBlockedBuyer(b))
+	}
+	return &chatv1.ListBlockedBuyersResponse{
+		Items: items,
+		Total: res.Total,
+	}, nil
+}
+
+// GetShopResponseStats is a public RPC returning 30-day shop chat response metrics (UC-S09/B21).
+func (s *Server) GetShopResponseStats(ctx context.Context, req *chatv1.GetShopResponseStatsRequest) (*chatv1.GetShopResponseStatsResponse, error) {
+	stats, err := s.svc.GetShopResponseStats(ctx, req.GetShopId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.GetShopResponseStatsResponse{
+		ShopId:                  stats.ShopID,
+		ResponseRatePct:         stats.ResponseRatePct,
+		AvgFirstResponseSeconds: stats.AvgFirstResponseSeconds,
+		WindowDays:              stats.WindowDays,
+		ConversationsConsidered: stats.ConversationsConsidered,
+	}, nil
+}
+
+func (s *Server) AdminListCaseMessages(ctx context.Context, req *chatv1.AdminListCaseMessagesRequest) (*chatv1.AdminListCaseMessagesResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conv, res, err := s.svc.AdminListCaseMessages(ctx, claims, req.GetReturnId(), req.GetPageToken(), req.GetPageSize())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*chatv1.ChatMessage, 0, len(res.Messages))
+	for _, m := range res.Messages {
+		items = append(items, toProtoMessage(m))
+	}
+	resp := &chatv1.AdminListCaseMessagesResponse{
+		Messages:      items,
+		NextPageToken: res.NextBefore,
+		HasMore:       res.HasMore,
+	}
+	if conv != nil {
+		resp.Conversation = toProtoConversation(*conv)
+	}
+	return resp, nil
+}
+
+func (s *Server) SupportListMessages(ctx context.Context, req *chatv1.SupportListMessagesRequest) (*chatv1.SupportListMessagesResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conv, res, err := s.svc.SupportListMessages(ctx, claims, req.GetTicketId(), req.GetBefore(), req.GetAfter(), req.GetLimit())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*chatv1.ChatMessage, 0, len(res.Messages))
+	for _, m := range res.Messages {
+		items = append(items, toProtoMessage(m))
+	}
+	return &chatv1.SupportListMessagesResponse{
+		Conversation: toProtoConversation(conv),
+		Messages:     items,
+		NextBefore:   res.NextBefore,
+		LatestCursor: res.LatestCursor,
+		HasMore:      res.HasMore,
+	}, nil
+}
+
+func (s *Server) SupportSendMessage(ctx context.Context, req *chatv1.SupportSendMessageRequest) (*chatv1.SupportSendMessageResponse, error) {
+	claims, err := requireUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg, err := s.svc.SupportSendMessage(ctx, claims, req.GetTicketId(), service.SendMessageInput{
+		Kind:         fromProtoKind(req.GetKind()),
+		Body:         req.GetBody(),
+		RefID:        req.GetRefId(),
+		MetadataJSON: req.GetMetadataJson(),
+		ClientMsgID:  req.GetClientMsgId(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.SupportSendMessageResponse{
+		Message: toProtoMessage(msg),
 	}, nil
 }
 
@@ -288,6 +421,8 @@ func toProtoKind(k string) chatv1.MessageKind {
 		return chatv1.MessageKind_MESSAGE_KIND_PRODUCT
 	case store.KindOrder:
 		return chatv1.MessageKind_MESSAGE_KIND_ORDER
+	case store.KindVoucher:
+		return chatv1.MessageKind_MESSAGE_KIND_VOUCHER
 	default:
 		return chatv1.MessageKind_MESSAGE_KIND_UNSPECIFIED
 	}
@@ -303,9 +438,24 @@ func fromProtoKind(k chatv1.MessageKind) string {
 		return store.KindProduct
 	case chatv1.MessageKind_MESSAGE_KIND_ORDER:
 		return store.KindOrder
+	case chatv1.MessageKind_MESSAGE_KIND_VOUCHER:
+		return store.KindVoucher
 	default:
 		return ""
 	}
+}
+
+func toProtoBlockedBuyer(b store.BlockedBuyer) *chatv1.BlockedBuyer {
+	out := &chatv1.BlockedBuyer{
+		ShopId:    b.ShopID,
+		BuyerId:   b.BuyerID,
+		Reason:    b.Reason,
+		BlockedBy: b.BlockedBy,
+	}
+	if !b.CreatedAt.IsZero() {
+		out.CreatedAt = timestamppb.New(b.CreatedAt)
+	}
+	return out
 }
 
 func toProtoAutoReplyConfig(cfg store.AutoReplyConfig) *chatv1.AutoReplyConfig {
@@ -316,6 +466,14 @@ func toProtoAutoReplyConfig(cfg store.AutoReplyConfig) *chatv1.AutoReplyConfig {
 		rules = append(rules, &chatv1.KeywordRule{
 			Keywords: kws,
 			Reply:    r.Reply,
+		})
+	}
+	quickReplies := make([]*chatv1.QuickReply, 0, len(cfg.QuickReplies))
+	for _, qr := range cfg.QuickReplies {
+		quickReplies = append(quickReplies, &chatv1.QuickReply{
+			Id:    qr.ID,
+			Title: qr.Title,
+			Text:  qr.Text,
 		})
 	}
 	out := &chatv1.AutoReplyConfig{
@@ -329,6 +487,7 @@ func toProtoAutoReplyConfig(cfg store.AutoReplyConfig) *chatv1.AutoReplyConfig {
 		Timezone:        cfg.Timezone,
 		CooldownMinutes: cfg.CooldownMinutes,
 		KeywordRules:    rules,
+		QuickReplies:    quickReplies,
 	}
 	if !cfg.UpdatedAt.IsZero() {
 		out.UpdatedAt = timestamppb.New(cfg.UpdatedAt)
@@ -346,6 +505,17 @@ func fromProtoAutoReplyConfig(p *chatv1.AutoReplyConfig) store.AutoReplyConfig {
 			Reply:    r.GetReply(),
 		})
 	}
+	quickReplies := make([]store.QuickReply, 0, len(p.GetQuickReplies()))
+	for _, qr := range p.GetQuickReplies() {
+		if qr == nil {
+			continue
+		}
+		quickReplies = append(quickReplies, store.QuickReply{
+			ID:    qr.GetId(),
+			Title: qr.GetTitle(),
+			Text:  qr.GetText(),
+		})
+	}
 	return store.AutoReplyConfig{
 		ShopID:          p.GetShopId(),
 		Enabled:         p.GetEnabled(),
@@ -357,6 +527,7 @@ func fromProtoAutoReplyConfig(p *chatv1.AutoReplyConfig) store.AutoReplyConfig {
 		Timezone:        p.GetTimezone(),
 		CooldownMinutes: p.GetCooldownMinutes(),
 		KeywordRules:    rules,
+		QuickReplies:    quickReplies,
 	}
 }
 
@@ -366,7 +537,10 @@ func mapError(err error) error {
 		errors.Is(err, ticket.ErrInvalidTicket),
 		errors.Is(err, ticket.ErrRevokedToken):
 		return status.Error(codes.Unauthenticated, err.Error())
-	case errors.Is(err, service.ErrForbidden):
+	case errors.Is(err, service.ErrBuyerBlockedByShop),
+		errors.Is(err, service.ErrVoucherMessageSellerOnly),
+		errors.Is(err, service.ErrSupportTicketNotAssigned),
+		errors.Is(err, service.ErrForbidden):
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, service.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())
@@ -377,7 +551,11 @@ func mapError(err error) error {
 		errors.Is(err, store.ErrInvalidCursor),
 		errors.Is(err, validator.ErrInvalidImage):
 		return status.Error(codes.InvalidArgument, err.Error())
-	case errors.Is(err, service.ErrShopInactive):
+	case errors.Is(err, service.ErrShopInactive),
+		errors.Is(err, service.ErrVoucherUnavailable),
+		errors.Is(err, service.ErrCaseNotOpen),
+		errors.Is(err, service.ErrSupportTicketClosed),
+		errors.Is(err, service.ErrSupportTicketNoConv):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case isUpstreamUnavailable(err):
 		return status.Error(codes.Unavailable, err.Error())
@@ -387,7 +565,11 @@ func mapError(err error) error {
 }
 
 func isUpstreamUnavailable(err error) bool {
-	if errors.Is(err, userclient.ErrCircuitOpen) {
+	if errors.Is(err, service.ErrServiceUnavailable) ||
+		errors.Is(err, userclient.ErrCircuitOpen) ||
+		errors.Is(err, promotionclient.ErrCircuitOpen) ||
+		errors.Is(err, orderclient.ErrCircuitOpen) ||
+		errors.Is(err, assistantclient.ErrCircuitOpen) {
 		return true
 	}
 	var stErr interface{ GRPCStatus() *status.Status }

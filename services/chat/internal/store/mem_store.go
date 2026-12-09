@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ type MemStore struct {
 	msgByID       map[string]int64
 	clientMsgIdx  map[string]int64
 	autoReplies   map[string]AutoReplyConfig
+	blockedBuyers map[string]BlockedBuyer
 	nextSeq       int64
 	outbox        []*memOutboxRow
 	nextOutboxSeq int64
@@ -34,11 +36,12 @@ type MemStore struct {
 // NewMemStore creates an empty in-memory Store.
 func NewMemStore() *MemStore {
 	return &MemStore{
-		convsByID:    make(map[string]*Conversation),
-		convByPair:   make(map[string]string),
-		msgByID:      make(map[string]int64),
-		clientMsgIdx: make(map[string]int64),
-		autoReplies:  make(map[string]AutoReplyConfig),
+		convsByID:     make(map[string]*Conversation),
+		convByPair:    make(map[string]string),
+		msgByID:       make(map[string]int64),
+		clientMsgIdx:  make(map[string]int64),
+		autoReplies:   make(map[string]AutoReplyConfig),
+		blockedBuyers: make(map[string]BlockedBuyer),
 	}
 }
 
@@ -111,6 +114,26 @@ func (m *MemStore) GetConversation(_ context.Context, conversationID string) (Co
 	defer m.mu.RUnlock()
 
 	c, ok := m.convsByID[strings.TrimSpace(conversationID)]
+	if !ok {
+		return Conversation{}, ErrNotFound
+	}
+	return copyConversation(c), nil
+}
+
+func (m *MemStore) GetConversationByBuyerAndShop(_ context.Context, buyerID, shopID string) (Conversation, error) {
+	buyerID = strings.TrimSpace(buyerID)
+	shopID = strings.TrimSpace(shopID)
+	if buyerID == "" || shopID == "" {
+		return Conversation{}, ErrNotFound
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	convID, ok := m.convByPair[pairKey(buyerID, shopID)]
+	if !ok {
+		return Conversation{}, ErrNotFound
+	}
+	c, ok := m.convsByID[convID]
 	if !ok {
 		return Conversation{}, ErrNotFound
 	}
@@ -545,11 +568,208 @@ func (m *MemStore) UpsertAutoReplyConfig(_ context.Context, cfg AutoReplyConfig)
 	if cfg.KeywordRules == nil {
 		cfg.KeywordRules = []KeywordRule{}
 	}
+	if cfg.QuickReplies == nil {
+		cfg.QuickReplies = []QuickReply{}
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.autoReplies[cfg.ShopID] = cloneAutoReplyConfig(cfg)
 	return cloneAutoReplyConfig(cfg), nil
+}
+
+func (m *MemStore) BlockBuyer(_ context.Context, in BlockBuyerInput) (BlockedBuyer, bool, error) {
+	shopID := strings.TrimSpace(in.ShopID)
+	buyerID := strings.TrimSpace(in.BuyerID)
+	if shopID == "" || buyerID == "" {
+		return BlockedBuyer{}, false, fmt.Errorf("%w: shop_id and buyer_id are required", ErrInvalidArgument)
+	}
+	now := in.Now.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := pairKey(buyerID, shopID)
+	if existing, ok := m.blockedBuyers[k]; ok {
+		return existing, true, nil
+	}
+	rec := BlockedBuyer{
+		ShopID:    shopID,
+		BuyerID:   buyerID,
+		Reason:    strings.TrimSpace(in.Reason),
+		BlockedBy: strings.TrimSpace(in.BlockedBy),
+		CreatedAt: now,
+	}
+	m.blockedBuyers[k] = rec
+	return rec, false, nil
+}
+
+func (m *MemStore) UnblockBuyer(_ context.Context, shopID, buyerID string) (bool, error) {
+	shopID = strings.TrimSpace(shopID)
+	buyerID = strings.TrimSpace(buyerID)
+	if shopID == "" || buyerID == "" {
+		return false, fmt.Errorf("%w: shop_id and buyer_id are required", ErrInvalidArgument)
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := pairKey(buyerID, shopID)
+	if _, ok := m.blockedBuyers[k]; !ok {
+		return false, nil
+	}
+	delete(m.blockedBuyers, k)
+	return true, nil
+}
+
+func (m *MemStore) ListBlockedBuyers(_ context.Context, shopID string, page, pageSize int32) (ListBlockedBuyersResult, error) {
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return ListBlockedBuyersResult{Items: []BlockedBuyer{}}, nil
+	}
+	page, pageSize = normalizePagination(page, pageSize)
+
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	matched := make([]BlockedBuyer, 0)
+	for _, rec := range m.blockedBuyers {
+		if rec.ShopID == shopID {
+			matched = append(matched, rec)
+		}
+	}
+	sort.Slice(matched, func(i, j int) bool {
+		if !matched[i].CreatedAt.Equal(matched[j].CreatedAt) {
+			return matched[i].CreatedAt.After(matched[j].CreatedAt)
+		}
+		return matched[i].BuyerID < matched[j].BuyerID
+	})
+
+	total := int64(len(matched))
+	start := int((page - 1) * pageSize)
+	if start >= len(matched) {
+		return ListBlockedBuyersResult{Items: []BlockedBuyer{}, Total: total}, nil
+	}
+	end := start + int(pageSize)
+	if end > len(matched) {
+		end = len(matched)
+	}
+	return ListBlockedBuyersResult{
+		Items: matched[start:end],
+		Total: total,
+	}, nil
+}
+
+func (m *MemStore) IsBuyerBlocked(_ context.Context, shopID, buyerID string) (bool, error) {
+	shopID = strings.TrimSpace(shopID)
+	buyerID = strings.TrimSpace(buyerID)
+	if shopID == "" || buyerID == "" {
+		return false, nil
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	_, ok := m.blockedBuyers[pairKey(buyerID, shopID)]
+	return ok, nil
+}
+
+func (m *MemStore) GetShopResponseStats(_ context.Context, shopID string, since time.Time, windowDays int32) (ShopResponseStats, error) {
+	shopID = strings.TrimSpace(shopID)
+	out := ShopResponseStats{
+		ShopID:     shopID,
+		WindowDays: windowDays,
+	}
+	if shopID == "" {
+		return out, nil
+	}
+	since = since.UTC()
+
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	shopConvs := make(map[string]struct{})
+	for id, c := range m.convsByID {
+		if c.ShopID == shopID {
+			shopConvs[id] = struct{}{}
+		}
+	}
+	if len(shopConvs) == 0 {
+		return out, nil
+	}
+
+	type convAgg struct {
+		firstBuyerSeq int64
+		firstBuyerAt  time.Time
+		hasBuyer      bool
+		firstReplyAt  time.Time
+		hasReply      bool
+	}
+	perConv := make(map[string]*convAgg, len(shopConvs))
+	for _, msg := range m.messages {
+		if _, ok := shopConvs[msg.ConversationID]; !ok || msg.IsAutoReply {
+			continue
+		}
+		agg := perConv[msg.ConversationID]
+		if msg.SenderRole == RoleBuyer && !msg.CreatedAt.UTC().Before(since) {
+			if agg == nil {
+				agg = &convAgg{
+					firstBuyerSeq: msg.Seq,
+					firstBuyerAt:  msg.CreatedAt.UTC(),
+					hasBuyer:      true,
+				}
+				perConv[msg.ConversationID] = agg
+			} else if !agg.hasBuyer || msg.Seq < agg.firstBuyerSeq {
+				agg.firstBuyerSeq = msg.Seq
+				agg.firstBuyerAt = msg.CreatedAt.UTC()
+				agg.hasBuyer = true
+			}
+		}
+	}
+
+	for _, msg := range m.messages {
+		if msg.IsAutoReply || (msg.SenderRole != RoleSeller && msg.SenderRole != RoleSupport) {
+			continue
+		}
+		agg, ok := perConv[msg.ConversationID]
+		if !ok || !agg.hasBuyer || msg.Seq <= agg.firstBuyerSeq {
+			continue
+		}
+		if !agg.hasReply {
+			agg.firstReplyAt = msg.CreatedAt.UTC()
+			agg.hasReply = true
+		}
+	}
+
+	var (
+		considered       int32
+		repliedWithin24h int32
+		repliedCount     int64
+		totalRespSec     float64
+	)
+	for _, agg := range perConv {
+		if !agg.hasBuyer {
+			continue
+		}
+		considered++
+		if agg.hasReply {
+			repliedCount++
+			deltaSec := agg.firstReplyAt.Sub(agg.firstBuyerAt).Seconds()
+			if deltaSec < 0 {
+				deltaSec = 0
+			}
+			totalRespSec += deltaSec
+			if !agg.firstReplyAt.After(agg.firstBuyerAt.Add(24 * time.Hour)) {
+				repliedWithin24h++
+			}
+		}
+	}
+
+	out.ConversationsConsidered = considered
+	out.ResponseRatePct = computeResponseRatePct(repliedWithin24h, considered)
+	if repliedCount > 0 {
+		out.AvgFirstResponseSeconds = int64(math.Round(totalRespSec / float64(repliedCount)))
+	}
+	return out, nil
 }
 
 func (m *MemStore) resolveCursorLocked(convID, raw string, allowZero bool) (int64, error) {
@@ -606,6 +826,8 @@ func cloneAutoReplyConfig(in AutoReplyConfig) AutoReplyConfig {
 			Reply:    r.Reply,
 		}
 	}
+	out.QuickReplies = make([]QuickReply, len(in.QuickReplies))
+	copy(out.QuickReplies, in.QuickReplies)
 	return out
 }
 

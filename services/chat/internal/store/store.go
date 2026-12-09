@@ -3,19 +3,22 @@ package store
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
 const (
-	RoleBuyer  = "buyer"
-	RoleSeller = "seller"
+	RoleBuyer   = "buyer"
+	RoleSeller  = "seller"
+	RoleSupport = "support"
 
 	KindText    = "text"
 	KindImage   = "image"
 	KindProduct = "product"
 	KindOrder   = "order"
+	KindVoucher = "voucher"
 
 	ScopeBuyer  = "buyer"
 	ScopeSeller = "seller"
@@ -77,7 +80,14 @@ type KeywordRule struct {
 	Reply    string   `json:"reply"`
 }
 
-// AutoReplyConfig stores a shop's auto-reply settings.
+// QuickReply defines a reusable seller quick-reply template (UC-S09).
+type QuickReply struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// AutoReplyConfig stores a shop's auto-reply settings and quick-reply templates.
 type AutoReplyConfig struct {
 	ShopID          string
 	Enabled         bool
@@ -89,6 +99,7 @@ type AutoReplyConfig struct {
 	Timezone        string
 	CooldownMinutes int32
 	KeywordRules    []KeywordRule
+	QuickReplies    []QuickReply
 	UpdatedAt       time.Time
 }
 
@@ -102,7 +113,41 @@ func DefaultAutoReplyConfig(shopID string) AutoReplyConfig {
 		Timezone:        "Asia/Ho_Chi_Minh",
 		CooldownMinutes: 30,
 		KeywordRules:    []KeywordRule{},
+		QuickReplies:    []QuickReply{},
 	}
+}
+
+// BlockedBuyer represents a buyer blocked from messaging a shop (UC-S09).
+type BlockedBuyer struct {
+	ShopID    string
+	BuyerID   string
+	Reason    string
+	BlockedBy string
+	CreatedAt time.Time
+}
+
+// BlockBuyerInput holds fields for blocking a buyer in a shop.
+type BlockBuyerInput struct {
+	ShopID    string
+	BuyerID   string
+	Reason    string
+	BlockedBy string
+	Now       time.Time
+}
+
+// ListBlockedBuyersResult holds a paginated list of blocked buyers for a shop.
+type ListBlockedBuyersResult struct {
+	Items []BlockedBuyer
+	Total int64
+}
+
+// ShopResponseStats holds aggregated shop chat responsiveness metrics (UC-S09/B21).
+type ShopResponseStats struct {
+	ShopID                  string
+	ResponseRatePct         int32
+	AvgFirstResponseSeconds int64
+	WindowDays              int32
+	ConversationsConsidered int32
 }
 
 // ListConversationsFilter filters conversations visible to a caller.
@@ -199,6 +244,7 @@ type MarkReadResult struct {
 type Store interface {
 	CreateOrGetConversation(ctx context.Context, buyerID, shopID, siteHost string) (Conversation, bool, error)
 	GetConversation(ctx context.Context, conversationID string) (Conversation, error)
+	GetConversationByBuyerAndShop(ctx context.Context, buyerID, shopID string) (Conversation, error)
 	CountUnread(ctx context.Context, conversationID, viewerRole string) (int64, error)
 	ListConversations(ctx context.Context, filter ListConversationsFilter) (ListConversationsResult, error)
 	CreateMessage(ctx context.Context, in CreateMessageInput) (Message, bool, error)
@@ -208,6 +254,11 @@ type Store interface {
 	ClaimAutoReplySlot(ctx context.Context, conversationID string, now time.Time, cooldown time.Duration) (bool, error)
 	GetAutoReplyConfig(ctx context.Context, shopID string) (AutoReplyConfig, error)
 	UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig) (AutoReplyConfig, error)
+	BlockBuyer(ctx context.Context, in BlockBuyerInput) (BlockedBuyer, bool, error)
+	UnblockBuyer(ctx context.Context, shopID, buyerID string) (bool, error)
+	ListBlockedBuyers(ctx context.Context, shopID string, page, pageSize int32) (ListBlockedBuyersResult, error)
+	IsBuyerBlocked(ctx context.Context, shopID, buyerID string) (bool, error)
+	GetShopResponseStats(ctx context.Context, shopID string, since time.Time, windowDays int32) (ShopResponseStats, error)
 	ProcessPendingOutbox(ctx context.Context, limit int32, publishFn func(ctx context.Context, ev OutboxEvent) error) (int, error)
 }
 
@@ -233,6 +284,11 @@ func BuildMessagePreview(kind, body, refID string) string {
 			return "[Đơn hàng] " + strings.TrimSpace(refID)
 		}
 		return "[Đơn hàng]"
+	case KindVoucher:
+		if trimmed != "" {
+			return truncateRunes("[Mã giảm giá] "+trimmed, MaxPreviewRunes)
+		}
+		return "[Mã giảm giá]"
 	default:
 		return truncateRunes(trimmed, MaxPreviewRunes)
 	}
@@ -281,4 +337,18 @@ func cloneMetadata(in map[string]any) map[string]any {
 		out[k] = v
 	}
 	return out
+}
+
+func computeResponseRatePct(repliedWithin24h, considered int32) int32 {
+	if considered <= 0 || repliedWithin24h <= 0 {
+		return 0
+	}
+	pct := int32(math.Round(float64(repliedWithin24h) * 100.0 / float64(considered)))
+	if pct < 0 {
+		return 0
+	}
+	if pct > 100 {
+		return 100
+	}
+	return pct
 }
