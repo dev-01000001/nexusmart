@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -79,13 +80,18 @@ func TestUserOpsHandlerExposesCollectorsREDAndTraceMiddleware(t *testing.T) {
 		t.Fatalf("expected 200 on /metrics, got %d", metricsRec.Code)
 	}
 	body := metricsRec.Body.String()
-	for _, metricName := range []string{
-		"process_cpu_seconds_total",
-		"process_resident_memory_bytes",
+	expected := []string{
 		"go_goroutines",
 		`http_requests_total{method="GET",route="/healthz",service="user",status="200"}`,
 		`http_request_duration_seconds_count{method="GET",route="/healthz",service="user"}`,
-	} {
+	}
+	if runtime.GOOS == "linux" {
+		expected = append(expected,
+			"process_cpu_seconds_total",
+			"process_resident_memory_bytes",
+		)
+	}
+	for _, metricName := range expected {
 		if !strings.Contains(body, metricName) {
 			t.Fatalf("expected /metrics to expose %s", metricName)
 		}

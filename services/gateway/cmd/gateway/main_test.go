@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -20,11 +21,16 @@ func TestGatewayMetricsRegistryExposesProcessAndGoCollectors(t *testing.T) {
 		t.Fatalf("expected 200 on /metrics, got %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, metricName := range []string{
-		"process_cpu_seconds_total",
-		"process_resident_memory_bytes",
+	expected := []string{
 		"go_goroutines",
-	} {
+	}
+	if runtime.GOOS == "linux" {
+		expected = append(expected,
+			"process_cpu_seconds_total",
+			"process_resident_memory_bytes",
+		)
+	}
+	for _, metricName := range expected {
 		if !strings.Contains(body, metricName) {
 			t.Fatalf("expected /metrics to expose %s", metricName)
 		}

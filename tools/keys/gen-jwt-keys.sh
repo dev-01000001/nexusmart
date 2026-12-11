@@ -2,11 +2,42 @@
 # Generate fresh Ed25519 JWT signing keys and JWKS for NexusMart (Go + Rust).
 # Outputs env lines (USER_JWT_*, <SERVICE>_SERVICE_JWT_PRIVATE_KEY, USER_JWT_PUBLIC_JWKS,
 # SERVICE_PUBLIC_JWKS, CHAT_WS_TICKET_SECRET) suitable for .env or Kubernetes secret injection.
-# Requires: openssl (supporting ED25519). Never commit generated output to Git.
+# Requires: OpenSSL >= 1.1.1 (supporting Ed25519; override via OPENSSL). Never commit generated output to Git.
 set -euo pipefail
 
-if ! command -v openssl >/dev/null 2>&1; then
-  echo "ERROR: openssl is required to generate Ed25519 keys" >&2
+supports_ed25519() {
+  local bin="$1"
+  [[ -n "${bin}" ]] || return 1
+  if [[ "${bin}" == */* ]]; then
+    [[ -x "${bin}" && ! -d "${bin}" ]] || return 1
+  else
+    command -v "${bin}" >/dev/null 2>&1 || return 1
+  fi
+  "${bin}" genpkey -algorithm ED25519 </dev/null >/dev/null 2>&1
+}
+
+OPENSSL_BIN=""
+if [[ -n "${OPENSSL:-}" ]]; then
+  if ! supports_ed25519 "${OPENSSL}"; then
+    echo "ERROR: OPENSSL='${OPENSSL}' is not usable or does not support Ed25519 (OpenSSL >= 1.1.1 with Ed25519 is required)" >&2
+    exit 1
+  fi
+  OPENSSL_BIN="${OPENSSL}"
+else
+  for candidate in \
+    openssl \
+    /opt/homebrew/opt/openssl@3/bin/openssl \
+    /opt/homebrew/bin/openssl \
+    /usr/local/opt/openssl@3/bin/openssl; do
+    if supports_ed25519 "${candidate}"; then
+      OPENSSL_BIN="${candidate}"
+      break
+    fi
+  done
+fi
+
+if [[ -z "${OPENSSL_BIN}" ]]; then
+  echo "ERROR: OpenSSL >= 1.1.1 with Ed25519 support is required (set OPENSSL=/path/to/openssl or install OpenSSL 3)" >&2
   exit 1
 fi
 
@@ -27,7 +58,7 @@ SERVICES=(
 )
 
 b64url() {
-  openssl base64 -A | tr '+/' '-_' | tr -d '='
+  "${OPENSSL_BIN}" base64 -A | tr '+/' '-_' | tr -d '='
 }
 
 # Generates an Ed25519 keypair and sets GEN_SEED_B64U and GEN_PUB_B64U.
@@ -38,17 +69,17 @@ gen_ed25519_pair() {
   # shellcheck disable=SC2064
   trap "rm -f '${tmp_pem}'" RETURN
 
-  openssl genpkey -algorithm ED25519 -out "${tmp_pem}" 2>/dev/null
+  "${OPENSSL_BIN}" genpkey -algorithm ED25519 -out "${tmp_pem}" 2>/dev/null
 
-  der_priv="$(openssl pkey -in "${tmp_pem}" -outform DER 2>/dev/null | wc -c | tr -d ' ')"
-  der_pub="$(openssl pkey -in "${tmp_pem}" -pubout -outform DER 2>/dev/null | wc -c | tr -d ' ')"
+  der_priv="$("${OPENSSL_BIN}" pkey -in "${tmp_pem}" -outform DER 2>/dev/null | wc -c | tr -d ' ')"
+  der_pub="$("${OPENSSL_BIN}" pkey -in "${tmp_pem}" -pubout -outform DER 2>/dev/null | wc -c | tr -d ' ')"
   if [[ "${der_priv}" != "48" || "${der_pub}" != "44" ]]; then
     echo "ERROR: unexpected Ed25519 DER length (priv=${der_priv}, pub=${der_pub})" >&2
     exit 1
   fi
 
-  GEN_SEED_B64U="$(openssl pkey -in "${tmp_pem}" -outform DER 2>/dev/null | tail -c 32 | b64url)"
-  GEN_PUB_B64U="$(openssl pkey -in "${tmp_pem}" -pubout -outform DER 2>/dev/null | tail -c 32 | b64url)"
+  GEN_SEED_B64U="$("${OPENSSL_BIN}" pkey -in "${tmp_pem}" -outform DER 2>/dev/null | tail -c 32 | b64url)"
+  GEN_PUB_B64U="$("${OPENSSL_BIN}" pkey -in "${tmp_pem}" -pubout -outform DER 2>/dev/null | tail -c 32 | b64url)"
 }
 
 echo "# Generated Ed25519 JWT keys for NexusMart ($(date -u +%Y-%m-%dT%H:%M:%SZ)). Keep private keys secret; NEVER commit."
@@ -77,4 +108,4 @@ for svc in "${SERVICES[@]}"; do
 done
 
 echo "SERVICE_PUBLIC_JWKS='{\"keys\":[${SVC_JWKS_ITEMS}]}'"
-echo "CHAT_WS_TICKET_SECRET=$(openssl rand 32 | b64url)"
+echo "CHAT_WS_TICKET_SECRET=$("${OPENSSL_BIN}" rand 32 | b64url)"
