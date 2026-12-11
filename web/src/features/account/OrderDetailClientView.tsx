@@ -2520,6 +2520,7 @@ function OrderDetailInner({
                       initialProvinceCode={provinces[0]?.code || "79"}
                       initialWards={[]}
                       submitLabel="Lưu và chọn địa chỉ này"
+                      showReferenceShippingFee={false}
                       onSaved={handleOrderAddressAdded}
                       onCancel={addresses.length > 0 ? () => setAddAddressOpen(false) : undefined}
                     />

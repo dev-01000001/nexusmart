@@ -15,6 +15,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { ADMIN_ROLES, type Session } from "@/lib/server/session";
 import { assertInStorefront, belongsToStorefront } from "@/lib/server/storefront";
+import { canBuyerUpdateOrderAddressB26 } from "./orderAddressUpdateB26";
 import {
   buildMapGatewayOrderOptions,
   mapGatewayOrder,
@@ -179,7 +180,7 @@ export async function fetchBuyerOrder(
   const suggestedProducts = (opts.siteProducts ?? []).slice(0, 4);
   const encodedId = encodeURIComponent(raw.id);
   const statusUpper = raw.status.toUpperCase();
-  const canEditAddr = statusUpper === "CONFIRMED" || statusUpper === "PREPARING";
+  const canEditAddr = canBuyerUpdateOrderAddressB26(raw);
 
   const [shipRes, retShipRes, retRes, refundsRes, reviewsRes, addrRes] = await Promise.allSettled([
     gw<{ shipment?: GatewayShipment | null; events?: GatewayShipmentEvent[] }>(

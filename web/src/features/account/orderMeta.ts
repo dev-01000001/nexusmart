@@ -1575,9 +1575,21 @@ export function isShipmentCreatedTimelineNote(rawNote: string | null | undefined
   return /\bđã\s+tạo\s+(?:lại\s+)?vận\s+đơn\b/i.test(trimmed);
 }
 
+export function getReturnRequestedTimelineTitle(returnType?: string | null): string {
+  const normalized = normalizeEnumSuffix(returnType ?? undefined, "RETURN_TYPE_");
+  if (normalized === "EXCHANGE") {
+    return "Đã gửi yêu cầu đổi hàng";
+  }
+  if (normalized === "REFUND") {
+    return "Đã gửi yêu cầu trả hàng/hoàn tiền";
+  }
+  return "Đã gửi yêu cầu trả hàng/đổi hàng";
+}
+
 export function getTimelineEventTitle(
   ev: Pick<GatewayOrderTimelineEvent, "from_status" | "to_status" | "note">,
-  paymentMethod?: string | null
+  paymentMethod?: string | null,
+  returnType?: string | null
 ): string {
   if (isAddressUpdatedTimelineNote(ev.note)) {
     return "Đã cập nhật địa chỉ nhận hàng";
@@ -1611,7 +1623,7 @@ export function getTimelineEventTitle(
     case "CANCELLED":
       return "Đơn hàng đã hủy";
     case "RETURN_REQUESTED":
-      return "Đã gửi yêu cầu trả hàng/hoàn tiền";
+      return getReturnRequestedTimelineTitle(returnType);
     case "RETURNED": {
       const trimmedNote = (ev.note ?? "").trim();
       const lowerNote = trimmedNote.toLowerCase();

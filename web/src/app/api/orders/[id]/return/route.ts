@@ -14,7 +14,11 @@ import {
   validateEvidenceKeys,
   validateReturnTypeAndExchange,
 } from "@/features/account/orderReturnExchangeB09";
-import { mapGatewayOrder, type GwOrder } from "@/features/account/orderView";
+import {
+  buildMapGatewayOrderOptions,
+  mapGatewayOrder,
+  type GwOrder,
+} from "@/features/account/orderView";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -149,9 +153,14 @@ export const POST = apiRoute<Params>(
         : readOrderReturn(cleanId).catch(() => null),
     ]);
 
+    const orderOptions = buildMapGatewayOrderOptions(returnRequest);
+    if (!orderOptions.returnType) {
+      orderOptions.returnType = typeCheck.returnType;
+    }
+
     return Response.json(
       {
-        order: mapGatewayOrder(res.order, catalog.lookups),
+        order: mapGatewayOrder(res.order, catalog.lookups, orderOptions),
         return_request_id: res.return_request_id,
         returnRequestId: res.return_request_id,
         return_request: returnRequest,

@@ -21,6 +21,7 @@ import {
 } from "../../lib/salesChannel.ts";
 import {
   VALID_ORDER_STATUSES,
+  getReturnRequestedTimelineTitle,
   getTimelineEventTitle,
   isAddressUpdatedTimelineNote,
   isRefundOnlyReturn,
@@ -286,6 +287,7 @@ function buyerCancelReason(note: string): string {
 export interface MapGatewayOrderOptions {
   isRefundOnly?: boolean;
   returnStatus?: string | null;
+  returnType?: string | null;
 }
 
 /** Shared helper converting a gateway return request into `mapGatewayOrder` options (SSR & BFF). */
@@ -293,14 +295,21 @@ export function buildMapGatewayOrderOptions(
   returnRequest:
     | (Pick<GatewayReturnRequest, "status" | "goods_received" | "return_tracking_code"> & {
         events?: ReadonlyArray<{ to_status?: string | null }> | null;
+        return_type?: string | null;
       })
     | null
     | undefined
 ): MapGatewayOrderOptions {
-  return {
+  const opts: MapGatewayOrderOptions = {
     isRefundOnly: returnRequest ? isRefundOnlyReturn(returnRequest) : undefined,
     returnStatus: returnRequest?.status,
   };
+  const rawReturnType =
+    typeof returnRequest?.return_type === "string" ? returnRequest.return_type.trim() : "";
+  if (rawReturnType) {
+    opts.returnType = rawReturnType;
+  }
+  return opts;
 }
 
 /** True when loading the order's return request can affect buyer timeline mapping. */
@@ -311,7 +320,10 @@ export function orderNeedsReturnContext(
   const status = (order.status ?? "").trim().toUpperCase();
   if (status === "RETURNED" || status === "RETURN_REQUESTED") return true;
   return Boolean(
-    order.timeline?.some((ev) => (ev.to_status ?? "").trim().toUpperCase() === "RETURNED")
+    order.timeline?.some((ev) => {
+      const to = (ev.to_status ?? "").trim().toUpperCase();
+      return to === "RETURNED" || to === "RETURN_REQUESTED";
+    })
   );
 }
 
@@ -332,7 +344,7 @@ function timelineText(
     (from && from === to && ev.note.trim())
   ) {
     return {
-      title: getTimelineEventTitle(ev, order.payment_method),
+      title: getTimelineEventTitle(ev, order.payment_method, opts?.returnType),
       note: localizeTimelineNote(ev.note),
     };
   }
@@ -407,7 +419,7 @@ function timelineText(
     }
     case "RETURN_REQUESTED":
       return {
-        title: "Đã gửi yêu cầu trả hàng/hoàn tiền",
+        title: getReturnRequestedTimelineTitle(opts?.returnType),
         note: ev.note.startsWith(RETURN_NOTE_PREFIX)
           ? ev.note.slice(RETURN_NOTE_PREFIX.length)
           : "Cửa hàng đang xem xét yêu cầu của bạn.",

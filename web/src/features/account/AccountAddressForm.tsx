@@ -55,6 +55,7 @@ export interface AccountAddressFormProps {
   onSaved: (saved: AddressView) => void;
   onCancel?: () => void;
   submitLabel?: string;
+  showReferenceShippingFee?: boolean;
 }
 
 const ACCOUNT_FIELD_NAMES = {
@@ -75,6 +76,7 @@ export function AccountAddressForm({
   onSaved,
   onCancel,
   submitLabel,
+  showReferenceShippingFee = true,
 }: AccountAddressFormProps) {
   const isEditing = Boolean(editingAddress);
   const resolvedProvinceInit =
@@ -465,10 +467,12 @@ export function AccountAddressForm({
           <span className="font-medium text-foreground">{selectedProvince.name}</span>
           <span className="text-muted-foreground">{previewProvince?.etaDays ?? "1–3 ngày"}</span>
         </span>
-        <span className="inline-flex items-baseline gap-1 text-muted-foreground">
-          <span>Phí vận chuyển tham khảo:</span>
-          <Money vnd={previewProvince?.shippingFee ?? 28000} size="sm" />
-        </span>
+        {showReferenceShippingFee && (
+          <span className="inline-flex items-baseline gap-1 text-muted-foreground">
+            <span>Phí vận chuyển tham khảo:</span>
+            <Money vnd={previewProvince?.shippingFee ?? 28000} size="sm" />
+          </span>
+        )}
       </div>
     </div>
   ) : null;
