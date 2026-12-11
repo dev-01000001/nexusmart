@@ -12,6 +12,12 @@
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.mjs\" \"scripts/**/*.test.mjs\""
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.1.2",
+    "@opentelemetry/core": "^3.1.2",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "@tailwindcss/postcss": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

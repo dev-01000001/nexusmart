@@ -1,5 +1,6 @@
 // Lightweight W3C Trace Context (traceparent/tracestate) and log PII/secret redaction helpers.
-// Zero Node-only imports so this runs identically in Edge middleware, Node BFF, and Node 22 tests.
+// Zero Node-only imports so this runs identically in Edge middleware, Node BFF, and Node tests.
+import { context, isSpanContextValid, trace } from "@opentelemetry/api";
 
 const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
 const ZERO_TRACE_ID = "00000000000000000000000000000000";
@@ -51,7 +52,44 @@ export function generateTraceparent(): string {
   return `00-${traceId}-${spanId}-01`;
 }
 
+/**
+ * Read W3C trace context from the currently active OpenTelemetry span, if any.
+ * Returns null when OpenTelemetry is disabled or no recording/valid span is active.
+ */
+export function getActiveOtelTraceContext(): TraceContext | null {
+  const span = trace.getSpan(context.active());
+  if (!span) return null;
+  const sc = span.spanContext();
+  if (!isSpanContextValid(sc)) return null;
+  const flags = (sc.traceFlags & 0xff).toString(16).padStart(2, "0"); // taste-skill-ignore: hex byte formatting
+  const traceparent = `00-${sc.traceId}-${sc.spanId}-${flags}`;
+  const tracestate = sc.traceState?.serialize()?.trim();
+  return {
+    traceparent,
+    ...(tracestate ? { tracestate: tracestate.slice(0, 512) } : {}),
+    traceId: sc.traceId,
+  };
+}
+
+export function getActiveOtelTraceId(): string {
+  return getActiveOtelTraceContext()?.traceId ?? "";
+}
+
 export function resolveTraceContext(headers?: Pick<Headers, "get"> | null): TraceContext {
+  // When an OpenTelemetry span is active on the current server request, propagate its exact
+  // traceId + spanId so Tempo stitches web -> gateway -> downstream services under one trace.
+  const activeOtel = getActiveOtelTraceContext();
+  if (activeOtel) {
+    const incomingState = headers?.get("tracestate")?.trim();
+    const tracestate =
+      activeOtel.tracestate || (incomingState ? incomingState.slice(0, 512) : undefined);
+    return {
+      traceparent: activeOtel.traceparent,
+      ...(tracestate ? { tracestate } : {}),
+      traceId: activeOtel.traceId,
+    };
+  }
+
   const incoming = headers?.get("traceparent")?.trim().toLowerCase();
   const traceparent = isValidTraceparent(incoming) ? (incoming as string) : generateTraceparent();
   const tracestate = headers?.get("tracestate")?.trim();

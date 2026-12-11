@@ -2,7 +2,7 @@
 // server; the browser only ever sees { error: { code, message } } with a safe Vietnamese message.
 import { extractSafeAddressFeeQuote, type AddressFeeChangedQuote } from "../a8-types.ts";
 import { sanitizeGatewayError } from "./error-map.ts";
-import { redactLogFields, scrubLogString } from "./trace.ts";
+import { getActiveOtelTraceId, redactLogFields, scrubLogString } from "./trace.ts";
 
 export type GatewayErrorKind =
   | "unauthenticated" // 401 – no session / session expired
@@ -201,13 +201,15 @@ export function isShopBankAccountNotFoundError(err: unknown): boolean {
 /** Structured JSON log line with RFC3339 timestamp, trace_id, and PII/secret redaction. */
 export function logServer(level: "info" | "warn" | "error", msg: string, fields: object = {}) {
   const safeFields = redactLogFields(fields as Record<string, unknown>);
+  const explicitTraceId = typeof safeFields.trace_id === "string" ? safeFields.trace_id.trim() : "";
+  const traceId = explicitTraceId || getActiveOtelTraceId();
   const line = JSON.stringify({
     time: new Date().toISOString(),
     level,
     msg: scrubLogString(msg),
     service: "web-bff",
-    trace_id: typeof safeFields.trace_id === "string" ? safeFields.trace_id : "",
     ...safeFields,
+    trace_id: traceId,
   });
   if (level === "error") console.error(line);
   else console.log(line);
@@ -227,7 +229,7 @@ export function errorResponse(
     err instanceof GatewayError
       ? err
       : new GatewayError("unavailable", "UNAVAILABLE", String(err), fallbackTraceId);
-  const traceId = e.traceId || fallbackTraceId;
+  const traceId = e.traceId || fallbackTraceId || getActiveOtelTraceId();
   if (!(err instanceof GatewayError)) {
     logServer("error", "bff_unhandled_error", {
       trace_id: traceId,

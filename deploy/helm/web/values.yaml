@@ -114,6 +114,9 @@ config:
   GOOGLE_OAUTH_AUTH_URL: ""
   GOOGLE_OAUTH_REDIRECT_URI: ""
   REFRESH_TOKEN_TTL_SECONDS: "604800"
+  OTEL_SERVICE_NAME: "web"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
+  OTEL_EXPORTER_OTLP_INSECURE: "true"
   LOG_LEVEL: "info"
 
 # Runtime secrets injected via pre-created Kubernetes Secret (never committed in Git).

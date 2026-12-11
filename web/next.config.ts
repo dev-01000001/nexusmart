@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
   // so parallel builds never overwrite a running `next start`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   output: "standalone",
+  serverExternalPackages: [
+    "@opentelemetry/api",
+    "@opentelemetry/context-async-hooks",
+    "@opentelemetry/core",
+    "@opentelemetry/exporter-trace-otlp-grpc",
+    "@opentelemetry/resources",
+    "@opentelemetry/sdk-trace",
+    "@grpc/grpc-js",
+  ],
   images: {
     unoptimized: true,
   },

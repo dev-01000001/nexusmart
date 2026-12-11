@@ -11,7 +11,7 @@ Complete metrics, logs, traces, SLO-as-code, and alerting stack for NexusMart (s
 | Telegram Relay | `127.0.0.1:8099` | `telegram-relay/server.mjs` | Zero-dep Node 22 webhook relay; defaults to mock mode (`GET /alerts`), switches to live Telegram Bot API when `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` are set |
 | Loki | `127.0.0.1:3100` | `loki/loki-config.yaml` | Loki 3.1.1 TSDB local storage, 30-day (`720h`) retention, structured metadata enabled |
 | Promtail | internal | `promtail/promtail-config.yaml` | Docker SD log shipper parsing Go (`msg`) and Rust (`message`) JSON logs into `service`, `level`, and `trace_id` |
-| Tempo | `127.0.0.1:3200` | `tempo/tempo.yaml` | Distributed tracing backend (OTLP gRPC `4317`, HTTP `4318`) with search enabled |
+| Tempo | `127.0.0.1:3200` | `tempo/tempo.yaml` | Distributed tracing backend (OTLP gRPC `4317`, HTTP `4318`) with search enabled; receives `web` BFF (`web/src/instrumentation.ts`) + all 13 backend service spans via OTel Collector (`web -> gateway -> service`) |
 | cAdvisor | internal | Compose service | Container CPU & memory metrics relabeled via `com.docker.compose.service` -> `service` |
 | Grafana | `127.0.0.1:3400` | `grafana/provisioning/`, `grafana/dashboards/` | Auto-provisioned Prometheus/Loki/Tempo (correlated via `trace_id`) + 4 dashboards |
 | AIOps Engine | `127.0.0.1:8092` | `services/aiops/` | Anomaly detection, RCA, and safe remediation |

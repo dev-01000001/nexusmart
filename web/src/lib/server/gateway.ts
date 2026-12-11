@@ -1,5 +1,6 @@
 // Server-side client for the NexusMart REST gateway. Import only from server components,
 // route handlers and server actions.
+import { SpanKind, SpanStatusCode, trace as otelTrace } from "@opentelemetry/api";
 import { cookies, headers } from "next/headers";
 import {
   ACCESS_COOKIE,
@@ -10,10 +11,10 @@ import {
 } from "./config";
 import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
-import { observeGatewayCall } from "./metrics";
+import { normalizeMetricRoute, observeGatewayCall } from "./metrics";
 import { buildSafeGatewayUrl } from "./proxy-security";
 import { clearAuthCookies, rotateRefreshToken, setAuthCookies, type TokenPair } from "./tokens";
-import { resolveTraceContext, type TraceContext } from "./trace";
+import { getActiveOtelTraceContext, resolveTraceContext, type TraceContext } from "./trace";
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -211,14 +212,19 @@ export async function gwRaw(path: string, opts: GwRawOptions = {}): Promise<Resp
       signals.length > 1 && typeof AbortSignal.any === "function"
         ? AbortSignal.any(signals)
         : (opts.signal ?? signals[0]);
+    const baseHeaders = token ? { ...reqHeaders, Authorization: `Bearer ${token}` } : reqHeaders;
     try {
-      return await fetch(url, {
-        method,
-        headers: token ? { ...reqHeaders, Authorization: `Bearer ${token}` } : reqHeaders,
-        body: payload,
-        cache: "no-store",
-        signal: combinedSignal,
-      });
+      return await observeGatewayCall(method, logPath, () =>
+        withGatewayClientSpan(method, logPath, baseHeaders, (tracedHeaders) =>
+          fetch(url, {
+            method,
+            headers: tracedHeaders,
+            body: payload,
+            cache: "no-store",
+            signal: combinedSignal,
+          })
+        )
+      );
     } catch (err) {
       throw new GatewayError("unavailable", undefined, "", trace.traceId, {
         diagnostics: {
@@ -272,18 +278,72 @@ interface FetchInit {
   traceId: string;
 }
 
+async function withGatewayClientSpan<T extends { status: number }>(
+  method: string,
+  logPath: string,
+  baseHeaders: Record<string, string>,
+  fn: (headers: Record<string, string>) => Promise<T>
+): Promise<T> {
+  if (!getActiveOtelTraceContext()) {
+    return fn(baseHeaders);
+  }
+  const route = normalizeMetricRoute(logPath);
+  const tracer = otelTrace.getTracer("web");
+  return tracer.startActiveSpan(
+    `gateway ${method} ${route}`,
+    {
+      kind: SpanKind.CLIENT,
+      attributes: {
+        "http.request.method": method,
+        "url.path": route,
+        "peer.service": "gateway",
+      },
+    },
+    async (span) => {
+      try {
+        const spanTrace = getActiveOtelTraceContext();
+        const tracedHeaders = spanTrace
+          ? {
+              ...baseHeaders,
+              traceparent: spanTrace.traceparent,
+              ...(spanTrace.tracestate ? { tracestate: spanTrace.tracestate } : {}),
+            }
+          : baseHeaders;
+        const res = await fn(tracedHeaders);
+        span.setAttribute("http.response.status_code", res.status);
+        if (res.status >= 500) {
+          span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${res.status}` });
+        }
+        return res;
+      } catch (err) {
+        if (err instanceof Error) {
+          span.recordException(err);
+          span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+        } else {
+          span.setStatus({ code: SpanStatusCode.ERROR });
+        }
+        throw err;
+      } finally {
+        span.end();
+      }
+    }
+  );
+}
+
 async function doFetch(url: string, init: FetchInit, attempt = 0): Promise<Response> {
   try {
     const res = await observeGatewayCall(init.method, init.logPath, () =>
-      fetch(url, {
-        method: init.method,
-        headers: init.headers,
-        body: init.body,
-        signal: AbortSignal.timeout(init.timeoutMs),
-        ...(init.cacheable
-          ? { next: { revalidate: init.revalidate, tags: init.tags } }
-          : { cache: "no-store" as const }),
-      })
+      withGatewayClientSpan(init.method, init.logPath, init.headers, (tracedHeaders) =>
+        fetch(url, {
+          method: init.method,
+          headers: tracedHeaders,
+          body: init.body,
+          signal: AbortSignal.timeout(init.timeoutMs),
+          ...(init.cacheable
+            ? { next: { revalidate: init.revalidate, tags: init.tags } }
+            : { cache: "no-store" as const }),
+        })
+      )
     );
     // One retry with backoff for idempotent reads on transient upstream failures.
     if (init.retry && attempt === 0 && [502, 503, 504].includes(res.status)) {
