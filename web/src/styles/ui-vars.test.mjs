@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB_SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function walkSourceFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkSourceFiles(full, out);
+    } else if (/\.(ts|tsx|css)$/i.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
 
 function readCss(relPath) {
   return fs.readFileSync(new URL(relPath, import.meta.url), "utf8");
@@ -116,27 +132,51 @@ test("ui.css @theme inline keeps --font-sans dynamic and drops redundant --ease-
   );
 });
 
-test("home-tokens.css scopes --home-* to [data-platform-public] without legacy token references", () => {
-  const homeTokens = stripComments(readCss("../features/platform/home/home-tokens.css"));
+test("ui-unify: no --home-* tokens remain in web/src and deleted home CSS files stay absent", () => {
   assert.equal(
-    /:root\s*\{/.test(homeTokens),
+    fs.existsSync(new URL("../features/platform/home/home-tokens.css", import.meta.url)),
     false,
-    "home-tokens.css must scope --home-* to [data-platform-public], not :root"
+    "home-tokens.css must stay deleted after ui-unify"
   );
-  const block = extractBlock(homeTokens, /\[data-platform-public="true"\]\s*\{/);
-  assert.ok(block.length > 0, 'home-tokens.css must declare [data-platform-public="true"] block');
-  const declared = [...extractDeclaredVars(block)];
-  assert.ok(declared.length > 40, "home-tokens.css must declare all --home-* tokens");
-  const nonHome = declared.filter((v) => !v.startsWith("--home-"));
+  assert.equal(
+    fs.existsSync(new URL("../features/platform/home/home-keyframes.css", import.meta.url)),
+    false,
+    "home-keyframes.css must stay deleted after ui-unify"
+  );
+
+  const offending = [];
+  for (const filePath of walkSourceFiles(WEB_SRC_DIR)) {
+    const content = fs.readFileSync(filePath, "utf8");
+    if (/--home-[a-z0-9-]*/i.test(content)) {
+      offending.push(path.relative(WEB_SRC_DIR, filePath));
+    }
+  }
   assert.deepEqual(
-    nonHome,
+    offending,
     [],
-    `home-tokens.css must only declare --home-* variables, found: ${nonHome.join(", ")}`
+    `Found forbidden --home-* variables in web/src: ${offending.join(", ")}`
+  );
+
+  const uiCss = stripComments(readCss("./ui.css"));
+  assert.equal(
+    /--ui-shadow-card\s*:\s*none/i.test(uiCss),
+    false,
+    "ui.css must not flatten --ui-shadow-card to none"
   );
   assert.equal(
-    /var\(--(?:band-dark-accent|accent)\)/.test(block),
+    /--ui-shadow-button\s*:\s*none/i.test(uiCss),
     false,
-    "home-tokens.css must not reference deleted legacy tokens"
+    "ui.css must not flatten --ui-shadow-button to none"
+  );
+  assert.equal(
+    /#151314/i.test(uiCss),
+    false,
+    "ui.css must use unified dark storefront canvas (#12161b) without legacy maison override"
+  );
+  assert.match(
+    uiCss,
+    /html:has\(\[data-site-root\]\[data-site-theme-mode="dark"\]\)\s*\{[^}]*background:\s*#12161b;[^}]*color:\s*#e6ecef;/i,
+    "ui.css dark storefront root canvas must match contract (#12161b / #e6ecef)"
   );
 });
 
@@ -283,11 +323,8 @@ test("app palette and dark mode tokens match spec §6.1 completely", () => {
   }
 });
 
-test("keyframes names do not collide across ui.css, home-keyframes.css, Tailwind, and tw-animate-css", () => {
-  const customKeyframes = new Set([
-    ...extractKeyframes(readCss("./ui.css")),
-    ...extractKeyframes(readCss("../features/platform/home/home-keyframes.css")),
-  ]);
+test("keyframes names do not collide across ui.css, Tailwind, and tw-animate-css", () => {
+  const customKeyframes = new Set([...extractKeyframes(readCss("./ui.css"))]);
   const vendorKeyframes = new Set([
     ...extractKeyframes(readCss("../../node_modules/tailwindcss/theme.css")),
     ...extractKeyframes(readCss("../../node_modules/tw-animate-css/dist/tw-animate.css")),

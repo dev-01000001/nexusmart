@@ -28,14 +28,15 @@ const Toaster = ({ position = "bottom-right", toastOptions, ...props }: ToasterP
         ...toastOptions,
         classNames: {
           toast:
-            "group toast bg-[#1F3038] text-white border border-white/10 shadow-overlay rounded-lg px-4 py-3 text-sm",
-          title: "text-white font-medium",
-          description: "text-white/80 text-xs",
+            "group toast bg-primary text-primary-foreground border border-primary-foreground/10 shadow-overlay rounded-xl px-4 py-3 text-sm",
+          title: "text-primary-foreground font-medium",
+          description: "text-primary-foreground/80 text-xs",
           actionButton:
-            "bg-white text-[#1F3038] font-medium rounded-md px-2.5 py-1 text-xs hover:bg-white/90",
+            "bg-primary-foreground text-primary font-medium rounded-md px-2.5 py-1 text-xs hover:bg-primary-foreground/90",
           cancelButton:
-            "bg-white/15 text-white font-medium rounded-md px-2.5 py-1 text-xs hover:bg-white/25",
-          closeButton: "bg-[#1F3038] text-white border-white/20 hover:bg-white/15",
+            "bg-primary-foreground/15 text-primary-foreground font-medium rounded-md px-2.5 py-1 text-xs hover:bg-primary-foreground/25",
+          closeButton:
+            "bg-primary text-primary-foreground border-primary-foreground/20 hover:bg-primary-foreground/15",
           ...toastOptions?.classNames,
         },
       }}
