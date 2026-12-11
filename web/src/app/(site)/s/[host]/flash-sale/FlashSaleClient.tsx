@@ -47,6 +47,7 @@ import {
 } from "@/features/commerce/flashSaleHelpers";
 import { buildProductHref, resolveDisplayFlashQuota } from "@/features/site/homeDiscovery";
 import type { ShopVacationState } from "@/features/site/shopTrustSignals";
+import { computeLiveNowMs, decideSlotEdgeRefresh, resolveSlotEdgeKey } from "./slotRefresh";
 
 export interface FlashSaleClientProps {
   brandName: string;
@@ -119,7 +120,10 @@ export function FlashSaleClient({
   const defaultSlot = useMemo(() => pickDefaultFlashSlot(slots, slotQuery), [slots, slotQuery]);
 
   const [activeSlotId, setActiveSlotId] = useState<string>(defaultSlot?.id ?? "");
-  const [nowOffsetSec, setNowOffsetSec] = useState<number>(0);
+  const [clock, setClock] = useState<{ anchorMs: number; offsetSec: number }>({
+    anchorMs: serverNowMs,
+    offsetSec: 0,
+  });
   const [claimedCounts, setClaimedCounts] = useState<Record<string, number>>({});
   const [selectedSkuIds, setSelectedSkuIds] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -135,24 +139,83 @@ export function FlashSaleClient({
   const [queueError, setQueueError] = useState<string | null>(null);
   const [queuePausedOnRateLimit, setQueuePausedOnRateLimit] = useState<boolean>(false);
   const queuePollTimerRef = useRef<number | null>(null);
+  const slotEdgeRefreshRef = useRef<{ edgeKey: string | null; attempts: number }>({
+    edgeKey: null,
+    attempts: 0,
+  });
 
   useEffect(() => {
+    setClock({ anchorMs: serverNowMs, offsetSec: 0 });
     const id = window.setInterval(() => {
-      setNowOffsetSec((prev) => prev + 1);
+      setClock((prev) =>
+        prev.anchorMs === serverNowMs
+          ? { anchorMs: serverNowMs, offsetSec: prev.offsetSec + 1 }
+          : { anchorMs: serverNowMs, offsetSec: 1 }
+      );
     }, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [serverNowMs]);
 
   const activeSlot = useMemo(
     () => slots.find((s) => s.id === activeSlotId) ?? defaultSlot,
     [activeSlotId, defaultSlot, slots]
   );
 
-  const liveNowMs = serverNowMs + nowOffsetSec * 1000;
+  const liveNowMs = computeLiveNowMs(serverNowMs, clock);
   const secondsLeft = useMemo(
     () => secondsUntilSlotEdge(activeSlot, liveNowMs),
     [activeSlot, liveNowMs]
   );
+
+  const slotEdgeKey = resolveSlotEdgeKey(activeSlot);
+  const refreshDisabled = Boolean(
+    loadError || stateParam === "loading" || stateParam === "error" || stateParam === "empty"
+  );
+  const isAtSlotEdge = Boolean(slotEdgeKey) && secondsLeft <= 0 && !refreshDisabled;
+
+  // Refresh server-rendered slot status when an upcoming/live countdown crosses 00:00:00 (UC-B16).
+  useEffect(() => {
+    if (slotEdgeRefreshRef.current.edgeKey !== slotEdgeKey) {
+      slotEdgeRefreshRef.current = { edgeKey: slotEdgeKey, attempts: 0 };
+    }
+    if (!isAtSlotEdge || !slotEdgeKey) {
+      return;
+    }
+
+    let cancelled = false;
+    let timerId: number | null = null;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const decision = decideSlotEdgeRefresh({
+        slot: activeSlot,
+        secondsLeft: 0,
+        attemptsForEdge: slotEdgeRefreshRef.current.attempts,
+        disabled: refreshDisabled,
+      });
+      if (!decision.shouldSchedule) return;
+
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        if (cancelled) return;
+        slotEdgeRefreshRef.current = {
+          edgeKey: slotEdgeKey,
+          attempts: decision.nextAttempt,
+        };
+        router.refresh();
+        scheduleNext();
+      }, decision.delayMs);
+    };
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, [activeSlot, isAtSlotEdge, refreshDisabled, router, slotEdgeKey]);
 
   const flashCountInCart = useMemo(
     () =>
