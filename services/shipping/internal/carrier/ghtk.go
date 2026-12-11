@@ -261,6 +261,22 @@ func (g *GHTKAdapter) CreateShipment(ctx context.Context, req ShipmentRequest) (
 	return g.sandboxCreateShipment(ctx, req, tok)
 }
 
+// UpdateShipment always returns a non-retryable ErrUpdateUnsupported because GHTK Open API does not expose
+// an in-place order address update endpoint (order falls back to CancelShipment + CreateShipment; UC-B26).
+func (g *GHTKAdapter) UpdateShipment(_ context.Context, _ UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	return nil, &NonRetryableError{Err: fmt.Errorf("%w: GHTK không hỗ trợ cập nhật địa chỉ vận đơn trực tiếp", ErrUpdateUnsupported)}
+}
+
+func (g *GHTKAdapter) SupportsPickup(_ context.Context, addr Address) (bool, string) {
+	if ok, reason := checkBasePickupArea(addr); !ok {
+		return false, reason
+	}
+	if isGHTKUnsupportedOffshoreWard(addr.WardCode) {
+		return false, "khu vực hải đảo xa chưa nằm trong vùng lấy hàng của GHTK"
+	}
+	return true, ""
+}
+
 func (g *GHTKAdapter) CancelShipment(ctx context.Context, trackingCode string) error {
 	tok, sandbox := g.sandboxToken()
 	if !sandbox {

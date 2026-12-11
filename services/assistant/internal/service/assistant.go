@@ -120,6 +120,7 @@ type Deps struct {
 	Quota         quota.Manager
 	Store         store.Store
 	HandoffLocker HandoffLocker
+	OutboxWakeCh  chan<- struct{}
 	Metrics       *Metrics
 	Logger        *slog.Logger
 	Now           func() time.Time
@@ -140,6 +141,7 @@ type Service struct {
 	quota        quota.Manager
 	store        store.Store
 	handoffLock  HandoffLocker
+	outboxWakeCh chan<- struct{}
 	metrics      *Metrics
 	logger       *slog.Logger
 	now          func() time.Time
@@ -163,6 +165,9 @@ func New(deps Deps) *Service {
 	}
 	if cfg.LLMModel == "" {
 		cfg.LLMModel = "claude-opus-5-5"
+	}
+	if strings.TrimSpace(cfg.PromptVersion) == "" {
+		cfg.PromptVersion = "prompt_v1"
 	}
 
 	nowFn := deps.Now
@@ -190,9 +195,20 @@ func New(deps Deps) *Service {
 		quota:        deps.Quota,
 		store:        deps.Store,
 		handoffLock:  deps.HandoffLocker,
+		outboxWakeCh: deps.OutboxWakeCh,
 		metrics:      m,
 		logger:       log,
 		now:          nowFn,
+	}
+}
+
+func (s *Service) wakeOutbox() {
+	if s == nil || s.outboxWakeCh == nil {
+		return
+	}
+	select {
+	case s.outboxWakeCh <- struct{}{}:
+	default:
 	}
 }
 
@@ -223,6 +239,27 @@ func isValidSafeIdentifier(s string) bool {
 	return true
 }
 
+func (s *Service) activePromptVersion() string {
+	if s != nil {
+		if v := strings.TrimSpace(s.cfg.PromptVersion); v != "" {
+			return v
+		}
+	}
+	return "prompt_v1"
+}
+
+func (s *Service) activeModelName() string {
+	if s != nil {
+		if s.llm != nil && s.llm.Name() == "mock" {
+			return "mock"
+		}
+		if m := strings.TrimSpace(s.cfg.LLMModel); m != "" {
+			return m
+		}
+	}
+	return "unknown"
+}
+
 func (s *Service) SubmitFeedback(ctx context.Context, userID string, req FeedbackRequest) error {
 	convID := strings.TrimSpace(req.ConversationID)
 	msgID := strings.TrimSpace(req.MessageID)
@@ -233,7 +270,10 @@ func (s *Service) SubmitFeedback(ctx context.Context, userID string, req Feedbac
 	if len([]rune(comment)) > maxFeedbackCommentRunes {
 		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "comment exceeds maximum length of 1000 characters", 0)
 	}
+	promptVersion := s.activePromptVersion()
+	model := s.activeModelName()
 	if s.store == nil {
+		s.metrics.IncFeedback(req.Helpful, promptVersion, model)
 		return nil
 	}
 	callerID := strings.TrimSpace(userID)
@@ -247,14 +287,20 @@ func (s *Service) SubmitFeedback(ctx context.Context, userID string, req Feedbac
 			return newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền gửi phản hồi cho hội thoại này.", 0)
 		}
 	}
-	return s.store.SaveFeedback(ctx, store.Feedback{
+	if err := s.store.SaveFeedback(ctx, store.Feedback{
 		ConversationID: convID,
 		MessageID:      msgID,
 		UserID:         callerID,
 		Helpful:        req.Helpful,
 		Comment:        comment,
+		PromptVersion:  promptVersion,
+		Model:          model,
 		CreatedAt:      s.now().UTC(),
-	})
+	}); err != nil {
+		return err
+	}
+	s.metrics.IncFeedback(req.Helpful, promptVersion, model)
+	return nil
 }
 
 func (s *Service) subjectKey(cc tools.CallContext, clientIP string) string {
@@ -405,6 +451,9 @@ func (s *Service) recordUsageLog(
 ) {
 	s.metrics.AddTokens(endpoint, model, usage.InputTokens, usage.OutputTokens)
 	s.metrics.AddCostVND(endpoint, model, usage.CostVND)
+	if strings.TrimSpace(blockedReason) == "" {
+		s.metrics.IncQualityResponse(endpoint, s.activePromptVersion(), model)
+	}
 	if s.store == nil {
 		return
 	}

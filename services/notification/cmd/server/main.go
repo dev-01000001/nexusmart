@@ -24,7 +24,9 @@ import (
 	"github.com/nexusmart/core/services/notification/internal/db"
 	"github.com/nexusmart/core/services/notification/internal/grpcserver"
 	"github.com/nexusmart/core/services/notification/internal/mailer"
+	"github.com/nexusmart/core/services/notification/internal/push"
 	"github.com/nexusmart/core/services/notification/internal/service"
+	"github.com/nexusmart/core/services/notification/internal/sms"
 	"github.com/nexusmart/core/services/notification/internal/store"
 	"github.com/nexusmart/core/services/notification/internal/userclient"
 	"github.com/prometheus/client_golang/prometheus"
@@ -49,6 +51,32 @@ func run() error {
 	smtpMailer, err := mailer.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom, cfg.SMTPUsername, cfg.SMTPPassword)
 	if err != nil {
 		log.Error("invalid SMTP configuration", slog.String("error", err.Error()))
+		return err
+	}
+	webPushSender, err := push.NewWebPushSender(push.Config{
+		VAPIDPublicKey:  cfg.WebPushVAPIDPublicKey,
+		VAPIDPrivateKey: cfg.WebPushVAPIDPrivateKey,
+		Subject:         cfg.WebPushSubject,
+		Logger:          log,
+	})
+	if err != nil {
+		log.Error("invalid Web Push VAPID configuration", slog.String("error", err.Error()))
+		return err
+	}
+	smsSender, err := sms.NewSender(sms.Config{
+		Mode:         cfg.SMSMode,
+		HTTPURL:      cfg.SMSHTTPURL,
+		HTTPMethod:   cfg.SMSHTTPMethod,
+		AuthHeader:   cfg.SMSHTTPAuthHeader,
+		AuthValue:    cfg.SMSHTTPAuthValue,
+		ContentType:  cfg.SMSHTTPContentType,
+		BodyTemplate: cfg.SMSHTTPBodyTemplate,
+		Brandname:    cfg.SMSBrandname,
+		Timeout:      time.Duration(cfg.SMSHTTPTimeoutSeconds) * time.Second,
+		Logger:       log,
+	})
+	if err != nil {
+		log.Error("invalid SMS configuration", slog.String("error", err.Error()))
 		return err
 	}
 
@@ -115,6 +143,11 @@ func run() error {
 		svcOpts = append(svcOpts, service.WithSiteLinks(nil, siteLinkCfg))
 		log.Warn("user gRPC client unavailable; relying on event payload emails", slog.String("error", ucErr.Error()))
 	}
+
+	svcOpts = append(svcOpts,
+		service.WithPushSender(webPushSender),
+		service.WithSMSSender(smsSender),
+	)
 
 	pgStore := store.NewPGStore(pool)
 	svc := service.NewNotificationService(pgStore, smtpMailer, userResolver, log, svcOpts...)

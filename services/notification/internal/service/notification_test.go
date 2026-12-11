@@ -31,6 +31,7 @@ type memRepo struct {
 	participants map[string]store.OrderParticipant
 	shopOwners   map[string]store.ShopOwner
 	emailDedups  map[string]string
+	pushSubs     map[string]store.PushSubscription // keyed by endpoint
 	dlqCount     int
 }
 
@@ -42,6 +43,7 @@ func newMemRepo() *memRepo {
 		participants: make(map[string]store.OrderParticipant),
 		shopOwners:   make(map[string]store.ShopOwner),
 		emailDedups:  make(map[string]string),
+		pushSubs:     make(map[string]store.PushSubscription),
 	}
 }
 
@@ -256,6 +258,69 @@ func (m *memRepo) InsertDeadLetter(_ context.Context, _, _ string, _ []byte, _ s
 	defer m.mu.Unlock()
 	m.dlqCount++
 	return nil
+}
+
+func (m *memRepo) UpsertPushSubscription(_ context.Context, sub store.PushSubscription, maxPerUser int) (store.PushSubscription, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.pushSubs == nil {
+		m.pushSubs = make(map[string]store.PushSubscription)
+	}
+	existing, exists := m.pushSubs[sub.Endpoint]
+	if !(exists && existing.UserID == sub.UserID) && maxPerUser > 0 {
+		cnt := 0
+		for _, s := range m.pushSubs {
+			if s.UserID == sub.UserID {
+				cnt++
+			}
+		}
+		if cnt >= maxPerUser {
+			return store.PushSubscription{}, store.ErrPushSubscriptionLimitReached
+		}
+	}
+	now := time.Now().UTC()
+	if exists {
+		sub.ID = existing.ID
+		sub.CreatedAt = existing.CreatedAt
+	} else {
+		if sub.ID == "" {
+			sub.ID = uuid.NewString()
+		}
+		sub.CreatedAt = now
+	}
+	sub.UpdatedAt = now
+	m.pushSubs[sub.Endpoint] = sub
+	return sub, nil
+}
+
+func (m *memRepo) DeletePushSubscription(_ context.Context, userID, endpoint string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sub, ok := m.pushSubs[endpoint]
+	if !ok || sub.UserID != userID {
+		return false, nil
+	}
+	delete(m.pushSubs, endpoint)
+	return true, nil
+}
+
+func (m *memRepo) DeletePushSubscriptionByEndpoint(_ context.Context, endpoint string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.pushSubs, endpoint)
+	return nil
+}
+
+func (m *memRepo) ListPushSubscriptions(_ context.Context, userID string) ([]store.PushSubscription, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []store.PushSubscription
+	for _, s := range m.pushSubs {
+		if s.UserID == userID {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 type memTxStore struct {

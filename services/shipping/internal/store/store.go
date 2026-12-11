@@ -244,6 +244,20 @@ const (
 	WebhookOutcomeStale     WebhookUpdateOutcome = "stale"
 )
 
+// UpdateShipmentParams carries destination address and optional COD updates for an active pre-pickup shipment (UC-B26).
+type UpdateShipmentParams struct {
+	ShipmentID      string
+	ToName          string
+	ToPhone         string
+	ToStreetAddress string
+	ToProvinceCode  string
+	ToWardCode      string
+	FeeVND          int64
+	CODAmountVND    int64
+	HasCODAmountVND bool
+	Event           *ShipmentEvent
+}
+
 // Repository defines persistence operations for the shipping service.
 type Repository interface {
 	ListProvinces(ctx context.Context, query string) ([]address.Province, error)
@@ -253,6 +267,7 @@ type Repository interface {
 	GetRepresentativeWard(ctx context.Context, provinceCode string) (*address.Ward, error)
 	MapLegacyAddress(ctx context.Context, legacyProv, legacyDist, legacyWard string) (*address.LegacyMatch, error)
 
+	GetShipmentByID(ctx context.Context, shipmentID string) (*Shipment, error)
 	GetShipmentByOrderID(ctx context.Context, orderID, direction string) (*Shipment, error)
 	GetActiveShipmentByOrderID(ctx context.Context, orderID, direction string) (*Shipment, error)
 	CountInactiveShipmentsByOrder(ctx context.Context, orderID, direction string) (int, error)
@@ -262,6 +277,7 @@ type Repository interface {
 	ListShipmentEvents(ctx context.Context, shipmentID string) ([]ShipmentEvent, error)
 	CreateShipment(ctx context.Context, s *Shipment, initialEvent *ShipmentEvent) (*Shipment, bool, error)
 	CreateShipmentWithOutbox(ctx context.Context, s *Shipment, initialEvent *ShipmentEvent, outbox *JobOutboxParams) (*Shipment, bool, error)
+	UpdateShipmentAddress(ctx context.Context, params UpdateShipmentParams) (*Shipment, error)
 	CancelShipmentByID(ctx context.Context, shipmentID, reason string) (*Shipment, error)
 	CancelShipmentWithEvent(ctx context.Context, eventID, subject, orderID, reason string) (*Shipment, bool, error)
 	RecordRedelivery(ctx context.Context, shipmentID, buyerID string, maxRedelivery int32, preferredDate, note string) (*Shipment, error)
@@ -1069,6 +1085,11 @@ func scanShipment(row pgx.Row) (*Shipment, error) {
 	return &sh, nil
 }
 
+// GetShipmentByID retrieves a shipment by its primary key ID.
+func (s *PGStore) GetShipmentByID(ctx context.Context, shipmentID string) (*Shipment, error) {
+	return scanShipment(s.pool.QueryRow(ctx, `SELECT `+shipmentColumns+` FROM shipments WHERE id = $1`, shipmentID))
+}
+
 // GetShipmentByOrderID returns the active shipment for (order_id, direction),
 // or the latest inactive shipment (cancelled; for RETURN also returned) if none is active.
 func (s *PGStore) GetShipmentByOrderID(ctx context.Context, orderID, direction string) (*Shipment, error) {
@@ -1228,6 +1249,96 @@ func (s *PGStore) CreateShipment(ctx context.Context, sh *Shipment, initialEvent
 		return nil, false, fmt.Errorf("commit create shipment tx: %w", err)
 	}
 	return sh, false, nil
+}
+
+// UpdateShipmentAddress locks the shipment row FOR UPDATE and updates recipient address, fee,
+// and optionally COD amount while still in CREATED or PICKING (UC-B26).
+func (s *PGStore) UpdateShipmentAddress(ctx context.Context, params UpdateShipmentParams) (*Shipment, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin update shipment tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	existing, err := scanShipment(tx.QueryRow(ctx, `SELECT `+shipmentColumns+` FROM shipments WHERE id = $1 FOR UPDATE`, params.ShipmentID))
+	if err != nil {
+		return nil, err
+	}
+	if existing.Status != "created" && existing.Status != "picking" {
+		return nil, fmt.Errorf("%w: current status is %s", ErrCannotCancel, existing.Status)
+	}
+
+	codAmount := existing.CODAmountVND
+	if params.HasCODAmountVND {
+		codAmount = params.CODAmountVND
+	}
+	feeVND := params.FeeVND
+	if feeVND <= 0 {
+		feeVND = existing.FeeVND
+	}
+	now := time.Now().UTC()
+	sh, err := scanShipment(tx.QueryRow(ctx, `
+		UPDATE shipments
+		SET to_name = $2,
+		    to_phone = $3,
+		    to_street_address = $4,
+		    to_province_code = $5,
+		    to_ward_code = $6,
+		    fee_vnd = $7,
+		    cod_amount_vnd = $8,
+		    updated_at = $9
+		WHERE id = $1 AND status IN ('created', 'picking')
+		RETURNING `+shipmentColumns,
+		params.ShipmentID,
+		params.ToName,
+		params.ToPhone,
+		params.ToStreetAddress,
+		params.ToProvinceCode,
+		params.ToWardCode,
+		feeVND,
+		codAmount,
+		now,
+	))
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, ErrCannotCancel
+		}
+		return nil, err
+	}
+
+	if params.Event != nil {
+		evID := strings.TrimSpace(params.Event.ID)
+		if evID == "" {
+			evID = uuid.NewString()
+		}
+		evStatus := strings.TrimSpace(params.Event.Status)
+		if evStatus == "" {
+			evStatus = sh.Status
+		}
+		evRaw := strings.TrimSpace(params.Event.RawStatus)
+		if evRaw == "" {
+			evRaw = "address_updated"
+		}
+		evDesc := strings.TrimSpace(params.Event.Description)
+		if evDesc == "" {
+			evDesc = "Đã cập nhật địa chỉ nhận hàng"
+		}
+		evAt := params.Event.OccurredAt
+		if evAt.IsZero() {
+			evAt = now
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO shipment_events (id, shipment_id, status, raw_status, description, occurred_at)
+			VALUES ($1, $2, $3, $4, $5, $6)
+		`, evID, sh.ID, evStatus, evRaw, evDesc, evAt); err != nil {
+			return nil, fmt.Errorf("insert update shipment event: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit update shipment tx: %w", err)
+	}
+	return sh, nil
 }
 
 // CancelShipmentByID locks the shipment row FOR UPDATE and transitions it to cancelled

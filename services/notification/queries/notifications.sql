@@ -142,3 +142,38 @@ ON CONFLICT (dedup_key) DO NOTHING;
 SELECT event_id
 FROM notification_email_dedups
 WHERE dedup_key = $1;
+
+-- name: CountPushSubscriptionsByUser :one
+SELECT COUNT(*)
+FROM push_subscriptions
+WHERE user_id = $1;
+
+-- name: GetPushSubscriptionByEndpoint :one
+SELECT id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at
+FROM push_subscriptions
+WHERE endpoint = $1;
+
+-- name: UpsertPushSubscription :one
+INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+ON CONFLICT (endpoint) DO UPDATE SET
+    user_id = EXCLUDED.user_id,
+    p256dh = EXCLUDED.p256dh,
+    auth = EXCLUDED.auth,
+    user_agent = EXCLUDED.user_agent,
+    updated_at = NOW()
+RETURNING id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at;
+
+-- name: ListPushSubscriptionsByUser :many
+SELECT id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at
+FROM push_subscriptions
+WHERE user_id = $1
+ORDER BY updated_at DESC, id ASC;
+
+-- name: DeletePushSubscriptionByUserAndEndpoint :execrows
+DELETE FROM push_subscriptions
+WHERE user_id = $1 AND endpoint = $2;
+
+-- name: DeletePushSubscriptionByEndpoint :execrows
+DELETE FROM push_subscriptions
+WHERE endpoint = $1;

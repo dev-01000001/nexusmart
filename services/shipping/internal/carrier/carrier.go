@@ -109,6 +109,9 @@ var ErrMissingGHNMapping = errors.New("Phường/xã này chưa hỗ trợ GHN. 
 // ErrRedeliveryUnsupported indicates the carrier does not expose an API endpoint for redelivery requests.
 var ErrRedeliveryUnsupported = errors.New("carrier does not support redelivery API")
 
+// ErrUpdateUnsupported indicates the carrier does not expose an API endpoint for in-place shipment updates (UC-B26).
+var ErrUpdateUnsupported = errors.New("carrier does not support shipment update API")
+
 // NonRetryableError wraps errors that should not be retried (e.g., 4xx validation errors).
 type NonRetryableError struct {
 	Err error
@@ -184,6 +187,23 @@ type Address struct {
 	StreetAddress  string
 	GHNDistrictID  int
 	GHNWardCode    string
+	CODUnsupported bool
+}
+
+// UpdateShipmentRequest contains parameters to update a shipment's destination address and/or COD amount in-place (UC-B26).
+type UpdateShipmentRequest struct {
+	TrackingCode    string
+	ServiceCode     string
+	WeightGrams     int32
+	FromAddress     Address
+	ToAddress       Address
+	CODAmountVND    int64
+	HasCODAmountVND bool
+}
+
+// UpdateShipmentResult is returned by a carrier after an in-place shipment update (UC-B26).
+type UpdateShipmentResult struct {
+	FeeVND int64
 }
 
 // ShipmentRequest contains parameters to create a shipment with a carrier.
@@ -228,9 +248,11 @@ type Carrier interface {
 	IsMock() bool
 	CalculateFee(ctx context.Context, req FeeRequest) ([]Quote, error)
 	CreateShipment(ctx context.Context, req ShipmentRequest) (*ShipmentResult, error)
+	UpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error)
 	CancelShipment(ctx context.Context, trackingCode string) error
 	GetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error)
 	RequestRedelivery(ctx context.Context, trackingCode, preferredDate, note string) error
+	SupportsPickup(ctx context.Context, addr Address) (bool, string)
 	TestConnection(ctx context.Context, token string) error
 	SetToken(token string)
 }

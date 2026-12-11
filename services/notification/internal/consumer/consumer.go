@@ -22,7 +22,8 @@ import (
 
 var (
 	rawOTPFieldPattern       = regexp.MustCompile(`(?i)("otp"\s*:\s*)(?:"[^"]*"?|\d+)`)
-	rawSensitiveFieldPattern = regexp.MustCompile(`(?i)("(?:reset_token|preview|account_number|new_email|old_email|full_name)"\s*:\s*)(?:"[^"]*"?|\d+)`)
+	rawSensitiveFieldPattern = regexp.MustCompile(`(?i)("(?:reset_token|preview|body_preview|account_number|new_email|old_email|full_name|phone|recipient_phone)"\s*:\s*)(?:"[^"]*"?|\d+)`)
+	rawVNPhonePattern        = regexp.MustCompile(`(?:\+?84|0)(?:3|5|7|8|9)\d{8}`)
 )
 
 // EventProcessor processes a decoded canonical event.
@@ -361,6 +362,7 @@ var sensitivePayloadFields = map[string]struct{}{
 	"phone":           {},
 	"recipient_name":  {},
 	"preview":         {},
+	"body_preview":    {},
 	"new_email":       {},
 	"old_email":       {},
 	"full_name":       {},
@@ -399,6 +401,7 @@ func sanitizeDLQPayload(subject string, raw []byte) []byte {
 	}
 	scrubbed := rawOTPFieldPattern.ReplaceAllString(string(raw), `${1}"[REDACTED]"`)
 	scrubbed = rawSensitiveFieldPattern.ReplaceAllString(scrubbed, `${1}"[REDACTED]"`)
+	scrubbed = rawVNPhonePattern.ReplaceAllString(scrubbed, "[REDACTED]")
 	return []byte(logger.ScrubSecrets(scrubbed))
 }
 

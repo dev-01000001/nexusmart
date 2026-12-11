@@ -131,6 +131,80 @@ func (s *Server) UpdatePreferences(ctx context.Context, req *notificationv1.Upda
 	}, nil
 }
 
+func (s *Server) GetPushConfig(ctx context.Context, _ *notificationv1.GetPushConfigRequest) (*notificationv1.GetPushConfigResponse, error) {
+	if _, err := requireEndUserID(ctx); err != nil {
+		return nil, err
+	}
+	pubKey, enabled := s.svc.GetPushConfig()
+	return &notificationv1.GetPushConfigResponse{
+		VapidPublicKey: pubKey,
+		Enabled:        enabled,
+	}, nil
+}
+
+func (s *Server) RegisterPushSubscription(ctx context.Context, req *notificationv1.RegisterPushSubscriptionRequest) (*notificationv1.RegisterPushSubscriptionResponse, error) {
+	userID, err := requireEndUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sub, err := s.svc.RegisterPushSubscription(
+		ctx,
+		userID,
+		req.GetEndpoint(),
+		req.GetP256Dh(),
+		req.GetAuth(),
+		req.GetUserAgent(),
+	)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &notificationv1.RegisterPushSubscriptionResponse{
+		Subscription: toProtoPushSubscription(sub),
+	}, nil
+}
+
+func (s *Server) UnregisterPushSubscription(ctx context.Context, req *notificationv1.UnregisterPushSubscriptionRequest) (*notificationv1.UnregisterPushSubscriptionResponse, error) {
+	userID, err := requireEndUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	removed, err := s.svc.UnregisterPushSubscription(ctx, userID, req.GetEndpoint())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &notificationv1.UnregisterPushSubscriptionResponse{
+		Ok:      true,
+		Removed: removed,
+	}, nil
+}
+
+func requireEndUserID(ctx context.Context) (string, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims.UserID() == "" {
+		return "", status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if claims.Service != "" {
+		return "", status.Error(codes.PermissionDenied, "service tokens are not allowed for this RPC")
+	}
+	return claims.UserID(), nil
+}
+
+func toProtoPushSubscription(sub store.PushSubscription) *notificationv1.PushSubscription {
+	out := &notificationv1.PushSubscription{
+		Id:        sub.ID,
+		UserId:    sub.UserID,
+		Endpoint:  sub.Endpoint,
+		UserAgent: sub.UserAgent,
+	}
+	if !sub.CreatedAt.IsZero() {
+		out.CreatedAt = timestamppb.New(sub.CreatedAt)
+	}
+	if !sub.UpdatedAt.IsZero() {
+		out.UpdatedAt = timestamppb.New(sub.UpdatedAt)
+	}
+	return out
+}
+
 // resolveAuthorizedUserID enforces authentication and owner-only access (admins may inspect any user).
 func resolveAuthorizedUserID(ctx context.Context, requestedUserID string) (string, error) {
 	requestedUserID = strings.TrimSpace(requestedUserID)
@@ -189,8 +263,15 @@ func toProtoCategory(c string) notificationv1.NotificationCategory {
 }
 
 func mapError(err error) error {
-	if errors.Is(err, service.ErrInvalidArgument) {
+	switch {
+	case errors.Is(err, service.ErrInvalidArgument),
+		errors.Is(err, service.ErrInvalidPushEndpoint),
+		errors.Is(err, service.ErrInvalidPushKeys):
 		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, service.ErrPushDisabled),
+		errors.Is(err, service.ErrPushSubscriptionLimitReached):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	default:
+		return status.Error(codes.Internal, err.Error())
 	}
-	return status.Error(codes.Internal, err.Error())
 }

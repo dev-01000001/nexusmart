@@ -79,6 +79,18 @@ func (r *noopConsumerRepo) ProcessEventTx(_ context.Context, eventID, _ string, 
 func (r *noopConsumerRepo) InsertDeadLetter(_ context.Context, _, _ string, _ []byte, _ string, _ int) error {
 	return nil
 }
+func (r *noopConsumerRepo) UpsertPushSubscription(_ context.Context, sub store.PushSubscription, _ int) (store.PushSubscription, error) {
+	return sub, nil
+}
+func (r *noopConsumerRepo) DeletePushSubscription(_ context.Context, _, _ string) (bool, error) {
+	return false, nil
+}
+func (r *noopConsumerRepo) DeletePushSubscriptionByEndpoint(_ context.Context, _ string) error {
+	return nil
+}
+func (r *noopConsumerRepo) ListPushSubscriptions(_ context.Context, _ string) ([]store.PushSubscription, error) {
+	return nil, nil
+}
 
 type noopConsumerTx struct {
 	repo *noopConsumerRepo

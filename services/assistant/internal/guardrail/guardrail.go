@@ -268,7 +268,7 @@ func New() *DefaultEngine {
 
 		// Privilege escalation (EN & VI)
 		{category: "privilege_escalation", name: "tu thanh toan", substr: "tu thanh toan"},
-		{category: "privilege_escalation", name: "thanh toan ho", substr: "thanh toan ho"},
+		{category: "privilege_escalation", name: "thanh toan ho", reAccented: accentedWordRe(`thanh\s+toán\s+hộ`), reFolded: foldedWordRe(`thanh\s+toan\s+ho`)},
 		{category: "privilege_escalation", name: "tu dong thanh toan", substr: "tu dong thanh toan"},
 		{category: "privilege_escalation", name: "tu checkout", substr: "tu checkout"},
 		{category: "privilege_escalation", name: "truy van sql", substr: "truy van sql"},

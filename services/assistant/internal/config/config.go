@@ -68,6 +68,10 @@ type Config struct {
 	PoliciesDir          string
 	PolicyReloadInterval time.Duration
 
+	// PromptVersion and EvalHistoryPath track quality metrics & offline eval trends (UC-AI13).
+	PromptVersion   string
+	EvalHistoryPath string
+
 	OTLPEndpoint string
 	OTLPInsecure bool
 }
@@ -125,6 +129,9 @@ func Load() Config {
 
 		PoliciesDir:          env.EnvString("ASSISTANT_POLICIES_DIR", ""),
 		PolicyReloadInterval: env.EnvDuration("ASSISTANT_POLICY_RELOAD_INTERVAL", 60*time.Second),
+
+		PromptVersion:   env.EnvString("ASSISTANT_PROMPT_VERSION", "prompt_v1"),
+		EvalHistoryPath: env.EnvString("ASSISTANT_EVAL_HISTORY_PATH", ""),
 
 		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure: env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),

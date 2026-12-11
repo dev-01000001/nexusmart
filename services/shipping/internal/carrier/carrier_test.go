@@ -59,6 +59,14 @@ func (s *stubCarrier) CancelShipment(ctx context.Context, trackingCode string) e
 	return nil
 }
 
+func (s *stubCarrier) UpdateShipment(_ context.Context, _ UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	return &UpdateShipmentResult{FeeVND: 22000}, nil
+}
+
+func (s *stubCarrier) SupportsPickup(_ context.Context, _ Address) (bool, string) {
+	return true, ""
+}
+
 func (s *stubCarrier) GetStatus(ctx context.Context, trackingCode string) (*TrackingStatus, error) {
 	if s.statusFn != nil {
 		return s.statusFn(ctx, trackingCode)

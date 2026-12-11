@@ -39,16 +39,24 @@ type indexedChunk struct {
 }
 
 // RAG implements hybrid Vietnamese policy retrieval (BM25 + 256-dim hash cosine + RRF)
-// over embedded or disk-configured Markdown policy documents.
+// over embedded or disk-configured Markdown policy documents merged with DB overrides.
 type RAG struct {
 	policiesDir string
 	embedMode   string
 
 	mu          sync.RWMutex
+	dbLoader    DBDocLoader
 	chunks      []indexedChunk
 	idf         map[string]float64
 	avgDocLen   float64
 	fingerprint string
+	reloadedAt  time.Time
+}
+
+type mergedPolicySource struct {
+	slug  string
+	title string
+	raw   string
 }
 
 // NewRAG initializes a policy RAG retriever from embedded policies (or policiesDir when non-empty).
@@ -67,27 +75,46 @@ func NewRAG(policiesDir string, embedMode string) (*RAG, error) {
 	return r, nil
 }
 
-// Reload reloads and re-indexes all policy Markdown documents safely under a write lock.
-func (r *RAG) Reload(ctx context.Context) error {
+// SetDBLoader registers an optional DB loader whose policy docs override embedded/disk docs by slug (UC-AI11).
+func (r *RAG) SetDBLoader(loader DBDocLoader) {
+	r.mu.Lock()
+	r.dbLoader = loader
+	r.mu.Unlock()
+}
+
+func (r *RAG) getDBLoader() DBDocLoader {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.dbLoader
+}
+
+// ReloadedAt returns the UTC timestamp of the most recent successful index reload.
+func (r *RAG) ReloadedAt() time.Time {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.reloadedAt
+}
+
+func (r *RAG) loadMergedSources(ctx context.Context) ([]mergedPolicySource, string, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, "", err
 	}
 
 	var fsys fs.FS = policies.Files
 	if r.policiesDir != "" {
 		info, err := os.Stat(r.policiesDir)
 		if err != nil {
-			return fmt.Errorf("stat policies dir %q: %w", r.policiesDir, err)
+			return nil, "", fmt.Errorf("stat policies dir %q: %w", r.policiesDir, err)
 		}
 		if !info.IsDir() {
-			return fmt.Errorf("policies path %q is not a directory", r.policiesDir)
+			return nil, "", fmt.Errorf("policies path %q is not a directory", r.policiesDir)
 		}
 		fsys = os.DirFS(r.policiesDir)
 	}
 
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
-		return fmt.Errorf("read policy directory: %w", err)
+		return nil, "", fmt.Errorf("read policy directory: %w", err)
 	}
 
 	var names []string
@@ -100,27 +127,86 @@ func (r *RAG) Reload(ctx context.Context) error {
 		}
 	}
 	sort.Strings(names)
-	if len(names) == 0 {
-		return errors.New("no policy markdown files found")
-	}
 
-	var allChunks []indexedChunk
-	fpHash := sha256.New()
+	bySlug := make(map[string]mergedPolicySource, len(names))
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, "", err
 		}
 		raw, err := fs.ReadFile(fsys, name)
 		if err != nil {
-			return fmt.Errorf("read policy file %s: %w", name, err)
+			return nil, "", fmt.Errorf("read policy file %s: %w", name, err)
 		}
-		_, _ = fpHash.Write([]byte(name))
+		slug := strings.ToLower(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+		bySlug[slug] = mergedPolicySource{
+			slug: slug,
+			raw:  string(raw),
+		}
+	}
+
+	if loader := r.getDBLoader(); loader != nil {
+		dbDocs, dbErr := loader(ctx)
+		if dbErr != nil {
+			return nil, "", fmt.Errorf("load db policy docs: %w", dbErr)
+		}
+		for _, doc := range dbDocs {
+			slug := strings.ToLower(strings.TrimSpace(doc.Slug))
+			body := strings.TrimSpace(doc.BodyMarkdown)
+			if slug == "" || body == "" {
+				continue
+			}
+			// DB document wins over embedded/disk policy with the same slug (UC-AI11).
+			bySlug[slug] = mergedPolicySource{
+				slug:  slug,
+				title: strings.TrimSpace(doc.Title),
+				raw:   body,
+			}
+		}
+	}
+
+	if len(bySlug) == 0 {
+		return nil, "", errors.New("no policy markdown files found")
+	}
+
+	slugs := make([]string, 0, len(bySlug))
+	for slug := range bySlug {
+		slugs = append(slugs, slug)
+	}
+	sort.Strings(slugs)
+
+	sources := make([]mergedPolicySource, 0, len(slugs))
+	fpHash := sha256.New()
+	for _, slug := range slugs {
+		src := bySlug[slug]
+		sources = append(sources, src)
+		_, _ = fpHash.Write([]byte(src.slug))
 		_, _ = fpHash.Write([]byte{0})
-		_, _ = fpHash.Write(raw)
+		_, _ = fpHash.Write([]byte(src.title))
 		_, _ = fpHash.Write([]byte{0})
-		slug := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-		parsed := chunkMarkdown(slug, string(raw))
+		_, _ = fpHash.Write([]byte(src.raw))
+		_, _ = fpHash.Write([]byte{0})
+	}
+	return sources, hex.EncodeToString(fpHash.Sum(nil)), nil
+}
+
+// Reload reloads and re-indexes all policy Markdown documents (embedded/disk merged with DB overrides)
+// safely under a write lock. On error, the previously indexed corpus remains active and untouched.
+func (r *RAG) Reload(ctx context.Context) error {
+	sources, fp, err := r.loadMergedSources(ctx)
+	if err != nil {
+		return err
+	}
+
+	var allChunks []indexedChunk
+	for _, src := range sources {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		parsed := chunkMarkdown(src.slug, src.raw)
 		for _, ch := range parsed {
+			if src.title != "" && (ch.DocTitle == "" || ch.DocTitle == src.slug) {
+				ch.DocTitle = src.title
+			}
 			indexText := ch.DocTitle + " " + ch.Section + " " + ch.Section + " " + ch.Content
 			tokens := TokenizeVietnamese(indexText)
 			tf := make(map[string]int, len(tokens)*2)
@@ -163,12 +249,13 @@ func (r *RAG) Reload(ctx context.Context) error {
 		avgLen = 1
 	}
 
-	fp := hex.EncodeToString(fpHash.Sum(nil))
+	now := time.Now().UTC()
 	r.mu.Lock()
 	r.chunks = allChunks
 	r.idf = idf
 	r.avgDocLen = avgLen
 	r.fingerprint = fp
+	r.reloadedAt = now
 	r.mu.Unlock()
 	return nil
 }
@@ -180,17 +267,17 @@ func (r *RAG) ChunkCount() int {
 	return len(r.chunks)
 }
 
-// ReloadIfChanged checks the configured policiesDir for content/file changes and
-// reloads the index atomically when changed. Embedded policies never change at runtime.
+// ReloadIfChanged checks the configured policiesDir and/or DB policy docs for content changes
+// and reloads the index atomically when changed.
 // On error, the previously indexed corpus remains active and untouched (UC-AI11).
 func (r *RAG) ReloadIfChanged(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if r.policiesDir == "" {
+	if r.policiesDir == "" && r.getDBLoader() == nil {
 		return false, nil
 	}
-	fp, err := r.dirFingerprint(ctx)
+	_, fp, err := r.loadMergedSources(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -206,12 +293,12 @@ func (r *RAG) ReloadIfChanged(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// StartWatcher periodically polls policiesDir at interval and reloads the index when
-// policy Markdown files change. Reload errors are logged and reported via onReload("error")
+// StartWatcher periodically polls policiesDir and/or DB policy docs at interval and reloads
+// the index when policy documents change. Reload errors are logged and reported via onReload("error")
 // while keeping the existing index intact. The returned channel closes when ctx is cancelled.
 func (r *RAG) StartWatcher(ctx context.Context, interval time.Duration, log *slog.Logger, onReload func(status string)) <-chan struct{} {
 	done := make(chan struct{})
-	if r.policiesDir == "" || interval <= 0 {
+	if (r.policiesDir == "" && r.getDBLoader() == nil) || interval <= 0 {
 		close(done)
 		return done
 	}
@@ -254,49 +341,6 @@ func (r *RAG) StartWatcher(ctx context.Context, interval time.Duration, log *slo
 		}
 	}()
 	return done
-}
-
-func (r *RAG) dirFingerprint(ctx context.Context) (string, error) {
-	info, err := os.Stat(r.policiesDir)
-	if err != nil {
-		return "", fmt.Errorf("stat policies dir %q: %w", r.policiesDir, err)
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("policies path %q is not a directory", r.policiesDir)
-	}
-	fsys := os.DirFS(r.policiesDir)
-	entries, err := fs.ReadDir(fsys, ".")
-	if err != nil {
-		return "", fmt.Errorf("read policy directory: %w", err)
-	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
-			names = append(names, entry.Name())
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return "", errors.New("no policy markdown files found")
-	}
-	h := sha256.New()
-	for _, name := range names {
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		raw, err := fs.ReadFile(fsys, name)
-		if err != nil {
-			return "", fmt.Errorf("read policy file %s: %w", name, err)
-		}
-		_, _ = h.Write([]byte(name))
-		_, _ = h.Write([]byte{0})
-		_, _ = h.Write(raw)
-		_, _ = h.Write([]byte{0})
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // Search executes hybrid Vietnamese accent-insensitive BM25 + 256-dim hash cosine RRF retrieval.

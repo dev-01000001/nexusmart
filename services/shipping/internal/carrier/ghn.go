@@ -176,6 +176,43 @@ func (g *GHNAdapter) CreateShipment(ctx context.Context, req ShipmentRequest) (*
 	return g.sandboxCreateShipment(ctx, req)
 }
 
+func (g *GHNAdapter) UpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	if strings.TrimSpace(req.TrackingCode) == "" {
+		return nil, &NonRetryableError{Err: errors.New("ghn update shipment requires tracking code")}
+	}
+	if g.mode != "sandbox" {
+		return g.mockUpdateShipment(req), nil
+	}
+	return g.sandboxUpdateShipment(ctx, req)
+}
+
+func (g *GHNAdapter) SupportsPickup(_ context.Context, addr Address) (bool, string) {
+	if ok, reason := checkBasePickupArea(addr); !ok {
+		return false, reason
+	}
+	if isGHNUnsupportedOffshoreWard(addr.WardCode) {
+		return false, "khu vực hải đảo xa chưa nằm trong vùng lấy hàng của GHN"
+	}
+	if g.mode == "sandbox" {
+		distID := addr.GHNDistrictID
+		wardCode := strings.TrimSpace(addr.GHNWardCode)
+		if (distID <= 0 || wardCode == "") && strings.TrimSpace(addr.WardCode) != "" {
+			if w, ok := address.WardByCode(addr.WardCode); ok {
+				if distID <= 0 {
+					distID = w.GHNDistrictID
+				}
+				if wardCode == "" {
+					wardCode = strings.TrimSpace(w.GHNWardCode)
+				}
+			}
+		}
+		if distID <= 0 || wardCode == "" {
+			return false, "phường/xã lấy hàng chưa có mã kết nối GHN"
+		}
+	}
+	return true, ""
+}
+
 func (g *GHNAdapter) CancelShipment(ctx context.Context, trackingCode string) error {
 	if g.mode != "sandbox" {
 		return nil
@@ -255,6 +292,88 @@ func (g *GHNAdapter) mockCreateShipment(req ShipmentRequest) *ShipmentResult {
 		FeeVND:       fee,
 		Status:       StatusCreated,
 	}
+}
+
+func (g *GHNAdapter) mockUpdateShipment(req UpdateShipmentRequest) *UpdateShipmentResult {
+	svc := strings.ToUpper(strings.TrimSpace(req.ServiceCode))
+	if svc == "" {
+		svc = "STANDARD"
+	}
+	quotes := g.mockQuotes(FeeRequest{
+		FromProvinceCode: req.FromAddress.ProvinceCode,
+		ToProvinceCode:   req.ToAddress.ProvinceCode,
+		WeightGrams:      req.WeightGrams,
+		CODAmountVND:     req.CODAmountVND,
+	})
+	fee := quotes[0].FeeVND
+	for _, q := range quotes {
+		if strings.EqualFold(q.ServiceCode, svc) {
+			fee = q.FeeVND
+			break
+		}
+	}
+	return &UpdateShipmentResult{FeeVND: fee}
+}
+
+type ghnUpdatePayload struct {
+	OrderCode    string `json:"order_code"`
+	ToName       string `json:"to_name,omitempty"`
+	ToPhone      string `json:"to_phone,omitempty"`
+	ToAddress    string `json:"to_address,omitempty"`
+	ToWardCode   string `json:"to_ward_code,omitempty"`
+	ToDistrictID int    `json:"to_district_id,omitempty"`
+	CODAmount    *int64 `json:"cod_amount,omitempty"`
+}
+
+func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	if req.ToAddress.GHNDistrictID <= 0 || strings.TrimSpace(req.ToAddress.GHNWardCode) == "" {
+		return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
+	}
+	payload := ghnUpdatePayload{
+		OrderCode:    strings.TrimSpace(req.TrackingCode),
+		ToName:       strings.TrimSpace(req.ToAddress.Name),
+		ToPhone:      strings.TrimSpace(req.ToAddress.Phone),
+		ToAddress:    strings.TrimSpace(req.ToAddress.StreetAddress),
+		ToWardCode:   strings.TrimSpace(req.ToAddress.GHNWardCode),
+		ToDistrictID: req.ToAddress.GHNDistrictID,
+	}
+	if req.HasCODAmountVND {
+		cod := req.CODAmountVND
+		payload.CODAmount = &cod
+	}
+
+	var resp ghnBasicResponse
+	if err := g.doJSON(ctx, http.MethodPost, "/v2/shipping-order/update", payload, &resp); err != nil {
+		return nil, err
+	}
+	if resp.Code != 200 {
+		return nil, classifyGHNAPIError("update", resp.Code, resp.Message)
+	}
+
+	// Best-effort fee recalculation after the carrier accepted the in-place update.
+	// If fee lookup fails, FeeVND stays 0 and the service layer falls back cleanly without losing the committed update.
+	var feeVND int64
+	if req.FromAddress.GHNDistrictID > 0 {
+		if quotes, err := g.sandboxCalculateFee(ctx, FeeRequest{
+			FromProvinceCode: req.FromAddress.ProvinceCode,
+			FromDistrictID:   req.FromAddress.GHNDistrictID,
+			FromGHNWardCode:  req.FromAddress.GHNWardCode,
+			ToProvinceCode:   req.ToAddress.ProvinceCode,
+			ToDistrictID:     req.ToAddress.GHNDistrictID,
+			ToGHNWardCode:    req.ToAddress.GHNWardCode,
+			WeightGrams:      req.WeightGrams,
+			CODAmountVND:     req.CODAmountVND,
+		}); err == nil && len(quotes) > 0 {
+			feeVND = quotes[0].FeeVND
+			for _, q := range quotes {
+				if strings.EqualFold(q.ServiceCode, req.ServiceCode) {
+					feeVND = q.FeeVND
+					break
+				}
+			}
+		}
+	}
+	return &UpdateShipmentResult{FeeVND: feeVND}, nil
 }
 
 type ghnFeePayload struct {

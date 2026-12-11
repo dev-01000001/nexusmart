@@ -17,6 +17,8 @@ type Metrics struct {
 	ToolCallsTotal               *prometheus.CounterVec
 	PolicyReloadsTotal           *prometheus.CounterVec
 	ReplySuggestionOutcomesTotal *prometheus.CounterVec
+	FeedbackTotal                *prometheus.CounterVec
+	QualityResponsesTotal        *prometheus.CounterVec
 }
 
 // NewMetrics builds assistant-specific Prometheus metrics and registers them on reg when non-nil.
@@ -55,6 +57,14 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "assistant_reply_suggestion_outcomes_total",
 			Help: "Total seller reply suggestion feedback events by outcome (accepted/edited/dismissed).",
 		}, []string{"outcome"}),
+		FeedbackTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "assistant_feedback_total",
+			Help: "Total user helpfulness feedback submissions segmented by helpfulness, prompt version, and model.",
+		}, []string{"helpful", "prompt_version", "model"}),
+		QualityResponsesTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "assistant_quality_responses_total",
+			Help: "Total completed non-blocked assistant responses segmented by endpoint, prompt version, and model.",
+		}, []string{"endpoint", "prompt_version", "model"}),
 	}
 
 	if reg != nil {
@@ -67,6 +77,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			m.ToolCallsTotal,
 			m.PolicyReloadsTotal,
 			m.ReplySuggestionOutcomesTotal,
+			m.FeedbackTotal,
+			m.QualityResponsesTotal,
 		)
 	}
 	return m
@@ -161,4 +173,35 @@ func (m *Metrics) IncReplySuggestionOutcome(outcome string) {
 	case "accepted", "edited", "dismissed":
 		m.ReplySuggestionOutcomesTotal.WithLabelValues(outcome).Inc()
 	}
+}
+
+// IncFeedback records user helpfulness feedback labeled by prompt_version and model (UC-AI13).
+func (m *Metrics) IncFeedback(helpful bool, promptVersion, model string) {
+	if m == nil || m.FeedbackTotal == nil {
+		return
+	}
+	if promptVersion == "" {
+		promptVersion = "unknown"
+	}
+	if model == "" {
+		model = "unknown"
+	}
+	m.FeedbackTotal.WithLabelValues(strconv.FormatBool(helpful), promptVersion, model).Inc()
+}
+
+// IncQualityResponse records a completed assistant response labeled by endpoint, prompt_version, and model (UC-AI13).
+func (m *Metrics) IncQualityResponse(endpoint, promptVersion, model string) {
+	if m == nil || m.QualityResponsesTotal == nil {
+		return
+	}
+	if endpoint == "" {
+		endpoint = "unknown"
+	}
+	if promptVersion == "" {
+		promptVersion = "unknown"
+	}
+	if model == "" {
+		model = "unknown"
+	}
+	m.QualityResponsesTotal.WithLabelValues(endpoint, promptVersion, model).Inc()
 }

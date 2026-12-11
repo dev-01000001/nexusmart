@@ -38,6 +38,7 @@ func CanonicalPrimarySubjects() []string {
 		"promotion.>",
 		"review.>",
 		"chat.>",
+		"assistant.>",
 	}
 }
 

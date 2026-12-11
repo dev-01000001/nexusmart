@@ -288,6 +288,52 @@ func (m *memRepo) CreateShipment(_ context.Context, sh *store.Shipment, initialE
 	return &ret, false, nil
 }
 
+func (m *memRepo) GetShipmentByID(_ context.Context, shipmentID string) (*store.Shipment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, cand := range m.shipments {
+		if cand.ID == shipmentID {
+			cp := *cand
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
+
+func (m *memRepo) UpdateShipmentAddress(_ context.Context, params store.UpdateShipmentParams) (*store.Shipment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, sh := range m.shipments {
+		if sh.ID == params.ShipmentID {
+			if !carrier.IsCancellableStatus(sh.Status) {
+				return nil, store.ErrCannotCancel
+			}
+			sh.ToName = params.ToName
+			sh.ToPhone = params.ToPhone
+			sh.ToStreetAddress = params.ToStreetAddress
+			sh.ToProvinceCode = params.ToProvinceCode
+			sh.ToWardCode = params.ToWardCode
+			if params.FeeVND > 0 {
+				sh.FeeVND = params.FeeVND
+			}
+			if params.HasCODAmountVND {
+				sh.CODAmountVND = params.CODAmountVND
+			}
+			sh.UpdatedAt = time.Now().UTC()
+			if params.Event != nil {
+				ev := *params.Event
+				if ev.CreatedAt.IsZero() {
+					ev.CreatedAt = time.Now().UTC()
+				}
+				m.events[sh.ID] = append(m.events[sh.ID], ev)
+			}
+			cp := *sh
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
+
 func (m *memRepo) CancelShipmentByID(_ context.Context, shipmentID, reason string) (*store.Shipment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1504,6 +1550,12 @@ func (n *nonRetryableCarrier) CalculateFee(_ context.Context, _ carrier.FeeReque
 }
 func (n *nonRetryableCarrier) CreateShipment(_ context.Context, _ carrier.ShipmentRequest) (*carrier.ShipmentResult, error) {
 	return nil, errors.New("unsupported")
+}
+func (n *nonRetryableCarrier) UpdateShipment(_ context.Context, _ carrier.UpdateShipmentRequest) (*carrier.UpdateShipmentResult, error) {
+	return nil, &carrier.NonRetryableError{Err: carrier.ErrUpdateUnsupported}
+}
+func (n *nonRetryableCarrier) SupportsPickup(_ context.Context, _ carrier.Address) (bool, string) {
+	return true, ""
 }
 func (n *nonRetryableCarrier) CancelShipment(_ context.Context, _ string) error { return nil }
 func (n *nonRetryableCarrier) GetStatus(_ context.Context, _ string) (*carrier.TrackingStatus, error) {

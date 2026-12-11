@@ -105,6 +105,20 @@ func (f *fakeBackend) SubmitFeedback(_ context.Context, _ string, _ service.Feed
 	return nil
 }
 
+func (f *fakeBackend) GetSupportTicket(_ context.Context, ticketID string) (*service.HandoffTicketRecord, error) {
+	return &service.HandoffTicketRecord{
+		ID:                 ticketID,
+		TicketCode:         service.FormatHandoffTicketCode(ticketID),
+		UserID:             "buyer-1",
+		ShopID:             "shop-1",
+		ChatConversationID: "chat-conv-1",
+		Status:             "in_progress",
+		AssignedTo:         "staff-cskh",
+		CreatedAt:          time.Now().UTC(),
+		UpdatedAt:          time.Now().UTC(),
+	}, nil
+}
+
 func (f *fakeBackend) ListHandoffTickets(_ context.Context, filter service.ListHandoffTicketsFilter) (*service.ListHandoffTicketsResult, error) {
 	return &service.ListHandoffTicketsResult{
 		Items: []service.HandoffTicketRecord{
@@ -173,6 +187,65 @@ func (f *fakeBackend) GetReplySuggestionStats(_ context.Context, cc tools.CallCo
 		EditedCount:      1,
 		DismissedCount:   1,
 		AdoptionRatePct:  75.0,
+	}, nil
+}
+
+func (f *fakeBackend) AdminListPolicyDocs(_ context.Context) (*service.AdminListPolicyDocsResult, error) {
+	return &service.AdminListPolicyDocsResult{
+		Docs:          []service.PolicyDocRecord{},
+		RAGReloadedAt: time.Now().UTC(),
+	}, nil
+}
+
+func (f *fakeBackend) AdminUpsertPolicyDoc(_ context.Context, actorID string, req service.AdminUpsertPolicyDocRequest) (*service.AdminUpsertPolicyDocResult, error) {
+	now := time.Now().UTC()
+	return &service.AdminUpsertPolicyDocResult{
+		Doc: service.PolicyDocRecord{
+			Slug:         req.Slug,
+			Title:        req.Title,
+			BodyMarkdown: req.BodyMarkdown,
+			UpdatedBy:    actorID,
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		},
+		Created:     true,
+		RAGReloaded: true,
+	}, nil
+}
+
+func (f *fakeBackend) AdminDeletePolicyDoc(_ context.Context, _ string) (*service.AdminDeletePolicyDocResult, error) {
+	return &service.AdminDeletePolicyDocResult{
+		OK:          true,
+		RAGReloaded: true,
+	}, nil
+}
+
+func (f *fakeBackend) AdminGetQualityStats(_ context.Context, fromTime, toTime *time.Time) (*service.AdminGetQualityStatsResult, error) {
+	now := time.Now().UTC()
+	from := now.Add(-30 * 24 * time.Hour)
+	to := now
+	if fromTime != nil {
+		from = *fromTime
+	}
+	if toTime != nil {
+		to = *toTime
+	}
+	return &service.AdminGetQualityStatsResult{
+		FromTime:              from,
+		ToTime:                to,
+		TotalFeedback:         10,
+		HelpfulCount:          8,
+		OverallHelpfulRatePct: 80.0,
+		Buckets: []service.QualityStatsBucket{
+			{
+				PromptVersion:  "prompt_v1",
+				Model:          "mock",
+				TotalFeedback:  10,
+				HelpfulCount:   8,
+				UnhelpfulCount: 2,
+				HelpfulRatePct: 80.0,
+			},
+		},
 	}, nil
 }
 

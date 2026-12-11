@@ -214,6 +214,34 @@ func (m *MockExpressAdapter) CancelShipment(_ context.Context, _ string) error {
 	return nil
 }
 
+func (m *MockExpressAdapter) UpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	if strings.TrimSpace(req.TrackingCode) == "" {
+		return nil, &NonRetryableError{Err: errors.New("mock_express update shipment requires tracking code")}
+	}
+	svc := strings.ToUpper(strings.TrimSpace(req.ServiceCode))
+	if svc == "" {
+		svc = "STANDARD"
+	}
+	quotes, _ := m.CalculateFee(ctx, FeeRequest{
+		FromProvinceCode: req.FromAddress.ProvinceCode,
+		ToProvinceCode:   req.ToAddress.ProvinceCode,
+		WeightGrams:      req.WeightGrams,
+		CODAmountVND:     req.CODAmountVND,
+	})
+	fee := quotes[0].FeeVND
+	for _, q := range quotes {
+		if strings.EqualFold(q.ServiceCode, svc) {
+			fee = q.FeeVND
+			break
+		}
+	}
+	return &UpdateShipmentResult{FeeVND: fee}, nil
+}
+
+func (m *MockExpressAdapter) SupportsPickup(_ context.Context, addr Address) (bool, string) {
+	return checkBasePickupArea(addr)
+}
+
 func (m *MockExpressAdapter) GetStatus(_ context.Context, trackingCode string) (*TrackingStatus, error) {
 	return &TrackingStatus{
 		TrackingCode: trackingCode,

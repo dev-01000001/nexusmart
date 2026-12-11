@@ -68,6 +68,17 @@ type ProcessedEvent struct {
 	ProcessedAt pgtype.Timestamptz
 }
 
+type PushSubscription struct {
+	ID        pgtype.UUID
+	UserID    string
+	Endpoint  string
+	P256dh    string
+	Auth      string
+	UserAgent string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type ShopOwner struct {
 	ShopID      string
 	OwnerUserID string

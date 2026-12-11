@@ -54,7 +54,18 @@ type Feedback struct {
 	UserID         string    `json:"user_id"`
 	Helpful        bool      `json:"helpful"`
 	Comment        string    `json:"comment"`
+	PromptVersion  string    `json:"prompt_version,omitempty"`
+	Model          string    `json:"model,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
+}
+
+// FeedbackQualityBucket aggregates assistant feedback grouped by (prompt_version, model) (UC-AI13).
+type FeedbackQualityBucket struct {
+	PromptVersion  string
+	Model          string
+	TotalFeedback  int64
+	HelpfulCount   int64
+	UnhelpfulCount int64
 }
 
 // Review stores a product review synced for batch AI summarization.
@@ -111,12 +122,35 @@ type UpdateHandoffTicketInput struct {
 	Status            string
 	AssignedTo        string
 	HasAssignedTo     bool
+	ActorID           string
 	AutoClaimActorID  string
 	ResolutionNote    string
 	HasResolutionNote bool
 	UpdatedAt         time.Time
 	ClosedAt          *time.Time
 	ClearClosedAt     bool
+}
+
+// Canonical handoff ticket outbox event types (UC-AI12).
+const (
+	EventHandoffCreated  = "assistant.handoff.created"
+	EventHandoffAssigned = "assistant.handoff.assigned"
+	EventHandoffClosed   = "assistant.handoff.closed"
+)
+
+// OutboxEvent represents a row in assistant_db.outbox_events awaiting JetStream publication.
+type OutboxEvent struct {
+	ID            string
+	Seq           int64
+	AggregateType string
+	AggregateID   string
+	EventType     string
+	PayloadJSON   json.RawMessage
+	TraceID       string
+	Traceparent   string
+	Attempts      int32
+	LastError     string
+	CreatedAt     time.Time
 }
 
 // UsageLog records token consumption, integer VND cost, latency, and guardrail blocks.
@@ -167,6 +201,26 @@ type ReplySuggestionStats struct {
 	AdoptionRatePct  float64 `json:"adoption_rate_pct"`
 }
 
+// PolicyDoc represents an admin-managed Markdown policy document persisted in assistant_policy_docs (UC-AI11).
+type PolicyDoc struct {
+	Slug         string    `json:"slug"`
+	Title        string    `json:"title"`
+	BodyMarkdown string    `json:"body_markdown"`
+	UpdatedBy    string    `json:"updated_by"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// OutboxProcessOptions supplies lease/retry/error-classification hooks from the NATS relay
+// so internal/store stays decoupled from NATS transport packages (keeping evals/assistant clean).
+type OutboxProcessOptions struct {
+	Lease            time.Duration
+	PublishTimeout   time.Duration
+	PoisonLogAttempt int32
+	IsInfraError     func(error) bool
+	RetryBackoff     func(attempts int32) time.Duration
+}
+
 // Store persists AI assistant state, PII-redacted evaluation logs, review summaries, and idempotency keys.
 type Store interface {
 	EnsureConversation(ctx context.Context, conv Conversation) (Conversation, error)
@@ -174,6 +228,7 @@ type Store interface {
 	SaveMessage(ctx context.Context, msg Message) error
 	ListMessages(ctx context.Context, conversationID string, limit int) ([]Message, error)
 	SaveFeedback(ctx context.Context, fb Feedback) error
+	GetFeedbackQualityStats(ctx context.Context, from, to time.Time) ([]FeedbackQualityBucket, error)
 	UpsertReviews(ctx context.Context, reviews []Review) error
 	ListReviewsByProduct(ctx context.Context, productID string) ([]Review, error)
 	GetReviewSummary(ctx context.Context, productID string) (*ReviewSummary, error)
@@ -188,9 +243,13 @@ type Store interface {
 	SaveReplySuggestion(ctx context.Context, rec ReplySuggestionRecord) error
 	RecordReplySuggestionOutcome(ctx context.Context, id, shopID, outcome, selectedOptionID string, decidedAt time.Time) (ReplySuggestionRecord, bool, error)
 	GetReplySuggestionStats(ctx context.Context, shopID string, since *time.Time) (ReplySuggestionStats, error)
+	ListPolicyDocs(ctx context.Context) ([]PolicyDoc, error)
+	UpsertPolicyDoc(ctx context.Context, doc PolicyDoc) (saved PolicyDoc, created bool, err error)
+	DeletePolicyDoc(ctx context.Context, slug string) error
 	SaveUsageLog(ctx context.Context, log UsageLog) error
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, subject string) (inserted bool, err error)
+	ProcessPendingOutbox(ctx context.Context, limit int32, opts OutboxProcessOptions, publishFn func(ctx context.Context, ev OutboxEvent) error) (int, error)
 	Ping(ctx context.Context) error
 }
 

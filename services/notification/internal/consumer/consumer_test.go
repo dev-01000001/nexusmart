@@ -634,6 +634,18 @@ func (r *failOnProcessRepo) ProcessEventTx(_ context.Context, eventID, _ string,
 func (r *failOnProcessRepo) InsertDeadLetter(_ context.Context, _, _ string, _ []byte, _ string, _ int) error {
 	return nil
 }
+func (r *failOnProcessRepo) UpsertPushSubscription(_ context.Context, sub store.PushSubscription, _ int) (store.PushSubscription, error) {
+	return sub, nil
+}
+func (r *failOnProcessRepo) DeletePushSubscription(_ context.Context, _, _ string) (bool, error) {
+	return false, nil
+}
+func (r *failOnProcessRepo) DeletePushSubscriptionByEndpoint(_ context.Context, _ string) error {
+	return nil
+}
+func (r *failOnProcessRepo) ListPushSubscriptions(_ context.Context, _ string) ([]store.PushSubscription, error) {
+	return nil, nil
+}
 
 func TestConsumerShopStatusChangedInvalidPayloadRoutesToDLQ(t *testing.T) {
 	svc := service.NewNotificationService(&failOnProcessRepo{t: t}, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))

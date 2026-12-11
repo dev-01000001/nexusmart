@@ -234,6 +234,35 @@ func (s *Server) CancelShipment(ctx context.Context, req *shippingv1.CancelShipm
 	}, nil
 }
 
+func (s *Server) UpdateShipment(ctx context.Context, req *shippingv1.UpdateShipmentRequest) (*shippingv1.UpdateShipmentResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if claims.Service != "" {
+		if claims.Service != orderServiceIdentity {
+			return nil, status.Error(codes.PermissionDenied, "service identity not allowed for UpdateShipment")
+		}
+	} else if !auth.HasRole(claims, auth.RoleAdmin, auth.RoleSuperAdmin) {
+		return nil, status.Error(codes.PermissionDenied, "only order-service or admin may update shipments")
+	}
+
+	sh, updated, err := s.svc.UpdateShipment(ctx, service.UpdateShipmentInput{
+		ShipmentID:      req.GetShipmentId(),
+		OrderID:         req.GetOrderId(),
+		NewAddress:      fromProtoAddress(req.GetNewAddress()),
+		CODAmountVND:    req.GetCodAmountVnd(),
+		HasCODAmountVND: req.GetHasCodAmountVnd(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &shippingv1.UpdateShipmentResponse{
+		Shipment: toProtoShipment(sh),
+		Updated:  updated,
+	}, nil
+}
+
 func (s *Server) GetShipment(ctx context.Context, req *shippingv1.GetShipmentRequest) (*shippingv1.GetShipmentResponse, error) {
 	claims, ok := auth.ClaimsFromContext(ctx)
 	if !ok {
@@ -353,7 +382,7 @@ func (s *Server) UpdateShopShippingSettings(ctx context.Context, req *shippingv1
 		return nil, status.Error(codes.PermissionDenied, "only seller or authorized operations staff may update shop shipping settings")
 	}
 
-	st, err := s.svc.UpdateShopShippingSettings(ctx, &store.ShopShippingSettings{
+	res, err := s.svc.UpdateShopShippingSettingsWithResult(ctx, &store.ShopShippingSettings{
 		ShopID:              shopID,
 		EnabledCarrierCodes: req.GetEnabledCarrierCodes(),
 		DefaultWeightGrams:  req.GetDefaultWeightGrams(),
@@ -368,7 +397,9 @@ func (s *Server) UpdateShopShippingSettings(ctx context.Context, req *shippingv1
 		return nil, mapError(err)
 	}
 	return &shippingv1.UpdateShopShippingSettingsResponse{
-		Settings: toProtoShopSettings(st),
+		Settings:             toProtoShopSettings(res.Settings),
+		Warnings:             res.Warnings,
+		DisabledCarrierCodes: res.DisabledCarrierCodes,
 	}, nil
 }
 
@@ -615,8 +646,13 @@ func mapError(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, store.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, service.ErrUpdateUnsupported):
+		return status.Error(codes.Unimplemented, err.Error())
 	case errors.Is(err, service.ErrNotCancellable),
 		errors.Is(err, store.ErrCannotCancel),
+		errors.Is(err, service.ErrShipmentPickedUp),
+		errors.Is(err, service.ErrCODAreaNotSupported),
+		errors.Is(err, service.ErrNoSupportedCarrierForPickup),
 		errors.Is(err, service.ErrCarrierDisabled),
 		errors.Is(err, service.ErrCarrierRejected),
 		errors.Is(err, service.ErrReturnShipmentFailed),

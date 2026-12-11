@@ -152,6 +152,18 @@ func (r *ResilientCarrier) CreateShipment(ctx context.Context, req ShipmentReque
 	return res, nil
 }
 
+// UpdateShipment invokes UpdateShipment with timeout, retry/backoff, and circuit breaker protection.
+func (r *ResilientCarrier) UpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
+	val, err := r.execute(ctx, "UpdateShipment", func(attemptCtx context.Context) (any, error) {
+		return r.inner.UpdateShipment(attemptCtx, req)
+	})
+	if err != nil {
+		return nil, err
+	}
+	res, _ := val.(*UpdateShipmentResult)
+	return res, nil
+}
+
 // CancelShipment invokes CancelShipment with timeout, retry/backoff, and circuit breaker protection.
 func (r *ResilientCarrier) CancelShipment(ctx context.Context, trackingCode string) error {
 	_, err := r.execute(ctx, "CancelShipment", func(attemptCtx context.Context) (any, error) {
@@ -178,6 +190,11 @@ func (r *ResilientCarrier) RequestRedelivery(ctx context.Context, trackingCode, 
 		return nil, r.inner.RequestRedelivery(attemptCtx, trackingCode, preferredDate, note)
 	})
 	return err
+}
+
+// SupportsPickup delegates pickup coverage validation directly to the wrapped carrier (pure local check, no CB impact).
+func (r *ResilientCarrier) SupportsPickup(ctx context.Context, addr Address) (bool, string) {
+	return r.inner.SupportsPickup(ctx, addr)
 }
 
 // TestConnection tests carrier connectivity/credentials with a single attempt timeout

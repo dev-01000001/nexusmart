@@ -82,6 +82,21 @@ type OrderParticipant struct {
 	StorefrontShopID string
 }
 
+// ErrPushSubscriptionLimitReached is returned when a user exceeds the per-user device subscription cap (UC-B23).
+var ErrPushSubscriptionLimitReached = errors.New("push subscription limit reached")
+
+// PushSubscription represents a browser Web Push subscription for a user device (UC-B23 / UC-B14).
+type PushSubscription struct {
+	ID        string
+	UserID    string
+	Endpoint  string
+	P256DH    string
+	Auth      string
+	UserAgent string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // ShopOwner holds cached shop_id -> owner_user_id mapping resolved via UserService.GetShop.
 type ShopOwner struct {
 	ShopID      string
@@ -120,6 +135,11 @@ type Repository interface {
 	RecordEmailDedup(ctx context.Context, dedupKey, eventID string) error
 	ProcessEventTx(ctx context.Context, eventID, subject string, fn func(tx TxStore) error) (duplicate bool, err error)
 	InsertDeadLetter(ctx context.Context, eventID, subject string, payload []byte, errMsg string, attempts int) error
+
+	UpsertPushSubscription(ctx context.Context, sub PushSubscription, maxPerUser int) (PushSubscription, error)
+	DeletePushSubscription(ctx context.Context, userID, endpoint string) (bool, error)
+	DeletePushSubscriptionByEndpoint(ctx context.Context, endpoint string) error
+	ListPushSubscriptions(ctx context.Context, userID string) ([]PushSubscription, error)
 }
 
 // PGStore implements Repository using pgx/v5 and sqlc-generated queries.
@@ -300,6 +320,103 @@ func (s *PGStore) RecordEmailDedup(ctx context.Context, dedupKey, eventID string
 		return fmt.Errorf("record email dedup: %w", err)
 	}
 	return nil
+}
+
+// UpsertPushSubscription atomically enforces maxPerUser (when registering a new endpoint for userID)
+// and upserts the subscription keyed by unique endpoint (UC-B23 / UC-B14).
+func (s *PGStore) UpsertPushSubscription(ctx context.Context, sub PushSubscription, maxPerUser int) (PushSubscription, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return PushSubscription{}, fmt.Errorf("begin upsert push subscription tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Serialize per-user cap check across concurrent registration calls.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, sub.UserID); err != nil {
+		return PushSubscription{}, fmt.Errorf("lock push subscription user: %w", err)
+	}
+
+	qtx := s.q.WithTx(tx)
+	existing, getErr := qtx.GetPushSubscriptionByEndpoint(ctx, sub.Endpoint)
+	alreadyOwnedByUser := getErr == nil && existing.UserID == sub.UserID
+	if getErr != nil && !errors.Is(getErr, pgx.ErrNoRows) {
+		return PushSubscription{}, fmt.Errorf("check push subscription endpoint: %w", getErr)
+	}
+
+	if !alreadyOwnedByUser && maxPerUser > 0 {
+		cnt, cntErr := qtx.CountPushSubscriptionsByUser(ctx, sub.UserID)
+		if cntErr != nil {
+			return PushSubscription{}, fmt.Errorf("count push subscriptions: %w", cntErr)
+		}
+		if cnt >= int64(maxPerUser) {
+			return PushSubscription{}, ErrPushSubscriptionLimitReached
+		}
+	}
+
+	id := db.NewUUID()
+	if sub.ID != "" {
+		if parsed, parseErr := db.ParseUUID(sub.ID); parseErr == nil {
+			id = parsed
+		}
+	}
+	row, err := qtx.UpsertPushSubscription(ctx, db.UpsertPushSubscriptionParams{
+		ID:        id,
+		UserID:    sub.UserID,
+		Endpoint:  sub.Endpoint,
+		P256dh:    sub.P256DH,
+		Auth:      sub.Auth,
+		UserAgent: sub.UserAgent,
+	})
+	if err != nil {
+		return PushSubscription{}, fmt.Errorf("upsert push subscription: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return PushSubscription{}, fmt.Errorf("commit upsert push subscription tx: %w", err)
+	}
+	return fromDBPushSubscription(row), nil
+}
+
+func (s *PGStore) DeletePushSubscription(ctx context.Context, userID, endpoint string) (bool, error) {
+	affected, err := s.q.DeletePushSubscriptionByUserAndEndpoint(ctx, db.DeletePushSubscriptionByUserAndEndpointParams{
+		UserID:   userID,
+		Endpoint: endpoint,
+	})
+	if err != nil {
+		return false, fmt.Errorf("delete push subscription: %w", err)
+	}
+	return affected > 0, nil
+}
+
+func (s *PGStore) DeletePushSubscriptionByEndpoint(ctx context.Context, endpoint string) error {
+	if _, err := s.q.DeletePushSubscriptionByEndpoint(ctx, endpoint); err != nil {
+		return fmt.Errorf("delete push subscription by endpoint: %w", err)
+	}
+	return nil
+}
+
+func (s *PGStore) ListPushSubscriptions(ctx context.Context, userID string) ([]PushSubscription, error) {
+	rows, err := s.q.ListPushSubscriptionsByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list push subscriptions: %w", err)
+	}
+	out := make([]PushSubscription, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fromDBPushSubscription(r))
+	}
+	return out, nil
+}
+
+func fromDBPushSubscription(r db.PushSubscription) PushSubscription {
+	return PushSubscription{
+		ID:        db.FormatUUID(r.ID),
+		UserID:    r.UserID,
+		Endpoint:  r.Endpoint,
+		P256DH:    r.P256dh,
+		Auth:      r.Auth,
+		UserAgent: r.UserAgent,
+		CreatedAt: r.CreatedAt.Time.UTC(),
+		UpdatedAt: r.UpdatedAt.Time.UTC(),
+	}
 }
 
 type pgTxStore struct {

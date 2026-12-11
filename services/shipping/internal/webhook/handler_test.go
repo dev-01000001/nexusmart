@@ -153,6 +153,20 @@ func (s *stubRepo) CompleteShipmentCreateJob(ctx context.Context, _, _ string, s
 func (s *stubRepo) RecordShipmentCreateJobFailure(_ context.Context, _, _, _ string, _ *time.Time, _ bool, _ *store.JobOutboxParams, _ time.Time) (*store.ShipmentCreateJob, bool, error) {
 	return nil, false, nil
 }
+func (s *stubRepo) GetShipmentByID(_ context.Context, shipmentID string) (*store.Shipment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sh := range s.shipments {
+		if sh.ID == shipmentID {
+			cp := *sh
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
+func (s *stubRepo) UpdateShipmentAddress(_ context.Context, _ store.UpdateShipmentParams) (*store.Shipment, error) {
+	return nil, nil
+}
 func (s *stubRepo) CancelShipmentByID(_ context.Context, _ string, _ string) (*store.Shipment, error) {
 	return nil, nil
 }

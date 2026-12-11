@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	assistantv1 "github.com/nexusmart/core/gen/go/nexusmart/assistant/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -24,12 +25,17 @@ type AssistantBackend interface {
 	GetReviewSummary(ctx context.Context, productID string) (*service.ReviewSummaryResult, error)
 	RefreshReviewSummary(ctx context.Context, productID, shopID string, reviews []service.ReviewInput) (*service.ReviewSummaryResult, error)
 	SubmitFeedback(ctx context.Context, userID string, req service.FeedbackRequest) error
+	GetSupportTicket(ctx context.Context, ticketID string) (*service.HandoffTicketRecord, error)
 	ListHandoffTickets(ctx context.Context, filter service.ListHandoffTicketsFilter) (*service.ListHandoffTicketsResult, error)
 	UpdateHandoffTicket(ctx context.Context, actorID string, req service.UpdateHandoffTicketRequest) (*service.HandoffTicketRecord, error)
 	GetShopSettings(ctx context.Context, cc tools.CallContext) (*service.ShopSettingsResult, error)
 	UpdateShopSettings(ctx context.Context, cc tools.CallContext, suggestReplyEnabled bool) (*service.ShopSettingsResult, error)
 	RecordReplySuggestionFeedback(ctx context.Context, cc tools.CallContext, req service.ReplySuggestionFeedbackRequest) (*service.ReplySuggestionFeedbackResult, error)
 	GetReplySuggestionStats(ctx context.Context, cc tools.CallContext, days int32) (*service.ReplySuggestionStatsResult, error)
+	AdminListPolicyDocs(ctx context.Context) (*service.AdminListPolicyDocsResult, error)
+	AdminUpsertPolicyDoc(ctx context.Context, actorID string, req service.AdminUpsertPolicyDocRequest) (*service.AdminUpsertPolicyDocResult, error)
+	AdminDeletePolicyDoc(ctx context.Context, slug string) (*service.AdminDeletePolicyDocResult, error)
+	AdminGetQualityStats(ctx context.Context, fromTime, toTime *time.Time) (*service.AdminGetQualityStatsResult, error)
 }
 
 // Server implements assistantv1.AssistantServiceServer.
@@ -235,6 +241,23 @@ func (s *Server) SubmitFeedback(ctx context.Context, req *assistantv1.SubmitFeed
 	return &assistantv1.SubmitFeedbackResponse{Ok: true}, nil
 }
 
+func (s *Server) GetSupportTicket(ctx context.Context, req *assistantv1.GetSupportTicketRequest) (*assistantv1.GetSupportTicketResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to read support ticket")
+	}
+	ticket, err := s.svc.GetSupportTicket(ctx, req.GetTicketId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.GetSupportTicketResponse{
+		Ticket: toProtoHandoffTicket(*ticket),
+	}, nil
+}
+
 func (s *Server) ListHandoffTickets(ctx context.Context, req *assistantv1.ListHandoffTicketsRequest) (*assistantv1.ListHandoffTicketsResponse, error) {
 	claims, ok := auth.ClaimsFromContext(ctx)
 	if !ok {
@@ -365,6 +388,123 @@ func (s *Server) GetReplySuggestionStats(ctx context.Context, req *assistantv1.G
 	}, nil
 }
 
+func (s *Server) AdminListPolicyDocs(ctx context.Context, _ *assistantv1.AdminListPolicyDocsRequest) (*assistantv1.AdminListPolicyDocsResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapAssistantPoliciesRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to read assistant policy documents")
+	}
+	res, err := s.svc.AdminListPolicyDocs(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	docs := make([]*assistantv1.PolicyDoc, 0, len(res.Docs))
+	for _, d := range res.Docs {
+		docs = append(docs, toProtoPolicyDoc(d))
+	}
+	out := &assistantv1.AdminListPolicyDocsResponse{
+		Docs: docs,
+	}
+	if !res.RAGReloadedAt.IsZero() {
+		out.RagReloadedAt = timestamppb.New(res.RAGReloadedAt)
+	}
+	return out, nil
+}
+
+func (s *Server) AdminUpsertPolicyDoc(ctx context.Context, req *assistantv1.AdminUpsertPolicyDocRequest) (*assistantv1.AdminUpsertPolicyDocResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapAssistantPoliciesWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to write assistant policy documents")
+	}
+	res, err := s.svc.AdminUpsertPolicyDoc(ctx, claims.UserID(), service.AdminUpsertPolicyDocRequest{
+		Slug:         req.GetSlug(),
+		Title:        req.GetTitle(),
+		BodyMarkdown: req.GetBodyMarkdown(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.AdminUpsertPolicyDocResponse{
+		Doc:         toProtoPolicyDoc(res.Doc),
+		Created:     res.Created,
+		RagReloaded: res.RAGReloaded,
+	}, nil
+}
+
+func (s *Server) AdminDeletePolicyDoc(ctx context.Context, req *assistantv1.AdminDeletePolicyDocRequest) (*assistantv1.AdminDeletePolicyDocResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapAssistantPoliciesWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to delete assistant policy documents")
+	}
+	res, err := s.svc.AdminDeletePolicyDoc(ctx, req.GetSlug())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.AdminDeletePolicyDocResponse{
+		Ok:          res.OK,
+		RagReloaded: res.RAGReloaded,
+	}, nil
+}
+
+func (s *Server) AdminGetQualityStats(ctx context.Context, req *assistantv1.AdminGetQualityStatsRequest) (*assistantv1.AdminGetQualityStatsResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapSupportTicketsRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to view assistant quality stats")
+	}
+	var fromTime, toTime *time.Time
+	if req.GetFromTime() != nil {
+		t := req.GetFromTime().AsTime().UTC()
+		fromTime = &t
+	}
+	if req.GetToTime() != nil {
+		t := req.GetToTime().AsTime().UTC()
+		toTime = &t
+	}
+	res, err := s.svc.AdminGetQualityStats(ctx, fromTime, toTime)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	buckets := make([]*assistantv1.QualityStatsBucket, 0, len(res.Buckets))
+	for _, b := range res.Buckets {
+		pb := &assistantv1.QualityStatsBucket{
+			PromptVersion:               b.PromptVersion,
+			Model:                       b.Model,
+			TotalFeedback:               b.TotalFeedback,
+			HelpfulCount:                b.HelpfulCount,
+			UnhelpfulCount:              b.UnhelpfulCount,
+			HelpfulRatePct:              b.HelpfulRatePct,
+			HasEval:                     b.HasEval,
+			LatestEvalPassRate:          b.LatestEvalPassRate,
+			LatestEvalRecallAtK:         b.LatestEvalRecallAtK,
+			LatestEvalMrr:               b.LatestEvalMRR,
+			LatestEvalHallucinationRate: b.LatestEvalHallucinationRate,
+		}
+		if !b.LatestEvalAt.IsZero() {
+			pb.LatestEvalAt = timestamppb.New(b.LatestEvalAt)
+		}
+		buckets = append(buckets, pb)
+	}
+	return &assistantv1.AdminGetQualityStatsResponse{
+		FromTime:              timestamppb.New(res.FromTime),
+		ToTime:                timestamppb.New(res.ToTime),
+		TotalFeedback:         res.TotalFeedback,
+		HelpfulCount:          res.HelpfulCount,
+		OverallHelpfulRatePct: res.OverallHelpfulRatePct,
+		Buckets:               buckets,
+	}, nil
+}
+
 func protoOutcomeToString(o assistantv1.ReplySuggestionOutcome) string {
 	switch o {
 	case assistantv1.ReplySuggestionOutcome_REPLY_SUGGESTION_OUTCOME_ACCEPTED:
@@ -410,20 +550,35 @@ func requireAuthCallContext(ctx context.Context) (tools.CallContext, error) {
 	}, nil
 }
 
+func grpcErrorMessage(err error) string {
+	var de *service.DomainError
+	if errors.As(err, &de) && de.Code != "" {
+		switch de.Code {
+		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE":
+			if de.Message != "" {
+				return de.Code + ": " + de.Message
+			}
+			return de.Code
+		}
+	}
+	return err.Error()
+}
+
 func mapError(err error) error {
+	msg := grpcErrorMessage(err)
 	switch {
 	case errors.Is(err, service.ErrUnauthorized):
-		return status.Error(codes.Unauthenticated, err.Error())
+		return status.Error(codes.Unauthenticated, msg)
 	case errors.Is(err, service.ErrForbidden):
-		return status.Error(codes.PermissionDenied, err.Error())
+		return status.Error(codes.PermissionDenied, msg)
 	case errors.Is(err, service.ErrInvalidArgument):
-		return status.Error(codes.InvalidArgument, err.Error())
+		return status.Error(codes.InvalidArgument, msg)
 	case errors.Is(err, service.ErrRateLimited), errors.Is(err, service.ErrBudgetExceeded), errors.Is(err, service.ErrAbuseLocked):
-		return status.Error(codes.ResourceExhausted, err.Error())
+		return status.Error(codes.ResourceExhausted, msg)
 	case errors.Is(err, service.ErrNotFound):
-		return status.Error(codes.NotFound, err.Error())
+		return status.Error(codes.NotFound, msg)
 	case errors.Is(err, service.ErrFailedPrecondition):
-		return status.Error(codes.FailedPrecondition, err.Error())
+		return status.Error(codes.FailedPrecondition, msg)
 	default:
 		return status.Error(codes.Internal, "internal assistant error")
 	}
@@ -483,4 +638,20 @@ func toProtoHandoffTicket(t service.HandoffTicketRecord) *assistantv1.HandoffTic
 		item.ClosedAt = timestamppb.New(*t.ClosedAt)
 	}
 	return item
+}
+
+func toProtoPolicyDoc(d service.PolicyDocRecord) *assistantv1.PolicyDoc {
+	out := &assistantv1.PolicyDoc{
+		Slug:         d.Slug,
+		Title:        d.Title,
+		BodyMarkdown: d.BodyMarkdown,
+		UpdatedBy:    d.UpdatedBy,
+	}
+	if !d.CreatedAt.IsZero() {
+		out.CreatedAt = timestamppb.New(d.CreatedAt)
+	}
+	if !d.UpdatedAt.IsZero() {
+		out.UpdatedAt = timestamppb.New(d.UpdatedAt)
+	}
+	return out
 }

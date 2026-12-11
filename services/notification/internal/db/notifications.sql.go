@@ -32,6 +32,19 @@ func (q *Queries) CountNotifications(ctx context.Context, arg CountNotifications
 	return count, err
 }
 
+const countPushSubscriptionsByUser = `-- name: CountPushSubscriptionsByUser :one
+SELECT COUNT(*)
+FROM push_subscriptions
+WHERE user_id = $1
+`
+
+func (q *Queries) CountPushSubscriptionsByUser(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countPushSubscriptionsByUser, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnreadNotifications = `-- name: CountUnreadNotifications :one
 SELECT COUNT(*)
 FROM notifications
@@ -52,6 +65,37 @@ DELETE FROM processed_events WHERE event_id = $1
 func (q *Queries) DeleteProcessedEvent(ctx context.Context, eventID string) error {
 	_, err := q.db.Exec(ctx, deleteProcessedEvent, eventID)
 	return err
+}
+
+const deletePushSubscriptionByEndpoint = `-- name: DeletePushSubscriptionByEndpoint :execrows
+DELETE FROM push_subscriptions
+WHERE endpoint = $1
+`
+
+func (q *Queries) DeletePushSubscriptionByEndpoint(ctx context.Context, endpoint string) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePushSubscriptionByEndpoint, endpoint)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePushSubscriptionByUserAndEndpoint = `-- name: DeletePushSubscriptionByUserAndEndpoint :execrows
+DELETE FROM push_subscriptions
+WHERE user_id = $1 AND endpoint = $2
+`
+
+type DeletePushSubscriptionByUserAndEndpointParams struct {
+	UserID   string
+	Endpoint string
+}
+
+func (q *Queries) DeletePushSubscriptionByUserAndEndpoint(ctx context.Context, arg DeletePushSubscriptionByUserAndEndpointParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePushSubscriptionByUserAndEndpoint, arg.UserID, arg.Endpoint)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getEmailDedupEventID = `-- name: GetEmailDedupEventID :one
@@ -120,6 +164,28 @@ func (q *Queries) GetPreferences(ctx context.Context, userID string) (Notificati
 		&i.SystemInApp,
 		&i.SystemEmail,
 		&i.SystemPush,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPushSubscriptionByEndpoint = `-- name: GetPushSubscriptionByEndpoint :one
+SELECT id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at
+FROM push_subscriptions
+WHERE endpoint = $1
+`
+
+func (q *Queries) GetPushSubscriptionByEndpoint(ctx context.Context, endpoint string) (PushSubscription, error) {
+	row := q.db.QueryRow(ctx, getPushSubscriptionByEndpoint, endpoint)
+	var i PushSubscription
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Endpoint,
+		&i.P256dh,
+		&i.Auth,
+		&i.UserAgent,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -401,6 +467,42 @@ func (q *Queries) ListOrderParticipantsByCheckoutGroup(ctx context.Context, chec
 	return items, nil
 }
 
+const listPushSubscriptionsByUser = `-- name: ListPushSubscriptionsByUser :many
+SELECT id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at
+FROM push_subscriptions
+WHERE user_id = $1
+ORDER BY updated_at DESC, id ASC
+`
+
+func (q *Queries) ListPushSubscriptionsByUser(ctx context.Context, userID string) ([]PushSubscription, error) {
+	rows, err := q.db.Query(ctx, listPushSubscriptionsByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PushSubscription{}
+	for rows.Next() {
+		var i PushSubscription
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Endpoint,
+			&i.P256dh,
+			&i.Auth,
+			&i.UserAgent,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAllNotificationsRead = `-- name: MarkAllNotificationsRead :execrows
 UPDATE notifications
 SET is_read = TRUE
@@ -531,6 +633,50 @@ func (q *Queries) UpsertPreferences(ctx context.Context, arg UpsertPreferencesPa
 		&i.SystemInApp,
 		&i.SystemEmail,
 		&i.SystemPush,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertPushSubscription = `-- name: UpsertPushSubscription :one
+INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+ON CONFLICT (endpoint) DO UPDATE SET
+    user_id = EXCLUDED.user_id,
+    p256dh = EXCLUDED.p256dh,
+    auth = EXCLUDED.auth,
+    user_agent = EXCLUDED.user_agent,
+    updated_at = NOW()
+RETURNING id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at
+`
+
+type UpsertPushSubscriptionParams struct {
+	ID        pgtype.UUID
+	UserID    string
+	Endpoint  string
+	P256dh    string
+	Auth      string
+	UserAgent string
+}
+
+func (q *Queries) UpsertPushSubscription(ctx context.Context, arg UpsertPushSubscriptionParams) (PushSubscription, error) {
+	row := q.db.QueryRow(ctx, upsertPushSubscription,
+		arg.ID,
+		arg.UserID,
+		arg.Endpoint,
+		arg.P256dh,
+		arg.Auth,
+		arg.UserAgent,
+	)
+	var i PushSubscription
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Endpoint,
+		&i.P256dh,
+		&i.Auth,
+		&i.UserAgent,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err

@@ -139,6 +139,20 @@ func (m *pollerMemRepo) CreateShipment(_ context.Context, sh *store.Shipment, in
 func (m *pollerMemRepo) CreateShipmentWithOutbox(ctx context.Context, sh *store.Shipment, initEv *store.ShipmentEvent, _ *store.JobOutboxParams) (*store.Shipment, bool, error) {
 	return m.CreateShipment(ctx, sh, initEv)
 }
+func (m *pollerMemRepo) GetShipmentByID(_ context.Context, shipmentID string) (*store.Shipment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, sh := range m.shipments {
+		if sh.ID == shipmentID {
+			cp := *sh
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
+func (m *pollerMemRepo) UpdateShipmentAddress(_ context.Context, _ store.UpdateShipmentParams) (*store.Shipment, error) {
+	return nil, nil
+}
 func (m *pollerMemRepo) CancelShipmentByID(_ context.Context, _, _ string) (*store.Shipment, error) {
 	return nil, nil
 }
@@ -357,6 +371,12 @@ func (f *fakeLiveCarrier) CreateShipment(_ context.Context, req carrier.Shipment
 		TrackingCode: "LIVE-" + req.OrderID,
 		Status:       carrier.StatusCreated,
 	}, nil
+}
+func (f *fakeLiveCarrier) UpdateShipment(_ context.Context, _ carrier.UpdateShipmentRequest) (*carrier.UpdateShipmentResult, error) {
+	return &carrier.UpdateShipmentResult{FeeVND: 22000}, nil
+}
+func (f *fakeLiveCarrier) SupportsPickup(_ context.Context, _ carrier.Address) (bool, string) {
+	return true, ""
 }
 func (f *fakeLiveCarrier) CancelShipment(_ context.Context, _ string) error { return nil }
 func (f *fakeLiveCarrier) GetStatus(ctx context.Context, trackingCode string) (*carrier.TrackingStatus, error) {

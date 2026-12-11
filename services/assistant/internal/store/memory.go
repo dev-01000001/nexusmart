@@ -23,8 +23,11 @@ type MemoryStore struct {
 	handoffs         map[string]HandoffTicket
 	shopSettings     map[string]ShopAssistantSettings
 	replySuggestions map[string]ReplySuggestionRecord
+	policyDocs       map[string]PolicyDoc
 	usageLogs        []UsageLog
 	processedEvents  map[string]time.Time
+	outboxSeq        int64
+	outbox           []memOutboxRow
 }
 
 // NewMemoryStore constructs an empty MemoryStore.
@@ -37,6 +40,7 @@ func NewMemoryStore() *MemoryStore {
 		handoffs:         make(map[string]HandoffTicket),
 		shopSettings:     make(map[string]ShopAssistantSettings),
 		replySuggestions: make(map[string]ReplySuggestionRecord),
+		policyDocs:       make(map[string]PolicyDoc),
 		processedEvents:  make(map[string]time.Time),
 	}
 }
@@ -133,8 +137,63 @@ func (m *MemoryStore) SaveFeedback(_ context.Context, fb Feedback) error {
 		fb.CreatedAt = time.Now().UTC()
 	}
 	fb.Comment = RedactPII(fb.Comment)
+	fb.PromptVersion = strings.TrimSpace(fb.PromptVersion)
+	fb.Model = strings.TrimSpace(fb.Model)
 	m.feedback = append(m.feedback, fb)
 	return nil
+}
+
+func (m *MemoryStore) GetFeedbackQualityStats(_ context.Context, from, to time.Time) ([]FeedbackQualityBucket, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	fromUTC := from.UTC()
+	toUTC := to.UTC()
+	type bucketKey struct {
+		promptVersion string
+		model         string
+	}
+	agg := make(map[bucketKey]*FeedbackQualityBucket)
+	for _, fb := range m.feedback {
+		ts := fb.CreatedAt.UTC()
+		if ts.Before(fromUTC) || ts.After(toUTC) {
+			continue
+		}
+		pv := strings.TrimSpace(fb.PromptVersion)
+		if pv == "" {
+			pv = "unknown"
+		}
+		md := strings.TrimSpace(fb.Model)
+		if md == "" {
+			md = "unknown"
+		}
+		k := bucketKey{promptVersion: pv, model: md}
+		b, ok := agg[k]
+		if !ok {
+			b = &FeedbackQualityBucket{PromptVersion: pv, Model: md}
+			agg[k] = b
+		}
+		b.TotalFeedback++
+		if fb.Helpful {
+			b.HelpfulCount++
+		} else {
+			b.UnhelpfulCount++
+		}
+	}
+	out := make([]FeedbackQualityBucket, 0, len(agg))
+	for _, b := range agg {
+		out = append(out, *b)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].TotalFeedback != out[j].TotalFeedback {
+			return out[i].TotalFeedback > out[j].TotalFeedback
+		}
+		if out[i].PromptVersion != out[j].PromptVersion {
+			return out[i].PromptVersion < out[j].PromptVersion
+		}
+		return out[i].Model < out[j].Model
+	})
+	return out, nil
 }
 
 func (m *MemoryStore) UpsertReviews(_ context.Context, reviews []Review) error {
@@ -218,7 +277,7 @@ func (m *MemoryStore) UpsertReviewSummary(_ context.Context, summary ReviewSumma
 	return nil
 }
 
-func (m *MemoryStore) SaveHandoffTicket(_ context.Context, ticket HandoffTicket) error {
+func (m *MemoryStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -242,7 +301,12 @@ func (m *MemoryStore) SaveHandoffTicket(_ context.Context, ticket HandoffTicket)
 		ts := ticket.ClosedAt.UTC()
 		ticket.ClosedAt = &ts
 	}
+	ev, err := buildHandoffOutboxEvent(ctx, EventHandoffCreated, ticket, ticket.UserID, ticket.CreatedAt)
+	if err != nil {
+		return err
+	}
 	m.handoffs[ticket.ID] = ticket
+	m.enqueueOutboxLocked(ev)
 	return nil
 }
 
@@ -354,7 +418,7 @@ func (m *MemoryStore) ListHandoffTickets(_ context.Context, filter ListHandoffTi
 	return matched[offset:end], total, nil
 }
 
-func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error) {
+func (m *MemoryStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicketInput) (*HandoffTicket, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -363,6 +427,7 @@ func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTic
 	if !ok {
 		return nil, ErrNotFound
 	}
+	prevAssignedTo := strings.TrimSpace(t.AssignedTo)
 	curStatus := strings.ToLower(strings.TrimSpace(t.Status))
 	if curStatus == "closed" {
 		return nil, ErrTicketClosed
@@ -375,7 +440,7 @@ func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTic
 		(curStatus == "open" || curStatus == "connected" || curStatus == "queued_offline") {
 		targetStatus = "in_progress"
 	}
-	if !hasAssigned && strings.TrimSpace(t.AssignedTo) == "" && strings.TrimSpace(in.AutoClaimActorID) != "" &&
+	if !hasAssigned && prevAssignedTo == "" && strings.TrimSpace(in.AutoClaimActorID) != "" &&
 		(targetStatus == "in_progress" || targetStatus == "resolved" || targetStatus == "closed") {
 		assignedTo = strings.TrimSpace(in.AutoClaimActorID)
 		hasAssigned = true
@@ -404,7 +469,32 @@ func (m *MemoryStore) UpdateHandoffTicket(_ context.Context, in UpdateHandoffTic
 		ts := t.UpdatedAt.UTC()
 		t.ClosedAt = &ts
 	}
+
+	actorID := strings.TrimSpace(in.ActorID)
+	if actorID == "" {
+		actorID = strings.TrimSpace(in.AutoClaimActorID)
+	}
+	var toEnqueue []OutboxEvent
+	if strings.TrimSpace(t.AssignedTo) != "" && strings.TrimSpace(t.AssignedTo) != prevAssignedTo {
+		ev, err := buildHandoffOutboxEvent(ctx, EventHandoffAssigned, t, actorID, t.UpdatedAt)
+		if err != nil {
+			return nil, err
+		}
+		toEnqueue = append(toEnqueue, ev)
+	}
+	newStatus := strings.ToLower(strings.TrimSpace(t.Status))
+	if (newStatus == "resolved" || newStatus == "closed") && newStatus != curStatus {
+		ev, err := buildHandoffOutboxEvent(ctx, EventHandoffClosed, t, actorID, t.UpdatedAt)
+		if err != nil {
+			return nil, err
+		}
+		toEnqueue = append(toEnqueue, ev)
+	}
+
 	m.handoffs[id] = t
+	for _, ev := range toEnqueue {
+		m.enqueueOutboxLocked(ev)
+	}
 	cp := cloneHandoffTicket(t)
 	return &cp, nil
 }
@@ -527,6 +617,61 @@ func computeAdoptionRatePct(total, accepted, edited int64) float64 {
 		return 0
 	}
 	return math.Round(float64(accepted+edited)*10000/float64(total)) / 100
+}
+
+func (m *MemoryStore) ListPolicyDocs(_ context.Context) ([]PolicyDoc, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	out := make([]PolicyDoc, 0, len(m.policyDocs))
+	for _, doc := range m.policyDocs {
+		out = append(out, doc)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Slug < out[j].Slug
+	})
+	return out, nil
+}
+
+func (m *MemoryStore) UpsertPolicyDoc(_ context.Context, doc PolicyDoc) (PolicyDoc, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	slug := strings.ToLower(strings.TrimSpace(doc.Slug))
+	now := doc.UpdatedAt.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	existing, exists := m.policyDocs[slug]
+	created := !exists
+	createdAt := doc.CreatedAt.UTC()
+	if exists {
+		createdAt = existing.CreatedAt
+	} else if createdAt.IsZero() {
+		createdAt = now
+	}
+	saved := PolicyDoc{
+		Slug:         slug,
+		Title:        strings.TrimSpace(doc.Title),
+		BodyMarkdown: strings.TrimSpace(doc.BodyMarkdown),
+		UpdatedBy:    strings.TrimSpace(doc.UpdatedBy),
+		CreatedAt:    createdAt,
+		UpdatedAt:    now,
+	}
+	m.policyDocs[slug] = saved
+	return saved, created, nil
+}
+
+func (m *MemoryStore) DeletePolicyDoc(_ context.Context, slug string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	slug = strings.ToLower(strings.TrimSpace(slug))
+	if _, ok := m.policyDocs[slug]; !ok {
+		return ErrNotFound
+	}
+	delete(m.policyDocs, slug)
+	return nil
 }
 
 func (m *MemoryStore) SaveUsageLog(_ context.Context, log UsageLog) error {

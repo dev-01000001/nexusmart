@@ -14,18 +14,28 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/services/notification/internal/mailer"
+	"github.com/nexusmart/core/services/notification/internal/push"
+	"github.com/nexusmart/core/services/notification/internal/sms"
 	"github.com/nexusmart/core/services/notification/internal/store"
 	"github.com/nexusmart/core/services/notification/internal/userclient"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-const defaultWebBaseURL = "http://localhost:3000"
+const (
+	defaultWebBaseURL           = "http://localhost:3000"
+	MaxPushSubscriptionsPerUser = 20
+	maxPushUserAgentRunes       = 512
+)
 
 var (
-	ErrInvalidArgument          = errors.New("invalid argument")
-	ErrMalformedPayload         = errors.New("malformed event payload")
-	ErrOrderParticipantNotFound = errors.New("order participant not found")
+	ErrInvalidArgument              = errors.New("invalid argument")
+	ErrMalformedPayload             = errors.New("malformed event payload")
+	ErrOrderParticipantNotFound     = errors.New("order participant not found")
+	ErrPushDisabled                 = errors.New("PUSH_DISABLED: Thông báo đẩy trên trình duyệt hiện chưa được bật.")
+	ErrInvalidPushEndpoint          = errors.New("INVALID_PUSH_ENDPOINT: Địa chỉ nhận thông báo đẩy không hợp lệ.")
+	ErrInvalidPushKeys              = errors.New("INVALID_PUSH_KEYS: Thông tin đăng ký thông báo đẩy không hợp lệ.")
+	ErrPushSubscriptionLimitReached = errors.New("PUSH_SUBSCRIPTION_LIMIT_REACHED: Bạn đã đạt giới hạn tối đa 20 thiết bị nhận thông báo đẩy.")
 )
 
 var vietnamZone = time.FixedZone("GMT+7", 7*3600)
@@ -43,6 +53,8 @@ type Envelope struct {
 type NotificationService struct {
 	repo         store.Repository
 	mailer       mailer.Sender
+	pusher       push.Sender
+	smsSender    sms.SMSSender
 	userResolver userclient.Resolver
 	siteResolver userclient.SiteResolver
 	siteLinks    SiteLinkConfig
@@ -51,6 +63,20 @@ type NotificationService struct {
 
 	shopCacheMu sync.RWMutex
 	shopCache   map[string]store.ShopOwner
+}
+
+// WithPushSender configures the Web Push VAPID sender (UC-B23 / UC-B14).
+func WithPushSender(p push.Sender) Option {
+	return func(s *NotificationService) {
+		s.pusher = p
+	}
+}
+
+// WithSMSSender configures the SMS OTP sender (UC-PAY02).
+func WithSMSSender(sender sms.SMSSender) Option {
+	return func(s *NotificationService) {
+		s.smsSender = sender
+	}
 }
 
 // NewNotificationService constructs a NotificationService.
@@ -140,6 +166,80 @@ func EnforcePreferenceGuard(p store.Preferences) store.Preferences {
 	p.OrderInApp = true
 	p.SystemInApp = true
 	return p
+}
+
+// GetPushConfig returns the VAPID public key and whether Web Push is enabled (UC-B23 / UC-B14).
+func (s *NotificationService) GetPushConfig() (vapidPublicKey string, enabled bool) {
+	if s.pusher == nil || !s.pusher.Enabled() {
+		return "", false
+	}
+	return s.pusher.VAPIDPublicKey(), true
+}
+
+// RegisterPushSubscription validates and registers a browser Web Push subscription for userID (UC-B23 / UC-B14).
+// SECURITY: p256dh and auth are write-only secrets and must never be logged or returned to callers.
+func (s *NotificationService) RegisterPushSubscription(
+	ctx context.Context,
+	userID, endpoint, p256dh, authKey, userAgent string,
+) (store.PushSubscription, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return store.PushSubscription{}, fmt.Errorf("%w: user_id is required", ErrInvalidArgument)
+	}
+	if s.pusher == nil || !s.pusher.Enabled() {
+		return store.PushSubscription{}, ErrPushDisabled
+	}
+	cleanEndpoint, err := s.pusher.ValidateEndpoint(endpoint)
+	if err != nil {
+		return store.PushSubscription{}, ErrInvalidPushEndpoint
+	}
+	cleanP256DH, cleanAuth, err := push.ValidateSubscriptionKeys(p256dh, authKey)
+	if err != nil {
+		return store.PushSubscription{}, ErrInvalidPushKeys
+	}
+	ua := truncateRunes(strings.TrimSpace(userAgent), maxPushUserAgentRunes)
+
+	saved, err := s.repo.UpsertPushSubscription(ctx, store.PushSubscription{
+		UserID:    userID,
+		Endpoint:  cleanEndpoint,
+		P256DH:    cleanP256DH,
+		Auth:      cleanAuth,
+		UserAgent: ua,
+	}, MaxPushSubscriptionsPerUser)
+	if err != nil {
+		if errors.Is(err, store.ErrPushSubscriptionLimitReached) {
+			return store.PushSubscription{}, ErrPushSubscriptionLimitReached
+		}
+		return store.PushSubscription{}, err
+	}
+	// Never return key secrets on the returned subscription model.
+	saved.P256DH = ""
+	saved.Auth = ""
+	return saved, nil
+}
+
+// UnregisterPushSubscription removes a Web Push subscription owned by userID (UC-B23 / UC-B14).
+func (s *NotificationService) UnregisterPushSubscription(ctx context.Context, userID, endpoint string) (bool, error) {
+	userID = strings.TrimSpace(userID)
+	endpoint = strings.TrimSpace(endpoint)
+	if userID == "" {
+		return false, fmt.Errorf("%w: user_id is required", ErrInvalidArgument)
+	}
+	if endpoint == "" || len(endpoint) > push.MaxEndpointLength {
+		return false, ErrInvalidPushEndpoint
+	}
+	return s.repo.DeletePushSubscription(ctx, userID, endpoint)
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes])
 }
 
 // ProcessEvent idempotently handles a canonical NEXUSMART event.
@@ -312,12 +412,24 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 		}
 	}
 
-	// Short DB-only transaction: atomic processed_events dedup + cache upserts + in-app notifications + email dedup claims.
+	// Short DB-only transaction: atomic processed_events dedup + cache upserts + in-app notifications + email/SMS dedup claims.
 	type outboundEmail struct {
 		userID string
 		msg    mailer.Message
 	}
-	var emailsToSend []outboundEmail
+	type outboundSMS struct {
+		userID string
+		msg    sms.OTPMessage
+	}
+	type outboundPush struct {
+		userID  string
+		payload push.Payload
+	}
+	var (
+		emailsToSend []outboundEmail
+		smsToSend    []outboundSMS
+		pushesToSend []outboundPush
+	)
 	duplicate, err := s.repo.ProcessEventTx(ctx, env.EventID, eventType, func(tx store.TxStore) error {
 		if plan.cacheContact != nil {
 			if err := tx.UpsertUserContact(ctx, *plan.cacheContact); err != nil {
@@ -356,7 +468,8 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 			}
 			prefs = EnforcePreferenceGuard(prefs)
 
-			// Persist in-app notification idempotently (skip if already saved before an earlier SMTP retry).
+			// Persist in-app notification idempotently (skip if already saved before an earlier SMTP/SMS retry).
+			var insertedNotif bool
 			if d.inApp != nil && shouldSendInApp(prefs, d.inApp.Category) {
 				exists, existErr := tx.HasNotificationForEvent(ctx, env.EventID, d.userID)
 				if existErr != nil {
@@ -369,6 +482,37 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 					if _, insertErr := tx.InsertNotification(ctx, n); insertErr != nil {
 						return insertErr
 					}
+					insertedNotif = true
+				}
+			}
+
+			// Collect Web Push notification when category push preference is enabled and not already sent on retry.
+			if d.inApp != nil && !d.skipPush && shouldSendPush(prefs, d.category) {
+				pushAlreadySent, pErr := tx.HasEmailDedup(ctx, sentPushDedupKey(env.EventID, d.userID))
+				if pErr != nil {
+					return pErr
+				}
+				if !pushAlreadySent && (insertedNotif || !shouldSendInApp(prefs, d.inApp.Category)) {
+					pushesToSend = append(pushesToSend, outboundPush{
+						userID: d.userID,
+						payload: push.Payload{
+							Title:    d.inApp.Title,
+							Body:     d.inApp.Body,
+							Link:     d.inApp.Link,
+							Category: d.category,
+							EventID:  env.EventID,
+						},
+					})
+				}
+			}
+
+			if d.smsOTP != nil {
+				alreadySent, sentErr := tx.HasEmailDedup(ctx, sentSMSDedupKey(env.EventID, d.userID))
+				if sentErr != nil {
+					return sentErr
+				}
+				if !alreadySent {
+					smsToSend = append(smsToSend, outboundSMS{userID: d.userID, msg: *d.smsOTP})
 				}
 			}
 
@@ -446,6 +590,89 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 					slog.String("user_id", item.userID),
 					slog.String("error", recErr.Error()),
 				)
+			}
+		}
+	}
+
+	// Dispatch real HTTP SMS OTP strictly OUTSIDE the Postgres transaction (UC-PAY02).
+	if s.smsSender != nil && !s.smsSender.IsMock() {
+		for _, item := range smsToSend {
+			if sendErr := s.smsSender.SendOTP(ctx, item.msg); sendErr != nil {
+				cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+				delErr := s.repo.DeleteProcessedEvent(cleanupCtx, env.EventID)
+				cleanupCancel()
+				if delErr != nil {
+					s.logger.WarnContext(ctx, "failed to clear processed_event after SMS error",
+						slog.String("event_id", env.EventID),
+						slog.String("error", delErr.Error()),
+					)
+				}
+				return false, fmt.Errorf("send sms otp: %w", sendErr)
+			}
+			dedupCtx, dedupCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			recErr := s.repo.RecordEmailDedup(dedupCtx, sentSMSDedupKey(env.EventID, item.userID), env.EventID)
+			dedupCancel()
+			if recErr != nil {
+				s.logger.WarnContext(ctx, "failed to record sent sms dedup",
+					slog.String("event_id", env.EventID),
+					slog.String("user_id", item.userID),
+					slog.String("error", recErr.Error()),
+				)
+			}
+		}
+	}
+
+	// Dispatch Web Push notifications strictly OUTSIDE the Postgres transaction (best-effort per device;
+	// 404/410 responses automatically prune expired browser subscriptions — UC-B23 / UC-B14).
+	if s.pusher != nil && s.pusher.Enabled() && len(pushesToSend) > 0 {
+		for _, item := range pushesToSend {
+			subs, listErr := s.repo.ListPushSubscriptions(ctx, item.userID)
+			if listErr != nil {
+				s.logger.WarnContext(ctx, "failed to load push subscriptions",
+					slog.String("event_id", env.EventID),
+					slog.String("user_id", item.userID),
+					slog.String("error", listErr.Error()),
+				)
+				continue
+			}
+			if len(subs) == 0 {
+				continue
+			}
+			deliveredAny := false
+			for _, sub := range subs {
+				sendErr := s.pusher.Send(ctx, sub, item.payload)
+				if sendErr == nil {
+					deliveredAny = true
+					continue
+				}
+				if errors.Is(sendErr, push.ErrSubscriptionGone) {
+					delCtx, delCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+					if delErr := s.repo.DeletePushSubscriptionByEndpoint(delCtx, sub.Endpoint); delErr != nil {
+						s.logger.WarnContext(ctx, "failed to prune gone push subscription",
+							slog.String("user_id", item.userID),
+							slog.String("subscription_id", sub.ID),
+							slog.String("error", delErr.Error()),
+						)
+					} else {
+						s.logger.InfoContext(ctx, "pruned expired push subscription after 404/410",
+							slog.String("user_id", item.userID),
+							slog.String("subscription_id", sub.ID),
+						)
+					}
+					delCancel()
+					continue
+				}
+				s.logger.WarnContext(ctx, "web push delivery failed",
+					slog.String("event_id", env.EventID),
+					slog.String("user_id", item.userID),
+					slog.String("subscription_id", sub.ID),
+					slog.String("error", sendErr.Error()),
+				)
+			}
+			if deliveredAny {
+				dedupCtx, dedupCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+				_ = s.repo.RecordEmailDedup(dedupCtx, sentPushDedupKey(env.EventID, item.userID), env.EventID)
+				dedupCancel()
 			}
 		}
 	}
@@ -545,6 +772,27 @@ func shouldSendEmail(p store.Preferences, category string) bool {
 	}
 }
 
+func shouldSendPush(p store.Preferences, category string) bool {
+	switch category {
+	case store.CategoryOrder:
+		return p.OrderPush
+	case store.CategorySystem:
+		return p.SystemPush
+	case store.CategoryPromotion:
+		return p.PromotionPush
+	default:
+		return false
+	}
+}
+
+func sentPushDedupKey(eventID, userID string) string {
+	return "push:sent:" + eventID + ":" + userID
+}
+
+func sentSMSDedupKey(eventID, userID string) string {
+	return "sms:sent:" + eventID + ":" + userID
+}
+
 type recipientDelivery struct {
 	role               string // "buyer", "seller", or "user"
 	userID             string
@@ -553,6 +801,8 @@ type recipientDelivery struct {
 	category           string
 	inApp              *store.Notification
 	email              *mailer.Message
+	smsOTP             *sms.OTPMessage
+	skipPush           bool
 	forceEmail         bool
 	emailDedupKey      string
 	resolveOrderSite   bool // buyer order/payment/shipment/return/address links resolved via sitelink.go
@@ -786,18 +1036,54 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			UserID      string `json:"user_id"`
 			Email       string `json:"email"`
 			FullName    string `json:"full_name"`
+			Phone       string `json:"phone"`
 			PhoneMasked string `json:"phone_masked"`
 			OTP         string `json:"otp"`
 			ExpiresAt   string `json:"expires_at"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil ||
 			strings.TrimSpace(p.UserID) == "" ||
-			strings.TrimSpace(p.Email) == "" ||
 			strings.TrimSpace(p.OTP) == "" {
 			return nil, fmt.Errorf("%w: invalid user.phone_otp_requested payload", ErrMalformedPayload)
 		}
 		userID := strings.TrimSpace(p.UserID)
 		emailAddr := strings.TrimSpace(p.Email)
+		targetPhone := strings.TrimSpace(p.Phone)
+
+		useRealSMS := s.smsSender != nil && !s.smsSender.IsMock()
+		if useRealSMS {
+			if targetPhone == "" {
+				return nil, fmt.Errorf("%w: missing destination phone in user.phone_otp_requested payload", ErrMalformedPayload)
+			}
+			var cacheContact *store.UserContact
+			if emailAddr != "" {
+				cacheContact = &store.UserContact{
+					UserID:   userID,
+					Email:    emailAddr,
+					FullName: strings.TrimSpace(p.FullName),
+				}
+			}
+			return &eventPlan{
+				cacheContact: cacheContact,
+				deliveries: []recipientDelivery{{
+					role:     "user",
+					userID:   userID,
+					category: store.CategorySystem,
+					skipPush: true, // Security OTP must never be pushed or stored in-app
+					inApp:    nil,
+					smsOTP: &sms.OTPMessage{
+						ToPhone:     targetPhone,
+						PhoneMasked: strings.TrimSpace(p.PhoneMasked),
+						OTP:         strings.TrimSpace(p.OTP),
+						ExpiresAt:   strings.TrimSpace(p.ExpiresAt),
+					},
+				}},
+			}, nil
+		}
+
+		if emailAddr == "" {
+			return nil, fmt.Errorf("%w: invalid user.phone_otp_requested payload", ErrMalformedPayload)
+		}
 		otpMsg := mailer.FormatPhoneOTPEmail(
 			emailAddr,
 			p.FullName,
@@ -816,6 +1102,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				userID:     userID,
 				category:   store.CategorySystem,
 				forceEmail: true, // Security SMS-mock OTP email always sends; never stored in-app or logged
+				skipPush:   true,
 				inApp:      nil,
 				email:      &otpMsg,
 			}},
@@ -978,7 +1265,8 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			RecipientRole    string `json:"recipient_role"`
 			Kind             string `json:"kind"`
 			Preview          string `json:"preview"`
-			RecipientOffline bool   `json:"recipient_offline"`
+			BodyPreview      string `json:"body_preview"`
+			RecipientOffline *bool  `json:"recipient_offline"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil ||
 			strings.TrimSpace(p.MessageID) == "" ||
@@ -988,7 +1276,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			return nil, fmt.Errorf("%w: invalid chat.message_created payload", ErrMalformedPayload)
 		}
 		senderRole := strings.ToLower(strings.TrimSpace(p.SenderRole))
-		if senderRole != "buyer" && senderRole != "seller" {
+		if senderRole != "buyer" && senderRole != "seller" && senderRole != "support" {
 			return nil, fmt.Errorf("%w: invalid chat.message_created sender_role", ErrMalformedPayload)
 		}
 		msgID := strings.TrimSpace(p.MessageID)
@@ -996,6 +1284,10 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		shopID := strings.TrimSpace(p.ShopID)
 		buyerID := strings.TrimSpace(p.BuyerID)
 		preview := strings.TrimSpace(p.Preview)
+		if preview == "" {
+			preview = strings.TrimSpace(p.BodyPreview)
+		}
+		skipPush := p.RecipientOffline != nil && !*p.RecipientOffline
 		dedupKey := "chat:msg:" + msgID
 
 		if senderRole == "buyer" {
@@ -1007,6 +1299,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					role:     "seller",
 					shopID:   shopID,
 					category: store.CategorySystem,
+					skipPush: skipPush,
 					inApp: &store.Notification{
 						Category:  store.CategorySystem,
 						Title:     "Tin nhắn mới từ khách hàng",
@@ -1019,7 +1312,13 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			}, nil
 		}
 
-		if preview == "" {
+		title := "Tin nhắn mới từ cửa hàng"
+		if senderRole == "support" {
+			title = "Tin nhắn mới từ bộ phận hỗ trợ"
+			if preview == "" {
+				preview = "Bạn có tin nhắn mới từ bộ phận hỗ trợ."
+			}
+		} else if preview == "" {
 			preview = "Bạn có tin nhắn mới từ cửa hàng."
 		}
 		return &eventPlan{
@@ -1027,18 +1326,169 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				role:               "buyer",
 				userID:             buyerID,
 				category:           store.CategorySystem,
+				skipPush:           skipPush,
 				resolveChatSite:    true,
 				siteStorefrontShop: shopID,
 				siteConversationID: convID,
 				inApp: &store.Notification{
 					Category:  store.CategorySystem,
-					Title:     "Tin nhắn mới từ cửa hàng",
+					Title:     title,
 					Body:      preview,
 					DedupKey:  dedupKey,
 					CreatedAt: now,
 				},
 			}},
 		}, nil
+
+	case "assistant.handoff.created", "assistant.handoff.assigned", "assistant.handoff.closed":
+		var p struct {
+			TicketID           string `json:"ticket_id"`
+			TicketCode         string `json:"ticket_code"`
+			UserID             string `json:"user_id"`
+			ShopID             string `json:"shop_id"`
+			ChatConversationID string `json:"chat_conversation_id"`
+			Status             string `json:"status"`
+			AssignedTo         string `json:"assigned_to"`
+			ActorID            string `json:"actor_id"`
+			OccurredAt         string `json:"occurred_at"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil ||
+			strings.TrimSpace(p.TicketID) == "" ||
+			strings.TrimSpace(p.UserID) == "" {
+			return nil, fmt.Errorf("%w: invalid %s payload", ErrMalformedPayload, eventType)
+		}
+		ticketID := strings.TrimSpace(p.TicketID)
+		ticketCode := strings.TrimSpace(p.TicketCode)
+		if ticketCode == "" {
+			ticketCode = ticketID
+		}
+		buyerID := strings.TrimSpace(p.UserID)
+		shopID := strings.TrimSpace(p.ShopID)
+		chatConvID := strings.TrimSpace(p.ChatConversationID)
+		ticketStatus := strings.ToLower(strings.TrimSpace(p.Status))
+		assignedTo := strings.TrimSpace(p.AssignedTo)
+		actorID := strings.TrimSpace(p.ActorID)
+		if env.OccurredAt == "" && strings.TrimSpace(p.OccurredAt) != "" {
+			if parsed, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(p.OccurredAt)); parseErr == nil {
+				now = parsed.UTC()
+			}
+		}
+
+		staffLink := "/admin/support?ticket_id=" + url.QueryEscape(ticketID)
+		makeBuyerDelivery := func(title, body, suffix string) recipientDelivery {
+			d := recipientDelivery{
+				role:     "buyer",
+				userID:   buyerID,
+				category: store.CategorySystem,
+				inApp: &store.Notification{
+					Category:  store.CategorySystem,
+					Title:     title,
+					Body:      body,
+					DedupKey:  "handoff:" + env.EventID + ":" + suffix,
+					CreatedAt: now,
+				},
+			}
+			if chatConvID != "" && shopID != "" {
+				d.resolveChatSite = true
+				d.siteStorefrontShop = shopID
+				d.siteConversationID = chatConvID
+			}
+			return d
+		}
+		makeStaffDelivery := func(staffID, title, body, suffix string) recipientDelivery {
+			return recipientDelivery{
+				role:     "staff",
+				userID:   staffID,
+				category: store.CategorySystem,
+				inApp: &store.Notification{
+					Category:  store.CategorySystem,
+					Title:     title,
+					Body:      body,
+					Link:      staffLink,
+					DedupKey:  "handoff:" + env.EventID + ":" + suffix,
+					CreatedAt: now,
+				},
+			}
+		}
+
+		var deliveries []recipientDelivery
+		switch eventType {
+		case "assistant.handoff.created":
+			buyerBody := fmt.Sprintf("Yêu cầu hỗ trợ %s của bạn đã được tiếp nhận. Nhân viên hỗ trợ sẽ sớm phản hồi.", ticketCode)
+			if ticketStatus == "queued_offline" {
+				buyerBody = fmt.Sprintf("Yêu cầu hỗ trợ %s của bạn đã được lưu ngoài giờ làm việc. Nhân viên hỗ trợ sẽ phản hồi ngay khi hoạt động trở lại.", ticketCode)
+			}
+			deliveries = append(deliveries, makeBuyerDelivery(
+				fmt.Sprintf("Đã tạo phiếu hỗ trợ %s", ticketCode),
+				buyerBody,
+				"buyer",
+			))
+			if assignedTo != "" && assignedTo != buyerID {
+				deliveries = append(deliveries, makeStaffDelivery(
+					assignedTo,
+					fmt.Sprintf("Phiếu hỗ trợ mới %s được phân công cho bạn", ticketCode),
+					fmt.Sprintf("Phiếu hỗ trợ %s vừa được tạo và phân công cho bạn xử lý.", ticketCode),
+					"staff",
+				))
+			} else if shopID != "" {
+				sellerLink := "/seller/chat"
+				if chatConvID != "" {
+					sellerLink = "/seller/chat?conversation_id=" + url.QueryEscape(chatConvID)
+				}
+				deliveries = append(deliveries, recipientDelivery{
+					role:     "seller",
+					shopID:   shopID,
+					category: store.CategorySystem,
+					inApp: &store.Notification{
+						Category:  store.CategorySystem,
+						Title:     fmt.Sprintf("Khách hàng tạo phiếu hỗ trợ %s", ticketCode),
+						Body:      fmt.Sprintf("Khách hàng vừa chuyển tiếp yêu cầu hỗ trợ %s từ Trợ lý AI.", ticketCode),
+						Link:      sellerLink,
+						DedupKey:  "handoff:" + env.EventID + ":seller",
+						CreatedAt: now,
+					},
+				})
+			}
+
+		case "assistant.handoff.assigned":
+			if assignedTo == "" {
+				return nil, fmt.Errorf("%w: missing assigned_to in assistant.handoff.assigned payload", ErrMalformedPayload)
+			}
+			deliveries = append(deliveries, makeStaffDelivery(
+				assignedTo,
+				fmt.Sprintf("Bạn được phân công phiếu hỗ trợ %s", ticketCode),
+				fmt.Sprintf("Bạn vừa được phân công xử lý phiếu hỗ trợ %s. Vui lòng kiểm tra và phản hồi khách hàng.", ticketCode),
+				"staff",
+			))
+			if buyerID != assignedTo {
+				deliveries = append(deliveries, makeBuyerDelivery(
+					fmt.Sprintf("Nhân viên hỗ trợ đã tiếp nhận phiếu %s", ticketCode),
+					fmt.Sprintf("Phiếu hỗ trợ %s của bạn đã được nhân viên hỗ trợ tiếp nhận và đang xử lý.", ticketCode),
+					"buyer",
+				))
+			}
+
+		case "assistant.handoff.closed":
+			buyerTitle := fmt.Sprintf("Phiếu hỗ trợ %s đã đóng", ticketCode)
+			buyerBody := fmt.Sprintf("Phiếu hỗ trợ %s của bạn đã được đóng. Nếu cần thêm trợ giúp, bạn có thể tạo yêu cầu mới.", ticketCode)
+			statusLabel := "đã đóng"
+			if ticketStatus == "resolved" {
+				buyerTitle = fmt.Sprintf("Phiếu hỗ trợ %s đã được giải quyết", ticketCode)
+				buyerBody = fmt.Sprintf("Phiếu hỗ trợ %s của bạn đã được nhân viên hỗ trợ xử lý hoàn tất.", ticketCode)
+				statusLabel = "đã giải quyết"
+			}
+			deliveries = append(deliveries, makeBuyerDelivery(buyerTitle, buyerBody, "buyer"))
+			if assignedTo != "" && assignedTo != buyerID && assignedTo != actorID {
+				deliveries = append(deliveries, makeStaffDelivery(
+					assignedTo,
+					fmt.Sprintf("Phiếu hỗ trợ %s %s", ticketCode, statusLabel),
+					fmt.Sprintf("Phiếu hỗ trợ %s được phân công cho bạn đã chuyển sang trạng thái %s.", ticketCode, statusLabel),
+					"staff",
+				))
+			}
+		}
+
+		return &eventPlan{deliveries: deliveries}, nil
 
 	case "promotion.voucher_expiring":
 		var p struct {

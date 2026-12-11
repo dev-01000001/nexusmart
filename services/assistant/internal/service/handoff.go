@@ -273,6 +273,7 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 			s.logger.ErrorContext(ctx, "failed to save handoff ticket", slog.String("error", err.Error()))
 			return nil, toolMetricRecorded, fmt.Errorf("save handoff ticket: %w", err)
 		}
+		s.wakeOutbox()
 	}
 
 	s.recordUsageLog(ctx, cc.UserID, shopID, "handoff", modelName, usage, time.Since(start).Milliseconds(), 0, false, "")
@@ -636,6 +637,29 @@ type UpdateHandoffTicketRequest struct {
 	ResolutionNote string
 }
 
+// GetSupportTicket loads a single CSKH support handoff ticket by UUID (UC-AI12).
+func (s *Service) GetSupportTicket(ctx context.Context, ticketID string) (*HandoffTicketRecord, error) {
+	id := strings.TrimSpace(ticketID)
+	if id == "" {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã phiếu hỗ trợ không hợp lệ.", 0)
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Mã phiếu hỗ trợ không hợp lệ.", 0)
+	}
+	if s.store == nil {
+		return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+	}
+	t, err := s.store.GetHandoffTicket(ctx, id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy phiếu hỗ trợ.", 0)
+		}
+		return nil, fmt.Errorf("get handoff ticket: %w", err)
+	}
+	rec := toHandoffTicketRecord(*t)
+	return &rec, nil
+}
+
 // ListHandoffTickets returns paginated handoff tickets for the admin/CSKH queue (UC-AI12).
 func (s *Service) ListHandoffTickets(ctx context.Context, filter ListHandoffTicketsFilter) (*ListHandoffTicketsResult, error) {
 	statusFilter := strings.ToLower(strings.TrimSpace(filter.Status))
@@ -729,6 +753,7 @@ func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req U
 	updateIn := store.UpdateHandoffTicketInput{
 		ID:               ticketID,
 		Status:           targetStatus,
+		ActorID:          actorID,
 		AutoClaimActorID: actorID,
 		UpdatedAt:        now,
 	}
@@ -761,6 +786,7 @@ func (s *Service) UpdateHandoffTicket(ctx context.Context, actorID string, req U
 		return nil, fmt.Errorf("update handoff ticket: %w", err)
 	}
 
+	s.wakeOutbox()
 	rec := toHandoffTicketRecord(*updated)
 	return &rec, nil
 }

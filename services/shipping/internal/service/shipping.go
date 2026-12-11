@@ -43,23 +43,27 @@ const (
 )
 
 var (
-	ErrInvalidArgument            = errors.New("invalid argument")
-	ErrOutOfServiceArea           = errors.New("address or route outside service area")
-	ErrNotCancellable             = errors.New("shipment cannot be cancelled after pickup")
-	ErrUnknownCarrier             = errors.New("unknown carrier")
-	ErrCarrierDisabled            = errors.New("carrier is disabled")
-	ErrNoEnabledCarriers          = errors.New("no shipping carriers enabled")
-	ErrCarrierAuthFailed          = errors.New("carrier authentication failed")
-	ErrCarrierRejected            = errors.New("đơn vị vận chuyển từ chối tạo vận đơn")
-	ErrCarrierUnavailable         = errors.New("carrier temporarily unavailable")
-	ErrReturnShipmentFailed       = errors.New("Vận đơn trả hàng hiện tại đang giao thất bại. Vui lòng xử lý hoàn hàng hoặc hủy trước khi tạo vận đơn trả hàng mới.")
-	ErrUnknownStatus              = errors.New("unsupported carrier status")
-	ErrPermissionDenied           = errors.New("permission denied")
-	ErrLegacyShipmentNoBuyer      = errors.New("legacy shipment has no recorded buyer_id")
-	ErrRedeliveryNotAllowed       = errors.New("shipment is not in failed status for redelivery")
-	ErrRedeliveryUnsupported      = errors.New("Đơn vị vận chuyển không hỗ trợ yêu cầu giao lại trực tuyến.")
-	ErrRedeliveryAlreadyRequested = errors.New("Đã có yêu cầu giao lại cho lần giao thất bại hiện tại.")
-	ErrMaxRedeliveryExceeded      = errors.New("maximum redelivery attempts reached")
+	ErrInvalidArgument             = errors.New("invalid argument")
+	ErrOutOfServiceArea            = errors.New("address or route outside service area")
+	ErrNotCancellable              = errors.New("shipment cannot be cancelled after pickup")
+	ErrUnknownCarrier              = errors.New("unknown carrier")
+	ErrCarrierDisabled             = errors.New("carrier is disabled")
+	ErrNoEnabledCarriers           = errors.New("no shipping carriers enabled")
+	ErrCarrierAuthFailed           = errors.New("carrier authentication failed")
+	ErrCarrierRejected             = errors.New("đơn vị vận chuyển từ chối tạo vận đơn")
+	ErrCarrierUnavailable          = errors.New("carrier temporarily unavailable")
+	ErrReturnShipmentFailed        = errors.New("Vận đơn trả hàng hiện tại đang giao thất bại. Vui lòng xử lý hoàn hàng hoặc hủy trước khi tạo vận đơn trả hàng mới.")
+	ErrUnknownStatus               = errors.New("unsupported carrier status")
+	ErrPermissionDenied            = errors.New("permission denied")
+	ErrLegacyShipmentNoBuyer       = errors.New("legacy shipment has no recorded buyer_id")
+	ErrRedeliveryNotAllowed        = errors.New("shipment is not in failed status for redelivery")
+	ErrRedeliveryUnsupported       = errors.New("Đơn vị vận chuyển không hỗ trợ yêu cầu giao lại trực tuyến.")
+	ErrRedeliveryAlreadyRequested  = errors.New("Đã có yêu cầu giao lại cho lần giao thất bại hiện tại.")
+	ErrMaxRedeliveryExceeded       = errors.New("maximum redelivery attempts reached")
+	ErrUpdateUnsupported           = errors.New("UNSUPPORTED: Đơn vị vận chuyển không hỗ trợ cập nhật vận đơn trực tiếp.")
+	ErrShipmentPickedUp            = errors.New("ADDRESS_UPDATE_CARRIER_PICKED_UP: Đơn hàng đã được đơn vị vận chuyển lấy hàng, không thể cập nhật vận đơn trực tiếp.")
+	ErrCODAreaNotSupported         = errors.New("COD_AREA_NOT_SUPPORTED: Khu vực giao hàng mới không hỗ trợ thu hộ COD.")
+	ErrNoSupportedCarrierForPickup = errors.New("NO_SUPPORTED_CARRIER_FOR_PICKUP: Không có đơn vị vận chuyển nào hỗ trợ lấy hàng tại địa chỉ kho của cửa hàng.")
 )
 
 // OutboxNotifier wakes the outbox relay immediately after a webhook transaction commits.
@@ -1034,6 +1038,227 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 	return saved, alreadyExisted, nil
 }
 
+// UpdateShipmentInput represents an in-place destination address / COD update for an active forward shipment (UC-B26).
+type UpdateShipmentInput struct {
+	ShipmentID      string
+	OrderID         string
+	NewAddress      carrier.Address
+	CODAmountVND    int64
+	HasCODAmountVND bool
+}
+
+// UpdateShipment updates an active pre-pickup FORWARD shipment in-place via the carrier adapter,
+// recalculating shipping fee and persisting the new destination address idempotently (UC-B26).
+// Returns ErrUpdateUnsupported (gRPC Unimplemented) when the carrier does not support in-place updates
+// so the caller (order-service) can fall back to CancelShipment + CreateShipment.
+func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentInput) (*store.Shipment, bool, error) {
+	in.ShipmentID = strings.TrimSpace(in.ShipmentID)
+	in.OrderID = strings.TrimSpace(in.OrderID)
+	in.NewAddress.Name = strings.TrimSpace(in.NewAddress.Name)
+	in.NewAddress.Phone = strings.TrimSpace(in.NewAddress.Phone)
+	in.NewAddress.ProvinceCode = strings.TrimSpace(in.NewAddress.ProvinceCode)
+	in.NewAddress.WardCode = strings.TrimSpace(in.NewAddress.WardCode)
+	in.NewAddress.StreetAddress = strings.TrimSpace(in.NewAddress.StreetAddress)
+
+	if in.ShipmentID == "" && in.OrderID == "" {
+		return nil, false, fmt.Errorf("%w: shipment_id or order_id is required", ErrInvalidArgument)
+	}
+	if in.NewAddress.Name == "" || in.NewAddress.Phone == "" ||
+		in.NewAddress.ProvinceCode == "" || in.NewAddress.WardCode == "" || in.NewAddress.StreetAddress == "" {
+		return nil, false, fmt.Errorf("%w: new_address requires name, phone, province_code, ward_code, and street_address", ErrInvalidArgument)
+	}
+	if in.HasCODAmountVND && in.CODAmountVND < 0 {
+		return nil, false, fmt.Errorf("%w: cod_amount_vnd must be >= 0", ErrInvalidArgument)
+	}
+
+	toDistrictID, toGHNWard, codSupported, err := s.validateAndEnrichAddress(ctx, "destination", in.NewAddress.ProvinceCode, in.NewAddress.WardCode)
+	if err != nil {
+		return nil, false, err
+	}
+
+	lookupShipment := func() (*store.Shipment, error) {
+		if in.ShipmentID != "" {
+			sh, getErr := s.repo.GetShipmentByID(ctx, in.ShipmentID)
+			if getErr != nil {
+				return nil, getErr
+			}
+			if in.OrderID != "" && sh.OrderID != in.OrderID {
+				return nil, fmt.Errorf("%w: shipment_id does not belong to order_id", ErrInvalidArgument)
+			}
+			return sh, nil
+		}
+		return s.repo.GetActiveShipmentByOrderID(ctx, in.OrderID, store.DirectionForward)
+	}
+
+	sh, err := lookupShipment()
+	if err != nil {
+		return nil, false, err
+	}
+	if store.NormalizeDirection(sh.Direction) != store.DirectionForward {
+		return nil, false, fmt.Errorf("%w: only forward shipments support address update", ErrInvalidArgument)
+	}
+
+	unlock, lockErr := s.repo.AcquireOrderDirectionLock(ctx, sh.OrderID, store.DirectionForward)
+	if lockErr != nil {
+		return nil, false, fmt.Errorf("%w: lock forward shipment update: %w", ErrCarrierUnavailable, lockErr)
+	}
+	defer unlock()
+
+	// Re-fetch under lock so concurrent cancel/webhook/update transitions cannot race.
+	sh, err = lookupShipment()
+	if err != nil {
+		return nil, false, err
+	}
+	if !carrier.IsCancellableStatus(sh.Status) {
+		return nil, false, fmt.Errorf("%w (trạng thái hiện tại: %s)", ErrShipmentPickedUp, sh.Status)
+	}
+
+	effectiveCOD := sh.CODAmountVND
+	if in.HasCODAmountVND {
+		effectiveCOD = in.CODAmountVND
+	}
+	if effectiveCOD > 0 && !codSupported {
+		return nil, false, ErrCODAreaNotSupported
+	}
+
+	// Idempotent replay: destination address and requested COD already match stored shipment.
+	// Returns updated=true with zero carrier calls so crash-recovery retries in order-service
+	// treat the shipment as updated in-place instead of cancelling and recreating it.
+	if sh.ToName == in.NewAddress.Name &&
+		sh.ToPhone == in.NewAddress.Phone &&
+		sh.ToStreetAddress == in.NewAddress.StreetAddress &&
+		sh.ToProvinceCode == in.NewAddress.ProvinceCode &&
+		sh.ToWardCode == in.NewAddress.WardCode &&
+		(!in.HasCODAmountVND || sh.CODAmountVND == in.CODAmountVND) {
+		return sh, true, nil
+	}
+
+	_, _, _ = s.loadCachedConfigs(ctx)
+
+	provider, ok := s.aggregator.Get(sh.CarrierCode)
+	if !ok {
+		return nil, false, ErrUpdateUnsupported
+	}
+
+	fromAddr := s.enrichAddress(ctx, carrier.Address{
+		Name:          sh.FromName,
+		Phone:         sh.FromPhone,
+		StreetAddress: sh.FromStreetAddress,
+		ProvinceCode:  sh.FromProvinceCode,
+		WardCode:      sh.FromWardCode,
+	})
+	toAddr := s.enrichAddress(ctx, carrier.Address{
+		Name:          in.NewAddress.Name,
+		Phone:         in.NewAddress.Phone,
+		StreetAddress: in.NewAddress.StreetAddress,
+		ProvinceCode:  in.NewAddress.ProvinceCode,
+		WardCode:      in.NewAddress.WardCode,
+		GHNDistrictID: toDistrictID,
+		GHNWardCode:   toGHNWard,
+	})
+	weightGrams := sh.WeightGrams
+	if weightGrams <= 0 {
+		weightGrams = s.resolveDefaultWeight(ctx, sh.ShopID)
+	}
+
+	updRes, updErr := provider.UpdateShipment(ctx, carrier.UpdateShipmentRequest{
+		TrackingCode:    sh.TrackingCode,
+		ServiceCode:     sh.ServiceCode,
+		WeightGrams:     weightGrams,
+		FromAddress:     fromAddr,
+		ToAddress:       toAddr,
+		CODAmountVND:    effectiveCOD,
+		HasCODAmountVND: in.HasCODAmountVND,
+	})
+	if updErr != nil {
+		switch {
+		case errors.Is(updErr, carrier.ErrUpdateUnsupported):
+			return nil, false, ErrUpdateUnsupported
+		case errors.Is(updErr, carrier.ErrMissingGHNMapping):
+			return nil, false, ErrUpdateUnsupported
+		case errors.Is(updErr, carrier.ErrInvalidCarrierToken):
+			return nil, false, fmt.Errorf("%w: carrier authentication failed during update", ErrCarrierUnavailable)
+		case carrier.IsNonRetryable(updErr):
+			return nil, false, fmt.Errorf("%w: đơn vị vận chuyển từ chối cập nhật vận đơn", ErrShipmentPickedUp)
+		default:
+			return nil, false, fmt.Errorf("%w: carrier update shipment: %w", ErrCarrierUnavailable, updErr)
+		}
+	}
+
+	newFeeVND := int64(0)
+	if updRes != nil && updRes.FeeVND > 0 {
+		newFeeVND = updRes.FeeVND
+	}
+	if newFeeVND <= 0 {
+		feeReq := carrier.FeeRequest{
+			ShopID:             sh.ShopID,
+			FromProvinceCode:   fromAddr.ProvinceCode,
+			FromProvinceName:   fromAddr.ProvinceName,
+			FromWardCode:       fromAddr.WardCode,
+			FromWardName:       fromAddr.WardName,
+			FromLegacyProvince: fromAddr.LegacyProvince,
+			FromLegacyDistrict: fromAddr.LegacyDistrict,
+			FromDistrictID:     fromAddr.GHNDistrictID,
+			FromGHNWardCode:    fromAddr.GHNWardCode,
+			ToProvinceCode:     toAddr.ProvinceCode,
+			ToProvinceName:     toAddr.ProvinceName,
+			ToWardCode:         toAddr.WardCode,
+			ToWardName:         toAddr.WardName,
+			ToLegacyProvince:   toAddr.LegacyProvince,
+			ToLegacyDistrict:   toAddr.LegacyDistrict,
+			ToDistrictID:       toAddr.GHNDistrictID,
+			ToGHNWardCode:      toAddr.GHNWardCode,
+			WeightGrams:        weightGrams,
+			CODAmountVND:       effectiveCOD,
+		}
+		if quotes, feeErr := provider.CalculateFee(ctx, feeReq); feeErr == nil && len(quotes) > 0 {
+			newFeeVND = quotes[0].FeeVND
+			for _, q := range quotes {
+				if strings.EqualFold(q.ServiceCode, sh.ServiceCode) {
+					newFeeVND = q.FeeVND
+					break
+				}
+			}
+		} else {
+			fbQuotes := carrier.FallbackQuotesWithRates(feeReq, s.selectFallbackRates(ctx, []string{sh.CarrierCode}))
+			if len(fbQuotes) > 0 {
+				newFeeVND = fbQuotes[0].FeeVND
+			}
+		}
+	}
+	if newFeeVND <= 0 {
+		newFeeVND = sh.FeeVND
+	}
+
+	now := s.nowFn()
+	saved, saveErr := s.repo.UpdateShipmentAddress(ctx, store.UpdateShipmentParams{
+		ShipmentID:      sh.ID,
+		ToName:          in.NewAddress.Name,
+		ToPhone:         in.NewAddress.Phone,
+		ToStreetAddress: in.NewAddress.StreetAddress,
+		ToProvinceCode:  in.NewAddress.ProvinceCode,
+		ToWardCode:      in.NewAddress.WardCode,
+		FeeVND:          newFeeVND,
+		CODAmountVND:    effectiveCOD,
+		HasCODAmountVND: in.HasCODAmountVND,
+		Event: &store.ShipmentEvent{
+			ID:          uuid.NewString(),
+			ShipmentID:  sh.ID,
+			Status:      sh.Status,
+			RawStatus:   "address_updated",
+			Description: "Đã cập nhật địa chỉ nhận hàng",
+			OccurredAt:  now.Truncate(time.Second),
+		},
+	})
+	if saveErr != nil {
+		if errors.Is(saveErr, store.ErrCannotCancel) {
+			return nil, false, ErrShipmentPickedUp
+		}
+		return nil, false, saveErr
+	}
+	return saved, true, nil
+}
+
 // CancelShipment cancels a shipment for (orderID, direction) if not yet picked up (created|picking).
 // Carrier errors return ErrCarrierUnavailable (gRPC Unavailable); concurrent pickup races return ErrCannotCancel (409).
 func (s *ShippingService) CancelShipment(ctx context.Context, orderID, direction, reason string) (*store.Shipment, error) {
@@ -1302,9 +1527,27 @@ func (s *ShippingService) GetShopShippingSettings(ctx context.Context, shopID st
 	}, nil
 }
 
+// UpdateShopShippingSettingsResult carries saved settings plus any pickup-area auto-disable warnings (UC-SHIP06).
+type UpdateShopShippingSettingsResult struct {
+	Settings             *store.ShopShippingSettings
+	Warnings             []string
+	DisabledCarrierCodes []string
+}
+
 // UpdateShopShippingSettings validates and persists a shop's shipping configuration (UC-SHIP06).
 // Disabling all carriers or configuring invalid freeship amounts is rejected with ErrInvalidArgument (HTTP 400).
 func (s *ShippingService) UpdateShopShippingSettings(ctx context.Context, in *store.ShopShippingSettings) (*store.ShopShippingSettings, error) {
+	res, err := s.UpdateShopShippingSettingsWithResult(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return res.Settings, nil
+}
+
+// UpdateShopShippingSettingsWithResult validates shop settings, checks every requested carrier against
+// the shop's authoritative warehouse pickup address (via UserService), auto-disables unsupported carriers
+// with Vietnamese warnings, and rejects with ErrNoSupportedCarrierForPickup if 0 supported carriers remain (UC-SHIP06).
+func (s *ShippingService) UpdateShopShippingSettingsWithResult(ctx context.Context, in *store.ShopShippingSettings) (*UpdateShopShippingSettingsResult, error) {
 	if in == nil || strings.TrimSpace(in.ShopID) == "" {
 		return nil, fmt.Errorf("%w: shop_id is required", ErrInvalidArgument)
 	}
@@ -1353,6 +1596,56 @@ func (s *ShippingService) UpdateShopShippingSettings(ctx context.Context, in *st
 	}
 
 	shopID := strings.TrimSpace(in.ShopID)
+	var (
+		warnings         []string
+		disabledCarriers []string
+	)
+	if s.shopPickup != nil {
+		provCode, wardCode, pErr := s.shopPickup.GetShopPickupCodes(ctx, shopID)
+		if pErr != nil {
+			if status.Code(pErr) != codes.NotFound {
+				s.logger.WarnContext(ctx, "failed to resolve shop pickup address for carrier coverage check",
+					slog.String("shop_id", shopID),
+					slog.String("error", pErr.Error()),
+				)
+			}
+		} else if strings.TrimSpace(provCode) != "" {
+			pickupAddr := s.enrichAddress(ctx, carrier.Address{
+				ProvinceCode: strings.TrimSpace(provCode),
+				WardCode:     strings.TrimSpace(wardCode),
+			})
+			supported := make([]string, 0, len(cleaned))
+			for _, code := range cleaned {
+				provider, ok := s.aggregator.Get(code)
+				if !ok {
+					continue
+				}
+				canPick, reason := provider.SupportsPickup(ctx, pickupAddr)
+				if !canPick {
+					disabledCarriers = append(disabledCarriers, code)
+					if reason != "" {
+						warnings = append(warnings, fmt.Sprintf("Đã tự động tắt đơn vị vận chuyển %s: %s.", provider.Name(), reason))
+					} else {
+						warnings = append(warnings, fmt.Sprintf("Đã tự động tắt đơn vị vận chuyển %s do không hỗ trợ lấy hàng tại địa chỉ kho của cửa hàng.", provider.Name()))
+					}
+					continue
+				}
+				supported = append(supported, code)
+			}
+			hasSupportedPlatform := false
+			for _, code := range supported {
+				if platformMap[code] {
+					hasSupportedPlatform = true
+					break
+				}
+			}
+			if len(supported) == 0 || !hasSupportedPlatform {
+				return nil, ErrNoSupportedCarrierForPickup
+			}
+			cleaned = supported
+		}
+	}
+
 	weight := in.DefaultWeightGrams
 	length := in.DefaultLengthCM
 	width := in.DefaultWidthCM
@@ -1394,7 +1687,7 @@ func (s *ShippingService) UpdateShopShippingSettings(ctx context.Context, in *st
 		}
 	}
 
-	return s.repo.UpsertShopShippingSettings(ctx, &store.ShopShippingSettings{
+	saved, err := s.repo.UpsertShopShippingSettings(ctx, &store.ShopShippingSettings{
 		ShopID:              shopID,
 		EnabledCarrierCodes: cleaned,
 		DefaultWeightGrams:  weight,
@@ -1405,6 +1698,14 @@ func (s *ShippingService) UpdateShopShippingSettings(ctx context.Context, in *st
 		FreeShipMinOrderVND: in.FreeShipMinOrderVND,
 		FreeShipMaxVND:      in.FreeShipMaxVND,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &UpdateShopShippingSettingsResult{
+		Settings:             saved,
+		Warnings:             warnings,
+		DisabledCarrierCodes: disabledCarriers,
+	}, nil
 }
 
 // AdminListCarriers returns all platform carrier configs with token_configured flag and DB fallback rates (UC-A12).
@@ -1990,6 +2291,9 @@ func (s *ShippingService) enrichAddress(ctx context.Context, addr carrier.Addres
 			}
 			if addr.ProvinceCode == "" {
 				addr.ProvinceCode = w.ProvinceCode
+			}
+			if !w.CODSupported {
+				addr.CODUnsupported = true
 			}
 		}
 		if fb := address.LookupLegacyFallback(addr.WardCode); fb.Found {

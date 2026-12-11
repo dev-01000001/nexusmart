@@ -297,6 +297,47 @@ func (r *stubRepo) CompleteShipmentCreateJob(ctx context.Context, jobID, _ strin
 func (r *stubRepo) RecordShipmentCreateJobFailure(_ context.Context, _, _, _ string, _ *time.Time, _ bool, _ *store.JobOutboxParams, _ time.Time) (*store.ShipmentCreateJob, bool, error) {
 	return nil, false, nil
 }
+func (r *stubRepo) GetShipmentByID(_ context.Context, shipmentID string) (*store.Shipment, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sh := range r.shipments {
+		if sh.ID == shipmentID {
+			cp := *sh
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
+func (r *stubRepo) UpdateShipmentAddress(_ context.Context, params store.UpdateShipmentParams) (*store.Shipment, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sh := range r.shipments {
+		if sh.ID == params.ShipmentID {
+			if !carrier.IsCancellableStatus(sh.Status) {
+				return nil, store.ErrCannotCancel
+			}
+			sh.ToName = params.ToName
+			sh.ToPhone = params.ToPhone
+			sh.ToStreetAddress = params.ToStreetAddress
+			sh.ToProvinceCode = params.ToProvinceCode
+			sh.ToWardCode = params.ToWardCode
+			if params.FeeVND > 0 {
+				sh.FeeVND = params.FeeVND
+			}
+			if params.HasCODAmountVND {
+				sh.CODAmountVND = params.CODAmountVND
+			}
+			sh.UpdatedAt = time.Now().UTC()
+			if params.Event != nil {
+				ev := *params.Event
+				r.events[sh.ID] = append(r.events[sh.ID], ev)
+			}
+			cp := *sh
+			return &cp, nil
+		}
+	}
+	return nil, store.ErrNotFound
+}
 func (r *stubRepo) CancelShipmentByID(_ context.Context, shipmentID, _ string) (*store.Shipment, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

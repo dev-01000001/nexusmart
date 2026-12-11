@@ -23,8 +23,9 @@ import (
 )
 
 type stubRepo struct {
-	prefs  map[string]store.Preferences
-	notifs []store.Notification
+	prefs    map[string]store.Preferences
+	notifs   []store.Notification
+	pushSubs map[string]store.PushSubscription
 }
 
 func (r *stubRepo) ListNotifications(_ context.Context, userID, category string, unreadOnly bool, limit, offset int32) ([]store.Notification, int64, int64, error) {
@@ -116,6 +117,55 @@ func (r *stubRepo) RecordEmailDedup(_ context.Context, _, _ string) error {
 }
 func (r *stubRepo) InsertDeadLetter(_ context.Context, _, _ string, _ []byte, _ string, _ int) error {
 	return nil
+}
+func (r *stubRepo) UpsertPushSubscription(_ context.Context, sub store.PushSubscription, maxPerUser int) (store.PushSubscription, error) {
+	if r.pushSubs == nil {
+		r.pushSubs = make(map[string]store.PushSubscription)
+	}
+	existing, exists := r.pushSubs[sub.Endpoint]
+	if !(exists && existing.UserID == sub.UserID) && maxPerUser > 0 {
+		cnt := 0
+		for _, s := range r.pushSubs {
+			if s.UserID == sub.UserID {
+				cnt++
+			}
+		}
+		if cnt >= maxPerUser {
+			return store.PushSubscription{}, store.ErrPushSubscriptionLimitReached
+		}
+	}
+	now := time.Now().UTC()
+	if exists {
+		sub.ID = existing.ID
+		sub.CreatedAt = existing.CreatedAt
+	} else {
+		sub.ID = "sub-" + sub.UserID + "-" + sub.Endpoint
+		sub.CreatedAt = now
+	}
+	sub.UpdatedAt = now
+	r.pushSubs[sub.Endpoint] = sub
+	return sub, nil
+}
+func (r *stubRepo) DeletePushSubscription(_ context.Context, userID, endpoint string) (bool, error) {
+	sub, ok := r.pushSubs[endpoint]
+	if !ok || sub.UserID != userID {
+		return false, nil
+	}
+	delete(r.pushSubs, endpoint)
+	return true, nil
+}
+func (r *stubRepo) DeletePushSubscriptionByEndpoint(_ context.Context, endpoint string) error {
+	delete(r.pushSubs, endpoint)
+	return nil
+}
+func (r *stubRepo) ListPushSubscriptions(_ context.Context, userID string) ([]store.PushSubscription, error) {
+	var out []store.PushSubscription
+	for _, s := range r.pushSubs {
+		if s.UserID == userID {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 func ctxWithUser(userID, role string) context.Context {

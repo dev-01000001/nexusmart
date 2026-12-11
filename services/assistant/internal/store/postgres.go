@@ -136,15 +136,49 @@ func (s *PGStore) SaveFeedback(ctx context.Context, fb Feedback) error {
 		fb.CreatedAt = time.Now().UTC()
 	}
 	fb.Comment = RedactPII(fb.Comment)
+	fb.PromptVersion = strings.TrimSpace(fb.PromptVersion)
+	fb.Model = strings.TrimSpace(fb.Model)
 
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO assistant_feedback (id, conversation_id, message_id, user_id, helpful, comment, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, fb.ID, fb.ConversationID, fb.MessageID, fb.UserID, fb.Helpful, fb.Comment, fb.CreatedAt)
+		INSERT INTO assistant_feedback (id, conversation_id, message_id, user_id, helpful, comment, prompt_version, model, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, fb.ID, fb.ConversationID, fb.MessageID, fb.UserID, fb.Helpful, fb.Comment, fb.PromptVersion, fb.Model, fb.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("save feedback: %w", err)
 	}
 	return nil
+}
+
+func (s *PGStore) GetFeedbackQualityStats(ctx context.Context, from, to time.Time) ([]FeedbackQualityBucket, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT
+			COALESCE(NULLIF(TRIM(prompt_version), ''), 'unknown') AS prompt_version,
+			COALESCE(NULLIF(TRIM(model), ''), 'unknown') AS model,
+			COUNT(*)::BIGINT AS total_feedback,
+			COUNT(*) FILTER (WHERE helpful = TRUE)::BIGINT AS helpful_count,
+			COUNT(*) FILTER (WHERE helpful = FALSE)::BIGINT AS unhelpful_count
+		FROM assistant_feedback
+		WHERE created_at >= $1 AND created_at <= $2
+		GROUP BY 1, 2
+		ORDER BY total_feedback DESC, prompt_version ASC, model ASC
+	`, from.UTC(), to.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("get feedback quality stats: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]FeedbackQualityBucket, 0)
+	for rows.Next() {
+		var b FeedbackQualityBucket
+		if scanErr := rows.Scan(&b.PromptVersion, &b.Model, &b.TotalFeedback, &b.HelpfulCount, &b.UnhelpfulCount); scanErr != nil {
+			return nil, fmt.Errorf("scan feedback quality bucket: %w", scanErr)
+		}
+		out = append(out, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate feedback quality stats: %w", err)
+	}
+	return out, nil
 }
 
 func (s *PGStore) UpsertReviews(ctx context.Context, reviews []Review) error {
@@ -285,7 +319,18 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 	ticket.Summary = RedactPII(ticket.Summary)
 	ticket.ResolutionNote = RedactPII(ticket.ResolutionNote)
 
-	_, err := s.pool.Exec(ctx, `
+	ev, err := buildHandoffOutboxEvent(ctx, EventHandoffCreated, ticket, ticket.UserID, ticket.CreatedAt)
+	if err != nil {
+		return err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin save handoff ticket tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO assistant_handoff_tickets (
 			id, user_id, shop_id, conversation_id, chat_conversation_id,
 			reason, summary, status, assigned_to, resolution_note,
@@ -294,9 +339,14 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`, ticket.ID, ticket.UserID, ticket.ShopID, ticket.ConversationID, ticket.ChatConversationID,
 		ticket.Reason, ticket.Summary, ticket.Status, ticket.AssignedTo, ticket.ResolutionNote,
-		ticket.CreatedAt, ticket.UpdatedAt, ticket.ClosedAt)
-	if err != nil {
+		ticket.CreatedAt, ticket.UpdatedAt, ticket.ClosedAt); err != nil {
 		return fmt.Errorf("save handoff ticket: %w", err)
+	}
+	if err := insertOutboxEventTx(ctx, tx, ev); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit save handoff ticket tx: %w", err)
 	}
 	return nil
 }
@@ -534,6 +584,31 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 		}
 		return nil, fmt.Errorf("update handoff ticket: %w", err)
 	}
+
+	actorID := strings.TrimSpace(in.ActorID)
+	if actorID == "" {
+		actorID = strings.TrimSpace(in.AutoClaimActorID)
+	}
+	if strings.TrimSpace(t.AssignedTo) != "" && strings.TrimSpace(t.AssignedTo) != strings.TrimSpace(cur.AssignedTo) {
+		ev, evErr := buildHandoffOutboxEvent(ctx, EventHandoffAssigned, t, actorID, t.UpdatedAt)
+		if evErr != nil {
+			return nil, evErr
+		}
+		if err := insertOutboxEventTx(ctx, tx, ev); err != nil {
+			return nil, err
+		}
+	}
+	newStatus := strings.ToLower(strings.TrimSpace(t.Status))
+	if (newStatus == "resolved" || newStatus == "closed") && newStatus != curStatus {
+		ev, evErr := buildHandoffOutboxEvent(ctx, EventHandoffClosed, t, actorID, t.UpdatedAt)
+		if evErr != nil {
+			return nil, evErr
+		}
+		if err := insertOutboxEventTx(ctx, tx, ev); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit update handoff ticket tx: %w", err)
 	}
@@ -677,6 +752,79 @@ func (s *PGStore) GetReplySuggestionStats(ctx context.Context, shopID string, si
 	}
 	stats.AdoptionRatePct = computeAdoptionRatePct(stats.TotalSuggestions, stats.AcceptedCount, stats.EditedCount)
 	return stats, nil
+}
+
+func (s *PGStore) ListPolicyDocs(ctx context.Context) ([]PolicyDoc, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT slug, title, body_markdown, updated_by, created_at, updated_at
+		FROM assistant_policy_docs
+		ORDER BY slug ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list policy docs: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]PolicyDoc, 0)
+	for rows.Next() {
+		var d PolicyDoc
+		if scanErr := rows.Scan(&d.Slug, &d.Title, &d.BodyMarkdown, &d.UpdatedBy, &d.CreatedAt, &d.UpdatedAt); scanErr != nil {
+			return nil, fmt.Errorf("scan policy doc: %w", scanErr)
+		}
+		out = append(out, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate policy docs: %w", err)
+	}
+	return out, nil
+}
+
+func (s *PGStore) UpsertPolicyDoc(ctx context.Context, doc PolicyDoc) (PolicyDoc, bool, error) {
+	doc.Slug = strings.ToLower(strings.TrimSpace(doc.Slug))
+	doc.Title = strings.TrimSpace(doc.Title)
+	doc.BodyMarkdown = strings.TrimSpace(doc.BodyMarkdown)
+	doc.UpdatedBy = strings.TrimSpace(doc.UpdatedBy)
+	now := doc.UpdatedAt.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	createdAt := doc.CreatedAt.UTC()
+	if createdAt.IsZero() {
+		createdAt = now
+	}
+
+	var (
+		out     PolicyDoc
+		created bool
+	)
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO assistant_policy_docs (slug, title, body_markdown, updated_by, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (slug) DO UPDATE SET
+			title = EXCLUDED.title,
+			body_markdown = EXCLUDED.body_markdown,
+			updated_by = EXCLUDED.updated_by,
+			updated_at = EXCLUDED.updated_at
+		RETURNING slug, title, body_markdown, updated_by, created_at, updated_at, (xmax = 0) AS created
+	`, doc.Slug, doc.Title, doc.BodyMarkdown, doc.UpdatedBy, createdAt, now).Scan(
+		&out.Slug, &out.Title, &out.BodyMarkdown, &out.UpdatedBy, &out.CreatedAt, &out.UpdatedAt, &created,
+	)
+	if err != nil {
+		return PolicyDoc{}, false, fmt.Errorf("upsert policy doc: %w", err)
+	}
+	return out, created, nil
+}
+
+func (s *PGStore) DeletePolicyDoc(ctx context.Context, slug string) error {
+	slug = strings.ToLower(strings.TrimSpace(slug))
+	tag, err := s.pool.Exec(ctx, `DELETE FROM assistant_policy_docs WHERE slug = $1`, slug)
+	if err != nil {
+		return fmt.Errorf("delete policy doc: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *PGStore) SaveUsageLog(ctx context.Context, log UsageLog) error {

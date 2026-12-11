@@ -25,6 +25,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/assistant/internal/config"
 	"github.com/nexusmart/core/services/assistant/internal/consumer"
+	"github.com/nexusmart/core/services/assistant/internal/events"
 	"github.com/nexusmart/core/services/assistant/internal/grpcserver"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/httpserver"
@@ -128,6 +129,10 @@ func run() error {
 		log.Error("failed to init policy RAG", slog.String("error", err.Error()))
 		return err
 	}
+	polRet.SetDBLoader(service.NewStorePolicyDBLoader(dataStore))
+	if reloadErr := polRet.Reload(ctx); reloadErr != nil {
+		log.Warn("failed to merge DB policy docs at startup; using base policies", slog.String("error", reloadErr.Error()))
+	}
 
 	prodRet, err := retriever.NewChainedRetriever(retriever.ChainedConfig{
 		SearchGRPCAddr:  cfg.SearchGRPCAddr,
@@ -181,6 +186,7 @@ func run() error {
 	assistantMetrics := service.NewMetrics(prometheus.DefaultRegisterer)
 	polRet.StartWatcher(ctx, cfg.PolicyReloadInterval, log, assistantMetrics.IncPolicyReload)
 
+	outboxWakeCh := make(chan struct{}, 1)
 	svc := service.New(service.Deps{
 		Config:        cfg,
 		LLM:           primaryLLM,
@@ -193,11 +199,12 @@ func run() error {
 		Quota:         quotaMgr,
 		Store:         dataStore,
 		HandoffLocker: service.NewRedisHandoffLocker(rdb),
+		OutboxWakeCh:  outboxWakeCh,
 		Metrics:       assistantMetrics,
 		Logger:        log,
 	})
 
-	// 4. Optional NATS JetStream consumer for asynchronous review summarization.
+	// 4. Optional NATS JetStream consumer (reviews) and transactional outbox relay (assistant.handoff.*).
 	var (
 		natsConn     *nats.Conn
 		natsConsumer *consumer.Consumer
@@ -205,17 +212,36 @@ func run() error {
 	if strings.TrimSpace(cfg.NATSURL) != "" {
 		nc, js, natsErr := connectNATS(ctx, cfg.NATSURL, cfg.NATSStream, cfg.NATSDLQStream, log)
 		if natsErr != nil {
-			log.Warn("NATS JetStream unavailable; review event consumer disabled", slog.String("error", natsErr.Error()))
+			log.Warn("NATS JetStream unavailable; review event consumer and outbox relay disabled", slog.String("error", natsErr.Error()))
 		} else {
 			natsConn = nc
 			defer natsConn.Close()
 			natsConsumer = consumer.NewConsumer(js, svc, dataStore, cfg.NATSStream, 5, log)
 			if startErr := natsConsumer.Start(ctx); startErr != nil {
 				log.Warn("failed to start NATS review consumer", slog.String("error", startErr.Error()))
+				natsConsumer = nil
 			} else {
 				log.Info("assistant NATS review summarizer consumer started")
 				defer func() { _ = natsConsumer.Close() }()
 			}
+
+			relayCtx, cancelRelay := context.WithCancel(context.Background())
+			relayDone := make(chan struct{})
+			relay := events.NewOutboxRelay(dataStore, js, log, 0, outboxWakeCh)
+			go func() {
+				defer close(relayDone)
+				relay.Run(relayCtx)
+			}()
+			defer func() {
+				cancelRelay()
+				drainTimer := time.NewTimer(5 * time.Second)
+				defer drainTimer.Stop()
+				select {
+				case <-relayDone:
+				case <-drainTimer.C:
+				}
+			}()
+			log.Info("assistant NATS outbox relay started")
 		}
 	}
 
