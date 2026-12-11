@@ -263,7 +263,7 @@ def build_chapter_4(doc: Document) -> None:
     add_para(
         doc,
         "Toàn bộ các bộ kiểm thử chức năng và tích hợp trên cụm stack đầy đủ đều đạt trạng thái xanh (EXIT 0; riêng make e2e đạt 119/119 ca chạy, 1 ca bỏ qua có chủ đích do cần tắt search thủ công) "
-        "sau các đợt tích hợp và hoàn thiện Nhóm 1–2 cùng bản gia cố đăng ký/đăng nhập (lần chạy gần nhất ngày 2026-12-11 trên commit 65df36be). "
+        "sau các đợt tích hợp và hoàn thiện Nhóm 1–2 cùng bản gia cố đăng ký/đăng nhập (make e2e, make e2e-web và Web unit test chạy lại ngày 2026-12-11 trên commit 65df36be; các bộ còn lại theo lần chạy ngày 2026-12-07). "
         "Bảng 4.2 tổng hợp kết quả chạy các bộ kiểm thử chính, Bảng 4.3 báo cáo độ bao phủ mã nguồn (code "
         "coverage) của 04 dịch vụ giao dịch lõi, và Bảng 4.4 tóm tắt các ca kiểm thử hồi quy mới nhất.",
     )
