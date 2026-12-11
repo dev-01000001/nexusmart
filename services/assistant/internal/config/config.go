@@ -45,10 +45,13 @@ type Config struct {
 	InputCostVNDPer1K  int64
 	OutputCostVNDPer1K int64
 
-	// Embedding settings (EMBED_MODE=mock|voyage) for policy RAG.
-	EmbedMode   string
-	VoyageKey   string
-	VoyageModel string
+	// Embedding settings (EMBEDDING_MODE=mock|openai) for policy RAG (UC-AI11).
+	EmbeddingMode    string
+	EmbeddingAPIKey  string
+	EmbeddingModel   string
+	EmbeddingBaseURL string
+	EmbeddingDim     int
+	EmbeddingTimeout time.Duration
 
 	// Quotas, cost cap, caching, and abuse protection.
 	DailyUserTokenLimit   int64
@@ -111,9 +114,12 @@ func Load() Config {
 		InputCostVNDPer1K:  int64(env.EnvInt("LLM_INPUT_COST_VND_PER_1K", 380)),
 		OutputCostVNDPer1K: int64(env.EnvInt("LLM_OUTPUT_COST_VND_PER_1K", 1900)),
 
-		EmbedMode:   strings.ToLower(strings.TrimSpace(env.EnvString("EMBED_MODE", "mock"))),
-		VoyageKey:   env.EnvString("VOYAGE_API_KEY", ""),
-		VoyageModel: env.EnvString("VOYAGE_MODEL", "voyage-3-lite"),
+		EmbeddingMode:    strings.ToLower(strings.TrimSpace(env.EnvString("EMBEDDING_MODE", "mock"))),
+		EmbeddingAPIKey:  env.EnvString("EMBEDDING_API_KEY", ""),
+		EmbeddingModel:   env.EnvString("EMBEDDING_MODEL", "text-embedding-3-small"),
+		EmbeddingBaseURL: strings.TrimRight(envFirstString("https://api.openai.com/v1", "EMBEDDING_BASE_URL", "EMBEDDING_URL"), "/"),
+		EmbeddingDim:     env.EnvInt("EMBEDDING_DIM", 1536),
+		EmbeddingTimeout: env.EnvDuration("EMBEDDING_TIMEOUT", 5*time.Second),
 
 		DailyUserTokenLimit:   int64(env.EnvInt("ASSISTANT_DAILY_USER_TOKEN_LIMIT", 50000)),
 		DailyCostLimitVND:     int64(env.EnvInt("ASSISTANT_DAILY_COST_LIMIT_VND", 500000)),
@@ -136,6 +142,15 @@ func Load() Config {
 		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure: env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 	}
+}
+
+func envFirstString(defaultVal string, keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(env.EnvString(k, "")); v != "" {
+			return v
+		}
+	}
+	return defaultVal
 }
 
 func parseLogLevel(raw string) slog.Level {

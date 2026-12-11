@@ -38,18 +38,20 @@ type indexedChunk struct {
 	normTxt string
 }
 
-// RAG implements hybrid Vietnamese policy retrieval (BM25 + 256-dim hash cosine + RRF)
+// RAG implements hybrid Vietnamese policy retrieval (BM25 + dense embedding cosine + RRF)
 // over embedded or disk-configured Markdown policy documents merged with DB overrides.
 type RAG struct {
 	policiesDir string
-	embedMode   string
+	embedder    Embedder
 
 	mu          sync.RWMutex
+	logger      *slog.Logger
 	dbLoader    DBDocLoader
 	chunks      []indexedChunk
 	idf         map[string]float64
 	avgDocLen   float64
 	fingerprint string
+	hasVectors  bool
 	reloadedAt  time.Time
 }
 
@@ -61,18 +63,58 @@ type mergedPolicySource struct {
 
 // NewRAG initializes a policy RAG retriever from embedded policies (or policiesDir when non-empty).
 func NewRAG(policiesDir string, embedMode string) (*RAG, error) {
-	mode := strings.ToLower(strings.TrimSpace(embedMode))
-	if mode == "" {
-		mode = "mock"
+	emb, err := NewEmbedder(EmbedderConfig{Mode: embedMode})
+	if err != nil {
+		return nil, err
+	}
+	return NewRAGWithEmbedder(policiesDir, emb)
+}
+
+// NewRAGWithEmbedder initializes a policy RAG retriever using an explicit Embedder (UC-AI11).
+func NewRAGWithEmbedder(policiesDir string, emb Embedder) (*RAG, error) {
+	if emb == nil {
+		emb = NewHashEmbedder()
 	}
 	r := &RAG{
 		policiesDir: strings.TrimSpace(policiesDir),
-		embedMode:   mode,
+		embedder:    emb,
 	}
 	if err := r.Reload(context.Background()); err != nil {
 		return nil, err
 	}
 	return r, nil
+}
+
+// EmbedderMode reports the active embedding mode ("mock" or "openai").
+func (r *RAG) EmbedderMode() string {
+	if r == nil || r.embedder == nil {
+		return EmbedModeMock
+	}
+	return r.embedder.Mode()
+}
+
+// SetLogger configures a structured logger for RAG degradation warnings.
+func (r *RAG) SetLogger(log *slog.Logger) {
+	r.mu.Lock()
+	r.logger = log
+	r.mu.Unlock()
+}
+
+func (r *RAG) log() *slog.Logger {
+	r.mu.RLock()
+	l := r.logger
+	r.mu.RUnlock()
+	if l != nil {
+		return l
+	}
+	return slog.Default()
+}
+
+// HasVectors reports whether the active index currently holds dense embedding vectors.
+func (r *RAG) HasVectors() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.hasVectors
 }
 
 // SetDBLoader registers an optional DB loader whose policy docs override embedded/disk docs by slug (UC-AI11).
@@ -198,6 +240,7 @@ func (r *RAG) Reload(ctx context.Context) error {
 	}
 
 	var allChunks []indexedChunk
+	var indexTexts []string
 	for _, src := range sources {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -220,9 +263,9 @@ func (r *RAG) Reload(ctx context.Context) error {
 				chunk:   ch,
 				tf:      tf,
 				docLen:  len(tokens),
-				vec:     HashEmbed256(indexText),
 				normTxt: NormalizeVietnamese(indexText),
 			})
+			indexTexts = append(indexTexts, indexText)
 		}
 	}
 
@@ -249,15 +292,71 @@ func (r *RAG) Reload(ctx context.Context) error {
 		avgLen = 1
 	}
 
+	hasVectors := false
+	vecs, embedErr := r.embedTexts(ctx, indexTexts)
+	if embedErr == nil && len(vecs) != len(allChunks) {
+		embedErr = fmt.Errorf("embed policy chunks count mismatch: got %d want %d", len(vecs), len(allChunks))
+	}
+	if embedErr == nil {
+		expectedDim := 0
+		for i, vec := range vecs {
+			if len(vec) == 0 {
+				embedErr = fmt.Errorf("embed policy chunk %d returned empty vector", i)
+				break
+			}
+			if expectedDim == 0 {
+				expectedDim = len(vec)
+			} else if len(vec) != expectedDim {
+				embedErr = fmt.Errorf("embed policy chunk %d dimension mismatch: got %d want %d", i, len(vec), expectedDim)
+				break
+			}
+		}
+	}
+	if embedErr != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return ctx.Err()
+		}
+		r.log().WarnContext(ctx, "policy RAG embedding failed; serving BM25-only index until next reload",
+			slog.String("embed_mode", r.EmbedderMode()),
+			slog.Int("chunks", len(allChunks)),
+			slog.String("error", embedErr.Error()),
+		)
+	} else {
+		for i := range allChunks {
+			allChunks[i].vec = vecs[i]
+		}
+		hasVectors = true
+	}
+
 	now := time.Now().UTC()
 	r.mu.Lock()
 	r.chunks = allChunks
 	r.idf = idf
 	r.avgDocLen = avgLen
 	r.fingerprint = fp
+	r.hasVectors = hasVectors
 	r.reloadedAt = now
 	r.mu.Unlock()
 	return nil
+}
+
+func (r *RAG) embedTexts(ctx context.Context, texts []string) ([][]float32, error) {
+	emb := r.embedder
+	if emb == nil {
+		emb = NewHashEmbedder()
+	}
+	if be, ok := emb.(batchEmbedder); ok {
+		return be.EmbedBatch(ctx, texts)
+	}
+	vecs := make([][]float32, len(texts))
+	for i, t := range texts {
+		v, err := emb.Embed(ctx, t)
+		if err != nil {
+			return nil, err
+		}
+		vecs[i] = v
+	}
+	return vecs, nil
 }
 
 // ChunkCount returns the number of currently indexed policy chunks.
@@ -274,7 +373,7 @@ func (r *RAG) ReloadIfChanged(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if r.policiesDir == "" && r.getDBLoader() == nil {
+	if r.policiesDir == "" && r.getDBLoader() == nil && r.HasVectors() {
 		return false, nil
 	}
 	_, fp, err := r.loadMergedSources(ctx)
@@ -282,7 +381,7 @@ func (r *RAG) ReloadIfChanged(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	r.mu.RLock()
-	unchanged := fp == r.fingerprint
+	unchanged := fp == r.fingerprint && r.hasVectors
 	r.mu.RUnlock()
 	if unchanged {
 		return false, nil
@@ -360,16 +459,36 @@ func (r *RAG) Search(ctx context.Context, query string, topK int) ([]Chunk, erro
 	rawQueryTokens := TokenizeVietnamese(expandedQuery)
 	queryTokens := filterPolicyQueryTokens(rawQueryTokens)
 	queryBigrams := buildBigrams(rawQueryTokens)
-	queryVec := HashEmbed256(expandedQuery)
 
 	r.mu.RLock()
 	chunks := r.chunks
 	idf := r.idf
 	avgLen := r.avgDocLen
+	hasVectors := r.hasVectors
 	r.mu.RUnlock()
 
 	if len(chunks) == 0 {
 		return []Chunk{}, nil
+	}
+
+	var queryVec []float32
+	if hasVectors {
+		emb := r.embedder
+		if emb == nil {
+			emb = NewHashEmbedder()
+		}
+		vec, embedErr := emb.Embed(ctx, expandedQuery)
+		if embedErr != nil {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return nil, ctx.Err()
+			}
+			r.log().WarnContext(ctx, "policy RAG query embedding failed; falling back to BM25-only scoring",
+				slog.String("embed_mode", r.EmbedderMode()),
+				slog.String("error", embedErr.Error()),
+			)
+		} else {
+			queryVec = vec
+		}
 	}
 
 	type scored struct {
@@ -390,7 +509,11 @@ func (r *RAG) Search(ctx context.Context, query string, topK int) ([]Chunk, erro
 		b, uniHits, maxTokIDF := scoreBM25WithStats(queryTokens, ic.tf, ic.docLen, avgLen, idf)
 		biScore, biHits, _ := scoreBM25WithStats(queryBigrams, ic.tf, ic.docLen, avgLen, idf)
 		totalBM25 := b + 1.5*biScore
-		c := CosineSimilarity(queryVec, ic.vec)
+		var c float64
+		canScoreCosine := len(queryVec) > 0 && len(ic.vec) == len(queryVec)
+		if canScoreCosine {
+			c = CosineSimilarity(queryVec, ic.vec)
+		}
 		items[i] = scored{
 			idx:         i,
 			bm25:        totalBM25,
@@ -402,7 +525,7 @@ func (r *RAG) Search(ctx context.Context, query string, topK int) ([]Chunk, erro
 		if totalBM25 > 0 {
 			bm25Order = append(bm25Order, i)
 		}
-		if c >= 0.16 {
+		if canScoreCosine && c >= 0.16 {
 			vecOrder = append(vecOrder, i)
 		}
 	}
@@ -418,15 +541,17 @@ func (r *RAG) Search(ctx context.Context, query string, topK int) ([]Chunk, erro
 		items[idx].rrf += 1.0 / (rrfK + float64(rank+1))
 	}
 
-	sort.Slice(vecOrder, func(i, j int) bool {
-		a, b := items[vecOrder[i]], items[vecOrder[j]]
-		if a.cosine != b.cosine {
-			return a.cosine > b.cosine
+	if len(vecOrder) > 0 {
+		sort.Slice(vecOrder, func(i, j int) bool {
+			a, b := items[vecOrder[i]], items[vecOrder[j]]
+			if a.cosine != b.cosine {
+				return a.cosine > b.cosine
+			}
+			return chunks[a.idx].chunk.ID < chunks[b.idx].chunk.ID
+		})
+		for rank, idx := range vecOrder {
+			items[idx].rrf += 1.0 / (rrfK + float64(rank+1))
 		}
-		return chunks[a.idx].chunk.ID < chunks[b.idx].chunk.ID
-	})
-	for rank, idx := range vecOrder {
-		items[idx].rrf += 1.0 / (rrfK + float64(rank+1))
 	}
 
 	candidates := make([]scored, 0, len(chunks))

@@ -124,11 +124,18 @@ func run() error {
 		return err
 	}
 
-	polRet, err := policy.NewRAG(cfg.PoliciesDir, cfg.EmbedMode)
+	polEmbedder, err := buildPolicyEmbedder(cfg)
+	if err != nil {
+		log.Error("failed to init policy embedder", slog.String("error", err.Error()))
+		return err
+	}
+
+	polRet, err := policy.NewRAGWithEmbedder(cfg.PoliciesDir, polEmbedder)
 	if err != nil {
 		log.Error("failed to init policy RAG", slog.String("error", err.Error()))
 		return err
 	}
+	polRet.SetLogger(log)
 	polRet.SetDBLoader(service.NewStorePolicyDBLoader(dataStore))
 	if reloadErr := polRet.Reload(ctx); reloadErr != nil {
 		log.Warn("failed to merge DB policy docs at startup; using base policies", slog.String("error", reloadErr.Error()))
@@ -321,6 +328,17 @@ func run() error {
 	_ = httpSrv.Shutdown(shutCtx)
 	grpcSrv.GracefulStop()
 	return nil
+}
+
+func buildPolicyEmbedder(cfg config.Config) (policy.Embedder, error) {
+	return policy.NewEmbedder(policy.EmbedderConfig{
+		Mode:    cfg.EmbeddingMode,
+		APIKey:  cfg.EmbeddingAPIKey,
+		Model:   cfg.EmbeddingModel,
+		BaseURL: cfg.EmbeddingBaseURL,
+		Dim:     cfg.EmbeddingDim,
+		Timeout: cfg.EmbeddingTimeout,
+	})
 }
 
 func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.Provider, error) {

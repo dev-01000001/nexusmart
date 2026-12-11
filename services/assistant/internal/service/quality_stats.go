@@ -16,7 +16,12 @@ import (
 const (
 	defaultQualityStatsWindow = 30 * 24 * time.Hour
 	maxQualityStatsWindow     = 366 * 24 * time.Hour
+
+	// DefaultEvalHistoryPath is the bundled offline eval history path inside the assistant container image.
+	DefaultEvalHistoryPath = "/app/evals/history.jsonl"
 )
+
+var defaultEvalHistoryPath = DefaultEvalHistoryPath
 
 // QualityStatsBucket combines user helpfulness feedback and latest offline eval metrics
 // for a single (prompt_version, model) cohort (UC-AI13).
@@ -29,6 +34,7 @@ type QualityStatsBucket struct {
 	HelpfulRatePct              float64
 	HasEval                     bool
 	LatestEvalPassRate          float64
+	LatestEvalGroundedRate      float64
 	LatestEvalRecallAtK         float64
 	LatestEvalMRR               float64
 	LatestEvalHallucinationRate float64
@@ -51,6 +57,7 @@ type evalHistoryRecord struct {
 	Model         string `json:"model"`
 	Metrics       struct {
 		PassRate                 float64 `json:"pass_rate"`
+		GroundedRate             float64 `json:"grounded_rate"`
 		ProductHallucinationRate float64 `json:"product_hallucination_rate"`
 		RetrievalRecallAtK       float64 `json:"retrieval_recall_at_k"`
 		RetrievalMRR             float64 `json:"retrieval_mrr"`
@@ -119,7 +126,7 @@ func (s *Service) AdminGetQualityStats(ctx context.Context, fromTime, toTime *ti
 		}
 	}
 
-	if evalPath := strings.TrimSpace(s.cfg.EvalHistoryPath); evalPath != "" {
+	if evalPath := s.resolveEvalHistoryPath(); evalPath != "" {
 		evals := s.loadLatestEvalRecords(ctx, evalPath, from, to)
 		for _, rec := range evals {
 			k := bucketKey{promptVersion: rec.PromptVersion, model: rec.Model}
@@ -133,11 +140,13 @@ func (s *Service) AdminGetQualityStats(ctx context.Context, fromTime, toTime *ti
 			}
 			b.HasEval = true
 			b.LatestEvalPassRate = rec.LatestEvalPassRate
+			b.LatestEvalGroundedRate = rec.LatestEvalGroundedRate
 			b.LatestEvalRecallAtK = rec.LatestEvalRecallAtK
 			b.LatestEvalMRR = rec.LatestEvalMRR
 			b.LatestEvalHallucinationRate = rec.LatestEvalHallucinationRate
 			b.LatestEvalAt = rec.LatestEvalAt
 		}
+		s.refreshEvalMetricsFromPath(ctx, evalPath)
 	}
 
 	buckets := make([]QualityStatsBucket, 0, len(byKey))
@@ -165,6 +174,44 @@ func (s *Service) AdminGetQualityStats(ctx context.Context, fromTime, toTime *ti
 		OverallHelpfulRatePct: computePercent(helpfulCount, totalFeedback),
 		Buckets:               buckets,
 	}, nil
+}
+
+// RefreshEvalMetrics loads the latest offline eval records per (prompt_version, model)
+// from ASSISTANT_EVAL_HISTORY_PATH (or DefaultEvalHistoryPath when env is unset and the file exists)
+// and updates the assistant_eval_pass_rate and assistant_eval_grounded_rate Prometheus gauges (UC-AI13).
+func (s *Service) RefreshEvalMetrics(ctx context.Context) {
+	if s == nil || s.metrics == nil {
+		return
+	}
+	evalPath := s.resolveEvalHistoryPath()
+	if evalPath == "" {
+		return
+	}
+	s.refreshEvalMetricsFromPath(ctx, evalPath)
+}
+
+func (s *Service) refreshEvalMetricsFromPath(ctx context.Context, evalPath string) {
+	if s == nil || s.metrics == nil || evalPath == "" {
+		return
+	}
+	records := s.loadLatestEvalRecords(ctx, evalPath, time.Time{}, time.Time{})
+	for _, rec := range records {
+		s.metrics.SetEvalRates(rec.PromptVersion, rec.Model, rec.LatestEvalPassRate, rec.LatestEvalGroundedRate)
+	}
+}
+
+func (s *Service) resolveEvalHistoryPath() string {
+	if s != nil {
+		if p := strings.TrimSpace(s.cfg.EvalHistoryPath); p != "" {
+			return p
+		}
+	}
+	if p := strings.TrimSpace(defaultEvalHistoryPath); p != "" {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return ""
 }
 
 func (s *Service) loadLatestEvalRecords(ctx context.Context, path string, from, to time.Time) []QualityStatsBucket {
@@ -202,7 +249,10 @@ func (s *Service) loadLatestEvalRecords(ctx context.Context, path string, from, 
 			continue
 		}
 		ts = ts.UTC()
-		if ts.Before(from) || ts.After(to) {
+		if !from.IsZero() && ts.Before(from) {
+			continue
+		}
+		if !to.IsZero() && ts.After(to) {
 			continue
 		}
 		pv := strings.TrimSpace(rec.PromptVersion)
@@ -220,6 +270,7 @@ func (s *Service) loadLatestEvalRecords(ctx context.Context, path string, from, 
 				Model:                       md,
 				HasEval:                     true,
 				LatestEvalPassRate:          rec.Metrics.PassRate,
+				LatestEvalGroundedRate:      rec.Metrics.GroundedRate,
 				LatestEvalRecallAtK:         rec.Metrics.RetrievalRecallAtK,
 				LatestEvalMRR:               rec.Metrics.RetrievalMRR,
 				LatestEvalHallucinationRate: rec.Metrics.ProductHallucinationRate,

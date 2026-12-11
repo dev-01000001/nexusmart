@@ -183,7 +183,7 @@ func New(deps Deps) *Service {
 		m = NewMetrics(nil)
 	}
 
-	return &Service{
+	svc := &Service{
 		cfg:          cfg,
 		llm:          deps.LLM,
 		fallbackLLM:  deps.FallbackLLM,
@@ -200,6 +200,8 @@ func New(deps Deps) *Service {
 		logger:       log,
 		now:          nowFn,
 	}
+	svc.RefreshEvalMetrics(context.Background())
+	return svc
 }
 
 func (s *Service) wakeOutbox() {

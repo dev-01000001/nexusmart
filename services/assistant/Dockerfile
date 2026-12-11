@@ -20,6 +20,8 @@ RUN apk add --no-cache ca-certificates tzdata wget \
     && adduser -D -u 10001 appuser
 
 COPY --from=builder /out/assistant /usr/local/bin/assistant
+COPY evals/assistant/history.jsonl /app/evals/history.jsonl
+RUN chmod 0644 /app/evals/history.jsonl
 
 USER 10001:10001
 

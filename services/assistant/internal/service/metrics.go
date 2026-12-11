@@ -19,6 +19,8 @@ type Metrics struct {
 	ReplySuggestionOutcomesTotal *prometheus.CounterVec
 	FeedbackTotal                *prometheus.CounterVec
 	QualityResponsesTotal        *prometheus.CounterVec
+	EvalPassRate                 *prometheus.GaugeVec
+	EvalGroundedRate             *prometheus.GaugeVec
 }
 
 // NewMetrics builds assistant-specific Prometheus metrics and registers them on reg when non-nil.
@@ -65,6 +67,14 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "assistant_quality_responses_total",
 			Help: "Total completed non-blocked assistant responses segmented by endpoint, prompt version, and model.",
 		}, []string{"endpoint", "prompt_version", "model"}),
+		EvalPassRate: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "assistant_eval_pass_rate",
+			Help: "Latest offline evaluation pass rate (0..1) by prompt_version and model.",
+		}, []string{"prompt_version", "model"}),
+		EvalGroundedRate: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "assistant_eval_grounded_rate",
+			Help: "Latest offline evaluation grounded rate (0..1) by prompt_version and model.",
+		}, []string{"prompt_version", "model"}),
 	}
 
 	if reg != nil {
@@ -79,6 +89,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			m.ReplySuggestionOutcomesTotal,
 			m.FeedbackTotal,
 			m.QualityResponsesTotal,
+			m.EvalPassRate,
+			m.EvalGroundedRate,
 		)
 	}
 	return m
@@ -204,4 +216,23 @@ func (m *Metrics) IncQualityResponse(endpoint, promptVersion, model string) {
 		model = "unknown"
 	}
 	m.QualityResponsesTotal.WithLabelValues(endpoint, promptVersion, model).Inc()
+}
+
+// SetEvalRates records the latest offline eval pass and grounded rates for (prompt_version, model) (UC-AI13).
+func (m *Metrics) SetEvalRates(promptVersion, model string, passRate, groundedRate float64) {
+	if m == nil {
+		return
+	}
+	if promptVersion == "" {
+		promptVersion = "unknown"
+	}
+	if model == "" {
+		model = "unknown"
+	}
+	if m.EvalPassRate != nil {
+		m.EvalPassRate.WithLabelValues(promptVersion, model).Set(passRate)
+	}
+	if m.EvalGroundedRate != nil {
+		m.EvalGroundedRate.WithLabelValues(promptVersion, model).Set(groundedRate)
+	}
 }
