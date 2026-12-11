@@ -53,6 +53,7 @@ type PromotionClient interface {
 	ReservePromotion(ctx context.Context, req *promotionv1.ReservePromotionRequest, opts ...grpc.CallOption) (*promotionv1.ReservePromotionResponse, error)
 	ReleasePromotion(ctx context.Context, req *promotionv1.ReleasePromotionRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionResponse, error)
 	ReleasePromotionShop(ctx context.Context, req *promotionv1.ReleasePromotionShopRequest, opts ...grpc.CallOption) (*promotionv1.ReleasePromotionShopResponse, error)
+	ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest, opts ...grpc.CallOption) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error)
 }
 
 // PaymentClient defines the subset of PaymentService RPCs required by OrderService.
@@ -64,6 +65,7 @@ type PaymentClient interface {
 	GetFeeConfig(ctx context.Context, req *paymentv1.GetFeeConfigRequest, opts ...grpc.CallOption) (*paymentv1.GetFeeConfigResponse, error)
 	GetPaymentMethodConfigs(ctx context.Context, req *paymentv1.GetPaymentMethodConfigsRequest, opts ...grpc.CallOption) (*paymentv1.GetPaymentMethodConfigsResponse, error)
 	AdjustCODShippingFee(ctx context.Context, req *paymentv1.AdjustCODShippingFeeRequest, opts ...grpc.CallOption) (*paymentv1.AdjustCODShippingFeeResponse, error)
+	RecordReturnShippingFee(ctx context.Context, req *paymentv1.RecordReturnShippingFeeRequest, opts ...grpc.CallOption) (*paymentv1.RecordReturnShippingFeeResponse, error)
 }
 
 // ShippingClient defines the subset of ShippingService RPCs required by OrderService.
@@ -74,6 +76,7 @@ type ShippingClient interface {
 	CancelShipment(ctx context.Context, req *shippingv1.CancelShipmentRequest, opts ...grpc.CallOption) (*shippingv1.CancelShipmentResponse, error)
 	GetShipment(ctx context.Context, req *shippingv1.GetShipmentRequest, opts ...grpc.CallOption) (*shippingv1.GetShipmentResponse, error)
 	GetShopShippingSettings(ctx context.Context, req *shippingv1.GetShopShippingSettingsRequest, opts ...grpc.CallOption) (*shippingv1.GetShopShippingSettingsResponse, error)
+	UpdateShipment(ctx context.Context, req *shippingv1.UpdateShipmentRequest, opts ...grpc.CallOption) (*shippingv1.UpdateShipmentResponse, error)
 }
 
 // Bundle groups all downstream gRPC clients used by OrderService.

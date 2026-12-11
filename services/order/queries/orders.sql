@@ -180,7 +180,8 @@ INSERT INTO orders (
     carrier_code, service_code, tracking_code, label_url, cancel_reason,
     shipping_address_json, payment_expires_at, confirmed_at,
     sales_channel, storefront_shop_id,
-    pickup_province_code, pickup_ward_code
+    pickup_province_code, pickup_ward_code,
+    replacement_for_order_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9,
@@ -191,7 +192,8 @@ INSERT INTO orders (
     $23, $24, $25, $26, $27,
     $28, $29, $30,
     $31, $32,
-    $33, $34
+    $33, $34,
+    $35
 )
 RETURNING *;
 
@@ -283,6 +285,18 @@ WHERE (sqlc.arg(buyer_id)::text = '' OR buyer_id = sqlc.arg(buyer_id)::text)
   )
   AND (sqlc.arg(sales_channel)::text = '' OR sales_channel = sqlc.arg(sales_channel)::text)
   AND (sqlc.arg(storefront_shop_id)::text = '' OR storefront_shop_id = sqlc.arg(storefront_shop_id)::text)
+  AND (sqlc.arg(amount_vnd)::bigint = 0 OR total_payable_vnd = sqlc.arg(amount_vnd)::bigint)
+  AND (
+      sqlc.arg(buyer_phone_suffix)::text = ''
+      OR (
+          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT(sqlc.arg(buyer_phone_suffix)::text, 4)
+          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length(sqlc.arg(buyer_phone_suffix)::text)) = sqlc.arg(buyer_phone_suffix)::text
+      )
+  )
+  AND (
+      sqlc.arg(order_code_prefix_pattern)::text = ''
+      OR LOWER(order_code) LIKE sqlc.arg(order_code_prefix_pattern)::text ESCAPE '\'
+  )
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
@@ -305,7 +319,19 @@ WHERE (sqlc.arg(buyer_id)::text = '' OR buyer_id = sqlc.arg(buyer_id)::text)
       OR COALESCE(confirmed_at, created_at) <= sqlc.narg(due_cutoff)::timestamptz
   )
   AND (sqlc.arg(sales_channel)::text = '' OR sales_channel = sqlc.arg(sales_channel)::text)
-  AND (sqlc.arg(storefront_shop_id)::text = '' OR storefront_shop_id = sqlc.arg(storefront_shop_id)::text);
+  AND (sqlc.arg(storefront_shop_id)::text = '' OR storefront_shop_id = sqlc.arg(storefront_shop_id)::text)
+  AND (sqlc.arg(amount_vnd)::bigint = 0 OR total_payable_vnd = sqlc.arg(amount_vnd)::bigint)
+  AND (
+      sqlc.arg(buyer_phone_suffix)::text = ''
+      OR (
+          RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), 4) = RIGHT(sqlc.arg(buyer_phone_suffix)::text, 4)
+          AND RIGHT(regexp_replace(COALESCE(shipping_address_json->>'recipient_phone', ''), '[^0-9]', '', 'g'), char_length(sqlc.arg(buyer_phone_suffix)::text)) = sqlc.arg(buyer_phone_suffix)::text
+      )
+  )
+  AND (
+      sqlc.arg(order_code_prefix_pattern)::text = ''
+      OR LOWER(order_code) LIKE sqlc.arg(order_code_prefix_pattern)::text ESCAPE '\'
+  );
 
 -- name: CountOrdersByStatus :many
 SELECT status, COUNT(*)::bigint AS count
@@ -547,10 +573,12 @@ WHERE id = $1;
 -- name: InsertReturnRequest :one
 INSERT INTO return_requests (
     id, order_id, order_code, buyer_id, shop_id, reason, evidence_urls_json,
-    status, refund_amount_vnd, deadline_at
+    status, refund_amount_vnd, deadline_at,
+    return_type, exchange_sku_id, evidence_keys_json
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10
+    $8, $9, $10,
+    $11, $12, $13
 )
 RETURNING *;
 
@@ -641,9 +669,29 @@ SET status = $2,
     refund_id = $23,
     refund_approval_status = $24,
     refund_attempt = $25,
+    exchange_sku_id = $26,
+    replacement_order_id = $27,
+    evidence_keys_json = $28,
+    seller_evidence_keys_json = $29,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
+
+-- name: MarkReturnFeeRecorded :exec
+UPDATE return_requests
+SET return_fee_recorded = TRUE,
+    updated_at = NOW()
+WHERE id = $1;
+
+-- name: FindReturnsPendingFeeRecord :many
+SELECT id
+FROM return_requests
+WHERE return_fee_vnd > 0
+  AND return_fee_bearer <> ''
+  AND return_fee_recorded = FALSE
+  AND status IN ('REFUNDED', 'EXCHANGED', 'CLOSED')
+ORDER BY random()
+LIMIT sqlc.arg(batch_limit)::int;
 
 -- name: ExtendReturnRequestDeadline :one
 UPDATE return_requests
@@ -1129,23 +1177,36 @@ WHERE buyer_id = $1
 INSERT INTO order_address_changes (
     id, order_id, buyer_id, idempotency_key, request_hash, new_address_json,
     carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code,
-    had_shipment, shipment_cancelled,
+    had_shipment, shipment_cancelled, shipment_updated_in_place,
     old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd,
     old_total_payable_vnd, new_total_payable_vnd,
     fee_adjusted, needs_cod_adjust, cod_adjusted,
+    needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id,
+    surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url,
+    surcharge_expires_at, surcharge_paid,
     state, next_attempt_at, claimed_until, claim_token,
     trace_id, traceparent, created_at, updated_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
     $7, $8, $9, $10, $11,
-    $12, $13,
-    $14, $15, $16,
-    $17, $18,
-    $19, $20, $21,
-    $22, $23, $24, $25,
-    $26, $27, $28, $29
+    $12, $13, $14,
+    $15, $16, $17,
+    $18, $19,
+    $20, $21, $22,
+    $23, $24, $25,
+    $26, $27, $28, $29,
+    $30, $31,
+    $32, $33, $34, $35,
+    $36, $37, $38, $39
 )
 RETURNING *;
+
+-- name: GetOrderAddressChangeBySurchargePaymentID :one
+SELECT *
+FROM order_address_changes
+WHERE surcharge_payment_id = $1
+  AND surcharge_payment_id <> ''
+LIMIT 1;
 
 -- name: GetOrderAddressChangeByID :one
 SELECT *
@@ -1201,20 +1262,43 @@ SELECT EXISTS (
 UPDATE order_address_changes
 SET state = $2,
     shipment_cancelled = $3,
-    cod_adjusted = $4,
-    shipment_recreated = $5,
-    shipment_queued = $6,
-    shipment_job_id = $7,
-    new_tracking_code = $8,
-    outbox_emitted = $9,
-    abort_code = $10,
-    last_error = $11,
-    claimed_until = $12,
-    claim_token = $13,
-    updated_at = $14
+    shipment_updated_in_place = $4,
+    cod_adjusted = $5,
+    surcharge_paid = $6,
+    shipment_recreated = $7,
+    shipment_queued = $8,
+    shipment_job_id = $9,
+    new_tracking_code = $10,
+    outbox_emitted = $11,
+    abort_code = $12,
+    last_error = $13,
+    claimed_until = $14,
+    claim_token = $15,
+    updated_at = $16
 WHERE id = $1
   AND claim_token = sqlc.arg(expected_claim_token)::text
 RETURNING *;
+
+-- name: SetOrderAddressChangeSurchargePayment :one
+UPDATE order_address_changes
+SET surcharge_payment_id = $2,
+    surcharge_payment_method = $3,
+    surcharge_qr_url = $4,
+    surcharge_qr_code = $5,
+    surcharge_pay_url = $6,
+    surcharge_expires_at = $7,
+    claimed_until = CASE WHEN sqlc.arg(release_lease)::boolean THEN NULL ELSE claimed_until END,
+    claim_token = CASE WHEN sqlc.arg(release_lease)::boolean THEN '' ELSE claim_token END,
+    updated_at = $8
+WHERE id = $1
+  AND claim_token = sqlc.arg(expected_claim_token)::text
+RETURNING *;
+
+-- name: SetOrderPendingAddressChangePaymentID :exec
+UPDATE orders
+SET pending_address_change_payment_id = $2,
+    updated_at = $3
+WHERE id = $1;
 
 -- name: ReleaseOrderAddressChangeWithBackoff :execrows
 UPDATE order_address_changes
@@ -1252,6 +1336,11 @@ WITH due AS (
     SELECT id
     FROM order_address_changes
     WHERE state NOT IN ('COMPLETED', 'ABORTED')
+      AND (
+          state <> 'AWAITING_SURCHARGE_PAYMENT'
+          OR surcharge_payment_id = ''
+          OR (surcharge_expires_at IS NOT NULL AND surcharge_expires_at <= sqlc.arg(now)::timestamptz)
+      )
       AND next_attempt_at <= sqlc.arg(now)::timestamptz
       AND (claimed_until IS NULL OR claimed_until <= sqlc.arg(now)::timestamptz)
       AND (cardinality(sqlc.arg(exclude_ids)::text[]) = 0 OR NOT (id = ANY(sqlc.arg(exclude_ids)::text[])))
@@ -1280,6 +1369,21 @@ SET shipping_address_json = $2,
     pending_shipment_cancel = FALSE,
     pending_shipment_cancel_at = NULL,
     pending_shipment_cancel_token = '',
+    pending_address_change_payment_id = '',
+    updated_at = $7
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateOrderAddressAndFeesKeepShipment :one
+UPDATE orders
+SET shipping_address_json = $2,
+    shipping_fee_vnd = $3,
+    total_payable_vnd = $4,
+    carrier_code = $5,
+    service_code = $6,
+    tracking_code = CASE WHEN sqlc.arg(tracking_code)::text <> '' THEN sqlc.arg(tracking_code)::text ELSE tracking_code END,
+    label_url = CASE WHEN sqlc.arg(label_url)::text <> '' THEN sqlc.arg(label_url)::text ELSE label_url END,
+    pending_address_change_payment_id = '',
     updated_at = $7
 WHERE id = $1
 RETURNING *;
@@ -1289,3 +1393,230 @@ UPDATE checkout_groups
 SET total_payable_vnd = GREATEST(0, total_payable_vnd + sqlc.arg(delta_vnd)::bigint),
     updated_at = NOW()
 WHERE id = $1;
+
+-- name: UpdateOrderPaymentFeeAndIDForPendingAddress :one
+UPDATE orders
+SET payment_id = $2,
+    payment_fee_vnd = $3,
+    payment_fee_bps = $4,
+    updated_at = $5
+WHERE id = $1
+  AND status = 'PENDING'
+RETURNING *;
+
+-- name: UpdateCheckoutGroupPaymentForPendingAddress :exec
+UPDATE checkout_groups
+SET payment_id = $2,
+    qr_url = $3,
+    qr_code = $4,
+    pay_url = $5,
+    total_payable_vnd = $6,
+    response_snapshot_json = NULL,
+    updated_at = $7
+WHERE id = $1;
+
+-- UC-B22: Check whether buyer has any non-cancelled order (optionally scoped to shop_id).
+-- name: HasBuyerNonCancelledOrders :one
+SELECT EXISTS (
+    SELECT 1
+    FROM orders
+    WHERE buyer_id = sqlc.arg(buyer_id)::text
+      AND (sqlc.arg(shop_id)::text = '' OR shop_id = sqlc.arg(shop_id)::text)
+      AND status <> 'CANCELLED'
+);
+
+-- UC-A07: Flash sale order stats aggregated across flash_sale_item_ids (excluding PENDING).
+-- name: GetFlashSaleOrderSummaryStats :one
+SELECT
+    COUNT(DISTINCT o.id) FILTER (WHERE o.status NOT IN ('PENDING', 'CANCELLED', 'RETURNED'))::bigint AS orders_count,
+    COUNT(DISTINCT o.buyer_id) FILTER (WHERE o.status NOT IN ('PENDING', 'CANCELLED', 'RETURNED'))::bigint AS unique_buyers
+FROM order_items oi
+JOIN orders o ON o.id = oi.order_id
+WHERE oi.flash_sale_item_id = ANY(sqlc.arg(flash_sale_item_ids)::text[])
+  AND o.status <> 'PENDING';
+
+-- name: GetFlashSaleOrderItemStats :many
+SELECT
+    oi.flash_sale_item_id,
+    MAX(oi.sku_id)::text AS sku_id,
+    COUNT(DISTINCT o.id) FILTER (WHERE o.status NOT IN ('PENDING', 'CANCELLED', 'RETURNED'))::bigint AS orders_count,
+    COALESCE(SUM(oi.quantity) FILTER (WHERE o.status NOT IN ('PENDING', 'CANCELLED', 'RETURNED')), 0)::bigint AS units_sold,
+    COALESCE(SUM(oi.line_total_vnd), 0)::bigint AS gross_vnd,
+    COALESCE(SUM(
+        CASE
+            WHEN o.status IN ('CANCELLED', 'RETURNED') THEN 0
+            WHEN o.total_payable_vnd > 0 AND o.refunded_vnd > 0 THEN
+                GREATEST(0, oi.line_total_vnd - LEAST(oi.line_total_vnd, trunc((oi.line_total_vnd::numeric * LEAST(o.refunded_vnd, o.total_payable_vnd)::numeric) / o.total_payable_vnd::numeric)::bigint))
+            ELSE oi.line_total_vnd
+        END
+    ), 0)::bigint AS net_vnd,
+    COALESCE(SUM(
+        CASE
+            WHEN o.status IN ('CANCELLED', 'RETURNED') THEN 0
+            WHEN o.total_payable_vnd > 0 AND o.refunded_vnd >= o.total_payable_vnd THEN 0
+            ELSE GREATEST(0, oi.unit_price_vnd - oi.effective_unit_price_vnd) * oi.quantity
+        END
+    ), 0)::bigint AS subsidy_vnd
+FROM order_items oi
+JOIN orders o ON o.id = oi.order_id
+WHERE oi.flash_sale_item_id = ANY(sqlc.arg(flash_sale_item_ids)::text[])
+  AND o.status <> 'PENDING'
+GROUP BY oi.flash_sale_item_id
+ORDER BY oi.flash_sale_item_id ASC;
+
+-- UC-A06: Daily rollup queries (Asia/Ho_Chi_Minh calendar days).
+
+-- name: GetEarliestOrderDateVN :one
+SELECT COALESCE(
+    to_char(MIN(LEAST(created_at, COALESCE(completed_at, created_at))) AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'),
+    ''
+)::text AS earliest_date
+FROM orders;
+
+-- name: ListFinalizedRollupDates :many
+SELECT to_char(report_date, 'YYYY-MM-DD')::text AS report_date
+FROM order_daily_rollup_days
+WHERE finalized = TRUE
+  AND report_date >= sqlc.arg(from_date)::text::date
+  AND report_date <= sqlc.arg(to_date)::text::date
+ORDER BY report_date ASC;
+
+-- name: DeleteOrderDailyRollupsForDate :exec
+DELETE FROM order_daily_rollups
+WHERE report_date = sqlc.arg(report_date)::text::date;
+
+-- name: InsertOrderDailyRollupsForDate :exec
+WITH created_agg AS (
+    SELECT shop_id,
+           COALESCE(NULLIF(sales_channel, ''), 'MARKETPLACE')::text AS sales_channel,
+           COUNT(*)::bigint AS order_count,
+           COUNT(*) FILTER (WHERE status = 'PENDING')::bigint AS pending_count,
+           COUNT(*) FILTER (WHERE status = 'CONFIRMED')::bigint AS confirmed_count,
+           COUNT(*) FILTER (WHERE status = 'PREPARING')::bigint AS preparing_count,
+           COUNT(*) FILTER (WHERE status = 'SHIPPING')::bigint AS shipping_count,
+           COUNT(*) FILTER (WHERE status = 'DELIVERED')::bigint AS delivered_count,
+           COUNT(*) FILTER (WHERE status = 'COMPLETED')::bigint AS completed_status_count,
+           COUNT(*) FILTER (WHERE status = 'CANCELLED')::bigint AS cancelled_count,
+           COUNT(*) FILTER (WHERE status = 'RETURN_REQUESTED')::bigint AS return_requested_count,
+           COUNT(*) FILTER (WHERE status = 'RETURNED')::bigint AS returned_count,
+           COALESCE(SUM(
+               total_payable_vnd
+               + GREATEST(0, platform_voucher_discount_vnd)
+               + GREATEST(0, freeship_discount_vnd)
+               + GREATEST(0, coins_discount_vnd)
+           ) FILTER (WHERE status NOT IN ('PENDING', 'CANCELLED', 'RETURNED')), 0)::bigint AS gmv_vnd
+    FROM orders
+    WHERE created_at >= sqlc.arg(start_ts)::timestamptz
+      AND created_at < sqlc.arg(end_ts)::timestamptz
+    GROUP BY 1, 2
+),
+completed_base AS (
+    SELECT shop_id,
+           COALESCE(NULLIF(sales_channel, ''), 'MARKETPLACE')::text AS sales_channel,
+           GREATEST(0, subtotal_vnd - flash_sale_discount_vnd - shop_program_discount_vnd - shop_voucher_discount_vnd - shop_freeship_discount_vnd) AS r_vnd,
+           GREATEST(0, shipping_fee_vnd) AS ship_vnd,
+           total_payable_vnd,
+           GREATEST(0, commission_vnd) AS raw_c_cat,
+           GREATEST(0, payment_fee_vnd) AS raw_c_pay,
+           GREATEST(0, refunded_vnd) AS refunded,
+           LEAST(GREATEST(0, settlement_refunded_vnd), GREATEST(0, refunded_vnd)) AS pre_refund
+    FROM orders
+    WHERE status = 'COMPLETED'
+      AND completed_at IS NOT NULL
+      AND completed_at >= sqlc.arg(start_ts)::timestamptz
+      AND completed_at < sqlc.arg(end_ts)::timestamptz
+),
+completed_capped AS (
+    SELECT shop_id,
+           sales_channel,
+           r_vnd,
+           GREATEST(0, r_vnd + ship_vnd - total_payable_vnd) AS platform_subsidy,
+           LEAST(raw_c_cat, r_vnd) AS c_cat,
+           LEAST(raw_c_pay, GREATEST(0, r_vnd - LEAST(raw_c_cat, r_vnd))) AS c_pay,
+           refunded,
+           pre_refund
+    FROM completed_base
+),
+completed_wf AS (
+    SELECT shop_id,
+           sales_channel,
+           platform_subsidy,
+           GREATEST(0, (r_vnd - c_cat - c_pay) - pre_refund) - (refunded - pre_refund) AS seller_net,
+           GREATEST(0, pre_refund - (r_vnd - c_cat - c_pay)) AS rem_after_seller,
+           c_cat,
+           c_pay
+    FROM completed_capped
+),
+completed_agg AS (
+    SELECT shop_id,
+           sales_channel,
+           COUNT(*)::bigint AS completed_count,
+           COALESCE(SUM(seller_net), 0)::bigint AS net_revenue_vnd,
+           COALESCE(SUM(c_cat - LEAST(GREATEST(0, rem_after_seller - LEAST(rem_after_seller, c_pay)), c_cat)), 0)::bigint AS commission_vnd,
+           COALESCE(SUM(c_pay - LEAST(rem_after_seller, c_pay)), 0)::bigint AS payment_fee_vnd,
+           COALESCE(SUM(platform_subsidy), 0)::bigint AS platform_subsidy_vnd
+    FROM completed_wf
+    GROUP BY 1, 2
+)
+INSERT INTO order_daily_rollups (
+    report_date, shop_id, sales_channel,
+    order_count, pending_count, confirmed_count, preparing_count, shipping_count,
+    delivered_count, completed_status_count, cancelled_count, return_requested_count, returned_count,
+    gmv_vnd, completed_count, net_revenue_vnd, commission_vnd, payment_fee_vnd, platform_subsidy_vnd,
+    updated_at
+)
+SELECT
+    sqlc.arg(report_date)::text::date,
+    COALESCE(cr.shop_id, cp.shop_id)::text,
+    COALESCE(cr.sales_channel, cp.sales_channel)::text,
+    COALESCE(cr.order_count, 0)::bigint,
+    COALESCE(cr.pending_count, 0)::bigint,
+    COALESCE(cr.confirmed_count, 0)::bigint,
+    COALESCE(cr.preparing_count, 0)::bigint,
+    COALESCE(cr.shipping_count, 0)::bigint,
+    COALESCE(cr.delivered_count, 0)::bigint,
+    COALESCE(cr.completed_status_count, 0)::bigint,
+    COALESCE(cr.cancelled_count, 0)::bigint,
+    COALESCE(cr.return_requested_count, 0)::bigint,
+    COALESCE(cr.returned_count, 0)::bigint,
+    COALESCE(cr.gmv_vnd, 0)::bigint,
+    COALESCE(cp.completed_count, 0)::bigint,
+    COALESCE(cp.net_revenue_vnd, 0)::bigint,
+    COALESCE(cp.commission_vnd, 0)::bigint,
+    COALESCE(cp.payment_fee_vnd, 0)::bigint,
+    COALESCE(cp.platform_subsidy_vnd, 0)::bigint,
+    NOW()
+FROM created_agg cr
+FULL OUTER JOIN completed_agg cp
+  ON cr.shop_id = cp.shop_id AND cr.sales_channel = cp.sales_channel;
+
+-- name: UpsertOrderDailyRollupDay :exec
+INSERT INTO order_daily_rollup_days (report_date, finalized, refreshed_at)
+VALUES (sqlc.arg(report_date)::text::date, sqlc.arg(finalized)::boolean, NOW())
+ON CONFLICT (report_date) DO UPDATE
+SET finalized = order_daily_rollup_days.finalized OR EXCLUDED.finalized,
+    refreshed_at = NOW();
+
+-- name: ReportPlatformRollupDaily :many
+SELECT to_char(report_date, 'YYYY-MM-DD')::text AS report_date,
+       COALESCE(SUM(order_count), 0)::bigint AS order_count,
+       COALESCE(SUM(pending_count), 0)::bigint AS pending_count,
+       COALESCE(SUM(confirmed_count), 0)::bigint AS confirmed_count,
+       COALESCE(SUM(preparing_count), 0)::bigint AS preparing_count,
+       COALESCE(SUM(shipping_count), 0)::bigint AS shipping_count,
+       COALESCE(SUM(delivered_count), 0)::bigint AS delivered_count,
+       COALESCE(SUM(completed_status_count), 0)::bigint AS completed_status_count,
+       COALESCE(SUM(cancelled_count), 0)::bigint AS cancelled_count,
+       COALESCE(SUM(return_requested_count), 0)::bigint AS return_requested_count,
+       COALESCE(SUM(returned_count), 0)::bigint AS returned_count,
+       COALESCE(SUM(gmv_vnd), 0)::bigint AS gmv_vnd,
+       COALESCE(SUM(completed_count), 0)::bigint AS completed_count,
+       COALESCE(SUM(net_revenue_vnd), 0)::bigint AS net_revenue_vnd,
+       COALESCE(SUM(commission_vnd), 0)::bigint AS commission_vnd,
+       COALESCE(SUM(payment_fee_vnd), 0)::bigint AS payment_fee_vnd,
+       COALESCE(SUM(platform_subsidy_vnd), 0)::bigint AS platform_subsidy_vnd
+FROM order_daily_rollups
+WHERE report_date >= sqlc.arg(from_date)::text::date
+  AND report_date <= sqlc.arg(to_date)::text::date
+GROUP BY report_date
+ORDER BY report_date ASC;

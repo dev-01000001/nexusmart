@@ -2397,6 +2397,19 @@ func (s *PostgresStore) TransitionOrderReturnRequested(ctx context.Context, para
 		shopID = ord.ShopID
 	}
 
+	returnType := strings.ToUpper(strings.TrimSpace(params.ReturnType))
+	if returnType != "EXCHANGE" {
+		returnType = "REFUND"
+	}
+	evURLs := params.EvidenceURLsJSON
+	if len(evURLs) == 0 {
+		evURLs = []byte("[]")
+	}
+	evKeys := params.EvidenceKeysJSON
+	if len(evKeys) == 0 {
+		evKeys = []byte("[]")
+	}
+
 	retReq, err := q.InsertReturnRequest(ctx, db.InsertReturnRequestParams{
 		ID:               params.ReturnRequestID,
 		OrderID:          params.OrderID,
@@ -2404,10 +2417,13 @@ func (s *PostgresStore) TransitionOrderReturnRequested(ctx context.Context, para
 		BuyerID:          params.BuyerID,
 		ShopID:           shopID,
 		Reason:           params.Reason,
-		EvidenceURLsJSON: params.EvidenceURLsJSON,
+		EvidenceURLsJSON: evURLs,
 		Status:           statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_PENDING),
 		RefundAmountVND:  refundAmt,
 		DeadlineAt:       params.DeadlineAt,
+		ReturnType:       returnType,
+		ExchangeSKUID:    strings.TrimSpace(params.ExchangeSKUID),
+		EvidenceKeysJSON: evKeys,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError

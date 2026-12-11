@@ -17,6 +17,7 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
@@ -181,6 +182,32 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 		return nil, status.Error(codes.InvalidArgument, "storefront_shop_id must be a UUID")
 	}
 
+	// UC-A14: Admin-only reconciliation filters (ignored for non-admin callers or non-admin scopes).
+	isAdminListScope := canReadAdminOrders && (scope == "admin" || scope == "")
+	var (
+		amountVNDFilter       int64
+		phoneSuffixFilter     string
+		orderCodePrefixFilter string
+	)
+	if isAdminListScope {
+		if req.GetAmountVnd() < 0 {
+			return nil, status.Error(codes.InvalidArgument, "amount_vnd must be >= 0")
+		}
+		amountVNDFilter = req.GetAmountVnd()
+		if rawSuffix := strings.TrimSpace(req.GetBuyerPhoneSuffix()); rawSuffix != "" {
+			if !isValidPhoneSuffix(rawSuffix) {
+				return nil, status.Error(codes.InvalidArgument, "buyer_phone_suffix must contain 4 to 10 digits")
+			}
+			phoneSuffixFilter = rawSuffix
+		}
+		if rawPrefix := strings.TrimSpace(req.GetOrderCodePrefix()); rawPrefix != "" {
+			if len(rawPrefix) > 64 {
+				return nil, status.Error(codes.InvalidArgument, "order_code_prefix cannot exceed 64 characters")
+			}
+			orderCodePrefixFilter = rawPrefix
+		}
+	}
+
 	page := req.GetPage()
 	if page < 1 {
 		page = 1
@@ -209,6 +236,9 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 		PaymentMethod:       paymentMethodFilter,
 		Keyword:             strings.TrimSpace(req.GetKeyword()),
 		DueCutoff:           dueCutoff,
+		AmountVND:           amountVNDFilter,
+		BuyerPhoneSuffix:    phoneSuffixFilter,
+		OrderCodePrefix:     orderCodePrefixFilter,
 		Limit:               pageSize,
 		Offset:              offset,
 		IncludeStatusCounts: req.GetIncludeStatusCounts(),
@@ -219,7 +249,11 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 
 	orders := make([]*orderv1.Order, 0, len(listRes.Orders))
 	for _, agg := range listRes.Orders {
-		orders = append(orders, aggregateToProtoForCaller(agg, caller))
+		ordProto := aggregateToProtoForCaller(agg, caller)
+		if isAdminListScope && ordProto.GetShippingAddress() != nil && ordProto.GetShippingAddress().GetRecipientPhone() != "" {
+			ordProto.ShippingAddress.RecipientPhone = logger.MaskPhone(ordProto.ShippingAddress.RecipientPhone)
+		}
+		orders = append(orders, ordProto)
 	}
 
 	var statusCounts []*orderv1.OrderStatusCount
@@ -1409,11 +1443,12 @@ func (s *OrderService) retryPaymentByMethod(
 		}
 
 		// F12: Synchronously verify every shop in the group is still ACTIVE before creating a replacement payment.
+		// Existing orders created before shop vacation continue normally (B21).
 		shopIDs := make([]string, 0, len(aggs))
 		for _, agg := range aggs {
 			shopIDs = append(shopIDs, agg.Order.ShopID)
 		}
-		shopsByID, _, shopErr := s.verifyShopsActive(ctx, shopIDs)
+		shopsByID, _, shopErr := s.verifyShopsActiveWithOptions(ctx, shopIDs, false)
 		if shopErr != nil {
 			return shopErr
 		}
@@ -1796,4 +1831,37 @@ func fallbackStr(v, fb string) string {
 		return strings.TrimSpace(v)
 	}
 	return fb
+}
+
+func isValidPhoneSuffix(s string) bool {
+	if len(s) < 4 || len(s) > 10 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// HasBuyerOrders is an internal RPC restricted to promotion-service that reports whether a buyer
+// has at least one non-cancelled order (globally when shop_id is empty, or in a specific shop) (UC-B22).
+func (s *OrderService) HasBuyerOrders(ctx context.Context, req *orderv1.HasBuyerOrdersRequest) (*orderv1.HasBuyerOrdersResponse, error) {
+	caller, err := requireAuthenticatedCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if caller.Service != "promotion-service" {
+		return nil, status.Error(codes.PermissionDenied, "HasBuyerOrders is restricted to promotion-service")
+	}
+	userID := strings.TrimSpace(req.GetUserId())
+	if userID == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id is required")
+	}
+	hasOrders, err := s.store.HasBuyerNonCancelledOrders(ctx, userID, strings.TrimSpace(req.GetShopId()))
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	return &orderv1.HasBuyerOrdersResponse{HasOrders: hasOrders}, nil
 }

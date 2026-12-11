@@ -44,6 +44,8 @@ type MemoryStore struct {
 	processedEvents      map[string]db.ProcessedEvent
 	deadLetters          []db.DeadLetterEvent
 	addressChanges       map[string]db.OrderAddressChange
+	dailyRollups         map[string][]db.ReportPlatformRollupDailyRow
+	dailyRollupDays      map[string]bool
 }
 
 // NewMemoryStore initializes an empty MemoryStore.
@@ -60,6 +62,8 @@ func NewMemoryStore() *MemoryStore {
 		returnEvents:         make(map[string][]db.ReturnEvent),
 		processedEvents:      make(map[string]db.ProcessedEvent),
 		addressChanges:       make(map[string]db.OrderAddressChange),
+		dailyRollups:         make(map[string][]db.ReportPlatformRollupDailyRow),
+		dailyRollupDays:      make(map[string]bool),
 	}
 }
 
@@ -447,6 +451,7 @@ func (m *MemoryStore) PersistCheckoutBatch(_ context.Context, batch CheckoutBatc
 			StorefrontShopID:           rec.Order.StorefrontShopID,
 			PickupProvinceCode:         rec.Order.PickupProvinceCode,
 			PickupWardCode:             rec.Order.PickupWardCode,
+			ReplacementForOrderID:      rec.Order.ReplacementForOrderID,
 			CreatedAt:                  now,
 			UpdatedAt:                  now,
 		}
@@ -2115,15 +2120,25 @@ func (m *MemoryStore) TransitionOrderReturnRequested(_ context.Context, params R
 	if refundAmt < 0 {
 		refundAmt = 0
 	}
+	returnType := strings.ToUpper(strings.TrimSpace(params.ReturnType))
+	if returnType != "EXCHANGE" {
+		returnType = "REFUND"
+	}
+	evURLs := fallbackJSONBytes(params.EvidenceURLsJSON)
+	evKeys := fallbackJSONBytes(params.EvidenceKeysJSON)
 	rr := db.ReturnRequest{
 		ID:                     params.ReturnRequestID,
 		OrderID:                params.OrderID,
 		OrderCode:              orderCode,
 		BuyerID:                params.BuyerID,
 		ShopID:                 shopID,
+		ReturnType:             returnType,
+		ExchangeSKUID:          strings.TrimSpace(params.ExchangeSKUID),
 		Reason:                 params.Reason,
-		EvidenceURLsJSON:       params.EvidenceURLsJSON,
+		EvidenceURLsJSON:       evURLs,
+		EvidenceKeysJSON:       evKeys,
 		SellerEvidenceURLsJSON: []byte("[]"),
+		SellerEvidenceKeysJSON: []byte("[]"),
 		Status:                 statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_PENDING),
 		RefundAmountVND:        refundAmt,
 		DeadlineAt:             params.DeadlineAt,

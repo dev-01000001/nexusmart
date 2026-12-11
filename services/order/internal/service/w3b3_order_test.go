@@ -380,7 +380,7 @@ func TestW3B3_UpdateOrderAddress_RBACAddressBookAndStatusGuards(t *testing.T) {
 		t.Fatalf("other buyer's address_id err = %v, want PermissionDenied", err)
 	}
 
-	// PENDING online order -> ADDRESS_UPDATE_NOT_ALLOWED.
+	// Expired PENDING online order -> ADDRESS_UPDATE_NOT_ALLOWED (UC-B26 permits unexpired PENDING).
 	pendResp, err := h.svc.CreateCheckout(buyerCtx, &orderv1.CreateCheckoutRequest{
 		IdempotencyKey: "idem-pend-addr",
 		BuyerId:        "buyer-1",
@@ -391,12 +391,14 @@ func TestW3B3_UpdateOrderAddress_RBACAddressBookAndStatusGuards(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateCheckout PENDING: %v", err)
 	}
+	h.svc.nowFn = func() time.Time { return time.Now().UTC().Add(2 * time.Hour) }
 	_, err = h.svc.UpdateOrderAddress(buyerCtx, &orderv1.UpdateOrderAddressRequest{
 		OrderId:   pendResp.GetOrders()[0].GetId(),
 		AddressId: addr2,
 	})
+	h.svc.nowFn = func() time.Time { return time.Now().UTC() }
 	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_UPDATE_NOT_ALLOWED") {
-		t.Fatalf("PENDING err = %v, want ADDRESS_UPDATE_NOT_ALLOWED", err)
+		t.Fatalf("expired PENDING err = %v, want ADDRESS_UPDATE_NOT_ALLOWED", err)
 	}
 
 	// pending_shipment_cancel == true and QUEUED -> ADDRESS_UPDATE_SHIPMENT_IN_PROGRESS.
@@ -454,7 +456,8 @@ func TestW3B3_UpdateOrderAddress_PrepaidRulesAndVouchersUnchanged(t *testing.T) 
 	addrFar := registerBuyerAddr(h, "addr-far", "buyer-1", "Tran Thi Binh", "0912345678", "01", "Ha Noi", "00001", "Phuong Hoan Kiem", "10 Trang Tien")
 	addrNear := registerBuyerAddr(h, "addr-near", "buyer-1", "Tran Thi Binh", "0912345678", "79", "TP. Ho Chi Minh", "26735", "Phuong Tan Dinh", "22 Hai Ba Trung")
 
-	// 1. Prepaid fee increase -> preview blocked_prepaid_increase=true, apply returns 409 ADDRESS_FEE_INCREASE_PREPAID.
+	// 1. Prepaid fee increase -> preview requires_fee_confirmation=true & surcharge_amount_vnd=15000 (UC-B26);
+	// apply without confirmation returns ADDRESS_FEE_CONFIRMATION_REQUIRED; apply with stale expected fee returns ADDRESS_FEE_CHANGED.
 	h.shipping.quotes = []*shippingv1.CarrierQuote{
 		{CarrierCode: "ghn", ServiceCode: "standard", FeeVnd: origFee + 15000, CodSupported: true},
 	}
@@ -466,16 +469,26 @@ func TestW3B3_UpdateOrderAddress_PrepaidRulesAndVouchersUnchanged(t *testing.T) 
 	if err != nil {
 		t.Fatalf("prepaid preview increase: %v", err)
 	}
-	if !prevResp.GetBlockedPrepaidIncrease() || !prevResp.GetPreviewOnly() || prevResp.GetFeeAdjusted() || prevResp.GetFeeDeltaVnd() != 15000 {
+	if prevResp.GetBlockedPrepaidIncrease() || !prevResp.GetPreviewOnly() || !prevResp.GetFeeAdjusted() ||
+		!prevResp.GetRequiresFeeConfirmation() || prevResp.GetFeeDeltaVnd() != 15000 || prevResp.GetSurchargeAmountVnd() != 15000 {
 		t.Fatalf("unexpected prepaid preview: %+v", prevResp)
 	}
 	_, err = h.svc.UpdateOrderAddress(buyerCtx, &orderv1.UpdateOrderAddressRequest{
 		OrderId:           ord.GetId(),
 		AddressId:         addrFar,
-		AcceptFeeIncrease: true,
+		AcceptFeeIncrease: false,
 	})
-	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_FEE_INCREASE_PREPAID") {
-		t.Fatalf("prepaid apply increase err = %v, want ADDRESS_FEE_INCREASE_PREPAID", err)
+	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_FEE_CONFIRMATION_REQUIRED") {
+		t.Fatalf("prepaid apply without confirm err = %v, want ADDRESS_FEE_CONFIRMATION_REQUIRED", err)
+	}
+	_, err = h.svc.UpdateOrderAddress(buyerCtx, &orderv1.UpdateOrderAddressRequest{
+		OrderId:                   ord.GetId(),
+		AddressId:                 addrFar,
+		AcceptFeeIncrease:         true,
+		ExpectedNewShippingFeeVnd: origFee,
+	})
+	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "ADDRESS_FEE_CHANGED") {
+		t.Fatalf("prepaid apply stale expected fee err = %v, want ADDRESS_FEE_CHANGED", err)
 	}
 
 	// 2. Prepaid fee decrease: order fee/total unchanged, fee_adjusted=false, outbox old_fee_vnd == new_fee_vnd (Point 2).
@@ -911,10 +924,9 @@ func TestW3B3_R2_ItemB_Step5TransientErrorReturnsSuccessQueuedAndWatchdogFinishe
 		t.Fatalf("Item B: returned order missing committed address/fee: %+v", resp.GetOrder())
 	}
 
-	// Outbox emitted at Step 4 with truthful shipment_queued=true, shipment_recreated=false, tracking_code="" (Point 1).
-	outbox := countAddressUpdatedOutbox(t, h.store)
-	if len(outbox) != 1 || !outbox[0].ShipmentQueued || outbox[0].ShipmentRecreated || outbox[0].TrackingCode != "" {
-		t.Fatalf("Point 1 outbox mismatch: %+v", outbox)
+	// UC-B26: order.address_updated is emitted once Step 5 shipment recreation finishes so seller receives new tracking_code.
+	if outboxBefore := countAddressUpdatedOutbox(t, h.store); len(outboxBefore) != 0 {
+		t.Fatalf("expected 0 outbox events before Step 5 finishes, got %+v", outboxBefore)
 	}
 
 	// Watchdog runs after backoff and recreates the shipment!
@@ -929,9 +941,10 @@ func TestW3B3_R2_ItemB_Step5TransientErrorReturnsSuccessQueuedAndWatchdogFinishe
 	if finalAgg.Order.TrackingCode != "NEW-TRK-B-OK" || finalAgg.Order.ShipmentJobStatus != "" {
 		t.Fatalf("watchdog did not attach new tracking: trk=%q job=%q", finalAgg.Order.TrackingCode, finalAgg.Order.ShipmentJobStatus)
 	}
-	// Still strictly 1 outbox event (no duplicate at Step 5)!
-	if len(countAddressUpdatedOutbox(t, h.store)) != 1 {
-		t.Fatalf("expected exactly 1 order.address_updated outbox event, got %d", len(countAddressUpdatedOutbox(t, h.store)))
+	// Strictly 1 outbox event emitted at Step 5 carrying the recreated tracking_code!
+	outbox := countAddressUpdatedOutbox(t, h.store)
+	if len(outbox) != 1 || outbox[0].ShipmentQueued || !outbox[0].ShipmentRecreated || outbox[0].TrackingCode != "NEW-TRK-B-OK" {
+		t.Fatalf("expected 1 Step-5 order.address_updated with NEW-TRK-B-OK, got %+v", outbox)
 	}
 }
 
@@ -1160,10 +1173,10 @@ func TestW3B3_UpdateOrderAddress_CrashAfterEachStep_WatchdogConverges(t *testing
 				t.Fatalf("intent did not close COMPLETED: err=%v ch=%+v", err, ch)
 			}
 
-			// Point 1: order.address_updated emitted AT STEP 4 with truthful flags (shipment_queued=true, shipment_recreated=false, tracking_code="").
+			// UC-B26: order.address_updated emitted AFTER Step 5 shipment recreation with new tracking_code.
 			outbox := countAddressUpdatedOutbox(t, h.store)
-			if len(outbox) != 1 || outbox[0].ShipmentRecreated || !outbox[0].ShipmentQueued || outbox[0].TrackingCode != "" {
-				t.Fatalf("Point 1: expected 1 Step-4 order.address_updated (queued=true, recreated=false, trk=''), got %+v", outbox)
+			if len(outbox) != 1 || !outbox[0].ShipmentRecreated || outbox[0].ShipmentQueued || outbox[0].TrackingCode != "NEW-TRK-002" {
+				t.Fatalf("UC-B26: expected 1 Step-5 order.address_updated (recreated=true, queued=false, trk='NEW-TRK-002'), got %+v", outbox)
 			}
 			for _, ev := range h.store.OutboxEvents() {
 				if ev.EventType == events.SubjectOrderAddressUpdated {

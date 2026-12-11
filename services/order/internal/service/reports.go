@@ -16,10 +16,14 @@ import (
 )
 
 const (
-	maxReportRangeDays    = 366
-	defaultReportDays     = 30
-	defaultReportTopLimit = 10
-	maxReportTopLimit     = 50
+	maxReportRangeDays                = 366
+	maxPlatformReportRangeDays        = 1825
+	platformReportRollupThresholdDays = 90
+	defaultReportDays                 = 30
+	defaultReportTopLimit             = 10
+	maxReportTopLimit                 = 50
+	rollupJobMinInterval              = 5 * time.Minute
+	rollupMaxBackfillDaysPerTick      = 400
 )
 
 // vietnamReportLocation returns Asia/Ho_Chi_Minh (fixed UTC+7, no DST).
@@ -42,6 +46,10 @@ type reportDateRange struct {
 }
 
 func parseReportDateRange(fromRaw, toRaw string, now time.Time) (reportDateRange, error) {
+	return parseReportDateRangeWithMax(fromRaw, toRaw, now, maxReportRangeDays)
+}
+
+func parseReportDateRangeWithMax(fromRaw, toRaw string, now time.Time, maxDays int) (reportDateRange, error) {
 	loc := vietnamReportLocation()
 	nowVN := now.In(loc)
 	todayVN := time.Date(nowVN.Year(), nowVN.Month(), nowVN.Day(), 0, 0, 0, 0, loc)
@@ -76,8 +84,8 @@ func parseReportDateRange(fromRaw, toRaw string, now time.Time) (reportDateRange
 	}
 
 	days := int(toVN.Sub(fromVN)/(24*time.Hour)) + 1
-	if days > maxReportRangeDays {
-		return reportDateRange{}, status.Errorf(codes.InvalidArgument, "date range cannot exceed %d days (requested %d days)", maxReportRangeDays, days)
+	if days > maxDays {
+		return reportDateRange{}, status.Errorf(codes.InvalidArgument, "date range cannot exceed %d days (requested %d days)", maxDays, days)
 	}
 
 	endExclusiveVN := toVN.AddDate(0, 0, 1)
@@ -278,7 +286,8 @@ func (s *OrderService) GetSellerReport(ctx context.Context, req *orderv1.GetSell
 }
 
 // GetPlatformReport returns platform-wide GMV, net revenue, fees, platform subsidy, and top products (UC-A06).
-// Restricted to admin/super_admin callers.
+// Supports ranges up to 1,825 days (~5 years); spans > 90 days read pre-aggregated daily rollups for past VN days
+// combined with live orders for today when today falls in range.
 func (s *OrderService) GetPlatformReport(ctx context.Context, req *orderv1.GetPlatformReportRequest) (*orderv1.GetPlatformReportResponse, error) {
 	caller, err := requireAuthenticatedCaller(ctx)
 	if err != nil {
@@ -288,18 +297,39 @@ func (s *OrderService) GetPlatformReport(ctx context.Context, req *orderv1.GetPl
 		return nil, status.Error(codes.PermissionDenied, "reports.read capability required to view platform report")
 	}
 
-	dr, err := parseReportDateRange(req.GetFromDate(), req.GetToDate(), s.nowFn())
+	now := s.nowFn()
+	dr, err := parseReportDateRangeWithMax(req.GetFromDate(), req.GetToDate(), now, maxPlatformReportRangeDays)
 	if err != nil {
 		return nil, err
 	}
 	topLimit := normalizeTopLimit(req.GetTopLimit())
 
-	raw, err := s.store.QueryOrderReport(ctx, store.OrderReportParams{
-		ShopID:   "",
-		StartTS:  dr.startTS,
-		EndTS:    dr.endTS,
-		TopLimit: topLimit,
-	})
+	var raw *store.OrderReportData
+	if dr.days > platformReportRollupThresholdDays {
+		loc := vietnamReportLocation()
+		nowVN := now.In(loc)
+		todayVN := time.Date(nowVN.Year(), nowVN.Month(), nowVN.Day(), 0, 0, 0, 0, loc)
+		if err := s.ensureRollupsForPastRange(ctx, dr.fromVN, dr.toVN, todayVN); err != nil {
+			return nil, mapStoreError(err)
+		}
+		raw, err = s.store.QueryPlatformReportFromRollups(ctx, store.PlatformRollupReportParams{
+			FromDate:   dr.fromDateStr,
+			ToDate:     dr.toDateStr,
+			TodayDate:  todayVN.Format("2006-01-02"),
+			StartTS:    dr.startTS,
+			EndTS:      dr.endTS,
+			TodayStart: todayVN.UTC(),
+			TodayEnd:   todayVN.AddDate(0, 0, 1).UTC(),
+			TopLimit:   topLimit,
+		})
+	} else {
+		raw, err = s.store.QueryOrderReport(ctx, store.OrderReportParams{
+			ShopID:   "",
+			StartTS:  dr.startTS,
+			EndTS:    dr.endTS,
+			TopLimit: topLimit,
+		})
+	}
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
@@ -322,6 +352,192 @@ func (s *OrderService) GetPlatformReport(ctx context.Context, req *orderv1.GetPl
 		OrdersByStatus:     rep.ordersByStatus,
 		Daily:              rep.daily,
 		TopProducts:        rep.topProducts,
+	}, nil
+}
+
+// ensureRollupsForPastRange idempotently populates any unfinalized past Vietnam calendar dates (< todayVN)
+// within [fromVN, toVN] that may contain orders before serving a >90-day platform report from rollups (UC-A06).
+func (s *OrderService) ensureRollupsForPastRange(ctx context.Context, fromVN, toVN, todayVN time.Time) error {
+	yesterdayVN := todayVN.AddDate(0, 0, -1)
+	if fromVN.After(yesterdayVN) {
+		return nil
+	}
+	earliestStr, err := s.store.GetEarliestOrderDateVN(ctx)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(earliestStr) == "" {
+		return nil
+	}
+	loc := vietnamReportLocation()
+	earliestVN, err := time.ParseInLocation("2006-01-02", earliestStr, loc)
+	if err != nil {
+		return err
+	}
+
+	startVN := fromVN
+	if earliestVN.After(startVN) {
+		startVN = earliestVN
+	}
+	endVN := toVN
+	if yesterdayVN.Before(endVN) {
+		endVN = yesterdayVN
+	}
+	if startVN.After(endVN) {
+		return nil
+	}
+
+	finalizedList, err := s.store.ListFinalizedRollupDates(ctx, startVN.Format("2006-01-02"), endVN.Format("2006-01-02"))
+	if err != nil {
+		return err
+	}
+	finalized := make(map[string]struct{}, len(finalizedList))
+	for _, d := range finalizedList {
+		finalized[d] = struct{}{}
+	}
+	for d := startVN; !d.After(endVN); d = d.AddDate(0, 0, 1) {
+		dStr := d.Format("2006-01-02")
+		if _, ok := finalized[dStr]; ok {
+			continue
+		}
+		if err := s.store.RefreshOrderDailyRollupForDate(ctx, dStr, d.UTC(), d.AddDate(0, 0, 1).UTC(), true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ScanOrderDailyRollups idempotently materializes unfinalized past Vietnam calendar days (< todayVN)
+// and refreshes today's partial rollup (finalized=false) in order_daily_rollups (UC-A06).
+func (s *OrderService) ScanOrderDailyRollups(ctx context.Context) (int, error) {
+	loc := vietnamReportLocation()
+	nowVN := s.nowFn().In(loc)
+	todayVN := time.Date(nowVN.Year(), nowVN.Month(), nowVN.Day(), 0, 0, 0, 0, loc)
+	todayStr := todayVN.Format("2006-01-02")
+	yesterdayVN := todayVN.AddDate(0, 0, -1)
+	yesterdayStr := yesterdayVN.Format("2006-01-02")
+
+	earliestStr, err := s.store.GetEarliestOrderDateVN(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if strings.TrimSpace(earliestStr) == "" {
+		return 0, nil
+	}
+	earliestVN, err := time.ParseInLocation("2006-01-02", earliestStr, loc)
+	if err != nil {
+		return 0, err
+	}
+
+	refreshed := 0
+	if !earliestVN.After(yesterdayVN) {
+		finalizedList, err := s.store.ListFinalizedRollupDates(ctx, earliestStr, yesterdayStr)
+		if err != nil {
+			return 0, err
+		}
+		finalized := make(map[string]struct{}, len(finalizedList))
+		for _, d := range finalizedList {
+			finalized[d] = struct{}{}
+		}
+		for d := earliestVN; !d.After(yesterdayVN) && refreshed < rollupMaxBackfillDaysPerTick; d = d.AddDate(0, 0, 1) {
+			dStr := d.Format("2006-01-02")
+			if _, ok := finalized[dStr]; ok {
+				continue
+			}
+			if err := s.store.RefreshOrderDailyRollupForDate(ctx, dStr, d.UTC(), d.AddDate(0, 0, 1).UTC(), true); err != nil {
+				return refreshed, err
+			}
+			refreshed++
+		}
+	}
+
+	if err := s.store.RefreshOrderDailyRollupForDate(ctx, todayStr, todayVN.UTC(), todayVN.AddDate(0, 0, 1).UTC(), false); err != nil {
+		return refreshed, err
+	}
+	refreshed++
+	return refreshed, nil
+}
+
+// runThrottledDailyRollupSweep gates periodic watchdog invocations to rollupJobMinInterval.
+func (s *OrderService) runThrottledDailyRollupSweep(ctx context.Context) (int, error) {
+	now := s.nowFn()
+	s.rollupMu.Lock()
+	if !s.lastRollupAt.IsZero() && now.Sub(s.lastRollupAt) < rollupJobMinInterval {
+		s.rollupMu.Unlock()
+		return 0, nil
+	}
+	s.rollupMu.Unlock()
+
+	n, err := s.ScanOrderDailyRollups(ctx)
+	if err == nil {
+		s.rollupMu.Lock()
+		s.lastRollupAt = now
+		s.rollupMu.Unlock()
+	}
+	return n, err
+}
+
+// GetFlashSaleOrderStats aggregates net/gross Flash Sale order metrics for admin reports (UC-A07).
+// Restricted to staff with flash_sales.read capability (service tokens rejected).
+func (s *OrderService) GetFlashSaleOrderStats(ctx context.Context, req *orderv1.GetFlashSaleOrderStatsRequest) (*orderv1.GetFlashSaleOrderStatsResponse, error) {
+	caller, err := requireAuthenticatedCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !caller.HasCapability(auth.CapFlashSalesRead) {
+		return nil, status.Error(codes.PermissionDenied, "flash_sales.read capability required to view flash sale order stats")
+	}
+
+	flashSaleID := strings.TrimSpace(req.GetFlashSaleId())
+	if flashSaleID == "" {
+		return nil, status.Error(codes.InvalidArgument, "flash_sale_id is required")
+	}
+
+	seen := make(map[string]struct{}, len(req.GetFlashSaleItemIds()))
+	itemIDs := make([]string, 0, len(req.GetFlashSaleItemIds()))
+	for _, raw := range req.GetFlashSaleItemIds() {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; !dup {
+			seen[id] = struct{}{}
+			itemIDs = append(itemIDs, id)
+		}
+	}
+	if len(itemIDs) == 0 {
+		return &orderv1.GetFlashSaleOrderStatsResponse{
+			FlashSaleId: flashSaleID,
+			Items:       []*orderv1.FlashSaleItemOrderStat{},
+		}, nil
+	}
+
+	stats, err := s.store.GetFlashSaleOrderStats(ctx, itemIDs)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+
+	items := make([]*orderv1.FlashSaleItemOrderStat, 0, len(stats.Items))
+	for _, it := range stats.Items {
+		items = append(items, &orderv1.FlashSaleItemOrderStat{
+			FlashSaleItemId: it.FlashSaleItemID,
+			SkuId:           it.SKUID,
+			OrdersCount:     it.OrdersCount,
+			UnitsSold:       it.UnitsSold,
+			GrossVnd:        it.GrossVND,
+			NetVnd:          it.NetVND,
+			SubsidyVnd:      it.SubsidyVND,
+		})
+	}
+	return &orderv1.GetFlashSaleOrderStatsResponse{
+		FlashSaleId:  flashSaleID,
+		OrdersCount:  stats.OrdersCount,
+		UnitsSold:    stats.UnitsSold,
+		GrossVnd:     stats.GrossVND,
+		NetVnd:       stats.NetVND,
+		UniqueBuyers: stats.UniqueBuyers,
+		SubsidyVnd:   stats.SubsidyVND,
+		Items:        items,
 	}, nil
 }
 

@@ -341,11 +341,23 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 	if params.EvidenceURLsJSON != nil {
 		rr.EvidenceURLsJSON = params.EvidenceURLsJSON
 	}
+	if params.EvidenceKeysJSON != nil {
+		rr.EvidenceKeysJSON = params.EvidenceKeysJSON
+	}
 	if params.SellerResponse != nil {
 		rr.SellerResponse = *params.SellerResponse
 	}
 	if params.SellerEvidenceURLsJSON != nil {
 		rr.SellerEvidenceURLsJSON = params.SellerEvidenceURLsJSON
+	}
+	if params.SellerEvidenceKeysJSON != nil {
+		rr.SellerEvidenceKeysJSON = params.SellerEvidenceKeysJSON
+	}
+	if params.ExchangeSKUID != nil {
+		rr.ExchangeSKUID = strings.TrimSpace(*params.ExchangeSKUID)
+	}
+	if params.ReplacementOrderID != nil {
+		rr.ReplacementOrderID = strings.TrimSpace(*params.ReplacementOrderID)
 	}
 	if params.DisputeReason != nil {
 		rr.DisputeReason = *params.DisputeReason
@@ -853,4 +865,228 @@ func (m *MemoryStore) FindRefundingReturnRequests(_ context.Context, limit int32
 		matched = matched[:limit]
 	}
 	return matched, nil
+}
+
+func (m *MemoryStore) MarkReturnFeeRecorded(_ context.Context, returnRequestID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if rr, ok := m.returnRequests[strings.TrimSpace(returnRequestID)]; ok {
+		rr.ReturnFeeRecorded = true
+		m.returnRequests[rr.ID] = rr
+	}
+	return nil
+}
+
+func (m *MemoryStore) FindReturnsPendingFeeRecord(_ context.Context, limit int32) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var matched []string
+	for _, rr := range m.returnRequests {
+		if (rr.Status == "REFUNDED" || rr.Status == "EXCHANGED" || rr.Status == "CLOSED") &&
+			rr.ReturnFeeVND > 0 &&
+			strings.TrimSpace(rr.ReturnFeeBearer) != "" &&
+			!rr.ReturnFeeRecorded {
+			matched = append(matched, rr.ID)
+		}
+	}
+	sort.Strings(matched)
+	if limit > 0 && int32(len(matched)) > limit {
+		matched = matched[:limit]
+	}
+	return matched, nil
+}
+
+func (m *MemoryStore) TransitionReturnExchange(_ context.Context, params ReturnExchangeParams) (*ReturnExchangeResult, error) {
+	now := params.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	rr, ok := m.returnRequests[params.ReturnRequestID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	ord, ok := m.orders[rr.OrderID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+
+	curStatus := statemachine.StringToReturnStatus(rr.Status)
+	if curStatus == orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED && strings.TrimSpace(rr.ReplacementOrderID) != "" {
+		retAgg, _ := m.getReturnLocked(rr.ID, "")
+		origAgg, _ := m.getOrderLocked(ord.ID)
+		replAgg, _ := m.getOrderLocked(rr.ReplacementOrderID)
+		return &ReturnExchangeResult{
+			Return:           retAgg,
+			OriginalOrder:    origAgg,
+			ReplacementOrder: replAgg,
+			AlreadyExchanged: true,
+		}, nil
+	}
+
+	if params.ExpectedStatus != orderv1.ReturnStatus_RETURN_STATUS_UNSPECIFIED && curStatus != params.ExpectedStatus {
+		return nil, fmt.Errorf("%w: expected return status %s, got %s",
+			statemachine.ErrInvalidReturnTransition,
+			statemachine.ReturnStatusToString(params.ExpectedStatus),
+			statemachine.ReturnStatusToString(curStatus))
+	}
+	if err := statemachine.ValidateReturnTransition(curStatus, orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED); err != nil {
+		return nil, err
+	}
+
+	ordCur := statemachine.StringToStatus(ord.Status)
+	if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_COMPLETED); err != nil {
+		return nil, err
+	}
+
+	var completedOutbox db.InsertOutboxEventParams
+	if params.BuildCompletedOutboxFn != nil {
+		var err error
+		completedOutbox, err = params.BuildCompletedOutboxFn(ord)
+		if err != nil {
+			return nil, err
+		}
+	}
+	m.completeOrderLocked(ord, params.ActorID, params.ActorRole, params.Note, completedOutbox, now)
+
+	salesChannel := strings.TrimSpace(ord.SalesChannel)
+	if salesChannel == "" {
+		salesChannel = "MARKETPLACE"
+	}
+	m.groups[params.ReplacementGroupID] = db.CheckoutGroup{
+		ID:                  params.ReplacementGroupID,
+		BuyerID:             ord.BuyerID,
+		IdempotencyKey:      "exchange:" + rr.ID,
+		Status:              "COMPLETED",
+		PaymentMethod:       statemachine.PaymentMethodToString(orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD),
+		PaymentStatus:       "SUCCEEDED",
+		TotalPayableVND:     0,
+		SalesChannel:        salesChannel,
+		StorefrontShopID:    ord.StorefrontShopID,
+		PendingStockConfirm: true,
+		CreatedAt:           now,
+		UpdatedAt:           now,
+	}
+
+	confirmedAt := now
+	replOrder := db.Order{
+		ID:                    params.ReplacementOrderID,
+		OrderCode:             params.ReplacementOrderCode,
+		CheckoutGroupID:       params.ReplacementGroupID,
+		BuyerID:               ord.BuyerID,
+		ShopID:                ord.ShopID,
+		Status:                statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_CONFIRMED),
+		PaymentMethod:         statemachine.PaymentMethodToString(orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD),
+		PaymentStatus:         "SUCCEEDED",
+		CarrierCode:           ord.CarrierCode,
+		ServiceCode:           ord.ServiceCode,
+		ShippingAddressJSON:   append([]byte(nil), ord.ShippingAddressJSON...),
+		ConfirmedAt:           &confirmedAt,
+		SalesChannel:          salesChannel,
+		StorefrontShopID:      ord.StorefrontShopID,
+		PickupProvinceCode:    ord.PickupProvinceCode,
+		PickupWardCode:        ord.PickupWardCode,
+		ReplacementForOrderID: ord.ID,
+		CreatedAt:             now,
+		UpdatedAt:             now,
+	}
+	m.orders[replOrder.ID] = replOrder
+
+	itemParams := params.ReplacementItem
+	if itemParams.ID == "" {
+		itemParams.ID = uuid.NewString()
+	}
+	itemParams.OrderID = replOrder.ID
+	itemParams.UnitPriceVND = 0
+	itemParams.EffectiveUnitPriceVND = 0
+	itemParams.LineTotalVND = 0
+	m.items[replOrder.ID] = []db.OrderItem{db.OrderItem(itemParams)}
+	m.timelines[replOrder.ID] = []db.OrderTimelineEvent{
+		{
+			ID:         uuid.NewString(),
+			OrderID:    replOrder.ID,
+			FromStatus: "UNSPECIFIED",
+			ToStatus:   replOrder.Status,
+			ActorID:    params.ActorID,
+			ActorRole:  params.ActorRole,
+			Note:       fmt.Sprintf("Đơn hàng thay thế 0 đồng cho yêu cầu đổi hàng của đơn %s", ord.OrderCode),
+			CreatedAt:  now,
+		},
+	}
+
+	replOutboxes, err := buildReplacementOrderOutbox(replOrder, params.TraceID, params.Traceparent)
+	if err != nil {
+		return nil, err
+	}
+	for _, ob := range replOutboxes {
+		m.appendOutboxLocked(db.OutboxEvent{
+			ID:          ob.ID,
+			EventType:   ob.EventType,
+			TraceID:     ob.TraceID,
+			Traceparent: ob.Traceparent,
+			PayloadJSON: ob.PayloadJSON,
+			CreatedAt:   now,
+		})
+	}
+
+	prevStatusStr := rr.Status
+	rr.Status = statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED)
+	if params.SellerResponse != nil {
+		rr.SellerResponse = *params.SellerResponse
+	}
+	if params.SellerEvidenceURLsJSON != nil {
+		rr.SellerEvidenceURLsJSON = params.SellerEvidenceURLsJSON
+	}
+	if params.SellerEvidenceKeysJSON != nil {
+		rr.SellerEvidenceKeysJSON = params.SellerEvidenceKeysJSON
+	}
+	if params.AdminNote != nil {
+		rr.AdminNote = *params.AdminNote
+	}
+	if params.ReturnFeeBearer != nil {
+		rr.ReturnFeeBearer = *params.ReturnFeeBearer
+	}
+	rr.RefundAmountVND = 0
+	rr.ShouldRestock = false
+	rr.DeadlineAt = nil
+	rr.ExchangeSKUID = strings.TrimSpace(params.ExchangeSKUID)
+	rr.ReplacementOrderID = replOrder.ID
+	rr.UpdatedAt = now
+	m.returnRequests[rr.ID] = rr
+
+	m.returnEvents[rr.ID] = append(m.returnEvents[rr.ID], db.ReturnEvent{
+		ID:              uuid.NewString(),
+		ReturnRequestID: rr.ID,
+		FromStatus:      prevStatusStr,
+		ToStatus:        rr.Status,
+		ActorID:         params.ActorID,
+		ActorRole:       params.ActorRole,
+		Note:            params.Note,
+		CreatedAt:       now,
+	})
+
+	ob, err := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, params.Note, params.ActorRole, params.TraceID, params.Traceparent)
+	if err != nil {
+		return nil, err
+	}
+	m.appendOutboxLocked(db.OutboxEvent{
+		ID:          ob.ID,
+		EventType:   ob.EventType,
+		TraceID:     ob.TraceID,
+		Traceparent: ob.Traceparent,
+		PayloadJSON: ob.PayloadJSON,
+		CreatedAt:   now,
+	})
+
+	retAgg, _ := m.getReturnLocked(rr.ID, "")
+	origAgg, _ := m.getOrderLocked(ord.ID)
+	replAgg, _ := m.getOrderLocked(replOrder.ID)
+	return &ReturnExchangeResult{
+		Return:           retAgg,
+		OriginalOrder:    origAgg,
+		ReplacementOrder: replAgg,
+	}, nil
 }

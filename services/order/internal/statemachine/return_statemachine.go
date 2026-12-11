@@ -16,6 +16,7 @@ var allowedReturnTransitions = map[orderv1.ReturnStatus]map[orderv1.ReturnStatus
 		orderv1.ReturnStatus_RETURN_STATUS_REFUNDING:         {},
 		orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT: {},
 		orderv1.ReturnStatus_RETURN_STATUS_REJECTED:          {},
+		orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED:         {},
 	},
 	orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT: {
 		orderv1.ReturnStatus_RETURN_STATUS_IN_TRANSIT: {},
@@ -40,6 +41,7 @@ var allowedReturnTransitions = map[orderv1.ReturnStatus]map[orderv1.ReturnStatus
 		orderv1.ReturnStatus_RETURN_STATUS_REFUNDING:          {},
 		orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT:  {},
 		orderv1.ReturnStatus_RETURN_STATUS_CLOSED:             {},
+		orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED:          {},
 	},
 	orderv1.ReturnStatus_RETURN_STATUS_EVIDENCE_REQUESTED: {
 		orderv1.ReturnStatus_RETURN_STATUS_ESCALATED: {},
@@ -69,9 +71,11 @@ func ValidateReturnTransition(from, to orderv1.ReturnStatus) error {
 	return nil
 }
 
-// IsTerminalReturnStatus reports whether a return request status is terminal (REFUNDED or CLOSED).
+// IsTerminalReturnStatus reports whether a return request status is terminal (REFUNDED, EXCHANGED, or CLOSED).
 func IsTerminalReturnStatus(s orderv1.ReturnStatus) bool {
-	return s == orderv1.ReturnStatus_RETURN_STATUS_REFUNDED || s == orderv1.ReturnStatus_RETURN_STATUS_CLOSED
+	return s == orderv1.ReturnStatus_RETURN_STATUS_REFUNDED ||
+		s == orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED ||
+		s == orderv1.ReturnStatus_RETURN_STATUS_CLOSED
 }
 
 // ReturnStatusToString converts ReturnStatus to its canonical persisted uppercase name.
@@ -97,6 +101,8 @@ func ReturnStatusToString(s orderv1.ReturnStatus) string {
 		return "EVIDENCE_REQUESTED"
 	case orderv1.ReturnStatus_RETURN_STATUS_CLOSED:
 		return "CLOSED"
+	case orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED:
+		return "EXCHANGED"
 	default:
 		return "UNSPECIFIED"
 	}
@@ -127,7 +133,31 @@ func StringToReturnStatus(raw string) orderv1.ReturnStatus {
 		return orderv1.ReturnStatus_RETURN_STATUS_EVIDENCE_REQUESTED
 	case "CLOSED":
 		return orderv1.ReturnStatus_RETURN_STATUS_CLOSED
+	case "EXCHANGED":
+		return orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED
 	default:
 		return orderv1.ReturnStatus_RETURN_STATUS_UNSPECIFIED
+	}
+}
+
+// ReturnTypeToString converts ReturnType to its canonical persisted uppercase name ("REFUND" or "EXCHANGE").
+func ReturnTypeToString(t orderv1.ReturnType) string {
+	switch t {
+	case orderv1.ReturnType_RETURN_TYPE_EXCHANGE:
+		return "EXCHANGE"
+	default:
+		return "REFUND"
+	}
+}
+
+// StringToReturnType converts a persisted/API string return_type into its proto ReturnType enum.
+func StringToReturnType(raw string) orderv1.ReturnType {
+	normalized := strings.ToUpper(strings.TrimSpace(raw))
+	normalized = strings.TrimPrefix(normalized, "RETURN_TYPE_")
+	switch normalized {
+	case "EXCHANGE":
+		return orderv1.ReturnType_RETURN_TYPE_EXCHANGE
+	default:
+		return orderv1.ReturnType_RETURN_TYPE_REFUND
 	}
 }

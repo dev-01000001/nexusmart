@@ -182,6 +182,13 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	if params.EvidenceURLsJSON != nil {
 		nextEvidence = params.EvidenceURLsJSON
 	}
+	nextEvidenceKeys := rr.EvidenceKeysJSON
+	if params.EvidenceKeysJSON != nil {
+		nextEvidenceKeys = params.EvidenceKeysJSON
+	}
+	if len(nextEvidenceKeys) == 0 {
+		nextEvidenceKeys = []byte("[]")
+	}
 	nextSellerResp := rr.SellerResponse
 	if params.SellerResponse != nil {
 		nextSellerResp = *params.SellerResponse
@@ -189,6 +196,21 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	nextSellerEv := rr.SellerEvidenceURLsJSON
 	if params.SellerEvidenceURLsJSON != nil {
 		nextSellerEv = params.SellerEvidenceURLsJSON
+	}
+	nextSellerEvKeys := rr.SellerEvidenceKeysJSON
+	if params.SellerEvidenceKeysJSON != nil {
+		nextSellerEvKeys = params.SellerEvidenceKeysJSON
+	}
+	if len(nextSellerEvKeys) == 0 {
+		nextSellerEvKeys = []byte("[]")
+	}
+	nextExchangeSKU := rr.ExchangeSKUID
+	if params.ExchangeSKUID != nil {
+		nextExchangeSKU = strings.TrimSpace(*params.ExchangeSKUID)
+	}
+	nextReplacementOrderID := rr.ReplacementOrderID
+	if params.ReplacementOrderID != nil {
+		nextReplacementOrderID = strings.TrimSpace(*params.ReplacementOrderID)
 	}
 	nextDispute := rr.DisputeReason
 	if params.DisputeReason != nil {
@@ -491,6 +513,10 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		RefundID:                    nextRefundID,
 		RefundApprovalStatus:        nextRefundApprovalStatus,
 		RefundAttempt:               nextRefundAttempt,
+		ExchangeSKUID:               nextExchangeSKU,
+		ReplacementOrderID:          nextReplacementOrderID,
+		EvidenceKeysJSON:            nextEvidenceKeys,
+		SellerEvidenceKeysJSON:      nextSellerEvKeys,
 	})
 	if err != nil {
 		return nil, err
@@ -957,6 +983,10 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 		RefundID:                    rr.RefundID,
 		RefundApprovalStatus:        rr.RefundApprovalStatus,
 		RefundAttempt:               rr.RefundAttempt,
+		ExchangeSKUID:               rr.ExchangeSKUID,
+		ReplacementOrderID:          rr.ReplacementOrderID,
+		EvidenceKeysJSON:            fallbackJSONBytes(rr.EvidenceKeysJSON),
+		SellerEvidenceKeysJSON:      fallbackJSONBytes(rr.SellerEvidenceKeysJSON),
 	})
 	if err != nil {
 		return nil, err
@@ -1022,4 +1052,343 @@ func (s *PostgresStore) FindAwaitingShipmentReturnsWithoutTracking(ctx context.C
 
 func (s *PostgresStore) FindRefundingReturnRequests(ctx context.Context, limit int32) ([]string, error) {
 	return s.queries.FindRefundingReturnRequests(ctx, limit)
+}
+
+func (s *PostgresStore) MarkReturnFeeRecorded(ctx context.Context, returnRequestID string) error {
+	return s.queries.MarkReturnFeeRecorded(ctx, strings.TrimSpace(returnRequestID))
+}
+
+func (s *PostgresStore) FindReturnsPendingFeeRecord(ctx context.Context, limit int32) ([]string, error) {
+	return s.queries.FindReturnsPendingFeeRecord(ctx, limit)
+}
+
+func fallbackJSONBytes(b []byte) []byte {
+	if len(b) == 0 {
+		return []byte("[]")
+	}
+	return b
+}
+
+func buildReplacementOrderOutbox(ord db.Order, traceID, traceparent string) ([]db.InsertOutboxEventParams, error) {
+	createdBytes, err := json.Marshal(events.OrderCreatedPayload{
+		CheckoutGroupID:  ord.CheckoutGroupID,
+		OrderID:          ord.ID,
+		OrderCode:        ord.OrderCode,
+		BuyerID:          ord.BuyerID,
+		ShopID:           ord.ShopID,
+		StorefrontShopID: ord.StorefrontShopID,
+		PaymentMethod:    ord.PaymentMethod,
+		TotalPayableVND:  ord.TotalPayableVND,
+	})
+	if err != nil {
+		return nil, err
+	}
+	confirmedBytes, err := json.Marshal(events.OrderConfirmedPayload{
+		OrderID:          ord.ID,
+		OrderCode:        ord.OrderCode,
+		BuyerID:          ord.BuyerID,
+		ShopID:           ord.ShopID,
+		StorefrontShopID: ord.StorefrontShopID,
+		PaymentMethod:    ord.PaymentMethod,
+		TotalPayableVND:  ord.TotalPayableVND,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []db.InsertOutboxEventParams{
+		{
+			ID:          uuid.NewString(),
+			EventType:   events.SubjectOrderCreated,
+			TraceID:     traceID,
+			Traceparent: traceparent,
+			PayloadJSON: createdBytes,
+		},
+		{
+			ID:          uuid.NewString(),
+			EventType:   events.SubjectOrderConfirmed,
+			TraceID:     traceID,
+			Traceparent: traceparent,
+			PayloadJSON: confirmedBytes,
+		},
+	}, nil
+}
+
+// TransitionReturnExchange atomically transitions a return request to EXCHANGED, completes the original
+// order (no refund), creates the 0-VND replacement order in the same sales channel, and inserts all
+// timeline/return/outbox events in one transaction (UC-B09/A05).
+func (s *PostgresStore) TransitionReturnExchange(ctx context.Context, params ReturnExchangeParams) (*ReturnExchangeResult, error) {
+	now := params.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin return exchange tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.queries.WithTx(tx)
+	peek, err := q.GetReturnRequestByID(ctx, params.ReturnRequestID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	// Canonical lock order: orders -> return_requests.
+	ord, err := q.GetOrderByIDForUpdate(ctx, peek.OrderID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	rr, err := q.GetReturnRequestByIDForUpdate(ctx, params.ReturnRequestID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	curStatus := statemachine.StringToReturnStatus(rr.Status)
+	if curStatus == orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED && strings.TrimSpace(rr.ReplacementOrderID) != "" {
+		evs, err := q.ListReturnEventsByRequestID(ctx, rr.ID)
+		if err != nil {
+			return nil, err
+		}
+		origAgg, err := loadOrderAggregate(ctx, q, ord.ID)
+		if err != nil {
+			return nil, err
+		}
+		replAgg, err := loadOrderAggregate(ctx, q, rr.ReplacementOrderID)
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return nil, err
+		}
+		return &ReturnExchangeResult{
+			Return:           &ReturnAggregate{Request: rr, Events: evs},
+			OriginalOrder:    origAgg,
+			ReplacementOrder: replAgg,
+			AlreadyExchanged: true,
+		}, nil
+	}
+
+	if params.ExpectedStatus != orderv1.ReturnStatus_RETURN_STATUS_UNSPECIFIED && curStatus != params.ExpectedStatus {
+		return nil, fmt.Errorf("%w: expected return status %s, got %s",
+			statemachine.ErrInvalidReturnTransition,
+			statemachine.ReturnStatusToString(params.ExpectedStatus),
+			statemachine.ReturnStatusToString(curStatus))
+	}
+	if err := statemachine.ValidateReturnTransition(curStatus, orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED); err != nil {
+		return nil, err
+	}
+
+	ordCur := statemachine.StringToStatus(ord.Status)
+	if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_COMPLETED); err != nil {
+		return nil, err
+	}
+
+	var completedOutbox db.InsertOutboxEventParams
+	if params.BuildCompletedOutboxFn != nil {
+		completedOutbox, err = params.BuildCompletedOutboxFn(ord)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if _, err := completeOrderInTx(ctx, q, ord, params.ActorID, params.ActorRole, params.Note, completedOutbox); err != nil {
+		return nil, err
+	}
+
+	salesChannel := strings.TrimSpace(ord.SalesChannel)
+	if salesChannel == "" {
+		salesChannel = "MARKETPLACE"
+	}
+	if _, err := q.CreateCheckoutGroup(ctx, db.CreateCheckoutGroupParams{
+		ID:               params.ReplacementGroupID,
+		BuyerID:          ord.BuyerID,
+		IdempotencyKey:   "exchange:" + rr.ID,
+		RequestHash:      "",
+		Status:           "COMPLETED",
+		PaymentMethod:    statemachine.PaymentMethodToString(orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD),
+		TotalPayableVND:  0,
+		SalesChannel:     salesChannel,
+		StorefrontShopID: ord.StorefrontShopID,
+	}); err != nil {
+		return nil, fmt.Errorf("create replacement checkout group: %w", err)
+	}
+	if err := q.UpdateCheckoutGroupPaymentStatus(ctx, db.UpdateCheckoutGroupPaymentStatusParams{
+		ID:            params.ReplacementGroupID,
+		PaymentStatus: "SUCCEEDED",
+		PaymentID:     "",
+	}); err != nil {
+		return nil, fmt.Errorf("mark replacement checkout group succeeded: %w", err)
+	}
+	if err := q.SetCheckoutGroupPendingStockConfirm(ctx, db.SetCheckoutGroupPendingStockConfirmParams{
+		ID:                  params.ReplacementGroupID,
+		PendingStockConfirm: true,
+	}); err != nil {
+		return nil, fmt.Errorf("mark replacement checkout group pending_stock_confirm: %w", err)
+	}
+
+	confirmedAt := now
+	replOrder, err := q.InsertOrder(ctx, db.InsertOrderParams{
+		ID:                    params.ReplacementOrderID,
+		OrderCode:             params.ReplacementOrderCode,
+		CheckoutGroupID:       params.ReplacementGroupID,
+		BuyerID:               ord.BuyerID,
+		ShopID:                ord.ShopID,
+		Status:                statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_CONFIRMED),
+		PaymentMethod:         statemachine.PaymentMethodToString(orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_COD),
+		PaymentID:             "",
+		PaymentStatus:         "SUCCEEDED",
+		CarrierCode:           ord.CarrierCode,
+		ServiceCode:           ord.ServiceCode,
+		ShippingAddressJSON:   ord.ShippingAddressJSON,
+		ConfirmedAt:           &confirmedAt,
+		SalesChannel:          salesChannel,
+		StorefrontShopID:      ord.StorefrontShopID,
+		PickupProvinceCode:    ord.PickupProvinceCode,
+		PickupWardCode:        ord.PickupWardCode,
+		ReplacementForOrderID: ord.ID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("insert replacement order: %w", err)
+	}
+
+	itemParams := params.ReplacementItem
+	if itemParams.ID == "" {
+		itemParams.ID = uuid.NewString()
+	}
+	itemParams.OrderID = replOrder.ID
+	itemParams.UnitPriceVND = 0
+	itemParams.EffectiveUnitPriceVND = 0
+	itemParams.LineTotalVND = 0
+	if _, err := q.InsertOrderItem(ctx, itemParams); err != nil {
+		return nil, fmt.Errorf("insert replacement order item: %w", err)
+	}
+
+	if _, err := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
+		ID:         uuid.NewString(),
+		OrderID:    replOrder.ID,
+		FromStatus: "UNSPECIFIED",
+		ToStatus:   replOrder.Status,
+		ActorID:    params.ActorID,
+		ActorRole:  params.ActorRole,
+		Note:       fmt.Sprintf("Đơn hàng thay thế 0 đồng cho yêu cầu đổi hàng của đơn %s", ord.OrderCode),
+	}); err != nil {
+		return nil, fmt.Errorf("insert replacement timeline: %w", err)
+	}
+
+	replOutboxes, err := buildReplacementOrderOutbox(replOrder, params.TraceID, params.Traceparent)
+	if err != nil {
+		return nil, err
+	}
+	for _, ob := range replOutboxes {
+		if err := q.InsertOutboxEvent(ctx, ob); err != nil {
+			return nil, fmt.Errorf("insert replacement outbox: %w", err)
+		}
+	}
+
+	nextSellerResp := rr.SellerResponse
+	if params.SellerResponse != nil {
+		nextSellerResp = *params.SellerResponse
+	}
+	nextSellerEv := fallbackJSONBytes(rr.SellerEvidenceURLsJSON)
+	if params.SellerEvidenceURLsJSON != nil {
+		nextSellerEv = params.SellerEvidenceURLsJSON
+	}
+	nextSellerEvKeys := fallbackJSONBytes(rr.SellerEvidenceKeysJSON)
+	if params.SellerEvidenceKeysJSON != nil {
+		nextSellerEvKeys = params.SellerEvidenceKeysJSON
+	}
+	nextAdminNote := rr.AdminNote
+	if params.AdminNote != nil {
+		nextAdminNote = *params.AdminNote
+	}
+	nextBearer := rr.ReturnFeeBearer
+	if params.ReturnFeeBearer != nil {
+		nextBearer = *params.ReturnFeeBearer
+	}
+
+	prevStatusStr := rr.Status
+	updatedRR, err := q.UpdateReturnRequestState(ctx, db.UpdateReturnRequestStateParams{
+		ID:                          rr.ID,
+		Status:                      statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED),
+		EvidenceURLsJSON:            fallbackJSONBytes(rr.EvidenceURLsJSON),
+		SellerResponse:              nextSellerResp,
+		SellerEvidenceURLsJSON:      nextSellerEv,
+		DisputeReason:               rr.DisputeReason,
+		AdminNote:                   nextAdminNote,
+		RefundAmountVND:             0,
+		ReturnTrackingCode:          rr.ReturnTrackingCode,
+		ReturnLabelURL:              rr.ReturnLabelURL,
+		ReturnFeeVND:                rr.ReturnFeeVND,
+		ReturnFeeBearer:             nextBearer,
+		GoodsReceived:               rr.GoodsReceived,
+		ShouldRestock:               false,
+		DeadlineAt:                  nil,
+		ReturnShipmentTerminal:      rr.ReturnShipmentTerminal,
+		PreviousReturnTrackingsJSON: fallbackJSONBytes(rr.PreviousReturnTrackingsJSON),
+		DeadlineExtensionCount:      rr.DeadlineExtensionCount,
+		EscalatedFromTransitTimeout: rr.EscalatedFromTransitTimeout,
+		EscalatedFromCancelFailure:  rr.EscalatedFromCancelFailure,
+		RequireApprovalIfLarge:      rr.RequireApprovalIfLarge,
+		RefundRequestedBy:           rr.RefundRequestedBy,
+		RefundID:                    rr.RefundID,
+		RefundApprovalStatus:        rr.RefundApprovalStatus,
+		RefundAttempt:               rr.RefundAttempt,
+		ExchangeSKUID:               strings.TrimSpace(params.ExchangeSKUID),
+		ReplacementOrderID:          replOrder.ID,
+		EvidenceKeysJSON:            fallbackJSONBytes(rr.EvidenceKeysJSON),
+		SellerEvidenceKeysJSON:      nextSellerEvKeys,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("update return request EXCHANGED: %w", err)
+	}
+
+	if _, err := q.InsertReturnEvent(ctx, db.InsertReturnEventParams{
+		ID:              uuid.NewString(),
+		ReturnRequestID: rr.ID,
+		FromStatus:      prevStatusStr,
+		ToStatus:        updatedRR.Status,
+		ActorID:         params.ActorID,
+		ActorRole:       params.ActorRole,
+		Note:            params.Note,
+	}); err != nil {
+		return nil, err
+	}
+
+	ob, err := buildReturnUpdatedOutbox(updatedRR, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, params.Note, params.ActorRole, params.TraceID, params.Traceparent)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.InsertOutboxEvent(ctx, ob); err != nil {
+		return nil, err
+	}
+
+	evs, err := q.ListReturnEventsByRequestID(ctx, rr.ID)
+	if err != nil {
+		return nil, err
+	}
+	origAgg, err := loadOrderAggregate(ctx, q, ord.ID)
+	if err != nil {
+		return nil, err
+	}
+	replAgg, err := loadOrderAggregate(ctx, q, replOrder.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit return exchange tx: %w", err)
+	}
+	return &ReturnExchangeResult{
+		Return:           &ReturnAggregate{Request: updatedRR, Events: evs},
+		OriginalOrder:    origAgg,
+		ReplacementOrder: replAgg,
+	}, nil
 }

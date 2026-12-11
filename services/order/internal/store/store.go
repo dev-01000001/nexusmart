@@ -296,6 +296,7 @@ func (e *CODLimitExceededError) Unwrap() error {
 
 // Durable state machine states for order_address_changes (UC-B26, G3).
 const (
+	AddressChangeStateAwaitingSurcharge = "AWAITING_SURCHARGE_PAYMENT"
 	AddressChangeStateOpen              = "OPEN"
 	AddressChangeStateShipmentCancelled = "SHIPMENT_CANCELLED"
 	AddressChangeStateCODAdjusted       = "COD_ADJUSTED"
@@ -321,25 +322,36 @@ func EscapeILIKEPattern(raw string) string {
 	return "%" + replacer.Replace(trimmed) + "%"
 }
 
-// BuildOrderAddressUpdatedOutbox builds the PII-safe order.address_updated outbox event emitted in the same
-// transaction that changes the address (G3). When the order already had a shipment, the old one is cancelled and
-// the new one is still being recreated at that point: shipment_queued=true with an empty tracking_code.
-func BuildOrderAddressUpdatedOutbox(ord db.Order, change db.OrderAddressChange) (db.InsertOutboxEventParams, error) {
+// EscapeILIKEPrefix escapes wildcard characters for lowercase prefix LIKE ... ESCAPE '\' matching.
+func EscapeILIKEPrefix(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(strings.ToLower(trimmed)) + "%"
+}
+
+// BuildOrderAddressUpdatedOutbox builds the PII-safe order.address_updated outbox event emitted once the
+// address update and any required carrier shipment update/recreation have completed (UC-B26, G3).
+func BuildOrderAddressUpdatedOutbox(ord db.Order, change db.OrderAddressChange, trackingCode string, shipmentRecreated, shipmentQueued bool) (db.InsertOutboxEventParams, error) {
 	var snap orderv1.OrderAddressSnapshot
 	if len(change.NewAddressJSON) > 0 {
 		_ = json.Unmarshal(change.NewAddressJSON, &snap)
 	}
 	payloadBytes, err := json.Marshal(events.OrderAddressUpdatedPayload{
-		OrderID:          ord.ID,
-		OrderCode:        ord.OrderCode,
-		BuyerID:          ord.BuyerID,
-		ShopID:           ord.ShopID,
-		StorefrontShopID: ord.StorefrontShopID,
-		OldFeeVND:        change.OldShippingFeeVND,
-		NewFeeVND:        change.AppliedShippingFeeVND,
-		ShipmentQueued:   change.HadShipment,
-		ProvinceName:     strings.TrimSpace(snap.GetProvinceName()),
-		WardName:         strings.TrimSpace(snap.GetWardName()),
+		OrderID:           ord.ID,
+		OrderCode:         ord.OrderCode,
+		BuyerID:           ord.BuyerID,
+		ShopID:            ord.ShopID,
+		StorefrontShopID:  ord.StorefrontShopID,
+		OldFeeVND:         change.OldShippingFeeVND,
+		NewFeeVND:         change.AppliedShippingFeeVND,
+		TrackingCode:      strings.TrimSpace(trackingCode),
+		ShipmentRecreated: shipmentRecreated,
+		ShipmentQueued:    shipmentQueued,
+		ProvinceName:      strings.TrimSpace(snap.GetProvinceName()),
+		WardName:          strings.TrimSpace(snap.GetWardName()),
 	})
 	if err != nil {
 		return db.InsertOutboxEventParams{}, err
@@ -868,8 +880,11 @@ type ReturnRequestParams struct {
 	BuyerID          string
 	ShopID           string
 	ReturnRequestID  string
+	ReturnType       string // "REFUND" or "EXCHANGE"
+	ExchangeSKUID    string
 	Reason           string
 	EvidenceURLsJSON []byte
+	EvidenceKeysJSON []byte
 	RefundAmountVND  int64
 	DeadlineAt       *time.Time
 	ActorID          string
@@ -893,11 +908,15 @@ type ReturnTransitionParams struct {
 	Note                             string
 	OutboxReason                     string
 	EvidenceURLsJSON                 []byte
+	EvidenceKeysJSON                 []byte
 	SellerResponse                   *string
 	SellerEvidenceURLsJSON           []byte
+	SellerEvidenceKeysJSON           []byte
 	DisputeReason                    *string
 	AdminNote                        *string
 	ReturnFeeBearer                  *string
+	ExchangeSKUID                    *string
+	ReplacementOrderID               *string
 	GoodsReceived                    *bool
 	ShouldRestock                    *bool
 	ReturnShipmentTerminal           *bool
@@ -916,6 +935,38 @@ type ReturnTransitionParams struct {
 	TraceID                          string
 	Traceparent                      string
 	Now                              time.Time
+}
+
+// ReturnExchangeParams atomically accepts an EXCHANGE return request, completes the original order,
+// and creates a 0-VND replacement order in the same sales channel with pending_stock_confirm = TRUE (UC-B09/A05).
+type ReturnExchangeParams struct {
+	ReturnRequestID        string
+	ExpectedStatus         orderv1.ReturnStatus
+	ExchangeSKUID          string
+	ReplacementGroupID     string
+	ReplacementOrderID     string
+	ReplacementOrderCode   string
+	ReplacementItem        db.InsertOrderItemParams
+	ActorID                string
+	ActorRole              string
+	Note                   string
+	SellerResponse         *string
+	SellerEvidenceURLsJSON []byte
+	SellerEvidenceKeysJSON []byte
+	AdminNote              *string
+	ReturnFeeBearer        *string
+	BuildCompletedOutboxFn func(order db.Order) (db.InsertOutboxEventParams, error)
+	TraceID                string
+	Traceparent            string
+	Now                    time.Time
+}
+
+// ReturnExchangeResult reports the committed return, original order, and 0-VND replacement order.
+type ReturnExchangeResult struct {
+	Return           *ReturnAggregate
+	OriginalOrder    *OrderAggregate
+	ReplacementOrder *OrderAggregate
+	AlreadyExchanged bool
 }
 
 // ReturnTransitionResult reports the committed return aggregate and associated order aggregate.
@@ -1057,7 +1108,7 @@ type ExpiredGroupCandidate struct {
 	PaymentID       string
 }
 
-// OrderListFilter configures extended ListOrders filtering and optional full-scope status counts (S04, G8).
+// OrderListFilter configures extended ListOrders filtering and optional full-scope status counts (S04, G8, A14).
 type OrderListFilter struct {
 	BuyerID             string
 	ShopID              string
@@ -1069,9 +1120,47 @@ type OrderListFilter struct {
 	DueCutoff           *time.Time
 	SalesChannel        string
 	StorefrontShopID    string
+	AmountVND           int64
+	BuyerPhoneSuffix    string
+	OrderCodePrefix     string
 	Limit               int32
 	Offset              int32
 	IncludeStatusCounts bool
+}
+
+// FlashSaleItemOrderStatData aggregates flash sale order metrics for a single flash_sale_item_id (UC-A07).
+type FlashSaleItemOrderStatData struct {
+	FlashSaleItemID string
+	SKUID           string
+	OrdersCount     int64
+	UnitsSold       int64
+	GrossVND        int64
+	NetVND          int64
+	SubsidyVND      int64
+}
+
+// FlashSaleOrderStatsData aggregates flash sale order metrics across all requested flash_sale_item_ids (UC-A07).
+type FlashSaleOrderStatsData struct {
+	OrdersCount  int64
+	UnitsSold    int64
+	GrossVND     int64
+	NetVND       int64
+	UniqueBuyers int64
+	SubsidyVND   int64
+	Items        []FlashSaleItemOrderStatData
+}
+
+// PlatformRollupReportParams configures a >90-day platform report query combining materialized daily rollups
+// for past Vietnam days with live today orders when today falls within [FromDate, ToDate] (UC-A06).
+type PlatformRollupReportParams struct {
+	FromDate   string
+	ToDate     string
+	TodayDate  string
+	StartTS    time.Time
+	EndTS      time.Time
+	TodayStart time.Time
+	TodayEnd   time.Time
+	TopLimit   int32
 }
 
 // OrderListResult bundles paginated orders, total count matching filters, and optional full-scope status counts.
@@ -1120,6 +1209,11 @@ type OpenAddressChangeParams struct {
 	NewTotalPayableVND        int64
 	FeeAdjusted               bool
 	NeedsCODAdjust            bool
+	AllowPending              bool   // UC-B26: allow opening intent for unpaid PENDING online orders
+	InitialState              string // defaults to AddressChangeStateOpen; set AddressChangeStateAwaitingSurcharge for prepaid surcharge
+	NeedsSurchargePayment     bool
+	SurchargeAmountVND        int64
+	SurchargePaymentMethod    string
 	MaxCODGroupTotalVND       int64 // > 0 enforces group COD ceiling inside OpenOrderAddressChange transaction (O3)
 	ClaimToken                string
 	LeaseDuration             time.Duration
@@ -1135,32 +1229,61 @@ type OpenAddressChangeResult struct {
 	Replayed bool
 }
 
+// SaveAddressChangeSurchargeParams stores the surcharge (or PENDING replacement) payment metadata on the intent
+// and sets orders.pending_address_change_payment_id (when SetOrderPendingPaymentID is true) atomically.
+type SaveAddressChangeSurchargeParams struct {
+	ChangeID                 string
+	OrderID                  string
+	ExpectedClaimToken       string
+	SurchargePaymentID       string
+	SurchargePaymentMethod   string
+	SurchargeQRURL           string
+	SurchargeQRCode          string
+	SurchargePayURL          string
+	SurchargeExpiresAt       *time.Time
+	SetOrderPendingPaymentID bool
+	ReleaseLease             bool
+	Now                      time.Time
+}
+
 // AddressChangeProgressUpdate advances a claimed order_address_changes intent state.
 type AddressChangeProgressUpdate struct {
-	ID                 string
-	ExpectedClaimToken string
-	State              string
-	ShipmentCancelled  bool
-	CODAdjusted        bool
-	ShipmentRecreated  bool
-	ShipmentQueued     bool
-	ShipmentJobID      string
-	NewTrackingCode    string
-	OutboxEmitted      bool
-	AbortCode          string
-	LastError          string
-	ClaimedUntil       *time.Time
-	ClaimToken         string
-	Now                time.Time
+	ID                     string
+	ExpectedClaimToken     string
+	State                  string
+	ShipmentCancelled      bool
+	ShipmentUpdatedInPlace bool
+	CODAdjusted            bool
+	SurchargePaid          bool
+	ShipmentRecreated      bool
+	ShipmentQueued         bool
+	ShipmentJobID          string
+	NewTrackingCode        string
+	OutboxEmitted          bool
+	AbortCode              string
+	LastError              string
+	ClaimedUntil           *time.Time
+	ClaimToken             string
+	Now                    time.Time
 }
 
 // ApplyAddressChangeParams applies Step 4 of UC-B26 atomically under orders FOR UPDATE.
 type ApplyAddressChangeParams struct {
-	ChangeID      string
-	OrderID       string
-	ClaimToken    string
-	LeaseDuration time.Duration
-	Now           time.Time
+	ChangeID                    string
+	OrderID                     string
+	ClaimToken                  string
+	LeaseDuration               time.Duration
+	KeepShipment                bool   // True when Shipping.UpdateShipment updated the existing shipment in place
+	TrackingCode                string // Updated/existing tracking code when KeepShipment is true
+	LabelURL                    string // Updated/existing label URL when KeepShipment is true
+	PendingPaymentID            string // Superseding payment ID when updating a PENDING online order with fee delta
+	PendingPaymentQRURL         string
+	PendingPaymentQRCode        string
+	PendingPaymentPayURL        string
+	PendingPaymentFeeVND        *int64
+	PendingPaymentFeeBPS        *int32
+	PendingGroupTotalPayableVND *int64
+	Now                         time.Time
 }
 
 // ApplyAddressChangeResult reports the outcome of Step 4 (applied, needs COD revert, or aborted).
@@ -1194,6 +1317,7 @@ type FinalizeAddressChangeResult struct {
 	Change                    db.OrderAddressChange
 	Order                     *OrderAggregate
 	NeedsOrphanShipmentCancel bool
+	EmittedOutbox             bool
 }
 
 // Store defines the persistence contract for OrderService (Postgres in prod, Memory in unit tests).
@@ -1226,8 +1350,10 @@ type Store interface {
 
 	GetOrderAddressChangeByOrderAndIdemKey(ctx context.Context, orderID, idemKey string) (*db.OrderAddressChange, error)
 	GetOrderAddressChangeByID(ctx context.Context, id string) (*db.OrderAddressChange, error)
+	GetOrderAddressChangeBySurchargePaymentID(ctx context.Context, paymentID string) (*db.OrderAddressChange, error)
 	HasOpenOrderAddressChange(ctx context.Context, orderID string) (bool, error)
 	OpenOrderAddressChange(ctx context.Context, params OpenAddressChangeParams) (*OpenAddressChangeResult, error)
+	SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error)
 	AdvanceAddressChangeState(ctx context.Context, params AddressChangeProgressUpdate) (*db.OrderAddressChange, error)
 	ApplyAddressChangeToOrder(ctx context.Context, params ApplyAddressChangeParams) (*ApplyAddressChangeResult, error)
 	FinalizeAddressChangeShipment(ctx context.Context, params FinalizeAddressChangeShipmentParams) (*FinalizeAddressChangeResult, error)
@@ -1262,6 +1388,9 @@ type Store interface {
 	GetReturnRequest(ctx context.Context, returnRequestID, orderID string) (*ReturnAggregate, error)
 	ListReturnRequestsFiltered(ctx context.Context, buyerID, shopID, status string, limit, offset int32) ([]ReturnAggregate, int64, error)
 	TransitionReturnRequest(ctx context.Context, params ReturnTransitionParams) (*ReturnTransitionResult, error)
+	TransitionReturnExchange(ctx context.Context, params ReturnExchangeParams) (*ReturnExchangeResult, error)
+	MarkReturnFeeRecorded(ctx context.Context, returnRequestID string) error
+	FindReturnsPendingFeeRecord(ctx context.Context, limit int32) ([]string, error)
 	ExtendReturnDeadline(ctx context.Context, returnRequestID string, expectedStatus orderv1.ReturnStatus, newDeadline, now time.Time, maxExtensions int32) (bool, error)
 	SaveReturnShipmentInfo(ctx context.Context, params SaveReturnShipmentParams) (*ReturnAggregate, bool, error)
 	UpdateReturnSideEffectProgress(ctx context.Context, returnRequestID string, refundDone, promoReleased, restockDone bool, refundAmountVND *int64) (*db.ReturnRequest, error)
@@ -1288,6 +1417,12 @@ type Store interface {
 	ListOrdersNeedingManualReview(ctx context.Context, limit, offset int32) ([]OrderAggregate, int64, error)
 	ResolveOrderManualReview(ctx context.Context, orderID, actorID, actorRole, note string, now time.Time) (*OrderAggregate, error)
 	QueryOrderReport(ctx context.Context, params OrderReportParams) (*OrderReportData, error)
+	QueryPlatformReportFromRollups(ctx context.Context, params PlatformRollupReportParams) (*OrderReportData, error)
+	GetEarliestOrderDateVN(ctx context.Context) (string, error)
+	ListFinalizedRollupDates(ctx context.Context, fromDate, toDate string) ([]string, error)
+	RefreshOrderDailyRollupForDate(ctx context.Context, reportDate string, startTS, endTS time.Time, finalized bool) error
+	GetFlashSaleOrderStats(ctx context.Context, flashSaleItemIDs []string) (*FlashSaleOrderStatsData, error)
+	HasBuyerNonCancelledOrders(ctx context.Context, buyerID, shopID string) (bool, error)
 
 	CustomerStore
 

@@ -24,7 +24,22 @@ func cloneAddressChange(ch db.OrderAddressChange) db.OrderAddressChange {
 		t := *ch.ClaimedUntil
 		cp.ClaimedUntil = &t
 	}
+	if ch.SurchargeExpiresAt != nil {
+		t := *ch.SurchargeExpiresAt
+		cp.SurchargeExpiresAt = &t
+	}
 	return cp
+}
+
+func digitsOnly(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func (m *MemoryStore) hasOpenAddressChangeLocked(orderID string) bool {
@@ -93,6 +108,8 @@ func (m *MemoryStore) ListOrdersWithFilter(_ context.Context, filter OrderListFi
 		}
 	}
 	kwLower := strings.ToLower(strings.TrimSpace(filter.Keyword))
+	codePrefixLower := strings.ToLower(strings.TrimSpace(filter.OrderCodePrefix))
+	phoneSuffix := strings.TrimSpace(filter.BuyerPhoneSuffix)
 
 	var statusCounts map[string]int64
 	if filter.IncludeStatusCounts {
@@ -152,6 +169,21 @@ func (m *MemoryStore) ListOrdersWithFilter(_ context.Context, filter OrderListFi
 				baseTime = *ord.ConfirmedAt
 			}
 			if baseTime.After(*filter.DueCutoff) {
+				continue
+			}
+		}
+		if filter.AmountVND > 0 && ord.TotalPayableVND != filter.AmountVND {
+			continue
+		}
+		if codePrefixLower != "" && !strings.HasPrefix(strings.ToLower(ord.OrderCode), codePrefixLower) {
+			continue
+		}
+		if phoneSuffix != "" {
+			var snap orderv1.OrderAddressSnapshot
+			if len(ord.ShippingAddressJSON) > 0 {
+				_ = json.Unmarshal(ord.ShippingAddressJSON, &snap)
+			}
+			if !strings.HasSuffix(digitsOnly(snap.GetRecipientPhone()), phoneSuffix) {
 				continue
 			}
 		}
@@ -395,6 +427,63 @@ func (m *MemoryStore) GetOrderAddressChangeByID(_ context.Context, id string) (*
 	return &cp, nil
 }
 
+func (m *MemoryStore) GetOrderAddressChangeBySurchargePaymentID(_ context.Context, paymentID string) (*db.OrderAddressChange, error) {
+	pid := strings.TrimSpace(paymentID)
+	if pid == "" {
+		return nil, ErrNotFound
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, ch := range m.addressChanges {
+		if ch.SurchargePaymentID == pid {
+			cp := cloneAddressChange(ch)
+			return &cp, nil
+		}
+	}
+	return nil, ErrNotFound
+}
+
+func (m *MemoryStore) SaveAddressChangeSurchargePayment(_ context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
+	now := params.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ord, ok := m.orders[params.OrderID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	ch, ok := m.addressChanges[params.ChangeID]
+	if !ok || ch.OrderID != ord.ID || ch.ClaimToken != params.ExpectedClaimToken || IsAddressChangeTerminal(ch.State) {
+		return nil, ErrAddressChangeLostLease
+	}
+	ch.SurchargePaymentID = strings.TrimSpace(params.SurchargePaymentID)
+	ch.SurchargePaymentMethod = strings.TrimSpace(params.SurchargePaymentMethod)
+	ch.SurchargeQRURL = strings.TrimSpace(params.SurchargeQRURL)
+	ch.SurchargeQRCode = strings.TrimSpace(params.SurchargeQRCode)
+	ch.SurchargePayURL = strings.TrimSpace(params.SurchargePayURL)
+	if params.SurchargeExpiresAt != nil {
+		t := *params.SurchargeExpiresAt
+		ch.SurchargeExpiresAt = &t
+	} else {
+		ch.SurchargeExpiresAt = nil
+	}
+	ch.UpdatedAt = now
+	if params.ReleaseLease {
+		ch.ClaimedUntil = nil
+		ch.ClaimToken = ""
+	}
+	m.addressChanges[ch.ID] = ch
+	if params.SetOrderPendingPaymentID {
+		ord.PendingAddressChangePaymentID = ch.SurchargePaymentID
+		ord.UpdatedAt = now
+		m.orders[ord.ID] = ord
+	}
+	cp := cloneAddressChange(ch)
+	return &cp, nil
+}
+
 func (m *MemoryStore) HasOpenOrderAddressChange(_ context.Context, orderID string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -440,7 +529,10 @@ func (m *MemoryStore) OpenOrderAddressChange(_ context.Context, params OpenAddre
 	}
 
 	curStatus := statemachine.StringToStatus(ord.Status)
-	if curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED && curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING {
+	allowedStatus := curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED ||
+		curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING ||
+		(params.AllowPending && curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING)
+	if !allowedStatus {
 		return nil, fmt.Errorf("%w: current status is %s", ErrAddressUpdateNotAllowed, statemachine.StatusToString(curStatus))
 	}
 	if IsOrderShipmentQueued(ord) || ord.PendingShipmentCancel {
@@ -491,36 +583,45 @@ func (m *MemoryStore) OpenOrderAddressChange(_ context.Context, params OpenAddre
 		changeID = uuid.NewString()
 	}
 
+	initialState := strings.TrimSpace(params.InitialState)
+	if initialState == "" {
+		initialState = AddressChangeStateOpen
+	}
+
 	ch := db.OrderAddressChange{
-		ID:                    changeID,
-		OrderID:               ord.ID,
-		BuyerID:               params.BuyerID,
-		IdempotencyKey:        idemKey,
-		RequestHash:           params.RequestHash,
-		NewAddressJSON:        append([]byte(nil), params.NewAddressJSON...),
-		CarrierCode:           params.CarrierCode,
-		ServiceCode:           params.ServiceCode,
-		OldCarrierCode:        ord.CarrierCode,
-		OldServiceCode:        ord.ServiceCode,
-		OldTrackingCode:       liveTracking,
-		HadShipment:           hadShipment,
-		ShipmentCancelled:     false,
-		OldShippingFeeVND:     ord.ShippingFeeVND,
-		NewShippingFeeVND:     params.NewShippingFeeVND,
-		AppliedShippingFeeVND: params.AppliedShippingFeeVND,
-		OldTotalPayableVND:    ord.TotalPayableVND,
-		NewTotalPayableVND:    params.NewTotalPayableVND,
-		FeeAdjusted:           params.FeeAdjusted,
-		NeedsCODAdjust:        params.NeedsCODAdjust,
-		CODAdjusted:           false,
-		State:                 AddressChangeStateOpen,
-		NextAttemptAt:         now,
-		ClaimedUntil:          &claimedUntil,
-		ClaimToken:            params.ClaimToken,
-		TraceID:               params.TraceID,
-		Traceparent:           params.Traceparent,
-		CreatedAt:             now,
-		UpdatedAt:             now,
+		ID:                     changeID,
+		OrderID:                ord.ID,
+		BuyerID:                params.BuyerID,
+		IdempotencyKey:         idemKey,
+		RequestHash:            params.RequestHash,
+		NewAddressJSON:         append([]byte(nil), params.NewAddressJSON...),
+		CarrierCode:            params.CarrierCode,
+		ServiceCode:            params.ServiceCode,
+		OldCarrierCode:         ord.CarrierCode,
+		OldServiceCode:         ord.ServiceCode,
+		OldTrackingCode:        liveTracking,
+		HadShipment:            hadShipment,
+		ShipmentCancelled:      false,
+		ShipmentUpdatedInPlace: false,
+		OldShippingFeeVND:      ord.ShippingFeeVND,
+		NewShippingFeeVND:      params.NewShippingFeeVND,
+		AppliedShippingFeeVND:  params.AppliedShippingFeeVND,
+		OldTotalPayableVND:     ord.TotalPayableVND,
+		NewTotalPayableVND:     params.NewTotalPayableVND,
+		FeeAdjusted:            params.FeeAdjusted,
+		NeedsCODAdjust:         params.NeedsCODAdjust,
+		CODAdjusted:            false,
+		NeedsSurchargePayment:  params.NeedsSurchargePayment,
+		SurchargeAmountVND:     params.SurchargeAmountVND,
+		SurchargePaymentMethod: params.SurchargePaymentMethod,
+		State:                  initialState,
+		NextAttemptAt:          now,
+		ClaimedUntil:           &claimedUntil,
+		ClaimToken:             params.ClaimToken,
+		TraceID:                params.TraceID,
+		Traceparent:            params.Traceparent,
+		CreatedAt:              now,
+		UpdatedAt:              now,
 	}
 	m.addressChanges[ch.ID] = ch
 
@@ -547,18 +648,28 @@ func (m *MemoryStore) AdvanceAddressChangeState(_ context.Context, params Addres
 	if !ok || ch.ClaimToken != params.ExpectedClaimToken {
 		return nil, ErrAddressChangeLostLease
 	}
-	if params.State == AddressChangeStateRestoringShipment {
+	if params.State == AddressChangeStateRestoringShipment || params.State == AddressChangeStateAborted {
 		if IsAddressChangeTerminal(ch.State) {
 			return nil, ErrAddressChangeLostLease
 		}
 		if ord, exists := m.orders[ch.OrderID]; exists {
-			if oldTrk := strings.TrimSpace(ch.OldTrackingCode); oldTrk != "" && strings.EqualFold(strings.TrimSpace(ord.TrackingCode), oldTrk) {
-				ord.TrackingCode = ""
-				ord.LabelURL = ""
-				ord.ShipmentJobStatus = ""
-				ord.PendingShipmentCancel = false
-				ord.PendingShipmentCancelAt = nil
-				ord.PendingShipmentCancelToken = ""
+			changed := false
+			if params.State == AddressChangeStateRestoringShipment {
+				if oldTrk := strings.TrimSpace(ch.OldTrackingCode); oldTrk != "" && strings.EqualFold(strings.TrimSpace(ord.TrackingCode), oldTrk) {
+					ord.TrackingCode = ""
+					ord.LabelURL = ""
+					ord.ShipmentJobStatus = ""
+					ord.PendingShipmentCancel = false
+					ord.PendingShipmentCancelAt = nil
+					ord.PendingShipmentCancelToken = ""
+					changed = true
+				}
+			}
+			if params.State == AddressChangeStateAborted && strings.TrimSpace(ord.PendingAddressChangePaymentID) != "" {
+				ord.PendingAddressChangePaymentID = ""
+				changed = true
+			}
+			if changed {
 				ord.UpdatedAt = now
 				m.orders[ord.ID] = ord
 			}
@@ -566,7 +677,9 @@ func (m *MemoryStore) AdvanceAddressChangeState(_ context.Context, params Addres
 	}
 	ch.State = params.State
 	ch.ShipmentCancelled = params.ShipmentCancelled
+	ch.ShipmentUpdatedInPlace = params.ShipmentUpdatedInPlace
 	ch.CODAdjusted = params.CODAdjusted
+	ch.SurchargePaid = params.SurchargePaid
 	ch.ShipmentRecreated = params.ShipmentRecreated
 	ch.ShipmentQueued = params.ShipmentQueued
 	ch.ShipmentJobID = params.ShipmentJobID
@@ -629,10 +742,23 @@ func (m *MemoryStore) ApplyAddressChangeToOrder(_ context.Context, params ApplyA
 
 	curStatus := statemachine.StringToStatus(ord.Status)
 	belowFreeshipFloor := ch.AppliedShippingFeeVND < OrderFreeshipFloorVND(ord)
-	if (curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED && curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING) || belowFreeshipFloor {
+	var statusAllowed bool
+	if strings.TrimSpace(params.PendingPaymentID) != "" {
+		statusAllowed = curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING
+	} else {
+		statusAllowed = curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING ||
+			curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED ||
+			curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING
+	}
+	if !statusAllowed || belowFreeshipFloor {
 		abortReason := "order transitioned to " + ord.Status + " before apply"
 		if belowFreeshipFloor {
 			abortReason = fmt.Sprintf("applied shipping fee %d violates freeship floor %d", ch.AppliedShippingFeeVND, OrderFreeshipFloorVND(ord))
+		}
+		if strings.TrimSpace(ord.PendingAddressChangePaymentID) != "" {
+			ord.PendingAddressChangePaymentID = ""
+			ord.UpdatedAt = now
+			m.orders[ord.ID] = ord
 		}
 		if ch.CODAdjusted {
 			nextLease := now.Add(lease)
@@ -663,21 +789,72 @@ func (m *MemoryStore) ApplyAddressChangeToOrder(_ context.Context, params ApplyA
 		}, nil
 	}
 
+	keepShip := params.KeepShipment || ch.ShipmentUpdatedInPlace
 	ord.ShippingAddressJSON = append([]byte(nil), ch.NewAddressJSON...)
 	ord.ShippingFeeVND = ch.AppliedShippingFeeVND
 	ord.TotalPayableVND = ch.NewTotalPayableVND
 	ord.CarrierCode = ch.CarrierCode
 	ord.ServiceCode = ch.ServiceCode
-	ord.TrackingCode = ""
-	ord.LabelURL = ""
+	if keepShip {
+		if trk := strings.TrimSpace(params.TrackingCode); trk != "" {
+			ord.TrackingCode = trk
+		}
+		if lbl := strings.TrimSpace(params.LabelURL); lbl != "" {
+			ord.LabelURL = lbl
+		}
+	} else {
+		ord.TrackingCode = ""
+		ord.LabelURL = ""
+	}
 	ord.ShipmentJobStatus = ""
 	ord.PendingShipmentCancel = false
 	ord.PendingShipmentCancelAt = nil
 	ord.PendingShipmentCancelToken = ""
+	ord.PendingAddressChangePaymentID = ""
+	if newPID := strings.TrimSpace(params.PendingPaymentID); newPID != "" && curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING {
+		ord.PaymentID = newPID
+		if params.PendingPaymentFeeVND != nil {
+			ord.PaymentFeeVND = *params.PendingPaymentFeeVND
+		}
+		if params.PendingPaymentFeeBPS != nil {
+			ord.PaymentFeeBPS = *params.PendingPaymentFeeBPS
+		}
+	}
 	ord.UpdatedAt = now
 	m.orders[ord.ID] = ord
 
-	if delta := ch.NewTotalPayableVND - ch.OldTotalPayableVND; delta != 0 && strings.TrimSpace(ord.CheckoutGroupID) != "" {
+	if newPID := strings.TrimSpace(params.PendingPaymentID); newPID != "" && curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING {
+		var siblings []db.Order
+		for id, sib := range m.orders {
+			if sib.CheckoutGroupID != ord.CheckoutGroupID {
+				continue
+			}
+			if sib.ID != ord.ID && statemachine.StringToStatus(sib.Status) == orderv1.OrderStatus_ORDER_STATUS_PENDING {
+				sib.PaymentID = newPID
+				sib.UpdatedAt = now
+				m.orders[id] = sib
+			}
+			siblings = append(siblings, m.orders[id])
+		}
+		if gid := strings.TrimSpace(ord.CheckoutGroupID); gid != "" {
+			if grp, exists := m.groups[gid]; exists {
+				grpTotal := ord.TotalPayableVND
+				if params.PendingGroupTotalPayableVND != nil {
+					grpTotal = *params.PendingGroupTotalPayableVND
+				} else if len(siblings) > 0 {
+					grpTotal = sumLiveOrderPayableVND(siblings)
+				}
+				grp.PaymentID = newPID
+				grp.QRURL = strings.TrimSpace(params.PendingPaymentQRURL)
+				grp.QRCode = strings.TrimSpace(params.PendingPaymentQRCode)
+				grp.PayURL = strings.TrimSpace(params.PendingPaymentPayURL)
+				grp.TotalPayableVND = grpTotal
+				grp.ResponseSnapshotJSON = nil
+				grp.UpdatedAt = now
+				m.groups[grp.ID] = grp
+			}
+		}
+	} else if delta := ch.NewTotalPayableVND - ch.OldTotalPayableVND; delta != 0 && strings.TrimSpace(ord.CheckoutGroupID) != "" {
 		if grp, exists := m.groups[ord.CheckoutGroupID]; exists {
 			grp.TotalPayableVND = max64(0, grp.TotalPayableVND+delta)
 			grp.UpdatedAt = now
@@ -696,26 +873,33 @@ func (m *MemoryStore) ApplyAddressChangeToOrder(_ context.Context, params ApplyA
 		CreatedAt:  now,
 	})
 
-	ob, err := BuildOrderAddressUpdatedOutbox(ord, ch)
-	if err != nil {
-		return nil, err
+	needsRecreate := ch.HadShipment && !keepShip
+	emittedOutbox := false
+	if keepShip && strings.TrimSpace(ord.TrackingCode) != "" {
+		ch.NewTrackingCode = strings.TrimSpace(ord.TrackingCode)
 	}
-	m.appendOutboxLocked(db.OutboxEvent{
-		ID:          ob.ID,
-		EventType:   ob.EventType,
-		TraceID:     ob.TraceID,
-		Traceparent: ob.Traceparent,
-		PayloadJSON: ob.PayloadJSON,
-		CreatedAt:   now,
-	})
-	ch.OutboxEmitted = true
-
-	if !ch.HadShipment {
+	ch.ShipmentUpdatedInPlace = keepShip
+	if !needsRecreate {
+		ob, err := BuildOrderAddressUpdatedOutbox(ord, ch, ord.TrackingCode, false, false)
+		if err != nil {
+			return nil, err
+		}
+		m.appendOutboxLocked(db.OutboxEvent{
+			ID:          ob.ID,
+			EventType:   ob.EventType,
+			TraceID:     ob.TraceID,
+			Traceparent: ob.Traceparent,
+			PayloadJSON: ob.PayloadJSON,
+			CreatedAt:   now,
+		})
+		ch.OutboxEmitted = true
+		emittedOutbox = true
 		ch.State = AddressChangeStateCompleted
 		ch.ClaimToken = ""
 		ch.ClaimedUntil = nil
 	} else {
 		nextLease := now.Add(lease)
+		ch.OutboxEmitted = false
 		ch.State = AddressChangeStateApplied
 		ch.ClaimToken = params.ClaimToken
 		ch.ClaimedUntil = &nextLease
@@ -732,7 +916,7 @@ func (m *MemoryStore) ApplyAddressChangeToOrder(_ context.Context, params ApplyA
 	return &ApplyAddressChangeResult{
 		Change:        cloneAddressChange(ch),
 		Order:         agg,
-		EmittedOutbox: true,
+		EmittedOutbox: emittedOutbox,
 	}, nil
 }
 
@@ -885,6 +1069,24 @@ func (m *MemoryStore) FinalizeAddressChangeShipment(_ context.Context, params Fi
 		})
 	}
 
+	emittedNow := false
+	if !restoring && !ch.OutboxEmitted && curStatus != orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
+		ob, err := BuildOrderAddressUpdatedOutbox(ord, ch, newTracking, recreated, queued)
+		if err != nil {
+			return nil, err
+		}
+		m.appendOutboxLocked(db.OutboxEvent{
+			ID:          ob.ID,
+			EventType:   ob.EventType,
+			TraceID:     ob.TraceID,
+			Traceparent: ob.Traceparent,
+			PayloadJSON: ob.PayloadJSON,
+			CreatedAt:   now,
+		})
+		ch.OutboxEmitted = true
+		emittedNow = true
+	}
+
 	ch.State = AddressChangeStateCompleted
 	if restoring {
 		ch.State = AddressChangeStateAborted
@@ -909,6 +1111,7 @@ func (m *MemoryStore) FinalizeAddressChangeShipment(_ context.Context, params Fi
 		Change:                    cloneAddressChange(ch),
 		Order:                     agg,
 		NeedsOrphanShipmentCancel: needsOrphanCancel,
+		EmittedOutbox:             emittedNow,
 	}, nil
 }
 
@@ -990,6 +1193,11 @@ func (m *MemoryStore) claimDueOrderAddressChangesFiltered(_ context.Context, now
 	var due []db.OrderAddressChange
 	for _, ch := range m.addressChanges {
 		if IsAddressChangeTerminal(ch.State) {
+			continue
+		}
+		if ch.State == AddressChangeStateAwaitingSurcharge &&
+			strings.TrimSpace(ch.SurchargePaymentID) != "" &&
+			(ch.SurchargeExpiresAt == nil || ch.SurchargeExpiresAt.After(now)) {
 			continue
 		}
 		if _, skip := excluded[ch.ID]; skip {

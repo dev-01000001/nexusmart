@@ -441,6 +441,17 @@ func (s *wirePromotionServer) ListActiveShopDiscounts(ctx context.Context, _ *pr
 	return &promotionv1.ListActiveShopDiscountsResponse{}, nil
 }
 
+func (s *wirePromotionServer) ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.authLog = append(s.authLog, recordAuthFromCtx(ctx, "ConsumeFlashSaleAdmission"))
+	return &promotionv1.ConsumeFlashSaleAdmissionResponse{
+		Admitted:      true,
+		QueueRequired: false,
+		FlashSaleId:   req.GetFlashSaleId(),
+	}, nil
+}
+
 type wireUserServer struct {
 	userv1.UnimplementedUserServiceServer
 	mock *mockUserClient

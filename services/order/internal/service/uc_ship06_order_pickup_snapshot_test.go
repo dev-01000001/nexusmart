@@ -251,9 +251,9 @@ func TestUCSHIP06_OrderPickupSnapshotPreservesBuyerFeeAcrossPickupMove(t *testin
 		if err != nil {
 			t.Fatalf("UpdateOrderAddress preview legacy order: %v", err)
 		}
-		if !previewResp.GetBlockedPrepaidIncrease() || previewResp.GetNewShippingFeeVnd() != 35000 || previewResp.GetFeeDeltaVnd() != 20000 {
-			t.Fatalf("legacy order without snapshot must fall back to current HCMC pickup (35000): got blocked=%v new=%d delta=%d",
-				previewResp.GetBlockedPrepaidIncrease(), previewResp.GetNewShippingFeeVnd(), previewResp.GetFeeDeltaVnd())
+		if previewResp.GetBlockedPrepaidIncrease() || !previewResp.GetRequiresFeeConfirmation() || previewResp.GetSurchargeAmountVnd() != 20000 || previewResp.GetNewShippingFeeVnd() != 35000 || previewResp.GetFeeDeltaVnd() != 20000 {
+			t.Fatalf("legacy order without snapshot must fall back to current HCMC pickup (35000): got blocked=%v confirm=%v surcharge=%d new=%d delta=%d",
+				previewResp.GetBlockedPrepaidIncrease(), previewResp.GetRequiresFeeConfirmation(), previewResp.GetSurchargeAmountVnd(), previewResp.GetNewShippingFeeVnd(), previewResp.GetFeeDeltaVnd())
 		}
 	})
 }

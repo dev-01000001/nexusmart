@@ -49,6 +49,35 @@ func (s *OrderService) HandlePaymentResult(ctx context.Context, in PaymentResult
 		}
 	}
 
+	// UC-B26: Check whether this payment event belongs to a prepaid address-change surcharge payment
+	// (distinct from checkout group payments and PENDING address-supersede payments).
+	var surchargeChange *db.OrderAddressChange
+	if strings.HasPrefix(strings.TrimSpace(in.CheckoutGroupID), addressSurchargeRefPrefix) {
+		chID := strings.TrimPrefix(strings.TrimSpace(in.CheckoutGroupID), addressSurchargeRefPrefix)
+		if ch, gErr := s.store.GetOrderAddressChangeByID(ctx, chID); gErr == nil && ch != nil && ch.NeedsSurchargePayment {
+			surchargeChange = ch
+		} else if gErr != nil && !errors.Is(gErr, store.ErrNotFound) {
+			return fmt.Errorf("lookup address change surcharge %s: %w", chID, gErr)
+		}
+	} else if pid := strings.TrimSpace(in.PaymentID); pid != "" {
+		if ch, gErr := s.store.GetOrderAddressChangeBySurchargePaymentID(ctx, pid); gErr == nil && ch != nil && ch.NeedsSurchargePayment {
+			surchargeChange = ch
+		} else if gErr != nil && !errors.Is(gErr, store.ErrNotFound) {
+			return fmt.Errorf("lookup address change surcharge by payment %s: %w", pid, gErr)
+		}
+	}
+	if surchargeChange != nil {
+		if err := s.handleAddressChangeSurchargePaymentResult(ctx, *surchargeChange, in); err != nil {
+			return err
+		}
+		if in.EventID != "" {
+			if err := s.store.MarkEventProcessed(ctx, in.EventID, in.EventType); err != nil {
+				return fmt.Errorf("mark surcharge payment event processed: %w", err)
+			}
+		}
+		return nil
+	}
+
 	// Review-A P0-2: perform order state transition under FOR UPDATE (checking payment_id match)
 	// BEFORE running downstream ReleaseStock/ReleasePromotion/ConfirmStock so a concurrent RetryPayment
 	// cannot have its stock/voucher released out from under it. Defer MarkEventProcessed until
@@ -1629,7 +1658,9 @@ func (s *OrderService) RunExpiryWatchdog(ctx context.Context) {
 			runSweep("pending stock confirms", s.ScanPendingStockConfirms)
 			runSweep("pending cancel compensations", s.ScanPendingCancelCompensations)
 			runSweep("pending return compensations", s.ScanPendingReturnCompensations)
+			runSweep("pending return shipping fees", s.ScanPendingReturnShippingFees)
 			runSweep("pending address changes", s.ScanPendingAddressChanges)
+			runSweep("order daily rollups", s.runThrottledDailyRollupSweep)
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
+	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/order/internal/clients"
@@ -95,6 +96,98 @@ func mergeEvidenceURLs(existingJSON []byte, incoming []string) ([]byte, error) {
 	return json.Marshal(merged)
 }
 
+func isValidEvidenceKeyForOrder(orderID, key string) bool {
+	prefix := "evidence/" + orderID + "/"
+	if !strings.HasPrefix(key, prefix) {
+		return false
+	}
+	file := strings.TrimPrefix(key, prefix)
+	if file == "" || strings.Contains(file, "/") || strings.Contains(file, "..") {
+		return false
+	}
+	dot := strings.IndexByte(file, '.')
+	if dot != 64 || strings.IndexByte(file[dot+1:], '.') != -1 {
+		return false
+	}
+	hash := file[:dot]
+	for i := 0; i < len(hash); i++ {
+		c := hash[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	switch file[dot+1:] {
+	case "jpg", "png", "webp":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateEvidenceKeys(orderID string, keys []string) ([]string, error) {
+	if len(keys) > maxEvidenceURLs {
+		return nil, status.Errorf(codes.InvalidArgument, "at most %d evidence keys are allowed", maxEvidenceURLs)
+	}
+	cleaned := make([]string, 0, len(keys))
+	seen := make(map[string]struct{}, len(keys))
+	for _, raw := range keys {
+		k := strings.TrimSpace(raw)
+		if !isValidEvidenceKeyForOrder(orderID, k) {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid evidence key %q (must match evidence/%s/<64-hex>.(jpg|png|webp))", k, orderID)
+		}
+		if _, dup := seen[k]; !dup {
+			seen[k] = struct{}{}
+			cleaned = append(cleaned, k)
+		}
+	}
+	return cleaned, nil
+}
+
+func mergeEvidenceKeys(orderID string, existingJSON []byte, incoming []string) ([]byte, error) {
+	validNew, err := validateEvidenceKeys(orderID, incoming)
+	if err != nil {
+		return nil, err
+	}
+	var existing []string
+	if len(existingJSON) > 0 {
+		_ = json.Unmarshal(existingJSON, &existing)
+	}
+	merged := make([]string, 0, len(existing)+len(validNew))
+	seen := make(map[string]struct{}, len(existing)+len(validNew))
+	for _, k := range existing {
+		k = strings.TrimSpace(k)
+		if k != "" {
+			if _, ok := seen[k]; !ok {
+				seen[k] = struct{}{}
+				merged = append(merged, k)
+			}
+		}
+	}
+	for _, k := range validNew {
+		if _, ok := seen[k]; !ok {
+			seen[k] = struct{}{}
+			merged = append(merged, k)
+		}
+	}
+	if len(merged) > maxEvidenceURLs {
+		return nil, status.Errorf(codes.InvalidArgument, "total evidence keys cannot exceed %d", maxEvidenceURLs)
+	}
+	return json.Marshal(merged)
+}
+
+func feeBearerToPaymentEnum(bearer string) (paymentv1.ReturnFeeBearer, bool) {
+	switch strings.ToUpper(strings.TrimSpace(bearer)) {
+	case feeBearerSeller:
+		return paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_SELLER, true
+	case feeBearerBuyer:
+		return paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER, true
+	case feeBearerPlatform:
+		return paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_PLATFORM, true
+	default:
+		return paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_UNSPECIFIED, false
+	}
+}
+
 func normalizeFeeBearer(raw string, defaultVal string) (string, error) {
 	v := strings.ToUpper(strings.TrimSpace(raw))
 	if v == "" {
@@ -151,6 +244,31 @@ func (s *OrderService) RequestReturn(ctx context.Context, req *orderv1.RequestRe
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "marshal evidence_urls: %v", err)
 	}
+	evidenceKeys, err := validateEvidenceKeys(orderID, req.GetEvidenceKeys())
+	if err != nil {
+		return nil, err
+	}
+	evidenceKeysJSON, err := json.Marshal(evidenceKeys)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "marshal evidence_keys: %v", err)
+	}
+
+	switch req.GetReturnType() {
+	case orderv1.ReturnType_RETURN_TYPE_UNSPECIFIED,
+		orderv1.ReturnType_RETURN_TYPE_REFUND,
+		orderv1.ReturnType_RETURN_TYPE_EXCHANGE:
+	default:
+		return nil, status.Error(codes.InvalidArgument, "invalid return_type")
+	}
+	returnTypeStr := statemachine.ReturnTypeToString(req.GetReturnType())
+	exchangeSKUID := strings.TrimSpace(req.GetExchangeSkuId())
+	if returnTypeStr == "EXCHANGE" {
+		if exchangeSKUID == "" {
+			return nil, status.Error(codes.InvalidArgument, "exchange_sku_id is required when return_type is EXCHANGE")
+		}
+	} else {
+		exchangeSKUID = ""
+	}
 
 	agg, err := s.store.GetOrderWithDetails(ctx, orderID)
 	if err != nil {
@@ -171,6 +289,12 @@ func (s *OrderService) RequestReturn(ctx context.Context, req *orderv1.RequestRe
 	// P0 M1: Refuse post-delivery return request while checkout payment initialization is still IN_PROGRESS.
 	if err := s.requireCheckoutPaymentInitialized(ctx, agg.Order.CheckoutGroupID); err != nil {
 		return nil, err
+	}
+
+	if returnTypeStr == "EXCHANGE" {
+		if _, _, vErr := s.validateExchangeSKU(ctx, agg, exchangeSKUID, false); vErr != nil {
+			return nil, vErr
+		}
 	}
 
 	now := s.nowFn()
@@ -209,8 +333,11 @@ func (s *OrderService) RequestReturn(ctx context.Context, req *orderv1.RequestRe
 		BuyerID:          agg.Order.BuyerID,
 		ShopID:           agg.Order.ShopID,
 		ReturnRequestID:  returnID,
+		ReturnType:       returnTypeStr,
+		ExchangeSKUID:    exchangeSKUID,
 		Reason:           reason,
 		EvidenceURLsJSON: evidenceJSON,
+		EvidenceKeysJSON: evidenceKeysJSON,
 		RefundAmountVND:  refundAmt,
 		DeadlineAt:       &deadline,
 		ActorID:          fallbackStr(caller.UserID, agg.Order.BuyerID),
@@ -349,7 +476,32 @@ func (s *OrderService) RespondReturn(ctx context.Context, req *orderv1.RespondRe
 	}
 
 	note := strings.TrimSpace(req.GetNote())
+	if req.GetDecision() == orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_EXCHANGE {
+		retAgg, exErr := s.executeReturnExchange(
+			ctx,
+			caller,
+			retID,
+			orderv1.ReturnStatus_RETURN_STATUS_PENDING,
+			req.GetExchangeSkuId(),
+			note,
+			req.GetEvidenceUrls(),
+			req.GetEvidenceKeys(),
+			"",
+			false,
+		)
+		if exErr != nil {
+			return nil, exErr
+		}
+		return &orderv1.RespondReturnResponse{
+			ReturnRequest: returnAggregateToProto(*retAgg),
+		}, nil
+	}
+
 	sellerEvJSON, err := mergeEvidenceURLs(agg.Request.SellerEvidenceURLsJSON, req.GetEvidenceUrls())
+	if err != nil {
+		return nil, err
+	}
+	sellerEvKeysJSON, err := mergeEvidenceKeys(agg.Request.OrderID, agg.Request.SellerEvidenceKeysJSON, req.GetEvidenceKeys())
 	if err != nil {
 		return nil, err
 	}
@@ -363,6 +515,7 @@ func (s *OrderService) RespondReturn(ctx context.Context, req *orderv1.RespondRe
 		ActorRole:              "seller",
 		SellerResponse:         &note,
 		SellerEvidenceURLsJSON: sellerEvJSON,
+		SellerEvidenceKeysJSON: sellerEvKeysJSON,
 		UpdateDeadline:         true,
 		TraceID:                traceID,
 		Traceparent:            traceparent,
@@ -425,6 +578,8 @@ func (s *OrderService) RespondReturn(ctx context.Context, req *orderv1.RespondRe
 		} else if updated != nil {
 			finalRet = updated
 		}
+	case orderv1.ReturnStatus_RETURN_STATUS_CLOSED:
+		s.recordReturnShippingFeeIfNeeded(ctx, res.Return.Request)
 	}
 
 	return &orderv1.RespondReturnResponse{
@@ -459,6 +614,10 @@ func (s *OrderService) EscalateReturn(ctx context.Context, req *orderv1.Escalate
 	if err != nil {
 		return nil, err
 	}
+	evKeysJSON, err := mergeEvidenceKeys(agg.Request.OrderID, agg.Request.EvidenceKeysJSON, req.GetEvidenceKeys())
+	if err != nil {
+		return nil, err
+	}
 
 	traceID, traceparent := traceMetaFromContext(ctx)
 	res, err := s.store.TransitionReturnRequest(ctx, store.ReturnTransitionParams{
@@ -469,6 +628,7 @@ func (s *OrderService) EscalateReturn(ctx context.Context, req *orderv1.Escalate
 		ActorRole:        "buyer",
 		Note:             reason,
 		EvidenceURLsJSON: evJSON,
+		EvidenceKeysJSON: evKeysJSON,
 		DisputeReason:    &reason,
 		UpdateDeadline:   true,
 		DeadlineAt:       nil,
@@ -497,8 +657,8 @@ func (s *OrderService) AddReturnEvidence(ctx context.Context, req *orderv1.AddRe
 		return nil, status.Error(codes.InvalidArgument, "return_request_id is required")
 	}
 	note := strings.TrimSpace(req.GetNote())
-	if note == "" && len(req.GetEvidenceUrls()) == 0 {
-		return nil, status.Error(codes.InvalidArgument, "evidence note or evidence_urls is required")
+	if note == "" && len(req.GetEvidenceUrls()) == 0 && len(req.GetEvidenceKeys()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "evidence note, evidence_urls, or evidence_keys is required")
 	}
 
 	agg, err := s.store.GetReturnRequest(ctx, retID, "")
@@ -513,6 +673,10 @@ func (s *OrderService) AddReturnEvidence(ctx context.Context, req *orderv1.AddRe
 	if err != nil {
 		return nil, err
 	}
+	evKeysJSON, err := mergeEvidenceKeys(agg.Request.OrderID, agg.Request.EvidenceKeysJSON, req.GetEvidenceKeys())
+	if err != nil {
+		return nil, err
+	}
 
 	traceID, traceparent := traceMetaFromContext(ctx)
 	res, err := s.store.TransitionReturnRequest(ctx, store.ReturnTransitionParams{
@@ -523,6 +687,7 @@ func (s *OrderService) AddReturnEvidence(ctx context.Context, req *orderv1.AddRe
 		ActorRole:        "buyer",
 		Note:             fallbackStr(note, "Buyer submitted additional evidence"),
 		EvidenceURLsJSON: evJSON,
+		EvidenceKeysJSON: evKeysJSON,
 		UpdateDeadline:   true,
 		DeadlineAt:       nil,
 		TraceID:          traceID,
@@ -625,6 +790,10 @@ func (s *OrderService) DisputeReturnGoods(ctx context.Context, req *orderv1.Disp
 	if err != nil {
 		return nil, err
 	}
+	sellerEvKeysJSON, err := mergeEvidenceKeys(agg.Request.OrderID, agg.Request.SellerEvidenceKeysJSON, req.GetEvidenceKeys())
+	if err != nil {
+		return nil, err
+	}
 
 	traceID, traceparent := traceMetaFromContext(ctx)
 	res, err := s.store.TransitionReturnRequest(ctx, store.ReturnTransitionParams{
@@ -635,6 +804,7 @@ func (s *OrderService) DisputeReturnGoods(ctx context.Context, req *orderv1.Disp
 		ActorRole:              "seller",
 		Note:                   reason,
 		SellerEvidenceURLsJSON: sellerEvJSON,
+		SellerEvidenceKeysJSON: sellerEvKeysJSON,
 		DisputeReason:          &reason,
 		UpdateDeadline:         true,
 		DeadlineAt:             nil,
@@ -802,6 +972,25 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
 			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
 		}
+	case orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_EXCHANGE:
+		retAgg, exErr := s.executeReturnExchange(
+			ctx,
+			caller,
+			retID,
+			orderv1.ReturnStatus_RETURN_STATUS_ESCALATED,
+			req.GetExchangeSkuId(),
+			note,
+			nil,
+			nil,
+			bearer,
+			true,
+		)
+		if exErr != nil {
+			return nil, exErr
+		}
+		return &orderv1.AdminResolveReturnResponse{
+			ReturnRequest: returnAggregateToProto(*retAgg),
+		}, nil
 	default:
 		return nil, status.Error(codes.InvalidArgument, "valid admin decision is required")
 	}
@@ -828,6 +1017,8 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		} else if updated != nil {
 			finalRet = updated
 		}
+	case orderv1.ReturnStatus_RETURN_STATUS_CLOSED:
+		s.recordReturnShippingFeeIfNeeded(ctx, res.Return.Request)
 	}
 
 	return &orderv1.AdminResolveReturnResponse{
@@ -1221,6 +1412,7 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		return nil, err
 	}
 	s.notifyOutbox()
+	s.recordReturnShippingFeeIfNeeded(ctx, res.Return.Request)
 	return res.Return, nil
 }
 
@@ -1702,6 +1894,8 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 			s.logger.WarnContext(ctx, "deadline auto-confirm REFUNDING side effects incomplete; refunding watchdog will retry",
 				"return_request_id", rr.ID, "error", rErr)
 		}
+	case orderv1.ReturnStatus_RETURN_STATUS_CLOSED:
+		s.recordReturnShippingFeeIfNeeded(ctx, res.Return.Request)
 	}
 	return nil
 }
@@ -1744,6 +1938,289 @@ func (s *OrderService) ScanRefundingReturns(ctx context.Context) (int, error) {
 			continue
 		}
 		handled++
+	}
+	return handled, nil
+}
+
+// validateExchangeSKU verifies that exchangeSKUID is an active SKU in the same shop and belonging to
+// a product present in the original order, returning its info and total quantity to replace.
+func (s *OrderService) validateExchangeSKU(
+	ctx context.Context,
+	ordAgg *store.OrderAggregate,
+	exchangeSKUID string,
+	checkStock bool,
+) (*productv1.SKU, int32, error) {
+	if s.clients.Product == nil {
+		return nil, 0, status.Error(codes.Unavailable, "product service client is not configured")
+	}
+	skuResp, err := s.clients.Product.GetSKUsBatch(ctx, &productv1.GetSKUsBatchRequest{
+		SkuIds: []string{exchangeSKUID},
+	})
+	if err != nil {
+		return nil, 0, wrapDownstreamError("validate exchange sku", err)
+	}
+	var targetSKU *productv1.SKU
+	for _, sk := range skuResp.GetSkus() {
+		if sk.GetId() == exchangeSKUID {
+			targetSKU = sk
+			break
+		}
+	}
+	if targetSKU == nil || !targetSKU.GetIsActive() {
+		return nil, 0, status.Error(codes.InvalidArgument, "Mã SKU đổi hàng không tồn tại hoặc đã ngừng kinh doanh.")
+	}
+	if targetSKU.GetShopId() != ordAgg.Order.ShopID {
+		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng cửa hàng với đơn hàng gốc.")
+	}
+	var qty int32
+	for _, it := range ordAgg.Items {
+		if it.ProductID == targetSKU.GetProductId() {
+			qty += it.Quantity
+		}
+	}
+	if qty <= 0 {
+		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng sản phẩm với đơn hàng gốc.")
+	}
+	if checkStock && targetSKU.GetAvailableStock() < qty {
+		return nil, 0, status.Error(codes.FailedPrecondition, "EXCHANGE_OUT_OF_STOCK: Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.")
+	}
+	return targetSKU, qty, nil
+}
+
+// executeReturnExchange reserves replacement SKU stock (forwarding caller JWT) and atomically transitions
+// the return request to EXCHANGED while creating a 0-VND replacement order (UC-B09/A05).
+func (s *OrderService) executeReturnExchange(
+	ctx context.Context,
+	caller callerIdentity,
+	retID string,
+	expectedStatus orderv1.ReturnStatus,
+	reqExchangeSKUID string,
+	note string,
+	sellerEvidenceURLs []string,
+	sellerEvidenceKeys []string,
+	feeBearer string,
+	isAdmin bool,
+) (*store.ReturnAggregate, error) {
+	unlock := s.idemLocks.Lock("exchange:" + retID)
+	defer unlock()
+
+	agg, err := s.store.GetReturnRequest(ctx, retID, "")
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	if isAdmin {
+		if !caller.HasCapability(auth.CapReturnsResolve) {
+			return nil, status.Error(codes.PermissionDenied, "returns.resolve capability required to resolve return disputes")
+		}
+	} else if !canActAsReturnSeller(caller, agg.Request) {
+		return nil, status.Error(codes.PermissionDenied, "only the owning shop seller can respond to this return request")
+	}
+
+	reqSKU := strings.TrimSpace(reqExchangeSKUID)
+	curStatus := statemachine.StringToReturnStatus(agg.Request.Status)
+	if curStatus == orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED && strings.TrimSpace(agg.Request.ReplacementOrderID) != "" {
+		if reqSKU != "" && reqSKU != strings.TrimSpace(agg.Request.ExchangeSKUID) {
+			return nil, status.Errorf(codes.FailedPrecondition, "return request already exchanged with SKU %s", agg.Request.ExchangeSKUID)
+		}
+		return agg, nil
+	}
+	if curStatus != expectedStatus {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"invalid return status transition: expected %s, got %s",
+			statemachine.ReturnStatusToString(expectedStatus),
+			statemachine.ReturnStatusToString(curStatus))
+	}
+	if !isAdmin && strings.ToUpper(strings.TrimSpace(agg.Request.ReturnType)) != "EXCHANGE" {
+		return nil, status.Error(codes.FailedPrecondition, "chỉ yêu cầu đổi hàng (EXCHANGE) mới được chấp nhận đổi sản phẩm")
+	}
+
+	targetSKUID := fallbackStr(reqSKU, strings.TrimSpace(agg.Request.ExchangeSKUID))
+	if targetSKUID == "" {
+		return nil, status.Error(codes.InvalidArgument, "exchange_sku_id is required for EXCHANGE decision")
+	}
+
+	var sellerEvJSON, sellerEvKeysJSON []byte
+	if !isAdmin {
+		sellerEvJSON, err = mergeEvidenceURLs(agg.Request.SellerEvidenceURLsJSON, sellerEvidenceURLs)
+		if err != nil {
+			return nil, err
+		}
+		sellerEvKeysJSON, err = mergeEvidenceKeys(agg.Request.OrderID, agg.Request.SellerEvidenceKeysJSON, sellerEvidenceKeys)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	ordAgg, err := s.store.GetOrderWithDetails(ctx, agg.Request.OrderID)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	targetSKU, exchangeQty, err := s.validateExchangeSKU(ctx, ordAgg, targetSKUID, true)
+	if err != nil {
+		return nil, err
+	}
+
+	now := s.nowFn()
+	replacementGroupID := uuid.NewString()
+	replacementOrderID := uuid.NewString()
+	replacementOrderCode := generateOrderCode(now)
+
+	// Reserve replacement SKU stock using caller's verified end-user JWT (Product.ReserveStock rejects service tokens).
+	if _, rErr := s.clients.Product.ReserveStock(ctx, &productv1.ReserveStockRequest{
+		OrderId: replacementGroupID,
+		Items: []*productv1.StockReservationItem{
+			{
+				SkuId:    targetSKU.GetId(),
+				Quantity: exchangeQty,
+			},
+		},
+	}); rErr != nil {
+		code := status.Code(rErr)
+		upper := strings.ToUpper(rErr.Error())
+		if code == codes.FailedPrecondition || code == codes.ResourceExhausted ||
+			strings.Contains(upper, "INSUFFICIENT") || strings.Contains(upper, "OUT_OF_STOCK") {
+			return nil, status.Error(codes.FailedPrecondition, "EXCHANGE_OUT_OF_STOCK: Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.")
+		}
+		return nil, wrapDownstreamError("reserve exchange stock", rErr)
+	}
+
+	traceID, traceparent := traceMetaFromContext(ctx)
+	actorRole := "seller"
+	defaultNote := "Người bán chấp nhận đổi hàng và tạo đơn thay thế 0 đồng."
+	if isAdmin {
+		actorRole = fallbackStr(caller.Role, "admin")
+		defaultNote = "Quản trị viên phê duyệt đổi hàng và tạo đơn thay thế 0 đồng."
+	}
+	finalNote := fallbackStr(note, defaultNote)
+
+	itemWeight := targetSKU.GetWeightGrams()
+	if itemWeight <= 0 {
+		itemWeight = 500
+	}
+	txParams := store.ReturnExchangeParams{
+		ReturnRequestID:      retID,
+		ExpectedStatus:       expectedStatus,
+		ExchangeSKUID:        targetSKU.GetId(),
+		ReplacementGroupID:   replacementGroupID,
+		ReplacementOrderID:   replacementOrderID,
+		ReplacementOrderCode: replacementOrderCode,
+		ReplacementItem: db.InsertOrderItemParams{
+			ID:          uuid.NewString(),
+			OrderID:     replacementOrderID,
+			SKUID:       targetSKU.GetId(),
+			ProductID:   targetSKU.GetProductId(),
+			ProductName: targetSKU.GetProductName(),
+			SKUName:     targetSKU.GetName(),
+			Quantity:    exchangeQty,
+			WeightGrams: itemWeight,
+			CategoryID:  targetSKU.GetCategoryId(),
+		},
+		ActorID:     caller.UserID,
+		ActorRole:   actorRole,
+		Note:        finalNote,
+		TraceID:     traceID,
+		Traceparent: traceparent,
+		Now:         now,
+		BuildCompletedOutboxFn: func(ord db.Order) (db.InsertOutboxEventParams, error) {
+			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+		},
+	}
+	if isAdmin {
+		txParams.AdminNote = &note
+		if feeBearer != "" {
+			txParams.ReturnFeeBearer = &feeBearer
+		}
+	} else {
+		txParams.SellerResponse = &note
+		txParams.SellerEvidenceURLsJSON = sellerEvJSON
+		txParams.SellerEvidenceKeysJSON = sellerEvKeysJSON
+	}
+
+	res, err := s.store.TransitionReturnExchange(ctx, txParams)
+	if err != nil {
+		compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		defer cancel()
+		if _, relErr := s.releaseStockErr(compCtx, replacementGroupID); relErr != nil {
+			s.logger.WarnContext(ctx, "failed to release exchange stock after TX error",
+				"return_request_id", retID, "replacement_group_id", replacementGroupID, "error", relErr)
+		}
+		return nil, mapStoreError(err)
+	}
+	if res.AlreadyExchanged {
+		compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		defer cancel()
+		if _, relErr := s.releaseStockErr(compCtx, replacementGroupID); relErr != nil {
+			s.logger.WarnContext(ctx, "failed to release redundant exchange stock on idempotent replay",
+				"return_request_id", retID, "replacement_group_id", replacementGroupID, "error", relErr)
+		}
+		return res.Return, nil
+	}
+
+	s.notifyOutbox()
+	if cErr := s.confirmGroupStockAndClear(ctx, replacementGroupID); cErr != nil {
+		s.logger.WarnContext(ctx, "post-commit ConfirmStock for exchange replacement failed; watchdog will retry",
+			"return_request_id", retID, "replacement_group_id", replacementGroupID, "error", cErr)
+	}
+	s.recordReturnShippingFeeIfNeeded(ctx, res.Return.Request)
+	return res.Return, nil
+}
+
+// recordReturnShippingFeeIfNeeded calls Payment.RecordReturnShippingFee idempotently by return_id
+// when a completed return has return_fee_vnd > 0 (SHIP08). Errors are logged and retried by watchdog;
+// they never block refund/return completion.
+func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr db.ReturnRequest) bool {
+	if rr.ReturnFeeRecorded || rr.ReturnFeeVND <= 0 || s.clients.Payment == nil {
+		return false
+	}
+	bearerEnum, ok := feeBearerToPaymentEnum(rr.ReturnFeeBearer)
+	if !ok {
+		return false
+	}
+	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+	defer cancel()
+
+	err := clients.RetryIdempotent(compCtx, 3, func(callCtx context.Context) error {
+		_, callErr := s.clients.Payment.RecordReturnShippingFee(callCtx, &paymentv1.RecordReturnShippingFeeRequest{
+			ReturnId: rr.ID,
+			OrderId:  rr.OrderID,
+			ShopId:   rr.ShopID,
+			FeeVnd:   rr.ReturnFeeVND,
+			Bearer:   bearerEnum,
+		})
+		return callErr
+	})
+	if err != nil {
+		s.logger.WarnContext(ctx, "RecordReturnShippingFee failed; watchdog will retry",
+			"return_request_id", rr.ID, "order_id", rr.OrderID, "fee_vnd", rr.ReturnFeeVND, "bearer", rr.ReturnFeeBearer, "error", err)
+		return false
+	}
+	if mErr := s.store.MarkReturnFeeRecorded(compCtx, rr.ID); mErr != nil {
+		s.logger.WarnContext(ctx, "MarkReturnFeeRecorded failed; watchdog will retry idempotently",
+			"return_request_id", rr.ID, "error", mErr)
+		return false
+	}
+	return true
+}
+
+// ScanPendingReturnShippingFees retries Payment.RecordReturnShippingFee for completed returns
+// with return_fee_vnd > 0 whose fee has not yet been marked recorded (SHIP08).
+func (s *OrderService) ScanPendingReturnShippingFees(ctx context.Context) (int, error) {
+	if s.clients.Payment == nil {
+		return 0, nil
+	}
+	ids, err := s.store.FindReturnsPendingFeeRecord(ctx, 20)
+	if err != nil {
+		return 0, err
+	}
+	handled := 0
+	for _, id := range ids {
+		agg, gErr := s.store.GetReturnRequest(ctx, id, "")
+		if gErr != nil {
+			continue
+		}
+		if s.recordReturnShippingFeeIfNeeded(ctx, agg.Request) {
+			handled++
+		}
 	}
 	return handled, nil
 }

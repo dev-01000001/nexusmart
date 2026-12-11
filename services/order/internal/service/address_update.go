@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -34,6 +36,9 @@ const (
 
 	// addressChangeStepRestoreOld is the crash-test hook fired after RESTORING_SHIPMENT is persisted.
 	addressChangeStepRestoreOld = 6
+
+	addressSurchargeDefaultExpiry = 15 * time.Minute
+	addressSurchargeRefPrefix     = "address-surcharge:"
 )
 
 func (s *OrderService) addrChangeLease() time.Duration {
@@ -144,10 +149,17 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	}
 
 	curStatus := statemachine.StringToStatus(agg.Order.Status)
-	if curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED && curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING {
+	isPending := curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING
+	if !isPending &&
+		curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED &&
+		curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"ADDRESS_UPDATE_NOT_ALLOWED: cannot update address when order status is %s",
 			statemachine.StatusToString(curStatus))
+	}
+	if isPending && agg.Order.PaymentExpiresAt != nil && !agg.Order.PaymentExpiresAt.After(s.nowFn()) {
+		return nil, status.Error(codes.FailedPrecondition,
+			"ADDRESS_UPDATE_NOT_ALLOWED: phiên thanh toán của đơn hàng đã hết hạn.")
 	}
 	if store.IsOrderShipmentQueued(agg.Order) || agg.Order.PendingShipmentCancel {
 		return nil, status.Error(codes.FailedPrecondition, store.ErrAddressChangeInProgress.Error())
@@ -204,9 +216,14 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	if err != nil {
 		return nil, err
 	}
-	// O4: Already-settled COD orders (0-VND COD with payment_status=SUCCEEDED) behave like prepaid:
+	// O4: Already-settled COD orders (0-VND COD with payment_status=SUCCEEDED) keep prepaid-block behavior:
 	// no COD collection at carrier, fee increases blocked before cancelling shipment, equal/decreases keep totals unchanged.
-	isCOD := isUncollectedCODOrder(agg.Order)
+	// Unpaid PENDING online orders recalculate total payable and supersede the pending payment when fee changes (UC-B26).
+	// Already-paid online orders (VIETQR/ZALOPAY, payment_status=SUCCEEDED) create a surcharge payment when fee increases (UC-B26).
+	isCOD := !isPending && isUncollectedCODOrder(agg.Order)
+	isPaidOnline := !isPending &&
+		statemachine.IsOnlineMethod(agg.Order.PaymentMethod) &&
+		strings.EqualFold(strings.TrimSpace(agg.Order.PaymentStatus), "SUCCEEDED")
 	var codAmountForQuote int64
 	if isCOD {
 		codAmountForQuote = agg.Order.TotalPayableVND
@@ -254,11 +271,44 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	newTotalPayable := oldTotalPayable
 	feeAdjusted := false
 	needsCODAdjust := false
+	needsSurchargePayment := false
+	var surchargeAmountVND int64
 	requiresFeeConfirmation := false
 	blockedPrepaidIncrease := false
 	var maxCODGroupTotalVND int64
 
-	if isCOD {
+	switch {
+	case isPending:
+		appliedShippingFee = maxInt64(newShippingFee, store.OrderFreeshipFloorVND(agg.Order))
+		effectiveNewShippingFee = appliedShippingFee
+		feeDelta = appliedShippingFee - oldShippingFee
+		newTotalPayable = oldTotalPayable + feeDelta
+		if newTotalPayable < 0 {
+			return nil, status.Error(codes.FailedPrecondition,
+				"ADDRESS_UPDATE_NOT_ALLOWED: phí vận chuyển mới thấp hơn mức giảm giá đã áp dụng cho đơn hàng.")
+		}
+		feeAdjusted = feeDelta != 0
+		if feeDelta != 0 && statemachine.IsOnlineMethod(agg.Order.PaymentMethod) {
+			if err := s.validatePendingOnlineBoundsForAddressChange(ctx, agg.Order, newTotalPayable); err != nil {
+				return nil, err
+			}
+		}
+		if feeDelta > 0 {
+			requiresFeeConfirmation = true
+			if !req.GetPreviewOnly() {
+				if !req.GetAcceptFeeIncrease() {
+					return nil, status.Error(codes.FailedPrecondition,
+						"ADDRESS_FEE_CONFIRMATION_REQUIRED: phí vận chuyển mới cao hơn phí hiện tại. Vui lòng xác nhận mức phí mới.")
+				}
+				if req.GetExpectedNewShippingFeeVnd() != appliedShippingFee {
+					return nil, status.Errorf(codes.FailedPrecondition,
+						`ADDRESS_FEE_CHANGED: {"old_shipping_fee_vnd":%d,"new_shipping_fee_vnd":%d,"fee_delta_vnd":%d,"new_total_payable_vnd":%d}`,
+						oldShippingFee, appliedShippingFee, feeDelta, newTotalPayable)
+				}
+			}
+		}
+
+	case isCOD:
 		appliedShippingFee = maxInt64(newShippingFee, store.OrderFreeshipFloorVND(agg.Order))
 		effectiveNewShippingFee = appliedShippingFee
 		feeDelta = appliedShippingFee - oldShippingFee
@@ -288,8 +338,34 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 				}
 			}
 		}
-	} else {
-		// Prepaid (VIETQR / ZALOPAY) and already-settled 0-VND COD: no surcharge in 3b-3; equal/decrease keeps total unchanged (G2, O4).
+
+	case isPaidOnline:
+		// UC-B26: Already-paid online orders (VIETQR/ZALOPAY) with higher shipping fee create a surcharge payment
+		// and preserve the old address until payment.succeeded; equal/lower fees keep total unchanged.
+		if feeDelta > 0 {
+			appliedShippingFee = maxInt64(newShippingFee, store.OrderFreeshipFloorVND(agg.Order))
+			effectiveNewShippingFee = appliedShippingFee
+			feeDelta = appliedShippingFee - oldShippingFee
+			newTotalPayable = oldTotalPayable + feeDelta
+			feeAdjusted = true
+			needsSurchargePayment = true
+			surchargeAmountVND = feeDelta
+			requiresFeeConfirmation = true
+			if !req.GetPreviewOnly() {
+				if !req.GetAcceptFeeIncrease() {
+					return nil, status.Error(codes.FailedPrecondition,
+						"ADDRESS_FEE_CONFIRMATION_REQUIRED: phí vận chuyển mới cao hơn phí hiện tại. Vui lòng xác nhận mức phí mới.")
+				}
+				if req.GetExpectedNewShippingFeeVnd() != appliedShippingFee {
+					return nil, status.Errorf(codes.FailedPrecondition,
+						`ADDRESS_FEE_CHANGED: {"old_shipping_fee_vnd":%d,"new_shipping_fee_vnd":%d,"fee_delta_vnd":%d,"new_total_payable_vnd":%d}`,
+						oldShippingFee, appliedShippingFee, feeDelta, newTotalPayable)
+				}
+			}
+		}
+
+	default:
+		// Already-settled non-online (0-VND COD with payment_status=SUCCEEDED): block fee increases (O4).
 		if feeDelta > 0 {
 			blockedPrepaidIncrease = true
 			if !req.GetPreviewOnly() {
@@ -311,15 +387,17 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 			FeeAdjusted:             feeAdjusted,
 			RequiresFeeConfirmation: requiresFeeConfirmation,
 			BlockedPrepaidIncrease:  blockedPrepaidIncrease,
+			SurchargeAmountVnd:      surchargeAmountVND,
 			ResolvedAddress:         resolvedAddr,
 		}, nil
 	}
 
-	if needsCODAdjust && s.clients.Payment == nil {
+	needsPendingPaymentSupersede := isPending && feeAdjusted && statemachine.IsOnlineMethod(agg.Order.PaymentMethod)
+	if (needsCODAdjust || needsSurchargePayment || needsPendingPaymentSupersede) && s.clients.Payment == nil {
 		return nil, status.Error(codes.Unavailable, "payment service unavailable")
 	}
 
-	// Step 1: Persist durable OPEN intent under orders FOR UPDATE (enforces <= 1 open intent per order and O3 COD ceiling).
+	// Step 1: Persist durable intent under orders FOR UPDATE (enforces <= 1 open intent per order and O3 COD ceiling).
 	carrierCode := strings.TrimSpace(quote.GetCarrierCode())
 	if carrierCode == "" {
 		carrierCode = agg.Order.CarrierCode
@@ -327,6 +405,15 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 	serviceCode := strings.TrimSpace(quote.GetServiceCode())
 	if serviceCode == "" {
 		serviceCode = agg.Order.ServiceCode
+	}
+
+	initialState := store.AddressChangeStateOpen
+	if needsSurchargePayment {
+		initialState = store.AddressChangeStateAwaitingSurcharge
+	}
+	surchargeMethod := ""
+	if needsSurchargePayment || needsPendingPaymentSupersede {
+		surchargeMethod = agg.Order.PaymentMethod
 	}
 
 	traceID, traceparent := traceMetaFromContext(ctx)
@@ -348,6 +435,11 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 		NewTotalPayableVND:        newTotalPayable,
 		FeeAdjusted:               feeAdjusted,
 		NeedsCODAdjust:            needsCODAdjust,
+		AllowPending:              isPending,
+		InitialState:              initialState,
+		NeedsSurchargePayment:     needsSurchargePayment,
+		SurchargeAmountVND:        surchargeAmountVND,
+		SurchargePaymentMethod:    surchargeMethod,
 		MaxCODGroupTotalVND:       maxCODGroupTotalVND,
 		ClaimToken:                claimToken,
 		LeaseDuration:             s.addrChangeLease(),
@@ -364,6 +456,13 @@ func (s *OrderService) UpdateOrderAddress(ctx context.Context, req *orderv1.Upda
 
 	if err := s.invokeAfterAddressChangeStep(1, openRes.Change.ID); err != nil {
 		return nil, err
+	}
+
+	if needsSurchargePayment {
+		return s.initiatePrepaidAddressSurcharge(ctx, openRes.Change, agg.Order, caller)
+	}
+	if needsPendingPaymentSupersede {
+		return s.applyPendingAddressWithSupersede(ctx, openRes.Change, agg.Order, caller)
 	}
 
 	return s.completeAddressChange(ctx, openRes.Change, fromAddr, caller)
@@ -428,6 +527,24 @@ func (s *OrderService) handleExistingAddressChange(
 		return buildUpdateOrderAddressResponse(*existing, agg, caller), nil
 	case store.AddressChangeStateAborted:
 		return nil, abortedAddressChangeError(*existing)
+	case store.AddressChangeStateAwaitingSurcharge:
+		if strings.TrimSpace(existing.SurchargePaymentID) != "" &&
+			(existing.SurchargeExpiresAt == nil || existing.SurchargeExpiresAt.After(s.nowFn())) {
+			agg, err := s.store.GetOrderWithDetails(ctx, existing.OrderID)
+			if err != nil {
+				return nil, mapStoreError(err)
+			}
+			return buildUpdateOrderAddressResponse(*existing, agg, caller), nil
+		}
+		claimToken := "retry:" + uuid.NewString()
+		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, existing.ID, claimToken, s.nowFn(), s.addrChangeLease())
+		if err != nil {
+			if errors.Is(err, store.ErrAddressChangeLostLease) {
+				return nil, status.Error(codes.FailedPrecondition, store.ErrAddressChangeInProgress.Error())
+			}
+			return nil, mapStoreError(err)
+		}
+		return s.completeAddressChange(ctx, *claimed, nil, caller)
 	default:
 		claimToken := "retry:" + uuid.NewString()
 		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, existing.ID, claimToken, s.nowFn(), s.addrChangeLease())
@@ -451,62 +568,155 @@ func (s *OrderService) driveAddressChange(
 ) (db.OrderAddressChange, *store.OrderAggregate, error) {
 	claimToken := ch.ClaimToken
 	lease := s.addrChangeLease()
+	var (
+		inPlaceTrackingCode string
+		inPlaceLabelURL     string
+	)
 
-	// Step 2: Cancel existing forward shipment (if any).
+	// Step 0 (UC-B26 prepaid surcharge watchdog/recovery): probe PaymentService for expired or uninitialized surcharge intents.
+	if ch.State == store.AddressChangeStateAwaitingSurcharge {
+		nextCh, cont, sErr := s.reconcileAwaitingSurchargeChange(ctx, ch)
+		if sErr != nil || !cont {
+			return nextCh, nil, sErr
+		}
+		ch = nextCh
+	}
+
+	// Step 2: Try in-place Shipping.UpdateShipment first (UC-B26); on UNSUPPORTED/Unimplemented, fall back to Cancel + Recreate.
 	if ch.State == store.AddressChangeStateOpen {
-		if ch.HadShipment && !ch.ShipmentCancelled {
+		if ch.HadShipment && !ch.ShipmentCancelled && !ch.ShipmentUpdatedInPlace {
 			if s.clients.Shipping == nil {
 				s.releaseAddressChangeRetry(ctx, ch, "shipping service unavailable")
 				return ch, nil, status.Error(codes.Unavailable, "shipping service unavailable")
 			}
-			cancelCtx, cancelTimeout, leaseErr := s.prepareAddressChangeRPCContext(ctx, &ch)
+
+			updCtx, updTimeout, leaseErr := s.prepareAddressChangeRPCContext(ctx, &ch)
 			if leaseErr != nil {
 				return ch, nil, leaseErr
 			}
-			_, notFound, cErr := s.cancelForwardShipmentWithCtx(cancelCtx, ch.OrderID, "buyer updated shipping address")
-			cancelTimeout()
-			if cErr != nil && !notFound {
-				if status.Code(cErr) == codes.FailedPrecondition {
+			updReq := &shippingv1.UpdateShipmentRequest{
+				OrderId:    ch.OrderID,
+				NewAddress: orderAddressToShipmentAddress(ch.NewAddressJSON),
+			}
+			if ch.NeedsCODAdjust {
+				updReq.HasCodAmountVnd = true
+				updReq.CodAmountVnd = ch.NewTotalPayableVND
+			}
+			updResp, uErr := s.clients.Shipping.UpdateShipment(updCtx, updReq)
+			updTimeout()
+
+			if uErr == nil && updResp.GetUpdated() {
+				if sh := updResp.GetShipment(); sh != nil {
+					inPlaceTrackingCode = strings.TrimSpace(sh.GetTrackingCode())
+					inPlaceLabelURL = strings.TrimSpace(sh.GetLabelUrl())
+				}
+				if inPlaceTrackingCode == "" {
+					inPlaceTrackingCode = strings.TrimSpace(ch.OldTrackingCode)
+				}
+				nextLease := s.nowFn().Add(lease)
+				upd, aErr := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+					ID:                     ch.ID,
+					ExpectedClaimToken:     claimToken,
+					State:                  store.AddressChangeStateOpen,
+					ShipmentCancelled:      false,
+					ShipmentUpdatedInPlace: true,
+					CODAdjusted:            ch.CODAdjusted,
+					SurchargePaid:          ch.SurchargePaid,
+					NewTrackingCode:        inPlaceTrackingCode,
+					OutboxEmitted:          ch.OutboxEmitted,
+					ClaimedUntil:           &nextLease,
+					ClaimToken:             claimToken,
+					Now:                    s.nowFn(),
+				})
+				if aErr != nil {
+					return ch, nil, aErr
+				}
+				ch = *upd
+			} else if uErr != nil && !isUpdateShipmentUnsupported(uErr) {
+				if status.Code(uErr) == codes.FailedPrecondition {
 					aborted, aErr := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
-						ID:                 ch.ID,
-						ExpectedClaimToken: claimToken,
-						State:              store.AddressChangeStateAborted,
-						ShipmentCancelled:  false,
-						CODAdjusted:        ch.CODAdjusted,
-						OutboxEmitted:      ch.OutboxEmitted,
-						AbortCode:          "ADDRESS_UPDATE_CARRIER_PICKED_UP",
-						LastError:          status.Convert(cErr).Message(),
-						ClaimedUntil:       nil,
-						ClaimToken:         "",
-						Now:                s.nowFn(),
+						ID:                     ch.ID,
+						ExpectedClaimToken:     claimToken,
+						State:                  store.AddressChangeStateAborted,
+						ShipmentCancelled:      false,
+						ShipmentUpdatedInPlace: false,
+						CODAdjusted:            ch.CODAdjusted,
+						SurchargePaid:          ch.SurchargePaid,
+						OutboxEmitted:          ch.OutboxEmitted,
+						AbortCode:              "ADDRESS_UPDATE_CARRIER_PICKED_UP",
+						LastError:              status.Convert(uErr).Message(),
+						ClaimedUntil:           nil,
+						ClaimToken:             "",
+						Now:                    s.nowFn(),
 					})
 					if aErr != nil {
 						return ch, nil, aErr
 					}
+					if aborted.SurchargePaid {
+						s.refundAddressChangeSurchargeBestEffort(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
+					}
 					return *aborted, nil, abortedAddressChangeError(*aborted)
 				}
-				s.releaseAddressChangeRetry(ctx, ch, cErr.Error())
-				return ch, nil, cErr
-			}
+				s.releaseAddressChangeRetry(ctx, ch, uErr.Error())
+				return ch, nil, uErr
+			} else {
+				// UpdateShipment returned UNSUPPORTED / Unimplemented (or updated=false): fall back to CancelShipment + CreateShipment.
+				cancelCtx, cancelTimeout, leaseErr := s.prepareAddressChangeRPCContext(ctx, &ch)
+				if leaseErr != nil {
+					return ch, nil, leaseErr
+				}
+				_, notFound, cErr := s.cancelForwardShipmentWithCtx(cancelCtx, ch.OrderID, "buyer updated shipping address")
+				cancelTimeout()
+				if cErr != nil && !notFound {
+					if status.Code(cErr) == codes.FailedPrecondition {
+						aborted, aErr := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+							ID:                     ch.ID,
+							ExpectedClaimToken:     claimToken,
+							State:                  store.AddressChangeStateAborted,
+							ShipmentCancelled:      false,
+							ShipmentUpdatedInPlace: false,
+							CODAdjusted:            ch.CODAdjusted,
+							SurchargePaid:          ch.SurchargePaid,
+							OutboxEmitted:          ch.OutboxEmitted,
+							AbortCode:              "ADDRESS_UPDATE_CARRIER_PICKED_UP",
+							LastError:              status.Convert(cErr).Message(),
+							ClaimedUntil:           nil,
+							ClaimToken:             "",
+							Now:                    s.nowFn(),
+						})
+						if aErr != nil {
+							return ch, nil, aErr
+						}
+						if aborted.SurchargePaid {
+							s.refundAddressChangeSurchargeBestEffort(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
+						}
+						return *aborted, nil, abortedAddressChangeError(*aborted)
+					}
+					s.releaseAddressChangeRetry(ctx, ch, cErr.Error())
+					return ch, nil, cErr
+				}
 
-			nextLease := s.nowFn().Add(lease)
-			upd, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
-				ID:                 ch.ID,
-				ExpectedClaimToken: claimToken,
-				State:              store.AddressChangeStateShipmentCancelled,
-				ShipmentCancelled:  true,
-				CODAdjusted:        ch.CODAdjusted,
-				OutboxEmitted:      ch.OutboxEmitted,
-				ClaimedUntil:       &nextLease,
-				ClaimToken:         claimToken,
-				Now:                s.nowFn(),
-			})
-			if err != nil {
-				return ch, nil, err
-			}
-			ch = *upd
-			if err := s.invokeAfterAddressChangeStep(2, ch.ID); err != nil {
-				return ch, nil, err
+				nextLease := s.nowFn().Add(lease)
+				upd, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+					ID:                     ch.ID,
+					ExpectedClaimToken:     claimToken,
+					State:                  store.AddressChangeStateShipmentCancelled,
+					ShipmentCancelled:      true,
+					ShipmentUpdatedInPlace: false,
+					CODAdjusted:            ch.CODAdjusted,
+					SurchargePaid:          ch.SurchargePaid,
+					OutboxEmitted:          ch.OutboxEmitted,
+					ClaimedUntil:           &nextLease,
+					ClaimToken:             claimToken,
+					Now:                    s.nowFn(),
+				})
+				if err != nil {
+					return ch, nil, err
+				}
+				ch = *upd
+				if err := s.invokeAfterAddressChangeStep(2, ch.ID); err != nil {
+					return ch, nil, err
+				}
 			}
 		}
 	}
@@ -542,15 +752,18 @@ func (s *OrderService) driveAddressChange(
 
 			nextLease := s.nowFn().Add(lease)
 			upd, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
-				ID:                 ch.ID,
-				ExpectedClaimToken: claimToken,
-				State:              store.AddressChangeStateCODAdjusted,
-				ShipmentCancelled:  ch.ShipmentCancelled,
-				CODAdjusted:        true,
-				OutboxEmitted:      ch.OutboxEmitted,
-				ClaimedUntil:       &nextLease,
-				ClaimToken:         claimToken,
-				Now:                s.nowFn(),
+				ID:                     ch.ID,
+				ExpectedClaimToken:     claimToken,
+				State:                  store.AddressChangeStateCODAdjusted,
+				ShipmentCancelled:      ch.ShipmentCancelled,
+				ShipmentUpdatedInPlace: ch.ShipmentUpdatedInPlace,
+				CODAdjusted:            true,
+				SurchargePaid:          ch.SurchargePaid,
+				NewTrackingCode:        ch.NewTrackingCode,
+				OutboxEmitted:          ch.OutboxEmitted,
+				ClaimedUntil:           &nextLease,
+				ClaimToken:             claimToken,
+				Now:                    s.nowFn(),
 			})
 			if err != nil {
 				return ch, nil, err
@@ -567,18 +780,28 @@ func (s *OrderService) driveAddressChange(
 		return s.finishAddressChangeShipment(ctx, ch, nil, cachedFromAddr)
 	}
 
-	// Step 4: Atomically update orders + checkout_groups + timeline + order.address_updated outbox.
+	// Step 4: Atomically update orders + checkout_groups + timeline (+ order.address_updated outbox when no Step 5 needed).
 	var latestAgg *store.OrderAggregate
 	if ch.State == store.AddressChangeStateOpen ||
 		ch.State == store.AddressChangeStateShipmentCancelled ||
 		ch.State == store.AddressChangeStateCODAdjusted {
-		applyRes, err := s.store.ApplyAddressChangeToOrder(ctx, store.ApplyAddressChangeParams{
+		applyParams := store.ApplyAddressChangeParams{
 			ChangeID:      ch.ID,
 			OrderID:       ch.OrderID,
 			ClaimToken:    claimToken,
 			LeaseDuration: lease,
+			KeepShipment:  ch.ShipmentUpdatedInPlace,
+			TrackingCode:  fallbackStr(inPlaceTrackingCode, ch.NewTrackingCode),
+			LabelURL:      inPlaceLabelURL,
 			Now:           s.nowFn(),
-		})
+		}
+		if !ch.NeedsSurchargePayment && strings.TrimSpace(ch.SurchargePaymentID) != "" {
+			applyParams.PendingPaymentID = strings.TrimSpace(ch.SurchargePaymentID)
+			applyParams.PendingPaymentQRURL = ch.SurchargeQRURL
+			applyParams.PendingPaymentQRCode = ch.SurchargeQRCode
+			applyParams.PendingPaymentPayURL = ch.SurchargePayURL
+		}
+		applyRes, err := s.store.ApplyAddressChangeToOrder(ctx, applyParams)
 		if err != nil {
 			return ch, nil, err
 		}
@@ -588,6 +811,9 @@ func (s *OrderService) driveAddressChange(
 		ch = applyRes.Change
 		latestAgg = applyRes.Order
 		if applyRes.Aborted {
+			if ch.SurchargePaid {
+				s.refundAddressChangeSurchargeBestEffort(ctx, ch, "Address update aborted after order transitioned to "+applyRes.AbortedStatus)
+			}
 			return ch, nil, abortedAddressChangeError(ch)
 		}
 		if !applyRes.NeedsCODRevert {
@@ -627,17 +853,19 @@ func (s *OrderService) driveAddressChange(
 			}
 		}
 		aborted, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
-			ID:                 ch.ID,
-			ExpectedClaimToken: claimToken,
-			State:              store.AddressChangeStateAborted,
-			ShipmentCancelled:  ch.ShipmentCancelled,
-			CODAdjusted:        false,
-			OutboxEmitted:      ch.OutboxEmitted,
-			AbortCode:          fallbackStr(ch.AbortCode, "ADDRESS_UPDATE_NOT_ALLOWED"),
-			LastError:          ch.LastError,
-			ClaimedUntil:       nil,
-			ClaimToken:         "",
-			Now:                s.nowFn(),
+			ID:                     ch.ID,
+			ExpectedClaimToken:     claimToken,
+			State:                  store.AddressChangeStateAborted,
+			ShipmentCancelled:      ch.ShipmentCancelled,
+			ShipmentUpdatedInPlace: ch.ShipmentUpdatedInPlace,
+			CODAdjusted:            false,
+			SurchargePaid:          ch.SurchargePaid,
+			OutboxEmitted:          ch.OutboxEmitted,
+			AbortCode:              fallbackStr(ch.AbortCode, "ADDRESS_UPDATE_NOT_ALLOWED"),
+			LastError:              ch.LastError,
+			ClaimedUntil:           nil,
+			ClaimToken:             "",
+			Now:                    s.nowFn(),
 		})
 		if err != nil {
 			return ch, nil, err
@@ -747,6 +975,9 @@ func (s *OrderService) finishAddressChangeShipment(
 	finCancel()
 	if err != nil {
 		return ch, agg, err
+	}
+	if finRes.EmittedOutbox {
+		s.notifyOutbox()
 	}
 	if finRes.NeedsOrphanShipmentCancel {
 		s.compensateOrphanForwardShipment(ctx, ch.OrderID, "order cancelled concurrently during address-update shipment recreation")
@@ -1085,20 +1316,563 @@ func buildUpdateOrderAddressResponse(ch db.OrderAddressChange, agg *store.OrderA
 		_ = json.Unmarshal(ch.NewAddressJSON, &resolved)
 	}
 	resp := &orderv1.UpdateOrderAddressResponse{
-		OldShippingFeeVnd:  ch.OldShippingFeeVND,
-		NewShippingFeeVnd:  ch.NewShippingFeeVND,
-		FeeDeltaVnd:        ch.NewShippingFeeVND - ch.OldShippingFeeVND,
-		OldTotalPayableVnd: ch.OldTotalPayableVND,
-		NewTotalPayableVnd: ch.NewTotalPayableVND,
-		PreviewOnly:        false,
-		FeeAdjusted:        ch.FeeAdjusted,
-		ShipmentRecreated:  ch.ShipmentRecreated,
-		ShipmentQueued:     ch.ShipmentQueued,
-		ShipmentJobId:      ch.ShipmentJobID,
-		ResolvedAddress:    &resolved,
+		OldShippingFeeVnd:      ch.OldShippingFeeVND,
+		NewShippingFeeVnd:      ch.NewShippingFeeVND,
+		FeeDeltaVnd:            ch.NewShippingFeeVND - ch.OldShippingFeeVND,
+		OldTotalPayableVnd:     ch.OldTotalPayableVND,
+		NewTotalPayableVnd:     ch.NewTotalPayableVND,
+		PreviewOnly:            false,
+		FeeAdjusted:            ch.FeeAdjusted,
+		ShipmentRecreated:      ch.ShipmentRecreated,
+		ShipmentQueued:         ch.ShipmentQueued,
+		ShipmentJobId:          ch.ShipmentJobID,
+		ResolvedAddress:        &resolved,
+		AddressChangePaymentId: ch.SurchargePaymentID,
+		SurchargeAmountVnd:     ch.SurchargeAmountVND,
+		SurchargeQrUrl:         ch.SurchargeQRURL,
+		SurchargeQrCode:        ch.SurchargeQRCode,
+		SurchargePayUrl:        ch.SurchargePayURL,
+	}
+	if ch.SurchargeExpiresAt != nil {
+		resp.SurchargeExpiresAt = timestamppb.New(*ch.SurchargeExpiresAt)
 	}
 	if agg != nil {
 		resp.Order = aggregateToProtoForCaller(*agg, caller)
 	}
 	return resp
+}
+
+func isUpdateShipmentUnsupported(err error) bool {
+	if err == nil {
+		return false
+	}
+	if status.Code(err) == codes.Unimplemented {
+		return true
+	}
+	return strings.Contains(strings.ToUpper(err.Error()), "UNSUPPORTED")
+}
+
+func (s *OrderService) validatePendingOnlineBoundsForAddressChange(ctx context.Context, ord db.Order, newOrderPayable int64) error {
+	if s.methodConfigs == nil {
+		return nil
+	}
+	cfg, err := s.methodConfigs.GetPaymentMethodConfig(clients.WithInternalAdminContext(ctx), ord.PaymentMethod)
+	if err != nil || cfg == nil {
+		return nil
+	}
+	total := newOrderPayable
+	if strings.TrimSpace(ord.CheckoutGroupID) != "" {
+		siblings, sErr := s.store.ListOrdersByCheckoutGroup(ctx, ord.CheckoutGroupID)
+		if sErr != nil {
+			return mapStoreError(sErr)
+		}
+		for _, sib := range siblings {
+			if sib.Order.ID != ord.ID && statemachine.StringToStatus(sib.Order.Status) != orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
+				total += sib.Order.TotalPayableVND
+			}
+		}
+	}
+	if _, boundErr := ValidatePaymentMethodAmountBounds(ord.PaymentMethod, cfg, total); boundErr != nil {
+		return boundErr
+	}
+	return nil
+}
+
+// applyPendingAddressWithSupersede updates an unpaid PENDING online order whose shipping fee changed by
+// superseding the pending payment (forwarding buyer JWT) and committing the new address/fees/payment_id (UC-B26).
+func (s *OrderService) applyPendingAddressWithSupersede(
+	ctx context.Context,
+	ch db.OrderAddressChange,
+	ord db.Order,
+	caller callerIdentity,
+) (*orderv1.UpdateOrderAddressResponse, error) {
+	abortIntent := func(code, msg string) {
+		relCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		defer cancel()
+		_, _ = s.store.AdvanceAddressChangeState(relCtx, store.AddressChangeProgressUpdate{
+			ID:                 ch.ID,
+			ExpectedClaimToken: ch.ClaimToken,
+			State:              store.AddressChangeStateAborted,
+			AbortCode:          code,
+			LastError:          msg,
+			ClaimedUntil:       nil,
+			ClaimToken:         "",
+			Now:                s.nowFn(),
+		})
+	}
+
+	payMethod, err := paymentProtoMethod(ord.PaymentMethod)
+	if err != nil {
+		abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", err.Error())
+		return nil, err
+	}
+
+	var (
+		finalResp *orderv1.UpdateOrderAddressResponse
+		runErr    error
+	)
+	lockWork := func() error {
+		now := s.nowFn()
+		var siblings []store.OrderAggregate
+		if gid := strings.TrimSpace(ord.CheckoutGroupID); gid != "" {
+			siblings, err = s.store.ListOrdersByCheckoutGroup(ctx, gid)
+			if err != nil {
+				abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", err.Error())
+				return mapStoreError(err)
+			}
+		} else {
+			curAgg, gErr := s.store.GetOrderWithDetails(ctx, ord.ID)
+			if gErr != nil {
+				abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", gErr.Error())
+				return mapStoreError(gErr)
+			}
+			siblings = []store.OrderAggregate{*curAgg}
+		}
+
+		allocs := make([]*paymentv1.ShopAllocation, 0, len(siblings))
+		var groupTotalPayable int64
+		var expiresAt *time.Time
+		foundTarget := false
+		var newPaymentFeeVND *int64
+		for _, sibAgg := range siblings {
+			sib := sibAgg.Order
+			if statemachine.StringToStatus(sib.Status) == orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
+				continue
+			}
+			if sib.ID == ord.ID {
+				foundTarget = true
+				if statemachine.StringToStatus(sib.Status) != orderv1.OrderStatus_ORDER_STATUS_PENDING {
+					abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", "order is no longer PENDING")
+					return status.Error(codes.FailedPrecondition, "ADDRESS_UPDATE_NOT_ALLOWED: đơn hàng không còn ở trạng thái chờ thanh toán.")
+				}
+				sib.ShippingFeeVND = ch.AppliedShippingFeeVND
+				sib.TotalPayableVND = ch.NewTotalPayableVND
+				if sib.PaymentFeeBPS > 0 {
+					sellerRev := computeSellerRevenue(sib)
+					commCat := minInt64(maxInt64(0, sib.CommissionVND), sellerRev)
+					rawPayFee := (maxInt64(0, sib.TotalPayableVND) * int64(sib.PaymentFeeBPS)) / 10000
+					cappedPayFee := minInt64(rawPayFee, maxInt64(0, sellerRev-commCat))
+					sib.PaymentFeeVND = cappedPayFee
+					newPaymentFeeVND = &cappedPayFee
+				}
+			}
+			if sib.PaymentExpiresAt != nil && (expiresAt == nil || sib.PaymentExpiresAt.Before(*expiresAt)) {
+				t := *sib.PaymentExpiresAt
+				expiresAt = &t
+			}
+			allocs = append(allocs, buildShopAllocation(sib))
+			groupTotalPayable += sib.TotalPayableVND
+		}
+		if !foundTarget {
+			abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", "order not found in checkout group")
+			return status.Error(codes.FailedPrecondition, "ADDRESS_UPDATE_NOT_ALLOWED: đơn hàng không còn hợp lệ để cập nhật địa chỉ.")
+		}
+		if expiresAt != nil && !expiresAt.After(now) {
+			abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", "payment window expired")
+			return status.Error(codes.FailedPrecondition, "ADDRESS_UPDATE_NOT_ALLOWED: phiên thanh toán của đơn hàng đã hết hạn.")
+		}
+
+		payReq := &paymentv1.CreatePaymentRequest{
+			OrderGroupId:      fallbackStr(ord.CheckoutGroupID, ord.ID),
+			OrderId:           fallbackStr(ord.CheckoutGroupID, ord.ID),
+			UserId:            caller.UserID,
+			AmountVnd:         groupTotalPayable,
+			Method:            payMethod,
+			ShopAllocations:   allocs,
+			IdempotencyKey:    "address-pending-supersede:" + ch.ID,
+			SupersedePrevious: true,
+			SalesChannel:      effectiveSalesChannel(ord.SalesChannel),
+			StorefrontShopId:  ord.StorefrontShopID,
+		}
+		if expiresAt != nil {
+			payReq.ExpiresAt = timestamppb.New(*expiresAt)
+		}
+
+		payResp, pErr := s.clients.Payment.CreatePayment(ctx, payReq)
+		if pErr != nil {
+			abortIntent(extractAddressAbortCode(pErr, "ADDRESS_PAYMENT_SUPERSEDE_FAILED"), status.Convert(pErr).Message())
+			return wrapDownstreamError("supersede pending payment on address change", pErr)
+		}
+		pay := payResp.GetPayment()
+		if pay == nil || strings.TrimSpace(pay.GetPaymentId()) == "" {
+			abortIntent("ADDRESS_PAYMENT_SUPERSEDE_FAILED", "payment service returned empty payment")
+			return status.Error(codes.Internal, "payment service returned empty payment")
+		}
+
+		var payExp *time.Time
+		if pay.GetExpiresAt() != nil {
+			t := pay.GetExpiresAt().AsTime().UTC()
+			payExp = &t
+		} else if expiresAt != nil {
+			t := *expiresAt
+			payExp = &t
+		}
+
+		savedCh, sErr := s.store.SaveAddressChangeSurchargePayment(ctx, store.SaveAddressChangeSurchargeParams{
+			ChangeID:                 ch.ID,
+			OrderID:                  ord.ID,
+			ExpectedClaimToken:       ch.ClaimToken,
+			SurchargePaymentID:       pay.GetPaymentId(),
+			SurchargePaymentMethod:   ord.PaymentMethod,
+			SurchargeQRURL:           pay.GetQrUrl(),
+			SurchargeQRCode:          pay.GetQrCode(),
+			SurchargePayURL:          pay.GetPayUrl(),
+			SurchargeExpiresAt:       payExp,
+			SetOrderPendingPaymentID: false,
+			ReleaseLease:             false,
+			Now:                      s.nowFn(),
+		})
+		if sErr != nil {
+			return mapStoreError(sErr)
+		}
+		ch = *savedCh
+
+		applyRes, aErr := s.store.ApplyAddressChangeToOrder(ctx, store.ApplyAddressChangeParams{
+			ChangeID:                    ch.ID,
+			OrderID:                     ord.ID,
+			ClaimToken:                  ch.ClaimToken,
+			LeaseDuration:               s.addrChangeLease(),
+			PendingPaymentID:            pay.GetPaymentId(),
+			PendingPaymentQRURL:         pay.GetQrUrl(),
+			PendingPaymentQRCode:        pay.GetQrCode(),
+			PendingPaymentPayURL:        pay.GetPayUrl(),
+			PendingPaymentFeeVND:        newPaymentFeeVND,
+			PendingGroupTotalPayableVND: &groupTotalPayable,
+			Now:                         s.nowFn(),
+		})
+		if aErr != nil {
+			return mapStoreError(aErr)
+		}
+		if applyRes.EmittedOutbox {
+			s.notifyOutbox()
+		}
+		if applyRes.Aborted {
+			cancelCtx, cCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+			_, _ = s.clients.Payment.CancelPayment(cancelCtx, &paymentv1.CancelPaymentRequest{
+				PaymentId:    pay.GetPaymentId(),
+				OrderGroupId: fallbackStr(ord.CheckoutGroupID, ord.ID),
+				Reason:       "Address update aborted after order left PENDING state",
+			})
+			cCancel()
+			return abortedAddressChangeError(applyRes.Change)
+		}
+		finalResp = buildUpdateOrderAddressResponse(applyRes.Change, applyRes.Order, caller)
+		return nil
+	}
+
+	if gid := strings.TrimSpace(ord.CheckoutGroupID); gid != "" {
+		runErr = s.store.WithCheckoutGroupRetryLock(ctx, gid, lockWork)
+	} else {
+		runErr = lockWork()
+	}
+	if runErr != nil {
+		return nil, runErr
+	}
+	return finalResp, nil
+}
+
+// initiatePrepaidAddressSurcharge creates the additional shipping-fee payment for an already-paid online
+// order (VIETQR/ZALOPAY), preserving the old shipping address until payment.succeeded arrives (UC-B26).
+func (s *OrderService) initiatePrepaidAddressSurcharge(
+	ctx context.Context,
+	ch db.OrderAddressChange,
+	ord db.Order,
+	caller callerIdentity,
+) (*orderv1.UpdateOrderAddressResponse, error) {
+	abortIntent := func(code, msg string) {
+		relCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		defer cancel()
+		_, _ = s.store.AdvanceAddressChangeState(relCtx, store.AddressChangeProgressUpdate{
+			ID:                 ch.ID,
+			ExpectedClaimToken: ch.ClaimToken,
+			State:              store.AddressChangeStateAborted,
+			AbortCode:          code,
+			LastError:          msg,
+			ClaimedUntil:       nil,
+			ClaimToken:         "",
+			Now:                s.nowFn(),
+		})
+	}
+
+	payMethod, err := paymentProtoMethod(ord.PaymentMethod)
+	if err != nil {
+		abortIntent("ADDRESS_UPDATE_NOT_ALLOWED", err.Error())
+		return nil, err
+	}
+	now := s.nowFn()
+	expiry := addressSurchargeDefaultExpiry
+	if s.methodConfigs != nil {
+		if cfg, cErr := s.methodConfigs.GetPaymentMethodConfig(clients.WithInternalAdminContext(ctx), ord.PaymentMethod); cErr == nil && cfg != nil && cfg.ExpiryMinutes > 0 {
+			expiry = time.Duration(cfg.ExpiryMinutes) * time.Minute
+		}
+	}
+	expAt := now.Add(expiry)
+	surchargeRef := addressSurchargeRefPrefix + ch.ID
+
+	payResp, pErr := s.clients.Payment.CreatePayment(ctx, &paymentv1.CreatePaymentRequest{
+		OrderGroupId:   surchargeRef,
+		OrderId:        surchargeRef,
+		UserId:         caller.UserID,
+		AmountVnd:      ch.SurchargeAmountVND,
+		Method:         payMethod,
+		IdempotencyKey: surchargeRef,
+		ExpiresAt:      timestamppb.New(expAt),
+		ShopAllocations: []*paymentv1.ShopAllocation{
+			{
+				OrderId:             surchargeRef,
+				OrderCode:           ord.OrderCode,
+				ShopId:              ord.ShopID,
+				SubtotalVnd:         0,
+				CommissionVnd:       0,
+				ShippingFeeVnd:      ch.SurchargeAmountVND,
+				PlatformDiscountVnd: 0,
+				SalesChannel:        effectiveSalesChannel(ord.SalesChannel),
+				StorefrontShopId:    ord.StorefrontShopID,
+			},
+		},
+		SalesChannel:     effectiveSalesChannel(ord.SalesChannel),
+		StorefrontShopId: ord.StorefrontShopID,
+	})
+	if pErr != nil {
+		abortIntent(extractAddressAbortCode(pErr, "ADDRESS_SURCHARGE_PAYMENT_FAILED"), status.Convert(pErr).Message())
+		return nil, wrapDownstreamError("create address surcharge payment", pErr)
+	}
+	pay := payResp.GetPayment()
+	if pay == nil || strings.TrimSpace(pay.GetPaymentId()) == "" {
+		abortIntent("ADDRESS_SURCHARGE_PAYMENT_FAILED", "payment service returned empty surcharge payment")
+		return nil, status.Error(codes.Internal, "payment service returned empty surcharge payment")
+	}
+
+	payExp := expAt
+	if pay.GetExpiresAt() != nil {
+		payExp = pay.GetExpiresAt().AsTime().UTC()
+	}
+	savedCh, sErr := s.store.SaveAddressChangeSurchargePayment(ctx, store.SaveAddressChangeSurchargeParams{
+		ChangeID:                 ch.ID,
+		OrderID:                  ord.ID,
+		ExpectedClaimToken:       ch.ClaimToken,
+		SurchargePaymentID:       pay.GetPaymentId(),
+		SurchargePaymentMethod:   ord.PaymentMethod,
+		SurchargeQRURL:           pay.GetQrUrl(),
+		SurchargeQRCode:          pay.GetQrCode(),
+		SurchargePayURL:          pay.GetPayUrl(),
+		SurchargeExpiresAt:       &payExp,
+		SetOrderPendingPaymentID: true,
+		ReleaseLease:             true,
+		Now:                      s.nowFn(),
+	})
+	if sErr != nil {
+		return nil, mapStoreError(sErr)
+	}
+
+	agg, err := s.store.GetOrderWithDetails(ctx, ord.ID)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
+	return buildUpdateOrderAddressResponse(*savedCh, agg, caller), nil
+}
+
+// reconcileAwaitingSurchargeChange handles watchdog recovery for AWAITING_SURCHARGE_PAYMENT intents
+// that either crashed before persisting surcharge_payment_id or reached surcharge_expires_at (UC-B26).
+func (s *OrderService) reconcileAwaitingSurchargeChange(ctx context.Context, ch db.OrderAddressChange) (db.OrderAddressChange, bool, error) {
+	claimToken := ch.ClaimToken
+	abortWith := func(code, msg string) (db.OrderAddressChange, bool, error) {
+		aborted, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+			ID:                 ch.ID,
+			ExpectedClaimToken: claimToken,
+			State:              store.AddressChangeStateAborted,
+			AbortCode:          code,
+			LastError:          msg,
+			ClaimedUntil:       nil,
+			ClaimToken:         "",
+			Now:                s.nowFn(),
+		})
+		if err != nil {
+			return ch, false, err
+		}
+		return *aborted, false, abortedAddressChangeError(*aborted)
+	}
+
+	pid := strings.TrimSpace(ch.SurchargePaymentID)
+	if pid == "" {
+		return abortWith("ADDRESS_SURCHARGE_PAYMENT_FAILED", "surcharge payment was not initialized")
+	}
+	if s.clients.Payment == nil {
+		s.releaseAddressChangeRetry(ctx, ch, "payment service unavailable")
+		return ch, false, status.Error(codes.Unavailable, "payment service unavailable")
+	}
+
+	payCtx, cancel, leaseErr := s.prepareAddressChangeRPCContext(ctx, &ch)
+	if leaseErr != nil {
+		return ch, false, leaseErr
+	}
+	payResp, err := s.clients.Payment.GetPayment(payCtx, &paymentv1.GetPaymentRequest{PaymentId: pid})
+	cancel()
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return abortWith("ADDRESS_SURCHARGE_EXPIRED", "surcharge payment not found")
+		}
+		s.releaseAddressChangeRetry(ctx, ch, err.Error())
+		return ch, false, err
+	}
+
+	switch payResp.GetPayment().GetStatus() {
+	case paymentv1.PaymentStatus_PAYMENT_STATUS_SUCCEEDED:
+		nextLease := s.nowFn().Add(s.addrChangeLease())
+		upd, uErr := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+			ID:                 ch.ID,
+			ExpectedClaimToken: claimToken,
+			State:              store.AddressChangeStateOpen,
+			SurchargePaid:      true,
+			ClaimedUntil:       &nextLease,
+			ClaimToken:         claimToken,
+			Now:                s.nowFn(),
+		})
+		if uErr != nil {
+			return ch, false, uErr
+		}
+		return *upd, true, nil
+	case paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING:
+		// Expired while still pending: cancel at payment service (best-effort) and abort intent.
+		cancelCtx, cCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		_, _ = s.clients.Payment.CancelPayment(cancelCtx, &paymentv1.CancelPaymentRequest{
+			PaymentId:    pid,
+			OrderGroupId: addressSurchargeRefPrefix + ch.ID,
+			Reason:       "Address change surcharge payment expired",
+		})
+		cCancel()
+		return abortWith("ADDRESS_SURCHARGE_EXPIRED", "surcharge payment expired")
+	default:
+		return abortWith("ADDRESS_SURCHARGE_EXPIRED", "surcharge payment did not succeed")
+	}
+}
+
+// handleAddressChangeSurchargePaymentResult processes payment.succeeded/failed/expired for a prepaid
+// address-change surcharge payment (UC-B26).
+func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Context, ch db.OrderAddressChange, in PaymentResultInput) error {
+	switch in.Status {
+	case orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_SUCCEEDED:
+		if ch.State == store.AddressChangeStateCompleted {
+			return nil
+		}
+		if ch.State == store.AddressChangeStateAborted {
+			return s.refundAddressChangeSurcharge(ctx, ch, "Late payment succeeded for aborted address-change surcharge")
+		}
+		claimToken := "surcharge:" + uuid.NewString()
+		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, ch.ID, claimToken, s.nowFn(), s.addrChangeLease())
+		if err != nil {
+			if errors.Is(err, store.ErrAddressChangeLostLease) {
+				// Re-check terminal state in case another worker just finished.
+				if latest, gErr := s.store.GetOrderAddressChangeByID(ctx, ch.ID); gErr == nil {
+					if latest.State == store.AddressChangeStateCompleted {
+						return nil
+					}
+					if latest.State == store.AddressChangeStateAborted {
+						return s.refundAddressChangeSurcharge(ctx, *latest, "Late payment succeeded for aborted address-change surcharge")
+					}
+				}
+				return fmt.Errorf("address change %s currently leased; retry event", ch.ID)
+			}
+			return err
+		}
+		nextLease := s.nowFn().Add(s.addrChangeLease())
+		nextState := claimed.State
+		if nextState == store.AddressChangeStateAwaitingSurcharge {
+			nextState = store.AddressChangeStateOpen
+		}
+		upd, err := s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+			ID:                     claimed.ID,
+			ExpectedClaimToken:     claimToken,
+			State:                  nextState,
+			ShipmentCancelled:      claimed.ShipmentCancelled,
+			ShipmentUpdatedInPlace: claimed.ShipmentUpdatedInPlace,
+			CODAdjusted:            claimed.CODAdjusted,
+			SurchargePaid:          true,
+			ShipmentRecreated:      claimed.ShipmentRecreated,
+			ShipmentQueued:         claimed.ShipmentQueued,
+			ShipmentJobID:          claimed.ShipmentJobID,
+			NewTrackingCode:        claimed.NewTrackingCode,
+			OutboxEmitted:          claimed.OutboxEmitted,
+			ClaimedUntil:           &nextLease,
+			ClaimToken:             claimToken,
+			Now:                    s.nowFn(),
+		})
+		if err != nil {
+			return err
+		}
+		finalCh, _, driveErr := s.driveAddressChange(ctx, *upd, nil)
+		if driveErr != nil {
+			if store.IsAddressChangeTerminal(finalCh.State) {
+				// Terminal abort already triggered best-effort surcharge refund inside driveAddressChange.
+				return nil
+			}
+			return driveErr
+		}
+		return nil
+
+	case orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_FAILED,
+		orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_EXPIRED:
+		if store.IsAddressChangeTerminal(ch.State) || ch.SurchargePaid {
+			return nil
+		}
+		if ch.State != store.AddressChangeStateAwaitingSurcharge {
+			return nil
+		}
+		claimToken := "surcharge-fail:" + uuid.NewString()
+		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, ch.ID, claimToken, s.nowFn(), s.addrChangeLease())
+		if err != nil {
+			if errors.Is(err, store.ErrAddressChangeLostLease) {
+				return nil
+			}
+			return err
+		}
+		if claimed.State != store.AddressChangeStateAwaitingSurcharge || claimed.SurchargePaid {
+			return nil
+		}
+		abortCode := "ADDRESS_SURCHARGE_PAYMENT_FAILED"
+		if in.Status == orderv1.PaymentResultStatus_PAYMENT_RESULT_STATUS_EXPIRED {
+			abortCode = "ADDRESS_SURCHARGE_EXPIRED"
+		}
+		_, err = s.store.AdvanceAddressChangeState(ctx, store.AddressChangeProgressUpdate{
+			ID:                 claimed.ID,
+			ExpectedClaimToken: claimToken,
+			State:              store.AddressChangeStateAborted,
+			AbortCode:          abortCode,
+			LastError:          fallbackStr(in.Reason, "surcharge payment failed or expired"),
+			ClaimedUntil:       nil,
+			ClaimToken:         "",
+			Now:                s.nowFn(),
+		})
+		return err
+	default:
+		return nil
+	}
+}
+
+func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.OrderAddressChange, reason string) error {
+	pid := strings.TrimSpace(ch.SurchargePaymentID)
+	if pid == "" || ch.SurchargeAmountVND <= 0 || s.clients.Payment == nil {
+		return nil
+	}
+	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+	defer cancel()
+	surchargeRef := addressSurchargeRefPrefix + ch.ID
+	return clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
+		_, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+			PaymentId:              pid,
+			OrderId:                surchargeRef,
+			AmountVnd:              ch.SurchargeAmountVND,
+			Reason:                 reason,
+			IdempotencyKey:         "address-surcharge-refund:" + ch.ID,
+			RequireApprovalIfLarge: false,
+		})
+		return err
+	})
+}
+
+func (s *OrderService) refundAddressChangeSurchargeBestEffort(ctx context.Context, ch db.OrderAddressChange, reason string) {
+	if err := s.refundAddressChangeSurcharge(ctx, ch, reason); err != nil {
+		s.logger.ErrorContext(ctx, "failed to refund prepaid address-change surcharge after abort",
+			"change_id", ch.ID, "order_id", ch.OrderID, "payment_id", ch.SurchargePaymentID, "amount_vnd", ch.SurchargeAmountVND, "error", err)
+	}
 }

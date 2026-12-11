@@ -6,6 +6,8 @@ package db
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CheckoutGroup struct {
@@ -108,46 +110,87 @@ type Order struct {
 	ShipmentJobStatus               string     `json:"shipment_job_status"`
 	PickupProvinceCode              string     `json:"pickup_province_code"`
 	PickupWardCode                  string     `json:"pickup_ward_code"`
+	ReplacementForOrderID           string     `json:"replacement_for_order_id"`
+	PendingAddressChangePaymentID   string     `json:"pending_address_change_payment_id"`
 }
 
 type OrderAddressChange struct {
-	ID                    string     `json:"id"`
-	OrderID               string     `json:"order_id"`
-	BuyerID               string     `json:"buyer_id"`
-	IdempotencyKey        string     `json:"idempotency_key"`
-	RequestHash           string     `json:"request_hash"`
-	NewAddressJSON        []byte     `json:"new_address_json"`
-	CarrierCode           string     `json:"carrier_code"`
-	ServiceCode           string     `json:"service_code"`
-	OldCarrierCode        string     `json:"old_carrier_code"`
-	OldServiceCode        string     `json:"old_service_code"`
-	OldTrackingCode       string     `json:"old_tracking_code"`
-	HadShipment           bool       `json:"had_shipment"`
-	ShipmentCancelled     bool       `json:"shipment_cancelled"`
-	OldShippingFeeVND     int64      `json:"old_shipping_fee_vnd"`
-	NewShippingFeeVND     int64      `json:"new_shipping_fee_vnd"`
-	AppliedShippingFeeVND int64      `json:"applied_shipping_fee_vnd"`
-	OldTotalPayableVND    int64      `json:"old_total_payable_vnd"`
-	NewTotalPayableVND    int64      `json:"new_total_payable_vnd"`
-	FeeAdjusted           bool       `json:"fee_adjusted"`
-	NeedsCODAdjust        bool       `json:"needs_cod_adjust"`
-	CODAdjusted           bool       `json:"cod_adjusted"`
-	State                 string     `json:"state"`
-	ShipmentRecreated     bool       `json:"shipment_recreated"`
-	ShipmentQueued        bool       `json:"shipment_queued"`
-	ShipmentJobID         string     `json:"shipment_job_id"`
-	NewTrackingCode       string     `json:"new_tracking_code"`
-	OutboxEmitted         bool       `json:"outbox_emitted"`
-	Attempts              int32      `json:"attempts"`
-	NextAttemptAt         time.Time  `json:"next_attempt_at"`
-	ClaimedUntil          *time.Time `json:"claimed_until"`
-	ClaimToken            string     `json:"claim_token"`
-	AbortCode             string     `json:"abort_code"`
-	LastError             string     `json:"last_error"`
-	TraceID               string     `json:"trace_id"`
-	Traceparent           string     `json:"traceparent"`
-	CreatedAt             time.Time  `json:"created_at"`
-	UpdatedAt             time.Time  `json:"updated_at"`
+	ID                     string     `json:"id"`
+	OrderID                string     `json:"order_id"`
+	BuyerID                string     `json:"buyer_id"`
+	IdempotencyKey         string     `json:"idempotency_key"`
+	RequestHash            string     `json:"request_hash"`
+	NewAddressJSON         []byte     `json:"new_address_json"`
+	CarrierCode            string     `json:"carrier_code"`
+	ServiceCode            string     `json:"service_code"`
+	OldCarrierCode         string     `json:"old_carrier_code"`
+	OldServiceCode         string     `json:"old_service_code"`
+	OldTrackingCode        string     `json:"old_tracking_code"`
+	HadShipment            bool       `json:"had_shipment"`
+	ShipmentCancelled      bool       `json:"shipment_cancelled"`
+	OldShippingFeeVND      int64      `json:"old_shipping_fee_vnd"`
+	NewShippingFeeVND      int64      `json:"new_shipping_fee_vnd"`
+	AppliedShippingFeeVND  int64      `json:"applied_shipping_fee_vnd"`
+	OldTotalPayableVND     int64      `json:"old_total_payable_vnd"`
+	NewTotalPayableVND     int64      `json:"new_total_payable_vnd"`
+	FeeAdjusted            bool       `json:"fee_adjusted"`
+	NeedsCODAdjust         bool       `json:"needs_cod_adjust"`
+	CODAdjusted            bool       `json:"cod_adjusted"`
+	State                  string     `json:"state"`
+	ShipmentRecreated      bool       `json:"shipment_recreated"`
+	ShipmentQueued         bool       `json:"shipment_queued"`
+	ShipmentJobID          string     `json:"shipment_job_id"`
+	NewTrackingCode        string     `json:"new_tracking_code"`
+	OutboxEmitted          bool       `json:"outbox_emitted"`
+	Attempts               int32      `json:"attempts"`
+	NextAttemptAt          time.Time  `json:"next_attempt_at"`
+	ClaimedUntil           *time.Time `json:"claimed_until"`
+	ClaimToken             string     `json:"claim_token"`
+	AbortCode              string     `json:"abort_code"`
+	LastError              string     `json:"last_error"`
+	TraceID                string     `json:"trace_id"`
+	Traceparent            string     `json:"traceparent"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	ShipmentUpdatedInPlace bool       `json:"shipment_updated_in_place"`
+	NeedsSurchargePayment  bool       `json:"needs_surcharge_payment"`
+	SurchargeAmountVND     int64      `json:"surcharge_amount_vnd"`
+	SurchargePaymentID     string     `json:"surcharge_payment_id"`
+	SurchargePaymentMethod string     `json:"surcharge_payment_method"`
+	SurchargeQRURL         string     `json:"surcharge_qr_url"`
+	SurchargeQRCode        string     `json:"surcharge_qr_code"`
+	SurchargePayURL        string     `json:"surcharge_pay_url"`
+	SurchargeExpiresAt     *time.Time `json:"surcharge_expires_at"`
+	SurchargePaid          bool       `json:"surcharge_paid"`
+}
+
+type OrderDailyRollup struct {
+	ReportDate           pgtype.Date `json:"report_date"`
+	ShopID               string      `json:"shop_id"`
+	SalesChannel         string      `json:"sales_channel"`
+	OrderCount           int64       `json:"order_count"`
+	PendingCount         int64       `json:"pending_count"`
+	ConfirmedCount       int64       `json:"confirmed_count"`
+	PreparingCount       int64       `json:"preparing_count"`
+	ShippingCount        int64       `json:"shipping_count"`
+	DeliveredCount       int64       `json:"delivered_count"`
+	CompletedStatusCount int64       `json:"completed_status_count"`
+	CancelledCount       int64       `json:"cancelled_count"`
+	ReturnRequestedCount int64       `json:"return_requested_count"`
+	ReturnedCount        int64       `json:"returned_count"`
+	GMVVND               int64       `json:"gmv_vnd"`
+	CompletedCount       int64       `json:"completed_count"`
+	NetRevenueVND        int64       `json:"net_revenue_vnd"`
+	CommissionVND        int64       `json:"commission_vnd"`
+	PaymentFeeVND        int64       `json:"payment_fee_vnd"`
+	PlatformSubsidyVND   int64       `json:"platform_subsidy_vnd"`
+	UpdatedAt            time.Time   `json:"updated_at"`
+}
+
+type OrderDailyRollupDay struct {
+	ReportDate  pgtype.Date `json:"report_date"`
+	Finalized   bool        `json:"finalized"`
+	RefreshedAt time.Time   `json:"refreshed_at"`
 }
 
 type OrderItem struct {
@@ -251,6 +294,12 @@ type ReturnRequest struct {
 	RefundRequestedBy           string     `json:"refund_requested_by"`
 	RefundApprovalStatus        string     `json:"refund_approval_status"`
 	RefundAttempt               int32      `json:"refund_attempt"`
+	ReturnType                  string     `json:"return_type"`
+	ExchangeSKUID               string     `json:"exchange_sku_id"`
+	ReplacementOrderID          string     `json:"replacement_order_id"`
+	EvidenceKeysJSON            []byte     `json:"evidence_keys_json"`
+	SellerEvidenceKeysJSON      []byte     `json:"seller_evidence_keys_json"`
+	ReturnFeeRecorded           bool       `json:"return_fee_recorded"`
 }
 
 type ShopCustomerNote struct {

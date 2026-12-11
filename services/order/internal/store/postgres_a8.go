@@ -40,36 +40,43 @@ func (s *PostgresStore) ListOrdersWithFilter(ctx context.Context, filter OrderLi
 		statuses = []string{}
 	}
 	keywordPattern := EscapeILIKEPattern(filter.Keyword)
+	orderCodePrefixPattern := EscapeILIKEPrefix(filter.OrderCodePrefix)
 
 	total, err := s.queries.CountOrdersFiltered(ctx, db.CountOrdersFilteredParams{
-		BuyerID:          filter.BuyerID,
-		ShopID:           filter.ShopID,
-		Status:           filter.Status,
-		Statuses:         statuses,
-		CarrierCode:      filter.CarrierCode,
-		PaymentMethod:    filter.PaymentMethod,
-		KeywordPattern:   keywordPattern,
-		DueCutoff:        filter.DueCutoff,
-		SalesChannel:     filter.SalesChannel,
-		StorefrontShopID: filter.StorefrontShopID,
+		BuyerID:                filter.BuyerID,
+		ShopID:                 filter.ShopID,
+		Status:                 filter.Status,
+		Statuses:               statuses,
+		CarrierCode:            filter.CarrierCode,
+		PaymentMethod:          filter.PaymentMethod,
+		KeywordPattern:         keywordPattern,
+		DueCutoff:              filter.DueCutoff,
+		SalesChannel:           filter.SalesChannel,
+		StorefrontShopID:       filter.StorefrontShopID,
+		AmountVnd:              filter.AmountVND,
+		BuyerPhoneSuffix:       filter.BuyerPhoneSuffix,
+		OrderCodePrefixPattern: orderCodePrefixPattern,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	rows, err := s.queries.ListOrdersFiltered(ctx, db.ListOrdersFilteredParams{
-		BuyerID:          filter.BuyerID,
-		ShopID:           filter.ShopID,
-		Status:           filter.Status,
-		Statuses:         statuses,
-		CarrierCode:      filter.CarrierCode,
-		PaymentMethod:    filter.PaymentMethod,
-		KeywordPattern:   keywordPattern,
-		DueCutoff:        filter.DueCutoff,
-		SalesChannel:     filter.SalesChannel,
-		StorefrontShopID: filter.StorefrontShopID,
-		PageLimit:        filter.Limit,
-		PageOffset:       filter.Offset,
+		BuyerID:                filter.BuyerID,
+		ShopID:                 filter.ShopID,
+		Status:                 filter.Status,
+		Statuses:               statuses,
+		CarrierCode:            filter.CarrierCode,
+		PaymentMethod:          filter.PaymentMethod,
+		KeywordPattern:         keywordPattern,
+		DueCutoff:              filter.DueCutoff,
+		SalesChannel:           filter.SalesChannel,
+		StorefrontShopID:       filter.StorefrontShopID,
+		AmountVnd:              filter.AmountVND,
+		BuyerPhoneSuffix:       filter.BuyerPhoneSuffix,
+		OrderCodePrefixPattern: orderCodePrefixPattern,
+		PageLimit:              filter.Limit,
+		PageOffset:             filter.Offset,
 	})
 	if err != nil {
 		return nil, err
@@ -313,6 +320,72 @@ func (s *PostgresStore) GetOrderAddressChangeByID(ctx context.Context, id string
 	return &row, nil
 }
 
+func (s *PostgresStore) GetOrderAddressChangeBySurchargePaymentID(ctx context.Context, paymentID string) (*db.OrderAddressChange, error) {
+	pid := strings.TrimSpace(paymentID)
+	if pid == "" {
+		return nil, ErrNotFound
+	}
+	row, err := s.queries.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &row, nil
+}
+
+func (s *PostgresStore) SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
+	now := params.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin save address surcharge payment tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.queries.WithTx(tx)
+	if _, err := q.GetOrderByIDForUpdate(ctx, params.OrderID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	row, err := q.SetOrderAddressChangeSurchargePayment(ctx, db.SetOrderAddressChangeSurchargePaymentParams{
+		ID:                     params.ChangeID,
+		SurchargePaymentID:     strings.TrimSpace(params.SurchargePaymentID),
+		SurchargePaymentMethod: strings.TrimSpace(params.SurchargePaymentMethod),
+		SurchargeQRURL:         strings.TrimSpace(params.SurchargeQRURL),
+		SurchargeQRCode:        strings.TrimSpace(params.SurchargeQRCode),
+		SurchargePayURL:        strings.TrimSpace(params.SurchargePayURL),
+		SurchargeExpiresAt:     params.SurchargeExpiresAt,
+		ReleaseLease:           params.ReleaseLease,
+		UpdatedAt:              now,
+		ExpectedClaimToken:     params.ExpectedClaimToken,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrAddressChangeLostLease
+		}
+		return nil, err
+	}
+	if params.SetOrderPendingPaymentID {
+		if err := q.SetOrderPendingAddressChangePaymentID(ctx, db.SetOrderPendingAddressChangePaymentIDParams{
+			ID:                            params.OrderID,
+			PendingAddressChangePaymentID: strings.TrimSpace(params.SurchargePaymentID),
+			UpdatedAt:                     now,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
 func (s *PostgresStore) HasOpenOrderAddressChange(ctx context.Context, orderID string) (bool, error) {
 	return s.queries.HasOpenOrderAddressChange(ctx, orderID)
 }
@@ -413,7 +486,10 @@ func (s *PostgresStore) OpenOrderAddressChange(ctx context.Context, params OpenA
 	}
 
 	curStatus := statemachine.StringToStatus(ord.Status)
-	if curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED && curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING {
+	allowedStatus := curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED ||
+		curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING ||
+		(params.AllowPending && curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING)
+	if !allowedStatus {
 		return nil, fmt.Errorf("%w: current status is %s", ErrAddressUpdateNotAllowed, statemachine.StatusToString(curStatus))
 	}
 	if IsOrderShipmentQueued(ord) || ord.PendingShipmentCancel {
@@ -479,36 +555,45 @@ func (s *PostgresStore) OpenOrderAddressChange(ctx context.Context, params OpenA
 		changeID = uuid.NewString()
 	}
 
+	initialState := strings.TrimSpace(params.InitialState)
+	if initialState == "" {
+		initialState = AddressChangeStateOpen
+	}
+
 	created, err := q.InsertOrderAddressChange(ctx, db.InsertOrderAddressChangeParams{
-		ID:                    changeID,
-		OrderID:               ord.ID,
-		BuyerID:               params.BuyerID,
-		IdempotencyKey:        idemKey,
-		RequestHash:           params.RequestHash,
-		NewAddressJSON:        params.NewAddressJSON,
-		CarrierCode:           params.CarrierCode,
-		ServiceCode:           params.ServiceCode,
-		OldCarrierCode:        ord.CarrierCode,
-		OldServiceCode:        ord.ServiceCode,
-		OldTrackingCode:       liveTracking,
-		HadShipment:           hadShipment,
-		ShipmentCancelled:     false,
-		OldShippingFeeVND:     ord.ShippingFeeVND,
-		NewShippingFeeVND:     params.NewShippingFeeVND,
-		AppliedShippingFeeVND: params.AppliedShippingFeeVND,
-		OldTotalPayableVND:    ord.TotalPayableVND,
-		NewTotalPayableVND:    params.NewTotalPayableVND,
-		FeeAdjusted:           params.FeeAdjusted,
-		NeedsCODAdjust:        params.NeedsCODAdjust,
-		CODAdjusted:           false,
-		State:                 AddressChangeStateOpen,
-		NextAttemptAt:         now,
-		ClaimedUntil:          &claimedUntil,
-		ClaimToken:            params.ClaimToken,
-		TraceID:               params.TraceID,
-		Traceparent:           params.Traceparent,
-		CreatedAt:             now,
-		UpdatedAt:             now,
+		ID:                     changeID,
+		OrderID:                ord.ID,
+		BuyerID:                params.BuyerID,
+		IdempotencyKey:         idemKey,
+		RequestHash:            params.RequestHash,
+		NewAddressJSON:         params.NewAddressJSON,
+		CarrierCode:            params.CarrierCode,
+		ServiceCode:            params.ServiceCode,
+		OldCarrierCode:         ord.CarrierCode,
+		OldServiceCode:         ord.ServiceCode,
+		OldTrackingCode:        liveTracking,
+		HadShipment:            hadShipment,
+		ShipmentCancelled:      false,
+		ShipmentUpdatedInPlace: false,
+		OldShippingFeeVND:      ord.ShippingFeeVND,
+		NewShippingFeeVND:      params.NewShippingFeeVND,
+		AppliedShippingFeeVND:  params.AppliedShippingFeeVND,
+		OldTotalPayableVND:     ord.TotalPayableVND,
+		NewTotalPayableVND:     params.NewTotalPayableVND,
+		FeeAdjusted:            params.FeeAdjusted,
+		NeedsCODAdjust:         params.NeedsCODAdjust,
+		CODAdjusted:            false,
+		NeedsSurchargePayment:  params.NeedsSurchargePayment,
+		SurchargeAmountVND:     params.SurchargeAmountVND,
+		SurchargePaymentMethod: params.SurchargePaymentMethod,
+		State:                  initialState,
+		NextAttemptAt:          now,
+		ClaimedUntil:           &claimedUntil,
+		ClaimToken:             params.ClaimToken,
+		TraceID:                params.TraceID,
+		Traceparent:            params.Traceparent,
+		CreatedAt:              now,
+		UpdatedAt:              now,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -555,9 +640,9 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
-	if params.State == AddressChangeStateRestoringShipment {
-		// O2: Atomically clear dead OldTrackingCode & label_url on the order when transitioning to RESTORING_SHIPMENT
-		// so restored shipment.updated(created) events are never dropped and dead labels are never exposed.
+	if params.State == AddressChangeStateRestoringShipment || params.State == AddressChangeStateAborted {
+		// O2 / UC-B26: Atomically clear dead OldTrackingCode on RESTORING_SHIPMENT and clear
+		// orders.pending_address_change_payment_id on ABORTED in canonical lock order (orders -> order_address_changes).
 		peek, err := s.queries.GetOrderAddressChangeByID(ctx, params.ID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -567,7 +652,7 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 		}
 		tx, err := s.pool.Begin(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("begin restoring shipment state tx: %w", err)
+			return nil, fmt.Errorf("begin advance address change tx: %w", err)
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
 
@@ -589,35 +674,48 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 		if ch.ClaimToken != params.ExpectedClaimToken || IsAddressChangeTerminal(ch.State) {
 			return nil, ErrAddressChangeLostLease
 		}
-		if oldTrk := strings.TrimSpace(ch.OldTrackingCode); oldTrk != "" && strings.EqualFold(strings.TrimSpace(ord.TrackingCode), oldTrk) {
-			if _, err := q.UpdateOrderAddressAndFees(ctx, db.UpdateOrderAddressAndFeesParams{
-				ID:                  ord.ID,
-				ShippingAddressJSON: ord.ShippingAddressJSON,
-				ShippingFeeVND:      ord.ShippingFeeVND,
-				TotalPayableVND:     ord.TotalPayableVND,
-				CarrierCode:         ord.CarrierCode,
-				ServiceCode:         ord.ServiceCode,
-				UpdatedAt:           now,
+		if params.State == AddressChangeStateRestoringShipment {
+			if oldTrk := strings.TrimSpace(ch.OldTrackingCode); oldTrk != "" && strings.EqualFold(strings.TrimSpace(ord.TrackingCode), oldTrk) {
+				if _, err := q.UpdateOrderAddressAndFees(ctx, db.UpdateOrderAddressAndFeesParams{
+					ID:                  ord.ID,
+					ShippingAddressJSON: ord.ShippingAddressJSON,
+					ShippingFeeVND:      ord.ShippingFeeVND,
+					TotalPayableVND:     ord.TotalPayableVND,
+					CarrierCode:         ord.CarrierCode,
+					ServiceCode:         ord.ServiceCode,
+					UpdatedAt:           now,
+				}); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if params.State == AddressChangeStateAborted && strings.TrimSpace(ord.PendingAddressChangePaymentID) != "" {
+			if err := q.SetOrderPendingAddressChangePaymentID(ctx, db.SetOrderPendingAddressChangePaymentIDParams{
+				ID:                            ord.ID,
+				PendingAddressChangePaymentID: "",
+				UpdatedAt:                     now,
 			}); err != nil {
 				return nil, err
 			}
 		}
 		row, err := q.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-			ID:                 params.ID,
-			State:              params.State,
-			ShipmentCancelled:  params.ShipmentCancelled,
-			CODAdjusted:        params.CODAdjusted,
-			ShipmentRecreated:  params.ShipmentRecreated,
-			ShipmentQueued:     params.ShipmentQueued,
-			ShipmentJobID:      params.ShipmentJobID,
-			NewTrackingCode:    params.NewTrackingCode,
-			OutboxEmitted:      params.OutboxEmitted,
-			AbortCode:          params.AbortCode,
-			LastError:          params.LastError,
-			ClaimedUntil:       params.ClaimedUntil,
-			ClaimToken:         params.ClaimToken,
-			UpdatedAt:          now,
-			ExpectedClaimToken: params.ExpectedClaimToken,
+			ID:                     params.ID,
+			State:                  params.State,
+			ShipmentCancelled:      params.ShipmentCancelled,
+			ShipmentUpdatedInPlace: params.ShipmentUpdatedInPlace,
+			CODAdjusted:            params.CODAdjusted,
+			SurchargePaid:          params.SurchargePaid,
+			ShipmentRecreated:      params.ShipmentRecreated,
+			ShipmentQueued:         params.ShipmentQueued,
+			ShipmentJobID:          params.ShipmentJobID,
+			NewTrackingCode:        params.NewTrackingCode,
+			OutboxEmitted:          params.OutboxEmitted,
+			AbortCode:              params.AbortCode,
+			LastError:              params.LastError,
+			ClaimedUntil:           params.ClaimedUntil,
+			ClaimToken:             params.ClaimToken,
+			UpdatedAt:              now,
+			ExpectedClaimToken:     params.ExpectedClaimToken,
 		})
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -632,21 +730,23 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 	}
 
 	row, err := s.queries.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-		ID:                 params.ID,
-		State:              params.State,
-		ShipmentCancelled:  params.ShipmentCancelled,
-		CODAdjusted:        params.CODAdjusted,
-		ShipmentRecreated:  params.ShipmentRecreated,
-		ShipmentQueued:     params.ShipmentQueued,
-		ShipmentJobID:      params.ShipmentJobID,
-		NewTrackingCode:    params.NewTrackingCode,
-		OutboxEmitted:      params.OutboxEmitted,
-		AbortCode:          params.AbortCode,
-		LastError:          params.LastError,
-		ClaimedUntil:       params.ClaimedUntil,
-		ClaimToken:         params.ClaimToken,
-		UpdatedAt:          now,
-		ExpectedClaimToken: params.ExpectedClaimToken,
+		ID:                     params.ID,
+		State:                  params.State,
+		ShipmentCancelled:      params.ShipmentCancelled,
+		ShipmentUpdatedInPlace: params.ShipmentUpdatedInPlace,
+		CODAdjusted:            params.CODAdjusted,
+		SurchargePaid:          params.SurchargePaid,
+		ShipmentRecreated:      params.ShipmentRecreated,
+		ShipmentQueued:         params.ShipmentQueued,
+		ShipmentJobID:          params.ShipmentJobID,
+		NewTrackingCode:        params.NewTrackingCode,
+		OutboxEmitted:          params.OutboxEmitted,
+		AbortCode:              params.AbortCode,
+		LastError:              params.LastError,
+		ClaimedUntil:           params.ClaimedUntil,
+		ClaimToken:             params.ClaimToken,
+		UpdatedAt:              now,
+		ExpectedClaimToken:     params.ExpectedClaimToken,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -674,12 +774,53 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	q := s.queries.WithTx(tx)
-	ord, err := q.GetOrderByIDForUpdate(ctx, params.OrderID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
+	var ord db.Order
+	var siblings []db.Order
+	if strings.TrimSpace(params.PendingPaymentID) != "" {
+		// Canonical lock order: all orders in group -> checkout_groups -> order_address_changes.
+		peek, pErr := q.GetOrderByID(ctx, params.OrderID)
+		if pErr != nil {
+			if errors.Is(pErr, pgx.ErrNoRows) {
+				return nil, ErrNotFound
+			}
+			return nil, pErr
 		}
-		return nil, err
+		if gid := strings.TrimSpace(peek.CheckoutGroupID); gid != "" {
+			siblings, err = q.ListOrdersByCheckoutGroupForUpdate(ctx, gid)
+			if err != nil {
+				return nil, err
+			}
+			if _, gErr := q.GetCheckoutGroupByIDForUpdate(ctx, gid); gErr != nil && !errors.Is(gErr, pgx.ErrNoRows) {
+				return nil, gErr
+			}
+			found := false
+			for _, sib := range siblings {
+				if sib.ID == params.OrderID {
+					ord = sib
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, ErrNotFound
+			}
+		} else {
+			ord, err = q.GetOrderByIDForUpdate(ctx, params.OrderID)
+			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return nil, ErrNotFound
+				}
+				return nil, err
+			}
+		}
+	} else {
+		ord, err = q.GetOrderByIDForUpdate(ctx, params.OrderID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, ErrNotFound
+			}
+			return nil, err
+		}
 	}
 	ch, err := q.GetOrderAddressChangeByIDForUpdate(ctx, params.ChangeID)
 	if err != nil {
@@ -717,29 +858,48 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 
 	curStatus := statemachine.StringToStatus(ord.Status)
 	belowFreeshipFloor := ch.AppliedShippingFeeVND < OrderFreeshipFloorVND(ord)
-	if (curStatus != orderv1.OrderStatus_ORDER_STATUS_CONFIRMED && curStatus != orderv1.OrderStatus_ORDER_STATUS_PREPARING) || belowFreeshipFloor {
+	var statusAllowed bool
+	if strings.TrimSpace(params.PendingPaymentID) != "" {
+		statusAllowed = curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING
+	} else {
+		statusAllowed = curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING ||
+			curStatus == orderv1.OrderStatus_ORDER_STATUS_CONFIRMED ||
+			curStatus == orderv1.OrderStatus_ORDER_STATUS_PREPARING
+	}
+	if !statusAllowed || belowFreeshipFloor {
 		abortReason := "order transitioned to " + ord.Status + " before apply"
 		if belowFreeshipFloor {
 			abortReason = fmt.Sprintf("applied shipping fee %d violates freeship floor %d", ch.AppliedShippingFeeVND, OrderFreeshipFloorVND(ord))
 		}
+		if strings.TrimSpace(ord.PendingAddressChangePaymentID) != "" {
+			if err := q.SetOrderPendingAddressChangePaymentID(ctx, db.SetOrderPendingAddressChangePaymentIDParams{
+				ID:                            ord.ID,
+				PendingAddressChangePaymentID: "",
+				UpdatedAt:                     now,
+			}); err != nil {
+				return nil, err
+			}
+		}
 		if ch.CODAdjusted {
 			nextLease := now.Add(lease)
 			upd, uErr := q.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-				ID:                 ch.ID,
-				State:              AddressChangeStateRevertingCOD,
-				ShipmentCancelled:  ch.ShipmentCancelled,
-				CODAdjusted:        ch.CODAdjusted,
-				ShipmentRecreated:  ch.ShipmentRecreated,
-				ShipmentQueued:     ch.ShipmentQueued,
-				ShipmentJobID:      ch.ShipmentJobID,
-				NewTrackingCode:    ch.NewTrackingCode,
-				OutboxEmitted:      ch.OutboxEmitted,
-				AbortCode:          "ADDRESS_UPDATE_NOT_ALLOWED",
-				LastError:          abortReason + "; reverting COD",
-				ClaimedUntil:       &nextLease,
-				ClaimToken:         params.ClaimToken,
-				UpdatedAt:          now,
-				ExpectedClaimToken: params.ClaimToken,
+				ID:                     ch.ID,
+				State:                  AddressChangeStateRevertingCOD,
+				ShipmentCancelled:      ch.ShipmentCancelled,
+				ShipmentUpdatedInPlace: ch.ShipmentUpdatedInPlace,
+				CODAdjusted:            ch.CODAdjusted,
+				SurchargePaid:          ch.SurchargePaid,
+				ShipmentRecreated:      ch.ShipmentRecreated,
+				ShipmentQueued:         ch.ShipmentQueued,
+				ShipmentJobID:          ch.ShipmentJobID,
+				NewTrackingCode:        ch.NewTrackingCode,
+				OutboxEmitted:          ch.OutboxEmitted,
+				AbortCode:              "ADDRESS_UPDATE_NOT_ALLOWED",
+				LastError:              abortReason + "; reverting COD",
+				ClaimedUntil:           &nextLease,
+				ClaimToken:             params.ClaimToken,
+				UpdatedAt:              now,
+				ExpectedClaimToken:     params.ClaimToken,
 			})
 			if uErr != nil {
 				return nil, uErr
@@ -754,21 +914,23 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 			}, nil
 		}
 		upd, uErr := q.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-			ID:                 ch.ID,
-			State:              AddressChangeStateAborted,
-			ShipmentCancelled:  ch.ShipmentCancelled,
-			CODAdjusted:        ch.CODAdjusted,
-			ShipmentRecreated:  ch.ShipmentRecreated,
-			ShipmentQueued:     ch.ShipmentQueued,
-			ShipmentJobID:      ch.ShipmentJobID,
-			NewTrackingCode:    ch.NewTrackingCode,
-			OutboxEmitted:      ch.OutboxEmitted,
-			AbortCode:          "ADDRESS_UPDATE_NOT_ALLOWED",
-			LastError:          abortReason,
-			ClaimedUntil:       nil,
-			ClaimToken:         "",
-			UpdatedAt:          now,
-			ExpectedClaimToken: params.ClaimToken,
+			ID:                     ch.ID,
+			State:                  AddressChangeStateAborted,
+			ShipmentCancelled:      ch.ShipmentCancelled,
+			ShipmentUpdatedInPlace: ch.ShipmentUpdatedInPlace,
+			CODAdjusted:            ch.CODAdjusted,
+			SurchargePaid:          ch.SurchargePaid,
+			ShipmentRecreated:      ch.ShipmentRecreated,
+			ShipmentQueued:         ch.ShipmentQueued,
+			ShipmentJobID:          ch.ShipmentJobID,
+			NewTrackingCode:        ch.NewTrackingCode,
+			OutboxEmitted:          ch.OutboxEmitted,
+			AbortCode:              "ADDRESS_UPDATE_NOT_ALLOWED",
+			LastError:              abortReason,
+			ClaimedUntil:           nil,
+			ClaimToken:             "",
+			UpdatedAt:              now,
+			ExpectedClaimToken:     params.ClaimToken,
 		})
 		if uErr != nil {
 			return nil, uErr
@@ -783,19 +945,104 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 		}, nil
 	}
 
-	updatedOrd, err := q.UpdateOrderAddressAndFees(ctx, db.UpdateOrderAddressAndFeesParams{
-		ID:                  ord.ID,
-		ShippingAddressJSON: ch.NewAddressJSON,
-		ShippingFeeVND:      ch.AppliedShippingFeeVND,
-		TotalPayableVND:     ch.NewTotalPayableVND,
-		CarrierCode:         ch.CarrierCode,
-		ServiceCode:         ch.ServiceCode,
-		UpdatedAt:           now,
-	})
+	var updatedOrd db.Order
+	if params.KeepShipment || ch.ShipmentUpdatedInPlace {
+		trk := strings.TrimSpace(params.TrackingCode)
+		if trk == "" {
+			trk = strings.TrimSpace(ord.TrackingCode)
+		}
+		lbl := strings.TrimSpace(params.LabelURL)
+		if lbl == "" {
+			lbl = strings.TrimSpace(ord.LabelURL)
+		}
+		updatedOrd, err = q.UpdateOrderAddressAndFeesKeepShipment(ctx, db.UpdateOrderAddressAndFeesKeepShipmentParams{
+			ID:                  ord.ID,
+			ShippingAddressJSON: ch.NewAddressJSON,
+			ShippingFeeVND:      ch.AppliedShippingFeeVND,
+			TotalPayableVND:     ch.NewTotalPayableVND,
+			CarrierCode:         ch.CarrierCode,
+			ServiceCode:         ch.ServiceCode,
+			TrackingCode:        trk,
+			LabelURL:            lbl,
+			UpdatedAt:           now,
+		})
+	} else {
+		updatedOrd, err = q.UpdateOrderAddressAndFees(ctx, db.UpdateOrderAddressAndFeesParams{
+			ID:                  ord.ID,
+			ShippingAddressJSON: ch.NewAddressJSON,
+			ShippingFeeVND:      ch.AppliedShippingFeeVND,
+			TotalPayableVND:     ch.NewTotalPayableVND,
+			CarrierCode:         ch.CarrierCode,
+			ServiceCode:         ch.ServiceCode,
+			UpdatedAt:           now,
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
-	if delta := ch.NewTotalPayableVND - ch.OldTotalPayableVND; delta != 0 && strings.TrimSpace(ord.CheckoutGroupID) != "" {
+	if strings.TrimSpace(ord.PendingAddressChangePaymentID) != "" {
+		if err := q.SetOrderPendingAddressChangePaymentID(ctx, db.SetOrderPendingAddressChangePaymentIDParams{
+			ID:                            ord.ID,
+			PendingAddressChangePaymentID: "",
+			UpdatedAt:                     now,
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	if newPID := strings.TrimSpace(params.PendingPaymentID); newPID != "" && curStatus == orderv1.OrderStatus_ORDER_STATUS_PENDING {
+		payFeeVND := updatedOrd.PaymentFeeVND
+		if params.PendingPaymentFeeVND != nil {
+			payFeeVND = *params.PendingPaymentFeeVND
+		}
+		payFeeBPS := updatedOrd.PaymentFeeBPS
+		if params.PendingPaymentFeeBPS != nil {
+			payFeeBPS = *params.PendingPaymentFeeBPS
+		}
+		updatedOrd, err = q.UpdateOrderPaymentFeeAndIDForPendingAddress(ctx, db.UpdateOrderPaymentFeeAndIDForPendingAddressParams{
+			ID:            ord.ID,
+			PaymentID:     newPID,
+			PaymentFeeVND: payFeeVND,
+			PaymentFeeBPS: payFeeBPS,
+			UpdatedAt:     now,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, sib := range siblings {
+			if sib.ID == ord.ID || statemachine.StringToStatus(sib.Status) != orderv1.OrderStatus_ORDER_STATUS_PENDING {
+				continue
+			}
+			if _, sErr := q.UpdateOrderPaymentFeeAndIDForPendingAddress(ctx, db.UpdateOrderPaymentFeeAndIDForPendingAddressParams{
+				ID:            sib.ID,
+				PaymentID:     newPID,
+				PaymentFeeVND: sib.PaymentFeeVND,
+				PaymentFeeBPS: sib.PaymentFeeBPS,
+				UpdatedAt:     now,
+			}); sErr != nil {
+				return nil, sErr
+			}
+		}
+		if gid := strings.TrimSpace(ord.CheckoutGroupID); gid != "" {
+			grpTotal := updatedOrd.TotalPayableVND
+			if params.PendingGroupTotalPayableVND != nil {
+				grpTotal = *params.PendingGroupTotalPayableVND
+			} else if len(siblings) > 0 {
+				grpTotal = sumLiveOrderPayableVND(mergeUpdatedOrders(siblings, []db.Order{updatedOrd}))
+			}
+			if err := q.UpdateCheckoutGroupPaymentForPendingAddress(ctx, db.UpdateCheckoutGroupPaymentForPendingAddressParams{
+				ID:              gid,
+				PaymentID:       newPID,
+				QRURL:           strings.TrimSpace(params.PendingPaymentQRURL),
+				QRCode:          strings.TrimSpace(params.PendingPaymentQRCode),
+				PayURL:          strings.TrimSpace(params.PendingPaymentPayURL),
+				TotalPayableVND: grpTotal,
+				UpdatedAt:       now,
+			}); err != nil {
+				return nil, err
+			}
+		}
+	} else if delta := ch.NewTotalPayableVND - ch.OldTotalPayableVND; delta != 0 && strings.TrimSpace(ord.CheckoutGroupID) != "" {
 		if err := q.AdjustCheckoutGroupTotalPayable(ctx, db.AdjustCheckoutGroupTotalPayableParams{
 			ID:       ord.CheckoutGroupID,
 			DeltaVnd: delta,
@@ -803,6 +1050,7 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 			return nil, err
 		}
 	}
+
 	if _, err := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
 		ID:         uuid.NewString(),
 		OrderID:    ord.ID,
@@ -815,40 +1063,52 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 		return nil, err
 	}
 
-	ob, err := BuildOrderAddressUpdatedOutbox(updatedOrd, ch)
-	if err != nil {
-		return nil, err
+	keepShip := params.KeepShipment || ch.ShipmentUpdatedInPlace
+	needsRecreate := ch.HadShipment && !keepShip
+	emittedOutbox := false
+	nextTracking := ch.NewTrackingCode
+	if keepShip && strings.TrimSpace(updatedOrd.TrackingCode) != "" {
+		nextTracking = strings.TrimSpace(updatedOrd.TrackingCode)
 	}
-	if err := q.InsertOutboxEvent(ctx, ob); err != nil {
-		return nil, err
+	if !needsRecreate {
+		ob, err := BuildOrderAddressUpdatedOutbox(updatedOrd, ch, updatedOrd.TrackingCode, false, false)
+		if err != nil {
+			return nil, err
+		}
+		if err := q.InsertOutboxEvent(ctx, ob); err != nil {
+			return nil, err
+		}
+		emittedOutbox = true
 	}
 
 	nextState := AddressChangeStateApplied
 	nextClaimToken := params.ClaimToken
 	nextLease := now.Add(lease)
 	nextClaimedUntil := &nextLease
-	if !ch.HadShipment {
+	if !needsRecreate {
 		nextState = AddressChangeStateCompleted
 		nextClaimToken = ""
 		nextClaimedUntil = nil
 	}
 
 	upd, err := q.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-		ID:                 ch.ID,
-		State:              nextState,
-		ShipmentCancelled:  ch.ShipmentCancelled,
-		CODAdjusted:        ch.CODAdjusted,
-		ShipmentRecreated:  ch.ShipmentRecreated,
-		ShipmentQueued:     ch.ShipmentQueued,
-		ShipmentJobID:      ch.ShipmentJobID,
-		NewTrackingCode:    ch.NewTrackingCode,
-		OutboxEmitted:      true,
-		AbortCode:          "",
-		LastError:          "",
-		ClaimedUntil:       nextClaimedUntil,
-		ClaimToken:         nextClaimToken,
-		UpdatedAt:          now,
-		ExpectedClaimToken: params.ClaimToken,
+		ID:                     ch.ID,
+		State:                  nextState,
+		ShipmentCancelled:      ch.ShipmentCancelled,
+		ShipmentUpdatedInPlace: keepShip,
+		CODAdjusted:            ch.CODAdjusted,
+		SurchargePaid:          ch.SurchargePaid,
+		ShipmentRecreated:      ch.ShipmentRecreated,
+		ShipmentQueued:         ch.ShipmentQueued,
+		ShipmentJobID:          ch.ShipmentJobID,
+		NewTrackingCode:        nextTracking,
+		OutboxEmitted:          emittedOutbox,
+		AbortCode:              "",
+		LastError:              "",
+		ClaimedUntil:           nextClaimedUntil,
+		ClaimToken:             nextClaimToken,
+		UpdatedAt:              now,
+		ExpectedClaimToken:     params.ClaimToken,
 	})
 	if err != nil {
 		return nil, err
@@ -864,7 +1124,7 @@ func (s *PostgresStore) ApplyAddressChangeToOrder(ctx context.Context, params Ap
 	return &ApplyAddressChangeResult{
 		Change:        upd,
 		Order:         agg,
-		EmittedOutbox: true,
+		EmittedOutbox: emittedOutbox,
 	}, nil
 }
 
@@ -1072,26 +1332,42 @@ func (s *PostgresStore) FinalizeAddressChangeShipment(ctx context.Context, param
 		}
 	}
 
+	outboxEmitted := ch.OutboxEmitted
+	emittedNow := false
+	if !restoring && !outboxEmitted && curStatus != orderv1.OrderStatus_ORDER_STATUS_CANCELLED {
+		ob, err := BuildOrderAddressUpdatedOutbox(ord, ch, newTracking, recreated, queued)
+		if err != nil {
+			return nil, err
+		}
+		if err := q.InsertOutboxEvent(ctx, ob); err != nil {
+			return nil, err
+		}
+		outboxEmitted = true
+		emittedNow = true
+	}
+
 	finalState, abortCode, lastErr := AddressChangeStateCompleted, "", strings.TrimSpace(params.LastError)
 	if restoring {
 		finalState, abortCode, lastErr = AddressChangeStateAborted, ch.AbortCode, ch.LastError
 	}
 	upd, err := q.UpdateOrderAddressChangeState(ctx, db.UpdateOrderAddressChangeStateParams{
-		ID:                 ch.ID,
-		State:              finalState,
-		ShipmentCancelled:  ch.ShipmentCancelled,
-		CODAdjusted:        ch.CODAdjusted,
-		ShipmentRecreated:  recreated,
-		ShipmentQueued:     queued,
-		ShipmentJobID:      strings.TrimSpace(params.JobID),
-		NewTrackingCode:    newTracking,
-		OutboxEmitted:      ch.OutboxEmitted,
-		AbortCode:          abortCode,
-		LastError:          lastErr,
-		ClaimedUntil:       nil,
-		ClaimToken:         "",
-		UpdatedAt:          now,
-		ExpectedClaimToken: params.ClaimToken,
+		ID:                     ch.ID,
+		State:                  finalState,
+		ShipmentCancelled:      ch.ShipmentCancelled,
+		ShipmentUpdatedInPlace: ch.ShipmentUpdatedInPlace,
+		CODAdjusted:            ch.CODAdjusted,
+		SurchargePaid:          ch.SurchargePaid,
+		ShipmentRecreated:      recreated,
+		ShipmentQueued:         queued,
+		ShipmentJobID:          strings.TrimSpace(params.JobID),
+		NewTrackingCode:        newTracking,
+		OutboxEmitted:          outboxEmitted,
+		AbortCode:              abortCode,
+		LastError:              lastErr,
+		ClaimedUntil:           nil,
+		ClaimToken:             "",
+		UpdatedAt:              now,
+		ExpectedClaimToken:     params.ClaimToken,
 	})
 	if err != nil {
 		return nil, err
@@ -1108,6 +1384,7 @@ func (s *PostgresStore) FinalizeAddressChangeShipment(ctx context.Context, param
 		Change:                    upd,
 		Order:                     agg,
 		NeedsOrphanShipmentCancel: needsOrphanCancel,
+		EmittedOutbox:             emittedNow,
 	}, nil
 }
 

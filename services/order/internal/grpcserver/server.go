@@ -125,3 +125,11 @@ func (s *Server) BatchShipOrders(ctx context.Context, req *orderv1.BatchShipOrde
 func (s *Server) GetPickingList(ctx context.Context, req *orderv1.GetPickingListRequest) (*orderv1.GetPickingListResponse, error) {
 	return s.svc.GetPickingList(ctx, req)
 }
+
+func (s *Server) GetFlashSaleOrderStats(ctx context.Context, req *orderv1.GetFlashSaleOrderStatsRequest) (*orderv1.GetFlashSaleOrderStatsResponse, error) {
+	return s.svc.GetFlashSaleOrderStats(ctx, req)
+}
+
+func (s *Server) HasBuyerOrders(ctx context.Context, req *orderv1.HasBuyerOrdersRequest) (*orderv1.HasBuyerOrdersResponse, error) {
+	return s.svc.HasBuyerOrders(ctx, req)
+}

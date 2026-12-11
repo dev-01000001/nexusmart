@@ -334,6 +334,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 	// requested flash sale slot to belong to a currently live (active) flash sale window.
 	var (
 		flashPriceByItemID  map[string]int64
+		flashSaleIDByItemID map[string]string
 		earliestFlashEndsAt *time.Time
 	)
 	if len(flashSaleItems) > 0 {
@@ -344,7 +345,7 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 				"FLASH_SALE_COD_NOT_ALLOWED: đơn hàng có sản phẩm Flash Sale không hỗ trợ thanh toán khi nhận hàng (COD). Vui lòng chọn phương thức thanh toán trực tuyến.",
 			)
 		}
-		flashPriceByItemID, earliestFlashEndsAt, err = s.resolveActiveFlashSales(ctx, flashSaleItems, skuByID, checkNow)
+		flashPriceByItemID, flashSaleIDByItemID, earliestFlashEndsAt, err = s.resolveActiveFlashSales(ctx, flashSaleItems, skuByID, checkNow)
 		if err != nil {
 			failGroupBeforePersist("FLASH_SALE_NOT_ACTIVE")
 			return nil, err
@@ -414,6 +415,15 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		if failReason, boundErr := ValidatePaymentMethodAmountBounds(methodStr, methodCfg, preTotal); boundErr != nil {
 			failGroupBeforePersist(failReason)
 			return nil, boundErr
+		}
+	}
+
+	// UC-B16: Consume Flash Sale waiting-queue admission token BEFORE reserving stock/promotions
+	// whenever checkout includes any Flash Sale item. Fail closed on missing/invalid/expired token.
+	if len(flashSaleItems) > 0 {
+		if admFailReason, admErr := s.consumeFlashSaleAdmission(ctx, buyerID, req.GetAdmissionToken(), flashSaleItems, flashSaleIDByItemID); admErr != nil {
+			failGroupBeforePersist(admFailReason)
+			return nil, admErr
 		}
 	}
 
@@ -1865,22 +1875,24 @@ func (s *OrderService) resolveActiveFlashSales(
 	flashItems []*promotionv1.FlashSaleReservationItem,
 	skuByID map[string]*productv1.SKU,
 	now time.Time,
-) (map[string]int64, *time.Time, error) {
+) (map[string]int64, map[string]string, *time.Time, error) {
 	prices := make(map[string]int64, len(flashItems))
+	flashSaleIDs := make(map[string]string, len(flashItems))
 	if len(flashItems) == 0 {
-		return prices, nil, nil
+		return prices, flashSaleIDs, nil, nil
 	}
 	if s.clients.Promotion == nil {
-		return nil, nil, status.Error(codes.Unavailable, "FLASH_SALE_LOOKUP_FAILED: promotion client is not configured")
+		return nil, nil, nil, status.Error(codes.Unavailable, "FLASH_SALE_LOOKUP_FAILED: promotion client is not configured")
 	}
 	resp, err := s.clients.Promotion.ListActiveFlashSales(stripServiceAuth(ctx), &promotionv1.ListActiveFlashSalesRequest{IncludeUpcoming: false})
 	if err != nil {
-		return nil, nil, fmt.Errorf("FLASH_SALE_LOOKUP_FAILED: list active flash sales: %w", err)
+		return nil, nil, nil, fmt.Errorf("FLASH_SALE_LOOKUP_FAILED: list active flash sales: %w", err)
 	}
 
 	type activeFlashEntry struct {
-		item   *promotionv1.FlashSaleItem
-		endsAt *time.Time
+		flashSaleID string
+		item        *promotionv1.FlashSaleItem
+		endsAt      *time.Time
 	}
 	activeByID := make(map[string]activeFlashEntry)
 	for _, fs := range resp.GetFlashSales() {
@@ -1906,7 +1918,11 @@ func (s *OrderService) resolveActiveFlashSales(
 				it.GetStatus() != promotionv1.FlashSaleItemStatus_FLASH_SALE_ITEM_STATUS_APPROVED {
 				continue
 			}
-			activeByID[it.GetId()] = activeFlashEntry{item: it, endsAt: endsAt}
+			activeByID[it.GetId()] = activeFlashEntry{
+				flashSaleID: strings.TrimSpace(fs.GetId()),
+				item:        it,
+				endsAt:      endsAt,
+			}
 		}
 	}
 
@@ -1914,14 +1930,14 @@ func (s *OrderService) resolveActiveFlashSales(
 	for _, reqFI := range flashItems {
 		entry, ok := activeByID[reqFI.GetFlashSaleItemId()]
 		if !ok {
-			return nil, nil, status.Errorf(
+			return nil, nil, nil, status.Errorf(
 				codes.FailedPrecondition,
 				"FLASH_SALE_NOT_ACTIVE: suất Flash Sale %s hiện không diễn ra hoặc chưa khả dụng.",
 				reqFI.GetFlashSaleItemId(),
 			)
 		}
 		if entry.item.GetSkuId() != "" && entry.item.GetSkuId() != reqFI.GetSkuId() {
-			return nil, nil, status.Errorf(
+			return nil, nil, nil, status.Errorf(
 				codes.InvalidArgument,
 				"FLASH_SALE_SKU_MISMATCH: flash sale item %s does not belong to SKU %s",
 				reqFI.GetFlashSaleItemId(),
@@ -1929,7 +1945,7 @@ func (s *OrderService) resolveActiveFlashSales(
 			)
 		}
 		if entry.item.GetShopId() != "" && reqFI.GetShopId() != "" && entry.item.GetShopId() != reqFI.GetShopId() {
-			return nil, nil, status.Errorf(
+			return nil, nil, nil, status.Errorf(
 				codes.InvalidArgument,
 				"FLASH_SALE_SHOP_MISMATCH: flash sale item %s does not belong to shop %s",
 				reqFI.GetFlashSaleItemId(),
@@ -1938,14 +1954,14 @@ func (s *OrderService) resolveActiveFlashSales(
 		}
 		fp := entry.item.GetFlashPriceVnd()
 		if fp <= 0 {
-			return nil, nil, status.Errorf(
+			return nil, nil, nil, status.Errorf(
 				codes.FailedPrecondition,
 				"FLASH_SALE_INVALID_PRICE: flash sale item %s has invalid flash price",
 				reqFI.GetFlashSaleItemId(),
 			)
 		}
 		if sku := skuByID[reqFI.GetSkuId()]; sku != nil && fp > sku.GetPriceVnd() {
-			return nil, nil, status.Errorf(
+			return nil, nil, nil, status.Errorf(
 				codes.FailedPrecondition,
 				"FLASH_SALE_INVALID_PRICE: flash price %d exceeds SKU price %d",
 				fp,
@@ -1953,12 +1969,96 @@ func (s *OrderService) resolveActiveFlashSales(
 			)
 		}
 		prices[reqFI.GetFlashSaleItemId()] = fp
+		if entry.flashSaleID != "" {
+			flashSaleIDs[reqFI.GetFlashSaleItemId()] = entry.flashSaleID
+		}
 		if entry.endsAt != nil && (earliestEndsAt == nil || entry.endsAt.Before(*earliestEndsAt)) {
 			et := *entry.endsAt
 			earliestEndsAt = &et
 		}
 	}
-	return prices, earliestEndsAt, nil
+	return prices, flashSaleIDs, earliestEndsAt, nil
+}
+
+// consumeFlashSaleAdmission verifies/consumes a single-use Flash Sale waiting-queue admission token via
+// PromotionService.ConsumeFlashSaleAdmission using order-service's internal service token (UC-B16).
+func (s *OrderService) consumeFlashSaleAdmission(
+	ctx context.Context,
+	buyerID string,
+	admissionToken string,
+	flashItems []*promotionv1.FlashSaleReservationItem,
+	flashSaleIDByItemID map[string]string,
+) (string, error) {
+	if s.clients.Promotion == nil {
+		return "FLASH_SALE_ADMISSION_CHECK_FAILED", status.Error(codes.Unavailable, "FLASH_SALE_ADMISSION_REQUIRED: promotion service is unavailable")
+	}
+	seenItems := make(map[string]struct{}, len(flashItems))
+	itemIDs := make([]string, 0, len(flashItems))
+	seenSales := make(map[string]struct{})
+	var saleIDs []string
+	for _, fi := range flashItems {
+		id := strings.TrimSpace(fi.GetFlashSaleItemId())
+		if id == "" {
+			continue
+		}
+		if _, dup := seenItems[id]; !dup {
+			seenItems[id] = struct{}{}
+			itemIDs = append(itemIDs, id)
+		}
+		if sid := strings.TrimSpace(flashSaleIDByItemID[id]); sid != "" {
+			if _, dup := seenSales[sid]; !dup {
+				seenSales[sid] = struct{}{}
+				saleIDs = append(saleIDs, sid)
+			}
+		}
+	}
+	sort.Strings(itemIDs)
+	singleFlashSaleID := ""
+	if len(saleIDs) == 1 {
+		singleFlashSaleID = saleIDs[0]
+	}
+
+	token := strings.TrimSpace(admissionToken)
+	resp, err := s.clients.Promotion.ConsumeFlashSaleAdmission(
+		clients.WithInternalAdminContext(ctx),
+		&promotionv1.ConsumeFlashSaleAdmissionRequest{
+			UserId:           buyerID,
+			FlashSaleId:      singleFlashSaleID,
+			AdmissionToken:   token,
+			FlashSaleItemIds: itemIDs,
+		},
+	)
+	if err != nil {
+		code := status.Code(err)
+		upper := strings.ToUpper(err.Error())
+		if code == codes.FailedPrecondition || code == codes.PermissionDenied || code == codes.InvalidArgument ||
+			strings.Contains(upper, "FLASH_SALE_ADMISSION_") {
+			if token == "" || strings.Contains(upper, "FLASH_SALE_ADMISSION_REQUIRED") {
+				return "FLASH_SALE_ADMISSION_REQUIRED", status.Error(
+					codes.FailedPrecondition,
+					"FLASH_SALE_ADMISSION_REQUIRED: Chương trình Flash Sale đang có lượng truy cập lớn. Vui lòng xếp hàng chờ lượt mua.",
+				)
+			}
+			return "FLASH_SALE_ADMISSION_INVALID", status.Error(
+				codes.FailedPrecondition,
+				"FLASH_SALE_ADMISSION_INVALID: Lượt mua Flash Sale đã hết hạn hoặc không hợp lệ. Vui lòng xếp hàng lại.",
+			)
+		}
+		return "FLASH_SALE_ADMISSION_CHECK_FAILED", wrapDownstreamError("FLASH_SALE_ADMISSION_REQUIRED: verify flash sale admission", err)
+	}
+	if resp.GetQueueRequired() && !resp.GetAdmitted() {
+		if token == "" {
+			return "FLASH_SALE_ADMISSION_REQUIRED", status.Error(
+				codes.FailedPrecondition,
+				"FLASH_SALE_ADMISSION_REQUIRED: Chương trình Flash Sale đang có lượng truy cập lớn. Vui lòng xếp hàng chờ lượt mua.",
+			)
+		}
+		return "FLASH_SALE_ADMISSION_INVALID", status.Error(
+			codes.FailedPrecondition,
+			"FLASH_SALE_ADMISSION_INVALID: Lượt mua Flash Sale đã hết hạn hoặc không hợp lệ. Vui lòng xếp hàng lại.",
+		)
+	}
+	return "", nil
 }
 
 const maxShopDiscountLookupBatch = 200

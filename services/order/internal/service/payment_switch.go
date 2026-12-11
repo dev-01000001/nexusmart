@@ -43,10 +43,14 @@ func (s *OrderService) userShopAttemptTimeout() time.Duration {
 }
 
 // verifyShopsActive synchronously checks UserService.GetShopInternal in parallel (bounded errgroup + per-attempt
-// timeout + circuit breaker) for every distinct shopID and accepts ONLY SHOP_STATUS_ACTIVE (F12).
-// Suspended shops fail with FailedPrecondition SHOP_SUSPENDED; User unavailability/timeout/open-circuit fails closed
-// with Unavailable (never bypassed).
+// timeout + circuit breaker) for every distinct shopID and accepts ONLY SHOP_STATUS_ACTIVE not on vacation (F12, B21).
+// Suspended shops fail with FailedPrecondition SHOP_SUSPENDED; shops on active vacation fail with SHOP_ON_VACATION;
+// User unavailability/timeout/open-circuit fails closed with Unavailable (never bypassed).
 func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) (map[string]*userv1.Shop, string, error) {
+	return s.verifyShopsActiveWithOptions(ctx, shopIDs, true)
+}
+
+func (s *OrderService) verifyShopsActiveWithOptions(ctx context.Context, shopIDs []string, rejectVacation bool) (map[string]*userv1.Shop, string, error) {
 	seen := make(map[string]struct{}, len(shopIDs))
 	unique := make([]string, 0, len(shopIDs))
 	for _, raw := range shopIDs {
@@ -152,14 +156,24 @@ func (s *OrderService) verifyShopsActive(ctx context.Context, shopIDs []string) 
 				outcomes[i] = checkOutcome{failReason: "SHOP_NOT_ACTIVE", err: inactErr}
 				return inactErr
 			}
+			if rejectVacation && shop.GetVacationMode() &&
+				(shop.GetVacationUntil() == nil || s.nowFn().Before(shop.GetVacationUntil().AsTime().UTC())) {
+				vacErr := status.Errorf(
+					codes.FailedPrecondition,
+					"SHOP_ON_VACATION: Cửa hàng %s đang tạm nghỉ, hiện chưa nhận đơn hàng mới.",
+					shopID,
+				)
+				outcomes[i] = checkOutcome{failReason: "SHOP_ON_VACATION", err: vacErr}
+				return vacErr
+			}
 			outcomes[i] = checkOutcome{shop: shop}
 			return nil
 		})
 	}
 
 	if waitErr := g.Wait(); waitErr != nil {
-		// Deterministic priority: SHOP_SUSPENDED > SHOP_NOT_ACTIVE > SHOP_STATUS_CHECK_UNAVAILABLE.
-		for _, want := range []string{"SHOP_SUSPENDED", "SHOP_NOT_ACTIVE", "SHOP_STATUS_CHECK_UNAVAILABLE"} {
+		// Deterministic priority: SHOP_SUSPENDED > SHOP_NOT_ACTIVE > SHOP_ON_VACATION > SHOP_STATUS_CHECK_UNAVAILABLE.
+		for _, want := range []string{"SHOP_SUSPENDED", "SHOP_NOT_ACTIVE", "SHOP_ON_VACATION", "SHOP_STATUS_CHECK_UNAVAILABLE"} {
 			for _, oc := range outcomes {
 				if oc.err != nil && !oc.cancelled && oc.failReason == want {
 					return nil, oc.failReason, oc.err

@@ -90,6 +90,9 @@ type OrderService struct {
 	addressChangeLeaseSafety time.Duration
 	// Optional whitebox test hook invoked after each committed step of UpdateOrderAddress (G3 crash tests).
 	afterAddressChangeStep func(step int, changeID string) error
+	// Periodic daily rollup job throttle state (UC-A06).
+	rollupMu     sync.Mutex
+	lastRollupAt time.Time
 }
 
 // NewOrderService constructs an OrderService.
@@ -482,42 +485,44 @@ func aggregateToProtoForCaller(agg store.OrderAggregate, caller callerIdentity) 
 	}
 
 	out := &orderv1.Order{
-		Id:                         ord.ID,
-		OrderCode:                  ord.OrderCode,
-		CheckoutGroupId:            ord.CheckoutGroupID,
-		BuyerId:                    ord.BuyerID,
-		ShopId:                     ord.ShopID,
-		Status:                     statemachine.StringToStatus(ord.Status),
-		PaymentMethod:              statemachine.StringToPaymentMethod(ord.PaymentMethod),
-		PaymentId:                  ord.PaymentID,
-		PaymentStatus:              ord.PaymentStatus,
-		SubtotalVnd:                ord.SubtotalVND,
-		FlashSaleDiscountVnd:       ord.FlashSaleDiscountVND,
-		ShopProgramDiscountVnd:     ord.ShopProgramDiscountVND,
-		ShopVoucherDiscountVnd:     ord.ShopVoucherDiscountVND,
-		ShopFreeshipDiscountVnd:    ord.ShopFreeshipDiscountVND,
-		PlatformVoucherDiscountVnd: ord.PlatformVoucherDiscountVND,
-		FreeshipDiscountVnd:        ord.FreeshipDiscountVND,
-		CoinsDiscountVnd:           ord.CoinsDiscountVND,
-		ShippingFeeVnd:             ord.ShippingFeeVND,
-		CommissionVnd:              commVND,
-		PaymentFeeVnd:              payFeeVND,
-		PaymentFeeBps:              payFeeBPS,
-		TotalPayableVnd:            ord.TotalPayableVND,
-		CarrierCode:                ord.CarrierCode,
-		ServiceCode:                ord.ServiceCode,
-		TrackingCode:               ord.TrackingCode,
-		LabelUrl:                   ord.LabelURL,
-		CancelReason:               ord.CancelReason,
-		ShippingAddress:            &addr,
-		Items:                      items,
-		Timeline:                   timeline,
-		CreatedAt:                  timestamppb.New(ord.CreatedAt),
-		UpdatedAt:                  timestamppb.New(ord.UpdatedAt),
-		NeedsManualReview:          canReadAdminOrders && ord.OrphanShipmentNeedsManualReview,
-		ShipmentJobStatus:          ord.ShipmentJobStatus,
-		SalesChannel:               effectiveSalesChannel(ord.SalesChannel),
-		StorefrontShopId:           ord.StorefrontShopID,
+		Id:                            ord.ID,
+		OrderCode:                     ord.OrderCode,
+		CheckoutGroupId:               ord.CheckoutGroupID,
+		BuyerId:                       ord.BuyerID,
+		ShopId:                        ord.ShopID,
+		Status:                        statemachine.StringToStatus(ord.Status),
+		PaymentMethod:                 statemachine.StringToPaymentMethod(ord.PaymentMethod),
+		PaymentId:                     ord.PaymentID,
+		PaymentStatus:                 ord.PaymentStatus,
+		SubtotalVnd:                   ord.SubtotalVND,
+		FlashSaleDiscountVnd:          ord.FlashSaleDiscountVND,
+		ShopProgramDiscountVnd:        ord.ShopProgramDiscountVND,
+		ShopVoucherDiscountVnd:        ord.ShopVoucherDiscountVND,
+		ShopFreeshipDiscountVnd:       ord.ShopFreeshipDiscountVND,
+		PlatformVoucherDiscountVnd:    ord.PlatformVoucherDiscountVND,
+		FreeshipDiscountVnd:           ord.FreeshipDiscountVND,
+		CoinsDiscountVnd:              ord.CoinsDiscountVND,
+		ShippingFeeVnd:                ord.ShippingFeeVND,
+		CommissionVnd:                 commVND,
+		PaymentFeeVnd:                 payFeeVND,
+		PaymentFeeBps:                 payFeeBPS,
+		TotalPayableVnd:               ord.TotalPayableVND,
+		CarrierCode:                   ord.CarrierCode,
+		ServiceCode:                   ord.ServiceCode,
+		TrackingCode:                  ord.TrackingCode,
+		LabelUrl:                      ord.LabelURL,
+		CancelReason:                  ord.CancelReason,
+		ShippingAddress:               &addr,
+		Items:                         items,
+		Timeline:                      timeline,
+		CreatedAt:                     timestamppb.New(ord.CreatedAt),
+		UpdatedAt:                     timestamppb.New(ord.UpdatedAt),
+		NeedsManualReview:             canReadAdminOrders && ord.OrphanShipmentNeedsManualReview,
+		ShipmentJobStatus:             ord.ShipmentJobStatus,
+		SalesChannel:                  effectiveSalesChannel(ord.SalesChannel),
+		StorefrontShopId:              ord.StorefrontShopID,
+		ReplacementForOrderId:         ord.ReplacementForOrderID,
+		PendingAddressChangePaymentId: ord.PendingAddressChangePaymentID,
 	}
 	if ord.PaymentExpiresAt != nil {
 		out.PaymentExpiresAt = timestamppb.New(*ord.PaymentExpiresAt)
@@ -542,6 +547,14 @@ func returnAggregateToProto(agg store.ReturnAggregate) *orderv1.ReturnRequest {
 	if len(rr.SellerEvidenceURLsJSON) > 0 {
 		_ = json.Unmarshal(rr.SellerEvidenceURLsJSON, &sellerEvidenceURLs)
 	}
+	var evidenceKeys []string
+	if len(rr.EvidenceKeysJSON) > 0 {
+		_ = json.Unmarshal(rr.EvidenceKeysJSON, &evidenceKeys)
+	}
+	var sellerEvidenceKeys []string
+	if len(rr.SellerEvidenceKeysJSON) > 0 {
+		_ = json.Unmarshal(rr.SellerEvidenceKeysJSON, &sellerEvidenceKeys)
+	}
 	evs := make([]*orderv1.ReturnEvent, 0, len(agg.Events))
 	for _, ev := range agg.Events {
 		evs = append(evs, &orderv1.ReturnEvent{
@@ -561,10 +574,15 @@ func returnAggregateToProto(agg store.ReturnAggregate) *orderv1.ReturnRequest {
 		BuyerId:            rr.BuyerID,
 		ShopId:             rr.ShopID,
 		Status:             statemachine.StringToReturnStatus(rr.Status),
+		ReturnType:         statemachine.StringToReturnType(rr.ReturnType),
+		ExchangeSkuId:      rr.ExchangeSKUID,
+		ReplacementOrderId: rr.ReplacementOrderID,
 		Reason:             rr.Reason,
 		EvidenceUrls:       evidenceURLs,
+		EvidenceKeys:       evidenceKeys,
 		SellerResponse:     rr.SellerResponse,
 		SellerEvidenceUrls: sellerEvidenceURLs,
+		SellerEvidenceKeys: sellerEvidenceKeys,
 		DisputeReason:      rr.DisputeReason,
 		AdminNote:          rr.AdminNote,
 		RefundAmountVnd:    rr.RefundAmountVND,

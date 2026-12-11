@@ -62,6 +62,16 @@ sql:
           new_total_payable_vnd: "NewTotalPayableVND"
           needs_cod_adjust: "NeedsCODAdjust"
           cod_adjusted: "CODAdjusted"
+          exchange_sku_id: "ExchangeSKUID"
+          evidence_keys_json: "EvidenceKeysJSON"
+          seller_evidence_keys_json: "SellerEvidenceKeysJSON"
+          surcharge_amount_vnd: "SurchargeAmountVND"
+          surcharge_qr_url: "SurchargeQRURL"
+          surcharge_qr_code: "SurchargeQRCode"
+          surcharge_pay_url: "SurchargePayURL"
+          gross_vnd: "GrossVND"
+          net_vnd: "NetVND"
+          subsidy_vnd: "SubsidyVND"
         overrides:
           - db_type: "timestamptz"
             go_type:

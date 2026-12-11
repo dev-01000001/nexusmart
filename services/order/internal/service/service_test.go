@@ -490,6 +490,10 @@ type mockPromotionClient struct {
 	releaseShopCalls      []*promotionv1.ReleasePromotionShopRequest
 	releaseShopAuth       []authCallSnapshot
 	onRelease             func(orderID string)
+	consumeAdmissionCalls []*promotionv1.ConsumeFlashSaleAdmissionRequest
+	consumeAdmissionAuth  []authCallSnapshot
+	consumeAdmissionErr   error
+	onConsumeAdmission    func(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error)
 }
 
 func (m *mockPromotionClient) ListActiveFlashSales(_ context.Context, _ *promotionv1.ListActiveFlashSalesRequest, _ ...grpc.CallOption) (*promotionv1.ListActiveFlashSalesResponse, error) {
@@ -594,40 +598,72 @@ func (m *mockPromotionClient) ReleasePromotionShop(ctx context.Context, req *pro
 	return &promotionv1.ReleasePromotionShopResponse{Released: true}, nil
 }
 
+func (m *mockPromotionClient) ConsumeFlashSaleAdmission(ctx context.Context, req *promotionv1.ConsumeFlashSaleAdmissionRequest, _ ...grpc.CallOption) (*promotionv1.ConsumeFlashSaleAdmissionResponse, error) {
+	m.mu.Lock()
+	m.consumeAdmissionCalls = append(m.consumeAdmissionCalls, req)
+	var svcName string
+	if c, ok := auth.ClaimsFromContext(ctx); ok {
+		svcName = c.Service
+	}
+	m.consumeAdmissionAuth = append(m.consumeAdmissionAuth, authCallSnapshot{
+		role:     auth.RoleFromContext(ctx),
+		service:  svcName,
+		rawToken: auth.RawTokenFromContext(ctx),
+	})
+	hook := m.onConsumeAdmission
+	cErr := m.consumeAdmissionErr
+	m.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, req)
+	}
+	if cErr != nil {
+		return nil, cErr
+	}
+	return &promotionv1.ConsumeFlashSaleAdmissionResponse{
+		Admitted:      true,
+		QueueRequired: false,
+		FlashSaleId:   req.GetFlashSaleId(),
+	}, nil
+}
+
 type mockPaymentClient struct {
-	mu                  sync.Mutex
-	createErr           error
-	cancelErr           error
-	refundErr           error
-	getFeeConfigErr     error
-	getMethodConfigsErr error
-	methodConfigsResp   *paymentv1.GetPaymentMethodConfigsResponse
-	methodConfigsCalls  []*paymentv1.GetPaymentMethodConfigsRequest
-	methodConfigsAuth   []authCallSnapshot
-	feeConfigResp       *paymentv1.GetFeeConfigResponse
-	feeBPSByMethod      map[paymentv1.PaymentMethod]int32
-	feeConfigCalls      []*paymentv1.GetFeeConfigRequest
-	feeConfigAuth       []authCallSnapshot
-	getPaymentStatus    paymentv1.PaymentStatus
-	getPaymentErr       error
-	paymentsByID        map[string]*paymentv1.Payment
-	paymentsByIdemKey   map[string]*paymentv1.Payment
-	onCreatePayment     func(req *paymentv1.CreatePaymentRequest)
-	onCreatePayCtx      func(ctx context.Context, req *paymentv1.CreatePaymentRequest)
-	afterCreatePay      func(pay *paymentv1.Payment)
-	onGetPayment        func(req *paymentv1.GetPaymentRequest) (*paymentv1.GetPaymentResponse, error)
-	onCancelPayment     func(req *paymentv1.CancelPaymentRequest) (*paymentv1.CancelPaymentResponse, error)
-	onCreateRefund      func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error)
-	createCalls         []*paymentv1.CreatePaymentRequest
-	createAuth          []authCallSnapshot
-	createCtxErrs       []error
-	cancelCalls         []*paymentv1.CancelPaymentRequest
-	refundCalls         []*paymentv1.CreateRefundRequest
-	refundAuth          []authCallSnapshot
-	adjustCODCalls      []*paymentv1.AdjustCODShippingFeeRequest
-	adjustCODAuth       []authCallSnapshot
-	adjustCODErr        error
-	onAdjustCOD         func(ctx context.Context, req *paymentv1.AdjustCODShippingFeeRequest) (*paymentv1.AdjustCODShippingFeeResponse, error)
+	mu                   sync.Mutex
+	createErr            error
+	cancelErr            error
+	refundErr            error
+	getFeeConfigErr      error
+	getMethodConfigsErr  error
+	methodConfigsResp    *paymentv1.GetPaymentMethodConfigsResponse
+	methodConfigsCalls   []*paymentv1.GetPaymentMethodConfigsRequest
+	methodConfigsAuth    []authCallSnapshot
+	feeConfigResp        *paymentv1.GetFeeConfigResponse
+	feeBPSByMethod       map[paymentv1.PaymentMethod]int32
+	feeConfigCalls       []*paymentv1.GetFeeConfigRequest
+	feeConfigAuth        []authCallSnapshot
+	getPaymentStatus     paymentv1.PaymentStatus
+	getPaymentErr        error
+	paymentsByID         map[string]*paymentv1.Payment
+	paymentsByIdemKey    map[string]*paymentv1.Payment
+	onCreatePayment      func(req *paymentv1.CreatePaymentRequest)
+	onCreatePayCtx       func(ctx context.Context, req *paymentv1.CreatePaymentRequest)
+	afterCreatePay       func(pay *paymentv1.Payment)
+	onGetPayment         func(req *paymentv1.GetPaymentRequest) (*paymentv1.GetPaymentResponse, error)
+	onCancelPayment      func(req *paymentv1.CancelPaymentRequest) (*paymentv1.CancelPaymentResponse, error)
+	onCreateRefund       func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error)
+	createCalls          []*paymentv1.CreatePaymentRequest
+	createAuth           []authCallSnapshot
+	createCtxErrs        []error
+	cancelCalls          []*paymentv1.CancelPaymentRequest
+	refundCalls          []*paymentv1.CreateRefundRequest
+	refundAuth           []authCallSnapshot
+	adjustCODCalls       []*paymentv1.AdjustCODShippingFeeRequest
+	adjustCODAuth        []authCallSnapshot
+	adjustCODErr         error
+	onAdjustCOD          func(ctx context.Context, req *paymentv1.AdjustCODShippingFeeRequest) (*paymentv1.AdjustCODShippingFeeResponse, error)
+	recordReturnFeeCalls []*paymentv1.RecordReturnShippingFeeRequest
+	recordReturnFeeAuth  []authCallSnapshot
+	recordReturnFeeErr   error
+	onRecordReturnFee    func(ctx context.Context, req *paymentv1.RecordReturnShippingFeeRequest) (*paymentv1.RecordReturnShippingFeeResponse, error)
 }
 
 func (m *mockPaymentClient) CreatePayment(ctx context.Context, req *paymentv1.CreatePaymentRequest, _ ...grpc.CallOption) (*paymentv1.CreatePaymentResponse, error) {
@@ -883,6 +919,32 @@ func (m *mockPaymentClient) AdjustCODShippingFee(ctx context.Context, req *payme
 	}, nil
 }
 
+func (m *mockPaymentClient) RecordReturnShippingFee(ctx context.Context, req *paymentv1.RecordReturnShippingFeeRequest, _ ...grpc.CallOption) (*paymentv1.RecordReturnShippingFeeResponse, error) {
+	m.mu.Lock()
+	m.recordReturnFeeCalls = append(m.recordReturnFeeCalls, req)
+	var svcName string
+	if c, ok := auth.ClaimsFromContext(ctx); ok {
+		svcName = c.Service
+	}
+	m.recordReturnFeeAuth = append(m.recordReturnFeeAuth, authCallSnapshot{
+		role:     auth.RoleFromContext(ctx),
+		service:  svcName,
+		rawToken: auth.RawTokenFromContext(ctx),
+	})
+	hook := m.onRecordReturnFee
+	rErr := m.recordReturnFeeErr
+	m.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, req)
+	}
+	if rErr != nil {
+		return nil, rErr
+	}
+	return &paymentv1.RecordReturnShippingFeeResponse{
+		LedgerTransactionId: "ltx-" + req.GetReturnId(),
+	}, nil
+}
+
 func (m *mockPaymentClient) GetFeeConfig(ctx context.Context, req *paymentv1.GetFeeConfigRequest, _ ...grpc.CallOption) (*paymentv1.GetFeeConfigResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -948,6 +1010,10 @@ type mockShippingClient struct {
 	calculateFeeErr         error
 	calculateFeeIsEstimated bool
 	onCalculateFee          func(req *shippingv1.CalculateFeeRequest) (*shippingv1.CalculateFeeResponse, error)
+	updateShipCalls         []*shippingv1.UpdateShipmentRequest
+	updateShipAuth          []authCallSnapshot
+	updateShipErr           error
+	onUpdateShipment        func(ctx context.Context, req *shippingv1.UpdateShipmentRequest) (*shippingv1.UpdateShipmentResponse, error)
 	forwardTrackings        map[string]string
 }
 
@@ -1164,6 +1230,30 @@ func (m *mockShippingClient) GetShopShippingSettings(ctx context.Context, req *s
 			DefaultWeightGrams: 500,
 		},
 	}, nil
+}
+
+func (m *mockShippingClient) UpdateShipment(ctx context.Context, req *shippingv1.UpdateShipmentRequest, _ ...grpc.CallOption) (*shippingv1.UpdateShipmentResponse, error) {
+	m.mu.Lock()
+	m.updateShipCalls = append(m.updateShipCalls, req)
+	var svcName string
+	if c, ok := auth.ClaimsFromContext(ctx); ok {
+		svcName = c.Service
+	}
+	m.updateShipAuth = append(m.updateShipAuth, authCallSnapshot{
+		role:     auth.RoleFromContext(ctx),
+		service:  svcName,
+		rawToken: auth.RawTokenFromContext(ctx),
+	})
+	hook := m.onUpdateShipment
+	uErr := m.updateShipErr
+	m.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, req)
+	}
+	if uErr != nil {
+		return nil, uErr
+	}
+	return nil, status.Error(codes.Unimplemented, "UNSUPPORTED: mock carrier does not support in-place update")
 }
 
 type testHarness struct {
