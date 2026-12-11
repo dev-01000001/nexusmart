@@ -95,6 +95,12 @@ func mapSearchProductHit(in *searchv1.SearchProductHit) *searchProductHitDTO {
 	if sizes == nil {
 		sizes = []string{}
 	}
+	effectivePrice := in.GetEffectivePriceVnd()
+	originalPrice := in.GetOriginalPriceVnd()
+	if effectivePrice <= 0 {
+		effectivePrice = in.GetMinPriceVnd()
+		originalPrice = 0
+	}
 	return &searchProductHitDTO{
 		ID:                 in.GetId(),
 		ShopID:             in.GetShopId(),
@@ -108,8 +114,8 @@ func mapSearchProductHit(in *searchv1.SearchProductHit) *searchProductHitDTO {
 		ThumbnailURL:       in.GetThumbnailUrl(),
 		MinPriceVND:        in.GetMinPriceVnd(),
 		MaxPriceVND:        in.GetMaxPriceVnd(),
-		EffectivePriceVND:  in.GetEffectivePriceVnd(),
-		OriginalPriceVND:   in.GetOriginalPriceVnd(),
+		EffectivePriceVND:  effectivePrice,
+		OriginalPriceVND:   originalPrice,
 		Status:             in.GetStatus(),
 		RatingAvgX100:      in.GetRatingAvgX100(),
 		ReviewCount:        in.GetReviewCount(),
@@ -249,6 +255,8 @@ func mapProductToSearchHit(p *productv1.Product) *searchProductHitDTO {
 		ThumbnailURL:       thumb,
 		MinPriceVND:        p.GetMinPriceVnd(),
 		MaxPriceVND:        p.GetMaxPriceVnd(),
+		EffectivePriceVND:  p.GetMinPriceVnd(),
+		OriginalPriceVND:   0,
 		Status:             productStatusString(p.GetStatus()),
 		RatingAvgX100:      p.GetRatingAvgX100(),
 		ReviewCount:        p.GetReviewCount(),
