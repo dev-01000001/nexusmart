@@ -280,7 +280,10 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
     assert_eq!(scan2.incidents.len(), 1);
     assert_eq!(scan2.incidents[0].id, pay_inc.id);
     assert_eq!(
-        engine.list_incidents(Some("payment"), Some("open")).len(),
+        engine
+            .list_incidents(Some("payment"), Some("open"))
+            .await
+            .len(),
         1
     );
 
@@ -310,12 +313,12 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
     state.tempo_traces.lock().unwrap().clear();
     let _ = engine.scan_once().await;
     assert_eq!(
-        engine.get_incident(pay_inc.id).unwrap().status,
+        engine.get_incident(pay_inc.id).await.unwrap().status,
         IncidentStatus::Open
     );
     let _ = engine.scan_once().await;
     assert_eq!(
-        engine.get_incident(pay_inc.id).unwrap().status,
+        engine.get_incident(pay_inc.id).await.unwrap().status,
         IncidentStatus::Resolved
     );
 
@@ -340,7 +343,13 @@ async fn test_full_chaos_scenarios_end_to_end_with_mock_stack() {
     state.http_err_values.lock().unwrap().clear();
     let _ = engine.scan_once().await;
     let _ = engine.scan_once().await;
-    assert_eq!(engine.list_incidents(Some("order"), Some("open")).len(), 0);
+    assert_eq!(
+        engine
+            .list_incidents(Some("order"), Some("open"))
+            .await
+            .len(),
+        0
+    );
 
     // --- Scenario 3: promotion-db-error (with PII in Loki logs + gateway cascade) ---
     state
@@ -1567,6 +1576,10 @@ async fn test_anthropic_defense_in_depth_prompt_framing_and_atomic_budget() {
             deployed_at: chrono::Utc::now(),
             commit: Some("redis_password=RedisLeak88".into()),
             has_db_migration: false,
+            marked_bad: false,
+            bad_reason: None,
+            marked_bad_at: None,
+            bad_incident_id: None,
         });
         ctx.errors
             .push("failed fetching https://u:p@loki:3100 meili_master_key=MeiliLeak77".into());
@@ -1935,7 +1948,7 @@ async fn test_live_remediation_rate_limit_and_resolved_incident_guard() {
     let _ = engine.scan_once().await;
     let _ = engine.scan_once().await;
     assert_eq!(
-        engine.get_incident(inc_id).unwrap().status,
+        engine.get_incident(inc_id).await.unwrap().status,
         IncidentStatus::Resolved
     );
 

@@ -9,4 +9,5 @@ pub mod llm;
 pub mod metrics;
 pub mod models;
 pub mod remediator;
+pub mod store;
 pub mod telemetry;

@@ -68,6 +68,14 @@ scrape_configs:
       - targets: ["aiops:8092"]
         labels:
           service: aiops
+      - targets: ["web:3300"]
+        labels:
+          service: web
+    relabel_configs:
+      - source_labels: [service]
+        regex: web
+        target_label: __metrics_path__
+        replacement: /api/metrics
 
   - job_name: cadvisor
     metrics_path: /metrics

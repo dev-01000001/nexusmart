@@ -126,7 +126,8 @@ class TestObservabilityO1(unittest.TestCase):
         scraped_services = {
             sc["labels"]["service"] for sc in svc_job["static_configs"]
         }
-        self.assertGreaterEqual(len(scraped_services), 13)
+        self.assertGreaterEqual(len(scraped_services), 14)
+        self.assertIn("web", scraped_services)
 
         slo = yaml.safe_load(SLO_RULES.read_text(encoding="utf-8"))
         alerts = {

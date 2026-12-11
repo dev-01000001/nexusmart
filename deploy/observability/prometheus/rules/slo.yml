@@ -2,21 +2,21 @@ groups:
   - name: nexusmart_slo_recording_rules
     interval: 10s
     rules:
-      # HTTP RED recording rules (always derive 5xx from http_requests_total{status=~"5.."}
-      # for cross-language consistency between Go and Rust services; filter job="nexusmart-services"
+      # HTTP RED recording rules (derive 5xx/transport errors from http_requests_total{status=~"5..|error"}
+      # for cross-language consistency across Go, Rust, and Next.js web BFF; filter job="nexusmart-services"
       # to avoid double-counting metrics re-exported by otel-collector:8889).
       - record: nexusmart:http_requests:rate5m
         expr: sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m]))
 
       - record: nexusmart:http_errors_5xx:rate5m
         expr: >-
-          sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[5m]))
+          sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5..|error"}[5m]))
           or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])))
 
       - record: nexusmart:http_error_ratio:5m
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[5m]))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5..|error"}[5m]))
             or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])))
           )
           / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[5m])), 1e-9)
@@ -24,7 +24,7 @@ groups:
       - record: nexusmart:http_error_ratio:30m
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[30m]))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5..|error"}[30m]))
             or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[30m])))
           )
           / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[30m])), 1e-9)
@@ -32,7 +32,7 @@ groups:
       - record: nexusmart:http_error_ratio:1h
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[1h]))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5..|error"}[1h]))
             or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1h])))
           )
           / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1h])), 1e-9)
@@ -40,7 +40,7 @@ groups:
       - record: nexusmart:http_error_ratio:6h
         expr: >-
           (
-            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[6h]))
+            sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5..|error"}[6h]))
             or (0 * sum by (service) (rate(http_requests_total{job="nexusmart-services"}[6h])))
           )
           / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[6h])), 1e-9)
@@ -114,10 +114,10 @@ groups:
       - record: nexusmart:slo_errors:increase30d
         expr: >-
           (
-            sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5.."}[30d]))
+            sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5..|error"}[30d]))
             + sum by (service) (increase(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[30d]))
           )
-          or sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5.."}[30d]))
+          or sum by (service) (increase(http_requests_total{job="nexusmart-services",status=~"5..|error"}[30d]))
           or sum by (service) (increase(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[30d]))
           or (0 * nexusmart:slo_requests:increase30d)
 
@@ -208,6 +208,7 @@ groups:
           or absent(up{job="nexusmart-services", service="chat"})
           or absent(up{job="nexusmart-services", service="assistant"})
           or absent(up{job="nexusmart-services", service="aiops"})
+          or absent(up{job="nexusmart-services", service="web"})
         for: 1m
         labels:
           severity: critical
@@ -229,9 +230,7 @@ groups:
             Dependency probe nexusmart_dependency_up reported {{ $labels.dependency }}
             down for more than 20 seconds.
 
-      # SLO cho frontend 'web' tạm hoãn (chờ web xuất /metrics hoặc cấu hình scrape Traefik/blackbox)
-      # để không giữ rule chết không bao giờ kích hoạt (F-19).
-      # Latency SLOs: gateway & read services >300ms, order >1s, payment & aiops >500ms
+      # Latency SLOs: gateway & read services >300ms, order >1s, payment, aiops & web >500ms
       - alert: NexusMartHighLatencyP95
         expr: >-
           (
@@ -260,6 +259,10 @@ groups:
           or
           (
             nexusmart:http_latency_p95:5m{service="aiops"} > 0.5
+          )
+          or
+          (
+            nexusmart:http_latency_p95:5m{service="web"} > 0.5
           )
         for: 1m
         labels:

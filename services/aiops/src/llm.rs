@@ -1122,6 +1122,10 @@ mod tests {
             deployed_at: Utc::now() - ChronoDuration::minutes(3),
             commit: Some("deadbeef".into()),
             has_db_migration: true,
+            marked_bad: false,
+            bad_reason: None,
+            marked_bad_at: None,
+            bad_incident_id: None,
         });
         let res = provider
             .analyze(&RcaRequest {

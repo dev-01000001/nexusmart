@@ -100,4 +100,19 @@ describe("UC-OPS07 SLO Prometheus rules & error ratio dashboard", () => {
       `dashboard gRPC Error Ratio missing job="nexusmart-services": ${expr}`
     );
   });
+
+  it("covers web availability (5xx + transport error), latency p95, and no-data in slo.yml", () => {
+    assert.ok(
+      sloText.includes('status=~"5..|error"'),
+      'slo.yml HTTP error recording rules should include both 5xx and web "error" status class'
+    );
+    assert.ok(
+      sloText.includes('service="web"'),
+      'slo.yml must include latency and no-data SLO coverage for service="web"'
+    );
+    assert.ok(
+      sloText.includes('absent(up{job="nexusmart-services", service="web"})'),
+      "NexusMartServiceNoData must monitor web"
+    );
+  });
 });

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Verify every service in services/<x> has live SLO coverage in rules/slo.yml and no dead unscraped SLO rules.
+"""Verify every service in services/<x> (plus frontend web/) has live SLO coverage in rules/slo.yml and no dead unscraped SLO rules.
 
 Zero third-party dependencies (stdlib only) so it runs cleanly in CI and local environments.
-Frontend 'web' is intentionally excluded until web exposes /metrics or an ingress/blackbox scrape target exists (F-19).
 Exits non-zero listing every missing or unscraped service name if any check fails.
 """
 
@@ -136,11 +135,15 @@ def extract_named_services(expr: str) -> set[str]:
 def discover_services(services_dir: pathlib.Path) -> list[str]:
     if not services_dir.is_dir():
         return []
-    return sorted(
+    services = [
         entry.name
         for entry in services_dir.iterdir()
         if entry.is_dir() and not entry.name.startswith(".") and entry.name != "__pycache__"
-    )
+    ]
+    web_dir = services_dir.parent / "web"
+    if web_dir.is_dir() and "web" not in services:
+        services.append("web")
+    return sorted(services)
 
 
 def check_slo_coverage(
@@ -230,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     services = discover_services(args.services_dir)
     print(
         f"OK: Live SLO coverage verified for all {len(services)} scraped service(s) "
-        f"({', '.join(services)}); web SLO deferred until web exposes /metrics."
+        f"({', '.join(services)})."
     )
     return 0
 

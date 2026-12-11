@@ -141,6 +141,10 @@ pub fn redact_deploy_record(deploy: &DeployRecord) -> DeployRecord {
         deployed_at: deploy.deployed_at,
         commit: deploy.commit.as_deref().map(redact_pii_and_secrets),
         has_db_migration: deploy.has_db_migration,
+        marked_bad: deploy.marked_bad,
+        bad_reason: deploy.bad_reason.as_deref().map(redact_pii_and_secrets),
+        marked_bad_at: deploy.marked_bad_at,
+        bad_incident_id: deploy.bad_incident_id,
     }
 }
 
@@ -509,6 +513,10 @@ mod tests {
             deployed_at: Utc::now(),
             commit: Some("fix by dev@nexusmart.vn pa-1234567890abcdef".to_string()),
             has_db_migration: false,
+            marked_bad: false,
+            bad_reason: None,
+            marked_bad_at: None,
+            bad_incident_id: None,
         };
         let clean = redact_deploy_record(&deploy);
         assert_eq!(clean.service, "payment");

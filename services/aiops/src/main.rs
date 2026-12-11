@@ -27,7 +27,9 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let metrics = Metrics::new();
-    let engine = AiopsEngine::new(config.clone(), metrics);
+    let engine = AiopsEngine::connect(config.clone(), metrics).await?;
+    let _ = engine.load_baseline().await;
+    let engine_for_shutdown = engine.clone();
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
@@ -54,6 +56,7 @@ async fn main() -> anyhow::Result<()> {
 
     let _ = shutdown_tx.send(true);
     let _ = poller_handle.await;
+    engine_for_shutdown.shutdown().await;
 
     if let Some(tp) = _tracer_provider {
         if let Err(e) = tp.shutdown() {

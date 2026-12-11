@@ -14,6 +14,7 @@ WORKDIR /workspace
 # Copy only aiops sources (never host target/)
 COPY services/aiops/Cargo.toml services/aiops/Cargo.lock ./services/aiops/
 COPY services/aiops/src ./services/aiops/src
+COPY services/aiops/migrations ./services/aiops/migrations
 
 WORKDIR /workspace/services/aiops
 

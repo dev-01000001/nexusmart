@@ -1,10 +1,10 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use chrono::Utc;
 use serde::Deserialize;
 use tokio::net::TcpStream;
-use tracing::warn;
+use tracing::{info, warn};
 use url::Url;
 
 use crate::config::Config;
@@ -21,6 +21,23 @@ pub const METRIC_CPU_CORES: &str = "cpu_cores";
 pub const METRIC_MEMORY_BYTES: &str = "memory_bytes";
 
 const MIB: f64 = 1024.0 * 1024.0;
+const MAX_BASELINE_POINTS_PER_QUERY: u64 = 10_000;
+
+const PROMQL_UP: &str = r#"up{job="nexusmart-services"}"#;
+const PROMQL_HTTP_ERR: &str = r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[1m])) / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
+const PROMQL_GRPC_ERR: &str = r#"sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[1m])) / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
+const PROMQL_HTTP_503: &str =
+    r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status="503"}[1m]))"#;
+const PROMQL_HTTP_P95: &str = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(http_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
+const PROMQL_GRPC_P95: &str = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(grpc_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
+const PROMQL_CPU_CADV: &str = r#"sum by (service) (rate(container_cpu_usage_seconds_total{job!="otel-collector",service!=""}[1m]))"#;
+const PROMQL_CPU_PROC: &str =
+    r#"sum by (service) (rate(process_cpu_seconds_total{job="nexusmart-services"}[1m]))"#;
+const PROMQL_MEM_CADV: &str =
+    r#"sum by (service) (container_memory_working_set_bytes{job!="otel-collector",service!=""})"#;
+const PROMQL_MEM_PROC: &str =
+    r#"sum by (service) (process_resident_memory_bytes{job="nexusmart-services"})"#;
+const PROMQL_DEP_UP: &str = r#"nexusmart_dependency_up{job="nexusmart-services"}"#;
 
 #[derive(Debug, Clone)]
 pub struct SeriesStats {
@@ -117,6 +134,54 @@ impl RollingSeries {
     pub fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
+
+    /// Seeds historical baseline samples in chronological order, expanding capacity up to
+    /// `MAX_BASELINE_POINTS_PER_QUERY` so multi-day baselines are retained beyond the short RAM window.
+    pub fn seed_baseline(&mut self, values: &[f64]) {
+        let finite: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+        if finite.is_empty() {
+            return;
+        }
+        let cap = finite.len().min(MAX_BASELINE_POINTS_PER_QUERY as usize);
+        if cap > self.max_len {
+            self.max_len = cap;
+        }
+        let start = finite.len().saturating_sub(self.max_len);
+        for &v in &finite[start..] {
+            self.ewma = Some(match self.ewma {
+                Some(prev) => self.alpha * v + (1.0 - self.alpha) * prev,
+                None => v,
+            });
+            if self.samples.len() >= self.max_len {
+                self.samples.pop_front();
+            }
+            self.samples.push_back(v);
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct BaselineLoadReport {
+    pub baseline_days: u32,
+    pub step_secs: u64,
+    pub loaded_series: usize,
+    pub loaded_samples: usize,
+    pub errors: Vec<String>,
+}
+
+/// Computes a Prometheus `query_range` step aligned with `poll_interval_secs` while staying
+/// within Prometheus's 11,000 points-per-series resolution limit.
+pub fn compute_baseline_step_secs(range_secs: u64, poll_interval_secs: u64) -> u64 {
+    let poll = poll_interval_secs.max(1);
+    if range_secs == 0 {
+        return poll;
+    }
+    let min_step = range_secs.div_ceil(MAX_BASELINE_POINTS_PER_QUERY).max(1);
+    if min_step <= poll {
+        poll
+    } else {
+        min_step.div_ceil(poll).saturating_mul(poll)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -147,6 +212,25 @@ struct PromSample {
     value: Option<(f64, String)>,
 }
 
+#[derive(Debug, Deserialize)]
+struct PromRangeResponse {
+    status: String,
+    data: Option<PromRangeData>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PromRangeData {
+    #[serde(default)]
+    result: Vec<PromMatrixSeries>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PromMatrixSeries {
+    metric: HashMap<String, String>,
+    #[serde(default)]
+    values: Vec<(f64, String)>,
+}
+
 pub struct Detector {
     config: Config,
     http: ResilientHttpClient,
@@ -167,6 +251,134 @@ impl Detector {
             seen_up: HashSet::new(),
             initially_down: HashSet::new(),
             poll_count: 0,
+        }
+    }
+
+    pub fn series_len(&self, service: &str, metric: &str) -> usize {
+        self.series
+            .get(&(service.to_string(), metric.to_string()))
+            .map_or(0, RollingSeries::len)
+    }
+
+    /// Loads multi-day historical baseline samples from Prometheus `/api/v1/query_range` at startup.
+    /// Prometheus failures are logged and result in an empty baseline without aborting startup.
+    pub async fn load_baseline(&mut self) -> BaselineLoadReport {
+        let baseline_days = self.config.baseline_days;
+        if baseline_days == 0 {
+            return BaselineLoadReport::default();
+        }
+
+        let range_secs = u64::from(baseline_days).saturating_mul(86_400);
+        let step_secs = compute_baseline_step_secs(range_secs, self.config.poll_interval_secs);
+        let end = Utc::now().timestamp();
+        let start = end.saturating_sub(range_secs as i64);
+
+        let mut report = BaselineLoadReport {
+            baseline_days,
+            step_secs,
+            loaded_series: 0,
+            loaded_samples: 0,
+            errors: Vec::new(),
+        };
+
+        let (
+            r_http_err,
+            r_grpc_err,
+            r_http_503,
+            r_http_p95,
+            r_grpc_p95,
+            r_cpu_cadv,
+            r_cpu_proc,
+            r_mem_cadv,
+            r_mem_proc,
+        ) = tokio::join!(
+            self.query_range_by_service(PROMQL_HTTP_ERR, start, end, step_secs),
+            self.query_range_by_service(PROMQL_GRPC_ERR, start, end, step_secs),
+            self.query_range_by_service(PROMQL_HTTP_503, start, end, step_secs),
+            self.query_range_by_service(PROMQL_HTTP_P95, start, end, step_secs),
+            self.query_range_by_service(PROMQL_GRPC_P95, start, end, step_secs),
+            self.query_range_by_service(PROMQL_CPU_CADV, start, end, step_secs),
+            self.query_range_by_service(PROMQL_CPU_PROC, start, end, step_secs),
+            self.query_range_by_service(PROMQL_MEM_CADV, start, end, step_secs),
+            self.query_range_by_service(PROMQL_MEM_PROC, start, end, step_secs),
+        );
+
+        let http_err = unwrap_range("http_error_rate", r_http_err, &mut report.errors);
+        let grpc_err = unwrap_range("grpc_error_rate", r_grpc_err, &mut report.errors);
+        let http_503 = unwrap_range("http_503_rate", r_http_503, &mut report.errors);
+        let http_p95 = unwrap_range("http_latency_p95", r_http_p95, &mut report.errors);
+        let grpc_p95 = unwrap_range("grpc_latency_p95", r_grpc_p95, &mut report.errors);
+        let cpu_cadv = unwrap_range("container_cpu", r_cpu_cadv, &mut report.errors);
+        let cpu_proc = unwrap_range("process_cpu", r_cpu_proc, &mut report.errors);
+        let mem_cadv = unwrap_range("container_memory", r_mem_cadv, &mut report.errors);
+        let mem_proc = unwrap_range("process_memory", r_mem_proc, &mut report.errors);
+
+        let services = self.config.monitored_services.clone();
+        for svc in &services {
+            let err_vals =
+                merge_range_max(http_err.get(svc), grpc_err.get(svc), |v| v.clamp(0.0, 1.0));
+            self.seed_series(svc, METRIC_ERROR_RATE, &err_vals, &mut report);
+
+            if let Some(m) = http_503.get(svc) {
+                let vals: Vec<f64> = m.values().map(|v| v.max(0.0)).collect();
+                self.seed_series(svc, METRIC_HTTP_503_RATE, &vals, &mut report);
+            }
+
+            let p95_vals = merge_range_max(http_p95.get(svc), grpc_p95.get(svc), |v| v);
+            self.seed_series(svc, METRIC_LATENCY_P95, &p95_vals, &mut report);
+
+            let cpu_vals = merge_range_fallback(cpu_cadv.get(svc), cpu_proc.get(svc));
+            self.seed_series(svc, METRIC_CPU_CORES, &cpu_vals, &mut report);
+
+            let mem_vals = merge_range_fallback(mem_cadv.get(svc), mem_proc.get(svc));
+            self.seed_series(svc, METRIC_MEMORY_BYTES, &mem_vals, &mut report);
+        }
+
+        if !report.errors.is_empty() {
+            warn!(
+                service = "aiops",
+                baseline_days,
+                step_secs,
+                loaded_series = report.loaded_series,
+                loaded_samples = report.loaded_samples,
+                error_count = report.errors.len(),
+                first_error = %report.errors[0],
+                "Prometheus baseline query_range encountered errors; starting with available/empty baseline"
+            );
+        } else {
+            info!(
+                service = "aiops",
+                baseline_days,
+                step_secs,
+                loaded_series = report.loaded_series,
+                loaded_samples = report.loaded_samples,
+                "loaded multi-day Prometheus baseline"
+            );
+        }
+
+        report
+    }
+
+    fn seed_series(
+        &mut self,
+        service: &str,
+        metric: &str,
+        values: &[f64],
+        report: &mut BaselineLoadReport,
+    ) {
+        if values.is_empty() {
+            return;
+        }
+        let key = (service.to_string(), metric.to_string());
+        let rolling = self.series.entry(key).or_insert_with(|| {
+            RollingSeries::new(self.config.rolling_window, self.config.ewma_alpha)
+        });
+        let before = rolling.len();
+        rolling.seed_baseline(values);
+        let added = rolling.len().saturating_sub(before);
+        if added > 0 {
+            report.loaded_series += 1;
+            report.loaded_samples += added;
         }
     }
 
@@ -207,20 +419,6 @@ impl Detector {
         }
 
         // 2. Query Prometheus concurrently (filter job="nexusmart-services" to prevent double-counting)
-        let q_up = r#"up{job="nexusmart-services"}"#;
-        let q_http_err = r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status=~"5.."}[1m])) / clamp_min(sum by (service) (rate(http_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
-        let q_grpc_err = r#"sum by (service) (rate(grpc_errors_total{job="nexusmart-services",code=~"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted"}[1m])) / clamp_min(sum by (service) (rate(grpc_requests_total{job="nexusmart-services"}[1m])), 0.001)"#;
-        let q_http_503 = r#"sum by (service) (rate(http_requests_total{job="nexusmart-services",status="503"}[1m]))"#;
-        let q_http_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(http_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
-        let q_grpc_p95 = r#"max by (service) (histogram_quantile(0.95, sum by (service, le) (rate(grpc_request_duration_seconds_bucket{job="nexusmart-services"}[1m])))) and (sum by (service) (rate(grpc_request_duration_seconds_count{job="nexusmart-services"}[1m])) > 0.35)"#;
-        let q_cpu_cadv = r#"sum by (service) (rate(container_cpu_usage_seconds_total{job!="otel-collector",service!=""}[1m]))"#;
-        let q_cpu_proc =
-            r#"sum by (service) (rate(process_cpu_seconds_total{job="nexusmart-services"}[1m]))"#;
-        let q_mem_cadv = r#"sum by (service) (container_memory_working_set_bytes{job!="otel-collector",service!=""})"#;
-        let q_mem_proc =
-            r#"sum by (service) (process_resident_memory_bytes{job="nexusmart-services"})"#;
-        let q_dep_up = r#"nexusmart_dependency_up{job="nexusmart-services"}"#;
-
         let (
             r_up,
             r_http_err,
@@ -234,17 +432,17 @@ impl Detector {
             r_mem_proc,
             r_dep_up,
         ) = tokio::join!(
-            self.query_by_label(q_up, "service"),
-            self.query_by_label(q_http_err, "service"),
-            self.query_by_label(q_grpc_err, "service"),
-            self.query_by_label(q_http_503, "service"),
-            self.query_by_label(q_http_p95, "service"),
-            self.query_by_label(q_grpc_p95, "service"),
-            self.query_by_label(q_cpu_cadv, "service"),
-            self.query_by_label(q_cpu_proc, "service"),
-            self.query_by_label(q_mem_cadv, "service"),
-            self.query_by_label(q_mem_proc, "service"),
-            self.query_by_label(q_dep_up, "dependency"),
+            self.query_by_label(PROMQL_UP, "service"),
+            self.query_by_label(PROMQL_HTTP_ERR, "service"),
+            self.query_by_label(PROMQL_GRPC_ERR, "service"),
+            self.query_by_label(PROMQL_HTTP_503, "service"),
+            self.query_by_label(PROMQL_HTTP_P95, "service"),
+            self.query_by_label(PROMQL_GRPC_P95, "service"),
+            self.query_by_label(PROMQL_CPU_CADV, "service"),
+            self.query_by_label(PROMQL_CPU_PROC, "service"),
+            self.query_by_label(PROMQL_MEM_CADV, "service"),
+            self.query_by_label(PROMQL_MEM_PROC, "service"),
+            self.query_by_label(PROMQL_DEP_UP, "dependency"),
         );
 
         let mut prom_succeeded = false;
@@ -612,6 +810,113 @@ impl Detector {
         }
         Ok(out)
     }
+
+    async fn query_range_by_service(
+        &self,
+        promql: &str,
+        start_ts: i64,
+        end_ts: i64,
+        step_secs: u64,
+    ) -> Result<HashMap<String, BTreeMap<i64, f64>>, String> {
+        let base = format!("{}/api/v1/query_range", self.config.prometheus_url);
+        let start_s = start_ts.to_string();
+        let end_s = end_ts.to_string();
+        let step_s = format!("{step_secs}s");
+        let url = Url::parse_with_params(
+            &base,
+            &[
+                ("query", promql),
+                ("start", start_s.as_str()),
+                ("end", end_s.as_str()),
+                ("step", step_s.as_str()),
+            ],
+        )
+        .map_err(|e| e.to_string())?
+        .to_string();
+
+        let resp: PromRangeResponse = self
+            .http
+            .get_json("prometheus", &url, &[])
+            .await
+            .map_err(|e| e.to_string())?;
+        if resp.status != "success" {
+            return Err(format!("prometheus returned status '{}'", resp.status));
+        }
+
+        let mut out: HashMap<String, BTreeMap<i64, f64>> = HashMap::new();
+        for series in resp.data.map(|d| d.result).unwrap_or_default() {
+            let Some(svc) = series.metric.get("service") else {
+                continue;
+            };
+            let entry = out.entry(svc.clone()).or_default();
+            for (ts, raw_val) in series.values {
+                if !ts.is_finite() {
+                    continue;
+                }
+                if let Ok(val) = raw_val.parse::<f64>() {
+                    if val.is_finite() {
+                        entry.insert(ts.round() as i64, val);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn unwrap_range(
+    name: &str,
+    res: Result<HashMap<String, BTreeMap<i64, f64>>, String>,
+    errors: &mut Vec<String>,
+) -> HashMap<String, BTreeMap<i64, f64>> {
+    match res {
+        Ok(map) => map,
+        Err(e) => {
+            errors.push(format!("prometheus query_range '{name}': {e}"));
+            HashMap::new()
+        }
+    }
+}
+
+fn merge_range_max(
+    a: Option<&BTreeMap<i64, f64>>,
+    b: Option<&BTreeMap<i64, f64>>,
+    transform: impl Fn(f64) -> f64,
+) -> Vec<f64> {
+    let mut merged: BTreeMap<i64, f64> = BTreeMap::new();
+    if let Some(ma) = a {
+        for (&ts, &val) in ma {
+            merged.insert(ts, transform(val));
+        }
+    }
+    if let Some(mb) = b {
+        for (&ts, &val) in mb {
+            let v = transform(val);
+            merged
+                .entry(ts)
+                .and_modify(|cur| *cur = cur.max(v))
+                .or_insert(v);
+        }
+    }
+    merged.into_values().collect()
+}
+
+fn merge_range_fallback(
+    primary: Option<&BTreeMap<i64, f64>>,
+    fallback: Option<&BTreeMap<i64, f64>>,
+) -> Vec<f64> {
+    let mut merged: BTreeMap<i64, f64> = BTreeMap::new();
+    if let Some(p) = primary {
+        for (&ts, &val) in p {
+            merged.insert(ts, val);
+        }
+    }
+    if let Some(f) = fallback {
+        for (&ts, &val) in f {
+            merged.entry(ts).or_insert(val);
+        }
+    }
+    merged.into_values().collect()
 }
 
 fn unwrap_query(
@@ -732,5 +1037,24 @@ mod tests {
             )
             .expect("memory anomaly expected");
         assert!(mem_sig.threshold_breached);
+    }
+
+    #[test]
+    fn test_compute_baseline_step_secs_and_seed_baseline_capacity() {
+        // 1 day @ 10s = 8,640 pts <= 10,000 -> exact poll_interval
+        assert_eq!(compute_baseline_step_secs(86_400, 10), 10);
+        // 3 days @ 30s = 8,640 pts <= 10,000 -> exact poll_interval
+        assert_eq!(compute_baseline_step_secs(3 * 86_400, 30), 30);
+        // 3 days @ 10s = 25,920 pts > 10,000 -> multiple of poll_interval staying under Prometheus limit
+        let step = compute_baseline_step_secs(3 * 86_400, 10);
+        assert_eq!(step, 30);
+        assert!((3 * 86_400) / step <= MAX_BASELINE_POINTS_PER_QUERY);
+
+        // RollingSeries expands beyond 60 samples when seeded from multi-day baseline
+        let mut rs = RollingSeries::new(60, 0.3);
+        let history = vec![0.02; 180];
+        rs.seed_baseline(&history);
+        assert_eq!(rs.len(), 180);
+        assert!((rs.current_ewma().unwrap() - 0.02).abs() < 1e-9);
     }
 }

@@ -54,6 +54,14 @@ pub struct DeployRecord {
     pub commit: Option<String>,
     #[serde(default)]
     pub has_db_migration: bool,
+    #[serde(default)]
+    pub marked_bad: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bad_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marked_bad_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bad_incident_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -157,6 +165,8 @@ pub struct Incident {
     pub updated_at: DateTime<Utc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resolved_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_id: Option<Uuid>,
     pub anomalies: Vec<AnomalySignal>,
     pub metrics_snapshot: HashMap<String, f64>,
     pub context: GatheredContext,
@@ -201,4 +211,23 @@ pub struct ScanResult {
     pub anomalies_detected: usize,
     pub dependencies: HashMap<String, bool>,
     pub incidents: Vec<Incident>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ServiceRcaAccuracy {
+    pub service: String,
+    pub total: u64,
+    pub correct: u64,
+    pub incorrect: u64,
+    pub accuracy_rate: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RcaAccuracyReport {
+    pub window_days: i64,
+    pub total: u64,
+    pub correct: u64,
+    pub incorrect: u64,
+    pub accuracy_rate: Option<f64>,
+    pub by_service: Vec<ServiceRcaAccuracy>,
 }

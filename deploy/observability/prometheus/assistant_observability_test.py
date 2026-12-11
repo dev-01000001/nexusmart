@@ -96,6 +96,33 @@ class TestAssistantObservabilityO6(unittest.TestCase):
         self.assertIn("NexusMartAssistantDailyTokensHigh", alerts)
         self.assertEqual(alerts["NexusMartAssistantDailyCostBudgetExceeded"]["labels"]["severity"], "critical")
 
+    def test_assistant_dashboard_includes_uc_ai13_quality_trend_panels(self) -> None:
+        dash = json.loads(ASSISTANT_DASHBOARD.read_text(encoding="utf-8"))
+        all_exprs = [
+            target.get("expr", "")
+            for panel in dash["panels"]
+            for target in panel.get("targets", [])
+            if target.get("expr")
+        ]
+        combined = "\n".join(all_exprs)
+
+        self.assertIn("assistant_reply_suggestion_outcomes_total", combined)
+        self.assertIn("sum by (model, le)", combined)
+        self.assertIn("prompt_version, model", combined)
+        for expr in all_exprs:
+            for metric in (
+                "assistant_reply_suggestion_outcomes_total",
+                "assistant_feedback_total",
+                "assistant_eval_pass_rate",
+                "assistant_eval_grounded_rate",
+            ):
+                for labels in extract_metric_selectors(expr, metric):
+                    self.assertIn(
+                        'job="nexusmart-services"',
+                        labels,
+                        f"UC-AI13 panel metric {metric} missing job=\"nexusmart-services\": {expr}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

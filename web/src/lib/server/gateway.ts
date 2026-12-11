@@ -10,6 +10,7 @@ import {
 } from "./config";
 import { GatewayError, errorFromResponse } from "./errors";
 import { resolveForwardedClientIp } from "./http";
+import { observeGatewayCall } from "./metrics";
 import { buildSafeGatewayUrl } from "./proxy-security";
 import { clearAuthCookies, rotateRefreshToken, setAuthCookies, type TokenPair } from "./tokens";
 import { resolveTraceContext, type TraceContext } from "./trace";
@@ -273,15 +274,17 @@ interface FetchInit {
 
 async function doFetch(url: string, init: FetchInit, attempt = 0): Promise<Response> {
   try {
-    const res = await fetch(url, {
-      method: init.method,
-      headers: init.headers,
-      body: init.body,
-      signal: AbortSignal.timeout(init.timeoutMs),
-      ...(init.cacheable
-        ? { next: { revalidate: init.revalidate, tags: init.tags } }
-        : { cache: "no-store" as const }),
-    });
+    const res = await observeGatewayCall(init.method, init.logPath, () =>
+      fetch(url, {
+        method: init.method,
+        headers: init.headers,
+        body: init.body,
+        signal: AbortSignal.timeout(init.timeoutMs),
+        ...(init.cacheable
+          ? { next: { revalidate: init.revalidate, tags: init.tags } }
+          : { cache: "no-store" as const }),
+      })
+    );
     // One retry with backoff for idempotent reads on transient upstream failures.
     if (init.retry && attempt === 0 && [502, 503, 504].includes(res.status)) {
       await sleep(200);

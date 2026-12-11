@@ -149,6 +149,7 @@ async fn test_o2_telegram_notification_includes_concrete_metric_values() {
         opened_at: now,
         updated_at: now,
         resolved_at: None,
+        deploy_id: None,
         anomalies: vec![
             AnomalySignal {
                 service: "payment".to_string(),

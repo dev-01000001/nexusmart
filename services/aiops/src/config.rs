@@ -6,6 +6,8 @@ use crate::telemetry::{mask_secret, redact_url};
 
 pub const DEV_DEFAULT_API_TOKEN: &str = "dev-only-aiops-api-token";
 pub const MIN_PROD_TOKEN_LEN: usize = 16;
+pub const DEFAULT_BASELINE_DAYS: u32 = 3;
+pub const DEFAULT_GRAFANA_URL: &str = "http://localhost:3400";
 
 pub const DEFAULT_MONITORED_SERVICES: &[&str] = &[
     "gateway",
@@ -60,6 +62,7 @@ pub struct Config {
 
     pub service_name: String,
     pub http_port: u16,
+    pub database_url: Option<String>,
     pub prometheus_url: String,
     pub alertmanager_url: Option<String>,
     pub loki_url: String,
@@ -72,6 +75,7 @@ pub struct Config {
     pub otel_endpoint: Option<String>,
 
     pub poll_interval_secs: u64,
+    pub baseline_days: u32,
     pub monitored_services: Vec<String>,
     pub zscore_threshold: f64,
     pub ewma_alpha: f64,
@@ -116,6 +120,10 @@ impl fmt::Debug for Config {
             )
             .field("service_name", &self.service_name)
             .field("http_port", &self.http_port)
+            .field(
+                "database_url",
+                &self.database_url.as_deref().map(redact_url),
+            )
             .field("prometheus_url", &redact_url(&self.prometheus_url))
             .field(
                 "alertmanager_url",
@@ -145,6 +153,7 @@ impl fmt::Debug for Config {
                 &self.otel_endpoint.as_deref().map(redact_url),
             )
             .field("poll_interval_secs", &self.poll_interval_secs)
+            .field("baseline_days", &self.baseline_days)
             .field("monitored_services", &self.monitored_services)
             .field("zscore_threshold", &self.zscore_threshold)
             .field("ewma_alpha", &self.ewma_alpha)
@@ -196,6 +205,7 @@ impl Default for Config {
 
             service_name: "aiops".to_string(),
             http_port: 8092,
+            database_url: None,
             prometheus_url: "http://prometheus:9090".to_string(),
             alertmanager_url: None,
             loki_url: "http://loki:3100".to_string(),
@@ -208,6 +218,7 @@ impl Default for Config {
             otel_endpoint: None,
 
             poll_interval_secs: 10,
+            baseline_days: DEFAULT_BASELINE_DAYS,
             monitored_services: services,
             zscore_threshold: 3.0,
             ewma_alpha: 0.3,
@@ -297,6 +308,7 @@ impl Config {
                 cfg.http_port = port;
             }
         }
+        cfg.database_url = env_non_empty("AIOPS_DATABASE_URL");
         if let Some(v) = env_non_empty("PROMETHEUS_URL") {
             cfg.prometheus_url = v.trim_end_matches('/').to_string();
         }
@@ -317,7 +329,17 @@ impl Config {
         if let Some(v) = env_non_empty("TEMPO_URL") {
             cfg.tempo_url = v.trim_end_matches('/').to_string();
         }
-        cfg.grafana_url = env_non_empty("GRAFANA_URL").map(|v| v.trim_end_matches('/').to_string());
+        cfg.grafana_url = match env::var("GRAFANA_URL") {
+            Ok(v) => {
+                let trimmed = v.trim();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed.trim_end_matches('/').to_string())
+                }
+            }
+            Err(_) => Some(DEFAULT_GRAFANA_URL.to_string()),
+        };
         if let Ok(v) = env::var("NATS_MONITOR_URL") {
             let trimmed = v.trim();
             cfg.nats_monitor_url = if trimmed.is_empty() {
@@ -341,6 +363,9 @@ impl Config {
 
         if let Some(v) = env_parse::<u64>("AIOPS_POLL_INTERVAL_SECS") {
             cfg.poll_interval_secs = v.max(1);
+        }
+        if let Some(v) = env_parse::<u32>("AIOPS_BASELINE_DAYS") {
+            cfg.baseline_days = v.min(30);
         }
         if let Some(v) = env_non_empty("AIOPS_MONITORED_SERVICES") {
             let list = parse_csv(&v);
@@ -572,6 +597,9 @@ mod tests {
         let cfg = Config {
             api_token: "super-secret-api-token-value".to_string(),
             alert_webhook_token: "super-secret-webhook-token-value".to_string(),
+            database_url: Some(
+                "postgres://aiops:SuperDbPass99@postgres:5432/aiops_db?sslmode=disable".to_string(),
+            ),
             prometheus_url: "https://promuser:PromPass99@prometheus:9090/prom?token=leak1"
                 .to_string(),
             loki_url: "https://lokiuser:LokiPass99@loki:3100?api_key=leak2".to_string(),
@@ -589,6 +617,7 @@ mod tests {
         for forbidden in [
             "super-secret-api-token-value",
             "super-secret-webhook-token-value",
+            "SuperDbPass99",
             "PromPass99",
             "LokiPass99",
             "TempoPass99",

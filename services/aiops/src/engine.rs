@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
@@ -9,26 +9,28 @@ use uuid::Uuid;
 
 use crate::adapter::build_runtime_adapter;
 use crate::config::Config;
-use crate::context::{build_grafana_explore_links, redact_deploy_record, ContextCollector};
+use crate::context::{
+    build_grafana_explore_links, redact_deploy_record, redact_pii_and_secrets, ContextCollector,
+};
 use crate::detector::{
-    Detector, PollSnapshot, METRIC_DEPENDENCY_UP, METRIC_ERROR_RATE, METRIC_HTTP_503_RATE,
-    METRIC_LATENCY_P95, METRIC_SERVICE_UP,
+    BaselineLoadReport, Detector, PollSnapshot, METRIC_DEPENDENCY_UP, METRIC_ERROR_RATE,
+    METRIC_HTTP_503_RATE, METRIC_LATENCY_P95, METRIC_SERVICE_UP,
 };
 use crate::http_client::ResilientHttpClient;
 use crate::llm::{build_llm_provider, notify_telegram_async, LlmError, LlmProvider, RcaRequest};
 use crate::metrics::Metrics;
 use crate::models::{
-    AlertmanagerWebhook, AnomalySignal, AuditEntry, CorrelatedAlert, DeployRecord, FeedbackRecord,
-    Incident, IncidentStatus, MaintenanceWindow, RemediationRecord, ScanResult,
+    AlertmanagerWebhook, AnomalySignal, AuditEntry, CorrelatedAlert, DeployRecord, GatheredContext,
+    Incident, IncidentStatus, MaintenanceWindow, RcaAccuracyReport, RcaResult, RemediationRecord,
+    ScanResult,
 };
 use crate::remediator::{RemediationPolicyError, Remediator};
+use crate::store::AiopsStore;
 
 pub const MIN_MAINTENANCE_DURATION_MINUTES: i64 = 1;
 pub const MAX_MAINTENANCE_DURATION_MINUTES: i64 = 43_200;
+pub const DEFAULT_RCA_ACCURACY_DAYS: i64 = 30;
 
-const MAX_INCIDENTS_RETAINED: usize = 500;
-const MAX_MAINTENANCE_WINDOWS: usize = 256;
-const MAX_FEEDBACK_PER_INCIDENT: usize = 50;
 const MAX_CORRELATED_ALERTS_PER_INCIDENT: usize = 100;
 const MAX_REMEDIATIONS_PER_INCIDENT: usize = 50;
 const MAX_ANOMALIES_PER_INCIDENT: usize = 100;
@@ -44,17 +46,44 @@ pub struct AiopsEngine {
     collector: ContextCollector,
     llm: Arc<dyn LlmProvider>,
     remediator: Arc<Remediator>,
-    incidents: Arc<RwLock<Vec<Incident>>>,
-    deploys: Arc<RwLock<Vec<DeployRecord>>>,
-    maintenance: Arc<RwLock<HashMap<String, MaintenanceWindow>>>,
+    store: AiopsStore,
 }
 
 impl AiopsEngine {
     pub fn new(config: Config, metrics: Metrics) -> Self {
+        Self::with_store(config, metrics, AiopsStore::in_memory())
+    }
+
+    pub fn with_store(config: Config, metrics: Metrics, store: AiopsStore) -> Self {
         let http = ResilientHttpClient::new(Duration::from_secs(config.http_timeout_secs));
         let llm = build_llm_provider(&config, http.clone());
         let adapter = build_runtime_adapter(&config, http.clone());
-        Self::with_components(config, metrics, http, llm, adapter)
+        Self::with_components_and_store(config, metrics, http, llm, adapter, store)
+    }
+
+    /// Initializes the engine with PostgreSQL persistence when `AIOPS_DATABASE_URL` is set,
+    /// or falls back to volatile RAM-only mode with a warning when unset/empty.
+    pub async fn connect(config: Config, metrics: Metrics) -> anyhow::Result<Self> {
+        let store = match config.database_url.as_deref() {
+            Some(db_url) => {
+                let s = AiopsStore::connect_postgres(db_url).await?;
+                info!(
+                    service = "aiops",
+                    "connected to aiops_db and applied SQLx migrations"
+                );
+                s
+            }
+            None => {
+                warn!(
+                    service = "aiops",
+                    "AIOPS_DATABASE_URL is empty; running in RAM-only mode (incidents, RCA feedback, deploys, and maintenance windows will not persist across restarts)"
+                );
+                AiopsStore::in_memory()
+            }
+        };
+        let engine = Self::with_store(config, metrics, store);
+        engine.refresh_open_incidents_metric().await;
+        Ok(engine)
     }
 
     pub fn with_components(
@@ -63,6 +92,24 @@ impl AiopsEngine {
         http: ResilientHttpClient,
         llm: Arc<dyn LlmProvider>,
         adapter: Arc<dyn crate::adapter::RuntimeAdapter>,
+    ) -> Self {
+        Self::with_components_and_store(
+            config,
+            metrics,
+            http,
+            llm,
+            adapter,
+            AiopsStore::in_memory(),
+        )
+    }
+
+    pub fn with_components_and_store(
+        config: Config,
+        metrics: Metrics,
+        http: ResilientHttpClient,
+        llm: Arc<dyn LlmProvider>,
+        adapter: Arc<dyn crate::adapter::RuntimeAdapter>,
+        store: AiopsStore,
     ) -> Self {
         let detector = Detector::new(config.clone(), http.clone(), metrics.clone());
         let collector = ContextCollector::new(config.clone(), http.clone());
@@ -76,13 +123,26 @@ impl AiopsEngine {
             collector,
             llm,
             remediator,
-            incidents: Arc::new(RwLock::new(Vec::new())),
-            deploys: Arc::new(RwLock::new(Vec::new())),
-            maintenance: Arc::new(RwLock::new(HashMap::new())),
+            store,
         }
     }
 
+    pub fn is_persistent(&self) -> bool {
+        self.store.is_persistent()
+    }
+
+    pub async fn shutdown(&self) {
+        self.store.close().await;
+    }
+
+    /// Loads multi-day historical baseline from Prometheus `query_range` at startup.
+    pub async fn load_baseline(&self) -> BaselineLoadReport {
+        let mut det = self.detector.lock().await;
+        det.load_baseline().await
+    }
+
     pub async fn check_ready(&self) -> Result<(), String> {
+        self.store.ping().await?;
         let det = self.detector.lock().await;
         det.check_prometheus_ready().await
     }
@@ -130,7 +190,7 @@ impl AiopsEngine {
         let mut filtered_anomalies: Vec<AnomalySignal> = Vec::new();
         let mut suppressed_services: HashSet<String> = HashSet::new();
         for sig in &snapshot.anomalies {
-            if self.is_in_maintenance(&sig.service) {
+            if self.is_in_maintenance(&sig.service).await {
                 if suppressed_services.insert(sig.service.clone()) {
                     self.remediator.record_audit_event(
                         "maintenance_suppressed",
@@ -152,7 +212,7 @@ impl AiopsEngine {
 
         // Correlate anomalies into root-cause candidate buckets
         let buckets = correlate_anomalies(&filtered_anomalies);
-        let all_deploys = self.list_deploys(None);
+        let all_deploys = self.list_deploys(None).await;
 
         for (bucket_svc, signals) in buckets {
             active_services.insert(bucket_svc.clone());
@@ -171,7 +231,7 @@ impl AiopsEngine {
             }
 
             // Check if an open incident already exists for this bucket service
-            let existing = self.find_open_incident_for(&bucket_svc, &signals);
+            let existing = self.find_open_incident_for(&bucket_svc, &signals).await;
             if let Some((existing_id, needs_reanalysis)) = existing {
                 if needs_reanalysis {
                     let context = self
@@ -190,8 +250,7 @@ impl AiopsEngine {
                         context: context.clone(),
                     };
                     let rca_eval = self.run_rca(&rca_req).await;
-                    let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                    if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
+                    if let Some(mut inc) = self.store.get_incident(existing_id).await {
                         inc.updated_at = scanned_at;
                         inc.healthy_polls = 0;
                         inc.anomalies = signals;
@@ -209,16 +268,15 @@ impl AiopsEngine {
                             }
                         }
                         active_services.insert(inc.root_cause_service.clone());
+                        self.store.save_incident(&inc).await;
                     }
-                } else {
-                    let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                    if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
-                        inc.updated_at = scanned_at;
-                        inc.healthy_polls = 0;
-                        inc.anomalies = signals;
-                        inc.metrics_snapshot.extend(metrics_snap);
-                        active_services.insert(inc.root_cause_service.clone());
-                    }
+                } else if let Some(mut inc) = self.store.get_incident(existing_id).await {
+                    inc.updated_at = scanned_at;
+                    inc.healthy_polls = 0;
+                    inc.anomalies = signals;
+                    inc.metrics_snapshot.extend(metrics_snap);
+                    active_services.insert(inc.root_cause_service.clone());
+                    self.store.save_incident(&inc).await;
                 }
                 touched_ids.push(existing_id);
                 continue;
@@ -254,10 +312,11 @@ impl AiopsEngine {
             active_services.insert(root_cause_service.clone());
 
             // Secondary deduplication if RCA resolved to a root_cause_service that already has an open incident
-            if let Some((dedup_id, _)) = self.find_open_incident_for(&root_cause_service, &signals)
+            if let Some((dedup_id, _)) = self
+                .find_open_incident_for(&root_cause_service, &signals)
+                .await
             {
-                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                if let Some(inc) = guard.iter_mut().find(|i| i.id == dedup_id) {
+                if let Some(mut inc) = self.store.get_incident(dedup_id).await {
                     inc.updated_at = scanned_at;
                     inc.healthy_polls = 0;
                     for s in signals {
@@ -270,6 +329,7 @@ impl AiopsEngine {
                         }
                     }
                     inc.metrics_snapshot.extend(metrics_snap);
+                    self.store.save_incident(&inc).await;
                 }
                 touched_ids.push(dedup_id);
                 continue;
@@ -295,6 +355,7 @@ impl AiopsEngine {
                 opened_at: scanned_at,
                 updated_at: scanned_at,
                 resolved_at: None,
+                deploy_id: None,
                 anomalies: signals,
                 metrics_snapshot: metrics_snap,
                 context,
@@ -400,25 +461,21 @@ impl AiopsEngine {
                 incident.clone(),
             );
 
-            {
-                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                guard.push(incident);
-                trim_incidents(&mut guard);
-            }
+            self.store.save_incident(&incident).await;
             touched_ids.push(incident_id);
         }
 
         // Auto-resolve open incidents whose services remained healthy for 2 consecutive polls
-        self.evaluate_auto_resolve(&snapshot, &active_services, scanned_at);
-        self.refresh_open_incidents_metric();
+        self.evaluate_auto_resolve(&snapshot, &active_services, scanned_at)
+            .await;
+        self.refresh_open_incidents_metric().await;
 
-        let touched_incidents = {
-            let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-            touched_ids
-                .iter()
-                .filter_map(|id| guard.iter().find(|i| i.id == *id).cloned())
-                .collect()
-        };
+        let mut touched_incidents = Vec::with_capacity(touched_ids.len());
+        for id in &touched_ids {
+            if let Some(inc) = self.store.get_incident(*id).await {
+                touched_incidents.push(inc);
+            }
+        }
 
         ScanResult {
             scanned_at,
@@ -428,7 +485,7 @@ impl AiopsEngine {
         }
     }
 
-    async fn run_rca(&self, req: &RcaRequest) -> Result<crate::models::RcaResult, String> {
+    async fn run_rca(&self, req: &RcaRequest) -> Result<RcaResult, String> {
         let mode = self.llm.mode();
         match self.llm.analyze(req).await {
             Ok(mut outcome) => {
@@ -460,15 +517,19 @@ impl AiopsEngine {
         }
     }
 
-    fn evaluate_auto_resolve(
+    async fn evaluate_auto_resolve(
         &self,
         snapshot: &PollSnapshot,
         active_services: &HashSet<String>,
         now: chrono::DateTime<Utc>,
     ) {
-        let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-        for inc in guard.iter_mut() {
+        let open_incidents = self.store.list_open_incidents().await;
+        for mut inc in open_incidents {
             if inc.status != IncidentStatus::Open {
+                continue;
+            }
+            // Manually recorded bad-release incidents remain open for post-mortem tracking.
+            if inc.deploy_id.is_some() && inc.anomalies.is_empty() {
                 continue;
             }
             let still_anomalous = active_services.contains(&inc.service)
@@ -482,6 +543,7 @@ impl AiopsEngine {
                 .get(&inc.root_cause_service)
                 .is_some_and(|up| !*up);
 
+            let prev_polls = inc.healthy_polls;
             if still_anomalous || dep_still_down || svc_still_down {
                 inc.healthy_polls = 0;
             } else {
@@ -498,20 +560,22 @@ impl AiopsEngine {
                     );
                 }
             }
+            if inc.healthy_polls != prev_polls || inc.status == IncidentStatus::Resolved {
+                self.store.save_incident(&inc).await;
+            }
         }
     }
 
-    fn find_open_incident_for(
+    async fn find_open_incident_for(
         &self,
         service: &str,
         incoming_signals: &[AnomalySignal],
     ) -> Option<(Uuid, bool)> {
-        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-        guard
-            .iter()
-            .rev()
+        let open = self.store.list_open_incidents().await;
+        open.into_iter()
             .find(|i| {
                 i.status == IncidentStatus::Open
+                    && i.deploy_id.is_none()
                     && (i.service == service || i.root_cause_service == service)
             })
             .map(|i| {
@@ -529,63 +593,34 @@ impl AiopsEngine {
             })
     }
 
-    fn refresh_open_incidents_metric(&self) {
-        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-        let open = guard
-            .iter()
-            .filter(|i| i.status == IncidentStatus::Open)
-            .count() as i64;
+    async fn refresh_open_incidents_metric(&self) {
+        let open = self.store.count_open_incidents().await;
         self.metrics.set_open_incidents(open);
     }
 
-    pub fn list_incidents(&self, service: Option<&str>, status: Option<&str>) -> Vec<Incident> {
-        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-        let mut items: Vec<Incident> = guard
-            .iter()
-            .filter(|i| {
-                service.is_none_or(|s| {
-                    i.service.eq_ignore_ascii_case(s)
-                        || i.root_cause_service.eq_ignore_ascii_case(s)
-                })
-            })
-            .filter(|i| {
-                status.is_none_or(|st| match st.to_ascii_lowercase().as_str() {
-                    "open" => i.status == IncidentStatus::Open,
-                    "resolved" => i.status == IncidentStatus::Resolved,
-                    _ => true,
-                })
-            })
-            .cloned()
-            .collect();
-        items.sort_by_key(|a| std::cmp::Reverse(a.opened_at));
-        items
+    pub async fn list_incidents(
+        &self,
+        service: Option<&str>,
+        status: Option<&str>,
+    ) -> Vec<Incident> {
+        self.store.list_incidents(service, status).await
     }
 
-    pub fn get_incident(&self, id: Uuid) -> Option<Incident> {
-        let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-        guard.iter().find(|i| i.id == id).cloned()
+    pub async fn get_incident(&self, id: Uuid) -> Option<Incident> {
+        self.store.get_incident(id).await
     }
 
-    pub fn submit_feedback(&self, id: Uuid, correct: bool, note: String) -> Option<Incident> {
-        let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-        let inc = guard.iter_mut().find(|i| i.id == id)?;
+    pub async fn submit_feedback(&self, id: Uuid, correct: bool, note: String) -> Option<Incident> {
+        let clean_note = redact_pii_and_secrets(&note);
         let now = Utc::now();
-        push_bounded(
-            &mut inc.feedback,
-            FeedbackRecord {
-                correct,
-                note: note.clone(),
-                submitted_at: now,
-            },
-            MAX_FEEDBACK_PER_INCIDENT,
-        );
-        inc.updated_at = now;
-        let cloned = inc.clone();
-        drop(guard);
+        let updated = self
+            .store
+            .submit_feedback(id, correct, clean_note.clone(), now)
+            .await?;
 
         self.remediator.record_audit_event(
             "rca_feedback",
-            &cloned.root_cause_service,
+            &updated.root_cause_service,
             None,
             None,
             if correct {
@@ -593,10 +628,16 @@ impl AiopsEngine {
             } else {
                 "marked_incorrect"
             },
-            note,
+            clean_note,
             Some(id),
         );
-        Some(cloned)
+        Some(updated)
+    }
+
+    pub async fn rca_accuracy(&self, window_days: i64, service: Option<&str>) -> RcaAccuracyReport {
+        self.store
+            .rca_accuracy(window_days, service, Utc::now())
+            .await
     }
 
     pub async fn remediate_incident(
@@ -606,17 +647,15 @@ impl AiopsEngine {
         action: &str,
         replicas: Option<u32>,
     ) -> Option<(RemediationRecord, Result<(), RemediationPolicyError>)> {
-        let (inc_status, inc_root_cause, affected_services) = {
-            let guard = self.incidents.read().unwrap_or_else(|e| e.into_inner());
-            let inc = guard.iter().find(|i| i.id == id)?;
-            let mut affected = HashSet::new();
-            affected.insert(inc.service.trim().to_ascii_lowercase());
-            affected.insert(inc.root_cause_service.trim().to_ascii_lowercase());
-            for sig in &inc.anomalies {
-                affected.insert(sig.service.trim().to_ascii_lowercase());
-            }
-            (inc.status, inc.root_cause_service.clone(), affected)
-        };
+        let inc = self.store.get_incident(id).await?;
+        let mut affected_services = HashSet::new();
+        affected_services.insert(inc.service.trim().to_ascii_lowercase());
+        affected_services.insert(inc.root_cause_service.trim().to_ascii_lowercase());
+        for sig in &inc.anomalies {
+            affected_services.insert(sig.service.trim().to_ascii_lowercase());
+        }
+        let inc_status = inc.status;
+        let inc_root_cause = inc.root_cause_service.clone();
 
         if inc_status == IncidentStatus::Resolved {
             let target_svc = service_override
@@ -693,30 +732,22 @@ impl AiopsEngine {
             .remediate(Some(id), &target_service, action, replicas)
             .await;
 
-        {
-            let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-            if let Some(inc) = guard.iter_mut().find(|i| i.id == id) {
-                push_bounded(
-                    &mut inc.remediations,
-                    record.clone(),
-                    MAX_REMEDIATIONS_PER_INCIDENT,
-                );
-                inc.updated_at = Utc::now();
-            }
+        if let Some(mut latest) = self.store.get_incident(id).await {
+            push_bounded(
+                &mut latest.remediations,
+                record.clone(),
+                MAX_REMEDIATIONS_PER_INCIDENT,
+            );
+            latest.updated_at = Utc::now();
+            self.store.save_incident(&latest).await;
         }
 
         Some((record, res))
     }
 
-    pub fn record_deploy(&self, deploy: DeployRecord) -> DeployRecord {
+    pub async fn record_deploy(&self, deploy: DeployRecord) -> DeployRecord {
         let deploy = redact_deploy_record(&deploy);
-        let mut guard = self.deploys.write().unwrap_or_else(|e| e.into_inner());
-        guard.push(deploy.clone());
-        if guard.len() > 500 {
-            let excess = guard.len() - 500;
-            guard.drain(0..excess);
-        }
-        drop(guard);
+        self.store.save_deploy(&deploy).await;
         self.remediator.record_audit_event(
             "deploy_recorded",
             &deploy.service,
@@ -732,15 +763,135 @@ impl AiopsEngine {
         deploy
     }
 
-    pub fn list_deploys(&self, service: Option<&str>) -> Vec<DeployRecord> {
-        let guard = self.deploys.read().unwrap_or_else(|e| e.into_inner());
-        let mut out: Vec<DeployRecord> = guard
-            .iter()
-            .filter(|d| service.is_none_or(|s| d.service.eq_ignore_ascii_case(s)))
-            .cloned()
-            .collect();
-        out.sort_by_key(|a| std::cmp::Reverse(a.deployed_at));
-        out
+    pub async fn list_deploys(&self, service: Option<&str>) -> Vec<DeployRecord> {
+        self.store.list_deploys(service).await
+    }
+
+    /// Marks a deploy event as a bad release and records a linked incident (OPS06).
+    /// Idempotent when the deploy was already marked bad and its incident exists.
+    pub async fn mark_deploy_bad(
+        &self,
+        deploy_id: Uuid,
+        reason: String,
+        rollback_revision: Option<String>,
+        triggered_by: Option<String>,
+    ) -> Option<(DeployRecord, Incident)> {
+        let mut deploy = self.store.get_deploy(deploy_id).await?;
+        if deploy.marked_bad {
+            if let Some(existing_inc_id) = deploy.bad_incident_id {
+                if let Some(existing_inc) = self.store.get_incident(existing_inc_id).await {
+                    return Some((deploy, existing_inc));
+                }
+            }
+        }
+
+        let now = Utc::now();
+        let clean_reason = {
+            let redacted = redact_pii_and_secrets(reason.trim());
+            if redacted.is_empty() {
+                format!(
+                    "Deploy {} ({}) for service '{}' marked bad",
+                    deploy.version, deploy.id, deploy.service
+                )
+            } else {
+                redacted
+            }
+        };
+        let clean_rollback = rollback_revision
+            .as_deref()
+            .map(|s| redact_pii_and_secrets(s.trim()))
+            .filter(|s| !s.is_empty());
+        let clean_actor = triggered_by
+            .as_deref()
+            .map(|s| redact_pii_and_secrets(s.trim()))
+            .filter(|s| !s.is_empty());
+
+        let incident_id = Uuid::new_v4();
+        deploy.marked_bad = true;
+        deploy.bad_reason = Some(clean_reason.clone());
+        deploy.marked_bad_at = Some(now);
+        deploy.bad_incident_id = Some(incident_id);
+
+        let mut evidence = vec![
+            format!(
+                "bad deploy id={} service={} version={} image={}",
+                deploy.id, deploy.service, deploy.version, deploy.image
+            ),
+            format!("reason={clean_reason}"),
+        ];
+        if let Some(ref commit) = deploy.commit {
+            evidence.push(format!("commit={commit}"));
+        }
+        if let Some(ref rev) = clean_rollback {
+            evidence.push(format!("rollback_revision={rev}"));
+        }
+        if let Some(ref actor) = clean_actor {
+            evidence.push(format!("triggered_by={actor}"));
+        }
+
+        let (loki_url, tempo_url) =
+            build_grafana_explore_links(self.config.grafana_url.as_deref(), &deploy.service, now);
+
+        let incident = Incident {
+            id: incident_id,
+            service: deploy.service.clone(),
+            root_cause_service: deploy.service.clone(),
+            category: "bad_release".to_string(),
+            status: IncidentStatus::Open,
+            opened_at: now,
+            updated_at: now,
+            resolved_at: None,
+            deploy_id: Some(deploy.id),
+            anomalies: Vec::new(),
+            metrics_snapshot: HashMap::new(),
+            context: GatheredContext {
+                recent_deploys: vec![deploy.clone()],
+                ..Default::default()
+            },
+            rca: Some(RcaResult {
+                root_cause_service: deploy.service.clone(),
+                category: "bad_release".to_string(),
+                summary: format!(
+                    "Release {} of service '{}' marked bad: {}",
+                    deploy.version, deploy.service, clean_reason
+                ),
+                confidence: 1.0,
+                evidence,
+                recommended_action: None,
+                insufficient_data: false,
+                loki_url,
+                tempo_url,
+            }),
+            rca_error: None,
+            feedback: Vec::new(),
+            remediations: Vec::new(),
+            correlated_alerts: Vec::new(),
+            healthy_polls: 0,
+        };
+
+        self.store.mark_deploy_bad(&deploy, &incident).await;
+        self.refresh_open_incidents_metric().await;
+        self.remediator.record_audit_event(
+            "deploy_marked_bad",
+            &deploy.service,
+            None,
+            None,
+            "marked_bad",
+            format!(
+                "deploy_id={} version={} reason={}",
+                deploy.id, deploy.version, clean_reason
+            ),
+            Some(incident.id),
+        );
+        info!(
+            service = "aiops",
+            deploy_id = %deploy.id,
+            incident_id = %incident.id,
+            target_service = %deploy.service,
+            version = %deploy.version,
+            "marked deploy bad and opened linked release incident"
+        );
+        Some((deploy, incident))
     }
 
     pub fn list_audit(&self, service: Option<&str>, outcome: Option<&str>) -> Vec<AuditEntry> {
@@ -809,37 +960,7 @@ impl AiopsEngine {
             silence_id: silence_id.clone(),
         };
 
-        let mut stale_silences: Vec<(String, String)> = Vec::new();
-        {
-            let mut guard = self.maintenance.write().unwrap_or_else(|e| e.into_inner());
-            if active {
-                guard.retain(|_, w| w.active && w.until.is_none_or(|u| u > now));
-                if !guard.contains_key(&window.service) && guard.len() >= MAX_MAINTENANCE_WINDOWS {
-                    if let Some(oldest_key) = guard
-                        .iter()
-                        .min_by_key(|(_, w)| w.set_at)
-                        .map(|(k, _)| k.clone())
-                    {
-                        if let Some(evicted) = guard.remove(&oldest_key) {
-                            if let Some(sid) = evicted.silence_id {
-                                stale_silences.push((evicted.service, sid));
-                            }
-                        }
-                    }
-                }
-                if let Some(prev) = guard.insert(window.service.clone(), window.clone()) {
-                    if let Some(old_sid) = prev.silence_id {
-                        if silence_id.as_deref() != Some(old_sid.as_str()) {
-                            stale_silences.push((prev.service, old_sid));
-                        }
-                    }
-                }
-            } else if let Some(prev) = guard.remove(&window.service) {
-                if let Some(old_sid) = prev.silence_id {
-                    stale_silences.push((prev.service, old_sid));
-                }
-            }
-        }
+        let stale_silences = self.store.set_maintenance(&window, now).await;
 
         if let Some(ref am_url) = self.config.alertmanager_url {
             for (svc, sid) in stale_silences {
@@ -1051,20 +1172,12 @@ impl AiopsEngine {
         }
     }
 
-    pub fn list_maintenance(&self) -> Vec<MaintenanceWindow> {
-        let now = Utc::now();
-        let mut guard = self.maintenance.write().unwrap_or_else(|e| e.into_inner());
-        guard.retain(|_, w| w.active && w.until.is_none_or(|u| u > now));
-        guard.values().cloned().collect()
+    pub async fn list_maintenance(&self) -> Vec<MaintenanceWindow> {
+        self.store.list_maintenance(Utc::now()).await
     }
 
-    pub fn is_in_maintenance(&self, service: &str) -> bool {
-        let key = service.trim().to_ascii_lowercase();
-        let now = Utc::now();
-        let guard = self.maintenance.read().unwrap_or_else(|e| e.into_inner());
-        guard
-            .get(&key)
-            .is_some_and(|w| w.active && w.until.is_none_or(|u| u > now))
+    pub async fn is_in_maintenance(&self, service: &str) -> bool {
+        self.store.is_in_maintenance(service, Utc::now()).await
     }
 
     pub async fn handle_alertmanager_webhook(
@@ -1099,7 +1212,8 @@ impl AiopsEngine {
                 .or_else(|| alert.annotations.get("description"))
                 .cloned();
 
-            if alert_status.eq_ignore_ascii_case("firing") && self.is_in_maintenance(&service) {
+            if alert_status.eq_ignore_ascii_case("firing") && self.is_in_maintenance(&service).await
+            {
                 self.remediator.record_audit_event(
                     "maintenance_suppressed",
                     &service,
@@ -1123,8 +1237,8 @@ impl AiopsEngine {
             processed += 1;
 
             if alert_status.eq_ignore_ascii_case("resolved") {
-                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                if let Some(inc) = guard.iter_mut().rev().find(|i| {
+                let open = self.store.list_open_incidents().await;
+                if let Some(mut inc) = open.into_iter().find(|i| {
                     i.status == IncidentStatus::Open
                         && (i.service == service || i.root_cause_service == service)
                 }) {
@@ -1134,20 +1248,21 @@ impl AiopsEngine {
                         MAX_CORRELATED_ALERTS_PER_INCIDENT,
                     );
                     inc.updated_at = now;
-                    if inc.anomalies.is_empty() {
+                    if inc.anomalies.is_empty() && inc.deploy_id.is_none() {
                         inc.status = IncidentStatus::Resolved;
                         inc.resolved_at = Some(now);
                     }
-                    incident_ids.push(inc.id);
+                    let id = inc.id;
+                    self.store.save_incident(&inc).await;
+                    incident_ids.push(id);
                 }
                 continue;
             }
 
             // Firing alert: correlate with existing open incident; do not open empty
             // `anomalies: []` phantom incidents without verified metric evidence.
-            if let Some((existing_id, _)) = self.find_open_incident_for(&service, &[]) {
-                let mut guard = self.incidents.write().unwrap_or_else(|e| e.into_inner());
-                if let Some(inc) = guard.iter_mut().find(|i| i.id == existing_id) {
+            if let Some((existing_id, _)) = self.find_open_incident_for(&service, &[]).await {
+                if let Some(mut inc) = self.store.get_incident(existing_id).await {
                     push_bounded(
                         &mut inc.correlated_alerts,
                         correlated,
@@ -1155,6 +1270,7 @@ impl AiopsEngine {
                     );
                     inc.updated_at = now;
                     inc.healthy_polls = 0;
+                    self.store.save_incident(&inc).await;
                 }
                 incident_ids.push(existing_id);
                 continue;
@@ -1176,7 +1292,7 @@ impl AiopsEngine {
             );
         }
 
-        self.refresh_open_incidents_metric();
+        self.refresh_open_incidents_metric().await;
         (processed, incident_ids)
     }
 }
@@ -1283,32 +1399,14 @@ fn push_bounded<T>(vec: &mut Vec<T>, item: T, max_len: usize) {
     }
 }
 
-fn trim_incidents(incidents: &mut Vec<Incident>) {
-    if incidents.len() <= MAX_INCIDENTS_RETAINED {
-        return;
-    }
-    let excess = incidents.len() - MAX_INCIDENTS_RETAINED;
-    let mut removed = 0usize;
-    incidents.retain(|inc| {
-        if removed < excess && inc.status == IncidentStatus::Resolved {
-            removed += 1;
-            false
-        } else {
-            true
-        }
-    });
-    // Also bound open incidents when all retained incidents remain Open.
-    if incidents.len() > MAX_INCIDENTS_RETAINED {
-        let remaining_excess = incidents.len() - MAX_INCIDENTS_RETAINED;
-        incidents.drain(0..remaining_excess);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::metrics::Metrics;
     use crate::models::{AlertmanagerAlert, AlertmanagerWebhook, GatheredContext};
+    use crate::store::{
+        trim_incidents, MAX_FEEDBACK_PER_INCIDENT, MAX_INCIDENTS_RETAINED, MAX_MAINTENANCE_WINDOWS,
+    };
 
     fn dummy_incident(service: &str, status: IncidentStatus) -> Incident {
         let now = Utc::now();
@@ -1325,6 +1423,7 @@ mod tests {
             } else {
                 None
             },
+            deploy_id: None,
             anomalies: Vec::new(),
             metrics_snapshot: HashMap::new(),
             context: GatheredContext::default(),
@@ -1392,7 +1491,7 @@ mod tests {
                 .await
                 .unwrap();
         }
-        assert!(engine.list_maintenance().len() <= MAX_MAINTENANCE_WINDOWS);
+        assert!(engine.list_maintenance().await.len() <= MAX_MAINTENANCE_WINDOWS);
     }
 
     #[tokio::test]
@@ -1400,18 +1499,16 @@ mod tests {
         let engine = AiopsEngine::new(Config::default(), Metrics::new());
         let inc = dummy_incident("order", IncidentStatus::Open);
         let inc_id = inc.id;
-        {
-            let mut guard = engine.incidents.write().unwrap_or_else(|e| e.into_inner());
-            guard.push(inc);
-        }
+        engine.store.save_incident(&inc).await;
 
         // Feedback bounded to MAX_FEEDBACK_PER_INCIDENT
         for i in 0..(MAX_FEEDBACK_PER_INCIDENT + 15) {
             engine
                 .submit_feedback(inc_id, true, format!("note-{i}"))
+                .await
                 .unwrap();
         }
-        let updated = engine.get_incident(inc_id).unwrap();
+        let updated = engine.get_incident(inc_id).await.unwrap();
         assert_eq!(updated.feedback.len(), MAX_FEEDBACK_PER_INCIDENT);
         assert_eq!(
             updated.feedback.last().unwrap().note,
@@ -1439,20 +1536,20 @@ mod tests {
                 alerts,
             })
             .await;
-        let updated = engine.get_incident(inc_id).unwrap();
+        let updated = engine.get_incident(inc_id).await.unwrap();
         assert_eq!(
             updated.correlated_alerts.len(),
             MAX_CORRELATED_ALERTS_PER_INCIDENT
         );
 
         // Poison incidents RwLock in another thread and verify engine recovers without panicking
-        let lock_clone = engine.incidents.clone();
+        let lock_clone = engine.store.memory_incidents_lock().unwrap();
         let _ = std::thread::spawn(move || {
             let _guard = lock_clone.write().unwrap();
             panic!("simulated lock poisoning");
         })
         .join();
-        assert!(engine.incidents.is_poisoned());
-        assert_eq!(engine.list_incidents(None, None).len(), 1);
+        assert!(engine.store.memory_incidents_lock().unwrap().is_poisoned());
+        assert_eq!(engine.list_incidents(None, None).await.len(), 1);
     }
 }

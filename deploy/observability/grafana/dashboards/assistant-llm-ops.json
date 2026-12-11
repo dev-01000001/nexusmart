@@ -296,10 +296,85 @@
       }
     },
     {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Quality & Latency Trend by Model (TTFT p95 & Output/Input Token Ratio)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 27 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (model, le) (rate(assistant_ttft_seconds_bucket{job=\"nexusmart-services\"}[5m])))",
+          "legendFormat": "TTFT p95 ({{model}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (model) (rate(assistant_tokens_total{job=\"nexusmart-services\", direction=\"output\"}[5m])) / clamp_min(sum by (model) (rate(assistant_tokens_total{job=\"nexusmart-services\", direction=\"input\"}[5m])), 1e-9)",
+          "legendFormat": "output/input token ratio ({{model}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "noValue": "No data" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Reply Suggestion Adoption Trend (assistant_reply_suggestion_outcomes_total)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 27 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(assistant_reply_suggestion_outcomes_total{job=\"nexusmart-services\", outcome=~\"accepted|edited\"}[1h])) / clamp_min(sum(rate(assistant_reply_suggestion_outcomes_total{job=\"nexusmart-services\"}[1h])), 1e-9)",
+          "legendFormat": "adoption ratio (accepted+edited)"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (outcome) (rate(assistant_reply_suggestion_outcomes_total{job=\"nexusmart-services\"}[1h]))",
+          "legendFormat": "rate {{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "noValue": "No data" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Assistant Quality Trend by prompt_version & model (UC-AI13)",
+      "description": "Buyer helpful feedback ratio and eval pass/grounded rates grouped by prompt_version and model. Requires services/assistant to emit assistant_feedback_total{prompt_version,model,helpful} and evalrunner/assistant to emit assistant_eval_pass_rate{prompt_version,model} and assistant_eval_grounded_rate{prompt_version,model}.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 35 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (prompt_version, model) (increase(assistant_feedback_total{job=\"nexusmart-services\", helpful=\"true\"}[24h])) / clamp_min(sum by (prompt_version, model) (increase(assistant_feedback_total{job=\"nexusmart-services\"}[24h])), 1e-9)",
+          "legendFormat": "helpful feedback ratio ({{prompt_version}} / {{model}})"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (prompt_version, model) (assistant_eval_pass_rate{job=\"nexusmart-services\"})",
+          "legendFormat": "eval pass rate ({{prompt_version}} / {{model}})"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (prompt_version, model) (assistant_eval_grounded_rate{job=\"nexusmart-services\"})",
+          "legendFormat": "eval grounded rate ({{prompt_version}} / {{model}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1, "noValue": "No data" },
+        "overrides": []
+      }
+    },
+    {
       "id": 11,
       "type": "logs",
       "title": "Assistant Error & Warning Logs (Loki)",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 27 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 43 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
         {

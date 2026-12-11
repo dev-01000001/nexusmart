@@ -1,3 +1,4 @@
+use axum::body::Bytes;
 use axum::extract::{MatchedPath, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
@@ -11,7 +12,8 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
 use crate::engine::{
-    AiopsEngine, MAX_MAINTENANCE_DURATION_MINUTES, MIN_MAINTENANCE_DURATION_MINUTES,
+    AiopsEngine, DEFAULT_RCA_ACCURACY_DAYS, MAX_MAINTENANCE_DURATION_MINUTES,
+    MIN_MAINTENANCE_DURATION_MINUTES,
 };
 use crate::metrics::red_metrics_middleware;
 use crate::models::{AlertmanagerWebhook, DeployRecord};
@@ -29,8 +31,10 @@ pub fn build_router(engine: AiopsEngine) -> Router {
         .route("/api/v1/incidents/{id}", get(get_incident))
         .route("/api/v1/incidents/{id}/feedback", post(submit_feedback))
         .route("/api/v1/incidents/{id}/remediate", post(remediate_incident))
+        .route("/api/v1/rca/accuracy", get(get_rca_accuracy))
         .route("/api/v1/scan", post(trigger_scan))
         .route("/api/v1/deploys", get(list_deploys).post(create_deploy))
+        .route("/api/v1/deploys/{id}/mark-bad", post(mark_deploy_bad))
         .route("/api/v1/audit", get(list_audit))
         .route("/api/v1/alerts/webhook", post(alertmanager_webhook))
         .route(
@@ -226,7 +230,9 @@ async fn list_incidents(
     State(engine): State<AiopsEngine>,
     Query(q): Query<IncidentQuery>,
 ) -> impl IntoResponse {
-    let incidents = engine.list_incidents(q.service.as_deref(), q.status.as_deref());
+    let incidents = engine
+        .list_incidents(q.service.as_deref(), q.status.as_deref())
+        .await;
     let total = incidents.len();
     Json(serde_json::json!({
         "incidents": incidents,
@@ -235,7 +241,7 @@ async fn list_incidents(
 }
 
 async fn get_incident(State(engine): State<AiopsEngine>, Path(id): Path<Uuid>) -> Response {
-    match engine.get_incident(id) {
+    match engine.get_incident(id).await {
         Some(inc) => (StatusCode::OK, Json(inc)).into_response(),
         None => json_error(
             StatusCode::NOT_FOUND,
@@ -257,7 +263,7 @@ async fn submit_feedback(
     Path(id): Path<Uuid>,
     Json(body): Json<FeedbackBody>,
 ) -> Response {
-    match engine.submit_feedback(id, body.correct, body.note) {
+    match engine.submit_feedback(id, body.correct, body.note).await {
         Some(inc) => (StatusCode::OK, Json(inc)).into_response(),
         None => json_error(
             StatusCode::NOT_FOUND,
@@ -265,6 +271,28 @@ async fn submit_feedback(
             format!("incident '{id}' not found"),
         ),
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct RcaAccuracyQuery {
+    days: Option<i64>,
+    service: Option<String>,
+}
+
+async fn get_rca_accuracy(
+    State(engine): State<AiopsEngine>,
+    Query(q): Query<RcaAccuracyQuery>,
+) -> Response {
+    let days = q.days.unwrap_or(DEFAULT_RCA_ACCURACY_DAYS);
+    if !(1..=365).contains(&days) {
+        return json_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_input",
+            "days must be between 1 and 365",
+        );
+    }
+    let report = engine.rca_accuracy(days, q.service.as_deref()).await;
+    (StatusCode::OK, Json(report)).into_response()
 }
 
 #[derive(Debug, Deserialize)]
@@ -366,7 +394,7 @@ async fn list_deploys(
     State(engine): State<AiopsEngine>,
     Query(q): Query<DeployQuery>,
 ) -> impl IntoResponse {
-    let deploys = engine.list_deploys(q.service.as_deref());
+    let deploys = engine.list_deploys(q.service.as_deref()).await;
     let total = deploys.len();
     Json(serde_json::json!({
         "deploys": deploys,
@@ -407,9 +435,68 @@ async fn create_deploy(
         deployed_at: body.deployed_at.unwrap_or_else(Utc::now),
         commit: body.commit,
         has_db_migration: body.has_db_migration,
+        marked_bad: false,
+        bad_reason: None,
+        marked_bad_at: None,
+        bad_incident_id: None,
     };
-    let saved = engine.record_deploy(rec);
+    let saved = engine.record_deploy(rec).await;
     (StatusCode::CREATED, Json(saved)).into_response()
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MarkBadDeployBody {
+    #[serde(default)]
+    reason: String,
+    #[serde(default)]
+    rollback_revision: Option<String>,
+    #[serde(default)]
+    triggered_by: Option<String>,
+}
+
+async fn mark_deploy_bad(
+    State(engine): State<AiopsEngine>,
+    Path(id): Path<Uuid>,
+    body: Bytes,
+) -> Response {
+    let parsed: MarkBadDeployBody = if body.iter().all(|b| b.is_ascii_whitespace()) {
+        MarkBadDeployBody::default()
+    } else {
+        match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(_) => {
+                return json_error(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_input",
+                    "request body must be valid JSON",
+                );
+            }
+        }
+    };
+
+    match engine
+        .mark_deploy_bad(
+            id,
+            parsed.reason,
+            parsed.rollback_revision,
+            parsed.triggered_by,
+        )
+        .await
+    {
+        Some((deploy, incident)) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "deploy": deploy,
+                "incident": incident,
+            })),
+        )
+            .into_response(),
+        None => json_error(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("deploy '{id}' not found"),
+        ),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -500,7 +587,7 @@ async fn set_maintenance(
 }
 
 async fn list_maintenance(State(engine): State<AiopsEngine>) -> impl IntoResponse {
-    let windows = engine.list_maintenance();
+    let windows = engine.list_maintenance().await;
     let total = windows.len();
     Json(serde_json::json!({
         "windows": windows,
