@@ -271,11 +271,33 @@ export function formatCarrierLabel(carrierCode?: string, carrierName?: string): 
   return rawName || rawCode || "Đơn vị vận chuyển";
 }
 
-/** Buyer-facing Vietnamese shipping tier label (strips internal/mock prefixes). */
-export function formatServiceLabel(serviceCode?: string, serviceName?: string): string {
-  const stripped = (serviceName ?? "")
+/** Buyer-facing Vietnamese shipping tier label (strips internal/mock prefixes and repeated carrier names). */
+export function formatServiceLabel(
+  serviceCode?: string,
+  serviceName?: string,
+  carrierName?: string
+): string {
+  let stripped = (serviceName ?? "")
     .replace(/^\s*(mock(\s+express)?|sandbox|test)\s*[-:·]?\s*/i, "")
     .trim();
+
+  const carrierCandidates = new Set<string>(["Chuyển phát Nexus"]);
+  const rawCarrier = (carrierName ?? "").trim();
+  if (rawCarrier) {
+    carrierCandidates.add(rawCarrier);
+    carrierCandidates.add(formatCarrierLabel(undefined, rawCarrier));
+  }
+  for (const prefix of carrierCandidates) {
+    const cleanPrefix = prefix.trim();
+    if (!cleanPrefix) continue;
+    const escaped = cleanPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const next = stripped.replace(new RegExp(`^\\s*${escaped}\\s*[-:·]?\\s*`, "i"), "").trim();
+    if (next !== stripped) {
+      stripped = next;
+      break;
+    }
+  }
+
   const folded = foldVietnamese(stripped);
   const codeUpper = (serviceCode ?? "").trim().toUpperCase();
 

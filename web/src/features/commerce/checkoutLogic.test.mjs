@@ -302,12 +302,28 @@ test("voucher formatting and eligibility reasons handle fixed, percent, exhauste
   );
 });
 
-test("formatCarrierLabel and formatServiceLabel replace internal Mock Express copy with natural Vietnamese", () => {
+test("formatCarrierLabel and formatServiceLabel replace internal Mock Express copy with natural Vietnamese and never repeat carrier name", () => {
   assert.equal(formatCarrierLabel("MOCK", "Mock Express"), "Chuyển phát Nexus");
   assert.equal(formatCarrierLabel("GHN", "Giao Hàng Nhanh"), "Giao Hàng Nhanh");
   assert.equal(formatServiceLabel("STD", "Mock Express Tiêu Chuẩn"), "Giao tiêu chuẩn");
   assert.equal(formatServiceLabel("EXP", "Mock Express Nhanh"), "Giao nhanh");
   assert.equal(formatServiceLabel("FAST", ""), "Giao nhanh");
+  assert.equal(
+    formatServiceLabel("STD", "Chuyển phát Nexus tiêu chuẩn", "Chuyển phát Nexus"),
+    "Giao tiêu chuẩn"
+  );
+  assert.equal(
+    formatServiceLabel("EXP", "Chuyển phát Nexus nhanh", "Chuyển phát Nexus"),
+    "Giao nhanh"
+  );
+  assert.equal(
+    formatServiceLabel("STD", "Chuyển phát Nexus tiêu chuẩn"),
+    "Giao tiêu chuẩn"
+  );
+  assert.equal(
+    formatServiceLabel("EXP", "Giao Hàng Nhanh - Hỏa tốc", "Giao Hàng Nhanh"),
+    "Hỏa tốc"
+  );
 });
 
 test("formatAddressLine avoids duplicating ward or province already embedded in street_address", () => {

@@ -33,7 +33,7 @@ export function CatalogFilterSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="z-[75] w-[min(380px,92vw)] gap-0 p-0 sm:max-w-sm"
+        className="z-[75] w-11/12 max-w-sm gap-0 p-0"
         aria-label="Bộ lọc sản phẩm"
       >
         <SheetHeader className="border-b border-border bg-muted/40 px-5 py-4">
@@ -52,7 +52,7 @@ export function CatalogFilterSheet({
             <Button
               type="button"
               variant="outline"
-              className="min-h-10 shadow-none"
+              className="min-h-10"
               onClick={() => {
                 onResetSheetFilters();
                 onOpenChange(false);
@@ -61,11 +61,7 @@ export function CatalogFilterSheet({
               Xóa bộ lọc
             </Button>
           )}
-          <Button
-            type="button"
-            className="min-h-10 shadow-none"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" className="min-h-10" onClick={() => onOpenChange(false)}>
             Xem {formatInt(matchedCount)} sản phẩm
           </Button>
         </SheetFooter>

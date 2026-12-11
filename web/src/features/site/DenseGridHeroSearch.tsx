@@ -35,7 +35,7 @@ export function DenseGridHeroSearch({
 }: DenseGridHeroSearchProps) {
   const HeadingTag = isFirstHeading ? "h1" : "h2";
   const pillBase =
-    "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors";
+    "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors";
   const pillActive = "bg-primary text-primary-foreground";
   const pillIdle =
     "border border-border bg-background text-foreground hover:bg-primary hover:text-primary-foreground";
@@ -44,27 +44,27 @@ export function DenseGridHeroSearch({
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-          <HeadingTag className="text-[clamp(22px,2.2vw,30px)] leading-[1.16] font-semibold tracking-[-0.02em] text-foreground">
+          <HeadingTag className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl">
             {title}
           </HeadingTag>
           {subtitle?.trim() && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-        <span className="text-[13px] font-semibold text-muted-foreground tabular-nums">
+        <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           {productCount} sản phẩm sẵn kho
         </span>
       </div>
 
-      <div className="w-full max-w-[820px]">
+      <div className="w-full max-w-4xl">
         {previewMode ? (
           <div
             className="flex min-h-12 items-center gap-2.5 rounded-md border border-input bg-background pr-1.5 pl-3.5 text-sm text-muted-foreground"
             aria-hidden="true"
           >
-            <Search className="size-[18px] shrink-0" />
+            <Search className="size-4 shrink-0" />
             <span className="min-w-0 truncate">
               Tìm nhanh tên sản phẩm, danh mục, mã SKU tại {brandName}...
             </span>
-            <span className="ml-auto shrink-0 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+            <span className="ml-auto shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
               Tìm kiếm
             </span>
           </div>

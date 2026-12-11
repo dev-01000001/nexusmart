@@ -70,15 +70,15 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
       nowMs
     );
     return (
-      <div className="mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-8 px-[clamp(1rem,2.2vw,2rem)] pt-[clamp(24px,3.2vw,44px)] pb-[clamp(48px,6vw,80px)] text-foreground">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 pt-6 pb-12 text-foreground md:px-6 md:pt-10 md:pb-16 lg:px-8">
         <section className="flex flex-col gap-1.5" aria-labelledby="discontinued-product-heading">
           <h1
             id="discontinued-product-heading"
-            className="text-[clamp(26px,3.6vw,40px)] leading-[1.12] font-semibold tracking-[-0.02em] text-foreground"
+            className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl"
           >
             {data.discontinuedName}
           </h1>
-          <p className="text-[15px] text-muted-foreground">{brandName}</p>
+          <p className="text-base text-muted-foreground">{brandName}</p>
         </section>
 
         <section>
@@ -86,9 +86,9 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
             icon={PackageX}
             title="Sản phẩm này đã ngừng kinh doanh"
             description="Bạn có thể xem các sản phẩm đang mở bán khác của cửa hàng bên dưới."
-            className="rounded-lg border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button className="min-h-10 shadow-none" asChild>
+              <Button className="min-h-10" asChild>
                 <Link href="/products">Xem tất cả sản phẩm</Link>
               </Button>
             }

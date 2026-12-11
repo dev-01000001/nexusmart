@@ -14,6 +14,7 @@ import type {
 } from "@/lib/gateway-types";
 import {
   buildCategoryProductCounts,
+  buildCategoryTreeFromFacetCounts,
   buildFlashSlots,
   extendCategoryIndexForShopProducts,
   getCategoryAncestors,
@@ -844,7 +845,7 @@ export async function loadShopCatalogPage(
   }
 
   const facetRefs = new Set<string>();
-  const directFacetCountsBySlug = new Map<string, number>();
+  const facetCountsBySlug = new Map<string, number>();
   let totalShopProducts = productsRes.value.total;
   const facetData = facetRes.status === "fulfilled" ? facetRes.value : null;
   if (facetData) {
@@ -861,7 +862,7 @@ export async function loadShopCatalogPage(
       if (id) facetRefs.add(id);
       if (slug) {
         facetRefs.add(slug);
-        if (count > 0) directFacetCountsBySlug.set(slug, count);
+        if (count > 0) facetCountsBySlug.set(slug, count);
       }
     }
   }
@@ -914,38 +915,17 @@ export async function loadShopCatalogPage(
   let categories: CategoryInfo[] = [];
   const categoryCounts: Record<string, number> = {};
   if (params.includeMeta) {
-    if (directFacetCountsBySlug.size > 0) {
-      const rolled = new Map<string, number>();
-      const keptSlugs = new Set<string>();
-      for (const [slug, count] of directFacetCountsBySlug.entries()) {
-        const ancestors = getCategoryAncestors(categoryIndex.categories, slug);
-        if (ancestors.length > 0) {
-          for (const anc of ancestors) {
-            keptSlugs.add(anc.slug);
-            rolled.set(anc.slug, (rolled.get(anc.slug) ?? 0) + count);
-          }
-        } else {
-          keptSlugs.add(slug);
-          rolled.set(slug, (rolled.get(slug) ?? 0) + count);
+    if (facetCountsBySlug.size > 0) {
+      const facetTree = buildCategoryTreeFromFacetCounts(
+        categoryIndex.categories,
+        facetCountsBySlug,
+        {
+          activeSlug: params.cat,
+          facetMode: "branch",
         }
-      }
-      if (params.cat?.trim()) {
-        for (const anc of getCategoryAncestors(categoryIndex.categories, params.cat.trim())) {
-          keptSlugs.add(anc.slug);
-        }
-      }
-      categories = categoryIndex.categories
-        .filter((c) => keptSlugs.has(c.slug))
-        .map((c) => {
-          if (c.parentSlug && keptSlugs.has(c.parentSlug) && c.parentSlug !== c.slug) return c;
-          if (!c.parentSlug) return c;
-          const copy: CategoryInfo = { ...c };
-          delete copy.parentSlug;
-          return copy;
-        });
-      for (const [slug, count] of rolled.entries()) {
-        categoryCounts[slug] = count;
-      }
+      );
+      categories = facetTree.categories;
+      Object.assign(categoryCounts, facetTree.counts);
     } else {
       const pruned = pruneCategoryTreeForProducts(categoryIndex.categories, enrichedProducts);
       const keptSlugs = new Set(pruned.map((c) => c.slug));

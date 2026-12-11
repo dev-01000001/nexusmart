@@ -41,9 +41,9 @@ export default async function SiteMockZaloPayPage({ params }: PageProps) {
     <SitePageFrame narrow>
       <SitePageHeader title="Cổng thanh toán mô phỏng" subtitle={ctx.brandName} />
 
-      <Card className="border border-border shadow-none" role="status">
+      <Card className="border border-border" role="status">
         <CardContent className="space-y-4">
-          <Alert className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink shadow-none">
+          <Alert className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink">
             <AlertTriangle className="size-4" aria-hidden="true" />
             <AlertDescription className="text-badge-warning-ink">
               <strong className="font-semibold">
@@ -59,10 +59,10 @@ export default async function SiteMockZaloPayPage({ params }: PageProps) {
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild size="lg">
               <Link href="/orders">Xem đơn hàng của tôi</Link>
             </Button>
-            <Button asChild variant="outline" className="min-h-10 shadow-none">
+            <Button asChild variant="outline" size="lg">
               <Link href="/products">Quay lại cửa hàng</Link>
             </Button>
           </div>

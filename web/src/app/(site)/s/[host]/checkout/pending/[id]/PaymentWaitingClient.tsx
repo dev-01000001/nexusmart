@@ -160,10 +160,10 @@ export function PaymentWaitingClient({
             title="Không thể tải thông tin thanh toán"
             description={initialError}
             retryHref={orderDetailHref}
-            className="border border-border shadow-none"
+            className="border border-border"
           />
           <div className="flex justify-center">
-            <Button asChild variant="outline" className="min-h-10 shadow-none">
+            <Button asChild variant="outline" size="lg">
               <Link href="/orders">Đơn hàng của tôi</Link>
             </Button>
           </div>
@@ -176,11 +176,11 @@ export function PaymentWaitingClient({
     <SitePageFrame narrow>
       <SitePageHeader title={pageTitle} subtitle={pageLead} centered />
 
-      <Card className="border border-border shadow-none">
+      <Card className="border border-border">
         <CardContent className="space-y-5">
           {checkoutWarnings.length > 0 && (
             <Alert
-              className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink shadow-none"
+              className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink"
               role="status"
             >
               <AlertTriangle className="size-4" aria-hidden="true" />
@@ -194,7 +194,7 @@ export function PaymentWaitingClient({
 
           {paidRedirecting && (
             <Alert
-              className="border-badge-success-ink/25 bg-badge-success-bg text-badge-success-ink shadow-none"
+              className="border-badge-success-ink/25 bg-badge-success-bg text-badge-success-ink"
               role="status"
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
@@ -205,7 +205,7 @@ export function PaymentWaitingClient({
           )}
 
           {snapshot && awaitingTopup && (
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3">
               <span className="text-sm text-muted-foreground tabular-nums">
                 Đã nhận {formatVnd(awaitingTopup.received_vnd)} · Cần chuyển bù
               </span>

@@ -125,17 +125,17 @@ export function SiteSearchView({
       : "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6";
 
   return (
-    <div className="mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-6 px-[clamp(1rem,2.2vw,2rem)] pt-[clamp(24px,3.2vw,44px)] pb-[clamp(48px,6vw,80px)] text-foreground">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-12 text-foreground md:px-6 md:pt-10 md:pb-16 lg:px-8">
       <section className="flex flex-col gap-2" aria-labelledby="site-search-view-title">
         <h1
           id="site-search-view-title"
-          className="text-[clamp(26px,3.6vw,42px)] leading-[1.1] font-semibold tracking-[-0.025em] text-foreground"
+          className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl"
         >
           {appliedQuery.trim()
             ? `Kết quả cho “${appliedQuery.trim()}”`
             : `Tìm kiếm tại ${brandName}`}
         </h1>
-        <p className="max-w-[64ch] text-[15px] text-muted-foreground">
+        <p className="max-w-prose text-base text-muted-foreground">
           {appliedQuery.trim()
             ? `Tìm thấy ${matched.length} sản phẩm đang bán tại ${brandName}.`
             : `Tìm nhanh theo tên sản phẩm hoặc danh mục trong ${products.length} sản phẩm của ${brandName}.`}
@@ -148,7 +148,7 @@ export function SiteSearchView({
           onSubmit={handleSubmit}
           role="search"
         >
-          <div className="flex min-w-0 flex-1 basis-[280px] items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
             <label htmlFor="site-search-input" className="sr-only">
               Từ khóa tìm kiếm
             </label>
@@ -160,7 +160,7 @@ export function SiteSearchView({
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
             />
-            <Button type="submit" className="min-h-10 shrink-0 px-5 shadow-none">
+            <Button type="submit" className="min-h-10 shrink-0 px-5">
               Tìm kiếm
             </Button>
           </div>
@@ -179,7 +179,7 @@ export function SiteSearchView({
               <SelectTrigger
                 id="site-search-sort"
                 aria-label="Sắp xếp kết quả"
-                className="h-10 min-w-[170px] bg-card shadow-none"
+                className="h-10 min-w-44 bg-card"
               >
                 <SelectValue placeholder="Sắp xếp" />
               </SelectTrigger>
@@ -202,7 +202,7 @@ export function SiteSearchView({
               type="button"
               size="sm"
               variant={category === "" ? "default" : "outline"}
-              className="min-h-9 shadow-none"
+              className="min-h-9"
               onClick={() => {
                 setCategory("");
                 setPage(1);
@@ -216,7 +216,7 @@ export function SiteSearchView({
                 type="button"
                 size="sm"
                 variant={category === cat.slug ? "default" : "outline"}
-                className="min-h-9 shadow-none"
+                className="min-h-9"
                 onClick={() => {
                   setCategory(cat.slug);
                   setPage(1);
@@ -237,7 +237,7 @@ export function SiteSearchView({
                 type="button"
                 size="sm"
                 variant={selectedSize === "" ? "default" : "outline"}
-                className="min-h-9 shadow-none"
+                className="min-h-9"
                 onClick={() => {
                   setSelectedSize("");
                   setPage(1);
@@ -251,7 +251,7 @@ export function SiteSearchView({
                   type="button"
                   size="sm"
                   variant={selectedSize === sz ? "default" : "outline"}
-                  className="min-h-9 min-w-10 shadow-none"
+                  className="min-h-9 min-w-10"
                   onClick={() => {
                     setSelectedSize(selectedSize === sz ? "" : sz);
                     setPage(1);
@@ -266,7 +266,7 @@ export function SiteSearchView({
 
         {suggestion && (
           <p
-            className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground"
+            className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground"
             role="status"
           >
             <span>Có phải bạn muốn tìm</span>
@@ -338,12 +338,12 @@ export function SiteSearchView({
             icon={SearchX}
             title="Không tìm thấy sản phẩm phù hợp"
             description={`Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc để xem toàn bộ sản phẩm của ${brandName}.`}
-            className="rounded-lg border border-border shadow-none"
+            className="border border-border"
             action={
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Button
                   type="button"
-                  className="min-h-10 shadow-none"
+                  className="min-h-10"
                   onClick={() => {
                     setCategory("");
                     setSelectedSize("");
@@ -352,7 +352,7 @@ export function SiteSearchView({
                 >
                   Xóa bộ lọc tìm kiếm
                 </Button>
-                <Button variant="outline" className="min-h-10 shadow-none" asChild>
+                <Button variant="outline" className="min-h-10" asChild>
                   <Link href="/products">Xem tất cả sản phẩm</Link>
                 </Button>
               </div>

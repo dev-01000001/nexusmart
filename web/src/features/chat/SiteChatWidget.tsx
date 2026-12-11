@@ -699,10 +699,12 @@ export function SiteChatWidget({
         <Button
           ref={triggerRef}
           type="button"
+          variant="default"
+          size="lg"
           onClick={() => setIsOpen(true)}
           aria-label={`Nhắn tin với ${brandName}`}
           aria-expanded={false}
-          className="h-11 rounded-full px-4 shadow-overlay"
+          className="shadow-overlay"
         >
           <MessageCircle className="size-4" aria-hidden="true" />
           <span>Nhắn tin</span>
@@ -713,7 +715,8 @@ export function SiteChatWidget({
           tabIndex={-1}
           role="dialog"
           aria-label={`Trò chuyện cùng ${brandName}`}
-          className="flex h-[min(540px,calc(100svh-128px))] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
+          className="flex h-136 w-80 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 sm:w-96"
+          style={{ maxHeight: "calc(100svh - 8rem)" }}
         >
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-primary px-4 py-3 text-primary-foreground">
             <div className="min-w-0 space-y-0.5">
@@ -741,7 +744,7 @@ export function SiteChatWidget({
               size="icon"
               onClick={handleClose}
               aria-label="Đóng khung trò chuyện"
-              className="size-10 shrink-0 text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
+              className="size-10 shrink-0 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
             >
               <X className="size-4" aria-hidden="true" />
             </Button>
@@ -755,10 +758,10 @@ export function SiteChatWidget({
               <p className="text-sm font-semibold text-foreground">
                 Nhắn trực tiếp cho {brandName}
               </p>
-              <p className="max-w-xs text-[13px] leading-5 text-muted-foreground">
+              <p className="max-w-xs text-sm text-muted-foreground">
                 Đăng nhập để hỏi về sản phẩm, phân loại hoặc kiểm tra nhanh đơn hàng.
               </p>
-              <Button asChild size="sm" className="mt-1 min-h-10 shadow-none">
+              <Button asChild size="sm" className="mt-1 min-h-10">
                 <Link href={loginHref}>Đăng nhập để nhắn tin</Link>
               </Button>
             </div>
@@ -773,7 +776,7 @@ export function SiteChatWidget({
                           <img
                             src={safeContextImage}
                             alt={productContext.name}
-                            className="h-10 w-8 shrink-0 rounded border border-border object-cover"
+                            className="h-10 w-8 shrink-0 rounded-md border border-border object-cover"
                             width={34}
                             height={42}
                           />
@@ -791,7 +794,7 @@ export function SiteChatWidget({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 shrink-0 shadow-none"
+                        className="h-8 shrink-0"
                         onClick={handleSendProductContext}
                         disabled={sending || !conversationId}
                       >
@@ -817,7 +820,7 @@ export function SiteChatWidget({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 shrink-0 shadow-none"
+                        className="h-8 shrink-0"
                         onClick={handleSendOrderContext}
                         disabled={sending || !conversationId}
                       >
@@ -839,7 +842,7 @@ export function SiteChatWidget({
                   </p>
                 ) : loadError && messages.length === 0 ? (
                   <div
-                    className="space-y-2.5 rounded-lg border border-destructive/30 bg-card p-3.5 text-center"
+                    className="space-y-2.5 rounded-xl border border-destructive/30 bg-card p-3.5 text-center"
                     role="alert"
                   >
                     <p className="text-xs text-destructive">{loadError}</p>
@@ -847,7 +850,6 @@ export function SiteChatWidget({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="shadow-none"
                       onClick={() => void bootstrapConversation({ force: true })}
                     >
                       <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -869,9 +871,9 @@ export function SiteChatWidget({
                         <div
                           className={cn(
                             msg.kind === "order" || msg.kind === "voucher"
-                              ? "max-w-[92%]"
-                              : "max-w-[85%]",
-                            "rounded-xl px-3.5 py-2.5 text-[13px] leading-5 break-words",
+                              ? "max-w-11/12"
+                              : "max-w-5/6",
+                            "rounded-xl px-3.5 py-2.5 text-sm break-words",
                             own
                               ? "bg-primary text-primary-foreground"
                               : "border border-border bg-card text-card-foreground"
@@ -892,12 +894,12 @@ export function SiteChatWidget({
                                   href={safeImg}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="block overflow-hidden rounded-lg"
+                                  className="block overflow-hidden rounded-xl"
                                 >
                                   <img
                                     src={safeImg}
                                     alt="Ảnh đính kèm trong trò chuyện"
-                                    className="max-h-52 w-full rounded-lg object-cover"
+                                    className="max-h-52 w-full rounded-xl object-cover"
                                   />
                                 </a>
                               );
@@ -909,21 +911,19 @@ export function SiteChatWidget({
                               return (
                                 <Link
                                   href={productHref}
-                                  className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2 text-card-foreground transition-opacity hover:opacity-85"
+                                  className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2 text-card-foreground transition-opacity hover:opacity-85"
                                 >
                                   {card.image && (
                                     <img
                                       src={card.image}
                                       alt={card.name}
-                                      className="h-12 w-10 shrink-0 rounded object-cover"
+                                      className="h-12 w-10 shrink-0 rounded-md object-cover"
                                       width={40}
                                       height={48}
                                     />
                                   )}
                                   <span className="flex min-w-0 flex-col gap-0.5">
-                                    <span className="text-[11px] text-muted-foreground">
-                                      Sản phẩm
-                                    </span>
+                                    <span className="text-xs text-muted-foreground">Sản phẩm</span>
                                     <span className="line-clamp-2 text-xs font-semibold text-foreground">
                                       {card.name}
                                     </span>
@@ -943,19 +943,17 @@ export function SiteChatWidget({
                               return (
                                 <Link
                                   href={orderHref}
-                                  className="flex items-center gap-2.5 rounded-lg border border-border bg-card p-2 text-card-foreground transition-opacity hover:opacity-85"
+                                  className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2 text-card-foreground transition-opacity hover:opacity-85"
                                 >
                                   <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
                                     <Package className="size-4" aria-hidden="true" />
                                   </span>
                                   <span className="flex min-w-0 flex-col gap-0.5">
-                                    <span className="text-[11px] leading-4 text-muted-foreground">
-                                      Đơn hàng
-                                    </span>
+                                    <span className="text-xs text-muted-foreground">Đơn hàng</span>
                                     <span className="text-xs font-semibold whitespace-nowrap text-foreground tabular-nums">
                                       {card.orderCode}
                                     </span>
-                                    <span className="text-[11px] leading-4 font-medium text-brand">
+                                    <span className="text-xs font-medium text-brand">
                                       Xem chi tiết đơn hàng
                                     </span>
                                   </span>
@@ -972,7 +970,7 @@ export function SiteChatWidget({
                               return (
                                 <div
                                   data-chat-voucher-card={card.code || card.voucherId}
-                                  className="space-y-2 rounded-lg border border-border bg-card p-2.5 text-card-foreground"
+                                  className="space-y-2 rounded-xl border border-border bg-card p-2.5 text-card-foreground"
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="flex min-w-0 items-start gap-2">
@@ -980,7 +978,7 @@ export function SiteChatWidget({
                                         <Ticket className="size-4" aria-hidden="true" />
                                       </span>
                                       <div className="min-w-0 space-y-0.5">
-                                        <span className="block text-[11px] font-medium text-muted-foreground">
+                                        <span className="block text-xs font-medium text-muted-foreground">
                                           Mã giảm giá{card.newUserOnly ? " · Khách mới" : ""}
                                         </span>
                                         <p className="m-0 text-xs font-semibold text-foreground">
@@ -997,7 +995,7 @@ export function SiteChatWidget({
                                       type="button"
                                       size="sm"
                                       variant={isSaved ? "secondary" : "default"}
-                                      className="h-8 shrink-0 px-3 text-xs shadow-none"
+                                      className="h-8 shrink-0 px-3 text-xs"
                                       disabled={!stateKey || isSaving || isSaved}
                                       onClick={() => void handleSaveChatVoucher(card)}
                                     >
@@ -1016,7 +1014,7 @@ export function SiteChatWidget({
                                       )}
                                     </Button>
                                   </div>
-                                  <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
+                                  <p className="m-0 text-xs text-muted-foreground tabular-nums">
                                     {card.minOrderVnd
                                       ? `Đơn từ ${formatVnd(card.minOrderVnd)}`
                                       : "Áp dụng tại cửa hàng"}
@@ -1025,7 +1023,7 @@ export function SiteChatWidget({
                                   {saveInfo?.status === "error" && saveInfo.message && (
                                     <p
                                       role="alert"
-                                      className="m-0 rounded-md bg-badge-critical-bg px-2 py-1 text-[11px] text-badge-critical-ink"
+                                      className="m-0 rounded-md bg-badge-critical-bg px-2 py-1 text-xs text-badge-critical-ink"
                                     >
                                       {saveInfo.message}
                                     </p>
@@ -1037,7 +1035,7 @@ export function SiteChatWidget({
                             <p className="m-0 whitespace-pre-wrap">{msg.body}</p>
                           )}
                         </div>
-                        <span className="px-1 text-[11px] text-muted-foreground tabular-nums">
+                        <span className="px-1 text-xs text-muted-foreground tabular-nums">
                           {msg.is_auto_reply ? "Tự động, " : ""}
                           {formatDateTimeVi(msg.created_at)}
                           {own && msg.id === lastSeenOwnMessageId ? " · Đã xem" : ""}
@@ -1108,7 +1106,7 @@ export function SiteChatWidget({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-10 shrink-0 px-2.5 shadow-none"
+                  className="h-10 shrink-0 px-2.5"
                   onClick={() => imageInputRef.current?.click()}
                   aria-label="Đính kèm ảnh"
                   disabled={!conversationId || uploadingImage || sending}
@@ -1134,7 +1132,7 @@ export function SiteChatWidget({
                 <Button
                   type="submit"
                   size="icon"
-                  className="size-10 shrink-0 shadow-none"
+                  className="size-10 shrink-0"
                   disabled={!draft.trim() || sending || !conversationId}
                   aria-label="Gửi tin nhắn"
                 >

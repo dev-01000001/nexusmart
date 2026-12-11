@@ -44,13 +44,13 @@ export function SearchFilterControls({
     <div className="flex flex-col gap-6">
       {categoryFacets.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-muted-foreground">Danh mục</span>
+          <span className="text-sm font-semibold text-muted-foreground">Danh mục</span>
           <div className="flex flex-col gap-1" role="group" aria-label="Lọc theo danh mục">
             <Button
               type="button"
               variant={category === "" ? "default" : "ghost"}
               className={cn(
-                "min-h-10 w-full justify-between px-3 font-medium shadow-none",
+                "min-h-10 w-full justify-between px-3 font-medium",
                 category !== "" && "bg-background hover:bg-accent"
               )}
               onClick={() => onSelectCategory("")}
@@ -67,10 +67,10 @@ export function SearchFilterControls({
                   variant={active ? "default" : "ghost"}
                   data-category-depth={depth}
                   className={cn(
-                    "min-h-10 w-full justify-between pr-3 shadow-none",
+                    "min-h-10 w-full justify-between pr-3",
                     depth === 0 && "pl-3 font-medium",
-                    depth === 1 && "pl-6 text-[13px] font-normal",
-                    depth >= 2 && "pl-9 text-[13px] font-normal",
+                    depth === 1 && "pl-6 text-sm font-normal",
+                    depth >= 2 && "pl-9 text-sm font-normal",
                     !active && "bg-background hover:bg-accent"
                   )}
                   onClick={() => onSelectCategory(facet.value)}
@@ -94,7 +94,7 @@ export function SearchFilterControls({
       )}
 
       <div className="flex flex-col gap-3">
-        <span className="text-[13px] font-semibold text-muted-foreground">Khoảng giá</span>
+        <span className="text-sm font-semibold text-muted-foreground">Khoảng giá</span>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh khoảng giá">
           {SEARCH_PRICE_PRESETS.map((preset) => {
             const active = activePresetId === preset.id;
@@ -104,7 +104,7 @@ export function SearchFilterControls({
                 type="button"
                 size="sm"
                 variant={active ? "default" : "outline"}
-                className="min-h-9 shadow-none"
+                className="min-h-9"
                 onClick={() => onSelectPricePreset(preset.minPrice, preset.maxPrice)}
               >
                 {preset.label}
@@ -123,7 +123,7 @@ export function SearchFilterControls({
                 id={`${idPrefix}-min-price`}
                 type="text"
                 inputMode="numeric"
-                className="h-10 bg-background px-2.5 text-[13px] tabular-nums"
+                className="h-10 bg-background px-2.5 text-sm tabular-nums"
                 placeholder="Từ (₫)"
                 value={minPriceInput}
                 onChange={(e) => onMinPriceInputChange(e.target.value)}
@@ -140,19 +140,19 @@ export function SearchFilterControls({
                 id={`${idPrefix}-max-price`}
                 type="text"
                 inputMode="numeric"
-                className="h-10 bg-background px-2.5 text-[13px] tabular-nums"
+                className="h-10 bg-background px-2.5 text-sm tabular-nums"
                 placeholder="Đến (₫)"
                 value={maxPriceInput}
                 onChange={(e) => onMaxPriceInputChange(e.target.value)}
               />
             </div>
           </div>
-          <Button type="submit" variant="secondary" className="min-h-10 w-full shadow-none">
+          <Button type="submit" variant="secondary" className="min-h-10 w-full">
             Áp dụng
           </Button>
         </form>
         {priceInputError && (
-          <p className="text-[13px] font-medium text-destructive" role="alert">
+          <p className="text-sm font-medium text-destructive" role="alert">
             {priceInputError}
           </p>
         )}
@@ -162,7 +162,7 @@ export function SearchFilterControls({
         <div className="flex items-center justify-between gap-2">
           <span
             id={`${idPrefix}-rating-label`}
-            className="text-[13px] font-semibold text-muted-foreground"
+            className="text-sm font-semibold text-muted-foreground"
           >
             Đánh giá
           </span>
@@ -193,7 +193,7 @@ export function SearchFilterControls({
                 aria-checked={active}
                 variant={active ? "default" : "ghost"}
                 className={cn(
-                  "min-h-10 w-full justify-start gap-2.5 px-3 font-medium shadow-none",
+                  "min-h-10 w-full justify-start gap-2.5 px-3 font-medium",
                   !active && "bg-background hover:bg-accent"
                 )}
                 onClick={() => onSelectMinRating(active ? undefined : option.value)}

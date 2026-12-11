@@ -108,7 +108,7 @@ export function LocationCombobox({
           aria-describedby={ariaDescribedBy}
           disabled={disabled || loading || options.length === 0}
           className={cn(
-            "min-h-10 w-full justify-between border-input bg-card px-3 font-normal shadow-none hover:bg-accent/60",
+            "min-h-10 w-full justify-between border-input bg-card px-3 font-normal hover:bg-accent/60",
             !selected && "text-muted-foreground",
             ariaInvalid && "border-destructive ring-destructive/20"
           )}
@@ -119,7 +119,8 @@ export function LocationCombobox({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-[260px] max-w-[calc(100vw-2rem)] p-0"
+        className="w-(--radix-popover-trigger-width) min-w-64 p-0"
+        style={{ maxWidth: "calc(100vw - 2rem)" }}
       >
         <Command shouldFilter={false}>
           <CommandInput

@@ -113,19 +113,19 @@ function GoogleSignInSection({
           <a href={startHref} data-google-oauth-button="true">
             <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
-                fill="#4285F4"
+                fill="currentColor"
                 d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
               />
               <path
-                fill="#34A853"
+                fill="currentColor"
                 d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.09A12 12 0 0 0 12 24Z"
               />
               <path
-                fill="#FBBC05"
+                fill="currentColor"
                 d="M5.31 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.3a12 12 0 0 0 0 10.82l4.01-3.09Z"
               />
               <path
-                fill="#EA4335"
+                fill="currentColor"
                 d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09C6.25 6.85 8.89 4.75 12 4.75Z"
               />
             </svg>
@@ -209,7 +209,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
     const nextErrors: Partial<Record<LoginFieldKey, string>> = {};
 
     if (!EMAIL_RE.test(cleanEmail)) {
-      nextErrors.email = "Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@gmail.com).";
+      nextErrors.email = "Vui lòng nhập địa chỉ email hợp lệ (ví dụ: ten@email.com).";
     }
     if (password.length < 6) {
       nextErrors.password = "Mật khẩu cần tối thiểu 6 ký tự.";
@@ -340,7 +340,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="tenban@nexusmart.vn"
+            placeholder="ten@email.com"
             className="h-10 bg-card"
             aria-invalid={Boolean(fieldErrors.email) || undefined}
             aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
@@ -780,7 +780,7 @@ function RegisterFormInner({
               pattern="[0-9]*"
               autoComplete="one-time-code"
               maxLength={6}
-              className="absolute inset-0 z-10 h-full w-full cursor-text border-0 bg-transparent text-base tracking-[0.2em] text-transparent caret-transparent outline-none selection:bg-transparent selection:text-transparent"
+              className="absolute inset-0 z-10 h-full w-full cursor-text border-0 bg-transparent text-base tracking-widest text-transparent caret-transparent outline-none selection:bg-transparent selection:text-transparent"
               aria-invalid={Boolean(fieldErrors.otp) || undefined}
               aria-describedby={fieldErrors.otp ? "otp-code-error" : undefined}
               value={otp}
@@ -917,7 +917,7 @@ function RegisterFormInner({
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="tenban@nexusmart.vn"
+            placeholder="ten@email.com"
             className="h-10 bg-card"
             aria-invalid={Boolean(fieldErrors.email) || undefined}
             aria-describedby={fieldErrors.email ? "reg-email-error" : undefined}
@@ -1130,7 +1130,7 @@ function ForgotPasswordFormInner({
     e.preventDefault();
     const cleanEmail = email.trim();
     if (!EMAIL_RE.test(cleanEmail)) {
-      setError("Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@nexusmart.vn).");
+      setError("Vui lòng nhập địa chỉ email hợp lệ (ví dụ: ten@email.com).");
       setErrorPulse((n) => n + 1);
       return;
     }
@@ -1205,7 +1205,7 @@ function ForgotPasswordFormInner({
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="tenban@nexusmart.vn"
+          placeholder="ten@email.com"
           className="h-10 bg-card"
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? "forgot-email-error" : undefined}

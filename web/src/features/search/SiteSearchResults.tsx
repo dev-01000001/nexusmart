@@ -101,7 +101,7 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
       className={cn(
         "group min-w-0",
         isWide
-          ? "grid grid-cols-1 items-center gap-5 rounded-lg border border-border bg-card p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 md:p-5"
+          ? "grid grid-cols-1 items-center gap-5 rounded-xl border border-border bg-card p-4 shadow-card md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 md:p-5"
           : "flex flex-col bg-transparent"
       )}
       data-has-hover={secondaryImg ? "true" : "false"}
@@ -109,7 +109,7 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
       <Link
         href={href}
         className={cn(
-          "relative block w-full overflow-hidden rounded-lg bg-muted",
+          "relative block w-full overflow-hidden rounded-xl bg-muted",
           isWide ? "aspect-[4/3]" : "aspect-[3/4]"
         )}
         tabIndex={-1}
@@ -125,7 +125,7 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
             "absolute inset-0 block size-full object-cover object-[center_16%] transition-all duration-300 ease-out",
             secondaryImg
               ? "group-hover:opacity-0 group-focus-within:opacity-0"
-              : "group-hover:scale-[1.035]"
+              : "group-hover:scale-105"
           )}
         />
         {secondaryImg && (
@@ -136,20 +136,17 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
             width={896}
             height={1200}
             loading="lazy"
-            className="absolute inset-0 block size-full scale-[1.035] object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-[1.015] group-hover:opacity-100 group-focus-within:scale-[1.015] group-focus-within:opacity-100"
+            className="absolute inset-0 block size-full scale-105 object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
           />
         )}
         {(item.isFlashSale || (hasDiscount && item.originalPriceVnd)) && (
           <div className="pointer-events-none absolute top-2.5 left-2.5 z-10">
             {item.isFlashSale ? (
-              <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
+              <Badge variant="warning" className="font-semibold">
                 Flash Sale một số phân loại
               </Badge>
             ) : item.originalPriceVnd ? (
-              <Badge
-                variant="default"
-                className="rounded-sm px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-              >
+              <Badge variant="default" className="font-semibold tabular-nums">
                 {formatDiscountPercent(item.originalPriceVnd, item.priceVnd)}
               </Badge>
             ) : null}
@@ -206,7 +203,7 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
           href={href}
           className={cn(
             "order-first line-clamp-2 text-foreground transition-colors hover:text-brand",
-            isWide ? "text-lg leading-snug font-semibold" : "text-[15px] leading-snug font-medium"
+            isWide ? "text-lg leading-snug font-semibold" : "text-base leading-snug font-medium"
           )}
         >
           {item.name}
@@ -575,12 +572,12 @@ export function SiteSearchResults({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-6 px-[clamp(1rem,2.2vw,2rem)] pt-[clamp(24px,3.2vw,44px)] pb-[clamp(48px,6vw,80px)] text-foreground">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-12 text-foreground md:px-6 md:pt-10 md:pb-16 lg:px-8">
       <section className="flex flex-col gap-4" aria-labelledby="site-search-heading">
         <div className="flex flex-col gap-1.5">
           <h1
             id="site-search-heading"
-            className="text-[clamp(26px,3.6vw,42px)] leading-[1.1] font-semibold tracking-[-0.025em] text-foreground"
+            className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl"
           >
             {query.trim() ? `Kết quả cho “${query.trim()}”` : `Tìm kiếm tại ${brandName}`}
           </h1>
@@ -600,7 +597,7 @@ export function SiteSearchResults({
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
         {/* Desktop left filter sidebar (>= 1024px) */}
         <aside
-          className="sticky top-20 hidden rounded-lg border border-border bg-card p-5 lg:block"
+          className="sticky top-20 hidden rounded-xl border border-border bg-card p-5 shadow-card lg:block"
           aria-label="Bộ lọc kết quả tìm kiếm"
         >
           <div className="mb-4 flex items-center justify-between gap-2">
@@ -630,14 +627,14 @@ export function SiteSearchResults({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-10 gap-2 shadow-none lg:hidden"
+                className="min-h-10 gap-2 lg:hidden"
                 aria-expanded={sheetOpen}
                 onClick={handleOpenFilterSheet}
               >
                 <SlidersHorizontal className="size-4" aria-hidden="true" />
                 <span>Bộ lọc</span>
                 {activeFilterCount > 0 && (
-                  <Badge variant="default" className="px-1.5 py-0 text-[11px] tabular-nums">
+                  <Badge variant="default" className="px-1.5 py-0 text-xs tabular-nums">
                     {activeFilterCount}
                   </Badge>
                 )}
@@ -662,7 +659,7 @@ export function SiteSearchResults({
                 <SelectTrigger
                   id="site-search-sort"
                   aria-label="Sắp xếp kết quả"
-                  className="h-10 min-w-[176px] bg-card shadow-none"
+                  className="h-10 min-w-44 bg-card"
                 >
                   <SelectValue placeholder="Sắp xếp" />
                 </SelectTrigger>
@@ -684,7 +681,7 @@ export function SiteSearchResults({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  className="min-h-9"
                   aria-label={`Bỏ lọc từ khóa ${query.trim()}`}
                   onClick={() => {
                     setQuery("");
@@ -700,7 +697,7 @@ export function SiteSearchResults({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  className="min-h-9"
                   aria-label={`Bỏ lọc danh mục ${categoryLabelBySlug.get(category) ?? category}`}
                   onClick={() => {
                     setCategory("");
@@ -716,7 +713,7 @@ export function SiteSearchResults({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] tabular-nums shadow-none"
+                  className="min-h-9 tabular-nums"
                   aria-label={`Bỏ lọc khoảng giá ${minPrice !== undefined ? formatVnd(minPrice) : "0₫"} đến ${maxPrice !== undefined ? formatVnd(maxPrice) : "không giới hạn"}`}
                   onClick={() => handleSelectPricePreset(undefined, undefined)}
                 >
@@ -732,7 +729,7 @@ export function SiteSearchResults({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  className="min-h-9"
                   aria-label={`Bỏ lọc đánh giá ${SEARCH_RATING_OPTIONS.find((o) => o.value === minRatingX100)?.label ?? `Từ ${(minRatingX100 / 100).toFixed(1).replace(/\.0$/, "")}★`}`}
                   onClick={() => {
                     setMinRatingX100(undefined);
@@ -751,7 +748,7 @@ export function SiteSearchResults({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  className="min-h-9"
                   aria-label={`Bỏ lọc sắp xếp ${SEARCH_SORT_LABELS[sort]}`}
                   onClick={() => {
                     setSort("relevance");
@@ -766,7 +763,7 @@ export function SiteSearchResults({
                 type="button"
                 variant="link"
                 size="sm"
-                className="min-h-9 px-2 text-[13px] font-semibold text-brand"
+                className="min-h-9 px-2 text-sm font-semibold text-brand"
                 onClick={handleResetAll}
               >
                 Xóa tất cả
@@ -776,7 +773,7 @@ export function SiteSearchResults({
 
           {result.ratingFilterUnavailable && minRatingX100 !== undefined && !errorMessage && (
             <p
-              className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
+              className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
               role="status"
             >
               Bộ lọc theo số sao tạm thời chưa áp dụng được lúc này; kết quả bên dưới chưa lọc theo
@@ -786,7 +783,7 @@ export function SiteSearchResults({
 
           {spellingSuggestion && (
             <p
-              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground"
+              className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground"
               role="status"
             >
               <span>Có phải bạn muốn tìm</span>
@@ -811,7 +808,7 @@ export function SiteSearchResults({
               >
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <div key={idx} className="flex flex-col gap-2.5">
-                    <Skeleton className="aspect-[3/4] w-full rounded-lg" />
+                    <Skeleton className="aspect-[3/4] w-full rounded-xl" />
                     <Skeleton className="h-4 w-5/6" />
                     <Skeleton className="h-4 w-1/2" />
                   </div>
@@ -822,7 +819,7 @@ export function SiteSearchResults({
                 title="Không thể tải kết quả tìm kiếm"
                 description={errorMessage}
                 onRetry={() => setRetryTick((t) => t + 1)}
-                className="rounded-lg border border-border shadow-none"
+                className="border border-border"
               />
             ) : result.items.length === 0 ? (
               <div className="space-y-8">
@@ -830,19 +827,15 @@ export function SiteSearchResults({
                   icon={SearchX}
                   title="Không tìm thấy sản phẩm phù hợp"
                   description="Thử đổi từ khóa ngắn hơn hoặc bỏ bớt bộ lọc."
-                  className="rounded-lg border border-border shadow-none"
+                  className="border border-border"
                   action={
                     <div className="flex flex-wrap items-center justify-center gap-2.5">
                       {hasActiveFilters && (
-                        <Button
-                          type="button"
-                          className="min-h-10 shadow-none"
-                          onClick={handleResetAll}
-                        >
+                        <Button type="button" className="min-h-10" onClick={handleResetAll}>
                           Xóa bộ lọc
                         </Button>
                       )}
-                      <Button variant="outline" className="min-h-10 shadow-none" asChild>
+                      <Button variant="outline" className="min-h-10" asChild>
                         <Link href="/products">Tất cả sản phẩm</Link>
                       </Button>
                     </div>

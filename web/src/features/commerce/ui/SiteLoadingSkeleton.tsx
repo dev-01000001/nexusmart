@@ -24,8 +24,8 @@ export function SiteLoadingSkeleton({
         <span className="sr-only">{title}</span>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: count }).map((_, idx) => (
-            <Card key={idx} className="overflow-hidden border border-border py-0 shadow-none">
-              <Skeleton className="aspect-[3/4] w-full rounded-none" />
+            <Card key={idx} className="overflow-hidden border border-border py-0">
+              <Skeleton className="aspect-[3/4] w-full rounded-xl" />
               <CardContent className="space-y-2.5 py-4">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-4 w-1/2" />
@@ -52,7 +52,7 @@ export function SiteLoadingSkeleton({
         <span className="sr-only">{title}</span>
         <div className="space-y-4">
           {Array.from({ length: Math.min(count, 4) }).map((_, idx) => (
-            <Card key={idx} className="border border-border shadow-none">
+            <Card key={idx} className="border border-border">
               <CardContent className="space-y-3 py-2">
                 <Skeleton className="h-5 w-44" />
                 <Skeleton className="h-10 w-full" />
@@ -61,7 +61,7 @@ export function SiteLoadingSkeleton({
             </Card>
           ))}
         </div>
-        <Card className="border border-border shadow-none">
+        <Card className="border border-border">
           <CardContent className="space-y-3 py-2">
             <Skeleton className="h-5 w-36" />
             <Skeleton className="h-14 w-full" />
@@ -79,13 +79,13 @@ export function SiteLoadingSkeleton({
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className={cn("border border-border shadow-none", className)}
+      className={cn("border border-border", className)}
     >
       <span className="sr-only">{title}</span>
       <CardContent className="space-y-4 py-2">
         {Array.from({ length: count }).map((_, idx) => (
           <div key={idx} className="flex items-center gap-4">
-            <Skeleton className="size-16 shrink-0 rounded-lg" />
+            <Skeleton className="size-16 shrink-0 rounded-md" />
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-4 w-3/4 max-w-md" />
               <Skeleton className="h-3.5 w-1/2 max-w-xs" />

@@ -171,11 +171,7 @@ const DEFAULT_NOTIF_PREFS: Omit<GatewayNotificationPreferences, "user_id"> = {
 
 function AccountLoadingSkeleton() {
   return (
-    <div
-      className="mx-auto max-w-[960px] space-y-6"
-      aria-busy="true"
-      aria-label="Đang tải tài khoản"
-    >
+    <div className="space-y-6" aria-busy="true" aria-label="Đang tải tài khoản">
       <div className="flex gap-2">
         <Skeleton className="h-9 w-24" />
         <Skeleton className="h-9 w-28" />
@@ -221,7 +217,7 @@ function AccountSettingsRow({
           </h2>
           {badge}
         </div>
-        <p className="text-[13px] leading-[18px] text-muted-foreground">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
         {action ? <div className="pt-1">{action}</div> : null}
       </div>
       <div className="min-w-0 md:col-span-8">{children}</div>
@@ -1069,8 +1065,8 @@ function AccountClientInner({
   if (viewState === "loading") {
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-        <header className="mx-auto max-w-[960px] border-b border-border pb-4">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+        <header className="border-b border-border pb-4">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
             Tài khoản
           </h1>
         </header>
@@ -1082,26 +1078,24 @@ function AccountClientInner({
   if (viewState === "error" || initialError) {
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-        <header className="mx-auto max-w-[960px] border-b border-border pb-4">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+        <header className="border-b border-border pb-4">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
             Tài khoản
           </h1>
         </header>
-        <div className="mx-auto max-w-[960px]">
-          <ErrorState
-            title="Không thể tải hồ sơ tài khoản"
-            description={initialError ?? "Vui lòng thử lại sau."}
-            retryHref="/account"
-            className="border border-border shadow-none"
-          />
-        </div>
+        <ErrorState
+          title="Không thể tải hồ sơ tài khoản"
+          description={initialError ?? "Vui lòng thử lại sau."}
+          retryHref="/account"
+          className="border border-border"
+        />
       </div>
     );
   }
 
   return (
     <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-      <div className="mx-auto max-w-[960px] space-y-6">
+      <div className="space-y-6">
         <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             {safeProfileAvatarUrl ? (
@@ -1121,20 +1115,20 @@ function AccountClientInner({
               </span>
             )}
             <div className="min-w-0 space-y-1">
-              <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
                 Tài khoản
               </h1>
-              <p className="truncate text-[13px] leading-[18px] text-muted-foreground">
+              <p className="truncate text-sm text-muted-foreground">
                 {profile.fullName || profile.email} · {brandName}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
+            <Button variant="outline" size="sm" asChild className="min-h-10 sm:min-h-9">
               <Link href="/orders">
                 <Package className="size-4" aria-hidden="true" />
                 <span>Đơn hàng</span>
-                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[11px] tabular-nums">
+                <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-xs tabular-nums">
                   {totalOrders}
                 </Badge>
               </Link>
@@ -1185,7 +1179,7 @@ function AccountClientInner({
                     {count !== null && (
                       <span
                         className={cn(
-                          "ml-1 rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums",
+                          "ml-1 rounded-full px-1.5 py-0.5 text-xs leading-none tabular-nums",
                           tab.key === "notifications"
                             ? "bg-brand font-semibold text-brand-foreground"
                             : "bg-muted text-muted-foreground"
@@ -1207,7 +1201,7 @@ function AccountClientInner({
               title="Hồ sơ"
               description="Thông tin liên hệ được dùng khi đặt hàng và nhận thông báo giao hàng."
             >
-              <Card className="border border-border shadow-none">
+              <Card className="border border-border">
                 <CardHeader className="border-b border-border pb-4">
                   <CardTitle>Thông tin tài khoản</CardTitle>
                   <CardAction>
@@ -1215,7 +1209,7 @@ function AccountClientInner({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="min-h-10 shadow-none sm:min-h-8"
+                      className="min-h-10 sm:min-h-8"
                       onClick={() => {
                         setFullNameDraft(profile.fullName);
                         setPhoneDraft(profile.phone);
@@ -1339,7 +1333,7 @@ function AccountClientInner({
                           type="submit"
                           size="sm"
                           disabled={savingProfile}
-                          className="min-h-10 shadow-none sm:min-h-9"
+                          className="min-h-10 sm:min-h-9"
                         >
                           {savingProfile ? "Đang lưu..." : "Lưu thay đổi"}
                         </Button>
@@ -1412,7 +1406,7 @@ function AccountClientInner({
                 </StatusBadge>
               }
             >
-              <Card className="border border-border shadow-none">
+              <Card className="border border-border">
                 <CardContent className="space-y-4">
                   {profile.phoneVerified ? (
                     <p className="text-sm leading-5 text-foreground">
@@ -1491,7 +1485,7 @@ function AccountClientInner({
                             <Button
                               type="submit"
                               disabled={verifyingOtp}
-                              className="min-h-10 shrink-0 shadow-none"
+                              className="min-h-10 shrink-0"
                             >
                               {verifyingOtp ? "Đang kiểm tra..." : "Xác minh số điện thoại"}
                             </Button>
@@ -1502,10 +1496,7 @@ function AccountClientInner({
                   )}
 
                   {otpFeedback && (
-                    <Alert
-                      variant={otpFeedback.ok ? "default" : "destructive"}
-                      className="shadow-none"
-                    >
+                    <Alert variant={otpFeedback.ok ? "default" : "destructive"}>
                       <AlertDescription>{otpFeedback.message}</AlertDescription>
                     </Alert>
                   )}
@@ -1520,7 +1511,7 @@ function AccountClientInner({
               title="Đổi mật khẩu"
               description="Cập nhật mật khẩu để bảo vệ tài khoản. Phiên đăng nhập hiện tại được giữ nguyên và các thiết bị khác sẽ tự động đăng xuất."
             >
-              <Card className="border border-border shadow-none">
+              <Card className="border border-border">
                 <CardContent>
                   <form
                     method="post"
@@ -1703,7 +1694,7 @@ function AccountClientInner({
 
                     {passwordFormSuccess && (
                       <Alert
-                        className="border-border bg-badge-success-bg text-badge-success-ink shadow-none"
+                        className="border-border bg-badge-success-bg text-badge-success-ink"
                         role="status"
                       >
                         <CheckCircle2 className="size-4" aria-hidden="true" />
@@ -1712,18 +1703,14 @@ function AccountClientInner({
                     )}
 
                     {passwordFormError && (
-                      <Alert variant="destructive" className="shadow-none">
+                      <Alert variant="destructive">
                         <AlertCircle className="size-4" aria-hidden="true" />
                         <AlertDescription>{passwordFormError}</AlertDescription>
                       </Alert>
                     )}
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="submit"
-                        disabled={changingPassword}
-                        className="min-h-10 shadow-none"
-                      >
+                      <Button type="submit" disabled={changingPassword} className="min-h-10">
                         {changingPassword ? (
                           <>
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -1758,7 +1745,7 @@ function AccountClientInner({
               title="Cài đặt thông báo"
               description="Chọn kênh nhận cập nhật về đơn hàng, ưu đãi và bảo mật tài khoản."
             >
-              <Card className="border border-border shadow-none">
+              <Card className="border border-border">
                 <CardContent>
                   <form onSubmit={handleSaveNotificationPrefs} className="space-y-4">
                     <div className="divide-y divide-border">
@@ -1846,10 +1833,7 @@ function AccountClientInner({
                     </div>
 
                     {notifFeedback && (
-                      <Alert
-                        variant={notifFeedback.ok ? "default" : "destructive"}
-                        className="shadow-none"
-                      >
+                      <Alert variant={notifFeedback.ok ? "default" : "destructive"}>
                         <AlertDescription>{notifFeedback.message}</AlertDescription>
                       </Alert>
                     )}
@@ -1889,14 +1873,14 @@ function AccountClientInner({
                   title="Chưa có đơn hàng nào"
                   description="Bắt đầu mua sắm để theo dõi tiến trình giao hàng tại đây."
                   action={
-                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
+                    <Button asChild size="sm" className="min-h-10 sm:min-h-9">
                       <Link href="/products">Xem sản phẩm</Link>
                     </Button>
                   }
-                  className="border border-border shadow-none"
+                  className="border border-border"
                 />
               ) : (
-                <Card className="border border-border py-2 shadow-none">
+                <Card className="border border-border py-2">
                   <CardContent className="divide-y divide-border px-4 md:px-5">
                     {recentOrders.map((order) => {
                       const meta = getOrderStatusInfo(order.backendStatus);
@@ -1944,7 +1928,7 @@ function AccountClientInner({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-foreground">Thông báo</h2>
-                <p className="text-[13px] text-muted-foreground tabular-nums">
+                <p className="text-sm text-muted-foreground tabular-nums">
                   {notifState.unreadCount > 0
                     ? `Bạn có ${notifState.unreadCount} thông báo chưa đọc.`
                     : "Tất cả thông báo đã được đọc."}
@@ -1955,7 +1939,7 @@ function AccountClientInner({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-10 shadow-none sm:min-h-9"
+                  className="min-h-10 sm:min-h-9"
                   disabled={notifsLoading || markingAllNotifs}
                   onClick={() => void loadNotifications(1, false)}
                 >
@@ -1980,7 +1964,7 @@ function AccountClientInner({
             </div>
 
             {notifActionError && (
-              <Alert variant="destructive" className="shadow-none" role="alert">
+              <Alert variant="destructive" role="alert">
                 <AlertDescription>{notifActionError}</AlertDescription>
               </Alert>
             )}
@@ -1996,18 +1980,18 @@ function AccountClientInner({
                 title="Không thể tải thông báo"
                 description={notifsError}
                 onRetry={() => void loadNotifications(1, false)}
-                className="border border-border shadow-none"
+                className="border border-border"
               />
             ) : notifState.items.length === 0 ? (
               <EmptyState
                 icon={Bell}
                 title="Chưa có thông báo nào"
                 description="Các cập nhật về đơn hàng, khuyến mãi và tài khoản sẽ hiển thị tại đây."
-                className="border border-border shadow-none"
+                className="border border-border"
               />
             ) : (
               <div className="space-y-3">
-                <Card className="overflow-hidden border border-border py-0 shadow-none">
+                <Card className="overflow-hidden border border-border py-0">
                   <ul className="divide-y divide-border" aria-label="Danh sách thông báo">
                     {notifState.items.map((item) => {
                       const isBusy = markingNotifId === item.id || markingAllNotifs;
@@ -2053,9 +2037,7 @@ function AccountClientInner({
                               {item.title}
                             </p>
                             {item.body && (
-                              <p className="text-[13px] leading-5 text-muted-foreground">
-                                {item.body}
-                              </p>
+                              <p className="text-sm text-muted-foreground">{item.body}</p>
                             )}
                           </div>
 
@@ -2075,7 +2057,7 @@ function AccountClientInner({
                                     asChild
                                     variant={variant}
                                     size="sm"
-                                    className="min-h-10 shadow-none sm:min-h-8"
+                                    className="min-h-10 sm:min-h-8"
                                   >
                                     {href.startsWith("/") ? (
                                       <Link
@@ -2144,7 +2126,7 @@ function AccountClientInner({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="min-h-10 shadow-none sm:min-h-9"
+                      className="min-h-10 sm:min-h-9"
                       disabled={notifsLoadingMore || notifsLoading}
                       onClick={() => void loadNotifications(notifState.page + 1, true)}
                     >
@@ -2161,14 +2143,14 @@ function AccountClientInner({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-foreground">Sổ địa chỉ</h2>
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Quản lý địa chỉ nhận hàng đã lưu để điền nhanh khi thanh toán.
                 </p>
               </div>
               <Button
                 type="button"
                 size="sm"
-                className="min-h-10 shadow-none sm:min-h-9"
+                className="min-h-10 sm:min-h-9"
                 onClick={() => {
                   setEditingAddress(null);
                   setAddressSheetMode("add");
@@ -2180,7 +2162,7 @@ function AccountClientInner({
             </div>
 
             {addressError && (
-              <Alert variant="destructive" className="shadow-none">
+              <Alert variant="destructive">
                 <AlertDescription>{addressError}</AlertDescription>
               </Alert>
             )}
@@ -2194,7 +2176,7 @@ function AccountClientInner({
                   <Button
                     type="button"
                     size="sm"
-                    className="min-h-10 shadow-none sm:min-h-9"
+                    className="min-h-10 sm:min-h-9"
                     onClick={() => {
                       setEditingAddress(null);
                       setAddressSheetMode("add");
@@ -2203,7 +2185,7 @@ function AccountClientInner({
                     Thêm địa chỉ
                   </Button>
                 }
-                className="border border-border shadow-none"
+                className="border border-border"
               />
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -2216,7 +2198,7 @@ function AccountClientInner({
                     <Card
                       key={addr.id}
                       className={cn(
-                        "justify-between border bg-card shadow-none",
+                        "justify-between border bg-card",
                         addr.isDefault ? "border-brand" : "border-border"
                       )}
                     >
@@ -2245,7 +2227,7 @@ function AccountClientInner({
                             variant="outline"
                             size="sm"
                             disabled={isBusy}
-                            className="min-h-10 shadow-none sm:min-h-8"
+                            className="min-h-10 sm:min-h-8"
                             onClick={() => {
                               setEditingAddress(addr);
                               setAddressSheetMode("edit");
@@ -2290,7 +2272,7 @@ function AccountClientInner({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Ví mã đã lưu</h2>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Các mã giảm giá của {brandName} bạn đã lưu từ trang sản phẩm hoặc trang mã giảm
                     giá.
                   </p>
@@ -2306,11 +2288,11 @@ function AccountClientInner({
                   title="Bạn chưa lưu mã giảm giá nào"
                   description={`Lưu mã giảm giá trên trang sản phẩm hoặc mục mã giảm giá của ${brandName} để dùng nhanh khi thanh toán.`}
                   action={
-                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
+                    <Button asChild size="sm" className="min-h-10 sm:min-h-9">
                       <Link href="/vouchers">Xem mã giảm giá</Link>
                     </Button>
                   }
-                  className="border border-border shadow-none"
+                  className="border border-border"
                 />
               ) : (
                 <div className="space-y-3">
@@ -2318,7 +2300,7 @@ function AccountClientInner({
                     const remaining = voucher.remainingUses ?? 0;
                     const exhausted = remaining <= 0;
                     return (
-                      <Card key={voucher.code} className="border border-border py-4 shadow-none">
+                      <Card key={voucher.code} className="border border-border py-4">
                         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -2343,7 +2325,7 @@ function AccountClientInner({
                               size="sm"
                               disabled={exhausted}
                               onClick={() => handleApplyVoucher(voucher)}
-                              className="min-h-10 shadow-none sm:min-h-8"
+                              className="min-h-10 sm:min-h-8"
                             >
                               Dùng ngay
                             </Button>
@@ -2377,7 +2359,7 @@ function AccountClientInner({
                     const remaining = voucher.remainingUses ?? 0;
                     const exhausted = remaining <= 0;
                     return (
-                      <Card key={voucher.code} className="border border-border py-4 shadow-none">
+                      <Card key={voucher.code} className="border border-border py-4">
                         <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -2403,7 +2385,7 @@ function AccountClientInner({
                                 size="sm"
                                 disabled={savingVoucherCode === voucher.code}
                                 onClick={() => void handleSaveVoucher(voucher)}
-                                className="min-h-10 shadow-none sm:min-h-8"
+                                className="min-h-10 sm:min-h-8"
                               >
                                 {savingVoucherCode === voucher.code ? "Đang lưu..." : "Lưu mã"}
                               </Button>
@@ -2413,7 +2395,7 @@ function AccountClientInner({
                               size="sm"
                               disabled={exhausted}
                               onClick={() => handleApplyVoucher(voucher)}
-                              className="min-h-10 shadow-none sm:min-h-8"
+                              className="min-h-10 sm:min-h-8"
                             >
                               Dùng ngay
                             </Button>
@@ -2433,7 +2415,7 @@ function AccountClientInner({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-foreground">Yêu thích</h2>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Sản phẩm bạn đã lưu để xem lại hoặc thêm nhanh vào giỏ hàng. Danh sách yêu thích
                     được lưu trên thiết bị này.
                   </p>
@@ -2449,11 +2431,11 @@ function AccountClientInner({
                   title="Chưa có sản phẩm yêu thích"
                   description="Chọn biểu tượng yêu thích trên trang sản phẩm để lưu lại các sản phẩm bạn quan tâm. Danh sách này được lưu trên thiết bị hiện tại."
                   action={
-                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
+                    <Button asChild size="sm" className="min-h-10 sm:min-h-9">
                       <Link href="/products">Xem sản phẩm</Link>
                     </Button>
                   }
-                  className="border border-border shadow-none"
+                  className="border border-border"
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -2467,7 +2449,7 @@ function AccountClientInner({
                     return (
                       <Card
                         key={entry.productId}
-                        className="overflow-hidden border border-border py-0 shadow-none"
+                        className="overflow-hidden border border-border py-0"
                       >
                         <Link
                           href={`/products/${prod.slug}`}
@@ -2507,7 +2489,7 @@ function AccountClientInner({
                               <Button
                                 type="button"
                                 size="sm"
-                                className="min-h-10 flex-1 shadow-none sm:min-h-8"
+                                className="min-h-10 flex-1 sm:min-h-8"
                                 onClick={() => void handleAddWishlistToCart(prod)}
                               >
                                 Thêm ({defaultVariant.size})
@@ -2517,7 +2499,7 @@ function AccountClientInner({
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="min-h-10 shadow-none sm:min-h-8"
+                              className="min-h-10 sm:min-h-8"
                               onClick={() => toggleWishlist(entry.productId)}
                             >
                               Xóa

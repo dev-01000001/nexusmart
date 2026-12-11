@@ -24,10 +24,10 @@ export function SiteDeletedContentView({ kind }: { kind: DeletedTargetKind }) {
 
   return (
     <section
-      className={cn("w-full py-[clamp(48px,7vw,96px)]", SITE_PX)}
+      className={cn("w-full py-12 md:py-20 lg:py-24", SITE_PX)}
       aria-labelledby="site-not-found-title"
     >
-      <div className="mx-auto max-w-[600px]">
+      <div className="mx-auto max-w-xl">
         <h1
           id="site-not-found-title"
           className="mb-4 text-center text-2xl font-semibold tracking-tight text-foreground"
@@ -38,13 +38,13 @@ export function SiteDeletedContentView({ kind }: { kind: DeletedTargetKind }) {
           icon={Icon}
           title={copy.title}
           description={copy.description}
-          className="border border-border shadow-none"
+          className="border border-border"
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <Button asChild size="lg" className="min-h-11 shadow-none">
+              <Button asChild size="lg">
                 <Link href={copy.primaryAction.href}>{copy.primaryAction.label}</Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="min-h-11 shadow-none">
+              <Button asChild variant="outline" size="lg">
                 <Link href={copy.secondaryAction.href}>{copy.secondaryAction.label}</Link>
               </Button>
             </div>

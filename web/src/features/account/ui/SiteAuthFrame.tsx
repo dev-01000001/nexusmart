@@ -32,8 +32,8 @@ export function SiteAuthFrame({
     "/banners/vietnam-workshop.jpg";
 
   const logoNode = safeLogo ? (
-    <span className="flex size-7 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-      <img src={safeLogo} alt="" width={28} height={28} className="size-full object-cover" />
+    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+      <img src={safeLogo} alt="" width={36} height={36} className="size-full object-cover" />
     </span>
   ) : undefined;
 

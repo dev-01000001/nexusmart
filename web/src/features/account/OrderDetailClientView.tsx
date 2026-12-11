@@ -265,13 +265,9 @@ function getVietnamTodayIso(): string {
 
 function DetailLoadingSkeleton() {
   return (
-    <div
-      className="mx-auto max-w-[1000px] space-y-4"
-      aria-busy="true"
-      aria-label="Đang tải đơn hàng"
-    >
+    <div className="space-y-4" aria-busy="true" aria-label="Đang tải đơn hàng">
       <Skeleton className="h-8 w-56" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <Skeleton className="h-36 w-full rounded-xl" />
           <Skeleton className="h-52 w-full rounded-xl" />
@@ -1188,7 +1184,7 @@ function OrderDetailInner({
   };
 
   const renderBreadcrumb = () => (
-    <Breadcrumb className="mx-auto w-full max-w-[1000px]">
+    <Breadcrumb className="w-full">
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
@@ -1218,14 +1214,12 @@ function OrderDetailInner({
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-4")}>
         {renderBreadcrumb()}
-        <div className="mx-auto max-w-[1000px]">
-          <ErrorState
-            title="Không thể tải chi tiết đơn hàng"
-            description={initialError ?? "Vui lòng thử lại sau."}
-            retryHref="/orders"
-            className="border border-border shadow-none"
-          />
-        </div>
+        <ErrorState
+          title="Không thể tải chi tiết đơn hàng"
+          description={initialError ?? "Vui lòng thử lại sau."}
+          retryHref="/orders"
+          className="border border-border"
+        />
       </div>
     );
   }
@@ -1235,21 +1229,19 @@ function OrderDetailInner({
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-4")}>
         {renderBreadcrumb()}
-        <div className="mx-auto max-w-[1000px]">
-          <EmptyState
-            icon={PackageSearch}
-            title={emptyOrderCopy.title}
-            description={emptyOrderCopy.description}
-            action={
-              <Button asChild className="min-h-10 shadow-none sm:min-h-9">
-                <Link href={emptyOrderCopy.primaryAction.href}>
-                  {emptyOrderCopy.primaryAction.label}
-                </Link>
-              </Button>
-            }
-            className="border border-border shadow-none"
-          />
-        </div>
+        <EmptyState
+          icon={PackageSearch}
+          title={emptyOrderCopy.title}
+          description={emptyOrderCopy.description}
+          action={
+            <Button asChild className="min-h-10 sm:min-h-9">
+              <Link href={emptyOrderCopy.primaryAction.href}>
+                {emptyOrderCopy.primaryAction.label}
+              </Link>
+            </Button>
+          }
+          className="border border-border"
+        />
       </div>
     );
   }
@@ -1405,7 +1397,7 @@ function OrderDetailInner({
   const mainColumn = (
     <>
       {checkoutWarnings.length > 0 && (
-        <Alert className="border-border shadow-none">
+        <Alert className="border-border">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertTitle>Lưu ý đơn hàng</AlertTitle>
           <AlertDescription>
@@ -1431,14 +1423,14 @@ function OrderDetailInner({
       )}
 
       {confirmError && (
-        <Alert variant="destructive" className="shadow-none">
+        <Alert variant="destructive">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription>{confirmError}</AlertDescription>
         </Alert>
       )}
 
       {/* Status progress + items */}
-      <Card className="border border-border shadow-none">
+      <Card className="border border-border">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle>Trạng thái đơn hàng</CardTitle>
           {order.updatedAt && (
@@ -1465,7 +1457,7 @@ function OrderDetailInner({
                       key={step.key}
                       aria-current={current ? "step" : undefined}
                       className={cn(
-                        "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs",
+                        "flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs",
                         done
                           ? "border-brand/40 bg-background text-foreground"
                           : current
@@ -1476,7 +1468,7 @@ function OrderDetailInner({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]",
+                          "flex size-5 shrink-0 items-center justify-center rounded-full text-xs",
                           done
                             ? "bg-brand text-brand-foreground"
                             : current
@@ -1493,10 +1485,7 @@ function OrderDetailInner({
               </ol>
             </div>
           ) : (
-            <Alert
-              variant={order.backendStatus === "CANCELLED" ? "destructive" : "default"}
-              className="shadow-none"
-            >
+            <Alert variant={order.backendStatus === "CANCELLED" ? "destructive" : "default"}>
               <AlertCircle className="size-4" aria-hidden="true" />
               <AlertTitle>{statusMeta.label}</AlertTitle>
               <AlertDescription>
@@ -1508,7 +1497,7 @@ function OrderDetailInner({
       </Card>
 
       {/* Order items */}
-      <Card className="border border-border shadow-none">
+      <Card className="border border-border">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle>Sản phẩm</CardTitle>
           <CardAction>
@@ -1548,7 +1537,7 @@ function OrderDetailInner({
                       <Badge
                         key={part}
                         variant="secondary"
-                        className="h-auto max-w-full shrink justify-start rounded-sm text-left leading-snug font-normal whitespace-normal break-words"
+                        className="h-auto max-w-full shrink justify-start rounded-md text-left leading-snug font-normal whitespace-normal break-words"
                       >
                         {part}
                       </Badge>
@@ -1567,7 +1556,7 @@ function OrderDetailInner({
 
       {/* Forward Shipment & Redelivery */}
       {shipment && (
-        <Card className="border border-border shadow-none" aria-label="Thông tin vận đơn">
+        <Card className="border border-border" aria-label="Thông tin vận đơn">
           <CardHeader className="border-b border-border pb-4">
             <CardTitle>Vận đơn giao hàng</CardTitle>
             <CardAction>
@@ -1607,7 +1596,7 @@ function OrderDetailInner({
             {canRedeliver && (
               <form
                 onSubmit={handleRequestRedelivery}
-                className="space-y-3 rounded-lg border border-border bg-background p-4"
+                className="space-y-3 rounded-xl border border-border bg-background p-4"
               >
                 <p className="text-sm font-semibold text-foreground">
                   Giao hàng chưa thành công — yêu cầu giao lại
@@ -1639,10 +1628,7 @@ function OrderDetailInner({
                   </Field>
                 </div>
                 {redeliveryFeedback && (
-                  <Alert
-                    variant={redeliveryFeedback.ok ? "default" : "destructive"}
-                    className="shadow-none"
-                  >
+                  <Alert variant={redeliveryFeedback.ok ? "default" : "destructive"}>
                     <AlertDescription>{redeliveryFeedback.message}</AlertDescription>
                   </Alert>
                 )}
@@ -1650,7 +1636,7 @@ function OrderDetailInner({
                   type="submit"
                   size="sm"
                   disabled={submittingRedelivery}
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                 >
                   {submittingRedelivery ? "Đang gửi..." : "Gửi yêu cầu giao lại"}
                 </Button>
@@ -1662,10 +1648,7 @@ function OrderDetailInner({
 
       {/* Return Request (10-status lifecycle + Escalate + Additional Evidence) */}
       {returnRequest && returnStatusMeta && returnProgress && (
-        <Card
-          className="border border-border shadow-none"
-          aria-label={returnRequestCopy.cardAriaLabel}
-        >
+        <Card className="border border-border" aria-label={returnRequestCopy.cardAriaLabel}>
           <CardHeader className="border-b border-border pb-4">
             <CardTitle>{returnRequestCopy.cardTitle}</CardTitle>
             <CardAction>
@@ -1697,7 +1680,7 @@ function OrderDetailInner({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "flex size-4 shrink-0 items-center justify-center rounded-full text-[10px]",
+                            "flex size-4 shrink-0 items-center justify-center rounded-full text-xs",
                             reached
                               ? "bg-brand text-brand-foreground"
                               : "border border-border text-muted-foreground"
@@ -1736,11 +1719,11 @@ function OrderDetailInner({
             </div>
 
             {replacementOrderId && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/30 bg-badge-success-bg/30 px-3.5 py-2.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/30 bg-badge-success-bg/30 px-3.5 py-2.5 text-sm">
                 <span className="text-foreground">
                   Đơn thay thế đã được tạo sau khi yêu cầu đổi hàng được duyệt.
                 </span>
-                <Button asChild size="sm" variant="outline" className="shadow-none">
+                <Button asChild size="sm" variant="outline">
                   <Link href={`/orders/${encodeURIComponent(replacementOrderId)}`}>
                     Xem đơn thay thế
                   </Link>
@@ -1772,7 +1755,7 @@ function OrderDetailInner({
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+                        className="block aspect-square overflow-hidden rounded-md border border-border bg-muted"
                       >
                         <img
                           src={href}
@@ -1829,7 +1812,7 @@ function OrderDetailInner({
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+                        className="block aspect-square overflow-hidden rounded-md border border-border bg-muted"
                       >
                         <img
                           src={href}
@@ -1846,7 +1829,7 @@ function OrderDetailInner({
             {returnRefundSummary?.buyerPaysReturnFee ? (
               <div
                 data-buyer-return-fee-summary="true"
-                className="space-y-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm"
+                className="space-y-2 rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm"
               >
                 <p className="text-xs text-muted-foreground tabular-nums">
                   Phí vận chuyển trả hàng (bạn chịu):{" "}
@@ -1868,7 +1851,7 @@ function OrderDetailInner({
             ) : (
               <>
                 {(returnRequest.refund_amount_vnd ?? 0) > 0 && (
-                  <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm">
                     <span className="text-muted-foreground">
                       {returnStatusNorm === "REFUNDED"
                         ? "Đã hoàn tiền"
@@ -1912,7 +1895,7 @@ function OrderDetailInner({
             )}
 
             {returnRequest.seller_response && (
-              <div className="rounded-lg border border-border bg-background p-3.5">
+              <div className="rounded-xl border border-border bg-background p-3.5">
                 <span className="block text-xs font-semibold text-muted-foreground">
                   Phản hồi từ {brandName}
                 </span>
@@ -1921,7 +1904,7 @@ function OrderDetailInner({
             )}
 
             {returnRequest.admin_note && (
-              <div className="rounded-lg border border-border bg-background p-3.5">
+              <div className="rounded-xl border border-border bg-background p-3.5">
                 <span className="block text-xs font-semibold text-muted-foreground">
                   Ghi chú từ NexusMart
                 </span>
@@ -1932,7 +1915,7 @@ function OrderDetailInner({
             {returnStatusNorm === "REJECTED" && (
               <form
                 onSubmit={handleEscalateReturn}
-                className="space-y-3 rounded-lg border border-border bg-background p-4"
+                className="space-y-3 rounded-xl border border-border bg-background p-4"
               >
                 <Field>
                   <FieldLabel htmlFor="escalate-return-reason">
@@ -1963,10 +1946,7 @@ function OrderDetailInner({
                   disabled={escalating}
                 />
                 {escalateFeedback && (
-                  <Alert
-                    variant={escalateFeedback.ok ? "default" : "destructive"}
-                    className="shadow-none"
-                  >
+                  <Alert variant={escalateFeedback.ok ? "default" : "destructive"}>
                     <AlertDescription>{escalateFeedback.message}</AlertDescription>
                   </Alert>
                 )}
@@ -1974,7 +1954,7 @@ function OrderDetailInner({
                   type="submit"
                   size="sm"
                   disabled={escalating}
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                 >
                   {escalating ? "Đang gửi..." : "Gửi khiếu nại lên NexusMart"}
                 </Button>
@@ -1984,7 +1964,7 @@ function OrderDetailInner({
             {returnStatusNorm === "EVIDENCE_REQUESTED" && (
               <form
                 onSubmit={handleSubmitExtraEvidence}
-                className="space-y-3 rounded-lg border border-border bg-background p-4"
+                className="space-y-3 rounded-xl border border-border bg-background p-4"
               >
                 <Field>
                   <FieldLabel htmlFor="extra-evidence-note">
@@ -2011,10 +1991,7 @@ function OrderDetailInner({
                   disabled={submittingExtraEvidence}
                 />
                 {extraEvidenceFeedback && (
-                  <Alert
-                    variant={extraEvidenceFeedback.ok ? "default" : "destructive"}
-                    className="shadow-none"
-                  >
+                  <Alert variant={extraEvidenceFeedback.ok ? "default" : "destructive"}>
                     <AlertDescription>{extraEvidenceFeedback.message}</AlertDescription>
                   </Alert>
                 )}
@@ -2022,7 +1999,7 @@ function OrderDetailInner({
                   type="submit"
                   size="sm"
                   disabled={submittingExtraEvidence}
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                 >
                   {submittingExtraEvidence ? "Đang gửi..." : "Gửi bằng chứng bổ sung"}
                 </Button>
@@ -2034,7 +2011,7 @@ function OrderDetailInner({
 
       {/* Refunds & Buyer Bank Account */}
       {refunds.length > 0 && (
-        <Card className="border border-border shadow-none" aria-label="Tiến trình hoàn tiền">
+        <Card className="border border-border" aria-label="Tiến trình hoàn tiền">
           <CardHeader className="border-b border-border pb-4">
             <CardTitle>Hoàn tiền</CardTitle>
             <CardAction>
@@ -2058,7 +2035,7 @@ function OrderDetailInner({
               return (
                 <article
                   key={rf.refund_id}
-                  className="space-y-3 rounded-lg border border-border bg-background p-4"
+                  className="space-y-3 rounded-xl border border-border bg-background p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge tone={refundStatusTone(rf.status, rf)}>{rfInfo.label}</StatusBadge>
@@ -2163,7 +2140,7 @@ function OrderDetailInner({
                         </Field>
                       </div>
                       {fb && (
-                        <Alert variant={fb.ok ? "default" : "destructive"} className="shadow-none">
+                        <Alert variant={fb.ok ? "default" : "destructive"}>
                           <AlertDescription>{fb.message}</AlertDescription>
                         </Alert>
                       )}
@@ -2171,7 +2148,7 @@ function OrderDetailInner({
                         type="submit"
                         size="sm"
                         disabled={submittingBankRefundId === rf.refund_id}
-                        className="min-h-10 shadow-none sm:min-h-8"
+                        className="min-h-10 sm:min-h-8"
                       >
                         {submittingBankRefundId === rf.refund_id
                           ? "Đang lưu..."
@@ -2188,7 +2165,7 @@ function OrderDetailInner({
 
       {/* Buyer Product Reviews (ONLY when backendStatus === COMPLETED) */}
       {canReview && (
-        <Card className="border border-border shadow-none" aria-label="Đánh giá sản phẩm">
+        <Card className="border border-border" aria-label="Đánh giá sản phẩm">
           <CardHeader className="border-b border-border pb-4">
             <CardTitle>Đánh giá sản phẩm</CardTitle>
             <CardAction>
@@ -2210,7 +2187,7 @@ function OrderDetailInner({
               return (
                 <article
                   key={orderItemId}
-                  className="space-y-3 rounded-lg border border-border bg-background p-4"
+                  className="space-y-3 rounded-xl border border-border bg-background p-4"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <strong className="text-sm font-semibold text-foreground">
@@ -2274,7 +2251,7 @@ function OrderDetailInner({
                                 aria-checked={draft.rating === star}
                                 variant={selected ? "default" : "outline"}
                                 size="sm"
-                                className="min-h-10 shadow-none sm:min-h-8"
+                                className="min-h-10 sm:min-h-8"
                                 onClick={() => {
                                   setReviewDraftByItem((prev) => ({
                                     ...prev,
@@ -2356,7 +2333,7 @@ function OrderDetailInner({
                         type="submit"
                         size="sm"
                         disabled={submittingReviewItemId === orderItemId || !ratingSelected}
-                        className="min-h-10 shadow-none sm:min-h-8"
+                        className="min-h-10 sm:min-h-8"
                       >
                         {submittingReviewItemId === orderItemId ? "Đang gửi..." : "Gửi đánh giá"}
                       </Button>
@@ -2371,7 +2348,7 @@ function OrderDetailInner({
 
       {/* In-transit SHIPPING guidance (replaces hidden cancel & address-edit actions) */}
       {shippingGuidance && (
-        <Alert className="border-border shadow-none" role="status">
+        <Alert className="border-border" role="status">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertTitle>{shippingGuidance.title}</AlertTitle>
           <AlertDescription className="space-y-1.5">
@@ -2381,14 +2358,14 @@ function OrderDetailInner({
             {shippingGuidance.trackingCode && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="text-xs text-muted-foreground">Mã vận đơn:</span>
-                <code className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+                <code className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums">
                   {shippingGuidance.trackingCode}
                 </code>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                   onClick={() => void copyValue(shippingGuidance.trackingCode!, "mã vận đơn")}
                 >
                   <Copy className="size-3.5" aria-hidden="true" />
@@ -2404,7 +2381,7 @@ function OrderDetailInner({
       {persistedSurchargeHref && (
         <Alert
           data-pending-address-surcharge-banner="true"
-          className="border-brand/40 bg-card shadow-none"
+          className="border-brand/40 bg-card"
           role="status"
         >
           <AlertCircle className="size-4 text-brand" aria-hidden="true" />
@@ -2415,7 +2392,7 @@ function OrderDetailInner({
               phí đổi địa chỉ.
             </p>
             <div>
-              <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-8">
+              <Button asChild size="sm" className="min-h-10 sm:min-h-8">
                 <Link href={persistedSurchargeHref}>Mở trang thanh toán phụ phí</Link>
               </Button>
             </div>
@@ -2425,7 +2402,7 @@ function OrderDetailInner({
 
       {/* Pre-pickup Shipping Address Update */}
       {canUpdateAddress && (
-        <Card className="border border-border py-0 shadow-none">
+        <Card className="border border-border py-0">
           <Collapsible
             open={addressEditOpen}
             onOpenChange={(open) => {
@@ -2472,7 +2449,7 @@ function OrderDetailInner({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                   onClick={() => {
                     setProvincesError(null);
                     setAddAddressOpen((v) => !v);
@@ -2484,7 +2461,7 @@ function OrderDetailInner({
               </div>
 
               {addAddressOpen && (
-                <div className="space-y-3 rounded-lg border border-border bg-background p-4">
+                <div className="space-y-3 rounded-xl border border-border bg-background p-4">
                   <p className="text-sm font-semibold text-foreground">
                     Thêm địa chỉ nhận hàng mới
                   </p>
@@ -2498,14 +2475,14 @@ function OrderDetailInner({
                       <Skeleton className="h-10 w-full" />
                     </div>
                   ) : provincesError ? (
-                    <Alert variant="destructive" className="shadow-none">
+                    <Alert variant="destructive">
                       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                         <span>{provincesError}</span>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-9 shadow-none"
+                          className="min-h-9"
                           onClick={() => void loadProvincesForAddressForm()}
                         >
                           Thử lại
@@ -2576,7 +2553,7 @@ function OrderDetailInner({
               )}
 
               {addrPreview && (
-                <div className="space-y-3 rounded-lg border border-border bg-background p-4">
+                <div className="space-y-3 rounded-xl border border-border bg-background p-4">
                   <div className="space-y-1 text-sm tabular-nums">
                     <p>
                       Phí vận chuyển: {formatVnd(addrPreview.old_shipping_fee_vnd)} →{" "}
@@ -2589,7 +2566,7 @@ function OrderDetailInner({
                   </div>
 
                   {addrPreviewCls === "prepaid_increase_blocked" ? (
-                    <Alert variant="destructive" className="shadow-none">
+                    <Alert variant="destructive">
                       <AlertDescription>
                         Phí vận chuyển mới cao hơn đơn hàng đã thanh toán trước. Hiện chưa hỗ trợ
                         thu thêm phụ phí.
@@ -2598,7 +2575,7 @@ function OrderDetailInner({
                   ) : (
                     <>
                       {addrPreviewCls === "prepaid_surcharge_required" && (
-                        <Alert className="border-border bg-badge-warning-bg/50 shadow-none">
+                        <Alert className="border-border bg-badge-warning-bg/50">
                           <AlertDescription className="text-foreground">
                             Đơn hàng đã thanh toán trước. Phí vận chuyển mới tăng thêm{" "}
                             <strong className="tabular-nums">
@@ -2640,7 +2617,7 @@ function OrderDetailInner({
                               !acceptFeeIncrease)
                           }
                           onClick={() => void handleConfirmAddressUpdate()}
-                          className="min-h-10 shadow-none sm:min-h-8"
+                          className="min-h-10 sm:min-h-8"
                         >
                           {submittingAddrUpdate
                             ? "Đang cập nhật..."
@@ -2674,7 +2651,7 @@ function OrderDetailInner({
               {pendingSurcharge && (
                 <div
                   data-address-surcharge-panel="true"
-                  className="space-y-3 rounded-lg border border-brand/40 bg-background p-4 text-sm"
+                  className="space-y-3 rounded-xl border border-brand/40 bg-background p-4 text-sm"
                 >
                   <div className="space-y-1">
                     <p className="font-semibold text-foreground">
@@ -2696,12 +2673,12 @@ function OrderDetailInner({
                       <img
                         src={pendingSurcharge.qrUrl}
                         alt="Mã QR thanh toán phụ phí đổi địa chỉ"
-                        className="size-44 rounded-lg border border-border bg-white p-1.5 object-contain"
+                        className="size-44 rounded-xl border border-border bg-white p-1.5 object-contain"
                       />
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-8">
+                    <Button asChild size="sm" className="min-h-10 sm:min-h-8">
                       <Link
                         href={`/checkout/pending/${encodeURIComponent(pendingSurcharge.paymentId)}?order=${encodeURIComponent(order.id)}`}
                       >
@@ -2709,12 +2686,7 @@ function OrderDetailInner({
                       </Link>
                     </Button>
                     {pendingSurcharge.payUrl && (
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-h-10 shadow-none sm:min-h-8"
-                      >
+                      <Button asChild variant="outline" size="sm" className="min-h-10 sm:min-h-8">
                         <a href={pendingSurcharge.payUrl} target="_blank" rel="noopener noreferrer">
                           Thanh toán qua cổng thanh toán
                         </a>
@@ -2734,10 +2706,7 @@ function OrderDetailInner({
               )}
 
               {addrUpdateFeedback && (
-                <Alert
-                  variant={addrUpdateFeedback.ok ? "default" : "destructive"}
-                  className="shadow-none"
-                >
+                <Alert variant={addrUpdateFeedback.ok ? "default" : "destructive"}>
                   <AlertDescription>{addrUpdateFeedback.message}</AlertDescription>
                 </Alert>
               )}
@@ -2748,7 +2717,7 @@ function OrderDetailInner({
 
       {/* Read-only Order Timeline (always visible per A2) */}
       {orderTimelineItems.length > 0 && (
-        <Card className="border border-border shadow-none">
+        <Card className="border border-border">
           <CardHeader className="border-b border-border pb-4">
             <CardTitle>Nhật ký hành trình</CardTitle>
             <CardAction>
@@ -2765,7 +2734,7 @@ function OrderDetailInner({
 
       {/* Cancel Order Collapsible */}
       {order.canCancel && (
-        <Card className="border border-border py-0 shadow-none">
+        <Card className="border border-border py-0">
           <Collapsible open={cancelOpen} onOpenChange={setCancelOpen}>
             <CollapsibleTrigger asChild>
               <button
@@ -2806,7 +2775,7 @@ function OrderDetailInner({
                   variant="destructive"
                   size="sm"
                   disabled={cancelling}
-                  className="min-h-10 shadow-none sm:min-h-9"
+                  className="min-h-10 sm:min-h-9"
                 >
                   {cancelling ? "Đang hủy..." : "Xác nhận hủy đơn hàng"}
                 </Button>
@@ -2820,7 +2789,7 @@ function OrderDetailInner({
 
   const asideColumn = (
     <>
-      <Card className="border border-border shadow-none">
+      <Card className="border border-border">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle>Địa chỉ nhận hàng</CardTitle>
           {order.shippingAddress && (
@@ -2883,7 +2852,7 @@ function OrderDetailInner({
         </CardContent>
       </Card>
 
-      <Card className="border border-border shadow-none">
+      <Card className="border border-border">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle>Thanh toán</CardTitle>
           {payMeta && (
@@ -2906,7 +2875,7 @@ function OrderDetailInner({
             {getPaymentMethodLabel(order.paymentMethodRaw)}
           </p>
 
-          <dl className="space-y-2 text-[13px] tabular-nums">
+          <dl className="space-y-2 text-sm tabular-nums">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Tạm tính</dt>
               <dd className="text-foreground">{formatVnd(order.subtotal)}</dd>
@@ -2958,10 +2927,10 @@ function OrderDetailInner({
     <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
       {renderBreadcrumb()}
 
-      <header className="mx-auto flex w-full max-w-[1000px] flex-col gap-4 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
+      <header className="flex w-full flex-col gap-4 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums sm:text-2xl sm:leading-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground tabular-nums md:text-3xl">
               Chi tiết đơn hàng <span className="whitespace-nowrap">{order.orderCode}</span>
             </h1>
             <StatusBadge tone={headerOrderStatusTone}>{statusMeta.label}</StatusBadge>
@@ -2978,7 +2947,7 @@ function OrderDetailInner({
               </StatusBadge>
             )}
           </div>
-          <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
+          <p className="text-sm text-muted-foreground tabular-nums">
             {brandName}
             {order.createdAt ? ` · ${formatDateTimeVi(order.createdAt)}` : ""}
           </p>
@@ -2986,7 +2955,7 @@ function OrderDetailInner({
 
         <div className="flex flex-wrap items-center gap-2">
           {showOnlinePaymentBox && order.paymentId && (
-            <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
+            <Button asChild size="sm" className="min-h-10 sm:min-h-9">
               <Link
                 href={resolveOrderContinuePaymentHref({
                   orderId: order.id,
@@ -3004,7 +2973,7 @@ function OrderDetailInner({
               size="sm"
               disabled={confirming}
               onClick={() => void handleConfirmReceived()}
-              className="min-h-10 shadow-none sm:min-h-9"
+              className="min-h-10 sm:min-h-9"
             >
               {confirming ? "Đang xác nhận..." : "Đã nhận được hàng"}
             </Button>
@@ -3014,7 +2983,7 @@ function OrderDetailInner({
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-10 shadow-none sm:min-h-9"
+              className="min-h-10 sm:min-h-9"
               onClick={() => {
                 setReturnError(null);
                 setReturnWizardStep(1);
@@ -3037,7 +3006,7 @@ function OrderDetailInner({
                   },
                 })
               }
-              className="min-h-10 shadow-none sm:min-h-9"
+              className="min-h-10 sm:min-h-9"
             >
               <MessageCircle className="size-4" aria-hidden="true" />
               <span>Chat với cửa hàng</span>
@@ -3049,19 +3018,17 @@ function OrderDetailInner({
             size="sm"
             disabled={reordering}
             onClick={() => void handleReorder()}
-            className="min-h-10 shadow-none sm:min-h-9"
+            className="min-h-10 sm:min-h-9"
           >
             {reordering ? "Đang thêm..." : "Mua lại"}
           </Button>
         </div>
       </header>
 
-      <DetailLayout main={mainColumn} aside={asideColumn} />
+      <DetailLayout main={mainColumn} aside={asideColumn} className="max-w-none gap-6" />
 
       {suggestedProducts.length > 0 && (
-        <div className="mx-auto max-w-[1000px]">
-          <ProductAddonStrip title={`Gợi ý từ ${brandName}`} products={suggestedProducts} />
-        </div>
+        <ProductAddonStrip title={`Gợi ý từ ${brandName}`} products={suggestedProducts} />
       )}
 
       {/* Guided Return Request Sheet (step indicator + reason + evidence + confirm) */}
@@ -3102,7 +3069,7 @@ function OrderDetailInner({
                         >
                           <span
                             className={cn(
-                              "flex size-4 shrink-0 items-center justify-center rounded-full text-[10px]",
+                              "flex size-4 shrink-0 items-center justify-center rounded-full text-xs",
                               done || active
                                 ? "bg-brand text-brand-foreground"
                                 : "border border-border"
@@ -3164,7 +3131,7 @@ function OrderDetailInner({
                                 if (returnError) setReturnError(null);
                               }}
                               className={cn(
-                                "rounded-lg border p-3 text-left transition-colors",
+                                "rounded-xl border p-3 text-left transition-colors",
                                 active
                                   ? "border-brand bg-background ring-1 ring-brand/30"
                                   : "border-border bg-background hover:bg-muted/40"
@@ -3211,7 +3178,7 @@ function OrderDetailInner({
                             </SelectContent>
                           </Select>
                         ) : (
-                          <Alert className="border-border shadow-none">
+                          <Alert className="border-border">
                             <AlertCircle className="size-4" aria-hidden="true" />
                             <AlertDescription>
                               Sản phẩm hiện không còn phân loại thay thế còn hàng. Vui lòng chọn Trả
@@ -3283,7 +3250,7 @@ function OrderDetailInner({
 
                 {returnWizardStep === 3 && (
                   <div className="space-y-4">
-                    <div className="space-y-2.5 rounded-lg border border-border bg-background p-4 text-sm">
+                    <div className="space-y-2.5 rounded-xl border border-border bg-background p-4 text-sm">
                       <div>
                         <span className="text-xs font-medium text-muted-foreground">
                           Hình thức xử lý
@@ -3337,7 +3304,7 @@ function OrderDetailInner({
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-xs leading-5 text-muted-foreground">
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs leading-5 text-muted-foreground">
                       <p className="font-medium text-foreground">Quy trình xử lý sau khi gửi:</p>
                       <p className="mt-1">
                         {returnType === "EXCHANGE"
@@ -3357,7 +3324,7 @@ function OrderDetailInner({
                     key="return-wizard-next"
                     type="button"
                     onClick={handleAdvanceReturnStep}
-                    className="order-1 min-h-10 w-full shadow-none sm:order-3 sm:ml-auto sm:w-auto"
+                    className="order-1 min-h-10 w-full sm:order-3 sm:ml-auto sm:w-auto"
                   >
                     Tiếp theo
                   </Button>
@@ -3366,7 +3333,7 @@ function OrderDetailInner({
                     key="return-wizard-submit"
                     type="submit"
                     disabled={submittingReturn}
-                    className="order-1 min-h-10 w-full whitespace-normal shadow-none sm:order-3 sm:w-auto"
+                    className="order-1 min-h-10 w-full whitespace-normal sm:order-3 sm:w-auto"
                   >
                     {submittingReturn ? "Đang gửi..." : wizardReturnCopy.submitButtonLabel}
                   </Button>
@@ -3378,7 +3345,7 @@ function OrderDetailInner({
                     variant="outline"
                     disabled={submittingReturn}
                     onClick={() => setReturnWizardStep((prev) => (prev === 3 ? 2 : 1))}
-                    className="order-2 min-h-10 w-full shadow-none sm:order-1 sm:w-auto"
+                    className="order-2 min-h-10 w-full sm:order-1 sm:w-auto"
                   >
                     Quay lại
                   </Button>
@@ -3388,7 +3355,7 @@ function OrderDetailInner({
                     variant="outline"
                     disabled={submittingReturn}
                     onClick={() => setReturnSheetOpen(false)}
-                    className="order-2 min-h-10 w-full shadow-none sm:order-1 sm:w-auto"
+                    className="order-2 min-h-10 w-full sm:order-1 sm:w-auto"
                   >
                     Đóng
                   </Button>
@@ -3428,12 +3395,12 @@ function OrderDetailInner({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={reordering} className="min-h-10 shadow-none">
+            <AlertDialogCancel disabled={reordering} className="min-h-10">
               Đóng
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={reordering}
-              className="min-h-10 shadow-none"
+              className="min-h-10"
               onClick={(e) => {
                 e.preventDefault();
                 void handleReorder().then(() => setReorderConfirmOpen(false));

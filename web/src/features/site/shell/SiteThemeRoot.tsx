@@ -61,9 +61,10 @@ export function SiteThemeRoot({
     () =>
       buildSiteShellStyle({
         theme,
+        archetype,
         layout: { container_width: containerWidth },
       }),
-    [theme, containerWidth]
+    [theme, archetype, containerWidth]
   );
 
   return (

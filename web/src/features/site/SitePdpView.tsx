@@ -672,7 +672,7 @@ export function SitePdpView({
   );
 
   const renderCrossfadeFrame = (frameClass: string) => (
-    <div className={cn("relative w-full overflow-hidden rounded-lg bg-muted", frameClass)}>
+    <div className={cn("relative w-full overflow-hidden rounded-xl bg-muted", frameClass)}>
       {crossfadeGallery.map((src, idx) => {
         const isCurrent = src === activeImage;
         return (
@@ -735,7 +735,7 @@ export function SitePdpView({
     if (isDense) {
       return (
         <div className="flex min-w-0 flex-col gap-3">
-          {renderCrossfadeFrame("aspect-[4/5] max-h-[480px]")}
+          {renderCrossfadeFrame("aspect-[4/5] max-h-120")}
           {renderThumbStrip()}
         </div>
       );
@@ -744,7 +744,7 @@ export function SitePdpView({
     if (isLuxury) {
       return (
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="rounded-lg border border-border bg-card p-3.5 md:p-6">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card md:p-6">
             {renderCrossfadeFrame("aspect-[3/4]")}
           </div>
           {renderThumbStrip()}
@@ -770,7 +770,7 @@ export function SitePdpView({
         {secondaryGallery.map((src, idx) => (
           <figure
             key={src}
-            className="hidden aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted md:block"
+            className="hidden aspect-[3/4] w-full overflow-hidden rounded-xl bg-muted md:block"
             data-reveal="clip"
           >
             <img
@@ -798,7 +798,7 @@ export function SitePdpView({
         >
           Bảng biến thể SKU
         </h2>
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -837,10 +837,7 @@ export function SitePdpView({
                       <span className="inline-flex flex-wrap items-center gap-1.5">
                         <span>{meta.label}</span>
                         {rowHasFlash && (
-                          <Badge
-                            variant="warning"
-                            className="rounded-sm px-1.5 py-0 text-[11px] font-semibold"
-                          >
+                          <Badge variant="warning" className="px-2 py-0.5 text-xs font-semibold">
                             Flash Sale
                           </Badge>
                         )}
@@ -855,10 +852,7 @@ export function SitePdpView({
                     </TableCell>
                     <TableCell className="tabular-nums">{formatInt(sku.stock)}</TableCell>
                     <TableCell>
-                      <Badge
-                        variant={isSelected ? "default" : available ? "secondary" : "neutral"}
-                        className="rounded-sm"
-                      >
+                      <Badge variant={isSelected ? "default" : available ? "secondary" : "neutral"}>
                         {isSelected ? "Đang chọn" : available ? "Chọn" : "Hết hàng"}
                       </Badge>
                     </TableCell>
@@ -927,13 +921,13 @@ export function SitePdpView({
       {showSpecAccordion && (
         <AccordionItem
           value="specs"
-          className="rounded-lg border border-border bg-background px-4 last:border-b"
+          className="rounded-xl border border-border bg-background px-4 last:border-b"
         >
-          <AccordionTrigger className="min-h-12 py-3.5 text-[15px] font-semibold text-foreground hover:no-underline">
+          <AccordionTrigger className="min-h-12 py-3.5 text-base font-semibold text-foreground hover:no-underline">
             Thông tin sản phẩm
           </AccordionTrigger>
           <AccordionContent className="space-y-3 pb-4 text-sm leading-6 text-foreground/90">
-            {descriptionText && <p className="max-w-[66ch]">{descriptionText}</p>}
+            {descriptionText && <p className="max-w-prose">{descriptionText}</p>}
             {accordionSpecs.length > 0 && (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                 {accordionSpecs.map((item) => (
@@ -964,20 +958,20 @@ export function SitePdpView({
 
       <AccordionItem
         value="shipping"
-        className="rounded-lg border border-border bg-background px-4 last:border-b"
+        className="rounded-xl border border-border bg-background px-4 last:border-b"
       >
-        <AccordionTrigger className="min-h-12 py-3.5 text-[15px] font-semibold text-foreground hover:no-underline">
+        <AccordionTrigger className="min-h-12 py-3.5 text-base font-semibold text-foreground hover:no-underline">
           Đổi trả &amp; giao hàng
         </AccordionTrigger>
         <AccordionContent className="space-y-3.5 pb-4 text-sm leading-6 text-foreground/90">
-          <p className="max-w-[66ch]">
+          <p className="max-w-prose">
             Hỗ trợ đổi trả theo chính sách cửa hàng. Thanh toán linh hoạt qua COD, chuyển khoản
             VietQR hoặc ví ZaloPay trực tiếp tại {brandName}.
           </p>
 
           {!previewMode && provinces.length > 0 && skuId && (
-            <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5">
-              <p className="text-[13px] font-semibold text-foreground">Ước tính phí vận chuyển</p>
+            <div className="space-y-2.5 rounded-xl border border-border bg-card p-3.5">
+              <p className="text-sm font-semibold text-foreground">Ước tính phí vận chuyển</p>
 
               {shippingOpened && (
                 <PdpShippingSelects
@@ -992,10 +986,10 @@ export function SitePdpView({
               )}
 
               {loadingShipQuote && (
-                <p className="text-[13px] text-muted-foreground">Đang tính phí vận chuyển...</p>
+                <p className="text-sm text-muted-foreground">Đang tính phí vận chuyển...</p>
               )}
               {shipQuoteError && (
-                <p className="text-[13px] font-medium text-destructive" role="alert">
+                <p className="text-sm font-medium text-destructive" role="alert">
                   {shipQuoteError}
                 </p>
               )}
@@ -1039,9 +1033,9 @@ export function SitePdpView({
       {!previewMode && (
         <AccordionItem
           value="reviews"
-          className="rounded-lg border border-border bg-background px-4 last:border-b"
+          className="rounded-xl border border-border bg-background px-4 last:border-b"
         >
-          <AccordionTrigger className="min-h-12 py-3.5 text-[15px] font-semibold text-foreground hover:no-underline">
+          <AccordionTrigger className="min-h-12 py-3.5 text-base font-semibold text-foreground hover:no-underline">
             <span>
               Đánh giá khách hàng
               {(reviewsData?.review_count ?? 0) > 0 && (
@@ -1056,7 +1050,7 @@ export function SitePdpView({
           <AccordionContent className="space-y-4 pb-4">
             <ProductReviewSummary productId={backendProductId} productName={product.name} />
 
-            <Card className="gap-3.5 rounded-lg border border-border py-4 shadow-none">
+            <Card className="gap-3.5 border border-border py-4">
               <CardContent className="space-y-4 px-4">
                 {reviewsData && reviewsData.review_count > 0 ? (
                   <>
@@ -1075,7 +1069,7 @@ export function SitePdpView({
                             variant={active ? "default" : "outline"}
                             aria-pressed={active}
                             disabled={loadingReviews}
-                            className="min-h-9 px-2.5 text-xs shadow-none"
+                            className="min-h-9 px-2.5 text-xs"
                             onClick={() => {
                               setReviewStarFilter(star);
                               setReviewPage(1);
@@ -1089,9 +1083,9 @@ export function SitePdpView({
                     </div>
 
                     {loadingReviews ? (
-                      <p className="text-[13px] text-muted-foreground">Đang tải đánh giá...</p>
+                      <p className="text-sm text-muted-foreground">Đang tải đánh giá...</p>
                     ) : reviewsData.items.length === 0 ? (
-                      <p className="text-[13px] text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Chưa có đánh giá ở mức sao này.
                       </p>
                     ) : (
@@ -1153,7 +1147,7 @@ export function SitePdpView({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-9 shadow-none"
+                          className="min-h-9"
                           disabled={loadingReviews || reviewPage <= 1}
                           onClick={() => {
                             const prev = Math.max(1, reviewPage - 1);
@@ -1170,7 +1164,7 @@ export function SitePdpView({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-9 shadow-none"
+                          className="min-h-9"
                           disabled={
                             loadingReviews ||
                             reviewPage >= Math.ceil(reviewsData.total / reviewsData.page_size)
@@ -1187,7 +1181,7 @@ export function SitePdpView({
                     )}
                   </>
                 ) : (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Chưa có đánh giá nào. Đánh giá chỉ được gửi từ đơn hàng đã hoàn tất.
                   </p>
                 )}
@@ -1205,8 +1199,10 @@ export function SitePdpView({
         <div className="flex items-start justify-between gap-3">
           <h1
             className={cn(
-              "min-w-0 flex-1 text-[clamp(24px,2.8vw,34px)] leading-[1.14] tracking-[-0.02em] text-foreground",
-              layout === "luxury-framed" ? "font-normal tracking-[0.015em]" : "font-semibold"
+              "min-w-0 flex-1 text-2xl leading-tight text-foreground md:text-3xl",
+              layout === "luxury-framed"
+                ? "font-normal tracking-wide"
+                : "font-semibold tracking-tight"
             )}
           >
             {product.name}
@@ -1217,7 +1213,7 @@ export function SitePdpView({
               variant="outline"
               size="icon"
               className={cn(
-                "size-10 shrink-0 rounded-full shadow-none",
+                "size-10 shrink-0 rounded-full",
                 wishlisted &&
                   "border-brand/40 bg-accent text-brand hover:bg-accent/80 hover:text-brand"
               )}
@@ -1226,10 +1222,7 @@ export function SitePdpView({
               title={wishlisted ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
               onClick={() => toggleWishlist(product.id)}
             >
-              <Heart
-                className={cn("size-[18px]", wishlisted && "fill-current")}
-                aria-hidden="true"
-              />
+              <Heart className={cn("size-4", wishlisted && "fill-current")} aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -1241,12 +1234,12 @@ export function SitePdpView({
             size="lg"
           />
           {hasDiscount && comparePrice ? (
-            <Badge variant="default" className="rounded-sm tabular-nums">
+            <Badge variant="default" className="tabular-nums">
               {formatDiscountPercent(comparePrice, displayPrice)}
             </Badge>
           ) : null}
           {effectivePromo.kind === "flash" && (
-            <Badge variant="warning" className="rounded-sm tabular-nums">
+            <Badge variant="warning" className="tabular-nums">
               {pdpFlashQuota && pdpFlashQuota.remainingSlots > 0
                 ? pdpFlashQuota.showDenominator
                   ? `Flash Sale · Còn ${formatInt(pdpFlashQuota.remainingSlots)}/${formatInt(pdpFlashQuota.totalSlots)} suất`
@@ -1255,9 +1248,7 @@ export function SitePdpView({
             </Badge>
           )}
           {effectivePromo.kind === "shop_discount" && (
-            <Badge variant="success" className="rounded-sm">
-              {effectivePromo.programName || "Giảm giá cửa hàng"}
-            </Badge>
+            <Badge variant="success">{effectivePromo.programName || "Giảm giá cửa hàng"}</Badge>
           )}
         </div>
 
@@ -1291,7 +1282,7 @@ export function SitePdpView({
               type="button"
               size="sm"
               variant="outline"
-              className="h-10 min-h-10 shrink-0 border-badge-warning-ink/30 bg-card px-3 text-xs font-semibold text-foreground shadow-none hover:bg-accent"
+              className="h-10 min-h-10 shrink-0 border-badge-warning-ink/30 bg-card px-3 text-xs font-semibold text-foreground hover:bg-accent"
               onClick={() => {
                 const target = activeFlashOptions[0];
                 if (!target) return;
@@ -1307,22 +1298,22 @@ export function SitePdpView({
       {layout === "sport-telemetry" && (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {product.gsm > 0 && (
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-background px-3.5 py-3">
+            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
               <span className="text-xs text-muted-foreground">Định lượng</span>
-              <span className="text-[15px] font-semibold text-foreground tabular-nums">
+              <span className="text-base font-semibold text-foreground tabular-nums">
                 {`${product.gsm}gsm`}
               </span>
             </div>
           )}
           {product.fit?.trim() && (
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-background px-3.5 py-3">
+            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
               <span className="text-xs text-muted-foreground">Phom dáng</span>
-              <span className="text-[15px] font-semibold text-foreground">{product.fit}</span>
+              <span className="text-base font-semibold text-foreground">{product.fit}</span>
             </div>
           )}
-          <div className="flex flex-col gap-1 rounded-lg border border-border bg-background px-3.5 py-3">
+          <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
             <span className="text-xs text-muted-foreground">Sẵn kho</span>
-            <span className="text-[15px] font-semibold text-foreground tabular-nums">
+            <span className="text-base font-semibold text-foreground tabular-nums">
               {formatInt(maxStock)}
             </span>
           </div>
@@ -1332,7 +1323,7 @@ export function SitePdpView({
       {/* CRITICAL E2E INVARIANT: option label span ("<Label>: <value>") and ToggleGroup buttons share the same parent container */}
       {optionGroups.length === 0 && skuMetaList.length > 1 && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-muted-foreground">
+          <span className="text-sm font-semibold text-muted-foreground">
             Phân loại: <span className="text-foreground">{selectedSkuMeta?.label ?? ""}</span>
           </span>
           <ToggleGroup
@@ -1360,7 +1351,7 @@ export function SitePdpView({
                   data-flash-sale={isFlashSku ? "true" : undefined}
                   title={isFlashSku ? "Đang áp dụng Flash Sale" : undefined}
                   className={cn(
-                    "min-h-11 min-w-[60px] gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
+                    "min-h-11 min-w-16 gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
                     !available && "cursor-not-allowed line-through opacity-40"
                   )}
                 >
@@ -1390,7 +1381,7 @@ export function SitePdpView({
         const isPrimaryVisual = group.isColorSwatch;
         return (
           <div key={group.key} className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-muted-foreground">
+            <span className="text-sm font-semibold text-muted-foreground">
               {currentValue ? (
                 <>
                   {group.label}: <span className="text-foreground">{currentValue}</span>
@@ -1433,8 +1424,8 @@ export function SitePdpView({
                     title={isFlashOption ? "Đang áp dụng Flash Sale" : undefined}
                     className={cn(
                       isPrimaryVisual
-                        ? "min-h-11 gap-2 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground"
-                        : "min-h-11 min-w-[60px] gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground shadow-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
+                        ? "min-h-11 gap-2 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground"
+                        : "min-h-11 min-w-16 gap-1.5 rounded-md border border-border bg-background px-3.5 text-sm font-medium text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground",
                       !available && "cursor-not-allowed line-through opacity-40"
                     )}
                   >
@@ -1464,12 +1455,12 @@ export function SitePdpView({
       })}
 
       <div className="flex flex-wrap items-center gap-3.5">
-        <div className="inline-flex items-center rounded-md border border-border bg-background">
+        <div className="inline-flex items-center overflow-hidden rounded-md border border-border bg-background">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 rounded-r-none"
+            className="size-10"
             disabled={clampedQty <= 1 || maxStock <= 0}
             onClick={() => setQty((q) => Math.max(1, q - 1))}
             aria-label="Giảm số lượng"
@@ -1481,7 +1472,7 @@ export function SitePdpView({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 rounded-l-none"
+            className="size-10"
             disabled={maxStock <= 0 || clampedQty >= maxStock}
             onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
             aria-label="Tăng số lượng"
@@ -1502,11 +1493,9 @@ export function SitePdpView({
       </div>
 
       {showVouchers && validShopVouchers.length > 0 && (
-        <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-background p-3.5">
+        <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-foreground">
-              Mã giảm giá {brandName}
-            </span>
+            <span className="text-sm font-semibold text-foreground">Mã giảm giá {brandName}</span>
             {!previewMode && (
               <Link
                 href="/vouchers"
@@ -1537,7 +1526,7 @@ export function SitePdpView({
                         <Badge
                           variant="info"
                           data-voucher-new-user-badge="true"
-                          className="rounded-sm px-1.5 py-0 text-[11px] font-medium"
+                          className="px-2 py-0.5 text-xs font-medium"
                         >
                           {NEW_USER_VOUCHER_BADGE_LABEL}
                         </Badge>
@@ -1556,7 +1545,7 @@ export function SitePdpView({
                       type="button"
                       size="sm"
                       variant={btnState === "saved" ? "secondary" : "outline"}
-                      className="h-10 min-h-10 min-w-12 shrink-0 gap-1.5 px-3 text-xs font-medium shadow-none"
+                      className="h-10 min-h-10 min-w-12 shrink-0 gap-1.5 px-3 text-xs font-medium"
                       disabled={btnState !== "available" || savingVoucherKey !== null}
                       onClick={() => void handleSavePdpVoucher(v)}
                       aria-label={
@@ -1590,7 +1579,7 @@ export function SitePdpView({
 
       <div className="flex flex-col gap-2.5">
         {isShopOnVacation ? (
-          <div className="space-y-2 rounded-lg border border-border bg-badge-warning-bg px-3.5 py-3 text-sm text-badge-warning-ink">
+          <div className="space-y-2 rounded-xl border border-border bg-badge-warning-bg px-3.5 py-3 text-sm text-badge-warning-ink">
             <p className="font-semibold">Cửa hàng đang tạm nghỉ</p>
             <p>{shopVacation?.message}</p>
             {shopVacation?.untilLabel && (
@@ -1598,7 +1587,7 @@ export function SitePdpView({
                 Dự kiến hoạt động lại: {shopVacation.untilLabel}
               </p>
             )}
-            <Button type="button" size="lg" className="mt-1 min-h-11 w-full shadow-none" disabled>
+            <Button type="button" size="lg" className="mt-1 min-h-11 w-full" disabled>
               Tạm ngưng nhận đơn
             </Button>
           </div>
@@ -1607,7 +1596,7 @@ export function SitePdpView({
             <Button
               type="button"
               size="lg"
-              className="min-h-11 w-full font-semibold shadow-none"
+              className="min-h-11 w-full font-semibold"
               disabled={busyAction !== null}
               onClick={() => void handleCartAction("add")}
             >
@@ -1617,7 +1606,7 @@ export function SitePdpView({
               type="button"
               variant="outline"
               size="lg"
-              className="min-h-11 w-full font-semibold shadow-none"
+              className="min-h-11 w-full font-semibold"
               disabled={busyAction !== null}
               onClick={() => void handleCartAction("buy")}
             >
@@ -1627,7 +1616,7 @@ export function SitePdpView({
             </Button>
           </div>
         ) : (
-          <Button type="button" size="lg" className="min-h-11 w-full shadow-none" disabled>
+          <Button type="button" size="lg" className="min-h-11 w-full" disabled>
             Hết hàng
           </Button>
         )}
@@ -1637,7 +1626,7 @@ export function SitePdpView({
             type="button"
             variant="ghost"
             size="sm"
-            className="min-h-10 w-full justify-center gap-2 border border-border bg-background text-foreground shadow-none hover:bg-accent hover:text-accent-foreground"
+            className="min-h-10 w-full justify-center gap-2 border border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
             onClick={() =>
               dispatchOpenSiteChat({
                 productContext: {
@@ -1706,10 +1695,10 @@ export function SitePdpView({
     <div
       data-pdp-layout={layout}
       data-pdp-gallery={galleryStyle}
-      className={cn("w-full text-foreground", !previewMode && "pb-20 md:pb-0")}
+      className={cn("w-full text-foreground", !previewMode && "pb-24 md:pb-0")}
     >
-      <section className="w-full pt-5 pb-[clamp(36px,4.5vw,60px)]">
-        <div className="mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)]">
+      <section className="w-full pt-5 pb-10 md:pb-14">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8">
           <Breadcrumb className="mb-5">
             <BreadcrumbList>
               <BreadcrumbItem>
@@ -1748,7 +1737,7 @@ export function SitePdpView({
           >
             {renderGallery()}
 
-            <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-card p-5 lg:sticky lg:top-20 lg:p-7">
+            <div className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-card lg:sticky lg:top-20 lg:p-7">
               {renderBuyboxContent()}
             </div>
           </div>
@@ -1758,7 +1747,7 @@ export function SitePdpView({
           {storySpecs.length > 0 && (
             <div
               className={cn(
-                "mt-7 grid gap-4 rounded-lg border border-border bg-card p-5 md:p-7",
+                "mt-7 grid gap-4 rounded-xl border border-border bg-card p-5 shadow-card md:p-7",
                 storyColsClass
               )}
               data-cols={storySpecs.length}
@@ -1766,10 +1755,10 @@ export function SitePdpView({
             >
               {storySpecs.map((item) => (
                 <div key={item.key} className="flex flex-col gap-1">
-                  <span className="text-[13px] text-muted-foreground">{item.label}</span>
+                  <span className="text-sm text-muted-foreground">{item.label}</span>
                   <span
                     className={cn(
-                      "text-[15px] font-semibold text-foreground",
+                      "text-base font-semibold text-foreground",
                       item.isNum && "tabular-nums"
                     )}
                   >
@@ -1796,10 +1785,10 @@ export function SitePdpView({
 
       {showRelated && relatedProducts.length > 0 && (
         <section
-          className="w-full border-t border-border bg-card py-[clamp(36px,4.8vw,64px)]"
+          className="w-full border-t border-border bg-card py-10 md:py-16"
           aria-labelledby="pdp-related-heading"
         >
-          <div className="mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)]">
+          <div className="mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8">
             <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
               <h2
                 id="pdp-related-heading"
@@ -1837,7 +1826,8 @@ export function SitePdpView({
       {/* Mobile sticky buy bar (hidden on desktop; unified support dock lifts above it via :has) */}
       {!previewMode && (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-card px-3.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-2.5 shadow-overlay md:hidden"
+          style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0px))" }}
           data-mobile-buybar=""
         >
           <div className="flex min-w-0 flex-col">
@@ -1848,11 +1838,7 @@ export function SitePdpView({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {isShopOnVacation ? (
-              <Button
-                type="button"
-                className="min-h-11 px-4 text-sm font-semibold shadow-none"
-                disabled
-              >
+              <Button type="button" className="min-h-11 px-4 text-sm font-semibold" disabled>
                 Cửa hàng tạm nghỉ
               </Button>
             ) : (
@@ -1861,16 +1847,16 @@ export function SitePdpView({
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="size-11 shadow-none"
+                  className="size-11"
                   disabled={maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("add")}
                   aria-label="Thêm vào giỏ hàng"
                 >
-                  <ShoppingBag className="size-[18px]" aria-hidden="true" />
+                  <ShoppingBag className="size-4" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
-                  className="min-h-11 px-5 text-[15px] font-semibold shadow-none"
+                  className="min-h-11 px-5 text-base font-semibold"
                   disabled={maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("buy")}
                 >

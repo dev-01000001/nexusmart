@@ -457,6 +457,153 @@ export function buildCategoryProductCounts(
   return counts;
 }
 
+export type CategoryFacetMode = "branch" | "direct" | "auto";
+
+export interface CategoryFacetTreeResult {
+  categories: CategoryInfo[];
+  counts: Record<string, number>;
+}
+
+/**
+ * Builds the pruned category tree and branch product counts from search facet counts.
+ *
+ * - `"branch"` (used by `services/search`, which facets on `category_ancestor_ids`):
+ *   ancestor facets already include descendants, so counts reconcile bottom-up via
+ *   `max(ownCount, sum(directChildren))` — never double-counting ancestors while still
+ *   filling missing ancestors if a partial facet payload omits them.
+ * - `"direct"`: each facet counts only products directly assigned to that category slug;
+ *   counts roll up bottom-up via `ownCount + sum(directChildren)`.
+ * - `"auto"`: switches to `"direct"` if any non-leaf category has a positive facet count
+ *   strictly smaller than the sum of its direct children; otherwise uses `"branch"` (which
+ *   yields the same counts as `"direct"` when only leaf categories are present).
+ */
+export function buildCategoryTreeFromFacetCounts(
+  categories: ReadonlyArray<CategoryInfo>,
+  facetCountsBySlug: ReadonlyMap<string, number> | Readonly<Record<string, number>>,
+  options?: {
+    activeSlug?: string | null;
+    facetMode?: CategoryFacetMode;
+  }
+): CategoryFacetTreeResult {
+  const rawCounts = new Map<string, number>();
+  const entries =
+    facetCountsBySlug instanceof Map
+      ? facetCountsBySlug.entries()
+      : Object.entries(facetCountsBySlug);
+  for (const [rawSlug, rawCount] of entries) {
+    const slug = rawSlug.trim();
+    const count =
+      typeof rawCount === "number" && Number.isFinite(rawCount)
+        ? Math.max(0, Math.trunc(rawCount))
+        : 0;
+    if (slug && count > 0) {
+      rawCounts.set(slug, count);
+    }
+  }
+
+  const keptSlugs = new Set<string>();
+  for (const slug of rawCounts.keys()) {
+    const ancestors = getCategoryAncestors(categories, slug);
+    if (ancestors.length > 0) {
+      for (const anc of ancestors) {
+        keptSlugs.add(anc.slug);
+      }
+    } else {
+      keptSlugs.add(slug);
+    }
+  }
+
+  const activeSlug = options?.activeSlug?.trim() ?? "";
+  if (activeSlug) {
+    for (const anc of getCategoryAncestors(categories, activeSlug)) {
+      keptSlugs.add(anc.slug);
+    }
+  }
+
+  const visibleCategories = categories
+    .filter((c) => keptSlugs.has(c.slug))
+    .map((c) => {
+      if (c.parentSlug && keptSlugs.has(c.parentSlug) && c.parentSlug !== c.slug) return c;
+      if (!c.parentSlug) return c;
+      const copy: CategoryInfo = { ...c };
+      delete copy.parentSlug;
+      return copy;
+    });
+
+  const childrenByParent = new Map<string, string[]>();
+  const visibleSlugs = new Set<string>();
+  for (const cat of visibleCategories) {
+    visibleSlugs.add(cat.slug);
+    if (!cat.parentSlug || cat.parentSlug === cat.slug) continue;
+    const list = childrenByParent.get(cat.parentSlug) ?? [];
+    list.push(cat.slug);
+    childrenByParent.set(cat.parentSlug, list);
+  }
+
+  const computeBottomUp = (mode: "branch" | "direct"): Map<string, number> => {
+    const memo = new Map<string, number>();
+    const visiting = new Set<string>();
+    const resolve = (slug: string): number => {
+      const cached = memo.get(slug);
+      if (cached !== undefined) return cached;
+      if (visiting.has(slug)) return rawCounts.get(slug) ?? 0;
+      visiting.add(slug);
+      const own = rawCounts.get(slug) ?? 0;
+      const children = childrenByParent.get(slug) ?? [];
+      let childSum = 0;
+      for (const childSlug of children) {
+        childSum += resolve(childSlug);
+      }
+      visiting.delete(slug);
+      const total = mode === "direct" ? own + childSum : Math.max(own, childSum);
+      memo.set(slug, total);
+      return total;
+    };
+    for (const slug of visibleSlugs) {
+      resolve(slug);
+    }
+    return memo;
+  };
+
+  const requestedMode = options?.facetMode ?? "branch";
+  let resolvedCounts: Map<string, number>;
+  if (requestedMode === "direct") {
+    resolvedCounts = computeBottomUp("direct");
+  } else if (requestedMode === "auto") {
+    const branchMemo = computeBottomUp("branch");
+    let hasDirectNonLeafSignal = false;
+    for (const slug of visibleSlugs) {
+      const own = rawCounts.get(slug) ?? 0;
+      if (own <= 0) continue;
+      const children = childrenByParent.get(slug) ?? [];
+      if (children.length === 0) continue;
+      let childSum = 0;
+      for (const childSlug of children) {
+        childSum += branchMemo.get(childSlug) ?? 0;
+      }
+      if (own < childSum) {
+        hasDirectNonLeafSignal = true;
+        break;
+      }
+    }
+    resolvedCounts = hasDirectNonLeafSignal ? computeBottomUp("direct") : branchMemo;
+  } else {
+    resolvedCounts = computeBottomUp("branch");
+  }
+
+  const counts: Record<string, number> = {};
+  for (const [slug, count] of resolvedCounts.entries()) {
+    if (count > 0) counts[slug] = count;
+  }
+  for (const [slug, count] of rawCounts.entries()) {
+    if (!visibleSlugs.has(slug) && count > 0) {
+      counts[slug] = count;
+    }
+  }
+
+  return { categories: visibleCategories, counts };
+}
+
 export interface CategoryTreeNode {
   category: CategoryInfo;
   depth: number;

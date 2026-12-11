@@ -22,7 +22,7 @@ const SiteAssistantWidget = dynamic(
       <div
         role="status"
         aria-live="polite"
-        className="flex h-[120px] w-[min(360px,calc(100vw-24px))] items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay"
+        className="flex h-32 w-80 max-w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96"
       >
         Đang mở Trợ lý AI…
       </div>
@@ -38,7 +38,7 @@ const SiteChatWidget = dynamic(
       <div
         role="status"
         aria-live="polite"
-        className="flex h-[120px] w-[min(360px,calc(100vw-24px))] items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay"
+        className="flex h-32 w-80 max-w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96"
       >
         Đang mở khung trò chuyện…
       </div>
@@ -80,7 +80,10 @@ export function SiteSupportDock({
   const chooserRef = useRef<HTMLElement | null>(null);
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   const hideOnTransactionalPage = normalizedPath === "/cart" || normalizedPath === "/checkout";
-  const aboveStickyBar = pathname.startsWith("/cart") || pathname.startsWith("/checkout");
+  const aboveStickyBar =
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/products/");
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);
@@ -168,13 +171,8 @@ export function SiteSupportDock({
   return (
     <div
       className={cn(
-        "fixed right-3 bottom-4 z-[45] flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
-        mode !== "closed" && "z-[48]",
-        aboveStickyBar && "max-md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]",
-        "[[data-site-root]:has([data-mobile-buybar])_&]:max-md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]",
-        "[[data-site-root]:has([data-slot=sheet-overlay])_&]:invisible",
-        "[[data-site-root]:has([data-slot=dialog-overlay])_&]:invisible",
-        "[[data-site-root]:has([data-slot=alert-dialog-overlay])_&]:invisible"
+        "fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+        mode !== "closed" && "z-50"
       )}
       data-ui="site-support-dock"
       data-open={mode !== "closed"}
@@ -184,7 +182,7 @@ export function SiteSupportDock({
         <section
           ref={chooserRef}
           tabIndex={-1}
-          className="w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="w-80 max-w-full overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay animate-in fade-in slide-in-from-bottom-2 duration-200"
           role="dialog"
           aria-label={`Chọn kênh hỗ trợ ${brandName}`}
         >
@@ -195,10 +193,10 @@ export function SiteSupportDock({
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-lg"
               onClick={() => closeDock(true)}
               aria-label="Đóng bảng chọn hỗ trợ"
-              className="size-10 shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
+              className="shrink-0 text-muted-foreground hover:bg-card hover:text-foreground"
             >
               <X className="size-4" aria-hidden="true" />
             </Button>
@@ -209,17 +207,17 @@ export function SiteSupportDock({
               <button
                 type="button"
                 onClick={() => openMode("assistant")}
-                className="flex min-h-[54px] w-full items-center gap-3 rounded-lg bg-background px-3 py-2.5 text-left text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-background px-3 py-2.5 text-left text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <span
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
                   aria-hidden="true"
                 >
-                  <Sparkles className="size-[18px]" />
+                  <Sparkles className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm leading-tight font-semibold">Trợ lý AI</span>
-                  <span className="text-[13px] leading-snug text-muted-foreground">
+                  <span className="text-sm leading-snug text-muted-foreground">
                     Tư vấn sản phẩm, phân loại, tra cứu đơn hàng
                   </span>
                 </span>
@@ -230,17 +228,17 @@ export function SiteSupportDock({
               <button
                 type="button"
                 onClick={() => openMode("chat")}
-                className="flex min-h-[54px] w-full items-center gap-3 rounded-lg bg-background px-3 py-2.5 text-left text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-background px-3 py-2.5 text-left text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <span
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
                   aria-hidden="true"
                 >
-                  <MessageCircle className="size-[18px]" />
+                  <MessageCircle className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm leading-tight font-semibold">Nhắn tin cửa hàng</span>
-                  <span className="text-[13px] leading-snug text-muted-foreground">
+                  <span className="text-sm leading-snug text-muted-foreground">
                     Trao đổi trực tiếp với nhân viên
                   </span>
                 </span>
@@ -288,25 +286,25 @@ export function SiteSupportDock({
         </div>
       )}
 
-      <button
+      <Button
         ref={launcherRef}
         type="button"
+        variant="default"
+        size="lg"
         onClick={handleTriggerClick}
         aria-expanded={mode !== "closed"}
         aria-label={mode !== "closed" ? "Đóng hỗ trợ" : "Hỗ trợ"}
-        className="inline-flex size-12 items-center justify-center rounded-full bg-[var(--site-band-bg)] text-sm font-semibold tracking-[-0.01em] text-[var(--site-band-ink)] transition-colors hover:bg-primary hover:text-primary-foreground active:scale-[0.97] md:h-11 md:w-auto md:min-w-11 md:gap-2 md:px-[18px]"
+        className="shadow-overlay max-md:size-10 max-md:rounded-full max-md:p-0"
       >
         {mode !== "closed" ? (
-          <X className="size-[18px]" aria-hidden="true" />
+          <X className="size-4" aria-hidden="true" />
         ) : showAssistant && !showChat ? (
-          <Sparkles className="size-[17px]" aria-hidden="true" />
+          <Sparkles className="size-4" aria-hidden="true" />
         ) : (
-          <MessageCircle className="size-[17px]" aria-hidden="true" />
+          <MessageCircle className="size-4" aria-hidden="true" />
         )}
-        <span className="hidden leading-none md:inline">
-          {mode !== "closed" ? "Đóng" : singleLabel}
-        </span>
-      </button>
+        <span className="hidden md:inline">{mode !== "closed" ? "Đóng" : singleLabel}</span>
+      </Button>
     </div>
   );
 }

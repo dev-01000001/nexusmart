@@ -63,19 +63,19 @@ type LookupResultState =
 
 function LookupLoadingSkeleton() {
   return (
-    <Card className="border border-border shadow-none" aria-busy="true">
+    <Card className="border border-border" aria-busy="true">
       <CardHeader className="space-y-2 border-b border-border pb-4">
         <Skeleton className="h-5 w-44" />
         <Skeleton className="h-4 w-64" />
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Skeleton className="h-20 w-full rounded-lg" />
-          <Skeleton className="h-20 w-full rounded-lg" />
-          <Skeleton className="h-20 w-full rounded-lg" />
-          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
         </div>
-        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-xl" />
       </CardContent>
     </Card>
   );
@@ -209,7 +209,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
   const renderHeroHead = (lead: string) => (
     <header className="space-y-1.5 text-center">
-      <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
         Tra cứu đơn hàng
       </h1>
       <p className="mx-auto max-w-2xl text-sm leading-5 text-muted-foreground">{lead}</p>
@@ -219,7 +219,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
   if (viewState === "loading") {
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-        <section className="mx-auto max-w-[820px] space-y-6">
+        <section className="mx-auto max-w-3xl space-y-6">
           {renderHeroHead(storeLabel)}
           <LookupLoadingSkeleton />
         </section>
@@ -230,7 +230,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
   if (viewState === "empty") {
     return (
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-        <section className="mx-auto max-w-[820px] space-y-6">
+        <section className="mx-auto max-w-3xl space-y-6">
           {renderHeroHead(
             "Nhập mã đơn hàng và số điện thoại đặt hàng để tra cứu mà không cần đăng nhập."
           )}
@@ -239,11 +239,11 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             title="Chưa nhập mã đơn hàng cần tra cứu"
             description="Nhập mã đơn hàng trong email xác nhận kèm số điện thoại người nhận để xem tiến trình giao hàng."
             action={
-              <Button asChild className="min-h-10 shadow-none sm:min-h-9">
+              <Button asChild className="min-h-10 sm:min-h-9">
                 <Link href="/track-order">Tra cứu đơn hàng</Link>
               </Button>
             }
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         </section>
       </div>
@@ -269,12 +269,12 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
 
   return (
     <div className={cn(SITE_PAGE_CONTAINER, "space-y-8")}>
-      <section className="mx-auto max-w-[820px] space-y-5" aria-labelledby="lookup-form-heading">
+      <section className="mx-auto max-w-3xl space-y-5" aria-labelledby="lookup-form-heading">
         {renderHeroHead(
           `Nhập mã đơn hàng và số điện thoại người nhận để theo dõi tiến trình giao nhận tại ${storeLabel} mà không cần đăng nhập.`
         )}
 
-        <Card className="border border-border shadow-none">
+        <Card className="border border-border">
           <CardHeader className="sr-only">
             <CardTitle id="lookup-form-heading">Biểu mẫu tra cứu đơn hàng</CardTitle>
           </CardHeader>
@@ -340,12 +340,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                 </Field>
               </div>
 
-              <Button
-                type="submit"
-                size="lg"
-                disabled={isSubmitting}
-                className="min-h-11 w-full shadow-none"
-              >
+              <Button type="submit" size="lg" disabled={isSubmitting} className="min-h-11 w-full">
                 <Search className="size-4" aria-hidden="true" />
                 <span>{isSubmitting ? "Đang tra cứu..." : "Tra cứu đơn hàng"}</span>
               </Button>
@@ -366,7 +361,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                         type="button"
                         variant={isActive ? "default" : "outline"}
                         size="sm"
-                        className="min-h-10 shadow-none sm:min-h-8"
+                        className="min-h-10 sm:min-h-8"
                         onClick={() => {
                           const nextPhone = o.buyerPhone || phone || user?.phone || "";
                           setOrderCode(o.orderCode);
@@ -391,18 +386,18 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
         </Card>
       </section>
 
-      <section className="mx-auto max-w-[820px]" aria-label="Kết quả tra cứu đơn hàng">
+      <section className="mx-auto max-w-3xl" aria-label="Kết quả tra cứu đơn hàng">
         {lookupState.kind === "idle" && (
           <EmptyState
             icon={Truck}
             title="Nhập mã đơn hàng và số điện thoại để bắt đầu"
             description="Để bảo vệ quyền riêng tư, trang tra cứu công khai chỉ hiển thị thông tin người nhận đã che và khu vực giao hàng (phường/xã, tỉnh/thành phố)."
             action={
-              <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
+              <Button variant="outline" asChild className="min-h-10 sm:min-h-9">
                 <Link href="/orders">Xem đơn hàng của tôi</Link>
               </Button>
             }
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -414,11 +409,11 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             title="Không tìm thấy đơn hàng"
             description={lookupState.message}
             action={
-              <Button variant="outline" asChild className="min-h-10 shadow-none sm:min-h-9">
+              <Button variant="outline" asChild className="min-h-10 sm:min-h-9">
                 <Link href="/orders">Đăng nhập xem đơn hàng của tôi</Link>
               </Button>
             }
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -427,7 +422,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
             title="Tạm giới hạn lượt tra cứu"
             description={lookupState.message}
             retryHref="/orders"
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -441,12 +436,12 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                 void runLookup(cleanCode, phone.trim());
               }
             }}
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
         {foundOrder && statusMeta && payMeta && (
-          <Card className="border border-border shadow-none">
+          <Card className="border border-border">
             <CardHeader className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -483,7 +478,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-foreground">Thông tin giao nhận</h3>
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border bg-background p-3.5">
+                  <div className="rounded-xl border border-border bg-background p-3.5">
                     <dt className="text-xs font-medium text-muted-foreground">
                       Người nhận &amp; khu vực
                     </dt>
@@ -497,7 +492,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     </dd>
                   </div>
 
-                  <div className="rounded-lg border border-border bg-background p-3.5">
+                  <div className="rounded-xl border border-border bg-background p-3.5">
                     <dt className="text-xs font-medium text-muted-foreground">Đơn vị vận chuyển</dt>
                     <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
                       {foundOrder.carrier_code
@@ -511,7 +506,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     </dd>
                   </div>
 
-                  <div className="rounded-lg border border-border bg-background p-3.5">
+                  <div className="rounded-xl border border-border bg-background p-3.5">
                     <dt className="text-xs font-medium text-muted-foreground">Thanh toán</dt>
                     <dd className="mt-1 text-sm font-medium text-foreground">
                       {getPaymentMethodLabel(foundOrder.payment_method)}
@@ -540,7 +535,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                     </dd>
                   </div>
 
-                  <div className="rounded-lg border border-border bg-background p-3.5">
+                  <div className="rounded-xl border border-border bg-background p-3.5">
                     <dt className="text-xs font-medium text-muted-foreground">Cập nhật gần nhất</dt>
                     <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
                       {foundOrder.updated_at
@@ -561,7 +556,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                   <Separator />
                   <div className="space-y-3">
                     <h3 className="text-sm font-semibold text-foreground">Sản phẩm trong đơn</h3>
-                    <div className="divide-y divide-border rounded-lg border border-border">
+                    <div className="divide-y divide-border rounded-xl border border-border">
                       {foundOrder.items.map((item, idx) => (
                         <div
                           key={`${item.product_name}-${item.sku_name}-${idx}`}
@@ -607,7 +602,7 @@ function OrderLookupContent({ brandName, suggestedProducts = [] }: OrderLookupVi
                   hàng/hoàn tiền, vui lòng đăng nhập tài khoản đặt hàng của bạn.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild className="min-h-10 shadow-none sm:min-h-9">
+                  <Button asChild className="min-h-10 sm:min-h-9">
                     <Link href="/orders">Quản lý đơn hàng của tôi</Link>
                   </Button>
                   <Button variant="secondary" asChild className="min-h-10 sm:min-h-9">
@@ -632,7 +627,7 @@ export function OrderLookupView(props: OrderLookupViewProps) {
     <Suspense
       fallback={
         <div className={cn(SITE_PAGE_CONTAINER, "space-y-6")}>
-          <div className="mx-auto max-w-[820px]">
+          <div className="mx-auto max-w-3xl">
             <LookupLoadingSkeleton />
           </div>
         </div>

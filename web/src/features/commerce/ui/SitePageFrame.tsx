@@ -9,14 +9,14 @@ export interface SitePageFrameProps {
 
 /**
  * Shared container for storefront commerce pages (cart, checkout, payment waiting, flash sale, voucher).
- * Inherits `--site-max-w` from `SiteShell` and keeps consistent responsive padding across all 8 templates.
+ * Keeps consistent max-width and responsive padding across all storefront templates.
  */
 export function SitePageFrame({ children, className, narrow = false }: SitePageFrameProps) {
   return (
     <div
       className={cn(
-        "mx-auto w-full min-w-0 px-[clamp(1rem,2.2vw,2rem)] py-6 md:py-8",
-        narrow ? "max-w-[760px]" : "max-w-[var(--site-max-w,1260px)]",
+        "mx-auto w-full min-w-0 px-4 py-6 md:px-6 md:py-8 lg:px-8",
+        narrow ? "max-w-3xl" : "max-w-7xl",
         className
       )}
     >
@@ -49,7 +49,7 @@ export function SitePageHeader({
       )}
     >
       <div className="min-w-0 space-y-1">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-[28px]">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
           {title}
         </h1>
         {subtitle ? <p className="text-sm leading-5 text-muted-foreground">{subtitle}</p> : null}

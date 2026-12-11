@@ -1302,7 +1302,7 @@ export function CheckoutClient({
       title="Thanh toán"
       subtitle={brandName}
       action={
-        <Button asChild variant="outline" className="min-h-10 shadow-none">
+        <Button asChild variant="outline" className="min-h-10">
           <Link href="/cart">Giỏ hàng</Link>
         </Button>
       }
@@ -1326,9 +1326,9 @@ export function CheckoutClient({
           icon={LogIn}
           title="Đăng nhập để hoàn tất đơn hàng"
           description={`Đăng nhập để chọn địa chỉ nhận hàng và phương thức thanh toán tại ${brandName}.`}
-          className="border border-border shadow-none"
+          className="border border-border"
           action={
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild className="min-h-10">
               <Link href="/login?next=%2Fcheckout">Đăng nhập</Link>
             </Button>
           }
@@ -1345,7 +1345,7 @@ export function CheckoutClient({
           title="Không thể tải trang thanh toán"
           description={cartError}
           onRetry={() => void refreshCart()}
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </SitePageFrame>
     );
@@ -1356,7 +1356,7 @@ export function CheckoutClient({
     return (
       <Alert
         variant="destructive"
-        className="border-badge-warning-ink/30 bg-badge-warning-bg py-3 text-badge-warning-ink shadow-none"
+        className="border-badge-warning-ink/30 bg-badge-warning-bg py-3 text-badge-warning-ink"
         role="alert"
       >
         <AlertTriangle className="size-4 text-badge-warning-ink" aria-hidden="true" />
@@ -1381,7 +1381,7 @@ export function CheckoutClient({
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-9 border-badge-warning-ink/35 bg-card text-foreground shadow-none hover:bg-accent"
+              className="min-h-9 border-badge-warning-ink/35 bg-card text-foreground hover:bg-accent"
               disabled={removingUnavailable || isSubmitting}
               onClick={() => void handleRemoveUnavailableItems()}
             >
@@ -1409,9 +1409,9 @@ export function CheckoutClient({
             icon={ShoppingBag}
             title="Đơn hàng trước có thể đã được tạo"
             description="Giỏ hàng hiện đã trống. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi đặt lại."
-            className="border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button asChild className="min-h-10 shadow-none">
+              <Button asChild className="min-h-10">
                 <Link href="/orders">Đơn hàng của tôi</Link>
               </Button>
             }
@@ -1423,9 +1423,9 @@ export function CheckoutClient({
               icon={ShoppingBag}
               title="Bạn chưa chọn sản phẩm nào để thanh toán"
               description="Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng."
-              className="border border-border shadow-none"
+              className="border border-border"
               action={
-                <Button asChild className="min-h-10 shadow-none">
+                <Button asChild className="min-h-10">
                   <Link href="/cart">Quay lại giỏ hàng</Link>
                 </Button>
               }
@@ -1438,9 +1438,9 @@ export function CheckoutClient({
               icon={ShoppingBag}
               title="Chưa có sản phẩm khả dụng để thanh toán"
               description={`Xóa các sản phẩm không khả dụng hoặc chọn sản phẩm khác tại ${brandName}.`}
-              className="border border-border shadow-none"
+              className="border border-border"
               action={
-                <Button asChild className="min-h-10 shadow-none">
+                <Button asChild className="min-h-10">
                   <Link href="/products">Xem sản phẩm</Link>
                 </Button>
               }
@@ -1451,9 +1451,9 @@ export function CheckoutClient({
             icon={ShoppingBag}
             title="Chưa có sản phẩm nào để thanh toán"
             description={`Chọn sản phẩm tại ${brandName} rồi quay lại hoàn tất đơn hàng.`}
-            className="border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button asChild className="min-h-10 shadow-none">
+              <Button asChild className="min-h-10">
                 <Link href="/products">Xem sản phẩm</Link>
               </Button>
             }
@@ -1525,7 +1525,7 @@ export function CheckoutClient({
                     <Badge
                       key={part}
                       variant="secondary"
-                      className="h-auto max-w-full shrink justify-start rounded-sm px-1.5 py-0.5 text-left text-[11px] leading-snug font-normal whitespace-normal break-words"
+                      className="h-auto max-w-full shrink justify-start rounded-md px-1.5 py-0.5 text-left text-xs leading-snug font-normal whitespace-normal break-words"
                     >
                       {part}
                     </Badge>
@@ -1610,7 +1610,7 @@ export function CheckoutClient({
           <Button
             type="submit"
             variant="secondary"
-            className="min-h-10 shrink-0 shadow-none"
+            className="min-h-10 shrink-0"
             disabled={promoValidating}
           >
             {promoValidating ? (
@@ -1628,7 +1628,7 @@ export function CheckoutClient({
             id={`${inputIdPrefix}-code-feedback`}
             variant={promoFeedback.ok ? "default" : "destructive"}
             className={cn(
-              "py-2.5 shadow-none",
+              "py-2.5",
               promoFeedback.ok &&
                 "border-badge-success-ink/25 bg-badge-success-bg text-badge-success-ink"
             )}
@@ -1665,7 +1665,7 @@ export function CheckoutClient({
                       eligible ? `Còn ${formatInt(v.remaining_quota)} lượt` : (reason ?? undefined)
                     }
                     className={cn(
-                      "flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      "flex min-h-10 w-full min-w-0 flex-col items-start rounded-md border px-2.5 py-1.5 text-left transition-colors",
                       active
                         ? "border-brand bg-accent text-foreground"
                         : "border-border bg-background text-foreground hover:bg-accent/60",
@@ -1674,7 +1674,7 @@ export function CheckoutClient({
                     )}
                   >
                     <span className="text-xs font-bold tracking-wide">{v.code}</span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {formatVoucherHeadline(v)}
                     </span>
                   </button>
@@ -1695,7 +1695,7 @@ export function CheckoutClient({
 
       {(previewError || (breakdown?.warnings?.length ?? 0) > 0) && (
         <Alert
-          className="border-badge-warning-ink/25 bg-badge-warning-bg py-2.5 text-badge-warning-ink shadow-none"
+          className="border-badge-warning-ink/25 bg-badge-warning-bg py-2.5 text-badge-warning-ink"
           role="status"
         >
           <AlertDescription className="text-xs text-badge-warning-ink">
@@ -1785,21 +1785,21 @@ export function CheckoutClient({
 
       {submitGuard.keyUncertainty !== "none" && !formError && (
         <Alert
-          className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink shadow-none"
+          className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink"
           role="status"
         >
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertDescription className="space-y-2 text-xs text-badge-warning-ink">
             <p>{AMBIGUOUS_CHECKOUT_MESSAGE}</p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+              <Button asChild variant="outline" size="sm" className="min-h-9">
                 <Link href="/orders">Đơn hàng của tôi</Link>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-9 shadow-none"
+                className="min-h-9"
                 disabled={isSubmitting}
                 onClick={handleStartNewOrderAttempt}
               >
@@ -1811,10 +1811,7 @@ export function CheckoutClient({
       )}
 
       {isShopOnVacation && (
-        <Alert
-          className="border-border bg-badge-warning-bg text-badge-warning-ink shadow-none"
-          role="status"
-        >
+        <Alert className="border-border bg-badge-warning-bg text-badge-warning-ink" role="status">
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertDescription className="space-y-1 text-xs">
             <p className="font-semibold">Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.</p>
@@ -1829,27 +1826,27 @@ export function CheckoutClient({
       )}
 
       {formError && (
-        <Alert variant="destructive" className="shadow-none" role="alert">
+        <Alert variant="destructive" role="alert">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertDescription className="space-y-2 text-xs">
             <p>{formError}</p>
             {sessionExpired && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/login?next=%2Fcheckout">Đăng nhập lại</Link>
                 </Button>
               </div>
             )}
             {formErrorCode === "NO_SELECTED_ITEMS" && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/cart">Quay lại giỏ hàng</Link>
                 </Button>
               </div>
             )}
             {formErrorCode === "COD_PHONE_NOT_VERIFIED" && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/account#verify-phone">Xác minh số điện thoại</Link>
                 </Button>
               </div>
@@ -1857,21 +1854,21 @@ export function CheckoutClient({
             {(formErrorCode === "FLASH_SALE_ADMISSION_REQUIRED" ||
               formErrorCode === "FLASH_SALE_ADMISSION_INVALID") && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/flash-sale">Vào hàng đợi Flash Sale</Link>
                 </Button>
               </div>
             )}
             {submitGuard.keyUncertainty !== "none" && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/orders">Đơn hàng của tôi</Link>
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-9 shadow-none"
+                  className="min-h-9"
                   disabled={isSubmitting}
                   onClick={handleStartNewOrderAttempt}
                 >
@@ -1881,7 +1878,7 @@ export function CheckoutClient({
             )}
             {submitGuard.checkoutFailedPrior && submitGuard.keyUncertainty === "none" && (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                <Button asChild variant="outline" size="sm" className="min-h-9">
                   <Link href="/orders">Đơn hàng của tôi</Link>
                 </Button>
               </div>
@@ -1892,7 +1889,7 @@ export function CheckoutClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-9 shadow-none"
+                  className="min-h-9"
                   disabled={isSubmitting}
                   onClick={handleOptOutAllFlashSkus}
                 >
@@ -1911,7 +1908,7 @@ export function CheckoutClient({
       <Button
         type="button"
         size="lg"
-        className="min-h-11 w-full whitespace-normal text-center shadow-none"
+        className="min-h-11 w-full text-center whitespace-normal"
         disabled={!canPlaceOrder}
         onClick={() => void handlePlaceOrder()}
       >
@@ -1937,7 +1934,7 @@ export function CheckoutClient({
 
       {/* Mobile collapsible order summary accordion at top */}
       <div className="mb-5 lg:hidden">
-        <Card className="overflow-hidden border border-border py-0 shadow-none">
+        <Card className="overflow-hidden border border-border py-0">
           <Accordion type="single" collapsible>
             <AccordionItem value="mobile-summary" className="border-b-0">
               <AccordionTrigger className="min-h-12 items-center px-4 py-3.5 hover:no-underline">
@@ -1968,7 +1965,7 @@ export function CheckoutClient({
         {/* Left column: contact + 3 checkout stages */}
         <div className="min-w-0 space-y-4">
           {user && (
-            <Card className="border border-border py-3.5 shadow-none">
+            <Card className="border border-border py-3.5">
               <CardContent className="flex flex-wrap items-center justify-between gap-2 px-4 md:px-5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
@@ -1992,10 +1989,7 @@ export function CheckoutClient({
           )}
 
           {/* Stage 1: Địa chỉ nhận hàng */}
-          <Card
-            className="border border-border py-0 shadow-none"
-            aria-labelledby="stage-address-title"
-          >
+          <Card className="border border-border py-0" aria-labelledby="stage-address-title">
             <div className="flex items-start justify-between gap-3 px-4 py-4 md:px-5">
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span
@@ -2055,7 +2049,7 @@ export function CheckoutClient({
                   aria-expanded={false}
                   aria-controls="stage-address-body"
                   aria-label="Sửa địa chỉ nhận hàng"
-                  className="min-h-10 shrink-0 text-brand shadow-none hover:text-brand sm:min-h-8"
+                  className="min-h-10 shrink-0 text-brand hover:text-brand sm:min-h-8"
                   onClick={() => setOpenStage("address")}
                 >
                   Sửa
@@ -2089,7 +2083,7 @@ export function CheckoutClient({
                               key={addr.id}
                               htmlFor={itemId}
                               className={cn(
-                                "flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors",
+                                "flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition-colors",
                                 isSelected
                                   ? "border-brand bg-accent/60"
                                   : "border-border bg-background hover:bg-accent/40"
@@ -2133,7 +2127,7 @@ export function CheckoutClient({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-10 shadow-none sm:min-h-9"
+                          className="min-h-10 sm:min-h-9"
                           onClick={() => setShowNewAddressForm((v) => !v)}
                         >
                           {showNewAddressForm ? "Đóng biểu mẫu" : "Thêm địa chỉ mới"}
@@ -2142,7 +2136,7 @@ export function CheckoutClient({
                           <Button
                             type="button"
                             size="sm"
-                            className="min-h-10 shadow-none sm:min-h-9"
+                            className="min-h-10 sm:min-h-9"
                             onClick={() => setOpenStage("shipping")}
                           >
                             Tiếp tục giao hàng
@@ -2181,7 +2175,7 @@ export function CheckoutClient({
 
           {/* Stage 2: Giao hàng */}
           <Card
-            className={cn("border border-border py-0 shadow-none", !addressDone && "opacity-70")}
+            className={cn("border border-border py-0", !addressDone && "opacity-70")}
             aria-labelledby="stage-shipping-title"
           >
             <div className="flex items-start justify-between gap-3 px-4 py-4 md:px-5">
@@ -2228,7 +2222,11 @@ export function CheckoutClient({
                           {formatCarrierLabel(activeQuote.carrier_code, activeQuote.carrier_name)}
                         </strong>
                         <span className="text-muted-foreground">
-                          {formatServiceLabel(activeQuote.service_code, activeQuote.service_name)}
+                          {formatServiceLabel(
+                            activeQuote.service_code,
+                            activeQuote.service_name,
+                            activeQuote.carrier_name
+                          )}
                         </span>
                         <span className="font-semibold text-foreground tabular-nums">
                           {formatVnd(activeQuote.fee_vnd)}
@@ -2253,7 +2251,7 @@ export function CheckoutClient({
                   aria-expanded={false}
                   aria-controls="stage-shipping-body"
                   aria-label="Sửa đơn vị vận chuyển"
-                  className="min-h-10 shrink-0 text-brand shadow-none hover:text-brand sm:min-h-8"
+                  className="min-h-10 shrink-0 text-brand hover:text-brand sm:min-h-8"
                   onClick={() => setOpenStage("shipping")}
                 >
                   Sửa
@@ -2299,7 +2297,7 @@ export function CheckoutClient({
                             key={val}
                             htmlFor={itemId}
                             className={cn(
-                              "flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors",
+                              "flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition-colors",
                               active
                                 ? "border-brand bg-accent/60"
                                 : "border-border bg-background hover:bg-accent/40"
@@ -2316,7 +2314,13 @@ export function CheckoutClient({
                                 </span>
                               </span>
                               <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>{formatServiceLabel(q.service_code, q.service_name)}</span>
+                                <span>
+                                  {formatServiceLabel(
+                                    q.service_code,
+                                    q.service_name,
+                                    q.carrier_name
+                                  )}
+                                </span>
                                 <span>
                                   Dự kiến{" "}
                                   <span className="font-medium tabular-nums">
@@ -2340,7 +2344,7 @@ export function CheckoutClient({
                     <Button
                       type="button"
                       size="sm"
-                      className="min-h-10 shadow-none sm:min-h-9"
+                      className="min-h-10 sm:min-h-9"
                       onClick={() => setOpenStage("payment")}
                     >
                       Tiếp tục thanh toán
@@ -2353,7 +2357,7 @@ export function CheckoutClient({
 
           {/* Stage 3: Phương thức thanh toán */}
           <Card
-            className={cn("border border-border py-0 shadow-none", !addressDone && "opacity-70")}
+            className={cn("border border-border py-0", !addressDone && "opacity-70")}
             aria-labelledby="stage-payment-title"
           >
             <div className="flex items-start justify-between gap-3 px-4 py-4 md:px-5">
@@ -2405,7 +2409,7 @@ export function CheckoutClient({
                   aria-expanded={false}
                   aria-controls="stage-payment-body"
                   aria-label="Sửa phương thức thanh toán"
-                  className="min-h-10 shrink-0 text-brand shadow-none hover:text-brand sm:min-h-8"
+                  className="min-h-10 shrink-0 text-brand hover:text-brand sm:min-h-8"
                   onClick={() => setOpenStage("payment")}
                 >
                   Sửa
@@ -2449,7 +2453,7 @@ export function CheckoutClient({
                           key={methodKey}
                           htmlFor={itemId}
                           className={cn(
-                            "flex items-start gap-3 rounded-lg border p-3.5 transition-colors",
+                            "flex items-start gap-3 rounded-md border p-3.5 transition-colors",
                             isDisabled
                               ? "cursor-not-allowed border-border bg-muted/40 opacity-60"
                               : selected
@@ -2526,7 +2530,7 @@ export function CheckoutClient({
           </Card>
 
           {/* Mobile full-width Place Order CTA card */}
-          <Card className="overflow-hidden border border-border py-0 shadow-none lg:hidden">
+          <Card className="overflow-hidden border border-border py-0 lg:hidden">
             {renderPlaceOrderFooter()}
           </Card>
         </div>
@@ -2536,7 +2540,7 @@ export function CheckoutClient({
           className="hidden min-w-0 lg:sticky lg:top-24 lg:block"
           aria-label="Chi tiết thanh toán"
         >
-          <Card className="overflow-hidden border border-border py-0 shadow-none">
+          <Card className="overflow-hidden border border-border py-0">
             <CardHeader className="border-b border-border py-4">
               <CardTitle className="text-base font-semibold text-foreground">
                 Đơn hàng (<span className="tabular-nums">{totalQty}</span>)

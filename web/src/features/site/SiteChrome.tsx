@@ -82,7 +82,7 @@ export function SiteNav({
       {navItems.map((item) => {
         const active = !previewMode && !item.external && isActive(pathname, item.href);
         const linkCls = cn(
-          "relative inline-flex items-center py-1.5 text-[15px] font-medium whitespace-nowrap transition-colors",
+          "relative inline-flex items-center py-1.5 text-base font-medium whitespace-nowrap transition-colors",
           active
             ? "text-brand after:scale-x-100"
             : "text-foreground hover:text-brand after:scale-x-0 hover:after:scale-x-100",
@@ -227,22 +227,22 @@ export function SiteHeaderActions({
   };
 
   const notifBadgeLabel = unreadNotifCount > 99 ? "99+" : String(unreadNotifCount);
-  const renderNotificationBell = (sizeCls: string) =>
+  const renderNotificationBell = () =>
     authed ? (
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-lg"
         onClick={handleOpenNotifications}
         aria-expanded={notifOpen}
         aria-label={unreadNotifCount > 0 ? `Thông báo, ${unreadNotifCount} chưa đọc` : "Thông báo"}
-        className={cn("relative text-foreground hover:bg-accent hover:text-brand", sizeCls)}
+        className="relative text-foreground hover:bg-accent hover:text-brand"
       >
-        <Bell className="size-[18px]" aria-hidden="true" />
+        <Bell className="size-4" aria-hidden="true" />
         {unreadNotifCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-bold text-destructive-foreground tabular-nums"
+            className="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-bold text-destructive-foreground tabular-nums"
           >
             {notifBadgeLabel}
           </span>
@@ -269,18 +269,18 @@ export function SiteHeaderActions({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           onClick={handleOpenSearch}
           aria-expanded={searchOpen}
           aria-label={`Tìm kiếm tại ${brandName}`}
-          className="size-10 text-foreground hover:bg-accent hover:text-brand"
+          className="text-foreground hover:bg-accent hover:text-brand"
         >
-          <Search className="size-[18px]" aria-hidden="true" />
+          <Search className="size-4" aria-hidden="true" />
         </Button>
 
         {isAuthenticated && user ? (
           <>
-            {renderNotificationBell("size-10")}
+            {renderNotificationBell()}
             <Link
               href="/orders"
               className="inline-flex min-h-10 items-center px-1 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:text-brand"
@@ -303,16 +303,12 @@ export function SiteHeaderActions({
           </Link>
         )}
 
-        <Button
-          asChild
-          size="default"
-          className="h-10 gap-2 px-3.5 font-semibold whitespace-nowrap shadow-none"
-        >
+        <Button asChild size="lg" className="px-4 font-semibold">
           <Link
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
           >
-            <ShoppingBag className="size-[18px]" aria-hidden="true" />
+            <ShoppingBag className="size-4" aria-hidden="true" />
             <span>Giỏ</span>
             {cartBadge}
           </Link>
@@ -323,23 +319,23 @@ export function SiteHeaderActions({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           onClick={handleOpenSearch}
           aria-expanded={searchOpen}
           aria-label={`Tìm kiếm tại ${brandName}`}
-          className="size-10 text-foreground hover:bg-accent hover:text-brand"
+          className="text-foreground hover:bg-accent hover:text-brand"
         >
-          <Search className="size-[18px]" aria-hidden="true" />
+          <Search className="size-4" aria-hidden="true" />
         </Button>
 
-        {renderNotificationBell("size-10")}
+        {renderNotificationBell()}
 
-        <Button asChild size="default" className="h-10 min-w-10 gap-1.5 px-2.5 shadow-none">
+        <Button asChild size="lg" className="min-w-10 gap-1.5 px-2.5">
           <Link
             href="/cart"
             aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
           >
-            <ShoppingBag className="size-[18px]" aria-hidden="true" />
+            <ShoppingBag className="size-4" aria-hidden="true" />
             {cartBadge}
           </Link>
         </Button>
@@ -347,13 +343,12 @@ export function SiteHeaderActions({
         <Button
           type="button"
           variant="secondary"
-          size="icon"
+          size="icon-lg"
           onClick={handleOpenDrawer}
           aria-expanded={drawerOpen}
           aria-label="Mở trình đơn cửa hàng"
-          className="size-10 shadow-none"
         >
-          <Menu className="size-[18px]" aria-hidden="true" />
+          <Menu className="size-4" aria-hidden="true" />
         </Button>
       </div>
 

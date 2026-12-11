@@ -64,12 +64,12 @@ export function SiteContentBlocks({
   const displayDate = formatDateVi(updatedAt || publishedAt);
 
   return (
-    <article className={cn("w-full py-[clamp(32px,4.5vw,64px)]", SITE_PX)}>
+    <article className={cn("w-full py-8 md:py-14", SITE_PX)}>
       <div className={containerCls}>
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto max-w-3xl">
           <nav
             aria-label="Đường dẫn trang"
-            className="mb-4 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground"
+            className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
           >
             <Link href="/" className="transition-colors hover:text-brand">
               Trang chủ
@@ -79,16 +79,11 @@ export function SiteContentBlocks({
           </nav>
 
           <header className="border-b border-border pb-6">
-            <h1
-              className={cn(
-                "text-[clamp(28px,4vw,46px)] leading-[1.12] text-foreground",
-                titleTone
-              )}
-            >
+            <h1 className={cn("text-2xl leading-tight text-foreground md:text-3xl", titleTone)}>
               {title}
             </h1>
             {displayDate ? (
-              <p className="mt-2.5 text-[13px] text-muted-foreground tabular-nums">
+              <p className="mt-2.5 text-sm text-muted-foreground tabular-nums">
                 Cập nhật ngày {displayDate}
               </p>
             ) : null}
@@ -96,7 +91,7 @@ export function SiteContentBlocks({
           </header>
 
           {blocks.length === 0 ? (
-            <div className="mt-8 rounded-lg border border-border bg-card p-6 text-[15px] text-muted-foreground">
+            <div className="mt-8 rounded-xl border border-border bg-card p-6 text-base text-muted-foreground shadow-card">
               Nội dung trang đang được cửa hàng cập nhật.
             </div>
           ) : (
@@ -112,7 +107,7 @@ export function SiteContentBlocks({
                       return (
                         <h3
                           key={key}
-                          className="pt-1 text-[clamp(18px,2vw,22px)] leading-[1.3] font-semibold text-foreground"
+                          className="pt-1 text-lg leading-snug font-semibold text-foreground md:text-xl"
                         >
                           {text}
                         </h3>
@@ -122,7 +117,7 @@ export function SiteContentBlocks({
                       <h2
                         key={key}
                         className={cn(
-                          "pt-2 text-[clamp(22px,2.5vw,30px)] leading-[1.2] text-foreground",
+                          "pt-2 text-2xl leading-snug text-foreground md:text-3xl",
                           titleTone
                         )}
                       >
@@ -139,7 +134,7 @@ export function SiteContentBlocks({
                         {paragraphs.map((para, pIdx) => (
                           <p
                             key={`${key}-p-${pIdx}`}
-                            className="text-[15.5px] leading-[1.72] whitespace-pre-line text-foreground"
+                            className="text-base leading-relaxed whitespace-pre-line text-foreground"
                           >
                             {para}
                           </p>
@@ -157,7 +152,7 @@ export function SiteContentBlocks({
                       return (
                         <ol
                           key={key}
-                          className="list-decimal space-y-2 pl-6 text-[15.5px] leading-[1.68] text-foreground"
+                          className="list-decimal space-y-2 pl-6 text-base leading-relaxed text-foreground"
                         >
                           {items.map((item, iIdx) => (
                             <li key={`${key}-li-${iIdx}`} className="pl-1">
@@ -170,7 +165,7 @@ export function SiteContentBlocks({
                     return (
                       <ul
                         key={key}
-                        className="list-disc space-y-2 pl-6 text-[15.5px] leading-[1.68] text-foreground"
+                        className="list-disc space-y-2 pl-6 text-base leading-relaxed text-foreground"
                       >
                         {items.map((item, iIdx) => (
                           <li key={`${key}-li-${iIdx}`} className="pl-1">
@@ -190,7 +185,7 @@ export function SiteContentBlocks({
                     return (
                       <figure
                         key={key}
-                        className="overflow-hidden rounded-lg border border-border bg-card"
+                        className="overflow-hidden rounded-xl border border-border bg-card shadow-card"
                       >
                         <img
                           src={safeSrc}
@@ -199,7 +194,7 @@ export function SiteContentBlocks({
                           className={cn("block w-full", aspectCls)}
                         />
                         {captionText ? (
-                          <figcaption className="border-t border-border px-4 py-2.5 text-[13px] leading-[1.5] text-muted-foreground">
+                          <figcaption className="border-t border-border px-4 py-2.5 text-sm leading-relaxed text-muted-foreground">
                             {captionText}
                           </figcaption>
                         ) : null}
@@ -218,7 +213,7 @@ export function SiteContentBlocks({
                         {faqTitle ? (
                           <h2
                             className={cn(
-                              "text-[clamp(20px,2.3vw,26px)] leading-[1.22] text-foreground",
+                              "text-xl leading-snug text-foreground md:text-2xl",
                               titleTone
                             )}
                           >
@@ -230,12 +225,12 @@ export function SiteContentBlocks({
                             <AccordionItem
                               key={`${key}-faq-${qIdx}`}
                               value={`${key}-item-${qIdx}`}
-                              className="rounded-lg border border-border bg-card px-5 text-card-foreground last:border-b sm:px-6"
+                              className="rounded-xl border border-border bg-card px-5 text-card-foreground shadow-card last:border-b sm:px-6"
                             >
-                              <AccordionTrigger className="min-h-[52px] py-3.5 text-left text-[15.5px] font-semibold text-foreground hover:no-underline">
+                              <AccordionTrigger className="min-h-14 py-3.5 text-left text-base font-semibold text-foreground hover:no-underline">
                                 {item.question.trim()}
                               </AccordionTrigger>
-                              <AccordionContent className="pb-4 text-[15px] leading-[1.68] whitespace-pre-line text-muted-foreground">
+                              <AccordionContent className="pb-4 text-base leading-relaxed whitespace-pre-line text-muted-foreground">
                                 {item.answer.trim()}
                               </AccordionContent>
                             </AccordionItem>

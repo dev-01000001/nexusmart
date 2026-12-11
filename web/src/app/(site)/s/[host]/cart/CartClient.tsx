@@ -100,28 +100,28 @@ function getCartGridClasses(layout: SiteCartLayout): {
       return {
         grid: "lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.9fr)] lg:gap-5",
         rowPad: "py-3.5",
-        thumbWidth: "w-[72px] sm:w-[76px]",
+        thumbWidth: "w-18 sm:w-20",
         cardPad: "px-4 md:px-5",
       };
     case "editorial-ledger":
       return {
         grid: "lg:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.95fr)] lg:gap-10 xl:gap-12",
         rowPad: "py-5",
-        thumbWidth: "w-20 sm:w-[104px]",
+        thumbWidth: "w-20 sm:w-26",
         cardPad: "px-5 md:px-6",
       };
     case "luxury-folio":
       return {
         grid: "lg:grid-cols-[minmax(0,1.45fr)_minmax(350px,0.95fr)] lg:gap-9",
         rowPad: "py-5",
-        thumbWidth: "w-20 sm:w-[100px]",
+        thumbWidth: "w-20 sm:w-25",
         cardPad: "px-5 md:px-6",
       };
     case "express-bar":
       return {
         grid: "lg:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.95fr)] lg:gap-5",
         rowPad: "py-4",
-        thumbWidth: "w-20 sm:w-[84px]",
+        thumbWidth: "w-20 sm:w-21",
         cardPad: "px-4 md:px-5",
       };
     case "atelier-bag":
@@ -130,7 +130,7 @@ function getCartGridClasses(layout: SiteCartLayout): {
       return {
         grid: "lg:grid-cols-[minmax(0,1.5fr)_minmax(340px,0.95fr)] lg:gap-8",
         rowPad: "py-4 sm:py-5",
-        thumbWidth: "w-20 sm:w-[96px]",
+        thumbWidth: "w-20 sm:w-24",
         cardPad: "px-4 md:px-6",
       };
   }
@@ -652,7 +652,7 @@ export function CartClient({
         key={undoEntry.key}
         role="status"
         aria-live="polite"
-        className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground"
+        className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground shadow-card"
       >
         <span>
           Đã xóa <strong className="font-semibold">{undoEntry.productName}</strong>.
@@ -662,7 +662,7 @@ export function CartClient({
             type="button"
             variant="default"
             size="sm"
-            className="min-h-10 shadow-none sm:min-h-8"
+            className="min-h-10 sm:min-h-8"
             disabled={undoing}
             onClick={() => void handleUndo()}
           >
@@ -672,7 +672,7 @@ export function CartClient({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 shadow-none sm:size-8"
+            className="size-10 sm:size-8"
             aria-label="Đóng thông báo hoàn tác"
             onClick={dismissUndo}
           >
@@ -699,7 +699,7 @@ export function CartClient({
       title="Giỏ hàng"
       subtitle={note}
       action={
-        <Button asChild variant="outline" className="min-h-10 shadow-none">
+        <Button asChild variant="outline" className="min-h-10">
           <Link href="/products">Tiếp tục mua sắm</Link>
         </Button>
       }
@@ -723,9 +723,9 @@ export function CartClient({
           icon={LogIn}
           title="Đăng nhập để xem giỏ hàng của bạn"
           description={`Đăng nhập tài khoản của bạn để đồng bộ sản phẩm, mã giảm giá và thanh toán tại ${brandName}.`}
-          className="border border-border shadow-none"
+          className="border border-border"
           action={
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild className="min-h-10">
               <Link href="/login?next=%2Fcart">Đăng nhập</Link>
             </Button>
           }
@@ -746,7 +746,7 @@ export function CartClient({
           title="Không thể tải giỏ hàng"
           description={cartError}
           onRetry={() => void refreshCart()}
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </SitePageFrame>
     );
@@ -761,9 +761,9 @@ export function CartClient({
           icon={ShoppingBag}
           title="Giỏ hàng đang trống"
           description={`Chọn sản phẩm yêu thích tại ${brandName} để thêm vào giỏ hàng.`}
-          className="border border-border shadow-none"
+          className="border border-border"
           action={
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild className="min-h-10">
               <Link href="/products">Xem sản phẩm</Link>
             </Button>
           }
@@ -788,7 +788,7 @@ export function CartClient({
           <div className="min-w-0 space-y-4">
             {unavailableCount > 0 && (
               <Alert
-                className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink shadow-none"
+                className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink"
                 role="status"
               >
                 <AlertTriangle className="size-4" aria-hidden="true" />
@@ -801,7 +801,7 @@ export function CartClient({
               </Alert>
             )}
 
-            <Card className="border border-border py-0 shadow-none">
+            <Card className="border border-border py-0">
               {selectionSummary.selectableLineCount > 0 && (
                 <div
                   className={cn(
@@ -909,7 +909,7 @@ export function CartClient({
                           <Link
                             href={`/products/${item.productSlug}`}
                             className={cn(
-                              "block shrink-0 overflow-hidden rounded-lg border border-border bg-muted",
+                              "block shrink-0 overflow-hidden rounded-md border border-border bg-muted",
                               layoutCls.thumbWidth
                             )}
                           >
@@ -926,7 +926,7 @@ export function CartClient({
                         <div className="min-w-0 space-y-2">
                           <Link
                             href={`/products/${item.productSlug}`}
-                            className="line-clamp-2 block text-[15px] leading-snug font-semibold text-foreground transition-colors hover:text-brand sm:text-base"
+                            className="line-clamp-2 block text-base leading-snug font-semibold text-foreground transition-colors hover:text-brand"
                           >
                             {item.productName}
                           </Link>
@@ -937,7 +937,7 @@ export function CartClient({
                                 <Badge
                                   key={part}
                                   variant="secondary"
-                                  className="h-auto max-w-full shrink justify-start rounded-sm text-left leading-snug font-normal whitespace-normal break-words"
+                                  className="h-auto max-w-full shrink justify-start rounded-md text-left leading-snug font-normal whitespace-normal break-words"
                                 >
                                   {part}
                                 </Badge>
@@ -1052,7 +1052,7 @@ export function CartClient({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-10 rounded-r-none shadow-none sm:size-9"
+                                className="size-10 sm:size-9"
                                 disabled={isBusy || item.isUnavailable}
                                 onClick={() =>
                                   void handleQtyChange(
@@ -1073,7 +1073,7 @@ export function CartClient({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-10 rounded-l-none shadow-none sm:size-9"
+                                className="size-10 sm:size-9"
                                 disabled={
                                   isBusy ||
                                   item.isUnavailable ||
@@ -1098,7 +1098,7 @@ export function CartClient({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="min-h-10 gap-1.5 text-muted-foreground shadow-none hover:text-destructive sm:min-h-8"
+                              className="min-h-10 gap-1.5 text-muted-foreground hover:text-destructive sm:min-h-8"
                               disabled={isBusy}
                               onClick={() =>
                                 void handleRemoveWithUndo(
@@ -1131,7 +1131,7 @@ export function CartClient({
                       type="button"
                       variant="destructive"
                       size="sm"
-                      className="min-h-10 shadow-none sm:min-h-8"
+                      className="min-h-10 sm:min-h-8"
                       disabled={clearing || Boolean(busySkuId)}
                       onClick={() => void handleClearAll()}
                     >
@@ -1148,7 +1148,7 @@ export function CartClient({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="min-h-10 shadow-none sm:min-h-8"
+                      className="min-h-10 sm:min-h-8"
                       onClick={() => setConfirmClear(false)}
                     >
                       Giữ lại
@@ -1159,7 +1159,7 @@ export function CartClient({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-10 text-muted-foreground shadow-none hover:text-destructive sm:min-h-8"
+                    className="min-h-10 text-muted-foreground hover:text-destructive sm:min-h-8"
                     disabled={Boolean(busySkuId)}
                     onClick={() => setConfirmClear(true)}
                   >
@@ -1175,7 +1175,7 @@ export function CartClient({
             className="min-w-0 lg:sticky lg:top-24"
             aria-label="Tóm tắt đơn hàng và mã giảm giá"
           >
-            <Card className="overflow-hidden border border-border py-0 shadow-none">
+            <Card className="overflow-hidden border border-border py-0">
               <CardHeader className="border-b border-border py-4">
                 <CardTitle
                   className={cn(
@@ -1214,7 +1214,7 @@ export function CartClient({
                         <Button
                           type="submit"
                           variant="secondary"
-                          className="min-h-10 shrink-0 shadow-none"
+                          className="min-h-10 shrink-0"
                           disabled={validatingCode}
                         >
                           {validatingCode ? (
@@ -1232,7 +1232,7 @@ export function CartClient({
                           id="cart-code-feedback"
                           variant={codeFeedback.ok ? "default" : "destructive"}
                           className={cn(
-                            "py-2.5 shadow-none",
+                            "py-2.5",
                             codeFeedback.ok &&
                               "border-badge-success-ink/25 bg-badge-success-bg text-badge-success-ink"
                           )}
@@ -1271,7 +1271,7 @@ export function CartClient({
                                 title={reason ?? undefined}
                                 onClick={() => setSelectedVoucher(isSelected ? null : voucher.id)}
                                 className={cn(
-                                  "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors",
+                                  "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors",
                                   isSelected
                                     ? "border-brand bg-accent text-foreground"
                                     : "border-border bg-background text-foreground hover:bg-accent/60",
@@ -1308,7 +1308,7 @@ export function CartClient({
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="h-auto min-h-11 shrink-0 px-3 text-xs shadow-none"
+                                  className="h-auto min-h-11 shrink-0 px-3 text-xs"
                                   disabled={Boolean(savingVoucherId)}
                                   onClick={() => void handleSaveVoucher(voucher)}
                                 >
@@ -1325,7 +1325,7 @@ export function CartClient({
 
                 {(previewError || previewWarnings.length > 0) && (
                   <Alert
-                    className="border-badge-warning-ink/25 bg-badge-warning-bg py-2.5 text-badge-warning-ink shadow-none"
+                    className="border-badge-warning-ink/25 bg-badge-warning-bg py-2.5 text-badge-warning-ink"
                     role="status"
                   >
                     <AlertDescription className="text-xs text-badge-warning-ink">
@@ -1402,12 +1402,7 @@ export function CartClient({
 
                 {isShopOnVacation ? (
                   <div className="space-y-2 pt-1">
-                    <Button
-                      type="button"
-                      size="lg"
-                      className="min-h-11 w-full shadow-none"
-                      disabled
-                    >
+                    <Button type="button" size="lg" className="min-h-11 w-full" disabled>
                       Cửa hàng đang tạm nghỉ
                     </Button>
                     <p className="text-xs leading-relaxed text-badge-warning-ink">
@@ -1419,12 +1414,7 @@ export function CartClient({
                   </div>
                 ) : !canProceedCheckout ? (
                   <div className="space-y-2 pt-1">
-                    <Button
-                      type="button"
-                      size="lg"
-                      className="min-h-11 w-full shadow-none"
-                      disabled
-                    >
+                    <Button type="button" size="lg" className="min-h-11 w-full" disabled>
                       Tiến hành thanh toán
                     </Button>
                     <p className="text-xs leading-relaxed text-muted-foreground">
@@ -1436,11 +1426,11 @@ export function CartClient({
                     </p>
                   </div>
                 ) : isCartMutating ? (
-                  <Button type="button" size="lg" className="min-h-11 w-full shadow-none" disabled>
+                  <Button type="button" size="lg" className="min-h-11 w-full" disabled>
                     Đang tính…
                   </Button>
                 ) : (
-                  <Button asChild size="lg" className="min-h-11 w-full shadow-none">
+                  <Button asChild size="lg" className="min-h-11 w-full">
                     <Link href="/checkout">
                       {previewLoading
                         ? "Đang tính…"
@@ -1462,8 +1452,9 @@ export function CartClient({
 
       {/* Mobile sticky quick-checkout footer bar */}
       <div
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-3 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-3 shadow-overlay lg:hidden"
         aria-label="Thanh toán nhanh"
+        data-mobile-buybar=""
       >
         <div className="min-w-0">
           <span className="block text-xs text-muted-foreground">
@@ -1474,11 +1465,11 @@ export function CartClient({
           </span>
         </div>
         {isShopOnVacation ? (
-          <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
+          <Button type="button" className="min-h-10 shrink-0" disabled>
             Cửa hàng tạm nghỉ
           </Button>
         ) : !canProceedCheckout ? (
-          <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
+          <Button type="button" className="min-h-10 shrink-0" disabled>
             {availableItems.length === 0
               ? "Không khả dụng"
               : !selectionSummary.canCheckout
@@ -1486,11 +1477,11 @@ export function CartClient({
                 : "Kiểm tra tồn kho"}
           </Button>
         ) : isCartMutating ? (
-          <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
+          <Button type="button" className="min-h-10 shrink-0" disabled>
             Đang tính…
           </Button>
         ) : (
-          <Button asChild className="min-h-10 shrink-0 px-5 shadow-none">
+          <Button asChild className="min-h-10 shrink-0 px-5">
             <Link href="/checkout">{previewLoading ? "Đang tính…" : "Thanh toán"}</Link>
           </Button>
         )}

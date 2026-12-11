@@ -1,32 +1,12 @@
 import type React from "react";
-import { buildSiteThemeVars, buildSiteUiVars, isDarkHex, siteRadiusToCss } from "@/lib/site/theme";
+import { buildSiteUiVars, resolveSiteThemeMode } from "@/lib/site/theme";
 import type {
   SectionPadding,
   SectionSurface,
   SiteArchetype,
   SiteContainerWidth,
-  SiteDensity,
   SiteTemplateConfig,
 } from "../templateTypes";
-
-const CONTAINER_MAX_WIDTH: Record<SiteContainerWidth, string> = {
-  narrow: "1040px",
-  standard: "1260px",
-  wide: "1440px",
-  full: "100%",
-};
-
-const DENSITY_SECTION_GAP: Record<Exclude<SiteDensity, "">, string> = {
-  compact: "clamp(22px, 2.8vw, 38px)",
-  balanced: "clamp(40px, 5vw, 72px)",
-  airy: "clamp(56px, 7vw, 104px)",
-};
-
-const DENSITY_GUTTER: Record<Exclude<SiteDensity, "">, string> = {
-  compact: "clamp(10px, 1.2vw, 14px)",
-  balanced: "clamp(16px, 2vw, 24px)",
-  airy: "clamp(22px, 2.8vw, 36px)",
-};
 
 export interface SiteShellStyleInput {
   theme: Pick<
@@ -40,62 +20,34 @@ export interface SiteShellStyleInput {
     | "radius"
     | "density"
   >;
+  archetype?: SiteArchetype;
   layout: Pick<SiteTemplateConfig["layout"], "container_width">;
 }
 
 /**
- * Builds the scoped CSS custom property bag for `SiteShell`'s `UiScope` root:
- * - all `--ui-*` tokens from `buildSiteUiVars(theme)` (with flat resting shadows per §11.1);
- * - all `--site-*` tokens from `buildSiteThemeVars(theme)` + density/container spacing.
+ * Builds the scoped `--ui-*` custom property bag for `SiteShell`'s `UiScope` root:
+ * fixed light/dark palette + template accent color (contrast-adjusted >= 4.5:1),
+ * font stack, and unified 0.75rem radius + app shadows (`--ui-shadow-card`).
  */
 export function buildSiteShellStyle(tpl: SiteShellStyleInput): {
   isDark: boolean;
   style: React.CSSProperties;
 } {
-  const themeVars = buildSiteThemeVars(tpl.theme as SiteTemplateConfig["theme"]);
-  const uiVars = buildSiteUiVars(tpl.theme as SiteTemplateConfig["theme"]);
-  const isDark = isDarkHex(themeVars["--site-bg"]);
-  const radiusCss = siteRadiusToCss(tpl.theme.radius);
-  const densityKey: Exclude<SiteDensity, ""> =
-    tpl.theme.density === "compact" || tpl.theme.density === "airy"
-      ? tpl.theme.density
-      : "balanced";
-  const maxW = CONTAINER_MAX_WIDTH[tpl.layout.container_width] ?? "1260px";
-  const sectionGap = DENSITY_SECTION_GAP[densityKey];
-  const gutter = DENSITY_GUTTER[densityKey];
+  const mode = resolveSiteThemeMode(tpl.theme as SiteTemplateConfig["theme"], tpl.archetype);
+  const isDark = mode === "dark";
+  const uiVars = buildSiteUiVars(tpl.theme as SiteTemplateConfig["theme"], tpl.archetype);
 
   const style: Record<string, string> = {
-    ...themeVars,
     ...uiVars,
-    // Storefront stays flat at rest; menus/dialogs/sheets retain --ui-shadow-overlay.
-    "--ui-shadow-card": "none",
-    "--ui-shadow-button": "none",
-    // Density & container geometry (§11.1)
-    "--site-max-w": maxW,
-    "--site-section-gap": sectionGap,
-    "--site-gutter": gutter,
-    "--site-pad-y": sectionGap,
-    "--site-gap": gutter,
-    "--site-radius": radiusCss,
-    "--site-btn-radius": radiusCss,
     colorScheme: isDark ? "dark" : "light",
   };
 
   return { isDark, style: style as unknown as React.CSSProperties };
 }
 
-export function containerWidthClass(width: SiteContainerWidth): string {
-  switch (width) {
-    case "narrow":
-      return "mx-auto w-full max-w-[1040px] min-w-0";
-    case "wide":
-      return "mx-auto w-full max-w-[1440px] min-w-0";
-    case "full":
-      return "mx-auto w-full max-w-full min-w-0";
-    case "standard":
-    default:
-      return "mx-auto w-full max-w-[1260px] min-w-0";
-  }
+export function containerWidthClass(width?: SiteContainerWidth): string {
+  void width;
+  return "mx-auto w-full max-w-7xl min-w-0";
 }
 
 export function sectionSurfaceClass(surface: SectionSurface): string {
@@ -103,9 +55,8 @@ export function sectionSurfaceClass(surface: SectionSurface): string {
     case "surface":
       return "bg-card text-card-foreground";
     case "band":
-      return "bg-[var(--site-band-bg)] text-[var(--site-band-ink)]";
     case "accent-soft":
-      return "bg-[var(--site-accent-soft)] text-[var(--site-accent-soft-ink)]";
+      return "bg-muted text-foreground";
     case "bg":
     default:
       return "bg-background text-foreground";
@@ -115,36 +66,32 @@ export function sectionSurfaceClass(surface: SectionSurface): string {
 export function sectionPaddingClass(padding?: SectionPadding): string {
   switch (padding) {
     case "compact":
-      return "py-[clamp(20px,2.5vw,34px)]";
-    case "normal":
-      return "py-[clamp(38px,4.8vw,64px)]";
+      return "py-6 md:py-8";
     case "generous":
-      return "py-[clamp(56px,7vw,100px)]";
+      return "py-12 md:py-16 lg:py-20";
+    case "normal":
     default:
-      return "py-[var(--site-section-gap,clamp(40px,5vw,72px))]";
+      return "py-10 md:py-14";
   }
 }
 
 export function archetypeTitleTone(archetype: SiteArchetype): string {
   switch (archetype) {
     case "editorial":
-      return "font-bold tracking-[-0.025em] leading-[1.06]";
     case "sport-active":
-      return "font-extrabold tracking-[-0.025em] leading-[1.12]";
-    case "luxury-maison":
-      return "font-normal tracking-[0.02em] leading-[1.15]";
-    case "craft-atelier":
-      return "font-semibold tracking-[-0.015em] leading-[1.1]";
     case "one-page-launch":
-      return "font-bold tracking-[-0.02em] leading-[1.08]";
+      return "font-bold tracking-tight leading-tight";
+    case "luxury-maison":
+      return "font-normal tracking-wide leading-snug";
     case "dense-grid":
     case "multi-sku-catalog":
-      return "font-semibold tracking-[-0.015em] leading-[1.14]";
+      return "font-semibold tracking-tight leading-snug";
+    case "craft-atelier":
     case "minimal-fashion":
     case "classic":
     default:
-      return "font-semibold tracking-[-0.02em] leading-[1.12]";
+      return "font-semibold tracking-tight leading-tight";
   }
 }
 
-export const SITE_PX = "px-[clamp(1rem,2.2vw,2rem)]";
+export const SITE_PX = "px-4 md:px-6 lg:px-8";

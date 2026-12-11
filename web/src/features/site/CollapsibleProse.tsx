@@ -23,7 +23,7 @@ export function CollapsibleProse({ paragraphs, previewChars = 180 }: Collapsible
     <div className="flex flex-col items-start gap-2.5">
       <div className={cn("flex flex-col gap-2.5", needsToggle && !expanded && "line-clamp-3")}>
         {paragraphs.map((para, idx) => (
-          <p key={idx} className="max-w-[68ch] text-sm leading-6 text-foreground/90">
+          <p key={idx} className="max-w-prose text-sm leading-6 text-foreground/90">
             {para}
           </p>
         ))}

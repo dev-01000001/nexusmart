@@ -395,7 +395,7 @@ export function FlashSaleClient({
           title="Không thể tải phiên Flash Sale"
           description={loadError ?? "Hệ thống ưu đãi tạm gián đoạn. Vui lòng thử lại."}
           onRetry={() => (loadError ? router.refresh() : router.replace("/flash-sale"))}
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </SitePageFrame>
     );
@@ -409,10 +409,10 @@ export function FlashSaleClient({
           subtitle="Giá ưu đãi theo khung giờ, suất cập nhật trực tiếp."
           action={
             <>
-              <Button asChild variant="outline" className="min-h-10 shadow-none">
+              <Button asChild variant="outline" className="min-h-10">
                 <Link href="/vouchers">Mã giảm giá cửa hàng</Link>
               </Button>
-              <Button asChild className="min-h-10 shadow-none">
+              <Button asChild className="min-h-10">
                 <Link href="/products">Tất cả sản phẩm</Link>
               </Button>
             </>
@@ -422,9 +422,9 @@ export function FlashSaleClient({
           icon={Zap}
           title={`${brandName} chưa mở khung Flash Sale`}
           description={`Xem toàn bộ sản phẩm hoặc lưu mã giảm giá riêng của ${brandName}.`}
-          className="border border-border shadow-none"
+          className="border border-border"
           action={
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild className="min-h-10">
               <Link href="/products">Xem sản phẩm</Link>
             </Button>
           }
@@ -603,7 +603,7 @@ export function FlashSaleClient({
     <SitePageFrame className="space-y-8">
       {/* Hero + live countdown + slot selector */}
       <section aria-label={`Flash Sale của ${brandName}`} className="space-y-4">
-        <Card className="border border-border py-0 shadow-none">
+        <Card className="border border-border py-0">
           <CardContent className="grid grid-cols-1 gap-6 py-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -623,20 +623,20 @@ export function FlashSaleClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Button asChild className="min-h-10 shadow-none">
+                <Button asChild className="min-h-10">
                   <Link href="/vouchers">
                     <Tag className="size-4" aria-hidden="true" />
                     <span>Mã giảm giá cửa hàng</span>
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="min-h-10 shadow-none">
+                <Button asChild variant="outline" className="min-h-10">
                   <Link href="/products">Tất cả sản phẩm</Link>
                 </Button>
               </div>
             </div>
 
             {/* Countdown panel */}
-            <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:min-w-[290px]">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:min-w-72">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
                   <Clock className="size-3.5 text-brand" aria-hidden="true" />
@@ -658,19 +658,19 @@ export function FlashSaleClient({
                 aria-live="off"
                 aria-label={`${hrs} giờ ${mins} phút ${secs} giây`}
               >
-                <span className="inline-flex min-w-14 items-center justify-center rounded-lg border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
+                <span className="inline-flex min-w-14 items-center justify-center rounded-md border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
                   {hrs}
                 </span>
                 <span className="text-xl font-bold text-muted-foreground" aria-hidden="true">
                   :
                 </span>
-                <span className="inline-flex min-w-14 items-center justify-center rounded-lg border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
+                <span className="inline-flex min-w-14 items-center justify-center rounded-md border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
                   {mins}
                 </span>
                 <span className="text-xl font-bold text-muted-foreground" aria-hidden="true">
                   :
                 </span>
-                <span className="inline-flex min-w-14 items-center justify-center rounded-lg border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
+                <span className="inline-flex min-w-14 items-center justify-center rounded-md border border-border bg-card px-2.5 py-2 text-2xl font-bold text-foreground">
                   {secs}
                 </span>
               </div>
@@ -702,7 +702,7 @@ export function FlashSaleClient({
                   onClick={() => handleSelectSlot(slot.id)}
                   aria-pressed={isActive}
                   className={cn(
-                    "flex min-h-14 flex-col justify-between gap-1.5 rounded-xl border px-4 py-3 text-left transition-colors",
+                    "flex min-h-14 flex-col justify-between gap-1.5 rounded-xl border px-4 py-3 text-left shadow-card transition-colors",
                     isActive
                       ? "border-brand bg-card text-foreground ring-1 ring-brand"
                       : "border-border bg-card/70 text-foreground hover:bg-accent/60"
@@ -727,7 +727,7 @@ export function FlashSaleClient({
         <section aria-label="Hàng đợi mua Flash Sale" data-flash-queue-panel="true">
           <Alert
             variant={queueError ? "destructive" : "default"}
-            className="border border-brand/40 bg-card shadow-none"
+            className="border border-brand/40 bg-card"
           >
             {queueError ? (
               <AlertCircle className="size-4" aria-hidden="true" />
@@ -769,7 +769,7 @@ export function FlashSaleClient({
                   <Button
                     type="button"
                     size="sm"
-                    className="min-h-9 shadow-none"
+                    className="min-h-9"
                     onClick={() => void pollQueueOnce(queuePendingTarget)}
                   >
                     Thử lại ngay
@@ -779,7 +779,7 @@ export function FlashSaleClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-9 shadow-none"
+                  className="min-h-9"
                   onClick={() => {
                     setQueuePendingTarget(null);
                     setQueueState(null);
@@ -812,9 +812,9 @@ export function FlashSaleClient({
             icon={Zap}
             title="Khung giờ này chưa có sản phẩm ưu đãi"
             description={`Chọn khung giờ khác phía trên hoặc xem toàn bộ sản phẩm của ${brandName}.`}
-            className="border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button asChild className="min-h-10 shadow-none">
+              <Button asChild className="min-h-10">
                 <Link href="/products">Xem sản phẩm</Link>
               </Button>
             }
@@ -870,7 +870,7 @@ export function FlashSaleClient({
                 <Card
                   key={item.id}
                   className={cn(
-                    "overflow-hidden border border-border py-0 shadow-none",
+                    "overflow-hidden border border-border py-0",
                     singleLayout
                       ? "grid grid-cols-1 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]"
                       : "flex flex-col"
@@ -911,7 +911,7 @@ export function FlashSaleClient({
                     {discountTag && (
                       <Badge
                         variant="default"
-                        className="absolute top-2.5 left-2.5 rounded-sm px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                        className="absolute top-2.5 left-2.5 font-semibold tabular-nums"
                       >
                         {discountTag}
                       </Badge>
@@ -925,7 +925,7 @@ export function FlashSaleClient({
                           Flash Sale
                         </StatusBadge>
                         {limitPerBuyer > 0 && (
-                          <Badge variant="outline" className="rounded-sm text-[11px] tabular-nums">
+                          <Badge variant="outline" className="tabular-nums">
                             Tối đa {limitPerBuyer} suất/sản phẩm
                           </Badge>
                         )}
@@ -933,7 +933,7 @@ export function FlashSaleClient({
 
                       <Link
                         href={productHref}
-                        className="line-clamp-2 block text-[15px] leading-snug font-semibold text-foreground transition-colors hover:text-brand"
+                        className="line-clamp-2 block text-base leading-snug font-semibold text-foreground transition-colors hover:text-brand"
                       >
                         {product.name}
                       </Link>
@@ -989,7 +989,7 @@ export function FlashSaleClient({
                                   }
                                   aria-pressed={active}
                                   className={cn(
-                                    "h-auto min-h-9 max-w-full px-2.5 py-1.5 text-left text-xs leading-snug whitespace-normal shadow-none",
+                                    "h-auto min-h-9 max-w-full px-2.5 py-1.5 text-left text-xs leading-snug whitespace-normal",
                                     optDisabled && "line-through opacity-50"
                                   )}
                                 >
@@ -1001,7 +1001,7 @@ export function FlashSaleClient({
 
                           <Button
                             type="button"
-                            className="h-auto min-h-10 w-full px-4 py-2 text-center leading-snug whitespace-normal shadow-none"
+                            className="h-auto min-h-10 w-full px-4 py-2 text-center leading-snug whitespace-normal"
                             disabled={
                               isShopOnVacation ||
                               !chosenOption ||
@@ -1037,14 +1037,14 @@ export function FlashSaleClient({
                             <Clock className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
                             <span>{upcomingOpenLabel}</span>
                           </div>
-                          <Button asChild variant="outline" className="min-h-10 w-full shadow-none">
+                          <Button asChild variant="outline" className="min-h-10 w-full">
                             <Link href={`/products/${product.slug}`}>Xem sản phẩm</Link>
                           </Button>
                         </div>
                       )}
 
                       {activeSlot.status === "ended" && (
-                        <Button asChild variant="outline" className="min-h-10 w-full shadow-none">
+                        <Button asChild variant="outline" className="min-h-10 w-full">
                           <Link href={`/products/${product.slug}`}>Xem giá thường</Link>
                         </Button>
                       )}

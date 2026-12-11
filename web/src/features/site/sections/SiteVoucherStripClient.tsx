@@ -186,7 +186,7 @@ export function SiteVoucherStripClient({
     isNewUserOnlyVoucher(voucher, newUserOnlyKeys) ? (
       <span
         data-voucher-new-user-badge="true"
-        className="inline-flex shrink-0 items-center rounded-full bg-badge-info-bg px-2 py-0.5 text-[11px] font-medium text-badge-info-ink"
+        className="inline-flex shrink-0 items-center rounded-full bg-badge-info-bg px-2 py-0.5 text-xs font-medium text-badge-info-ink"
       >
         {NEW_USER_VOUCHER_BADGE_LABEL}
       </span>
@@ -195,16 +195,16 @@ export function SiteVoucherStripClient({
   if (vouchers.length === 1) {
     const voucher = vouchers[0];
     return (
-      <article className="grid grid-cols-1 items-center gap-x-8 gap-y-3.5 rounded-lg border border-border bg-background p-[clamp(22px,3vw,36px)] text-foreground md:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <article className="grid grid-cols-1 items-center gap-x-8 gap-y-3.5 rounded-xl border border-border bg-background p-5 text-foreground shadow-card md:grid-cols-[auto_minmax(0,1fr)_auto] md:p-8">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[clamp(28px,3.6vw,44px)] leading-[1.04] font-extrabold tracking-[0.02em] text-brand">
+          <span className="text-2xl leading-tight font-bold tracking-wide text-brand md:text-3xl">
             {voucher.code}
           </span>
           {renderNewUserBadge(voucher)}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-lg font-semibold text-foreground">{formatVoucherBenefit(voucher)}</h3>
-          <p className="text-sm leading-[1.5] text-muted-foreground tabular-nums">
+          <p className="text-sm leading-normal text-muted-foreground tabular-nums">
             {voucher.minOrderValue > 0
               ? `Đơn từ ${formatVnd(voucher.minOrderValue)}`
               : "Áp dụng toàn cửa hàng"}
@@ -228,14 +228,14 @@ export function SiteVoucherStripClient({
         {vouchers.map((voucher) => (
           <article
             key={voucher.id || voucher.code}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-card-foreground"
+            className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 text-card-foreground shadow-card"
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <p className="text-lg font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+                <p className="text-lg font-bold tracking-wide text-brand">{voucher.code}</p>
                 {renderNewUserBadge(voucher)}
               </div>
-              <p className="text-sm leading-[1.5] text-muted-foreground">
+              <p className="text-sm leading-normal text-muted-foreground">
                 {formatVoucherBenefit(voucher)}
               </p>
             </div>
@@ -257,14 +257,14 @@ export function SiteVoucherStripClient({
       {vouchers.map((voucher) => (
         <article
           key={voucher.id || voucher.code}
-          className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background p-[clamp(20px,2.4vw,28px)] text-foreground"
+          className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-background p-5 text-foreground shadow-card md:p-7"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xl font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+            <p className="text-xl font-bold tracking-wide text-brand">{voucher.code}</p>
             {renderNewUserBadge(voucher)}
           </div>
           <h3 className="text-lg font-semibold text-foreground">{formatVoucherBenefit(voucher)}</h3>
-          <p className="text-sm leading-[1.5] text-muted-foreground">
+          <p className="text-sm leading-normal text-muted-foreground">
             {voucher.minOrderValue > 0
               ? `Đơn từ ${formatVnd(voucher.minOrderValue)}`
               : "Áp dụng toàn cửa hàng"}

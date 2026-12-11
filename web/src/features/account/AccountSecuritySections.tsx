@@ -69,7 +69,7 @@ function SecuritySettingsRow({
           </h2>
           {badge}
         </div>
-        <p className="text-[13px] leading-[18px] text-muted-foreground">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <div className="min-w-0 md:col-span-8">{children}</div>
     </section>
@@ -284,7 +284,7 @@ export function AccountSecuritySections({
           </StatusBadge>
         }
       >
-        <Card className="border border-border shadow-none">
+        <Card className="border border-border">
           <CardContent className="space-y-4">
             <p className="text-sm leading-5 text-muted-foreground">
               Email hiện tại: <strong className="text-foreground">{currentEmail}</strong>
@@ -363,7 +363,7 @@ export function AccountSecuritySections({
                     <Button
                       type="submit"
                       disabled={verifyingEmailOtp}
-                      className="min-h-10 shrink-0 shadow-none"
+                      className="min-h-10 shrink-0"
                     >
                       {verifyingEmailOtp ? "Đang xác nhận..." : "Xác nhận đổi email"}
                     </Button>
@@ -373,7 +373,7 @@ export function AccountSecuritySections({
             </form>
 
             {emailFeedback && (
-              <Alert variant={emailFeedback.ok ? "default" : "destructive"} className="shadow-none">
+              <Alert variant={emailFeedback.ok ? "default" : "destructive"}>
                 <AlertDescription>{emailFeedback.message}</AlertDescription>
               </Alert>
             )}
@@ -393,10 +393,10 @@ export function AccountSecuritySections({
           ) : undefined
         }
       >
-        <Card className="border border-border shadow-none">
+        <Card className="border border-border">
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Phiên sẽ tự động hết hạn sau 7 ngày không sử dụng.
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -406,7 +406,6 @@ export function AccountSecuritySections({
                   size="sm"
                   onClick={() => void loadSessions()}
                   disabled={loadingSessions || revokingOthers}
-                  className="shadow-none"
                 >
                   <RefreshCw
                     className={`size-3.5 ${loadingSessions ? "animate-spin" : ""}`}
@@ -421,7 +420,6 @@ export function AccountSecuritySections({
                     size="sm"
                     disabled={revokingOthers || loadingSessions}
                     onClick={() => void handleRevokeOthers()}
-                    className="shadow-none"
                   >
                     {revokingOthers ? (
                       <>
@@ -440,22 +438,22 @@ export function AccountSecuritySections({
             </div>
 
             {sessionsError && (
-              <Alert variant="destructive" className="shadow-none">
+              <Alert variant="destructive">
                 <AlertDescription>{sessionsError}</AlertDescription>
               </Alert>
             )}
 
             {loadingSessions ? (
               <div className="space-y-2.5" aria-busy="true">
-                <Skeleton className="h-16 w-full rounded-lg" />
-                <Skeleton className="h-16 w-full rounded-lg" />
+                <Skeleton className="h-16 w-full rounded-xl" />
+                <Skeleton className="h-16 w-full rounded-xl" />
               </div>
             ) : sortedSessions.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[13px] text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
                 Chưa ghi nhận phiên đăng nhập nào đang hoạt động.
               </p>
             ) : (
-              <ul className="divide-y divide-border rounded-lg border border-border">
+              <ul className="divide-y divide-border rounded-xl border border-border">
                 {sortedSessions.map((session) => {
                   const ua = parseUserAgentSummary(session.user_agent);
                   const DeviceIcon =
@@ -473,7 +471,7 @@ export function AccountSecuritySections({
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           aria-hidden="true"
-                          className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                          className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
                         >
                           <DeviceIcon className="size-4" />
                         </span>
@@ -505,7 +503,7 @@ export function AccountSecuritySections({
                         size="sm"
                         disabled={isBusy || revokingOthers}
                         onClick={() => void handleRevokeSession(session)}
-                        className="shrink-0 shadow-none"
+                        className="shrink-0"
                       >
                         {isBusy ? (
                           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />

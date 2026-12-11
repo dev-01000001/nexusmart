@@ -147,15 +147,15 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
 
   const copyBtnClass = (done: boolean) =>
     cn(
-      "min-h-10 shrink-0 shadow-none sm:min-h-8",
+      "min-h-10 shrink-0 sm:min-h-8",
       done && "border-badge-success-ink/30 bg-badge-success-bg text-badge-success-ink"
     );
 
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-[248px_minmax(0,1fr)] md:items-start">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-[240px_minmax(0,1fr)] md:items-start">
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[248px] items-center justify-center rounded-xl border border-border p-3",
+          "mx-auto flex w-full max-w-60 items-center justify-center rounded-xl border border-border p-3",
           showRemoteQr ? "bg-white" : "bg-card"
         )}
       >
@@ -166,13 +166,13 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
             width={232}
             height={232}
             referrerPolicy="no-referrer"
-            className="aspect-square w-full max-w-[224px] rounded-md object-contain"
+            className="aspect-square w-full max-w-56 rounded-md object-contain"
             onError={() => setImgFailed(true)}
           />
         ) : (
           <div
             role="status"
-            className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-lg bg-muted p-4 text-center"
+            className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl bg-muted p-4 text-center"
           >
             <QrCode className="size-8 text-muted-foreground" aria-hidden="true" />
             <span className="text-xs leading-relaxed text-muted-foreground">
@@ -185,7 +185,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-9 shadow-none"
+                className="min-h-9"
                 onClick={() => {
                   setImgFailed(false);
                   setReloadNonce((n) => n + 1);
@@ -200,7 +200,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
       </div>
 
       <div className="min-w-0 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
           <div className="min-w-0 space-y-0.5">
             <span className="block text-xs text-muted-foreground">Số tiền chuyển khoản</span>
             <span className="block text-lg font-semibold text-foreground tabular-nums">
@@ -223,7 +223,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
           <div className="min-w-0 space-y-0.5">
             <span className="block text-xs text-muted-foreground">Nội dung bắt buộc</span>
             <span className="block break-all text-sm font-semibold text-foreground tabular-nums">
@@ -247,7 +247,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
         </div>
 
         {(bankMeta.bankName || bankMeta.accountNo || bankMeta.accountName) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
             <div className="min-w-0 space-y-0.5">
               {bankMeta.bankName && (
                 <span className="block text-xs text-muted-foreground">{bankMeta.bankName}</span>
@@ -281,7 +281,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
         )}
 
         {qrCode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
             <div className="min-w-0 space-y-0.5">
               <span className="block text-xs text-muted-foreground">Chuỗi dữ liệu VietQR</span>
               <span className="block break-all text-xs font-medium text-foreground tabular-nums">
@@ -306,7 +306,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
         )}
 
         {expiresAt && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
             <div className="min-w-0 space-y-0.5">
               <span className="block text-xs text-muted-foreground">Hạn chuyển khoản</span>
               <span className="block text-sm font-medium text-foreground tabular-nums">
@@ -316,7 +316,7 @@ export function VietQrPreview({ amount, reference, qrUrl, qrCode, expiresAt }: V
           </div>
         )}
 
-        <Alert className="border-border bg-muted/30 shadow-none">
+        <Alert className="border-border bg-muted/30">
           <AlertDescription className="text-xs leading-relaxed">
             Mở ứng dụng ngân hàng để quét mã và chuyển đúng số tiền cùng nội dung chuyển khoản. Đơn
             hàng sẽ được xác nhận tự động, không cần nhập số thẻ.

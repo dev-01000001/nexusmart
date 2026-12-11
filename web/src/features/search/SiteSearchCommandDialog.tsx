@@ -121,8 +121,8 @@ export function SiteSearchCommandDialog({
                       variant="secondary"
                       className={
                         item.kind === "product" && hasPrice
-                          ? "hidden rounded-sm px-1.5 py-0 text-[11px] sm:inline-flex"
-                          : "rounded-sm px-1.5 py-0 text-[11px]"
+                          ? "hidden px-2 py-0 text-xs sm:inline-flex"
+                          : "px-2 py-0 text-xs"
                       }
                     >
                       {KIND_LABELS[item.kind]}

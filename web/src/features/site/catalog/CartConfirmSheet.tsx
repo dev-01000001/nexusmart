@@ -40,7 +40,7 @@ export function CartConfirmSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="z-[75] w-[min(400px,92vw)] gap-0 p-0 sm:max-w-sm"
+        className="z-[75] w-11/12 max-w-sm gap-0 p-0"
         aria-label="Đã thêm vào giỏ hàng"
       >
         <SheetHeader className="border-b border-border bg-muted/40 px-5 py-4">
@@ -52,20 +52,20 @@ export function CartConfirmSheet({
         </SheetHeader>
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
-          <div className="flex items-start gap-3.5 rounded-lg border border-border bg-background p-3.5">
+          <div className="flex items-start gap-3.5 rounded-xl border border-border bg-background p-4 shadow-card">
             <img
               src={imageSrc}
               alt={productName}
               width={72}
               height={96}
-              className="h-24 w-[72px] shrink-0 rounded-md bg-muted object-cover"
+              className="h-24 w-18 shrink-0 rounded-md bg-muted object-cover"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <p className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
+              <p className="line-clamp-2 text-base leading-snug font-semibold text-foreground">
                 {productName}
               </p>
               {variantLabel && (
-                <p className="text-[13px] leading-snug break-words text-muted-foreground">
+                <p className="text-sm leading-snug break-words text-muted-foreground">
                   {variantLabel}
                 </p>
               )}
@@ -76,7 +76,7 @@ export function CartConfirmSheet({
           </div>
 
           {addedNotice && (
-            <p className="text-[13px] leading-5 text-muted-foreground" role="status">
+            <p className="text-sm leading-5 text-muted-foreground" role="status">
               {addedNotice}
             </p>
           )}
@@ -92,7 +92,7 @@ export function CartConfirmSheet({
 
         <SheetFooter className="flex-col gap-2.5 border-t border-border bg-muted/40 px-5 py-4">
           <Button
-            className="min-h-11 w-full font-semibold shadow-none"
+            className="min-h-11 w-full font-semibold"
             asChild
             onClick={() => onOpenChange(false)}
           >
@@ -100,7 +100,7 @@ export function CartConfirmSheet({
           </Button>
           <Button
             variant="outline"
-            className="min-h-11 w-full font-semibold shadow-none"
+            className="min-h-11 w-full font-semibold"
             asChild
             onClick={() => onOpenChange(false)}
           >

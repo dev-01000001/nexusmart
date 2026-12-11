@@ -19,8 +19,7 @@ export {
   type ReturnLifecycleStep,
 };
 
-export const SITE_PAGE_CONTAINER =
-  "mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)] py-6 md:py-8";
+export const SITE_PAGE_CONTAINER = "mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8 lg:px-8";
 
 export function badgeToneToStatusTone(tone: BadgeTone): StatusTone {
   switch (tone) {

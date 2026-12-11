@@ -57,7 +57,7 @@ export function SiteMobileDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
-        className="flex w-[min(340px,88vw)] flex-col gap-0 border-r border-border bg-card p-0 text-card-foreground"
+        className="flex w-5/6 max-w-sm flex-col gap-0 border-r border-border bg-card p-0 text-card-foreground"
         aria-label={`Điều hướng ${brandName}`}
       >
         <SheetHeader className="border-b border-border px-5 py-4 text-left">
@@ -73,7 +73,7 @@ export function SiteMobileDrawer({
           {resolvedItems.map((item) => {
             const active = !item.external && isActivePath(pathname, item.href);
             const itemCls = cn(
-              "flex min-h-11 items-center rounded-md px-3.5 text-[15px] font-medium transition-colors",
+              "flex min-h-11 items-center rounded-md px-3.5 text-base font-medium transition-colors",
               active
                 ? "bg-primary text-primary-foreground"
                 : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
@@ -113,12 +113,12 @@ export function SiteMobileDrawer({
         <div className="flex flex-col gap-2.5 p-4">
           {isAuthenticated ? (
             <>
-              <Button asChild className="min-h-11 w-full shadow-none">
+              <Button asChild size="lg" className="w-full">
                 <Link href="/orders" onClick={close}>
                   Đơn hàng
                 </Link>
               </Button>
-              <Button asChild variant="secondary" className="min-h-11 w-full shadow-none">
+              <Button asChild variant="secondary" size="lg" className="w-full">
                 <Link href="/account" onClick={close}>
                   Tài khoản
                 </Link>
@@ -126,19 +126,19 @@ export function SiteMobileDrawer({
             </>
           ) : (
             <>
-              <Button asChild className="min-h-11 w-full shadow-none">
+              <Button asChild size="lg" className="w-full">
                 <Link href={loginHref} onClick={close}>
                   Đăng nhập
                 </Link>
               </Button>
-              <Button asChild variant="secondary" className="min-h-11 w-full shadow-none">
+              <Button asChild variant="secondary" size="lg" className="w-full">
                 <Link href="/register" onClick={close}>
                   Tạo tài khoản
                 </Link>
               </Button>
             </>
           )}
-          <Button asChild variant="outline" className="min-h-11 w-full shadow-none">
+          <Button asChild variant="outline" size="lg" className="w-full">
             <Link href="/track-order" onClick={close}>
               Tra cứu đơn hàng
             </Link>

@@ -723,7 +723,7 @@ export function SiteCatalogView({
             type="button"
             variant="secondary"
             size="sm"
-            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+            className="min-h-9 gap-1.5 px-3 text-sm"
             aria-label={`Bỏ lọc danh mục ${categoryLabel}`}
             onClick={() => {
               setSelectedCategory("");
@@ -739,7 +739,7 @@ export function SiteCatalogView({
             type="button"
             variant="secondary"
             size="sm"
-            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] tabular-nums shadow-none"
+            className="min-h-9 gap-1.5 px-3 text-sm tabular-nums"
             aria-label={`Bỏ lọc khoảng giá ${priceLabel}`}
             onClick={() => handleSelectPricePreset(undefined, undefined)}
           >
@@ -752,7 +752,7 @@ export function SiteCatalogView({
             type="button"
             variant="secondary"
             size="sm"
-            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] tabular-nums shadow-none"
+            className="min-h-9 gap-1.5 px-3 text-sm tabular-nums"
             aria-label={`Bỏ lọc đánh giá ${ratingLabel}`}
             onClick={() => {
               setMinRatingX100(undefined);
@@ -768,7 +768,7 @@ export function SiteCatalogView({
             type="button"
             variant="secondary"
             size="sm"
-            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+            className="min-h-9 gap-1.5 px-3 text-sm"
             aria-label={`Bỏ lọc từ khóa ${query.trim()}`}
             onClick={() => {
               setQuery("");
@@ -785,7 +785,7 @@ export function SiteCatalogView({
             type="button"
             variant="secondary"
             size="sm"
-            className="min-h-9 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+            className="min-h-9 gap-1.5 px-3 text-sm"
             aria-label={`Bỏ lọc sắp xếp ${CATALOG_SORT_LABELS[sort]}`}
             onClick={() => {
               setSort("newest");
@@ -800,7 +800,7 @@ export function SiteCatalogView({
           type="button"
           variant="link"
           size="sm"
-          className="min-h-9 px-2 text-[13px] font-semibold text-brand"
+          className="min-h-9 px-2 text-sm font-semibold text-brand"
           onClick={resetFilters}
         >
           Xóa bộ lọc
@@ -817,17 +817,17 @@ export function SiteCatalogView({
           return (
             <li
               key={row.key}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5"
+              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-card"
             >
               <div className="min-w-0">
                 {previewMode ? (
-                  <span className="block text-[15px] leading-snug font-semibold text-foreground">
+                  <span className="block text-base leading-snug font-semibold text-foreground">
                     {row.product.name}
                   </span>
                 ) : (
                   <Link
                     href={productHref}
-                    className="block text-[15px] leading-snug font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline"
+                    className="block text-base leading-snug font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline"
                   >
                     {row.product.name}
                   </Link>
@@ -842,7 +842,7 @@ export function SiteCatalogView({
                   <Money vnd={row.sku.price} size="sm" />
                   <Badge
                     variant={row.sku.stock > 0 ? "success" : "neutral"}
-                    className="rounded-sm tabular-nums"
+                    className="tabular-nums"
                   >
                     {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
                   </Badge>
@@ -865,7 +865,7 @@ export function SiteCatalogView({
         })}
       </ul>
 
-      <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
+      <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-card md:block">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -904,7 +904,7 @@ export function SiteCatalogView({
                   <TableCell>
                     <Badge
                       variant={row.sku.stock > 0 ? "success" : "neutral"}
-                      className="rounded-sm tabular-nums"
+                      className="tabular-nums"
                     >
                       {row.sku.stock > 0 ? `Còn ${formatInt(row.sku.stock)}` : "Hết hàng"}
                     </Badge>
@@ -937,7 +937,7 @@ export function SiteCatalogView({
           title="Không thể tải danh sách sản phẩm"
           description={listError}
           onRetry={() => setReloadTick((t) => t + 1)}
-          className="rounded-lg border border-border shadow-none"
+          className="border border-border"
         />
       );
     }
@@ -950,7 +950,7 @@ export function SiteCatalogView({
         >
           {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
             <div key={idx} className="flex flex-col gap-2.5">
-              <Skeleton className="aspect-[3/4] w-full rounded-lg" />
+              <Skeleton className="aspect-[3/4] w-full rounded-xl" />
               <Skeleton className="h-4 w-5/6" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -981,9 +981,9 @@ export function SiteCatalogView({
                 ? `Bạn có thể khám phá các danh mục khác có hàng tại ${brandName}.`
                 : `Thử điều chỉnh bộ lọc hoặc xem toàn bộ sản phẩm của ${brandName}.`
             }
-            className="rounded-lg border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button type="button" className="min-h-10 shadow-none" onClick={resetFilters}>
+              <Button type="button" className="min-h-10" onClick={resetFilters}>
                 Xem tất cả sản phẩm
               </Button>
             }
@@ -992,7 +992,7 @@ export function SiteCatalogView({
           {relatedNonEmptyCategories.length > 0 && (
             <section
               aria-labelledby="catalog-related-categories-heading"
-              className="rounded-lg border border-border bg-card p-5"
+              className="rounded-xl border border-border bg-card p-5 shadow-card"
             >
               <h2
                 id="catalog-related-categories-heading"
@@ -1012,7 +1012,7 @@ export function SiteCatalogView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                    className="min-h-9 px-3.5 text-sm"
                     onClick={() => {
                       setSelectedCategory(cat.slug);
                       setQuery("");
@@ -1052,7 +1052,7 @@ export function SiteCatalogView({
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-10 shadow-none"
+                className="min-h-10"
                 disabled={loadingMore}
                 onClick={() => void handleLoadMore()}
               >
@@ -1107,7 +1107,7 @@ export function SiteCatalogView({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-10 min-w-[180px] shadow-none"
+                  className="min-h-10 min-w-44"
                   disabled={loadingMore || loadingList}
                   onClick={() => void handleLoadMore()}
                 >
@@ -1132,13 +1132,10 @@ export function SiteCatalogView({
 
   return (
     <div data-catalog-layout={layout} className="w-full text-foreground">
-      <section
-        className="w-full pt-[clamp(24px,3.2vw,44px)] pb-6"
-        aria-labelledby="site-catalog-heading"
-      >
+      <section className="w-full pt-6 pb-6 md:pt-10" aria-labelledby="site-catalog-heading">
         <div
           className={cn(
-            "mx-auto flex w-full max-w-[var(--site-max-w,1260px)] flex-col gap-2.5 px-[clamp(1rem,2.2vw,2rem)]",
+            "mx-auto flex w-full max-w-7xl flex-col gap-2.5 px-4 md:px-6 lg:px-8",
             isCenteredHead && "items-center text-center"
           )}
         >
@@ -1153,7 +1150,7 @@ export function SiteCatalogView({
                 <li>
                   <button
                     type="button"
-                    className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                    className="inline-flex min-h-8 items-center rounded-md px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
                     onClick={() => {
                       setSelectedCategory("");
                       setCurrentPage(1);
@@ -1177,7 +1174,7 @@ export function SiteCatalogView({
                       ) : (
                         <button
                           type="button"
-                          className="inline-flex min-h-8 items-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                          className="inline-flex min-h-8 items-center rounded-md px-1 text-muted-foreground transition-colors hover:text-foreground hover:underline"
                           onClick={() => {
                             setSelectedCategory(crumb.slug);
                             setCurrentPage(1);
@@ -1196,14 +1193,16 @@ export function SiteCatalogView({
           <h1
             id="site-catalog-heading"
             className={cn(
-              "text-[clamp(28px,4vw,46px)] leading-[1.08] tracking-[-0.025em] text-foreground",
-              layout === "luxury-curated" ? "font-normal tracking-[0.02em]" : "font-semibold"
+              "text-2xl leading-tight text-foreground md:text-3xl",
+              layout === "luxury-curated"
+                ? "font-normal tracking-wide"
+                : "font-semibold tracking-tight"
             )}
           >
             {activeCategoryNode ? activeCategoryNode.name : introTitle}
           </h1>
           {(activeCategoryNode?.description || introSubtitle) && (
-            <p className="max-w-[62ch] text-[15px] leading-6 text-muted-foreground">
+            <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
               {activeCategoryNode?.description || introSubtitle}
             </p>
           )}
@@ -1222,7 +1221,7 @@ export function SiteCatalogView({
                 size="sm"
                 variant={selectedCategory === subChipParent.slug ? "default" : "outline"}
                 aria-pressed={selectedCategory === subChipParent.slug}
-                className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                className="min-h-9 px-3.5 text-sm"
                 onClick={() => {
                   setSelectedCategory(subChipParent.slug);
                   setCurrentPage(1);
@@ -1245,7 +1244,7 @@ export function SiteCatalogView({
                     size="sm"
                     variant={isChildActive ? "default" : "outline"}
                     aria-pressed={isChildActive}
-                    className="min-h-9 rounded-full px-3.5 text-[13px] shadow-none"
+                    className="min-h-9 px-3.5 text-sm"
                     onClick={() => {
                       setSelectedCategory(child.slug);
                       setCurrentPage(1);
@@ -1265,11 +1264,11 @@ export function SiteCatalogView({
         </div>
       </section>
 
-      <section className="w-full pb-[clamp(48px,6vw,80px)]">
-        <div className="mx-auto w-full max-w-[var(--site-max-w,1260px)] px-[clamp(1rem,2.2vw,2rem)]">
+      <section className="w-full pb-12 md:pb-16">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8">
           {ratingFilterUnavailable && minRatingX100 !== undefined && !listError && (
             <p
-              className="mb-4 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
+              className="mb-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
               role="status"
             >
               Bộ lọc theo số sao tạm thời chưa áp dụng được lúc này; danh sách bên dưới chưa lọc
@@ -1280,7 +1279,7 @@ export function SiteCatalogView({
           {useSidebar ? (
             <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[248px_minmax(0,1fr)]">
               <aside
-                className="sticky top-20 hidden rounded-lg border border-border bg-card p-5 lg:block"
+                className="sticky top-20 hidden rounded-xl border border-border bg-card p-5 shadow-card lg:block"
                 aria-label="Bộ lọc danh mục"
               >
                 <CatalogFilterControls idPrefix="catalog-sidebar" {...sharedFilterProps} />
@@ -1293,14 +1292,14 @@ export function SiteCatalogView({
                       <Button
                         type="button"
                         variant="outline"
-                        className="min-h-10 gap-2 shadow-none lg:hidden"
+                        className="min-h-10 gap-2 lg:hidden"
                         aria-expanded={sheetOpen}
                         onClick={handleOpenSheet}
                       >
                         <SlidersHorizontal className="size-4" aria-hidden="true" />
                         <span>Bộ lọc</span>
                         {activeFilterCount > 0 && (
-                          <Badge variant="default" className="px-1.5 py-0 text-[11px] tabular-nums">
+                          <Badge variant="default" className="px-1.5 py-0 text-xs tabular-nums">
                             {activeFilterCount}
                           </Badge>
                         )}
@@ -1328,14 +1327,14 @@ export function SiteCatalogView({
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-10 gap-2 shadow-none"
+                      className="min-h-10 gap-2"
                       aria-expanded={sheetOpen}
                       onClick={handleOpenSheet}
                     >
                       <SlidersHorizontal className="size-4" aria-hidden="true" />
                       <span>Bộ lọc</span>
                       {activeFilterCount > 0 && (
-                        <Badge variant="default" className="px-1.5 py-0 text-[11px] tabular-nums">
+                        <Badge variant="default" className="px-1.5 py-0 text-xs tabular-nums">
                           {activeFilterCount}
                         </Badge>
                       )}
@@ -1352,7 +1351,7 @@ export function SiteCatalogView({
                         type="button"
                         size="sm"
                         variant={selectedCategory === "" ? "default" : "outline"}
-                        className="min-h-9 shadow-none"
+                        className="min-h-9"
                         onClick={() => {
                           setSelectedCategory("");
                           setCurrentPage(1);
@@ -1368,7 +1367,7 @@ export function SiteCatalogView({
                             type="button"
                             size="sm"
                             variant={isActiveRoot ? "default" : "outline"}
-                            className="min-h-9 shadow-none"
+                            className="min-h-9"
                             onClick={() => {
                               setSelectedCategory(cat.slug);
                               setCurrentPage(1);
@@ -1419,7 +1418,7 @@ export function SiteCatalogView({
                     <SelectTrigger
                       id="site-catalog-sort-bar"
                       aria-label="Sắp xếp sản phẩm"
-                      className="h-10 min-w-[168px] bg-card shadow-none"
+                      className="h-10 min-w-44 bg-card"
                     >
                       <SelectValue placeholder="Sắp xếp" />
                     </SelectTrigger>

@@ -121,11 +121,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn(
-          "w-full pt-[clamp(20px,3vw,36px)] pb-[clamp(28px,4vw,48px)]",
-          SITE_PX,
-          sectionSurfaceClass(surf)
-        )}
+        className={cn("w-full pt-5 pb-7 md:pt-9 md:pb-12", SITE_PX, sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "fullbleed"}
         data-surface={surf}
@@ -228,9 +224,9 @@ export function renderHeroSection(
         data-padding="generous"
       >
         <div className={innerCls}>
-          <div className="grid grid-cols-1 items-center gap-5 py-4 text-center lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:gap-[clamp(20px,3vw,40px)] lg:py-[clamp(16px,3vw,36px)]">
+          <div className="grid grid-cols-1 items-center gap-5 py-4 text-center lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:gap-10 lg:py-9">
             <HeadingTag
-              className="z-[2] block text-center text-[clamp(30px,5.2vw,48px)] leading-[1.1] font-medium tracking-[-0.025em] text-foreground lg:pointer-events-none lg:col-span-full lg:row-start-1 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:items-center lg:gap-[clamp(20px,3vw,40px)] lg:text-[clamp(28px,3.3vw,48px)]"
+              className="z-2 block text-center text-3xl leading-tight font-medium tracking-tight text-foreground md:text-4xl lg:pointer-events-none lg:col-span-full lg:row-start-1 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:items-center lg:gap-10 lg:text-5xl"
               data-rise=""
               style={{ "--i": 0 } as React.CSSProperties}
             >
@@ -246,7 +242,7 @@ export function renderHeroSection(
             </HeadingTag>
 
             <figure
-              className="mx-auto aspect-[3/4] w-full max-w-[340px] overflow-hidden rounded-lg bg-muted lg:col-start-2 lg:row-start-1 lg:max-w-none"
+              className="mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-xl bg-muted shadow-card lg:col-start-2 lg:row-start-1 lg:max-w-none"
               data-reveal="clip"
             >
               <img
@@ -264,7 +260,7 @@ export function renderHeroSection(
               style={{ "--i": 2 } as React.CSSProperties}
             >
               {subtitleText && (
-                <p className="max-w-[44ch] text-base text-muted-foreground">{subtitleText}</p>
+                <p className="max-w-md text-base text-muted-foreground">{subtitleText}</p>
               )}
               <SafeActionLink
                 href={ctaHref}
@@ -297,21 +293,21 @@ export function renderHeroSection(
         data-padding="normal"
       >
         <div className={innerCls}>
-          <div className="grid grid-cols-6 items-start gap-3 md:grid-cols-12 md:gap-[clamp(14px,2vw,24px)]">
-            <div className="z-[3] col-span-6 row-start-1 flex flex-col gap-5 md:col-span-5 md:row-span-2 md:pt-[clamp(8px,2vw,24px)]">
+          <div className="grid grid-cols-6 items-start gap-3 md:grid-cols-12 md:gap-6">
+            <div className="z-3 col-span-6 row-start-1 flex flex-col gap-5 md:col-span-5 md:row-span-2 md:pt-6">
               {renderMaskedHeading(
                 HeadingTag,
                 titleText,
-                "max-w-full text-[clamp(36px,10vw,56px)] leading-[1.04] font-bold tracking-[-0.03em] text-balance text-foreground md:text-[clamp(40px,5.4vw,82px)]",
+                "max-w-full text-3xl leading-tight font-bold tracking-tight text-balance text-foreground md:text-4xl lg:text-5xl",
                 true
               )}
               <div
-                className="flex max-w-[34ch] flex-col items-start gap-3.5"
+                className="flex max-w-sm flex-col items-start gap-3.5"
                 data-rise=""
                 style={{ "--i": 2 } as React.CSSProperties}
               >
                 {subtitleText && (
-                  <p className="text-base leading-[1.5] text-muted-foreground">{subtitleText}</p>
+                  <p className="text-base leading-normal text-muted-foreground">{subtitleText}</p>
                 )}
                 <SafeActionLink
                   href={ctaHref}
@@ -323,7 +319,7 @@ export function renderHeroSection(
             </div>
 
             <figure
-              className="z-[1] col-span-4 col-start-1 row-start-2 aspect-[3/4] overflow-hidden rounded-lg bg-card md:col-span-4 md:col-start-6 md:row-span-2 md:row-start-1"
+              className="z-1 col-span-4 col-start-1 row-start-2 aspect-[3/4] overflow-hidden rounded-xl bg-card shadow-card md:col-span-4 md:col-start-6 md:row-span-2 md:row-start-1"
               data-reveal="clip"
             >
               <img
@@ -336,7 +332,7 @@ export function renderHeroSection(
             </figure>
 
             <figure
-              className="z-[2] col-span-3 col-start-4 row-start-2 mt-11 aspect-[4/5] overflow-hidden rounded-lg bg-muted md:col-span-4 md:col-start-9 md:row-span-2 md:row-start-2 md:mt-[clamp(24px,4vw,60px)]"
+              className="z-2 col-span-3 col-start-4 row-start-2 mt-11 aspect-[4/5] overflow-hidden rounded-xl bg-muted shadow-card md:col-span-4 md:col-start-9 md:row-span-2 md:row-start-2 md:mt-14"
               data-reveal="clip"
             >
               <img
@@ -370,8 +366,8 @@ export function renderHeroSection(
         data-section-variant={variant || "atelier"}
         data-surface="bg"
       >
-        <div className="relative grid min-h-[460px] w-full items-end overflow-hidden bg-muted md:min-h-[clamp(460px,72svh,680px)]">
-          <figure className="absolute inset-0 z-[1] size-full" data-reveal="clip">
+        <div className="relative grid min-h-115 w-full items-end overflow-hidden bg-muted md:min-h-144 lg:min-h-160">
+          <figure className="absolute inset-0 z-1 size-full" data-reveal="clip">
             <img
               src={craftHeroImg}
               alt={titleText}
@@ -380,16 +376,16 @@ export function renderHeroSection(
               className="block size-full object-cover object-[center_22%]"
             />
           </figure>
-          <div className="relative z-[2] m-3 flex max-w-[calc(100%-24px)] flex-col gap-3.5 rounded-lg bg-background p-[18px] text-foreground md:m-[clamp(1rem,2.2vw,2rem)] md:max-w-[min(640px,calc(100%-4rem))] md:p-[clamp(22px,3vw,38px)]">
+          <div className="relative z-2 m-3 flex min-w-0 flex-col gap-3.5 rounded-xl bg-background p-4 text-foreground shadow-card md:m-8 md:max-w-xl md:p-8 lg:p-9">
             {renderMaskedHeading(
               HeadingTag,
               titleText,
-              "text-[clamp(28px,3.6vw,48px)] leading-[1.08] font-semibold tracking-[-0.02em] text-foreground",
+              "text-3xl leading-tight font-semibold tracking-tight text-foreground md:text-4xl lg:text-5xl",
               true
             )}
             {subtitleText && (
               <p
-                className="max-w-[48ch] text-base leading-[1.5] text-muted-foreground"
+                className="max-w-lg text-base leading-normal text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >
@@ -429,18 +425,18 @@ export function renderHeroSection(
         data-padding="normal"
       >
         <div className={innerCls}>
-          <div className="flex flex-col gap-[clamp(16px,2.4vw,28px)]">
+          <div className="flex flex-col gap-4 md:gap-7">
             <HeadingTag
-              className="text-[clamp(40px,13vw,72px)] leading-[1.14] font-extrabold tracking-[-0.025em] text-balance text-foreground md:text-[clamp(44px,9.4vw,138px)]"
+              className="text-3xl leading-tight font-bold tracking-tight text-balance text-foreground md:text-4xl lg:text-5xl"
               data-rise=""
               style={{ "--i": 0 } as React.CSSProperties}
             >
               {titleText}
             </HeadingTag>
 
-            <div className="grid grid-cols-1 items-center gap-[clamp(20px,3vw,44px)] lg:grid-cols-[minmax(0,7.5fr)_minmax(0,4.5fr)]">
+            <div className="grid grid-cols-1 items-center gap-5 md:gap-8 lg:grid-cols-[minmax(0,7.5fr)_minmax(0,4.5fr)] lg:gap-11">
               <figure
-                className="aspect-video max-h-[390px] w-full overflow-hidden bg-card [clip-path:polygon(5%_0,100%_0,95%_100%,0_100%)]"
+                className="aspect-video max-h-96 w-full overflow-hidden rounded-xl bg-card [clip-path:polygon(5%_0,100%_0,95%_100%,0_100%)]"
                 data-reveal="clip"
               >
                 <img
@@ -458,7 +454,7 @@ export function renderHeroSection(
                 style={{ "--i": 2 } as React.CSSProperties}
               >
                 {subtitleText && (
-                  <p className="max-w-[34ch] text-base leading-[1.55] text-muted-foreground">
+                  <p className="max-w-sm text-base leading-normal text-muted-foreground">
                     {subtitleText}
                   </p>
                 )}
@@ -484,20 +480,16 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn(
-          "w-full pt-[clamp(20px,2.8vw,36px)] pb-[clamp(32px,4vw,52px)]",
-          SITE_PX,
-          sectionSurfaceClass(surf)
-        )}
+        className={cn("w-full pt-5 pb-8 md:pt-9 md:pb-13", SITE_PX, sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "luxury-framed"}
         data-surface={surf}
         data-padding="normal"
       >
         <div className={innerCls}>
-          <div className="flex min-h-[clamp(520px,74svh,740px)] flex-col items-center justify-center gap-[clamp(16px,2vw,24px)] py-2 text-center">
+          <div className="flex min-h-130 flex-col items-center justify-center gap-4 py-2 text-center md:min-h-152 md:gap-6 lg:min-h-168">
             <HeadingTag
-              className="max-w-[24ch] text-[clamp(26px,3vw,42px)] leading-[1.14] font-normal tracking-[0.02em] text-foreground"
+              className="max-w-xl text-3xl leading-tight font-normal tracking-wide text-foreground md:text-4xl lg:text-5xl"
               data-rise=""
               style={{ "--i": 0 } as React.CSSProperties}
             >
@@ -505,7 +497,7 @@ export function renderHeroSection(
             </HeadingTag>
 
             <figure
-              className="aspect-[4/5] h-[clamp(320px,58svh,540px)] w-auto max-w-[min(440px,78vw)] overflow-hidden rounded-lg bg-card p-[clamp(10px,1.4vw,18px)]"
+              className="aspect-[4/5] h-80 w-auto max-w-4/5 overflow-hidden rounded-xl border border-border bg-card p-3 shadow-card md:h-112 md:p-4 lg:h-128"
               data-reveal="scale"
             >
               <img
@@ -523,12 +515,12 @@ export function renderHeroSection(
               style={{ "--i": 2 } as React.CSSProperties}
             >
               {subtitleText && (
-                <p className="max-w-[42ch] text-[15px] text-muted-foreground">{subtitleText}</p>
+                <p className="max-w-md text-base text-muted-foreground">{subtitleText}</p>
               )}
               <SafeActionLink
                 href={ctaHref}
                 label={ctaLabel}
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-primary px-6 text-sm font-medium tracking-[0.08em] text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                className="inline-flex min-h-10 items-center justify-center rounded-md border border-primary px-6 text-sm font-medium tracking-wide text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                 previewMode={previewMode}
               />
               {renderInlineBlocks(blocks, previewMode)}
@@ -549,7 +541,7 @@ export function renderHeroSection(
       data-section-variant={variant || "fullbleed"}
       data-surface="bg"
     >
-      <div className="relative flex min-h-[clamp(440px,68svh,640px)] w-full flex-col justify-end overflow-hidden bg-muted">
+      <div className="relative flex min-h-110 w-full flex-col justify-end overflow-hidden bg-muted md:min-h-140 lg:min-h-160">
         <figure className="absolute inset-0 size-full" data-reveal="clip">
           <img
             src={heroImg}
@@ -560,17 +552,17 @@ export function renderHeroSection(
           />
         </figure>
         <div
-          className={cn(
-            "relative z-[2] w-full bg-background py-[clamp(20px,3vw,34px)] text-foreground",
-            SITE_PX
-          )}
+          className={cn("relative z-2 w-full bg-background py-5 text-foreground md:py-8", SITE_PX)}
         >
           <div className={cn(innerCls, "flex flex-wrap items-end justify-between gap-x-8 gap-y-4")}>
-            <div className="flex max-w-[56ch] flex-col gap-2">
+            <div className="flex max-w-prose flex-col gap-2">
               {renderMaskedHeading(
                 HeadingTag,
                 titleText,
-                cn("text-[clamp(28px,4vw,52px)] text-foreground", archetypeTitleTone(archetype)),
+                cn(
+                  "text-3xl text-foreground md:text-4xl lg:text-5xl",
+                  archetypeTitleTone(archetype)
+                ),
                 true
               )}
               {subtitleText && <p className="text-base text-muted-foreground">{subtitleText}</p>}

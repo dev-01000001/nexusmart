@@ -146,23 +146,20 @@ export function SiteInfoView({
     showcaseProducts.length <= 1
       ? "grid grid-cols-1"
       : showcaseProducts.length === 2
-        ? "grid grid-cols-1 gap-[clamp(20px,3vw,36px)] sm:grid-cols-2"
+        ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:gap-8"
         : showcaseProducts.length === 3
-          ? "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-[var(--site-gutter,24px)]"
-          : "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-[var(--site-gutter,24px)]";
+          ? "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6"
+          : "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6";
 
   const renderHeaderHero = () => {
     if (layout === "athletic-manifesto") {
       return (
-        <section
-          id="info-overview"
-          className={cn("w-full pt-[clamp(36px,4.5vw,64px)] pb-4", SITE_PX)}
-        >
+        <section id="info-overview" className={cn("w-full pt-8 pb-4 md:pt-14", SITE_PX)}>
           <div className={containerCls}>
-            <div className="flex flex-col gap-4 rounded-lg bg-[var(--site-band-bg)] p-[clamp(28px,4.5vw,56px)] text-[var(--site-band-ink)]">
+            <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted p-6 text-foreground md:p-10 lg:p-12">
               <h1
                 className={cn(
-                  "text-[clamp(34px,4.6vw,64px)] leading-[1.06] text-inherit",
+                  "text-3xl leading-tight text-inherit md:text-4xl lg:text-5xl",
                   titleTone
                 )}
                 data-rise=""
@@ -171,7 +168,7 @@ export function SiteInfoView({
                 {titleCopy}
               </h1>
               <p
-                className="max-w-[720px] text-[17px] leading-[1.55] text-inherit opacity-90"
+                className="max-w-3xl text-lg leading-relaxed text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >
@@ -185,7 +182,6 @@ export function SiteInfoView({
                   followerCount={followerCount}
                   showFollowAction={!previewMode}
                   previewMode={previewMode}
-                  tone="on-band"
                 />
               )}
               <div className="mt-1 flex flex-wrap gap-3">
@@ -205,18 +201,18 @@ export function SiteInfoView({
 
     if (layout === "luxury-maison") {
       return (
-        <section id="info-overview" className={cn("w-full py-[clamp(40px,5vw,76px)]", SITE_PX)}>
+        <section id="info-overview" className={cn("w-full py-10 md:py-16", SITE_PX)}>
           <div className={containerCls}>
-            <div className="mx-auto flex max-w-[720px] flex-col items-center gap-5 text-center">
+            <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
               <h1
-                className="max-w-[24ch] text-[clamp(26px,3vw,42px)] leading-[1.14] font-normal tracking-[0.02em] text-foreground"
+                className="max-w-xl text-3xl leading-tight font-normal tracking-wide text-foreground md:text-4xl lg:text-5xl"
                 data-rise=""
                 style={{ "--i": 0 } as React.CSSProperties}
               >
                 {titleCopy}
               </h1>
               <p
-                className="max-w-[46ch] text-[15px] leading-[1.6] text-muted-foreground"
+                className="max-w-prose text-base leading-relaxed text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >
@@ -235,7 +231,7 @@ export function SiteInfoView({
               )}
               {mode === "about" && (
                 <figure
-                  className="aspect-[4/5] h-[clamp(300px,52svh,480px)] w-auto max-w-[min(440px,78vw)] overflow-hidden rounded-lg bg-card p-[clamp(10px,1.4vw,18px)]"
+                  className="aspect-[4/5] w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card p-3 shadow-card md:max-w-md md:p-4"
                   data-reveal="scale"
                 >
                   <img
@@ -255,21 +251,18 @@ export function SiteInfoView({
 
     if (mode === "policies" || layout === "compact-faq" || layout === "b2b-catalog-sheet") {
       return (
-        <section
-          id="info-overview"
-          className={cn("w-full pt-[clamp(28px,3.8vw,48px)] pb-[clamp(20px,2.5vw,30px)]", SITE_PX)}
-        >
+        <section id="info-overview" className={cn("w-full pt-8 pb-6 md:pt-12 md:pb-8", SITE_PX)}>
           <div className={containerCls}>
-            <div className="max-w-[720px]">
+            <div className="max-w-3xl">
               <h1
-                className={cn("text-[clamp(32px,4.4vw,56px)] text-foreground", titleTone)}
+                className={cn("text-3xl text-foreground md:text-4xl lg:text-5xl", titleTone)}
                 data-rise=""
                 style={{ "--i": 0 } as React.CSSProperties}
               >
                 {titleCopy}
               </h1>
               <p
-                className="mt-2.5 text-[17px] leading-[1.55] text-muted-foreground"
+                className="mt-2.5 text-lg leading-relaxed text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >
@@ -294,13 +287,13 @@ export function SiteInfoView({
 
     // Large statement + single clean photograph
     return (
-      <section id="info-overview" className={cn("w-full py-[clamp(40px,5vw,76px)]", SITE_PX)}>
+      <section id="info-overview" className={cn("w-full py-10 md:py-16", SITE_PX)}>
         <div className={containerCls}>
-          <div className="grid grid-cols-1 items-center gap-[clamp(24px,4vw,56px)] lg:grid-cols-2">
-            <div className="flex min-w-0 max-w-[720px] flex-col gap-4">
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2 lg:gap-12">
+            <div className="flex min-w-0 max-w-3xl flex-col gap-4">
               <h1
                 className={cn(
-                  "text-[clamp(34px,4.6vw,60px)] leading-[1.06] text-foreground",
+                  "text-3xl leading-tight text-foreground md:text-4xl lg:text-5xl",
                   titleTone
                 )}
                 data-rise=""
@@ -309,7 +302,7 @@ export function SiteInfoView({
                 {titleCopy}
               </h1>
               <p
-                className="text-[17px] leading-[1.55] text-muted-foreground"
+                className="text-lg leading-relaxed text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >
@@ -346,7 +339,7 @@ export function SiteInfoView({
             </div>
 
             <figure
-              className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-card"
+              className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-card shadow-card"
               data-reveal="clip"
             >
               <img
@@ -364,7 +357,7 @@ export function SiteInfoView({
   };
 
   const renderBodyBlocks = () => (
-    <div className="flex min-w-0 max-w-[720px] flex-col gap-[clamp(24px,3vw,40px)]">
+    <div className="flex min-w-0 max-w-3xl flex-col gap-6 md:gap-10">
       {mode === "policies" && (
         <div id="info-policies" data-reveal="rows">
           <Accordion type="multiple" defaultValue={["policy-0"]} className="flex flex-col gap-2">
@@ -372,12 +365,12 @@ export function SiteInfoView({
               <AccordionItem
                 key={idx}
                 value={`policy-${idx}`}
-                className="rounded-lg border border-border bg-card px-[clamp(18px,2.5vw,28px)] text-card-foreground last:border-b"
+                className="rounded-xl border border-border bg-card px-5 text-card-foreground shadow-card last:border-b md:px-7"
               >
-                <AccordionTrigger className="min-h-[56px] py-4 text-[17px] font-semibold text-foreground hover:no-underline">
+                <AccordionTrigger className="min-h-14 py-4 text-lg font-semibold text-foreground hover:no-underline">
                   {item.heading}
                 </AccordionTrigger>
-                <AccordionContent className="pb-5 text-[15px] leading-[1.6] text-foreground">
+                <AccordionContent className="pb-5 text-base leading-relaxed text-foreground">
                   <CollapsibleProse paragraphs={[item.detail]} previewChars={220} />
                 </AccordionContent>
               </AccordionItem>
@@ -396,9 +389,9 @@ export function SiteInfoView({
             return (
               <article
                 key={sec.id}
-                className="flex flex-col gap-3.5 rounded-lg border border-border bg-card p-[clamp(22px,3vw,36px)] text-card-foreground"
+                className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-card md:p-8"
               >
-                <h2 className={cn("text-[clamp(22px,2.6vw,34px)] text-foreground", titleTone)}>
+                <h2 className={cn("text-2xl text-foreground md:text-3xl", titleTone)}>
                   {sec.props.title}
                 </h2>
                 <CollapsibleProse paragraphs={paragraphs} previewChars={200} />
@@ -411,7 +404,7 @@ export function SiteInfoView({
       {infoConfig.show_factory_profile && factoryEntries.length > 0 && (
         <div id="info-factory">
           <div className="mb-5">
-            <h2 className={cn("text-[clamp(22px,2.6vw,34px)] text-foreground", titleTone)}>
+            <h2 className={cn("text-2xl text-foreground md:text-3xl", titleTone)}>
               Thông tin cửa hàng
             </h2>
           </div>
@@ -419,7 +412,7 @@ export function SiteInfoView({
           <div
             className={
               layout === "b2b-catalog-sheet"
-                ? "grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-2 sm:divide-x"
+                ? "grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card sm:grid-cols-2 sm:divide-x"
                 : "grid grid-cols-1 gap-4 sm:grid-cols-2"
             }
             data-reveal="rows"
@@ -430,7 +423,7 @@ export function SiteInfoView({
                 className={
                   layout === "b2b-catalog-sheet"
                     ? "flex min-w-0 flex-col gap-2 bg-card p-5 text-card-foreground"
-                    : "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-[clamp(20px,2.5vw,28px)] text-card-foreground"
+                    : "flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card md:p-7"
                 }
               >
                 <h3 className="text-lg font-semibold text-foreground">{item.heading}</h3>
@@ -447,15 +440,15 @@ export function SiteInfoView({
     <div data-info-layout={layout}>
       {renderHeaderHero()}
 
-      <section className={cn("w-full pt-3 pb-[clamp(40px,5vw,76px)]", SITE_PX)}>
+      <section className={cn("w-full pt-3 pb-12 md:pb-16", SITE_PX)}>
         <div className={containerCls}>
           {infoConfig.show_toc && tocEntries.length > 1 ? (
-            <div className="grid grid-cols-1 items-start gap-[clamp(24px,3.5vw,48px)] lg:grid-cols-[minmax(190px,230px)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(190px,230px)_minmax(0,1fr)] lg:gap-10">
               <nav
-                className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-5 text-card-foreground lg:sticky lg:top-[84px]"
+                className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card lg:sticky lg:top-20"
                 aria-label="Mục lục"
               >
-                <span className="text-[13px] font-semibold text-muted-foreground">Mục lục</span>
+                <span className="text-sm font-semibold text-muted-foreground">Mục lục</span>
                 {tocEntries.map((entry) =>
                   previewMode ? (
                     <span key={entry.id} className="text-sm font-medium text-foreground">
@@ -495,11 +488,11 @@ export function SiteInfoView({
       {infoConfig.show_showcase && showcaseProducts.length > 0 && (
         <section
           id="info-showcase"
-          className={cn("w-full bg-card py-[clamp(40px,5vw,76px)] text-card-foreground", SITE_PX)}
+          className={cn("w-full bg-card py-10 text-card-foreground md:py-16", SITE_PX)}
         >
           <div className={containerCls}>
-            <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-              <h2 className={cn("text-[clamp(24px,2.8vw,38px)] text-foreground", titleTone)}>
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
+              <h2 className={cn("text-2xl text-foreground md:text-3xl", titleTone)}>
                 Sản phẩm tiêu biểu
               </h2>
               {previewMode ? (

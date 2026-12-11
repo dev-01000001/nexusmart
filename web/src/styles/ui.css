@@ -158,26 +158,22 @@
     color: var(--ui-foreground);
   }
 
-  /* Match dark storefronts on the root canvas & scrollbar gutter via pure CSS :has (zero JS). */
+  /* Match light and dark storefronts on the root canvas & scrollbar gutter via pure CSS :has (zero JS). */
+  html:has([data-site-root][data-site-theme-mode="light"]),
+  html:has([data-site-root][data-site-theme-mode="light"]) body {
+    background: #ffffff;
+    color: #1f3038;
+  }
+
   html:has([data-site-root][data-site-theme-mode="dark"]) {
     color-scheme: dark;
     background: #12161b;
-    color: #f3f6f9;
+    color: #e6ecef;
   }
 
   html:has([data-site-root][data-site-theme-mode="dark"]) body {
     background: #12161b;
-    color: #f3f6f9;
-  }
-
-  html:has([data-site-root][data-site-theme-mode="dark"][data-site-header="maison-centered"]) {
-    background: #151314;
-    color: #f5f2ec;
-  }
-
-  html:has([data-site-root][data-site-theme-mode="dark"][data-site-header="maison-centered"]) body {
-    background: #151314;
-    color: #f5f2ec;
+    color: #e6ecef;
   }
 
   body {
@@ -224,6 +220,23 @@
     outline: 2px solid var(--ui-ring);
     outline-offset: 2px;
   }
+}
+
+/* Floating storefront support dock: lift above mobile sticky buybar & hide behind open modals/sheets */
+@media (max-width: 767.98px) {
+  [data-site-root]:has([data-mobile-buybar]) [data-ui="site-support-dock"],
+  [data-ui="site-support-dock"][data-above-sticky="true"] {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+[data-site-root]:has(
+    [data-slot="sheet-overlay"],
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"]
+  )
+  [data-ui="site-support-dock"] {
+  visibility: hidden;
 }
 
 /* Masked line wrappers · 0.14em vertical clearance protects Vietnamese two-tier diacritics */

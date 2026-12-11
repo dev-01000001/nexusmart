@@ -55,7 +55,7 @@ function OrdersLoadingSkeleton() {
   return (
     <div className="space-y-3" aria-busy="true" aria-label="Đang tải đơn hàng">
       {Array.from({ length: 5 }).map((_, i) => (
-        <Card key={i} className="border border-border shadow-none">
+        <Card key={i} className="border border-border">
           <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <Skeleton className="size-16 shrink-0 rounded-md" />
             <div className="flex-1 space-y-2">
@@ -153,15 +153,15 @@ function OrdersClientInner({
   const renderHeader = () => (
     <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
-        <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
           Đơn hàng <span className="font-normal text-muted-foreground">tại {brandName}</span>
         </h1>
-        <p className="text-[13px] leading-[18px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Theo dõi trạng thái thanh toán, vận chuyển và trả hàng/hoàn tiền cho các đơn hàng đã đặt.
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" asChild className="min-h-10 shadow-none sm:min-h-9">
+        <Button variant="outline" size="sm" asChild className="min-h-10 sm:min-h-9">
           <Link href="/track-order">Tra cứu đơn hàng</Link>
         </Button>
         <Button variant="secondary" size="sm" asChild className="min-h-10 sm:min-h-9">
@@ -193,7 +193,7 @@ function OrdersClientInner({
           title="Không thể tải danh sách đơn hàng"
           description={initialError ?? "Vui lòng thử lại sau."}
           retryHref="/orders"
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </div>
     );
@@ -208,11 +208,11 @@ function OrdersClientInner({
           title="Chưa có đơn hàng nào"
           description={`Các đơn hàng đặt tại ${brandName} sẽ xuất hiện tại đây để bạn theo dõi vận chuyển và trả hàng/hoàn tiền.`}
           action={
-            <Button asChild className="min-h-10 shadow-none sm:min-h-9">
+            <Button asChild className="min-h-10 sm:min-h-9">
               <Link href="/products">Xem sản phẩm</Link>
             </Button>
           }
-          className="border border-border shadow-none"
+          className="border border-border"
         />
         {suggestedProducts.length > 0 && (
           <ProductAddonStrip title={`Gợi ý từ ${brandName}`} products={suggestedProducts} />
@@ -236,10 +236,10 @@ function OrdersClientInner({
                 <TabsTrigger
                   key={tab.key || "ALL"}
                   value={tab.key || "ALL"}
-                  className="min-h-10 px-3 py-1.5 text-[13px] sm:min-h-8"
+                  className="min-h-10 px-3 py-1.5 text-sm sm:min-h-8"
                 >
                   <span>{tab.label}</span>
-                  <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground tabular-nums">
+                  <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-xs leading-none text-muted-foreground tabular-nums">
                     {counts[tab.key]}
                   </span>
                 </TabsTrigger>
@@ -258,12 +258,12 @@ function OrdersClientInner({
                 type="button"
                 variant="outline"
                 onClick={() => handleTabChange("ALL")}
-                className="min-h-10 shadow-none sm:min-h-9"
+                className="min-h-10 sm:min-h-9"
               >
                 Xem tất cả
               </Button>
             }
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         ) : (
           <div className="space-y-3">
@@ -286,7 +286,7 @@ function OrdersClientInner({
                 <Card
                   key={order.id}
                   className={cn(
-                    "border bg-card py-4 shadow-none transition-colors",
+                    "border bg-card py-4 transition-colors",
                     pendingOnline ? "border-brand" : "border-border"
                   )}
                 >
@@ -387,7 +387,7 @@ function OrdersClientInner({
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {pendingOnline && order.paymentId && (
-                          <Button size="sm" asChild className="min-h-10 shadow-none sm:min-h-8">
+                          <Button size="sm" asChild className="min-h-10 sm:min-h-8">
                             <Link
                               href={`/checkout/pending/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
                             >
@@ -401,7 +401,7 @@ function OrdersClientInner({
                           variant={pendingOnline ? "outline" : "default"}
                           size="sm"
                           asChild
-                          className="min-h-10 shadow-none sm:min-h-8"
+                          className="min-h-10 sm:min-h-8"
                         >
                           <Link href={`/orders/${order.id}`}>Xem chi tiết</Link>
                         </Button>
@@ -433,12 +433,12 @@ function OrdersClientInner({
                   size="sm"
                   disabled={currentPage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                   <span>Trước</span>
                 </Button>
-                <span className="text-[13px] text-muted-foreground tabular-nums">
+                <span className="text-sm text-muted-foreground tabular-nums">
                   Trang {currentPage} / {totalPages}
                 </span>
                 <Button
@@ -447,7 +447,7 @@ function OrdersClientInner({
                   size="sm"
                   disabled={currentPage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="min-h-10 shadow-none sm:min-h-8"
+                  className="min-h-10 sm:min-h-8"
                 >
                   <span>Sau</span>
                   <ChevronRight className="size-4" aria-hidden="true" />

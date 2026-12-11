@@ -173,14 +173,11 @@ export function SiteCollectionView({
   };
 
   return (
-    <div
-      className={cn("w-full py-[clamp(24px,3.2vw,44px)]", SITE_PX)}
-      data-collection-slug={collection.slug}
-    >
+    <div className={cn("w-full py-6 md:py-10", SITE_PX)} data-collection-slug={collection.slug}>
       <div className={cn(containerCls, "space-y-6")}>
         {/* Breadcrumb */}
         <Breadcrumb>
-          <BreadcrumbList className="text-[13px]">
+          <BreadcrumbList className="text-sm">
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
                 <Link href="/">Trang chủ</Link>
@@ -203,18 +200,13 @@ export function SiteCollectionView({
 
         {/* Editorial header with optional cover banner */}
         {safeCover ? (
-          <header className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card text-card-foreground lg:grid-cols-12">
-            <div className="flex min-w-0 flex-col justify-center gap-3 p-[clamp(20px,3vw,40px)] lg:col-span-5">
-              <h1
-                className={cn(
-                  "text-[clamp(26px,3.2vw,42px)] break-words text-foreground",
-                  titleTone
-                )}
-              >
+          <header className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-card lg:grid-cols-12">
+            <div className="flex min-w-0 flex-col justify-center gap-3 p-5 md:p-8 lg:col-span-5 lg:p-10">
+              <h1 className={cn("text-2xl break-words text-foreground md:text-3xl", titleTone)}>
                 {collection.title}
               </h1>
               {collection.description?.trim() ? (
-                <p className="max-w-[54ch] text-[15px] leading-[1.6] whitespace-pre-line text-muted-foreground">
+                <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-muted-foreground">
                   {collection.description.trim()}
                 </p>
               ) : null}
@@ -222,7 +214,7 @@ export function SiteCollectionView({
                 {formatInt(total)} sản phẩm
               </p>
             </div>
-            <div className="aspect-video min-w-0 bg-muted lg:col-span-7 lg:aspect-auto lg:min-h-[280px]">
+            <div className="aspect-video min-w-0 bg-muted lg:col-span-7 lg:aspect-auto lg:min-h-72">
               <img
                 src={safeCover}
                 alt={collection.title}
@@ -234,13 +226,11 @@ export function SiteCollectionView({
           </header>
         ) : (
           <header className="space-y-2.5 border-b border-border pb-6">
-            <h1
-              className={cn("text-[clamp(28px,3.4vw,44px)] break-words text-foreground", titleTone)}
-            >
+            <h1 className={cn("text-2xl break-words text-foreground md:text-3xl", titleTone)}>
               {collection.title}
             </h1>
             {collection.description?.trim() ? (
-              <p className="max-w-[62ch] text-[15px] leading-[1.6] whitespace-pre-line text-muted-foreground">
+              <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-muted-foreground">
                 {collection.description.trim()}
               </p>
             ) : null}
@@ -263,7 +253,7 @@ export function SiteCollectionView({
               <SelectTrigger
                 id="collection-sort"
                 aria-label="Sắp xếp sản phẩm trong bộ sưu tập"
-                className="h-10 min-w-[180px] bg-card text-sm"
+                className="h-10 min-w-44 bg-card text-sm"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -301,7 +291,7 @@ export function SiteCollectionView({
                 <Link href="/products">Xem tất cả sản phẩm</Link>
               </Button>
             }
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 

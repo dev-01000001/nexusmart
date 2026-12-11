@@ -60,7 +60,7 @@ export function ProductReviewSummary({
   return (
     <Card
       className={cn(
-        "gap-3.5 rounded-lg border border-border bg-muted/50 py-4 shadow-none",
+        "gap-3.5 rounded-xl border border-border bg-muted/50 py-4 shadow-card",
         className
       )}
       data-slot="review-summary"
@@ -76,7 +76,7 @@ export function ProductReviewSummary({
           >
             <Sparkles className="size-4" />
           </span>
-          <CardTitle className="text-[15px] leading-snug font-semibold text-foreground">
+          <CardTitle className="text-base leading-snug font-semibold text-foreground">
             Tóm tắt đánh giá do AI tổng hợp
           </CardTitle>
         </div>
@@ -85,13 +85,13 @@ export function ProductReviewSummary({
           {summary.averageRating > 0 && (
             <Badge
               variant="secondary"
-              className="gap-1 rounded-sm px-2 py-0.5 text-xs font-semibold"
+              className="gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
             >
               <Star className="size-3.5 fill-current text-brand" aria-hidden="true" />
               <span>{summary.averageRating.toFixed(1).replace(".", ",")}/5</span>
             </Badge>
           )}
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             Tổng hợp từ {formatInt(summary.reviewCount)} đánh giá
           </span>
         </div>
@@ -99,13 +99,13 @@ export function ProductReviewSummary({
 
       <CardContent className="space-y-3.5 px-4 md:px-5">
         {summary.summary && (
-          <p className="max-w-[72ch] text-sm leading-6 text-foreground">{summary.summary}</p>
+          <p className="max-w-prose text-sm leading-relaxed text-foreground">{summary.summary}</p>
         )}
 
         {(hasPros || hasCons) && (
           <div className={cn("grid grid-cols-1 gap-3", hasPros && hasCons && "sm:grid-cols-2")}>
             {hasPros && (
-              <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
+              <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
                 <h4 className="inline-flex items-center gap-1.5 text-sm font-semibold text-badge-success-ink">
                   <span
                     className="inline-flex size-5 items-center justify-center rounded-full bg-badge-success-bg text-badge-success-ink"
@@ -133,7 +133,7 @@ export function ProductReviewSummary({
             )}
 
             {hasCons && (
-              <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
+              <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
                 <h4 className="inline-flex items-center gap-1.5 text-sm font-semibold text-badge-warning-ink">
                   <span
                     className="inline-flex size-5 items-center justify-center rounded-full bg-badge-warning-bg text-badge-warning-ink"
@@ -162,7 +162,7 @@ export function ProductReviewSummary({
           </div>
         )}
 
-        <p className="text-[13px] leading-[18px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Nội dung được tổng hợp tự động từ nhận xét thực tế của khách hàng tại cửa hàng.
         </p>
       </CardContent>

@@ -149,7 +149,7 @@ export function SiteShell({
         <span className="inline-flex max-w-full min-w-0 items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
           <span
             title={brandName}
-            className="text-[clamp(19px,1.9vw,26px)] leading-[1.2] font-normal tracking-[0.16em] text-foreground max-lg:line-clamp-2 lg:truncate"
+            className="text-xl leading-tight font-normal tracking-wide text-foreground max-lg:line-clamp-2 md:text-2xl lg:truncate"
           >
             {brandName}
           </span>
@@ -162,7 +162,7 @@ export function SiteShell({
         <span className="inline-flex max-w-full min-w-0 items-center justify-start text-left text-foreground lg:justify-center lg:text-center">
           <span
             title={brandName}
-            className="text-[clamp(22px,2.6vw,36px)] leading-[1.12] font-bold tracking-[-0.025em] text-foreground max-lg:line-clamp-2 lg:truncate"
+            className="text-2xl leading-tight font-bold tracking-tight text-foreground max-lg:line-clamp-2 md:text-3xl lg:truncate"
           >
             {brandName}
           </span>
@@ -173,7 +173,7 @@ export function SiteShell({
     return (
       <>
         {logoUrl && (
-          <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:size-8 lg:size-[34px]">
+          <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
             <img
               src={logoUrl}
               alt={`Logo ${brandName}`}
@@ -186,18 +186,18 @@ export function SiteShell({
         <span className="flex min-w-0 flex-col">
           <span
             className={cn(
-              "line-clamp-2 leading-[1.18] tracking-[-0.015em] text-foreground sm:line-clamp-1 sm:truncate",
+              "line-clamp-2 leading-tight text-foreground sm:line-clamp-1 sm:truncate",
               headerStyle === "bold-dark"
-                ? "text-[15px] font-extrabold tracking-[-0.02em] sm:text-[20px] lg:text-[22px]"
+                ? "text-base font-bold tracking-tight sm:text-xl lg:text-2xl"
                 : headerStyle === "atelier-framed"
-                  ? "text-[15px] font-semibold tracking-[0.01em] sm:text-[17px]"
-                  : "text-[15px] font-semibold sm:text-base lg:text-lg"
+                  ? "text-base font-semibold sm:text-lg"
+                  : "text-base font-semibold lg:text-lg"
             )}
           >
             {brandName}
           </span>
           {opts.withTagline && tagline && (
-            <span className="max-w-[28ch] truncate text-[13px] leading-[1.3] text-muted-foreground">
+            <span className="max-w-60 truncate text-sm leading-snug text-muted-foreground">
               {tagline}
             </span>
           )}
@@ -221,7 +221,7 @@ export function SiteShell({
     );
 
   const footerLinkCls =
-    "inline-flex min-h-7 w-fit items-center py-0.5 text-[15px] text-inherit transition-opacity hover:opacity-75";
+    "inline-flex min-h-7 w-fit items-center py-0.5 text-base text-inherit transition-opacity hover:opacity-75";
 
   const footerLink = (item: {
     id?: string;
@@ -284,7 +284,7 @@ export function SiteShell({
                   ? layout.announcement_text
                   : brandName
               }
-              className="hidden min-w-0 truncate text-[13px] text-muted-foreground lg:block lg:flex-1 lg:basis-0"
+              className="hidden min-w-0 truncate text-sm text-muted-foreground lg:block lg:flex-1 lg:basis-0"
             >
               {layout.show_announcement && layout.announcement_text.trim()
                 ? layout.announcement_text
@@ -329,7 +329,7 @@ export function SiteShell({
               "flex items-center justify-between gap-3 pt-4 pb-2.5 lg:gap-4"
             )}
           >
-            <div className="hidden min-w-max items-center text-[13px] text-muted-foreground lg:flex lg:flex-1 lg:basis-0">
+            <div className="hidden min-w-max items-center text-sm text-muted-foreground lg:flex lg:flex-1 lg:basis-0">
               {previewMode ? (
                 <span className="whitespace-nowrap">Giới thiệu</span>
               ) : (
@@ -430,7 +430,7 @@ export function SiteShell({
 
     if (headerStyle === "catalog-rail") {
       const quickBtnCls =
-        "inline-flex min-h-9 items-center rounded-md bg-[var(--site-accent-soft)] px-3 text-[13px] font-semibold whitespace-nowrap text-[var(--site-accent-soft-ink)] transition-colors hover:bg-primary hover:text-primary-foreground";
+        "inline-flex min-h-9 items-center rounded-md bg-secondary px-3 text-sm font-semibold whitespace-nowrap text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground";
       return (
         <header
           className="sticky top-0 z-40 border-b border-border bg-card"
@@ -478,9 +478,9 @@ export function SiteShell({
       headerStyle === "minimal-split" || headerStyle === "bold-dark" ? "bg-background" : "bg-card";
     const headerHeightCls =
       headerStyle === "utility-compact"
-        ? "min-h-[52px] py-1.5"
+        ? "min-h-13 py-1.5"
         : headerStyle === "atelier-framed"
-          ? "min-h-[70px] py-2.5"
+          ? "min-h-18 py-2.5"
           : "min-h-16 py-2.5";
 
     return (
@@ -515,13 +515,13 @@ export function SiteShell({
   const hasSupportDock = !previewMode && Boolean(shopId) && (showAssistantSlot || showChatSlot);
 
   const renderFooterBottom = () => (
-    <div className="w-full border-t border-current/10">
+    <div className="w-full border-t border-border">
       <div
         className={cn(
           containerCls,
           SITE_PX,
-          "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 text-[13px]",
-          hasSupportDock && "pb-20"
+          "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 text-sm",
+          hasSupportDock && "pb-24"
         )}
       >
         <span>© {brandName}</span>
@@ -532,7 +532,7 @@ export function SiteShell({
           ) : (
             <a
               href={platformOrigin}
-              className="inline-flex min-h-7 items-center py-0.5 font-semibold underline underline-offset-[3px]"
+              className="inline-flex min-h-7 items-center py-0.5 font-semibold underline underline-offset-4"
             >
               NexusMart
             </a>
@@ -543,7 +543,7 @@ export function SiteShell({
   );
 
   const footerBrandNameCls = "text-xl font-semibold text-inherit";
-  const footerTaglineCls = "max-w-[40ch] text-[15px] leading-[1.5] text-inherit opacity-85";
+  const footerTaglineCls = "max-w-sm text-base leading-normal text-inherit opacity-85";
   const footerColTitleCls = "text-sm font-semibold text-inherit opacity-70";
 
   const renderFooter = () => {
@@ -551,7 +551,7 @@ export function SiteShell({
       const isCardSurface = footerStyle === "minimal-row" || footerStyle === "maison-minimal";
       const footerSurfaceCls = isCardSurface
         ? "mt-auto border-t border-border bg-card text-card-foreground"
-        : "mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]";
+        : "mt-auto border-t border-border bg-muted text-foreground";
       const brandSpan =
         customFooterColumns.length === 1
           ? "lg:col-span-5"
@@ -572,18 +572,18 @@ export function SiteShell({
             className={cn(
               containerCls,
               SITE_PX,
-              "grid grid-cols-1 gap-7 pt-[clamp(32px,4.5vw,52px)] pb-[clamp(24px,3vw,36px)] sm:grid-cols-2 lg:grid-cols-12"
+              "grid grid-cols-1 gap-7 pt-8 pb-6 sm:grid-cols-2 md:pt-12 md:pb-9 lg:grid-cols-12"
             )}
           >
             <div className={cn("flex min-w-0 flex-col gap-2", brandSpan)}>
               <p
                 className={
                   footerStyle === "maison-minimal"
-                    ? "text-[clamp(20px,2vw,26px)] font-normal tracking-[0.16em] text-inherit"
+                    ? "text-xl font-normal tracking-wide text-inherit md:text-2xl"
                     : footerStyle === "editorial-cols"
-                      ? "text-[clamp(24px,2.5vw,32px)] leading-[1.06] font-bold tracking-[-0.02em] text-inherit"
+                      ? "text-2xl leading-tight font-bold tracking-tight text-inherit md:text-3xl"
                       : footerStyle === "bold-dark"
-                        ? "text-[clamp(26px,3vw,40px)] leading-[1.04] font-extrabold tracking-[-0.02em] text-inherit"
+                        ? "text-2xl leading-tight font-bold tracking-tight text-inherit md:text-3xl"
                         : footerBrandNameCls
                 }
               >
@@ -619,7 +619,7 @@ export function SiteShell({
             className={cn(
               containerCls,
               SITE_PX,
-              "flex flex-wrap items-start justify-between gap-x-9 gap-y-5 py-[clamp(28px,3.5vw,44px)]"
+              "flex flex-wrap items-start justify-between gap-x-9 gap-y-5 py-8 md:py-11"
             )}
           >
             <div className="flex flex-col gap-1.5">
@@ -639,7 +639,7 @@ export function SiteShell({
     if (footerStyle === "compact-bar") {
       return (
         <footer
-          className="mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]"
+          className="mt-auto border-t border-border bg-muted text-foreground"
           data-site-footer="compact-bar"
         >
           <div className={cn(containerCls, SITE_PX, "py-5")}>
@@ -666,10 +666,10 @@ export function SiteShell({
             className={cn(
               containerCls,
               SITE_PX,
-              "flex flex-col items-center gap-5 pt-[clamp(48px,6vw,76px)] pb-[clamp(32px,4vw,44px)] text-center"
+              "flex flex-col items-center gap-5 pt-12 pb-8 text-center md:pt-16 md:pb-11"
             )}
           >
-            <p className="text-[clamp(20px,2vw,26px)] font-normal tracking-[0.16em] text-inherit">
+            <p className="text-xl font-normal tracking-wide text-inherit md:text-2xl">
               {brandName}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5">
@@ -685,18 +685,18 @@ export function SiteShell({
     if (footerStyle === "editorial-cols") {
       return (
         <footer
-          className="mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]"
+          className="mt-auto border-t border-border bg-muted text-foreground"
           data-site-footer="editorial-cols"
         >
           <div
             className={cn(
               containerCls,
               SITE_PX,
-              "grid grid-cols-1 gap-7 pt-[clamp(36px,5vw,56px)] pb-[clamp(24px,3vw,36px)] lg:grid-cols-12"
+              "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
             )}
           >
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-4">
-              <p className="text-[clamp(24px,2.5vw,32px)] leading-[1.06] font-bold tracking-[-0.02em] text-inherit">
+              <p className="text-2xl leading-tight font-bold tracking-tight text-inherit md:text-3xl">
                 {brandName}
               </p>
               {tagline && <p className={footerTaglineCls}>{tagline}</p>}
@@ -722,14 +722,14 @@ export function SiteShell({
     if (footerStyle === "atelier-footer") {
       return (
         <footer
-          className="mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]"
+          className="mt-auto border-t border-border bg-muted text-foreground"
           data-site-footer="atelier-footer"
         >
           <div
             className={cn(
               containerCls,
               SITE_PX,
-              "grid grid-cols-1 gap-7 pt-[clamp(36px,5vw,56px)] pb-[clamp(24px,3vw,36px)] lg:grid-cols-12"
+              "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
             )}
           >
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-5">
@@ -753,18 +753,18 @@ export function SiteShell({
     // bold-dark & fallback
     return (
       <footer
-        className="mt-auto bg-[var(--site-band-bg)] text-[var(--site-band-ink)]"
+        className="mt-auto border-t border-border bg-muted text-foreground"
         data-site-footer={footerStyle}
       >
         <div
           className={cn(
             containerCls,
             SITE_PX,
-            "grid grid-cols-1 gap-7 pt-[clamp(36px,5vw,56px)] pb-[clamp(24px,3vw,36px)] lg:grid-cols-12"
+            "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
           )}
         >
           <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-5">
-            <p className="text-[clamp(26px,3vw,40px)] leading-[1.04] font-extrabold tracking-[-0.02em] text-inherit">
+            <p className="text-2xl leading-tight font-bold tracking-tight text-inherit md:text-3xl">
               {brandName}
             </p>
             {tagline && <p className={footerTaglineCls}>{tagline}</p>}
@@ -791,7 +791,7 @@ export function SiteShell({
   return (
     <SiteThemeRoot
       className={cn(
-        "flex min-h-svh flex-col overflow-x-clip bg-background font-sans leading-[1.55] text-foreground",
+        "flex min-h-svh flex-col overflow-x-clip bg-background font-sans leading-normal text-foreground",
         layout.archetype === "dense-grid" ? "text-sm" : "text-base"
       )}
       theme={{
@@ -816,7 +816,7 @@ export function SiteShell({
       {showAnnouncementStrip && (
         <div
           className={cn(
-            "w-full bg-[var(--site-band-bg)] py-2 text-center text-[13px] leading-[1.4] font-medium text-[var(--site-band-ink)]",
+            "w-full bg-primary py-2 text-center text-sm font-medium text-primary-foreground",
             SITE_PX
           )}
           role="note"

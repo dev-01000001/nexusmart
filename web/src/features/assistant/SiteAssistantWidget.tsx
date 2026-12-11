@@ -760,7 +760,8 @@ export function SiteAssistantWidget({
           id="site-assistant-panel"
           role="dialog"
           aria-label={`Trợ lý mua sắm ${brandName}`}
-          className="flex h-[min(560px,calc(100svh-128px))] w-[min(404px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
+          className="flex h-140 w-80 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 sm:w-96"
+          style={{ maxHeight: "calc(100svh - 8rem)" }}
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 pr-2 pl-3.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -782,7 +783,7 @@ export function SiteAssistantWidget({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 gap-1.5 px-2.5 text-xs shadow-none"
+                className="h-10 gap-1.5 px-2.5 text-xs"
                 onClick={() => void handleHandoff()}
                 disabled={handoffBusy}
               >
@@ -836,7 +837,7 @@ export function SiteAssistantWidget({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-auto min-h-9 py-1.5 text-left text-xs whitespace-normal shadow-none"
+                      className="h-auto min-h-9 py-1.5 text-left text-xs whitespace-normal"
                       onClick={() => void sendMessage(prompt)}
                       disabled={streaming}
                     >
@@ -856,7 +857,7 @@ export function SiteAssistantWidget({
                 >
                   <div
                     className={cn(
-                      "max-w-[90%] space-y-2.5 rounded-xl px-3.5 py-2.5 text-[13px] leading-5 break-words",
+                      "max-w-11/12 space-y-2.5 rounded-xl px-3.5 py-2.5 text-sm break-words",
                       msg.role === "user"
                         ? "bg-primary text-primary-foreground"
                         : "border border-border bg-card text-card-foreground"
@@ -892,7 +893,7 @@ export function SiteAssistantWidget({
 
                     {msg.error && (
                       <div
-                        className="space-y-2 rounded-lg border border-destructive/30 bg-badge-critical-bg p-3 text-xs text-badge-critical-ink"
+                        className="space-y-2 rounded-xl border border-destructive/30 bg-badge-critical-bg p-3 text-xs text-badge-critical-ink"
                         role="alert"
                       >
                         <p className="m-0">{msg.error}</p>
@@ -908,7 +909,7 @@ export function SiteAssistantWidget({
                     )}
 
                     {msg.requiresAuthPrompt && !isAuthenticated && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs">
                         <span className="text-muted-foreground">
                           Đăng nhập để xem đơn hàng và thao tác giỏ hàng.
                         </span>
@@ -926,19 +927,19 @@ export function SiteAssistantWidget({
                             <Link
                               key={prod.id}
                               href={prod.href}
-                              className="flex items-center gap-2.5 rounded-lg border border-border bg-background p-2 transition-colors hover:bg-accent/50"
+                              className="flex items-center gap-2.5 rounded-xl border border-border bg-background p-2 transition-colors hover:bg-accent/50"
                             >
                               {safeImg ? (
                                 <img
                                   src={safeImg}
                                   alt={prod.name}
-                                  className="h-14 w-11 shrink-0 rounded object-cover"
+                                  className="h-14 w-11 shrink-0 rounded-md object-cover"
                                   width={52}
                                   height={68}
                                 />
                               ) : (
                                 <div
-                                  className="flex h-14 w-11 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"
+                                  className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
                                   aria-hidden="true"
                                 >
                                   <ShoppingBag className="size-4" />
@@ -970,13 +971,13 @@ export function SiteAssistantWidget({
                         {msg.orders.map((order) => (
                           <div
                             key={order.orderCode}
-                            className="space-y-1.5 rounded-lg border border-border bg-background p-2.5 text-xs"
+                            className="space-y-1.5 rounded-xl border border-border bg-background p-2.5 text-xs"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-foreground tabular-nums">
                                 Đơn <span className="whitespace-nowrap">#{order.orderCode}</span>
                               </span>
-                              <Badge variant="secondary" className="text-[11px]">
+                              <Badge variant="secondary" className="text-xs">
                                 {order.statusLabel}
                               </Badge>
                             </div>
@@ -1003,7 +1004,7 @@ export function SiteAssistantWidget({
                         {msg.pendingCartActions.map((action) => (
                           <div
                             key={action.id}
-                            className="space-y-2 rounded-lg border border-border bg-background p-3 text-xs"
+                            className="space-y-2 rounded-xl border border-border bg-background p-3 text-xs"
                           >
                             <div className="flex items-center gap-1.5 font-semibold text-foreground">
                               <ShoppingBag className="size-3.5 text-brand" aria-hidden="true" />
@@ -1026,7 +1027,7 @@ export function SiteAssistantWidget({
                               </p>
                             </div>
                             {(action.status === "pending" || action.status === "adding") && (
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-xs text-muted-foreground">
                                 Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt hàng.
                               </p>
                             )}
@@ -1087,7 +1088,7 @@ export function SiteAssistantWidget({
                                   <Button
                                     type="button"
                                     size="sm"
-                                    className="h-8 shadow-none"
+                                    className="h-8"
                                     disabled={action.status === "adding"}
                                     onClick={() => void handleConfirmCartAction(msg.id, action)}
                                   >
@@ -1166,18 +1167,18 @@ export function SiteAssistantWidget({
                             <span>Chưa đúng</span>
                           </Button>
                           {msg.feedbackStatus === "sending" && (
-                            <span className="text-[11px] text-muted-foreground" role="status">
+                            <span className="text-xs text-muted-foreground" role="status">
                               Đang gửi...
                             </span>
                           )}
                           {msg.feedbackStatus === "sent" && (
-                            <span className="text-[11px] text-muted-foreground" role="status">
+                            <span className="text-xs text-muted-foreground" role="status">
                               Đã gửi phản hồi.
                             </span>
                           )}
                         </div>
                         {msg.feedbackError && (
-                          <p className="m-0 text-[11px] text-destructive" role="alert">
+                          <p className="m-0 text-xs text-destructive" role="alert">
                             {msg.feedbackError}
                           </p>
                         )}
@@ -1189,7 +1190,7 @@ export function SiteAssistantWidget({
 
             {handoffLoginHint && (
               <div
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
                 role="status"
               >
                 <span>Đăng nhập để nhắn trực tiếp với {brandName}.</span>
@@ -1201,7 +1202,7 @@ export function SiteAssistantWidget({
 
             {handoffError && (
               <div
-                className="rounded-lg border border-destructive/30 bg-badge-critical-bg px-3 py-2 text-xs text-badge-critical-ink"
+                className="rounded-xl border border-destructive/30 bg-badge-critical-bg px-3 py-2 text-xs text-badge-critical-ink"
                 role="alert"
               >
                 {handoffError}
@@ -1210,13 +1211,13 @@ export function SiteAssistantWidget({
 
             {handoffReceipt && (
               <div
-                className="space-y-1.5 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-foreground"
+                className="space-y-1.5 rounded-xl border border-border bg-card px-3 py-2.5 text-xs text-foreground"
                 role="status"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{handoffReceipt.title}</span>
                   {handoffReceipt.ticketCode && (
-                    <Badge variant="secondary" className="rounded-sm font-mono text-[11px]">
+                    <Badge variant="secondary" className="rounded-md font-mono text-xs">
                       {handoffReceipt.ticketCode}
                     </Badge>
                   )}
@@ -1225,7 +1226,7 @@ export function SiteAssistantWidget({
                   {handoffReceipt.summary}
                 </p>
                 {handoffReceipt.estimatedResponse && (
-                  <p className="m-0 text-[11px] font-medium text-foreground">
+                  <p className="m-0 text-xs font-medium text-foreground">
                     {handoffReceipt.estimatedResponse}
                   </p>
                 )}
@@ -1257,7 +1258,7 @@ export function SiteAssistantWidget({
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>Gợi ý theo dữ liệu cửa hàng</span>
                 <button
                   type="button"
@@ -1286,7 +1287,7 @@ export function SiteAssistantWidget({
               <Button
                 type="submit"
                 size="icon"
-                className="size-10 shrink-0 shadow-none"
+                className="size-10 shrink-0"
                 disabled={streaming || !input.trim()}
                 aria-label="Gửi câu hỏi"
               >
@@ -1301,11 +1302,13 @@ export function SiteAssistantWidget({
         <Button
           ref={launcherRef}
           type="button"
+          variant="default"
+          size="lg"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="site-assistant-panel"
           aria-label={open ? "Thu gọn trợ lý mua sắm" : `Mở trợ lý mua sắm ${brandName}`}
-          className="h-11 rounded-full px-4 shadow-overlay"
+          className="shadow-overlay"
         >
           <Sparkles className="size-4" aria-hidden="true" />
           <span>{open ? "Đóng trợ lý" : "Trợ lý AI"}</span>

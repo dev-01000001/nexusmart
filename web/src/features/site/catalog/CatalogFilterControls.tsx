@@ -82,13 +82,13 @@ export function CatalogFilterControls({
     <div className="flex flex-col gap-5">
       {showFilters && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-muted-foreground">Danh mục</span>
+          <span className="text-sm font-semibold text-muted-foreground">Danh mục</span>
           <div className="flex flex-col gap-1" role="group" aria-label="Lọc theo danh mục">
             <Button
               type="button"
               variant={selectedCategory === "" ? "default" : "ghost"}
               className={cn(
-                "min-h-10 w-full justify-between px-3 font-medium shadow-none",
+                "min-h-10 w-full justify-between px-3 font-medium",
                 selectedCategory !== "" && "bg-background hover:bg-accent"
               )}
               onClick={() => onSelectCategory("")}
@@ -107,10 +107,10 @@ export function CatalogFilterControls({
                   type="button"
                   variant={active ? "default" : "ghost"}
                   className={cn(
-                    "min-h-10 w-full justify-between pr-3 shadow-none",
+                    "min-h-10 w-full justify-between pr-3",
                     depth === 0 && "pl-3 font-medium",
-                    depth === 1 && "pl-6 text-[13px] font-normal",
-                    depth >= 2 && "pl-9 text-[13px] font-normal",
+                    depth === 1 && "pl-6 text-sm font-normal",
+                    depth >= 2 && "pl-9 text-sm font-normal",
                     !active && "bg-background hover:bg-accent"
                   )}
                   onClick={() => onSelectCategory(cat.slug)}
@@ -130,7 +130,7 @@ export function CatalogFilterControls({
 
       {showFilters && onSelectPricePreset && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-muted-foreground">Khoảng giá</span>
+          <span className="text-sm font-semibold text-muted-foreground">Khoảng giá</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo khoảng giá">
             {CATALOG_PRICE_PRESETS.map((preset) => {
               const active = minPrice === preset.min && maxPrice === preset.max;
@@ -141,7 +141,7 @@ export function CatalogFilterControls({
                   size="sm"
                   variant={active ? "default" : "outline"}
                   aria-pressed={active}
-                  className="min-h-9 rounded-full px-3 text-xs tabular-nums shadow-none"
+                  className="min-h-9 px-3 text-xs tabular-nums"
                   onClick={() =>
                     active
                       ? onSelectPricePreset(undefined, undefined)
@@ -195,7 +195,7 @@ export function CatalogFilterControls({
                 type="submit"
                 variant="secondary"
                 size="sm"
-                className="min-h-9 w-full text-xs shadow-none"
+                className="min-h-9 w-full text-xs"
               >
                 Áp dụng khoảng giá
               </Button>
@@ -206,7 +206,7 @@ export function CatalogFilterControls({
 
       {showFilters && onSelectMinRating && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-muted-foreground">Đánh giá</span>
+          <span className="text-sm font-semibold text-muted-foreground">Đánh giá</span>
           <div
             className="flex flex-wrap gap-1.5"
             role="group"
@@ -221,7 +221,7 @@ export function CatalogFilterControls({
                   size="sm"
                   variant={active ? "default" : "outline"}
                   aria-pressed={active}
-                  className="min-h-9 gap-1 rounded-full px-3 text-xs tabular-nums shadow-none"
+                  className="min-h-9 gap-1 px-3 text-xs tabular-nums"
                   onClick={() => onSelectMinRating(active ? undefined : opt.value)}
                 >
                   <Star className="size-3.5" aria-hidden="true" />
@@ -237,7 +237,7 @@ export function CatalogFilterControls({
         <div className="flex flex-col gap-2">
           <label
             htmlFor={`${idPrefix}-search`}
-            className="text-[13px] font-semibold text-muted-foreground"
+            className="text-sm font-semibold text-muted-foreground"
           >
             Lọc từ khóa
           </label>
@@ -253,17 +253,14 @@ export function CatalogFilterControls({
       )}
 
       <div className="flex flex-col gap-2">
-        <label
-          htmlFor={`${idPrefix}-sort`}
-          className="text-[13px] font-semibold text-muted-foreground"
-        >
+        <label htmlFor={`${idPrefix}-sort`} className="text-sm font-semibold text-muted-foreground">
           Sắp xếp
         </label>
         <Select value={sort} onValueChange={(v) => onSortChange(v as CatalogSortKey)}>
           <SelectTrigger
             id={`${idPrefix}-sort`}
             aria-label="Sắp xếp sản phẩm"
-            className="h-10 w-full bg-background shadow-none"
+            className="h-10 w-full bg-background"
           >
             <SelectValue placeholder="Sắp xếp" />
           </SelectTrigger>

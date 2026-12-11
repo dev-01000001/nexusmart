@@ -455,7 +455,7 @@ export function SiteSearchBar({
           <Search
             className={cn(
               "pointer-events-none absolute left-3 text-muted-foreground",
-              compact ? "size-4" : "size-[18px]"
+              compact ? "size-4" : "size-5"
             )}
             aria-hidden="true"
           />
@@ -475,10 +475,10 @@ export function SiteSearchBar({
             maxLength={200}
             className={cn(
               "w-full min-w-0 rounded-md border border-input bg-card text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none",
-              compact ? "h-10 pl-9 text-sm" : "h-11 pl-10 text-[15px]",
+              compact ? "h-10 pl-9 text-sm" : "h-11 pl-10 text-base",
               value.length > 0
                 ? showCommandTrigger
-                  ? "pr-11 sm:pr-[100px]"
+                  ? "pr-11 sm:pr-26"
                   : "pr-11"
                 : showCommandTrigger
                   ? "pr-3 sm:pr-14"
@@ -528,8 +528,8 @@ export function SiteSearchBar({
         <Button
           type="submit"
           className={cn(
-            "shrink-0 font-semibold whitespace-nowrap shadow-none",
-            compact ? "h-10 px-4 text-sm" : "h-11 px-5 text-[15px]"
+            "shrink-0 font-semibold whitespace-nowrap",
+            compact ? "h-10 px-4 text-sm" : "h-11 px-5 text-base"
           )}
         >
           {compact ? "Tìm" : "Tìm kiếm"}
@@ -539,10 +539,10 @@ export function SiteSearchBar({
       {showDropdown && (
         <div
           className={cn(
-            "overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground",
+            "overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground",
             isInlineDropdown
               ? "mt-2.5 w-full"
-              : "absolute top-[calc(100%+6px)] right-0 left-0 z-50 shadow-overlay"
+              : "absolute top-full right-0 left-0 z-50 mt-1.5 shadow-overlay"
           )}
           data-slot="search-suggest"
           data-dropdown-mode={dropdownMode}
@@ -554,7 +554,7 @@ export function SiteSearchBar({
               aria-label="Tìm kiếm gần đây và phổ biến"
               className={cn(
                 "overflow-y-auto",
-                isInlineDropdown ? "max-h-[min(18rem,40dvh)]" : "max-h-80"
+                isInlineDropdown ? "max-h-64 sm:max-h-72" : "max-h-80"
               )}
             >
               {recentQueries.length > 0 && (
@@ -563,14 +563,14 @@ export function SiteSearchBar({
                     role="presentation"
                     className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5"
                   >
-                    <span className="text-[13px] font-semibold text-muted-foreground">
+                    <span className="text-sm font-semibold text-muted-foreground">
                       Tìm kiếm gần đây
                     </span>
                     <Button
                       type="button"
                       variant="link"
                       size="sm"
-                      className="h-auto p-0 text-[13px] font-semibold text-brand"
+                      className="h-auto p-0 text-sm font-semibold text-brand"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={handleClearHistory}
                     >
@@ -602,7 +602,7 @@ export function SiteSearchBar({
                             <span className="shrink-0 text-muted-foreground" aria-hidden="true">
                               <Clock className="size-4" />
                             </span>
-                            <span className="truncate text-[15px]">{opt.text}</span>
+                            <span className="truncate text-base">{opt.text}</span>
                           </span>
                         </div>
                       );
@@ -620,7 +620,7 @@ export function SiteSearchBar({
                       recentQueries.length > 0 && "border-t"
                     )}
                   >
-                    <span className="text-[13px] font-semibold text-muted-foreground">
+                    <span className="text-sm font-semibold text-muted-foreground">
                       Tìm kiếm phổ biến
                     </span>
                   </div>
@@ -650,7 +650,7 @@ export function SiteSearchBar({
                             <span className="shrink-0 text-muted-foreground" aria-hidden="true">
                               <TrendingUp className="size-4" />
                             </span>
-                            <span className="truncate text-[15px]">{opt.text}</span>
+                            <span className="truncate text-base">{opt.text}</span>
                           </span>
                         </div>
                       );
@@ -662,7 +662,7 @@ export function SiteSearchBar({
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-3.5 py-2.5">
-                <span className="text-[13px] font-semibold text-muted-foreground">
+                <span className="text-sm font-semibold text-muted-foreground">
                   {loading && options.length === 0 ? "Đang tìm gợi ý..." : "Gợi ý tìm kiếm"}
                 </span>
               </div>
@@ -674,7 +674,7 @@ export function SiteSearchBar({
                   aria-label="Gợi ý tìm kiếm"
                   className={cn(
                     "overflow-y-auto py-1",
-                    isInlineDropdown ? "max-h-[min(18rem,40dvh)]" : "max-h-80"
+                    isInlineDropdown ? "max-h-64 sm:max-h-72" : "max-h-80"
                   )}
                 >
                   {options.map((opt, idx) => {
@@ -705,7 +705,7 @@ export function SiteSearchBar({
                           >
                             <Search className="size-4" />
                           </span>
-                          <span className="line-clamp-2 text-[14px] leading-snug sm:text-[15px]">
+                          <span className="line-clamp-2 text-sm leading-snug sm:text-base">
                             {opt.text}
                           </span>
                         </span>
@@ -717,7 +717,7 @@ export function SiteSearchBar({
                             <Badge
                               variant="secondary"
                               className={cn(
-                                "rounded-sm px-1.5 py-0 text-[11px]",
+                                "px-2 py-0 text-xs",
                                 opt.kind === "product" && hasPrice && "hidden sm:inline-flex"
                               )}
                             >

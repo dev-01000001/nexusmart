@@ -118,18 +118,15 @@ export function SiteProductCard({
   const isEditorial = !isSingleWide && cardStyle === "editorial";
 
   const promoBadge = flashPreview ? (
-    <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
+    <Badge variant="warning" className="px-2 py-0.5 text-xs font-semibold">
       Flash Sale
     </Badge>
   ) : product.isFlashSale ? (
-    <Badge variant="warning" className="rounded-sm px-2 py-0.5 text-[11px] font-semibold">
+    <Badge variant="warning" className="px-2 py-0.5 text-xs font-semibold">
       Flash Sale một số phân loại
     </Badge>
   ) : discountLabel ? (
-    <Badge
-      variant="default"
-      className="rounded-sm px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-    >
+    <Badge variant="default" className="px-2 py-0.5 text-xs font-semibold tabular-nums">
       {discountLabel}
     </Badge>
   ) : null;
@@ -139,37 +136,37 @@ export function SiteProductCard({
   const articleClass = cn(
     "group relative min-w-0",
     isSingleWide
-      ? "grid grid-cols-1 items-center gap-5 rounded-lg border border-border bg-card p-4 md:grid-cols-2 md:gap-8 md:p-6"
+      ? "grid grid-cols-1 items-center gap-5 rounded-xl border border-border bg-card p-4 shadow-card md:grid-cols-2 md:gap-8 md:p-6"
       : isCompactRow
-        ? "flex flex-col overflow-hidden rounded-lg border border-border bg-card sm:flex-row sm:items-stretch"
+        ? "flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card sm:flex-row sm:items-stretch"
         : isLuxury
           ? "flex flex-col bg-transparent"
           : isEditorial
-            ? "flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+            ? "flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card"
             : isDense
-              ? "flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+              ? "flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card"
               : isAtelier
-                ? "flex flex-col overflow-hidden rounded-lg border border-border bg-card p-2"
+                ? "flex flex-col overflow-hidden rounded-xl border border-border bg-card p-2 shadow-card"
                 : isSport
-                  ? "flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+                  ? "flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card"
                   : "flex flex-col bg-transparent"
   );
 
   const mediaWrapClass = cn(
     "relative block overflow-hidden bg-muted",
     isSingleWide
-      ? "aspect-[4/3] w-full rounded-lg"
+      ? "aspect-[4/3] w-full rounded-xl"
       : isCompactRow
         ? "aspect-[4/3] w-full shrink-0 sm:aspect-[3/4] sm:w-28"
         : isLuxury
-          ? "aspect-[3/4] w-full rounded-lg border border-border/70 bg-card p-3"
+          ? "aspect-[3/4] w-full rounded-xl border border-border/70 bg-card p-3 shadow-card"
           : isDense
             ? "aspect-[4/5] w-full"
             : isAtelier
               ? "aspect-[3/4] w-full rounded-md"
               : isEditorial || isSport
                 ? "aspect-[3/4] w-full"
-                : "aspect-[3/4] w-full rounded-lg"
+                : "aspect-[3/4] w-full rounded-xl"
   );
 
   const mediaInner = (
@@ -184,7 +181,7 @@ export function SiteProductCard({
           "absolute inset-0 block size-full object-cover object-[center_16%] transition-all duration-300 ease-out",
           secondaryImg
             ? "group-hover:opacity-0 group-focus-within:opacity-0"
-            : "group-hover:scale-[1.035]"
+            : "group-hover:scale-105"
         )}
       />
       {secondaryImg && (
@@ -195,7 +192,7 @@ export function SiteProductCard({
           width={896}
           height={1200}
           loading="lazy"
-          className="absolute inset-0 block size-full scale-[1.035] object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-[1.015] group-hover:opacity-100 group-focus-within:scale-[1.015] group-focus-within:opacity-100"
+          className="absolute inset-0 block size-full scale-105 object-cover object-[center_16%] opacity-0 transition-all duration-300 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
         />
       )}
       {showOverlayBadge && (
@@ -205,7 +202,7 @@ export function SiteProductCard({
   );
 
   const mediaContent = isLuxury ? (
-    <div className="relative size-full overflow-hidden rounded-sm bg-muted">{mediaInner}</div>
+    <div className="relative size-full overflow-hidden rounded-md bg-muted">{mediaInner}</div>
   ) : (
     mediaInner
   );
@@ -232,16 +229,16 @@ export function SiteProductCard({
   const titleClass = cn(
     "order-first line-clamp-2 text-foreground transition-colors hover:text-brand focus-visible:text-brand",
     isSingleWide
-      ? "text-lg leading-snug font-semibold tracking-tight"
+      ? "text-lg leading-snug font-semibold"
       : isDense
         ? "text-sm leading-5 font-medium"
         : isLuxury
-          ? "text-[15px] leading-snug font-normal tracking-[0.02em]"
+          ? "text-base leading-snug font-normal"
           : isSport
-            ? "text-[15px] leading-snug font-bold tracking-tight"
+            ? "text-base leading-snug font-bold"
             : isEditorial
-              ? "text-[15px] leading-snug font-semibold tracking-tight"
-              : "text-[15px] leading-snug font-medium"
+              ? "text-base leading-snug font-semibold"
+              : "text-base leading-snug font-medium"
   );
 
   const hasMetaRow = realColors.length > 0 || (isCompactRow && Boolean(promoBadge));
@@ -264,7 +261,7 @@ export function SiteProductCard({
         {hasMetaRow && (
           <div
             className={cn(
-              "flex min-h-[18px] flex-wrap items-center gap-2",
+              "flex min-h-5 flex-wrap items-center gap-2",
               isLuxury ? "justify-center" : "justify-between"
             )}
           >
@@ -304,7 +301,7 @@ export function SiteProductCard({
               <Badge
                 key={sz}
                 variant="secondary"
-                className="rounded-sm px-2 py-0.5 text-xs font-medium"
+                className="rounded-md px-2 py-0.5 text-xs font-medium"
               >
                 {sz}
               </Badge>
@@ -324,11 +321,7 @@ export function SiteProductCard({
                 <span
                   className={cn(
                     "font-medium text-foreground",
-                    isDense
-                      ? "text-[13px] leading-[18px]"
-                      : isSingleWide
-                        ? "text-lg leading-7 font-semibold"
-                        : "text-sm leading-5"
+                    isSingleWide ? "text-lg leading-7 font-semibold" : "text-sm leading-5"
                   )}
                 >
                   {flashDisplay.primaryPrefix}
@@ -345,11 +338,7 @@ export function SiteProductCard({
                 <span
                   className={cn(
                     "font-medium text-foreground",
-                    isDense
-                      ? "text-[13px] leading-[18px]"
-                      : isSingleWide
-                        ? "text-lg leading-7 font-semibold"
-                        : "text-sm leading-5"
+                    isSingleWide ? "text-lg leading-7 font-semibold" : "text-sm leading-5"
                   )}
                 >
                   {shopDiscountDisplay.primaryPrefix}

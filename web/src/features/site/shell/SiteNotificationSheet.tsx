@@ -286,7 +286,7 @@ export function SiteNotificationSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full max-w-[420px] flex-col gap-0 p-0"
+        className="flex w-full max-w-md flex-col gap-0 p-0 sm:max-w-md"
         aria-label="Trung tâm thông báo"
       >
         <SheetHeader className="space-y-3 border-b border-border px-4 py-4 pr-12">
@@ -308,8 +308,8 @@ export function SiteNotificationSheet({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="size-10 sm:size-8"
+                size="icon-lg"
+                className="sm:size-8"
                 disabled={loading || markingAll}
                 onClick={() => void loadNotifications(filter)}
                 aria-label="Làm mới thông báo"
@@ -320,7 +320,7 @@ export function SiteNotificationSheet({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="min-h-10 px-2.5 text-xs shadow-none sm:min-h-8"
+                className="min-h-10 px-2.5 text-xs sm:min-h-8"
                 disabled={state.unreadCount === 0 || markingAll || loading}
                 onClick={() => void handleMarkAllRead()}
               >
@@ -341,7 +341,7 @@ export function SiteNotificationSheet({
                   aria-selected={active}
                   onClick={() => handleSelectFilter(opt.value)}
                   className={cn(
-                    "inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-8",
+                    "inline-flex min-h-10 items-center rounded-md border px-3 text-xs font-medium transition-colors sm:min-h-8",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -357,23 +357,23 @@ export function SiteNotificationSheet({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {loading && state.items.length === 0 ? (
             <div className="space-y-2.5" aria-busy="true" aria-label="Đang tải thông báo">
-              <Skeleton className="h-20 w-full rounded-lg" />
-              <Skeleton className="h-20 w-full rounded-lg" />
-              <Skeleton className="h-20 w-full rounded-lg" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
             </div>
           ) : error && state.items.length === 0 ? (
             <ErrorState
               title="Không thể tải thông báo"
               description={error}
               onRetry={() => void loadNotifications(filter)}
-              className="border border-border shadow-none"
+              className="border border-border"
             />
           ) : state.items.length === 0 ? (
             <EmptyState
               icon={Bell}
               title="Chưa có thông báo"
               description="Cập nhật đơn hàng, ưu đãi và thông báo tài khoản sẽ xuất hiện tại đây."
-              className="border border-border py-10 shadow-none"
+              className="border border-border py-10"
             />
           ) : (
             <ul className="space-y-2" aria-label="Danh sách thông báo">
@@ -383,7 +383,7 @@ export function SiteNotificationSheet({
                   <li
                     key={item.id}
                     className={cn(
-                      "rounded-lg border border-border p-3 transition-colors",
+                      "rounded-xl border border-border p-3 shadow-card transition-colors",
                       item.isRead ? "bg-card" : "bg-accent/45"
                     )}
                   >
@@ -403,7 +403,7 @@ export function SiteNotificationSheet({
                         )}
                       </div>
                       {item.createdAt && (
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTimeVi(item.createdAt)}
                         </span>
                       )}
@@ -430,7 +430,7 @@ export function SiteNotificationSheet({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="min-h-10 gap-1.5 text-xs shadow-none sm:min-h-8"
+                            className="min-h-10 gap-1.5 text-xs sm:min-h-8"
                             onClick={() => void handleOpenNotification(item)}
                           >
                             <span>Xem chi tiết</span>

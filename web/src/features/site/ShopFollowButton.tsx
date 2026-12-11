@@ -108,7 +108,7 @@ export function ShopFollowButton({
 
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-2", className)}>
-      {followerCount !== null && (
+      {followerCount !== null && followerCount > 0 && (
         <span
           className={cn(
             "inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1",
@@ -132,14 +132,14 @@ export function ShopFollowButton({
           disabled={busy}
           aria-pressed={following}
           className={cn(
-            "inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8 sm:min-w-0",
+            "inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8 sm:min-w-0",
             btnCls
           )}
         >
           {following ? (
-            <UserCheck className="size-3.5 shrink-0" aria-hidden="true" />
+            <UserCheck className="size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <UserPlus className="size-3.5 shrink-0" aria-hidden="true" />
+            <UserPlus className="size-4 shrink-0" aria-hidden="true" />
           )}
           <span>{busy ? "Đang cập nhật..." : following ? "Đang theo dõi" : "Theo dõi"}</span>
         </button>

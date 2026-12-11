@@ -12,11 +12,7 @@ import {
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { cn } from "@/lib/utils";
 import { SiteCollectionView } from "@/features/site/SiteCollectionView";
-import {
-  archetypeTitleTone,
-  containerWidthClass,
-  SITE_PX,
-} from "@/features/site/shell/siteStyleVars";
+import { archetypeTitleTone } from "@/features/site/shell/siteStyleVars";
 import { loadSiteContext, loadSiteTemplateBundle } from "@/features/site/siteContext.server";
 import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
 
@@ -99,21 +95,16 @@ export default async function SubdomainSiteCollectionPage({ params, searchParams
   }
 
   if (result.status === "error") {
-    const containerCls = containerWidthClass(bundle.templateConfig.layout.container_width);
     const titleTone = archetypeTitleTone(bundle.templateConfig.layout.archetype);
     return (
-      <div className={cn("w-full py-[clamp(24px,3.2vw,44px)]", SITE_PX)}>
-        <div className={cn(containerCls, "space-y-6")}>
-          <h1 className={cn("text-[clamp(26px,3.2vw,40px)] text-foreground", titleTone)}>
-            Bộ sưu tập
-          </h1>
-          <ErrorState
-            title="Không thể tải bộ sưu tập"
-            description={result.message}
-            retryHref={`/collections/${encodeURIComponent(decodedSlug)}`}
-            className="border border-border shadow-none"
-          />
-        </div>
+      <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-6 md:py-10 lg:px-8">
+        <h1 className={cn("text-2xl text-foreground md:text-3xl", titleTone)}>Bộ sưu tập</h1>
+        <ErrorState
+          title="Không thể tải bộ sưu tập"
+          description={result.message}
+          retryHref={`/collections/${encodeURIComponent(decodedSlug)}`}
+          className="border border-border"
+        />
       </div>
     );
   }

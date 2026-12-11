@@ -182,34 +182,33 @@ function resolveProductGridClass(
   count: number
 ): string {
   if (count <= 1) return "grid grid-cols-1";
-  if (count === 2) return "grid grid-cols-1 gap-[clamp(20px,3vw,36px)] sm:grid-cols-2";
+  if (count === 2) return "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:gap-8";
   if (variant === "list-sku") return "grid grid-cols-1 gap-3 lg:grid-cols-2";
   if (
     variant === "editorial-asym" ||
     (archetype === "editorial" && (!variant || variant === "grid-4"))
   ) {
-    return "grid grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-[clamp(18px,2.4vw,32px)] [&>:first-child]:col-span-2";
+    return "grid grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-6 [&>:first-child]:col-span-2";
   }
   if (
     archetype === "minimal-fashion" &&
     (!variant || variant === "grid-3" || variant === "grid-4")
   ) {
-    return "grid grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-[clamp(20px,2.8vw,36px)] lg:[&>:nth-child(3n+2)]:mt-[clamp(28px,4vw,56px)]";
+    return "grid grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-8 lg:[&>:nth-child(3n+2)]:mt-10";
   }
   if (variant === "dense-5" || columns === 5 || archetype === "dense-grid") {
     if (count >= 5) return "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 lg:gap-4";
-    if (count === 3)
-      return "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-[var(--site-gutter,24px)]";
-    return "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-[var(--site-gutter,24px)]";
+    if (count === 3) return "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6";
+    return "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6";
   }
   if (variant === "grid-2" || columns === 2 || archetype === "luxury-maison") {
-    return "grid grid-cols-1 gap-[clamp(20px,3vw,36px)] sm:grid-cols-2";
+    return "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:gap-8";
   }
   if (variant === "grid-3" || columns === 3 || count === 3) {
-    return "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-[var(--site-gutter,24px)]";
+    return "grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6";
   }
   if (count === 5) return "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5 lg:gap-4";
-  return "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-[var(--site-gutter,24px)]";
+  return "grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6";
 }
 
 function sectionSurfaceAttr(section: SiteSectionV2, fallback: SectionSurface): SectionSurface {
@@ -242,7 +241,7 @@ function renderFeaturedProductsSection(
   const effectiveCardStyle: SiteCardStyle = variant === "list-sku" ? "compact-row" : cardStyle;
   const isCentered = settings?.align === "center" || archetype === "luxury-maison";
   const surf = sectionSurfaceAttr(section, "bg");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   return (
     <section
@@ -263,8 +262,8 @@ function renderFeaturedProductsSection(
         <div
           className={
             isCentered
-              ? "mb-[clamp(28px,3.5vw,44px)] flex flex-col items-center gap-2.5 text-center"
-              : "mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4"
+              ? "mb-8 flex flex-col items-center gap-2.5 text-center md:mb-10"
+              : "mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8"
           }
         >
           <div className={cn("flex min-w-0 flex-col gap-2", isCentered && "items-center")}>
@@ -272,7 +271,7 @@ function renderFeaturedProductsSection(
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -305,7 +304,7 @@ function renderFeaturedProductsSection(
           <EmptyState
             icon={Package}
             title="Cửa hàng đang cập nhật sản phẩm mới"
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -348,7 +347,7 @@ function renderCollectionSection(
   );
   const gridClass = resolveProductGridClass(archetype, undefined, settings?.columns, items.length);
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   return (
     <section
@@ -367,13 +366,13 @@ function renderCollectionSection(
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
         {variant === "compact" ? (
-          <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
             <div className="flex min-w-0 flex-col gap-2">
               {renderMaskedHeading("h2", props.title || "Bộ sưu tập", titleCls)}
               {props.subtitle?.trim() && (
                 <p
                   className={cn(
-                    "max-w-[54ch] text-base leading-[1.55]",
+                    "max-w-prose text-base leading-relaxed",
                     subtitleColorForSurface(surf)
                   )}
                 >
@@ -389,9 +388,9 @@ function renderCollectionSection(
             />
           </div>
         ) : (
-          <div className="mb-[clamp(24px,3vw,40px)] grid grid-cols-1 items-stretch gap-[clamp(20px,3vw,36px)] lg:grid-cols-12">
+          <div className="mb-6 grid grid-cols-1 items-stretch gap-6 md:mb-8 lg:grid-cols-12 lg:gap-8">
             <div
-              className="aspect-[16/10] min-w-0 overflow-hidden rounded-lg bg-muted lg:col-span-7"
+              className="aspect-[16/10] min-w-0 overflow-hidden rounded-xl bg-muted lg:col-span-7"
               data-reveal="clip"
             >
               <img
@@ -402,10 +401,10 @@ function renderCollectionSection(
                 className="block size-full object-cover"
               />
             </div>
-            <div className="flex min-w-0 flex-col justify-center gap-3.5 rounded-lg bg-background p-[clamp(22px,3vw,36px)] text-foreground lg:col-span-5">
+            <div className="flex min-w-0 flex-col justify-center gap-3.5 rounded-xl border border-border bg-background p-6 text-foreground shadow-card md:p-8 lg:col-span-5">
               {renderMaskedHeading("h2", props.title || "Bộ sưu tập", titleCls)}
               {props.subtitle?.trim() && (
-                <p className="max-w-[54ch] text-base leading-[1.55] text-muted-foreground">
+                <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
                   {props.subtitle}
                 </p>
               )}
@@ -456,8 +455,8 @@ function renderTextSection(
   const isCentered =
     variant === "centered" || props.align === "center" || settings?.align === "center";
   const surf = sectionSurfaceAttr(section, "bg");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
-  const proseCls = "max-w-[62ch] text-base leading-[1.65] text-inherit";
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
+  const proseCls = "max-w-prose text-base leading-relaxed text-inherit";
 
   return (
     <section
@@ -476,7 +475,7 @@ function renderTextSection(
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
         {variant === "monograph" ? (
-          <div className="mx-auto flex max-w-[56ch] flex-col items-center gap-4 py-[clamp(24px,3.5vw,44px)] text-center">
+          <div className="mx-auto flex max-w-prose flex-col items-center gap-4 py-6 text-center md:py-10">
             {renderMaskedHeading("h2", props.title, titleCls)}
             {paragraphs.map((para, idx) => (
               <p key={idx} className={proseCls}>
@@ -486,10 +485,10 @@ function renderTextSection(
             {renderInlineBlocks(blocks, previewMode)}
           </div>
         ) : variant === "pullquote" ? (
-          <div className="grid grid-cols-1 items-start gap-[clamp(24px,3vw,48px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
             <h2
               className={cn(
-                "text-[clamp(26px,2.8vw,38px)] leading-[1.12] text-inherit",
+                "text-2xl leading-tight text-inherit md:text-3xl",
                 archetypeTitleTone(archetype)
               )}
             >
@@ -505,7 +504,7 @@ function renderTextSection(
             </div>
           </div>
         ) : isCentered ? (
-          <div className="mx-auto flex max-w-[60ch] flex-col items-center gap-4 text-center">
+          <div className="mx-auto flex max-w-prose flex-col items-center gap-4 text-center">
             {renderMaskedHeading("h2", props.title, titleCls)}
             {paragraphs.map((para, idx) => (
               <p key={idx} className={proseCls}>
@@ -515,7 +514,7 @@ function renderTextSection(
             {renderInlineBlocks(blocks, previewMode)}
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-[clamp(20px,3vw,44px)] lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10">
             <div className="min-w-0 lg:col-span-5">
               {renderMaskedHeading("h2", props.title, titleCls)}
             </div>
@@ -549,7 +548,7 @@ function renderBannerSection(
     section,
     variant === "framed" ? "surface" : variant === "compact" ? "accent-soft" : "band"
   );
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   return (
     <section
@@ -572,7 +571,7 @@ function renderBannerSection(
             <div className="flex min-w-0 flex-col gap-2">
               <h2 className={titleCls}>{props.title}</h2>
               {props.subtitle?.trim() && (
-                <p className="max-w-[60ch] text-base leading-[1.6] text-inherit opacity-90">
+                <p className="max-w-prose text-base leading-relaxed text-inherit opacity-90">
                   {props.subtitle}
                 </p>
               )}
@@ -587,10 +586,10 @@ function renderBannerSection(
             )}
           </div>
         ) : variant === "framed" ? (
-          <div className="flex flex-col items-center gap-4 rounded-lg border border-border bg-card p-[clamp(28px,4vw,48px)] text-center text-card-foreground">
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-8 text-center text-card-foreground shadow-card md:p-12">
             <h2 className={titleCls}>{props.title}</h2>
             {props.subtitle?.trim() && (
-              <p className="max-w-[60ch] text-base leading-[1.6] text-muted-foreground">
+              <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
                 {props.subtitle}
               </p>
             )}
@@ -605,9 +604,9 @@ function renderBannerSection(
             {renderInlineBlocks(blocks, previewMode)}
           </div>
         ) : variant === "split-image" ? (
-          <div className="grid grid-cols-1 items-center gap-[clamp(20px,3vw,44px)] lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2 lg:gap-10">
             <div
-              className="aspect-video min-w-0 overflow-hidden rounded-lg bg-muted"
+              className="aspect-video min-w-0 overflow-hidden rounded-xl bg-muted"
               data-reveal="clip"
             >
               <img
@@ -621,7 +620,7 @@ function renderBannerSection(
             <div className="flex min-w-0 flex-col gap-3.5">
               {renderMaskedHeading("h2", props.title, titleCls)}
               {props.subtitle?.trim() && (
-                <p className="max-w-[52ch] text-[17px] leading-[1.55] text-inherit opacity-90">
+                <p className="max-w-prose text-lg leading-relaxed text-inherit opacity-90">
                   {props.subtitle}
                 </p>
               )}
@@ -639,11 +638,11 @@ function renderBannerSection(
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-center gap-[clamp(20px,3vw,44px)] lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
             <div className="flex min-w-0 flex-col gap-3.5 lg:col-span-5">
               {renderMaskedHeading("h2", props.title, titleCls)}
               {props.subtitle?.trim() && (
-                <p className="max-w-[52ch] text-[17px] leading-[1.55] text-inherit opacity-90">
+                <p className="max-w-prose text-lg leading-relaxed text-inherit opacity-90">
                   {props.subtitle}
                 </p>
               )}
@@ -660,7 +659,7 @@ function renderBannerSection(
               {renderInlineBlocks(blocks, previewMode)}
             </div>
             <div
-              className="aspect-video min-w-0 overflow-hidden rounded-lg bg-muted lg:col-span-7"
+              className="aspect-video min-w-0 overflow-hidden rounded-xl bg-muted lg:col-span-7"
               data-reveal="clip"
             >
               <img
@@ -689,7 +688,7 @@ function renderVoucherStripSection(
   const cap = Math.max(1, Math.min(6, props.limit && props.limit > 0 ? props.limit : 6));
   const shopOnlyVouchers = vouchers.filter((v) => v.scope === "shop").slice(0, cap);
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   return (
     <section
@@ -707,13 +706,13 @@ function renderVoucherStripSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title || "Ưu đãi cửa hàng", titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -738,7 +737,7 @@ function renderVoucherStripSection(
           <EmptyState
             icon={Ticket}
             title="Chưa có mã giảm giá đang mở"
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -762,7 +761,7 @@ function renderPoliciesSection(
     ...policyBlocks.map((b) => ({ heading: b.props.heading, detail: b.props.detail })),
   ];
   const surf = sectionSurfaceAttr(section, "bg");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   const useCraftFilmstrip = archetype === "craft-atelier" && (!variant || variant === "timeline");
 
@@ -772,13 +771,13 @@ function renderPoliciesSection(
       : variant === "compact-list"
         ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
         : variant === "cards" || items.length === 3
-          ? "grid grid-cols-1 gap-[var(--site-gutter,24px)] sm:grid-cols-2 lg:grid-cols-3"
-          : "grid grid-cols-1 gap-[clamp(16px,2vw,24px)] sm:grid-cols-2";
+          ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
+          : "grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6";
 
   const itemCardClass = cn(
-    "flex min-w-0 flex-col gap-2 rounded-lg border border-border",
+    "flex min-w-0 flex-col gap-2 rounded-xl border border-border shadow-card",
     surf === "surface" ? "bg-background text-foreground" : "bg-card text-card-foreground",
-    variant === "compact-list" ? "p-[18px]" : "p-[clamp(20px,2.5vw,28px)]"
+    variant === "compact-list" ? "p-4" : "p-5 md:p-6"
   );
 
   return (
@@ -797,7 +796,7 @@ function renderPoliciesSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title || "Chính sách", titleCls)}
           </div>
@@ -805,7 +804,7 @@ function renderPoliciesSection(
 
         {useCraftFilmstrip ? (
           <div
-            className="flex snap-x snap-mandatory gap-[clamp(14px,2vw,24px)] overflow-x-auto pb-3"
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 md:gap-6"
             role="list"
             aria-label={props.title || "Công đoạn tại xưởng"}
             data-reveal="rows"
@@ -813,7 +812,7 @@ function renderPoliciesSection(
             {items.map((item, idx) => (
               <article
                 key={`${section.id}-${idx}`}
-                className="flex flex-[0_0_clamp(260px,28vw,340px)] snap-start flex-col gap-3.5 overflow-hidden rounded-lg border border-border bg-background text-foreground"
+                className="flex w-72 shrink-0 snap-start flex-col gap-3.5 overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-card sm:w-80"
                 role="listitem"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-muted" data-reveal="clip">
@@ -827,7 +826,7 @@ function renderPoliciesSection(
                 </div>
                 <div className="flex flex-col gap-1.5 px-4 pb-4">
                   <h3 className="text-lg font-semibold text-foreground">{item.heading}</h3>
-                  <p className="max-w-[56ch] text-[15px] leading-[1.55] text-muted-foreground">
+                  <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
                     {item.detail}
                   </p>
                 </div>
@@ -839,7 +838,7 @@ function renderPoliciesSection(
             {items.map((item, idx) => (
               <article key={`${section.id}-${idx}`} className={itemCardClass}>
                 <h3 className="text-lg font-semibold text-foreground">{item.heading}</h3>
-                <p className="max-w-[56ch] text-[15px] leading-[1.55] text-muted-foreground">
+                <p className="max-w-prose text-base leading-relaxed text-muted-foreground">
                   {item.detail}
                 </p>
               </article>
@@ -866,7 +865,7 @@ function renderLookbookSection(
   );
   const otherBlocks = (blocks ?? []).filter((b) => b.type !== "image");
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   const fallbackImages: Array<Extract<SiteSectionBlock, { type: "image" }>> =
     imageBlocks.length > 0
@@ -890,10 +889,10 @@ function renderLookbookSection(
   const isAsym3 = variant !== "duo-split" && variant !== "strip-4";
   const gridClass =
     variant === "duo-split"
-      ? "grid grid-cols-1 gap-[var(--site-gutter,24px)] sm:grid-cols-2"
+      ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6"
       : variant === "strip-4"
-        ? "grid grid-cols-1 gap-[var(--site-gutter,24px)] sm:grid-cols-2 lg:grid-cols-4"
-        : "grid grid-cols-1 gap-[var(--site-gutter,24px)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-2 [&>:first-child]:lg:row-span-2";
+        ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6"
+        : "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-2 lg:gap-6 [&>:first-child]:lg:row-span-2";
 
   return (
     <section
@@ -911,13 +910,13 @@ function renderLookbookSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title || "Bộ ảnh", titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -959,7 +958,7 @@ function renderMetricsStripSection(
   );
   const otherBlocks = (blocks ?? []).filter((b) => b.type !== "stat");
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   const isCards3 = variant !== "telemetry" && (variant === "cards-3" || statBlocks.length === 3);
 
@@ -967,15 +966,15 @@ function renderMetricsStripSection(
     variant === "telemetry"
       ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
       : isCards3
-        ? "grid grid-cols-1 gap-[var(--site-gutter,24px)] sm:grid-cols-3"
-        : "grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0";
+        ? "grid grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-6"
+        : "grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0";
 
   const itemClass =
     variant === "telemetry"
-      ? "flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-background p-[clamp(18px,2.2vw,24px)]"
+      ? "flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-background p-5 shadow-card md:p-6"
       : isCards3
-        ? "flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-background p-[clamp(20px,2.5vw,28px)]"
-        : "flex min-w-0 flex-col gap-1.5 bg-card p-[clamp(20px,2.5vw,28px)]";
+        ? "flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-background p-5 shadow-card md:p-7"
+        : "flex min-w-0 flex-col gap-1.5 bg-card p-5 md:p-7";
 
   return (
     <section
@@ -993,13 +992,13 @@ function renderMetricsStripSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title, titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -1046,7 +1045,7 @@ function renderSkuMatrixSection(
     )
   );
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   const colorMapByProduct = new Map<string, Map<string, { name: string; hex: string }>>();
   for (const p of matchingProducts) {
@@ -1108,13 +1107,13 @@ function renderSkuMatrixSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title || "Bảng SKU đặt nhanh", titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -1133,7 +1132,7 @@ function renderSkuMatrixSection(
           <EmptyState
             icon={TableProperties}
             title="Chưa có biến thể SKU hiển thị"
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         ) : variant === "grouped" ? (
           <div className="flex flex-col gap-3.5" data-reveal="rows">
@@ -1143,12 +1142,12 @@ function renderSkuMatrixSection(
               return (
                 <article
                   key={product.id}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-background p-5 text-foreground"
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-background p-5 text-foreground shadow-card"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-lg font-semibold text-foreground">{product.name}</h3>
-                      <p className="text-[13px] text-muted-foreground tabular-nums">
+                      <p className="text-sm text-muted-foreground tabular-nums">
                         {formatVnd(product.price)}
                       </p>
                     </div>
@@ -1168,7 +1167,7 @@ function renderSkuMatrixSection(
                       <Badge
                         key={sku.skuCode}
                         variant={sku.stock > 0 ? "secondary" : "outline"}
-                        className="gap-1.5 rounded-sm px-2.5 py-1 text-[13px] tabular-nums"
+                        className="gap-1.5 px-2.5 py-1 text-sm tabular-nums"
                       >
                         <strong className="font-semibold">
                           {formatSkuRowVariant(product.id, sku)}
@@ -1182,8 +1181,8 @@ function renderSkuMatrixSection(
             })}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border bg-background">
-            <Table className="min-w-[620px]">
+          <div className="overflow-hidden rounded-xl border border-border bg-background shadow-card">
+            <Table className="min-w-2xl">
               <TableHeader className="bg-muted">
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Sản phẩm</TableHead>
@@ -1200,7 +1199,7 @@ function renderSkuMatrixSection(
                     <TableCell className="font-semibold whitespace-normal text-foreground">
                       {row.product.name}
                     </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">
+                    <TableCell className="text-sm text-muted-foreground">
                       {row.sku.skuCode}
                     </TableCell>
                     <TableCell>{row.variantLabel}</TableCell>
@@ -1250,12 +1249,12 @@ function renderTestimonialsSection(
   );
   const otherBlocks = (blocks ?? []).filter((b) => b.type !== "quote");
   const surf = sectionSurfaceAttr(section, "surface");
-  const titleCls = cn("text-[clamp(24px,2.8vw,38px)] text-inherit", archetypeTitleTone(archetype));
+  const titleCls = cn("text-2xl text-inherit md:text-3xl", archetypeTitleTone(archetype));
 
   const gridClass =
     variant === "editorial-quotes" || quoteBlocks.length === 2
-      ? "grid grid-cols-1 gap-[clamp(20px,3vw,36px)] sm:grid-cols-2"
-      : "grid grid-cols-1 gap-[var(--site-gutter,24px)] sm:grid-cols-2 lg:grid-cols-3";
+      ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:gap-8"
+      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6";
 
   return (
     <section
@@ -1273,13 +1272,13 @@ function renderTestimonialsSection(
       data-padding={sectionPaddingAttr(section)}
     >
       <div className={containerWidthClass(tpl.layout.container_width)}>
-        <div className="mb-[clamp(24px,3vw,38px)] flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
           <div className="flex min-w-0 flex-col gap-2">
             {renderMaskedHeading("h2", props.title || "Nhận xét khách hàng", titleCls)}
             {props.subtitle?.trim() && (
               <p
                 className={cn(
-                  "max-w-[54ch] text-base leading-[1.55]",
+                  "max-w-prose text-base leading-relaxed",
                   subtitleColorForSurface(surf)
                 )}
               >
@@ -1294,13 +1293,13 @@ function renderTestimonialsSection(
             {quoteBlocks.map((q) => (
               <blockquote
                 key={q.id}
-                className="m-0 flex flex-col justify-between gap-4 rounded-lg border border-border bg-background p-[clamp(20px,2.6vw,28px)] text-foreground"
+                className="m-0 flex flex-col justify-between gap-4 rounded-xl border border-border bg-background p-5 text-foreground shadow-card md:p-7"
               >
-                <p className="text-base leading-[1.6] text-foreground">“{q.props.body}”</p>
+                <p className="text-base leading-relaxed text-foreground">“{q.props.body}”</p>
                 <footer>
                   <p className="text-sm font-semibold text-foreground">{q.props.author}</p>
                   {q.props.role?.trim() && (
-                    <p className="text-[13px] text-muted-foreground">{q.props.role}</p>
+                    <p className="text-sm text-muted-foreground">{q.props.role}</p>
                   )}
                 </footer>
               </blockquote>
@@ -1310,7 +1309,7 @@ function renderTestimonialsSection(
           <EmptyState
             icon={MessageSquareQuote}
             title="Chưa có nhận xét nào"
-            className="border border-border shadow-none"
+            className="border border-border"
           />
         )}
 
@@ -1364,23 +1363,23 @@ export function SiteRenderer({
   if (visibleSections.length === 0) {
     const brandName = tpl.theme.brand_name?.trim() || shop.name;
     return (
-      <section className={cn("w-full py-[clamp(28px,4vw,56px)]", SITE_PX)}>
+      <section className={cn("w-full py-8 md:py-12", SITE_PX)}>
         <div className={containerWidthClass(tpl.layout.container_width)}>
           <div
-            className="flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-[clamp(24px,4vw,44px)] text-card-foreground"
+            className="flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-card md:p-10"
             data-rise=""
             style={{ "--i": 0 } as React.CSSProperties}
           >
             <h1
               className={cn(
-                "text-[clamp(32px,4.2vw,56px)] text-foreground",
+                "text-3xl text-foreground md:text-4xl lg:text-5xl",
                 archetypeTitleTone(archetype)
               )}
             >
               {brandName}
             </h1>
             {tpl.theme.tagline?.trim() && (
-              <p className="max-w-[52ch] text-[17px] leading-[1.55] text-muted-foreground">
+              <p className="max-w-prose text-lg leading-relaxed text-muted-foreground">
                 {tpl.theme.tagline}
               </p>
             )}
@@ -1495,12 +1494,12 @@ export function SiteRenderer({
                       width={600}
                       height={800}
                       loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     {discountPct && (
                       <Badge
                         variant="destructive"
-                        className="absolute top-2.5 left-2.5 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                        className="absolute top-2.5 left-2.5 px-2 py-0.5 text-xs font-semibold tabular-nums"
                       >
                         {discountPct}
                       </Badge>
@@ -1510,7 +1509,7 @@ export function SiteRenderer({
                 return (
                   <article
                     key={`${slot.id}-${product.id}`}
-                    className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+                    className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-colors hover:border-foreground/25"
                   >
                     {previewMode ? (
                       <div className="relative block aspect-[3/4] overflow-hidden bg-muted">
@@ -1650,13 +1649,11 @@ export function SiteRenderer({
   return (
     <>
       {!sectionsOverride && firstHeroIndex === -1 && (
-        <section
-          className={cn("w-full pt-[clamp(28px,3.8vw,48px)] pb-[clamp(20px,2.5vw,30px)]", SITE_PX)}
-        >
+        <section className={cn("w-full pt-8 pb-6 md:pt-12 md:pb-8", SITE_PX)}>
           <div className={containerWidthClass(tpl.layout.container_width)}>
             <h1
               className={cn(
-                "text-[clamp(32px,4.4vw,60px)] text-foreground",
+                "text-3xl text-foreground md:text-4xl lg:text-5xl",
                 archetypeTitleTone(archetype)
               )}
               data-rise=""
@@ -1666,7 +1663,7 @@ export function SiteRenderer({
             </h1>
             {tpl.theme.tagline?.trim() && (
               <p
-                className="mt-2.5 max-w-[56ch] text-[17px] leading-[1.55] text-muted-foreground"
+                className="mt-2.5 max-w-prose text-lg leading-relaxed text-muted-foreground"
                 data-rise=""
                 style={{ "--i": 1 } as React.CSSProperties}
               >

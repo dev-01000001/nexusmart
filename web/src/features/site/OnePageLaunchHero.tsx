@@ -28,6 +28,14 @@ interface LaunchStage {
   swatchHex?: string;
 }
 
+function summarizeProductDescription(raw: string | undefined | null): string {
+  const clean = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const firstSentence = clean.split(/(?<=[.!?])\s+/)[0] ?? clean;
+  if (firstSentence.length <= 120) return firstSentence;
+  return `${firstSentence.slice(0, 117).trimEnd()}…`;
+}
+
 /**
  * Signature hero for `one-page-launch`:
  * Holds one spotlight product centered in a sticky stage across 3 scroll/click stages
@@ -60,58 +68,66 @@ export function OnePageLaunchHero({
       : [];
 
     const img0 = imgs[0] || fallbackImage;
-    const img1 = imgs[1] || product?.colors[1]?.image || "/banners/fabric-closeup.jpg";
-    const img2 = imgs[2] || product?.colors[2]?.image || "/banners/campaign-everyday.jpg";
+    const img1 = imgs[1] || sanitizeSafeImageUrl(product?.colors[1]?.image) || img0;
+    const img2 = imgs[2] || sanitizeSafeImageUrl(product?.colors[2]?.image) || img0;
 
     const color0 = product?.colors[0];
     const color1 = product?.colors[1];
     const color2 = product?.colors[2];
+    const hasRealColor = (c?: { code: string; name: string }) =>
+      Boolean(c && c.code !== "mac-dinh" && c.name !== "Mặc định");
+
+    const shortDesc = summarizeProductDescription(product?.description);
+    const highlights = (product?.highlights ?? []).map((h) => h.trim()).filter(Boolean);
+    const realSizes = (product?.sizes ?? [])
+      .map((s) => String(s ?? "").trim())
+      .filter((s) => Boolean(s) && s !== "Mặc định" && !/^default$/i.test(s));
+    const fitText = product?.fit?.trim() || "";
+    const fabricText = product?.fabric?.trim() || "";
+    const originText = product?.origin?.trim() || "";
+    const categoryText = product?.categoryName?.trim() || "";
+
+    const stage0Detail = fitText
+      ? `Kiểu dáng ${fitText}, hoàn thiện chỉn chu.`
+      : shortDesc || highlights[0] || "";
+    const usedFirstHighlight = !fitText && !shortDesc && Boolean(highlights[0]);
+
+    const stage1Detail = fabricText
+      ? `${fabricText}${product && product.gsm > 0 ? ` ${product.gsm}gsm` : ""}, bền đẹp.`
+      : highlights[usedFirstHighlight ? 1 : 0] ||
+        (realSizes.length > 0 ? `Phân loại: ${realSizes.slice(0, 4).join(", ")}` : "");
+
+    const stage2Detail = originText
+      ? `Xuất xứ: ${originText}.`
+      : highlights[usedFirstHighlight ? 2 : 1] || (categoryText ? `Danh mục: ${categoryText}` : "");
 
     return [
       {
         key: "fit",
-        label:
-          color0 && color0.code !== "mac-dinh" && color0.name !== "Mặc định"
-            ? color0.name
-            : "Thiết kế",
-        detail: product?.fit
-          ? `Kiểu dáng ${product.fit}, hoàn thiện chỉn chu.`
-          : "Thiết kế tinh gọn, dễ ứng dụng hằng ngày.",
+        label: hasRealColor(color0) ? color0!.name : fitText ? "Thiết kế" : "Tổng quan",
+        detail: stage0Detail,
         image: sanitizeSafeImageUrl(img0) || fallbackImage,
-        swatchHex:
-          color0 && color0.code !== "mac-dinh" && color0.name !== "Mặc định"
-            ? color0.hex
-            : undefined,
+        swatchHex: hasRealColor(color0) ? color0!.hex : undefined,
       },
       {
         key: "fabric",
-        label:
-          color1 && color1.code !== "mac-dinh" && color1.name !== "Mặc định"
-            ? color1.name
-            : "Chất liệu",
-        detail: product?.fabric
-          ? `${product.fabric}${product.gsm > 0 ? ` ${product.gsm}gsm` : ""}, bền đẹp.`
-          : "Chất liệu chọn lọc, hoàn thiện bền bỉ.",
+        label: hasRealColor(color1)
+          ? color1!.name
+          : fabricText
+            ? "Chất liệu"
+            : realSizes.length > 0 && !highlights[usedFirstHighlight ? 1 : 0]
+              ? "Phân loại"
+              : "Điểm nổi bật",
+        detail: stage1Detail,
         image: sanitizeSafeImageUrl(img1) || img0,
-        swatchHex:
-          color1 && color1.code !== "mac-dinh" && color1.name !== "Mặc định"
-            ? color1.hex
-            : undefined,
+        swatchHex: hasRealColor(color1) ? color1!.hex : undefined,
       },
       {
         key: "finish",
-        label:
-          color2 && color2.code !== "mac-dinh" && color2.name !== "Mặc định"
-            ? color2.name
-            : "Hoàn thiện",
-        detail: product?.origin
-          ? `Hoàn thiện tại ${product.origin}.`
-          : "Kiểm tra kỹ trước khi đóng gói, hỗ trợ đổi trả minh bạch.",
+        label: hasRealColor(color2) ? color2!.name : originText ? "Xuất xứ" : "Thông tin",
+        detail: stage2Detail,
         image: sanitizeSafeImageUrl(img2) || img0,
-        swatchHex:
-          color2 && color2.code !== "mac-dinh" && color2.name !== "Mặc định"
-            ? color2.hex
-            : undefined,
+        swatchHex: hasRealColor(color2) ? color2!.hex : undefined,
       },
     ];
   }, [product, fallbackImage]);
@@ -147,11 +163,11 @@ export function OnePageLaunchHero({
   const currentStage = stages[activeIdx] ?? stages[0];
 
   return (
-    <div className="relative flex flex-col gap-6">
-      <div className="z-[5] flex flex-col gap-[clamp(18px,2.5vw,28px)] rounded-lg bg-background p-[clamp(16px,2.5vw,32px)] lg:sticky lg:top-[72px]">
+    <div className="relative flex flex-col gap-6 pb-20 sm:pb-0">
+      <div className="z-10 flex flex-col gap-6 rounded-xl bg-background p-4 md:p-6 lg:sticky lg:top-20 lg:p-8">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <HeadingTag
-            className="max-w-[18ch] text-[clamp(32px,4.4vw,60px)] leading-[1.06] font-bold tracking-[-0.025em] text-foreground"
+            className="max-w-xl text-3xl leading-tight font-bold tracking-tight text-foreground md:text-4xl lg:text-5xl"
             data-rise=""
             style={{ "--i": 0 } as React.CSSProperties}
           >
@@ -159,7 +175,7 @@ export function OnePageLaunchHero({
           </HeadingTag>
           {subtitle?.trim() && (
             <p
-              className="max-w-[38ch] text-base text-muted-foreground"
+              className="max-w-md text-base text-muted-foreground"
               data-rise=""
               style={{ "--i": 1 } as React.CSSProperties}
             >
@@ -168,7 +184,7 @@ export function OnePageLaunchHero({
           )}
         </div>
 
-        <div className="grid grid-cols-1 items-center gap-[clamp(16px,2.5vw,36px)] lg:grid-cols-[minmax(0,3.5fr)_minmax(260px,4.5fr)_minmax(0,3.5fr)]">
+        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,3.5fr)_minmax(260px,4.5fr)_minmax(0,3.5fr)] lg:gap-8">
           <div className="flex flex-col gap-2" role="group" aria-label="Chặng xem sản phẩm">
             {stages.map((st, idx) => {
               const active = idx === activeIdx;
@@ -179,10 +195,10 @@ export function OnePageLaunchHero({
                   aria-pressed={active}
                   onClick={() => setActiveIdx(idx)}
                   className={cn(
-                    "grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-4 py-3.5 text-left transition-colors",
+                    "grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-xl border px-4 py-3.5 text-left transition-colors",
                     active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground"
+                      ? "border-primary bg-primary text-primary-foreground shadow-card"
+                      : "border-border bg-card text-card-foreground shadow-card hover:bg-accent hover:text-accent-foreground"
                   )}
                 >
                   {st.swatchHex && (
@@ -192,14 +208,16 @@ export function OnePageLaunchHero({
                       aria-hidden="true"
                     />
                   )}
-                  <span className="text-[15px] leading-snug font-semibold">{st.label}</span>
-                  <span className="text-[13px] leading-[1.4] opacity-85">{st.detail}</span>
+                  <span className="text-base leading-snug font-semibold">{st.label}</span>
+                  {st.detail && (
+                    <span className="text-sm leading-snug opacity-85">{st.detail}</span>
+                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="relative aspect-[3/4] max-h-[520px] w-full overflow-hidden rounded-lg bg-card">
+          <div className="relative aspect-[3/4] max-h-130 w-full overflow-hidden rounded-xl border border-border bg-card shadow-card">
             {stages.map((st, idx) => (
               <img
                 key={`${st.key}-${idx}`}
@@ -209,20 +227,22 @@ export function OnePageLaunchHero({
                 width={896}
                 height={1200}
                 className={cn(
-                  "absolute inset-0 size-full object-cover object-[center_16%] transition-all duration-300",
-                  idx === activeIdx ? "scale-100 opacity-100" : "scale-[1.02] opacity-0"
+                  "absolute inset-0 size-full object-cover object-top transition-all duration-300",
+                  idx === activeIdx ? "scale-100 opacity-100" : "scale-105 opacity-0"
                 )}
               />
             ))}
           </div>
 
-          <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-5 text-card-foreground">
-            <p className="text-xl leading-[1.15] font-bold text-foreground">
+          <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card">
+            <p className="text-xl leading-snug font-semibold text-foreground">
               {product?.name || title}
             </p>
-            <p className="text-[15px] leading-[1.5] text-muted-foreground">{currentStage.detail}</p>
+            {currentStage.detail && (
+              <p className="text-sm leading-relaxed text-muted-foreground">{currentStage.detail}</p>
+            )}
             {product && (
-              <p className="text-[22px] font-semibold text-brand tabular-nums">
+              <p className="text-2xl font-semibold text-brand tabular-nums">
                 {formatVnd(product.price)}
               </p>
             )}
@@ -240,7 +260,7 @@ export function OnePageLaunchHero({
                 markerRefs.current[idx] = el;
               }}
               data-stage-idx={idx}
-              className="h-[36svh]"
+              className="h-72"
             />
           ))}
         </div>
@@ -248,13 +268,17 @@ export function OnePageLaunchHero({
 
       {/* Persistent always-visible Buy dock */}
       <div
-        className="fixed inset-x-0 bottom-0 z-25 flex w-full items-center justify-between gap-4 bg-[var(--site-band-bg)] px-4 py-3 text-[var(--site-band-ink)] sm:sticky sm:bottom-4 sm:mx-auto sm:w-[min(640px,100%)] sm:rounded-lg"
+        className="fixed inset-x-0 bottom-0 z-30 flex w-full items-center justify-between gap-4 border-t border-border bg-card px-4 py-3 text-card-foreground shadow-overlay sm:sticky sm:bottom-4 sm:mx-auto sm:max-w-2xl sm:rounded-xl sm:border"
         data-mobile-buybar=""
       >
         <div className="flex min-w-0 flex-col pl-1">
-          <span className="truncate text-[15px] font-semibold">{product?.name || title}</span>
+          <span className="truncate text-base font-semibold text-foreground">
+            {product?.name || title}
+          </span>
           {product && (
-            <span className="text-sm tabular-nums opacity-85">{formatVnd(product.price)}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {formatVnd(product.price)}
+            </span>
           )}
         </div>
         <SafeActionLink
@@ -263,7 +287,7 @@ export function OnePageLaunchHero({
           label={ctaLabel}
           className={cn(
             buttonVariants({ variant: "default", size: "lg" }),
-            "min-h-11 shrink-0 px-5 whitespace-nowrap shadow-none"
+            "shrink-0 whitespace-nowrap"
           )}
           previewMode={previewMode}
         />

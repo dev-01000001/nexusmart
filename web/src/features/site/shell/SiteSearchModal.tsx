@@ -32,7 +32,7 @@ export function SiteSearchModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="top-[min(10%,4.5rem)] flex max-h-[calc(100dvh-6rem)] translate-y-0 flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card p-5 text-card-foreground sm:top-[12%] sm:max-w-2xl sm:gap-5 sm:p-6"
+        className="top-10 flex max-h-5/6 translate-y-0 flex-col gap-4 overflow-hidden rounded-xl border border-border bg-card p-5 text-card-foreground sm:top-16 sm:max-w-2xl sm:gap-5 sm:p-6"
         aria-label={`Tìm kiếm sản phẩm tại ${brandName}`}
       >
         <DialogHeader className="shrink-0 pr-8 text-left">
@@ -70,11 +70,11 @@ export function SiteSearchModal({
                 name="q"
                 type="search"
                 placeholder="Tên sản phẩm, danh mục..."
-                className="min-h-11 flex-1"
+                className="min-h-10 flex-1"
                 enterKeyHint="search"
                 autoFocus
               />
-              <Button type="submit" className="min-h-11 px-5 shadow-none">
+              <Button type="submit" size="lg">
                 Tìm
               </Button>
             </form>

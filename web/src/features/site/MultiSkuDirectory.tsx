@@ -53,26 +53,20 @@ export function MultiSkuDirectory({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="flex flex-col gap-1.5">
-          <HeadingTag className="text-[clamp(26px,3vw,40px)] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
+          <HeadingTag className="text-2xl leading-tight font-semibold tracking-tight text-foreground md:text-3xl lg:text-4xl">
             {title}
           </HeadingTag>
-          {subtitle?.trim() && <p className="text-[15px] text-muted-foreground">{subtitle}</p>}
+          {subtitle?.trim() && <p className="text-base text-muted-foreground">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Badge
-            variant="secondary"
-            className="rounded-sm px-2.5 py-1 text-xs font-semibold tabular-nums"
-          >
+          <Badge variant="secondary" className="px-2.5 py-1 text-xs font-semibold tabular-nums">
             {formatInt(products.length)} sản phẩm · {formatInt(totalSkus)} SKU
           </Badge>
           <SafeActionLink
             href={ctaHref}
             fallbackHref="/products"
             label={ctaLabel}
-            className={cn(
-              buttonVariants({ variant: "default", size: "lg" }),
-              "min-h-10 shadow-none"
-            )}
+            className={buttonVariants({ variant: "default", size: "lg" })}
             previewMode={previewMode}
           />
         </div>
@@ -81,7 +75,7 @@ export function MultiSkuDirectory({
       {listed.length > 0 && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,7.5fr)_minmax(240px,4.5fr)] lg:gap-10">
           <ul
-            className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
+            className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-card"
             data-reveal="rows"
           >
             {listed.map((prod, idx) => {
@@ -92,7 +86,7 @@ export function MultiSkuDirectory({
                   : prod.sizes[0] || "Tiêu chuẩn";
               const isActive = idx === activeIdx;
               const rowBtnCls = cn(
-                "grid min-h-[58px] w-full grid-cols-1 items-start gap-x-4 gap-y-1.5 px-4 py-3.5 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:gap-x-5",
+                "grid min-h-15 w-full grid-cols-1 items-start gap-x-4 gap-y-1.5 px-4 py-3.5 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:gap-x-5",
                 isActive
                   ? "bg-accent text-accent-foreground"
                   : "text-foreground hover:bg-accent/70 hover:text-accent-foreground"
@@ -101,7 +95,7 @@ export function MultiSkuDirectory({
               const rowInner = (
                 <>
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="text-[15px] leading-snug font-semibold break-words">
+                    <span className="text-base leading-snug font-semibold break-words">
                       {prod.name}
                     </span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -145,7 +139,7 @@ export function MultiSkuDirectory({
             className="order-first flex flex-col gap-2.5 lg:sticky lg:top-20 lg:order-none"
             aria-live="polite"
           >
-            <div className="aspect-[4/5] max-h-[460px] w-full overflow-hidden rounded-lg border border-border bg-card">
+            <div className="aspect-[4/5] max-h-112 w-full overflow-hidden rounded-xl border border-border bg-card shadow-card">
               <img
                 key={previewImg}
                 src={previewImg}
@@ -157,7 +151,7 @@ export function MultiSkuDirectory({
             </div>
             {activeProduct && (
               <div className="flex items-baseline justify-between gap-3">
-                <span className="truncate text-[15px] font-semibold text-foreground">
+                <span className="truncate text-base font-semibold text-foreground">
                   {activeProduct.name}
                 </span>
                 <Money

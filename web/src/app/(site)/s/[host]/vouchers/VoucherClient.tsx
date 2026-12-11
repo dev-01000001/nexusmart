@@ -65,7 +65,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
           title="Không thể tải mã giảm giá lúc này"
           description={loadError}
           onRetry={() => router.refresh()}
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </SitePageFrame>
     );
@@ -150,13 +150,13 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
         className="mb-0"
         action={
           <>
-            <Button asChild className="min-h-10 shadow-none">
+            <Button asChild size="lg">
               <Link href="/cart">
                 <ShoppingBag className="size-4" aria-hidden="true" />
                 <span>Mở giỏ hàng</span>
               </Link>
             </Button>
-            <Button asChild variant="outline" className="min-h-10 shadow-none">
+            <Button asChild variant="outline" size="lg">
               <Link href="/products">Xem sản phẩm</Link>
             </Button>
           </>
@@ -175,9 +175,9 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
             icon={Ticket}
             title={`${brandName} chưa có mã giảm giá mới`}
             description="Xem toàn bộ sản phẩm đang bán hoặc quay lại vào đợt ưu đãi tới."
-            className="border border-border shadow-none"
+            className="border border-border"
             action={
-              <Button asChild className="min-h-10 shadow-none">
+              <Button asChild size="lg">
                 <Link href="/products">Xem sản phẩm</Link>
               </Button>
             }
@@ -197,7 +197,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
               return (
                 <Card
                   key={v.id ?? v.code}
-                  className="grid grid-cols-1 gap-0 overflow-hidden border border-border py-0 shadow-none sm:grid-cols-[172px_minmax(0,1fr)]"
+                  className="grid grid-cols-1 gap-0 overflow-hidden border border-border py-0 sm:grid-cols-[172px_minmax(0,1fr)]"
                 >
                   {/* Ticket stub */}
                   <div className="flex flex-col items-start justify-between gap-2 border-b border-dashed border-border bg-muted/45 p-4 sm:border-r sm:border-b-0">
@@ -209,7 +209,7 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                       </span>
                       <Badge
                         variant="outline"
-                        className="rounded-sm border-border bg-card px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground"
+                        className="rounded-md border-border bg-card px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground"
                       >
                         {v.code}
                       </Badge>
@@ -236,24 +236,21 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                           <Badge
                             variant="info"
                             data-voucher-new-user-badge="true"
-                            className="rounded-sm font-medium"
+                            className="font-medium"
                           >
                             {NEW_USER_VOUCHER_BADGE_LABEL}
                           </Badge>
                         ) : null}
-                        <Badge variant="secondary" className="rounded-sm font-normal tabular-nums">
+                        <Badge variant="secondary" className="font-normal tabular-nums">
                           Đơn từ {formatVnd(v.minOrderValue)}
                         </Badge>
                         {v.maxDiscount ? (
-                          <Badge
-                            variant="secondary"
-                            className="rounded-sm font-normal tabular-nums"
-                          >
+                          <Badge variant="secondary" className="font-normal tabular-nums">
                             Tối đa {formatVnd(v.maxDiscount)}
                           </Badge>
                         ) : null}
                         {v.expiresAt ? (
-                          <Badge variant="outline" className="rounded-sm font-normal tabular-nums">
+                          <Badge variant="outline" className="font-normal tabular-nums">
                             Hạn sử dụng: {formatDateVi(v.expiresAt)}
                           </Badge>
                         ) : null}
@@ -282,7 +279,8 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                       <Button
                         type="button"
                         variant={applied ? "secondary" : "default"}
-                        className="min-h-10 w-full shadow-none"
+                        size="lg"
+                        className="w-full"
                         disabled={exhausted || savingCode === v.code}
                         onClick={() => void handleApplyToCart(v)}
                       >
@@ -298,16 +296,16 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                           type="button"
                           variant={isSaved ? "secondary" : "outline"}
                           size="sm"
-                          className="min-h-10 shadow-none sm:min-h-9"
+                          className="min-h-10 sm:min-h-9"
                           disabled={exhausted || isSaved || savingCode === v.code}
                           onClick={() => void handleSave(v)}
                         >
                           {savingCode === v.code ? (
-                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                           ) : isSaved ? (
-                            <BookmarkCheck className="size-3.5" aria-hidden="true" />
+                            <BookmarkCheck className="size-4" aria-hidden="true" />
                           ) : (
-                            <Bookmark className="size-3.5" aria-hidden="true" />
+                            <Bookmark className="size-4" aria-hidden="true" />
                           )}
                           <span>
                             {isSaved ? "Đã lưu" : savingCode === v.code ? "Đang lưu..." : "Lưu mã"}
@@ -318,13 +316,13 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-10 shadow-none sm:min-h-9"
+                          className="min-h-10 sm:min-h-9"
                           onClick={() => handleCopy(v.code)}
                         >
                           {copiedCode === v.code ? (
-                            <Check className="size-3.5" aria-hidden="true" />
+                            <Check className="size-4" aria-hidden="true" />
                           ) : (
-                            <Copy className="size-3.5" aria-hidden="true" />
+                            <Copy className="size-4" aria-hidden="true" />
                           )}
                           <span>{copiedCode === v.code ? "Đã sao chép" : "Sao chép"}</span>
                         </Button>

@@ -126,3 +126,26 @@ test("B21 ShopFollowButton enforces >= 40px mobile touch target (min-h-10) while
   assert.ok(directMatch);
   assert.ok(directMatch[1].split(/\s+/).includes("min-h-10"));
 });
+
+test("ui-unify: ShopTrustSignalsStrip hides zero-data rating, response, and follower pills while keeping joined date and follow button", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(ShopTrustSignalsStrip, {
+      shopCreatedAt: "2025-04-10T08:30:00Z",
+      ratingSummary: { rating_avg_x100: 0, rating_count: 0 },
+      responseStats: {
+        response_rate_pct: 0,
+        avg_first_response_seconds: 0,
+        window_days: 30,
+        conversations_considered: 0,
+      },
+      followerCount: 0,
+      showFollowAction: true,
+    })
+  );
+
+  assert.equal(html.includes("Chưa có đánh giá"), false);
+  assert.equal(html.includes("Chưa có dữ liệu phản hồi"), false);
+  assert.equal(html.includes("người theo dõi"), false);
+  assert.equal(html.includes("Tham gia từ tháng 04/2025"), true);
+  assert.equal(html.includes("Theo dõi"), true);
+});

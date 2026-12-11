@@ -17,7 +17,7 @@ interface SiteErrorProps {
 export default function SiteError({ reset }: SiteErrorProps) {
   return (
     <UiScope className="flex min-h-svh items-center justify-center bg-background px-4 py-12 text-foreground">
-      <main className="w-full max-w-[520px]" aria-labelledby="site-error-title">
+      <main className="w-full max-w-lg" aria-labelledby="site-error-title">
         <h1
           id="site-error-title"
           className="mb-4 text-center text-2xl font-semibold tracking-tight text-foreground"
@@ -28,7 +28,7 @@ export default function SiteError({ reset }: SiteErrorProps) {
           title="Không thể tải nội dung cửa hàng"
           description="Không thể tải nội dung cửa hàng lúc này. Vui lòng thử lại sau ít phút."
           onRetry={() => reset()}
-          className="border border-border shadow-none"
+          className="border border-border"
         />
       </main>
     </UiScope>

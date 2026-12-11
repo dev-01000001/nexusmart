@@ -42,7 +42,12 @@ export function ShopTrustSignalsStrip({
     responseStats,
     followerCount,
   });
-  if (!signals && !showFollowAction) return null;
+  const hasVisibleRating = Boolean(signals?.rating?.hasRatings);
+  const hasVisibleResponse = Boolean(signals?.response?.hasStats);
+  const hasVisibleFollowers = typeof followerCount === "number" && followerCount > 0;
+  const hasAnySignal =
+    hasVisibleRating || hasVisibleResponse || Boolean(signals?.joinedLabel) || hasVisibleFollowers;
+  if (!hasAnySignal && !showFollowAction) return null;
 
   const isOnBand = tone === "on-band";
   const pillCls = isOnBand
@@ -54,47 +59,36 @@ export function ShopTrustSignalsStrip({
     <div
       aria-label="Thông tin cửa hàng"
       className={cn(
-        "flex flex-wrap items-center gap-2 text-[13px] leading-5 tabular-nums",
+        "flex flex-wrap items-center gap-2 text-sm tabular-nums",
         align === "center" && "justify-center",
         className
       )}
     >
-      {signals?.rating && (
+      {hasVisibleRating && signals?.rating && (
         <span
           className={cn(
             "inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium",
             pillCls
           )}
         >
-          {signals.rating.hasRatings ? (
-            <>
-              <Star
-                className={cn(
-                  "size-3.5 shrink-0 fill-current",
-                  isOnBand ? "text-inherit" : "text-brand"
-                )}
-                aria-hidden="true"
-              />
-              <span>
-                {signals.rating.scoreText}
-                <span className={cn("mx-1.5 font-normal", mutedCls)} aria-hidden="true">
-                  ·
-                </span>
-                <span className={cn("font-normal", mutedCls)}>
-                  {signals.rating.countText} đánh giá
-                </span>
-              </span>
-            </>
-          ) : (
-            <>
-              <Star className={cn("size-3.5 shrink-0", mutedCls)} aria-hidden="true" />
-              <span className={cn("font-normal", mutedCls)}>{signals.rating.label}</span>
-            </>
-          )}
+          <Star
+            className={cn(
+              "size-3.5 shrink-0 fill-current",
+              isOnBand ? "text-inherit" : "text-brand"
+            )}
+            aria-hidden="true"
+          />
+          <span>
+            {signals.rating.scoreText}
+            <span className={cn("mx-1.5 font-normal", mutedCls)} aria-hidden="true">
+              ·
+            </span>
+            <span className={cn("font-normal", mutedCls)}>{signals.rating.countText} đánh giá</span>
+          </span>
         </span>
       )}
 
-      {signals?.response && (
+      {hasVisibleResponse && signals?.response && (
         <span
           className={cn(
             "inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1",
@@ -102,27 +96,20 @@ export function ShopTrustSignalsStrip({
           )}
         >
           <MessageSquare
-            className={cn(
-              "size-3.5 shrink-0",
-              signals.response.hasStats && !isOnBand ? "text-brand" : mutedCls
-            )}
+            className={cn("size-3.5 shrink-0", !isOnBand ? "text-brand" : mutedCls)}
             aria-hidden="true"
           />
-          {signals.response.hasStats ? (
-            <span>
-              <span className="font-medium">Phản hồi {signals.response.rateText}</span>
-              {signals.response.timeText ? (
-                <>
-                  <span className={cn("mx-1.5 font-normal", mutedCls)} aria-hidden="true">
-                    ·
-                  </span>
-                  <span className={cn("font-normal", mutedCls)}>{signals.response.timeText}</span>
-                </>
-              ) : null}
-            </span>
-          ) : (
-            <span className={cn("font-normal", mutedCls)}>{signals.response.label}</span>
-          )}
+          <span>
+            <span className="font-medium">Phản hồi {signals.response.rateText}</span>
+            {signals.response.timeText ? (
+              <>
+                <span className={cn("mx-1.5 font-normal", mutedCls)} aria-hidden="true">
+                  ·
+                </span>
+                <span className={cn("font-normal", mutedCls)}>{signals.response.timeText}</span>
+              </>
+            ) : null}
+          </span>
         </span>
       )}
 
@@ -138,7 +125,7 @@ export function ShopTrustSignalsStrip({
         </span>
       )}
 
-      {(showFollowAction || followerCount !== null) && (
+      {(showFollowAction || hasVisibleFollowers) && (
         <ShopFollowButton
           initialFollowerCount={followerCount}
           tone={tone}

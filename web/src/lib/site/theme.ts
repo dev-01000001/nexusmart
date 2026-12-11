@@ -243,21 +243,93 @@ export function buildSiteThemeVars(theme: SiteTheme | undefined | null): SiteThe
   };
 }
 
+export type SiteThemeMode = "light" | "dark";
+
 export type SiteUiThemeInput =
-  (SiteTheme & { radius?: string | null; density?: string | null }) | null | undefined;
+  | (SiteTheme & {
+      radius?: string | null;
+      density?: string | null;
+      archetype?: string | null;
+      mode?: SiteThemeMode | null;
+    })
+  | null
+  | undefined;
+
+export const SITE_UI_RADIUS = "0.75rem";
+
+const DARK_SITE_ARCHETYPES = new Set(["sport-active", "luxury-maison"]);
+
+export const SITE_LIGHT_PALETTE = {
+  background: "#FFFFFF",
+  foreground: "#1F3038",
+  card: "#FFFFFF",
+  muted: "#EFF3F5",
+  mutedForeground: "#52626A",
+  accentHover: "#E4EAEE",
+  border: "#DDE4E8",
+  input: "#7D8E97",
+} as const;
+
+export const SITE_DARK_PALETTE = {
+  background: "#12161B",
+  foreground: "#E6ECEF",
+  card: "#1A2026",
+  muted: "#222A31",
+  mutedForeground: "#9FB0B8",
+  accentHover: "#2A333B",
+  border: "#2A333B",
+  input: "#5E6E77",
+} as const;
+
+export function resolveSiteThemeMode(
+  theme: SiteUiThemeInput,
+  archetype?: string | null
+): SiteThemeMode {
+  if (theme?.mode === "dark" || theme?.mode === "light") {
+    return theme.mode;
+  }
+  const cleanArch = (archetype ?? theme?.archetype ?? "").trim().toLowerCase();
+  if (cleanArch) {
+    return DARK_SITE_ARCHETYPES.has(cleanArch) ? "dark" : "light";
+  }
+  const bg = normalizeHexColor(theme?.bg_color, DEFAULT_SITE_THEME.bg_color);
+  return isDarkHex(bg) ? "dark" : "light";
+}
+
+/**
+ * Adjusts an accent hex color by darkening (light mode) or lightening (dark mode)
+ * until it reaches at least `minRatio` contrast against `bgHex`.
+ */
+export function ensureAccentContrast(
+  accentHex: string,
+  bgHex: string,
+  isDark: boolean,
+  minRatio = 4.5
+): string {
+  const cleanAccent = normalizeHexColor(accentHex, DEFAULT_SITE_THEME.accent_color);
+  if (contrastRatio(cleanAccent, bgHex) >= minRatio) {
+    return cleanAccent;
+  }
+  const target = isDark ? "#FFFFFF" : "#000000";
+  for (let step = 1; step <= 100; step += 1) {
+    const candidate = mixHex(target, cleanAccent, step / 100);
+    if (contrastRatio(candidate, bgHex) >= minRatio) {
+      return candidate;
+    }
+  }
+  return target;
+}
+
+/** Picks `#FFFFFF` or `#1F3038`, whichever achieves higher WCAG contrast on `bgHex`. */
+export function pickPrimaryForeground(bgHex: string): "#FFFFFF" | "#1F3038" {
+  const whiteContrast = contrastRatio(bgHex, "#FFFFFF");
+  const inkContrast = contrastRatio(bgHex, "#1F3038");
+  return whiteContrast >= inkContrast ? "#FFFFFF" : "#1F3038";
+}
 
 export function siteRadiusToCss(radius?: string | null): string {
-  switch ((radius ?? "").trim().toLowerCase()) {
-    case "sm":
-      return "4px";
-    case "md":
-      return "8px";
-    case "lg":
-      return "16px";
-    case "none":
-    default:
-      return "0px";
-  }
+  void radius;
+  return SITE_UI_RADIUS;
 }
 
 export interface SiteUiVars {
@@ -284,61 +356,35 @@ export interface SiteUiVars {
   "--ui-font": string;
 }
 
-export function buildSiteUiVars(theme: SiteUiThemeInput): SiteUiVars {
-  const bg = normalizeHexColor(theme?.bg_color, DEFAULT_SITE_THEME.bg_color);
-  const surface = normalizeHexColor(theme?.surface_color, DEFAULT_SITE_THEME.surface_color);
-  const ink = normalizeHexColor(theme?.text_color, DEFAULT_SITE_THEME.text_color);
-  const accent = normalizeHexColor(theme?.accent_color, DEFAULT_SITE_THEME.accent_color);
-  const accentInk = normalizeHexColor(
-    theme?.accent_text_color,
-    DEFAULT_SITE_THEME.accent_text_color
-  );
-
-  const ring = contrastRatio(accent, bg) >= 3 ? accent : ink;
-  const secondary = mixHex(ink, bg, 0.08);
-  const muted = mixHex(ink, bg, 0.06);
-  const accentHover = mixHex(ink, bg, 0.1);
-  const border = mixHex(ink, bg, 0.14);
-
-  let mutedForeground = ink;
-  for (let pct = 70; pct < 100; pct += 5) {
-    const candidate = mixHex(ink, bg, pct / 100);
-    if (contrastRatio(candidate, bg) >= 4.5 && contrastRatio(candidate, surface) >= 4.5) {
-      mutedForeground = candidate;
-      break;
-    }
-  }
-
-  let input = ink;
-  for (let pct = 45; pct < 100; pct += 5) {
-    const candidate = mixHex(ink, bg, pct / 100);
-    if (contrastRatio(candidate, bg) >= 3) {
-      input = candidate;
-      break;
-    }
-  }
+export function buildSiteUiVars(theme: SiteUiThemeInput, archetype?: string | null): SiteUiVars {
+  const mode = resolveSiteThemeMode(theme, archetype);
+  const isDark = mode === "dark";
+  const palette = isDark ? SITE_DARK_PALETTE : SITE_LIGHT_PALETTE;
+  const rawAccent = normalizeHexColor(theme?.accent_color, DEFAULT_SITE_THEME.accent_color);
+  const primary = ensureAccentContrast(rawAccent, palette.background, isDark, 4.5);
+  const primaryForeground = pickPrimaryForeground(primary);
 
   return {
-    "--ui-background": bg,
-    "--ui-foreground": ink,
-    "--ui-card": surface,
-    "--ui-card-foreground": ink,
-    "--ui-popover": surface,
-    "--ui-popover-foreground": ink,
-    "--ui-primary": accent,
-    "--ui-primary-foreground": accentInk,
-    "--ui-secondary": secondary,
-    "--ui-secondary-foreground": ink,
-    "--ui-muted": muted,
-    "--ui-muted-foreground": mutedForeground,
-    "--ui-accent": accentHover,
-    "--ui-accent-foreground": ink,
-    "--ui-brand": accent,
-    "--ui-brand-foreground": accentInk,
-    "--ui-border": border,
-    "--ui-input": input,
-    "--ui-ring": ring,
-    "--ui-radius": siteRadiusToCss(theme?.radius),
+    "--ui-background": palette.background,
+    "--ui-foreground": palette.foreground,
+    "--ui-card": palette.card,
+    "--ui-card-foreground": palette.foreground,
+    "--ui-popover": palette.card,
+    "--ui-popover-foreground": palette.foreground,
+    "--ui-primary": primary,
+    "--ui-primary-foreground": primaryForeground,
+    "--ui-secondary": palette.muted,
+    "--ui-secondary-foreground": palette.foreground,
+    "--ui-muted": palette.muted,
+    "--ui-muted-foreground": palette.mutedForeground,
+    "--ui-accent": palette.accentHover,
+    "--ui-accent-foreground": palette.foreground,
+    "--ui-brand": primary,
+    "--ui-brand-foreground": primaryForeground,
+    "--ui-border": palette.border,
+    "--ui-input": palette.input,
+    "--ui-ring": primary,
+    "--ui-radius": SITE_UI_RADIUS,
     "--ui-font": resolveSiteUiFontStack(theme?.font_family),
   };
 }
