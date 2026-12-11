@@ -25,6 +25,8 @@ var (
 	ErrShopProgramLimitExceeded = errors.New("shop discount program per-user limit exceeded")
 	// ErrShopSuspended indicates a shop is suspended and its promotions cannot be applied (F12).
 	ErrShopSuspended = errors.New("SHOP_SUSPENDED")
+	// ErrVoucherNewUserOnly indicates a new-user-only voucher was requested by a buyer with prior orders (UC-B22).
+	ErrVoucherNewUserOnly = errors.New("VOUCHER_NEW_USER_ONLY")
 )
 
 // LineItemInput represents a SKU line inside a shop checkout group.
@@ -80,6 +82,7 @@ type VoucherCandidate struct {
 	RemainingBudget    int64
 	UserUsedCount      int32
 	AllowedCategoryIDs map[string]bool
+	NewUserIneligible  bool
 }
 
 // Input holds all resolved data needed for pure deterministic discount calculation.
@@ -327,6 +330,9 @@ func Calculate(in Input) (*Output, error) {
 					if cand.ShopSuspended && cand.Voucher != nil {
 						return nil, fmt.Errorf("%w: shop for voucher %s is suspended", ErrShopSuspended, cand.Voucher.Code)
 					}
+					if cand.NewUserIneligible {
+						return nil, fmt.Errorf("%w: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.", ErrVoucherNewUserOnly)
+					}
 					return nil, fmt.Errorf("%w: %s", ErrVoucherIneligible, reason)
 				}
 				warnings = append(warnings, reason)
@@ -418,6 +424,9 @@ func Calculate(in Input) (*Output, error) {
 
 		if reason != "" {
 			if in.Strict {
+				if in.PlatformVoucher.NewUserIneligible {
+					return nil, fmt.Errorf("%w: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.", ErrVoucherNewUserOnly)
+				}
 				return nil, fmt.Errorf("%w: %s", ErrVoucherIneligible, reason)
 			}
 			warnings = append(warnings, reason)
@@ -479,6 +488,9 @@ func Calculate(in Input) (*Output, error) {
 		disc, reason := evaluateVoucher(in.FreeshipVoucher, domain.VoucherScopeFreeship, "", totalAfterPlatform, totalShippingAfterShop, now)
 		if reason != "" {
 			if in.Strict {
+				if in.FreeshipVoucher.NewUserIneligible {
+					return nil, fmt.Errorf("%w: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.", ErrVoucherNewUserOnly)
+				}
 				return nil, fmt.Errorf("%w: %s", ErrVoucherIneligible, reason)
 			}
 			warnings = append(warnings, reason)
@@ -719,6 +731,9 @@ func evaluateVoucherMetadata(
 	}
 	if v.PerUserLimit > 0 && cand.UserUsedCount >= v.PerUserLimit {
 		return nil, fmt.Sprintf("voucher %s per-user limit reached", v.Code)
+	}
+	if cand.NewUserIneligible {
+		return nil, "VOUCHER_NEW_USER_ONLY: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng."
 	}
 	return v, ""
 }

@@ -69,6 +69,9 @@ type ProductDoc struct {
 	ThumbnailURL        string   `json:"thumbnail_url"`
 	MinPriceVND         int64    `json:"min_price_vnd"`
 	MaxPriceVND         int64    `json:"max_price_vnd"`
+	EffectivePriceVND   int64    `json:"effective_price_vnd"`
+	OriginalPriceVND    int64    `json:"original_price_vnd"`
+	SortPriceVND        int64    `json:"sort_price_vnd"`
 	Status              string   `json:"status"`
 	RatingAvgX100       int32    `json:"rating_avg_x100"`
 	ReviewCount         int32    `json:"review_count"`
@@ -399,6 +402,8 @@ func (c *Client) submitIndexAndSettings(ctx context.Context) (int64, bool, error
 			"category_ancestor_ids",
 			"min_price_vnd",
 			"max_price_vnd",
+			"effective_price_vnd",
+			"sort_price_vnd",
 			"rating_avg_x100",
 			"in_stock",
 			"colors",
@@ -410,6 +415,8 @@ func (c *Client) submitIndexAndSettings(ctx context.Context) (int64, bool, error
 		SortableAttributes: []string{
 			"min_price_vnd",
 			"max_price_vnd",
+			"effective_price_vnd",
+			"sort_price_vnd",
 			"rating_avg_x100",
 			"review_count",
 			"updated_at_unix",
@@ -473,9 +480,9 @@ func (c *Client) Search(ctx context.Context, req SearchQuery) (*SearchResult, er
 	switch req.SortBy {
 	case "", "relevance":
 	case "price_asc":
-		sortExpr = []string{"min_price_vnd:asc"}
+		sortExpr = []string{"sort_price_vnd:asc"}
 	case "price_desc":
-		sortExpr = []string{"min_price_vnd:desc"}
+		sortExpr = []string{"sort_price_vnd:desc"}
 	case "newest":
 		sortExpr = []string{"updated_at_unix:desc"}
 	case "rating_desc":
@@ -565,6 +572,30 @@ func decodeSearchResponse(resp *meilisearch.SearchResponse) (*SearchResult, erro
 	}, nil
 }
 
+// DisplayPriceVND returns the effective selling price used for price filtering and sorting (UC-S18):
+// effective_price_vnd when an active shop discount applies (> 0), otherwise min_price_vnd.
+func DisplayPriceVND(minPriceVND, effectivePriceVND int64) int64 {
+	if effectivePriceVND > 0 {
+		return effectivePriceVND
+	}
+	return minPriceVND
+}
+
+func normalizeProductDocs(docs []ProductDoc) []ProductDoc {
+	out := make([]ProductDoc, len(docs))
+	for i, d := range docs {
+		if d.EffectivePriceVND <= 0 {
+			d.EffectivePriceVND = 0
+			d.OriginalPriceVND = 0
+		}
+		if d.SortPriceVND <= 0 {
+			d.SortPriceVND = DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
+		}
+		out[i] = d
+	}
+	return out
+}
+
 // UpsertProducts indexes one or more public product documents into Meilisearch.
 func (c *Client) UpsertProducts(ctx context.Context, docs []ProductDoc, wait bool) error {
 	if len(docs) == 0 {
@@ -576,9 +607,10 @@ func (c *Client) UpsertProducts(ctx context.Context, docs []ProductDoc, wait boo
 		}
 	}
 
+	normDocs := normalizeProductDocs(docs)
 	pk := "id"
 	callCtx, cancel := context.WithTimeout(ctx, maxDuration(c.timeout*2, httpWriteTimeout))
-	task, err := c.svc.Index(c.indexUID).AddDocuments(callCtx, docs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
+	task, err := c.svc.Index(c.indexUID).AddDocuments(callCtx, normDocs, &meilisearch.DocumentOptions{PrimaryKey: &pk})
 	cancel()
 	if err != nil {
 		c.markUnconfiguredOnError(err)
@@ -663,9 +695,10 @@ func (c *Client) SyncProductsBatch(ctx context.Context, upserts []ProductDoc, de
 	writeTimeout := maxDuration(c.timeout*2, httpWriteTimeout)
 
 	if len(upserts) > 0 {
+		normUpserts := normalizeProductDocs(upserts)
 		pk := "id"
 		callCtx, cancel := context.WithTimeout(ctx, writeTimeout)
-		task, err := c.svc.Index(c.indexUID).AddDocuments(callCtx, upserts, &meilisearch.DocumentOptions{PrimaryKey: &pk})
+		task, err := c.svc.Index(c.indexUID).AddDocuments(callCtx, normUpserts, &meilisearch.DocumentOptions{PrimaryKey: &pk})
 		cancel()
 		if err != nil {
 			c.markUnconfiguredOnError(err)

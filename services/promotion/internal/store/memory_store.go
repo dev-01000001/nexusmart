@@ -10,8 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/nexusmart/core/pkg/common/jetstream"
 	"github.com/nexusmart/core/services/promotion/internal/domain"
 )
+
+var _ Store = (*MemoryStore)(nil)
 
 type shopSuspensionEntry struct {
 	suspended bool
@@ -36,6 +39,8 @@ type MemoryStore struct {
 	userUsage         map[string]int32 // key: kind + "|" + targetID + "|" + userID
 	processedEvents   map[string]bool
 	shopSuspensions   map[string]shopSuspensionEntry
+	outbox            []domain.OutboxEvent
+	outboxSeq         int64
 }
 
 // NewMemoryStore initializes an empty MemoryStore.
@@ -862,6 +867,32 @@ func (m *MemoryStore) ListFlashSaleItems(_ context.Context, statusFilter, flashS
 	return filtered[start:end], total, nil
 }
 
+func (m *MemoryStore) ListAllFlashSaleItemsByCampaign(_ context.Context, flashSaleID string) ([]domain.FlashSaleItem, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	fs, hasFS := m.flashSales[flashSaleID]
+	out := make([]domain.FlashSaleItem, 0)
+	for _, it := range m.flashItems {
+		if it.FlashSaleID != flashSaleID {
+			continue
+		}
+		if hasFS {
+			it.WindowStatus = fs.Status
+			it.StartsAt = fs.StartsAt
+			it.EndsAt = fs.EndsAt
+		}
+		out = append(out, it)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
 func (m *MemoryStore) ListApprovedFlashSaleItems(_ context.Context) ([]domain.FlashSaleItem, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1023,7 +1054,7 @@ func (m *MemoryStore) HasOverlappingApprovedFlashSale(_ context.Context, skuID s
 
 // --- Shop Discount Programs (UC-S18) ---
 
-func (m *MemoryStore) CreateShopDiscountProgram(_ context.Context, prog domain.ShopDiscountProgram, now time.Time) (*domain.ShopDiscountProgram, error) {
+func (m *MemoryStore) CreateShopDiscountProgram(ctx context.Context, prog domain.ShopDiscountProgram, now time.Time) (*domain.ShopDiscountProgram, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -1038,15 +1069,24 @@ func (m *MemoryStore) CreateShopDiscountProgram(_ context.Context, prog domain.S
 	prog.Status = prog.EffectiveStatus(now)
 	prog.CreatedAt = now.UTC()
 	prog.UpdatedAt = now.UTC()
+	if prog.Status == domain.ShopProgramStatusActive {
+		prog.EventVersion = 1
+	} else {
+		prog.EventVersion = 0
+	}
 
 	if err := m.checkShopProgramOverlapLocked("", collectProgramSKUs(prog.Items), prog.StartsAt, prog.EndsAt, now); err != nil {
 		return nil, err
 	}
 
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	savedItems := make([]domain.ShopDiscountProgramItem, 0, len(prog.Items))
 	for _, it := range prog.Items {
 		if it.ID == "" {
 			it.ID = stableShopDiscountItemID(prog.ID, it.SKUID)
+		}
+		if it.ProductID == "" && skuPIDMap != nil {
+			it.ProductID = skuPIDMap[it.SKUID]
 		}
 		it.ProgramID = prog.ID
 		it.ShopID = prog.ShopID
@@ -1060,6 +1100,15 @@ func (m *MemoryStore) CreateShopDiscountProgram(_ context.Context, prog domain.S
 	}
 	prog.Items = savedItems
 	m.shopPrograms[prog.ID] = cloneShopProgram(prog)
+
+	if prog.Status == domain.ShopProgramStatusActive {
+		affectedPIDs := collectProductIDsFromItems(prog.Items, skuPIDMap)
+		products := m.computeActiveShopProductPricesLocked(prog.ShopID, affectedPIDs, now)
+		if err := m.enqueueShopDiscountEventLocked(ctx, prog.ID, prog.ShopID, "ACTIVATED", prog.EventVersion, products, now); err != nil {
+			return nil, err
+		}
+	}
+
 	cp := cloneShopProgram(prog)
 	return &cp, nil
 }
@@ -1077,7 +1126,7 @@ func (m *MemoryStore) GetShopDiscountProgram(_ context.Context, programID string
 }
 
 func (m *MemoryStore) UpdateShopDiscountProgram(
-	_ context.Context,
+	ctx context.Context,
 	programID string,
 	now time.Time,
 	mutate func(cur *domain.ShopDiscountProgram) (replaceItems bool, err error),
@@ -1093,6 +1142,8 @@ func (m *MemoryStore) UpdateShopDiscountProgram(
 		return nil, ErrNotFound
 	}
 	cur := cloneShopProgram(existing)
+	wasActive := cur.EffectiveStatus(now) == domain.ShopProgramStatusActive
+	oldItemsSnapshot := append([]domain.ShopDiscountProgramItem(nil), cur.Items...)
 	existingBySKU := make(map[string]domain.ShopDiscountProgramItem, len(cur.Items))
 	for _, it := range cur.Items {
 		existingBySKU[it.SKUID] = it
@@ -1105,12 +1156,18 @@ func (m *MemoryStore) UpdateShopDiscountProgram(
 	cur.StartsAt = cur.StartsAt.UTC()
 	cur.EndsAt = cur.EndsAt.UTC()
 	cur.Status = cur.EffectiveStatus(now)
+	isNowActive := cur.Status == domain.ShopProgramStatusActive
 	cur.UpdatedAt = now.UTC()
 
 	if err := m.checkShopProgramOverlapLocked(cur.ID, collectProgramSKUs(cur.Items), cur.StartsAt, cur.EndsAt, now); err != nil {
 		return nil, err
 	}
 
+	if wasActive || isNowActive {
+		cur.EventVersion++
+	}
+
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	if replaceItems {
 		// Remove old items for this program from index, preserving IDs for unchanged SKUs
 		for id, it := range m.shopProgramItems {
@@ -1120,7 +1177,13 @@ func (m *MemoryStore) UpdateShopDiscountProgram(
 		}
 		nextItems := make([]domain.ShopDiscountProgramItem, 0, len(cur.Items))
 		for _, it := range cur.Items {
+			if it.ProductID == "" && skuPIDMap != nil {
+				it.ProductID = skuPIDMap[it.SKUID]
+			}
 			if prev, exists := existingBySKU[it.SKUID]; exists {
+				if it.ProductID == "" {
+					it.ProductID = prev.ProductID
+				}
 				it.ID = prev.ID
 				it.CreatedAt = prev.CreatedAt
 			} else {
@@ -1141,6 +1204,11 @@ func (m *MemoryStore) UpdateShopDiscountProgram(
 		cur.Items = nextItems
 	} else {
 		for i := range cur.Items {
+			if cur.Items[i].ProductID == "" && skuPIDMap != nil {
+				if pid := skuPIDMap[cur.Items[i].SKUID]; pid != "" {
+					cur.Items[i].ProductID = pid
+				}
+			}
 			cur.Items[i].ProgramStatus = cur.Status
 			cur.Items[i].StartsAt = cur.StartsAt
 			cur.Items[i].EndsAt = cur.EndsAt
@@ -1150,12 +1218,28 @@ func (m *MemoryStore) UpdateShopDiscountProgram(
 	}
 
 	m.shopPrograms[cur.ID] = cloneShopProgram(cur)
+
+	if wasActive || isNowActive {
+		allItems := make([]domain.ShopDiscountProgramItem, 0, len(oldItemsSnapshot)+len(cur.Items))
+		allItems = append(allItems, oldItemsSnapshot...)
+		allItems = append(allItems, cur.Items...)
+		affectedPIDs := collectProductIDsFromItems(allItems, skuPIDMap)
+		products := m.computeActiveShopProductPricesLocked(cur.ShopID, affectedPIDs, now)
+		action := "UPDATED"
+		if !wasActive && isNowActive {
+			action = "ACTIVATED"
+		}
+		if err := m.enqueueShopDiscountEventLocked(ctx, cur.ID, cur.ShopID, action, cur.EventVersion, products, now); err != nil {
+			return nil, err
+		}
+	}
+
 	cp := cloneShopProgram(cur)
 	return &cp, nil
 }
 
 func (m *MemoryStore) EndShopDiscountProgram(
-	_ context.Context,
+	ctx context.Context,
 	programID string,
 	now time.Time,
 	check func(cur *domain.ShopDiscountProgram) error,
@@ -1176,19 +1260,294 @@ func (m *MemoryStore) EndShopDiscountProgram(
 			return nil, err
 		}
 	}
+	wasAlreadyEnded := cur.Status == domain.ShopProgramStatusEnded || cur.EndedAt != nil
+	wasActive := cur.EffectiveStatus(now) == domain.ShopProgramStatusActive
+	emitEnd := !wasAlreadyEnded && (wasActive || cur.EventVersion > 0)
+	if emitEnd {
+		cur.EventVersion++
+	}
 	cur.Status = domain.ShopProgramStatusEnded
 	if cur.EndedAt == nil {
 		t := now.UTC()
 		cur.EndedAt = &t
 	}
 	cur.UpdatedAt = now.UTC()
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	for i := range cur.Items {
+		if cur.Items[i].ProductID == "" && skuPIDMap != nil {
+			if pid := skuPIDMap[cur.Items[i].SKUID]; pid != "" {
+				cur.Items[i].ProductID = pid
+			}
+		}
 		cur.Items[i].ProgramStatus = domain.ShopProgramStatusEnded
 		m.shopProgramItems[cur.Items[i].ID] = cur.Items[i]
 	}
 	m.shopPrograms[cur.ID] = cloneShopProgram(cur)
+
+	if emitEnd {
+		affectedPIDs := collectProductIDsFromItems(cur.Items, skuPIDMap)
+		products := m.computeActiveShopProductPricesLocked(cur.ShopID, affectedPIDs, now)
+		if err := m.enqueueShopDiscountEventLocked(ctx, cur.ID, cur.ShopID, "ENDED", cur.EventVersion, products, now); err != nil {
+			return nil, err
+		}
+	}
+
 	cp := cloneShopProgram(cur)
 	return &cp, nil
+}
+
+func (m *MemoryStore) computeActiveShopProductPricesLocked(
+	shopID string,
+	affectedProductIDs []string,
+	now time.Time,
+) []domain.ShopDiscountProductPrice {
+	if len(affectedProductIDs) == 0 {
+		return nil
+	}
+	affected := make(map[string]struct{}, len(affectedProductIDs))
+	for _, pid := range affectedProductIDs {
+		if pid != "" {
+			affected[pid] = struct{}{}
+		}
+	}
+	activeItems := make([]domain.ShopDiscountProgramItem, 0)
+	for _, p := range m.shopPrograms {
+		if p.ShopID != shopID || p.Status == domain.ShopProgramStatusEnded || p.EndedAt != nil {
+			continue
+		}
+		if now.Before(p.StartsAt) || !p.EndsAt.After(now) {
+			continue
+		}
+		for _, it := range p.Items {
+			if _, ok := affected[it.ProductID]; ok {
+				activeItems = append(activeItems, it)
+			}
+		}
+	}
+	return computeProductDiscountsFromItems(affectedProductIDs, activeItems)
+}
+
+func (m *MemoryStore) enqueueShopDiscountEventLocked(
+	ctx context.Context,
+	programID, shopID, action string,
+	version int64,
+	products []domain.ShopDiscountProductPrice,
+	now time.Time,
+) error {
+	ev, ok, err := buildShopDiscountOutboxEvent(ctx, programID, shopID, action, version, products, now)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return nil
+	}
+	m.outboxSeq++
+	ev.Seq = m.outboxSeq
+	m.outbox = append(m.outbox, ev)
+	return nil
+}
+
+func (m *MemoryStore) ListDueShopDiscountProgramSKUs(_ context.Context, now time.Time) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	seen := make(map[string]struct{})
+	var skus []string
+	for _, p := range m.shopPrograms {
+		if p.EndedAt != nil {
+			continue
+		}
+		dueActivate := p.Status == domain.ShopProgramStatusScheduled && !now.Before(p.StartsAt) && p.EndsAt.After(now)
+		dueEnd := (p.Status == domain.ShopProgramStatusScheduled || p.Status == domain.ShopProgramStatusActive) && !p.EndsAt.After(now)
+		if !dueActivate && !dueEnd {
+			continue
+		}
+		for _, it := range p.Items {
+			if it.ProductID != "" {
+				continue
+			}
+			if _, ok := seen[it.SKUID]; !ok {
+				seen[it.SKUID] = struct{}{}
+				skus = append(skus, it.SKUID)
+			}
+		}
+	}
+	sort.Strings(skus)
+	if len(skus) > 200 {
+		skus = skus[:200]
+	}
+	return skus, nil
+}
+
+func (m *MemoryStore) SweepDueShopDiscountPrograms(ctx context.Context, now time.Time, skuProductIDs map[string]string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	now = now.UTC()
+
+	ids := make([]string, 0)
+	for id, p := range m.shopPrograms {
+		if p.EndedAt != nil || p.Status == domain.ShopProgramStatusEnded {
+			continue
+		}
+		dueActivate := p.Status == domain.ShopProgramStatusScheduled && !now.Before(p.StartsAt) && p.EndsAt.After(now)
+		dueEnd := (p.Status == domain.ShopProgramStatusScheduled || p.Status == domain.ShopProgramStatusActive) && !p.EndsAt.After(now)
+		if dueActivate || dueEnd {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+
+	transitioned := 0
+	for _, id := range ids {
+		prog := cloneShopProgram(m.shopPrograms[id])
+		var action string
+		var emitEvent bool
+		switch {
+		case !prog.EndsAt.After(now):
+			emitEvent = prog.Status == domain.ShopProgramStatusActive || prog.EventVersion > 0
+			prog.Status = domain.ShopProgramStatusEnded
+			t := prog.EndsAt.UTC()
+			prog.EndedAt = &t
+			action = "ENDED"
+		case prog.Status == domain.ShopProgramStatusScheduled && !now.Before(prog.StartsAt) && prog.EndsAt.After(now):
+			prog.Status = domain.ShopProgramStatusActive
+			action = "ACTIVATED"
+			emitEvent = true
+		default:
+			continue
+		}
+		if emitEvent {
+			prog.EventVersion++
+		}
+		prog.UpdatedAt = now
+		for i := range prog.Items {
+			if prog.Items[i].ProductID == "" && skuProductIDs != nil {
+				if pid := strings.TrimSpace(skuProductIDs[prog.Items[i].SKUID]); pid != "" {
+					prog.Items[i].ProductID = pid
+				}
+			}
+			prog.Items[i].ProgramStatus = prog.Status
+			m.shopProgramItems[prog.Items[i].ID] = prog.Items[i]
+		}
+		m.shopPrograms[id] = cloneShopProgram(prog)
+		if emitEvent {
+			affectedPIDs := collectProductIDsFromItems(prog.Items, skuProductIDs)
+			products := m.computeActiveShopProductPricesLocked(prog.ShopID, affectedPIDs, now)
+			if err := m.enqueueShopDiscountEventLocked(ctx, prog.ID, prog.ShopID, action, prog.EventVersion, products, now); err != nil {
+				return transitioned, err
+			}
+		}
+		transitioned++
+	}
+	return transitioned, nil
+}
+
+func (m *MemoryStore) ProcessPendingOutbox(
+	ctx context.Context,
+	limit int32,
+	publishFn func(ctx context.Context, ev domain.OutboxEvent) error,
+) (int, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	now := time.Now().UTC()
+
+	m.mu.Lock()
+	var claimed []domain.OutboxEvent
+	blockedAgg := make(map[string]bool)
+	for i := range m.outbox {
+		ev := &m.outbox[i]
+		if ev.PublishedAt != nil {
+			continue
+		}
+		if ev.ClaimedUntil != nil && ev.ClaimedUntil.After(now) {
+			if ev.AggregateID != "" {
+				blockedAgg[ev.AggregateID] = true
+			}
+			continue
+		}
+		if ev.AggregateID != "" && blockedAgg[ev.AggregateID] {
+			continue
+		}
+		if int32(len(claimed)) >= limit {
+			break
+		}
+		cp := *ev
+		cp.PayloadJSON = append([]byte(nil), ev.PayloadJSON...)
+		claimed = append(claimed, cp)
+	}
+	m.mu.Unlock()
+
+	published := 0
+	failedAggs := make(map[string]bool)
+	for _, ev := range claimed {
+		if ctx.Err() != nil {
+			return published, ctx.Err()
+		}
+		if ev.AggregateID != "" && failedAggs[ev.AggregateID] {
+			continue
+		}
+		if err := publishFn(ctx, ev); err != nil {
+			infra := jetstream.IsInfraError(err)
+			m.mu.Lock()
+			for i := range m.outbox {
+				if m.outbox[i].ID == ev.ID {
+					m.outbox[i].Attempts++
+					m.outbox[i].LastError = err.Error()
+					if !infra {
+						until := time.Now().UTC().Add(jetstream.OutboxRetryBackoff(m.outbox[i].Attempts))
+						m.outbox[i].ClaimedUntil = &until
+					}
+					break
+				}
+			}
+			m.mu.Unlock()
+			if infra {
+				return published, err
+			}
+			if ev.AggregateID != "" {
+				failedAggs[ev.AggregateID] = true
+			}
+			continue
+		}
+		pubAt := time.Now().UTC()
+		m.mu.Lock()
+		for i := range m.outbox {
+			if m.outbox[i].ID == ev.ID {
+				m.outbox[i].PublishedAt = &pubAt
+				m.outbox[i].ClaimedUntil = nil
+				m.outbox[i].ClaimToken = ""
+				m.outbox[i].LastError = ""
+				break
+			}
+		}
+		m.mu.Unlock()
+		published++
+	}
+	return published, nil
+}
+
+// PendingOutboxEvents returns a snapshot of unpublished outbox events (intended for unit tests).
+func (m *MemoryStore) PendingOutboxEvents() []domain.OutboxEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []domain.OutboxEvent
+	for _, ev := range m.outbox {
+		if ev.PublishedAt == nil {
+			cp := ev
+			cp.PayloadJSON = append([]byte(nil), ev.PayloadJSON...)
+			out = append(out, cp)
+		}
+	}
+	return out
 }
 
 func (m *MemoryStore) ListShopDiscountPrograms(

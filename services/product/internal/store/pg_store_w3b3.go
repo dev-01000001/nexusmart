@@ -135,16 +135,48 @@ func (p *pgQueries) ListExistingShopSKUCodes(ctx context.Context, shopID string,
 	return out, nil
 }
 
+func (p *pgQueries) ListExistingShopSKUsByCodes(ctx context.Context, shopID string, skuCodes []string) (map[string]ExistingShopSKU, error) {
+	if len(skuCodes) == 0 {
+		return map[string]ExistingShopSKU{}, nil
+	}
+	rows, err := p.q.ListExistingShopSKUsByCodes(ctx, db.ListExistingShopSKUsByCodesParams{
+		ShopID:   shopID,
+		SkuCodes: skuCodes,
+	})
+	if err != nil {
+		return nil, mapPgError(err)
+	}
+	out := make(map[string]ExistingShopSKU, len(rows))
+	for _, r := range rows {
+		if _, exists := out[r.SkuCode]; exists {
+			continue
+		}
+		out[r.SkuCode] = ExistingShopSKU{
+			SKUID:                  r.SkuID,
+			ProductID:              r.ProductID,
+			SKUCode:                r.SkuCode,
+			ReservedStock:          r.ReservedStock,
+			FlashSaleReservedStock: r.FlashSaleReservedStock,
+		}
+	}
+	return out, nil
+}
+
 func (p *pgQueries) CreateProductImportJob(ctx context.Context, job ProductImportJob) (ProductImportJob, error) {
 	createdAt := job.CreatedAt
 	if createdAt.IsZero() {
 		createdAt = AsOfFromContext(ctx)
+	}
+	mode := job.Mode
+	if mode == "" {
+		mode = ImportModeCreate
 	}
 	row, err := p.q.CreateProductImportJob(ctx, db.CreateProductImportJobParams{
 		ID:        job.ID,
 		ShopID:    job.ShopID,
 		CreatedBy: job.CreatedBy,
 		Filename:  job.Filename,
+		Mode:      mode,
 		RawCsv:    job.RawCSV,
 		TotalRows: job.TotalRows,
 		CreatedAt: createdAt.UTC(),
@@ -240,13 +272,14 @@ func (p *pgQueries) TransitionProductImportJobConfirming(ctx context.Context, id
 	return fromDBProductImportJob(row), true, nil
 }
 
-func (p *pgQueries) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, failedDelta int32, lease time.Duration) (bool, error) {
+func (p *pgQueries) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, updatedDelta, failedDelta int32, lease time.Duration) (bool, error) {
 	ms := lease.Milliseconds()
 	if ms <= 0 {
 		ms = 1
 	}
 	n, err := p.q.UpdateProductImportJobProgress(ctx, db.UpdateProductImportJobProgressParams{
 		CreatedDelta: createdDelta,
+		UpdatedDelta: updatedDelta,
 		FailedDelta:  failedDelta,
 		LeaseMs:      ms,
 		ID:           id,
@@ -258,11 +291,12 @@ func (p *pgQueries) UpdateProductImportJobProgress(ctx context.Context, id, clai
 	return n > 0, nil
 }
 
-func (p *pgQueries) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, failedRows int32) (ProductImportJob, bool, error) {
+func (p *pgQueries) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, updatedRows, failedRows int32) (ProductImportJob, bool, error) {
 	row, err := p.q.MarkProductImportJobCompleted(ctx, db.MarkProductImportJobCompletedParams{
 		ID:          id,
 		ClaimToken:  claimToken,
 		CreatedRows: createdRows,
+		UpdatedRows: updatedRows,
 		FailedRows:  failedRows,
 	})
 	if err != nil {
@@ -297,6 +331,9 @@ func (p *pgQueries) InsertProductImportRow(ctx context.Context, row ProductImpor
 		Stock:            row.Stock,
 		WeightGrams:      row.WeightGrams,
 		CreatedProductID: row.CreatedProductID,
+		TargetProductID:  row.TargetProductID,
+		TargetSkuID:      row.TargetSKUID,
+		UpdatedProductID: row.UpdatedProductID,
 		RawRowJson:       raw,
 	}))
 }
@@ -350,13 +387,14 @@ func (p *pgQueries) GetProductImportRowByIDForUpdate(ctx context.Context, id str
 	return fromDBProductImportRow(row), nil
 }
 
-func (p *pgQueries) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID string) (bool, error) {
+func (p *pgQueries) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID, updatedProductID string) (bool, error) {
 	n, err := p.q.UpdateProductImportRowOutcome(ctx, db.UpdateProductImportRowOutcomeParams{
 		ID:               id,
 		Status:           status,
 		ErrorCode:        errCode,
 		ErrorMessage:     errMsg,
 		CreatedProductID: createdProductID,
+		UpdatedProductID: updatedProductID,
 	})
 	if err != nil {
 		return false, mapPgError(err)
@@ -372,7 +410,24 @@ func (p *pgQueries) GetProductImportRowOutcomeCounts(ctx context.Context, jobID 
 	return ImportRowOutcomeCounts{
 		RemainingValid: row.RemainingValid,
 		Created:        row.CreatedCnt,
+		Updated:        row.UpdatedCnt,
 		Failed:         row.FailedCnt,
+	}, nil
+}
+
+func (p *pgQueries) GetPlatformProductStats(ctx context.Context, startTime, endTime time.Time) (PlatformProductStats, error) {
+	row, err := p.q.GetPlatformProductStats(ctx, db.GetPlatformProductStatsParams{
+		StartTime: startTime.UTC(),
+		EndTime:   endTime.UTC(),
+	})
+	if err != nil {
+		return PlatformProductStats{}, mapPgError(err)
+	}
+	return PlatformProductStats{
+		ActiveProducts:     row.ActiveProducts,
+		NewProductsInRange: row.NewProductsInRange,
+		PendingModeration:  row.PendingModeration,
+		TotalProducts:      row.TotalProducts,
 	}, nil
 }
 
@@ -386,12 +441,14 @@ func fromDBProductImportJob(j db.ProductImportJob) ProductImportJob {
 		ShopID:       j.ShopID,
 		CreatedBy:    j.CreatedBy,
 		Filename:     j.Filename,
+		Mode:         j.Mode,
 		RawCSV:       rawCopy,
 		Status:       j.Status,
 		TotalRows:    j.TotalRows,
 		ValidRows:    j.ValidRows,
 		InvalidRows:  j.InvalidRows,
 		CreatedRows:  j.CreatedRows,
+		UpdatedRows:  j.UpdatedRows,
 		FailedRows:   j.FailedRows,
 		ErrorMessage: j.ErrorMessage,
 		ClaimedUntil: j.ClaimedUntil,
@@ -420,6 +477,9 @@ func fromDBProductImportRow(r db.ProductImportRow) ProductImportRow {
 		Stock:            r.Stock,
 		WeightGrams:      r.WeightGrams,
 		CreatedProductID: r.CreatedProductID,
+		TargetProductID:  r.TargetProductID,
+		TargetSKUID:      r.TargetSkuID,
+		UpdatedProductID: r.UpdatedProductID,
 		RawRowJSON:       rawCopy,
 	}
 }

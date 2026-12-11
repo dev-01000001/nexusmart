@@ -49,10 +49,14 @@ const (
 	ImportJobStatusCompleted  = "COMPLETED"
 	ImportJobStatusFailed     = "FAILED"
 
+	ImportModeCreate = "CREATE"
+	ImportModeUpsert = "UPSERT"
+
 	ImportRowStatusPending = "PENDING"
 	ImportRowStatusValid   = "VALID"
 	ImportRowStatusInvalid = "INVALID"
 	ImportRowStatusCreated = "CREATED"
+	ImportRowStatusUpdated = "UPDATED"
 	ImportRowStatusFailed  = "FAILED"
 
 	PriceHistoryWindow = 30 * 24 * time.Hour
@@ -397,17 +401,38 @@ type ListStockHistoryFilter struct {
 	Offset     int32
 }
 
+type ExistingShopSKU struct {
+	SKUID                  string
+	ProductID              string
+	SKUCode                string
+	ReservedStock          int32
+	FlashSaleReservedStock int32
+}
+
+func (s ExistingShopSKU) TotalReservedStock() int32 {
+	return s.ReservedStock + s.FlashSaleReservedStock
+}
+
+type PlatformProductStats struct {
+	ActiveProducts     int64
+	NewProductsInRange int64
+	PendingModeration  int64
+	TotalProducts      int64
+}
+
 type ProductImportJob struct {
 	ID           string
 	ShopID       string
 	CreatedBy    string
 	Filename     string
+	Mode         string
 	RawCSV       []byte
 	Status       string
 	TotalRows    int32
 	ValidRows    int32
 	InvalidRows  int32
 	CreatedRows  int32
+	UpdatedRows  int32
 	FailedRows   int32
 	ErrorMessage string
 	ClaimedUntil *time.Time
@@ -433,6 +458,9 @@ type ProductImportRow struct {
 	Stock            int32
 	WeightGrams      int32
 	CreatedProductID string
+	TargetProductID  string
+	TargetSKUID      string
+	UpdatedProductID string
 	RawRowJSON       []byte
 }
 
@@ -447,6 +475,7 @@ type ListProductImportRowsFilter struct {
 type ImportRowOutcomeCounts struct {
 	RemainingValid int32
 	Created        int32
+	Updated        int32
 	Failed         int32
 }
 
@@ -548,6 +577,7 @@ type Queries interface {
 	ListStockHistory(ctx context.Context, filter ListStockHistoryFilter) ([]StockHistoryRecord, int64, error)
 
 	ListExistingShopSKUCodes(ctx context.Context, shopID string, skuCodes []string) (map[string]bool, error)
+	ListExistingShopSKUsByCodes(ctx context.Context, shopID string, skuCodes []string) (map[string]ExistingShopSKU, error)
 	CreateProductImportJob(ctx context.Context, job ProductImportJob) (ProductImportJob, error)
 	// HasActiveProductImportJob reports whether shopID has a QUEUED, VALIDATING or CONFIRMING import job
 	// other than excludeJobID (when non-empty).
@@ -558,15 +588,17 @@ type Queries interface {
 	MarkProductImportJobReady(ctx context.Context, id, claimToken string, totalRows, validRows, invalidRows int32) (ProductImportJob, bool, error)
 	MarkProductImportJobFailed(ctx context.Context, id, claimToken, errMsg string) (ProductImportJob, bool, error)
 	TransitionProductImportJobConfirming(ctx context.Context, id string) (ProductImportJob, bool, error)
-	UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, failedDelta int32, lease time.Duration) (bool, error)
-	MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, failedRows int32) (ProductImportJob, bool, error)
+	UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, updatedDelta, failedDelta int32, lease time.Duration) (bool, error)
+	MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, updatedRows, failedRows int32) (ProductImportJob, bool, error)
 	DeleteProductImportRowsByJob(ctx context.Context, jobID string) error
 	InsertProductImportRow(ctx context.Context, row ProductImportRow) error
 	ListProductImportRows(ctx context.Context, filter ListProductImportRowsFilter) ([]ProductImportRow, int64, error)
 	ListValidProductImportRows(ctx context.Context, jobID string) ([]ProductImportRow, error)
 	GetProductImportRowByIDForUpdate(ctx context.Context, id string) (ProductImportRow, error)
-	UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID string) (bool, error)
+	UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID, updatedProductID string) (bool, error)
 	GetProductImportRowOutcomeCounts(ctx context.Context, jobID string) (ImportRowOutcomeCounts, error)
+
+	GetPlatformProductStats(ctx context.Context, startTime, endTime time.Time) (PlatformProductStats, error)
 
 	NextProductEventVersion(ctx context.Context) (int64, error)
 	InsertOutboxEvent(ctx context.Context, ev OutboxEvent) error

@@ -59,7 +59,7 @@ FROM candidate c
 WHERE j.id = c.id
 RETURNING j.id, j.shop_id, j.created_by, j.filename, j.raw_csv, j.status,
           j.total_rows, j.valid_rows, j.invalid_rows, j.created_rows, j.failed_rows,
-          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at, j.attempts
+          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at, j.attempts, j.mode, j.updated_rows
 `
 
 type ClaimNextProductImportJobParams struct {
@@ -90,6 +90,8 @@ func (q *Queries) ClaimNextProductImportJob(ctx context.Context, arg ClaimNextPr
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -748,12 +750,12 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 
 const createProductImportJob = `-- name: CreateProductImportJob :one
 INSERT INTO product_import_jobs (
-    id, shop_id, created_by, filename, raw_csv, status, total_rows, created_at, updated_at
+    id, shop_id, created_by, filename, mode, raw_csv, status, total_rows, created_at, updated_at
 )
-VALUES ($1, $2, $3, $4, $5, 'QUEUED', $6, $7, $7)
+VALUES ($1, $2, $3, $4, $5, $6, 'QUEUED', $7, $8, $8)
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 `
 
 type CreateProductImportJobParams struct {
@@ -761,6 +763,7 @@ type CreateProductImportJobParams struct {
 	ShopID    string
 	CreatedBy string
 	Filename  string
+	Mode      string
 	RawCsv    []byte
 	TotalRows int32
 	CreatedAt time.Time
@@ -772,6 +775,7 @@ func (q *Queries) CreateProductImportJob(ctx context.Context, arg CreateProductI
 		arg.ShopID,
 		arg.CreatedBy,
 		arg.Filename,
+		arg.Mode,
 		arg.RawCsv,
 		arg.TotalRows,
 		arg.CreatedAt,
@@ -797,6 +801,8 @@ func (q *Queries) CreateProductImportJob(ctx context.Context, arg CreateProductI
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -1247,6 +1253,42 @@ func (q *Queries) GetDeletedApprovedProductBySlug(ctx context.Context, slug stri
 	return i, err
 }
 
+const getPlatformProductStats = `-- name: GetPlatformProductStats :one
+
+SELECT
+    COUNT(*) FILTER (WHERE status = 'APPROVED' AND NOT shop_suspended)::bigint AS active_products,
+    COUNT(*) FILTER (WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz)::bigint AS new_products_in_range,
+    COUNT(*) FILTER (WHERE status = 'PENDING')::bigint AS pending_moderation,
+    COUNT(*)::bigint AS total_products
+FROM products
+WHERE deleted_at IS NULL
+`
+
+type GetPlatformProductStatsParams struct {
+	StartTime time.Time
+	EndTime   time.Time
+}
+
+type GetPlatformProductStatsRow struct {
+	ActiveProducts     int64
+	NewProductsInRange int64
+	PendingModeration  int64
+	TotalProducts      int64
+}
+
+// UC-A06: Platform Product Stats for Admin Reports
+func (q *Queries) GetPlatformProductStats(ctx context.Context, arg GetPlatformProductStatsParams) (GetPlatformProductStatsRow, error) {
+	row := q.db.QueryRow(ctx, getPlatformProductStats, arg.StartTime, arg.EndTime)
+	var i GetPlatformProductStatsRow
+	err := row.Scan(
+		&i.ActiveProducts,
+		&i.NewProductsInRange,
+		&i.PendingModeration,
+		&i.TotalProducts,
+	)
+	return i, err
+}
+
 const getProductByID = `-- name: GetProductByID :one
 SELECT id, shop_id, category_id, name, description, images, status,
        rejection_reason, min_price_vnd, max_price_vnd, deleted_at, created_at, updated_at,
@@ -1396,7 +1438,7 @@ func (q *Queries) GetProductBySlug(ctx context.Context, slug string) (Product, e
 const getProductImportJobByID = `-- name: GetProductImportJobByID :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 FROM product_import_jobs
 WHERE id = $1
 `
@@ -1424,6 +1466,8 @@ func (q *Queries) GetProductImportJobByID(ctx context.Context, id string) (Produ
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -1431,7 +1475,7 @@ func (q *Queries) GetProductImportJobByID(ctx context.Context, id string) (Produ
 const getProductImportJobByIDForUpdate = `-- name: GetProductImportJobByIDForUpdate :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 FROM product_import_jobs
 WHERE id = $1
 FOR UPDATE
@@ -1460,6 +1504,8 @@ func (q *Queries) GetProductImportJobByIDForUpdate(ctx context.Context, id strin
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -1467,7 +1513,7 @@ func (q *Queries) GetProductImportJobByIDForUpdate(ctx context.Context, id strin
 const getProductImportRowByIDForUpdate = `-- name: GetProductImportRowByIDForUpdate :one
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE id = $1
 FOR UPDATE
@@ -1491,6 +1537,9 @@ func (q *Queries) GetProductImportRowByIDForUpdate(ctx context.Context, id strin
 		&i.WeightGrams,
 		&i.CreatedProductID,
 		&i.RawRowJson,
+		&i.TargetProductID,
+		&i.TargetSkuID,
+		&i.UpdatedProductID,
 	)
 	return i, err
 }
@@ -1499,6 +1548,7 @@ const getProductImportRowOutcomeCounts = `-- name: GetProductImportRowOutcomeCou
 SELECT
     COUNT(*) FILTER (WHERE status = 'VALID')::int AS remaining_valid,
     COUNT(*) FILTER (WHERE status = 'CREATED')::int AS created_cnt,
+    COUNT(*) FILTER (WHERE status = 'UPDATED')::int AS updated_cnt,
     COUNT(*) FILTER (WHERE status = 'FAILED')::int AS failed_cnt
 FROM product_import_rows
 WHERE job_id = $1
@@ -1507,13 +1557,19 @@ WHERE job_id = $1
 type GetProductImportRowOutcomeCountsRow struct {
 	RemainingValid int32
 	CreatedCnt     int32
+	UpdatedCnt     int32
 	FailedCnt      int32
 }
 
 func (q *Queries) GetProductImportRowOutcomeCounts(ctx context.Context, jobID string) (GetProductImportRowOutcomeCountsRow, error) {
 	row := q.db.QueryRow(ctx, getProductImportRowOutcomeCounts, jobID)
 	var i GetProductImportRowOutcomeCountsRow
-	err := row.Scan(&i.RemainingValid, &i.CreatedCnt, &i.FailedCnt)
+	err := row.Scan(
+		&i.RemainingValid,
+		&i.CreatedCnt,
+		&i.UpdatedCnt,
+		&i.FailedCnt,
+	)
 	return i, err
 }
 
@@ -2093,9 +2149,9 @@ const insertProductImportRow = `-- name: InsertProductImportRow :exec
 INSERT INTO product_import_rows (
     id, job_id, row_number, status, error_code, error_message,
     product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-    created_product_id, raw_row_json
+    created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertProductImportRowParams struct {
@@ -2113,6 +2169,9 @@ type InsertProductImportRowParams struct {
 	WeightGrams      int32
 	CreatedProductID string
 	RawRowJson       []byte
+	TargetProductID  string
+	TargetSkuID      string
+	UpdatedProductID string
 }
 
 func (q *Queries) InsertProductImportRow(ctx context.Context, arg InsertProductImportRowParams) error {
@@ -2131,6 +2190,9 @@ func (q *Queries) InsertProductImportRow(ctx context.Context, arg InsertProductI
 		arg.WeightGrams,
 		arg.CreatedProductID,
 		arg.RawRowJson,
+		arg.TargetProductID,
+		arg.TargetSkuID,
+		arg.UpdatedProductID,
 	)
 	return err
 }
@@ -2661,6 +2723,56 @@ func (q *Queries) ListExistingShopSKUCodes(ctx context.Context, arg ListExisting
 	return items, nil
 }
 
+const listExistingShopSKUsByCodes = `-- name: ListExistingShopSKUsByCodes :many
+SELECT s.id AS sku_id, s.product_id, s.sku_code, s.reserved_stock, s.flash_sale_reserved_stock
+FROM skus s
+JOIN products p ON p.id = s.product_id
+WHERE p.shop_id = $1::text
+  AND p.deleted_at IS NULL
+  AND s.status <> 'INACTIVE'
+  AND s.sku_code = ANY($2::text[])
+ORDER BY s.created_at ASC, s.id ASC
+`
+
+type ListExistingShopSKUsByCodesParams struct {
+	ShopID   string
+	SkuCodes []string
+}
+
+type ListExistingShopSKUsByCodesRow struct {
+	SkuID                  string
+	ProductID              string
+	SkuCode                string
+	ReservedStock          int32
+	FlashSaleReservedStock int32
+}
+
+func (q *Queries) ListExistingShopSKUsByCodes(ctx context.Context, arg ListExistingShopSKUsByCodesParams) ([]ListExistingShopSKUsByCodesRow, error) {
+	rows, err := q.db.Query(ctx, listExistingShopSKUsByCodes, arg.ShopID, arg.SkuCodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExistingShopSKUsByCodesRow{}
+	for rows.Next() {
+		var i ListExistingShopSKUsByCodesRow
+		if err := rows.Scan(
+			&i.SkuID,
+			&i.ProductID,
+			&i.SkuCode,
+			&i.ReservedStock,
+			&i.FlashSaleReservedStock,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listModerationSKUsByProductIDs = `-- name: ListModerationSKUsByProductIDs :many
 SELECT product_id, name, attributes
 FROM skus
@@ -2698,7 +2810,7 @@ func (q *Queries) ListModerationSKUsByProductIDs(ctx context.Context, productIds
 const listProductImportRows = `-- name: ListProductImportRows :many
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE job_id = $1::text
   AND (NOT $2::bool OR status IN ('INVALID', 'FAILED'))
@@ -2746,6 +2858,9 @@ func (q *Queries) ListProductImportRows(ctx context.Context, arg ListProductImpo
 			&i.WeightGrams,
 			&i.CreatedProductID,
 			&i.RawRowJson,
+			&i.TargetProductID,
+			&i.TargetSkuID,
+			&i.UpdatedProductID,
 		); err != nil {
 			return nil, err
 		}
@@ -3658,7 +3773,7 @@ func (q *Queries) ListStockHistory(ctx context.Context, arg ListStockHistoryPara
 const listValidProductImportRows = `-- name: ListValidProductImportRows :many
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE job_id = $1
   AND status = 'VALID'
@@ -3689,6 +3804,9 @@ func (q *Queries) ListValidProductImportRows(ctx context.Context, jobID string) 
 			&i.WeightGrams,
 			&i.CreatedProductID,
 			&i.RawRowJson,
+			&i.TargetProductID,
+			&i.TargetSkuID,
+			&i.UpdatedProductID,
 		); err != nil {
 			return nil, err
 		}
@@ -3806,7 +3924,8 @@ const markProductImportJobCompleted = `-- name: MarkProductImportJobCompleted :o
 UPDATE product_import_jobs
 SET status = 'COMPLETED',
     created_rows = $3,
-    failed_rows = $4,
+    updated_rows = $4,
+    failed_rows = $5,
     raw_csv = NULL,
     claimed_until = NULL,
     claim_token = '',
@@ -3817,13 +3936,14 @@ WHERE id = $1
   AND status = 'CONFIRMING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 `
 
 type MarkProductImportJobCompletedParams struct {
 	ID          string
 	ClaimToken  string
 	CreatedRows int32
+	UpdatedRows int32
 	FailedRows  int32
 }
 
@@ -3832,6 +3952,7 @@ func (q *Queries) MarkProductImportJobCompleted(ctx context.Context, arg MarkPro
 		arg.ID,
 		arg.ClaimToken,
 		arg.CreatedRows,
+		arg.UpdatedRows,
 		arg.FailedRows,
 	)
 	var i ProductImportJob
@@ -3855,6 +3976,8 @@ func (q *Queries) MarkProductImportJobCompleted(ctx context.Context, arg MarkPro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -3873,7 +3996,7 @@ WHERE id = $1
   AND status IN ('VALIDATING', 'CONFIRMING')
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 `
 
 type MarkProductImportJobFailedParams struct {
@@ -3905,6 +4028,8 @@ func (q *Queries) MarkProductImportJobFailed(ctx context.Context, arg MarkProduc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -3926,7 +4051,7 @@ WHERE id = $1
   AND status = 'VALIDATING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 `
 
 type MarkProductImportJobReadyParams struct {
@@ -3966,6 +4091,8 @@ func (q *Queries) MarkProductImportJobReady(ctx context.Context, arg MarkProduct
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -4251,7 +4378,7 @@ WHERE id = $1
   AND valid_rows > 0
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 `
 
 func (q *Queries) TransitionProductImportJobConfirming(ctx context.Context, id string) (ProductImportJob, error) {
@@ -4277,6 +4404,8 @@ func (q *Queries) TransitionProductImportJobConfirming(ctx context.Context, id s
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Attempts,
+		&i.Mode,
+		&i.UpdatedRows,
 	)
 	return i, err
 }
@@ -4568,17 +4697,19 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (P
 const updateProductImportJobProgress = `-- name: UpdateProductImportJobProgress :execrows
 UPDATE product_import_jobs
 SET created_rows = created_rows + $1::int,
-    failed_rows = failed_rows + $2::int,
-    claimed_until = NOW() + ($3::bigint * INTERVAL '1 millisecond'),
-    attempts = CASE WHEN $1::int > 0 OR $2::int > 0 THEN 0 ELSE attempts END,
+    updated_rows = updated_rows + $2::int,
+    failed_rows = failed_rows + $3::int,
+    claimed_until = NOW() + ($4::bigint * INTERVAL '1 millisecond'),
+    attempts = CASE WHEN $1::int > 0 OR $2::int > 0 OR $3::int > 0 THEN 0 ELSE attempts END,
     updated_at = NOW()
-WHERE id = $4::text
-  AND claim_token = $5::text
+WHERE id = $5::text
+  AND claim_token = $6::text
   AND status = 'CONFIRMING'
 `
 
 type UpdateProductImportJobProgressParams struct {
 	CreatedDelta int32
+	UpdatedDelta int32
 	FailedDelta  int32
 	LeaseMs      int64
 	ID           string
@@ -4588,6 +4719,7 @@ type UpdateProductImportJobProgressParams struct {
 func (q *Queries) UpdateProductImportJobProgress(ctx context.Context, arg UpdateProductImportJobProgressParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateProductImportJobProgress,
 		arg.CreatedDelta,
+		arg.UpdatedDelta,
 		arg.FailedDelta,
 		arg.LeaseMs,
 		arg.ID,
@@ -4604,7 +4736,8 @@ UPDATE product_import_rows
 SET status = $2,
     error_code = $3,
     error_message = $4,
-    created_product_id = $5
+    created_product_id = $5,
+    updated_product_id = $6
 WHERE id = $1
   AND status = 'VALID'
 `
@@ -4615,6 +4748,7 @@ type UpdateProductImportRowOutcomeParams struct {
 	ErrorCode        string
 	ErrorMessage     string
 	CreatedProductID string
+	UpdatedProductID string
 }
 
 func (q *Queries) UpdateProductImportRowOutcome(ctx context.Context, arg UpdateProductImportRowOutcomeParams) (int64, error) {
@@ -4624,6 +4758,7 @@ func (q *Queries) UpdateProductImportRowOutcome(ctx context.Context, arg UpdateP
 		arg.ErrorCode,
 		arg.ErrorMessage,
 		arg.CreatedProductID,
+		arg.UpdatedProductID,
 	)
 	if err != nil {
 		return 0, err

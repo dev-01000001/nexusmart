@@ -131,6 +131,8 @@ type ProductImportJob struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	Attempts     int32
+	Mode         string
+	UpdatedRows  int32
 }
 
 type ProductImportRow struct {
@@ -148,6 +150,9 @@ type ProductImportRow struct {
 	WeightGrams      int32
 	CreatedProductID string
 	RawRowJson       []byte
+	TargetProductID  string
+	TargetSkuID      string
+	UpdatedProductID string
 }
 
 type ProductReview struct {

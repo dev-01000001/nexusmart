@@ -461,6 +461,11 @@ func (idx *Indexer) HandleProductUpserted(ctx context.Context, eventID string, i
 			return nil
 		}
 
+		// Preserve authoritative active shop discount prices locked in product_embeddings (UC-S18).
+		if prices, pErr := q.GetProductDiscountPricesBatch(ctx, []string{productID}); pErr == nil && len(prices) > 0 {
+			applyDiscountPricesToDoc(&doc, prices[0].EffectivePriceVnd, prices[0].OriginalPriceVnd)
+		}
+
 		if idx.meili != nil {
 			if err := idx.meili.UpsertProducts(ctx, []meili.ProductDoc{doc}, true); err != nil {
 				return fmt.Errorf("meilisearch upsert product %s: %w", productID, err)
@@ -1543,6 +1548,22 @@ func (idx *Indexer) processReindexBatch(
 		}
 
 		if idx.meili != nil && len(docsToPush) > 0 {
+			// Preserve authoritative active shop discount prices locked in product_embeddings (UC-S18).
+			pushedIDs := make([]string, 0, len(docsToPush))
+			for _, d := range docsToPush {
+				pushedIDs = append(pushedIDs, d.ID)
+			}
+			if prices, pErr := q.GetProductDiscountPricesBatch(ctx, pushedIDs); pErr == nil && len(prices) > 0 {
+				byPID := make(map[string]db.GetProductDiscountPricesBatchRow, len(prices))
+				for _, pr := range prices {
+					byPID[pr.ProductID] = pr
+				}
+				for i := range docsToPush {
+					if pr, ok := byPID[docsToPush[i].ID]; ok {
+						applyDiscountPricesToDoc(&docsToPush[i], pr.EffectivePriceVnd, pr.OriginalPriceVnd)
+					}
+				}
+			}
 			meiliCtx := meili.WithTaskWaitTimeout(ctx, meili.ReindexTaskWaitTimeout)
 			if err := idx.meili.UpsertProducts(meiliCtx, docsToPush, true); err != nil {
 				return fmt.Errorf("meilisearch reindex batch upsert: %w", err)
@@ -1685,6 +1706,7 @@ func buildMeiliDoc(
 		ThumbnailURL:        in.ThumbnailURL,
 		MinPriceVND:         in.MinPriceVND,
 		MaxPriceVND:         in.MaxPriceVND,
+		SortPriceVND:        in.MinPriceVND,
 		Status:              in.Status,
 		RatingAvgX100:       in.RatingAvgX100,
 		ReviewCount:         in.ReviewCount,
@@ -1732,6 +1754,9 @@ func meiliDocFromEmbeddingRow(
 		ThumbnailURL:        r.ThumbnailURL,
 		MinPriceVND:         r.MinPriceVND,
 		MaxPriceVND:         r.MaxPriceVND,
+		EffectivePriceVND:   r.EffectivePriceVnd,
+		OriginalPriceVND:    r.OriginalPriceVnd,
+		SortPriceVND:        meili.DisplayPriceVND(r.MinPriceVND, r.EffectivePriceVnd),
 		Status:              r.Status,
 		RatingAvgX100:       r.RatingAvgX100,
 		ReviewCount:         r.ReviewCount,

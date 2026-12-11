@@ -53,35 +53,44 @@ func (s *PostgresStore) CreateShopDiscountProgram(
 		return nil, err
 	}
 
+	initEventVersion := int64(0)
+	if prog.Status == domain.ShopProgramStatusActive {
+		initEventVersion = 1
+	}
+
 	const insertProgQ = `
 		INSERT INTO shop_discount_programs (
-			id, shop_id, name, starts_at, ends_at, status, created_by, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
+			id, shop_id, name, starts_at, ends_at, status, event_version, created_by, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
 	`
 	out, err := scanShopDiscountProgram(tx.QueryRow(ctx, insertProgQ,
-		prog.ID, prog.ShopID, prog.Name, prog.StartsAt, prog.EndsAt, prog.Status,
+		prog.ID, prog.ShopID, prog.Name, prog.StartsAt, prog.EndsAt, prog.Status, initEventVersion,
 		prog.CreatedBy, prog.CreatedAt, prog.UpdatedAt,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("insert shop discount program: %w", err)
 	}
 
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	out.Items = make([]domain.ShopDiscountProgramItem, 0, len(prog.Items))
 	for _, it := range prog.Items {
 		if it.ID == "" {
 			it.ID = stableShopDiscountItemID(out.ID, it.SKUID)
 		}
+		if it.ProductID == "" && skuPIDMap != nil {
+			it.ProductID = skuPIDMap[it.SKUID]
+		}
 		const insertItemQ = `
 			INSERT INTO shop_discount_program_items (
-				id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+				id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 				discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
-			RETURNING id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+			RETURNING id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 				discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
 		`
 		saved, scanErr := scanShopDiscountItemBase(tx.QueryRow(ctx, insertItemQ,
-			it.ID, out.ID, out.ShopID, it.SKUID, it.OriginalPriceVND, it.DiscountedPriceVND,
+			it.ID, out.ID, out.ShopID, it.SKUID, it.ProductID, it.OriginalPriceVND, it.DiscountedPriceVND,
 			it.DiscountPercent, it.PerUserLimit, it.PriceInflationFlagged, it.Warning, now.UTC(),
 		))
 		if scanErr != nil {
@@ -93,6 +102,23 @@ func (s *PostgresStore) CreateShopDiscountProgram(
 		out.Items = append(out.Items, *saved)
 	}
 
+	if out.Status == domain.ShopProgramStatusActive {
+		affectedPIDs := collectProductIDsFromItems(out.Items, skuPIDMap)
+		products, pErr := queryActiveShopProductPricesTx(ctx, tx, out.ShopID, affectedPIDs, now)
+		if pErr != nil {
+			return nil, pErr
+		}
+		ev, ok, evErr := buildShopDiscountOutboxEvent(ctx, out.ID, out.ShopID, "ACTIVATED", out.EventVersion, products, now)
+		if evErr != nil {
+			return nil, evErr
+		}
+		if ok {
+			if insErr := insertOutboxEventTx(ctx, tx, ev); insErr != nil {
+				return nil, insErr
+			}
+		}
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit shop discount program: %w", err)
 	}
@@ -101,7 +127,7 @@ func (s *PostgresStore) CreateShopDiscountProgram(
 
 func (s *PostgresStore) GetShopDiscountProgram(ctx context.Context, programID string) (*domain.ShopDiscountProgram, error) {
 	const q = `
-		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
+		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
 		FROM shop_discount_programs
 		WHERE id = $1
 	`
@@ -142,7 +168,7 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	prog, err := scanShopDiscountProgram(tx.QueryRow(ctx, `
-		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
+		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
 		FROM shop_discount_programs
 		WHERE id = $1
 		FOR UPDATE
@@ -154,11 +180,14 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 		return nil, fmt.Errorf("lock shop discount program: %w", err)
 	}
 
+	wasActive := prog.EffectiveStatus(now) == domain.ShopProgramStatusActive
+
 	existingItemsMap, err := s.loadProgramItems(ctx, tx, []string{prog.ID})
 	if err != nil {
 		return nil, err
 	}
 	prog.Items = existingItemsMap[prog.ID]
+	oldItemsSnapshot := append([]domain.ShopDiscountProgramItem(nil), prog.Items...)
 	existingBySKU := make(map[string]domain.ShopDiscountProgramItem, len(prog.Items))
 	for _, it := range prog.Items {
 		existingBySKU[it.SKUID] = it
@@ -172,6 +201,7 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 	prog.StartsAt = prog.StartsAt.UTC()
 	prog.EndsAt = prog.EndsAt.UTC()
 	prog.Status = prog.EffectiveStatus(now)
+	isNowActive := prog.Status == domain.ShopProgramStatusActive
 
 	skusToCheck := collectProgramSKUs(prog.Items)
 	if err := lockShopDiscountSKUsInTx(ctx, tx, skusToCheck); err != nil {
@@ -181,39 +211,53 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 		return nil, err
 	}
 
+	nextEventVersion := prog.EventVersion
+	if wasActive || isNowActive {
+		nextEventVersion++
+	}
+
 	out, err := scanShopDiscountProgram(tx.QueryRow(ctx, `
 		UPDATE shop_discount_programs
 		SET name = $2,
 			starts_at = $3,
 			ends_at = $4,
 			status = $5,
+			event_version = $6,
 			updated_at = NOW()
 		WHERE id = $1
-		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
-	`, prog.ID, prog.Name, prog.StartsAt, prog.EndsAt, prog.Status))
+		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
+	`, prog.ID, prog.Name, prog.StartsAt, prog.EndsAt, prog.Status, nextEventVersion))
 	if err != nil {
 		return nil, fmt.Errorf("update shop discount program: %w", err)
 	}
 
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	if replaceItems {
 		keepSKUs := make([]string, 0, len(prog.Items))
 		outItems := make([]domain.ShopDiscountProgramItem, 0, len(prog.Items))
 		for _, it := range prog.Items {
 			keepSKUs = append(keepSKUs, it.SKUID)
+			if it.ProductID == "" && skuPIDMap != nil {
+				it.ProductID = skuPIDMap[it.SKUID]
+			}
 			if prev, exists := existingBySKU[it.SKUID]; exists {
+				if it.ProductID == "" {
+					it.ProductID = prev.ProductID
+				}
 				saved, updErr := scanShopDiscountItemBase(tx.QueryRow(ctx, `
 					UPDATE shop_discount_program_items
-					SET original_price_vnd = $2,
-						discounted_price_vnd = $3,
-						discount_percent = $4,
-						per_user_limit = $5,
-						price_inflation_flagged = $6,
-						warning = $7,
+					SET product_id = $2,
+						original_price_vnd = $3,
+						discounted_price_vnd = $4,
+						discount_percent = $5,
+						per_user_limit = $6,
+						price_inflation_flagged = $7,
+						warning = $8,
 						updated_at = NOW()
 					WHERE id = $1
-					RETURNING id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+					RETURNING id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 						discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
-				`, prev.ID, it.OriginalPriceVND, it.DiscountedPriceVND, it.DiscountPercent,
+				`, prev.ID, it.ProductID, it.OriginalPriceVND, it.DiscountedPriceVND, it.DiscountPercent,
 					it.PerUserLimit, it.PriceInflationFlagged, it.Warning))
 				if updErr != nil {
 					return nil, fmt.Errorf("update shop discount item: %w", updErr)
@@ -229,12 +273,12 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 				}
 				saved, insErr := scanShopDiscountItemBase(tx.QueryRow(ctx, `
 					INSERT INTO shop_discount_program_items (
-						id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+						id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 						discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
-					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
-					RETURNING id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+					RETURNING id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 						discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
-				`, newID, out.ID, out.ShopID, it.SKUID, it.OriginalPriceVND, it.DiscountedPriceVND,
+				`, newID, out.ID, out.ShopID, it.SKUID, it.ProductID, it.OriginalPriceVND, it.DiscountedPriceVND,
 					it.DiscountPercent, it.PerUserLimit, it.PriceInflationFlagged, it.Warning, now.UTC()))
 				if insErr != nil {
 					return nil, fmt.Errorf("insert shop discount item on update: %w", insErr)
@@ -254,6 +298,17 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 		out.Items = outItems
 	} else {
 		for i := range prog.Items {
+			if prog.Items[i].ProductID == "" && skuPIDMap != nil {
+				if pid := skuPIDMap[prog.Items[i].SKUID]; pid != "" {
+					prog.Items[i].ProductID = pid
+					if _, updErr := tx.Exec(ctx, `
+						UPDATE shop_discount_program_items SET product_id = $2, updated_at = NOW()
+						WHERE id = $1 AND product_id = ''
+					`, prog.Items[i].ID, pid); updErr != nil {
+						return nil, fmt.Errorf("backfill shop discount item product_id: %w", updErr)
+					}
+				}
+			}
 			if _, updErr := tx.Exec(ctx, `
 				UPDATE shop_discount_program_items SET warning = $2, updated_at = NOW()
 				WHERE id = $1 AND warning IS DISTINCT FROM $2
@@ -265,6 +320,30 @@ func (s *PostgresStore) UpdateShopDiscountProgram(
 			prog.Items[i].EndsAt = out.EndsAt
 		}
 		out.Items = prog.Items
+	}
+
+	if wasActive || isNowActive {
+		allItems := make([]domain.ShopDiscountProgramItem, 0, len(oldItemsSnapshot)+len(out.Items))
+		allItems = append(allItems, oldItemsSnapshot...)
+		allItems = append(allItems, out.Items...)
+		affectedPIDs := collectProductIDsFromItems(allItems, skuPIDMap)
+		products, pErr := queryActiveShopProductPricesTx(ctx, tx, out.ShopID, affectedPIDs, now)
+		if pErr != nil {
+			return nil, pErr
+		}
+		action := "UPDATED"
+		if !wasActive && isNowActive {
+			action = "ACTIVATED"
+		}
+		ev, ok, evErr := buildShopDiscountOutboxEvent(ctx, out.ID, out.ShopID, action, out.EventVersion, products, now)
+		if evErr != nil {
+			return nil, evErr
+		}
+		if ok {
+			if insErr := insertOutboxEventTx(ctx, tx, ev); insErr != nil {
+				return nil, insErr
+			}
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -289,7 +368,7 @@ func (s *PostgresStore) EndShopDiscountProgram(
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	prog, err := scanShopDiscountProgram(tx.QueryRow(ctx, `
-		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
+		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
 		FROM shop_discount_programs
 		WHERE id = $1
 		FOR UPDATE
@@ -306,14 +385,23 @@ func (s *PostgresStore) EndShopDiscountProgram(
 		}
 	}
 
+	wasAlreadyEnded := prog.Status == domain.ShopProgramStatusEnded || prog.EndedAt != nil
+	wasActive := prog.EffectiveStatus(now) == domain.ShopProgramStatusActive
+	emitEnd := !wasAlreadyEnded && (wasActive || prog.EventVersion > 0)
+	nextVersion := prog.EventVersion
+	if emitEnd {
+		nextVersion++
+	}
+
 	out, err := scanShopDiscountProgram(tx.QueryRow(ctx, `
 		UPDATE shop_discount_programs
 		SET status = 'ENDED',
 			ended_at = COALESCE(ended_at, $2),
+			event_version = $3,
 			updated_at = NOW()
 		WHERE id = $1
-		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
-	`, programID, now.UTC()))
+		RETURNING id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
+	`, programID, now.UTC(), nextVersion))
 	if err != nil {
 		return nil, fmt.Errorf("end shop discount program: %w", err)
 	}
@@ -322,11 +410,34 @@ func (s *PostgresStore) EndShopDiscountProgram(
 	if err != nil {
 		return nil, err
 	}
+	skuPIDMap := skuProductIDsFromContext(ctx)
 	out.Items = itemsMap[out.ID]
 	for i := range out.Items {
+		if out.Items[i].ProductID == "" && skuPIDMap != nil {
+			if pid := skuPIDMap[out.Items[i].SKUID]; pid != "" {
+				out.Items[i].ProductID = pid
+			}
+		}
 		out.Items[i].ProgramStatus = domain.ShopProgramStatusEnded
 		out.Items[i].StartsAt = out.StartsAt
 		out.Items[i].EndsAt = out.EndsAt
+	}
+
+	if emitEnd {
+		affectedPIDs := collectProductIDsFromItems(out.Items, skuPIDMap)
+		products, pErr := queryActiveShopProductPricesTx(ctx, tx, out.ShopID, affectedPIDs, now)
+		if pErr != nil {
+			return nil, pErr
+		}
+		ev, ok, evErr := buildShopDiscountOutboxEvent(ctx, out.ID, out.ShopID, "ENDED", out.EventVersion, products, now)
+		if evErr != nil {
+			return nil, evErr
+		}
+		if ok {
+			if insErr := insertOutboxEventTx(ctx, tx, ev); insErr != nil {
+				return nil, insErr
+			}
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -372,7 +483,7 @@ func (s *PostgresStore) ListShopDiscountPrograms(
 	limitIdx := len(args) + 1
 	offsetIdx := len(args) + 2
 	listQ := fmt.Sprintf(`
-		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, created_by, created_at, updated_at
+		SELECT id, shop_id, name, starts_at, ends_at, status, ended_at, event_version, created_by, created_at, updated_at
 		FROM shop_discount_programs
 		WHERE %s
 		ORDER BY created_at DESC, id ASC
@@ -421,7 +532,7 @@ func (s *PostgresStore) ListShopDiscountPrograms(
 
 func (s *PostgresStore) GetShopDiscountProgramItem(ctx context.Context, itemID string) (*domain.ShopDiscountProgramItem, error) {
 	const q = `
-		SELECT sdi.id, sdi.program_id, sdi.shop_id, sdi.sku_id, sdi.original_price_vnd,
+		SELECT sdi.id, sdi.program_id, sdi.shop_id, sdi.sku_id, sdi.product_id, sdi.original_price_vnd,
 			sdi.discounted_price_vnd, sdi.discount_percent, sdi.per_user_limit,
 			sdi.price_inflation_flagged, sdi.warning, sdp.status, sdp.starts_at, sdp.ends_at,
 			sdi.created_at, sdi.updated_at
@@ -431,7 +542,7 @@ func (s *PostgresStore) GetShopDiscountProgramItem(ctx context.Context, itemID s
 	`
 	var out domain.ShopDiscountProgramItem
 	err := s.pool.QueryRow(ctx, q, itemID).Scan(
-		&out.ID, &out.ProgramID, &out.ShopID, &out.SKUID, &out.OriginalPriceVND,
+		&out.ID, &out.ProgramID, &out.ShopID, &out.SKUID, &out.ProductID, &out.OriginalPriceVND,
 		&out.DiscountedPriceVND, &out.DiscountPercent, &out.PerUserLimit,
 		&out.PriceInflationFlagged, &out.Warning, &out.ProgramStatus, &out.StartsAt, &out.EndsAt,
 		&out.CreatedAt, &out.UpdatedAt,
@@ -458,7 +569,7 @@ func (s *PostgresStore) ListActiveShopDiscounts(
 	}
 
 	const q = `
-		SELECT sdi.id, sdi.program_id, sdi.shop_id, sdi.sku_id, sdi.original_price_vnd,
+		SELECT sdi.id, sdi.program_id, sdi.shop_id, sdi.sku_id, sdi.product_id, sdi.original_price_vnd,
 			sdi.discounted_price_vnd, sdi.discount_percent, sdi.per_user_limit,
 			sdi.price_inflation_flagged, sdi.warning, sdp.status, sdp.starts_at, sdp.ends_at,
 			sdi.created_at, sdi.updated_at
@@ -490,7 +601,7 @@ func (s *PostgresStore) ListActiveShopDiscounts(
 	for rows.Next() {
 		var it domain.ShopDiscountProgramItem
 		if scanErr := rows.Scan(
-			&it.ID, &it.ProgramID, &it.ShopID, &it.SKUID, &it.OriginalPriceVND,
+			&it.ID, &it.ProgramID, &it.ShopID, &it.SKUID, &it.ProductID, &it.OriginalPriceVND,
 			&it.DiscountedPriceVND, &it.DiscountPercent, &it.PerUserLimit,
 			&it.PriceInflationFlagged, &it.Warning, &it.ProgramStatus, &it.StartsAt, &it.EndsAt,
 			&it.CreatedAt, &it.UpdatedAt,
@@ -512,7 +623,7 @@ func (s *PostgresStore) loadProgramItems(ctx context.Context, q queryRower, prog
 		return result, nil
 	}
 	const itemQ = `
-		SELECT id, program_id, shop_id, sku_id, original_price_vnd, discounted_price_vnd,
+		SELECT id, program_id, shop_id, sku_id, product_id, original_price_vnd, discounted_price_vnd,
 			discount_percent, per_user_limit, price_inflation_flagged, warning, created_at, updated_at
 		FROM shop_discount_program_items
 		WHERE program_id = ANY($1)
@@ -598,7 +709,7 @@ func scanShopDiscountProgram(row rowScanner) (*domain.ShopDiscountProgram, error
 	var p domain.ShopDiscountProgram
 	err := row.Scan(
 		&p.ID, &p.ShopID, &p.Name, &p.StartsAt, &p.EndsAt, &p.Status, &p.EndedAt,
-		&p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
+		&p.EventVersion, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -609,7 +720,7 @@ func scanShopDiscountProgram(row rowScanner) (*domain.ShopDiscountProgram, error
 func scanShopDiscountItemBase(row rowScanner) (*domain.ShopDiscountProgramItem, error) {
 	var it domain.ShopDiscountProgramItem
 	err := row.Scan(
-		&it.ID, &it.ProgramID, &it.ShopID, &it.SKUID, &it.OriginalPriceVND,
+		&it.ID, &it.ProgramID, &it.ShopID, &it.SKUID, &it.ProductID, &it.OriginalPriceVND,
 		&it.DiscountedPriceVND, &it.DiscountPercent, &it.PerUserLimit,
 		&it.PriceInflationFlagged, &it.Warning, &it.CreatedAt, &it.UpdatedAt,
 	)

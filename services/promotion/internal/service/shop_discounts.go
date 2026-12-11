@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"strings"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -17,6 +20,17 @@ import (
 	"github.com/nexusmart/core/services/promotion/internal/domain"
 	"github.com/nexusmart/core/services/promotion/internal/store"
 )
+
+const (
+	shopViolationKindPriceInflation = "PRICE_INFLATION"
+	shopViolationRefTypeProgram     = "shop_discount_program"
+	violationReportTimeout          = 5 * time.Second
+)
+
+var shopViolationReportsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+	Name: "promotion_shop_violation_reports_total",
+	Help: "Total shop violation report attempts from promotion-service to user-service.",
+}, []string{"kind", "result"})
 
 // CreateShopDiscountProgram creates a direct seller SKU discount program (UC-S18).
 // Validates SKU ownership, discounted_price < original_price, no overlapping shop discount
@@ -78,6 +92,9 @@ func (s *PromotionService) CreateShopDiscountProgram(ctx context.Context, req *p
 		}
 		return nil, status.Errorf(codes.Internal, "create shop discount program: %v", err)
 	}
+
+	s.notifyOutbox()
+	s.recordPriceInflationViolation(ctx, created)
 
 	return &promotionv1.CreateShopDiscountProgramResponse{
 		Program:  shopDiscountProgramToProto(created, now, warnings),
@@ -186,7 +203,12 @@ func (s *PromotionService) UpdateShopDiscountProgram(ctx context.Context, req *p
 		}
 	}
 
-	updated, err := s.store.UpdateShopDiscountProgram(ctx, programID, now, func(cur *domain.ShopDiscountProgram) (bool, error) {
+	storeCtx := ctx
+	if skuPIDs := s.resolveMissingSKUProductIDsBestEffort(ctx, existing.Items); len(skuPIDs) > 0 {
+		storeCtx = store.WithSKUProductIDs(ctx, skuPIDs)
+	}
+
+	updated, err := s.store.UpdateShopDiscountProgram(storeCtx, programID, now, func(cur *domain.ShopDiscountProgram) (bool, error) {
 		if cur.ShopID != claims.ShopID {
 			return false, status.Error(codes.PermissionDenied, "sellers can only update their own shop discount programs")
 		}
@@ -224,6 +246,9 @@ func (s *PromotionService) UpdateShopDiscountProgram(ctx context.Context, req *p
 		return nil, status.Errorf(codes.Internal, "update shop discount program: %v", err)
 	}
 
+	s.notifyOutbox()
+	s.recordPriceInflationViolation(ctx, updated)
+
 	return &promotionv1.UpdateShopDiscountProgramResponse{
 		Program:  shopDiscountProgramToProto(updated, now, warnings),
 		Warnings: warnings,
@@ -245,8 +270,15 @@ func (s *PromotionService) EndShopDiscountProgram(ctx context.Context, req *prom
 		return nil, status.Error(codes.InvalidArgument, "program_id is required")
 	}
 
+	storeCtx := ctx
+	if existing, getErr := s.store.GetShopDiscountProgram(ctx, programID); getErr == nil && existing.ShopID == claims.ShopID {
+		if skuPIDs := s.resolveMissingSKUProductIDsBestEffort(ctx, existing.Items); len(skuPIDs) > 0 {
+			storeCtx = store.WithSKUProductIDs(ctx, skuPIDs)
+		}
+	}
+
 	now := s.nowFn()
-	ended, err := s.store.EndShopDiscountProgram(ctx, programID, now, func(cur *domain.ShopDiscountProgram) error {
+	ended, err := s.store.EndShopDiscountProgram(storeCtx, programID, now, func(cur *domain.ShopDiscountProgram) error {
 		if cur.ShopID != claims.ShopID {
 			return status.Error(codes.PermissionDenied, "sellers can only end their own shop discount programs")
 		}
@@ -261,6 +293,8 @@ func (s *PromotionService) EndShopDiscountProgram(ctx context.Context, req *prom
 		}
 		return nil, status.Errorf(codes.Internal, "end shop discount program: %v", err)
 	}
+
+	s.notifyOutbox()
 
 	return &promotionv1.EndShopDiscountProgramResponse{
 		Program: shopDiscountProgramToProto(ended, now, nil),
@@ -470,6 +504,7 @@ func (s *PromotionService) validateShopDiscountProgramItems(
 		items = append(items, domain.ShopDiscountProgramItem{
 			ShopID:                shopID,
 			SKUID:                 skuID,
+			ProductID:             strings.TrimSpace(sku.GetProductId()),
 			OriginalPriceVND:      origPrice,
 			DiscountedPriceVND:    discPrice,
 			DiscountPercent:       discPct,
@@ -479,6 +514,83 @@ func (s *PromotionService) validateShopDiscountProgramItems(
 		})
 	}
 	return items, warnings, nil
+}
+
+func (s *PromotionService) resolveMissingSKUProductIDsBestEffort(ctx context.Context, items []domain.ShopDiscountProgramItem) map[string]string {
+	if s.productClient == nil || len(items) == 0 {
+		return nil
+	}
+	missing := make([]string, 0)
+	for _, it := range items {
+		if it.ProductID == "" && it.SKUID != "" {
+			missing = append(missing, it.SKUID)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	skuMap, err := s.productClient.GetSKUsBatch(ctx, missing)
+	if err != nil {
+		s.logger.WarnContext(ctx, "best-effort SKU product_id lookup failed",
+			slog.Int("sku_count", len(missing)),
+			slog.String("error", err.Error()),
+		)
+		return nil
+	}
+	out := make(map[string]string, len(skuMap))
+	for skuID, sku := range skuMap {
+		if sku != nil && strings.TrimSpace(sku.GetProductId()) != "" {
+			out[skuID] = strings.TrimSpace(sku.GetProductId())
+		}
+	}
+	return out
+}
+
+// recordPriceInflationViolation reports PRICE_INFLATION violations to user-service after commit (UC-S18).
+// Errors are logged and counted in Prometheus metrics without blocking the seller's discount mutation.
+func (s *PromotionService) recordPriceInflationViolation(ctx context.Context, prog *domain.ShopDiscountProgram) {
+	if prog == nil || s.userClient == nil {
+		return
+	}
+	flaggedSKUs := make([]string, 0)
+	for _, it := range prog.Items {
+		if it.PriceInflationFlagged {
+			flaggedSKUs = append(flaggedSKUs, it.SKUID)
+		}
+	}
+	if len(flaggedSKUs) == 0 {
+		return
+	}
+
+	note := fmt.Sprintf(
+		"Chương trình giảm giá %q có %d SKU tăng giá gốc trong 30 ngày: %s",
+		prog.Name, len(flaggedSKUs), strings.Join(flaggedSKUs, ", "),
+	)
+	if len([]rune(note)) > 500 {
+		note = string([]rune(note)[:500])
+	}
+
+	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), violationReportTimeout)
+	defer cancel()
+
+	if err := s.userClient.RecordShopViolation(
+		callCtx,
+		prog.ShopID,
+		shopViolationKindPriceInflation,
+		shopViolationRefTypeProgram,
+		prog.ID,
+		note,
+	); err != nil {
+		shopViolationReportsTotal.WithLabelValues(shopViolationKindPriceInflation, "error").Inc()
+		s.logger.WarnContext(ctx, "failed to record PRICE_INFLATION shop violation",
+			slog.String("shop_id", prog.ShopID),
+			slog.String("program_id", prog.ID),
+			slog.Int("flagged_sku_count", len(flaggedSKUs)),
+			slog.String("error", err.Error()),
+		)
+		return
+	}
+	shopViolationReportsTotal.WithLabelValues(shopViolationKindPriceInflation, "ok").Inc()
 }
 
 func shopDiscountProgramToProto(p *domain.ShopDiscountProgram, now time.Time, extraWarnings []string) *promotionv1.ShopDiscountProgram {

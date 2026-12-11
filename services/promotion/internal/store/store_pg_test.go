@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1370,19 +1371,40 @@ func TestPGStore_Phase0BUpgrade_NullJSONBAndBackfill(t *testing.T) {
 		}
 	}
 
-	// 3. Run real migrator twice (1st applies 001..007 onto phase-0b DB; 2nd verifies migrator idempotency).
+	// 3. Run real migrator twice (1st applies all embedded migrations onto phase-0b DB; 2nd verifies migrator idempotency).
+	wantMigrations, err := store.MigrationFiles()
+	if err != nil {
+		t.Fatalf("store.MigrationFiles: %v", err)
+	}
+	if len(wantMigrations) == 0 {
+		t.Fatalf("expected at least 1 embedded migration file")
+	}
+
 	st := store.NewPostgresStore(pool)
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate (1st upgrade from phase-0b): %v", err)
 	}
 	assertUpgradedState("after 1st Migrate")
 
-	var appliedCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM promotion_schema_migrations`).Scan(&appliedCount); err != nil {
-		t.Fatalf("count promotion_schema_migrations: %v", err)
+	rows, err := pool.Query(ctx, `SELECT name FROM promotion_schema_migrations ORDER BY name ASC`)
+	if err != nil {
+		t.Fatalf("list promotion_schema_migrations: %v", err)
 	}
-	if appliedCount != 7 {
-		t.Fatalf("expected 7 applied migrations recorded, got %d", appliedCount)
+	var appliedNames []string
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr != nil {
+			rows.Close()
+			t.Fatalf("scan promotion_schema_migrations: %v", scanErr)
+		}
+		appliedNames = append(appliedNames, name)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate promotion_schema_migrations: %v", err)
+	}
+	if !slices.Equal(appliedNames, wantMigrations) {
+		t.Fatalf("applied migrations = %v (%d), want %v (%d)", appliedNames, len(appliedNames), wantMigrations, len(wantMigrations))
 	}
 
 	if err := st.Migrate(ctx); err != nil {
@@ -1390,14 +1412,14 @@ func TestPGStore_Phase0BUpgrade_NullJSONBAndBackfill(t *testing.T) {
 	}
 	assertUpgradedState("after 2nd Migrate")
 
-	// Also delete 003..007 from promotion_schema_migrations and re-run Migrate() so 003..007 SQL itself executes twice.
+	// Also delete 003+ from promotion_schema_migrations and re-run Migrate() so 003+ SQL itself executes twice.
 	if _, err := pool.Exec(ctx, `DELETE FROM promotion_schema_migrations WHERE name >= '003_'`); err != nil {
-		t.Fatalf("reset 003..007 migration records: %v", err)
+		t.Fatalf("reset 003+ migration records: %v", err)
 	}
 	if err := st.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate (re-exec 003..007): %v", err)
+		t.Fatalf("Migrate (re-exec 003+): %v", err)
 	}
-	assertUpgradedState("after re-exec 003..007")
+	assertUpgradedState("after re-exec 003+")
 
 	// 4. Verify runtime writes with nil slices persist '[]'::jsonb (never 'null'::jsonb) across all JSONB array columns.
 	vNew, err := st.CreateVoucher(ctx, domain.Voucher{

@@ -224,6 +224,53 @@ func (m *MemoryStore) ListExistingShopSKUCodes(_ context.Context, shopID string,
 	return found, nil
 }
 
+func listExistingShopSKUsFromMaps(prods map[string]Product, skus map[string]SKU, shopID string, skuCodes []string) map[string]ExistingShopSKU {
+	if len(skuCodes) == 0 {
+		return map[string]ExistingShopSKU{}
+	}
+	want := make(map[string]bool, len(skuCodes))
+	for _, c := range skuCodes {
+		want[c] = true
+	}
+	matched := make([]SKU, 0)
+	for _, sk := range skus {
+		if sk.Status == SKUStatusInactive || !want[sk.SKUCode] {
+			continue
+		}
+		p, ok := prods[sk.ProductID]
+		if !ok || p.DeletedAt != nil || p.ShopID != shopID {
+			continue
+		}
+		matched = append(matched, sk)
+	}
+	sort.Slice(matched, func(i, j int) bool {
+		if !matched[i].CreatedAt.Equal(matched[j].CreatedAt) {
+			return matched[i].CreatedAt.Before(matched[j].CreatedAt)
+		}
+		return matched[i].ID < matched[j].ID
+	})
+	out := make(map[string]ExistingShopSKU, len(matched))
+	for _, sk := range matched {
+		if _, exists := out[sk.SKUCode]; exists {
+			continue
+		}
+		out[sk.SKUCode] = ExistingShopSKU{
+			SKUID:                  sk.ID,
+			ProductID:              sk.ProductID,
+			SKUCode:                sk.SKUCode,
+			ReservedStock:          sk.ReservedStock,
+			FlashSaleReservedStock: sk.FlashSaleReservedStock,
+		}
+	}
+	return out
+}
+
+func (m *MemoryStore) ListExistingShopSKUsByCodes(_ context.Context, shopID string, skuCodes []string) (map[string]ExistingShopSKU, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return listExistingShopSKUsFromMaps(m.products, m.skus, shopID, skuCodes), nil
+}
+
 func (m *MemoryStore) CreateProductImportJob(ctx context.Context, job ProductImportJob) (ProductImportJob, error) {
 	var created ProductImportJob
 	err := m.WithTx(ctx, func(q Queries) error {
@@ -341,24 +388,24 @@ func (m *MemoryStore) TransitionProductImportJobConfirming(ctx context.Context, 
 	return job, ok, err
 }
 
-func (m *MemoryStore) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, failedDelta int32, lease time.Duration) (bool, error) {
+func (m *MemoryStore) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, updatedDelta, failedDelta int32, lease time.Duration) (bool, error) {
 	var ok bool
 	err := m.WithTx(ctx, func(q Queries) error {
 		var e error
-		ok, e = q.UpdateProductImportJobProgress(ctx, id, claimToken, createdDelta, failedDelta, lease)
+		ok, e = q.UpdateProductImportJobProgress(ctx, id, claimToken, createdDelta, updatedDelta, failedDelta, lease)
 		return e
 	})
 	return ok, err
 }
 
-func (m *MemoryStore) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, failedRows int32) (ProductImportJob, bool, error) {
+func (m *MemoryStore) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, updatedRows, failedRows int32) (ProductImportJob, bool, error) {
 	var (
 		job ProductImportJob
 		ok  bool
 	)
 	err := m.WithTx(ctx, func(q Queries) error {
 		var e error
-		job, ok, e = q.MarkProductImportJobCompleted(ctx, id, claimToken, createdRows, failedRows)
+		job, ok, e = q.MarkProductImportJobCompleted(ctx, id, claimToken, createdRows, updatedRows, failedRows)
 		return e
 	})
 	return job, ok, err
@@ -432,11 +479,11 @@ func (m *MemoryStore) GetProductImportRowByIDForUpdate(_ context.Context, id str
 	return cloneImportRow(r), nil
 }
 
-func (m *MemoryStore) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID string) (bool, error) {
+func (m *MemoryStore) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID, updatedProductID string) (bool, error) {
 	var ok bool
 	err := m.WithTx(ctx, func(q Queries) error {
 		var e error
-		ok, e = q.UpdateProductImportRowOutcome(ctx, id, status, errCode, errMsg, createdProductID)
+		ok, e = q.UpdateProductImportRowOutcome(ctx, id, status, errCode, errMsg, createdProductID, updatedProductID)
 		return e
 	})
 	return ok, err
@@ -455,11 +502,42 @@ func (m *MemoryStore) GetProductImportRowOutcomeCounts(_ context.Context, jobID 
 			counts.RemainingValid++
 		case ImportRowStatusCreated:
 			counts.Created++
+		case ImportRowStatusUpdated:
+			counts.Updated++
 		case ImportRowStatusFailed:
 			counts.Failed++
 		}
 	}
 	return counts, nil
+}
+
+func computePlatformProductStats(prods map[string]Product, startTime, endTime time.Time) PlatformProductStats {
+	startUTC := startTime.UTC()
+	endUTC := endTime.UTC()
+	var stats PlatformProductStats
+	for _, p := range prods {
+		if p.DeletedAt != nil {
+			continue
+		}
+		stats.TotalProducts++
+		if p.Status == ProductStatusApproved && !p.ShopSuspended {
+			stats.ActiveProducts++
+		}
+		if p.Status == ProductStatusPending {
+			stats.PendingModeration++
+		}
+		created := p.CreatedAt.UTC()
+		if !created.Before(startUTC) && created.Before(endUTC) {
+			stats.NewProductsInRange++
+		}
+	}
+	return stats
+}
+
+func (m *MemoryStore) GetPlatformProductStats(_ context.Context, startTime, endTime time.Time) (PlatformProductStats, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return computePlatformProductStats(m.products, startTime, endTime), nil
 }
 
 // --- memTx methods ---
@@ -532,10 +610,36 @@ func (t *memTx) ListExistingShopSKUCodes(_ context.Context, shopID string, skuCo
 	return found, nil
 }
 
+func (t *memTx) ListExistingShopSKUsByCodes(_ context.Context, shopID string, skuCodes []string) (map[string]ExistingShopSKU, error) {
+	if len(skuCodes) == 0 {
+		return map[string]ExistingShopSKU{}, nil
+	}
+	t.store.mu.Lock()
+	mergedProds := make(map[string]Product, len(t.store.products)+len(t.stagedProds))
+	for id, p := range t.store.products {
+		mergedProds[id] = p
+	}
+	mergedSKUs := make(map[string]SKU, len(t.store.skus)+len(t.stagedSKUs))
+	for id, sk := range t.store.skus {
+		mergedSKUs[id] = sk
+	}
+	t.store.mu.Unlock()
+	for id, p := range t.stagedProds {
+		mergedProds[id] = p
+	}
+	for id, sk := range t.stagedSKUs {
+		mergedSKUs[id] = sk
+	}
+	return listExistingShopSKUsFromMaps(mergedProds, mergedSKUs, shopID, skuCodes), nil
+}
+
 func (t *memTx) CreateProductImportJob(ctx context.Context, job ProductImportJob) (ProductImportJob, error) {
 	now := job.CreatedAt
 	if now.IsZero() {
 		now = AsOfFromContext(ctx)
+	}
+	if job.Mode == "" {
+		job.Mode = ImportModeCreate
 	}
 	job.Status = ImportJobStatusQueued
 	job.CreatedAt = now.UTC()
@@ -645,7 +749,7 @@ func (t *memTx) TransitionProductImportJobConfirming(ctx context.Context, id str
 	return cloneImportJob(cur), true, nil
 }
 
-func (t *memTx) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, failedDelta int32, lease time.Duration) (bool, error) {
+func (t *memTx) UpdateProductImportJobProgress(ctx context.Context, id, claimToken string, createdDelta, updatedDelta, failedDelta int32, lease time.Duration) (bool, error) {
 	t.lockJob(id)
 	cur, err := t.GetProductImportJobByID(ctx, id)
 	if err != nil {
@@ -660,9 +764,10 @@ func (t *memTx) UpdateProductImportJobProgress(ctx context.Context, id, claimTok
 	}
 	until := now.Add(lease)
 	cur.CreatedRows += createdDelta
+	cur.UpdatedRows += updatedDelta
 	cur.FailedRows += failedDelta
 	cur.ClaimedUntil = &until
-	if createdDelta > 0 || failedDelta > 0 {
+	if createdDelta > 0 || updatedDelta > 0 || failedDelta > 0 {
 		cur.Attempts = 0
 	}
 	cur.UpdatedAt = now
@@ -670,7 +775,7 @@ func (t *memTx) UpdateProductImportJobProgress(ctx context.Context, id, claimTok
 	return true, nil
 }
 
-func (t *memTx) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, failedRows int32) (ProductImportJob, bool, error) {
+func (t *memTx) MarkProductImportJobCompleted(ctx context.Context, id, claimToken string, createdRows, updatedRows, failedRows int32) (ProductImportJob, bool, error) {
 	t.lockJob(id)
 	cur, err := t.GetProductImportJobByID(ctx, id)
 	if err != nil {
@@ -682,6 +787,7 @@ func (t *memTx) MarkProductImportJobCompleted(ctx context.Context, id, claimToke
 	now := AsOfFromContext(ctx)
 	cur.Status = ImportJobStatusCompleted
 	cur.CreatedRows = createdRows
+	cur.UpdatedRows = updatedRows
 	cur.FailedRows = failedRows
 	cur.RawCSV = nil
 	cur.ClaimedUntil = nil
@@ -725,7 +831,7 @@ func (t *memTx) GetProductImportRowByIDForUpdate(_ context.Context, id string) (
 	return t.store.GetProductImportRowByIDForUpdate(context.Background(), id)
 }
 
-func (t *memTx) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID string) (bool, error) {
+func (t *memTx) UpdateProductImportRowOutcome(ctx context.Context, id, status, errCode, errMsg, createdProductID, updatedProductID string) (bool, error) {
 	cur, err := t.GetProductImportRowByIDForUpdate(ctx, id)
 	if err != nil {
 		return false, nil
@@ -737,6 +843,7 @@ func (t *memTx) UpdateProductImportRowOutcome(ctx context.Context, id, status, e
 	cur.ErrorCode = errCode
 	cur.ErrorMessage = errMsg
 	cur.CreatedProductID = createdProductID
+	cur.UpdatedProductID = updatedProductID
 	t.stagedImportRows[id] = cloneImportRow(cur)
 	return true, nil
 }
@@ -764,9 +871,24 @@ func (t *memTx) GetProductImportRowOutcomeCounts(_ context.Context, jobID string
 			counts.RemainingValid++
 		case ImportRowStatusCreated:
 			counts.Created++
+		case ImportRowStatusUpdated:
+			counts.Updated++
 		case ImportRowStatusFailed:
 			counts.Failed++
 		}
 	}
 	return counts, nil
+}
+
+func (t *memTx) GetPlatformProductStats(_ context.Context, startTime, endTime time.Time) (PlatformProductStats, error) {
+	t.store.mu.Lock()
+	merged := make(map[string]Product, len(t.store.products)+len(t.stagedProds))
+	for id, p := range t.store.products {
+		merged[id] = p
+	}
+	t.store.mu.Unlock()
+	for id, p := range t.stagedProds {
+		merged[id] = p
+	}
+	return computePlatformProductStats(merged, startTime, endTime), nil
 }

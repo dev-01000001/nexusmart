@@ -74,6 +74,12 @@ type ProductBatchHandler interface {
 	HandleProductBatch(ctx context.Context, events []indexer.ProductBatchEvent) error
 }
 
+// ShopDiscountEventHandler is optionally implemented by an EventHandler (such as *indexer.Indexer)
+// to handle promotion.shop_discount_changed events (UC-S18).
+type ShopDiscountEventHandler interface {
+	HandleShopDiscountChanged(ctx context.Context, eventID string, in indexer.ShopDiscountChangedInput) error
+}
+
 // DeadLetterStore persists dead-lettered messages locally alongside NEXUSMART_DLQ.
 type DeadLetterStore interface {
 	InsertDeadLetterEvent(ctx context.Context, arg db.InsertDeadLetterEventParams) error
@@ -134,6 +140,7 @@ func NewConsumer(
 		specs: []SubscriptionSpec{
 			{Subject: "product.>", Durable: DefaultProductDurable, Queue: DefaultProductQueue},
 			{Subject: "user.>", Durable: DefaultUserDurable, Queue: DefaultUserQueue},
+			{Subject: "promotion.>", Durable: DefaultPromotionDurable, Queue: DefaultPromotionQueue},
 		},
 	}
 }
@@ -341,7 +348,8 @@ func isHandledEventType(eventType string) bool {
 		SubjectProductDeleted,
 		SubjectProductCategoryUpdated,
 		SubjectUserShopReviewed,
-		SubjectUserShopStatusChanged:
+		SubjectUserShopStatusChanged,
+		SubjectPromotionShopDiscountChanged:
 		return true
 	default:
 		return false
@@ -519,6 +527,36 @@ func (c *Consumer) dispatch(ctx context.Context, eventType, eventID string, occu
 			FromStatus: p.FromStatus,
 			ToStatus:   p.ToStatus,
 			Version:    p.Version,
+			OccurredAt: ts,
+		})
+
+	case SubjectPromotionShopDiscountChanged:
+		var p ShopDiscountChangedPayload
+		if err := json.Unmarshal(rawPayload, &p); err != nil {
+			return fmt.Errorf("%w: unmarshal promotion.shop_discount_changed payload: %w", indexer.ErrPermanentPayload, err)
+		}
+		ts, err := parseTimestamp(p.OccurredAt, occurredAt)
+		if err != nil {
+			return fmt.Errorf("%w: invalid occurred_at in promotion.shop_discount_changed: %w", indexer.ErrPermanentPayload, err)
+		}
+		sdh, ok := c.handler.(ShopDiscountEventHandler)
+		if !ok {
+			return nil
+		}
+		prods := make([]indexer.ShopDiscountProductInput, 0, len(p.Products))
+		for _, item := range p.Products {
+			prods = append(prods, indexer.ShopDiscountProductInput{
+				ProductID:         item.ProductID,
+				EffectivePriceVND: item.EffectivePriceVND,
+				OriginalPriceVND:  item.OriginalPriceVND,
+			})
+		}
+		return sdh.HandleShopDiscountChanged(ctx, eventID, indexer.ShopDiscountChangedInput{
+			ProgramID:  p.ProgramID,
+			ShopID:     p.ShopID,
+			Action:     p.Action,
+			Version:    p.Version,
+			Products:   prods,
 			OccurredAt: ts,
 		})
 

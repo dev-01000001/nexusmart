@@ -48,30 +48,32 @@ type VectorSearchParams struct {
 
 // VectorHit represents a public product candidate returned by pgvector HNSW or DB fallback.
 type VectorHit struct {
-	ProductID       string
-	ShopID          string
-	ShopName        string
-	ShopSlug        string
-	CategoryID      string
-	CategorySlug    string
-	CategoryName    string
-	Name            string
-	Slug            string
-	Description     string
-	ThumbnailURL    string
-	MinPriceVND     int64
-	MaxPriceVND     int64
-	Status          string
-	RatingAvgX100   int32
-	ReviewCount     int32
-	InStock         bool
-	SKUCount        int32
-	SKUIDs          []string
-	DefaultSKUID    string
-	Colors          []string
-	Sizes           []string
-	SourceUpdatedAt time.Time
-	Similarity      float64
+	ProductID         string
+	ShopID            string
+	ShopName          string
+	ShopSlug          string
+	CategoryID        string
+	CategorySlug      string
+	CategoryName      string
+	Name              string
+	Slug              string
+	Description       string
+	ThumbnailURL      string
+	MinPriceVND       int64
+	MaxPriceVND       int64
+	EffectivePriceVND int64
+	OriginalPriceVND  int64
+	Status            string
+	RatingAvgX100     int32
+	ReviewCount       int32
+	InStock           bool
+	SKUCount          int32
+	SKUIDs            []string
+	DefaultSKUID      string
+	Colors            []string
+	Sizes             []string
+	SourceUpdatedAt   time.Time
+	Similarity        float64
 }
 
 // Store wraps pgxpool and sqlc Queries for search_db (pgvector).
@@ -299,7 +301,7 @@ SELECT
     pe.product_id, pe.shop_id, COALESCE(s.name, ''), COALESCE(s.slug, ''),
     pe.category_id, COALESCE(c.slug, ''), COALESCE(c.name, ''),
     pe.name, pe.slug, pe.description, pe.thumbnail_url,
-    pe.min_price_vnd, pe.max_price_vnd, pe.status,
+    pe.min_price_vnd, pe.max_price_vnd, pe.effective_price_vnd, pe.original_price_vnd, pe.status,
     pe.rating_avg_x100, pe.review_count, pe.in_stock, pe.sku_count,
     pe.sku_ids, pe.default_sku_id, pe.colors, pe.sizes,
     pe.source_updated_at,
@@ -317,8 +319,8 @@ WHERE pe.deleted = FALSE
   )
   AND ($3::text = '' OR pe.category_ancestor_ids @> ARRAY[$3::text] OR pe.category_id = $3::text)
   AND ($4::text = '' OR pe.shop_id = $4::text)
-  AND ($5::bigint <= 0 OR pe.max_price_vnd >= $5::bigint)
-  AND ($6::bigint <= 0 OR pe.min_price_vnd <= $6::bigint)
+  AND ($5::bigint <= 0 OR (CASE WHEN pe.effective_price_vnd > 0 THEN pe.effective_price_vnd ELSE pe.max_price_vnd END) >= $5::bigint)
+  AND ($6::bigint <= 0 OR (CASE WHEN pe.effective_price_vnd > 0 THEN pe.effective_price_vnd ELSE pe.min_price_vnd END) <= $6::bigint)
   AND ($7::int <= 0 OR pe.rating_avg_x100 >= $7::int)
   AND ($8::bool = FALSE OR pe.in_stock = TRUE)
   AND ($9::text = '' OR pe.sizes_folded @> ARRAY[$9::text])
@@ -446,7 +448,7 @@ func queryVectorHits(ctx context.Context, tx pgx.Tx, args []any, fetchLimit int3
 			&h.ProductID, &h.ShopID, &h.ShopName, &h.ShopSlug,
 			&h.CategoryID, &h.CategorySlug, &h.CategoryName,
 			&h.Name, &h.Slug, &h.Description, &h.ThumbnailURL,
-			&h.MinPriceVND, &h.MaxPriceVND, &h.Status,
+			&h.MinPriceVND, &h.MaxPriceVND, &h.EffectivePriceVND, &h.OriginalPriceVND, &h.Status,
 			&h.RatingAvgX100, &h.ReviewCount, &h.InStock, &h.SKUCount,
 			&h.SKUIDs, &h.DefaultSKUID, &h.Colors, &h.Sizes,
 			&h.SourceUpdatedAt, &h.Similarity,
@@ -524,7 +526,7 @@ SELECT
     pe.product_id, pe.shop_id, COALESCE(s.name, ''), COALESCE(s.slug, ''),
     pe.category_id, COALESCE(c.slug, ''), COALESCE(c.name, ''),
     pe.name, pe.slug, pe.description, pe.thumbnail_url,
-    pe.min_price_vnd, pe.max_price_vnd, pe.status,
+    pe.min_price_vnd, pe.max_price_vnd, pe.effective_price_vnd, pe.original_price_vnd, pe.status,
     pe.rating_avg_x100, pe.review_count, pe.in_stock, pe.sku_count,
     pe.sku_ids, pe.default_sku_id, pe.colors, pe.sizes,
     pe.source_updated_at
@@ -555,7 +557,7 @@ LIMIT $2`
 			&h.ProductID, &h.ShopID, &h.ShopName, &h.ShopSlug,
 			&h.CategoryID, &h.CategorySlug, &h.CategoryName,
 			&h.Name, &h.Slug, &h.Description, &h.ThumbnailURL,
-			&h.MinPriceVND, &h.MaxPriceVND, &h.Status,
+			&h.MinPriceVND, &h.MaxPriceVND, &h.EffectivePriceVND, &h.OriginalPriceVND, &h.Status,
 			&h.RatingAvgX100, &h.ReviewCount, &h.InStock, &h.SKUCount,
 			&h.SKUIDs, &h.DefaultSKUID, &h.Colors, &h.Sizes,
 			&h.SourceUpdatedAt,

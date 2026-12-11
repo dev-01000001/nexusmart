@@ -178,6 +178,39 @@ func (q *Queries) GetCategoryBySlug(ctx context.Context, slug string) (SearchCat
 	return i, err
 }
 
+const getProductDiscountPricesBatch = `-- name: GetProductDiscountPricesBatch :many
+SELECT product_id, effective_price_vnd, original_price_vnd
+FROM product_embeddings
+WHERE product_id = ANY($1::text[])
+  AND deleted = FALSE
+`
+
+type GetProductDiscountPricesBatchRow struct {
+	ProductID         string `json:"product_id"`
+	EffectivePriceVnd int64  `json:"effective_price_vnd"`
+	OriginalPriceVnd  int64  `json:"original_price_vnd"`
+}
+
+func (q *Queries) GetProductDiscountPricesBatch(ctx context.Context, dollar_1 []string) ([]GetProductDiscountPricesBatchRow, error) {
+	rows, err := q.db.Query(ctx, getProductDiscountPricesBatch, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetProductDiscountPricesBatchRow{}
+	for rows.Next() {
+		var i GetProductDiscountPricesBatchRow
+		if err := rows.Scan(&i.ProductID, &i.EffectivePriceVnd, &i.OriginalPriceVnd); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getProductEmbeddingForSimilar = `-- name: GetProductEmbeddingForSimilar :one
 SELECT
     pe.product_id,
@@ -215,17 +248,20 @@ func (q *Queries) GetProductEmbeddingForSimilar(ctx context.Context, productID s
 }
 
 const getProductEmbeddingState = `-- name: GetProductEmbeddingState :one
-SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding
+SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding,
+       effective_price_vnd, original_price_vnd
 FROM product_embeddings
 WHERE product_id = $1
 `
 
 type GetProductEmbeddingStateRow struct {
-	ProductID       string    `json:"product_id"`
-	TextHash        string    `json:"text_hash"`
-	Deleted         bool      `json:"deleted"`
-	SourceUpdatedAt time.Time `json:"source_updated_at"`
-	HasEmbedding    bool      `json:"has_embedding"`
+	ProductID         string    `json:"product_id"`
+	TextHash          string    `json:"text_hash"`
+	Deleted           bool      `json:"deleted"`
+	SourceUpdatedAt   time.Time `json:"source_updated_at"`
+	HasEmbedding      bool      `json:"has_embedding"`
+	EffectivePriceVnd int64     `json:"effective_price_vnd"`
+	OriginalPriceVnd  int64     `json:"original_price_vnd"`
 }
 
 func (q *Queries) GetProductEmbeddingState(ctx context.Context, productID string) (GetProductEmbeddingStateRow, error) {
@@ -237,22 +273,27 @@ func (q *Queries) GetProductEmbeddingState(ctx context.Context, productID string
 		&i.Deleted,
 		&i.SourceUpdatedAt,
 		&i.HasEmbedding,
+		&i.EffectivePriceVnd,
+		&i.OriginalPriceVnd,
 	)
 	return i, err
 }
 
 const getProductEmbeddingStatesBatch = `-- name: GetProductEmbeddingStatesBatch :many
-SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding
+SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding,
+       effective_price_vnd, original_price_vnd
 FROM product_embeddings
 WHERE product_id = ANY($1::text[])
 `
 
 type GetProductEmbeddingStatesBatchRow struct {
-	ProductID       string    `json:"product_id"`
-	TextHash        string    `json:"text_hash"`
-	Deleted         bool      `json:"deleted"`
-	SourceUpdatedAt time.Time `json:"source_updated_at"`
-	HasEmbedding    bool      `json:"has_embedding"`
+	ProductID         string    `json:"product_id"`
+	TextHash          string    `json:"text_hash"`
+	Deleted           bool      `json:"deleted"`
+	SourceUpdatedAt   time.Time `json:"source_updated_at"`
+	HasEmbedding      bool      `json:"has_embedding"`
+	EffectivePriceVnd int64     `json:"effective_price_vnd"`
+	OriginalPriceVnd  int64     `json:"original_price_vnd"`
 }
 
 func (q *Queries) GetProductEmbeddingStatesBatch(ctx context.Context, dollar_1 []string) ([]GetProductEmbeddingStatesBatchRow, error) {
@@ -270,6 +311,8 @@ func (q *Queries) GetProductEmbeddingStatesBatch(ctx context.Context, dollar_1 [
 			&i.Deleted,
 			&i.SourceUpdatedAt,
 			&i.HasEmbedding,
+			&i.EffectivePriceVnd,
+			&i.OriginalPriceVnd,
 		); err != nil {
 			return nil, err
 		}
@@ -573,7 +616,7 @@ const listProductsByCategoryBranch = `-- name: ListProductsByCategoryBranch :man
 SELECT
     product_id, shop_id, category_id, category_ancestor_ids,
     name, name_folded, slug, description, thumbnail_url,
-    min_price_vnd, max_price_vnd, status,
+    min_price_vnd, max_price_vnd, effective_price_vnd, original_price_vnd, status,
     rating_avg_x100, review_count, in_stock,
     sku_count, sku_codes, sku_attributes_text, sku_ids, default_sku_id,
     colors, colors_folded, color_codes, sizes, sizes_folded,
@@ -598,6 +641,8 @@ type ListProductsByCategoryBranchRow struct {
 	ThumbnailURL        string    `json:"thumbnail_url"`
 	MinPriceVND         int64     `json:"min_price_vnd"`
 	MaxPriceVND         int64     `json:"max_price_vnd"`
+	EffectivePriceVnd   int64     `json:"effective_price_vnd"`
+	OriginalPriceVnd    int64     `json:"original_price_vnd"`
 	Status              string    `json:"status"`
 	RatingAvgX100       int32     `json:"rating_avg_x100"`
 	ReviewCount         int32     `json:"review_count"`
@@ -639,6 +684,8 @@ func (q *Queries) ListProductsByCategoryBranch(ctx context.Context, categoryID s
 			&i.ThumbnailURL,
 			&i.MinPriceVND,
 			&i.MaxPriceVND,
+			&i.EffectivePriceVnd,
+			&i.OriginalPriceVnd,
 			&i.Status,
 			&i.RatingAvgX100,
 			&i.ReviewCount,
@@ -1236,6 +1283,113 @@ func (q *Queries) UpdateProductEmbeddingOnly(ctx context.Context, arg UpdateProd
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateProductShopDiscountPrice = `-- name: UpdateProductShopDiscountPrice :one
+UPDATE product_embeddings
+SET effective_price_vnd = $2,
+    original_price_vnd = $3,
+    discount_updated_at = $4,
+    updated_at = NOW()
+WHERE product_id = $1
+  AND ($5::text = '' OR shop_id = $5::text)
+  AND deleted = FALSE
+  AND discount_updated_at <= $4
+RETURNING
+    product_id, shop_id, category_id, category_ancestor_ids,
+    name, name_folded, slug, description, thumbnail_url,
+    min_price_vnd, max_price_vnd, effective_price_vnd, original_price_vnd,
+    status, rating_avg_x100, review_count, in_stock,
+    sku_count, sku_codes, sku_attributes_text, sku_ids, default_sku_id,
+    colors, colors_folded, color_codes, sizes, sizes_folded,
+    deleted, text_hash, source_updated_at, updated_at
+`
+
+type UpdateProductShopDiscountPriceParams struct {
+	ProductID         string    `json:"product_id"`
+	EffectivePriceVnd int64     `json:"effective_price_vnd"`
+	OriginalPriceVnd  int64     `json:"original_price_vnd"`
+	DiscountUpdatedAt time.Time `json:"discount_updated_at"`
+	Column5           string    `json:"column_5"`
+}
+
+type UpdateProductShopDiscountPriceRow struct {
+	ProductID           string    `json:"product_id"`
+	ShopID              string    `json:"shop_id"`
+	CategoryID          string    `json:"category_id"`
+	CategoryAncestorIDs []string  `json:"category_ancestor_ids"`
+	Name                string    `json:"name"`
+	NameFolded          string    `json:"name_folded"`
+	Slug                string    `json:"slug"`
+	Description         string    `json:"description"`
+	ThumbnailURL        string    `json:"thumbnail_url"`
+	MinPriceVND         int64     `json:"min_price_vnd"`
+	MaxPriceVND         int64     `json:"max_price_vnd"`
+	EffectivePriceVnd   int64     `json:"effective_price_vnd"`
+	OriginalPriceVnd    int64     `json:"original_price_vnd"`
+	Status              string    `json:"status"`
+	RatingAvgX100       int32     `json:"rating_avg_x100"`
+	ReviewCount         int32     `json:"review_count"`
+	InStock             bool      `json:"in_stock"`
+	SKUCount            int32     `json:"sku_count"`
+	SKUCodes            []string  `json:"sku_codes"`
+	SKUAttributesText   string    `json:"sku_attributes_text"`
+	SKUIDs              []string  `json:"sku_ids"`
+	DefaultSKUID        string    `json:"default_sku_id"`
+	Colors              []string  `json:"colors"`
+	ColorsFolded        []string  `json:"colors_folded"`
+	ColorCodes          []string  `json:"color_codes"`
+	Sizes               []string  `json:"sizes"`
+	SizesFolded         []string  `json:"sizes_folded"`
+	Deleted             bool      `json:"deleted"`
+	TextHash            string    `json:"text_hash"`
+	SourceUpdatedAt     time.Time `json:"source_updated_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateProductShopDiscountPrice(ctx context.Context, arg UpdateProductShopDiscountPriceParams) (UpdateProductShopDiscountPriceRow, error) {
+	row := q.db.QueryRow(ctx, updateProductShopDiscountPrice,
+		arg.ProductID,
+		arg.EffectivePriceVnd,
+		arg.OriginalPriceVnd,
+		arg.DiscountUpdatedAt,
+		arg.Column5,
+	)
+	var i UpdateProductShopDiscountPriceRow
+	err := row.Scan(
+		&i.ProductID,
+		&i.ShopID,
+		&i.CategoryID,
+		&i.CategoryAncestorIDs,
+		&i.Name,
+		&i.NameFolded,
+		&i.Slug,
+		&i.Description,
+		&i.ThumbnailURL,
+		&i.MinPriceVND,
+		&i.MaxPriceVND,
+		&i.EffectivePriceVnd,
+		&i.OriginalPriceVnd,
+		&i.Status,
+		&i.RatingAvgX100,
+		&i.ReviewCount,
+		&i.InStock,
+		&i.SKUCount,
+		&i.SKUCodes,
+		&i.SKUAttributesText,
+		&i.SKUIDs,
+		&i.DefaultSKUID,
+		&i.Colors,
+		&i.ColorsFolded,
+		&i.ColorCodes,
+		&i.Sizes,
+		&i.SizesFolded,
+		&i.Deleted,
+		&i.TextHash,
+		&i.SourceUpdatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateReindexJobProgress = `-- name: UpdateReindexJobProgress :exec

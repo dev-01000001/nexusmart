@@ -137,6 +137,11 @@ func (s *PromotionService) UpdateVoucher(ctx context.Context, req *promotionv1.U
 			}
 		}
 
+		newNewUserOnly := cur.NewUserOnly
+		if req.NewUserOnly != nil {
+			newNewUserOnly = req.GetNewUserOnly()
+		}
+
 		if hasUsed {
 			if newDiscType != cur.DiscountType {
 				return status.Error(codes.FailedPrecondition, "cannot change discount_type after voucher has been used")
@@ -161,6 +166,9 @@ func (s *PromotionService) UpdateVoucher(ctx context.Context, req *promotionv1.U
 			}
 			if catRequested && !equalStringSets(cur.CategoryIDs, newCatIDs) {
 				return status.Error(codes.FailedPrecondition, "cannot change category_ids after voucher has been used")
+			}
+			if newNewUserOnly != cur.NewUserOnly {
+				return status.Error(codes.FailedPrecondition, "cannot change new_user_only after voucher has been used")
 			}
 			if newQuota < cur.Quota {
 				return status.Error(codes.FailedPrecondition, "cannot decrease quota after voucher has been used")
@@ -225,6 +233,7 @@ func (s *PromotionService) UpdateVoucher(ctx context.Context, req *promotionv1.U
 			newPerUser != cur.PerUserLimit ||
 			!newStartsAt.Equal(cur.StartsAt.UTC()) ||
 			(catRequested && !equalStringSets(cur.CategoryIDs, newCatIDs)) ||
+			newNewUserOnly != cur.NewUserOnly ||
 			newQuota < cur.Quota ||
 			(cur.BudgetVND == 0 && newBudget != 0) ||
 			(cur.BudgetVND > 0 && newBudget < cur.BudgetVND) ||
@@ -249,6 +258,7 @@ func (s *PromotionService) UpdateVoucher(ctx context.Context, req *promotionv1.U
 		cur.StartsAt = newStartsAt
 		cur.EndsAt = newEndsAt
 		cur.CategoryIDs = newCatIDs
+		cur.NewUserOnly = newNewUserOnly
 		return nil
 	})
 	if err != nil {

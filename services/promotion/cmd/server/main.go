@@ -23,15 +23,18 @@ import (
 
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/jetstream"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/promotion/internal/config"
 	"github.com/nexusmart/core/services/promotion/internal/events"
 	"github.com/nexusmart/core/services/promotion/internal/lua"
+	"github.com/nexusmart/core/services/promotion/internal/orderclient"
 	"github.com/nexusmart/core/services/promotion/internal/productclient"
 	"github.com/nexusmart/core/services/promotion/internal/service"
 	"github.com/nexusmart/core/services/promotion/internal/store"
+	"github.com/nexusmart/core/services/promotion/internal/userclient"
 )
 
 func main() {
@@ -80,6 +83,20 @@ func main() {
 	}
 	defer func() { _ = prodClient.Close() }()
 
+	ordClient, err := orderclient.New(cfg.OrderGRPCAddr, cfg.ServiceName, svcMgr, cfg.GRPCCallTimeout)
+	if err != nil {
+		log.Error("failed to initialize order grpc client", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer func() { _ = ordClient.Close() }()
+
+	usrClient, err := userclient.New(cfg.UserGRPCAddr, cfg.ServiceName, svcMgr, cfg.GRPCCallTimeout)
+	if err != nil {
+		log.Error("failed to initialize user grpc client", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer func() { _ = usrClient.Close() }()
+
 	pool, err := connectPostgres(ctx, cfg.DatabaseURL, log)
 	if err != nil {
 		log.Error("failed to connect postgres", slog.String("error", err.Error()))
@@ -104,6 +121,9 @@ func main() {
 	luaEngine := lua.NewEngine(rdb)
 	promoSvc := service.NewPromotionService(pgStore, luaEngine, log)
 	promoSvc.SetProductClient(prodClient)
+	promoSvc.SetOrderClient(ordClient)
+	promoSvc.SetUserClient(usrClient)
+	promoSvc.SetFlashQueueConfig(cfg.FlashSaleAdmitPerSecond, cfg.FlashSaleQueueMaxSize, cfg.FlashSaleAdmissionTTLSeconds)
 	if err := promoSvc.SyncRedisFromStore(ctx); err != nil {
 		log.Error("failed to sync redis keys from store", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -125,14 +145,19 @@ func main() {
 		}
 	}()
 
+	jsPub := events.NewJetStreamPublisher(js)
+	outboxRelay := events.NewOutboxRelay(pgStore, jsPub, log)
+	promoSvc.SetOutboxTrigger(outboxRelay.Trigger)
+	shopDiscountSweeper := events.NewShopDiscountSweeper(pgStore, prodClient, outboxRelay.Trigger, log)
+
 	expiryJob := events.NewVoucherExpiryJob(
 		pgStore,
-		events.NewJetStreamPublisher(js),
+		jsPub,
 		time.Duration(cfg.VoucherExpiryNoticeHours)*time.Hour,
 		log,
 	)
 	var bgWG sync.WaitGroup
-	bgWG.Add(2)
+	bgWG.Add(4)
 	go func() {
 		defer bgWG.Done()
 		expiryJob.Start(ctx, cfg.VoucherExpiryScanInterval)
@@ -140,6 +165,14 @@ func main() {
 	go func() {
 		defer bgWG.Done()
 		promoSvc.StartRedisReconciler(ctx, cfg.RedisReconcileInterval)
+	}()
+	go func() {
+		defer bgWG.Done()
+		outboxRelay.Start(ctx, jetstream.DefaultOutboxPollInterval)
+	}()
+	go func() {
+		defer bgWG.Done()
+		shopDiscountSweeper.Start(ctx, cfg.ShopDiscountSweepInterval)
 	}()
 
 	red := metrics.NewRED(cfg.ServiceName, prometheus.DefaultRegisterer)

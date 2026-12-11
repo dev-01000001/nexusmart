@@ -273,14 +273,41 @@ ORDER BY rank_bucket ASC, sim_score DESC, name ASC
 LIMIT sqlc.arg('limit')::int;
 
 -- name: GetProductEmbeddingState :one
-SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding
+SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding,
+       effective_price_vnd, original_price_vnd
 FROM product_embeddings
 WHERE product_id = $1;
 
 -- name: GetProductEmbeddingStatesBatch :many
-SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding
+SELECT product_id, text_hash, deleted, source_updated_at, (embedding IS NOT NULL)::bool AS has_embedding,
+       effective_price_vnd, original_price_vnd
 FROM product_embeddings
 WHERE product_id = ANY($1::text[]);
+
+-- name: GetProductDiscountPricesBatch :many
+SELECT product_id, effective_price_vnd, original_price_vnd
+FROM product_embeddings
+WHERE product_id = ANY($1::text[])
+  AND deleted = FALSE;
+
+-- name: UpdateProductShopDiscountPrice :one
+UPDATE product_embeddings
+SET effective_price_vnd = $2,
+    original_price_vnd = $3,
+    discount_updated_at = $4,
+    updated_at = NOW()
+WHERE product_id = $1
+  AND ($5::text = '' OR shop_id = $5::text)
+  AND deleted = FALSE
+  AND discount_updated_at <= $4
+RETURNING
+    product_id, shop_id, category_id, category_ancestor_ids,
+    name, name_folded, slug, description, thumbnail_url,
+    min_price_vnd, max_price_vnd, effective_price_vnd, original_price_vnd,
+    status, rating_avg_x100, review_count, in_stock,
+    sku_count, sku_codes, sku_attributes_text, sku_ids, default_sku_id,
+    colors, colors_folded, color_codes, sizes, sizes_folded,
+    deleted, text_hash, source_updated_at, updated_at;
 
 -- name: GetProductEmbeddingForSimilar :one
 SELECT
@@ -466,7 +493,7 @@ FOR SHARE;
 SELECT
     product_id, shop_id, category_id, category_ancestor_ids,
     name, name_folded, slug, description, thumbnail_url,
-    min_price_vnd, max_price_vnd, status,
+    min_price_vnd, max_price_vnd, effective_price_vnd, original_price_vnd, status,
     rating_avg_x100, review_count, in_stock,
     sku_count, sku_codes, sku_attributes_text, sku_ids, default_sku_id,
     colors, colors_folded, color_codes, sizes, sizes_folded,

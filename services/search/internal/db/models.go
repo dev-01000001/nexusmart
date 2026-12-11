@@ -78,6 +78,9 @@ type ProductEmbedding struct {
 	Embedding           *pgvector_go.Vector `json:"embedding"`
 	SourceUpdatedAt     time.Time           `json:"source_updated_at"`
 	UpdatedAt           time.Time           `json:"updated_at"`
+	EffectivePriceVnd   int64               `json:"effective_price_vnd"`
+	OriginalPriceVnd    int64               `json:"original_price_vnd"`
+	DiscountUpdatedAt   time.Time           `json:"discount_updated_at"`
 }
 
 type ReindexJob struct {

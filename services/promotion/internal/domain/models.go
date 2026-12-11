@@ -58,6 +58,7 @@ type Voucher struct {
 	IsActive           bool
 	Status             string
 	CategoryIDs        []string
+	NewUserOnly        bool
 	DeletedAt          *time.Time
 	RulesVersion       int32
 	RedisSyncVersion   int64
@@ -95,6 +96,7 @@ type FlashSale struct {
 	Status             string
 	MinDiscountPercent int32
 	CategoryIDs        []string
+	QueueEnabled       bool
 	CreatedBy          string
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
@@ -125,17 +127,18 @@ type FlashSaleItem struct {
 
 // ShopDiscountProgram represents a seller-managed direct SKU discount campaign (UC-S18).
 type ShopDiscountProgram struct {
-	ID        string
-	ShopID    string
-	Name      string
-	StartsAt  time.Time
-	EndsAt    time.Time
-	Status    string
-	EndedAt   *time.Time
-	CreatedBy string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Items     []ShopDiscountProgramItem
+	ID           string
+	ShopID       string
+	Name         string
+	StartsAt     time.Time
+	EndsAt       time.Time
+	Status       string
+	EndedAt      *time.Time
+	EventVersion int64
+	CreatedBy    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Items        []ShopDiscountProgramItem
 }
 
 // EffectiveStatus computes the live status of a shop discount program at time now.
@@ -158,6 +161,7 @@ type ShopDiscountProgramItem struct {
 	ProgramID             string
 	ShopID                string
 	SKUID                 string
+	ProductID             string
 	OriginalPriceVND      int64
 	DiscountedPriceVND    int64
 	DiscountPercent       int32
@@ -249,4 +253,39 @@ type ExpiringSavedVoucher struct {
 	VoucherID string
 	Code      string
 	EndsAt    time.Time
+}
+
+// OutboxEvent represents one transactional outbox row in promotion_db.outbox_events (D9-bis / UC-S18).
+type OutboxEvent struct {
+	ID           string
+	Seq          int64
+	EventType    string
+	AggregateID  string
+	TraceID      string
+	Traceparent  string
+	PayloadJSON  []byte
+	PublishedAt  *time.Time
+	Attempts     int32
+	LastError    string
+	ClaimedUntil *time.Time
+	ClaimToken   string
+	CreatedAt    time.Time
+}
+
+// ShopDiscountProductPrice represents the lowest active shop-discount price for a product
+// emitted in promotion.shop_discount_changed (UC-S18).
+type ShopDiscountProductPrice struct {
+	ProductID         string `json:"product_id"`
+	EffectivePriceVND int64  `json:"effective_price_vnd"`
+	OriginalPriceVND  int64  `json:"original_price_vnd"`
+}
+
+// ShopDiscountChangedPayload matches docs/contracts.md §5 for promotion.shop_discount_changed.
+type ShopDiscountChangedPayload struct {
+	ProgramID  string                     `json:"program_id"`
+	ShopID     string                     `json:"shop_id"`
+	Action     string                     `json:"action"`
+	Version    int64                      `json:"version"`
+	Products   []ShopDiscountProductPrice `json:"products"`
+	OccurredAt string                     `json:"occurred_at"`
 }

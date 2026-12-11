@@ -129,6 +129,14 @@ func (t *pgProductBatchTx) TombstoneProduct(ctx context.Context, arg db.Tombston
 	return t.q.TombstoneProduct(ctx, arg)
 }
 
+func (t *pgProductBatchTx) GetProductDiscountPricesBatch(ctx context.Context, productIDs []string) ([]db.GetProductDiscountPricesBatchRow, error) {
+	return t.q.GetProductDiscountPricesBatch(ctx, productIDs)
+}
+
+type discountPriceBatchReader interface {
+	GetProductDiscountPricesBatch(ctx context.Context, productIDs []string) ([]db.GetProductDiscountPricesBatchRow, error)
+}
+
 type rowQuerier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
@@ -307,6 +315,26 @@ func (idx *Indexer) HandleProductBatch(ctx context.Context, events []ProductBatc
 			}
 			if rows > 0 {
 				idsToDelete = append(idsToDelete, item.productID)
+			}
+		}
+
+		if len(docsToUpsert) > 0 {
+			if reader, ok := tx.(discountPriceBatchReader); ok {
+				pushedIDs := make([]string, 0, len(docsToUpsert))
+				for _, d := range docsToUpsert {
+					pushedIDs = append(pushedIDs, d.ID)
+				}
+				if prices, pErr := reader.GetProductDiscountPricesBatch(ctx, pushedIDs); pErr == nil && len(prices) > 0 {
+					byPID := make(map[string]db.GetProductDiscountPricesBatchRow, len(prices))
+					for _, pr := range prices {
+						byPID[pr.ProductID] = pr
+					}
+					for i := range docsToUpsert {
+						if pr, exists := byPID[docsToUpsert[i].ID]; exists {
+							applyDiscountPricesToDoc(&docsToUpsert[i], pr.EffectivePriceVnd, pr.OriginalPriceVnd)
+						}
+					}
+				}
 			}
 		}
 
@@ -507,11 +535,9 @@ func (idx *Indexer) prepareBatchUpserts(
 	}
 
 	existingByID := make(map[string]db.GetProductEmbeddingStatesBatchRow, len(upsertIDs))
-	if idx.embedder != nil {
-		if existingRows, err := idx.batchRepo.GetProductEmbeddingStatesBatch(ctx, upsertIDs); err == nil {
-			for _, r := range existingRows {
-				existingByID[r.ProductID] = r
-			}
+	if existingRows, err := idx.batchRepo.GetProductEmbeddingStatesBatch(ctx, upsertIDs); err == nil {
+		for _, r := range existingRows {
+			existingByID[r.ProductID] = r
 		}
 	}
 
@@ -588,6 +614,9 @@ func (idx *Indexer) prepareBatchUpserts(
 		}
 
 		doc := buildMeiliDoc(in, nameFolded, ancestors, inStock, skuCodes, skuIDs, colors, colorsFolded, colorCodes, sizes, sizesFolded, catMap, shopMap)
+		if existing, ok := existingByID[pid]; ok && !existing.Deleted {
+			applyDiscountPricesToDoc(&doc, existing.EffectivePriceVnd, existing.OriginalPriceVnd)
+		}
 		params := db.UpsertProductFromEventParams{
 			ProductID:           pid,
 			ShopID:              in.ShopID,

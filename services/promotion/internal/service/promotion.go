@@ -41,17 +41,33 @@ type ProductClient interface {
 	GetCategoryDescendants(ctx context.Context, categoryIDs []string) ([]string, error)
 }
 
+// OrderClient abstracts internal OrderService.HasBuyerOrders calls for UC-B22 new-user-only vouchers.
+type OrderClient interface {
+	HasBuyerOrders(ctx context.Context, userID, shopID string) (bool, error)
+}
+
+// UserClient abstracts internal UserService.RecordShopViolation calls for UC-S18 price inflation.
+type UserClient interface {
+	RecordShopViolation(ctx context.Context, shopID, kind, refType, refID, note string) error
+}
+
 // PromotionService implements nexusmart.promotion.v1.PromotionServiceServer.
 type PromotionService struct {
 	promotionv1.UnimplementedPromotionServiceServer
 
-	store              store.Store
-	engine             *lua.Engine
-	productClient      ProductClient
-	logger             *slog.Logger
-	nowFn              func() time.Time
-	lockedRedisTimeout time.Duration
-	redisSyncSem       chan struct{}
+	store                  store.Store
+	engine                 *lua.Engine
+	productClient          ProductClient
+	orderClient            OrderClient
+	userClient             UserClient
+	onOutboxWrite          func()
+	logger                 *slog.Logger
+	nowFn                  func() time.Time
+	lockedRedisTimeout     time.Duration
+	redisSyncSem           chan struct{}
+	flashQueueAdmitPerSec  int
+	flashQueueMaxSize      int
+	flashQueueAdmissionTTL time.Duration
 }
 
 // NewPromotionService creates a PromotionService wired to a Store and Redis Lua Engine.
@@ -101,6 +117,27 @@ func (s *PromotionService) lockedRedisCtx(parent context.Context) (context.Conte
 // SetProductClient wires the upstream ProductService client (used for SKU validation & category descendants).
 func (s *PromotionService) SetProductClient(pc ProductClient) {
 	s.productClient = pc
+}
+
+// SetOrderClient wires the internal OrderService client (used for UC-B22 HasBuyerOrders checks).
+func (s *PromotionService) SetOrderClient(oc OrderClient) {
+	s.orderClient = oc
+}
+
+// SetUserClient wires the internal UserService client (used for UC-S18 RecordShopViolation).
+func (s *PromotionService) SetUserClient(uc UserClient) {
+	s.userClient = uc
+}
+
+// SetOutboxTrigger registers a non-blocking callback invoked after transactions write outbox events.
+func (s *PromotionService) SetOutboxTrigger(fn func()) {
+	s.onOutboxWrite = fn
+}
+
+func (s *PromotionService) notifyOutbox() {
+	if s.onOutboxWrite != nil {
+		s.onOutboxWrite()
+	}
 }
 
 // SetClock overrides the wall clock function (intended for deterministic unit tests).
@@ -500,6 +537,7 @@ func (s *PromotionService) CreateVoucher(ctx context.Context, req *promotionv1.C
 		IsActive:        true,
 		Status:          domain.VoucherStatusActive,
 		CategoryIDs:     categoryIDs,
+		NewUserOnly:     req.GetNewUserOnly(),
 		CreatedBy:       createdBy,
 	})
 	if err != nil {
@@ -659,6 +697,8 @@ func (s *PromotionService) ListAvailableVouchers(ctx context.Context, req *promo
 	}
 
 	now := s.nowFn()
+	hasBuyerOrdersCache := make(map[string]bool)
+	hasBuyerOrdersErrCache := make(map[string]bool)
 	resp := &promotionv1.ListAvailableVouchersResponse{
 		Vouchers: make([]*promotionv1.Voucher, 0, len(vouchers)),
 	}
@@ -715,7 +755,23 @@ func (s *PromotionService) ListAvailableVouchers(ctx context.Context, req *promo
 			}
 		}
 
-		resp.Vouchers = append(resp.Vouchers, voucherToProto(v, remQuota, remBudget, userUsed, savedMap[v.ID], req.GetOrderAmountVnd(), now))
+		newUserReason := ""
+		if !manageView && userID != "" && v.NewUserOnly {
+			scopeShop := voucherNewUserScopeShopID(v)
+			if hasBuyerOrdersErrCache[scopeShop] {
+				newUserReason = "ORDER_HISTORY_CHECK_UNAVAILABLE"
+			} else {
+				hasOrders, checkErr := s.checkBuyerHasOrdersCached(ctx, userID, scopeShop, hasBuyerOrdersCache)
+				if checkErr != nil {
+					hasBuyerOrdersErrCache[scopeShop] = true
+					newUserReason = "ORDER_HISTORY_CHECK_UNAVAILABLE"
+				} else if hasOrders {
+					newUserReason = "VOUCHER_NEW_USER_ONLY"
+				}
+			}
+		}
+
+		resp.Vouchers = append(resp.Vouchers, voucherToProtoWithEligibility(v, remQuota, remBudget, userUsed, savedMap[v.ID], req.GetOrderAmountVnd(), now, newUserReason))
 	}
 	return resp, nil
 }
@@ -783,6 +839,15 @@ func (s *PromotionService) SaveVoucher(ctx context.Context, req *promotionv1.Sav
 	if v.PerUserLimit > 0 && userUsed >= v.PerUserLimit {
 		return nil, status.Error(codes.FailedPrecondition, "per-user voucher limit already reached")
 	}
+	if v.NewUserOnly {
+		hasOrders, checkErr := s.checkBuyerHasOrdersCached(ctx, userID, voucherNewUserScopeShopID(v), nil)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		if hasOrders {
+			return nil, status.Error(codes.FailedPrecondition, voucherNewUserOnlyMsg)
+		}
+	}
 
 	if _, err := s.store.SaveUserVoucher(ctx, userID, v.ID); err != nil {
 		return nil, status.Errorf(codes.Internal, "save voucher: %v", err)
@@ -827,6 +892,7 @@ func (s *PromotionService) CreateFlashSale(ctx context.Context, req *promotionv1
 		EndsAt:             endsAt,
 		MinDiscountPercent: req.GetMinDiscountPercent(),
 		CategoryIDs:        normalizeUniqueStrings(req.GetCategoryIds()),
+		QueueEnabled:       req.GetQueueEnabled(),
 		CreatedBy:          createdBy,
 	})
 	if err != nil {
@@ -1064,6 +1130,7 @@ func (s *PromotionService) EndFlashSaleWindow(ctx context.Context, req *promotio
 		}
 		releasedCount++
 	}
+	s.clearFlashSaleQueueBestEffort(ctx, windowID)
 
 	return &promotionv1.EndFlashSaleWindowResponse{
 		Window:        flashSaleToProto(fs, nil, now),
@@ -2451,6 +2518,37 @@ func (s *PromotionService) buildCalcInput(
 		}
 	}
 
+	// Enforce UC-B22 new_user_only vouchers via internal OrderService.HasBuyerOrders (fail-closed).
+	newUserOrdersCache := make(map[string]bool)
+	checkNewUserCand := func(cand *calculator.VoucherCandidate) error {
+		if cand == nil || !cand.Found || cand.Voucher == nil || !cand.Voucher.NewUserOnly {
+			return nil
+		}
+		if userID == "" {
+			cand.NewUserIneligible = true
+			return nil
+		}
+		hasOrders, checkErr := s.checkBuyerHasOrdersCached(ctx, userID, voucherNewUserScopeShopID(cand.Voucher), newUserOrdersCache)
+		if checkErr != nil {
+			return checkErr
+		}
+		if hasOrders {
+			cand.NewUserIneligible = true
+		}
+		return nil
+	}
+	for _, cand := range shopVoucherCands {
+		if err := checkNewUserCand(cand); err != nil {
+			return calculator.Input{}, err
+		}
+	}
+	if err := checkNewUserCand(platformCand); err != nil {
+		return calculator.Input{}, err
+	}
+	if err := checkNewUserCand(freeshipCand); err != nil {
+		return calculator.Input{}, err
+	}
+
 	var availCoins int64
 	if coinsToUse > 0 && userID != "" {
 		bal, _, err := s.store.GetCoinBalance(ctx, userID, 1)
@@ -2539,6 +2637,19 @@ func voucherToProto(
 	orderAmountVND int64,
 	now time.Time,
 ) *promotionv1.Voucher {
+	return voucherToProtoWithEligibility(v, remQuota, remBudget, userUsed, saved, orderAmountVND, now, "")
+}
+
+func voucherToProtoWithEligibility(
+	v *domain.Voucher,
+	remQuota int32,
+	remBudget int64,
+	userUsed int32,
+	saved bool,
+	orderAmountVND int64,
+	now time.Time,
+	newUserIneligibleReason string,
+) *promotionv1.Voucher {
 	usedCount := v.Quota - remQuota
 	if usedCount < 0 {
 		usedCount = 0
@@ -2583,6 +2694,9 @@ func voucherToProto(
 	case userUsed > 0 && v.PerUserLimit > 0 && userUsed >= v.PerUserLimit:
 		eligible = false
 		ineligibleReason = "per-user usage limit reached"
+	case newUserIneligibleReason != "":
+		eligible = false
+		ineligibleReason = newUserIneligibleReason
 	case orderAmountVND > 0 && orderAmountVND < v.MinOrderVND:
 		eligible = false
 		ineligibleReason = fmt.Sprintf("minimum order %d VND not met (shortfall %d VND)", v.MinOrderVND, v.MinOrderVND-orderAmountVND)
@@ -2613,7 +2727,43 @@ func voucherToProto(
 		IneligibleReason: ineligibleReason,
 		Status:           domainVoucherStatusToProto(st),
 		CategoryIds:      append([]string(nil), v.CategoryIDs...),
+		NewUserOnly:      v.NewUserOnly,
 	}
+}
+
+const (
+	voucherNewUserOnlyMsg           = "VOUCHER_NEW_USER_ONLY: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng."
+	orderHistoryCheckUnavailableMsg = "ORDER_HISTORY_CHECK_UNAVAILABLE: Không thể xác minh lịch sử đơn hàng. Vui lòng thử lại sau."
+)
+
+func voucherNewUserScopeShopID(v *domain.Voucher) string {
+	if v != nil && v.Scope == domain.VoucherScopeShop {
+		return v.ShopID
+	}
+	return ""
+}
+
+func (s *PromotionService) checkBuyerHasOrdersCached(ctx context.Context, userID, shopID string, cache map[string]bool) (bool, error) {
+	if cache != nil {
+		if hasOrders, ok := cache[shopID]; ok {
+			return hasOrders, nil
+		}
+	}
+	if s.orderClient == nil {
+		return false, status.Error(codes.Unavailable, orderHistoryCheckUnavailableMsg)
+	}
+	hasOrders, err := s.orderClient.HasBuyerOrders(ctx, userID, shopID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "order history check failed for new-user-only voucher",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return false, status.Error(codes.Unavailable, orderHistoryCheckUnavailableMsg)
+	}
+	if cache != nil {
+		cache[shopID] = hasOrders
+	}
+	return hasOrders, nil
 }
 
 func flashSaleToProto(fs *domain.FlashSale, liveSlots map[string]int64, now time.Time) *promotionv1.FlashSale {
@@ -2644,6 +2794,7 @@ func flashSaleToProto(fs *domain.FlashSale, liveSlots map[string]int64, now time
 		MinDiscountPercent: fs.MinDiscountPercent,
 		CategoryIds:        append([]string(nil), fs.CategoryIDs...),
 		Status:             st,
+		QueueEnabled:       fs.QueueEnabled,
 	}
 }
 
@@ -2975,6 +3126,7 @@ func validateKeySegment(field, val string) error {
 func mapCalcError(err error) error {
 	switch {
 	case errors.Is(err, calculator.ErrShopSuspended),
+		errors.Is(err, calculator.ErrVoucherNewUserOnly),
 		errors.Is(err, calculator.ErrVoucherIneligible),
 		errors.Is(err, calculator.ErrInsufficientCoins),
 		errors.Is(err, calculator.ErrInvalidFlashSaleItem),

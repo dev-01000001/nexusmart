@@ -680,11 +680,11 @@ func TestPostgresStore_HelpersAndScanners(t *testing.T) {
 			"vid-1", "CODE1", "Name 1", domain.VoucherScopePlatform, "", domain.DiscountTypeFixed,
 			int64(10000), int32(0), int64(0), int64(50000), int32(10), int32(2), int32(1),
 			int64(100000), int64(20000), now, now.Add(time.Hour), true, domain.VoucherStatusActive,
-			[]byte(`["cat-1"]`), nilTime, int32(1), int64(1), int64(1), "admin-1", now, now,
+			[]byte(`["cat-1"]`), true, nilTime, int32(1), int64(1), int64(1), "admin-1", now, now,
 		},
 	}
 	v, err := scanVoucher(vRow)
-	if err != nil || v.ID != "vid-1" || v.Code != "CODE1" || v.ValueVND != 10000 || len(v.CategoryIDs) != 1 {
+	if err != nil || v.ID != "vid-1" || v.Code != "CODE1" || v.ValueVND != 10000 || len(v.CategoryIDs) != 1 || !v.NewUserOnly {
 		t.Fatalf("scanVoucher unexpected: v=%+v err=%v", v, err)
 	}
 	if _, err := scanVoucher(&fakeRowScanner{err: errors.New("scan fail")}); err == nil {
@@ -694,11 +694,11 @@ func TestPostgresStore_HelpersAndScanners(t *testing.T) {
 	fsRow := &fakeRowScanner{
 		vals: []any{
 			"fs-1", "Flash 1", now, now.Add(time.Hour), domain.FlashWindowStatusActive,
-			int32(15), []byte(`["cat-1"]`), "admin-1", now, now,
+			int32(15), []byte(`["cat-1"]`), true, "admin-1", now, now,
 		},
 	}
 	fs, err := scanFlashSale(fsRow)
-	if err != nil || fs.ID != "fs-1" || fs.Status != domain.FlashWindowStatusActive || fs.MinDiscountPercent != 15 {
+	if err != nil || fs.ID != "fs-1" || fs.Status != domain.FlashWindowStatusActive || fs.MinDiscountPercent != 15 || !fs.QueueEnabled {
 		t.Fatalf("scanFlashSale unexpected: fs=%+v err=%v", fs, err)
 	}
 

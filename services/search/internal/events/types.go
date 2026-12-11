@@ -8,16 +8,19 @@ import (
 )
 
 const (
-	SubjectProductUpserted        = "product.upserted"
-	SubjectProductDeleted         = "product.deleted"
-	SubjectProductCategoryUpdated = "product.category_updated"
-	SubjectUserShopReviewed       = "user.shop_reviewed"
-	SubjectUserShopStatusChanged  = "user.shop_status_changed"
+	SubjectProductUpserted              = "product.upserted"
+	SubjectProductDeleted               = "product.deleted"
+	SubjectProductCategoryUpdated       = "product.category_updated"
+	SubjectUserShopReviewed             = "user.shop_reviewed"
+	SubjectUserShopStatusChanged        = "user.shop_status_changed"
+	SubjectPromotionShopDiscountChanged = "promotion.shop_discount_changed"
 
-	DefaultProductDurable = "search-product-events"
-	DefaultProductQueue   = "search-product-workers"
-	DefaultUserDurable    = "search-user-events"
-	DefaultUserQueue      = "search-user-workers"
+	DefaultProductDurable   = "search-product-events"
+	DefaultProductQueue     = "search-product-workers"
+	DefaultUserDurable      = "search-user-events"
+	DefaultUserQueue        = "search-user-workers"
+	DefaultPromotionDurable = "search-promotion-events"
+	DefaultPromotionQueue   = "search-promotion-workers"
 )
 
 // Envelope matches docs/contracts.md §5 canonical NEXUSMART event wrapper.
@@ -97,6 +100,23 @@ type ShopStatusChangedPayload struct {
 	ApproverID  string `json:"approver_id"`
 	Version     int64  `json:"version"`
 	OccurredAt  string `json:"occurred_at"`
+}
+
+// ShopDiscountProductPrice carries the lowest active shop-discount price for one product (UC-S18).
+type ShopDiscountProductPrice struct {
+	ProductID         string `json:"product_id"`
+	EffectivePriceVND int64  `json:"effective_price_vnd"`
+	OriginalPriceVND  int64  `json:"original_price_vnd"`
+}
+
+// ShopDiscountChangedPayload matches docs/contracts.md §5 for promotion.shop_discount_changed (UC-S18).
+type ShopDiscountChangedPayload struct {
+	ProgramID  string                     `json:"program_id"`
+	ShopID     string                     `json:"shop_id"`
+	Action     string                     `json:"action"`
+	Version    int64                      `json:"version"`
+	Products   []ShopDiscountProductPrice `json:"products"`
+	OccurredAt string                     `json:"occurred_at"`
 }
 
 // Publisher abstracts JetStream PublishMsg for DLQ publishing.

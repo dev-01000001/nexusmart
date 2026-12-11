@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math/big"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/promotion/internal/domain"
 	"github.com/nexusmart/core/services/promotion/internal/lua"
+	"github.com/nexusmart/core/services/promotion/internal/store"
 )
 
 // validateFlashSaleSKU validates SKU ownership, active status, 30-day minimum price,
@@ -221,5 +223,102 @@ func (s *PromotionService) ListAllFlashSales(ctx context.Context, req *promotion
 	return &promotionv1.ListAllFlashSalesResponse{
 		FlashSales: pbSales,
 		Total:      total,
+	}, nil
+}
+
+// GetFlashSaleCampaignReport returns slot totals and per-SKU breakdown for a flash sale campaign (UC-A07).
+// Restricted strictly to authorized staff holding flash_sales.read capability.
+func (s *PromotionService) GetFlashSaleCampaignReport(ctx context.Context, req *promotionv1.GetFlashSaleCampaignReportRequest) (*promotionv1.GetFlashSaleCampaignReportResponse, error) {
+	claims, err := requireEndUserClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !auth.HasCapability(claims, auth.CapFlashSalesRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to view flash sale campaign report")
+	}
+
+	flashSaleID := strings.TrimSpace(req.GetFlashSaleId())
+	if flashSaleID == "" {
+		return nil, status.Error(codes.InvalidArgument, "flash_sale_id is required")
+	}
+
+	fs, err := s.store.GetFlashSale(ctx, flashSaleID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, status.Error(codes.NotFound, "flash sale not found")
+		}
+		return nil, status.Errorf(codes.Internal, "get flash sale: %v", err)
+	}
+
+	items, err := s.store.ListAllFlashSaleItemsByCampaign(ctx, flashSaleID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "list flash sale campaign items: %v", err)
+	}
+
+	slotKeys := make([]string, 0, len(items))
+	for _, it := range items {
+		if it.Status == domain.FlashStatusApproved {
+			slotKeys = append(slotKeys, lua.FlashRemainingKey(it.ID))
+		}
+	}
+	var liveSlots map[string]int64
+	if s.engine != nil && len(slotKeys) > 0 {
+		liveSlots, err = s.engine.MGetInt64(ctx, slotKeys)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "read live flash sale slots: %v", err)
+		}
+	}
+
+	var (
+		approvedCount  int32
+		totalSlots     int32
+		soldSlots      int32
+		remainingSlots int32
+		approvedItems  []domain.FlashSaleItem
+	)
+	reportItems := make([]*promotionv1.FlashSaleCampaignItemReport, 0, len(items))
+	for i := range items {
+		it := items[i]
+		rem := min(max(it.RemainingSlots, 0), it.TotalSlots)
+		var sold int32
+		if it.Status == domain.FlashStatusApproved {
+			if liveSlots != nil {
+				if live, ok := liveSlots[lua.FlashRemainingKey(it.ID)]; ok {
+					rem = min(rem, max(int32(live), 0))
+				}
+			}
+			sold = max(it.TotalSlots-rem, 0)
+			approvedCount++
+			totalSlots += it.TotalSlots
+			soldSlots += sold
+			remainingSlots += rem
+			approvedItems = append(approvedItems, it)
+		}
+		reportItems = append(reportItems, &promotionv1.FlashSaleCampaignItemReport{
+			ItemId:           it.ID,
+			ShopId:           it.ShopID,
+			SkuId:            it.SKUID,
+			OriginalPriceVnd: it.OriginalPriceVND,
+			FlashPriceVnd:    it.FlashPriceVND,
+			TotalSlots:       it.TotalSlots,
+			RemainingSlots:   rem,
+			SoldSlots:        sold,
+			PerUserLimit:     it.PerUserLimit,
+			Status:           domainFlashStatusToProto(it.Status),
+		})
+	}
+
+	fsCopy := *fs
+	fsCopy.Items = approvedItems
+	now := s.nowFn()
+
+	return &promotionv1.GetFlashSaleCampaignReportResponse{
+		FlashSale:      flashSaleToProto(&fsCopy, liveSlots, now),
+		TotalItems:     int32(len(items)),
+		ApprovedItems:  approvedCount,
+		TotalSlots:     totalSlots,
+		SoldSlots:      soldSlots,
+		RemainingSlots: remainingSlots,
+		Items:          reportItems,
 	}, nil
 }

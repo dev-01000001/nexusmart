@@ -109,10 +109,10 @@ func BuildFilters(q SearchQuery) ([]string, error) {
 		}
 	}
 	if q.MinPriceVND > 0 {
-		filters = append(filters, fmt.Sprintf("max_price_vnd >= %d", q.MinPriceVND))
+		filters = append(filters, fmt.Sprintf("((effective_price_vnd > 0 AND effective_price_vnd >= %d) OR (effective_price_vnd = 0 AND max_price_vnd >= %d))", q.MinPriceVND, q.MinPriceVND))
 	}
 	if q.MaxPriceVND > 0 {
-		filters = append(filters, fmt.Sprintf("min_price_vnd <= %d", q.MaxPriceVND))
+		filters = append(filters, fmt.Sprintf("((effective_price_vnd > 0 AND effective_price_vnd <= %d) OR (effective_price_vnd = 0 AND min_price_vnd <= %d))", q.MaxPriceVND, q.MaxPriceVND))
 	}
 	if q.MinRatingX100 > 0 {
 		filters = append(filters, fmt.Sprintf("rating_avg_x100 >= %d", q.MinRatingX100))

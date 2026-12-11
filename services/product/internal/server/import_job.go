@@ -112,7 +112,7 @@ func (s *Server) triggerImportWorker() {
 // --- RPC Handlers (UC-S13, G6) ---
 
 // CreateProductImportJob validates the uploaded CSV structure/limits synchronously and enqueues a
-// two-step create-only import job for background validation (UC-S13, G6).
+// two-step CREATE or UPSERT import job for background validation (UC-S13, G6).
 func (s *Server) CreateProductImportJob(ctx context.Context, req *productv1.CreateProductImportJobRequest) (*productv1.CreateProductImportJobResponse, error) {
 	claims, err := requireEndUser(ctx)
 	if err != nil {
@@ -124,6 +124,11 @@ func (s *Server) CreateProductImportJob(ctx context.Context, req *productv1.Crea
 	shopID := strings.TrimSpace(claims.ShopID)
 	if shopID == "" {
 		return nil, status.Error(codes.PermissionDenied, "seller token missing shop_id")
+	}
+
+	mode, modeErr := fromProtoImportMode(req.GetMode())
+	if modeErr != nil {
+		return nil, modeErr
 	}
 
 	now := s.now()
@@ -178,6 +183,7 @@ func (s *Server) CreateProductImportJob(ctx context.Context, req *productv1.Crea
 			ShopID:    shopID,
 			CreatedBy: claims.UserID(),
 			Filename:  filename,
+			Mode:      mode,
 			RawCSV:    parsed.cleanBytes,
 			Status:    store.ImportJobStatusQueued,
 			TotalRows: int32(len(parsed.rows)),
@@ -589,17 +595,18 @@ func (s *Server) processValidatingImportJob(ctx context.Context, job store.Produ
 			candidateSKUCodes = append(candidateSKUCodes, code)
 		}
 	}
-	existingShopSKUs, err := s.store.ListExistingShopSKUCodes(ctx, job.ShopID, candidateSKUCodes)
+	existingShopSKUs, err := s.store.ListExistingShopSKUsByCodes(ctx, job.ShopID, candidateSKUCodes)
 	if err != nil {
 		return fmt.Errorf("check existing shop sku codes: %w", err)
 	}
 
+	jobMode := normalizeImportMode(job.Mode)
 	seenSKUsInFile := make(map[string]bool, len(parsed.rows))
 	validatedRows := make([]store.ProductImportRow, 0, len(parsed.rows))
 	var validCount, invalidCount int32
 
 	for _, csvRow := range parsed.rows {
-		rowModel := validateImportCSVRow(job.ID, job.ShopID, csvRow, catByID, prohibitedSet, rules, seenSKUsInFile, existingShopSKUs)
+		rowModel := validateImportCSVRow(job.ID, job.ShopID, jobMode, csvRow, catByID, prohibitedSet, rules, seenSKUsInFile, existingShopSKUs)
 		if rowModel.Status == store.ImportRowStatusValid {
 			validCount++
 		} else {
@@ -668,7 +675,7 @@ func (s *Server) processConfirmingImportJob(ctx context.Context, job store.Produ
 		if counts.RemainingValid > 0 {
 			return nil
 		}
-		_, _, compErr := q.MarkProductImportJobCompleted(ctx, job.ID, claimToken, counts.Created, counts.Failed)
+		_, _, compErr := q.MarkProductImportJobCompleted(ctx, job.ID, claimToken, counts.Created, counts.Updated, counts.Failed)
 		return compErr
 	})
 }
@@ -683,8 +690,8 @@ func (s *Server) confirmSingleImportRow(
 	now := s.now()
 	ctx = store.WithAsOf(ctx, now)
 	var (
-		leaseLost      bool
-		createdProduct bool
+		leaseLost     bool
+		emittedOutbox bool
 	)
 
 	err := s.store.WithTx(ctx, func(q store.Queries) error {
@@ -705,7 +712,7 @@ func (s *Server) confirmSingleImportRow(
 		if getRowErr != nil {
 			return getRowErr
 		}
-		if curRow.Status != store.ImportRowStatusValid || curRow.CreatedProductID != "" {
+		if curRow.Status != store.ImportRowStatusValid || curRow.CreatedProductID != "" || curRow.UpdatedProductID != "" {
 			return nil
 		}
 
@@ -725,13 +732,25 @@ func (s *Server) confirmSingleImportRow(
 			return catErr
 		}
 
-		// Re-check SKU uniqueness within shop inside TX to guard against concurrent imports or CreateProduct calls.
-		existingSKUs, skuLookupErr := q.ListExistingShopSKUCodes(ctx, job.ShopID, []string{curRow.SKUCode})
+		// Re-check SKU existence within shop inside TX to guard against concurrent imports or product mutations.
+		existingSKUs, skuLookupErr := q.ListExistingShopSKUsByCodes(ctx, job.ShopID, []string{curRow.SKUCode})
 		if skuLookupErr != nil {
 			return skuLookupErr
 		}
-		if existingSKUs[curRow.SKUCode] {
-			return newImportRowFailure("DUPLICATE_SKU_IN_SHOP", "sku_code already exists in shop")
+		jobMode := normalizeImportMode(curJob.Mode)
+		if existingMatch, exists := existingSKUs[curRow.SKUCode]; exists {
+			if jobMode != store.ImportModeUpsert {
+				return newImportRowFailure("DUPLICATE_SKU_IN_SHOP", "sku_code already exists in shop")
+			}
+			handled, lost, outbox, upsertErr := s.confirmUpsertImportRowTx(ctx, q, curJob, curRow, existingMatch, now, claimToken, lease)
+			if upsertErr != nil {
+				return upsertErr
+			}
+			if handled {
+				leaseLost = lost
+				emittedOutbox = outbox
+				return nil
+			}
 		}
 
 		extras, extraErr := decodeImportRowExtras(curRow.RawRowJSON)
@@ -846,12 +865,12 @@ func (s *Server) confirmSingleImportRow(
 			return evErr
 		}
 
-		updated, updErr := q.UpdateProductImportRowOutcome(ctx, curRow.ID, store.ImportRowStatusCreated, "", "", p.ID)
+		updated, updErr := q.UpdateProductImportRowOutcome(ctx, curRow.ID, store.ImportRowStatusCreated, "", "", p.ID, "")
 		if updErr != nil {
 			return updErr
 		}
 		if updated {
-			ok, progErr := q.UpdateProductImportJobProgress(ctx, job.ID, claimToken, 1, 0, lease)
+			ok, progErr := q.UpdateProductImportJobProgress(ctx, job.ID, claimToken, 1, 0, 0, lease)
 			if progErr != nil {
 				return progErr
 			}
@@ -859,11 +878,11 @@ func (s *Server) confirmSingleImportRow(
 				leaseLost = true
 			}
 		}
-		createdProduct = true
+		emittedOutbox = true
 		return nil
 	})
 	if err == nil {
-		if createdProduct {
+		if emittedOutbox {
 			s.triggerOutbox()
 		}
 		return leaseLost, nil
@@ -881,6 +900,299 @@ func (s *Server) confirmSingleImportRow(
 		failure = &importRowFailure{code: "INTERNAL_ERROR", msg: "row could not be saved"}
 	}
 	return s.failImportRow(ctx, job.ID, row.ID, claimToken, lease, failure)
+}
+
+// confirmUpsertImportRowTx updates an existing shop product/SKU matched by sku_code inside the row TX (UC-S13).
+// Returns handled=false only if the previously matched product/SKU disappeared before locking, allowing create fallback.
+func (s *Server) confirmUpsertImportRowTx(
+	ctx context.Context,
+	q store.Queries,
+	job store.ProductImportJob,
+	curRow store.ProductImportRow,
+	match store.ExistingShopSKU,
+	now time.Time,
+	claimToken string,
+	lease time.Duration,
+) (handled bool, leaseLost bool, emittedOutbox bool, err error) {
+	existingProd, getErr := q.GetProductByIDForUpdate(ctx, match.ProductID)
+	if getErr != nil {
+		if errors.Is(getErr, store.ErrNotFound) {
+			return false, false, false, nil
+		}
+		return false, false, false, getErr
+	}
+	if existingProd.ShopID != job.ShopID {
+		return false, false, false, nil
+	}
+
+	allSKUs, listErr := q.ListAllSKUsByProductID(ctx, existingProd.ID)
+	if listErr != nil {
+		return false, false, false, listErr
+	}
+	var (
+		targetSKU  store.SKU
+		foundSKU   bool
+		activeSKUs = make([]store.SKU, 0, len(allSKUs))
+	)
+	for _, sk := range allSKUs {
+		if sk.Status == store.SKUStatusInactive {
+			continue
+		}
+		activeSKUs = append(activeSKUs, sk)
+		if !foundSKU && (sk.ID == match.SKUID || sk.SKUCode == curRow.SKUCode) {
+			targetSKU = sk
+			foundSKU = true
+		}
+	}
+	if !foundSKU {
+		return false, false, false, nil
+	}
+
+	if curRow.Stock < targetSKU.TotalReservedStock() {
+		return true, false, false, newImportRowFailure("STOCK_BELOW_RESERVED", "Tồn kho mới thấp hơn số lượng đang giữ chỗ.")
+	}
+
+	rawFields, fieldsErr := decodeImportRowRawFields(curRow.RawRowJSON)
+	if fieldsErr != nil {
+		return true, false, false, newImportRowFailure("INVALID_ATTRIBUTES", fieldsErr.Error())
+	}
+	extras, extraErr := decodeImportRowExtrasFromMap(rawFields)
+	if extraErr != nil {
+		return true, false, false, newImportRowFailure("INVALID_ATTRIBUTES", extraErr.Error())
+	}
+
+	prodSlug := existingProd.Slug
+	if extras.rawSlug != "" {
+		validatedExplicitSlug, slugErr := validateExplicitSlug(extras.rawSlug)
+		if slugErr != nil {
+			return true, false, false, newImportRowFailure("INVALID_SLUG", status.Convert(slugErr).Message())
+		}
+		prodSlug = validatedExplicitSlug
+	}
+	if prodSlug == "" {
+		prodSlug = slugify(curRow.ProductName, "prod-"+existingProd.ID[:min(8, len(existingProd.ID))])
+	}
+	if prodSlug != existingProd.Slug {
+		if other, lookupErr := q.GetProductBySlug(ctx, prodSlug); lookupErr == nil && other.ID != existingProd.ID {
+			return true, false, false, newImportRowFailure("DUPLICATE_SLUG", "product slug already exists")
+		} else if lookupErr != nil && !errors.Is(lookupErr, store.ErrNotFound) {
+			return true, false, false, lookupErr
+		}
+	}
+
+	desc := existingProd.Description
+	if extras.description != "" {
+		desc = extras.description
+	}
+	existingImages := collectExistingProductImageURLs(existingProd, allSKUs)
+	images := existingProd.Images
+	if len(extras.images) > 0 {
+		if imgErr := validateProductImagesWithExisting(existingProd.ShopID, extras.images, existingImages); imgErr != nil {
+			return true, false, false, newImportRowFailure("INVALID_PRODUCT_TEXT", status.Convert(imgErr).Message())
+		}
+		images = extras.images
+	}
+	skuImageURL := targetSKU.ImageURL
+	if extras.imageURL != "" {
+		if skuImgErr := validateProductImageURLWithExisting(existingProd.ShopID, "sku image url", extras.imageURL, true, existingImages); skuImgErr != nil {
+			return true, false, false, newImportRowFailure("INVALID_SKU_TEXT", status.Convert(skuImgErr).Message())
+		}
+		skuImageURL = extras.imageURL
+	}
+
+	skuName := targetSKU.Name
+	if strings.TrimSpace(rawFields["sku_name"]) != "" {
+		skuName = extras.skuName
+	}
+	skuAttrs := make(map[string]string, len(targetSKU.Attributes)+2)
+	if strings.TrimSpace(rawFields["attributes"]) != "" {
+		for k, v := range extras.attributes {
+			skuAttrs[k] = v
+		}
+	} else {
+		for k, v := range targetSKU.Attributes {
+			skuAttrs[k] = v
+		}
+		if color := strings.TrimSpace(rawFields["color"]); color != "" {
+			skuAttrs["color"] = color
+		}
+		if size := strings.TrimSpace(rawFields["size"]); size != "" {
+			skuAttrs["size"] = size
+		}
+	}
+	weightGrams := targetSKU.WeightGrams
+	if strings.TrimSpace(rawFields["weight_grams"]) != "" {
+		weightGrams = curRow.WeightGrams
+	}
+
+	if txtErr := validateProductText(curRow.ProductName, desc, images); txtErr != nil {
+		return true, false, false, newImportRowFailure("INVALID_PRODUCT_TEXT", status.Convert(txtErr).Message())
+	}
+	if skuTxtErr := validateSKUText(targetSKU.SKUCode, skuName, skuImageURL, skuAttrs); skuTxtErr != nil {
+		return true, false, false, newImportRowFailure("INVALID_SKU_TEXT", status.Convert(skuTxtErr).Message())
+	}
+
+	incomingModSKUs := make([]moderationSKU, 0, len(activeSKUs))
+	for _, sk := range activeSKUs {
+		if sk.ID == targetSKU.ID {
+			incomingModSKUs = append(incomingModSKUs, moderationSKU{Name: skuName, Attributes: skuAttrs})
+		} else {
+			incomingModSKUs = append(incomingModSKUs, moderationSKU{Name: sk.Name, Attributes: sk.Attributes})
+		}
+	}
+
+	modRes, modErr := s.checkProductModeration(ctx, q, curRow.CategoryID, curRow.ProductName, desc, productModerationSlug{
+		ProductID:   existingProd.ID,
+		Name:        curRow.ProductName,
+		Slug:        prodSlug,
+		RawSlug:     extras.rawSlug,
+		PrevSlug:    existingProd.Slug,
+		HasPrevSlug: true,
+	}, incomingModSKUs)
+	if modErr != nil {
+		if st, ok := status.FromError(modErr); ok && st.Code() == codes.InvalidArgument {
+			errCode := "BANNED_CONTENT"
+			if strings.HasPrefix(st.Message(), "PROHIBITED_CATEGORY") {
+				errCode = "PROHIBITED_CATEGORY"
+			}
+			return true, false, false, newImportRowFailure(errCode, st.Message())
+		}
+		return true, false, false, modErr
+	}
+
+	nextStatus := existingProd.Status
+	var flaggedKeywords []string
+	if nextStatus == store.ProductStatusHidden {
+		flaggedKeywords = intersectFlaggedKeywords(existingProd.FlaggedKeywords, modRes.FlaggedTerms)
+	} else {
+		flaggedKeywords = modRes.FlaggedTerms
+		if hasNewFlaggedKeywords(existingProd.FlaggedKeywords, modRes.FlaggedTerms) &&
+			(nextStatus == store.ProductStatusApproved || nextStatus == store.ProductStatusOutOfStock) {
+			nextStatus = store.ProductStatusPending
+		}
+	}
+
+	if curRow.Stock != targetSKU.Stock {
+		if _, stockErr := applySKUStockChange(ctx, q, targetSKU, curRow.Stock, targetSKU.Version, job.CreatedBy, "csv import upsert"); stockErr != nil {
+			if errors.Is(stockErr, store.ErrInvalidStock) {
+				return true, false, false, newImportRowFailure("STOCK_BELOW_RESERVED", "Tồn kho mới thấp hơn số lượng đang giữ chỗ.")
+			}
+			return true, false, false, stockErr
+		}
+	}
+
+	if _, updSKUErr := q.UpdateSKUMetadata(ctx, store.SKU{
+		ID:          targetSKU.ID,
+		ProductID:   existingProd.ID,
+		SKUCode:     targetSKU.SKUCode,
+		Name:        skuName,
+		Attributes:  skuAttrs,
+		PriceVND:    curRow.PriceVND,
+		WeightGrams: weightGrams,
+		ImageURL:    skuImageURL,
+	}); updSKUErr != nil {
+		return true, false, false, updSKUErr
+	}
+	if curRow.PriceVND != targetSKU.PriceVND {
+		if phErr := q.InsertSKUPriceHistory(ctx, store.SKUPriceHistoryEntry{
+			ID:         uuid.NewString(),
+			SKUID:      targetSKU.ID,
+			PriceVND:   curRow.PriceVND,
+			ActorID:    job.CreatedBy,
+			Reason:     "csv import upsert",
+			RecordedAt: now,
+		}); phErr != nil {
+			return true, false, false, phErr
+		}
+	}
+
+	if nextStatus == store.ProductStatusApproved || nextStatus == store.ProductStatusOutOfStock {
+		inStockCount, cntErr := q.CountActiveInStockSKUsByProduct(ctx, existingProd.ID)
+		if cntErr != nil {
+			return true, false, false, cntErr
+		}
+		if nextStatus == store.ProductStatusApproved && inStockCount == 0 {
+			nextStatus = store.ProductStatusOutOfStock
+		} else if nextStatus == store.ProductStatusOutOfStock && inStockCount > 0 {
+			nextStatus = store.ProductStatusApproved
+		}
+	}
+
+	minPrice := curRow.PriceVND
+	maxPrice := curRow.PriceVND
+	for _, sk := range activeSKUs {
+		price := sk.PriceVND
+		if sk.ID == targetSKU.ID {
+			price = curRow.PriceVND
+		}
+		if price < minPrice {
+			minPrice = price
+		}
+		if price > maxPrice {
+			maxPrice = price
+		}
+	}
+
+	rejectionReason := existingProd.RejectionReason
+	if nextStatus == store.ProductStatusPending || nextStatus == store.ProductStatusApproved {
+		rejectionReason = ""
+	}
+
+	p, updProdErr := q.UpdateProduct(ctx, store.Product{
+		ID:              existingProd.ID,
+		ShopID:          existingProd.ShopID,
+		CategoryID:      curRow.CategoryID,
+		Name:            curRow.ProductName,
+		Slug:            prodSlug,
+		Description:     desc,
+		Images:          images,
+		Status:          nextStatus,
+		RejectionReason: rejectionReason,
+		MinPriceVND:     minPrice,
+		MaxPriceVND:     maxPrice,
+		FlaggedKeywords: flaggedKeywords,
+	})
+	if updProdErr != nil {
+		if errors.Is(updProdErr, store.ErrAlreadyExists) {
+			return true, false, false, newImportRowFailure("DUPLICATE_SLUG", "product slug already exists")
+		}
+		return true, false, false, updProdErr
+	}
+
+	skus, listAfterErr := q.ListSKUsByProductIDs(ctx, []string{p.ID})
+	if listAfterErr != nil {
+		return true, false, false, listAfterErr
+	}
+	wasPublic := isPublicProductStatusStr(existingProd.Status)
+	isPublic := isPublicProductStatusStr(p.Status)
+	if isPublic {
+		if obErr := emitProductUpsertedOutbox(ctx, q, p, skus, p.UpdatedAt, now); obErr != nil {
+			return true, false, false, obErr
+		}
+	} else if wasPublic {
+		reason := "status_" + strings.ToLower(p.Status)
+		if obErr := emitProductDeletedOutbox(ctx, q, p.ID, p.ShopID, reason, p.UpdatedAt, now); obErr != nil {
+			return true, false, false, obErr
+		}
+	}
+	if evErr := s.enqueueProductEvent(ctx, q, events.SubjectProductUpdated, p.ID, p.ShopID); evErr != nil {
+		return true, false, false, evErr
+	}
+
+	updated, updErr := q.UpdateProductImportRowOutcome(ctx, curRow.ID, store.ImportRowStatusUpdated, "", "", "", p.ID)
+	if updErr != nil {
+		return true, false, false, updErr
+	}
+	if updated {
+		ok, progErr := q.UpdateProductImportJobProgress(ctx, job.ID, claimToken, 0, 1, 0, lease)
+		if progErr != nil {
+			return true, false, false, progErr
+		}
+		if !ok {
+			leaseLost = true
+		}
+	}
+	return true, leaseLost, true, nil
 }
 
 // importRowFailure is a permanent, seller-visible reason why one import row cannot be created.
@@ -906,11 +1218,11 @@ func (s *Server) failImportRow(
 			leaseLost = true
 			return nil
 		}
-		updated, updErr := q.UpdateProductImportRowOutcome(ctx, rowID, store.ImportRowStatusFailed, failure.code, failure.msg, "")
+		updated, updErr := q.UpdateProductImportRowOutcome(ctx, rowID, store.ImportRowStatusFailed, failure.code, failure.msg, "", "")
 		if updErr != nil || !updated {
 			return updErr
 		}
-		ok, progErr := q.UpdateProductImportJobProgress(ctx, jobID, claimToken, 0, 1, lease)
+		ok, progErr := q.UpdateProductImportJobProgress(ctx, jobID, claimToken, 0, 0, 1, lease)
 		leaseLost = !ok
 		return progErr
 	})
@@ -1039,12 +1351,13 @@ func isBlankCSVRecord(rec []string) bool {
 func validateImportCSVRow(
 	jobID string,
 	shopID string,
+	mode string,
 	csvRow parsedCSVRow,
 	catByID map[string]store.Category,
 	prohibitedSet map[string]bool,
 	rules []moderation.CompiledRule,
 	seenSKUsInFile map[string]bool,
-	existingShopSKUs map[string]bool,
+	existingShopSKUs map[string]store.ExistingShopSKU,
 ) store.ProductImportRow {
 	rawJSON, _ := json.Marshal(csvRow.fields)
 	if len(rawJSON) == 0 {
@@ -1061,11 +1374,16 @@ func validateImportCSVRow(
 	rawSlug := strings.TrimSpace(csvRow.fields["slug"])
 
 	var (
-		firstErrCode string
-		errMsgs      []string
-		priceVND     int64
-		stock        int32
-		weightGrams  int32
+		firstErrCode    string
+		errMsgs         []string
+		priceVND        int64
+		stock           int32
+		weightGrams     int32
+		stockParsedOK   bool
+		existingTarget  store.ExistingShopSKU
+		hasExistingSKU  bool
+		targetProductID string
+		targetSKUID     string
 	)
 	addErr := func(code, msg string) {
 		if firstErrCode == "" {
@@ -1086,8 +1404,15 @@ func validateImportCSVRow(
 		} else {
 			seenSKUsInFile[skuCode] = true
 		}
-		if existingShopSKUs[skuCode] {
-			addErr("DUPLICATE_SKU_IN_SHOP", fmt.Sprintf("sku_code %q already exists in shop", skuCode))
+		if existing, exists := existingShopSKUs[skuCode]; exists {
+			if normalizeImportMode(mode) == store.ImportModeUpsert {
+				hasExistingSKU = true
+				existingTarget = existing
+				targetProductID = existing.ProductID
+				targetSKUID = existing.SKUID
+			} else {
+				addErr("DUPLICATE_SKU_IN_SHOP", fmt.Sprintf("sku_code %q already exists in shop", skuCode))
+			}
 		}
 	}
 
@@ -1114,7 +1439,12 @@ func validateImportCSVRow(
 		stock = int32(sVal)
 		if sVal < 0 {
 			addErr("INVALID_STOCK", "stock must be >= 0")
+		} else {
+			stockParsedOK = true
 		}
+	}
+	if stockParsedOK && hasExistingSKU && stock < existingTarget.TotalReservedStock() {
+		addErr("STOCK_BELOW_RESERVED", "Tồn kho mới thấp hơn số lượng đang giữ chỗ.")
 	}
 
 	if rawWeight != "" {
@@ -1161,19 +1491,21 @@ func validateImportCSVRow(
 	}
 
 	return store.ProductImportRow{
-		ID:           uuid.NewString(),
-		JobID:        jobID,
-		RowNumber:    csvRow.rowNumber,
-		Status:       rowStatus,
-		ErrorCode:    firstErrCode,
-		ErrorMessage: strings.Join(errMsgs, "; "),
-		ProductName:  productName,
-		SKUCode:      skuCode,
-		CategoryID:   categoryID,
-		PriceVND:     priceVND,
-		Stock:        stock,
-		WeightGrams:  weightGrams,
-		RawRowJSON:   rawJSON,
+		ID:              uuid.NewString(),
+		JobID:           jobID,
+		RowNumber:       csvRow.rowNumber,
+		Status:          rowStatus,
+		ErrorCode:       firstErrCode,
+		ErrorMessage:    strings.Join(errMsgs, "; "),
+		ProductName:     productName,
+		SKUCode:         skuCode,
+		CategoryID:      categoryID,
+		PriceVND:        priceVND,
+		Stock:           stock,
+		WeightGrams:     weightGrams,
+		TargetProductID: targetProductID,
+		TargetSKUID:     targetSKUID,
+		RawRowJSON:      rawJSON,
 	}
 }
 
@@ -1187,15 +1519,23 @@ type importRowExtras struct {
 	attributes   map[string]string
 }
 
-func decodeImportRowExtras(rawJSON []byte) (importRowExtras, error) {
+func decodeImportRowRawFields(rawJSON []byte) (map[string]string, error) {
 	fields := map[string]string{}
 	if len(rawJSON) > 0 {
 		if err := json.Unmarshal(rawJSON, &fields); err != nil {
-			return importRowExtras{}, fmt.Errorf("invalid raw_row_json: %w", err)
+			return nil, fmt.Errorf("invalid raw_row_json: %w", err)
 		}
 		if fields == nil {
 			fields = map[string]string{}
 		}
+	}
+	return fields, nil
+}
+
+func decodeImportRowExtras(rawJSON []byte) (importRowExtras, error) {
+	fields, err := decodeImportRowRawFields(rawJSON)
+	if err != nil {
+		return importRowExtras{}, err
 	}
 	return decodeImportRowExtrasFromMap(fields)
 }
@@ -1256,17 +1596,49 @@ func decodeImportRowExtrasFromMap(fields map[string]string) (importRowExtras, er
 	}, nil
 }
 
+func normalizeImportMode(mode string) string {
+	switch strings.ToUpper(strings.TrimSpace(mode)) {
+	case store.ImportModeUpsert:
+		return store.ImportModeUpsert
+	default:
+		return store.ImportModeCreate
+	}
+}
+
+func fromProtoImportMode(m productv1.ProductImportMode) (string, error) {
+	switch m {
+	case productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UNSPECIFIED,
+		productv1.ProductImportMode_PRODUCT_IMPORT_MODE_CREATE:
+		return store.ImportModeCreate, nil
+	case productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UPSERT:
+		return store.ImportModeUpsert, nil
+	default:
+		return "", status.Error(codes.InvalidArgument, "INVALID_IMPORT_MODE: Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ tạo mới (CREATE) hoặc cập nhật (UPSERT).")
+	}
+}
+
+func toProtoImportMode(mode string) productv1.ProductImportMode {
+	switch normalizeImportMode(mode) {
+	case store.ImportModeUpsert:
+		return productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UPSERT
+	default:
+		return productv1.ProductImportMode_PRODUCT_IMPORT_MODE_CREATE
+	}
+}
+
 func toProtoImportJob(j store.ProductImportJob) *productv1.ProductImportJob {
 	msg := &productv1.ProductImportJob{
 		Id:           j.ID,
 		ShopId:       j.ShopID,
 		CreatedBy:    j.CreatedBy,
 		Filename:     j.Filename,
+		Mode:         toProtoImportMode(j.Mode),
 		Status:       toProtoImportJobStatus(j.Status),
 		TotalRows:    j.TotalRows,
 		ValidRows:    j.ValidRows,
 		InvalidRows:  j.InvalidRows,
 		CreatedRows:  j.CreatedRows,
+		UpdatedRows:  j.UpdatedRows,
 		FailedRows:   j.FailedRows,
 		ErrorMessage: j.ErrorMessage,
 		CreatedAt:    timestamppb.New(j.CreatedAt),
@@ -1296,6 +1668,7 @@ func toProtoImportRow(r store.ProductImportRow) *productv1.ProductImportRow {
 		Stock:            r.Stock,
 		WeightGrams:      r.WeightGrams,
 		CreatedProductId: r.CreatedProductID,
+		UpdatedProductId: r.UpdatedProductID,
 		RawRowJson:       string(r.RawRowJSON),
 	}
 }
@@ -1329,6 +1702,8 @@ func toProtoImportRowStatus(st string) productv1.ProductImportRowStatus {
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_INVALID
 	case store.ImportRowStatusCreated:
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_CREATED
+	case store.ImportRowStatusUpdated:
+		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_UPDATED
 	case store.ImportRowStatusFailed:
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_FAILED
 	default:
@@ -1346,6 +1721,8 @@ func fromProtoImportRowStatus(st productv1.ProductImportRowStatus) string {
 		return store.ImportRowStatusInvalid
 	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_CREATED:
 		return store.ImportRowStatusCreated
+	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_UPDATED:
+		return store.ImportRowStatusUpdated
 	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_FAILED:
 		return store.ImportRowStatusFailed
 	default:

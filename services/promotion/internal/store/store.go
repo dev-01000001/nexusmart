@@ -44,11 +44,11 @@ var (
 
 const voucherSelectColumns = `id, code, name, scope, shop_id, discount_type, value_vnd, discount_percent,
 	max_discount_vnd, min_order_vnd, quota, used_count, per_user_limit,
-	budget_vnd, used_budget_vnd, starts_at, ends_at, is_active, status, category_ids, deleted_at,
+	budget_vnd, used_budget_vnd, starts_at, ends_at, is_active, status, category_ids, new_user_only, deleted_at,
 	rules_version, redis_sync_version, redis_synced_version,
 	created_by, created_at, updated_at`
 
-const flashSaleSelectColumns = `id, name, starts_at, ends_at, status, min_discount_percent, category_ids, created_by, created_at, updated_at`
+const flashSaleSelectColumns = `id, name, starts_at, ends_at, status, min_discount_percent, category_ids, queue_enabled, created_by, created_at, updated_at`
 
 const flashItemSelectColumns = `fsi.id, fsi.flash_sale_id, fsi.shop_id, fsi.sku_id, fsi.original_price_vnd, fsi.flash_price_vnd,
 	fsi.total_slots, fsi.remaining_slots, fsi.per_user_limit, fsi.status, fsi.rejection_reason,
@@ -87,6 +87,7 @@ type Store interface {
 	ListFlashSales(ctx context.Context, now time.Time, includeUpcoming bool) ([]domain.FlashSale, error)
 	ListAllFlashSales(ctx context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error)
 	ListFlashSaleItems(ctx context.Context, statusFilter, flashSaleID, shopID string, page, pageSize int32) ([]domain.FlashSaleItem, int64, error)
+	ListAllFlashSaleItemsByCampaign(ctx context.Context, flashSaleID string) ([]domain.FlashSaleItem, error)
 	ListApprovedFlashSaleItems(ctx context.Context) ([]domain.FlashSaleItem, error)
 	ListActiveApprovedFlashSaleItems(ctx context.Context, now time.Time) ([]domain.FlashSaleItem, error)
 	HasOverlappingApprovedFlashSale(ctx context.Context, skuID string, startsAt, endsAt, now time.Time) (bool, error)
@@ -102,6 +103,9 @@ type Store interface {
 	ListShopDiscountPrograms(ctx context.Context, shopID, statusFilter string, now time.Time, page, pageSize int32) ([]domain.ShopDiscountProgram, int64, error)
 	GetShopDiscountProgramItem(ctx context.Context, itemID string) (*domain.ShopDiscountProgramItem, error)
 	ListActiveShopDiscounts(ctx context.Context, skuIDs []string, shopID string, now time.Time) ([]domain.ShopDiscountProgramItem, error)
+	ListDueShopDiscountProgramSKUs(ctx context.Context, now time.Time) ([]string, error)
+	SweepDueShopDiscountPrograms(ctx context.Context, now time.Time, skuProductIDs map[string]string) (int, error)
+	ProcessPendingOutbox(ctx context.Context, limit int32, publishFn func(ctx context.Context, ev domain.OutboxEvent) error) (int, error)
 
 	// Coins & events
 	GetCoinBalance(ctx context.Context, userID string, recentLimit int) (int64, []domain.CoinTransaction, error)
@@ -134,18 +138,27 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 // Migrate applies embedded SQL migrations in lexical order under a Postgres advisory lock,
 // recording applied filenames in promotion_schema_migrations so concurrent startups or rolling
 // restarts do not re-acquire ACCESS EXCLUSIVE table locks once a migration has already been applied.
-func (s *PostgresStore) Migrate(ctx context.Context) error {
+// MigrationFiles returns the sorted list of embedded SQL migration filenames.
+func MigrationFiles() ([]string, error) {
 	entries, err := migrationsFS.ReadDir("migrations")
 	if err != nil {
-		return fmt.Errorf("read migrations dir: %w", err)
+		return nil, fmt.Errorf("read migrations dir: %w", err)
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
 			names = append(names, entry.Name())
 		}
 	}
 	sort.Strings(names)
+	return names, nil
+}
+
+func (s *PostgresStore) Migrate(ctx context.Context) error {
+	names, err := MigrationFiles()
+	if err != nil {
+		return err
+	}
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
@@ -221,22 +234,22 @@ func (s *PostgresStore) CreateVoucher(ctx context.Context, v domain.Voucher) (*d
 		INSERT INTO vouchers (
 			id, code, name, scope, shop_id, discount_type, value_vnd, discount_percent,
 			max_discount_vnd, min_order_vnd, quota, used_count, per_user_limit,
-			budget_vnd, used_budget_vnd, starts_at, ends_at, is_active, status, category_ids,
+			budget_vnd, used_budget_vnd, starts_at, ends_at, is_active, status, category_ids, new_user_only,
 			rules_version, redis_sync_version, redis_synced_version,
 			created_by, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8,
 			$9, $10, $11, 0, $12,
-			$13, 0, $14, $15, $16, $17, $18::jsonb,
+			$13, 0, $14, $15, $16, $17, $18::jsonb, $19,
 			1, 1, 0,
-			$19, $20, $21
+			$20, $21, $22
 		)
 		RETURNING ` + voucherSelectColumns
 
 	out, err := scanVoucher(s.pool.QueryRow(ctx, q,
 		v.ID, v.Code, v.Name, v.Scope, v.ShopID, v.DiscountType, v.ValueVND, v.DiscountPercent,
 		v.MaxDiscountVND, v.MinOrderVND, v.Quota, v.PerUserLimit,
-		v.BudgetVND, v.StartsAt.UTC(), v.EndsAt.UTC(), v.IsActive, v.Status, string(catJSON),
+		v.BudgetVND, v.StartsAt.UTC(), v.EndsAt.UTC(), v.IsActive, v.Status, string(catJSON), v.NewUserOnly,
 		v.CreatedBy, v.CreatedAt, v.UpdatedAt,
 	))
 	if err != nil {
@@ -332,7 +345,8 @@ func (s *PostgresStore) UpdateVoucher(
 			starts_at = $11,
 			ends_at = $12,
 			category_ids = $13::jsonb,
-			rules_version = $14,
+			new_user_only = $14,
+			rules_version = $15,
 			redis_sync_version = redis_sync_version + 1,
 			updated_at = NOW()
 		WHERE id = $1
@@ -341,7 +355,7 @@ func (s *PostgresStore) UpdateVoucher(
 	after, err := scanVoucher(tx.QueryRow(ctx, updateQ,
 		cur.ID, cur.Name, cur.DiscountType, cur.ValueVND, cur.DiscountPercent,
 		cur.MaxDiscountVND, cur.MinOrderVND, cur.Quota, cur.PerUserLimit,
-		cur.BudgetVND, cur.StartsAt.UTC(), cur.EndsAt.UTC(), string(catJSON), cur.RulesVersion,
+		cur.BudgetVND, cur.StartsAt.UTC(), cur.EndsAt.UTC(), string(catJSON), cur.NewUserOnly, cur.RulesVersion,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("update voucher: %w", err)
@@ -868,12 +882,12 @@ func (s *PostgresStore) CreateFlashSale(ctx context.Context, fs domain.FlashSale
 	}
 
 	const q = `
-		INSERT INTO flash_sales (id, name, starts_at, ends_at, status, min_discount_percent, category_ids, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)
+		INSERT INTO flash_sales (id, name, starts_at, ends_at, status, min_discount_percent, category_ids, queue_enabled, created_by, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)
 		RETURNING ` + flashSaleSelectColumns + `
 	`
 	out, err := scanFlashSale(s.pool.QueryRow(ctx, q,
-		fs.ID, fs.Name, fs.StartsAt.UTC(), fs.EndsAt.UTC(), fs.Status, fs.MinDiscountPercent, string(catJSON),
+		fs.ID, fs.Name, fs.StartsAt.UTC(), fs.EndsAt.UTC(), fs.Status, fs.MinDiscountPercent, string(catJSON), fs.QueueEnabled,
 		fs.CreatedBy, fs.CreatedAt, fs.UpdatedAt,
 	))
 	if err != nil {
@@ -1367,6 +1381,17 @@ func (s *PostgresStore) ListFlashSaleItems(
 		items = append(items, *it)
 	}
 	return items, total, rows.Err()
+}
+
+func (s *PostgresStore) ListAllFlashSaleItemsByCampaign(ctx context.Context, flashSaleID string) ([]domain.FlashSaleItem, error) {
+	const q = `
+		SELECT ` + flashItemSelectColumns + `
+		FROM flash_sale_items fsi
+		JOIN flash_sales fs ON fs.id = fsi.flash_sale_id
+		WHERE fsi.flash_sale_id = $1
+		ORDER BY fsi.created_at ASC, fsi.id ASC
+	`
+	return s.queryFlashSaleItems(ctx, q, flashSaleID)
 }
 
 func (s *PostgresStore) queryFlashSaleItems(ctx context.Context, q string, args ...any) ([]domain.FlashSaleItem, error) {
@@ -2570,7 +2595,7 @@ func scanVoucher(row rowScanner) (*domain.Voucher, error) {
 	err := row.Scan(
 		&v.ID, &v.Code, &v.Name, &v.Scope, &v.ShopID, &v.DiscountType, &v.ValueVND, &v.DiscountPercent,
 		&v.MaxDiscountVND, &v.MinOrderVND, &v.Quota, &v.UsedCount, &v.PerUserLimit,
-		&v.BudgetVND, &v.UsedBudgetVND, &v.StartsAt, &v.EndsAt, &v.IsActive, &v.Status, &catRaw, &v.DeletedAt,
+		&v.BudgetVND, &v.UsedBudgetVND, &v.StartsAt, &v.EndsAt, &v.IsActive, &v.Status, &catRaw, &v.NewUserOnly, &v.DeletedAt,
 		&v.RulesVersion, &v.RedisSyncVersion, &v.RedisSyncedVersion,
 		&v.CreatedBy, &v.CreatedAt, &v.UpdatedAt,
 	)
@@ -2652,7 +2677,7 @@ func scanFlashSale(row rowScanner) (*domain.FlashSale, error) {
 	var fs domain.FlashSale
 	var catRaw []byte
 	err := row.Scan(
-		&fs.ID, &fs.Name, &fs.StartsAt, &fs.EndsAt, &fs.Status, &fs.MinDiscountPercent, &catRaw,
+		&fs.ID, &fs.Name, &fs.StartsAt, &fs.EndsAt, &fs.Status, &fs.MinDiscountPercent, &catRaw, &fs.QueueEnabled,
 		&fs.CreatedBy, &fs.CreatedAt, &fs.UpdatedAt,
 	)
 	if err != nil {

@@ -1281,14 +1281,24 @@ WHERE p.shop_id = sqlc.arg(shop_id)::text
   AND s.status <> 'INACTIVE'
   AND s.sku_code = ANY(sqlc.arg(sku_codes)::text[]);
 
+-- name: ListExistingShopSKUsByCodes :many
+SELECT s.id AS sku_id, s.product_id, s.sku_code, s.reserved_stock, s.flash_sale_reserved_stock
+FROM skus s
+JOIN products p ON p.id = s.product_id
+WHERE p.shop_id = sqlc.arg(shop_id)::text
+  AND p.deleted_at IS NULL
+  AND s.status <> 'INACTIVE'
+  AND s.sku_code = ANY(sqlc.arg(sku_codes)::text[])
+ORDER BY s.created_at ASC, s.id ASC;
+
 -- name: CreateProductImportJob :one
 INSERT INTO product_import_jobs (
-    id, shop_id, created_by, filename, raw_csv, status, total_rows, created_at, updated_at
+    id, shop_id, created_by, filename, mode, raw_csv, status, total_rows, created_at, updated_at
 )
-VALUES ($1, $2, $3, $4, $5, 'QUEUED', $6, $7, $7)
+VALUES ($1, $2, $3, $4, $5, $6, 'QUEUED', $7, $8, $8)
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows;
 
 -- name: HasActiveProductImportJob :one
 SELECT EXISTS (
@@ -1302,14 +1312,14 @@ SELECT EXISTS (
 -- name: GetProductImportJobByID :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 FROM product_import_jobs
 WHERE id = $1;
 
 -- name: GetProductImportJobByIDForUpdate :one
 SELECT id, shop_id, created_by, filename, raw_csv, status,
        total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts
+       error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows
 FROM product_import_jobs
 WHERE id = $1
 FOR UPDATE;
@@ -1334,7 +1344,7 @@ FROM candidate c
 WHERE j.id = c.id
 RETURNING j.id, j.shop_id, j.created_by, j.filename, j.raw_csv, j.status,
           j.total_rows, j.valid_rows, j.invalid_rows, j.created_rows, j.failed_rows,
-          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at, j.attempts;
+          j.error_message, j.claimed_until, j.claim_token, j.confirmed_at, j.finished_at, j.created_at, j.updated_at, j.attempts, j.mode, j.updated_rows;
 
 -- name: MarkProductImportJobReady :one
 UPDATE product_import_jobs
@@ -1353,7 +1363,7 @@ WHERE id = $1
   AND status = 'VALIDATING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows;
 
 -- name: MarkProductImportJobFailed :one
 UPDATE product_import_jobs
@@ -1369,7 +1379,7 @@ WHERE id = $1
   AND status IN ('VALIDATING', 'CONFIRMING')
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows;
 
 -- name: TransitionProductImportJobConfirming :one
 UPDATE product_import_jobs
@@ -1384,14 +1394,15 @@ WHERE id = $1
   AND valid_rows > 0
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows;
 
 -- name: UpdateProductImportJobProgress :execrows
 UPDATE product_import_jobs
 SET created_rows = created_rows + sqlc.arg(created_delta)::int,
+    updated_rows = updated_rows + sqlc.arg(updated_delta)::int,
     failed_rows = failed_rows + sqlc.arg(failed_delta)::int,
     claimed_until = NOW() + (sqlc.arg(lease_ms)::bigint * INTERVAL '1 millisecond'),
-    attempts = CASE WHEN sqlc.arg(created_delta)::int > 0 OR sqlc.arg(failed_delta)::int > 0 THEN 0 ELSE attempts END,
+    attempts = CASE WHEN sqlc.arg(created_delta)::int > 0 OR sqlc.arg(updated_delta)::int > 0 OR sqlc.arg(failed_delta)::int > 0 THEN 0 ELSE attempts END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::text
   AND claim_token = sqlc.arg(claim_token)::text
@@ -1401,7 +1412,8 @@ WHERE id = sqlc.arg(id)::text
 UPDATE product_import_jobs
 SET status = 'COMPLETED',
     created_rows = $3,
-    failed_rows = $4,
+    updated_rows = $4,
+    failed_rows = $5,
     raw_csv = NULL,
     claimed_until = NULL,
     claim_token = '',
@@ -1412,7 +1424,7 @@ WHERE id = $1
   AND status = 'CONFIRMING'
 RETURNING id, shop_id, created_by, filename, raw_csv, status,
           total_rows, valid_rows, invalid_rows, created_rows, failed_rows,
-          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts;
+          error_message, claimed_until, claim_token, confirmed_at, finished_at, created_at, updated_at, attempts, mode, updated_rows;
 
 -- name: DeleteProductImportRowsByJob :exec
 DELETE FROM product_import_rows
@@ -1422,9 +1434,9 @@ WHERE job_id = $1;
 INSERT INTO product_import_rows (
     id, job_id, row_number, status, error_code, error_message,
     product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-    created_product_id, raw_row_json
+    created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
 
 -- name: CountProductImportRows :one
 SELECT COUNT(*)::bigint AS cnt
@@ -1436,7 +1448,7 @@ WHERE job_id = sqlc.arg(job_id)::text
 -- name: ListProductImportRows :many
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE job_id = sqlc.arg(job_id)::text
   AND (NOT sqlc.arg(errors_only)::bool OR status IN ('INVALID', 'FAILED'))
@@ -1448,7 +1460,7 @@ OFFSET sqlc.arg(offset_val)::int;
 -- name: ListValidProductImportRows :many
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE job_id = $1
   AND status = 'VALID'
@@ -1457,7 +1469,7 @@ ORDER BY row_number ASC;
 -- name: GetProductImportRowByIDForUpdate :one
 SELECT id, job_id, row_number, status, error_code, error_message,
        product_name, sku_code, category_id, price_vnd, stock, weight_grams,
-       created_product_id, raw_row_json
+       created_product_id, raw_row_json, target_product_id, target_sku_id, updated_product_id
 FROM product_import_rows
 WHERE id = $1
 FOR UPDATE;
@@ -1467,7 +1479,8 @@ UPDATE product_import_rows
 SET status = $2,
     error_code = $3,
     error_message = $4,
-    created_product_id = $5
+    created_product_id = $5,
+    updated_product_id = $6
 WHERE id = $1
   AND status = 'VALID';
 
@@ -1475,6 +1488,7 @@ WHERE id = $1
 SELECT
     COUNT(*) FILTER (WHERE status = 'VALID')::int AS remaining_valid,
     COUNT(*) FILTER (WHERE status = 'CREATED')::int AS created_cnt,
+    COUNT(*) FILTER (WHERE status = 'UPDATED')::int AS updated_cnt,
     COUNT(*) FILTER (WHERE status = 'FAILED')::int AS failed_cnt
 FROM product_import_rows
 WHERE job_id = $1;
@@ -1506,3 +1520,14 @@ WITH RECURSIVE anc AS (
 SELECT id::text AS id
 FROM anc
 ORDER BY depth ASC;
+
+-- UC-A06: Platform Product Stats for Admin Reports
+
+-- name: GetPlatformProductStats :one
+SELECT
+    COUNT(*) FILTER (WHERE status = 'APPROVED' AND NOT shop_suspended)::bigint AS active_products,
+    COUNT(*) FILTER (WHERE created_at >= sqlc.arg(start_time)::timestamptz AND created_at < sqlc.arg(end_time)::timestamptz)::bigint AS new_products_in_range,
+    COUNT(*) FILTER (WHERE status = 'PENDING')::bigint AS pending_moderation,
+    COUNT(*)::bigint AS total_products
+FROM products
+WHERE deleted_at IS NULL;
