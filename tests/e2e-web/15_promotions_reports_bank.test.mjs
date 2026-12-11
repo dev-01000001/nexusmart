@@ -329,11 +329,13 @@ describe("15. Shop discount programs, flash sale rules, reports/CSV, seller bank
     }
   });
 
-  it("7d: Seller & Admin reports + CSV export headers + >366 day validation", async () => {
+  it("7d: Seller (<=366d) & Admin (<=1825d) reports + CSV export headers + range validation", async () => {
     const vnNowMs = Date.now() + 7 * 3600e3;
     const today = new Date(vnNowMs).toISOString().slice(0, 10);
     const weekAgo = new Date(vnNowMs - 7 * 86400_000).toISOString().slice(0, 10);
-    const twoYearsAgo = new Date(vnNowMs - 400 * 86400_000).toISOString().slice(0, 10);
+    const sellerOverMaxFrom = new Date(vnNowMs - 366 * 86400_000).toISOString().slice(0, 10); // 367 days inclusive (> 366d seller cap)
+    const adminMaxFrom = new Date(vnNowMs - 1824 * 86400_000).toISOString().slice(0, 10); // 1,825 days inclusive (admin cap)
+    const adminOverMaxFrom = new Date(vnNowMs - 1825 * 86400_000).toISOString().slice(0, 10); // 1,826 days inclusive (> 1,825d admin cap)
 
     expectStatus(
       await sellerRoot.get(`/api/seller/reports?from_date=${weekAgo}&to_date=${today}`),
@@ -349,7 +351,7 @@ describe("15. Shop discount programs, flash sale rules, reports/CSV, seller bank
       "seller CSV export must set Content-Disposition: attachment"
     );
     expectStatus(
-      await sellerRoot.get(`/api/seller/reports?from_date=${twoYearsAgo}&to_date=${today}`),
+      await sellerRoot.get(`/api/seller/reports?from_date=${sellerOverMaxFrom}&to_date=${today}`),
       400,
       "seller reports >366d must return 400"
     );
@@ -368,9 +370,14 @@ describe("15. Shop discount programs, flash sale rules, reports/CSV, seller bank
       "admin CSV export must set Content-Disposition: attachment"
     );
     expectStatus(
-      await adminRoot.get(`/api/admin/reports?from_date=${twoYearsAgo}&to_date=${today}`),
+      await adminRoot.get(`/api/admin/reports?from_date=${adminMaxFrom}&to_date=${today}`),
+      200,
+      "admin reports 1825d must return 200"
+    );
+    expectStatus(
+      await adminRoot.get(`/api/admin/reports?from_date=${adminOverMaxFrom}&to_date=${today}`),
       400,
-      "admin reports >366d must return 400"
+      "admin reports >1825d must return 400"
     );
   });
 

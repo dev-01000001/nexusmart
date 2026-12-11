@@ -587,7 +587,11 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 	t.Run("PlatformUserStatsVNDateRange", func(t *testing.T) {
 		ctx := env.ctx(t)
 		vnZone := time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
-		todayVN := time.Now().In(vnZone).Format("2006-01-02")
+		nowVN := time.Now().In(vnZone)
+		todayVNDay := time.Date(nowVN.Year(), nowVN.Month(), nowVN.Day(), 0, 0, 0, 0, vnZone)
+		todayVN := todayVNDay.Format("2006-01-02")
+		from1825 := todayVNDay.AddDate(0, 0, -1824).Format("2006-01-02")
+		from1826 := todayVNDay.AddDate(0, 0, -1825).Format("2006-01-02")
 
 		// Non-admin and service token rejected.
 		if _, err := userClient.GetPlatformUserStats(usrW2BWithBearer(ctx, buyer.AccessToken), &userv1.GetPlatformUserStatsRequest{
@@ -606,11 +610,22 @@ func TestUserW2BDirectGRPC(t *testing.T) {
 			t.Fatalf("service token GetPlatformUserStats: want PermissionDenied, got %v", err)
 		}
 
-		// Span > 366 days rejected.
+		// Exact 1,825-day inclusive span (UC-A06 cap) accepted.
+		span1825, err := userClient.GetPlatformUserStats(usrW2BWithBearer(ctx, adminTok), &userv1.GetPlatformUserStatsRequest{
+			FromDate: from1825, ToDate: todayVN,
+		})
+		if err != nil {
+			t.Fatalf("1825-day span GetPlatformUserStats: want nil, got %v", err)
+		}
+		if len(span1825.GetDaily()) != 1825 {
+			t.Fatalf("1825-day span GetPlatformUserStats: want 1825 daily points, got %d", len(span1825.GetDaily()))
+		}
+
+		// Span > 1,825 days (1,826 days inclusive) rejected.
 		if _, err := userClient.GetPlatformUserStats(usrW2BWithBearer(ctx, adminTok), &userv1.GetPlatformUserStatsRequest{
-			FromDate: "2025-01-01", ToDate: "2026-01-02",
+			FromDate: from1826, ToDate: todayVN,
 		}); status.Code(err) != codes.InvalidArgument {
-			t.Fatalf("367-day span GetPlatformUserStats: want InvalidArgument, got %v", err)
+			t.Fatalf("1826-day span GetPlatformUserStats: want InvalidArgument, got %v", err)
 		}
 
 		before, err := userClient.GetPlatformUserStats(usrW2BWithBearer(ctx, adminTok), &userv1.GetPlatformUserStatsRequest{
