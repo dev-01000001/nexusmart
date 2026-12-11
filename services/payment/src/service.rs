@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
@@ -21,28 +21,31 @@ use crate::domain::{
     decide_zalopay_expiry_query_error, decide_zalopay_watchdog_deferral,
     decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
-    is_online_method, is_payment_already_cancelled_terminal, late_payment_refund_key,
-    normalize_cod_carrier_code, order_cancel_refund_key, order_expiry_candidate_indices,
-    plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
-    reconciliation_channel_matches, reconciliation_overpay_key,
-    reconciliation_provider_matches_method, reconciliation_refund_key, resolve_cod_payment_status,
-    select_payment_for_group_action, should_require_large_refund_approval, utc_to_vn_date,
-    validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
+    has_conflicting_succeeded_payment, is_address_surcharge_idempotency_key, is_online_method,
+    is_payment_already_cancelled_terminal, late_payment_refund_key, normalize_cod_carrier_code,
+    order_cancel_refund_key, order_expiry_candidate_indices, plan_cod_shipping_fee_adjustment,
+    plan_initial_payment, plan_reconciliation_refund, reconciliation_channel_matches,
+    reconciliation_overpay_key, reconciliation_provider_matches_method, reconciliation_refund_key,
+    resolve_cod_payment_status, select_payment_for_group_action,
+    should_require_large_refund_approval, utc_to_vn_date,
+    validate_address_surcharge_create_payment, validate_adjust_cod_shipping_fee_input,
+    validate_allocations_sum, validate_and_normalize_credentials,
     validate_cod_fee_adjustment_replay, validate_cod_reconciliation_rows,
     validate_group_can_create_payment, validate_payment_idempotency_match,
     validate_payment_method_eligibility, validate_payout_bank_snapshot_matches,
     validate_payout_decision_actor, validate_payout_decision_input,
     validate_payout_idempotency_match, validate_payout_request_input,
-    validate_reconciliation_provider_tx_accountable, validate_refund_bank_account,
-    validate_refund_eligibility, validate_refund_idempotency_match,
+    validate_reconciliation_provider_tx_accountable, validate_record_return_shipping_fee,
+    validate_refund_bank_account, validate_refund_eligibility, validate_refund_idempotency_match,
     validate_resolve_reconciliation_idempotency_match, validate_set_fee_config,
     validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
     validate_supersede_allocation_parity, validate_supersede_previous_payments,
-    validate_update_payment_method_config, vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff,
-    AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput, AssignAmountSplit, ChannelAttribution,
-    CodAllocationMatchDecision, CodFeeAdjustmentRecord, CodReconciliationRowInput,
-    CreatePaymentInput, CreateRefundInput, CreateRefundOutput, DecideRefundApprovalInput,
-    DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult, GroupPaymentSelection,
+    validate_surcharge_group_can_create_payment, validate_update_payment_method_config,
+    vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff, AdjustCodShippingFeeInput,
+    AdjustCodShippingFeeOutput, AssignAmountSplit, ChannelAttribution, CodAllocationMatchDecision,
+    CodFeeAdjustmentRecord, CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput,
+    CreateRefundOutput, DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter,
+    GetFeeConfigResult, GetReconciliationRunItemsResult, GroupPaymentSelection,
     ImportCodReconciliationInput, ListReconciliationQueueResult, ListReconciliationRunsFilter,
     ListReconciliationRunsResult, ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter,
     ListSellerLedgerResult, ListSellerPayoutsFilter, ListSellerPayoutsResult,
@@ -50,13 +53,15 @@ use crate::domain::{
     PaymentSseEvent, PaymentWithAllocations, PayoutDecision, PostSettlementRefundSplit,
     ProviderTxAccountingState, ReconciliationActionKind, ReconciliationDecision,
     ReconciliationItemRecord, ReconciliationQueueItem, ReconciliationRefundPlan,
-    ReconciliationReport, ReconciliationRunRecord, RefundRecord, RequestSellerPayoutInput,
-    ResolveReconciliationInput, ResolveReconciliationOutput, ReturnAllocationAction, SalesChannel,
-    SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
-    SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
-    UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction, ZaloPayExpiryQueryErrorDecision,
-    ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind, ZaloPayWindowExhaustedDecision,
-    ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED, EVENT_PAYMENT_RECONCILIATION_RESOLVED,
+    ReconciliationReport, ReconciliationRunRecord, RecordReturnShippingFeeInput,
+    RecordReturnShippingFeeOutput, RefundRecord, RequestSellerPayoutInput,
+    ResolveReconciliationInput, ResolveReconciliationOutput, ReturnAllocationAction,
+    ReturnFeeBearer, SalesChannel, SellerLedgerAccountFilter, SellerLedgerEntryRecord,
+    SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput, SettleRefundOutput,
+    ShopAllocationRecord, SubmitRefundBankAccountInput, UpdatePaymentMethodConfigInput,
+    ZaloPayCancelFinalStateAction, ZaloPayExpiryQueryErrorDecision, ZaloPayWatchdogDeferralAction,
+    ZaloPayWatchdogDeferralKind, ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED,
+    EVENT_PAYMENT_PAYOUT_DECIDED, EVENT_PAYMENT_RECONCILIATION_RESOLVED,
     PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH, PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED,
     PROVIDER_FINAL_STATUS_MANUAL_REVIEW, PROVIDER_FINAL_STATUS_NOT_PAID,
     PROVIDER_FINAL_STATUS_PAID_CONFIRMED, REFUND_PROVIDER_STATUS_FAILED,
@@ -69,14 +74,17 @@ use crate::ledger::{
     self, build_cod_collect_tx, build_cod_reconcile_tx, build_escrow_release_tx,
     build_escrow_settle_tx, build_late_payment_refund_tx, build_post_settlement_refund_tx,
     build_reconciliation_refund_tx, build_refund_settle_tx, build_refund_tx,
-    build_seller_payout_approve_tx, build_seller_payout_hold_tx, build_seller_payout_reject_tx,
-    build_vietqr_confirm_tx, build_zalopay_confirm_tx, LedgerSummary, SellerBalance,
+    build_return_shipping_fee_tx, build_seller_payout_approve_tx, build_seller_payout_hold_tx,
+    build_seller_payout_reject_tx, build_vietqr_confirm_tx, build_zalopay_confirm_tx,
+    return_shipping_fee_tx_description, LedgerSummary, SellerBalance,
 };
 use crate::metrics::Metrics;
+use crate::secretbox::{mask_credential_last4, SecretBox};
 use crate::telemetry::{mask_bank_account, mask_secret};
 use crate::user_bank::{GrpcUserBankProvider, PayoutBankAccountProvider};
 use crate::vietqr::{
     extract_occurred_at_from_json, parse_provider_timestamp, ProviderTransaction, VietQrAdapter,
+    VietQrCredentialsOverride,
 };
 use crate::webhook_security::{
     decide_webhook_action, IncomingWebhookPayload, WebhookDecision, WebhookEventStatus,
@@ -85,10 +93,10 @@ use crate::zalopay::{
     check_server_time_window, generate_app_trans_id, generate_m_refund_id,
     is_zalopay_refund_transient_sub_code, m_refund_id_matches_vn_day,
     rotate_m_refund_id_for_vn_day, validate_zalopay_pay_url, verify_callback, ZaloPayAdapter,
-    ZaloPayCallbackData, ZaloPayCallbackRequest, ZaloPayCreateOrderInput, ZaloPayRefundInput,
-    ZALOPAY_CALLBACK_RETURN_INVALID_MAC, ZALOPAY_CALLBACK_RETURN_RETRY,
-    ZALOPAY_CALLBACK_RETURN_SUCCESS, ZALOPAY_RETURN_FAIL, ZALOPAY_RETURN_PROCESSING,
-    ZALOPAY_RETURN_SUCCESS,
+    ZaloPayCallbackData, ZaloPayCallbackRequest, ZaloPayCreateOrderInput,
+    ZaloPayCredentialsOverride, ZaloPayRefundInput, ZALOPAY_CALLBACK_RETURN_INVALID_MAC,
+    ZALOPAY_CALLBACK_RETURN_RETRY, ZALOPAY_CALLBACK_RETURN_SUCCESS, ZALOPAY_RETURN_FAIL,
+    ZALOPAY_RETURN_PROCESSING, ZALOPAY_RETURN_SUCCESS,
 };
 
 pub const FEE_CONFIG_ACTIVE_BY_METHOD_SQL: &str = r#"
@@ -222,6 +230,7 @@ pub struct PaymentService {
     vietqr: VietQrAdapter,
     zalopay: ZaloPayAdapter,
     bank_provider: Arc<dyn PayoutBankAccountProvider>,
+    secret_box: Option<SecretBox>,
     metrics: Metrics,
     sse_tx: broadcast::Sender<PaymentSseEvent>,
 }
@@ -236,6 +245,11 @@ impl PaymentService {
                 config.user_grpc_addr.clone(),
                 config.service_jwt_private_key.clone(),
             ));
+        let secret_box = if config.payment_credentials_key.trim().is_empty() {
+            None
+        } else {
+            SecretBox::from_base64(&config.payment_credentials_key, "PAYMENT_CREDENTIALS_KEY").ok()
+        };
         let (sse_tx, _) = broadcast::channel(512);
         Self {
             pool,
@@ -243,9 +257,16 @@ impl PaymentService {
             vietqr,
             zalopay,
             bank_provider,
+            secret_box,
             metrics,
             sse_tx,
         }
+    }
+
+    /// Replaces the credential encryption box (used in tests for key-rotation / wrong-key checks).
+    pub fn with_secret_box(mut self, secret_box: Option<SecretBox>) -> Self {
+        self.secret_box = secret_box;
+        self
     }
 
     /// Replaces the ZaloPay adapter (used by tests to inject controllable `MockZaloPay` outcomes).
@@ -278,6 +299,179 @@ impl PaymentService {
 
     pub fn zalopay(&self) -> &ZaloPayAdapter {
         &self.zalopay
+    }
+
+    /// Decrypts stored DB credentials for `method` when `PAYMENT_CREDENTIALS_KEY` is configured
+    /// and ciphertext exists in `payment_method_configs` (UC-A13).
+    /// Reads directly from PostgreSQL without stale caching so key rotations take effect
+    /// immediately across all replicas. Fails closed if stored ciphertext cannot be decrypted.
+    async fn load_db_credentials_map(
+        &self,
+        method: &str,
+    ) -> Result<Option<BTreeMap<String, String>>> {
+        let Some(ref secret_box) = self.secret_box else {
+            return Ok(None);
+        };
+        type EncryptedCredentialsRow = (Option<Vec<u8>>, Option<Vec<u8>>);
+        let row: Option<EncryptedCredentialsRow> = sqlx::query_as(
+            r#"
+            SELECT credentials_ciphertext, credentials_nonce
+            FROM payment_method_configs
+            WHERE method = $1
+            "#,
+        )
+        .bind(method)
+        .fetch_optional(&self.pool)
+        .await?;
+        match row {
+            Some((Some(ct), Some(nonce))) => {
+                let map = secret_box.decrypt_credentials_map(method, &ct, &nonce)?;
+                Ok(Some(map))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Returns a `VietQrAdapter` with decrypted DB credentials overlaid on env defaults (DB > env).
+    pub async fn effective_vietqr(&self) -> Result<VietQrAdapter> {
+        if let Some(map) = self.load_db_credentials_map("VIETQR").await? {
+            return Ok(self
+                .vietqr
+                .with_credentials(&VietQrCredentialsOverride::from_db_map(&map)));
+        }
+        Ok(self.vietqr.clone())
+    }
+
+    /// Returns a `ZaloPayAdapter` with decrypted DB credentials overlaid on env defaults (DB > env).
+    pub async fn effective_zalopay(&self) -> Result<ZaloPayAdapter> {
+        if let Some(map) = self.load_db_credentials_map("ZALOPAY").await? {
+            return Ok(self
+                .zalopay
+                .with_credentials(&ZaloPayCredentialsOverride::from_db_map(&map)));
+        }
+        Ok(self.zalopay.clone())
+    }
+
+    /// Returns safe, redacted credential status and per-key last-4 previews for admin views
+    /// (`payment_methods.read` / `UpdatePaymentMethodConfig`, UC-A13).
+    /// DB previews override env previews per key; plaintext secrets are NEVER returned.
+    pub fn method_credentials_view(
+        &self,
+        rec: &PaymentMethodConfigRecord,
+    ) -> (bool, String, HashMap<String, String>) {
+        let db_previews = &rec.credential_previews.0;
+        let mut previews: HashMap<String, String> = HashMap::new();
+        let method_upper = rec.method.trim().to_ascii_uppercase();
+
+        let (base_configured, base_preview) = self.method_credentials_info(&method_upper);
+
+        match method_upper.as_str() {
+            "COD" => (true, String::new(), previews),
+            "VIETQR" => {
+                match self.config.vietqr_mode {
+                    VietQrMode::PayOs => {
+                        if !self.config.payos_client_id.trim().is_empty() {
+                            previews.insert(
+                                "client_id".to_string(),
+                                mask_credential_last4(&self.config.payos_client_id),
+                            );
+                        }
+                        if !self.config.payos_api_key.trim().is_empty() {
+                            previews.insert(
+                                "api_key".to_string(),
+                                mask_credential_last4(&self.config.payos_api_key),
+                            );
+                        }
+                        if !self.config.payos_checksum_key.trim().is_empty() {
+                            previews.insert(
+                                "checksum_key".to_string(),
+                                mask_credential_last4(&self.config.payos_checksum_key),
+                            );
+                        }
+                    }
+                    VietQrMode::Sepay => {
+                        if !self.config.sepay_api_token.trim().is_empty() {
+                            previews.insert(
+                                "api_token".to_string(),
+                                mask_credential_last4(&self.config.sepay_api_token),
+                            );
+                        }
+                    }
+                    VietQrMode::Mock => {}
+                }
+                for (k, v) in db_previews {
+                    previews.insert(k.clone(), v.clone());
+                }
+                let configured = match self.config.vietqr_mode {
+                    VietQrMode::Mock => true,
+                    VietQrMode::PayOs => {
+                        previews.contains_key("client_id")
+                            && previews.contains_key("api_key")
+                            && previews.contains_key("checksum_key")
+                    }
+                    VietQrMode::Sepay => previews.contains_key("api_token"),
+                };
+                let summary = if db_previews.is_empty() {
+                    base_preview
+                } else {
+                    let mut parts: Vec<String> = db_previews
+                        .iter()
+                        .map(|(k, v)| format!("{k}={v}"))
+                        .collect();
+                    parts.sort();
+                    format!(
+                        "mode={} (db) {}",
+                        self.config.vietqr_mode.as_str(),
+                        parts.join(" ")
+                    )
+                };
+                (configured, summary, previews)
+            }
+            "ZALOPAY" => {
+                if let Some(id) = self.zalopay.config().app_id.filter(|&v| v > 0) {
+                    previews.insert("app_id".to_string(), mask_credential_last4(&id.to_string()));
+                }
+                if !self.zalopay.config().key1.trim().is_empty() {
+                    previews.insert(
+                        "key1".to_string(),
+                        mask_credential_last4(&self.zalopay.config().key1),
+                    );
+                }
+                if !self.zalopay.config().key2.trim().is_empty() {
+                    previews.insert(
+                        "key2".to_string(),
+                        mask_credential_last4(&self.zalopay.config().key2),
+                    );
+                }
+                for (k, v) in db_previews {
+                    previews.insert(k.clone(), v.clone());
+                }
+                let configured = match self.zalopay.mode() {
+                    ZaloPayMode::Mock => true,
+                    ZaloPayMode::Sandbox => {
+                        previews.contains_key("app_id")
+                            && previews.contains_key("key1")
+                            && previews.contains_key("key2")
+                    }
+                };
+                let summary = if db_previews.is_empty() {
+                    base_preview
+                } else {
+                    let mut parts: Vec<String> = db_previews
+                        .iter()
+                        .map(|(k, v)| format!("{k}={v}"))
+                        .collect();
+                    parts.sort();
+                    format!(
+                        "mode={} (db) {}",
+                        self.zalopay.mode().as_str(),
+                        parts.join(" ")
+                    )
+                };
+                (configured, summary, previews)
+            }
+            _ => (base_configured, base_preview, previews),
+        }
     }
 
     /// Returns safe, redacted credential status for admin payment-method config views (F1/F6).
@@ -349,7 +543,7 @@ impl PaymentService {
         }
     }
 
-    /// Reads `payment_method_configs` directly from PostgreSQL without caching (F6).
+    /// Reads `payment_method_configs` directly from PostgreSQL without caching (F6 / UC-A13).
     pub async fn get_payment_method_configs(
         &self,
         method_filter: Option<PaymentMethod>,
@@ -358,7 +552,8 @@ impl PaymentService {
             sqlx::query_as::<_, PaymentMethodConfigRecord>(
                 r#"
                 SELECT method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
-                       version, note, updated_by, updated_at
+                       version, note, updated_by, updated_at,
+                       credential_previews, credentials_updated_at
                 FROM payment_method_configs
                 WHERE method = $1
                 "#,
@@ -370,7 +565,8 @@ impl PaymentService {
             sqlx::query_as::<_, PaymentMethodConfigRecord>(
                 r#"
                 SELECT method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
-                       version, note, updated_by, updated_at
+                       version, note, updated_by, updated_at,
+                       credential_previews, credentials_updated_at
                 FROM payment_method_configs
                 ORDER BY
                     CASE method
@@ -387,16 +583,26 @@ impl PaymentService {
         Ok(rows)
     }
 
-    /// Updates a payment method configuration with optimistic locking (`expected_version`) and
-    /// prevents disabling the last remaining enabled payment method (F6/F7).
+    /// Updates a payment method configuration with optimistic locking (`expected_version`),
+    /// prevents disabling the last remaining enabled payment method (F6/F7), and optionally
+    /// encrypts write-only gateway credentials with AES-256-GCM + fresh random nonce (UC-A13).
     pub async fn update_payment_method_config(
         &self,
         input: UpdatePaymentMethodConfigInput,
     ) -> Result<PaymentMethodConfigRecord> {
         validate_update_payment_method_config(&input)?;
+        let normalized_creds =
+            validate_and_normalize_credentials(input.method, &input.credentials)?;
         let target_method = input.method.as_str();
         let note = input.note.trim().to_string();
         let updated_by = input.updated_by.trim().to_string();
+
+        if !normalized_creds.is_empty() && self.secret_box.is_none() {
+            return Err(PaymentError::ServiceUnavailable(
+                "CREDENTIALS_ENCRYPTION_UNAVAILABLE: PAYMENT_CREDENTIALS_KEY is not configured"
+                    .to_string(),
+            ));
+        }
 
         let mut tx = self.pool.begin().await?;
 
@@ -405,7 +611,8 @@ impl PaymentService {
         let all_configs = sqlx::query_as::<_, PaymentMethodConfigRecord>(
             r#"
             SELECT method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
-                   version, note, updated_by, updated_at
+                   version, note, updated_by, updated_at,
+                   credential_previews, credentials_updated_at
             FROM payment_method_configs
             ORDER BY method ASC
             FOR UPDATE
@@ -439,37 +646,134 @@ impl PaymentService {
             }
         }
 
-        let updated = sqlx::query_as::<_, PaymentMethodConfigRecord>(
-            r#"
-            UPDATE payment_method_configs
-            SET enabled = $1,
-                min_order_vnd = $2,
-                max_order_vnd = $3,
-                expiry_minutes = $4,
-                note = $5,
-                updated_by = $6,
-                updated_at = NOW(),
-                version = version + 1
-            WHERE method = $7 AND version = $8
-            RETURNING method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
-                      version, note, updated_by, updated_at
-            "#,
-        )
-        .bind(input.enabled)
-        .bind(input.min_order_vnd)
-        .bind(input.max_order_vnd)
-        .bind(input.expiry_minutes)
-        .bind(&note)
-        .bind(&updated_by)
-        .bind(target_method)
-        .bind(input.expected_version)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or_else(|| {
-            PaymentError::FailedPrecondition(format!(
-                "VERSION_CONFLICT: concurrent modification for {target_method}"
-            ))
-        })?;
+        let updated_keys: Vec<String> = normalized_creds.keys().cloned().collect();
+        let updated = if !normalized_creds.is_empty() {
+            let secret_box = self.secret_box.as_ref().ok_or_else(|| {
+                PaymentError::ServiceUnavailable(
+                    "CREDENTIALS_ENCRYPTION_UNAVAILABLE: PAYMENT_CREDENTIALS_KEY is not configured"
+                        .to_string(),
+                )
+            })?;
+
+            let existing_enc: (Option<Vec<u8>>, Option<Vec<u8>>) = sqlx::query_as(
+                r#"
+                SELECT credentials_ciphertext, credentials_nonce
+                FROM payment_method_configs
+                WHERE method = $1
+                "#,
+            )
+            .bind(target_method)
+            .fetch_one(&mut *tx)
+            .await?;
+
+            let mut merged = match existing_enc {
+                (Some(ct), Some(nonce)) => {
+                    secret_box.decrypt_credentials_map(target_method, &ct, &nonce)?
+                }
+                _ => BTreeMap::new(),
+            };
+            for (k, v) in normalized_creds {
+                merged.insert(k, v);
+            }
+
+            let previews: BTreeMap<String, String> = merged
+                .iter()
+                .map(|(k, v)| (k.clone(), mask_credential_last4(v)))
+                .collect();
+            let (ciphertext, nonce) = secret_box.encrypt_credentials_map(target_method, &merged)?;
+
+            let row = sqlx::query_as::<_, PaymentMethodConfigRecord>(
+                r#"
+                UPDATE payment_method_configs
+                SET enabled = $1,
+                    min_order_vnd = $2,
+                    max_order_vnd = $3,
+                    expiry_minutes = $4,
+                    note = $5,
+                    updated_by = $6,
+                    updated_at = NOW(),
+                    version = version + 1,
+                    credentials_ciphertext = $7,
+                    credentials_nonce = $8,
+                    credential_previews = $9,
+                    credentials_updated_at = NOW(),
+                    credentials_updated_by = $6
+                WHERE method = $10 AND version = $11
+                RETURNING method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
+                          version, note, updated_by, updated_at,
+                          credential_previews, credentials_updated_at
+                "#,
+            )
+            .bind(input.enabled)
+            .bind(input.min_order_vnd)
+            .bind(input.max_order_vnd)
+            .bind(input.expiry_minutes)
+            .bind(&note)
+            .bind(&updated_by)
+            .bind(&ciphertext)
+            .bind(nonce.as_slice())
+            .bind(sqlx::types::Json(&previews))
+            .bind(target_method)
+            .bind(input.expected_version)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| {
+                PaymentError::FailedPrecondition(format!(
+                    "VERSION_CONFLICT: concurrent modification for {target_method}"
+                ))
+            })?;
+
+            // Write-only audit log inside the same transaction (who, when, gateway, key names — NEVER values).
+            sqlx::query(
+                r#"
+                INSERT INTO payment_credential_audit_logs (
+                    method, updated_by, updated_keys, credential_previews
+                )
+                VALUES ($1, $2, $3, $4)
+                "#,
+            )
+            .bind(target_method)
+            .bind(&updated_by)
+            .bind(&updated_keys)
+            .bind(sqlx::types::Json(&previews))
+            .execute(&mut *tx)
+            .await?;
+
+            row
+        } else {
+            sqlx::query_as::<_, PaymentMethodConfigRecord>(
+                r#"
+                UPDATE payment_method_configs
+                SET enabled = $1,
+                    min_order_vnd = $2,
+                    max_order_vnd = $3,
+                    expiry_minutes = $4,
+                    note = $5,
+                    updated_by = $6,
+                    updated_at = NOW(),
+                    version = version + 1
+                WHERE method = $7 AND version = $8
+                RETURNING method, enabled, min_order_vnd, max_order_vnd, expiry_minutes,
+                          version, note, updated_by, updated_at,
+                          credential_previews, credentials_updated_at
+                "#,
+            )
+            .bind(input.enabled)
+            .bind(input.min_order_vnd)
+            .bind(input.max_order_vnd)
+            .bind(input.expiry_minutes)
+            .bind(&note)
+            .bind(&updated_by)
+            .bind(target_method)
+            .bind(input.expected_version)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| {
+                PaymentError::FailedPrecondition(format!(
+                    "VERSION_CONFLICT: concurrent modification for {target_method}"
+                ))
+            })?
+        };
 
         tx.commit().await?;
         info!(
@@ -480,6 +784,9 @@ impl PaymentService {
             expiry_minutes = updated.expiry_minutes,
             version = updated.version,
             updated_by = %updated.updated_by,
+            credentials_updated = !updated_keys.is_empty(),
+            updated_credential_keys = ?updated_keys,
+            credentials_updated_at = ?updated.credentials_updated_at,
             "payment method configuration updated"
         );
         Ok(updated)
@@ -539,6 +846,15 @@ impl PaymentService {
         if input.user_id.trim().is_empty() {
             return Err(PaymentError::Validation("user_id is required".to_string()));
         }
+
+        // UC-B26: Validate prepaid address-change surcharge idempotency key format & constraints.
+        validate_address_surcharge_create_payment(
+            input.idempotency_key.as_deref(),
+            input.method,
+            input.amount_vnd,
+            input.supersede_previous,
+        )?;
+        let is_surcharge = is_address_surcharge_idempotency_key(input.idempotency_key.as_deref());
 
         // Validate R1 money model: amount_vnd >= 0 and sum(R + Ship - D) == amount_vnd
         validate_allocations_sum(input.amount_vnd, &input.shop_allocations)?;
@@ -629,8 +945,8 @@ impl PaymentService {
         };
 
         let (provider, provider_order_code, qr_code, qr_url, pay_url) = if initial_plan.create_qr {
-            let intent = self
-                .vietqr
+            let effective_vietqr = self.effective_vietqr().await?;
+            let intent = effective_vietqr
                 .create_qr_intent(
                     payment_id,
                     &order_id,
@@ -646,13 +962,13 @@ impl PaymentService {
                 None,
             )
         } else if initial_plan.create_zalopay {
+            let effective_zalopay = self.effective_zalopay().await?;
             let app_trans_id = generate_app_trans_id(payment_id, now);
             let exp_dt = expires_at.unwrap_or_else(|| {
                 now + Duration::minutes(i64::from(ZALOPAY_DEFAULT_EXPIRY_MINUTES))
             });
             let expire_duration_seconds = (exp_dt - now).num_seconds();
-            let resp = self
-                .zalopay
+            let resp = effective_zalopay
                 .create_order(&ZaloPayCreateOrderInput {
                     app_trans_id: app_trans_id.clone(),
                     app_user: input.user_id.clone(),
@@ -673,10 +989,10 @@ impl PaymentService {
                     resp.return_code, resp.sub_return_code, resp.return_message
                 )));
             }
-            let safe_pay_url = validate_zalopay_pay_url(&resp.order_url, self.zalopay.mode())?;
+            let safe_pay_url = validate_zalopay_pay_url(&resp.order_url, effective_zalopay.mode())?;
             let qr_code = (!resp.qr_code.trim().is_empty()).then_some(resp.qr_code);
             (
-                self.zalopay.mode().provider_name().to_string(),
+                effective_zalopay.mode().provider_name().to_string(),
                 app_trans_id,
                 qr_code,
                 None,
@@ -768,13 +1084,19 @@ impl PaymentService {
         })?;
         validate_payment_method_eligibility(&locked_method_cfg, input.method, input.amount_vnd)?;
 
-        // UC-B25 / R3 / P2-7: reject if group already succeeded/refunded, or if supersede_previous
-        // targets a group without an active pending payment or with cancelled/expired/failed history.
-        let existing_statuses: Vec<&str> = existing_group_payments
-            .iter()
-            .map(|p| p.status.as_str())
-            .collect();
-        validate_group_can_create_payment(&existing_statuses, input.supersede_previous)?;
+        // UC-B25 / R3 / P2-7 / UC-B26: reject if group already succeeded/refunded for regular
+        // payments, while allowing prepaid address-surcharge payments (`address-surcharge:<intent_id>`)
+        // to coexist with an already-succeeded original order payment.
+        if is_surcharge {
+            validate_surcharge_group_can_create_payment(&existing_group_payments)?;
+        } else {
+            let existing_statuses: Vec<&str> = existing_group_payments
+                .iter()
+                .filter(|p| !is_address_surcharge_idempotency_key(p.idempotency_key.as_deref()))
+                .map(|p| p.status.as_str())
+                .collect();
+            validate_group_can_create_payment(&existing_statuses, input.supersede_previous)?;
+        }
 
         // Enforce immutability of sales_channel & storefront_shop_id across payment retries/supersedes.
         if existing_group_payments.iter().any(|p| {
@@ -1374,6 +1696,7 @@ impl PaymentService {
         let mut cancel_final_state_action = ZaloPayCancelFinalStateAction::KeepExisting;
 
         if let Some(zp_cand) = zalopay_peek {
+            let effective_zalopay = self.effective_zalopay().await?;
             let query_timeout = self
                 .config
                 .zalopay
@@ -1381,7 +1704,7 @@ impl PaymentService {
                 .min(std::time::Duration::from_secs(5));
             match tokio::time::timeout(
                 query_timeout,
-                self.zalopay.query_order(&zp_cand.provider_order_code),
+                effective_zalopay.query_order(&zp_cand.provider_order_code),
             )
             .await
             {
@@ -1398,7 +1721,7 @@ impl PaymentService {
                         .ok()
                         .flatten()
                         .or_else(|| Some(Utc::now()));
-                    let zalopay_app_id = self.zalopay.effective_app_id().ok();
+                    let zalopay_app_id = effective_zalopay.effective_app_id().ok();
 
                     let mut tx = self.pool.begin().await?;
                     // Strict global lock ordering: provider_tx advisory lock BEFORE payment group lock.
@@ -1419,10 +1742,8 @@ impl PaymentService {
                                 check_provider_tx_accounting_tx(&mut tx, &provider_tx_id).await?;
                             if !acct.is_accounted() {
                                 if resp.amount == locked.amount_vnd {
-                                    let order_already_succeeded = group.iter().any(|p| {
-                                        p.id != locked.id
-                                            && matches!(p.status.as_str(), "succeeded" | "refunded")
-                                    });
+                                    let order_already_succeeded =
+                                        has_conflicting_succeeded_payment(&group, &locked);
                                     let has_cancelled_alloc =
                                         has_cancelled_allocation_tx(&mut tx, locked.id).await?;
                                     if order_already_succeeded || has_cancelled_alloc {
@@ -1969,9 +2290,7 @@ impl PaymentService {
                 .find(|p| p.id == found.id)
                 .cloned()
                 .unwrap_or(found);
-            let already_succeeded = group.iter().any(|p| {
-                p.id != locked.id && matches!(p.status.as_str(), "succeeded" | "refunded")
-            });
+            let already_succeeded = has_conflicting_succeeded_payment(&group, &locked);
             let cancelled_alloc = has_cancelled_allocation_tx(&mut tx, locked.id).await?;
             (Some(locked), already_succeeded, cancelled_alloc)
         } else {
@@ -2281,11 +2600,12 @@ impl PaymentService {
         req: ZaloPayCallbackRequest,
         trace_id: &str,
     ) -> Result<ZaloPayCallbackOutcome> {
+        let effective_zalopay = self.effective_zalopay().await?;
         // Production safety guard: refuse mock mode or placeholder key2 in production.
-        self.zalopay.ensure_callback_usable()?;
+        effective_zalopay.ensure_callback_usable()?;
 
         // Step 1: Constant-time MAC verification FIRST (0 DB reads/writes on failure).
-        if verify_callback(&req.data, &req.mac, self.zalopay.effective_key2()).is_err() {
+        if verify_callback(&req.data, &req.mac, effective_zalopay.effective_key2()).is_err() {
             self.metrics.record_webhook("zalopay_rejected_signature");
             warn!(
                 trace_id = %trace_id,
@@ -2322,7 +2642,7 @@ impl PaymentService {
             }
         };
 
-        let expected_app_id = self.zalopay.effective_app_id()?;
+        let expected_app_id = effective_zalopay.effective_app_id()?;
         if data.app_id != expected_app_id {
             self.metrics.record_webhook("zalopay_app_id_mismatch");
             warn!(
@@ -2393,7 +2713,7 @@ impl PaymentService {
                     drift_secs = time_check.drift_secs,
                     "ZaloPay callback server_time outside replay window; querying /v2/query authoritatively"
                 );
-                let query_resp = match self.zalopay.query_order(app_trans_id).await {
+                let query_resp = match effective_zalopay.query_order(app_trans_id).await {
                     Ok(q) => q,
                     Err(e) => {
                         self.metrics.record_webhook("zalopay_query_retry");
@@ -2448,7 +2768,7 @@ impl PaymentService {
             };
 
         let provider_tx_id = effective_zp_trans_id.to_string();
-        let provider_name = self.zalopay.mode().provider_name().to_string();
+        let provider_name = effective_zalopay.mode().provider_name().to_string();
         // Safe structured metadata only — NEVER persist raw MAC or signing keys.
         let safe_raw_payload = json!({
             "app_id": data.app_id,
@@ -2570,9 +2890,7 @@ impl PaymentService {
             .find(|p| p.id == found_payment.id)
             .cloned()
             .unwrap_or(found_payment);
-        let order_already_succeeded = group
-            .iter()
-            .any(|p| p.id != locked.id && matches!(p.status.as_str(), "succeeded" | "refunded"));
+        let order_already_succeeded = has_conflicting_succeeded_payment(&group, &locked);
         let has_cancelled_alloc = has_cancelled_allocation_tx(&mut tx, locked.id).await?;
 
         let acct = check_provider_tx_accounting_tx(&mut tx, &provider_tx_id).await?;
@@ -3100,7 +3418,8 @@ impl PaymentService {
         // `provider_status = 'pending'` BEFORE calling `/v2/refund` so retries never double-refund.
         let refund_id = Uuid::new_v4();
         let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY" {
-            let app_id = self.zalopay.effective_app_id()?;
+            let effective_zalopay = self.effective_zalopay().await?;
+            let app_id = effective_zalopay.effective_app_id()?;
             (
                 Some(generate_m_refund_id(app_id, refund_id, Utc::now())),
                 Some(REFUND_PROVIDER_STATUS_PENDING),
@@ -3518,7 +3837,8 @@ impl PaymentService {
             };
 
         let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY" {
-            let app_id = self.zalopay.effective_app_id()?;
+            let effective_zalopay = self.effective_zalopay().await?;
+            let app_id = effective_zalopay.effective_app_id()?;
             (
                 Some(generate_m_refund_id(app_id, refund.id, Utc::now())),
                 Some(REFUND_PROVIDER_STATUS_PENDING),
@@ -3719,10 +4039,12 @@ impl PaymentService {
         if !row.provider_dispatch_attempted {
             if let Some(ref current_mref) = row.provider_m_refund_id {
                 if !m_refund_id_matches_vn_day(current_mref, now) {
-                    if let Ok(app_id) = self.zalopay.effective_app_id() {
-                        let rotated =
-                            rotate_m_refund_id_for_vn_day(app_id, row.id, current_mref, now);
-                        row.provider_m_refund_id = Some(rotated);
+                    if let Ok(effective_zalopay) = self.effective_zalopay().await {
+                        if let Ok(app_id) = effective_zalopay.effective_app_id() {
+                            let rotated =
+                                rotate_m_refund_id_for_vn_day(app_id, row.id, current_mref, now);
+                            row.provider_m_refund_id = Some(rotated);
+                        }
                     }
                 }
             }
@@ -3825,7 +4147,11 @@ impl PaymentService {
             return Ok(0);
         }
 
-        let zalopay_app_id = self.zalopay.effective_app_id().ok();
+        let zalopay_app_id = self
+            .effective_zalopay()
+            .await
+            .ok()
+            .and_then(|z| z.effective_app_id().ok());
         let mut work_items: Vec<(ZaloPayRefundClaimRow, bool, Uuid)> =
             Vec::with_capacity(claimed.len());
 
@@ -3952,8 +4278,8 @@ impl PaymentService {
                 return Ok(());
             };
 
-            let resp = match self
-                .zalopay
+            let effective_zalopay = self.effective_zalopay().await?;
+            let resp = match effective_zalopay
                 .refund(&ZaloPayRefundInput {
                     m_refund_id: m_refund_id.clone(),
                     zp_trans_id,
@@ -4018,7 +4344,7 @@ impl PaymentService {
                     // p4 Item B: Before escalating ANY non-transient `/v2/refund` error (especially
                     // duplicate `m_refund_id`) to `manual_review`, ALWAYS query `/v2/query_refund`
                     // first so an already-accepted/settled refund is NEVER double-refunded manually.
-                    match self.zalopay.query_refund(m_refund_id, Some(now)).await {
+                    match effective_zalopay.query_refund(m_refund_id, Some(now)).await {
                         Ok(q_resp) if q_resp.return_code == ZALOPAY_RETURN_SUCCESS => {
                             self.finalize_zalopay_refund_settled(
                                 row,
@@ -4086,7 +4412,8 @@ impl PaymentService {
         }
 
         // Row was already in `processing` -> poll `/v2/query_refund` with the persisted `m_refund_id`.
-        let q_resp = match self.zalopay.query_refund(m_refund_id, Some(now)).await {
+        let effective_zalopay = self.effective_zalopay().await?;
+        let q_resp = match effective_zalopay.query_refund(m_refund_id, Some(now)).await {
             Ok(r) => r,
             Err(e) => {
                 warn!(
@@ -4119,7 +4446,7 @@ impl PaymentService {
                 // p4 Item D: If GMT+7 day rolled over, rotate `provider_m_refund_id` in this DB TX
                 // BEFORE any subsequent `/v2/refund` HTTP call.
                 let next_m_refund_id = if !m_refund_id_matches_vn_day(m_refund_id, now) {
-                    if let Ok(app_id) = self.zalopay.effective_app_id() {
+                    if let Ok(app_id) = effective_zalopay.effective_app_id() {
                         rotate_m_refund_id_for_vn_day(app_id, row.id, m_refund_id, now)
                     } else {
                         m_refund_id.clone()
@@ -5579,6 +5906,134 @@ impl PaymentService {
         Ok(updated)
     }
 
+    /// Posts a balanced double-entry ledger transaction for return shipping fee allocation
+    /// (UC-SHIP08, `order-service` only, idempotent by `idempotency_key = "return-shipping-fee:" + return_id`):
+    /// - `SELLER`: Debit `seller_pending:<shop_id>` (falling back to `seller_available:<shop_id>`
+    ///   when pending is insufficient) / Credit `shipping_fee_payable`.
+    /// - `BUYER`: Debit `refund_payable` (when an open refund exists for `order_id`) or
+    ///   `escrow_liability` / Credit `shipping_fee_payable`.
+    /// - `PLATFORM`: Debit `platform_promo_expense` / Credit `shipping_fee_payable`.
+    pub async fn record_return_shipping_fee(
+        &self,
+        input: RecordReturnShippingFeeInput,
+    ) -> Result<RecordReturnShippingFeeOutput> {
+        validate_record_return_shipping_fee(&input)?;
+        let return_id = input.return_id.trim();
+        let order_id = input.order_id.trim();
+        let shop_id = input.shop_id.trim();
+        let idem_key = format!("return-shipping-fee:{return_id}");
+        let expected_desc = return_shipping_fee_tx_description(return_id, order_id, input.bearer);
+
+        let mut tx = self.pool.begin().await?;
+
+        if let Some(existing_id) = check_existing_return_shipping_fee_tx(
+            &mut tx,
+            &idem_key,
+            input.fee_vnd,
+            &expected_desc,
+            input.bearer,
+            shop_id,
+        )
+        .await?
+        {
+            tx.commit().await?;
+            return Ok(RecordReturnShippingFeeOutput {
+                ledger_transaction_id: existing_id,
+                already_recorded: true,
+            });
+        }
+
+        // Resolve channel attribution from order's allocation/payment, defaulting to MARKETPLACE.
+        let channel = sqlx::query_as::<_, (String, String)>(
+            r#"
+            SELECT sales_channel, storefront_shop_id
+            FROM payment_shop_allocations
+            WHERE order_id = $1
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .map(|(sc, sid)| ChannelAttribution::from_db(&sc, &sid))
+        .unwrap_or_else(ChannelAttribution::marketplace);
+
+        let seller_pending_balance = if input.bearer == ReturnFeeBearer::Seller {
+            ledger::lock_seller_pending_and_available_accounts_tx(&mut tx, shop_id).await?
+        } else {
+            0
+        };
+
+        let deduct_from_refund_payable = if input.bearer == ReturnFeeBearer::Buyer {
+            sqlx::query_scalar::<_, bool>(
+                r#"
+                SELECT EXISTS(
+                    SELECT 1 FROM refunds
+                    WHERE order_id = $1
+                      AND status IN ('pending', 'manual_review')
+                )
+                "#,
+            )
+            .bind(order_id)
+            .fetch_one(&mut *tx)
+            .await?
+        } else {
+            false
+        };
+
+        let draft = build_return_shipping_fee_tx(
+            return_id,
+            order_id,
+            shop_id,
+            input.fee_vnd,
+            input.bearer,
+            seller_pending_balance,
+            deduct_from_refund_payable,
+            channel,
+        )?;
+
+        if let Some(tx_id) = ledger::post_transaction(&mut tx, &draft).await? {
+            tx.commit().await?;
+            self.metrics.record_ledger_tx("return_shipping_fee");
+            info!(
+                trace_id = %input.trace_id,
+                return_id = return_id,
+                order_id = order_id,
+                shop_id = shop_id,
+                fee_vnd = input.fee_vnd,
+                bearer = input.bearer.as_str(),
+                ledger_transaction_id = %tx_id,
+                "return shipping fee recorded to ledger"
+            );
+            return Ok(RecordReturnShippingFeeOutput {
+                ledger_transaction_id: tx_id,
+                already_recorded: false,
+            });
+        }
+
+        // Concurrent duplicate race hit `ON CONFLICT (idempotency_key) DO NOTHING`: read winner.
+        let existing_id = check_existing_return_shipping_fee_tx(
+            &mut tx,
+            &idem_key,
+            input.fee_vnd,
+            &expected_desc,
+            input.bearer,
+            shop_id,
+        )
+        .await?
+        .ok_or_else(|| {
+            PaymentError::Internal(format!(
+                "return shipping fee '{idem_key}' conflicted on insert but was not found"
+            ))
+        })?;
+        tx.commit().await?;
+        Ok(RecordReturnShippingFeeOutput {
+            ledger_transaction_id: existing_id,
+            already_recorded: true,
+        })
+    }
+
     pub async fn get_ledger_summary(
         &self,
         channel_filter: Option<SalesChannel>,
@@ -6159,12 +6614,12 @@ impl PaymentService {
                         item.provider, locked.id, locked.method
                     )));
                 }
-                let order_already_succeeded = group.iter().any(|p| {
-                    p.id != locked.id && matches!(p.status.as_str(), "succeeded" | "refunded")
+                let order_already_succeeded = has_conflicting_succeeded_payment(&group, &locked);
+                let group_has_terminal_unpaid = group.iter().any(|p| {
+                    p.id != locked.id
+                        && !is_address_surcharge_idempotency_key(p.idempotency_key.as_deref())
+                        && matches!(p.status.as_str(), "cancelled" | "expired" | "failed")
                 });
-                let group_has_terminal_unpaid = group
-                    .iter()
-                    .any(|p| matches!(p.status.as_str(), "cancelled" | "expired" | "failed"));
                 let has_cancelled_alloc = has_cancelled_allocation_tx(&mut tx, locked.id).await?;
 
                 if locked.status != "pending"
@@ -6300,6 +6755,21 @@ impl PaymentService {
                 .await
                 .map_err(map_recon_idempotency_conflict)?;
 
+                let resolved_note = if note.is_empty() {
+                    updated_item.notes.as_deref().unwrap_or("")
+                } else {
+                    note
+                };
+                let event_id = emit_reconciliation_resolved_outbox_tx(
+                    &mut tx,
+                    &updated_item,
+                    input.action,
+                    resolved_note,
+                    &input.resolved_by,
+                    &input.trace_id,
+                )
+                .await?;
+
                 tx.commit().await?;
                 self.emit_sse(&confirmed);
                 info!(
@@ -6307,6 +6777,7 @@ impl PaymentService {
                     item_id = %updated_item.id,
                     payment_id = %confirmed.id,
                     excess_refund_id = ?excess_refund.as_ref().map(|r| r.id),
+                    event_id = %event_id,
                     "reconciliation queue item resolved via ASSIGN"
                 );
                 Ok(ResolveReconciliationOutput {
@@ -6407,12 +6878,28 @@ impl PaymentService {
                         .await
                         .map_err(map_recon_idempotency_conflict)?;
 
+                        let resolved_note = if note.is_empty() {
+                            updated_item.notes.as_deref().unwrap_or("")
+                        } else {
+                            note
+                        };
+                        let event_id = emit_reconciliation_resolved_outbox_tx(
+                            &mut tx,
+                            &updated_item,
+                            input.action,
+                            resolved_note,
+                            &input.resolved_by,
+                            &input.trace_id,
+                        )
+                        .await?;
+
                         tx.commit().await?;
                         info!(
                             trace_id = %input.trace_id,
                             item_id = %updated_item.id,
                             payment_id = %target_payment.id,
                             refund_id = %refund.id,
+                            event_id = %event_id,
                             amount_vnd = refund.amount_vnd,
                             "reconciliation queue item resolved via REFUND"
                         );
@@ -6452,25 +6939,13 @@ impl PaymentService {
                         .await
                         .map_err(map_recon_idempotency_conflict)?;
 
-                        let event_id = Uuid::new_v4();
-                        let resolved_at = updated_item.resolved_at.unwrap_or_else(Utc::now);
-                        let event_payload = build_reconciliation_resolved_event_payload(
-                            event_id,
+                        let event_id = emit_reconciliation_resolved_outbox_tx(
+                            &mut tx,
                             &updated_item,
                             input.action,
                             manual_refund_note,
                             &input.resolved_by,
-                            resolved_at,
-                        );
-                        // Row `updated_item.id` is already locked FOR UPDATE under
-                        // `lock_provider_tx_xact` before inserting into `outbox_events`.
-                        insert_outbox_event_with_id(
-                            &mut tx,
-                            event_id,
-                            EVENT_PAYMENT_RECONCILIATION_RESOLVED,
-                            &updated_item.id.to_string(),
                             &input.trace_id,
-                            event_payload,
                         )
                         .await?;
 
@@ -6594,10 +7069,21 @@ impl PaymentService {
             // P1-2: Fetch VietQR (SePay/Mock) batch feed ONCE per tick only when VietQR candidates
             // exist. If VietQR feed fails, defer only VietQR candidates without blocking ZaloPay (F3).
             let has_vietqr_candidates = expired_candidates.iter().any(|c| c.method == "VIETQR");
+            let effective_vietqr = if has_vietqr_candidates {
+                Some(self.effective_vietqr().await?)
+            } else {
+                None
+            };
+            let has_zalopay_candidates = expired_candidates.iter().any(|c| c.method == "ZALOPAY");
+            let effective_zalopay = if has_zalopay_candidates {
+                Some(self.effective_zalopay().await?)
+            } else {
+                None
+            };
             let mut vietqr_feed_failed = false;
             let batch_feed_by_code: Option<HashMap<String, Vec<ProviderTransaction>>> =
-                if has_vietqr_candidates {
-                    match self.vietqr.list_recent_transactions_for_expiry().await {
+                if let Some(ref vq) = effective_vietqr {
+                    match vq.list_recent_transactions_for_expiry().await {
                         Ok(Some(list)) => {
                             let mut by_code: HashMap<String, Vec<ProviderTransaction>> =
                                 HashMap::new();
@@ -6626,7 +7112,11 @@ impl PaymentService {
                     None
                 };
 
-            let zalopay_app_id = self.zalopay.effective_app_id().ok();
+            let zalopay_app_id = effective_zalopay
+                .as_ref()
+                .unwrap_or(&self.zalopay)
+                .effective_app_id()
+                .ok();
 
             for candidate in expired_candidates {
                 let mut zalopay_concluded_not_paid = false;
@@ -6638,8 +7128,9 @@ impl PaymentService {
                     // network/timeout/circuit-open error -> keep `pending` and retry next tick up
                     // to `ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS`, then escalate to `reconciliation_queue`
                     // (`manual_review`) without auto-cancelling or auto-confirming.
-                    let query_res = self
-                        .zalopay
+                    let query_res = effective_zalopay
+                        .as_ref()
+                        .unwrap_or(&self.zalopay)
                         .query_order(&candidate.provider_order_code)
                         .await;
                     match classify_zalopay_expiry_query_result(&query_res, now) {
@@ -6724,8 +7215,9 @@ impl PaymentService {
                             .get(&candidate.provider_order_code)
                             .cloned()
                             .unwrap_or_default(),
-                        None => match self
-                            .vietqr
+                        None => match effective_vietqr
+                            .as_ref()
+                            .unwrap_or(&self.vietqr)
                             .check_payment_status(&candidate.provider_order_code)
                             .await
                         {
@@ -6863,10 +7355,8 @@ impl PaymentService {
                     }
 
                     if provider_tx.amount_vnd == payment.amount_vnd {
-                        let order_already_succeeded = group.iter().any(|p| {
-                            p.id != payment.id
-                                && matches!(p.status.as_str(), "succeeded" | "refunded")
-                        });
+                        let order_already_succeeded =
+                            has_conflicting_succeeded_payment(&group, &payment);
                         let has_cancelled_alloc =
                             has_cancelled_allocation_tx(&mut tx, payment.id).await?;
                         if order_already_succeeded || has_cancelled_alloc {
@@ -7566,7 +8056,8 @@ impl PaymentService {
         claim_tx.commit().await?;
 
         stats.claimed = claimed.len();
-        let zalopay_app_id = self.zalopay.effective_app_id().ok();
+        let effective_zalopay = self.effective_zalopay().await?;
+        let zalopay_app_id = effective_zalopay.effective_app_id().ok();
 
         // Phase 2: Query ZaloPay `/v2/query` outside any DB transaction, then apply each outcome
         // in its own short advisory-locked + group-locked transaction.
@@ -7575,7 +8066,9 @@ impl PaymentService {
             let window_anchor = row.expires_at.unwrap_or(row.created_at);
             let window_exhausted = now >= window_anchor + window;
 
-            let query_res = self.zalopay.query_order(&row.provider_order_code).await;
+            let query_res = effective_zalopay
+                .query_order(&row.provider_order_code)
+                .await;
             let (last_rc, last_is_proc) = match &query_res {
                 Ok(resp) => (Some(resp.return_code), Some(resp.is_processing)),
                 Err(_) => (None, None),
@@ -7646,9 +8139,8 @@ impl PaymentService {
                         continue;
                     }
 
-                    let order_already_succeeded = group.iter().any(|p| {
-                        p.id != locked.id && matches!(p.status.as_str(), "succeeded" | "refunded")
-                    });
+                    let order_already_succeeded =
+                        has_conflicting_succeeded_payment(&group, &locked);
                     let has_cancelled_alloc =
                         has_cancelled_allocation_tx(&mut tx, locked.id).await?;
 
@@ -7972,13 +8464,49 @@ impl PaymentService {
         Ok(stats)
     }
 
-    /// Runs reconciliation comparing local VietQR payments vs provider transaction feed (UC-PAY07 / PAY-B8).
+    /// Returns the canonical `reconciliation_runs.run_type` for the active VietQR mode
+    /// (`"payos"` when `VIETQR_MODE=payos`, `"vietqr"` for SePay/mock).
+    pub fn online_vietqr_run_type(&self) -> &'static str {
+        match self.vietqr.mode() {
+            VietQrMode::PayOs => "payos",
+            VietQrMode::Sepay | VietQrMode::Mock => "vietqr",
+        }
+    }
+
+    /// Returns VN dates >= `since_date` that already have a `completed` (or recently started
+    /// `running`) unfiltered reconciliation run for `run_type` (UC-PAY07 7-day backfill).
+    pub async fn list_completed_or_active_reconciliation_dates(
+        &self,
+        run_type: &str,
+        since_date: NaiveDate,
+    ) -> Result<HashSet<NaiveDate>> {
+        let rows: Vec<NaiveDate> = sqlx::query_scalar(
+            r#"
+            SELECT DISTINCT run_date
+            FROM reconciliation_runs
+            WHERE run_type = $1
+              AND sales_channel = ''
+              AND run_date >= $2
+              AND (
+                  status = 'completed'
+                  OR (status = 'running' AND created_at > NOW() - INTERVAL '10 minutes')
+              )
+            "#,
+        )
+        .bind(run_type)
+        .bind(since_date)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.into_iter().collect())
+    }
+
+    /// Runs daily reconciliation comparing local VietQR payments vs provider feed (UC-PAY07 / PAY-B8):
+    /// - `VietQrMode::Mock`: reads recorded provider transactions from `webhook_events` (`run_type = 'vietqr'`).
+    /// - `VietQrMode::Sepay`: pulls paginated bank statement feed (`run_type = 'vietqr'`).
+    /// - `VietQrMode::PayOs`: payOS lacks a batch list API, so queries each payment-request of the VN day
+    ///   via `GET /v2/payment-requests/{orderCode}` (`run_type = 'payos'`).
     /// - Evaluates `run_date` strictly in `Asia/Ho_Chi_Minh` (`vn_day_utc_bounds`), rejecting future dates (400).
-    /// - In `VietQrMode::Mock`, reads recorded provider transactions from `webhook_events` in Postgres (bounded by `received_at`).
     /// - On ANY error after creating the `reconciliation_runs` row, transitions `status = 'failed'` (P1-1).
-    /// - Processes each matched provider transaction in its own short advisory-locked + group-locked transaction (P0-1 / P2-5).
-    /// - Supports optional `channel_filter` (`MARKETPLACE` | `STOREFRONT`): channel-scoped runs inspect all local
-    ///   VietQR payments so the other channel's provider transfers are skipped rather than misclassified as `missing_local`.
     pub async fn run_reconciliation(
         &self,
         run_date: NaiveDate,
@@ -7991,25 +8519,58 @@ impl PaymentService {
             )));
         }
 
-        let provider_name = self.vietqr.mode().as_str().to_string();
+        let effective_vietqr = self.effective_vietqr().await?;
+        let provider_name = effective_vietqr.mode().as_str().to_string();
+        let run_type = match effective_vietqr.mode() {
+            VietQrMode::PayOs => "payos",
+            VietQrMode::Sepay | VietQrMode::Mock => "vietqr",
+        };
         let filter_str = channel_filter.map(SalesChannel::as_str).unwrap_or("");
         let run_id: Uuid = sqlx::query_scalar(
             r#"
             INSERT INTO reconciliation_runs (provider, run_date, status, run_type, sales_channel)
-            VALUES ($1, $2, 'running', 'vietqr', $3)
+            VALUES ($1, $2, 'running', $3, $4)
             RETURNING id
             "#,
         )
         .bind(&provider_name)
         .bind(run_date)
+        .bind(run_type)
         .bind(filter_str)
         .fetch_one(&self.pool)
         .await?;
 
-        match self
-            .execute_reconciliation_run(run_id, &provider_name, run_date, channel_filter)
+        let run_res = async {
+            let provider_txs: Vec<ProviderTransaction> = match effective_vietqr.mode() {
+                VietQrMode::Mock => {
+                    self.load_mock_provider_transactions_for_vn_date(run_date)
+                        .await?
+                }
+                VietQrMode::Sepay => effective_vietqr
+                    .list_provider_transactions(run_date)
+                    .await?
+                    .into_iter()
+                    .filter(|ptx| utc_to_vn_date(ptx.occurred_at) == run_date)
+                    .collect(),
+                VietQrMode::PayOs => {
+                    self.collect_payos_transactions_for_vn_date(&effective_vietqr, run_date)
+                        .await?
+                }
+            };
+            self.execute_online_reconciliation_run(
+                run_id,
+                "VIETQR",
+                &provider_name,
+                run_date,
+                channel_filter,
+                provider_txs,
+                None,
+            )
             .await
-        {
+        }
+        .await;
+
+        match run_res {
             Ok(report) => Ok(report),
             Err(err) => {
                 let _ = sqlx::query(
@@ -8021,6 +8582,7 @@ impl PaymentService {
                 warn!(
                     run_id = %run_id,
                     provider = %provider_name,
+                    run_type = run_type,
                     run_date = %run_date,
                     error = %err,
                     "reconciliation run failed; marked status='failed'"
@@ -8030,34 +8592,189 @@ impl PaymentService {
         }
     }
 
-    async fn execute_reconciliation_run(
+    /// Runs daily online reconciliation for ZaloPay (`run_type = 'zalopay'`, UC-PAY07).
+    /// Queries each ZaloPay payment of the VN calendar day via `/v2/query` (mock engine in
+    /// `ZaloPayMode::Mock`, HTTP `/v2/query` in `ZaloPayMode::Sandbox`), reusing the exact same
+    /// auto-heal, late-refund, amount-mismatch queue, and missing-provider classification engine.
+    pub async fn run_zalopay_reconciliation(
         &self,
-        run_id: Uuid,
-        provider_name: &str,
         run_date: NaiveDate,
         channel_filter: Option<SalesChannel>,
     ) -> Result<ReconciliationReport> {
-        let provider_txs: Vec<ProviderTransaction> = match self.vietqr.mode() {
-            VietQrMode::Mock => {
-                self.load_mock_provider_transactions_for_vn_date(run_date)
-                    .await?
-            }
-            VietQrMode::PayOs | VietQrMode::Sepay => self
-                .vietqr
-                .list_provider_transactions(run_date)
-                .await?
-                .into_iter()
-                .filter(|ptx| utc_to_vn_date(ptx.occurred_at) == run_date)
-                .collect(),
-        };
+        let today_vn = vn_today(Utc::now());
+        if run_date > today_vn {
+            return Err(PaymentError::Validation(format!(
+                "reconciliation date {run_date} cannot be in the future (today in Asia/Ho_Chi_Minh is {today_vn})"
+            )));
+        }
 
+        let effective_zalopay = self.effective_zalopay().await?;
+        let provider_name = effective_zalopay.mode().provider_name().to_string();
+        let filter_str = channel_filter.map(SalesChannel::as_str).unwrap_or("");
+        let run_id: Uuid = sqlx::query_scalar(
+            r#"
+            INSERT INTO reconciliation_runs (provider, run_date, status, run_type, sales_channel)
+            VALUES ($1, $2, 'running', 'zalopay', $3)
+            RETURNING id
+            "#,
+        )
+        .bind(&provider_name)
+        .bind(run_date)
+        .bind(filter_str)
+        .fetch_one(&self.pool)
+        .await?;
+
+        let run_res = async {
+            let zalopay_app_id = effective_zalopay.effective_app_id().ok();
+            let provider_txs = self
+                .collect_zalopay_transactions_for_vn_date(&effective_zalopay, run_date)
+                .await?;
+            self.execute_online_reconciliation_run(
+                run_id,
+                "ZALOPAY",
+                &provider_name,
+                run_date,
+                channel_filter,
+                provider_txs,
+                zalopay_app_id,
+            )
+            .await
+        }
+        .await;
+
+        match run_res {
+            Ok(report) => Ok(report),
+            Err(err) => {
+                let _ = sqlx::query(
+                    "UPDATE reconciliation_runs SET status = 'failed', completed_at = NOW() WHERE id = $1 AND status = 'running'",
+                )
+                .bind(run_id)
+                .execute(&self.pool)
+                .await;
+                warn!(
+                    run_id = %run_id,
+                    provider = %provider_name,
+                    run_type = "zalopay",
+                    run_date = %run_date,
+                    error = %err,
+                    "ZaloPay reconciliation run failed; marked status='failed'"
+                );
+                Err(err)
+            }
+        }
+    }
+
+    /// Queries each local `VIETQR` payment of `run_date` (Asia/Ho_Chi_Minh) against payOS
+    /// `GET /v2/payment-requests/{orderCode}` because payOS provides no daily statement listing API.
+    async fn collect_payos_transactions_for_vn_date(
+        &self,
+        adapter: &VietQrAdapter,
+        run_date: NaiveDate,
+    ) -> Result<Vec<ProviderTransaction>> {
+        let (start_utc, end_utc) = vn_day_utc_bounds(run_date);
+        let day_payments = sqlx::query_as::<_, PaymentRecord>(
+            r#"
+            SELECT * FROM payments
+            WHERE method = 'VIETQR'
+              AND amount_vnd > 0
+              AND (
+                  (paid_at >= $1 AND paid_at < $2)
+                  OR (created_at >= $1 AND created_at < $2)
+              )
+            ORDER BY created_at ASC, id ASC
+            "#,
+        )
+        .bind(start_utc)
+        .bind(end_utc)
+        .fetch_all(&self.pool)
+        .await?;
+
+        let mut seen_tx_ids: HashSet<String> = HashSet::new();
+        let mut out = Vec::new();
+        for p in &day_payments {
+            if let Some(ptx) = adapter.check_payment_status(&p.provider_order_code).await? {
+                if seen_tx_ids.insert(ptx.provider_tx_id.clone()) {
+                    out.push(ptx);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Queries each local `ZALOPAY` payment of `run_date` (Asia/Ho_Chi_Minh) via ZaloPay `/v2/query`.
+    async fn collect_zalopay_transactions_for_vn_date(
+        &self,
+        adapter: &ZaloPayAdapter,
+        run_date: NaiveDate,
+    ) -> Result<Vec<ProviderTransaction>> {
+        let (start_utc, end_utc) = vn_day_utc_bounds(run_date);
+        let day_payments = sqlx::query_as::<_, PaymentRecord>(
+            r#"
+            SELECT * FROM payments
+            WHERE method = 'ZALOPAY'
+              AND amount_vnd > 0
+              AND (
+                  (paid_at >= $1 AND paid_at < $2)
+                  OR (created_at >= $1 AND created_at < $2)
+              )
+            ORDER BY created_at ASC, id ASC
+            "#,
+        )
+        .bind(start_utc)
+        .bind(end_utc)
+        .fetch_all(&self.pool)
+        .await?;
+
+        let mut seen_tx_ids: HashSet<String> = HashSet::new();
+        let mut out = Vec::new();
+        for p in &day_payments {
+            let resp = adapter.query_order(&p.provider_order_code).await?;
+            if resp.return_code == ZALOPAY_RETURN_SUCCESS {
+                if resp.zp_trans_id <= 0 || resp.amount <= 0 {
+                    return Err(PaymentError::Provider(format!(
+                        "zalopay query_order returned incomplete paid metadata for {} (zp_trans_id={}, amount={})",
+                        p.provider_order_code, resp.zp_trans_id, resp.amount
+                    )));
+                }
+                let occurred_at = resp
+                    .normalized_server_time()
+                    .ok()
+                    .flatten()
+                    .or(p.paid_at)
+                    .unwrap_or(p.created_at);
+                let ptx = ProviderTransaction::new(
+                    resp.zp_trans_id.to_string(),
+                    p.provider_order_code.clone(),
+                    resp.amount,
+                    "succeeded".to_string(),
+                    occurred_at,
+                )?;
+                if seen_tx_ids.insert(ptx.provider_tx_id.clone()) {
+                    out.push(ptx);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn execute_online_reconciliation_run(
+        &self,
+        run_id: Uuid,
+        target_method: &str,
+        provider_name: &str,
+        run_date: NaiveDate,
+        channel_filter: Option<SalesChannel>,
+        provider_txs: Vec<ProviderTransaction>,
+        zalopay_app_id: Option<i32>,
+    ) -> Result<ReconciliationReport> {
         let (start_utc, end_utc) = vn_day_utc_bounds(run_date);
 
         // Manager review P2-3 (cross-midnight) + independent review P2-1 & P3-3:
         // 1. Look up local payments matching the provider feed by `provider_tx_id` or
         //    `provider_order_code` WITHOUT restricting `created_at`.
-        // 2. For `missing_provider`, check BOTH `succeeded` and `refunded` VietQR payments
-        //    using an index-aligned split predicate (`idx_payments_vietqr_paid_at`).
+        // 2. For `missing_provider`, check BOTH `succeeded` and `refunded` payments
+        //    using an index-aligned split predicate.
         let feed_tx_ids: Vec<String> = provider_txs
             .iter()
             .map(|t| t.provider_tx_id.clone())
@@ -8069,23 +8786,21 @@ impl PaymentService {
             .filter(|s| !s.is_empty())
             .collect();
 
-        // Intentionally scoped to `method = 'VIETQR'`: VietQR batch bank-statement reconciliation
-        // runs (`run_type = 'vietqr'`) compare against the bank transfer statement feed; ZaloPay v2
-        // has no batch daily statement API and reconciles per-payment via `/v2/query` & queue (a6 §7).
         let matched_candidates = if feed_tx_ids.is_empty() && feed_order_codes.is_empty() {
             Vec::new()
         } else {
             sqlx::query_as::<_, PaymentRecord>(
                 r#"
                 SELECT * FROM payments
-                WHERE method = 'VIETQR'
+                WHERE method = $1
                   AND amount_vnd > 0
                   AND (
-                      provider_tx_id = ANY($1)
-                      OR provider_order_code = ANY($2)
+                      provider_tx_id = ANY($2)
+                      OR provider_order_code = ANY($3)
                   )
                 "#,
             )
+            .bind(target_method)
             .bind(&feed_tx_ids)
             .bind(&feed_order_codes)
             .fetch_all(&self.pool)
@@ -8095,15 +8810,16 @@ impl PaymentService {
         let local_paid_payments = sqlx::query_as::<_, PaymentRecord>(
             r#"
             SELECT * FROM payments
-            WHERE method = 'VIETQR'
+            WHERE method = $1
               AND amount_vnd > 0
               AND status IN ('succeeded', 'refunded')
               AND (
-                  (paid_at >= $1 AND paid_at < $2)
-                  OR (paid_at IS NULL AND created_at >= $1 AND created_at < $2)
+                  (paid_at >= $2 AND paid_at < $3)
+                  OR (paid_at IS NULL AND created_at >= $2 AND created_at < $3)
               )
             "#,
         )
+        .bind(target_method)
         .bind(start_utc)
         .bind(end_utc)
         .fetch_all(&self.pool)
@@ -8277,9 +8993,8 @@ impl PaymentService {
                         continue;
                     }
 
-                    let order_already_succeeded = group.iter().any(|p| {
-                        p.id != current.id && matches!(p.status.as_str(), "succeeded" | "refunded")
-                    });
+                    let order_already_succeeded =
+                        has_conflicting_succeeded_payment(&group, &current);
                     let has_cancelled_alloc =
                         has_cancelled_allocation_tx(&mut tx, current.id).await?;
 
@@ -8385,7 +9100,7 @@ impl PaymentService {
                                 ptx.amount_vnd,
                                 pending_next_status,
                                 "auto_closed:reconciliation_late_refund",
-                                None,
+                                zalopay_app_id,
                                 &self.metrics,
                             )
                             .await?;
@@ -9375,6 +10090,65 @@ impl PaymentService {
         Ok(ListReconciliationRunsResult { runs, total })
     }
 
+    /// Loads a historical reconciliation run and its paginated line items from `reconciliation_items`
+    /// for inspection and CSV re-export (UC-PAY03 / UC-PAY07).
+    pub async fn get_reconciliation_run_items(
+        &self,
+        run_id: Uuid,
+        page: i32,
+        page_size: i32,
+    ) -> Result<GetReconciliationRunItemsResult> {
+        let run = sqlx::query_as::<_, ReconciliationRunRecord>(
+            "SELECT * FROM reconciliation_runs WHERE id = $1",
+        )
+        .bind(run_id)
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or_else(|| {
+            PaymentError::NotFound(format!(
+                "RECONCILIATION_RUN_NOT_FOUND: reconciliation run {run_id} not found"
+            ))
+        })?;
+
+        let page = page.max(1);
+        let page_size = if page_size <= 0 {
+            100
+        } else {
+            page_size.min(500)
+        };
+        let offset = i64::from(page - 1) * i64::from(page_size);
+
+        let total: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::BIGINT FROM reconciliation_items WHERE run_id = $1",
+        )
+        .bind(run_id)
+        .fetch_one(&self.pool)
+        .await?;
+
+        let items = sqlx::query_as::<_, ReconciliationItemRecord>(
+            r#"
+            SELECT *
+            FROM reconciliation_items
+            WHERE run_id = $1
+            ORDER BY line_number ASC, created_at ASC, id ASC
+            LIMIT $2 OFFSET $3
+            "#,
+        )
+        .bind(run_id)
+        .bind(i64::from(page_size))
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(GetReconciliationRunItemsResult {
+            run,
+            items,
+            total,
+            page,
+            page_size,
+        })
+    }
+
     /// Lists historical reconciliation runs ordered newest-first (thin alias kept for phase-0b clients).
     pub async fn list_reconciliation_reports(
         &self,
@@ -9940,7 +10714,8 @@ impl PaymentService {
                     let refund_key = order_cancel_refund_key(order_id);
                     let refund_id = Uuid::new_v4();
                     let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY" {
-                        let app_id = self.zalopay.effective_app_id()?;
+                        let effective_zalopay = self.effective_zalopay().await?;
+                        let app_id = effective_zalopay.effective_app_id()?;
                         (
                             Some(generate_m_refund_id(app_id, refund_id, Utc::now())),
                             Some(REFUND_PROVIDER_STATUS_PENDING),
@@ -11992,6 +12767,87 @@ async fn insert_outbox_event(
         aggregate_id,
         trace_id,
         payload,
+    )
+    .await
+}
+
+async fn check_existing_return_shipping_fee_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    idem_key: &str,
+    expected_fee_vnd: i64,
+    expected_desc: &str,
+    bearer: ReturnFeeBearer,
+    expected_shop_id: &str,
+) -> Result<Option<Uuid>> {
+    type ExistingRow = (Uuid, i64, String, Option<String>);
+    let Some((existing_id, existing_total, existing_desc, existing_shop_id)) =
+        sqlx::query_as::<_, ExistingRow>(
+            r#"
+            SELECT
+                lt.id,
+                COALESCE(
+                    (SELECT SUM(e.debit_vnd)::BIGINT FROM ledger_entries e WHERE e.transaction_id = lt.id),
+                    0
+                )::BIGINT,
+                lt.description,
+                (
+                    SELECT a.shop_id
+                    FROM ledger_entries e
+                    JOIN ledger_accounts a ON a.id = e.account_id
+                    WHERE e.transaction_id = lt.id
+                      AND a.shop_id IS NOT NULL
+                    LIMIT 1
+                )
+            FROM ledger_transactions lt
+            WHERE lt.idempotency_key = $1
+            "#,
+        )
+        .bind(idem_key)
+        .fetch_optional(&mut **tx)
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    if existing_total != expected_fee_vnd
+        || existing_desc != expected_desc
+        || (bearer == ReturnFeeBearer::Seller
+            && existing_shop_id.as_deref() != Some(expected_shop_id))
+    {
+        return Err(PaymentError::Conflict(format!(
+            "return shipping fee '{idem_key}' already recorded with different parameters"
+        )));
+    }
+    Ok(Some(existing_id))
+}
+
+async fn emit_reconciliation_resolved_outbox_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    updated_item: &ReconciliationQueueItem,
+    action: ReconciliationActionKind,
+    note: &str,
+    resolved_by: &str,
+    trace_id: &str,
+) -> Result<Uuid> {
+    let event_id = Uuid::new_v4();
+    let resolved_at = updated_item.resolved_at.unwrap_or_else(Utc::now);
+    let event_payload = build_reconciliation_resolved_event_payload(
+        event_id,
+        updated_item,
+        action,
+        note,
+        resolved_by,
+        resolved_at,
+    );
+    // Row `updated_item.id` is already locked FOR UPDATE under `lock_provider_tx_xact`
+    // before inserting into `outbox_events`.
+    insert_outbox_event_with_id(
+        tx,
+        event_id,
+        EVENT_PAYMENT_RECONCILIATION_RESOLVED,
+        &updated_item.id.to_string(),
+        trace_id,
+        event_payload,
     )
     .await
 }

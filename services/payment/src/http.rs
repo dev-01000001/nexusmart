@@ -389,7 +389,11 @@ async fn process_webhook_http(
     let signature = header_str(&headers, "x-signature");
     let timestamp = header_str(&headers, "x-timestamp");
     let authorization = header_str(&headers, "authorization");
-    let vietqr_mode = state.service.vietqr().mode();
+    let effective_vietqr = state.service.effective_vietqr().await?;
+    let vietqr_mode = effective_vietqr.mode();
+    let effective_payos_checksum = effective_vietqr.effective_payos_checksum_key();
+    let effective_sepay_token = effective_vietqr.effective_sepay_api_token();
+    let effective_webhook_secret = effective_vietqr.effective_webhook_secret();
 
     // H-09: On `/webhooks/vietqr`, dispatch provider-native authentication when configured:
     // - PayOS: VIETQR_MODE=payos with payos_checksum_key configured and (X-Signature absent or
@@ -399,7 +403,7 @@ async fn process_webhook_http(
     // - Otherwise: require timestamp-bound `X-Signature` + `X-Timestamp` with PAYMENT_WEBHOOK_SECRET.
     let parsed_json_for_payos: Option<serde_json::Value> = if require_non_mock_vietqr_in_prod
         && vietqr_mode == VietQrMode::PayOs
-        && !cfg.payos_checksum_key.trim().is_empty()
+        && !effective_payos_checksum.trim().is_empty()
     {
         serde_json::from_slice::<serde_json::Value>(&body).ok()
     } else {
@@ -407,7 +411,7 @@ async fn process_webhook_http(
     };
     let use_payos_auth = require_non_mock_vietqr_in_prod
         && vietqr_mode == VietQrMode::PayOs
-        && !cfg.payos_checksum_key.trim().is_empty()
+        && !effective_payos_checksum.trim().is_empty()
         && (signature.is_none()
             || parsed_json_for_payos
                 .as_ref()
@@ -415,11 +419,12 @@ async fn process_webhook_http(
                 .is_some());
     let use_sepay_auth = require_non_mock_vietqr_in_prod
         && vietqr_mode == VietQrMode::Sepay
-        && !cfg.sepay_api_token.trim().is_empty()
+        && !effective_sepay_token.trim().is_empty()
         && extract_sepay_apikey(authorization).is_some();
 
     let (raw_json, payload) = if use_payos_auth {
-        if let Err(err) = ensure_webhook_secret_usable(&cfg.payos_checksum_key, cfg.is_production())
+        if let Err(err) =
+            ensure_webhook_secret_usable(effective_payos_checksum, cfg.is_production())
         {
             let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
                 "rejected_misconfigured"
@@ -447,7 +452,7 @@ async fn process_webhook_http(
                 ));
             }
         };
-        if let Err(err) = verify_payos_webhook_signature(&cfg.payos_checksum_key, &raw_json) {
+        if let Err(err) = verify_payos_webhook_signature(effective_payos_checksum, &raw_json) {
             state.service.metrics().record_webhook("rejected_signature");
             warn!(
                 trace_id = %trace_id,
@@ -459,7 +464,7 @@ async fn process_webhook_http(
         let payload = parse_payos_webhook_payload(&raw_json)?;
         (raw_json, payload)
     } else if use_sepay_auth {
-        if let Err(err) = ensure_webhook_secret_usable(&cfg.sepay_api_token, cfg.is_production()) {
+        if let Err(err) = ensure_webhook_secret_usable(effective_sepay_token, cfg.is_production()) {
             let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
                 "rejected_misconfigured"
             } else {
@@ -473,7 +478,7 @@ async fn process_webhook_http(
             );
             return Err(err);
         }
-        if let Err(err) = verify_sepay_apikey(&cfg.sepay_api_token, authorization) {
+        if let Err(err) = verify_sepay_apikey(effective_sepay_token, authorization) {
             state.service.metrics().record_webhook("rejected_signature");
             warn!(
                 trace_id = %trace_id,
@@ -487,7 +492,9 @@ async fn process_webhook_http(
         let payload = parse_sepay_webhook_payload(&raw_json)?;
         (raw_json, payload)
     } else {
-        if let Err(err) = ensure_webhook_secret_usable(&cfg.webhook_secret, cfg.is_production()) {
+        if let Err(err) =
+            ensure_webhook_secret_usable(effective_webhook_secret, cfg.is_production())
+        {
             let metric_label = if matches!(err, PaymentError::ServiceUnavailable(_)) {
                 "rejected_misconfigured"
             } else {
@@ -503,7 +510,7 @@ async fn process_webhook_http(
         }
 
         if let Err(err) = verify_webhook_request(
-            &cfg.webhook_secret,
+            effective_webhook_secret,
             &body,
             signature,
             timestamp,

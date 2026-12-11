@@ -1127,6 +1127,7 @@ async fn test_pg_production_rejects_mock_key_callback_while_dev_confirms() {
     prod_cfg.zalopay.key2 = "prod-real-key2-abcdef123".to_string();
     prod_cfg.vietqr_mode = VietQrMode::PayOs;
     prod_cfg.webhook_secret = "prod-real-webhook-secret-998877".to_string();
+    prod_cfg.payment_credentials_key = "cHJvZC1wYXltZW50LWNyZWRlbnRpYWxzLWtleS0zMmI=".to_string();
     prod_cfg.payos_client_id = "prod-payos-cid".to_string();
     prod_cfg.payos_api_key = "prod-payos-api-key".to_string();
     prod_cfg.payos_checksum_key = "prod-payos-checksum-key".to_string();

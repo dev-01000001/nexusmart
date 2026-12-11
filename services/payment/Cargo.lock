@@ -1324,6 +1324,7 @@ dependencies = [
  "prost",
  "prost-types",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

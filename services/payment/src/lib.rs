@@ -6,6 +6,7 @@ pub mod grpc;
 pub mod http;
 pub mod ledger;
 pub mod metrics;
+pub mod secretbox;
 pub mod service;
 pub mod telemetry;
 pub mod user_bank;

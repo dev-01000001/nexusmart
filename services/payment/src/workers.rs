@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use async_nats::jetstream::{
@@ -8,7 +8,7 @@ use async_nats::jetstream::{
     stream, AckKind,
 };
 use async_nats::HeaderMap as NatsHeaders;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use futures_util::StreamExt;
 use sqlx::PgPool;
 use tokio::sync::watch;
@@ -53,6 +53,7 @@ pub const CANONICAL_PRIMARY_SUBJECTS: &[&str] = &[
     "promotion.>",
     "review.>",
     "chat.>",
+    "assistant.>",
 ];
 
 /// Order lifecycle subjects consumed by the payment service.
@@ -1001,16 +1002,173 @@ async fn release_outbox_leases_best_effort(pool: &PgPool, ids: &[Uuid], claim_to
     }
 }
 
-/// Background worker 3: Daily reconciliation scheduler (UC-PAY07).
+const RECONCILIATION_BACKOFF_BASE: Duration = Duration::from_secs(15 * 60);
+const RECONCILIATION_BACKOFF_MAX: Duration = Duration::from_secs(4 * 60 * 60);
+
+/// Computes the ordered list of completed Vietnam calendar days within the last `lookback_days`
+/// (`[today_vn - lookback_days ..= today_vn - 1]`, oldest first) eligible for daily reconciliation
+/// backfill (UC-PAY07). Excludes `today_vn` because today is still in progress.
+pub fn reconciliation_backfill_dates(today_vn: NaiveDate, lookback_days: u32) -> Vec<NaiveDate> {
+    let days = i64::from(lookback_days.clamp(1, 30));
+    let mut dates = Vec::with_capacity(days as usize);
+    for offset in (1..=days).rev() {
+        if let Some(day) = today_vn.checked_sub_signed(chrono::Duration::days(offset)) {
+            dates.push(day);
+        }
+    }
+    dates
+}
+
+/// Per-(provider, date) exponential backoff tracker for scheduled reconciliation when a gateway
+/// has not yet published a day's statement or is transiently unreachable (UC-PAY07).
+#[derive(Debug, Clone)]
+pub struct ReconciliationBackoffTracker {
+    base_backoff: Duration,
+    max_backoff: Duration,
+    entries: HashMap<(String, NaiveDate), (u32, DateTime<Utc>)>,
+}
+
+impl ReconciliationBackoffTracker {
+    pub fn new(base_backoff: Duration, max_backoff: Duration) -> Self {
+        let base = if base_backoff.is_zero() {
+            Duration::from_secs(60)
+        } else {
+            base_backoff
+        };
+        let max = max_backoff.max(base);
+        Self {
+            base_backoff: base,
+            max_backoff: max,
+            entries: HashMap::new(),
+        }
+    }
+
+    pub fn is_in_backoff(&self, run_type: &str, date: NaiveDate, now: DateTime<Utc>) -> bool {
+        self.entries
+            .get(&(run_type.to_string(), date))
+            .is_some_and(|(_, retry_at)| now < *retry_at)
+    }
+
+    pub fn record_failure(
+        &mut self,
+        run_type: &str,
+        date: NaiveDate,
+        now: DateTime<Utc>,
+    ) -> Duration {
+        let key = (run_type.to_string(), date);
+        let failures = self.entries.get(&key).map(|(n, _)| *n).unwrap_or(0) + 1;
+        let shift = failures.saturating_sub(1).min(10);
+        let factor = 1_u32.checked_shl(shift).unwrap_or(u32::MAX);
+        let delay = self
+            .base_backoff
+            .saturating_mul(factor)
+            .min(self.max_backoff);
+        let retry_at = now
+            + chrono::Duration::from_std(delay)
+                .unwrap_or_else(|_| chrono::Duration::seconds(delay.as_secs() as i64));
+        self.entries.insert(key, (failures, retry_at));
+        delay
+    }
+
+    pub fn record_success(&mut self, run_type: &str, date: NaiveDate) {
+        self.entries.remove(&(run_type.to_string(), date));
+    }
+
+    pub fn prune_before(&mut self, oldest_date: NaiveDate) {
+        self.entries.retain(|(_, date), _| *date >= oldest_date);
+    }
+}
+
+/// Runs a single scheduled reconciliation backfill pass covering every completed Vietnam date in
+/// the last `reconciliation_lookback_days` (default 7) missing a `completed` run per active online
+/// provider (`vietqr`/`payos` and `zalopay`), applying per-(provider, date) backoff on errors.
+pub async fn run_reconciliation_backfill_tick(
+    service: &PaymentService,
+    backoff: &mut ReconciliationBackoffTracker,
+    now: DateTime<Utc>,
+) -> usize {
+    let today_vn = vn_today(now);
+    let candidates =
+        reconciliation_backfill_dates(today_vn, service.config().reconciliation_lookback_days);
+    if let Some(&oldest) = candidates.first() {
+        backoff.prune_before(oldest);
+    } else {
+        return 0;
+    }
+    let oldest = candidates[0];
+    let providers = [service.online_vietqr_run_type(), "zalopay"];
+    let mut completed_count = 0usize;
+
+    for run_type in providers {
+        let completed_dates = match service
+            .list_completed_or_active_reconciliation_dates(run_type, oldest)
+            .await
+        {
+            Ok(set) => set,
+            Err(e) => {
+                error!(
+                    run_type = run_type,
+                    error = %e,
+                    "failed to query completed reconciliation dates for backfill"
+                );
+                continue;
+            }
+        };
+
+        for &day in &candidates {
+            if completed_dates.contains(&day) {
+                backoff.record_success(run_type, day);
+                continue;
+            }
+            if backoff.is_in_backoff(run_type, day, now) {
+                debug!(
+                    run_type = run_type,
+                    day = %day,
+                    "skipping reconciliation backfill during backoff window"
+                );
+                continue;
+            }
+
+            let res = if run_type == "zalopay" {
+                service.run_zalopay_reconciliation(day, None).await
+            } else {
+                service.run_reconciliation(day, None).await
+            };
+            match res {
+                Ok(_) => {
+                    backoff.record_success(run_type, day);
+                    completed_count += 1;
+                }
+                Err(e) => {
+                    let delay = backoff.record_failure(run_type, day, now);
+                    warn!(
+                        run_type = run_type,
+                        day = %day,
+                        next_retry_secs = delay.as_secs(),
+                        error = %e,
+                        "scheduled reconciliation backfill failed; backing off before retry"
+                    );
+                }
+            }
+        }
+    }
+
+    completed_count
+}
+
+/// Background worker 3: Daily reconciliation scheduler with 7-day backfill & backoff (UC-PAY07).
 pub async fn run_reconciliation_scheduler(
     service: PaymentService,
     mut shutdown: watch::Receiver<bool>,
 ) {
     let mut ticker = interval(service.config().reconciliation_interval);
     ticker.tick().await;
+    let mut backoff =
+        ReconciliationBackoffTracker::new(RECONCILIATION_BACKOFF_BASE, RECONCILIATION_BACKOFF_MAX);
 
     info!(
         interval_secs = service.config().reconciliation_interval.as_secs(),
+        lookback_days = service.config().reconciliation_lookback_days,
         "started scheduled payment reconciliation worker"
     );
 
@@ -1021,13 +1179,7 @@ pub async fn run_reconciliation_scheduler(
                 break;
             }
             _ = ticker.tick() => {
-                // Reconcile the completed previous VN day so transactions occurring after
-                // boot-time ticks are never permanently missed (M-19).
-                let today_vn = vn_today(Utc::now());
-                let target_day = today_vn.pred_opt().unwrap_or(today_vn);
-                if let Err(e) = service.run_reconciliation(target_day, None).await {
-                    error!(error = %e, day = %target_day, "scheduled reconciliation failed");
-                }
+                let _ = run_reconciliation_backfill_tick(&service, &mut backoff, Utc::now()).await;
             }
         }
     }
@@ -1923,7 +2075,8 @@ mod tests {
                 "product.>",
                 "promotion.>",
                 "review.>",
-                "chat.>"
+                "chat.>",
+                "assistant.>"
             ]
         );
 
@@ -1947,7 +2100,8 @@ mod tests {
                 "product.>",
                 "promotion.>",
                 "review.>",
-                "chat.>"
+                "chat.>",
+                "assistant.>"
             ]
         );
 
@@ -2047,11 +2201,12 @@ mod tests {
             assert_eq!(st.create_calls, 1);
             assert_eq!(st.update_calls, 0);
             let got = st.cfg.as_ref().unwrap();
-            assert_eq!(got.subjects.len(), 8);
+            assert_eq!(got.subjects.len(), 9);
             assert!(got.subjects.contains(&"product.>".to_string()));
             assert!(got.subjects.contains(&"promotion.>".to_string()));
             assert!(got.subjects.contains(&"review.>".to_string()));
             assert!(got.subjects.contains(&"chat.>".to_string()));
+            assert!(got.subjects.contains(&"assistant.>".to_string()));
         }
 
         // Calling again when all subjects exist is a strict no-op (0 extra updates)
@@ -2101,7 +2256,8 @@ mod tests {
                 "custom.>",
                 "promotion.>",
                 "review.>",
-                "chat.>"
+                "chat.>",
+                "assistant.>"
             ]
         );
     }

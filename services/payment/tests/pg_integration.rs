@@ -6886,8 +6886,8 @@ async fn pg_a14_resolve_unmatched_reconciliation_refund_and_idempotency() {
     .await
     .unwrap();
     assert_eq!(
-        recon_event_count_final, 1,
-        "linked REFUND must NOT emit payment.reconciliation.resolved"
+        recon_event_count_final, 2,
+        "linked REFUND must also emit payment.reconciliation.resolved in the same TX (UC-A14)"
     );
 
     db.cleanup().await;

@@ -16,6 +16,8 @@ pub const DEFAULT_LARGE_REFUND_APPROVAL_VND: i64 = 5_000_000;
 pub const DEFAULT_ZALOPAY_REFUND_POLL_INTERVAL_SECS: u64 = 15;
 pub const DEFAULT_ZALOPAY_LATE_SWEEP_WINDOW_HOURS: u64 = 24;
 pub const DEFAULT_ZALOPAY_LATE_SWEEP_BATCH_LIMIT: i64 = 25;
+pub const DEFAULT_RECONCILIATION_INTERVAL_SECS: u64 = 900;
+pub const DEFAULT_RECONCILIATION_LOOKBACK_DAYS: u32 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZaloPayMode {
@@ -357,6 +359,9 @@ pub struct Config {
     pub nats_stream: String,
     pub otel_endpoint: Option<String>,
     pub webhook_secret: String,
+    /// Base64-encoded 32-byte AES-256-GCM key for encrypting payment gateway credentials at rest
+    /// (`PAYMENT_CREDENTIALS_KEY`, UC-A13). Mandatory and non-dev in `APP_ENV=production`.
+    pub payment_credentials_key: String,
     /// JWKS JSON of end-user access token Ed25519 public keys (`USER_JWT_PUBLIC_JWKS`).
     pub user_jwt_public_jwks: String,
     /// JWKS JSON of internal service Ed25519 public keys (`SERVICE_PUBLIC_JWKS`).
@@ -384,6 +389,7 @@ pub struct Config {
     pub expiration_scan_interval: Duration,
     pub outbox_poll_interval: Duration,
     pub reconciliation_interval: Duration,
+    pub reconciliation_lookback_days: u32,
     pub seller_hold_hours: i64,
     pub escrow_hold_scan_interval: Duration,
     pub large_refund_approval_vnd: i64,
@@ -410,6 +416,7 @@ impl fmt::Debug for Config {
             .field("nats_stream", &self.nats_stream)
             .field("otel_endpoint", &self.otel_endpoint)
             .field("webhook_secret", &"[REDACTED]")
+            .field("payment_credentials_key", &"[REDACTED]")
             .field(
                 "user_jwt_public_jwks_configured",
                 &!self.user_jwt_public_jwks.trim().is_empty(),
@@ -437,6 +444,10 @@ impl fmt::Debug for Config {
             .field("expiration_scan_interval", &self.expiration_scan_interval)
             .field("outbox_poll_interval", &self.outbox_poll_interval)
             .field("reconciliation_interval", &self.reconciliation_interval)
+            .field(
+                "reconciliation_lookback_days",
+                &self.reconciliation_lookback_days,
+            )
             .field("seller_hold_hours", &self.seller_hold_hours)
             .field("escrow_hold_scan_interval", &self.escrow_hold_scan_interval)
             .field("large_refund_approval_vnd", &self.large_refund_approval_vnd)
@@ -482,6 +493,7 @@ impl Config {
                 .ok()
                 .filter(|v| !v.trim().is_empty()),
             webhook_secret,
+            payment_credentials_key: env_string("PAYMENT_CREDENTIALS_KEY", ""),
             user_jwt_public_jwks: env_string("USER_JWT_PUBLIC_JWKS", ""),
             service_public_jwks: env_string("SERVICE_PUBLIC_JWKS", ""),
             service_jwt_private_key: env_string("SERVICE_JWT_PRIVATE_KEY", ""),
@@ -511,10 +523,18 @@ impl Config {
                 15,
             )),
             outbox_poll_interval: Duration::from_millis(env_u64("OUTBOX_POLL_INTERVAL_MS", 500)),
-            reconciliation_interval: Duration::from_secs(env_u64(
-                "RECONCILIATION_INTERVAL_SECS",
-                86_400,
-            )),
+            reconciliation_interval: Duration::from_secs(
+                env_u64(
+                    "RECONCILIATION_INTERVAL_SECS",
+                    DEFAULT_RECONCILIATION_INTERVAL_SECS,
+                )
+                .max(1),
+            ),
+            reconciliation_lookback_days: env_u32(
+                "RECONCILIATION_LOOKBACK_DAYS",
+                DEFAULT_RECONCILIATION_LOOKBACK_DAYS,
+            )
+            .clamp(1, 30),
             seller_hold_hours: env_i64("PAYMENT_SELLER_HOLD_HOURS", 72).max(0),
             escrow_hold_scan_interval: Duration::from_secs(
                 env_u64("ESCROW_HOLD_SCAN_INTERVAL_SECS", 60).max(1),
@@ -586,6 +606,16 @@ impl Config {
             effective_allow_dev_keys,
         )
         .map_err(|e| e.to_string())?;
+
+        // UC-A13: Match BANK_ACCOUNT_KEY startup guard — mandatory & non-dev in production,
+        // and validated whenever explicitly provided in non-production environments.
+        if self.is_production() || !self.payment_credentials_key.trim().is_empty() {
+            crate::secretbox::validate_key_for_env(
+                &self.payment_credentials_key,
+                self.is_production(),
+                "PAYMENT_CREDENTIALS_KEY",
+            )?;
+        }
 
         if !self.is_production() {
             return Ok(());
@@ -938,6 +968,7 @@ mod tests {
             c.zalopay.key2 = "prod-zalopay-key2-12d34e56f789".to_string();
             c.vietqr_mode = VietQrMode::PayOs;
             c.webhook_secret = "prod-webhook-hmac-secret-77f88e99a001".to_string();
+            c.payment_credentials_key = "cHJvZC1wYXltZW50LWNyZWRlbnRpYWxzLWtleS0zMmI=".to_string();
             c.payos_client_id = "prod-payos-cid-123456".to_string();
             c.payos_api_key = "prod-payos-api-key-123456".to_string();
             c.payos_checksum_key = "prod-payos-checksum-123456".to_string();
@@ -1014,6 +1045,30 @@ mod tests {
         let mut dev_key_prod = valid_prod();
         dev_key_prod.service_jwt_private_key = DEV_PAY_PRIV.to_string();
         assert!(dev_key_prod.validate().is_err());
+
+        // UC-A13: Reject missing, dev-only, or malformed PAYMENT_CREDENTIALS_KEY in production.
+        let mut missing_cred_key = valid_prod();
+        missing_cred_key.payment_credentials_key = String::new();
+        assert!(missing_cred_key.validate().is_err());
+
+        let mut dev_cred_key = valid_prod();
+        dev_cred_key.payment_credentials_key =
+            "ZGV2LW9ubHktcGF5bWVudC1jcmVkcy1rZXktMzJieXQ=".to_string(); // "dev-only-payment-creds-key-32byt"
+        assert!(dev_cred_key.validate().is_err());
+
+        let mut short_cred_key = valid_prod();
+        short_cred_key.payment_credentials_key = "c2hvcnQ=".to_string();
+        assert!(short_cred_key.validate().is_err());
+
+        // Non-production accepts dev-only PAYMENT_CREDENTIALS_KEY but rejects malformed key.
+        let mut dev_with_dev_cred_key = dev_cfg.clone();
+        dev_with_dev_cred_key.payment_credentials_key =
+            "ZGV2LW9ubHktcGF5bWVudC1jcmVkcy1rZXktMzJieXQ=".to_string();
+        assert!(dev_with_dev_cred_key.validate().is_ok());
+
+        let mut dev_with_bad_cred_key = dev_cfg.clone();
+        dev_with_bad_cred_key.payment_credentials_key = "not-valid-base64!!!".to_string();
+        assert!(dev_with_bad_cred_key.validate().is_err());
     }
 
     #[test]
@@ -1022,6 +1077,7 @@ mod tests {
         cfg.database_url = "postgres://user:super_db_pass@db:5432/pay".to_string();
         cfg.nats_url = "nats://svc:super_nats_pass@nats:4222".to_string();
         cfg.webhook_secret = "super-webhook-secret-xyz".to_string();
+        cfg.payment_credentials_key = "c3VwZXItcGF5bWVudC1jcmVkLWtleS0zMmJ5dGVzISE=".to_string();
         cfg.service_jwt_private_key = "super-ed25519-private-seed-xyz".to_string();
         cfg.payos_client_id = "payos-client-secret".to_string();
         cfg.payos_api_key = "payos-api-secret".to_string();
@@ -1040,6 +1096,7 @@ mod tests {
             "super_db_pass",
             "super_nats_pass",
             "super-webhook-secret-xyz",
+            "c3VwZXItcGF5bWVudC1jcmVkLWtleS0zMmJ5dGVzISE=",
             "super-ed25519-private-seed-xyz",
             "payos-client-secret",
             "payos-api-secret",

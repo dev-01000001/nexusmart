@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -1230,6 +1230,45 @@ impl MockZaloPay {
 // ZaloPayAdapter (Mock | Sandbox) — reuses CircuitBreaker & execute_with_retry
 // =============================================================================
 
+/// Runtime ZaloPay credential overrides decrypted from `payment_method_configs` (UC-A13).
+/// Non-empty DB values take precedence over process environment variables; Debug redacts all secrets.
+#[derive(Clone, Default)]
+pub struct ZaloPayCredentialsOverride {
+    pub app_id: Option<i32>,
+    pub key1: Option<String>,
+    pub key2: Option<String>,
+}
+
+impl fmt::Debug for ZaloPayCredentialsOverride {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ZaloPayCredentialsOverride")
+            .field("has_app_id", &self.app_id.is_some())
+            .field("has_key1", &self.key1.is_some())
+            .field("has_key2", &self.key2.is_some())
+            .finish()
+    }
+}
+
+impl ZaloPayCredentialsOverride {
+    pub fn from_db_map(map: &BTreeMap<String, String>) -> Self {
+        let app_id = map
+            .get("app_id")
+            .and_then(|v| v.trim().parse::<i32>().ok())
+            .filter(|&id| id > 0);
+        let key1 = map
+            .get("key1")
+            .map(|v| v.trim())
+            .filter(|v| !v.is_empty())
+            .map(ToString::to_string);
+        let key2 = map
+            .get("key2")
+            .map(|v| v.trim())
+            .filter(|v| !v.is_empty())
+            .map(ToString::to_string);
+        Self { app_id, key1, key2 }
+    }
+}
+
 #[derive(Clone)]
 pub struct ZaloPayAdapter {
     config: ZaloPayConfig,
@@ -1332,6 +1371,26 @@ impl ZaloPayAdapter {
     pub fn with_mock_backoff(mut self, backoff: Duration) -> Self {
         self.mock_backoff = backoff;
         self
+    }
+
+    /// Returns a cloned adapter sharing HTTP client, circuit breaker, and mock engine with
+    /// non-empty DB credentials overlaid on top of environment defaults (DB > env, UC-A13).
+    pub fn with_credentials(&self, ov: &ZaloPayCredentialsOverride) -> Self {
+        let mut next = self.clone();
+        if let Some(id) = ov.app_id.filter(|&v| v > 0) {
+            next.config.app_id = Some(id);
+        }
+        if let Some(ref k1) = ov.key1 {
+            if !k1.trim().is_empty() {
+                next.config.key1 = k1.trim().to_string();
+            }
+        }
+        if let Some(ref k2) = ov.key2 {
+            if !k2.trim().is_empty() {
+                next.config.key2 = k2.trim().to_string();
+            }
+        }
+        next
     }
 
     pub fn mode(&self) -> ZaloPayMode {

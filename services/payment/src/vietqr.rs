@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -139,6 +140,47 @@ impl ProviderTransaction {
     }
 }
 
+/// Runtime credential overrides decrypted from `payment_method_configs` (UC-A13).
+/// Non-empty DB values take precedence over process environment variables; Debug redacts all secrets.
+#[derive(Clone, Default)]
+pub struct VietQrCredentialsOverride {
+    pub payos_client_id: Option<String>,
+    pub payos_api_key: Option<String>,
+    pub payos_checksum_key: Option<String>,
+    pub sepay_api_token: Option<String>,
+    pub webhook_secret: Option<String>,
+}
+
+impl fmt::Debug for VietQrCredentialsOverride {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VietQrCredentialsOverride")
+            .field("has_payos_client_id", &self.payos_client_id.is_some())
+            .field("has_payos_api_key", &self.payos_api_key.is_some())
+            .field("has_payos_checksum_key", &self.payos_checksum_key.is_some())
+            .field("has_sepay_api_token", &self.sepay_api_token.is_some())
+            .field("has_webhook_secret", &self.webhook_secret.is_some())
+            .finish()
+    }
+}
+
+impl VietQrCredentialsOverride {
+    pub fn from_db_map(map: &BTreeMap<String, String>) -> Self {
+        let non_empty = |k: &str| {
+            map.get(k)
+                .map(|v| v.trim())
+                .filter(|v| !v.is_empty())
+                .map(ToString::to_string)
+        };
+        Self {
+            payos_client_id: non_empty("client_id"),
+            payos_api_key: non_empty("api_key"),
+            payos_checksum_key: non_empty("checksum_key"),
+            sepay_api_token: non_empty("api_token"),
+            webhook_secret: non_empty("webhook_secret"),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct VietQrAdapter {
     mode: VietQrMode,
@@ -156,6 +198,22 @@ pub struct VietQrAdapter {
     max_retries: u32,
     http_client: Client,
     breaker: CircuitBreaker,
+}
+
+impl fmt::Debug for VietQrAdapter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VietQrAdapter")
+            .field("mode", &self.mode)
+            .field("payos_base_url", &self.payos_base_url)
+            .field("payos_client_id", &"[REDACTED]")
+            .field("payos_api_key", &"[REDACTED]")
+            .field("payos_checksum_key", &"[REDACTED]")
+            .field("sepay_base_url", &self.sepay_base_url)
+            .field("sepay_api_token", &"[REDACTED]")
+            .field("webhook_secret", &"[REDACTED]")
+            .field("circuit_state", &self.breaker.state())
+            .finish()
+    }
 }
 
 impl VietQrAdapter {
@@ -186,6 +244,58 @@ impl VietQrAdapter {
 
     pub fn mode(&self) -> VietQrMode {
         self.mode
+    }
+
+    /// Returns a cloned adapter sharing the HTTP client & circuit breaker with non-empty DB
+    /// credentials overlaid on top of environment defaults (DB > env precedence, UC-A13).
+    pub fn with_credentials(&self, ov: &VietQrCredentialsOverride) -> Self {
+        let mut next = self.clone();
+        if let Some(ref v) = ov.payos_client_id {
+            if !v.trim().is_empty() {
+                next.payos_client_id = v.trim().to_string();
+            }
+        }
+        if let Some(ref v) = ov.payos_api_key {
+            if !v.trim().is_empty() {
+                next.payos_api_key = v.trim().to_string();
+            }
+        }
+        if let Some(ref v) = ov.payos_checksum_key {
+            if !v.trim().is_empty() {
+                next.payos_checksum_key = v.trim().to_string();
+            }
+        }
+        if let Some(ref v) = ov.sepay_api_token {
+            if !v.trim().is_empty() {
+                next.sepay_api_token = v.trim().to_string();
+            }
+        }
+        if let Some(ref v) = ov.webhook_secret {
+            if !v.trim().is_empty() {
+                next.webhook_secret = v.trim().to_string();
+            }
+        }
+        next
+    }
+
+    pub fn effective_payos_client_id(&self) -> &str {
+        &self.payos_client_id
+    }
+
+    pub fn effective_payos_api_key(&self) -> &str {
+        &self.payos_api_key
+    }
+
+    pub fn effective_payos_checksum_key(&self) -> &str {
+        &self.payos_checksum_key
+    }
+
+    pub fn effective_sepay_api_token(&self) -> &str {
+        &self.sepay_api_token
+    }
+
+    pub fn effective_webhook_secret(&self) -> &str {
+        &self.webhook_secret
     }
 
     /// Generates a deterministic, compact order code (`NM` + 10 uppercase hex chars) suitable for bank transfer memos.

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Row, Transaction};
 use uuid::Uuid;
 
-use crate::domain::{ChannelAttribution, SalesChannel};
+use crate::domain::{ChannelAttribution, ReturnFeeBearer, SalesChannel};
 use crate::error::{PaymentError, Result};
 
 // Canonical system ledger account codes
@@ -739,6 +739,123 @@ pub fn build_seller_payout_reject_tx(
     Ok(draft)
 }
 
+/// Canonical ledger description for return shipping fee postings (UC-SHIP08).
+pub fn return_shipping_fee_tx_description(
+    return_id: &str,
+    order_id: &str,
+    bearer: ReturnFeeBearer,
+) -> String {
+    format!(
+        "Return shipping fee ({}) for return {} order {}",
+        bearer.as_str(),
+        return_id.trim(),
+        order_id.trim()
+    )
+}
+
+/// Return shipping fee ledger posting (UC-SHIP08):
+/// - `SELLER`: Debit `seller_pending:<shop_id>` (up to positive pending balance) and
+///   `seller_available:<shop_id>` (remainder, creating wallet debt if needed) /
+///   Credit `shipping_fee_payable`.
+/// - `BUYER`: Debit `refund_payable` (when `deduct_from_refund_payable` is true) or
+///   `escrow_liability` / Credit `shipping_fee_payable`.
+/// - `PLATFORM`: Debit `platform_promo_expense` / Credit `shipping_fee_payable`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    shop_id: &str,
+    fee_vnd: i64,
+    bearer: ReturnFeeBearer,
+    seller_pending_balance_vnd: i64,
+    deduct_from_refund_payable: bool,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    let sid = shop_id.trim();
+    if rid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id is required".to_string(),
+        ));
+    }
+    if oid.is_empty() {
+        return Err(PaymentError::Validation("order_id is required".to_string()));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+
+    let mut lines = Vec::with_capacity(3);
+    match bearer {
+        ReturnFeeBearer::Seller => {
+            if sid.is_empty() {
+                return Err(PaymentError::Validation(
+                    "shop_id is required when bearer is SELLER".to_string(),
+                ));
+            }
+            let from_pending = seller_pending_balance_vnd.max(0).min(fee_vnd);
+            let from_available = fee_vnd - from_pending;
+            if from_pending > 0 {
+                lines.push(LedgerLine::debit(
+                    account_seller_pending(sid),
+                    AccountType::Liability,
+                    Some(sid.to_string()),
+                    from_pending,
+                ));
+            }
+            if from_available > 0 {
+                lines.push(LedgerLine::debit(
+                    account_seller_available(sid),
+                    AccountType::Liability,
+                    Some(sid.to_string()),
+                    from_available,
+                ));
+            }
+        }
+        ReturnFeeBearer::Buyer => {
+            let debit_acct = if deduct_from_refund_payable {
+                ACCOUNT_REFUND_PAYABLE
+            } else {
+                ACCOUNT_ESCROW_LIABILITY
+            };
+            lines.push(LedgerLine::debit(
+                debit_acct,
+                AccountType::Liability,
+                None,
+                fee_vnd,
+            ));
+        }
+        ReturnFeeBearer::Platform => {
+            lines.push(LedgerLine::debit(
+                ACCOUNT_PLATFORM_PROMO_EXPENSE,
+                AccountType::Expense,
+                None,
+                fee_vnd,
+            ));
+        }
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, bearer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
 /// Legacy single-step seller payout helper retained for reference ledger tests:
 /// Debit seller_available:<shop_id>, Credit gateway_clearing.
 pub fn build_seller_payout_tx(
@@ -1025,6 +1142,57 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
         total_earned_vnd,
         payout_pending_vnd,
     })
+}
+
+/// Locks `seller_pending:<shop_id>` and `seller_available:<shop_id>` in deterministic ascending
+/// order and returns the current `seller_pending:<shop_id>` signed balance inside an active TX
+/// (UC-SHIP08).
+pub async fn lock_seller_pending_and_available_accounts_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    shop_id: &str,
+) -> Result<i64> {
+    let pending_acct = account_seller_pending(shop_id);
+    let available_acct = account_seller_available(shop_id);
+
+    for acct in [&pending_acct, &available_acct] {
+        sqlx::query(
+            r#"
+            INSERT INTO ledger_accounts (id, account_type, shop_id)
+            VALUES ($1, 'LIABILITY', $2)
+            ON CONFLICT (id) DO NOTHING
+            "#,
+        )
+        .bind(acct)
+        .bind(shop_id)
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    sqlx::query(
+        r#"
+        SELECT id FROM ledger_accounts
+        WHERE id IN ($1, $2)
+        ORDER BY id ASC
+        FOR UPDATE
+        "#,
+    )
+    .bind(&pending_acct)
+    .bind(&available_acct)
+    .fetch_all(&mut **tx)
+    .await?;
+
+    let pending_vnd: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(credit_vnd - debit_vnd), 0)::BIGINT
+        FROM ledger_entries
+        WHERE account_id = $1
+        "#,
+    )
+    .bind(&pending_acct)
+    .fetch_one(&mut **tx)
+    .await?;
+
+    Ok(pending_vnd)
 }
 
 /// Locks `seller_available:<shop_id>` and `seller_payout_hold:<shop_id>` in deterministic

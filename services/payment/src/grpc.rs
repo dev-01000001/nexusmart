@@ -16,17 +16,19 @@ use crate::auth::{
 use crate::domain::{
     normalize_cod_carrier_code, normalize_payout_status, parse_and_validate_reconciliation_date,
     parse_payout_status_filter, parse_reconciliation_run_type_filter,
-    parse_seller_ledger_account_filter, validate_cod_reconciliation_rows,
-    validate_user_refund_idempotency_key, AdjustCodShippingFeeInput, CodReconciliationRowInput,
-    CreatePaymentInput, CreateRefundInput, DecideRefundApprovalInput, DecideSellerPayoutInput,
-    GetFeeConfigFilter, ImportCodReconciliationInput, ListReconciliationRunsFilter,
-    ListRefundsFilter, ListSellerLedgerFilter, ListSellerPayoutsFilter, PaymentFeeConfigRecord,
+    parse_seller_ledger_account_filter, validate_address_surcharge_create_payment,
+    validate_cod_reconciliation_rows, validate_user_refund_idempotency_key,
+    AdjustCodShippingFeeInput, CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput,
+    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter,
+    ImportCodReconciliationInput, ListReconciliationRunsFilter, ListRefundsFilter,
+    ListSellerLedgerFilter, ListSellerPayoutsFilter, PaymentFeeConfigRecord,
     PaymentMethod as DomainMethod, PaymentMethodConfigRecord, PaymentWithAllocations,
     PayoutDecision, ReconciliationActionKind, ReconciliationItemRecord,
-    ReconciliationQueueItem as DomainQueueItem, ReconciliationRunRecord, RefundRecord,
-    RequestSellerPayoutInput, ResolveReconciliationInput, SalesChannel, SellerLedgerEntryRecord,
-    SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput, ShopAllocationInput,
-    SubmitRefundBankAccountInput, UpdatePaymentMethodConfigInput,
+    ReconciliationQueueItem as DomainQueueItem, ReconciliationRunRecord,
+    RecordReturnShippingFeeInput, RefundRecord, RequestSellerPayoutInput,
+    ResolveReconciliationInput, ReturnFeeBearer as DomainReturnFeeBearer, SalesChannel,
+    SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput,
+    ShopAllocationInput, SubmitRefundBankAccountInput, UpdatePaymentMethodConfigInput,
 };
 use crate::service::PaymentService;
 use crate::telemetry::{attach_parent_context, extract_context_from_grpc};
@@ -57,11 +59,11 @@ use pb::{
     RecordReturnShippingFeeRequest, RecordReturnShippingFeeResponse, Refund, RefundStatus,
     ReleaseEscrowRequest, ReleaseEscrowResponse, RequestSellerPayoutRequest,
     RequestSellerPayoutResponse, ResolveReconciliationItemRequest,
-    ResolveReconciliationItemResponse, RunReconciliationRequest, RunReconciliationResponse,
-    SellerLedgerEntry, SellerPayout, SetFeeConfigRequest, SetFeeConfigResponse,
-    SettleRefundRequest, SettleRefundResponse, ShopAllocation, SubmitRefundBankAccountRequest,
-    SubmitRefundBankAccountResponse, UpdatePaymentMethodConfigRequest,
-    UpdatePaymentMethodConfigResponse,
+    ResolveReconciliationItemResponse, ReturnFeeBearer, RunReconciliationRequest,
+    RunReconciliationResponse, SellerLedgerEntry, SellerPayout, SetFeeConfigRequest,
+    SetFeeConfigResponse, SettleRefundRequest, SettleRefundResponse, ShopAllocation,
+    SubmitRefundBankAccountRequest, SubmitRefundBankAccountResponse,
+    UpdatePaymentMethodConfigRequest, UpdatePaymentMethodConfigResponse,
 };
 
 #[derive(Debug, Clone)]
@@ -281,6 +283,16 @@ impl PaymentServiceTrait for PaymentGrpcServer {
             } else {
                 Some(req.idempotency_key)
             };
+
+            if !caller.caller.is_service {
+                validate_address_surcharge_create_payment(
+                    idempotency_key.as_deref(),
+                    method,
+                    req.amount_vnd,
+                    req.supersede_previous,
+                )
+                .map_err(|e| e.to_tonic_status())?;
+            }
 
             let created = self
                 .service
@@ -1222,6 +1234,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     note: req.note,
                     expected_version: req.expected_version,
                     updated_by: caller.caller.user_id,
+                    credentials: req.credentials,
                 })
                 .await
                 .map_err(|e| e.to_tonic_status())?;
@@ -1519,20 +1532,104 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
     async fn get_reconciliation_run_items(
         &self,
-        _request: Request<GetReconciliationRunItemsRequest>,
+        request: Request<GetReconciliationRunItemsRequest>,
     ) -> Result<Response<GetReconciliationRunItemsResponse>, Status> {
-        Err(Status::unimplemented(
-            "GetReconciliationRunItems is not implemented yet",
-        ))
+        let start = Instant::now();
+        let (span, trace_id) = start_rpc_span("GetReconciliationRunItems", &request);
+        let caller = CallerAuth::from_request(&self.auth, &request, "GetReconciliationRunItems");
+        let req = request.into_inner();
+
+        let result = async {
+            let caller = caller?;
+            caller.require_capability(CAP_LEDGER_READ, "GetReconciliationRunItems")?;
+
+            let run_id =
+                parse_required_uuid(&req.run_id, "run_id").map_err(|e| e.to_tonic_status())?;
+
+            let out = self
+                .service
+                .get_reconciliation_run_items(run_id, req.page, req.page_size)
+                .await
+                .map_err(|e| e.to_tonic_status())?;
+
+            Ok(Response::new(GetReconciliationRunItemsResponse {
+                run: Some(to_proto_reconciliation_run_summary(out.run)),
+                items: out
+                    .items
+                    .into_iter()
+                    .map(to_proto_reconciliation_item)
+                    .collect(),
+                total: out.total,
+                page: out.page,
+                page_size: out.page_size,
+            }))
+        }
+        .instrument(span.clone())
+        .await;
+
+        self.finish_rpc(
+            &span,
+            "GetReconciliationRunItems",
+            start,
+            &trace_id,
+            &result,
+        );
+        result
     }
 
     async fn record_return_shipping_fee(
         &self,
-        _request: Request<RecordReturnShippingFeeRequest>,
+        request: Request<RecordReturnShippingFeeRequest>,
     ) -> Result<Response<RecordReturnShippingFeeResponse>, Status> {
-        Err(Status::unimplemented(
-            "RecordReturnShippingFee is not implemented yet",
-        ))
+        let start = Instant::now();
+        let (span, trace_id) = start_rpc_span("RecordReturnShippingFee", &request);
+        let caller = CallerAuth::from_request(&self.auth, &request, "RecordReturnShippingFee");
+        let req = request.into_inner();
+
+        let result = async {
+            let caller = caller?;
+            // UC-SHIP08: Strictly service-token-only for `order-service`; reject all end-user JWTs
+            // (including admin/super_admin) and any other service identity with PermissionDenied.
+            if !caller.caller.is_service || caller.caller.service != "order-service" {
+                return Err(Status::permission_denied(
+                    "forbidden: RecordReturnShippingFee is restricted to order-service",
+                ));
+            }
+
+            let bearer = match ReturnFeeBearer::try_from(req.bearer) {
+                Ok(ReturnFeeBearer::Seller) => DomainReturnFeeBearer::Seller,
+                Ok(ReturnFeeBearer::Buyer) => DomainReturnFeeBearer::Buyer,
+                Ok(ReturnFeeBearer::Platform) => DomainReturnFeeBearer::Platform,
+                Ok(ReturnFeeBearer::Unspecified) | Err(_) => {
+                    return Err(Status::invalid_argument(
+                        "bearer must be RETURN_FEE_BEARER_SELLER, RETURN_FEE_BEARER_BUYER, or RETURN_FEE_BEARER_PLATFORM",
+                    ));
+                }
+            };
+
+            let out = self
+                .service
+                .record_return_shipping_fee(RecordReturnShippingFeeInput {
+                    return_id: req.return_id,
+                    order_id: req.order_id,
+                    shop_id: req.shop_id,
+                    fee_vnd: req.fee_vnd,
+                    bearer,
+                    trace_id: trace_id.clone(),
+                })
+                .await
+                .map_err(|e| e.to_tonic_status())?;
+
+            Ok(Response::new(RecordReturnShippingFeeResponse {
+                ledger_transaction_id: out.ledger_transaction_id.to_string(),
+                already_recorded: out.already_recorded,
+            }))
+        }
+        .instrument(span.clone())
+        .await;
+
+        self.finish_rpc(&span, "RecordReturnShippingFee", start, &trace_id, &result);
+        result
     }
 }
 
@@ -1658,8 +1755,8 @@ fn to_proto_method_config(
         _ => PaymentMethod::Unspecified as i32,
     };
     if include_admin_fields {
-        let (credentials_configured, credential_preview) =
-            service.method_credentials_info(&rec.method);
+        let (credentials_configured, credential_preview, credential_previews) =
+            service.method_credentials_view(&rec);
         PaymentMethodConfig {
             method,
             enabled: rec.enabled,
@@ -1672,11 +1769,11 @@ fn to_proto_method_config(
             updated_at: Some(chrono_to_proto(rec.updated_at)),
             note: rec.note,
             version: rec.version,
-            credential_previews: Default::default(),
-            credentials_updated_at: None,
+            credential_previews,
+            credentials_updated_at: rec.credentials_updated_at.map(chrono_to_proto),
         }
     } else {
-        // Public / service projection: strip admin/credential metadata per F6/F8.
+        // Public / service projection: strip admin/credential metadata per F6/F8/UC-A13.
         PaymentMethodConfig {
             method,
             enabled: rec.enabled,
@@ -4796,6 +4893,8 @@ mod tests {
         assert_eq!(err_missing_maker.code(), tonic::Code::InvalidArgument);
 
         // Method config projection strips admin fields for public/service, keeps masked credentials for admin.
+        let mut sample_previews = std::collections::BTreeMap::new();
+        sample_previews.insert("key1".to_string(), "••••9999".to_string());
         let rec = PaymentMethodConfigRecord {
             method: "ZALOPAY".into(),
             enabled: true,
@@ -4806,6 +4905,8 @@ mod tests {
             note: "secret-admin-note".into(),
             updated_by: "ops-1".into(),
             updated_at: Utc::now(),
+            credential_previews: sqlx::types::Json(sample_previews),
+            credentials_updated_at: Some(Utc::now()),
         };
         let pub_pb = to_proto_method_config(&server.service, rec.clone(), false);
         assert_eq!(pub_pb.method, PaymentMethod::Zalopay as i32);
@@ -4813,13 +4914,19 @@ mod tests {
         assert_eq!(pub_pb.version, 3);
         assert!(!pub_pb.credentials_configured);
         assert!(pub_pb.credential_preview.is_empty());
+        assert!(pub_pb.credential_previews.is_empty());
+        assert!(pub_pb.credentials_updated_at.is_none());
         assert!(pub_pb.updated_by.is_empty());
         assert!(pub_pb.updated_at.is_none());
         assert!(pub_pb.note.is_empty());
 
         let adm_pb = to_proto_method_config(&server.service, rec, true);
         assert!(adm_pb.credentials_configured);
-        assert!(adm_pb.credential_preview.contains("[REDACTED]"));
+        assert_eq!(
+            adm_pb.credential_previews.get("key1").map(String::as_str),
+            Some("••••9999")
+        );
+        assert!(adm_pb.credentials_updated_at.is_some());
         assert!(!adm_pb
             .credential_preview
             .contains(crate::config::DEV_ONLY_ZALOPAY_MOCK_KEY1));

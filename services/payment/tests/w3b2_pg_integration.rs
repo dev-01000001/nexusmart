@@ -1469,6 +1469,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
                 note: format!("disable-race-{i}"),
                 expected_version: 1,
                 updated_by: format!("ops-{i}"),
+                credentials: Default::default(),
             })
             .await
         }));
@@ -1568,6 +1569,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
                 note: "disable cod".into(),
                 expected_version: 1,
                 updated_by: "ops-1".into(),
+                credentials: Default::default(),
             })
             .await
     });
@@ -1584,6 +1586,7 @@ async fn test_pg_w3b2_f6_f7_method_configs_disable_inflight_ipn_and_concurrent_v
             note: "disable vietqr".into(),
             expected_version: 1,
             updated_by: "ops-2".into(),
+            credentials: Default::default(),
         })
         .await
     });

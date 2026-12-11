@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use chrono::{DateTime, FixedOffset, NaiveDate, TimeZone, Utc};
@@ -738,9 +739,13 @@ pub struct PaymentMethodConfigRecord {
     pub note: String,
     pub updated_by: String,
     pub updated_at: DateTime<Utc>,
+    #[sqlx(default)]
+    pub credential_previews: sqlx::types::Json<BTreeMap<String, String>>,
+    #[sqlx(default)]
+    pub credentials_updated_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct UpdatePaymentMethodConfigInput {
     pub method: PaymentMethod,
     pub enabled: bool,
@@ -750,6 +755,86 @@ pub struct UpdatePaymentMethodConfigInput {
     pub note: String,
     pub expected_version: i64,
     pub updated_by: String,
+    pub credentials: HashMap<String, String>,
+}
+
+impl fmt::Debug for UpdatePaymentMethodConfigInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut keys: Vec<&str> = self.credentials.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        f.debug_struct("UpdatePaymentMethodConfigInput")
+            .field("method", &self.method)
+            .field("enabled", &self.enabled)
+            .field("min_order_vnd", &self.min_order_vnd)
+            .field("max_order_vnd", &self.max_order_vnd)
+            .field("expiry_minutes", &self.expiry_minutes)
+            .field("note", &self.note)
+            .field("expected_version", &self.expected_version)
+            .field("updated_by", &self.updated_by)
+            .field("credential_keys", &keys)
+            .finish()
+    }
+}
+
+/// Allowed write-only gateway credential keys per payment method (UC-A13).
+pub fn allowed_credential_keys_for_method(method: PaymentMethod) -> &'static [&'static str] {
+    match method {
+        PaymentMethod::Cod => &[],
+        PaymentMethod::VietQr => &[
+            "client_id",
+            "api_key",
+            "checksum_key",
+            "api_token",
+            "webhook_secret",
+        ],
+        PaymentMethod::ZaloPay => &["app_id", "key1", "key2"],
+    }
+}
+
+/// Validates write-only credential keys and values for `method`, returning only non-empty
+/// normalized `(key, value)` pairs to merge into the encrypted credential store (UC-A13).
+/// Unknown keys are ALWAYS rejected with `INVALID_CREDENTIAL_KEY` (even when their value is empty).
+/// Secret values are NEVER echoed in error messages.
+pub fn validate_and_normalize_credentials(
+    method: PaymentMethod,
+    raw: &HashMap<String, String>,
+) -> Result<BTreeMap<String, String>> {
+    let allowed = allowed_credential_keys_for_method(method);
+    let mut normalized = BTreeMap::new();
+    for (raw_k, raw_v) in raw {
+        let key = raw_k.trim().to_ascii_lowercase();
+        if key.is_empty() || !allowed.contains(&key.as_str()) {
+            return Err(PaymentError::Validation(format!(
+                "INVALID_CREDENTIAL_KEY: unsupported credential key '{}' for method {}",
+                raw_k.trim(),
+                method.as_str()
+            )));
+        }
+        let val = raw_v.trim();
+        if val.is_empty() {
+            continue;
+        }
+        if val.len() > 4096 {
+            return Err(PaymentError::Validation(format!(
+                "credential value for key '{key}' exceeds maximum length (4096 bytes)"
+            )));
+        }
+        if val.chars().any(|c| c.is_control()) {
+            return Err(PaymentError::Validation(format!(
+                "credential value for key '{key}' must not contain control characters"
+            )));
+        }
+        if method == PaymentMethod::ZaloPay && key == "app_id" {
+            let parsed = val.parse::<i32>().unwrap_or(0);
+            if parsed <= 0 {
+                return Err(PaymentError::Validation(
+                    "ZALOPAY credential 'app_id' must be a positive 32-bit integer".to_string(),
+                ));
+            }
+        }
+        normalized.insert(key, val.to_string());
+    }
+    Ok(normalized)
 }
 
 /// Error prefix returned on `FailedPrecondition` when COD shipping fee adjustment is attempted
@@ -1025,17 +1110,96 @@ pub struct ListReconciliationRunsResult {
     pub total: i64,
 }
 
+#[derive(Debug, Clone)]
+pub struct GetReconciliationRunItemsResult {
+    pub run: ReconciliationRunRecord,
+    pub items: Vec<ReconciliationItemRecord>,
+    pub total: i64,
+    pub page: i32,
+    pub page_size: i32,
+}
+
 /// Validates and normalizes `ListReconciliationRunsRequest.run_type` filter:
-/// allows `""`, `"vietqr"`, or `"cod_file"`.
+/// allows `""`, `"vietqr"`, `"payos"`, `"zalopay"`, or `"cod_file"` (UC-PAY03 / UC-PAY07).
 pub fn parse_reconciliation_run_type_filter(raw: &str) -> Result<Option<String>> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "" => Ok(None),
         "vietqr" => Ok(Some("vietqr".to_string())),
+        "payos" => Ok(Some("payos".to_string())),
+        "zalopay" => Ok(Some("zalopay".to_string())),
         "cod_file" => Ok(Some("cod_file".to_string())),
         other => Err(PaymentError::Validation(format!(
-            "invalid run_type '{other}'; expected '', 'vietqr', or 'cod_file'"
+            "invalid run_type '{other}'; expected '', 'vietqr', 'payos', 'zalopay', or 'cod_file'"
         ))),
     }
+}
+
+/// Party responsible for return shipping fee ledger posting (UC-SHIP08).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum ReturnFeeBearer {
+    Seller,
+    Buyer,
+    Platform,
+}
+
+impl ReturnFeeBearer {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Seller => "SELLER",
+            Self::Buyer => "BUYER",
+            Self::Platform => "PLATFORM",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RecordReturnShippingFeeInput {
+    pub return_id: String,
+    pub order_id: String,
+    pub shop_id: String,
+    pub fee_vnd: i64,
+    pub bearer: ReturnFeeBearer,
+    pub trace_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordReturnShippingFeeOutput {
+    pub ledger_transaction_id: Uuid,
+    pub already_recorded: bool,
+}
+
+/// Validates `RecordReturnShippingFeeInput` (UC-SHIP08).
+pub fn validate_record_return_shipping_fee(input: &RecordReturnShippingFeeInput) -> Result<()> {
+    let return_id = input.return_id.trim();
+    if return_id.is_empty() || return_id.len() > 128 {
+        return Err(PaymentError::Validation(
+            "return_id is required and must be at most 128 characters".to_string(),
+        ));
+    }
+    let order_id = input.order_id.trim();
+    if order_id.is_empty() || order_id.len() > 128 {
+        return Err(PaymentError::Validation(
+            "order_id is required and must be at most 128 characters".to_string(),
+        ));
+    }
+    let shop_id = input.shop_id.trim();
+    if input.bearer == ReturnFeeBearer::Seller && (shop_id.is_empty() || shop_id.len() > 128) {
+        return Err(PaymentError::Validation(
+            "shop_id is required when bearer is SELLER".to_string(),
+        ));
+    }
+    if shop_id.len() > 128 {
+        return Err(PaymentError::Validation(
+            "shop_id must be at most 128 characters".to_string(),
+        ));
+    }
+    if input.fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Validates and normalizes `carrier_code` for COD carrier CSV imports (E20).
@@ -1642,6 +1806,7 @@ pub fn format_seller_ledger_description(
         "payout_hold" => format!("Tạm giữ tiền chờ phê duyệt rút tiền ({ref_id})"),
         "payout_reject" => format!("Hoàn số dư khả dụng do từ chối rút tiền ({ref_id})"),
         "payout" => format!("Rút tiền về tài khoản ngân hàng ({ref_id})"),
+        "return_shipping_fee" => format!("Phí vận chuyển trả hàng ({ref_id})"),
         _ => format!("Giao dịch khác ({ref_id})"),
     }
 }
@@ -2119,8 +2284,8 @@ pub fn plan_reconciliation_refund<'a>(
     Ok(ReconciliationRefundPlan::MarkManualRefund { note: trimmed })
 }
 
-/// Builds the canonical `payment.reconciliation.resolved` outbox payload for manually refunded
-/// unmatched reconciliation queue items (UC-A14).
+/// Builds the canonical `payment.reconciliation.resolved` outbox payload for every
+/// terminal reconciliation resolution branch (ASSIGN, LinkedPayment REFUND, MarkManualRefund; UC-A14).
 pub fn build_reconciliation_resolved_event_payload(
     event_id: Uuid,
     item: &ReconciliationQueueItem,
@@ -2129,16 +2294,40 @@ pub fn build_reconciliation_resolved_event_payload(
     resolved_by: &str,
     resolved_at: DateTime<Utc>,
 ) -> serde_json::Value {
-    serde_json::json!({
-        "event_id": event_id.to_string(),
-        "item_id": item.id.to_string(),
-        "provider_tx_id": item.provider_tx_id,
-        "action": action.as_str(),
-        "actual_amount_vnd": item.actual_amount_vnd,
-        "note": note.trim(),
-        "resolved_by": resolved_by.trim(),
-        "resolved_at": resolved_at.to_rfc3339(),
-    })
+    let mut obj = serde_json::Map::new();
+    obj.insert(
+        "event_id".to_string(),
+        serde_json::json!(event_id.to_string()),
+    );
+    obj.insert(
+        "item_id".to_string(),
+        serde_json::json!(item.id.to_string()),
+    );
+    obj.insert(
+        "provider_tx_id".to_string(),
+        serde_json::json!(item.provider_tx_id),
+    );
+    obj.insert("action".to_string(), serde_json::json!(action.as_str()));
+    obj.insert(
+        "actual_amount_vnd".to_string(),
+        serde_json::json!(item.actual_amount_vnd),
+    );
+    obj.insert("note".to_string(), serde_json::json!(note.trim()));
+    obj.insert(
+        "resolved_by".to_string(),
+        serde_json::json!(resolved_by.trim()),
+    );
+    obj.insert(
+        "resolved_at".to_string(),
+        serde_json::json!(resolved_at.to_rfc3339()),
+    );
+    if let Some(pid) = item.expected_payment_id {
+        obj.insert("payment_id".to_string(), serde_json::json!(pid.to_string()));
+    }
+    if let Some(rid) = item.resolution_refund_id {
+        obj.insert("refund_id".to_string(), serde_json::json!(rid.to_string()));
+    }
+    serde_json::Value::Object(obj)
 }
 
 /// Builds the canonical `payment.payout_decided` outbox payload without bank account details (UC-PAY05).
@@ -2224,6 +2413,111 @@ pub fn select_payment_for_group_action(group: &[PaymentRecord]) -> GroupPaymentS
         .map(|(i, _)| i)
         .expect("non-empty group");
     GroupPaymentSelection::Found(best_idx)
+}
+
+/// Canonical `idempotency_key` prefix used by `order` when creating a buyer-JWT prepaid
+/// address-change surcharge payment (UC-B26, `PATCH /api/v1/orders/{id}/address`).
+pub const ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX: &str = "address-surcharge:";
+
+/// Returns true when `key` carries the canonical `address-surcharge:<intent_id>` prefix.
+pub fn is_address_surcharge_idempotency_key(key: Option<&str>) -> bool {
+    key.map(str::trim)
+        .is_some_and(|k| k.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX))
+}
+
+/// Validates buyer-JWT `CreatePayment` calls using an `address-surcharge:` idempotency key (UC-B26).
+/// - Requires exact lowercase prefix `address-surcharge:` followed by a non-empty, whitespace-free
+///   `<intent_id>` (<= 128 chars); rejects malformed variants (including wrong case) with Validation.
+/// - Forbids `supersede_previous = true` (must never replace the original order payment).
+/// - Requires an online payment method (`VIETQR` or `ZALOPAY`) and `amount_vnd > 0`.
+pub fn validate_address_surcharge_create_payment(
+    idempotency_key: Option<&str>,
+    method: PaymentMethod,
+    amount_vnd: i64,
+    supersede_previous: bool,
+) -> Result<()> {
+    let Some(raw) = idempotency_key.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(());
+    };
+    let lower = raw.to_ascii_lowercase();
+    if !lower.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX) {
+        return Ok(());
+    }
+    let Some(intent_id) = raw.strip_prefix(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX) else {
+        return Err(PaymentError::Validation(
+            "address-surcharge idempotency_key must use exact lowercase prefix 'address-surcharge:<intent_id>'"
+                .to_string(),
+        ));
+    };
+    if intent_id.is_empty()
+        || intent_id.len() > 128
+        || intent_id
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(PaymentError::Validation(
+            "address-surcharge idempotency_key must have format 'address-surcharge:<intent_id>'"
+                .to_string(),
+        ));
+    }
+    if supersede_previous {
+        return Err(PaymentError::Validation(
+            "address-surcharge payment cannot set supersede_previous=true".to_string(),
+        ));
+    }
+    if method == PaymentMethod::Cod {
+        return Err(PaymentError::Validation(
+            "address-surcharge payment requires an online payment method (VIETQR or ZALOPAY)"
+                .to_string(),
+        ));
+    }
+    if amount_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "address-surcharge payment amount_vnd must be positive".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// Returns true if `group` contains another payment whose `succeeded`/`refunded` state conflicts
+/// with confirming `target` (UC-B25 + UC-B26).
+/// Prepaid address-surcharge payments (`address-surcharge:<intent_id>`) intentionally coexist with
+/// the order's already-succeeded original payment and are uniquely deduplicated by `idempotency_key`.
+pub fn has_conflicting_succeeded_payment(group: &[PaymentRecord], target: &PaymentRecord) -> bool {
+    if is_address_surcharge_idempotency_key(target.idempotency_key.as_deref()) {
+        return false;
+    }
+    group.iter().any(|p| {
+        p.id != target.id
+            && !is_address_surcharge_idempotency_key(p.idempotency_key.as_deref())
+            && matches!(p.status.as_str(), "succeeded" | "refunded")
+    })
+}
+
+/// Validates group state when creating a prepaid address-surcharge payment (`address-surcharge:<intent_id>`).
+/// Allows coexisting with an already-succeeded original payment or earlier expired/cancelled
+/// surcharge attempts, while rejecting concurrent open (`pending`) surcharge payments or a
+/// cancelled/expired/failed original order payment.
+pub fn validate_surcharge_group_can_create_payment(
+    existing_group_payments: &[PaymentRecord],
+) -> Result<()> {
+    if existing_group_payments.iter().any(|p| {
+        is_address_surcharge_idempotency_key(p.idempotency_key.as_deref()) && p.status == "pending"
+    }) {
+        return Err(PaymentError::Conflict(
+            "order already has a pending address-surcharge payment".to_string(),
+        ));
+    }
+    if existing_group_payments.iter().any(|p| {
+        !is_address_surcharge_idempotency_key(p.idempotency_key.as_deref())
+            && matches!(p.status.as_str(), "cancelled" | "expired" | "failed")
+    }) {
+        return Err(PaymentError::Conflict(
+            "cannot create address-surcharge payment for a cancelled, expired, or failed order"
+                .to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Defense-in-depth group guard for `create_payment` (C-01 / R3 / review-B P2-7):
@@ -2572,6 +2866,7 @@ pub fn validate_update_payment_method_config(input: &UpdatePaymentMethodConfigIn
             "note must be at most 500 characters".to_string(),
         ));
     }
+    let _ = validate_and_normalize_credentials(input.method, &input.credentials)?;
     Ok(())
 }
 
@@ -5367,6 +5662,7 @@ mod tests {
             note: "ok".into(),
             expected_version: 1,
             updated_by: "ops-1".into(),
+            credentials: HashMap::new(),
         };
         assert!(validate_update_payment_method_config(&base_update).is_ok());
         assert!(
@@ -5418,6 +5714,8 @@ mod tests {
             note: String::new(),
             updated_by: "system".into(),
             updated_at: Utc::now(),
+            credential_previews: sqlx::types::Json(BTreeMap::new()),
+            credentials_updated_at: None,
         };
         assert!(
             validate_payment_method_eligibility(&cod_cfg, PaymentMethod::Cod, 5_000_000).is_ok()
