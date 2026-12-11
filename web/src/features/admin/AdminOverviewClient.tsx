@@ -49,7 +49,6 @@ import {
   formatVnDateOffset,
   formatVnd,
   getVnDateParts,
-  validateReportDateRange,
 } from "@/lib/format";
 import type {
   GatewayOrder,
@@ -82,11 +81,18 @@ import {
   buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
   getAvailableAdminChartMetrics,
+  normalizePlatformProductStats,
   shouldUseOrderBarChart,
+  validateAdminReportDateRange,
   type AdminChartMetricKey,
   type AdminOverviewCounts,
   type AdminOverviewDailyPoint,
+  type AdminPlatformProductStatsInput,
 } from "./AdminOverviewHelpers";
+
+type AdminPlatformReport = GatewayPlatformReport & {
+  product_stats?: AdminPlatformProductStatsInput | null;
+};
 import {
   extractLedgerAccountShopId,
   formatAdminLedgerAccountDisplay,
@@ -197,7 +203,9 @@ function AdminOverviewContent({
   const [orderChannelFilter, setOrderChannelFilter] = useState<SalesChannelFilter>("");
   const [anchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
 
-  const [report, setReport] = useState<GatewayPlatformReport | null>(initialReport);
+  const [report, setReport] = useState<AdminPlatformReport | null>(
+    (initialReport as AdminPlatformReport | null) ?? null
+  );
   const [reportFrom, setReportFrom] = useState<string>(
     () => initialReportFrom ?? formatVnDateOffset(-29, anchorNowMs)
   );
@@ -404,7 +412,7 @@ function AdminOverviewContent({
 
   const handleLoadReport = async (fromDate: string, toDate: string) => {
     if (!canReports || reportLoading) return;
-    const check = validateReportDateRange(fromDate, toDate);
+    const check = validateAdminReportDateRange(fromDate, toDate);
     if (!check.ok) {
       setReportError(check.message);
       return;
@@ -417,8 +425,10 @@ function AdminOverviewContent({
         to_date: toDate,
         top_limit: "5",
       });
-      const res = await api<GatewayPlatformReportResponse>(`/api/admin/reports?${qs.toString()}`);
-      setReport(res.report ?? null);
+      const res = await api<GatewayPlatformReportResponse & { report?: AdminPlatformReport }>(
+        `/api/admin/reports?${qs.toString()}`
+      );
+      setReport((res.report as AdminPlatformReport | undefined) ?? null);
     } catch (err) {
       const msg = getErrorMessage(err, "Không thể tải báo cáo nền tảng. Vui lòng thử lại.");
       setReportError(msg);
@@ -439,7 +449,7 @@ function AdminOverviewContent({
 
   const handleExportCsv = async () => {
     if (!canReports || reportExporting) return;
-    const check = validateReportDateRange(reportFrom, reportTo);
+    const check = validateAdminReportDateRange(reportFrom, reportTo);
     if (!check.ok) {
       setReportError(check.message);
       return;
@@ -672,15 +682,21 @@ function AdminOverviewContent({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle id="admin-report-heading">Báo cáo nền tảng</CardTitle>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {[7, 30, 90].map((days) => (
+                  {[
+                    { days: 7, label: "7 ngày" },
+                    { days: 30, label: "30 ngày" },
+                    { days: 90, label: "90 ngày" },
+                    { days: 365, label: "1 năm" },
+                    { days: 1095, label: "3 năm" },
+                  ].map((preset) => (
                     <Button
-                      key={days}
+                      key={preset.days}
                       type="button"
                       size="xs"
-                      variant={activePreset === days ? "secondary" : "outline"}
-                      onClick={() => handleApplyPreset(days)}
+                      variant={activePreset === preset.days ? "secondary" : "outline"}
+                      onClick={() => handleApplyPreset(preset.days)}
                     >
-                      {days} ngày
+                      {preset.label}
                     </Button>
                   ))}
                 </div>
@@ -745,51 +761,98 @@ function AdminOverviewContent({
               )}
 
               {report ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">Doanh thu ròng</div>
-                    <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
-                      {formatVnd(report.net_revenue_vnd)}
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
+                      <div className="text-[13px] text-muted-foreground">Doanh thu ròng</div>
+                      <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                        {formatVnd(report.net_revenue_vnd)}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        GMV {formatVnd(report.gmv_vnd)}
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      GMV {formatVnd(report.gmv_vnd)}
+                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
+                      <div className="text-[13px] text-muted-foreground">
+                        Hoa hồng &amp; phí thanh toán
+                      </div>
+                      <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                        {formatVnd(report.commission_vnd)}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        Phí thanh toán {formatVnd(report.payment_fee_vnd)}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
+                      <div className="text-[13px] text-muted-foreground">Tỷ lệ hủy / trả hàng</div>
+                      <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                        {formatBpsPercent(report.cancel_rate_bps)} /{" "}
+                        {formatBpsPercent(report.return_rate_bps)}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        {formatInt(report.cancelled_orders)} đơn hủy ·{" "}
+                        {formatInt(report.returned_orders)} đơn trả
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
+                      <div className="text-[13px] text-muted-foreground">
+                        Tăng trưởng kỳ báo cáo
+                      </div>
+                      <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                        {report.user_stats
+                          ? `+${formatInt(report.user_stats.new_users)} người dùng`
+                          : `${formatInt(report.completed_orders)} đơn hoàn tất`}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        {report.user_stats
+                          ? `+${formatInt(report.user_stats.new_shops)} cửa hàng mới`
+                          : `Tổng ${formatInt(report.total_orders)} đơn`}
+                      </div>
                     </div>
                   </div>
-                  <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">
-                      Hoa hồng &amp; phí thanh toán
-                    </div>
-                    <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
-                      {formatVnd(report.commission_vnd)}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      Phí thanh toán {formatVnd(report.payment_fee_vnd)}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">Tỷ lệ hủy / trả hàng</div>
-                    <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
-                      {formatBpsPercent(report.cancel_rate_bps)} /{" "}
-                      {formatBpsPercent(report.return_rate_bps)}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {formatInt(report.cancelled_orders)} đơn hủy ·{" "}
-                      {formatInt(report.returned_orders)} đơn trả
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                    <div className="text-[13px] text-muted-foreground">Tăng trưởng kỳ báo cáo</div>
-                    <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
-                      {report.user_stats
-                        ? `+${formatInt(report.user_stats.new_users)} người dùng`
-                        : `${formatInt(report.completed_orders)} đơn hoàn tất`}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {report.user_stats
-                        ? `+${formatInt(report.user_stats.new_shops)} cửa hàng mới`
-                        : `Tổng ${formatInt(report.total_orders)} đơn`}
-                    </div>
-                  </div>
+
+                  {(() => {
+                    const productStats = normalizePlatformProductStats(report.product_stats);
+                    if (!productStats) return null;
+                    return (
+                      <div className="space-y-2 rounded-lg border border-border bg-card p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xs font-semibold text-foreground">
+                            Thống kê sản phẩm toàn nền tảng
+                          </h3>
+                          <span className="text-xs text-muted-foreground">
+                            Hỗ trợ truy vấn dài tối đa 1.825 ngày (~5 năm)
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          <div className="rounded-md border border-border bg-muted/30 p-2.5">
+                            <div className="text-xs text-muted-foreground">Đang kinh doanh</div>
+                            <div className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
+                              {formatInt(productStats.activeProducts)}
+                            </div>
+                          </div>
+                          <div className="rounded-md border border-border bg-muted/30 p-2.5">
+                            <div className="text-xs text-muted-foreground">Mới trong kỳ</div>
+                            <div className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
+                              +{formatInt(productStats.newProductsInRange)}
+                            </div>
+                          </div>
+                          <div className="rounded-md border border-border bg-muted/30 p-2.5">
+                            <div className="text-xs text-muted-foreground">Chờ kiểm duyệt</div>
+                            <div className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
+                              {formatInt(productStats.pendingModeration)}
+                            </div>
+                          </div>
+                          <div className="rounded-md border border-border bg-muted/30 p-2.5">
+                            <div className="text-xs text-muted-foreground">Tổng sản phẩm</div>
+                            <div className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
+                              {formatInt(productStats.totalProducts)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <p className="text-[13px] text-muted-foreground">

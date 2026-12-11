@@ -5,7 +5,7 @@ import { assertCapability } from "@/lib/server/session";
 import { parseSalesChannelFilter } from "@/lib/salesChannel";
 import type { GwReconciliationRunSummaryExtended } from "@/features/admin/adminApiTypes";
 
-const ALLOWED_RUN_TYPES = new Set(["vietqr", "cod_file"]);
+const ALLOWED_RUN_TYPES = new Set(["vietqr", "zalopay", "payos", "cod_file"]);
 
 export const GET = apiRoute(
   async (req) => {

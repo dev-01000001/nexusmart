@@ -6,7 +6,11 @@ import {
   STOCK_HISTORY_CHANGE_META,
   deriveSellerProductTabCountsFromCompleteList,
   formatStockHistoryReason as formatBaseStockHistoryReason,
+  translateProductImportError,
   translateProductImportRowError,
+  type ProductImportJob,
+  type ProductImportRow,
+  type ProductImportRowStatus,
   type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "../../lib/a8-types.ts";
@@ -170,11 +174,80 @@ export function formatStockHistoryReason(
   return formatBaseStockHistoryReason(canonicalType, cleanReason);
 }
 
+export type ProductImportMode = "CREATE" | "UPSERT";
+
+export type ProductImportJobWithMode = ProductImportJob & {
+  mode?: ProductImportMode | string;
+  updated_rows?: number;
+};
+
+export type ProductImportRowWithUpsert = Omit<ProductImportRow, "status"> & {
+  status: ProductImportRowStatus | "UPDATED" | string;
+  updated_product_id?: string;
+};
+
+export function validateProductImportMode(
+  raw: unknown
+):
+  | { ok: true; value: ProductImportMode }
+  | { ok: false; code: "INVALID_IMPORT_MODE"; error: string } {
+  const clean = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  if (!clean || clean === "CREATE") {
+    return { ok: true, value: "CREATE" };
+  }
+  if (clean === "UPSERT") {
+    return { ok: true, value: "UPSERT" };
+  }
+  return {
+    ok: false,
+    code: "INVALID_IMPORT_MODE",
+    error:
+      "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ Thêm mới (CREATE) hoặc Cập nhật theo mã SKU (UPSERT).",
+  };
+}
+
+export function getImportModeLabel(mode?: string | null): string {
+  return (mode ?? "").trim().toUpperCase() === "UPSERT" ? "Cập nhật theo mã SKU" : "Thêm mới";
+}
+
+export function translateProductImportRowErrorExtended(
+  errorCode?: string | null,
+  rawMessage?: string | null
+): string {
+  const cleanCode = (errorCode ?? "").trim().toUpperCase();
+  const upperMsg = (rawMessage ?? "").trim().toUpperCase();
+  if (cleanCode === "STOCK_BELOW_RESERVED" || upperMsg.includes("STOCK_BELOW_RESERVED")) {
+    return "Tồn kho mới không được nhỏ hơn số lượng đang được giữ cho đơn hàng.";
+  }
+  if (cleanCode === "INVALID_IMPORT_MODE" || upperMsg.includes("INVALID_IMPORT_MODE")) {
+    return "Chế độ nhập tệp không hợp lệ.";
+  }
+  return translateProductImportRowError(cleanCode, rawMessage);
+}
+
+export function translateProductImportErrorExtended(err: unknown, fallback: string): string {
+  if (err && typeof err === "object") {
+    const rec = err as { code?: unknown; message?: unknown };
+    const code = typeof rec.code === "string" ? rec.code.trim().toUpperCase() : "";
+    const msg = typeof rec.message === "string" ? rec.message : "";
+    if (code === "INVALID_IMPORT_MODE" || msg.toUpperCase().includes("INVALID_IMPORT_MODE")) {
+      return "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ Thêm mới hoặc Cập nhật theo mã SKU.";
+    }
+    if (code === "STOCK_BELOW_RESERVED" || msg.toUpperCase().includes("STOCK_BELOW_RESERVED")) {
+      return "Tồn kho mới không được nhỏ hơn số lượng đang được giữ cho đơn hàng.";
+    }
+  }
+  return translateProductImportError(err, fallback);
+}
+
 /**
  * Safe wrapper over `IMPORT_ROW_STATUS_META` so unknown row statuses never leak raw enums.
  */
 export function getImportRowStatusMeta(status: string | null | undefined): StockHistoryChangeMeta {
   const key = (status ?? "").trim().toUpperCase();
+  if (key === "UPDATED") {
+    return { label: "Đã cập nhật", tone: "pos" };
+  }
   return IMPORT_ROW_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
 }
 
@@ -190,6 +263,7 @@ const IMPORT_ERROR_COLUMN_LABELS: Readonly<Record<string, string>> = {
   PROHIBITED_CATEGORY: "Danh mục (category_id)",
   INVALID_PRICE: "Giá bán (price_vnd)",
   INVALID_STOCK: "Tồn kho (stock)",
+  STOCK_BELOW_RESERVED: "Tồn kho (stock)",
   INVALID_WEIGHT: "Khối lượng (weight_grams)",
   INVALID_SLUG: "Đường dẫn (slug)",
   DUPLICATE_SLUG: "Đường dẫn (slug)",
@@ -249,7 +323,7 @@ export function formatCsvImportRowErrorDetail(row: {
     columnLabel = "Dữ liệu dòng";
   }
 
-  const reason = translateProductImportRowError(cleanCode, rawMsg);
+  const reason = translateProductImportRowErrorExtended(cleanCode, rawMsg);
   return {
     rowLabel,
     columnLabel,

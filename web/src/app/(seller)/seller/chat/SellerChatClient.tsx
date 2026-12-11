@@ -5,15 +5,21 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  Ban,
   ExternalLink,
   Image as ImageIcon,
   MessageSquare,
   Package,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Send,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Ticket,
+  Trash2,
   User,
 } from "lucide-react";
 import { EmptyState, ErrorState, PageHeader, StatusBadge, type StatusTone } from "@/components/app";
@@ -22,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -31,6 +38,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi, formatInt, formatTimeVi, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -62,6 +70,27 @@ import {
   type SellerSuggestReplyOption,
   type SuggestReplyOutcome,
 } from "@/features/seller/sellerSuggestReplyHelpers";
+import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
+import {
+  buildVoucherMessagePayload,
+  filterActiveShopVouchers,
+  formatAvgResponseTimeVi,
+  formatVoucherDiscountLabel,
+  isBuyerBlocked,
+  MAX_BLOCK_REASON_RUNES,
+  MAX_QUICK_REPLIES,
+  MAX_QUICK_REPLY_TEXT_RUNES,
+  MAX_QUICK_REPLY_TITLE_RUNES,
+  normalizeQuickReplies,
+  normalizeShopResponseStats,
+  parseVoucherCard,
+  validateBlockBuyerInput,
+  validateQuickReplies,
+  validateSellerOutgoingMessage,
+  type SellerBlockedBuyer,
+  type SellerQuickReply,
+  type ShopResponseStats,
+} from "@/features/seller/sellerChatHelpers";
 import { createChatSocketManager, type ChatSocketManager } from "@/features/chat/chatClient";
 import {
   detectOffPlatformContact,
@@ -73,28 +102,12 @@ import {
   resolveChatImageDisplaySrc,
   resolveLastSeenOwnMessageId,
   resolveMarkReadTarget,
-  validateOutgoingMessage,
   type ChatConnectionStatus,
   type ChatConversationDTO,
   type ChatMessageDTO,
   type ChatMessageKind,
   type WsIncomingEvent,
 } from "@/features/chat/chatTypes";
-
-const QUICK_REPLIES = [
-  {
-    label: "Tư vấn sản phẩm",
-    text: "Chào bạn, vui lòng cho cửa hàng biết nhu cầu sử dụng hoặc phân loại bạn quan tâm để được tư vấn chi tiết.",
-  },
-  {
-    label: "Xác nhận giao trong ngày",
-    text: "Đơn hàng của bạn đã đủ hàng và sẽ được đóng gói, bàn giao đơn vị vận chuyển trong hôm nay.",
-  },
-  {
-    label: "Chính sách đổi trả",
-    text: "Cửa hàng hỗ trợ đổi trả theo chính sách công bố khi sản phẩm còn nguyên vẹn bao bì và chưa qua sử dụng.",
-  },
-];
 
 const AVATAR_TONE_CLASSES = [
   "bg-badge-info-bg text-badge-info-ink",
@@ -103,7 +116,7 @@ const AVATAR_TONE_CLASSES = [
   "bg-badge-neutral-bg text-badge-neutral-ink",
 ];
 
-type AttachMode = "none" | "image" | "product" | "order";
+type AttachMode = "none" | "image" | "product" | "order" | "voucher";
 type ThreadFilter = "all" | "unread" | "unreplied";
 type MobilePane = "list" | "thread";
 
@@ -185,6 +198,28 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
   const [buyerReadSeqByConv, setBuyerReadSeqByConv] = useState<Record<string, number>>({});
+
+  // UC-S09: Shop response stats, server-saved quick replies, active vouchers, blocked buyers
+  const [responseStats, setResponseStats] = useState<ShopResponseStats | null>(null);
+  const [quickReplies, setQuickReplies] = useState<SellerQuickReply[]>([]);
+  const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(false);
+  const [quickReplySheetOpen, setQuickReplySheetOpen] = useState(false);
+  const [qrEditingId, setQrEditingId] = useState<string | null>(null);
+  const [qrTitleDraft, setQrTitleDraft] = useState("");
+  const [qrTextDraft, setQrTextDraft] = useState("");
+  const [qrSaving, setQrSaving] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+
+  const [activeVouchers, setActiveVouchers] = useState<GwSellerVoucher[]>([]);
+  const [vouchersLoading, setVouchersLoading] = useState(false);
+  const [vouchersError, setVouchersError] = useState<string | null>(null);
+
+  const [blockedBuyers, setBlockedBuyers] = useState<SellerBlockedBuyer[]>([]);
+  const [blockedSheetOpen, setBlockedSheetOpen] = useState(false);
+  const [blockFormOpen, setBlockFormOpen] = useState(false);
+  const [blockReasonDraft, setBlockReasonDraft] = useState("");
+  const [blockActionBusy, setBlockActionBusy] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
 
   const socketRef = useRef<ChatSocketManager | null>(null);
   const selectedIdRef = useRef<string>("");
@@ -394,6 +429,73 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     },
     [clearConversationUnread, currentSellerId, syncConversationRead]
   );
+
+  const loadQuickReplies = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const raw = await api<unknown>("/api/seller/chat/auto-reply", { signal });
+      if (signal?.aborted) return;
+      setQuickReplies(normalizeQuickReplies(raw));
+      setQuickRepliesLoaded(true);
+    } catch {
+      if (!signal?.aborted) {
+        setQuickRepliesLoaded(true);
+      }
+    }
+  }, []);
+
+  const loadBlockedBuyers = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await api<{ items?: SellerBlockedBuyer[] }>(
+        "/api/seller/chat/blocked-buyers?page=1&page_size=100",
+        { signal }
+      );
+      if (signal?.aborted) return;
+      setBlockedBuyers(Array.isArray(res.items) ? res.items : []);
+    } catch {
+      // Non-fatal: seller can still view inbox even if blocked list fails temporarily.
+    }
+  }, []);
+
+  const loadResponseStats = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const raw = await api<unknown>("/api/seller/chat/response-stats", { signal });
+      if (signal?.aborted) return;
+      setResponseStats(normalizeShopResponseStats(raw));
+    } catch {
+      // Non-fatal.
+    }
+  }, []);
+
+  const loadActiveShopVouchers = useCallback(async () => {
+    setVouchersLoading(true);
+    setVouchersError(null);
+    try {
+      const res = await api<{ vouchers?: GwSellerVoucher[] }>("/api/seller/vouchers?status=ACTIVE");
+      setActiveVouchers(filterActiveShopVouchers(res.vouchers ?? []));
+    } catch (err) {
+      setVouchersError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải danh sách mã giảm giá đang chạy của cửa hàng."
+      );
+    } finally {
+      setVouchersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void loadQuickReplies(ctrl.signal);
+    void loadBlockedBuyers(ctrl.signal);
+    void loadResponseStats(ctrl.signal);
+    return () => ctrl.abort();
+  }, [loadQuickReplies, loadBlockedBuyers, loadResponseStats]);
+
+  useEffect(() => {
+    if (attachMode === "voucher") {
+      void loadActiveShopVouchers();
+    }
+  }, [attachMode, loadActiveShopVouchers]);
 
   useEffect(() => {
     void loadConversations();
@@ -642,7 +744,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
       metadata?: Record<string, unknown>;
     }): Promise<boolean> => {
       if (!activeConv) return false;
-      const validated = validateOutgoingMessage(payload);
+      const validated = validateSellerOutgoingMessage(payload);
       if (!validated.ok) {
         setSendError(validated.message);
         return false;
@@ -664,14 +766,17 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         created_at: nowIso,
       };
 
-      const sentLive = socketRef.current?.send({
-        conversation_id: activeConv.id,
-        kind: validated.value.kind,
-        body: validated.value.body,
-        ref_id: validated.value.ref_id,
-        client_msg_id: clientMsgId,
-        metadata: validated.value.metadata,
-      });
+      const sentLive =
+        validated.value.kind === "voucher"
+          ? false
+          : socketRef.current?.send({
+              conversation_id: activeConv.id,
+              kind: validated.value.kind,
+              body: validated.value.body,
+              ref_id: validated.value.ref_id,
+              client_msg_id: clientMsgId,
+              metadata: validated.value.metadata,
+            });
 
       if (sentLive) {
         setMessagesByConv((prev) => ({
@@ -904,10 +1009,148 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     composerInputRef.current?.focus();
   };
 
+  const handleSendVoucherCard = async (voucher: GwSellerVoucher) => {
+    if (!activeConv || sending) return;
+    const payload = buildVoucherMessagePayload(voucher);
+    const ok = await sendOutgoing(payload);
+    if (ok) {
+      setAttachMode("none");
+      showToast(`Đã gửi mã giảm giá ${voucher.code} cho ${activeConv.buyer_name}.`);
+    }
+  };
+
+  const persistQuickReplies = async (nextList: SellerQuickReply[], successMsg: string) => {
+    const checked = validateQuickReplies(nextList);
+    if (!checked.ok) {
+      setQrError(checked.message);
+      return false;
+    }
+    setQrSaving(true);
+    setQrError(null);
+    try {
+      const res = await api<unknown>("/api/seller/chat/auto-reply", {
+        method: "PUT",
+        body: { quick_replies: checked.value },
+      });
+      setQuickReplies(normalizeQuickReplies(res));
+      showToast(successMsg);
+      return true;
+    } catch (err) {
+      setQrError(
+        err instanceof ApiError ? err.message : "Không thể lưu câu trả lời nhanh. Vui lòng thử lại."
+      );
+      return false;
+    } finally {
+      setQrSaving(false);
+    }
+  };
+
+  const handleSaveQuickReplyDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = qrTitleDraft.trim();
+    const text = qrTextDraft.trim();
+    if (!title || !text) {
+      setQrError("Vui lòng nhập đầy đủ tiêu đề và nội dung câu trả lời nhanh.");
+      return;
+    }
+    const nextList = qrEditingId
+      ? quickReplies.map((item) => (item.id === qrEditingId ? { ...item, title, text } : item))
+      : [...quickReplies, { id: `qr-${Date.now().toString(36)}`, title, text }];
+    const ok = await persistQuickReplies(
+      nextList,
+      qrEditingId ? "Đã cập nhật câu trả lời nhanh." : "Đã thêm câu trả lời nhanh."
+    );
+    if (ok) {
+      setQrEditingId(null);
+      setQrTitleDraft("");
+      setQrTextDraft("");
+    }
+  };
+
+  const handleDeleteQuickReply = async (id: string) => {
+    const nextList = quickReplies.filter((item) => item.id !== id);
+    await persistQuickReplies(nextList, "Đã xóa câu trả lời nhanh.");
+    if (qrEditingId === id) {
+      setQrEditingId(null);
+      setQrTitleDraft("");
+      setQrTextDraft("");
+    }
+  };
+
+  const handleBlockActiveBuyer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeConv || blockActionBusy) return;
+    const checked = validateBlockBuyerInput({
+      buyer_id: activeConv.buyer_id,
+      reason: blockReasonDraft,
+    });
+    if (!checked.ok) {
+      setBlockError(checked.message);
+      return;
+    }
+    setBlockActionBusy(true);
+    setBlockError(null);
+    try {
+      const res = await api<{ blocked?: SellerBlockedBuyer; already_blocked?: boolean }>(
+        "/api/seller/chat/blocked-buyers",
+        {
+          method: "POST",
+          body: checked.value,
+        }
+      );
+      if (res.blocked) {
+        setBlockedBuyers((prev) => {
+          const filtered = prev.filter((item) => item.buyer_id !== res.blocked!.buyer_id);
+          return [res.blocked!, ...filtered];
+        });
+      } else {
+        void loadBlockedBuyers();
+      }
+      setBlockFormOpen(false);
+      setBlockReasonDraft("");
+      showToast(`Đã chặn khách hàng ${activeConv.buyer_name} khỏi hộp thư cửa hàng.`);
+    } catch (err) {
+      setBlockError(
+        err instanceof ApiError ? err.message : "Không thể chặn khách hàng. Vui lòng thử lại."
+      );
+    } finally {
+      setBlockActionBusy(false);
+    }
+  };
+
+  const handleUnblockBuyer = async (buyerId: string, buyerLabel?: string) => {
+    if (!buyerId || blockActionBusy) return;
+    setBlockActionBusy(true);
+    setBlockError(null);
+    try {
+      await api(`/api/seller/chat/blocked-buyers/${encodeURIComponent(buyerId)}`, {
+        method: "DELETE",
+      });
+      setBlockedBuyers((prev) => prev.filter((item) => item.buyer_id !== buyerId));
+      showToast(
+        buyerLabel
+          ? `Đã bỏ chặn khách hàng ${buyerLabel}.`
+          : "Đã bỏ chặn khách hàng khỏi danh sách."
+      );
+    } catch (err) {
+      setBlockError(
+        err instanceof ApiError ? err.message : "Không thể bỏ chặn khách hàng. Vui lòng thử lại."
+      );
+    } finally {
+      setBlockActionBusy(false);
+    }
+  };
+
   const handleSelectThread = (id: string) => {
     setSelectedId(id);
+    setBlockFormOpen(false);
+    setBlockError(null);
     setMobilePane("thread");
   };
+
+  const activeBuyerBlocked = Boolean(
+    activeConv && isBuyerBlocked(activeConv.buyer_id, blockedBuyers)
+  );
 
   const statusInfo = connectionStatusMeta(connStatus);
 
@@ -975,7 +1218,78 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Link>
             </Button>
+            {activeConv.buyer_id ? (
+              activeBuyerBlocked ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={blockActionBusy}
+                  onClick={() =>
+                    void handleUnblockBuyer(activeConv.buyer_id, activeConv.buyer_name)
+                  }
+                  className="justify-between bg-card"
+                >
+                  <span>Bỏ chặn khách hàng này</span>
+                  <ShieldCheck className="size-3.5 text-badge-success-ink" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={blockActionBusy}
+                  onClick={() => {
+                    setBlockError(null);
+                    setBlockFormOpen((prev) => !prev);
+                  }}
+                  className="justify-between bg-card text-destructive hover:text-destructive"
+                >
+                  <span>Chặn khách hàng</span>
+                  <Ban className="size-3.5" aria-hidden="true" />
+                </Button>
+              )
+            ) : null}
           </div>
+
+          {blockFormOpen && !activeBuyerBlocked && activeConv.buyer_id ? (
+            <form
+              onSubmit={(e) => void handleBlockActiveBuyer(e)}
+              className="space-y-2 rounded-lg border border-destructive/30 bg-card p-2.5"
+            >
+              <Label htmlFor="block-buyer-reason" className="text-xs font-semibold">
+                Lý do chặn (tùy chọn)
+              </Label>
+              <Textarea
+                id="block-buyer-reason"
+                value={blockReasonDraft}
+                onChange={(e) => setBlockReasonDraft(e.target.value)}
+                placeholder="Ví dụ: Gửi tin nhắn rác hoặc quấy rối..."
+                rows={2}
+                maxLength={MAX_BLOCK_REASON_RUNES}
+                className="text-xs"
+              />
+              {blockError ? <p className="text-xs text-destructive">{blockError}</p> : null}
+              <div className="flex items-center justify-end gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={blockActionBusy}
+                  onClick={() => {
+                    setBlockFormOpen(false);
+                    setBlockReasonDraft("");
+                    setBlockError(null);
+                  }}
+                >
+                  Hủy
+                </Button>
+                <Button type="submit" variant="destructive" size="xs" disabled={blockActionBusy}>
+                  {blockActionBusy ? "Đang chặn..." : "Xác nhận chặn"}
+                </Button>
+              </div>
+            </form>
+          ) : null}
         </div>
 
         <Separator />
@@ -1061,22 +1375,61 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         <Separator />
 
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Mẫu trả lời nhanh
-          </h3>
-          <div className="space-y-2">
-            {QUICK_REPLIES.map((tpl) => (
-              <button
-                key={tpl.label}
-                type="button"
-                onClick={() => handlePickReply(tpl.text)}
-                className="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-card p-2.5 text-left transition-colors hover:border-brand/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="text-xs font-semibold text-foreground">{tpl.label}</span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{tpl.text}</span>
-              </button>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              Câu trả lời nhanh
+            </h3>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                setQrError(null);
+                setQrEditingId(null);
+                setQrTitleDraft("");
+                setQrTextDraft("");
+                setQuickReplySheetOpen(true);
+              }}
+            >
+              Quản lý
+            </Button>
           </div>
+          {!quickRepliesLoaded ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : quickReplies.length === 0 ? (
+            <div className="space-y-2 rounded-lg border border-dashed border-border bg-card p-3 text-xs text-muted-foreground">
+              <p>Chưa có câu trả lời nhanh nào được lưu cho cửa hàng.</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setQrError(null);
+                  setQuickReplySheetOpen(true);
+                }}
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Tạo câu trả lời nhanh</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {quickReplies.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => handlePickReply(tpl.text)}
+                  className="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-card p-2.5 text-left transition-colors hover:border-brand/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="text-xs font-semibold text-foreground">{tpl.title}</span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{tpl.text}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1086,13 +1439,53 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     <div className="space-y-4">
       <PageHeader
         title="Tin nhắn"
+        subtitle={
+          responseStats ? (
+            <span className="tabular-nums">
+              {responseStats.conversations_considered > 0
+                ? `Tỷ lệ phản hồi: ${responseStats.response_rate_pct}% · Thời gian phản hồi TB: ${formatAvgResponseTimeVi(responseStats.avg_first_response_seconds, responseStats.conversations_considered)} (${responseStats.window_days} ngày gần nhất)`
+                : `Tỷ lệ phản hồi (${responseStats.window_days} ngày): chưa có hội thoại đủ điều kiện tính`}
+            </span>
+          ) : undefined
+        }
         badges={<StatusBadge tone={statusInfo.tone}>{statusInfo.label}</StatusBadge>}
+        secondaryActions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQrError(null);
+                setQuickReplySheetOpen(true);
+              }}
+            >
+              <span>Câu trả lời nhanh ({formatInt(quickReplies.length)})</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setBlockError(null);
+                setBlockedSheetOpen(true);
+              }}
+            >
+              <Ban className="size-3.5" aria-hidden="true" />
+              <span>Đã chặn ({formatInt(blockedBuyers.length)})</span>
+            </Button>
+          </>
+        }
         primaryAction={
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void loadConversations()}
+            onClick={() => {
+              void loadConversations();
+              void loadResponseStats();
+              void loadBlockedBuyers();
+            }}
             disabled={loadingConversations}
           >
             <RefreshCw
@@ -1330,9 +1723,14 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       <ArrowLeft className="size-4" aria-hidden="true" />
                     </Button>
                     <div className="min-w-0">
-                      <h2 className="truncate text-sm font-semibold text-foreground">
-                        {activeConv.buyer_name}
-                      </h2>
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="truncate text-sm font-semibold text-foreground">
+                          {activeConv.buyer_name}
+                        </h2>
+                        {activeBuyerBlocked ? (
+                          <StatusBadge tone="critical">Đã chặn</StatusBadge>
+                        ) : null}
+                      </div>
                       {(() => {
                         const source = formatSellerChatSourceLabel(
                           shopDisplayName,
@@ -1478,6 +1876,37 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                   </Link>
                                 );
                               })()
+                            ) : msg.kind === "voucher" ? (
+                              (() => {
+                                const card = parseVoucherCard(msg);
+                                return (
+                                  <div className="min-w-[210px] space-y-1.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1 font-medium opacity-85">
+                                        <Ticket className="size-3.5" aria-hidden="true" />
+                                        <span>Mã giảm giá cửa hàng</span>
+                                      </span>
+                                      <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
+                                        {card.code}
+                                      </span>
+                                    </div>
+                                    <div className="font-semibold">{card.discountLabel}</div>
+                                    {card.title && card.title !== card.code ? (
+                                      <div className="opacity-90">{card.title}</div>
+                                    ) : null}
+                                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums opacity-80">
+                                      {card.minOrderVnd > 0 ? (
+                                        <span>Đơn từ {formatVnd(card.minOrderVnd)}</span>
+                                      ) : (
+                                        <span>Không yêu cầu đơn tối thiểu</span>
+                                      )}
+                                      {card.endsAt ? (
+                                        <span>HSD: {formatDateTimeVi(card.endsAt)}</span>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                );
+                              })()
                             ) : (
                               <span className="whitespace-pre-wrap">{msg.body}</span>
                             )}
@@ -1582,7 +2011,77 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   </div>
                 ) : null}
 
-                {attachMode !== "none" ? (
+                {attachMode === "voucher" ? (
+                  <div className="space-y-2 border-t border-border bg-muted/40 px-4 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        Chọn mã giảm giá đang chạy để gửi cho khách hàng
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => {
+                          setAttachMode("none");
+                          setSendError(null);
+                        }}
+                      >
+                        Đóng
+                      </Button>
+                    </div>
+                    {vouchersLoading ? (
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                      </div>
+                    ) : vouchersError ? (
+                      <p className="text-xs text-destructive">{vouchersError}</p>
+                    ) : activeVouchers.length === 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>Cửa hàng hiện chưa có mã giảm giá nào đang hoạt động.</span>
+                        <Link
+                          href="/seller/promotions"
+                          className="font-medium text-brand hover:underline"
+                        >
+                          Tạo mã giảm giá
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                        {activeVouchers.map((voucher) => (
+                          <div
+                            key={voucher.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono font-semibold text-foreground">
+                                  {voucher.code}
+                                </span>
+                                <span className="font-medium text-brand">
+                                  {formatVoucherDiscountLabel(voucher)}
+                                </span>
+                              </div>
+                              <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                                {voucher.name ? `${voucher.name} · ` : ""}
+                                Đơn từ {formatVnd(voucher.min_order_vnd || 0)} · Còn{" "}
+                                {formatInt(voucher.remaining_quota)} lượt
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              size="xs"
+                              disabled={sending}
+                              onClick={() => void handleSendVoucherCard(voucher)}
+                            >
+                              Gửi mã
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : attachMode !== "none" ? (
                   <form
                     onSubmit={handleSendAttachment}
                     className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/40 px-4 py-2.5"
@@ -1680,6 +2179,15 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                     >
                       <span>Đơn hàng</span>
                     </Button>
+                    <Button
+                      type="button"
+                      variant={attachMode === "voucher" ? "default" : "outline"}
+                      size="xs"
+                      onClick={() => setAttachMode((m) => (m === "voucher" ? "none" : "voucher"))}
+                    >
+                      <Ticket className="size-3.5" aria-hidden="true" />
+                      <span>Mã giảm giá</span>
+                    </Button>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1731,10 +2239,215 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           <SheetHeader className="border-b border-border px-4 py-3.5 pr-12">
             <SheetTitle>Thông tin khách hàng</SheetTitle>
             <SheetDescription className="text-xs">
-              Thông tin hội thoại, đơn hàng liên quan và mẫu trả lời nhanh.
+              Thông tin hội thoại, đơn hàng liên quan và câu trả lời nhanh.
             </SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto">{renderContextBody()}</div>
+        </SheetContent>
+      </Sheet>
+
+      {/* UC-S09: Server-saved Quick Replies Manager Sheet */}
+      <Sheet open={quickReplySheetOpen} onOpenChange={setQuickReplySheetOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Quản lý câu trả lời nhanh</SheetTitle>
+            <SheetDescription>
+              Lưu tối đa {formatInt(MAX_QUICK_REPLIES)} mẫu trả lời nhanh trên máy chủ để dùng mọi
+              lúc khi nhắn tin với khách hàng.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-5 space-y-5">
+            <form
+              onSubmit={(e) => void handleSaveQuickReplyDraft(e)}
+              className="space-y-3 rounded-lg border border-border bg-muted/35 p-3.5"
+            >
+              <div className="text-xs font-semibold text-foreground">
+                {qrEditingId ? "Chỉnh sửa mẫu câu trả lời" : "Thêm câu trả lời nhanh mới"}
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="qr-title" className="text-xs">
+                    Tiêu đề ngắn
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {Array.from(qrTitleDraft).length} / {formatInt(MAX_QUICK_REPLY_TITLE_RUNES)}
+                  </span>
+                </div>
+                <Input
+                  id="qr-title"
+                  value={qrTitleDraft}
+                  onChange={(e) => setQrTitleDraft(e.target.value)}
+                  placeholder="Ví dụ: Tư vấn chọn kích cỡ"
+                  maxLength={MAX_QUICK_REPLY_TITLE_RUNES}
+                  disabled={qrSaving}
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="qr-text" className="text-xs">
+                    Nội dung tin nhắn
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {Array.from(qrTextDraft).length} / {formatInt(MAX_QUICK_REPLY_TEXT_RUNES)}
+                  </span>
+                </div>
+                <Textarea
+                  id="qr-text"
+                  value={qrTextDraft}
+                  onChange={(e) => setQrTextDraft(e.target.value)}
+                  placeholder="Nhập nội dung phản hồi mẫu..."
+                  rows={3}
+                  maxLength={MAX_QUICK_REPLY_TEXT_RUNES}
+                  disabled={qrSaving}
+                />
+              </div>
+              {qrError ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {qrError}
+                </p>
+              ) : null}
+              <div className="flex items-center justify-end gap-2">
+                {qrEditingId ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={qrSaving}
+                    onClick={() => {
+                      setQrEditingId(null);
+                      setQrTitleDraft("");
+                      setQrTextDraft("");
+                      setQrError(null);
+                    }}
+                  >
+                    Hủy sửa
+                  </Button>
+                ) : null}
+                <Button
+                  type="submit"
+                  size="xs"
+                  disabled={qrSaving || (!qrEditingId && quickReplies.length >= MAX_QUICK_REPLIES)}
+                >
+                  {qrSaving ? "Đang lưu..." : qrEditingId ? "Lưu thay đổi" : "Thêm mẫu"}
+                </Button>
+              </div>
+            </form>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-muted-foreground uppercase">
+                Danh sách đã lưu ({formatInt(quickReplies.length)}/{formatInt(MAX_QUICK_REPLIES)})
+              </div>
+              {quickReplies.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                  Chưa có câu trả lời nhanh nào.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {quickReplies.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-2 rounded-lg border border-border bg-card p-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="text-xs font-semibold text-foreground">{item.title}</div>
+                        <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                          {item.text}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Chỉnh sửa mẫu ${item.title}`}
+                          disabled={qrSaving}
+                          onClick={() => {
+                            setQrEditingId(item.id);
+                            setQrTitleDraft(item.title);
+                            setQrTextDraft(item.text);
+                            setQrError(null);
+                          }}
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Xóa mẫu ${item.title}`}
+                          disabled={qrSaving}
+                          onClick={() => void handleDeleteQuickReply(item.id)}
+                        >
+                          <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* UC-S09: Blocked Buyers List Sheet */}
+      <Sheet open={blockedSheetOpen} onOpenChange={setBlockedSheetOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Khách hàng đã chặn</SheetTitle>
+            <SheetDescription>
+              Khách hàng trong danh sách này không thể gửi tin nhắn mới tới cửa hàng của bạn.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-5 space-y-3">
+            {blockError ? (
+              <p className="text-xs text-destructive" role="alert">
+                {blockError}
+              </p>
+            ) : null}
+            {blockedBuyers.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                Chưa có khách hàng nào bị chặn.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {blockedBuyers.map((entry) => {
+                  const matchedConv = conversations.find((c) => c.buyer_id === entry.buyer_id);
+                  const displayLabel =
+                    matchedConv?.buyer_name || `Khách hàng #${entry.buyer_id.slice(0, 8)}`;
+                  return (
+                    <div
+                      key={entry.buyer_id}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                        <div className="truncate font-semibold text-foreground">{displayLabel}</div>
+                        {entry.reason ? (
+                          <div className="text-muted-foreground">Lý do: {entry.reason}</div>
+                        ) : null}
+                        {entry.created_at ? (
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                            Chặn lúc {formatDateTimeVi(entry.created_at)}
+                          </div>
+                        ) : null}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={blockActionBusy}
+                        onClick={() => void handleUnblockBuyer(entry.buyer_id, displayLabel)}
+                      >
+                        Bỏ chặn
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </SheetContent>
       </Sheet>
     </div>

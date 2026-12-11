@@ -52,6 +52,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -93,14 +95,10 @@ import {
   resolveClampedPageOnEmpty,
   settleSellerProductTabCounts,
   shouldResetImportJobOnModalOpen,
-  translateProductImportError,
   translateProductImportJobError,
-  translateProductImportRowError,
   validateImportCsvFile,
   type ConfirmProductImportJobResponse,
-  type ProductImportJob,
   type ProductImportJobResponse,
-  type ProductImportRow,
   type SellerProductFilterKey,
   type SellerProductTabCounts,
   type StockHistoryItem,
@@ -119,10 +117,16 @@ import {
   buildSellerProductsListContextKey,
   formatCsvImportRowErrorDetail,
   formatStockHistoryReason,
+  getImportModeLabel,
   getImportRowStatusMeta,
   getStockHistoryChangeMeta,
   shouldApplyStockUpdateToList,
+  translateProductImportErrorExtended,
+  translateProductImportRowErrorExtended,
   updateStockDraftForSavedSku,
+  type ProductImportJobWithMode,
+  type ProductImportMode,
+  type ProductImportRowWithUpsert,
 } from "./SellerProductsHelpers";
 import { parseUiState } from "./types";
 
@@ -267,15 +271,16 @@ export function SellerProductsClient({
   // UC-S13 2-Step CSV Import Dialog state
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importCategoryId, setImportCategoryId] = useState("all");
+  const [importMode, setImportMode] = useState<ProductImportMode>("CREATE");
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importFileError, setImportFileError] = useState<string | null>(null);
   const [importUploading, setImportUploading] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [downloadingErrors, setDownloadingErrors] = useState(false);
   const [confirmingImport, setConfirmingImport] = useState(false);
-  const [importJob, setImportJob] = useState<ProductImportJob | null>(null);
+  const [importJob, setImportJob] = useState<ProductImportJobWithMode | null>(null);
   const [importActionError, setImportActionError] = useState<string | null>(null);
-  const [importErrorRows, setImportErrorRows] = useState<ProductImportRow[]>([]);
+  const [importErrorRows, setImportErrorRows] = useState<ProductImportRowWithUpsert[]>([]);
   const [importErrorTotal, setImportErrorTotal] = useState(0);
   const [importErrorPage, setImportErrorPage] = useState(1);
   const [importErrorLoading, setImportErrorLoading] = useState(false);
@@ -503,7 +508,7 @@ export function SellerProductsClient({
     if (!importModalOpen || !activeImportJobId || !hasImportRowErrors) return;
     let cancelled = false;
     setImportErrorLoading(true);
-    void api<{ items?: ProductImportRow[]; total?: number }>(
+    void api<{ items?: ProductImportRowWithUpsert[]; total?: number }>(
       `/api/seller/products/import/${encodeURIComponent(activeImportJobId)}/rows?errors_only=true&page=${importErrorPage}&page_size=20`
     )
       .then((res) => {
@@ -791,7 +796,7 @@ export function SellerProductsClient({
       showToast("Đã tải tệp mẫu CSV.");
     } catch (err) {
       setImportActionError(
-        translateProductImportError(err, "Không thể tải tệp mẫu CSV. Vui lòng thử lại.")
+        translateProductImportErrorExtended(err, "Không thể tải tệp mẫu CSV. Vui lòng thử lại.")
       );
     } finally {
       setDownloadingTemplate(false);
@@ -834,17 +839,20 @@ export function SellerProductsClient({
     try {
       const form = new FormData();
       form.append("file", importFile);
-      const res = await api<ProductImportJobResponse>("/api/seller/products/import", {
-        method: "POST",
-        body: form,
-      });
+      const res = await api<ProductImportJobResponse>(
+        `/api/seller/products/import?mode=${encodeURIComponent(importMode)}`,
+        {
+          method: "POST",
+          body: form,
+        }
+      );
       if (res.job) {
-        setImportJob(res.job);
+        setImportJob(res.job as ProductImportJobWithMode);
         showToast("Đã tải tệp CSV lên hệ thống. Đang kiểm tra dữ liệu từng dòng.");
       }
     } catch (err) {
       setImportActionError(
-        translateProductImportError(
+        translateProductImportErrorExtended(
           err,
           "Không thể tải lên tệp CSV. Kiểm tra mã hóa UTF-8, cột tiêu đề và giới hạn 1.000 dòng."
         )
@@ -863,15 +871,21 @@ export function SellerProductsClient({
         `/api/seller/products/import/${encodeURIComponent(importJob.id)}/confirm`,
         { method: "POST" }
       );
-      if (res.job) setImportJob(res.job);
+      if (res.job) setImportJob(res.job as ProductImportJobWithMode);
       if (res.already_confirmed) {
         showToast("Đợt nhập này đã được xác nhận trước đó, hệ thống đang tiếp tục xử lý.");
       } else {
-        showToast("Đã xác nhận nhập các dòng hợp lệ. Sản phẩm mới vào mục Chờ duyệt.");
+        const activeMode =
+          (res.job as ProductImportJobWithMode | undefined)?.mode ?? importJob.mode;
+        showToast(
+          activeMode === "UPSERT"
+            ? "Đã xác nhận cập nhật/nhập các dòng hợp lệ theo mã SKU."
+            : "Đã xác nhận nhập các dòng hợp lệ. Sản phẩm mới vào mục Chờ duyệt."
+        );
       }
     } catch (err) {
       setImportActionError(
-        translateProductImportError(err, "Không thể xác nhận nhập CSV. Vui lòng thử lại.")
+        translateProductImportErrorExtended(err, "Không thể xác nhận nhập CSV. Vui lòng thử lại.")
       );
     } finally {
       setConfirmingImport(false);
@@ -890,7 +904,10 @@ export function SellerProductsClient({
       triggerBlobDownload(blob, `nexusmart-loi-nhap-csv-${importJob.id.slice(0, 8)}.csv`);
     } catch (err) {
       setImportActionError(
-        translateProductImportError(err, "Không thể tải tệp danh sách lỗi. Vui lòng thử lại.")
+        translateProductImportErrorExtended(
+          err,
+          "Không thể tải tệp danh sách lỗi. Vui lòng thử lại."
+        )
       );
     } finally {
       setDownloadingErrors(false);
@@ -2159,10 +2176,54 @@ export function SellerProductsClient({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-lg border border-border bg-muted/35 p-3.5">
+              <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3.5">
                 <h3 className="text-sm font-semibold text-foreground">
-                  Bước 2: Chọn tệp CSV và kiểm tra dữ liệu
+                  Bước 2: Chọn chế độ nhập và tệp CSV
                 </h3>
+                <RadioGroup
+                  value={importMode}
+                  onValueChange={(v) => setImportMode(v === "UPSERT" ? "UPSERT" : "CREATE")}
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  aria-label="Chế độ nhập tệp CSV"
+                >
+                  <Label
+                    htmlFor="import-mode-create"
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
+                      importMode === "CREATE"
+                        ? "border-brand bg-card"
+                        : "border-border bg-card/60 hover:bg-card"
+                    )}
+                  >
+                    <RadioGroupItem id="import-mode-create" value="CREATE" className="mt-0.5" />
+                    <span className="space-y-0.5">
+                      <span className="block text-xs font-semibold text-foreground">Thêm mới</span>
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        Tạo sản phẩm mới từ từng dòng hợp lệ; báo lỗi nếu trùng mã SKU hiện có.
+                      </span>
+                    </span>
+                  </Label>
+                  <Label
+                    htmlFor="import-mode-upsert"
+                    className={cn(
+                      "flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
+                      importMode === "UPSERT"
+                        ? "border-brand bg-card"
+                        : "border-border bg-card/60 hover:bg-card"
+                    )}
+                  >
+                    <RadioGroupItem id="import-mode-upsert" value="UPSERT" className="mt-0.5" />
+                    <span className="space-y-0.5">
+                      <span className="block text-xs font-semibold text-foreground">
+                        Cập nhật theo mã SKU
+                      </span>
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        Cập nhật giá, tồn kho và thông tin khi trùng mã SKU trong cửa hàng; mã mới
+                        sẽ tạo mới.
+                      </span>
+                    </span>
+                  </Label>
+                </RadioGroup>
                 <div className="space-y-2 rounded-lg border border-dashed border-input bg-card p-4">
                   <Input
                     ref={importFileInputRef}
@@ -2209,9 +2270,15 @@ export function SellerProductsClient({
           ) : (
             <div className="min-w-0 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 p-3">
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-0.5">
                   <div className="truncate text-sm font-semibold text-foreground">
                     {importJob.filename || "Tệp CSV đã tải lên"}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Chế độ:{" "}
+                    <span className="font-medium text-foreground">
+                      {getImportModeLabel(importJob.mode)}
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -2229,7 +2296,7 @@ export function SellerProductsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
                 <div className="rounded-lg border border-border bg-card p-2.5 text-center">
                   <div className="text-xs text-muted-foreground">Tổng dòng</div>
                   <div className="mt-0.5 text-base font-semibold tabular-nums">
@@ -2260,7 +2327,13 @@ export function SellerProductsClient({
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-2.5 text-center">
-                  <div className="text-xs text-muted-foreground">Tạo thất bại</div>
+                  <div className="text-xs text-muted-foreground">Đã cập nhật</div>
+                  <div className="mt-0.5 text-base font-semibold text-badge-info-ink tabular-nums">
+                    {formatInt(importJob.updated_rows ?? 0)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-2.5 text-center">
+                  <div className="text-xs text-muted-foreground">Thất bại</div>
                   <div
                     className={cn(
                       "mt-0.5 text-base font-semibold tabular-nums",
@@ -2299,7 +2372,9 @@ export function SellerProductsClient({
                   )}
                   <AlertDescription>
                     {importJob.valid_rows > 0
-                      ? `Có ${formatInt(importJob.valid_rows)} dòng hợp lệ sẵn sàng tạo mới (vào mục Chờ duyệt).`
+                      ? (importJob.mode ?? "").toUpperCase() === "UPSERT"
+                        ? `Có ${formatInt(importJob.valid_rows)} dòng hợp lệ sẵn sàng cập nhật theo mã SKU hoặc tạo mới.`
+                        : `Có ${formatInt(importJob.valid_rows)} dòng hợp lệ sẵn sàng tạo mới (vào mục Chờ duyệt).`
                       : "Không có dòng hợp lệ nào để nhập. Tải tệp danh sách lỗi để chỉnh sửa rồi tải lên lại."}
                   </AlertDescription>
                 </Alert>
@@ -2310,8 +2385,21 @@ export function SellerProductsClient({
                   <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
                   <AlertDescription>
                     <p>
-                      Hoàn tất nhập CSV: đã tạo {formatInt(importJob.created_rows)} sản phẩm mới ở
-                      mục <strong>Chờ duyệt</strong>.
+                      Hoàn tất nhập CSV: đã tạo{" "}
+                      <strong className="tabular-nums">{formatInt(importJob.created_rows)}</strong>{" "}
+                      sản phẩm mới
+                      {(importJob.updated_rows ?? 0) > 0 ||
+                      (importJob.mode ?? "").toUpperCase() === "UPSERT" ? (
+                        <>
+                          {" "}
+                          và cập nhật{" "}
+                          <strong className="tabular-nums">
+                            {formatInt(importJob.updated_rows ?? 0)}
+                          </strong>{" "}
+                          dòng theo mã SKU
+                        </>
+                      ) : null}
+                      .
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -2363,7 +2451,7 @@ export function SellerProductsClient({
                             {importErrorRows.map((row) => {
                               const rowMeta = getImportRowStatusMeta(row.status);
                               const errDetail = formatCsvImportRowErrorDetail(row);
-                              const reasonText = translateProductImportRowError(
+                              const reasonText = translateProductImportRowErrorExtended(
                                 row.error_code,
                                 row.error_message
                               );

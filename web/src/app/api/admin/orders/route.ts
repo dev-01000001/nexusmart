@@ -4,6 +4,7 @@ import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import { parseSalesChannelFilter } from "@/lib/salesChannel";
 import { normalizeAdminOrder, type GwAdminOrder } from "@/features/admin/adminApiTypes";
+import { validateAdminOrdersLookupParams } from "@/features/admin/AdminReconciliationHelpers";
 import { isValidAdminPathId } from "@/features/admin/AdminReturnsHelpers";
 
 export const GET = apiRoute(
@@ -23,6 +24,16 @@ export const GET = apiRoute(
       throw new GatewayError("invalid", "INVALID_FILTER");
     }
 
+    const lookup = validateAdminOrdersLookupParams({
+      amount_vnd: q.get("amount_vnd"),
+      buyer_phone_suffix: q.get("buyer_phone_suffix"),
+      order_code_prefix: q.get("order_code_prefix"),
+      storefront_shop_id: q.get("storefront_shop_id"),
+    });
+    if (!lookup.ok) {
+      throw new GatewayError("invalid", lookup.code, "", "", { safeMessage: lookup.message });
+    }
+
     const data = await gw<{
       items: GwAdminOrder[];
       page: number;
@@ -34,6 +45,10 @@ export const GET = apiRoute(
         shop_id: shopId || undefined,
         buyer_id: buyerId || undefined,
         sales_channel: salesChannel || undefined,
+        storefront_shop_id: lookup.value.storefront_shop_id,
+        amount_vnd: lookup.value.amount_vnd,
+        buyer_phone_suffix: lookup.value.buyer_phone_suffix,
+        order_code_prefix: lookup.value.order_code_prefix,
         page: q.get("page"),
         page_size: q.get("page_size"),
       },

@@ -144,3 +144,181 @@ export function filterSupportTicketsLocally(
     return haystack.includes(needle);
   });
 }
+
+export const SUPPORT_STAFF_SENDER_LABEL = "Nhân viên hỗ trợ NexusMart";
+const MAX_SUPPORT_MESSAGE_RUNES = 2000;
+
+export interface AdminSupportChatMessage {
+  id: string;
+  conversation_id?: string;
+  seq?: number;
+  sender_id: string;
+  sender_role: string;
+  kind: string;
+  body: string;
+  ref_id?: string;
+  metadata?: Record<string, unknown>;
+  is_auto_reply?: boolean;
+  created_at?: string;
+}
+
+export interface AdminSupportMessagesResponse {
+  conversation?: { id?: string; buyer_id?: string; shop_id?: string } | null;
+  items: AdminSupportChatMessage[];
+  next_before?: string;
+  latest_cursor?: string;
+  has_more?: boolean;
+}
+
+export interface AdminSupportSendMessagePayload {
+  client_msg_id?: string;
+  kind: "text" | "image";
+  body: string;
+  ref_id?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export type SupportMessageValidationResult =
+  | { ok: true; value: AdminSupportSendMessagePayload }
+  | { ok: false; code: string; message: string };
+
+export function canStaffChatInSupportTicket(
+  ticket: Pick<GatewaySupportTicket, "status" | "assigned_to" | "chat_conversation_id"> | null,
+  currentUserId: string | null | undefined,
+  canWrite: boolean
+): { canRead: boolean; canSend: boolean; reason: string } {
+  if (!ticket) {
+    return { canRead: false, canSend: false, reason: "" };
+  }
+  const status = (ticket.status ?? "").trim().toLowerCase();
+  if (status === "closed") {
+    return {
+      canRead: false,
+      canSend: false,
+      reason: "Phiếu hỗ trợ đã đóng, không thể tiếp tục nhắn tin.",
+    };
+  }
+  if (!(ticket.chat_conversation_id ?? "").trim()) {
+    return {
+      canRead: false,
+      canSend: false,
+      reason: "Phiếu hỗ trợ này chưa có hội thoại tin nhắn liên kết.",
+    };
+  }
+  const me = (currentUserId ?? "").trim();
+  const assignee = (ticket.assigned_to ?? "").trim();
+  if (!me || !assignee || assignee !== me) {
+    return {
+      canRead: false,
+      canSend: false,
+      reason:
+        "Chỉ nhân viên được phân công xử lý phiếu hỗ trợ mới có quyền xem và nhắn tin trong hội thoại này.",
+    };
+  }
+  return {
+    canRead: true,
+    canSend: Boolean(canWrite),
+    reason: "",
+  };
+}
+
+export function formatSupportMessageSenderLabel(
+  msg: Pick<AdminSupportChatMessage, "sender_id" | "sender_role" | "is_auto_reply">,
+  currentUserId?: string | null
+): string {
+  const role = (msg.sender_role ?? "").trim().toLowerCase();
+  const me = (currentUserId ?? "").trim();
+  if (role === "support" || (me && (msg.sender_id ?? "").trim() === me)) {
+    return SUPPORT_STAFF_SENDER_LABEL;
+  }
+  if (role === "buyer") return "Khách hàng";
+  if (role === "seller") return msg.is_auto_reply ? "Cửa hàng (Tự động)" : "Cửa hàng";
+  return "Hệ thống";
+}
+
+export function validateSupportMessageInput(raw: unknown): SupportMessageValidationResult {
+  const obj =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const rawKind = typeof obj.kind === "string" ? obj.kind.trim().toLowerCase() : "text";
+  const kind = rawKind || "text";
+  if (kind !== "text" && kind !== "image") {
+    return {
+      ok: false,
+      code: "INVALID_MESSAGE_KIND",
+      message: "Chỉ hỗ trợ gửi tin nhắn văn bản hoặc hình ảnh trong phiếu hỗ trợ.",
+    };
+  }
+  const body = typeof obj.body === "string" ? obj.body.trim() : "";
+  if (!body) {
+    return {
+      ok: false,
+      code: "EMPTY_MESSAGE",
+      message: "Vui lòng nhập nội dung tin nhắn trước khi gửi.",
+    };
+  }
+  if (kind === "text" && Array.from(body).length > MAX_SUPPORT_MESSAGE_RUNES) {
+    return {
+      ok: false,
+      code: "MESSAGE_TOO_LONG",
+      message: "Nội dung tin nhắn tối đa 2.000 ký tự.",
+    };
+  }
+  if (
+    kind === "image" &&
+    !(
+      (body.startsWith("/media/") && !body.includes("..") && !/[\s\\]/.test(body)) ||
+      /^https:\/\/[^\s\\]{3,500}$/i.test(body)
+    )
+  ) {
+    return {
+      ok: false,
+      code: "INVALID_IMAGE_URL",
+      message: "Đường dẫn hình ảnh không hợp lệ.",
+    };
+  }
+  const clientMsgId = typeof obj.client_msg_id === "string" ? obj.client_msg_id.trim() : "";
+  if (clientMsgId.length > 64) {
+    return {
+      ok: false,
+      code: "INVALID_CLIENT_MSG_ID",
+      message: "Mã tin nhắn phía trình duyệt không hợp lệ.",
+    };
+  }
+  const refId = typeof obj.ref_id === "string" ? obj.ref_id.trim() : "";
+  const metadata =
+    obj.metadata && typeof obj.metadata === "object" && !Array.isArray(obj.metadata)
+      ? (obj.metadata as Record<string, unknown>)
+      : undefined;
+  return {
+    ok: true,
+    value: {
+      ...(clientMsgId ? { client_msg_id: clientMsgId } : {}),
+      kind,
+      body,
+      ...(refId ? { ref_id: refId } : {}),
+      ...(metadata ? { metadata } : {}),
+    },
+  };
+}
+
+export function mergeSupportMessages(
+  existing: readonly AdminSupportChatMessage[],
+  incoming: readonly AdminSupportChatMessage[]
+): AdminSupportChatMessage[] {
+  const byId = new Map<string, AdminSupportChatMessage>();
+  for (const m of existing) {
+    if (m?.id) byId.set(m.id, m);
+  }
+  for (const m of incoming) {
+    if (m?.id) byId.set(m.id, m);
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const seqA = typeof a.seq === "number" ? a.seq : Number.MAX_SAFE_INTEGER;
+    const seqB = typeof b.seq === "number" ? b.seq : Number.MAX_SAFE_INTEGER;
+    if (seqA !== seqB) return seqA - seqB;
+    const tA = a.created_at ? Date.parse(a.created_at) : 0;
+    const tB = b.created_at ? Date.parse(b.created_at) : 0;
+    if (tA !== tB) return tA - tB;
+    return a.id.localeCompare(b.id);
+  });
+}

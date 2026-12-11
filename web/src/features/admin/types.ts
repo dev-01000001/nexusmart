@@ -161,6 +161,8 @@ export function getAdminReturnStatusMeta(status: string): { label: string; tone:
       return { label: "Đang hoàn tiền", tone: "warning" };
     case "REFUNDED":
       return { label: "Đã hoàn tiền", tone: "positive" };
+    case "EXCHANGED":
+      return { label: "Đã đổi hàng", tone: "positive" };
     case "REJECTED":
       return { label: "Cửa hàng từ chối", tone: "negative" };
     case "ESCALATED":

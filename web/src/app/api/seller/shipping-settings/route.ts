@@ -76,9 +76,12 @@ export const PUT = apiRoute(
       throw new GatewayError("invalid", "INVALID_FREESHIP_CONFIG");
     }
 
-    const data = await gw<{ settings: GwShopShippingSettings }>(
-      "/api/v1/seller/shipping-settings",
-      {
+    try {
+      const data = await gw<{
+        settings: GwShopShippingSettings;
+        warnings?: string[];
+        disabled_carrier_codes?: string[];
+      }>("/api/v1/seller/shipping-settings", {
         method: "PUT",
         body: {
           enabled_carrier_codes: carriers,
@@ -90,13 +93,27 @@ export const PUT = apiRoute(
           free_ship_min_order_vnd: freeShipEnabled ? freeShipMin : 0,
           free_ship_max_vnd: freeShipEnabled ? freeShipMax : 0,
         },
+      });
+      return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      if (
+        err instanceof GatewayError &&
+        `${err.code} ${err.detail}`.toUpperCase().includes("NO_SUPPORTED_CARRIER_FOR_PICKUP")
+      ) {
+        throw new GatewayError("conflict", "NO_SUPPORTED_CARRIER_FOR_PICKUP", "", err.traceId, {
+          safeMessage:
+            "Không có đơn vị vận chuyển nào hỗ trợ lấy hàng tại địa chỉ kho của cửa hàng.",
+          safeMessageSpecific: true,
+        });
       }
-    );
-    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+      throw err;
+    }
   },
   {
     messages: {
       INVALID_CARRIERS: "Cửa hàng cần bật ít nhất một đơn vị vận chuyển.",
+      NO_SUPPORTED_CARRIER_FOR_PICKUP:
+        "Không có đơn vị vận chuyển nào hỗ trợ lấy hàng tại địa chỉ kho của cửa hàng.",
       INVALID_PACKAGE_DIMENSIONS:
         "Khối lượng mặc định (1–50.000 g) và kích thước kiện hàng (1–200 cm) phải là số nguyên hợp lệ.",
       INVALID_FREESHIP_CONFIG:

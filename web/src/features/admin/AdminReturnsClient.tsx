@@ -9,8 +9,11 @@ import {
   ExternalLink,
   Flag,
   Info,
+  MessageSquare,
+  PackageCheck,
   RefreshCw,
   Search,
+  ShieldAlert,
 } from "lucide-react";
 import {
   EmptyState,
@@ -52,15 +55,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { api, getErrorMessage } from "@/lib/api";
+import { api, ApiError, getErrorMessage } from "@/lib/api";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
 import type {
   GatewayReturnRequest,
   GatewayUser,
   PaginatedResponse,
-  ReturnAdminDecision,
   ReturnFeeBearer,
 } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
@@ -75,14 +78,21 @@ import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
 import type { GwAdminOrder } from "./adminApiTypes";
 import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import { useAdminContext } from "./AdminShell";
-import { getAdminReturnStatusMeta } from "./types";
+import { getAdminOrderStatusMeta, getAdminReturnStatusMeta } from "./types";
 import {
   canAdminResolveReturn,
   formatAdminBuyerDisplay,
   getReturnDecisionLabelVi,
   getReturnFeeBearerLabelVi,
+  getReturnTypeLabelVi,
+  isCaseConversationReadable,
   normalizeDisputeOrderItems,
+  parsePrivateEvidenceKey,
   validateReturnResolveInput,
+  type AdminCaseChatMessage,
+  type AdminCaseConversationResponse,
+  type AdminReturnDecision,
+  type AdminReturnRequest,
 } from "./AdminReturnsHelpers";
 import { useAdminShopNames } from "./useAdminShopNames";
 import {
@@ -104,12 +114,13 @@ type ReturnFilterTab =
   | "RECEIVED"
   | "REFUNDING"
   | "REFUNDED"
+  | "EXCHANGED"
   | "CLOSED";
 
 const PAGE_SIZE = 20;
 
 const DECISION_OPTIONS: Array<{
-  value: ReturnAdminDecision;
+  value: AdminReturnDecision;
   title: string;
   hint: string;
 }> = [
@@ -124,6 +135,11 @@ const DECISION_OPTIONS: Array<{
     hint: "Tạo vận đơn hoàn về cửa hàng, hoàn tiền sau khi nhận hàng.",
   },
   {
+    value: "EXCHANGE",
+    title: "Đổi hàng",
+    hint: "Tạo đơn thay thế 0₫ cùng cửa hàng (giữ tồn kho SKU đổi), không hoàn tiền.",
+  },
+  {
     value: "REQUEST_EVIDENCE",
     title: "Yêu cầu bổ sung bằng chứng",
     hint: "Gia hạn 3 ngày để khách hàng gửi thêm chứng từ xác minh.",
@@ -134,6 +150,34 @@ const DECISION_OPTIONS: Array<{
     hint: "Đóng khiếu nại và chuyển đơn về trạng thái Hoàn tất.",
   },
 ];
+
+interface CaseConversationState {
+  loading: boolean;
+  loadingMore: boolean;
+  loaded: boolean;
+  error: string | null;
+  conversationId: string;
+  items: AdminCaseChatMessage[];
+  nextPageToken: string;
+  hasMore: boolean;
+}
+
+function getSafeChatImageHref(raw: string | undefined): string | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/media/") && !trimmed.includes("..") && !/[\s\\]/.test(trimmed)) {
+    return trimmed;
+  }
+  return parseSafeEvidenceUrl(trimmed)?.href ?? null;
+}
+
+function getChatSenderLabel(msg: AdminCaseChatMessage): string {
+  const role = (msg.sender_role ?? "").trim().toLowerCase();
+  if (role === "support") return "Nhân viên hỗ trợ NexusMart";
+  if (role === "seller") return msg.is_auto_reply ? "Cửa hàng (Tự động)" : "Cửa hàng";
+  if (role === "buyer") return "Khách hàng";
+  return "Hệ thống";
+}
 
 const FEE_BEARER_OPTIONS: Array<{ value: ReturnFeeBearer; label: string }> = [
   { value: "SELLER", label: "Cửa hàng chịu phí hoàn hàng" },
@@ -170,7 +214,7 @@ function ReturnsWorkspace({
   const canReadShops = roleHasCapability(user.role, "shops.read");
   const canReadUsers = roleHasCapability(user.role, "users.read");
 
-  const [items, setItems] = useState<GatewayReturnRequest[]>(initialItems);
+  const [items, setItems] = useState<AdminReturnRequest[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
   const [escalatedCount, setEscalatedCount] = useState(initialEscalatedCount);
   const [evidenceCount, setEvidenceCount] = useState(initialEvidenceCount);
@@ -181,7 +225,7 @@ function ReturnsWorkspace({
 
   const [query, setQuery] = useState(initialQuery);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
-  const [detailById, setDetailById] = useState<Record<string, GatewayReturnRequest>>({});
+  const [detailById, setDetailById] = useState<Record<string, AdminReturnRequest>>({});
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [orderById, setOrderById] = useState<Record<string, GwAdminOrder>>({});
   const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null);
@@ -193,8 +237,14 @@ function ReturnsWorkspace({
   const [drawerOpen, setDrawerOpen] = useState(
     Boolean(initialSelected && initialItems.some((r) => r.id === initialSelected))
   );
+  const [inspectorTab, setInspectorTab] = useState<"detail" | "conversation">("detail");
+  const [conversationById, setConversationById] = useState<Record<string, CaseConversationState>>(
+    {}
+  );
 
-  const [decision, setDecision] = useState<ReturnAdminDecision>("REFUND");
+  const [decision, setDecision] = useState<AdminReturnDecision>("REFUND");
+  const [exchangeSkuId, setExchangeSkuId] = useState("");
+  const [exchangeOutOfStock, setExchangeOutOfStock] = useState(false);
   const [feeBearer, setFeeBearer] = useState<ReturnFeeBearer>("SELLER");
   const [note, setNote] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -203,12 +253,14 @@ function ReturnsWorkspace({
   const listAbortRef = useRef<AbortController | null>(null);
   const detailAbortRef = useRef<AbortController | null>(null);
   const orderAbortRef = useRef<AbortController | null>(null);
+  const conversationAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       listAbortRef.current?.abort();
       detailAbortRef.current?.abort();
       orderAbortRef.current?.abort();
+      conversationAbortRef.current?.abort();
     };
   }, []);
 
@@ -349,6 +401,90 @@ function ReturnsWorkspace({
   }, [items, activeReturn?.shop_id]);
   const { shopNames, getShopName } = useAdminShopNames(visibleShopIds, { enabled: canReadShops });
 
+  const fetchCaseConversation = useCallback(
+    async (returnId: string, pageToken = "", append = false) => {
+      const cleanId = returnId.trim();
+      if (!cleanId) return;
+      conversationAbortRef.current?.abort();
+      const controller = new AbortController();
+      conversationAbortRef.current = controller;
+
+      setConversationById((prev) => {
+        const cur = prev[cleanId];
+        return {
+          ...prev,
+          [cleanId]: {
+            loading: !append,
+            loadingMore: append,
+            loaded: cur?.loaded ?? false,
+            error: null,
+            conversationId: cur?.conversationId ?? "",
+            items: cur?.items ?? [],
+            nextPageToken: cur?.nextPageToken ?? "",
+            hasMore: cur?.hasMore ?? false,
+          },
+        };
+      });
+
+      try {
+        const qs = new URLSearchParams({ page_size: "50" });
+        if (pageToken) qs.set("page_token", pageToken);
+        const res = await api<AdminCaseConversationResponse>(
+          `/api/admin/returns/${encodeURIComponent(cleanId)}/conversation?${qs.toString()}`,
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        const incoming = Array.isArray(res.items) ? res.items : [];
+        setConversationById((prev) => {
+          const cur = prev[cleanId];
+          const merged = append ? [...(cur?.items ?? []), ...incoming] : incoming;
+          const seen = new Set<string>();
+          const deduped = merged.filter((m) => {
+            if (!m?.id || seen.has(m.id)) return false;
+            seen.add(m.id);
+            return true;
+          });
+          return {
+            ...prev,
+            [cleanId]: {
+              loading: false,
+              loadingMore: false,
+              loaded: true,
+              error: null,
+              conversationId: res.conversation?.id ?? cur?.conversationId ?? "",
+              items: deduped,
+              nextPageToken: res.next_page_token ?? "",
+              hasMore: Boolean(res.has_more && res.next_page_token),
+            },
+          };
+        });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const msg = getErrorMessage(
+          err,
+          "Không thể tải lịch sử trao đổi giữa khách hàng và cửa hàng."
+        );
+        setConversationById((prev) => {
+          const cur = prev[cleanId];
+          return {
+            ...prev,
+            [cleanId]: {
+              loading: false,
+              loadingMore: false,
+              loaded: true,
+              error: msg,
+              conversationId: cur?.conversationId ?? "",
+              items: cur?.items ?? [],
+              nextPageToken: cur?.nextPageToken ?? "",
+              hasMore: cur?.hasMore ?? false,
+            },
+          };
+        });
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     if (!drawerOpen || !activeListItem) {
       if (!activeListItem && drawerOpen) setDrawerOpen(false);
@@ -364,6 +500,15 @@ function ReturnsWorkspace({
       !orderErrorById[activeListItem.order_id]
     ) {
       void fetchOrderDetail(activeListItem.order_id);
+    }
+    const replacementOrderId = (activeReturn?.replacement_order_id ?? "").trim();
+    if (
+      canReadOrders &&
+      replacementOrderId &&
+      !orderById[replacementOrderId] &&
+      !orderErrorById[replacementOrderId]
+    ) {
+      void fetchOrderDetail(replacementOrderId);
     }
     const buyerId = (activeListItem.buyer_id ?? "").trim();
     if (canReadUsers && buyerId && !buyerLookedUpRef.current.has(buyerId)) {
@@ -386,6 +531,7 @@ function ReturnsWorkspace({
     }
   }, [
     activeListItem,
+    activeReturn?.replacement_order_id,
     canReadOrders,
     canReadUsers,
     detailById,
@@ -397,11 +543,35 @@ function ReturnsWorkspace({
   ]);
 
   useEffect(() => {
+    setInspectorTab("detail");
     setFormError(null);
+    setExchangeOutOfStock(false);
     setNote("");
-    setDecision("REFUND");
+    const isExchangeRequest =
+      (activeReturn?.return_type ?? "")
+        .trim()
+        .toUpperCase()
+        .replace(/^RETURN_TYPE_/, "") === "EXCHANGE";
+    setDecision(isExchangeRequest ? "EXCHANGE" : "REFUND");
+    setExchangeSkuId((activeReturn?.exchange_sku_id ?? "").trim());
     setFeeBearer("SELLER");
-  }, [activeReturn?.id]);
+  }, [activeReturn?.id, activeReturn?.return_type, activeReturn?.exchange_sku_id]);
+
+  const handleInspectorTabChange = useCallback(
+    (nextTab: string, target: AdminReturnRequest) => {
+      const normalized = nextTab === "conversation" ? "conversation" : "detail";
+      setInspectorTab(normalized);
+      if (
+        normalized === "conversation" &&
+        isCaseConversationReadable(target.status) &&
+        !conversationById[target.id]?.loaded &&
+        !conversationById[target.id]?.loading
+      ) {
+        void fetchCaseConversation(target.id);
+      }
+    },
+    [conversationById, fetchCaseConversation]
+  );
 
   const openReturnSheet = useCallback((item: GatewayReturnRequest) => {
     setSelectedId(item.id);
@@ -457,18 +627,23 @@ function ReturnsWorkspace({
     void loadList(statusTab, nextPage);
   };
 
-  const handleResolveSubmit = async (e: React.FormEvent, target: GatewayReturnRequest) => {
+  const handleResolveSubmit = async (e: React.FormEvent, target: AdminReturnRequest) => {
     e.preventDefault();
     if (submitting || !canResolve) return;
 
+    const effectiveExchangeSku = exchangeSkuId.trim() || (target.exchange_sku_id ?? "").trim();
     const validated = validateReturnResolveInput(
       {
         decision,
         note,
         return_fee_bearer:
           decision === "REFUND" || decision === "RETURN_AND_REFUND" ? feeBearer : "",
+        exchange_sku_id: decision === "EXCHANGE" ? effectiveExchangeSku : "",
       },
-      { goodsReceived: Boolean(target.goods_received) }
+      {
+        goodsReceived: Boolean(target.goods_received),
+        requireExchangeSkuId: decision === "EXCHANGE" && !(target.exchange_sku_id ?? "").trim(),
+      }
     );
     if (!validated.ok) {
       setFormError(validated.message);
@@ -476,9 +651,10 @@ function ReturnsWorkspace({
     }
 
     setFormError(null);
+    setExchangeOutOfStock(false);
     setSubmitting(true);
     try {
-      const res = await api<{ return_request: GatewayReturnRequest }>(
+      const res = await api<{ return_request: AdminReturnRequest }>(
         `/api/admin/returns/${encodeURIComponent(target.id)}/resolve`,
         {
           method: "POST",
@@ -495,6 +671,11 @@ function ReturnsWorkspace({
       router.refresh();
     } catch (err) {
       const msg = getErrorMessage(err, "Không thể gửi quyết định phân xử. Vui lòng thử lại.");
+      const isOutOfStock =
+        (err instanceof ApiError &&
+          (err.code === "EXCHANGE_OUT_OF_STOCK" || err.code === "INSUFFICIENT_STOCK")) ||
+        msg.toLowerCase().includes("hết hàng");
+      setExchangeOutOfStock(isOutOfStock && decision === "EXCHANGE");
       setFormError(msg);
       showToast(msg);
     } finally {
@@ -502,49 +683,102 @@ function ReturnsWorkspace({
     }
   };
 
-  const renderEvidenceLinks = (label: string, urls: string[] | undefined) => {
+  const renderEvidenceLinks = (
+    label: string,
+    urls: string[] | undefined,
+    privateKeys: string[] | undefined,
+    orderId: string
+  ) => {
+    const privateImages = (privateKeys ?? [])
+      .map((key) => parsePrivateEvidenceKey(key, orderId))
+      .filter((item): item is NonNullable<typeof item> => item !== null);
     const safeLinks = (urls ?? [])
       .map((raw) => parseSafeEvidenceUrl(raw))
       .filter((item): item is NonNullable<typeof item> => item !== null);
+    const totalCount = privateImages.length + safeLinks.length;
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="text-xs font-medium text-muted-foreground">
-          {label} ({formatInt(safeLinks.length)})
+          {label} ({formatInt(totalCount)})
         </div>
-        {safeLinks.length === 0 ? (
+        {totalCount === 0 ? (
           <p className="text-xs text-muted-foreground">Chưa đính kèm bằng chứng.</p>
         ) : (
-          <ul className="flex flex-wrap gap-2">
-            {safeLinks.map((link, idx) => (
-              <li key={`${link.href}-${idx}`}>
-                <a
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-brand hover:bg-accent"
-                >
-                  <span>Bằng chứng #{idx + 1}</span>
-                  <span className="text-muted-foreground">({link.hostname})</span>
-                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-2">
+            {privateImages.length > 0 && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {privateImages.map((img, idx) => (
+                  <div
+                    key={img.key}
+                    className="overflow-hidden rounded-lg border border-border bg-card"
+                  >
+                    <a
+                      href={img.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block aspect-square bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      title={`Xem ảnh bằng chứng #${idx + 1}`}
+                    >
+                      <img
+                        src={img.href}
+                        alt={`${label} #${idx + 1}`}
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </a>
+                    <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                      <span className="truncate text-muted-foreground">Ảnh #{idx + 1}</span>
+                      <a
+                        href={`${img.href}?download=1`}
+                        className="shrink-0 font-medium text-brand hover:underline"
+                      >
+                        Tải về
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {safeLinks.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {safeLinks.map((link, idx) => (
+                  <li key={`${link.href}-${idx}`}>
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-brand hover:bg-accent"
+                    >
+                      <span>Bằng chứng #{privateImages.length + idx + 1}</span>
+                      <span className="text-muted-foreground">({link.hostname})</span>
+                      <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </div>
     );
   };
 
-  const renderInspector = (ret: GatewayReturnRequest) => {
+  const renderInspector = (ret: AdminReturnRequest) => {
     const resolvable = canAdminResolveReturn(ret.status);
     const labelHref = buildShippingLabelHref(ret.return_tracking_code, ret.order_id);
     const isRefundingStage =
       ret.status.toUpperCase() === "REFUNDING" || ret.status.toUpperCase() === "REFUNDED";
     const noteId = `ret-note-drawer-${ret.id}`;
     const feeId = `ret-fee-drawer-${ret.id}`;
+    const exchangeSkuInputId = `ret-exchange-sku-${ret.id}`;
 
     const linkedOrder = ret.order_id ? orderById[ret.order_id] : undefined;
+    const replacementOrderId = (ret.replacement_order_id ?? "").trim();
+    const replacementOrder = replacementOrderId ? orderById[replacementOrderId] : undefined;
     const orderItems = normalizeDisputeOrderItems(linkedOrder);
+    const rawOrderSkus = (linkedOrder?.items ?? []).filter(
+      (item): item is typeof item & { sku_id: string } => Boolean(item.sku_id?.trim())
+    );
     const orderError = ret.order_id ? orderErrorById[ret.order_id] : undefined;
     const isLoadingOrder = Boolean(ret.order_id && loadingOrderId === ret.order_id);
     const buyerDisplay = formatAdminBuyerDisplay({
@@ -554,6 +788,8 @@ function ReturnsWorkspace({
     });
     const resolvedShopName = shopNames[ret.shop_id];
     const shopDisplayName = getShopName(ret.shop_id);
+    const caseConv = conversationById[ret.id];
+    const canReadCaseConv = isCaseConversationReadable(ret.status);
 
     const timelineItems = (ret.events ?? []).map((ev) => {
       const evMeta = getAdminReturnStatusMeta(ev.to_status);
@@ -573,348 +809,628 @@ function ReturnsWorkspace({
     });
 
     return (
-      <div key={ret.id} className="space-y-5 px-4 pb-6">
-        <AdminDetailGrid>
-          <AdminDetailField label="Số tiền hoàn dự kiến" mono>
-            {ret.refund_amount_vnd > 0 ? (
-              <Money vnd={ret.refund_amount_vnd} size="sm" />
-            ) : (
-              EMPTY_DASH
-            )}
-          </AdminDetailField>
-          <AdminDetailField label="Phí hoàn hàng">
-            {ret.return_fee_vnd > 0 ? `${formatVnd(ret.return_fee_vnd)} · ` : ""}
-            {getReturnFeeBearerLabelVi(ret.return_fee_bearer)}
-          </AdminDetailField>
-          <AdminDetailField label="Khách hàng">
-            <div className="min-w-0">
-              <div className="font-medium text-foreground">{buyerDisplay.label}</div>
-              {buyerDisplay.shortCode ? (
-                <div
-                  className="font-mono text-xs text-muted-foreground tabular-nums"
-                  title={ret.buyer_id}
-                >
-                  Mã {buyerDisplay.shortCode}
-                </div>
-              ) : null}
-            </div>
-          </AdminDetailField>
-          <AdminDetailField label="Cửa hàng">
-            <div className="min-w-0">
-              {canReadShops && resolvedShopName ? (
-                <>
-                  <Link
-                    href={`/admin/shops?selected=${encodeURIComponent(ret.shop_id)}`}
-                    className="font-medium text-brand hover:underline"
-                  >
-                    {resolvedShopName}
-                  </Link>
-                  <div
-                    className="font-mono text-xs text-muted-foreground tabular-nums"
-                    title={ret.shop_id}
-                  >
-                    Mã {ret.shop_id.slice(0, 8)}
-                  </div>
-                </>
-              ) : (
-                <div className="font-medium text-foreground" title={ret.shop_id}>
-                  {shopDisplayName}
-                </div>
-              )}
-            </div>
-          </AdminDetailField>
-          <AdminDetailField label="Tình trạng hàng trả">
-            {ret.goods_received ? "Cửa hàng đã nhận hàng trả" : "Chưa nhận hàng trả"}
-          </AdminDetailField>
-          <AdminDetailField label="Hạn xử lý" mono>
-            {ret.deadline_at ? formatDateTimeVi(ret.deadline_at) : EMPTY_DASH}
-          </AdminDetailField>
-          {ret.return_tracking_code && (
-            <AdminDetailField label="Vận đơn hoàn hàng" mono wide>
-              <span>{ret.return_tracking_code}</span>
-              {labelHref && (
-                <>
-                  {" · "}
-                  <a
-                    href={labelHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-brand hover:underline"
-                    title="Mở nhãn vận đơn ở thẻ mới để in"
-                  >
-                    In nhãn vận đơn
-                  </a>
-                </>
-              )}
-            </AdminDetailField>
-          )}
-        </AdminDetailGrid>
+      <div key={ret.id} className="space-y-4 px-4 pb-6">
+        <Tabs
+          value={inspectorTab}
+          onValueChange={(val) => handleInspectorTabChange(val, ret)}
+          className="space-y-4"
+        >
+          <TabsList className="w-full justify-start">
+            <TabsTrigger value="detail">Hồ sơ khiếu nại</TabsTrigger>
+            <TabsTrigger value="conversation" className="gap-1.5">
+              <MessageSquare className="size-3.5" aria-hidden="true" />
+              <span>Trao đổi giữa hai bên</span>
+            </TabsTrigger>
+          </TabsList>
 
-        {/* Order line items (UC-A05) */}
-        {canReadOrders && ret.order_id && (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-foreground">Sản phẩm trong đơn hàng</h3>
-              {linkedOrder ? (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatInt(orderItems.length)} dòng
-                  {linkedOrder.total_payable_vnd > 0
-                    ? ` · Tổng đơn ${formatVnd(linkedOrder.total_payable_vnd)}`
-                    : ""}
+          <TabsContent value="detail" className="mt-0 space-y-5">
+            <AdminDetailGrid>
+              <AdminDetailField label="Loại yêu cầu">
+                <span className="font-medium text-foreground">
+                  {getReturnTypeLabelVi(ret.return_type)}
                 </span>
+              </AdminDetailField>
+              <AdminDetailField label="Số tiền hoàn dự kiến" mono>
+                {ret.refund_amount_vnd > 0 ? (
+                  <Money vnd={ret.refund_amount_vnd} size="sm" />
+                ) : (
+                  EMPTY_DASH
+                )}
+              </AdminDetailField>
+              <AdminDetailField label="Phí hoàn hàng">
+                {ret.return_fee_vnd > 0 ? `${formatVnd(ret.return_fee_vnd)} · ` : ""}
+                {getReturnFeeBearerLabelVi(ret.return_fee_bearer)}
+              </AdminDetailField>
+              <AdminDetailField label="Khách hàng">
+                <div className="min-w-0">
+                  <div className="font-medium text-foreground">{buyerDisplay.label}</div>
+                  {buyerDisplay.shortCode ? (
+                    <div
+                      className="font-mono text-xs text-muted-foreground tabular-nums"
+                      title={ret.buyer_id}
+                    >
+                      Mã {buyerDisplay.shortCode}
+                    </div>
+                  ) : null}
+                </div>
+              </AdminDetailField>
+              <AdminDetailField label="Cửa hàng">
+                <div className="min-w-0">
+                  {canReadShops && resolvedShopName ? (
+                    <>
+                      <Link
+                        href={`/admin/shops?selected=${encodeURIComponent(ret.shop_id)}`}
+                        className="font-medium text-brand hover:underline"
+                      >
+                        {resolvedShopName}
+                      </Link>
+                      <div
+                        className="font-mono text-xs text-muted-foreground tabular-nums"
+                        title={ret.shop_id}
+                      >
+                        Mã {ret.shop_id.slice(0, 8)}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="font-medium text-foreground" title={ret.shop_id}>
+                      {shopDisplayName}
+                    </div>
+                  )}
+                </div>
+              </AdminDetailField>
+              <AdminDetailField label="Tình trạng hàng trả">
+                {ret.goods_received ? "Cửa hàng đã nhận hàng trả" : "Chưa nhận hàng trả"}
+              </AdminDetailField>
+              <AdminDetailField label="Hạn xử lý" mono>
+                {ret.deadline_at ? formatDateTimeVi(ret.deadline_at) : EMPTY_DASH}
+              </AdminDetailField>
+              {ret.exchange_sku_id ? (
+                <AdminDetailField label="SKU yêu cầu đổi" mono wide>
+                  <span title={ret.exchange_sku_id}>{ret.exchange_sku_id}</span>
+                </AdminDetailField>
               ) : null}
-            </div>
-            {isLoadingOrder ? (
-              <div className="space-y-2" aria-label="Đang tải danh sách sản phẩm trong đơn">
-                <Skeleton className="h-9 w-full" />
-                <Skeleton className="h-9 w-full" />
+              {ret.return_tracking_code && (
+                <AdminDetailField label="Vận đơn hoàn hàng" mono wide>
+                  <span>{ret.return_tracking_code}</span>
+                  {labelHref && (
+                    <>
+                      {" · "}
+                      <a
+                        href={labelHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-brand hover:underline"
+                        title="Mở nhãn vận đơn ở thẻ mới để in"
+                      >
+                        In nhãn vận đơn
+                      </a>
+                    </>
+                  )}
+                </AdminDetailField>
+              )}
+            </AdminDetailGrid>
+
+            {replacementOrderId ? (
+              <div className="space-y-1.5 rounded-lg border border-badge-success-ink/25 bg-badge-success-bg/35 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-badge-success-ink">
+                    <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Đơn thay thế (0₫)</span>
+                  </div>
+                  {replacementOrder ? (
+                    <StatusBadge tone="success">
+                      {getAdminOrderStatusMeta(replacementOrder.status).label}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+                <div className="text-[13px] font-medium text-foreground tabular-nums">
+                  {replacementOrder?.order_code
+                    ? `Đơn ${replacementOrder.order_code}`
+                    : `Mã đơn ${replacementOrderId}`}
+                </div>
+                <div className="font-mono text-xs text-muted-foreground" title={replacementOrderId}>
+                  ID: {replacementOrderId}
+                  {replacementOrder?.created_at
+                    ? ` · Tạo lúc ${formatDateTimeVi(replacementOrder.created_at)}`
+                    : ""}
+                </div>
               </div>
-            ) : orderError ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{orderError}</span>
+            ) : null}
+
+            {/* Order line items (UC-A05) */}
+            {canReadOrders && ret.order_id && (
+              <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-foreground">Sản phẩm trong đơn hàng</h3>
+                  {linkedOrder ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatInt(orderItems.length)} dòng
+                      {linkedOrder.total_payable_vnd > 0
+                        ? ` · Tổng đơn ${formatVnd(linkedOrder.total_payable_vnd)}`
+                        : ""}
+                    </span>
+                  ) : null}
+                </div>
+                {isLoadingOrder ? (
+                  <div className="space-y-2" aria-label="Đang tải danh sách sản phẩm trong đơn">
+                    <Skeleton className="h-9 w-full" />
+                    <Skeleton className="h-9 w-full" />
+                  </div>
+                ) : orderError ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{orderError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => void fetchOrderDetail(ret.order_id)}
+                    >
+                      Thử lại
+                    </Button>
+                  </div>
+                ) : orderItems.length > 0 ? (
+                  <ul className="divide-y divide-border">
+                    {orderItems.map((line) => (
+                      <li
+                        key={line.id}
+                        className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
+                            {line.productName}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            {line.variantName ? <span>Phân loại: {line.variantName}</span> : null}
+                            <span className="tabular-nums">
+                              Số lượng: {formatInt(line.quantity)}
+                            </span>
+                            <span className="tabular-nums">
+                              Đơn giá: {formatVnd(line.unitPriceVnd)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right text-[13px] font-medium text-foreground tabular-nums">
+                          {formatVnd(line.lineTotalVnd)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : linkedOrder ? (
+                  <p className="text-xs text-muted-foreground">
+                    Đơn hàng không có thông tin dòng sản phẩm.
+                  </p>
+                ) : null}
+              </div>
+            )}
+
+            {/* Statements */}
+            <div className="space-y-2.5">
+              <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="text-xs font-medium text-muted-foreground">
+                  Lý do khách hàng yêu cầu trả hàng
+                </div>
+                <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  {ret.reason || "Chưa có mô tả chi tiết."}
+                </p>
+              </div>
+              {ret.seller_response && (
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Phản hồi từ cửa hàng
+                  </div>
+                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                    {ret.seller_response}
+                  </p>
+                </div>
+              )}
+              {ret.dispute_reason && (
+                <div className="rounded-lg border border-border bg-badge-critical-bg/30 p-3">
+                  <div className="text-xs font-medium text-badge-critical-ink">
+                    Nội dung khiếu nại lên nền tảng
+                  </div>
+                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                    {ret.dispute_reason}
+                  </p>
+                </div>
+              )}
+              {ret.admin_note && (
+                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    Ghi chú quản trị viên
+                  </div>
+                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                    {ret.admin_note}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Evidence */}
+            <div className="space-y-3">
+              {renderEvidenceLinks(
+                "Bằng chứng khách hàng",
+                ret.evidence_urls,
+                ret.evidence_keys,
+                ret.order_id
+              )}
+              {renderEvidenceLinks(
+                "Bằng chứng cửa hàng",
+                ret.seller_evidence_urls,
+                ret.seller_evidence_keys,
+                ret.order_id
+              )}
+            </div>
+
+            {isRefundingStage && (
+              <Alert>
+                <Info className="size-4 text-brand" aria-hidden="true" />
+                <AlertDescription className="space-y-1.5">
+                  <p>
+                    Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình phê duyệt 2 người
+                    trước khi tất toán.
+                  </p>
+                  {canOpenRefunds && (
+                    <Link
+                      href="/admin/reconciliation?tab=refunds"
+                      className="inline-block font-medium text-brand hover:underline"
+                    >
+                      Theo dõi &amp; duyệt lệnh hoàn tiền tại Đối soát &amp; sổ cái →
+                    </Link>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {loadingDetailId === ret.id && (
+              <p className="text-xs text-muted-foreground">Đang tải chi tiết lịch sử xử lý...</p>
+            )}
+
+            {timelineItems.length > 0 && (
+              <>
+                <Separator />
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-semibold text-foreground">Diễn biến xử lý</h3>
+                  <Timeline items={timelineItems} />
+                </div>
+              </>
+            )}
+
+            {resolvable && canResolve && (
+              <>
+                <Separator />
+                <form
+                  className="space-y-4 rounded-lg border border-border bg-card p-4"
+                  onSubmit={(e) => void handleResolveSubmit(e, ret)}
+                  noValidate
+                >
+                  <h3 className="text-sm font-semibold text-foreground">Quyết định phân xử</h3>
+
+                  <RadioGroup
+                    value={decision}
+                    onValueChange={(val) => {
+                      setDecision(val as AdminReturnDecision);
+                      setFormError(null);
+                      setExchangeOutOfStock(false);
+                    }}
+                    aria-label="Chọn quyết định phân xử trả hàng"
+                    className="space-y-2"
+                  >
+                    {DECISION_OPTIONS.map((opt) => {
+                      const disabled =
+                        opt.value === "RETURN_AND_REFUND" && Boolean(ret.goods_received);
+                      const checked = decision === opt.value;
+                      const optId = `ret-decision-${ret.id}-${opt.value}`;
+                      return (
+                        <Label
+                          key={opt.value}
+                          htmlFor={optId}
+                          className={cn(
+                            "flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal transition-colors",
+                            checked && "border-brand bg-brand/5",
+                            disabled && "cursor-not-allowed opacity-55"
+                          )}
+                        >
+                          <RadioGroupItem
+                            id={optId}
+                            value={opt.value}
+                            disabled={disabled || submitting}
+                            className="mt-0.5 shrink-0"
+                          />
+                          <span className="min-w-0 flex-1 space-y-0.5">
+                            <span className="block text-[13px] font-medium text-foreground">
+                              {opt.title}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {disabled
+                                ? "Cửa hàng đã nhận hàng trả nên không tạo lại vận đơn."
+                                : opt.hint}
+                            </span>
+                          </span>
+                        </Label>
+                      );
+                    })}
+                  </RadioGroup>
+
+                  {(decision === "REFUND" || decision === "RETURN_AND_REFUND") && (
+                    <Field>
+                      <FieldLabel htmlFor={feeId}>Bên chịu phí hoàn hàng</FieldLabel>
+                      <Select
+                        value={feeBearer}
+                        disabled={submitting}
+                        onValueChange={(val) => setFeeBearer(val as ReturnFeeBearer)}
+                      >
+                        <SelectTrigger id={feeId} className="w-full bg-card">
+                          <SelectValue>
+                            {FEE_BEARER_OPTIONS.find((opt) => opt.value === feeBearer)?.label}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {FEE_BEARER_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FieldDescription>
+                        Lệnh hoàn tiền vượt ngưỡng tự động chuyển phê duyệt 2 người tại mục Đối soát
+                        &amp; sổ cái.
+                      </FieldDescription>
+                    </Field>
+                  )}
+
+                  {decision === "EXCHANGE" && (
+                    <Field>
+                      <FieldLabel htmlFor={exchangeSkuInputId}>
+                        Mã SKU sản phẩm thay thế
+                        {!(ret.exchange_sku_id ?? "").trim()
+                          ? " (bắt buộc)"
+                          : " (tùy chọn thay đổi)"}
+                      </FieldLabel>
+                      {rawOrderSkus.length > 0 && (
+                        <div className="mb-1.5 flex flex-wrap gap-1.5">
+                          {rawOrderSkus.map((item) => {
+                            const isPicked = exchangeSkuId.trim() === item.sku_id.trim();
+                            return (
+                              <Button
+                                key={`${item.id}-${item.sku_id}`}
+                                type="button"
+                                variant={isPicked ? "default" : "outline"}
+                                size="xs"
+                                disabled={submitting}
+                                onClick={() => {
+                                  setExchangeSkuId(item.sku_id.trim());
+                                  setFormError(null);
+                                  setExchangeOutOfStock(false);
+                                }}
+                              >
+                                {item.sku_name
+                                  ? `${item.product_name} (${item.sku_name})`
+                                  : item.product_name}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <Input
+                        id={exchangeSkuInputId}
+                        value={exchangeSkuId}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          setExchangeSkuId(e.target.value);
+                          setFormError(null);
+                          setExchangeOutOfStock(false);
+                        }}
+                        placeholder={
+                          ret.exchange_sku_id
+                            ? `Mặc định: ${ret.exchange_sku_id}`
+                            : "Nhập mã SKU cùng cửa hàng để tạo đơn thay thế 0₫"
+                        }
+                        className="bg-card font-mono text-xs"
+                      />
+                      <FieldDescription>
+                        Hệ thống giữ tồn kho SKU đổi trong cùng cửa hàng và tạo đơn thay thế 0₫,
+                        không hoàn tiền.
+                      </FieldDescription>
+                    </Field>
+                  )}
+
+                  <Field>
+                    <FieldLabel htmlFor={noteId}>
+                      {decision === "REQUEST_EVIDENCE"
+                        ? "Nội dung yêu cầu bổ sung bằng chứng (bắt buộc)"
+                        : decision === "REJECT"
+                          ? "Lý do từ chối khiếu nại (bắt buộc)"
+                          : "Ghi chú phân xử (lưu nhật ký hoạt động)"}
+                    </FieldLabel>
+                    <Textarea
+                      id={noteId}
+                      rows={3}
+                      value={note}
+                      disabled={submitting}
+                      onChange={(e) => {
+                        setNote(e.target.value);
+                        setFormError(null);
+                      }}
+                      placeholder={
+                        decision === "REQUEST_EVIDENCE"
+                          ? "Nêu rõ ảnh/video cần khách hàng bổ sung trong 3 ngày..."
+                          : "Ghi rõ căn cứ bằng chứng và hướng xử lý..."
+                      }
+                    />
+                  </Field>
+
+                  {formError && (
+                    <div className="space-y-2">
+                      <FieldError>{formError}</FieldError>
+                      {exchangeOutOfStock && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={submitting}
+                          onClick={() => {
+                            setDecision("REFUND");
+                            setFormError(null);
+                            setExchangeOutOfStock(false);
+                          }}
+                        >
+                          Chuyển sang hoàn tiền ngay
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2">
+                    <Button type="submit" size="sm" disabled={submitting}>
+                      {submitting ? "Đang gửi..." : "Xác nhận phân xử"}
+                    </Button>
+                  </div>
+                </form>
+              </>
+            )}
+
+            {resolvable && !canResolve && (
+              <p className="text-xs text-muted-foreground">
+                Tài khoản hiện tại chỉ có quyền xem hồ sơ khiếu nại.
+              </p>
+            )}
+          </TabsContent>
+
+          <TabsContent value="conversation" className="mt-0 space-y-3">
+            <Alert>
+              <ShieldAlert className="size-4 text-brand" aria-hidden="true" />
+              <AlertDescription className="text-xs">
+                Chế độ chỉ đọc — hiển thị tin nhắn giữa khách hàng và cửa hàng để đối chiếu tranh
+                chấp. <strong>Lượt xem được ghi nhật ký</strong> hoạt động.
+              </AlertDescription>
+            </Alert>
+
+            {!canReadCaseConv ? (
+              <div className="rounded-lg border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
+                Yêu cầu trả hàng/hoàn tiền đã đóng hoặc đã hoàn tiền nên không thể xem lịch sử trao
+                đổi.
+              </div>
+            ) : caseConv?.loading ? (
+              <div className="space-y-2" role="status" aria-live="polite">
+                <p className="text-xs text-muted-foreground">
+                  Đang tải lịch sử trao đổi giữa hai bên...
+                </p>
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-14 w-full rounded-lg" />
+              </div>
+            ) : caseConv?.error ? (
+              <div className="space-y-2 rounded-lg border border-destructive/30 bg-badge-critical-bg/25 p-3">
+                <p className="text-xs text-badge-critical-ink">{caseConv.error}</p>
                 <Button
                   type="button"
                   variant="outline"
                   size="xs"
-                  onClick={() => void fetchOrderDetail(ret.order_id)}
+                  onClick={() => void fetchCaseConversation(ret.id)}
                 >
                   Thử lại
                 </Button>
               </div>
-            ) : orderItems.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {orderItems.map((line) => (
-                  <li
-                    key={line.id}
-                    className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
-                        {line.productName}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                        {line.variantName ? <span>Phân loại: {line.variantName}</span> : null}
-                        <span className="tabular-nums">Số lượng: {formatInt(line.quantity)}</span>
-                        <span className="tabular-nums">
-                          Đơn giá: {formatVnd(line.unitPriceVnd)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right text-[13px] font-medium text-foreground tabular-nums">
-                      {formatVnd(line.lineTotalVnd)}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : linkedOrder ? (
-              <p className="text-xs text-muted-foreground">
-                Đơn hàng không có thông tin dòng sản phẩm.
-              </p>
-            ) : null}
-          </div>
-        )}
-
-        {/* Statements */}
-        <div className="space-y-2.5">
-          <div className="rounded-lg border border-border bg-muted/30 p-3">
-            <div className="text-xs font-medium text-muted-foreground">
-              Lý do khách hàng yêu cầu trả hàng
-            </div>
-            <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
-              {ret.reason || "Chưa có mô tả chi tiết."}
-            </p>
-          </div>
-          {ret.seller_response && (
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-xs font-medium text-muted-foreground">Phản hồi từ cửa hàng</div>
-              <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
-                {ret.seller_response}
-              </p>
-            </div>
-          )}
-          {ret.dispute_reason && (
-            <div className="rounded-lg border border-border bg-badge-critical-bg/30 p-3">
-              <div className="text-xs font-medium text-badge-critical-ink">
-                Nội dung khiếu nại lên nền tảng
-              </div>
-              <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
-                {ret.dispute_reason}
-              </p>
-            </div>
-          )}
-          {ret.admin_note && (
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="text-xs font-medium text-muted-foreground">Ghi chú quản trị viên</div>
-              <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
-                {ret.admin_note}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Evidence */}
-        <div className="space-y-3">
-          {renderEvidenceLinks("Bằng chứng khách hàng", ret.evidence_urls)}
-          {renderEvidenceLinks("Bằng chứng cửa hàng", ret.seller_evidence_urls)}
-        </div>
-
-        {isRefundingStage && (
-          <Alert>
-            <Info className="size-4 text-brand" aria-hidden="true" />
-            <AlertDescription className="space-y-1.5">
-              <p>
-                Các lệnh hoàn tiền giá trị lớn tự động chuyển sang quy trình phê duyệt 2 người trước
-                khi tất toán.
-              </p>
-              {canOpenRefunds && (
-                <Link
-                  href="/admin/reconciliation?tab=refunds"
-                  className="inline-block font-medium text-brand hover:underline"
+            ) : !caseConv || caseConv.items.length === 0 ? (
+              <div className="space-y-2 rounded-lg border border-border bg-muted/25 p-4 text-center">
+                <p className="text-xs text-muted-foreground">
+                  Chưa có tin nhắn trao đổi nào giữa khách hàng và cửa hàng.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void fetchCaseConversation(ret.id)}
                 >
-                  Theo dõi &amp; duyệt lệnh hoàn tiền tại Đối soát &amp; sổ cái →
-                </Link>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {loadingDetailId === ret.id && (
-          <p className="text-xs text-muted-foreground">Đang tải chi tiết lịch sử xử lý...</p>
-        )}
-
-        {timelineItems.length > 0 && (
-          <>
-            <Separator />
-            <div className="space-y-2.5">
-              <h3 className="text-sm font-semibold text-foreground">Diễn biến xử lý</h3>
-              <Timeline items={timelineItems} />
-            </div>
-          </>
-        )}
-
-        {resolvable && canResolve && (
-          <>
-            <Separator />
-            <form
-              className="space-y-4 rounded-lg border border-border bg-card p-4"
-              onSubmit={(e) => void handleResolveSubmit(e, ret)}
-              noValidate
-            >
-              <h3 className="text-sm font-semibold text-foreground">Quyết định phân xử</h3>
-
-              <RadioGroup
-                value={decision}
-                onValueChange={(val) => {
-                  setDecision(val as ReturnAdminDecision);
-                  setFormError(null);
-                }}
-                aria-label="Chọn quyết định phân xử trả hàng"
-                className="space-y-2"
-              >
-                {DECISION_OPTIONS.map((opt) => {
-                  const disabled = opt.value === "RETURN_AND_REFUND" && Boolean(ret.goods_received);
-                  const checked = decision === opt.value;
-                  const optId = `ret-decision-${ret.id}-${opt.value}`;
-                  return (
-                    <Label
-                      key={opt.value}
-                      htmlFor={optId}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal transition-colors",
-                        checked && "border-brand bg-brand/5",
-                        disabled && "cursor-not-allowed opacity-55"
-                      )}
-                    >
-                      <RadioGroupItem
-                        id={optId}
-                        value={opt.value}
-                        disabled={disabled || submitting}
-                        className="mt-0.5 shrink-0"
-                      />
-                      <span className="min-w-0 flex-1 space-y-0.5">
-                        <span className="block text-[13px] font-medium text-foreground">
-                          {opt.title}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {disabled
-                            ? "Cửa hàng đã nhận hàng trả nên không tạo lại vận đơn."
-                            : opt.hint}
-                        </span>
-                      </span>
-                    </Label>
-                  );
-                })}
-              </RadioGroup>
-
-              {(decision === "REFUND" || decision === "RETURN_AND_REFUND") && (
-                <Field>
-                  <FieldLabel htmlFor={feeId}>Bên chịu phí hoàn hàng</FieldLabel>
-                  <Select
-                    value={feeBearer}
-                    disabled={submitting}
-                    onValueChange={(val) => setFeeBearer(val as ReturnFeeBearer)}
-                  >
-                    <SelectTrigger id={feeId} className="w-full bg-card">
-                      <SelectValue>
-                        {FEE_BEARER_OPTIONS.find((opt) => opt.value === feeBearer)?.label}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {FEE_BEARER_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldDescription>
-                    Lệnh hoàn tiền vượt ngưỡng tự động chuyển phê duyệt 2 người tại mục Đối soát
-                    &amp; sổ cái.
-                  </FieldDescription>
-                </Field>
-              )}
-
-              <Field>
-                <FieldLabel htmlFor={noteId}>
-                  {decision === "REQUEST_EVIDENCE"
-                    ? "Nội dung yêu cầu bổ sung bằng chứng (bắt buộc)"
-                    : decision === "REJECT"
-                      ? "Lý do từ chối khiếu nại (bắt buộc)"
-                      : "Ghi chú phân xử (lưu nhật ký hoạt động)"}
-                </FieldLabel>
-                <Textarea
-                  id={noteId}
-                  rows={3}
-                  value={note}
-                  disabled={submitting}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                    setFormError(null);
-                  }}
-                  placeholder={
-                    decision === "REQUEST_EVIDENCE"
-                      ? "Nêu rõ ảnh/video cần khách hàng bổ sung trong 3 ngày..."
-                      : "Ghi rõ căn cứ bằng chứng và hướng xử lý..."
-                  }
-                />
-              </Field>
-
-              {formError && <FieldError>{formError}</FieldError>}
-
-              <div className="flex items-center justify-end gap-2">
-                <Button type="submit" size="sm" disabled={submitting}>
-                  {submitting ? "Đang gửi..." : "Xác nhận phân xử"}
+                  Tải lại
                 </Button>
               </div>
-            </form>
-          </>
-        )}
-
-        {resolvable && !canResolve && (
-          <p className="text-xs text-muted-foreground">
-            Tài khoản hiện tại chỉ có quyền xem hồ sơ khiếu nại.
-          </p>
-        )}
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatInt(caseConv.items.length)} tin nhắn
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={caseConv.loading || caseConv.loadingMore}
+                    onClick={() => void fetchCaseConversation(ret.id)}
+                  >
+                    Làm mới
+                  </Button>
+                </div>
+                <ul className="space-y-2.5">
+                  {caseConv.items.map((msg) => {
+                    const role = (msg.sender_role ?? "").trim().toLowerCase();
+                    const isSeller = role === "seller";
+                    const isSupport = role === "support";
+                    const kind = (msg.kind ?? "text").trim().toLowerCase();
+                    return (
+                      <li
+                        key={msg.id}
+                        className={cn(
+                          "rounded-lg border p-3 text-[13px]",
+                          isSupport
+                            ? "border-brand/40 bg-brand/5"
+                            : isSeller
+                              ? "border-border bg-card"
+                              : "border-border bg-muted/35"
+                        )}
+                      >
+                        <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-foreground">
+                            {getChatSenderLabel(msg)}
+                          </span>
+                          <span className="text-muted-foreground tabular-nums">
+                            {msg.created_at ? formatDateTimeVi(msg.created_at) : EMPTY_DASH}
+                          </span>
+                        </div>
+                        {kind === "image" && getSafeChatImageHref(msg.body) ? (
+                          <a
+                            href={getSafeChatImageHref(msg.body) ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                          >
+                            <span>Ảnh đính kèm</span>
+                            <ExternalLink className="size-3" aria-hidden="true" />
+                          </a>
+                        ) : kind === "voucher" ? (
+                          <div className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs">
+                            <span className="font-medium text-foreground">Thẻ mã giảm giá: </span>
+                            <span className="font-mono">{msg.body}</span>
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+                            {msg.body || "(Không có nội dung)"}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {caseConv.hasMore && caseConv.nextPageToken && (
+                  <div className="flex justify-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={caseConv.loadingMore}
+                      onClick={() =>
+                        void fetchCaseConversation(ret.id, caseConv.nextPageToken, true)
+                      }
+                    >
+                      {caseConv.loadingMore ? "Đang tải..." : "Tải thêm tin nhắn"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
     );
   };
@@ -928,6 +1444,7 @@ function ReturnsWorkspace({
     { key: "RECEIVED", label: "Cửa hàng đã nhận" },
     { key: "REFUNDING", label: "Đang hoàn tiền" },
     { key: "REFUNDED", label: "Đã hoàn tiền" },
+    { key: "EXCHANGED", label: "Đã đổi hàng" },
     { key: "CLOSED", label: "Đã đóng" },
   ];
 

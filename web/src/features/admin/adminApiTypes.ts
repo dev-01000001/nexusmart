@@ -94,13 +94,15 @@ export interface GwAdminOrder {
   shop_id: string;
   buyer_id: string;
   status: string;
+  payment_id?: string;
   payment_method: string;
   payment_status: string;
   subtotal_vnd: number;
   commission_vnd: number;
   total_payable_vnd: number;
+  replacement_for_order_id?: string;
   items?: GwAdminOrderItem[];
-  shipping_address?: { recipient_name?: string } | null;
+  shipping_address?: { recipient_name?: string; recipient_phone?: string } | null;
   sales_channel?: SalesChannel | string;
   storefront_shop_id?: string;
   created_at?: string;

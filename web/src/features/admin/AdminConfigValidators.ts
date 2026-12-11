@@ -279,6 +279,97 @@ export function validateShopBankReviewInput(
   };
 }
 
+export interface PaymentCredentialFieldSpec {
+  key: string;
+  label: string;
+  hint: string;
+  numericPositiveInt32?: boolean;
+}
+
+export const PAYMENT_METHOD_CREDENTIAL_FIELDS: Record<
+  AdminPaymentMethodCode,
+  readonly PaymentCredentialFieldSpec[]
+> = {
+  COD: [],
+  VIETQR: [
+    { key: "client_id", label: "Mã đối tác (Client ID)", hint: "Dùng cho đối tác PayOS" },
+    { key: "api_key", label: "Khóa API (API Key)", hint: "Dùng cho đối tác PayOS" },
+    {
+      key: "checksum_key",
+      label: "Khóa kiểm tra chữ ký (Checksum Key)",
+      hint: "Dùng cho đối tác PayOS",
+    },
+    { key: "api_token", label: "Mã xác thực API (API Token)", hint: "Dùng cho đối tác SePay" },
+    {
+      key: "webhook_secret",
+      label: "Khóa bí mật webhook",
+      hint: "Xác thực thông báo giao dịch từ cổng",
+    },
+  ],
+  ZALOPAY: [
+    {
+      key: "app_id",
+      label: "Mã ứng dụng (App ID)",
+      hint: "Số nguyên dương do ZaloPay cấp",
+      numericPositiveInt32: true,
+    },
+    { key: "key1", label: "Khóa tạo đơn (Key 1)", hint: "Khóa ký yêu cầu tạo giao dịch" },
+    { key: "key2", label: "Khóa xác thực IPN (Key 2)", hint: "Khóa kiểm tra chữ ký thông báo" },
+  ],
+};
+
+const CREDENTIAL_CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const MAX_CREDENTIAL_VALUE_LEN = 4096;
+const MAX_INT32 = 2_147_483_647;
+
+export function getPaymentCredentialFields(
+  method: string | null | undefined
+): readonly PaymentCredentialFieldSpec[] {
+  const code = parsePaymentMethodCode(method);
+  return code ? PAYMENT_METHOD_CREDENTIAL_FIELDS[code] : [];
+}
+
+export function buildWriteOnlyCredentialsPayload(
+  method: string | null | undefined,
+  rawValues: Readonly<Record<string, string | undefined>>
+): Record<string, string> {
+  const specs = getPaymentCredentialFields(method);
+  const out: Record<string, string> = {};
+  for (const spec of specs) {
+    const val = (rawValues[spec.key] ?? "").trim();
+    if (val) {
+      out[spec.key] = val;
+    }
+  }
+  return out;
+}
+
+export function formatCredentialPreviewEntries(
+  method: string | null | undefined,
+  previews: Readonly<Record<string, string>> | null | undefined
+): Array<{ key: string; label: string; preview: string }> {
+  if (!previews || typeof previews !== "object") return [];
+  const specs = getPaymentCredentialFields(method);
+  const labelByKey = new Map(specs.map((s) => [s.key, s.label]));
+  const orderedKeys = [
+    ...specs.map((s) => s.key),
+    ...Object.keys(previews).filter((k) => !labelByKey.has(k)),
+  ];
+  const entries: Array<{ key: string; label: string; preview: string }> = [];
+  for (const key of orderedKeys) {
+    const raw = previews[key];
+    if (typeof raw !== "string") continue;
+    const preview = raw.trim();
+    if (!preview) continue;
+    entries.push({
+      key,
+      label: labelByKey.get(key) ?? key,
+      preview,
+    });
+  }
+  return entries;
+}
+
 export interface ValidatedPaymentMethodConfigInput {
   enabled: boolean;
   min_order_vnd: number;
@@ -286,11 +377,13 @@ export interface ValidatedPaymentMethodConfigInput {
   expiry_minutes: number;
   note: string;
   expected_version: number;
+  credentials?: Record<string, string>;
 }
 
-/** Validates PUT /api/admin/payment-methods/[method] with integer VND and version lock. */
+/** Validates PUT /api/admin/payment-methods/[method] with integer VND, version lock, and write-only credentials. */
 export function validatePaymentMethodConfigInput(
-  input: unknown
+  input: unknown,
+  opts: { method?: AdminPaymentMethodCode } = {}
 ): ValidationResult<ValidatedPaymentMethodConfigInput> {
   const rec = asRecord(input);
   if (typeof rec.enabled !== "boolean") {
@@ -352,6 +445,68 @@ export function validatePaymentMethodConfigInput(
       message: "Thiếu thông tin phiên bản cấu hình hiện tại.",
     };
   }
+
+  let normalizedCredentials: Record<string, string> | undefined;
+  if (rec.credentials !== undefined && rec.credentials !== null) {
+    if (typeof rec.credentials !== "object" || Array.isArray(rec.credentials)) {
+      return {
+        ok: false,
+        code: "INVALID_CREDENTIALS",
+        message: "Định dạng khóa kết nối cổng thanh toán không hợp lệ.",
+      };
+    }
+    const allowedSpecs = opts.method ? PAYMENT_METHOD_CREDENTIAL_FIELDS[opts.method] : null;
+    const allowedSet = allowedSpecs ? new Set(allowedSpecs.map((s) => s.key)) : null;
+    const cleaned: Record<string, string> = {};
+    for (const [rawKey, rawVal] of Object.entries(rec.credentials as Record<string, unknown>)) {
+      const key = rawKey.trim().toLowerCase();
+      if (!key || !/^[a-z0-9_]{1,64}$/.test(key) || (allowedSet && !allowedSet.has(key))) {
+        return {
+          ok: false,
+          code: "INVALID_CREDENTIAL_KEY",
+          message: "Tên khóa kết nối không hợp lệ cho phương thức thanh toán này.",
+        };
+      }
+      if (typeof rawVal !== "string") {
+        return {
+          ok: false,
+          code: "INVALID_CREDENTIAL_VALUE",
+          message: "Giá trị khóa kết nối không hợp lệ.",
+        };
+      }
+      const val = rawVal.trim();
+      if (!val) continue;
+      if (val.length > MAX_CREDENTIAL_VALUE_LEN || CREDENTIAL_CONTROL_CHAR_RE.test(val)) {
+        return {
+          ok: false,
+          code: "INVALID_CREDENTIAL_VALUE",
+          message: "Giá trị khóa kết nối chứa ký tự không hợp lệ hoặc vượt quá độ dài cho phép.",
+        };
+      }
+      if (opts.method === "ZALOPAY" && key === "app_id") {
+        if (!/^\d+$/.test(val)) {
+          return {
+            ok: false,
+            code: "INVALID_CREDENTIAL_VALUE",
+            message: "Mã ứng dụng (App ID) ZaloPay phải là số nguyên dương.",
+          };
+        }
+        const parsedAppId = Number.parseInt(val, 10);
+        if (!Number.isSafeInteger(parsedAppId) || parsedAppId <= 0 || parsedAppId > MAX_INT32) {
+          return {
+            ok: false,
+            code: "INVALID_CREDENTIAL_VALUE",
+            message: "Mã ứng dụng (App ID) ZaloPay phải là số nguyên dương.",
+          };
+        }
+      }
+      cleaned[key] = val;
+    }
+    if (Object.keys(cleaned).length > 0) {
+      normalizedCredentials = cleaned;
+    }
+  }
+
   const note = asTrimmedString(rec.note).slice(0, 500);
   return {
     ok: true,
@@ -362,6 +517,7 @@ export function validatePaymentMethodConfigInput(
       expiry_minutes: rec.expiry_minutes,
       note,
       expected_version: rec.expected_version,
+      ...(normalizedCredentials ? { credentials: normalizedCredentials } : {}),
     },
   };
 }

@@ -2,11 +2,8 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
-import {
-  buildGatewaySendMessageBody,
-  normalizeMessage,
-  validateOutgoingMessage,
-} from "@/features/chat/chatTypes";
+import { buildGatewaySendMessageBody, normalizeMessage } from "@/features/chat/chatTypes";
+import { validateSellerOutgoingMessage } from "@/features/seller/sellerChatHelpers";
 import {
   fetchShopConversationMessages,
   parseConversationId,
@@ -54,9 +51,12 @@ export const POST = apiRoute<RouteCtx>(
     const convId = parseConversationId(id);
 
     const rawBody = await readJson<unknown>(req);
-    const validated = validateOutgoingMessage(rawBody);
+    const validated = validateSellerOutgoingMessage(rawBody);
     if (!validated.ok) {
-      throw new GatewayError("invalid", validated.code);
+      throw new GatewayError("invalid", validated.code, "", "", {
+        safeMessage: validated.message,
+        safeMessageSpecific: true,
+      });
     }
 
     await fetchShopConversationMessages(convId, session.user.shopId, { limit: 1 });
@@ -85,6 +85,10 @@ export const POST = apiRoute<RouteCtx>(
         "Đường dẫn ảnh không hợp lệ. Chỉ chấp nhận ảnh tải lên hệ thống hoặc liên kết HTTPS.",
       MISSING_REF_ID: "Vui lòng nhập mã sản phẩm hoặc mã đơn hàng trước khi gửi.",
       INVALID_KIND: "Loại tin nhắn không được hỗ trợ.",
+      INVALID_VOUCHER_MESSAGE: "Vui lòng chọn mã giảm giá hợp lệ trước khi gửi.",
+      VOUCHER_MESSAGE_SELLER_ONLY: "Chỉ cửa hàng mới có thể gửi thẻ mã giảm giá.",
+      BUYER_BLOCKED_BY_SHOP: "Khách hàng này đang nằm trong danh sách bị chặn.",
+      BANNED_CONTENT: "Nội dung tin nhắn chứa từ khóa không được phép.",
       not_found: "Không tìm thấy hội thoại khách hàng này.",
       forbidden: "Bạn không có quyền phản hồi hội thoại này.",
     },

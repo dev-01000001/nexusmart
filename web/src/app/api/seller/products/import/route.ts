@@ -4,6 +4,7 @@ import { gwRaw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { COD_IMPORT_MULTIPART_OVERHEAD_BYTES, readBoundedBody } from "@/lib/server/proxy-security";
 import { assertSellerSession } from "@/features/seller/sellerServer";
+import { validateProductImportMode } from "@/features/seller/SellerProductsHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,20 @@ export const POST = apiRoute(
 
     const contentType = req.headers.get("content-type")?.trim() || "text/csv; charset=utf-8";
     const filename = (req.nextUrl.searchParams.get("filename") ?? "").trim().slice(0, 180);
+    const modeCheck = validateProductImportMode(req.nextUrl.searchParams.get("mode"));
+    if (!modeCheck.ok) {
+      throw new GatewayError("invalid", modeCheck.code, "", "", {
+        safeMessage: modeCheck.error,
+        safeMessageSpecific: true,
+      });
+    }
+
+    const query: Record<string, string> = { mode: modeCheck.value };
+    if (filename) query.filename = filename;
 
     const upstream = await gwRaw("/api/v1/seller/products/import", {
       method: "POST",
-      query: filename ? { filename } : undefined,
+      query,
       rawBody: new Blob([bounded.body.slice()], { type: contentType }),
       contentType,
       accept: "application/json",
@@ -41,6 +52,8 @@ export const POST = apiRoute(
     messages: {
       PAYLOAD_TOO_LARGE: "Tệp CSV vượt quá giới hạn tối đa 1 MB.",
       IMPORT_EMPTY_FILE: "Tệp CSV bị trống. Vui lòng kiểm tra lại dữ liệu.",
+      INVALID_IMPORT_MODE:
+        "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ Thêm mới hoặc Cập nhật theo mã SKU.",
     },
   }
 );

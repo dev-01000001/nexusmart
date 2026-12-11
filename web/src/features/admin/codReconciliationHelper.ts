@@ -406,3 +406,53 @@ export function buildCodReconciliationCsvFilename(run?: {
     ? `doi-soat-cod-${providerPart}-${datePart}-${runPart}.csv`
     : `doi-soat-cod-${providerPart}-${datePart}.csv`;
 }
+
+export interface ReconciliationRunHistoryItem {
+  payment_id?: string | null;
+  provider_tx_id?: string | null;
+  local_amount_vnd?: number | null;
+  provider_amount_vnd?: number | null;
+  status: string;
+  note?: string | null;
+  tracking_code?: string | null;
+  order_id?: string | null;
+  line_number?: number | null;
+  sales_channel?: string | null;
+  storefront_shop_id?: string | null;
+}
+
+export function formatReconciliationRunTypeLabel(runType: string | null | undefined): string {
+  switch ((runType ?? "").trim().toLowerCase()) {
+    case "cod_file":
+      return "COD CSV";
+    case "zalopay":
+      return "ZaloPay";
+    case "payos":
+      return "payOS";
+    case "vietqr":
+    default:
+      return "VietQR";
+  }
+}
+
+export function buildRunHistoryCsvPayload(
+  run: {
+    run_id?: string | null;
+    run_type?: string | null;
+    provider?: string | null;
+    run_date?: string | null;
+  },
+  items: readonly ReconciliationRunHistoryItem[]
+): { csv: string; filename: string } {
+  const isCod = (run.run_type ?? "").trim().toLowerCase() === "cod_file";
+  if (isCod) {
+    return {
+      csv: buildCodReconciliationCsv({ items }),
+      filename: buildCodReconciliationCsvFilename(run),
+    };
+  }
+  return {
+    csv: buildOnlineReconciliationCsv({ items }),
+    filename: buildOnlineReconciliationCsvFilename(run.run_date, run.run_id),
+  };
+}

@@ -64,7 +64,6 @@ import {
 import {
   buildAdminVoucherCreatePayload,
   buildAdminVoucherUpdatePayload,
-  buildFlashSaleWindowSummary,
   buildPlatformVouchersSummary,
   canEndFlashSaleEarly,
   computeFlashDiscountPercent,
@@ -78,10 +77,13 @@ import {
   loadAdminFlashSaleWindows,
   MAX_FLASH_SALE_DISCOUNT_PERCENT,
   mergeFlashSaleItems,
+  normalizeFlashSaleCampaignReport,
   validateCreateFlashSaleInput,
+  type AdminFlashSaleReportResponse,
   type AdminVoucherFormState,
   type FlashSaleItemsLoadMeta,
   type LatestRequestGuard,
+  type NormalizedFlashSaleReportView,
 } from "@/features/admin/AdminFlashSaleHelpers";
 import { AdminStateGate, AdminSuspenseFallback } from "@/features/admin/AdminStateGate";
 import { useAdminContext } from "@/features/admin/AdminShell";
@@ -267,6 +269,72 @@ function FlashSaleWorkspace({
 
   // Sheet inspection state
   const [sheet, setSheet] = useState<SheetState>(null);
+  const [windowReportById, setWindowReportById] = useState<
+    Record<
+      string,
+      {
+        loading: boolean;
+        error: string | null;
+        report: NormalizedFlashSaleReportView | null;
+      }
+    >
+  >({});
+  const windowReportAbortRef = useRef<AbortController | null>(null);
+
+  const loadWindowReport = useCallback(async (flashSaleId: string) => {
+    const cleanId = flashSaleId.trim();
+    if (!cleanId) return;
+    windowReportAbortRef.current?.abort();
+    const controller = new AbortController();
+    windowReportAbortRef.current = controller;
+
+    setWindowReportById((prev) => ({
+      ...prev,
+      [cleanId]: {
+        loading: true,
+        error: null,
+        report: prev[cleanId]?.report ?? null,
+      },
+    }));
+
+    try {
+      const res = await api<AdminFlashSaleReportResponse>(
+        `/api/admin/flash-sales/${encodeURIComponent(cleanId)}/report`,
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+      setWindowReportById((prev) => ({
+        ...prev,
+        [cleanId]: {
+          loading: false,
+          error: null,
+          report: normalizeFlashSaleCampaignReport(res),
+        },
+      }));
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setWindowReportById((prev) => ({
+        ...prev,
+        [cleanId]: {
+          loading: false,
+          error: getErrorMessage(
+            err,
+            "Không thể tải báo cáo tổng kết khung giờ Flash Sale từ hệ thống."
+          ),
+          report: prev[cleanId]?.report ?? null,
+        },
+      }));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sheet?.kind === "window" && sheet.flashSaleId) {
+      void loadWindowReport(sheet.flashSaleId);
+    }
+    return () => {
+      windowReportAbortRef.current?.abort();
+    };
+  }, [sheet, loadWindowReport]);
 
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"approve" | "reject" | null>(null);
@@ -2246,49 +2314,134 @@ function FlashSaleWorkspace({
 
                 {(() => {
                   const windowMeta = getFlashSaleWindowMeta(sheetWindowData, now);
-                  const summary = buildFlashSaleWindowSummary(sheetWindowData);
+                  const reportState = windowReportById[sheetWindowData.id];
+                  const backendReport = reportState?.report ?? null;
                   const summaryHeading =
                     windowMeta.state === "ENDED"
                       ? "Báo cáo tổng kết khung giờ"
-                      : "Tiến độ khung giờ";
+                      : "Báo cáo trực tiếp khung giờ";
                   return (
-                    <div className="space-y-2.5 rounded-lg border border-border bg-muted/30 p-3.5">
+                    <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold text-foreground">{summaryHeading}</h3>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatInt(summary.participatingShopCount)} cửa hàng ·{" "}
-                          {formatInt(summary.approvedItemCount)} SKU đã duyệt
-                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={Boolean(reportState?.loading)}
+                          onClick={() => void loadWindowReport(sheetWindowData.id)}
+                        >
+                          <RefreshCw
+                            className={`size-3 ${reportState?.loading ? "animate-spin" : ""}`}
+                            aria-hidden="true"
+                          />
+                          <span>{reportState?.loading ? "Đang tải..." : "Cập nhật báo cáo"}</span>
+                        </Button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-md border border-border bg-card p-2.5">
-                          <div className="text-[11px] text-muted-foreground">Suất đã bán</div>
-                          <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
-                            {formatInt(summary.soldSlots)} / {formatInt(summary.totalApprovedSlots)}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground tabular-nums">
-                            Tỷ lệ bán {formatInt(summary.sellThroughPercent)}% · Còn{" "}
-                            {formatInt(summary.remainingSlots)} suất
-                          </div>
+
+                      {reportState?.loading && !backendReport ? (
+                        <p className="text-xs text-muted-foreground">
+                          Đang tải số liệu báo cáo thực tế từ hệ thống...
+                        </p>
+                      ) : reportState?.error && !backendReport ? (
+                        <div className="space-y-2 rounded-md border border-destructive/30 bg-badge-critical-bg/25 p-2.5 text-xs text-badge-critical-ink">
+                          <p>{reportState.error}</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() => void loadWindowReport(sheetWindowData.id)}
+                          >
+                            Thử lại
+                          </Button>
                         </div>
-                        <div className="rounded-md border border-border bg-card p-2.5">
-                          <div className="text-[11px] text-muted-foreground">
-                            Doanh số ước tính (suất bán)
+                      ) : backendReport ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="rounded-md border border-border bg-card p-2.5">
+                              <div className="text-[11px] text-muted-foreground">
+                                Doanh thu ròng (sau hủy/hoàn)
+                              </div>
+                              <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                                {formatVnd(backendReport.netVnd)}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                                Doanh số gộp {formatVnd(backendReport.grossVnd)}
+                              </div>
+                            </div>
+                            <div className="rounded-md border border-border bg-card p-2.5">
+                              <div className="text-[11px] text-muted-foreground">
+                                Đơn hàng &amp; khách hàng mua
+                              </div>
+                              <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                                {formatInt(backendReport.ordersCount)} đơn
+                              </div>
+                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                                {formatInt(backendReport.uniqueBuyers)} khách hàng ·{" "}
+                                {formatInt(backendReport.unitsSold)} sản phẩm bán ra
+                              </div>
+                            </div>
+                            <div className="rounded-md border border-border bg-card p-2.5">
+                              <div className="text-[11px] text-muted-foreground">Suất đã bán</div>
+                              <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                                {formatInt(backendReport.soldSlots)} /{" "}
+                                {formatInt(backendReport.totalSlots)}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                                Tỷ lệ bán {formatInt(backendReport.sellThroughPercent)}% · Còn{" "}
+                                {formatInt(backendReport.remainingSlots)} suất
+                              </div>
+                            </div>
+                            <div className="rounded-md border border-border bg-card p-2.5">
+                              <div className="text-[11px] text-muted-foreground">
+                                Trợ giá chương trình
+                              </div>
+                              <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                                {formatVnd(backendReport.subsidyVnd)}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                                {formatInt(backendReport.approvedItems)} /{" "}
+                                {formatInt(backendReport.totalItems)} SKU đã duyệt
+                              </div>
+                            </div>
                           </div>
-                          <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
-                            {formatVnd(summary.estimatedSalesVnd)}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground tabular-nums">
-                            {formatInt(summary.pendingItemCount)} chờ duyệt ·{" "}
-                            {formatInt(summary.rejectedItemCount)} từ chối
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Số liệu tổng hợp từ suất Flash Sale đã đặt (chưa trừ đơn hủy sau khi đặt;
-                        báo cáo doanh thu ròng &amp; số khách mua cần API tổng kết chiến dịch phía
-                        backend).
-                      </p>
+
+                          {backendReport.items.length > 0 ? (
+                            <div className="space-y-1.5">
+                              <div className="text-[11px] font-semibold text-muted-foreground">
+                                Hiệu quả theo từng suất SKU
+                              </div>
+                              <ul className="divide-y divide-border rounded-md border border-border bg-card">
+                                {backendReport.items.map((row) => (
+                                  <li
+                                    key={row.itemId}
+                                    className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="font-mono text-[11px] font-medium text-foreground">
+                                        SKU {row.skuId.slice(0, 8)} · {formatVnd(row.flashPriceVnd)}
+                                      </div>
+                                      <div className="text-[11px] text-muted-foreground tabular-nums">
+                                        Suất {formatInt(row.soldSlots)}/{formatInt(row.totalSlots)}{" "}
+                                        · {formatInt(row.ordersCount)} đơn (
+                                        {formatInt(row.unitsSold)} sản phẩm)
+                                      </div>
+                                    </div>
+                                    <div className="text-right tabular-nums">
+                                      <div className="font-semibold text-foreground">
+                                        {formatVnd(row.netVnd)}
+                                      </div>
+                                      <div className="text-[11px] text-muted-foreground">
+                                        Trợ giá {formatVnd(row.subsidyVnd)}
+                                      </div>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </>
+                      ) : null}
                     </div>
                   );
                 })()}

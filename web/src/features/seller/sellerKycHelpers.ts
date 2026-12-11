@@ -200,6 +200,8 @@ export function getShopViolationKindMeta(kind: string): { label: string; tone: S
       return { label: "Sản phẩm thuộc danh mục hàng cấm", tone: "critical" };
     case "ORDER_CONFIRM_TIMEOUT":
       return { label: "Đơn hàng quá hạn xác nhận (48 giờ)", tone: "warning" };
+    case "PRICE_INFLATION":
+      return { label: "Nâng giá trước khuyến mãi", tone: "warning" };
     default:
       return { label: "Vi phạm vận hành", tone: "attention" };
   }
@@ -211,6 +213,8 @@ export function getShopViolationRefLabel(refType: string): string {
       return "Sản phẩm";
     case "order":
       return "Đơn hàng";
+    case "shop_discount_program":
+      return "Chương trình giảm giá của cửa hàng";
     default:
       return "Tham chiếu";
   }
@@ -226,6 +230,7 @@ export function getShopViolationRefHref(
   if (scope === "seller") {
     if (refType === "product") return `/seller/products/${encodeURIComponent(refId)}`;
     if (refType === "order") return `/seller/orders/${encodeURIComponent(refId)}`;
+    if (refType === "shop_discount_program") return "/seller/promotions";
     return null;
   }
   if (refType === "product") return `/admin/moderation?selected=${encodeURIComponent(refId)}`;

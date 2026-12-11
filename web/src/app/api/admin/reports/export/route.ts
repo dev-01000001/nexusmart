@@ -3,7 +3,7 @@ import { apiRoute } from "@/lib/server/http";
 import { gwRaw } from "@/lib/server/gateway";
 import { applyProxySecurityHeaders } from "@/lib/server/proxy-security";
 import { assertCapability } from "@/lib/server/session";
-import { validateReportDateRange } from "@/lib/format";
+import { validateAdminReportDateRange } from "@/features/admin/AdminOverviewHelpers";
 
 export const GET = apiRoute(async (req) => {
   await assertCapability("reports.read");
@@ -17,7 +17,7 @@ export const GET = apiRoute(async (req) => {
         safeMessage: "Cần cung cấp đủ ngày bắt đầu và ngày kết thúc khi xuất báo cáo.",
       });
     }
-    const check = validateReportDateRange(fromDate, toDate);
+    const check = validateAdminReportDateRange(fromDate, toDate);
     if (!check.ok) {
       throw new GatewayError("invalid", "INVALID_DATE_RANGE", "", "", {
         safeMessage: check.message,

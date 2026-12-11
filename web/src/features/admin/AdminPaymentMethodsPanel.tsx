@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CreditCard, Info, RefreshCw } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CreditCard, Info, KeyRound, Lock, RefreshCw } from "lucide-react";
 import { EmptyState, ErrorState, SaveBar, StatusBadge } from "@/components/app";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,19 @@ import type {
 } from "@/lib/gateway-types";
 import { getAdminPaymentMethodLabelVi } from "./adminApiTypes";
 import {
+  buildWriteOnlyCredentialsPayload,
+  formatCredentialPreviewEntries,
   formatPaymentCredentialPreview,
+  getPaymentCredentialFields,
+  parsePaymentMethodCode,
   resolvePaymentMethodCredentialBadge,
+  validatePaymentMethodConfigInput,
 } from "./AdminConfigValidators";
+
+type AdminPaymentMethodConfig = GatewayPaymentMethodConfig & {
+  credential_previews?: Record<string, string>;
+  credentials_updated_at?: string;
+};
 import { useAdminContext } from "./AdminShell";
 import { useAdminCapability } from "./AdminUserContext";
 import { TableLoadingSkeleton } from "./config/adminUiHelpers";
@@ -71,7 +81,7 @@ export function AdminPaymentMethodsPanel() {
   const { showToast } = useAdminContext();
   const canWrite = useAdminCapability("payment_methods.write");
 
-  const [methods, setMethods] = useState<GatewayPaymentMethodConfig[]>([]);
+  const [methods, setMethods] = useState<AdminPaymentMethodConfig[]>([]);
   const [drafts, setDrafts] = useState<Record<string, MethodDraft>>({});
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -79,6 +89,43 @@ export function AdminPaymentMethodsPanel() {
   const [savingAll, setSavingAll] = useState(false);
   const [conflictMethod, setConflictMethod] = useState<string | null>(null);
   const [methodErrors, setMethodErrors] = useState<Record<string, string>>({});
+  // Tracks only which method's write-only credential drawer is open; secret values stay strictly in DOM inputs
+  // read via ref at submit time and zeroed immediately before/after the request.
+  const [editingCredentialsFor, setEditingCredentialsFor] = useState<Record<string, boolean>>({});
+  const credentialInputRefs = useRef<Record<string, Record<string, HTMLInputElement | null>>>({});
+
+  const clearCredentialInputs = useCallback((method: string) => {
+    const refs = credentialInputRefs.current[method];
+    if (!refs) return;
+    for (const key of Object.keys(refs)) {
+      const el = refs[key];
+      if (el) el.value = "";
+    }
+  }, []);
+
+  const clearAllCredentialInputs = useCallback(() => {
+    for (const method of Object.keys(credentialInputRefs.current)) {
+      clearCredentialInputs(method);
+    }
+  }, [clearCredentialInputs]);
+
+  useEffect(() => {
+    return () => {
+      clearAllCredentialInputs();
+    };
+  }, [clearAllCredentialInputs]);
+
+  const readAndClearCredentialInputs = useCallback((method: string): Record<string, string> => {
+    const refs = credentialInputRefs.current[method] ?? {};
+    const raw: Record<string, string> = {};
+    for (const [k, el] of Object.entries(refs)) {
+      if (el) {
+        raw[k] = el.value;
+        el.value = "";
+      }
+    }
+    return buildWriteOnlyCredentialsPayload(method, raw);
+  }, []);
 
   const loadMethods = useCallback(async () => {
     setLoading(true);
@@ -125,7 +172,10 @@ export function AdminPaymentMethodsPanel() {
     });
   };
 
-  const handleSave = async (cfg: GatewayPaymentMethodConfig): Promise<boolean> => {
+  const handleSave = async (
+    cfg: AdminPaymentMethodConfig,
+    opts?: { credentialsOnly?: boolean }
+  ): Promise<boolean> => {
     if (!canWrite || savingMethod) return false;
     const draft = drafts[cfg.method];
     if (!draft) return false;
@@ -172,6 +222,38 @@ export function AdminPaymentMethodsPanel() {
       return false;
     }
 
+    const methodCode = parsePaymentMethodCode(cfg.method) ?? undefined;
+    const pendingCredentials = editingCredentialsFor[cfg.method]
+      ? readAndClearCredentialInputs(cfg.method)
+      : {};
+    const hasNewCredentials = Object.keys(pendingCredentials).length > 0;
+    if (opts?.credentialsOnly && !hasNewCredentials) {
+      setMethodErrors((prev) => ({
+        ...prev,
+        [cfg.method]: "Vui lòng nhập ít nhất một khóa mới trước khi lưu.",
+      }));
+      return false;
+    }
+
+    const payloadCandidate = {
+      enabled: draft.enabled,
+      min_order_vnd: minVnd,
+      max_order_vnd: maxVnd,
+      expiry_minutes: expiryMinutes,
+      note: draft.note.trim(),
+      expected_version: cfg.version,
+      ...(hasNewCredentials ? { credentials: pendingCredentials } : {}),
+    };
+
+    const validated = validatePaymentMethodConfigInput(payloadCandidate, { method: methodCode });
+    if (!validated.ok) {
+      setMethodErrors((prev) => ({
+        ...prev,
+        [cfg.method]: validated.message,
+      }));
+      return false;
+    }
+
     setSavingMethod(cfg.method);
     setConflictMethod(null);
     setMethodErrors((prev) => {
@@ -181,18 +263,11 @@ export function AdminPaymentMethodsPanel() {
     });
 
     try {
-      const res = await api<{ method: GatewayPaymentMethodConfig }>(
+      const res = await api<{ method: AdminPaymentMethodConfig }>(
         `/api/admin/payment-methods/${encodeURIComponent(cfg.method)}`,
         {
           method: "PUT",
-          json: {
-            enabled: draft.enabled,
-            min_order_vnd: minVnd,
-            max_order_vnd: maxVnd,
-            expiry_minutes: expiryMinutes,
-            note: draft.note.trim(),
-            expected_version: cfg.version,
-          },
+          json: validated.value,
         }
       );
       if (res?.method) {
@@ -204,7 +279,14 @@ export function AdminPaymentMethodsPanel() {
       } else {
         await loadMethods();
       }
-      showToast(`Đã cập nhật cấu hình ${getMethodTitle(cfg.method)}.`);
+      if (hasNewCredentials) {
+        setEditingCredentialsFor((prev) => ({ ...prev, [cfg.method]: false }));
+      }
+      showToast(
+        hasNewCredentials
+          ? `Đã cập nhật khóa kết nối và cấu hình ${getMethodTitle(cfg.method)}.`
+          : `Đã cập nhật cấu hình ${getMethodTitle(cfg.method)}.`
+      );
       return true;
     } catch (err) {
       if (
@@ -231,6 +313,7 @@ export function AdminPaymentMethodsPanel() {
       }
       return false;
     } finally {
+      clearCredentialInputs(cfg.method);
       setSavingMethod(null);
     }
   };
@@ -254,6 +337,8 @@ export function AdminPaymentMethodsPanel() {
   };
 
   const handleDiscardAll = () => {
+    clearAllCredentialInputs();
+    setEditingCredentialsFor({});
     setDrafts(buildDraftMap(methods));
     setMethodErrors({});
     setConflictMethod(null);
@@ -346,6 +431,12 @@ export function AdminPaymentMethodsPanel() {
             const isCod = cfg.method.toUpperCase() === "COD";
             const credentialBadge = resolvePaymentMethodCredentialBadge(cfg);
             const credentialPreviewText = formatPaymentCredentialPreview(cfg.credential_preview);
+            const credentialFields = getPaymentCredentialFields(cfg.method);
+            const previewEntries = formatCredentialPreviewEntries(
+              cfg.method,
+              cfg.credential_previews
+            );
+            const isEditingCreds = Boolean(editingCredentialsFor[cfg.method]);
 
             return (
               <React.Fragment key={cfg.method}>
@@ -490,6 +581,135 @@ export function AdminPaymentMethodsPanel() {
                               className="bg-card"
                             />
                           </Field>
+
+                          {credentialFields.length > 0 ? (
+                            <div className="space-y-3 rounded-lg border border-border bg-muted/25 p-3.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+                                  <KeyRound className="size-3.5 text-brand" aria-hidden="true" />
+                                  <span>Khóa kết nối cổng thanh toán (chỉ ghi)</span>
+                                </div>
+                                {canWrite ? (
+                                  <Button
+                                    type="button"
+                                    variant={isEditingCreds ? "ghost" : "outline"}
+                                    size="xs"
+                                    disabled={isSaving || savingAll}
+                                    onClick={() => {
+                                      if (isEditingCreds) {
+                                        clearCredentialInputs(cfg.method);
+                                        setEditingCredentialsFor((prev) => ({
+                                          ...prev,
+                                          [cfg.method]: false,
+                                        }));
+                                      } else {
+                                        setEditingCredentialsFor((prev) => ({
+                                          ...prev,
+                                          [cfg.method]: true,
+                                        }));
+                                      }
+                                    }}
+                                  >
+                                    {isEditingCreds ? "Hủy thay khóa" : "Thay khóa"}
+                                  </Button>
+                                ) : null}
+                              </div>
+
+                              {previewEntries.length > 0 ? (
+                                <dl className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+                                  {previewEntries.map((entry) => (
+                                    <div
+                                      key={entry.key}
+                                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 py-1.5"
+                                    >
+                                      <dt className="truncate text-muted-foreground">
+                                        {entry.label}
+                                      </dt>
+                                      <dd className="shrink-0 font-mono font-medium text-foreground">
+                                        {entry.preview}
+                                      </dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              ) : (
+                                <p className="text-xs text-muted-foreground">
+                                  Chưa lưu khóa mã hóa trong cơ sở dữ liệu (đang dùng cấu hình biến
+                                  môi trường nếu có).
+                                </p>
+                              )}
+
+                              {cfg.credentials_updated_at ? (
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                  Cập nhật khóa lần cuối:{" "}
+                                  {formatDateTimeVi(cfg.credentials_updated_at)}
+                                </p>
+                              ) : null}
+
+                              {canWrite && isEditingCreds ? (
+                                <div className="space-y-3 border-t border-border pt-3">
+                                  <div className="flex items-start gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-xs text-muted-foreground">
+                                    <Lock
+                                      className="mt-0.5 size-3.5 shrink-0 text-brand"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      Các ô bên dưới là <strong>chỉ ghi</strong> và không bao giờ
+                                      hiển thị lại giá trị cũ. Để trống ô nào nếu muốn giữ nguyên
+                                      khóa hiện tại của ô đó.
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {credentialFields.map((spec) => {
+                                      const inputId = `pm-cred-${cfg.method}-${spec.key}`;
+                                      return (
+                                        <Field key={spec.key} className="gap-1">
+                                          <FieldLabel htmlFor={inputId} className="text-xs">
+                                            {spec.label}
+                                          </FieldLabel>
+                                          <Input
+                                            id={inputId}
+                                            type="password"
+                                            autoComplete="new-password"
+                                            spellCheck={false}
+                                            defaultValue=""
+                                            disabled={isSaving || savingAll}
+                                            placeholder={
+                                              cfg.credential_previews?.[spec.key]
+                                                ? `Hiện tại: ${cfg.credential_previews[spec.key]}`
+                                                : "Nhập khóa mới..."
+                                            }
+                                            ref={(el) => {
+                                              if (!credentialInputRefs.current[cfg.method]) {
+                                                credentialInputRefs.current[cfg.method] = {};
+                                              }
+                                              credentialInputRefs.current[cfg.method][spec.key] =
+                                                el;
+                                            }}
+                                            className="bg-card font-mono text-xs"
+                                          />
+                                          <FieldDescription className="text-[11px]">
+                                            {spec.hint}
+                                          </FieldDescription>
+                                        </Field>
+                                      );
+                                    })}
+                                  </div>
+                                  <div className="flex justify-end gap-2">
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      disabled={isSaving || savingAll}
+                                      onClick={() =>
+                                        void handleSave(cfg, { credentialsOnly: true })
+                                      }
+                                    >
+                                      {isSaving ? "Đang lưu khóa..." : "Lưu khóa mới"}
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
 
                           <FieldError>{errText}</FieldError>
                         </FieldGroup>

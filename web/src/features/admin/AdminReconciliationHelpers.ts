@@ -653,3 +653,110 @@ export function filterReconciliationQueueItems<T extends ReconciliationQueueSear
     return false;
   });
 }
+
+const PHONE_SUFFIX_RE = /^\d{4,10}$/;
+const ORDER_CODE_PREFIX_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export interface ValidatedAdminOrdersLookupParams {
+  amount_vnd?: string;
+  buyer_phone_suffix?: string;
+  order_code_prefix?: string;
+  storefront_shop_id?: string;
+}
+
+export function isValidReconciliationRunId(raw: string | null | undefined): boolean {
+  return CANONICAL_UUID_RE.test((raw ?? "").trim());
+}
+
+export function validateAdminOrdersLookupParams(input: {
+  amount_vnd?: string | null;
+  buyer_phone_suffix?: string | null;
+  order_code_prefix?: string | null;
+  storefront_shop_id?: string | null;
+}): ValidationResult<ValidatedAdminOrdersLookupParams> {
+  const out: ValidatedAdminOrdersLookupParams = {};
+
+  const rawAmount = (input.amount_vnd ?? "").trim();
+  if (rawAmount) {
+    if (!/^\d+$/.test(rawAmount)) {
+      return {
+        ok: false,
+        code: "INVALID_AMOUNT_VND",
+        message: "Số tiền cần tìm phải là số nguyên VND dương.",
+      };
+    }
+    const parsed = Number(rawAmount);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      return {
+        ok: false,
+        code: "INVALID_AMOUNT_VND",
+        message: "Số tiền cần tìm phải là số nguyên VND dương.",
+      };
+    }
+    out.amount_vnd = String(parsed);
+  }
+
+  const rawPhone = (input.buyer_phone_suffix ?? "").trim();
+  if (rawPhone) {
+    if (!PHONE_SUFFIX_RE.test(rawPhone)) {
+      return {
+        ok: false,
+        code: "INVALID_PHONE_SUFFIX",
+        message: "Số cuối điện thoại phải gồm từ 4 đến 10 chữ số.",
+      };
+    }
+    out.buyer_phone_suffix = rawPhone;
+  }
+
+  const rawPrefix = (input.order_code_prefix ?? "").trim();
+  if (rawPrefix) {
+    if (!ORDER_CODE_PREFIX_RE.test(rawPrefix)) {
+      return {
+        ok: false,
+        code: "INVALID_ORDER_CODE_PREFIX",
+        message:
+          "Mã đơn hàng chỉ gồm chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới (tối đa 64 ký tự).",
+      };
+    }
+    out.order_code_prefix = rawPrefix;
+  }
+
+  const rawStorefrontShopId = (input.storefront_shop_id ?? "").trim();
+  if (rawStorefrontShopId) {
+    if (!isValidAdminPathId(rawStorefrontShopId)) {
+      return {
+        ok: false,
+        code: "INVALID_FILTER",
+        message: "Mã cửa hàng lọc đơn không hợp lệ.",
+      };
+    }
+    out.storefront_shop_id = rawStorefrontShopId;
+  }
+
+  return { ok: true, value: out };
+}
+
+export function buildAssignOrderLookupQuery(input: {
+  amount?: string;
+  phoneSuffix?: string;
+  orderCodePrefix?: string;
+}): ValidationResult<ValidatedAdminOrdersLookupParams> {
+  const rawAmount = (input.amount ?? "").trim();
+  const normalizedAmount = rawAmount ? rawAmount.replace(/[\s.,₫đ]+/gi, "") : "";
+  const phoneSuffix = (input.phoneSuffix ?? "").trim();
+  const orderCodePrefix = (input.orderCodePrefix ?? "").trim();
+
+  if (!normalizedAmount && !phoneSuffix && !orderCodePrefix) {
+    return {
+      ok: false,
+      code: "EMPTY_LOOKUP",
+      message: "Nhập số tiền, 4 số cuối số điện thoại hoặc mã đơn hàng để tìm kiếm.",
+    };
+  }
+
+  return validateAdminOrdersLookupParams({
+    amount_vnd: normalizedAmount || undefined,
+    buyer_phone_suffix: phoneSuffix || undefined,
+    order_code_prefix: orderCodePrefix || undefined,
+  });
+}

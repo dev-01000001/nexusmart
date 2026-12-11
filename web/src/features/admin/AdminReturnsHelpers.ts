@@ -1,13 +1,58 @@
 // Pure validation and display helpers for Admin Returns (/admin/disputes) and path ID validation.
 // Zero I/O, zero DOM, safe for server components, BFF route handlers, client components, and Node tests.
-import type { ReturnAdminDecision, ReturnFeeBearer } from "../../lib/gateway-types.ts";
+import type {
+  GatewayReturnRequest,
+  ReturnAdminDecision,
+  ReturnFeeBearer,
+} from "../../lib/gateway-types.ts";
 import type { ValidationResult } from "./adminComplaintsTypes.ts";
 
 const SAFE_PATH_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EVIDENCE_FILENAME_RE = /^[0-9a-f]{64}\.(jpg|png|webp)$/;
 
-export const RETURN_ADMIN_DECISIONS: readonly ReturnAdminDecision[] = [
+export type AdminReturnDecision = ReturnAdminDecision | "EXCHANGE";
+
+export type AdminReturnRequest = GatewayReturnRequest & {
+  return_type?: "REFUND" | "EXCHANGE" | string;
+  exchange_sku_id?: string;
+  replacement_order_id?: string;
+  evidence_keys?: string[];
+  seller_evidence_keys?: string[];
+};
+
+export interface AdminCaseChatMessage {
+  id: string;
+  conversation_id?: string;
+  seq?: number;
+  sender_id: string;
+  sender_role: string;
+  kind: string;
+  body: string;
+  ref_id?: string;
+  metadata?: Record<string, unknown>;
+  is_auto_reply?: boolean;
+  created_at?: string;
+}
+
+export interface AdminCaseConversationResponse {
+  conversation: {
+    id: string;
+    buyer_id?: string;
+    shop_id?: string;
+    shop_name?: string;
+    buyer_name?: string;
+    created_at?: string;
+  } | null;
+  items: AdminCaseChatMessage[];
+  next_page_token: string;
+  has_more: boolean;
+}
+
+export const RETURN_ADMIN_DECISIONS: readonly AdminReturnDecision[] = [
   "REFUND",
   "RETURN_AND_REFUND",
+  "EXCHANGE",
   "REQUEST_EVIDENCE",
   "REJECT",
 ] as const;
@@ -19,9 +64,23 @@ export const RETURN_FEE_BEARERS: readonly ReturnFeeBearer[] = [
 ] as const;
 
 export interface ValidatedReturnResolution {
-  decision: ReturnAdminDecision;
+  decision: AdminReturnDecision;
   note: string;
   return_fee_bearer: "" | ReturnFeeBearer;
+  exchange_sku_id?: string;
+}
+
+export interface ParsedAdminEvidenceParams {
+  orderId: string;
+  filename: string;
+  contentType: "image/jpeg" | "image/png" | "image/webp";
+}
+
+export interface ParsedPrivateEvidenceKey {
+  key: string;
+  orderId: string;
+  filename: string;
+  href: string;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -62,6 +121,8 @@ export function getReturnDecisionLabelVi(decision: string): string {
       return "Hoàn tiền ngay (không cần gửi trả hàng)";
     case "RETURN_AND_REFUND":
       return "Trả hàng và hoàn tiền";
+    case "EXCHANGE":
+      return "Đổi hàng (tạo đơn thay thế 0₫)";
     case "REQUEST_EVIDENCE":
       return "Yêu cầu khách hàng bổ sung bằng chứng";
     case "REJECT":
@@ -69,6 +130,62 @@ export function getReturnDecisionLabelVi(decision: string): string {
     default:
       return "Phân xử yêu cầu";
   }
+}
+
+export function getReturnTypeLabelVi(returnType: string | null | undefined): string {
+  const norm = (returnType ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^RETURN_TYPE_/, "");
+  return norm === "EXCHANGE" ? "Đổi hàng" : "Trả hàng/Hoàn tiền";
+}
+
+export function isCaseConversationReadable(status: string | null | undefined): boolean {
+  const norm = (status ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^RETURN_STATUS_/, "");
+  return norm !== "CLOSED" && norm !== "REFUNDED";
+}
+
+export function parseAdminOrderEvidenceParams(
+  orderId: string | null | undefined,
+  filename: string | null | undefined
+): ParsedAdminEvidenceParams | null {
+  const cleanOrderId = (orderId ?? "").trim();
+  const cleanName = (filename ?? "").trim();
+  if (!UUID_RE.test(cleanOrderId)) return null;
+  const match = EVIDENCE_FILENAME_RE.exec(cleanName);
+  if (!match) return null;
+  const ext = match[1];
+  const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  return {
+    orderId: cleanOrderId,
+    filename: cleanName,
+    contentType,
+  };
+}
+
+export function parsePrivateEvidenceKey(
+  rawKey: string | null | undefined,
+  expectedOrderId?: string | null
+): ParsedPrivateEvidenceKey | null {
+  const clean = (rawKey ?? "").trim();
+  if (!clean.startsWith("evidence/")) return null;
+  const parts = clean.split("/");
+  if (parts.length !== 3 || parts[0] !== "evidence") return null;
+  const parsed = parseAdminOrderEvidenceParams(parts[1], parts[2]);
+  if (!parsed) return null;
+  const expected = (expectedOrderId ?? "").trim();
+  if (expected && parsed.orderId.toLowerCase() !== expected.toLowerCase()) {
+    return null;
+  }
+  return {
+    key: `evidence/${parsed.orderId}/${parsed.filename}`,
+    orderId: parsed.orderId,
+    filename: parsed.filename,
+    href: `/api/admin/orders/${encodeURIComponent(parsed.orderId)}/evidence/${encodeURIComponent(parsed.filename)}`,
+  };
 }
 
 export function getReturnFeeBearerLabelVi(bearer: string | null | undefined): string {
@@ -86,7 +203,7 @@ export function getReturnFeeBearerLabelVi(bearer: string | null | undefined): st
 
 export function validateReturnResolveInput(
   input: unknown,
-  opts: { goodsReceived?: boolean } = {}
+  opts: { goodsReceived?: boolean; requireExchangeSkuId?: boolean } = {}
 ): ValidationResult<ValidatedReturnResolution> {
   const rec = asRecord(input);
   const rawDecision = asString(rec.decision).toUpperCase();
@@ -97,7 +214,7 @@ export function validateReturnResolveInput(
       message: "Quyết định phân xử yêu cầu trả hàng/hoàn tiền không hợp lệ.",
     };
   }
-  const decision = rawDecision as ReturnAdminDecision;
+  const decision = rawDecision as AdminReturnDecision;
 
   if (opts.goodsReceived && decision === "RETURN_AND_REFUND") {
     return {
@@ -105,6 +222,24 @@ export function validateReturnResolveInput(
       code: "GOODS_ALREADY_RECEIVED",
       message: "Cửa hàng đã nhận hàng trả; vui lòng chọn hoàn tiền trực tiếp hoặc từ chối.",
     };
+  }
+
+  const exchangeSkuId = asString(rec.exchange_sku_id);
+  if (decision === "EXCHANGE") {
+    if (exchangeSkuId && !isValidAdminPathId(exchangeSkuId)) {
+      return {
+        ok: false,
+        code: "INVALID_EXCHANGE_SKU_ID",
+        message: "Mã SKU đổi hàng không hợp lệ.",
+      };
+    }
+    if (opts.requireExchangeSkuId && !exchangeSkuId) {
+      return {
+        ok: false,
+        code: "EXCHANGE_SKU_REQUIRED",
+        message: "Vui lòng chọn hoặc nhập mã SKU sản phẩm cần đổi.",
+      };
+    }
   }
 
   const rawBearer = asString(rec.return_fee_bearer).toUpperCase();
@@ -140,13 +275,16 @@ export function validateReturnResolveInput(
       ? (rawBearer as "" | ReturnFeeBearer)
       : "";
 
+  const value: ValidatedReturnResolution = {
+    decision,
+    note,
+    return_fee_bearer: returnFeeBearer,
+    ...(decision === "EXCHANGE" && exchangeSkuId ? { exchange_sku_id: exchangeSkuId } : {}),
+  };
+
   return {
     ok: true,
-    value: {
-      decision,
-      note,
-      return_fee_bearer: returnFeeBearer,
-    },
+    value,
   };
 }
 

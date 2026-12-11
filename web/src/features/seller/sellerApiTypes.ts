@@ -30,6 +30,10 @@ export interface GwSellerShop {
   rejection_reason: string;
   suspended_reason?: string;
   suspended_at?: string;
+  vacation_mode?: boolean;
+  vacation_message?: string;
+  vacation_until?: string;
+  follower_count?: number;
   rating_avg?: number;
   commission_rate_bps?: number;
   created_at?: string;

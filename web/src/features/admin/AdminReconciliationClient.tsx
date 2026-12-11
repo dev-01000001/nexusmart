@@ -108,6 +108,7 @@ import {
   getReconItemStatusMeta,
   getReconciliationRunStatusMeta,
   type GwAccountBalance,
+  type GwAdminOrder,
   type GwLedgerSummary,
   type GwReconciliationItem,
   type GwReconciliationReportExtended,
@@ -119,15 +120,18 @@ import {
   buildCodReconciliationCsvFilename,
   buildOnlineReconciliationCsv,
   buildOnlineReconciliationCsvFilename,
+  buildRunHistoryCsvPayload,
   COD_RESULT_PAGE_SIZE,
   formatReconciliationNote,
   formatReconciliationProviderLabel,
   formatReconciliationReason,
   formatReconciliationRefDisplay,
+  formatReconciliationRunTypeLabel,
   getReconciliationSourceTypeLabelVi,
   paginateCodItems,
   validateCodCsvFile,
   validateCodCsvText,
+  type ReconciliationRunHistoryItem,
 } from "./codReconciliationHelper";
 import {
   formatApprovalActorDisplay,
@@ -139,6 +143,7 @@ import {
 import {
   buildAdminMoneyFingerprint,
   buildAdminRefundOrderFilter,
+  buildAssignOrderLookupQuery,
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
@@ -356,10 +361,13 @@ function ReconciliationContent({
   const [runs, setRuns] = useState<GwReconciliationRunSummaryExtended[]>([]);
   const [runsTotal, setRunsTotal] = useState(0);
   const [runsPage, setRunsPage] = useState(1);
-  const [runsTypeFilter, setRunsTypeFilter] = useState<"" | "vietqr" | "cod_file">("");
+  const [runsTypeFilter, setRunsTypeFilter] = useState<
+    "" | "vietqr" | "zalopay" | "payos" | "cod_file"
+  >("");
   const [runsChannelFilter, setRunsChannelFilter] = useState<SalesChannelFilter>("");
   const [runsLoading, setRunsLoading] = useState(false);
   const [runsLoadedOnce, setRunsLoadedOnce] = useState(false);
+  const [exportingRunId, setExportingRunId] = useState<string | null>(null);
 
   // --- Mismatch queue ---
   const [queueItems, setQueueItems] = useState<GatewayReconciliationQueueItem[]>(initialQueueItems);
@@ -419,6 +427,111 @@ function ReconciliationContent({
   const [queueFormError, setQueueFormError] = useState<string | null>(null);
   const [queueSubmitting, setQueueSubmitting] = useState(false);
 
+  // --- A14 ASSIGN order lookup inside drawer ---
+  const [assignAmountQuery, setAssignAmountQuery] = useState("");
+  const [assignPhoneSuffixQuery, setAssignPhoneSuffixQuery] = useState("");
+  const [assignOrderCodeQuery, setAssignOrderCodeQuery] = useState("");
+  const [assignLookupResults, setAssignLookupResults] = useState<GwAdminOrder[]>([]);
+  const [assignLookupLoading, setAssignLookupLoading] = useState(false);
+  const [assignLookupError, setAssignLookupError] = useState<string | null>(null);
+  const [assignLookupRan, setAssignLookupRan] = useState(false);
+
+  const resetAssignLookup = useCallback(() => {
+    setAssignAmountQuery("");
+    setAssignPhoneSuffixQuery("");
+    setAssignOrderCodeQuery("");
+    setAssignLookupResults([]);
+    setAssignLookupError(null);
+    setAssignLookupRan(false);
+  }, []);
+
+  useEffect(() => {
+    resetAssignLookup();
+  }, [drawerTarget, resetAssignLookup]);
+
+  const handleAssignOrderLookup = useCallback(
+    async (overrides?: { amount?: string; phoneSuffix?: string; orderCodePrefix?: string }) => {
+      if (!canReadOrders || assignLookupLoading) return;
+      const amount = overrides?.amount ?? assignAmountQuery;
+      const phoneSuffix = overrides?.phoneSuffix ?? assignPhoneSuffixQuery;
+      const orderCodePrefix = overrides?.orderCodePrefix ?? assignOrderCodeQuery;
+      const validated = buildAssignOrderLookupQuery({ amount, phoneSuffix, orderCodePrefix });
+      if (!validated.ok) {
+        setAssignLookupError(validated.message);
+        return;
+      }
+
+      setAssignLookupLoading(true);
+      setAssignLookupError(null);
+      try {
+        const qs = new URLSearchParams({ page: "1", page_size: "10" });
+        if (validated.value.amount_vnd) qs.set("amount_vnd", validated.value.amount_vnd);
+        if (validated.value.buyer_phone_suffix) {
+          qs.set("buyer_phone_suffix", validated.value.buyer_phone_suffix);
+        }
+        if (validated.value.order_code_prefix) {
+          qs.set("order_code_prefix", validated.value.order_code_prefix);
+        }
+        const res = await api<PaginatedResponse<GwAdminOrder>>(
+          `/api/admin/orders?${qs.toString()}`
+        );
+        setAssignLookupResults(Array.isArray(res.items) ? res.items : []);
+        setAssignLookupRan(true);
+      } catch (err) {
+        setAssignLookupError(
+          getErrorMessage(err, "Không thể tìm đơn hàng khớp. Vui lòng thử lại.")
+        );
+      } finally {
+        setAssignLookupLoading(false);
+      }
+    },
+    [
+      assignAmountQuery,
+      assignLookupLoading,
+      assignOrderCodeQuery,
+      assignPhoneSuffixQuery,
+      canReadOrders,
+    ]
+  );
+
+  const handleExportRunHistoryCsv = useCallback(
+    async (run: GwReconciliationRunSummaryExtended) => {
+      if (!canReadLedger || exportingRunId) return;
+      setExportingRunId(run.run_id);
+      try {
+        const allItems: ReconciliationRunHistoryItem[] = [];
+        let page = 1;
+        let totalItems = 0;
+        const pageSize = 100;
+        const maxPages = 50;
+        while (page <= maxPages) {
+          const res = await api<{
+            run?: GwReconciliationRunSummaryExtended;
+            items?: ReconciliationRunHistoryItem[];
+            total?: number;
+          }>(
+            `/api/admin/reconciliation/runs/${encodeURIComponent(run.run_id)}/items?page=${page}&page_size=${pageSize}`
+          );
+          const batch = Array.isArray(res.items) ? res.items : [];
+          allItems.push(...batch);
+          totalItems = typeof res.total === "number" ? res.total : allItems.length;
+          if (batch.length < pageSize || allItems.length >= totalItems) {
+            break;
+          }
+          page += 1;
+        }
+        const { csv, filename } = buildRunHistoryCsvPayload(run, allItems);
+        triggerCsvDownload(csv, filename);
+        showToast(`Đã xuất tệp ${filename} (${formatInt(allItems.length)} dòng).`);
+      } catch (err) {
+        showToast(getErrorMessage(err, "Không thể xuất CSV phiên đối soát. Vui lòng thử lại."));
+      } finally {
+        setExportingRunId(null);
+      }
+    },
+    [canReadLedger, exportingRunId, showToast]
+  );
+
   // --- Refunds (two-step: approve/reject + settle + manual create) ---
   const [refunds, setRefunds] = useState<GatewayRefund[]>(initialRefunds);
   const [refundsTotal, setRefundsTotal] = useState(initialRefundsTotal);
@@ -477,7 +590,7 @@ function ReconciliationContent({
 
   const loadRuns = useCallback(
     async (
-      nextType: "" | "vietqr" | "cod_file",
+      nextType: "" | "vietqr" | "zalopay" | "payos" | "cod_file",
       nextChannel: SalesChannelFilter,
       nextPage: number
     ) => {
@@ -1865,7 +1978,7 @@ function ReconciliationContent({
                     <FilterSelect
                       value={runsTypeFilter}
                       onValueChange={(next) => {
-                        const typed = next as "" | "vietqr" | "cod_file";
+                        const typed = next as "" | "vietqr" | "zalopay" | "payos" | "cod_file";
                         setRunsTypeFilter(typed);
                         setRunsPage(1);
                         void loadRuns(typed, runsChannelFilter, 1);
@@ -1874,6 +1987,8 @@ function ReconciliationContent({
                       options={[
                         { value: "", label: "Tất cả loại đối soát" },
                         { value: "vietqr", label: "VietQR hằng ngày" },
+                        { value: "zalopay", label: "ZaloPay hằng ngày" },
+                        { value: "payos", label: "payOS hằng ngày" },
                         { value: "cod_file", label: "Đối soát COD (CSV)" },
                       ]}
                     />
@@ -1921,6 +2036,7 @@ function ReconciliationContent({
                             <TableHead className="text-right">Mục lệch</TableHead>
                             <TableHead className="text-right">Tổng khớp</TableHead>
                             <TableHead>Trạng thái</TableHead>
+                            <TableHead className="text-right">Thao tác</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1930,6 +2046,7 @@ function ReconciliationContent({
                               run.missing_local_count +
                               run.missing_provider_count +
                               run.not_delivered_count;
+                            const isExporting = exportingRunId === run.run_id;
                             return (
                               <TableRow key={run.run_id}>
                                 <TableCell>
@@ -1937,7 +2054,7 @@ function ReconciliationContent({
                                     {formatDateVi(run.run_date)}
                                   </div>
                                   <div className="text-xs text-muted-foreground">
-                                    {run.run_type === "cod_file" ? "COD CSV" : "VietQR"}
+                                    {formatReconciliationRunTypeLabel(run.run_type)}
                                     {run.created_at
                                       ? ` · ${formatShortTimeDateVi(run.created_at)}`
                                       : ""}
@@ -1977,6 +2094,18 @@ function ReconciliationContent({
                                     );
                                   })()}
                                 </TableCell>
+                                <TableCell className="text-right">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={Boolean(exportingRunId)}
+                                    onClick={() => void handleExportRunHistoryCsv(run)}
+                                  >
+                                    <Download className="size-3.5" aria-hidden="true" />
+                                    <span>{isExporting ? "Đang xuất..." : "Xuất CSV"}</span>
+                                  </Button>
+                                </TableCell>
                               </TableRow>
                             );
                           })}
@@ -1987,33 +2116,47 @@ function ReconciliationContent({
                     <div className="md:hidden">
                       {runs.map((run) => {
                         const runStatus = getReconciliationRunStatusMeta(run.status);
+                        const isExporting = exportingRunId === run.run_id;
                         return (
-                          <IndexRowCard
-                            key={run.run_id}
-                            title={`${formatDateVi(run.run_date)} · ${run.run_type === "cod_file" ? "COD CSV" : "VietQR"}`}
-                            badge={
-                              <StatusBadge tone={pillToneToStatusTone(runStatus.tone)}>
-                                {runStatus.label}
-                              </StatusBadge>
-                            }
-                            meta={
-                              <>
-                                <span className="font-semibold text-foreground tabular-nums">
-                                  {formatVnd(run.total_matched_vnd)}
-                                </span>
-                                <span>·</span>
-                                <span className="tabular-nums">
-                                  Khớp {formatInt(run.matched_count)}/{formatInt(run.total_rows)}{" "}
-                                  dòng
-                                </span>
-                                <span>·</span>
-                                <span>
-                                  {run.file_name ||
-                                    formatReconciliationProviderLabel(run.provider, run.run_type)}
-                                </span>
-                              </>
-                            }
-                          />
+                          <div key={run.run_id} className="border-b border-border last:border-b-0">
+                            <IndexRowCard
+                              title={`${formatDateVi(run.run_date)} · ${formatReconciliationRunTypeLabel(run.run_type)}`}
+                              badge={
+                                <StatusBadge tone={pillToneToStatusTone(runStatus.tone)}>
+                                  {runStatus.label}
+                                </StatusBadge>
+                              }
+                              meta={
+                                <>
+                                  <span className="font-semibold text-foreground tabular-nums">
+                                    {formatVnd(run.total_matched_vnd)}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="tabular-nums">
+                                    Khớp {formatInt(run.matched_count)}/{formatInt(run.total_rows)}{" "}
+                                    dòng
+                                  </span>
+                                  <span>·</span>
+                                  <span>
+                                    {run.file_name ||
+                                      formatReconciliationProviderLabel(run.provider, run.run_type)}
+                                  </span>
+                                </>
+                              }
+                            />
+                            <div className="flex justify-end px-4 pb-3">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                disabled={Boolean(exportingRunId)}
+                                onClick={() => void handleExportRunHistoryCsv(run)}
+                              >
+                                <Download className="size-3.5" aria-hidden="true" />
+                                <span>{isExporting ? "Đang xuất..." : "Xuất CSV"}</span>
+                              </Button>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
@@ -3414,23 +3557,181 @@ function ReconciliationContent({
                                 </Field>
 
                                 {queueAction === "ASSIGN" ? (
-                                  <Field className="gap-1.5">
-                                    <FieldLabel htmlFor="q-payment-id">
-                                      Mã thanh toán nội bộ
-                                    </FieldLabel>
-                                    <Input
-                                      id="q-payment-id"
-                                      type="text"
-                                      value={queuePaymentId}
-                                      disabled={queueSubmitting}
-                                      onChange={(e) => {
-                                        setQueuePaymentId(e.target.value);
-                                        setQueueFormError(null);
-                                      }}
-                                      placeholder="Nhập mã thanh toán cần gán khớp..."
-                                      className="bg-card"
-                                    />
-                                  </Field>
+                                  <div className="space-y-3">
+                                    {canReadOrders ? (
+                                      <div className="space-y-2.5 rounded-lg border border-border bg-muted/25 p-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <span className="text-xs font-semibold text-foreground">
+                                            Tìm đơn hàng khớp để điền mã thanh toán
+                                          </span>
+                                          {drawerTarget.item.actual_amount_vnd > 0 ? (
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="xs"
+                                              disabled={assignLookupLoading}
+                                              onClick={() => {
+                                                const amountStr = String(
+                                                  drawerTarget.item.actual_amount_vnd
+                                                );
+                                                setAssignAmountQuery(amountStr);
+                                                void handleAssignOrderLookup({ amount: amountStr });
+                                              }}
+                                            >
+                                              Tìm theo{" "}
+                                              {formatVnd(drawerTarget.item.actual_amount_vnd)}
+                                            </Button>
+                                          ) : null}
+                                        </div>
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                          <Input
+                                            type="text"
+                                            inputMode="numeric"
+                                            value={assignAmountQuery}
+                                            disabled={assignLookupLoading || queueSubmitting}
+                                            onChange={(e) => {
+                                              setAssignAmountQuery(e.target.value);
+                                              setAssignLookupError(null);
+                                            }}
+                                            placeholder="Số tiền (VND)"
+                                            aria-label="Tìm đơn theo số tiền VND"
+                                            className="h-8 bg-card text-xs tabular-nums"
+                                          />
+                                          <Input
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={10}
+                                            value={assignPhoneSuffixQuery}
+                                            disabled={assignLookupLoading || queueSubmitting}
+                                            onChange={(e) => {
+                                              setAssignPhoneSuffixQuery(e.target.value);
+                                              setAssignLookupError(null);
+                                            }}
+                                            placeholder="4 số cuối số ĐT"
+                                            aria-label="Tìm đơn theo 4 số cuối số điện thoại"
+                                            className="h-8 bg-card text-xs tabular-nums"
+                                          />
+                                          <Input
+                                            type="text"
+                                            maxLength={64}
+                                            value={assignOrderCodeQuery}
+                                            disabled={assignLookupLoading || queueSubmitting}
+                                            onChange={(e) => {
+                                              setAssignOrderCodeQuery(e.target.value);
+                                              setAssignLookupError(null);
+                                            }}
+                                            placeholder="Mã đơn (NM-...)"
+                                            aria-label="Tìm đơn theo mã đơn hàng"
+                                            className="h-8 bg-card text-xs"
+                                          />
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2">
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="xs"
+                                            disabled={assignLookupLoading || queueSubmitting}
+                                            onClick={() => void handleAssignOrderLookup()}
+                                          >
+                                            <Search className="size-3.5" aria-hidden="true" />
+                                            <span>
+                                              {assignLookupLoading ? "Đang tìm..." : "Tìm đơn khớp"}
+                                            </span>
+                                          </Button>
+                                          {assignLookupRan ? (
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="xs"
+                                              onClick={resetAssignLookup}
+                                            >
+                                              Xóa kết quả
+                                            </Button>
+                                          ) : null}
+                                        </div>
+                                        {assignLookupError ? (
+                                          <p className="text-xs text-destructive">
+                                            {assignLookupError}
+                                          </p>
+                                        ) : null}
+                                        {assignLookupRan && !assignLookupLoading ? (
+                                          assignLookupResults.length === 0 ? (
+                                            <p className="text-xs text-muted-foreground">
+                                              Không tìm thấy đơn hàng nào khớp tiêu chí lọc.
+                                            </p>
+                                          ) : (
+                                            <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card">
+                                              {assignLookupResults.map((ord) => {
+                                                const pid = (ord.payment_id ?? "").trim();
+                                                const isPicked =
+                                                  Boolean(pid) && queuePaymentId.trim() === pid;
+                                                return (
+                                                  <li
+                                                    key={ord.id}
+                                                    className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs"
+                                                  >
+                                                    <div className="min-w-0 flex-1">
+                                                      <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                                                        <span className="tabular-nums">
+                                                          {ord.order_code || ord.id.slice(0, 8)}
+                                                        </span>
+                                                        <span>·</span>
+                                                        <span className="tabular-nums">
+                                                          {formatVnd(ord.total_payable_vnd)}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                          (
+                                                          {getPaymentMethodLabel(
+                                                            ord.payment_method
+                                                          )}
+                                                          )
+                                                        </span>
+                                                      </div>
+                                                      <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                                        {pid
+                                                          ? `Mã TT: ${pid}`
+                                                          : "Đơn chưa có mã thanh toán"}
+                                                      </div>
+                                                    </div>
+                                                    <Button
+                                                      type="button"
+                                                      variant={isPicked ? "default" : "outline"}
+                                                      size="xs"
+                                                      disabled={!pid || queueSubmitting}
+                                                      onClick={() => {
+                                                        setQueuePaymentId(pid);
+                                                        setQueueFormError(null);
+                                                      }}
+                                                    >
+                                                      {isPicked ? "Đã chọn" : "Chọn"}
+                                                    </Button>
+                                                  </li>
+                                                );
+                                              })}
+                                            </ul>
+                                          )
+                                        ) : null}
+                                      </div>
+                                    ) : null}
+
+                                    <Field className="gap-1.5">
+                                      <FieldLabel htmlFor="q-payment-id">
+                                        Mã thanh toán nội bộ
+                                      </FieldLabel>
+                                      <Input
+                                        id="q-payment-id"
+                                        type="text"
+                                        value={queuePaymentId}
+                                        disabled={queueSubmitting}
+                                        onChange={(e) => {
+                                          setQueuePaymentId(e.target.value);
+                                          setQueueFormError(null);
+                                        }}
+                                        placeholder="Nhập hoặc chọn từ danh sách đơn ở trên..."
+                                        className="bg-card"
+                                      />
+                                    </Field>
+                                  </div>
                                 ) : null}
 
                                 {isUnmatchedRefund ? (

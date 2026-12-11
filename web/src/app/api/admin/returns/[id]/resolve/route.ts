@@ -28,18 +28,34 @@ export const POST = apiRoute<RouteCtx>(
       });
     }
 
-    const data = await gw<{ return_request: GatewayReturnRequest }>(
-      `/api/v1/admin/returns/${encodeURIComponent(id.trim())}/resolve`,
-      {
-        method: "POST",
-        body: validated.value,
+    try {
+      const data = await gw<{ return_request: GatewayReturnRequest }>(
+        `/api/v1/admin/returns/${encodeURIComponent(id.trim())}/resolve`,
+        {
+          method: "POST",
+          body: validated.value,
+        }
+      );
+      return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      if (
+        err instanceof GatewayError &&
+        (err.code === "EXCHANGE_OUT_OF_STOCK" ||
+          err.detail.toUpperCase().includes("EXCHANGE_OUT_OF_STOCK"))
+      ) {
+        throw new GatewayError("conflict", "EXCHANGE_OUT_OF_STOCK", err.detail, err.traceId, {
+          safeMessage: "Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.",
+          safeMessageSpecific: true,
+        });
       }
-    );
-    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+      throw err;
+    }
   },
   {
     messages: {
       INVALID_ID: "Mã yêu cầu trả hàng/hoàn tiền không hợp lệ.",
+      EXCHANGE_OUT_OF_STOCK: "Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.",
+      INSUFFICIENT_STOCK: "Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.",
     },
   }
 );

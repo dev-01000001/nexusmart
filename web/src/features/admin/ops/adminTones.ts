@@ -34,6 +34,7 @@ export function adminReturnStatusTone(status?: string | null): StatusTone {
     case "RECEIVED":
       return "info";
     case "REFUNDED":
+    case "EXCHANGED":
       return "success";
     case "REJECTED":
     case "ESCALATED":

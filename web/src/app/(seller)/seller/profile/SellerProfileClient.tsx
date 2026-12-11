@@ -86,6 +86,13 @@ import {
   normalizeSuggestReplyStats,
   type SellerSuggestReplyStats,
 } from "@/features/seller/sellerSuggestReplyHelpers";
+import {
+  datetimeLocalVnToIso,
+  isoToDatetimeLocalVn,
+  MAX_VACATION_MESSAGE_RUNES,
+  normalizeShippingSettingsUpdateResponse,
+  validateShopVacationInput,
+} from "@/features/seller/sellerShopSettingsHelpers";
 import type { SellerSiteSummary } from "@/features/seller/site/siteSummary";
 
 type ProfileTab = "shop" | "shipping" | "warehouse" | "autoreply" | "violations";
@@ -228,6 +235,17 @@ function SellerProfileContent({
 
   // Shop & pickup warehouse address state (UC-SHIP06)
   const [shop, setShop] = useState<GwSellerShop | null>(initialShop);
+  const [vacationEnabled, setVacationEnabled] = useState<boolean>(
+    Boolean(initialShop?.vacation_mode)
+  );
+  const [vacationMessage, setVacationMessage] = useState<string>(
+    initialShop?.vacation_message ?? ""
+  );
+  const [vacationUntilLocal, setVacationUntilLocal] = useState<string>(
+    isoToDatetimeLocalVn(initialShop?.vacation_until)
+  );
+  const [vacationSaving, setVacationSaving] = useState(false);
+  const [vacationError, setVacationError] = useState("");
   const [addressList, setAddressList] = useState<SellerAddress[]>(initialAddresses);
   const [addressLoadError, setAddressLoadError] = useState<string | null>(initialAddressesError);
   const [addressesLoading, setAddressesLoading] = useState(false);
@@ -237,6 +255,9 @@ function SellerProfileContent({
 
   useEffect(() => {
     setShop(initialShop);
+    setVacationEnabled(Boolean(initialShop?.vacation_mode));
+    setVacationMessage(initialShop?.vacation_message ?? "");
+    setVacationUntilLocal(isoToDatetimeLocalVn(initialShop?.vacation_until));
   }, [initialShop]);
 
   useEffect(() => {
@@ -263,6 +284,8 @@ function SellerProfileContent({
   const [shipSettingsLoading, setShipSettingsLoading] = useState(false);
   const [shipSettingsSaving, setShipSettingsSaving] = useState(false);
   const [shipSettingsError, setShipSettingsError] = useState<string | null>(shippingSettingsError);
+  const [shipSaveWarnings, setShipSaveWarnings] = useState<string[]>([]);
+  const [shipDisabledCarriers, setShipDisabledCarriers] = useState<string[]>([]);
   const [shipSettingsUpdatedAt, setShipSettingsUpdatedAt] = useState<string | undefined>(
     initialShippingSettings?.updated_at
   );
@@ -330,6 +353,8 @@ function SellerProfileContent({
   const loadShippingSettings = useCallback(async () => {
     setShipSettingsLoading(true);
     setShipSettingsError(null);
+    setShipSaveWarnings([]);
+    setShipDisabledCarriers([]);
     try {
       const res = await api<{ settings?: GwShopShippingSettings | null }>(
         "/api/seller/shipping-settings"
@@ -512,26 +537,26 @@ function SellerProfileContent({
       return;
     }
     setShipSettingsError(null);
+    setShipSaveWarnings([]);
+    setShipDisabledCarriers([]);
     setShipSettingsSaving(true);
     try {
-      const res = await api<{ settings?: GwShopShippingSettings | null }>(
-        "/api/seller/shipping-settings",
-        {
-          method: "PUT",
-          body: {
-            enabled_carrier_codes: enabledCarriers,
-            default_weight_grams: weight,
-            default_length_cm: length,
-            default_width_cm: width,
-            default_height_cm: height,
-            free_ship_enabled: freeShipEnabled,
-            free_ship_min_order_vnd: freeshipParsed.minOrderVnd,
-            free_ship_max_vnd: freeshipParsed.maxVnd,
-          },
-        }
-      );
-      if (res?.settings) {
-        applyShippingSettings(res.settings);
+      const res = await api<unknown>("/api/seller/shipping-settings", {
+        method: "PUT",
+        body: {
+          enabled_carrier_codes: enabledCarriers,
+          default_weight_grams: weight,
+          default_length_cm: length,
+          default_width_cm: width,
+          default_height_cm: height,
+          free_ship_enabled: freeShipEnabled,
+          free_ship_min_order_vnd: freeshipParsed.minOrderVnd,
+          free_ship_max_vnd: freeshipParsed.maxVnd,
+        },
+      });
+      const parsedResp = normalizeShippingSettingsUpdateResponse(res);
+      if (parsedResp.settings) {
+        applyShippingSettings(parsedResp.settings);
       } else {
         setSavedShipping({
           enabledCarriers: [...enabledCarriers],
@@ -544,7 +569,15 @@ function SellerProfileContent({
           freeShipMaxStr: String(freeshipParsed.maxVnd),
         });
       }
-      showToast("Đã lưu cài đặt vận chuyển và miễn phí vận chuyển của cửa hàng.");
+      setShipSaveWarnings(parsedResp.warnings);
+      setShipDisabledCarriers(parsedResp.disabledCarrierCodes);
+      if (parsedResp.warnings.length > 0 || parsedResp.disabledCarrierCodes.length > 0) {
+        showToast(
+          "Đã lưu cài đặt vận chuyển (một số đơn vị vận chuyển đã bị tự động tắt do không hỗ trợ lấy hàng tại địa chỉ kho)."
+        );
+      } else {
+        showToast("Đã lưu cài đặt vận chuyển và miễn phí vận chuyển của cửa hàng.");
+      }
     } catch (err) {
       setShipSettingsError(
         getErrorMessage(err, "Không thể lưu cài đặt vận chuyển. Vui lòng thử lại.")
@@ -557,6 +590,61 @@ function SellerProfileContent({
   const handleSaveShippingSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     await submitShippingSettings();
+  };
+
+  const handleSaveVacationMode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (vacationSaving || !shop) return;
+    const untilIso = vacationEnabled ? datetimeLocalVnToIso(vacationUntilLocal) : "";
+    if (vacationEnabled && vacationUntilLocal.trim() && !untilIso) {
+      setVacationError("Thời điểm dự kiến mở lại không hợp lệ.");
+      return;
+    }
+    const checked = validateShopVacationInput({
+      vacation_mode: vacationEnabled,
+      vacation_message: vacationMessage,
+      vacation_until: untilIso,
+    });
+    if (!checked.ok) {
+      setVacationError(checked.error);
+      return;
+    }
+    setVacationError("");
+    setVacationSaving(true);
+    try {
+      const res = await api<{ shop?: GwSellerShop | null }>("/api/seller/shop/vacation", {
+        method: "PUT",
+        body: checked.value,
+      });
+      if (res?.shop) {
+        setShop(res.shop);
+        setVacationEnabled(Boolean(res.shop.vacation_mode));
+        setVacationMessage(res.shop.vacation_message ?? "");
+        setVacationUntilLocal(isoToDatetimeLocalVn(res.shop.vacation_until));
+      } else {
+        setShop((prev) =>
+          prev
+            ? {
+                ...prev,
+                vacation_mode: checked.value.vacation_mode,
+                vacation_message: checked.value.vacation_message,
+                vacation_until: checked.value.vacation_until,
+              }
+            : prev
+        );
+      }
+      showToast(
+        checked.value.vacation_mode
+          ? "Đã bật chế độ tạm nghỉ cho cửa hàng."
+          : "Đã tắt chế độ tạm nghỉ, cửa hàng nhận đơn trở lại."
+      );
+    } catch (err) {
+      setVacationError(
+        getErrorMessage(err, "Không thể cập nhật chế độ tạm nghỉ. Vui lòng thử lại.")
+      );
+    } finally {
+      setVacationSaving(false);
+    }
   };
 
   const shopDisplayName = shop?.name || "Cửa hàng";
@@ -1007,6 +1095,123 @@ function SellerProfileContent({
               </Card>
             </section>
 
+            {shop ? (
+              <>
+                <Separator />
+
+                <section
+                  aria-labelledby="shop-vacation-heading"
+                  className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2
+                        id="shop-vacation-heading"
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        Chế độ tạm nghỉ
+                      </h2>
+                      <StatusBadge tone={shop.vacation_mode ? "warning" : "success"}>
+                        {shop.vacation_mode ? "Đang tạm nghỉ" : "Đang nhận đơn"}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-[13px] leading-[18px] text-muted-foreground">
+                      Tạm ngừng nhận đơn mới trong thời gian nghỉ lễ hoặc kiểm kê kho. Khách hàng
+                      vẫn xem được sản phẩm và thông báo mở lại của cửa hàng.
+                    </p>
+                  </div>
+
+                  <Card>
+                    <form onSubmit={(e) => void handleSaveVacationMode(e)}>
+                      <CardContent className="space-y-4 pt-4">
+                        <div className="flex min-h-11 items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-foreground">
+                              Bật chế độ tạm nghỉ
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {shop.status.toUpperCase() === "ACTIVE"
+                                ? "Hệ thống sẽ tạm chặn tạo đơn mới khi bật chế độ này."
+                                : "Chỉ cửa hàng đang hoạt động mới có thể bật chế độ tạm nghỉ."}
+                            </div>
+                          </div>
+                          <Switch
+                            checked={vacationEnabled}
+                            onCheckedChange={(checked) => {
+                              setVacationEnabled(checked);
+                              setVacationError("");
+                            }}
+                            disabled={vacationSaving || shop.status.toUpperCase() !== "ACTIVE"}
+                            aria-label="Bật hoặc tắt chế độ tạm nghỉ của cửa hàng"
+                          />
+                        </div>
+
+                        {vacationEnabled && (
+                          <div className="space-y-4 border-t border-border pt-4">
+                            <Field>
+                              <div className="flex items-center justify-between gap-2">
+                                <FieldLabel htmlFor="shop-vacation-message">
+                                  Lời nhắn hiển thị cho khách hàng
+                                </FieldLabel>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {Array.from(vacationMessage).length} /{" "}
+                                  {formatInt(MAX_VACATION_MESSAGE_RUNES)}
+                                </span>
+                              </div>
+                              <Textarea
+                                id="shop-vacation-message"
+                                value={vacationMessage}
+                                onChange={(e) => setVacationMessage(e.target.value)}
+                                placeholder="Ví dụ: Cửa hàng tạm nghỉ lễ, sẽ xác nhận đơn và giao hàng trở lại từ ngày..."
+                                rows={3}
+                                maxLength={MAX_VACATION_MESSAGE_RUNES}
+                                disabled={vacationSaving}
+                              />
+                            </Field>
+
+                            <Field>
+                              <FieldLabel htmlFor="shop-vacation-until">
+                                Thời điểm dự kiến quay lại (tùy chọn)
+                              </FieldLabel>
+                              <Input
+                                id="shop-vacation-until"
+                                type="datetime-local"
+                                value={vacationUntilLocal}
+                                onChange={(e) => setVacationUntilLocal(e.target.value)}
+                                disabled={vacationSaving}
+                                className="max-w-xs tabular-nums"
+                              />
+                              <FieldDescription className="text-xs">
+                                Theo giờ Việt Nam (UTC+7). Để trống nếu bạn muốn tự tắt thủ công.
+                              </FieldDescription>
+                            </Field>
+                          </div>
+                        )}
+
+                        {shop.vacation_mode && shop.vacation_until ? (
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            Dự kiến mở lại: {formatDateTimeVi(shop.vacation_until)}
+                          </p>
+                        ) : null}
+
+                        {vacationError ? <FieldError>{vacationError}</FieldError> : null}
+                      </CardContent>
+                      <CardFooter className="justify-end border-t border-border pt-3">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={vacationSaving || shop.status.toUpperCase() !== "ACTIVE"}
+                        >
+                          <Check className="size-4" aria-hidden="true" />
+                          <span>{vacationSaving ? "Đang lưu..." : "Lưu chế độ tạm nghỉ"}</span>
+                        </Button>
+                      </CardFooter>
+                    </form>
+                  </Card>
+                </section>
+              </>
+            ) : null}
+
             <Separator />
 
             <section
@@ -1134,6 +1339,41 @@ function SellerProfileContent({
                         <CardTitle>Đơn vị vận chuyển cho phép (bật ít nhất 1 đơn vị)</CardTitle>
                       </CardHeader>
                       <CardContent className="divide-y divide-border pt-0">
+                        {(shipSaveWarnings.length > 0 || shipDisabledCarriers.length > 0) && (
+                          <div className="pb-3">
+                            <Alert>
+                              <AlertTriangle
+                                className="size-4 text-badge-warning-ink"
+                                aria-hidden="true"
+                              />
+                              <AlertTitle>Một số đơn vị vận chuyển đã bị tự động tắt</AlertTitle>
+                              <AlertDescription className="space-y-2 text-xs">
+                                {shipDisabledCarriers.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-muted-foreground">Đơn vị bị tắt:</span>
+                                    {shipDisabledCarriers.map((code) => {
+                                      const opt = CARRIER_OPTIONS.find(
+                                        (c) => c.carrierCode.toUpperCase() === code
+                                      );
+                                      return (
+                                        <Badge key={code} variant="warning">
+                                          {opt ? `${opt.carrierLabel} (${code})` : code}
+                                        </Badge>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {shipSaveWarnings.length > 0 && (
+                                  <ul className="list-disc space-y-0.5 pl-4">
+                                    {shipSaveWarnings.map((w, idx) => (
+                                      <li key={`${idx}-${w.slice(0, 20)}`}>{w}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </AlertDescription>
+                            </Alert>
+                          </div>
+                        )}
                         {carrierChoices.map((car) => {
                           const checked = enabledCarriers.includes(car.code);
                           return (

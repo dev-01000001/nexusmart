@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   FileText,
   Flag,
   Globe,
@@ -91,7 +92,14 @@ function getAdminNavSpecs(role: string, counts: AdminNavCounts): AdminNavSpec[] 
             "handoff",
             "tro ly ai",
             "cham soc khach hang",
+            "chat luong tro ly",
           ],
+        },
+        {
+          href: "/admin/policies",
+          label: "Chính sách Trợ lý AI",
+          icon: BookOpen,
+          keywords: ["chinh sach", "tro ly ai", "policies", "faq", "rag", "markdown", "tri thuc"],
         },
       ],
     },

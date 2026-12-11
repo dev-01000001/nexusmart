@@ -465,3 +465,74 @@ export function buildAdminDailyTableSummary(
 export function shouldUseOrderBarChart(pointCount: number): boolean {
   return pointCount <= ADMIN_ORDER_BAR_MAX_POINTS;
 }
+
+/** Max span accepted by GET /api/v1/admin/reports & /export per docs/contracts.md (UC-A06). */
+export const MAX_ADMIN_REPORT_RANGE_DAYS = 1825;
+
+const ADMIN_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseAdminIsoDateUtcMs(iso: string): number | null {
+  const m = ADMIN_ISO_DATE_RE.exec(iso);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== month || dt.getUTCDate() !== day) {
+    return null;
+  }
+  return dt.getTime();
+}
+
+export function validateAdminReportDateRange(
+  fromDate: string,
+  toDate: string
+): { ok: true; days: number } | { ok: false; message: string } {
+  const f = fromDate.trim();
+  const t = toDate.trim();
+  if (!ADMIN_ISO_DATE_RE.test(f) || !ADMIN_ISO_DATE_RE.test(t)) {
+    return { ok: false, message: "Ngày báo cáo phải đúng định dạng YYYY-MM-DD." };
+  }
+  const fMs = parseAdminIsoDateUtcMs(f);
+  const tMs = parseAdminIsoDateUtcMs(t);
+  if (fMs === null || tMs === null) {
+    return { ok: false, message: "Ngày báo cáo không hợp lệ." };
+  }
+  if (fMs > tMs) {
+    return { ok: false, message: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." };
+  }
+  const days = Math.floor((tMs - fMs) / (24 * 60 * 60 * 1000)) + 1;
+  if (days > MAX_ADMIN_REPORT_RANGE_DAYS) {
+    return {
+      ok: false,
+      message: `Khoảng thời gian báo cáo tối đa 1.825 ngày (~5 năm) (đang chọn ${days.toLocaleString("vi-VN")} ngày).`,
+    };
+  }
+  return { ok: true, days };
+}
+
+export interface AdminPlatformProductStatsInput {
+  active_products?: number | null;
+  new_products_in_range?: number | null;
+  pending_moderation?: number | null;
+  total_products?: number | null;
+}
+
+export interface AdminPlatformProductStatsView {
+  activeProducts: number;
+  newProductsInRange: number;
+  pendingModeration: number;
+  totalProducts: number;
+}
+
+export function normalizePlatformProductStats(
+  stats: AdminPlatformProductStatsInput | null | undefined
+): AdminPlatformProductStatsView | null {
+  if (!stats || typeof stats !== "object") return null;
+  return {
+    activeProducts: Math.max(0, safeInt(stats.active_products)),
+    newProductsInRange: Math.max(0, safeInt(stats.new_products_in_range)),
+    pendingModeration: Math.max(0, safeInt(stats.pending_moderation)),
+    totalProducts: Math.max(0, safeInt(stats.total_products)),
+  };
+}

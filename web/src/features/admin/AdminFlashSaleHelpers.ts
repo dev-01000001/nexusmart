@@ -894,3 +894,151 @@ export async function enrichFlashSaleItemsWithSkuCatalog<T extends { sku_id: str
     return meta ? { ...item, ...meta } : { ...item };
   });
 }
+
+export interface AdminFlashSaleCampaignItemReport {
+  item_id: string;
+  shop_id: string;
+  sku_id: string;
+  original_price_vnd: number;
+  flash_price_vnd: number;
+  total_slots: number;
+  remaining_slots: number;
+  sold_slots: number;
+  per_user_limit: number;
+  status: string;
+}
+
+export interface AdminFlashSaleOrderItemStats {
+  flash_sale_item_id: string;
+  sku_id: string;
+  orders_count: number;
+  units_sold: number;
+  gross_vnd: number;
+  net_vnd: number;
+  subsidy_vnd: number;
+}
+
+export interface AdminFlashSaleReportResponse {
+  flash_sale?: {
+    id?: string;
+    name?: string;
+    status?: string;
+    starts_at?: string;
+    ends_at?: string;
+  };
+  campaign?: {
+    total_items?: number;
+    approved_items?: number;
+    total_slots?: number;
+    sold_slots?: number;
+    remaining_slots?: number;
+    items?: AdminFlashSaleCampaignItemReport[];
+  };
+  orders?: {
+    orders_count?: number;
+    units_sold?: number;
+    gross_vnd?: number;
+    net_vnd?: number;
+    unique_buyers?: number;
+    subsidy_vnd?: number;
+    items?: AdminFlashSaleOrderItemStats[];
+  };
+}
+
+export interface NormalizedFlashSaleReportItemView {
+  itemId: string;
+  shopId: string;
+  skuId: string;
+  status: string;
+  originalPriceVnd: number;
+  flashPriceVnd: number;
+  totalSlots: number;
+  soldSlots: number;
+  remainingSlots: number;
+  ordersCount: number;
+  unitsSold: number;
+  grossVnd: number;
+  netVnd: number;
+  subsidyVnd: number;
+}
+
+export interface NormalizedFlashSaleReportView {
+  totalItems: number;
+  approvedItems: number;
+  totalSlots: number;
+  soldSlots: number;
+  remainingSlots: number;
+  sellThroughPercent: number;
+  ordersCount: number;
+  unitsSold: number;
+  grossVnd: number;
+  netVnd: number;
+  uniqueBuyers: number;
+  subsidyVnd: number;
+  items: NormalizedFlashSaleReportItemView[];
+}
+
+function safeNonNegInt(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0;
+}
+
+/**
+ * Normalizes backend `GET /api/v1/admin/flash-sales/{id}/report` combining authoritative
+ * promotion slot metrics and order gross/net/subsidy/unique-buyer totals (UC-A07).
+ */
+export function normalizeFlashSaleCampaignReport(
+  raw: AdminFlashSaleReportResponse | null | undefined
+): NormalizedFlashSaleReportView {
+  const campaign = raw?.campaign;
+  const orders = raw?.orders;
+
+  const totalItems = safeNonNegInt(campaign?.total_items);
+  const approvedItems = safeNonNegInt(campaign?.approved_items);
+  const totalSlots = safeNonNegInt(campaign?.total_slots);
+  const soldSlots = safeNonNegInt(campaign?.sold_slots);
+  const remainingSlots = safeNonNegInt(campaign?.remaining_slots);
+  const sellThroughPercent = totalSlots > 0 ? Math.round((soldSlots * 100) / totalSlots) : 0;
+
+  const orderByItemId = new Map<string, AdminFlashSaleOrderItemStats>();
+  for (const row of orders?.items ?? []) {
+    if (row?.flash_sale_item_id) {
+      orderByItemId.set(row.flash_sale_item_id, row);
+    }
+  }
+
+  const items: NormalizedFlashSaleReportItemView[] = (campaign?.items ?? []).map((item) => {
+    const ord = orderByItemId.get(item.item_id);
+    return {
+      itemId: item.item_id,
+      shopId: item.shop_id ?? "",
+      skuId: item.sku_id ?? "",
+      status: item.status ?? "",
+      originalPriceVnd: safeNonNegInt(item.original_price_vnd),
+      flashPriceVnd: safeNonNegInt(item.flash_price_vnd),
+      totalSlots: safeNonNegInt(item.total_slots),
+      soldSlots: safeNonNegInt(item.sold_slots),
+      remainingSlots: safeNonNegInt(item.remaining_slots),
+      ordersCount: safeNonNegInt(ord?.orders_count),
+      unitsSold: safeNonNegInt(ord?.units_sold),
+      grossVnd: safeNonNegInt(ord?.gross_vnd),
+      netVnd: safeNonNegInt(ord?.net_vnd),
+      subsidyVnd: safeNonNegInt(ord?.subsidy_vnd),
+    };
+  });
+
+  return {
+    totalItems,
+    approvedItems,
+    totalSlots,
+    soldSlots,
+    remainingSlots,
+    sellThroughPercent,
+    ordersCount: safeNonNegInt(orders?.orders_count),
+    unitsSold: safeNonNegInt(orders?.units_sold),
+    grossVnd: safeNonNegInt(orders?.gross_vnd),
+    netVnd: safeNonNegInt(orders?.net_vnd),
+    uniqueBuyers: safeNonNegInt(orders?.unique_buyers),
+    subsidyVnd: safeNonNegInt(orders?.subsidy_vnd),
+    items,
+  };
+}

@@ -919,7 +919,8 @@ describe("Wave 1 web audit fixes — unit tests", () => {
       "/admin queue items must break long unbroken words without horizontal overflow"
     );
 
-    // W9: seller & admin report JSON routes enforce validateReportDateRange (<= 366 days) & accept from/to aliases
+    // W9: seller report routes enforce validateReportDateRange (<= 366 days) & accept from/to aliases;
+    // admin report routes (UC-A06) allow long ranges up to 1,825 days via validateAdminReportDateRange.
     const formatMod = await import("../src/lib/format.ts");
     assert.equal(formatMod.validateReportDateRange("2025-01-01", "2026-01-01").ok, true);
     assert.equal(formatMod.validateReportDateRange("2025-01-01", "2026-01-02").ok, false);
@@ -927,8 +928,6 @@ describe("Wave 1 web audit fixes — unit tests", () => {
     for (const rel of [
       "app/api/seller/reports/route.ts",
       "app/api/seller/reports/export/route.ts",
-      "app/api/admin/reports/route.ts",
-      "app/api/admin/reports/export/route.ts",
     ]) {
       const src = readFileSync(resolve(WEB_SRC, rel), "utf8");
       assert.ok(
@@ -937,5 +936,28 @@ describe("Wave 1 web audit fixes — unit tests", () => {
       );
       assert.ok(src.includes('q.get("from")'), `${rel} must accept from/to query aliases`);
     }
+
+    const adminOverviewHelpers = await import("../src/features/admin/AdminOverviewHelpers.ts");
+    assert.equal(adminOverviewHelpers.MAX_ADMIN_REPORT_RANGE_DAYS, 1825);
+    assert.equal(
+      adminOverviewHelpers.validateAdminReportDateRange("2024-01-01", "2026-01-01").ok,
+      true
+    );
+    assert.equal(
+      adminOverviewHelpers.validateAdminReportDateRange("2022-01-01", "2026-12-30").ok,
+      true
+    );
+    assert.equal(
+      adminOverviewHelpers.validateAdminReportDateRange("2022-01-01", "2026-12-31").ok,
+      false
+    );
+    assert.equal(
+      adminOverviewHelpers.validateAdminReportDateRange("2026-02-31", "2026-03-01").ok,
+      false
+    );
+    assert.equal(
+      adminOverviewHelpers.validateAdminReportDateRange("2026-06-02", "2026-06-01").ok,
+      false
+    );
   });
 });
