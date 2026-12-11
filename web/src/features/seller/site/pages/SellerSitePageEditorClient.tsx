@@ -7,6 +7,7 @@ import { AlertCircle, AlertTriangle, ExternalLink, EyeOff, Globe, Trash2 } from 
 import {
   DetailLayout,
   ErrorState,
+  PageContainer,
   PageHeader,
   SaveBar,
   SingleMediaUploadButton,
@@ -332,14 +333,14 @@ export function SellerSitePageEditorClient({
 
   if (loadError) {
     return (
-      <div className="space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Trang nội dung" backHref="/seller/site/pages" />
         <ErrorState
           title="Không thể tải trang nội dung"
           description={loadError}
           onRetry={() => router.refresh()}
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -357,7 +358,7 @@ export function SellerSitePageEditorClient({
     "Mô tả trang hiển thị trên kết quả tìm kiếm và khi chia sẻ liên kết.";
 
   return (
-    <div className="space-y-4">
+    <PageContainer size="detail">
       <SaveBar
         visible={dirty && !isSuspended}
         saving={saving}
@@ -735,6 +736,6 @@ export function SellerSitePageEditorClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PageContainer>
   );
 }

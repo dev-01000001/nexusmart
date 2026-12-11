@@ -11,6 +11,7 @@ import {
   IndexRowCard,
   MetricStrip,
   Money,
+  PageContainer,
   PageHeader,
   SaveBar,
   StatusBadge,
@@ -238,7 +239,7 @@ export function SellerCustomerDetailClient({
 
   if (uiState === "loading") {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Hồ sơ khách hàng" backHref="/seller/customers" />
         <Card role="status" aria-label="Đang tải hồ sơ khách hàng...">
           <CardContent className="space-y-3 py-6">
@@ -247,26 +248,26 @@ export function SellerCustomerDetailClient({
             <Skeleton className="h-36 w-full" />
           </CardContent>
         </Card>
-      </div>
+      </PageContainer>
     );
   }
 
   if (uiState === "error" || (errorMsg && !customer)) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Hồ sơ khách hàng" backHref="/seller/customers" />
         <ErrorState
           title="Không thể tải hồ sơ khách hàng"
           description={errorMsg ?? "Hệ thống tạm thời chưa phản hồi. Vui lòng thử lại sau."}
           onRetry={() => void fetchDetail(ordersPage)}
         />
-      </div>
+      </PageContainer>
     );
   }
 
   if (uiState === "empty" || !customer) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Không tìm thấy khách hàng" backHref="/seller/customers" />
         <EmptyState
           icon={UserX}
@@ -278,7 +279,7 @@ export function SellerCustomerDetailClient({
             </Button>
           }
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -305,7 +306,7 @@ export function SellerCustomerDetailClient({
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <PageContainer size="detail">
       <SaveBar
         visible={isDirty}
         saving={saving}
@@ -695,6 +696,6 @@ export function SellerCustomerDetailClient({
           </>
         }
       />
-    </div>
+    </PageContainer>
   );
 }

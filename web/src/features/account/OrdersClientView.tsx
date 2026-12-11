@@ -227,10 +227,10 @@ function OrdersClientInner({
 
       <section aria-label="Danh sách đơn hàng" className="space-y-4">
         <Tabs value={activeTab || "ALL"} onValueChange={handleTabChange}>
-          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <div className="-mx-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:overflow-visible lg:px-0">
             <TabsList
               aria-label="Lọc trạng thái đơn hàng"
-              className="inline-flex h-auto w-max gap-1 bg-transparent p-0"
+              className="inline-flex h-auto w-max gap-1 bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto lg:flex lg:w-full lg:flex-wrap lg:gap-1.5"
             >
               {ORDER_FILTER_TABS.map((tab) => (
                 <TabsTrigger

@@ -21,7 +21,7 @@ import {
   SITE_SECONDARY_BTN_CLS,
   SITE_SECTION_LINK_CLS,
 } from "./sections/SiteSectionBlocks";
-import { archetypeTitleTone, containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
+import { archetypeTitleTone, containerWidthClass } from "./shell/siteStyleVars";
 import type { InfoPageConfig, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./templateValidator";
 
@@ -154,7 +154,7 @@ export function SiteInfoView({
   const renderHeaderHero = () => {
     if (layout === "athletic-manifesto") {
       return (
-        <section id="info-overview" className={cn("w-full pt-8 pb-4 md:pt-14", SITE_PX)}>
+        <section id="info-overview" className="w-full pt-8 pb-4 md:pt-14">
           <div className={containerCls}>
             <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted p-6 text-foreground md:p-10 lg:p-12">
               <h1
@@ -201,7 +201,7 @@ export function SiteInfoView({
 
     if (layout === "luxury-maison") {
       return (
-        <section id="info-overview" className={cn("w-full py-10 md:py-16", SITE_PX)}>
+        <section id="info-overview" className="w-full py-10 md:py-16">
           <div className={containerCls}>
             <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
               <h1
@@ -251,7 +251,7 @@ export function SiteInfoView({
 
     if (mode === "policies" || layout === "compact-faq" || layout === "b2b-catalog-sheet") {
       return (
-        <section id="info-overview" className={cn("w-full pt-8 pb-6 md:pt-12 md:pb-8", SITE_PX)}>
+        <section id="info-overview" className="w-full pt-8 pb-6 md:pt-12 md:pb-8">
           <div className={containerCls}>
             <div className="max-w-3xl">
               <h1
@@ -287,7 +287,7 @@ export function SiteInfoView({
 
     // Large statement + single clean photograph
     return (
-      <section id="info-overview" className={cn("w-full py-10 md:py-16", SITE_PX)}>
+      <section id="info-overview" className="w-full py-10 md:py-16">
         <div className={containerCls}>
           <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-2 lg:gap-12">
             <div className="flex min-w-0 max-w-3xl flex-col gap-4">
@@ -440,7 +440,7 @@ export function SiteInfoView({
     <div data-info-layout={layout}>
       {renderHeaderHero()}
 
-      <section className={cn("w-full pt-3 pb-12 md:pb-16", SITE_PX)}>
+      <section className="w-full pt-3 pb-12 md:pb-16">
         <div className={containerCls}>
           {infoConfig.show_toc && tocEntries.length > 1 ? (
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(190px,230px)_minmax(0,1fr)] lg:gap-10">
@@ -486,10 +486,7 @@ export function SiteInfoView({
       )}
 
       {infoConfig.show_showcase && showcaseProducts.length > 0 && (
-        <section
-          id="info-showcase"
-          className={cn("w-full bg-card py-10 text-card-foreground md:py-16", SITE_PX)}
-        >
+        <section id="info-showcase" className="w-full bg-card py-10 text-card-foreground md:py-16">
           <div className={containerCls}>
             <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
               <h2 className={cn("text-2xl text-foreground md:text-3xl", titleTone)}>

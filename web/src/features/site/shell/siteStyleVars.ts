@@ -45,9 +45,11 @@ export function buildSiteShellStyle(tpl: SiteShellStyleInput): {
   return { isDark, style: style as unknown as React.CSSProperties };
 }
 
+export const SITE_PX = "px-4 md:px-6 lg:px-8";
+
 export function containerWidthClass(width?: SiteContainerWidth): string {
   void width;
-  return "mx-auto w-full max-w-7xl min-w-0";
+  return `mx-auto w-full max-w-7xl min-w-0 ${SITE_PX}`;
 }
 
 export function sectionSurfaceClass(surface: SectionSurface): string {
@@ -93,5 +95,3 @@ export function archetypeTitleTone(archetype: SiteArchetype): string {
       return "font-semibold tracking-tight leading-tight";
   }
 }
-
-export const SITE_PX = "px-4 md:px-6 lg:px-8";

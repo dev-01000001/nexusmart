@@ -13,7 +13,7 @@ import {
   Globe,
   RefreshCw,
 } from "lucide-react";
-import { StatusBadge, siteStatusTone, type StatusTone } from "@/components/app";
+import { PageContainer, StatusBadge, siteStatusTone, type StatusTone } from "@/components/app";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -514,7 +514,7 @@ export function SellerSiteDomainsSection({
       : "";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <PageContainer size="settings">
       {/* A5 Section 1: Địa chỉ mặc định & Tên miền phụ */}
       <section
         aria-label="Địa chỉ mặc định của cửa hàng"
@@ -910,6 +910,6 @@ export function SellerSiteDomainsSection({
           ) : null}
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PageContainer>
   );
 }

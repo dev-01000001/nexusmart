@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CreditCard, Info, KeyRound, Lock, RefreshCw } from "lucide-react";
-import { EmptyState, ErrorState, SaveBar, StatusBadge } from "@/components/app";
+import { EmptyState, ErrorState, PageContainer, SaveBar, StatusBadge } from "@/components/app";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -361,7 +361,7 @@ export function AdminPaymentMethodsPanel() {
   const enabledCount = methods.filter((m) => m.enabled).length;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <PageContainer size="settings">
       {canWrite ? (
         <SaveBar
           visible={dirtyMethods.length > 0}
@@ -732,6 +732,6 @@ export function AdminPaymentMethodsPanel() {
           })}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

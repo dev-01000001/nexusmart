@@ -35,7 +35,7 @@ import { formatInt } from "@/lib/format";
 import type { GatewayCollection } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
 import { SiteProductCard } from "./SiteProductCard";
-import { archetypeTitleTone, containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
+import { archetypeTitleTone, containerWidthClass } from "./shell/siteStyleVars";
 import type { SiteArchetype, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
@@ -173,7 +173,7 @@ export function SiteCollectionView({
   };
 
   return (
-    <div className={cn("w-full py-6 md:py-10", SITE_PX)} data-collection-slug={collection.slug}>
+    <div className="w-full py-6 md:py-10" data-collection-slug={collection.slug}>
       <div className={cn(containerCls, "space-y-6")}>
         {/* Breadcrumb */}
         <Breadcrumb>

@@ -49,7 +49,6 @@ import {
   containerWidthClass,
   sectionPaddingClass,
   sectionSurfaceClass,
-  SITE_PX,
 } from "./shell/siteStyleVars";
 import type {
   SectionSurface,
@@ -247,12 +246,7 @@ function renderFeaturedProductsSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="featured_products"
       data-section-variant={variant || "grid-4"}
       data-surface={surf}
@@ -353,12 +347,7 @@ function renderCollectionSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="collection"
       data-section-variant={variant || "split"}
       data-surface={surf}
@@ -462,12 +451,7 @@ function renderTextSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="text"
       data-section-variant={variant || "split"}
       data-surface={surf}
@@ -554,12 +538,7 @@ function renderBannerSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="banner"
       data-section-variant={variant || "band"}
       data-surface={surf}
@@ -694,12 +673,7 @@ function renderVoucherStripSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="voucher_strip"
       data-section-variant={variant || "grid"}
       data-surface={surf}
@@ -784,12 +758,7 @@ function renderPoliciesSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="policies"
       data-section-variant={variant || "grid"}
       data-surface={surf}
@@ -898,12 +867,7 @@ function renderLookbookSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="lookbook"
       data-section-variant={variant || "asym-3"}
       data-surface={surf}
@@ -980,12 +944,7 @@ function renderMetricsStripSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="metrics_strip"
       data-section-variant={variant || "bar-4"}
       data-surface={surf}
@@ -1095,12 +1054,7 @@ function renderSkuMatrixSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="sku_matrix"
       data-section-variant={variant || "compact-table"}
       data-surface={surf}
@@ -1260,12 +1214,7 @@ function renderTestimonialsSection(
     <section
       key={section.id}
       id={section.id}
-      className={cn(
-        "w-full",
-        SITE_PX,
-        sectionPaddingClass(settings?.padding),
-        sectionSurfaceClass(surf)
-      )}
+      className={cn("w-full", sectionPaddingClass(settings?.padding), sectionSurfaceClass(surf))}
       data-section-type="testimonials"
       data-section-variant={variant || "grid-3"}
       data-surface={surf}
@@ -1363,7 +1312,7 @@ export function SiteRenderer({
   if (visibleSections.length === 0) {
     const brandName = tpl.theme.brand_name?.trim() || shop.name;
     return (
-      <section className={cn("w-full py-8 md:py-12", SITE_PX)}>
+      <section className="w-full py-8 md:py-12">
         <div className={containerWidthClass(tpl.layout.container_width)}>
           <div
             className="flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-card md:p-10"
@@ -1443,8 +1392,7 @@ export function SiteRenderer({
         aria-labelledby="home-flash-sale-heading"
         className={cn(
           "w-full border-y border-border/70 bg-muted/35",
-          sectionPaddingClass("normal"),
-          SITE_PX
+          sectionPaddingClass("normal")
         )}
       >
         <div className={containerWidthClass(tpl.layout.container_width)}>
@@ -1562,7 +1510,7 @@ export function SiteRenderer({
       <section
         data-section-type="home_recommendations"
         aria-labelledby="home-recommendations-heading"
-        className={cn("w-full", sectionSurfaceClass("bg"), sectionPaddingClass("normal"), SITE_PX)}
+        className={cn("w-full", sectionSurfaceClass("bg"), sectionPaddingClass("normal"))}
       >
         <div className={containerWidthClass(tpl.layout.container_width)}>
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -1619,7 +1567,7 @@ export function SiteRenderer({
     return (
       <section
         aria-label={`Thông tin ${brandDisplayName}`}
-        className={cn("w-full border-b border-border bg-background py-3", SITE_PX)}
+        className="w-full border-b border-border bg-background py-3"
       >
         <div
           className={cn(
@@ -1649,7 +1597,7 @@ export function SiteRenderer({
   return (
     <>
       {!sectionsOverride && firstHeroIndex === -1 && (
-        <section className={cn("w-full pt-8 pb-6 md:pt-12 md:pb-8", SITE_PX)}>
+        <section className="w-full pt-8 pb-6 md:pt-12 md:pb-8">
           <div className={containerWidthClass(tpl.layout.container_width)}>
             <h1
               className={cn(

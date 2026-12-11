@@ -17,7 +17,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { PageHeader, StatusBadge } from "@/components/app";
+import { PageContainer, PageHeader, StatusBadge } from "@/components/app";
 import { useSession } from "@/components/SessionProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -486,7 +486,7 @@ export function SellerShopOnboarding({
   const reasonText = (shop?.rejection_reason ?? "").trim();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <PageContainer size="settings">
       <PageHeader
         title={isActive ? "Cửa hàng đã được duyệt" : shop ? "Hồ sơ cửa hàng" : "Mở cửa hàng"}
         subtitle={
@@ -1080,6 +1080,6 @@ export function SellerShopOnboarding({
           ) : null}
         </>
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

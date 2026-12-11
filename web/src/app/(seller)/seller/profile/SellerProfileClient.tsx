@@ -16,6 +16,7 @@ import {
 import {
   EmptyState,
   ErrorState,
+  PageContainer,
   PageHeader,
   SaveBar,
   StatusBadge,
@@ -838,7 +839,7 @@ function SellerProfileContent({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <PageContainer size="settings">
       <SaveBar
         visible={Boolean(!uiState && activeDirty)}
         saving={activeSaving}
@@ -2281,7 +2282,7 @@ function SellerProfileContent({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PageContainer>
   );
 }
 

@@ -12,7 +12,6 @@ import {
   containerWidthClass,
   sectionPaddingClass,
   sectionSurfaceClass,
-  SITE_PX,
 } from "../shell/siteStyleVars";
 import type {
   SectionSurface,
@@ -22,14 +21,6 @@ import type {
 } from "../templateTypes";
 import { sanitizeSafeImageUrl } from "../safeImageUrl";
 import { renderInlineBlocks, renderMaskedHeading, SITE_PRIMARY_BTN_CLS } from "./SiteSectionBlocks";
-
-/** Splits a Vietnamese headline cleanly into two balanced halves for flanking minimal-fashion portrait. */
-function splitHeadlineHalves(text: string): [string, string] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return [text.trim(), ""];
-  const mid = Math.ceil(words.length / 2);
-  return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
-}
 
 /**
  * Resolves the effective hero mode so every archetype (including legacy v1 seeded sites
@@ -121,7 +112,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full pt-5 pb-7 md:pt-9 md:pb-12", SITE_PX, sectionSurfaceClass(surf))}
+        className={cn("w-full pt-5 pb-7 md:pt-9 md:pb-12", sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "fullbleed"}
         data-surface={surf}
@@ -150,7 +141,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full", SITE_PX, sectionPaddingClass("compact"), sectionSurfaceClass(surf))}
+        className={cn("w-full", sectionPaddingClass("compact"), sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "compact-bar"}
         data-surface={surf}
@@ -180,7 +171,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full", SITE_PX, sectionPaddingClass("compact"), sectionSurfaceClass(surf))}
+        className={cn("w-full", sectionPaddingClass("compact"), sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "compact-bar"}
         data-surface={surf}
@@ -203,46 +194,59 @@ export function renderHeroSection(
     );
   }
 
-  // 4) MINIMAL FASHION: centered 3:4 portrait with headline split left & right
+  // 4) MINIMAL FASHION: airy split with contiguous headline beside tall 3:4 portrait
   if (mode === "centered") {
     const portraitImg = primaryProductImg || heroImg;
-    const [leftHalf, rightHalf] = splitHeadlineHalves(titleText);
     const surf = sectionSurface(section, "bg");
     return (
       <section
         key={section.id}
         id={section.id}
-        className={cn(
-          "w-full",
-          SITE_PX,
-          sectionPaddingClass("generous"),
-          sectionSurfaceClass(surf)
-        )}
+        className={cn("w-full", sectionPaddingClass("generous"), sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "centered"}
         data-surface={surf}
         data-padding="generous"
       >
         <div className={innerCls}>
-          <div className="grid grid-cols-1 items-center gap-5 py-4 text-center lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:gap-10 lg:py-9">
-            <HeadingTag
-              className="z-2 block text-center text-3xl leading-tight font-medium tracking-tight text-foreground md:text-4xl lg:pointer-events-none lg:col-span-full lg:row-start-1 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,360px)_minmax(0,1fr)] lg:items-center lg:gap-10 lg:text-5xl"
-              data-rise=""
-              style={{ "--i": 0 } as React.CSSProperties}
-            >
-              <span className="lg:pointer-events-auto lg:col-start-1 lg:text-right">
-                {leftHalf}
-              </span>
-              {rightHalf && (
-                <span className="lg:pointer-events-auto lg:col-start-3 lg:text-left">
-                  {" "}
-                  {rightHalf}
-                </span>
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:gap-12">
+            <div className="flex flex-col items-start gap-5 text-left">
+              <HeadingTag
+                className="max-w-xl text-3xl leading-tight font-medium tracking-tight text-balance text-foreground md:text-4xl lg:text-5xl"
+                data-rise=""
+                style={{ "--i": 0 } as React.CSSProperties}
+              >
+                {titleText}
+              </HeadingTag>
+
+              {subtitleText && (
+                <p
+                  className="max-w-prose text-base leading-relaxed text-muted-foreground"
+                  data-rise=""
+                  style={{ "--i": 1 } as React.CSSProperties}
+                >
+                  {subtitleText}
+                </p>
               )}
-            </HeadingTag>
+
+              <div
+                className="flex flex-wrap items-center gap-3 pt-1"
+                data-rise=""
+                style={{ "--i": 2 } as React.CSSProperties}
+              >
+                <SafeActionLink
+                  href={ctaHref}
+                  label={ctaLabel}
+                  className={SITE_PRIMARY_BTN_CLS}
+                  previewMode={previewMode}
+                />
+              </div>
+
+              {renderInlineBlocks(blocks, previewMode)}
+            </div>
 
             <figure
-              className="mx-auto aspect-[3/4] w-full max-w-xs overflow-hidden rounded-xl bg-muted shadow-card lg:col-start-2 lg:row-start-1 lg:max-w-none"
+              className="mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-xl bg-muted shadow-card lg:mx-0 lg:ml-auto lg:max-w-none"
               data-reveal="clip"
             >
               <img
@@ -253,23 +257,6 @@ export function renderHeroSection(
                 className="block size-full object-cover object-[center_22%]"
               />
             </figure>
-
-            <div
-              className="flex flex-col items-center gap-3.5 text-center lg:col-span-full lg:row-start-2"
-              data-rise=""
-              style={{ "--i": 2 } as React.CSSProperties}
-            >
-              {subtitleText && (
-                <p className="max-w-md text-base text-muted-foreground">{subtitleText}</p>
-              )}
-              <SafeActionLink
-                href={ctaHref}
-                label={ctaLabel}
-                className={SITE_PRIMARY_BTN_CLS}
-                previewMode={previewMode}
-              />
-              {renderInlineBlocks(blocks, previewMode)}
-            </div>
           </div>
         </div>
       </section>
@@ -286,7 +273,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full", SITE_PX, sectionPaddingClass("normal"), sectionSurfaceClass(surf))}
+        className={cn("w-full", sectionPaddingClass("normal"), sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "editorial"}
         data-surface={surf}
@@ -376,35 +363,37 @@ export function renderHeroSection(
               className="block size-full object-cover object-[center_22%]"
             />
           </figure>
-          <div className="relative z-2 m-3 flex min-w-0 flex-col gap-3.5 rounded-xl bg-background p-4 text-foreground shadow-card md:m-8 md:max-w-xl md:p-8 lg:p-9">
-            {renderMaskedHeading(
-              HeadingTag,
-              titleText,
-              "text-3xl leading-tight font-semibold tracking-tight text-foreground md:text-4xl lg:text-5xl",
-              true
-            )}
-            {subtitleText && (
-              <p
-                className="max-w-lg text-base leading-normal text-muted-foreground"
+          <div className={cn(innerCls, "relative z-2 py-4 md:py-8")}>
+            <div className="flex min-w-0 flex-col gap-3.5 rounded-xl bg-background p-5 text-foreground shadow-card md:max-w-xl md:p-8 lg:p-9">
+              {renderMaskedHeading(
+                HeadingTag,
+                titleText,
+                "text-3xl leading-tight font-semibold tracking-tight text-foreground md:text-4xl lg:text-5xl",
+                true
+              )}
+              {subtitleText && (
+                <p
+                  className="max-w-lg text-base leading-normal text-muted-foreground"
+                  data-rise=""
+                  style={{ "--i": 1 } as React.CSSProperties}
+                >
+                  {subtitleText}
+                </p>
+              )}
+              <div
+                className="mt-1 flex flex-wrap gap-3"
                 data-rise=""
-                style={{ "--i": 1 } as React.CSSProperties}
+                style={{ "--i": 2 } as React.CSSProperties}
               >
-                {subtitleText}
-              </p>
-            )}
-            <div
-              className="mt-1 flex flex-wrap gap-3"
-              data-rise=""
-              style={{ "--i": 2 } as React.CSSProperties}
-            >
-              <SafeActionLink
-                href={ctaHref}
-                label={ctaLabel}
-                className={SITE_PRIMARY_BTN_CLS}
-                previewMode={previewMode}
-              />
+                <SafeActionLink
+                  href={ctaHref}
+                  label={ctaLabel}
+                  className={SITE_PRIMARY_BTN_CLS}
+                  previewMode={previewMode}
+                />
+              </div>
+              {renderInlineBlocks(blocks, previewMode)}
             </div>
-            {renderInlineBlocks(blocks, previewMode)}
           </div>
         </div>
       </section>
@@ -418,7 +407,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full", SITE_PX, sectionPaddingClass("normal"), sectionSurfaceClass(surf))}
+        className={cn("w-full", sectionPaddingClass("normal"), sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "sport-diagonal"}
         data-surface={surf}
@@ -480,7 +469,7 @@ export function renderHeroSection(
       <section
         key={section.id}
         id={section.id}
-        className={cn("w-full pt-5 pb-8 md:pt-9 md:pb-13", SITE_PX, sectionSurfaceClass(surf))}
+        className={cn("w-full pt-5 pb-8 md:pt-9 md:pb-13", sectionSurfaceClass(surf))}
         data-section-type="hero"
         data-section-variant={variant || "luxury-framed"}
         data-surface={surf}
@@ -551,9 +540,7 @@ export function renderHeroSection(
             className="block size-full object-cover object-[center_22%]"
           />
         </figure>
-        <div
-          className={cn("relative z-2 w-full bg-background py-5 text-foreground md:py-8", SITE_PX)}
-        >
+        <div className="relative z-2 w-full bg-background py-5 text-foreground md:py-8">
           <div className={cn(innerCls, "flex flex-wrap items-end justify-between gap-x-8 gap-y-4")}>
             <div className="flex max-w-prose flex-col gap-2">
               {renderMaskedHeading(

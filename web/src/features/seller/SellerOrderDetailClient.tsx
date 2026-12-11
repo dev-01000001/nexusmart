@@ -18,6 +18,7 @@ import {
   EmptyState,
   ErrorState,
   Money,
+  PageContainer,
   PageHeader,
   StatusBadge,
   Timeline,
@@ -186,20 +187,20 @@ export function SellerOrderDetailClient({
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <ErrorState
           title="Không thể tải chi tiết đơn hàng"
           description={loadError}
           onRetry={() => router.refresh()}
         />
-      </div>
+      </PageContainer>
     );
   }
 
   if (!order) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <EmptyState
           icon={Package}
@@ -211,7 +212,7 @@ export function SellerOrderDetailClient({
             </Button>
           }
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -392,7 +393,7 @@ export function SellerOrderDetailClient({
   });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <PageContainer size="detail">
       <PageHeader
         title={order.order_code}
         backHref="/seller/orders"
@@ -954,6 +955,6 @@ export function SellerOrderDetailClient({
           </>
         }
       />
-    </div>
+    </PageContainer>
   );
 }

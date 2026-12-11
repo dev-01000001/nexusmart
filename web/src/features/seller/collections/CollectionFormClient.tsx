@@ -22,6 +22,7 @@ import {
   DetailLayout,
   EmptyState,
   ErrorState,
+  PageContainer,
   PageHeader,
   SaveBar,
   SingleMediaUploadButton,
@@ -483,7 +484,7 @@ export function CollectionFormClient({
 
   if (mode === "edit" && loadError) {
     return (
-      <div className="space-y-4">
+      <PageContainer size="detail">
         <PageHeader
           title="Bộ sưu tập"
           backHref="/seller/products/collections"
@@ -494,13 +495,13 @@ export function CollectionFormClient({
           description={loadError}
           retryHref="/seller/products/collections"
         />
-      </div>
+      </PageContainer>
     );
   }
 
   if (mode === "edit" && !savedCollection) {
     return (
-      <div className="space-y-4">
+      <PageContainer size="detail">
         <PageHeader title="Không tìm thấy bộ sưu tập" backHref="/seller/products/collections" />
         <EmptyState
           icon={Layers}
@@ -512,7 +513,7 @@ export function CollectionFormClient({
             </Button>
           }
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -529,7 +530,7 @@ export function CollectionFormClient({
   const parsedMaxPreview = parseCollectionPriceVndInput(values.smartMaxPriceInput);
 
   return (
-    <div className="space-y-4">
+    <PageContainer size="detail">
       <SaveBar
         visible={isDirty}
         saving={saving}
@@ -1526,6 +1527,6 @@ export function CollectionFormClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PageContainer>
   );
 }

@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/accordion";
 import type { GatewaySitePageBlock } from "@/lib/gateway-types";
 import { cn } from "@/lib/utils";
-import { archetypeTitleTone, containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
+import { archetypeTitleTone, containerWidthClass } from "./shell/siteStyleVars";
 import type { SiteTemplateConfig } from "./templateTypes";
 import { sanitizeSafeImageUrl } from "./templateValidator";
 
@@ -64,7 +64,7 @@ export function SiteContentBlocks({
   const displayDate = formatDateVi(updatedAt || publishedAt);
 
   return (
-    <article className={cn("w-full py-8 md:py-14", SITE_PX)}>
+    <article className="w-full py-8 md:py-14">
       <div className={containerCls}>
         <div className="mx-auto max-w-3xl">
           <nav

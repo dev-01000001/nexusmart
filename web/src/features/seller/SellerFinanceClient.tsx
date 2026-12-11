@@ -19,6 +19,7 @@ import {
   IndexTable,
   MetricStrip,
   Money,
+  PageContainer,
   PageHeader,
   StatusBadge,
   bankAccountStatusTone,
@@ -1196,7 +1197,7 @@ export function SellerFinanceClient({
 
             {/* Bank Account + Email OTP + 24h Payout Lock (A5: 800px, 1/3 + 2/3) */}
             <TabsContent value="bank">
-              <div className="mx-auto w-full max-w-3xl space-y-6">
+              <PageContainer size="settings">
                 <section
                   aria-labelledby="bank-account-heading"
                   className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
@@ -1459,7 +1460,7 @@ export function SellerFinanceClient({
                     </section>
                   </>
                 )}
-              </div>
+              </PageContainer>
             </TabsContent>
           </Tabs>
 

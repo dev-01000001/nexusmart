@@ -11,6 +11,7 @@ import {
   IndexTable,
   MetricStrip,
   Money,
+  PageContainer,
   PageHeader,
   SaveBar,
   StatusBadge,
@@ -930,7 +931,7 @@ function FlashSaleWorkspace({
     const parsedMinDiscount = Number(minDiscountPercent);
 
     return (
-      <div className="space-y-5">
+      <PageContainer size="detail" className="space-y-5">
         <SaveBar
           visible={createDirty}
           saving={creating}
@@ -1225,7 +1226,7 @@ function FlashSaleWorkspace({
             }
           />
         </form>
-      </div>
+      </PageContainer>
     );
   }
 

@@ -290,11 +290,11 @@ export function SiteSupportDock({
         ref={launcherRef}
         type="button"
         variant="default"
-        size="lg"
+        size="icon-lg"
         onClick={handleTriggerClick}
         aria-expanded={mode !== "closed"}
         aria-label={mode !== "closed" ? "Đóng hỗ trợ" : "Hỗ trợ"}
-        className="shadow-overlay max-md:size-10 max-md:rounded-full max-md:p-0"
+        className="rounded-full shadow-overlay md:w-auto md:rounded-md md:px-4"
       >
         {mode !== "closed" ? (
           <X className="size-4" aria-hidden="true" />

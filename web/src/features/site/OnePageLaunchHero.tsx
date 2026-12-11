@@ -7,6 +7,7 @@ import { formatVnd } from "@/lib/format";
 import { sanitizeSafeHref } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { SafeActionLink } from "./SafeActionLink";
+import { formatLaunchVariantSummary } from "./onePageLaunchHelpers";
 import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 export interface OnePageLaunchHeroProps {
@@ -79,9 +80,7 @@ export function OnePageLaunchHero({
 
     const shortDesc = summarizeProductDescription(product?.description);
     const highlights = (product?.highlights ?? []).map((h) => h.trim()).filter(Boolean);
-    const realSizes = (product?.sizes ?? [])
-      .map((s) => String(s ?? "").trim())
-      .filter((s) => Boolean(s) && s !== "Mặc định" && !/^default$/i.test(s));
+    const variantSummary = formatLaunchVariantSummary(product?.sizes ?? []);
     const fitText = product?.fit?.trim() || "";
     const fabricText = product?.fabric?.trim() || "";
     const originText = product?.origin?.trim() || "";
@@ -94,8 +93,7 @@ export function OnePageLaunchHero({
 
     const stage1Detail = fabricText
       ? `${fabricText}${product && product.gsm > 0 ? ` ${product.gsm}gsm` : ""}, bền đẹp.`
-      : highlights[usedFirstHighlight ? 1 : 0] ||
-        (realSizes.length > 0 ? `Phân loại: ${realSizes.slice(0, 4).join(", ")}` : "");
+      : highlights[usedFirstHighlight ? 1 : 0] || variantSummary;
 
     const stage2Detail = originText
       ? `Xuất xứ: ${originText}.`
@@ -115,7 +113,7 @@ export function OnePageLaunchHero({
           ? color1!.name
           : fabricText
             ? "Chất liệu"
-            : realSizes.length > 0 && !highlights[usedFirstHighlight ? 1 : 0]
+            : variantSummary && !highlights[usedFirstHighlight ? 1 : 0]
               ? "Phân loại"
               : "Điểm nổi bật",
         detail: stage1Detail,
@@ -164,7 +162,7 @@ export function OnePageLaunchHero({
 
   return (
     <div className="relative flex flex-col gap-6 pb-20 sm:pb-0">
-      <div className="z-10 flex flex-col gap-6 rounded-xl bg-background p-4 md:p-6 lg:sticky lg:top-20 lg:p-8">
+      <div className="z-10 flex flex-col gap-6 bg-background py-4 md:py-6 lg:sticky lg:top-20 lg:py-8">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <HeadingTag
             className="max-w-xl text-3xl leading-tight font-bold tracking-tight text-foreground md:text-4xl lg:text-5xl"

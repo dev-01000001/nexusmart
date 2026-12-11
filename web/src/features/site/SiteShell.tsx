@@ -274,7 +274,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex items-center justify-between gap-3 pt-4 pb-2.5 lg:gap-4"
             )}
           >
@@ -325,7 +324,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex items-center justify-between gap-3 pt-4 pb-2.5 lg:gap-4"
             )}
           >
@@ -379,7 +377,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex min-h-16 flex-nowrap items-center justify-between gap-x-5 gap-y-3 py-2.5"
             )}
           >
@@ -439,7 +436,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex min-h-14 flex-nowrap items-center justify-between gap-x-5 gap-y-2 py-2"
             )}
           >
@@ -491,7 +487,6 @@ export function SiteShell({
         <div
           className={cn(
             containerCls,
-            SITE_PX,
             "flex flex-nowrap items-center justify-between gap-2 sm:gap-x-5 sm:gap-y-3",
             headerHeightCls
           )}
@@ -519,7 +514,6 @@ export function SiteShell({
       <div
         className={cn(
           containerCls,
-          SITE_PX,
           "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 text-sm",
           hasSupportDock && "pb-24"
         )}
@@ -571,7 +565,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "grid grid-cols-1 gap-7 pt-8 pb-6 sm:grid-cols-2 md:pt-12 md:pb-9 lg:grid-cols-12"
             )}
           >
@@ -618,7 +611,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex flex-wrap items-start justify-between gap-x-9 gap-y-5 py-8 md:py-11"
             )}
           >
@@ -642,7 +634,7 @@ export function SiteShell({
           className="mt-auto border-t border-border bg-muted text-foreground"
           data-site-footer="compact-bar"
         >
-          <div className={cn(containerCls, SITE_PX, "py-5")}>
+          <div className={cn(containerCls, "py-5")}>
             <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3.5">
               <p className={footerBrandNameCls}>{brandName}</p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -665,7 +657,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "flex flex-col items-center gap-5 pt-12 pb-8 text-center md:pt-16 md:pb-11"
             )}
           >
@@ -691,7 +682,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
             )}
           >
@@ -728,7 +718,6 @@ export function SiteShell({
           <div
             className={cn(
               containerCls,
-              SITE_PX,
               "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
             )}
           >
@@ -759,7 +748,6 @@ export function SiteShell({
         <div
           className={cn(
             containerCls,
-            SITE_PX,
             "grid grid-cols-1 gap-7 pt-10 pb-6 md:pt-14 md:pb-9 lg:grid-cols-12"
           )}
         >
@@ -831,10 +819,7 @@ export function SiteShell({
         <div
           role="status"
           data-site-vacation-banner="true"
-          className={cn(
-            "w-full border-b border-border bg-badge-warning-bg text-badge-warning-ink",
-            SITE_PX
-          )}
+          className="w-full border-b border-border bg-badge-warning-bg text-badge-warning-ink"
         >
           <div
             className={cn(

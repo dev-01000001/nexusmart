@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ErrorState, PageHeader } from "@/components/app";
+import { ErrorState, PageContainer, PageHeader } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
@@ -30,7 +30,7 @@ export default async function SellerSiteDomainsPage() {
 
   if (siteRes.error) {
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
+      <PageContainer size="settings">
         <PageHeader
           title="Tên miền"
           backHref="/seller/site"
@@ -46,12 +46,12 @@ export default async function SellerSiteDomainsPage() {
           description={siteRes.error}
           retryHref="/seller/site"
         />
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <PageContainer size="settings">
       <PageHeader
         title="Tên miền"
         backHref="/seller/site"
@@ -71,6 +71,6 @@ export default async function SellerSiteDomainsPage() {
         requestProto={requestProto}
         loadError={domainsRes.error}
       />
-    </div>
+    </PageContainer>
   );
 }

@@ -49,23 +49,21 @@ export function PageHeader({
   );
 
   return (
-    <header
-      className={cn("flex flex-col gap-3 md:flex-row md:items-start md:justify-between", className)}
-    >
-      <div className="flex min-w-0 items-start gap-2">
-        {backHref ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            asChild
-            className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground max-md:size-10"
+    <header className={cn("flex flex-col gap-1", className)}>
+      {backHref ? (
+        <div>
+          <Link
+            href={backHref}
+            aria-label="Quay lại"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-6"
           >
-            <Link href={backHref} aria-label="Quay lại">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        ) : null}
+            <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>Quay lại</span>
+          </Link>
+        </div>
+      ) : null}
 
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="min-w-0 truncate text-xl font-semibold text-foreground">{title}</h1>
@@ -73,143 +71,143 @@ export function PageHeader({
           </div>
           {subtitle ? <div className="mt-0.5 text-sm text-muted-foreground">{subtitle}</div> : null}
         </div>
-      </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:[&_[data-slot=button]]:min-h-10 max-md:[&_[data-slot=button]]:min-w-10">
-        {/* Desktop secondary + more + pager */}
-        <div className="hidden items-center gap-2 md:flex">
-          {secondaryActions}
-          {hasMoreDesktop ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="secondary" size="sm">
-                  <span>Thêm thao tác</span>
-                  <ChevronDown className="size-4" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {moreActions?.map((action) =>
-                  action.href ? (
-                    <DropdownMenuItem
-                      key={action.label}
-                      asChild
-                      variant={action.destructive ? "destructive" : "default"}
-                    >
-                      <Link href={action.href}>{action.label}</Link>
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      key={action.label}
-                      onSelect={action.onSelect}
-                      variant={action.destructive ? "destructive" : "default"}
-                    >
-                      {action.label}
-                    </DropdownMenuItem>
-                  )
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-          {pager ? (
-            <div className="inline-flex items-center gap-1">
-              {pager.prevHref ? (
-                <Button variant="outline" size="icon-sm" asChild>
-                  <Link href={pager.prevHref} aria-label="Mục trước">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:[&_[data-slot=button]]:min-h-10 max-md:[&_[data-slot=button]]:min-w-10">
+          {/* Desktop secondary + more + pager */}
+          <div className="hidden items-center gap-2 md:flex">
+            {secondaryActions}
+            {hasMoreDesktop ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="secondary" size="sm">
+                    <span>Thêm thao tác</span>
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {moreActions?.map((action) =>
+                    action.href ? (
+                      <DropdownMenuItem
+                        key={action.label}
+                        asChild
+                        variant={action.destructive ? "destructive" : "default"}
+                      >
+                        <Link href={action.href}>{action.label}</Link>
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        key={action.label}
+                        onSelect={action.onSelect}
+                        variant={action.destructive ? "destructive" : "default"}
+                      >
+                        {action.label}
+                      </DropdownMenuItem>
+                    )
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+            {pager ? (
+              <div className="inline-flex items-center gap-1">
+                {pager.prevHref ? (
+                  <Button variant="outline" size="icon-sm" asChild>
+                    <Link href={pager.prevHref} aria-label="Mục trước">
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    disabled
+                    aria-label="Không có mục trước"
+                  >
                     <ChevronLeft className="size-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  disabled
-                  aria-label="Không có mục trước"
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-              )}
-              {pager.nextHref ? (
-                <Button variant="outline" size="icon-sm" asChild>
-                  <Link href={pager.nextHref} aria-label="Mục tiếp theo">
+                  </Button>
+                )}
+                {pager.nextHref ? (
+                  <Button variant="outline" size="icon-sm" asChild>
+                    <Link href={pager.nextHref} aria-label="Mục tiếp theo">
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    disabled
+                    aria-label="Không có mục tiếp theo"
+                  >
                     <ChevronRight className="size-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  disabled
-                  aria-label="Không có mục tiếp theo"
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-              )}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Mobile overflow menu (< 768px): keeps primaryAction outside */}
+          {hasMobileOverflow ? (
+            <div className="md:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="max-md:min-h-10 max-md:min-w-10"
+                  >
+                    <span>Thêm thao tác</span>
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-48">
+                  {secondaryActions ? (
+                    <div className="flex flex-col gap-1 p-1">{secondaryActions}</div>
+                  ) : null}
+                  {secondaryActions && (hasMoreDesktop || pager) ? <DropdownMenuSeparator /> : null}
+                  {moreActions?.map((action) =>
+                    action.href ? (
+                      <DropdownMenuItem
+                        key={action.label}
+                        asChild
+                        variant={action.destructive ? "destructive" : "default"}
+                      >
+                        <Link href={action.href}>{action.label}</Link>
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        key={action.label}
+                        onSelect={action.onSelect}
+                        variant={action.destructive ? "destructive" : "default"}
+                      >
+                        {action.label}
+                      </DropdownMenuItem>
+                    )
+                  )}
+                  {pager?.prevHref || pager?.nextHref ? (
+                    <>
+                      {hasMoreDesktop ? <DropdownMenuSeparator /> : null}
+                      {pager.prevHref ? (
+                        <DropdownMenuItem asChild>
+                          <Link href={pager.prevHref}>Mục trước</Link>
+                        </DropdownMenuItem>
+                      ) : null}
+                      {pager.nextHref ? (
+                        <DropdownMenuItem asChild>
+                          <Link href={pager.nextHref}>Mục tiếp theo</Link>
+                        </DropdownMenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : null}
+
+          {primaryAction}
         </div>
-
-        {/* Mobile overflow menu (< 768px): keeps primaryAction outside */}
-        {hasMobileOverflow ? (
-          <div className="md:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="max-md:min-h-10 max-md:min-w-10"
-                >
-                  <span>Thêm thao tác</span>
-                  <ChevronDown className="size-4" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-48">
-                {secondaryActions ? (
-                  <div className="flex flex-col gap-1 p-1">{secondaryActions}</div>
-                ) : null}
-                {secondaryActions && (hasMoreDesktop || pager) ? <DropdownMenuSeparator /> : null}
-                {moreActions?.map((action) =>
-                  action.href ? (
-                    <DropdownMenuItem
-                      key={action.label}
-                      asChild
-                      variant={action.destructive ? "destructive" : "default"}
-                    >
-                      <Link href={action.href}>{action.label}</Link>
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      key={action.label}
-                      onSelect={action.onSelect}
-                      variant={action.destructive ? "destructive" : "default"}
-                    >
-                      {action.label}
-                    </DropdownMenuItem>
-                  )
-                )}
-                {pager?.prevHref || pager?.nextHref ? (
-                  <>
-                    {hasMoreDesktop ? <DropdownMenuSeparator /> : null}
-                    {pager.prevHref ? (
-                      <DropdownMenuItem asChild>
-                        <Link href={pager.prevHref}>Mục trước</Link>
-                      </DropdownMenuItem>
-                    ) : null}
-                    {pager.nextHref ? (
-                      <DropdownMenuItem asChild>
-                        <Link href={pager.nextHref}>Mục tiếp theo</Link>
-                      </DropdownMenuItem>
-                    ) : null}
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ) : null}
-
-        {primaryAction}
       </div>
     </header>
   );

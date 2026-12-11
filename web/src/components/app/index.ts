@@ -9,6 +9,7 @@ export * from "./MediaUploader";
 export * from "./MetricStrip";
 export * from "./Money";
 export * from "./navMatch";
+export * from "./PageContainer";
 export * from "./PageHeader";
 export * from "./SaveBar";
 export * from "./SetupGuide";
