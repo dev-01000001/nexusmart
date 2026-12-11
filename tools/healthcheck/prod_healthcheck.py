@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Production health-check for nexusmartai.store (stdlib only).
 
-Runs one check pass (external HTTP, local Docker Compose containers, disk free space),
-alerts on state transitions (healthy <-> broken) and every 6 hours while still broken,
-logs single-line JSON to stdout, and exits 0 (healthy) or 1 (unhealthy).
+Runs one check pass (external HTTP, local Docker Compose containers, disk free space,
+latest backup age), alerts on state transitions (healthy <-> broken) and every 6 hours
+while still broken, logs single-line JSON to stdout, and exits 0 (healthy) or 1 (unhealthy).
 """
 
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import parseaddr
 import json
@@ -31,6 +31,8 @@ DEFAULT_BASE_URL = "https://nexusmartai.store"
 DEFAULT_COMPOSE_DIR = "~/nexusmart-prod/src"
 DEFAULT_STATE_FILE = "~/.local/state/nm-prod-healthcheck.json"
 DEFAULT_MIN_FREE_GIB = 10.0
+DEFAULT_BACKUP_DIR = "~/nexusmart-prod-backups/daily"
+DEFAULT_MAX_BACKUP_AGE_HOURS = 26.0
 DEFAULT_PROJECT = "nexusmart-prod"
 
 HTTP_TIMEOUT_SEC = 15.0
@@ -44,6 +46,7 @@ REMINDER_INTERVAL_SEC = 6 * 3600
 SITE_TEMPLATES_PATH = "/api/site-templates"
 DOCKER_INSPECT_FORMAT = "{{.RestartCount}} {{.State.Status}}"
 ALLOWED_ENV_PREFIXES = ("SMTP_", "HEALTHCHECK_")
+BACKUP_TIMESTAMP_FORMAT = "%Y%m%dT%H%M%SZ"
 
 CmdRunner = Callable[..., subprocess.CompletedProcess[str]]
 HttpOpener = Callable[..., Any]
@@ -382,6 +385,59 @@ def check_disk(
     return []
 
 
+def check_backup_age(
+    backup_dir: Path | str,
+    max_age_hours: float = DEFAULT_MAX_BACKUP_AGE_HOURS,
+    now_ts: float | None = None,
+) -> list[str]:
+    """Check that <backup_dir>/latest points to a valid snapshot directory newer than max_age_hours."""
+    backup_path = Path(backup_dir).expanduser()
+    latest_path = backup_path / "latest"
+
+    try:
+        is_link = latest_path.is_symlink()
+        exists_lex = os.path.lexists(latest_path)
+    except OSError as exc:
+        return [f"backup: không kiểm tra được {latest_path} ({type(exc).__name__})"]
+
+    if not exists_lex:
+        return [f"backup: thiếu symlink {latest_path}"]
+
+    if not is_link:
+        return [f"backup: {latest_path} không phải symlink trỏ tới snapshot"]
+
+    try:
+        raw_target = os.readlink(latest_path)
+    except OSError as exc:
+        return [f"backup: không đọc được symlink {latest_path} ({type(exc).__name__})"]
+
+    try:
+        resolved = latest_path.resolve(strict=True)
+        is_dir = resolved.is_dir()
+    except (OSError, RuntimeError):
+        return [f"backup: symlink {latest_path} -> {raw_target} treo (đích không tồn tại)"]
+
+    if not is_dir:
+        return [f"backup: symlink {latest_path} -> {raw_target} không trỏ tới thư mục"]
+
+    name = resolved.name
+    try:
+        snap_dt = datetime.strptime(name, BACKUP_TIMESTAMP_FORMAT).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return [f"backup: tên snapshot không hợp lệ ({name!r})"]
+
+    if snap_dt.strftime(BACKUP_TIMESTAMP_FORMAT) != name:
+        return [f"backup: tên snapshot không hợp lệ ({name!r})"]
+
+    current_ts = time.time() if now_ts is None else now_ts
+    age_hours = (current_ts - snap_dt.timestamp()) / 3600.0
+    if age_hours > max_age_hours:
+        return [
+            f"backup: bản gần nhất {name} cách đây {age_hours:.1f} giờ > ngưỡng {max_age_hours:g} giờ"
+        ]
+    return []
+
+
 def load_state(state_file: Path) -> dict[str, Any]:
     """Load previous health-check state JSON, returning empty dict if absent/invalid."""
     if not state_file.is_file():
@@ -521,6 +577,8 @@ def run_once(
     env_file: Path | str | None = None,
     state_file: Path | str = DEFAULT_STATE_FILE,
     min_free_gib: float = DEFAULT_MIN_FREE_GIB,
+    backup_dir: Path | str = DEFAULT_BACKUP_DIR,
+    max_backup_age_hours: float = DEFAULT_MAX_BACKUP_AGE_HOURS,
     dry_run: bool = False,
     project: str = DEFAULT_PROJECT,
     now_dt: datetime | None = None,
@@ -582,7 +640,8 @@ def run_once(
         runner=docker_runner,
     )
     disk_errors = check_disk(compose_path, min_free_gib, disk_usage_fn=disk_usage_fn)
-    errors = http_errors + docker_errors + disk_errors
+    backup_errors = check_backup_age(backup_dir, max_backup_age_hours, now_ts)
+    errors = http_errors + docker_errors + disk_errors + backup_errors
 
     status = "fail" if errors else "ok"
     log_json(
@@ -741,6 +800,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Ngưỡng dung lượng trống tối thiểu (GiB)",
     )
     parser.add_argument(
+        "--backup-dir",
+        default=DEFAULT_BACKUP_DIR,
+        help="Thư mục backup chứa symlink latest",
+    )
+    parser.add_argument(
+        "--max-backup-age-hours",
+        type=float,
+        default=DEFAULT_MAX_BACKUP_AGE_HOURS,
+        help="Tuổi tối đa của bản backup gần nhất (giờ)",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Chạy kiểm tra nhưng không gửi email và không ghi state",
@@ -756,6 +826,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         env_file=args.env_file,
         state_file=args.state_file,
         min_free_gib=args.min_free_gib,
+        backup_dir=args.backup_dir,
+        max_backup_age_hours=args.max_backup_age_hours,
         dry_run=args.dry_run,
     )
 

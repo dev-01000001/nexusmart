@@ -4,6 +4,7 @@
 - **HTTP ngoài** (timeout 15s, thử lại 1 lần): `GET /` phải 200; `GET /api/site-templates` phải 200 JSON với `source == "gateway"` và `templates` khác rỗng.
 - **Docker cục bộ**: `docker compose -p nexusmart-prod ps -a --format json` (chỉ xét container đã tạo) + `docker inspect -f '{{.RestartCount}} {{.State.Status}}'` — lỗi nếu không `running`, health `unhealthy`, hoặc `RestartCount` tăng so với lần trước (`~/.local/state/nm-prod-healthcheck.json`).
 - **Đĩa**: dung lượng trống phân vùng chứa `--compose-dir` < `--min-free-gib` (mặc định 10 GiB; SeaweedFS ngừng upload dưới ~3,4 GiB).
+- **Backup**: symlink `latest` trong `--backup-dir` (mặc định `~/nexusmart-prod-backups/daily`) phải tồn tại, trỏ tới thư mục snapshot `%Y%m%dT%H%M%SZ` (UTC) hợp lệ và không cũ quá `--max-backup-age-hours` (mặc định 26 giờ).
 - **Cảnh báo**: email SMTP (STARTTLS cổng 587, SSL cổng 465) khi đổi trạng thái (khỏe↔hỏng) và nhắc lại mỗi 6 giờ khi vẫn hỏng; `--dry-run` không gửi thư và không ghi state.
 
 ## Route 1a đã chọn và bằng chứng

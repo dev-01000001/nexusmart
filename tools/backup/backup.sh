@@ -744,7 +744,6 @@ EOF
 # Atomically publish the completed snapshot directory.
 mv "$STAGING_DIR" "$SNAPSHOT_DIR"
 STAGING_DIR=""
-ln -sfn "$TIMESTAMP" "${BACKUP_DIR}/latest"
 
 TOTAL_ELAPSED=$(( $(date +%s) - START_EPOCH ))
 log "Snapshot complete: ${SNAPSHOT_DIR} (${TOTAL_DBS} DBs, ${TOTAL_TABLES} tables, ${TOTAL_ROWS} rows, ${TOTAL_ELAPSED}s)"
@@ -752,8 +751,17 @@ log "Snapshot complete: ${SNAPSHOT_DIR} (${TOTAL_DBS} DBs, ${TOTAL_TABLES} table
 # Retention policy: prune completed timestamped snapshots older than RETENTION_DAYS.
 if [[ "$RETENTION_DAYS" -gt 0 ]]; then
   pruned=0
+  current_latest=""
+  if [[ -L "${BACKUP_DIR}/latest" ]]; then
+    latest_link="$(readlink "${BACKUP_DIR}/latest" 2>/dev/null || true)"
+    if [[ -n "$latest_link" ]]; then
+      current_latest="$(basename -- "$latest_link")"
+    fi
+  fi
   while IFS= read -r old_dir; do
-    [[ -n "$old_dir" && "$old_dir" != "$SNAPSHOT_DIR" ]] || continue
+    [[ -n "$old_dir" ]] || continue
+    old_name="$(basename -- "$old_dir")"
+    [[ "$old_dir" != "$SNAPSHOT_DIR" && "$old_name" != "$TIMESTAMP" && "$old_name" != "$current_latest" ]] || continue
     rm -rf "$old_dir"
     log "Pruned expired snapshot (>${RETENTION_DAYS}d): ${old_dir}"
     pruned=$((pruned + 1))
@@ -835,4 +843,6 @@ if [[ "$VERIFY_AFTER_BACKUP" == "true" ]]; then
   "${BASH}" "${SCRIPT_DIR}/restore-drill.sh" "$SNAPSHOT_DIR"
 fi
 
+# Atomically advance `latest` only after all steps (retention, S3 upload, `--verify`) succeed.
+ln -sfn "$TIMESTAMP" "${BACKUP_DIR}/latest"
 BACKUP_COMPLETED="true"

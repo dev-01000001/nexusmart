@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -484,6 +485,204 @@ class TestBackupO5(unittest.TestCase):
                 ["20260101T000000Z", "latest"],
                 f"mid-run failure must clean up staging dir and leave no partial snapshot, got {entries}",
             )
+
+    def _build_verify_fake_docker(
+        self,
+        bin_dir: pathlib.Path,
+        log_file: pathlib.Path,
+        s3_root: pathlib.Path,
+        *,
+        fail_restore: bool = False,
+    ) -> None:
+        build_fake_docker_and_aws(bin_dir, log_file, s3_root)
+        fail_flag = "true" if fail_restore else "false"
+        verify_docker = f"""#!/usr/bin/env bash
+set -euo pipefail
+printf 'docker %s\\n' "$*" >> "{log_file}"
+case "${{1:-}}" in
+  inspect)
+    target="${{@: -1}}"
+    if [[ "$target" == *-postgres-1 || "$target" == *-search-postgres-1 ]]; then
+      echo "true"
+      exit 0
+    fi
+    echo "false"
+    exit 1
+    ;;
+  ps)
+    exit 0
+    ;;
+  run)
+    echo "fake-restore-container-id"
+    exit 0
+    ;;
+  rm)
+    exit 0
+    ;;
+  exec)
+    shift
+    if [[ "${{1:-}}" == "-i" ]]; then shift; fi
+    container="$1"; shift
+    cmd="$1"; shift
+    case "$cmd" in
+      pg_isready)
+        exit 0
+        ;;
+      psql)
+        all_args="$*"
+        if [[ "$all_args" == *"server_version"* ]]; then
+          echo "16.4"
+          exit 0
+        fi
+        if [[ "$all_args" == *"pg_database"* ]]; then
+          printf 'order_db\\nuser_db\\n'
+          exit 0
+        fi
+        if [[ "$all_args" == *"SELECT 1;"* ]]; then
+          echo "1"
+          exit 0
+        fi
+        if [[ "$all_args" == *"pg_available_extensions"* ]]; then
+          echo "plpgsql"
+          exit 0
+        fi
+        if [[ "$all_args" == *"dbname="* ]]; then
+          cat >/dev/null
+          exit 0
+        fi
+        db="unknown"
+        while [[ $# -gt 0 ]]; do
+          if [[ "$1" == "-d" && $# -ge 2 ]]; then db="$2"; shift 2; else shift; fi
+        done
+        if [[ "$container" == "f-test-restore-pg" ]]; then
+          cat >/dev/null
+          if [[ "{fail_flag}" == "true" && "$db" == "user_db" ]]; then
+            printf 'public.%s_items\\t0\\n' "$db"
+          else
+            printf 'public.%s_items\\t42\\n' "$db"
+          fi
+          exit 0
+        fi
+        while IFS= read -r line; do
+          if [[ "$line" == *"pg_export_snapshot"* ]]; then
+            echo "00000001-00000001-1"
+          elif [[ "$line" == *"pg_class"* ]]; then
+            printf 'public.%s_items\\t42\\n' "$db"
+          elif [[ "$line" == *"\\q"* ]]; then
+            break
+          fi
+        done
+        exit 0
+        ;;
+      pg_dump)
+        printf 'PGDMP_FAKE_CONTENT_%s\\n' "$*"
+        exit 0
+        ;;
+      pg_dumpall)
+        printf -- '-- fake globals for %s\\n' "$container"
+        exit 0
+        ;;
+      pg_restore)
+        cat >/dev/null
+        exit 0
+        ;;
+    esac
+    ;;
+esac
+echo "unexpected fake docker args: $*" >&2
+exit 1
+"""
+        make_executable(bin_dir / "docker", verify_docker)
+
+    def test_backup_verify_failure_exits_nonzero_and_preserves_latest_while_success_updates_latest(
+        self,
+    ) -> None:
+        bash4 = find_bash4()
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = pathlib.Path(tmp_str)
+            bin_dir = tmp / "bin"
+            bin_dir.mkdir()
+            s3_root = tmp / "s3"
+            s3_root.mkdir()
+            backup_root = tmp / "backups"
+            prev_snap = backup_root / "20260101T000000Z"
+            prev_snap.mkdir(parents=True)
+            expired_snap = backup_root / "20250101T000000Z"
+            expired_snap.mkdir(parents=True)
+            old_ts = time.time() - 5 * 86400
+            os.utime(prev_snap, (old_ts, old_ts))
+            os.utime(expired_snap, (old_ts, old_ts))
+            (backup_root / "latest").symlink_to("20260101T000000Z")
+            log_file = tmp / "cli.log"
+
+            env = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "COMPOSE_PROJECT_NAME": "nexusmart-audit",
+                "BACKUP_DIR": str(backup_root),
+                "RESTORE_CONTAINER": "f-test-restore-pg",
+            }
+            env.pop("PG_CONTAINER", None)
+            env.pop("SEARCH_PG_CONTAINER", None)
+            env.pop("MEDIA_CONTAINER", None)
+
+            # 1. Restore drill (--verify) fails -> non-zero exit AND latest still points to previous snapshot.
+            self._build_verify_fake_docker(bin_dir, log_file, s3_root, fail_restore=True)
+            res_fail = subprocess.run(
+                [bash4, str(BACKUP_SH), "--no-search-db", "--no-media", "--retention-days", "1", "--verify"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(
+                res_fail.returncode,
+                0,
+                f"backup.sh --verify must exit non-zero on drill failure\nstdout={res_fail.stdout}\nstderr={res_fail.stderr}",
+            )
+            self.assertIn("Running post-backup restore drill (--verify)", res_fail.stdout)
+            self.assertIn("Restore drill FAILED", res_fail.stderr)
+            self.assertEqual(
+                os.readlink(backup_root / "latest"),
+                "20260101T000000Z",
+                "failed --verify must preserve previous latest symlink",
+            )
+            self.assertTrue(
+                prev_snap.is_dir(),
+                "retention must not prune the existing latest target before the new snapshot succeeds",
+            )
+            self.assertFalse(
+                expired_snap.exists(),
+                "retention should still prune expired snapshots that are not latest or the new snapshot",
+            )
+            failed_snaps = {
+                p.name for p in backup_root.iterdir() if p.name not in ("20260101T000000Z", "latest")
+            }
+            self.assertEqual(len(failed_snaps), 1)
+
+            # 2. Restore drill (--verify) succeeds -> exit 0 AND latest advances to the new verified snapshot.
+            self._build_verify_fake_docker(bin_dir, log_file, s3_root, fail_restore=False)
+            res_ok = subprocess.run(
+                [bash4, str(BACKUP_SH), "--no-search-db", "--no-media", "--retention-days", "1", "--verify"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(
+                res_ok.returncode,
+                0,
+                f"backup.sh --verify should succeed when restore drill passes\nstdout={res_ok.stdout}\nstderr={res_ok.stderr}",
+            )
+            self.assertIn("Restore drill PASSED", res_ok.stdout)
+            new_target = os.readlink(backup_root / "latest")
+            self.assertNotEqual(new_target, "20260101T000000Z")
+            self.assertNotIn(new_target, failed_snaps)
+            new_snap_dir = backup_root / new_target
+            self.assertTrue(new_snap_dir.is_dir(), "retention must not prune newly created snapshot")
+            self.assertTrue((new_snap_dir / "order_db.dump").is_file())
+            self.assertTrue((new_snap_dir / "user_db.dump").is_file())
+            self.assertTrue((new_snap_dir / "SHA256SUMS").is_file())
 
     def _build_media_fake_docker(
         self,

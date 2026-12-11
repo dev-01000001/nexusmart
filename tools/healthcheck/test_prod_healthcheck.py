@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -350,7 +351,13 @@ class CheckDiskAndEnvTests(unittest.TestCase):
         self.assertIsNone(args.env_file)
         self.assertEqual(args.state_file, "~/.local/state/nm-prod-healthcheck.json")
         self.assertEqual(args.min_free_gib, 10.0)
+        self.assertEqual(args.backup_dir, "~/nexusmart-prod-backups/daily")
+        self.assertEqual(args.max_backup_age_hours, 26.0)
         self.assertFalse(args.dry_run)
+
+        custom = hc.parse_args(["--backup-dir", "/tmp/custom-backups", "--max-backup-age-hours", "12.5"])
+        self.assertEqual(custom.backup_dir, "/tmp/custom-backups")
+        self.assertEqual(custom.max_backup_age_hours, 12.5)
 
     def test_load_allowed_env_filters_secrets_and_unquotes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -379,6 +386,94 @@ class CheckDiskAndEnvTests(unittest.TestCase):
         self.assertEqual(loaded["SMTP_FROM"], "NexusMart <no-reply@nexusmartai.store>")
         self.assertEqual(loaded["SMTP_PASSWORD"], "my-smtp-secret-value")
         self.assertEqual(loaded["HEALTHCHECK_ALERT_TO"], "ops@example.com, dev@example.com")
+
+
+def _create_backup_snapshot(backup_dir: Path, snap_name: str) -> Path:
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    snap_dir = backup_dir / snap_name
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    latest = backup_dir / "latest"
+    if latest.is_symlink() or latest.exists():
+        latest.unlink()
+    os.symlink(snap_name, latest)
+    return snap_dir
+
+
+class CheckBackupAgeTests(unittest.TestCase):
+    def test_fresh_snapshot_ok(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            backup_dir = Path(td) / "daily"
+            _create_backup_snapshot(backup_dir, "20261211T193000Z")
+            now_4h = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc).timestamp()
+            self.assertEqual(hc.check_backup_age(backup_dir, 26.0, now_4h), [])
+            now_exact = datetime(2026, 12, 12, 21, 30, 0, tzinfo=timezone.utc).timestamp()
+            self.assertEqual(hc.check_backup_age(backup_dir, 26.0, now_exact), [])
+
+    def test_stale_snapshot_reports_age_and_threshold(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            backup_dir = Path(td) / "daily"
+            _create_backup_snapshot(backup_dir, "20261210T193000Z")
+            now_ts = datetime(2026, 12, 12, 2, 30, 0, tzinfo=timezone.utc).timestamp()
+            errors = hc.check_backup_age(backup_dir, 26.0, now_ts)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("20261210T193000Z", errors[0])
+            self.assertIn("31.0", errors[0])
+            self.assertIn("26", errors[0])
+
+    def test_missing_latest_reports_error(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            empty_dir = Path(td) / "empty"
+            empty_dir.mkdir()
+            (empty_dir / "20261211T193000Z").mkdir()
+            now_ts = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc).timestamp()
+
+            errors_empty = hc.check_backup_age(empty_dir, 26.0, now_ts)
+            self.assertEqual(len(errors_empty), 1)
+            self.assertIn("latest", errors_empty[0])
+
+            errors_missing_dir = hc.check_backup_age(Path(td) / "nonexistent", 26.0, now_ts)
+            self.assertEqual(len(errors_missing_dir), 1)
+            self.assertIn("latest", errors_missing_dir[0])
+
+    def test_dangling_symlink_and_non_dir_or_non_symlink_report_error(self) -> None:
+        now_ts = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc).timestamp()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # Dangling symlink (target does not exist)
+            dangling_dir = root / "dangling"
+            dangling_dir.mkdir()
+            os.symlink("20261211T193000Z", dangling_dir / "latest")
+            err_dangling = hc.check_backup_age(dangling_dir, 26.0, now_ts)
+            self.assertEqual(len(err_dangling), 1)
+            self.assertIn("treo", err_dangling[0])
+
+            # Symlink pointing to a regular file, not a directory
+            file_target_dir = root / "file_target"
+            file_target_dir.mkdir()
+            (file_target_dir / "20261211T193000Z").write_text("not a dir", encoding="utf-8")
+            os.symlink("20261211T193000Z", file_target_dir / "latest")
+            err_file = hc.check_backup_age(file_target_dir, 26.0, now_ts)
+            self.assertEqual(len(err_file), 1)
+            self.assertIn("thư mục", err_file[0])
+
+            # Regular file named latest (not a symlink)
+            plain_dir = root / "plain"
+            plain_dir.mkdir()
+            (plain_dir / "latest").write_text("20261211T193000Z", encoding="utf-8")
+            err_plain = hc.check_backup_age(plain_dir, 26.0, now_ts)
+            self.assertEqual(len(err_plain), 1)
+            self.assertIn("symlink", err_plain[0])
+
+    def test_unparseable_snapshot_name_reports_error(self) -> None:
+        now_ts = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc).timestamp()
+        with tempfile.TemporaryDirectory() as td:
+            for bad_name in ("garbage-dir", "2026121T123Z"):
+                backup_dir = Path(td) / f"case_{bad_name}"
+                _create_backup_snapshot(backup_dir, bad_name)
+                errors = hc.check_backup_age(backup_dir, 26.0, now_ts)
+                self.assertEqual(len(errors), 1, f"expected error for {bad_name!r}, got {errors}")
+                self.assertIn(bad_name, errors[0])
 
 
 class AlertStateAndEndToEndTests(unittest.TestCase):
@@ -430,6 +525,8 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, _LocalHTTPServer(handler) as srv:
             env_path = Path(td) / ".env"
             state_path = Path(td) / "state.json"
+            backup_dir = Path(td) / "backups"
+            _create_backup_snapshot(backup_dir, "20261209T023000Z")
             secret = self._write_env(env_path, port=587)
             out = io.StringIO()
 
@@ -440,6 +537,8 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
                     env_file=env_path,
                     state_file=state_path,
                     min_free_gib=10.0,
+                    backup_dir=backup_dir,
+                    max_backup_age_hours=26.0,
                     dry_run=dry_run,
                     now_dt=t0 + timedelta(minutes=offset_minutes),
                     http_timeout=2.0,
@@ -526,6 +625,10 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
         disk_ok = lambda _p: _DiskUsage(100 * _GIB, 50 * _GIB, 50 * _GIB)
 
         with tempfile.TemporaryDirectory() as td, _LocalHTTPServer(handler) as srv:
+            t0 = datetime(2026, 12, 9, 10, 0, 0, tzinfo=timezone(timedelta(hours=7)))
+            backup_dir = Path(td) / "backups"
+            _create_backup_snapshot(backup_dir, "20261209T023000Z")
+
             # Case A: missing HEALTHCHECK_ALERT_TO
             env_no_to = Path(td) / "no_to.env"
             secret = self._write_env(env_no_to, recipients="")
@@ -536,6 +639,9 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
                 compose_dir=td,
                 env_file=env_no_to,
                 state_file=Path(td) / "state_a.json",
+                backup_dir=backup_dir,
+                max_backup_age_hours=26.0,
+                now_dt=t0,
                 http_timeout=2.0,
                 http_retry_delay=0.0,
                 docker_runner=docker_runner,
@@ -561,6 +667,9 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
                 compose_dir=td,
                 env_file=env_with_to,
                 state_file=Path(td) / "state_b.json",
+                backup_dir=backup_dir,
+                max_backup_age_hours=26.0,
+                now_dt=t0,
                 http_timeout=2.0,
                 http_retry_delay=0.0,
                 docker_runner=docker_runner,
@@ -576,6 +685,57 @@ class AlertStateAndEndToEndTests(unittest.TestCase):
             self.assertTrue(any(r.get("event") == "alert_send_failed" for r in records))
             # Failed alert delivery must not persist status=fail, so next run retries sending.
             self.assertFalse((Path(td) / "state_b.json").exists())
+
+    def test_run_once_returns_1_when_backup_stale_despite_healthy_http_docker_disk(self) -> None:
+        def handler(path: str, _n: int) -> tuple[int, str, bytes]:
+            if path == "/":
+                return 200, "text/html", b"ok"
+            payload = {"templates": [{"id": "editorial"}], "source": "gateway"}
+            return 200, "application/json", json.dumps(payload).encode("utf-8")
+
+        ps_ok = json.dumps({"ID": "c1", "Service": "gateway", "State": "running", "Health": "healthy"})
+        docker_runner, _ = _make_docker_runner(ps_ok, {"c1": "0 running"})
+        disk_ok = lambda _p: _DiskUsage(100 * _GIB, 50 * _GIB, 50 * _GIB)
+        smtp_cls, smtp_ssl_cls, sent = _make_smtp_pair()
+        now_dt = datetime(2026, 12, 12, 9, 30, 0, tzinfo=timezone(timedelta(hours=7)))  # 02:30Z
+
+        with tempfile.TemporaryDirectory() as td, _LocalHTTPServer(handler) as srv:
+            env_path = Path(td) / ".env"
+            state_path = Path(td) / "state.json"
+            backup_dir = Path(td) / "backups"
+            _create_backup_snapshot(backup_dir, "20261210T193000Z")  # 31.0h before 2026-12-12T02:30Z
+            secret = self._write_env(env_path, port=587)
+            out = io.StringIO()
+
+            rc = hc.run_once(
+                base_url=srv.base_url,
+                compose_dir=td,
+                env_file=env_path,
+                state_file=state_path,
+                min_free_gib=10.0,
+                backup_dir=backup_dir,
+                max_backup_age_hours=26.0,
+                now_dt=now_dt,
+                http_timeout=2.0,
+                http_retry_delay=0.0,
+                docker_runner=docker_runner,
+                disk_usage_fn=disk_ok,
+                smtp_cls=smtp_cls,
+                smtp_ssl_cls=smtp_ssl_cls,
+                stdout=out,
+            )
+            self.assertEqual(rc, 1)
+            records = self._assert_all_lines_json_and_no_secrets(
+                out.getvalue(), secret, "DB_SECRET_NEVER_LOG"
+            )
+            result_rec = next(r for r in records if r.get("event") == "healthcheck_result")
+            self.assertEqual(result_rec["status"], "fail")
+            self.assertEqual(len(result_rec["errors"]), 1)
+            self.assertIn("20261210T193000Z", result_rec["errors"][0])
+            self.assertIn("31.0", result_rec["errors"][0])
+            self.assertEqual(len(sent), 1)
+            self.assertTrue(sent[0]["subject"].startswith("[nexusmart prod] HỎNG:"))
+            self.assertIn("31.0", sent[0]["body"])
 
 
 if __name__ == "__main__":

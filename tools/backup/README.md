@@ -34,6 +34,7 @@ Snapshots are written atomically to `${BACKUP_DIR}/${UTC_TIMESTAMP}/` (default `
 ```
 
 New databases added by services (e.g., `search_db`, `chat_db`, `assistant_db`) are discovered automatically on the next run without modifying the script.
+The `latest` symlink is updated only after every step of `backup.sh` (including S3 upload and `--verify`) succeeds, so any failure preserves the previous `latest` target.
 
 ## RPO / RTO Targets
 
