@@ -45,7 +45,7 @@ def build_chapter_4(doc: Document) -> None:
         rows=[
             ["Hệ điều hành & Container", "Docker Engine / Docker Compose v2, Kubernetes cục bộ kind / Helm v3", "Dựng toàn bộ 29 container phát triển/E2E và xác minh triển khai 14 Helm Chart (HPA, RollingUpdate, Rollback)."],
             ["Trình biên dịch Backend", "Go 1.22, Rust (Cargo / Tokio / Axum / Tonic / SQLx), protoc", "Biên dịch API Gateway, 10 dịch vụ Go, 02 dịch vụ Rust (payment, aiops) và sinh mã từ 11 tệp .proto."],
-            ["Môi trường Frontend", "Node.js 20+, Next.js 15.5.29, TypeScript 5, Tailwind CSS v4", "Chạy ứng dụng Web + BFF (64 trang, 219 route /api/*), kiểm tra eslint/prettier/tsc và 698 unit test web."],
+            ["Môi trường Frontend", "Node.js 20+, Next.js 15.5.29, TypeScript 5, Tailwind CSS v4", "Chạy ứng dụng Web + BFF (65 trang, 254 route /api/*), kiểm tra eslint/prettier/tsc và 1158 unit test web."],
             ["Cụm dữ liệu & Broker", "PostgreSQL 16 (9 DB), pgvector:pg16 (search_db), Redis 7, Meilisearch v1.58, NATS JetStream, SeaweedFS, Mailpit", "Đáp ứng đầy đủ lưu trữ cô lập, tìm kiếm lai, khóa Lua Flash Sale, Outbox/DLQ, lưu trữ ảnh S3 và bắt email OTP cục bộ."],
             ["Stack Observability", "OpenTelemetry Collector, Prometheus, Alertmanager, Loki, Promtail, Tempo, Grafana (:3400), Telegram Mock Relay", "Thu thập đủ 3 trụ cột giám sát (16/16 Prometheus targets, 4 bảng Grafana, 24 luật SLO) làm đầu vào cho AIOps Engine."],
             ["Bộ công cụ Kiểm thử", "go test, cargo test, node --test, Playwright, k6, kubeconform, tools/chaos, tools/backup", "Tự động hóa kiểm thử đơn vị, DB integration, E2E backend/web, luồng trình duyệt, tải 200 VU, Chaos 5 kịch bản và Restore Drill."],
@@ -61,13 +61,13 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         "nexusmart/\n"
         "├── proto/nexusmart/*/v1/*.proto       # 11 hợp đồng gRPC (245 RPC)\n"
-        "├── pkg/common/                        # auth (Ed25519 + 54 capabilities), OTel, logger che PII, NATS\n"
+        "├── pkg/common/                        # auth (Ed25519 + 56 capabilities), OTel, logger che PII, NATS\n"
         "├── services/\n"
         "│   ├── gateway/                       # API Gateway Go (:28080)\n"
         "│   ├── user/ product/ cart/ promotion/ order/ shipping/ notification/ search/ chat/ assistant/\n"
         "│   ├── payment/                       # Dịch vụ thanh toán & sổ cái ghi kép (Rust)\n"
         "│   └── aiops/                         # Động cơ giám sát & tự khắc phục thông minh (Rust)\n"
-        "├── web/                               # Next.js 15 App Router (64 pages, 219 BFF routes)\n"
+        "├── web/                               # Next.js 15 App Router (65 pages, 254 BFF routes)\n"
         "├── deploy/{helm,k8s,observability}/   # 14 Helm charts, deploy.sh, Grafana/Prometheus/Loki/Tempo\n"
         "├── tests/{e2e,e2e-web,playwright,load}/ & evals/assistant/  # Bộ kiểm thử đa tầng & AI Eval\n"
         "└── tools/{seed,catalog-gen,chaos,backup}/                   # Nạp 10 shop/20k SP, Chaos & Backup",
@@ -170,7 +170,7 @@ def build_chapter_4(doc: Document) -> None:
     add_h3(doc, "4.2.3. Phân hệ quản trị nền tảng")
     add_para(
         doc,
-        "Trang Quản Trị (/admin/*, 10 trang) tự động ẩn/hiện menu và khóa nút thao tác tương ứng với 54 "
+        "Trang Quản Trị (/admin/*, 11 trang) tự động ẩn/hiện menu và khóa nút thao tác tương ứng với 56 "
         "capabilities của 06 vai trò nội bộ (super_admin, admin, moderator, cskh, accountant, ops). Toàn bộ các "
         "quy trình nhạy cảm đã cài đặt đầy đủ: duyệt KYC cửa hàng và sản phẩm, tạm ngưng cửa hàng theo quy trình "
         "02 người phê duyệt (maker-checker), quản lý danh mục/biểu phí sàn/từ khóa cấm, giải quyết khiếu nại đơn "
@@ -251,7 +251,7 @@ def build_chapter_4(doc: Document) -> None:
     )
     add_bullet(doc, "Kiểm thử logic nghiệp vụ, thuật toán giảm giá 6 tầng, sổ cái ghi kép, guardrails AI, trình kiểm định JSON v2 và toàn bộ thành phần/helper của Web (go test, cargo test, node --test).", bold_prefix="Tầng 1 – Kiểm thử đơn vị (Unit Test): ")
     add_bullet(doc, "Kiểm thử trực tiếp trên PostgreSQL 16/17 và Redis thật (make test-db, PG integration tests của Rust) nhằm xác minh migration, ràng buộc CHECK/UNIQUE, Optimistic Locking, trigger audit_logs và Lua script.", bold_prefix="Tầng 2 – Kiểm thử tích hợp CSDL & hợp đồng gRPC (DB & Wire Contract): ")
-    add_bullet(doc, "Chạy kịch bản đầu-cuối trên toàn cụm ~29 container thật qua API Gateway (make e2e: 20 bộ test Go) và qua lớp Web BFF đa tên miền (make e2e-web: 41 ca kiểm thử), kết hợp kiểm thử trình duyệt thật Playwright (buyer-flow.spec.ts).", bold_prefix="Tầng 3 – Kiểm thử đầu-cuối & Trình duyệt (E2E & Playwright): ")
+    add_bullet(doc, "Chạy kịch bản đầu-cuối trên toàn cụm ~29 container thật qua API Gateway (make e2e: 71 tệp kiểm thử, 120 ca kiểm thử) và qua lớp Web BFF đa tên miền (make e2e-web: 24 tệp kiểm thử, 94 ca kiểm thử), kết hợp kiểm thử trình duyệt thật Playwright (buyer-flow.spec.ts).", bold_prefix="Tầng 3 – Kiểm thử đầu-cuối & Trình duyệt (E2E & Playwright): ")
     add_bullet(doc, "Dùng k6 tạo tải thực tế cho tìm kiếm 20.021 sản phẩm, Flash Sale 1.000 yêu cầu đồng thời, Checkout 200 VU và kịch bản kiểm thử 1.000 kết nối WebSocket đồng thời trên dịch vụ chat.", bold_prefix="Tầng 4 – Kiểm thử hiệu năng và chịu tải (Load & Concurrency): ")
     add_bullet(doc, "Chủ động tiêm 05 kịch bản sự cố (tools/chaos) để đo thời gian phát hiện và độ chính xác RCA của AIOps Engine; diễn tập sao lưu/phục hồi toàn bộ 09 CSDL (tools/backup/restore-drill.sh); kiểm chứng rolling update, HPA và rollback trên cụm Kubernetes cục bộ kind.", bold_prefix="Tầng 5 – Kiểm thử độ tin cậy & Chaos Engineering: ")
     add_bullet(doc, "Kiểm thử thâm nhập tự động cho RBAC 6 vai trò, chống BOLA/IDOR, cô lập Host/Cookie/CSRF, chặn XSS/SSRF/SVG trên template, quét lỗ hổng phụ thuộc (npm audit) và chạy bộ đánh giá Trợ lý AI gồm 100 ca RAG + 36 ca tấn công Prompt Injection.", bold_prefix="Tầng 6 – Kiểm thử bảo mật, cô lập cửa hàng và an toàn AI: ")
@@ -262,8 +262,8 @@ def build_chapter_4(doc: Document) -> None:
     add_h2(doc, "4.4. Kết quả kiểm thử chức năng và tích hợp")
     add_para(
         doc,
-        "Toàn bộ các bộ kiểm thử chức năng và tích hợp trên cụm stack đầy đủ đều đạt trạng thái xanh (EXIT 0) "
-        "sau các đợt tích hợp và hoàn thiện Nhóm 1–2 cùng bản gia cố đăng ký/đăng nhập (cập nhật ngày 2026-12-07). "
+        "Toàn bộ các bộ kiểm thử chức năng và tích hợp trên cụm stack đầy đủ đều đạt trạng thái xanh (EXIT 0; riêng make e2e đạt 119/119 ca chạy, 1 ca bỏ qua có chủ đích do cần tắt search thủ công) "
+        "sau các đợt tích hợp và hoàn thiện Nhóm 1–2 cùng bản gia cố đăng ký/đăng nhập (lần chạy gần nhất ngày 2026-12-11 trên commit 65df36be). "
         "Bảng 4.2 tổng hợp kết quả chạy các bộ kiểm thử chính, Bảng 4.3 báo cáo độ bao phủ mã nguồn (code "
         "coverage) của 04 dịch vụ giao dịch lõi, và Bảng 4.4 tóm tắt các ca kiểm thử hồi quy mới nhất.",
     )
@@ -272,10 +272,10 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         headers=["Bộ kiểm thử / Công cụ", "Phạm vi kiểm tra", "Số ca / Mục", "Kết quả & Thời gian"],
         rows=[
-            ["make e2e (Go E2E Suite)", "20 kịch bản đầu-cuối qua Gateway: auth, catalog, checkout Saga, payment webhook, shipping, search, chat, assistant, sites, admin RBAC.", "20 / 20", "PASS 100% (18,71 s)"],
-            ["make e2e-web (Web BFF E2E)", "Cô lập đa cửa hàng theo Host, cookie HttpOnly, CSRF Origin, chặn /api/seller & /api/admin từ storefront, Site Studio, checkout BFF.", "41 / 41", "PASS 100% (14,06 s)"],
+            ["make e2e (Go E2E Suite)", "71 tệp kiểm thử, 120 ca kiểm thử đầu-cuối qua Gateway: auth, catalog, checkout Saga, payment webhook, shipping, search, chat, assistant, sites, admin RBAC.", "71 tệp kiểm thử,\n120 ca kiểm thử", "119 đạt, 1 bỏ qua có chủ đích, 0 lỗi (427,5 s)"],
+            ["make e2e-web (Web BFF E2E)", "Cô lập đa cửa hàng theo Host, cookie HttpOnly, CSRF Origin, chặn /api/seller & /api/admin từ storefront, Site Studio, checkout BFF.", "24 tệp kiểm thử,\n94 ca kiểm thử", "PASS 100% (73,5 s)"],
             ["Playwright (buyer-flow.spec.ts)", "Trình duyệt Chromium thật: truy cập storefront, tìm kiếm tiếng Việt, thêm giỏ hàng và kiểm tra luồng mua sắm.", "1 / 1", "PASS 100% (2,8 s)"],
-            ["Web Unit Tests (node --test)", "Toàn bộ helper BFF, validator Site Studio JSON v2, mapping API, quyền giao diện Seller/Admin, quản lý phiên & phiếu hỗ trợ CSKH.", "698 / 698\n(91 file)", "PASS 100% (0 lỗi)"],
+            ["Web Unit Tests (node --test)", "Toàn bộ helper BFF, validator Site Studio JSON v2, mapping API, quyền giao diện Seller/Admin, quản lý phiên & phiếu hỗ trợ CSKH.", "1158 / 1158\n(192 tệp)", "PASS 100% (0 lỗi)"],
             ["Payment Rust (cargo test)", "Sổ cái ghi kép, webhook HMAC/replay/idempotent, fail-fast production, đối soát & chi trả (61 unit + 3 PG17 integration).", "64 / 64", "PASS 100% (0 lỗi)"],
             ["Go Unit & DB Integration", "Các dịch vụ user, product, order, promotion, shipping, chat, notification, assistant, search, gateway và pkg/common.", "Đầy đủ\n(tất cả gói)", "PASS 100% (make test xanh)"],
             ["Helm / K8s & Secrets Validation", "14 Helm Chart (helm lint --strict + kubeconform) và kiểm tra fail-fast secret production trong deploy/k8s/create-secrets.sh.", "28/28 Helm\n7/7 Secrets", "PASS 100%"],
@@ -442,14 +442,14 @@ def build_chapter_4(doc: Document) -> None:
         rows=[
             [
                 "Phân quyền RBAC 6 vai trò\n& Chống BOLA / IDOR",
-                "Thử gọi chéo API quản trị giữa 6 vai trò (54 capabilities) và gọi chéo đơn hàng/sản phẩm giữa hai người mua/người bán khác nhau.",
+                "Thử gọi chéo API quản trị giữa 6 vai trò (56 capabilities) và gọi chéo đơn hàng/sản phẩm giữa hai người mua/người bán khác nhau.",
                 "100% truy cập vượt quyền bị từ chối với HTTP 403; chặn gọi gRPC nội bộ ẩn danh.",
                 "Thực thi trên mã thật (Gateway + gRPC interceptors).",
             ],
             [
                 "Cô lập đa cửa hàng\ntheo HTTP Host",
-                "Suite make e2e-web (41 ca): đăng nhập ở shop A rồi truy cập shop B, gọi /api/seller/* và /api/admin/* từ storefront, kiểm tra CSRF Origin.",
-                "41/41 PASS: cookie không chia sẻ chéo host, dữ liệu shop A/B tách biệt 100%, route quản trị trả 404 từ host shop.",
+                "Suite make e2e-web (24 tệp kiểm thử, 94 ca kiểm thử): đăng nhập ở shop A rồi truy cập shop B, gọi /api/seller/* và /api/admin/* từ storefront, kiểm tra CSRF Origin.",
+                "PASS 100% (24 tệp kiểm thử, 94 ca kiểm thử): cookie không chia sẻ chéo host, dữ liệu shop A/B tách biệt 100%, route quản trị trả 404 từ host shop.",
                 "Thực thi trên cụm Next.js BFF + Gateway thật.",
             ],
             [
@@ -489,7 +489,7 @@ def build_chapter_4(doc: Document) -> None:
         "Tóm lược Chương IV",
         [
             "Chương IV đã chứng minh năng lực vận hành thực tế của NexusMart thông qua hệ thống ~29 container "
-            "đồng bộ và 06 tầng kiểm thử tự động: 20/20 E2E backend, 41/41 E2E web, 698/698 Web unit tests, độ bao "
+            "đồng bộ và 06 tầng kiểm thử tự động: E2E backend (71 tệp kiểm thử, 120 ca kiểm thử; 119/119 ca chạy đạt, 1 ca bỏ qua có chủ đích), E2E web (24 tệp kiểm thử, 94 ca kiểm thử), 1158/1158 Web unit tests, độ bao "
             "phủ 62,9%–85,25% ở 04 dịch vụ lõi, tìm kiếm 20k SP p95 42,97 ms, Flash Sale oversell = 0, Chat 1.000 WS, "
             "Restore Drill khớp 100% 328.473 dòng, AIOps Chaos 5/5 < 31 s và chặn 36/36 ca Prompt Injection. Chương V "
             "tiếp theo sẽ tổng hợp đánh giá mức độ hoàn thành, phân tích thẳng thắn các hạn chế và định hướng phát triển.",

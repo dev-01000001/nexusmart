@@ -48,7 +48,7 @@ def build_chapter_2(doc: Document) -> None:
             ["1", "Khách vãng lai\n(Guest)", "Người dùng", "Truy cập storefront của một cửa hàng qua tên miền phụ/tên miền riêng, tìm kiếm sản phẩm, xem chi tiết SKU, đánh giá và đăng ký tài khoản."],
             ["2", "Người mua\n(Buyer)", "Người dùng", "Đã xác thực tài khoản; quản lý giỏ hàng theo cửa hàng, săn Flash Sale, áp voucher/xu, đặt hàng, thanh toán, theo dõi vận đơn, đổi trả, đánh giá, chat WS, hỏi đáp Trợ lý AI và quản lý bảo mật phiên."],
             ["3", "Người bán\n(Seller)", "Người dùng", "Chủ cửa hàng đã duyệt KYC; quản lý sản phẩm/SKU, nhập CSV, xử lý đơn & tạo vận đơn, tùy biến giao diện Site Studio (8 mẫu JSON v2 + custom domain), khuyến mãi shop, chat khách hàng và quản lý sổ dư/rút tiền."],
-            ["4", "Quản trị viên nền tảng\n(6 vai trò nội bộ)", "Người dùng", "Gồm super_admin, admin, moderator, cskh, accountant và ops với 54 capabilities tách bạch: duyệt KYC/sản phẩm, giải quyết khiếu nại & phiếu hỗ trợ AI, cấu hình phí sàn/cổng thanh toán/vận chuyển, đối soát chi trả và kiểm toán."],
+            ["4", "Quản trị viên nền tảng\n(6 vai trò nội bộ)", "Người dùng", "Gồm super_admin, admin, moderator, cskh, accountant và ops với 56 capabilities tách bạch: duyệt KYC/sản phẩm, giải quyết khiếu nại & phiếu hỗ trợ AI, cấu hình phí sàn/cổng thanh toán/vận chuyển, đối soát chi trả và kiểm toán."],
             ["5", "Kỹ sư vận hành\n(Ops / SRE)", "Người dùng", "Giám sát chỉ số RED/SLO trên Grafana, nhận cảnh báo Telegram & phân tích RCA từ AIOps Engine, vận hành triển khai Helm/K8s và diễn tập sao lưu – phục hồi."],
             ["6", "Cổng thanh toán\n(VietQR / ZaloPay)", "Hệ thống ngoài", "Tiếp nhận yêu cầu tạo mã QR/giao dịch thanh toán và gửi Webhook bất đồng bộ có chữ ký HMAC để xác nhận thanh toán về dịch vụ payment (mặc định mock khi chưa cấp khóa thật)."],
             ["7", "Hãng vận chuyển\n(GHN / GHTK)", "Hệ thống ngoài", "Cung cấp API ước tính cước, tạo vận đơn/nhãn in và đẩy Webhook cập nhật trạng thái giao hàng hoặc hoàn hàng về dịch vụ shipping (mặc định adapter mock có resilience)."],
@@ -66,7 +66,7 @@ def build_chapter_2(doc: Document) -> None:
         doc,
         "Riêng đối với phân hệ Quản trị nền tảng, NexusMart không sử dụng một quyền admin duy nhất mà áp dụng "
         "mô hình phân quyền chi tiết dựa trên tệp định nghĩa chuẩn hóa pkg/common/auth/capabilities.json gồm "
-        "06 vai trò nội bộ và 54 capabilities. Nguyên tắc đặc quyền tối thiểu được thực thi tại cả API Gateway "
+        "06 vai trò nội bộ và 56 capabilities. Nguyên tắc đặc quyền tối thiểu được thực thi tại cả API Gateway "
         "lẫn từng microservice gRPC: ví dụ, nhân viên CSKH có quyền đọc đơn hàng và xử lý phiếu hỗ trợ nhưng "
         "không được phép duyệt chi trả tài chính; kế toán (accountant) chỉ duyệt đối soát/chi trả mà không được "
         "can thiệp phân quyền người dùng hay duyệt sản phẩm. Bảng 2.2 tóm tắt ma trận phân quyền thực tế.",
@@ -74,7 +74,7 @@ def build_chapter_2(doc: Document) -> None:
 
     add_styled_table(
         doc,
-        headers=["Nhóm quyền nghiệp vụ (54 capabilities)", "Super\nAdmin", "Admin", "Moderator", "CSKH", "Accountant", "Ops"],
+        headers=["Nhóm quyền nghiệp vụ (56 capabilities)", "Super\nAdmin", "Admin", "Moderator", "CSKH", "Accountant", "Ops"],
         rows=[
             ["Quản lý người dùng (users.read / status.write)", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Xem / Khóa", "Chỉ xem", "Xem / Khóa"],
             ["Cấp vai trò nội bộ (users.role.write)", "Có", "Không", "Không", "Không", "Không", "Không"],
@@ -191,7 +191,7 @@ def build_chapter_2(doc: Document) -> None:
             [
                 "FR-05",
                 "Quản trị nền tảng, Kiểm duyệt & Kiểm toán",
-                "Quản trị RBAC 6 vai trò / 54 capabilities; duyệt KYC shop và sản phẩm; quản lý danh mục, biểu phí sàn theo ngành hàng, từ khóa cấm; kiểm duyệt đánh giá & xử phạt vi phạm; tạm ngưng gian hàng theo cơ chế 2 người phê duyệt (maker-checker); giải quyết khiếu nại và tiếp nhận hàng đợi phiếu hỗ trợ AI (/admin/support); cấu hình cổng thanh toán/hãng vận chuyển; tra cứu nhật ký kiểm toán append-only.",
+                "Quản trị RBAC 6 vai trò / 56 capabilities; duyệt KYC shop và sản phẩm; quản lý danh mục, biểu phí sàn theo ngành hàng, từ khóa cấm; kiểm duyệt đánh giá & xử phạt vi phạm; tạm ngưng gian hàng theo cơ chế 2 người phê duyệt (maker-checker); giải quyết khiếu nại và tiếp nhận hàng đợi phiếu hỗ trợ AI (/admin/support); cấu hình cổng thanh toán/hãng vận chuyển; tra cứu nhật ký kiểm toán append-only.",
                 "UC-A01..A16",
             ],
             [
@@ -814,7 +814,7 @@ def build_chapter_2(doc: Document) -> None:
         "Tóm lược Chương II",
         [
             "Chương II đã hoàn chỉnh mô hình phân tích của NexusMart gồm 09 nhóm tác nhân, ma trận RBAC 06 "
-            "vai trò / 54 capabilities, 07 nhóm yêu cầu chức năng (ứng với 100 Use Case), hệ thống yêu cầu "
+            "vai trò / 56 capabilities, 07 nhóm yêu cầu chức năng (ứng với 100 Use Case), hệ thống yêu cầu "
             "phi chức năng định lượng, 06 quy tắc nghiệp vụ cốt lõi, 12 bảng đặc tả Use Case và 12 sơ đồ "
             "UML (Use Case, Activity, Sequence). Trên nền tảng phân tích đó, Chương III sẽ đi sâu vào thiết "
             "kế kiến trúc Microservice, mô hình dữ liệu và các cơ chế kỹ thuật trọng yếu.",

@@ -240,7 +240,7 @@ def fig_2_3_uc_seller() -> str:
 def fig_2_4_uc_admin() -> str:
     """Hình 2.4: Biểu đồ Use Case chi tiết phân hệ Quản trị nền tảng (6 vai trò RBAC)."""
     w, h = 1060, 680
-    p = [system_boundary(210, 16, 640, 648, "Phân hệ Quản trị nền tảng (/admin — RBAC 6 vai trò / 54 quyền)", fill=VP_BLUE)]
+    p = [system_boundary(210, 16, 640, 648, "Phân hệ Quản trị nền tảng (/admin — RBAC 6 vai trò / 56 quyền)", fill=VP_BLUE)]
 
     # Left 3 roles
     p.append(actor_stickman(95, 130, ["super_admin /", "admin"]))

@@ -13,7 +13,7 @@
     </marker>
   </defs>
 <rect x="210.0" y="16.0" width="640.0" height="648.0" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
-<text x="530.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#152330">Phân hệ Quản trị nền tảng (/admin — RBAC 6 vai trò / 54 quyền)</text>
+<text x="530.0" y="38.0" text-anchor="middle" font-size="14" font-weight="700" fill="#152330">Phân hệ Quản trị nền tảng (/admin — RBAC 6 vai trò / 56 quyền)</text>
 <circle cx="95.0" cy="108.0" r="9" fill="#7ACFF5" stroke="#152330" stroke-width="1.4"/>
 <line x1="95.0" y1="117.0" x2="95.0" y2="142.0" stroke="#152330" stroke-width="1.4"/>
 <line x1="80.0" y1="125.0" x2="110.0" y2="125.0" stroke="#152330" stroke-width="1.4"/>

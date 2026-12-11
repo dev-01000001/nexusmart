@@ -35,7 +35,7 @@ def fig_3_1_arch_overview() -> str:
 
     # Tier 1: Client -> Web BFF -> Gateway
     p.append(arch_box(30, 30, 210, 86, ["Trình duyệt / Client"], ["Storefront · /seller · /admin"], fill=PASTEL_BLUE))
-    p.append(arch_box(310, 30, 320, 86, ["Web Frontend & BFF (Next.js 15)"], ["64 trang · 219 BFF route · Cookie HttpOnly"], fill=PASTEL_BLUE))
+    p.append(arch_box(310, 30, 320, 86, ["Web Frontend & BFF (Next.js 15)"], ["65 trang · 254 BFF route · Cookie HttpOnly"], fill=PASTEL_BLUE))
     p.append(arch_box(720, 30, 410, 86, ["API Gateway (Go 1.22 — :8080 / :28080)"], ["REST · SSE · WS Proxy · JWT Ed25519 · RBAC · RateLimit"], fill=PASTEL_BLUE))
 
     p.append(polyline_connector([(240, 73), (310, 73)], dashed=True, label="HTTPS :3300", label_pos=(275, 62)))
@@ -119,7 +119,7 @@ def fig_3_2_component_diagram() -> str:
     p.append(uml_component(42, 86, 206, 78, ["Storefront Multi-tenant", "(8 mẫu JSON v2)"]))
     p.append(uml_component(42, 194, 206, 78, ["Kênh Người Bán", "& Site Studio"]))
     p.append(uml_component(42, 302, 206, 78, ["Trang Quản Trị", "(RBAC 6 vai trò)"]))
-    p.append(uml_component(42, 410, 206, 78, ["Lớp BFF API", "(219 route · HttpOnly)"]))
+    p.append(uml_component(42, 410, 206, 78, ["Lớp BFF API", "(254 route · HttpOnly)"]))
 
     # Package 2: Backend Microservices
     p.append(uml_package(320, 20, 560, 560, "Backend Services (Go & Rust)", fill=VP_BLUE, tab_w=160))
@@ -306,7 +306,7 @@ def fig_3_5_multitenant_host() -> str:
     p.append(polyline_connector([(255, 233), (330, 233)], dashed=True))
     p.append(polyline_connector([(255, 378), (295, 378), (295, 290), (330, 290)], dashed=True))
     p.append(polyline_connector([(615, 175), (650, 175), (650, 100), (690, 100)], dashed=True, label="Rewrite", label_pos=(642, 88)))
-    p.append(polyline_connector([(615, 245), (690, 245)], dashed=True, label="219 BFF", label_pos=(652, 235)))
+    p.append(polyline_connector([(615, 245), (690, 245)], dashed=True, label="254 BFF", label_pos=(652, 235)))
     p.append(polyline_connector([(887, 295), (887, 335)], dashed=True, label="gRPC (shop_id)", label_pos=(945, 318)))
 
     p.append(multiline_text(560, 474, ["Cô lập đa cửa hàng nhiều lớp: Host Header -> Middleware -> BFF Cookie Host-Only -> Gateway -> Microservice shop_id"], font_size=11.5))

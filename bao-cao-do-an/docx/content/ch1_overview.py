@@ -129,7 +129,7 @@ def build_chapter_1(doc: Document) -> None:
             [
                 "Quản trị\n(UC-A01..A16)",
                 "16",
-                "6 vai trò nội bộ (54 capabilities), duyệt KYC/sản phẩm, quản lý danh mục & phí sàn, giải quyết khiếu nại, kiểm duyệt đánh giá/từ khóa cấm, tạm ngưng shop cơ chế 2 người (maker-checker), đối soát & duyệt chi trả, nhật ký kiểm toán append-only.",
+                "6 vai trò nội bộ (56 capabilities), duyệt KYC/sản phẩm, quản lý danh mục & phí sàn, giải quyết khiếu nại, kiểm duyệt đánh giá/từ khóa cấm, tạm ngưng shop cơ chế 2 người (maker-checker), đối soát & duyệt chi trả, nhật ký kiểm toán append-only.",
                 "Không xây dựng phân hệ kế toán thuế/hóa đơn điện tử kết nối Tổng cục Thuế.",
             ],
             [
@@ -236,7 +236,7 @@ def build_chapter_1(doc: Document) -> None:
             [
                 "Quản trị viên nền tảng\n(6 vai trò nội bộ)",
                 "Trang Quản Trị trên host nền tảng\n(nexusmart.localhost/admin/*)",
-                "Phân tách 6 vai trò (super_admin, admin, moderator, cskh, accountant, ops) với 54 capabilities: duyệt KYC shop & kiểm duyệt sản phẩm; xử lý khiếu nại & hàng đợi phiếu chuyển tiếp từ AI (/admin/support); quản lý danh mục, phí sàn, từ khóa cấm & Flash Sale toàn sàn; cấu hình cổng thanh toán/hãng vận chuyển; đối soát, duyệt chi trả & tra cứu nhật ký kiểm toán append-only.",
+                "Phân tách 6 vai trò (super_admin, admin, moderator, cskh, accountant, ops) với 56 capabilities: duyệt KYC shop & kiểm duyệt sản phẩm; xử lý khiếu nại & hàng đợi phiếu chuyển tiếp từ AI (/admin/support); quản lý danh mục, phí sàn, từ khóa cấm & Flash Sale toàn sàn; cấu hình cổng thanh toán/hãng vận chuyển; đối soát, duyệt chi trả & tra cứu nhật ký kiểm toán append-only.",
             ],
             [
                 "Kỹ sư vận hành\n(Ops / SRE)",

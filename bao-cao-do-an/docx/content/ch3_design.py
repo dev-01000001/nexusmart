@@ -50,7 +50,7 @@ def build_chapter_3(doc: Document) -> None:
             [
                 "Frontend &\nLớp BFF",
                 "Next.js 15.5.29 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui",
-                "Xây dựng ứng dụng Web hợp nhất (64 trang, 219 BFF route /api/*): hỗ trợ SSR/ISR tốt cho SEO storefront, phân giải Host tại middleware.ts, giữ cookie phiên HttpOnly phía server và thiết kế hệ thống token giao diện --ui-* cho 8 mẫu (ADR-0011).",
+                "Xây dựng ứng dụng Web hợp nhất (65 trang, 254 BFF route /api/*): hỗ trợ SSR/ISR tốt cho SEO storefront, phân giải Host tại middleware.ts, giữ cookie phiên HttpOnly phía server và thiết kế hệ thống token giao diện --ui-* cho 8 mẫu (ADR-0011).",
             ],
             [
                 "Backend\nMicroservices",
@@ -137,8 +137,8 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         headers=["Thành phần", "Ngôn ngữ", "Cổng nội bộ\n(gRPC / HTTP)", "CSDL / Hạ tầng riêng", "Trách nhiệm cốt lõi"],
         rows=[
-            ["web", "TypeScript /\nNext.js 15", "— / :3300\n(Public)", "Stateless BFF", "Storefront đa cửa hàng cô lập Host, 64 trang (shop/site/seller/admin), 219 BFF route, Site Studio 8 mẫu."],
-            ["gateway", "Go 1.22", "— / :28080\n(Public)", "Redis (rate limit)", "Cổng REST/SSE/WS duy nhất, xác thực Ed25519 JWT, RBAC 54 quyền, rate limit IP/User, truyền W3C traceparent."],
+            ["web", "TypeScript /\nNext.js 15", "— / :3300\n(Public)", "Stateless BFF", "Storefront đa cửa hàng cô lập Host, 65 trang (shop/site/seller/admin), 254 BFF route, Site Studio 8 mẫu."],
+            ["gateway", "Go 1.22", "— / :28080\n(Public)", "Redis (rate limit)", "Cổng REST/SSE/WS duy nhất, xác thực Ed25519 JWT, RBAC 56 quyền, rate limit IP/User, truyền W3C traceparent."],
             ["user", "Go 1.22", ":50051 / :8081", "user_db + Redis", "Auth Argon2id, rotating refresh, quản lý phiên & đổi email OTP (UC-B19), RBAC, KYC shop, audit_logs, Site/Domain."],
             ["product", "Go 1.22", ":50052 / :28082", "product_db", "Danh mục, sản phẩm/SKU, optimistic lock tồn kho, tách tồn Flash Sale, nhập CSV, từ khóa cấm, outbox product.*."],
             ["cart", "Go 1.22", ":50053 / :28083", "Redis", "Giỏ hàng phân tách theo cửa hàng/người mua, kiểm tra tồn kho và giá thực thời gian thực."],
@@ -458,10 +458,10 @@ def build_chapter_3(doc: Document) -> None:
     add_bullet(
         doc,
         "Trình duyệt không gọi trực tiếp API Gateway bằng token lưu trong localStorage (vốn dễ bị đánh cắp khi "
-        "có lỗ hổng XSS) mà gọi qua 219 tuyến BFF /api/* của Next.js. Lớp BFF đọc cookie HttpOnly theo Host, "
+        "có lỗ hổng XSS) mà gọi qua 254 tuyến BFF /api/* của Next.js. Lớp BFF đọc cookie HttpOnly theo Host, "
         "tự động đính kèm Authorization: Bearer <JWT>, khóa cứng tham số shop_id của storefront đang mở, kiểm "
         "tra CSRF Origin và chuyển tiếp sang API Gateway qua mạng Docker/K8s nội bộ.",
-        bold_prefix="Tầng 1 – Web BFF REST/SSE (219 route /api/*): ",
+        bold_prefix="Tầng 1 – Web BFF REST/SSE (254 route /api/*): ",
     )
     add_bullet(
         doc,
@@ -783,7 +783,7 @@ def build_chapter_3(doc: Document) -> None:
         rows=[
             [
                 "Xác thực, Phân quyền &\nMật mã hóa",
-                "Mật khẩu băm Argon2id; JWT bất đối xứng Ed25519 tách rời bộ khóa (disjoint KIDs) giữa token người dùng cuối (15 phút) và token nội bộ từng service; Refresh Token xoay vòng kèm phát hiện tái sử dụng theo family_id; RBAC 6 vai trò / 54 capabilities; mã hóa AES-256-GCM cho tài khoản ngân hàng và khóa hãng vận chuyển; audit_logs có trigger chặn sửa/xóa.",
+                "Mật khẩu băm Argon2id; JWT bất đối xứng Ed25519 tách rời bộ khóa (disjoint KIDs) giữa token người dùng cuối (15 phút) và token nội bộ từng service; Refresh Token xoay vòng kèm phát hiện tái sử dụng theo family_id; RBAC 6 vai trò / 56 capabilities; mã hóa AES-256-GCM cho tài khoản ngân hàng và khóa hãng vận chuyển; audit_logs có trigger chặn sửa/xóa.",
             ],
             [
                 "Triển khai Kubernetes,\nHelm & CI/CD",
@@ -818,7 +818,7 @@ def build_chapter_3(doc: Document) -> None:
         "Giao diện người dùng của NexusMart được xây dựng thống nhất trên thư viện thành phần shadcn/ui và "
         "Tailwind CSS v4 theo kiến trúc biến thiết kế --ui-* (ADR-0011), giúp cùng một tập thành phần cốt lõi "
         "(thẻ sản phẩm, bộ lọc tìm kiếm, ngăn kéo giỏ hàng, khung chat, khung Trợ lý AI) tự động thích ứng mượt "
-        "mà giữa 08 mẫu giao diện sáng/tối mà không phải lặp mã nguồn. Toàn bộ 64 trang ứng dụng (page.tsx) được "
+        "mà giữa 08 mẫu giao diện sáng/tối mà không phải lặp mã nguồn. Toàn bộ 65 trang ứng dụng (page.tsx) được "
         "phân thành 04 phân khu rõ ràng tại Bảng 3.26, bảo đảm tương thích đa thiết bị (Desktop và Mobile).",
     )
     add_styled_table(
@@ -828,11 +828,11 @@ def build_chapter_3(doc: Document) -> None:
             ["Cổng nền tảng &\nDanh bạ cửa hàng", "8", "/, /about, /help, /shops, /register, /login, /forgot-password, /reset-password", "Giới thiệu nền tảng đa cửa hàng, khám phá 14 cửa hàng trưng bày (4 may mặc + 10 đa ngành) và cổng xác thực đăng nhập/đăng ký."],
             ["Storefront cửa hàng\n(Cô lập theo Host)", "22", "http://<slug>.nexusmart.localhost:3300/\n/products, /products/[slug], /search, /cart, /checkout, /orders, /account, /collections/[slug], /pages/[slug]", "Giao diện thương hiệu riêng theo 8 mẫu JSON v2, tìm kiếm hybrid tức thì, chọn SKU, Checkout 34 tỉnh & VietQR SSE, đổi trả, quản lý phiên/đổi email (/account), Chat WS và Trợ lý AI SSE."],
             ["Kênh Người Bán &\nSite Studio", "24", "/seller, /seller/products, /seller/orders, /seller/site, /seller/promotions, /seller/chat, /seller/finance, /seller/customers", "Bảng điều khiển vận hành cửa hàng: nhập CSV hàng loạt, in nhãn vận đơn PDF, trình sửa trực quan ↔ JSON Site Studio, CRM khách hàng và sổ dư/rút tiền."],
-            ["Trang Quản Trị\n(6 vai trò nội bộ)", "10", "/admin, /admin/shops, /admin/moderation, /admin/sites, /admin/flash-sale, /admin/reconciliation, /admin/disputes, /admin/support, /admin/settings, /admin/audit-log", "Điều hướng động theo capabilities của từng vai trò: duyệt KYC, tạm ngưng 2 người, phân xử khiếu nại, hàng đợi phiếu hỗ trợ CSKH (/admin/support), đối soát và audit log."],
+            ["Trang Quản Trị\n(6 vai trò nội bộ)", "11", "/admin, /admin/shops, /admin/moderation, /admin/sites, /admin/flash-sale, /admin/reconciliation, /admin/disputes, /admin/support, /admin/settings, /admin/policies, /admin/audit-log", "Điều hướng động theo capabilities của từng vai trò: duyệt KYC, tạm ngưng 2 người, phân xử khiếu nại, hàng đợi phiếu hỗ trợ CSKH (/admin/support), đối soát và audit log."],
         ],
         col_widths=[3.2, 1.5, 4.7, 6.6],
         table_num="3.26",
-        caption="Sơ đồ phân khu thiết kế giao diện 64 trang của ứng dụng Web NexusMart",
+        caption="Sơ đồ phân khu thiết kế giao diện 65 trang của ứng dụng Web NexusMart",
         font_size=10.0,
         align_cols=["L", "C", "L", "L"],
     )

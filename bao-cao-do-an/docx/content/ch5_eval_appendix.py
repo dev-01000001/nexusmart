@@ -39,7 +39,9 @@ def _load_100_usecases_from_spec() -> list[tuple[str, str, str, str, str, str]]:
     Đọc trực tiếp toàn bộ 100 Use Case từ D:/DATN/nexusmart/docs/spec.md để bảo đảm
     100% khớp đặc tả gốc, không sai mã UC và gắn trạng thái cài đặt trung thực.
     """
-    spec_path = Path(r"D:\DATN\nexusmart\docs\spec.md")
+    spec_path = Path(__file__).resolve().parents[3] / "docs" / "spec.md"
+    if not spec_path.exists():
+        spec_path = Path(r"D:\DATN\nexusmart\docs\spec.md")
     if not spec_path.exists():
         return []
 
@@ -122,9 +124,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         doc,
         headers=["Nhóm mục tiêu theo đặc tả", "Mức độ hoàn thiện", "Tóm tắt hiện trạng xác minh"],
         rows=[
-            ["Kiến trúc 13 dịch vụ backend + Web BFF (64 trang, 219 route)", "100%", "Vận hành đồng bộ qua ~29 container Docker Compose và 14 Helm Chart."],
-            ["Mô hình đa cửa hàng & Storefront độc lập theo Host (ADR-0001/0010)", "100%", "Site Studio 8 mẫu JSON v2 (sáng/tối), custom domain, 41/41 E2E web PASS."],
-            ["Định danh, Bảo mật phiên, Đổi email OTP & RBAC 6 vai trò / 54 quyền", "96%", "Hoàn thiện Argon2id, Ed25519 disjoint KIDs, UC-B19, audit_logs; còn mở UC-B11 (Google OAuth)."],
+            ["Kiến trúc 13 dịch vụ backend + Web BFF (65 trang, 254 route)", "100%", "Vận hành đồng bộ qua ~29 container Docker Compose và 14 Helm Chart."],
+            ["Mô hình đa cửa hàng & Storefront độc lập theo Host (ADR-0001/0010)", "100%", "Site Studio 8 mẫu JSON v2 (sáng/tối), custom domain, E2E web (24 tệp kiểm thử, 94 ca kiểm thử) PASS."],
+            ["Định danh, Bảo mật phiên, Đổi email OTP & RBAC 6 vai trò / 56 quyền", "96%", "Hoàn thiện Argon2id, Ed25519 disjoint KIDs, UC-B19, audit_logs; còn mở UC-B11 (Google OAuth)."],
             ["Catalog, SKU Optimistic Lock, Nhập CSV & Tìm kiếm hybrid 20k SP", "100%", "Hoàn thiện UC-S13, từ khóa cấm, đồng nhất dấu tiếng Việt và RRF k=60."],
             ["Checkout/Refund Saga, Flash Sale Lua, Sổ cái Rust & Vận chuyển 34 tỉnh", "95%", "Hoàn thiện nghiệp vụ & sổ cái VND; cổng thanh toán & hãng vận chuyển chạy adapter mock mặc định."],
             ["Chat WS đa replica + Thông báo offline & Trợ lý AI + Handoff CSKH", "95%", "Hoàn thiện UC-B14, UC-AI12 (/admin/support), Guardrail 36/36; LLM/Embed chạy chế độ mock mặc định."],
@@ -176,7 +178,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     )
     add_bullet(
         doc,
-        "Việc đầu tư hệ thống kiểm thử đa tầng (từ 698 unit test Web đến 20 E2E backend, 41 E2E web, k6, Chaos "
+        "Việc đầu tư hệ thống kiểm thử đa tầng (từ 1158 unit test Web đến E2E backend: 71 tệp kiểm thử, 120 ca kiểm thử; E2E web: 24 tệp kiểm thử, 94 ca kiểm thử; k6, Chaos "
         "5 kịch bản và diễn tập phục hồi 328.473 dòng trong 2,45 giây) giúp phát hiện và khắc phục triệt để nhiều "
         "lỗi tích hợp sâu trước khi kết thúc đồ án (như lỗ hổng khóa mock production ở payment hay lỗi kẹt trạng "
         "thái khi thiếu stream JetStream ở luồng đăng ký).",
@@ -286,8 +288,8 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         "vượt tồn kho Flash Sale bằng Redis Lua (oversell = 0), sổ cái ghi kép tiền nguyên VND bằng Rust, mẫu "
         "Transactional Outbox + NATS JetStream + DLQ, Site Studio 8 mẫu Declarative Theme JSON v2 chống XSS/SSRF, "
         "Trợ lý AI RAG không có quyền ngầm chặn 36/36 ca Prompt Injection và bộ giám sát 3 trụ cột đi kèm động cơ "
-        "AIOps Rust phát hiện 5/5 sự cố Chaos dưới 31 giây. Toàn bộ bộ kiểm thử tự động (20/20 E2E backend, 41/41 "
-        "E2E web, 698/698 Web unit test, Restore Drill khớp 100% 328.473 dòng) đã xác nhận tính ổn định và khả "
+        "AIOps Rust phát hiện 5/5 sự cố Chaos dưới 31 giây. Toàn bộ bộ kiểm thử tự động (E2E backend: 71 tệp kiểm thử, 120 ca kiểm thử – 119/119 ca chạy đạt, 1 ca bỏ qua có chủ đích; "
+        "E2E web: 24 tệp kiểm thử, 94 ca kiểm thử; 1158/1158 Web unit test; Restore Drill khớp 100% 328.473 dòng) đã xác nhận tính ổn định và khả "
         "năng mở rộng của hệ thống.",
     )
     add_para(
@@ -358,7 +360,7 @@ def build_chapter_5_and_ending(doc: Document) -> None:
     add_para(
         doc,
         "Bảng PL.2 tổng hợp các nhóm điểm cuối REST chính tại API Gateway (:28080) cùng lớp BFF Web tương ứng "
-        "(219 tuyến /api/*) và Bảng PL.3 tóm tắt 08 nhóm subject chuẩn trên NATS JetStream (stream NEXUSMART).",
+        "(254 tuyến /api/*) và Bảng PL.3 tóm tắt 08 nhóm subject chuẩn trên NATS JetStream (stream NEXUSMART).",
     )
     add_styled_table(
         doc,
@@ -456,9 +458,9 @@ def build_chapter_5_and_ending(doc: Document) -> None:
         "# - Grafana Observability         : http://localhost:3400\n\n"
         "# 4. Thực thi các tầng kiểm thử tự động\n"
         "make test                     # Unit test toàn bộ dịch vụ Go & Rust\n"
-        "cd web && npm test            # 698 unit test ứng dụng Web Next.js\n"
-        "make e2e                      # 20 bộ kiểm thử E2E Backend qua API Gateway\n"
-        "make e2e-web                  # 41 ca kiểm thử E2E Web BFF & cô lập Host\n"
+        "cd web && npm test            # 1158 unit test ứng dụng Web Next.js\n"
+        "make e2e                      # 71 tệp kiểm thử, 120 ca kiểm thử E2E Backend qua API Gateway\n"
+        "make e2e-web                  # 24 tệp kiểm thử, 94 ca kiểm thử E2E Web BFF & cô lập Host\n"
         "make test-playwright          # Kiểm thử trình duyệt thật Playwright\n\n"
         "# 5. Diễn tập sao lưu/phục hồi và triển khai Kubernetes cục bộ (kind)\n"
         "bash tools/backup/restore-drill.sh\n"

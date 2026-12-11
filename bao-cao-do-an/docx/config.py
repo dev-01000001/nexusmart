@@ -41,7 +41,7 @@ GROUP_MEMBERS = [
         "student_id": "[Mã SV 1]",
         "role": "Frontend & BFF Đa cửa hàng (web/)",
         "scope": (
-            "Thiết kế và cài đặt ứng dụng Next.js 15 App Router (64 trang, 219 BFF API route), "
+            "Thiết kế và cài đặt ứng dụng Next.js 15 App Router (65 trang, 254 BFF API route), "
             "cơ chế định tuyến đa cửa hàng theo Host (middleware.ts), cô lập phiên cookie HttpOnly, "
             "Site Studio 8 mẫu giao diện, Kênh Người Bán, Trang Quản Trị 6 vai trò và kiểm thử Web."
         ),
@@ -53,7 +53,7 @@ GROUP_MEMBERS = [
         "student_id": "[Mã SV 2]",
         "role": "Định danh, Sản phẩm & Tìm kiếm (user, product, search)",
         "scope": (
-            "Phát triển dịch vụ user (Argon2id, Ed25519 JWT, xoay vòng refresh token, RBAC 6 vai trò / 54 quyền, "
+            "Phát triển dịch vụ user (Argon2id, Ed25519 JWT, xoay vòng refresh token, RBAC 6 vai trò / 56 quyền, "
             "audit log, quản lý phiên & đổi email OTP, quản lý site/domain), dịch vụ product (SKU, optimistic locking, "
             "nhập CSV hàng loạt, kiểm duyệt từ khóa cấm) và dịch vụ search (hybrid Meilisearch + pgvector RRF)."
         ),
