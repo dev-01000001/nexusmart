@@ -324,8 +324,12 @@ class StopOrderScenario(ChaosScenario):
 
     def prepare(self) -> None:
         self.runtime.target_container = self.docker.container_name("order")
-        self.runtime.target_mode = "live_container"
-        self.runtime.injection_method = "docker_stop"
+        if getattr(self.docker, "runtime_name", "docker") == "k8s":
+            self.runtime.target_mode = "k8s_pod"
+            self.runtime.injection_method = "kubectl_delete_pod"
+        else:
+            self.runtime.target_mode = "live_container"
+            self.runtime.injection_method = "docker_stop"
 
     def traffic_targets(self) -> list[TrafficTarget]:
         gw_base = self.endpoints.gateway_url.rstrip("/")
@@ -461,8 +465,12 @@ class NatsOutageScenario(ChaosScenario):
 
     def prepare(self) -> None:
         self.runtime.target_container = self.docker.container_name("nats")
-        self.runtime.target_mode = "live_container"
-        self.runtime.injection_method = "docker_stop"
+        if getattr(self.docker, "runtime_name", "docker") == "k8s":
+            self.runtime.target_mode = "k8s_pod"
+            self.runtime.injection_method = "kubectl_delete_pod"
+        else:
+            self.runtime.target_mode = "live_container"
+            self.runtime.injection_method = "docker_stop"
 
     def traffic_targets(self) -> list[TrafficTarget]:
         nats_base = self.endpoints.nats_monitor_url.rstrip("/")
@@ -613,8 +621,12 @@ class MemoryExhaustionScenario(ChaosScenario):
 
     def prepare(self) -> None:
         self.runtime.target_container = self.standin_name
-        self.runtime.target_mode = "stand_in"
-        self.runtime.injection_method = "stand_in_bounded_tmpfs_memory"
+        if getattr(self.docker, "runtime_name", "docker") == "k8s":
+            self.runtime.target_mode = "k8s_stress_pod"
+            self.runtime.injection_method = "k8s_bounded_memory_pod"
+        else:
+            self.runtime.target_mode = "stand_in"
+            self.runtime.injection_method = "stand_in_bounded_tmpfs_memory"
         self.runtime.details["alloc_mb"] = self.alloc_mb
         self.runtime.details["mem_limit_mb"] = self.mem_limit_mb
         self.runtime.details["max_duration_secs"] = self.max_duration_secs

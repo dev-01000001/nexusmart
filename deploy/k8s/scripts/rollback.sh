@@ -48,24 +48,38 @@ VALID_SERVICES=(
 
 FORCE="false"
 CHECK_ONLY="false"
+AUTO_ON_METRICS="${AUTO_ROLLBACK_ON_METRICS:-false}"
 REV_FROM_FLAG="false"
 NS_FROM_FLAG="false"
 FLAG_REV=""
 FLAG_NS=""
+FLAG_PROM_URL=""
+FLAG_WINDOW=""
+FLAG_ERR_THRESHOLD=""
+FLAG_P95_THRESHOLD=""
+FLAG_WATCH_SECS=""
+FLAG_DEPLOY_ID=""
 POSITIONAL=()
 
 usage() {
   cat >&2 <<EOF
 Usage:
   make rollback SERVICE=<service> [REV=<revision>] [NAMESPACE=nexusmart-staging]
-  $0 [--force] [--check-only] <all|service> [--revision <rev>] [namespace]
-  $0 [--force] [--check-only] <all|service> [revision] [namespace]
+  $0 [--force] [--check-only] [--auto-on-metrics] <all|service> [--revision <rev>] [namespace]
+  $0 [--force] [--check-only] [--auto-on-metrics] <all|service> [revision] [namespace]
 
 Options:
-  --revision <rev>  Target Helm revision to roll back to (checks all revisions in (rev, current])
-  --namespace <ns>  Target Kubernetes namespace (default: nexusmart-staging)
-  --check-only      Run rollback pre-flight checks only without mutating any release
-  --force           Override migration-breaking=true rollback safety guard (use with caution)
+  --revision <rev>            Target Helm revision to roll back to (checks all revisions in (rev, current])
+  --namespace <ns>            Target Kubernetes namespace (default: nexusmart-staging)
+  --check-only                Run rollback pre-flight checks only without mutating any release
+  --force                     Override migration-breaking=true rollback safety guard (use with caution)
+  --auto-on-metrics           Watch Prometheus error rate & p95; auto-rollback on threshold breach (exits 2 on breach+recovery)
+  --prometheus-url <url>      Prometheus base URL (overrides PROMETHEUS_URL)
+  --window <dur>              PromQL rate window (default: 5m)
+  --error-rate-threshold <n>  Max 5xx/gRPC error ratio before rollback (default: 0.05)
+  --p95-threshold <sec>       Max p95 latency in seconds before rollback (default: 1.5)
+  --watch-seconds <sec>       Observation duration in seconds for --auto-on-metrics (default: 0)
+  --deploy-id <id>            Explicit AIOps deploy ID to mark bad on rollback
 
 Valid services:
   all ${VALID_SERVICES[*]}
@@ -80,6 +94,88 @@ while [[ $# -gt 0 ]]; do
       ;;
     --check-only)
       CHECK_ONLY="true"
+      shift
+      ;;
+    --auto-on-metrics)
+      AUTO_ON_METRICS="true"
+      shift
+      ;;
+    --prometheus-url)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --prometheus-url requires a URL argument." >&2
+        usage
+        exit 1
+      fi
+      FLAG_PROM_URL="$2"
+      shift 2
+      ;;
+    --prometheus-url=*)
+      FLAG_PROM_URL="${1#*=}"
+      shift
+      ;;
+    --window)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --window requires a duration argument (e.g. 5m)." >&2
+        usage
+        exit 1
+      fi
+      FLAG_WINDOW="$2"
+      shift 2
+      ;;
+    --window=*)
+      FLAG_WINDOW="${1#*=}"
+      shift
+      ;;
+    --error-rate-threshold)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --error-rate-threshold requires a numeric argument." >&2
+        usage
+        exit 1
+      fi
+      FLAG_ERR_THRESHOLD="$2"
+      shift 2
+      ;;
+    --error-rate-threshold=*)
+      FLAG_ERR_THRESHOLD="${1#*=}"
+      shift
+      ;;
+    --p95-threshold)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --p95-threshold requires a numeric argument." >&2
+        usage
+        exit 1
+      fi
+      FLAG_P95_THRESHOLD="$2"
+      shift 2
+      ;;
+    --p95-threshold=*)
+      FLAG_P95_THRESHOLD="${1#*=}"
+      shift
+      ;;
+    --watch-seconds)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --watch-seconds requires a non-negative integer argument." >&2
+        usage
+        exit 1
+      fi
+      FLAG_WATCH_SECS="$2"
+      shift 2
+      ;;
+    --watch-seconds=*)
+      FLAG_WATCH_SECS="${1#*=}"
+      shift
+      ;;
+    --deploy-id)
+      if [[ $# -lt 2 ]]; then
+        echo "ERROR: --deploy-id requires a deploy ID argument." >&2
+        usage
+        exit 1
+      fi
+      FLAG_DEPLOY_ID="$2"
+      shift 2
+      ;;
+    --deploy-id=*)
+      FLAG_DEPLOY_ID="${1#*=}"
       shift
       ;;
     --revision)
@@ -148,6 +244,23 @@ fi
 TIMEOUT="${ROLLBACK_TIMEOUT:-180s}"
 WAIT_FOR_ROLLOUT="${ROLLBACK_WAIT:-true}"
 RUN_SMOKE="${ROLLBACK_RUN_SMOKE:-true}"
+PROMETHEUS_URL="${FLAG_PROM_URL:-${PROMETHEUS_URL:-}}"
+PROMETHEUS_WINDOW="${FLAG_WINDOW:-${PROMETHEUS_WINDOW:-5m}}"
+PROMETHEUS_ERROR_RATE_THRESHOLD="${FLAG_ERR_THRESHOLD:-${PROMETHEUS_ERROR_RATE_THRESHOLD:-0.05}}"
+PROMETHEUS_P95_LATENCY_THRESHOLD="${FLAG_P95_THRESHOLD:-${PROMETHEUS_P95_LATENCY_THRESHOLD:-1.5}}"
+PROMETHEUS_WATCH_SECONDS="${FLAG_WATCH_SECS:-${PROMETHEUS_WATCH_SECONDS:-0}}"
+PROMETHEUS_POLL_INTERVAL="${PROMETHEUS_POLL_INTERVAL:-15}"
+PROMETHEUS_TIMEOUT="${PROMETHEUS_TIMEOUT:-5}"
+PROMETHEUS_RECOVERY_RETRIES="${PROMETHEUS_RECOVERY_RETRIES:-3}"
+PROMETHEUS_RECOVERY_INTERVAL="${PROMETHEUS_RECOVERY_INTERVAL:-5}"
+ROLLBACK_VERIFY_METRICS="${ROLLBACK_VERIFY_METRICS:-true}"
+AIOPS_URL="${AIOPS_URL:-}"
+AIOPS_API_TOKEN="${AIOPS_API_TOKEN:-}"
+AIOPS_NOTIFY_TIMEOUT="${AIOPS_NOTIFY_TIMEOUT:-5}"
+AIOPS_NOTIFY_RETRIES="${AIOPS_NOTIFY_RETRIES:-2}"
+AIOPS_NOTIFY_RETRY_DELAY="${AIOPS_NOTIFY_RETRY_DELAY:-1}"
+DEPLOY_ID="${FLAG_DEPLOY_ID:-${DEPLOY_ID:-}}"
+ROLLBACK_REASON="${ROLLBACK_REASON:-rollback_triggered}"
 
 if [[ -z "${SERVICE}" ]]; then
   echo "ERROR: SERVICE is required." >&2
@@ -183,12 +296,343 @@ if [[ -n "${REV}" ]] && ! [[ "${REV}" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
+if ! [[ "${PROMETHEUS_WINDOW}" =~ ^[0-9]+[smhd]$ ]]; then
+  echo "ERROR: PROMETHEUS_WINDOW must be a PromQL duration like '5m' (got '${PROMETHEUS_WINDOW}')." >&2
+  exit 1
+fi
+
+if ! [[ "${PROMETHEUS_WATCH_SECONDS}" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: PROMETHEUS_WATCH_SECONDS must be a non-negative integer (got '${PROMETHEUS_WATCH_SECONDS}')." >&2
+  exit 1
+fi
+
+if ! [[ "${PROMETHEUS_ERROR_RATE_THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "ERROR: PROMETHEUS_ERROR_RATE_THRESHOLD must be a non-negative number (got '${PROMETHEUS_ERROR_RATE_THRESHOLD}')." >&2
+  exit 1
+fi
+
+if ! [[ "${PROMETHEUS_P95_LATENCY_THRESHOLD}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "ERROR: PROMETHEUS_P95_LATENCY_THRESHOLD must be a non-negative number (got '${PROMETHEUS_P95_LATENCY_THRESHOLD}')." >&2
+  exit 1
+fi
+
+if [[ "${AUTO_ON_METRICS}" == "true" && -z "${PROMETHEUS_URL}" ]]; then
+  echo "ERROR: PROMETHEUS_URL (or --prometheus-url) is required with --auto-on-metrics." >&2
+  exit 1
+fi
+
 for bin in helm kubectl; do
   if ! command -v "${bin}" >/dev/null 2>&1; then
     echo "ERROR: required tool '${bin}' not found in PATH" >&2
     exit 1
   fi
 done
+
+PROM_EVAL_STATUS=""
+PROM_EVAL_ERR_RATE="0"
+PROM_EVAL_P95="0"
+PROM_EVAL_DETAIL=""
+
+query_prometheus_instant_max() {
+  local promql="$1"
+  local endpoint="${PROMETHEUS_URL%/}/api/v1/query"
+  local body_file
+  body_file="$(mktemp)"
+  local http_code
+  http_code="$(curl -sS -G \
+    -o "${body_file}" \
+    -w '%{http_code}' \
+    --connect-timeout 3 \
+    --max-time "${PROMETHEUS_TIMEOUT}" \
+    --data-urlencode "query=${promql}" \
+    "${endpoint}" 2>/dev/null || true)"
+  http_code="${http_code:-000}"
+
+  if [[ "${http_code}" != "200" ]]; then
+    rm -f "${body_file}"
+    echo "ERROR: Prometheus query to ${endpoint} failed (HTTP ${http_code})." >&2
+    return 1
+  fi
+
+  local val=""
+  if ! val="$(python3 -I - "${body_file}" <<'PY'
+import json, math, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+if data.get("status") != "success":
+    sys.stderr.write(f"Prometheus API returned status={data.get('status')!r}\n")
+    sys.exit(1)
+results = data.get("data", {}).get("result", [])
+max_val = 0.0
+for item in results:
+    pair = item.get("value")
+    if not isinstance(pair, list) or len(pair) < 2:
+        continue
+    try:
+        v = float(pair[1])
+    except (TypeError, ValueError):
+        continue
+    if math.isfinite(v) and v > max_val:
+        max_val = v
+print(f"{max_val:.6f}")
+PY
+)"; then
+    rm -f "${body_file}"
+    return 1
+  fi
+  rm -f "${body_file}"
+  printf '%s' "${val}"
+  return 0
+}
+
+evaluate_prometheus_health() {
+  local target_svc="$1"
+  local selector='job="nexusmart-services"'
+  if [[ "${target_svc}" != "all" ]]; then
+    selector="job=\"nexusmart-services\",service=\"${target_svc}\""
+  fi
+
+  local err_q="max((sum by (service) (rate(http_requests_total{${selector},status=~\"5..\"}[${PROMETHEUS_WINDOW}])) / clamp_min(sum by (service) (rate(http_requests_total{${selector}}[${PROMETHEUS_WINDOW}])), 0.001)) or (sum by (service) (rate(grpc_errors_total{${selector},code=~\"Internal|Unavailable|DeadlineExceeded|Unknown|Aborted|ResourceExhausted\"}[${PROMETHEUS_WINDOW}])) / clamp_min(sum by (service) (rate(grpc_requests_total{${selector}}[${PROMETHEUS_WINDOW}])), 0.001)))"
+  local p95_q="max(histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{${selector}}[${PROMETHEUS_WINDOW}]))) or histogram_quantile(0.95, sum by (le, service) (rate(grpc_request_duration_seconds_bucket{${selector}}[${PROMETHEUS_WINDOW}]))))"
+
+  local err_val p95_val
+  if ! err_val="$(query_prometheus_instant_max "${err_q}")"; then
+    PROM_EVAL_STATUS="error"
+    PROM_EVAL_DETAIL="failed querying Prometheus error rate"
+    return 2
+  fi
+  if ! p95_val="$(query_prometheus_instant_max "${p95_q}")"; then
+    PROM_EVAL_STATUS="error"
+    PROM_EVAL_DETAIL="failed querying Prometheus p95 latency"
+    return 2
+  fi
+
+  PROM_EVAL_ERR_RATE="${err_val}"
+  PROM_EVAL_P95="${p95_val}"
+
+  local verdict
+  verdict="$(python3 -I - "${err_val}" "${PROMETHEUS_ERROR_RATE_THRESHOLD}" "${p95_val}" "${PROMETHEUS_P95_LATENCY_THRESHOLD}" <<'PY'
+import sys
+err, err_thr, p95, p95_thr = (float(x) for x in sys.argv[1:5])
+breaches = []
+if err > err_thr:
+    breaches.append(f"error_rate={err:.4f}>{err_thr:.4f}")
+if p95 > p95_thr:
+    breaches.append(f"p95_latency={p95:.3f}s>{p95_thr:.3f}s")
+if breaches:
+    print("breach " + ",".join(breaches))
+else:
+    print(f"ok error_rate={err:.4f}<={err_thr:.4f},p95_latency={p95:.3f}s<={p95_thr:.3f}s")
+PY
+)"
+  PROM_EVAL_STATUS="${verdict%% *}"
+  PROM_EVAL_DETAIL="${verdict#* }"
+  if [[ "${PROM_EVAL_STATUS}" == "breach" ]]; then
+    return 1
+  fi
+  return 0
+}
+
+resolve_aiops_deploy_id() {
+  local svc="$1"
+  if [[ -n "${DEPLOY_ID}" && "${SERVICE}" != "all" ]]; then
+    printf '%s' "${DEPLOY_ID}"
+    return 0
+  fi
+  local list_url="${AIOPS_URL%/}/api/v1/deploys?service=${svc}"
+  local body_file
+  body_file="$(mktemp)"
+  local http_code
+  http_code="$({
+    printf 'header = "Accept: application/json"\n'
+    if [[ -n "${AIOPS_API_TOKEN}" ]]; then
+      printf 'header = "Authorization: Bearer %s"\n' "${AIOPS_API_TOKEN}"
+    fi
+  } | curl -sS -o "${body_file}" -w '%{http_code}' \
+    -K - \
+    --connect-timeout 3 \
+    --max-time "${AIOPS_NOTIFY_TIMEOUT}" \
+    "${list_url}" 2>/dev/null || true)"
+  http_code="${http_code:-000}"
+
+  if [[ ! "${http_code}" =~ ^2[0-9][0-9]$ ]]; then
+    rm -f "${body_file}"
+    return 1
+  fi
+
+  local found_id=""
+  found_id="$(python3 -I - "${body_file}" "${svc}" <<'PY' 2>/dev/null || true
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+deploys = data.get("deploys") if isinstance(data, dict) else data
+if not isinstance(deploys, list):
+    sys.exit(0)
+svc = sys.argv[2].lower()
+matching = [d for d in deploys if isinstance(d, dict) and str(d.get("service", "")).lower() == svc and d.get("id")]
+if not matching:
+    sys.exit(0)
+matching.sort(key=lambda d: str(d.get("deployed_at", "")))
+print(str(matching[-1]["id"]))
+PY
+)"
+  rm -f "${body_file}"
+  if [[ -z "${found_id}" ]]; then
+    return 1
+  fi
+  printf '%s' "${found_id}"
+  return 0
+}
+
+mark_aiops_deploy_bad() {
+  local svc="$1"
+  local target_rev="$2"
+  local reason="$3"
+
+  if [[ -z "${AIOPS_URL}" ]]; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "WARN: curl not found; skipping AIOps mark-bad notification for '${svc}'." >&2
+    return 0
+  fi
+
+  local deploy_id=""
+  if ! deploy_id="$(resolve_aiops_deploy_id "${svc}")" || [[ -z "${deploy_id}" ]]; then
+    echo "WARN: Could not resolve AIOps deploy ID for '${svc}'; skipping mark-bad call." >&2
+    return 0
+  fi
+  if ! [[ "${deploy_id}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "WARN: Unsafe AIOps deploy ID '${deploy_id}' for '${svc}'; skipping mark-bad call." >&2
+    return 0
+  fi
+
+  local payload
+  payload="$(python3 -I - "${svc}" "${NAMESPACE}" "${target_rev}" "${reason}" <<'PY'
+import json, sys
+print(json.dumps({
+    "service": sys.argv[1],
+    "namespace": sys.argv[2],
+    "rollback_revision": str(sys.argv[3]),
+    "triggered_by": "rollback.sh",
+    "reason": sys.argv[4],
+}))
+PY
+)"
+
+  local endpoint="${AIOPS_URL%/}/api/v1/deploys/${deploy_id}/mark-bad"
+  local safe_endpoint
+  safe_endpoint="$(printf '%s' "${endpoint}" | sed -E 's#(https?://)[^/@]+@#\1***@#; s#\?.*$##')"
+  local max_attempts=$((AIOPS_NOTIFY_RETRIES + 1))
+  local attempt=1
+  local http_code="000"
+
+  while [[ "${attempt}" -le "${max_attempts}" ]]; do
+    http_code="$({
+      printf 'header = "Content-Type: application/json"\n'
+      if [[ -n "${AIOPS_API_TOKEN}" ]]; then
+        printf 'header = "Authorization: Bearer %s"\n' "${AIOPS_API_TOKEN}"
+      fi
+    } | curl -sS -o /dev/null -w '%{http_code}' \
+      -K - \
+      --connect-timeout 3 \
+      --max-time "${AIOPS_NOTIFY_TIMEOUT}" \
+      -X POST \
+      -d "${payload}" \
+      "${endpoint}" 2>/dev/null || true)"
+    http_code="${http_code:-000}"
+
+    if [[ "${http_code}" =~ ^2[0-9][0-9]$ ]]; then
+      echo "OK: Marked deploy '${deploy_id}' bad in AIOps for '${svc}' -> HTTP ${http_code}."
+      return 0
+    fi
+
+    if [[ "${attempt}" -lt "${max_attempts}" ]] && [[ "${http_code}" == "000" || "${http_code}" == "429" || "${http_code}" =~ ^5[0-9][0-9]$ ]]; then
+      if [[ "${AIOPS_NOTIFY_RETRY_DELAY}" -gt 0 ]]; then
+        sleep "${AIOPS_NOTIFY_RETRY_DELAY}"
+      fi
+      attempt=$((attempt + 1))
+      continue
+    fi
+    break
+  done
+
+  echo "WARN: AIOps mark-bad notification to ${safe_endpoint} failed for '${svc}' (HTTP ${http_code})." >&2
+  return 0
+}
+
+verify_prometheus_recovery() {
+  local target_svc="$1"
+  if [[ -z "${PROMETHEUS_URL}" || "${ROLLBACK_VERIFY_METRICS}" != "true" ]]; then
+    return 0
+  fi
+
+  local attempt=1
+  local max_attempts="${PROMETHEUS_RECOVERY_RETRIES}"
+  if [[ "${max_attempts}" -lt 1 ]]; then
+    max_attempts=1
+  fi
+
+  while [[ "${attempt}" -le "${max_attempts}" ]]; do
+    local eval_rc=0
+    evaluate_prometheus_health "${target_svc}" || eval_rc=$?
+    if [[ "${eval_rc}" -eq 0 ]]; then
+      echo "OK: Post-rollback Prometheus metrics recovered for '${target_svc}' (${PROM_EVAL_DETAIL})."
+      return 0
+    fi
+    if [[ "${eval_rc}" -eq 2 ]]; then
+      echo "WARN: Post-rollback Prometheus query error on attempt ${attempt}/${max_attempts}: ${PROM_EVAL_DETAIL}" >&2
+    else
+      echo "WARN: Post-rollback metrics still elevated on attempt ${attempt}/${max_attempts}: ${PROM_EVAL_DETAIL}" >&2
+    fi
+    if [[ "${attempt}" -lt "${max_attempts}" && "${PROMETHEUS_RECOVERY_INTERVAL}" -gt 0 ]]; then
+      sleep "${PROMETHEUS_RECOVERY_INTERVAL}"
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  echo "ERROR: Post-rollback Prometheus recovery verification FAILED for '${target_svc}' (${PROM_EVAL_DETAIL})." >&2
+  return 1
+}
+
+if [[ "${AUTO_ON_METRICS}" == "true" ]]; then
+  echo "==> Monitoring Prometheus (${PROMETHEUS_WINDOW} window, watch=${PROMETHEUS_WATCH_SECONDS}s) for '${SERVICE}' in '${NAMESPACE}'"
+  watch_start="$(date +%s)"
+  breached="false"
+  while true; do
+    eval_rc=0
+    evaluate_prometheus_health "${SERVICE}" || eval_rc=$?
+    if [[ "${eval_rc}" -eq 2 ]]; then
+      echo "ERROR: Unable to evaluate post-deploy Prometheus metrics for '${SERVICE}': ${PROM_EVAL_DETAIL}" >&2
+      exit 1
+    fi
+    if [[ "${eval_rc}" -eq 1 ]]; then
+      echo "WARN: Post-deploy Prometheus threshold BREACHED for '${SERVICE}': ${PROM_EVAL_DETAIL}; triggering auto-rollback." >&2
+      ROLLBACK_REASON="prometheus_auto_rollback:${PROM_EVAL_DETAIL}"
+      breached="true"
+      break
+    fi
+    echo "INFO: Prometheus metrics healthy for '${SERVICE}' (${PROM_EVAL_DETAIL})."
+    now_ts="$(date +%s)"
+    elapsed=$((now_ts - watch_start))
+    if [[ "${elapsed}" -ge "${PROMETHEUS_WATCH_SECONDS}" ]]; then
+      break
+    fi
+    remaining=$((PROMETHEUS_WATCH_SECONDS - elapsed))
+    sleep_for="${PROMETHEUS_POLL_INTERVAL}"
+    if [[ "${remaining}" -lt "${sleep_for}" ]]; then
+      sleep_for="${remaining}"
+    fi
+    if [[ "${sleep_for}" -gt 0 ]]; then
+      sleep "${sleep_for}"
+    fi
+  done
+
+  if [[ "${breached}" != "true" ]]; then
+    echo "OK: Post-deploy Prometheus metrics stayed within thresholds for '${SERVICE}' (${PROM_EVAL_DETAIL}); no rollback needed."
+    exit 0
+  fi
+fi
 
 parse_helm_history() {
   # Prints: "<current_rev> <space-separated sorted revisions>"
@@ -382,6 +826,10 @@ for svc in "${TARGET_SERVICES[@]}"; do
 
   echo "==> Release history for '${svc}' in '${NAMESPACE}':"
   helm history "${svc}" --namespace "${NAMESPACE}" --max 5
+
+  if [[ -n "${AIOPS_URL}" ]]; then
+    mark_aiops_deploy_bad "${svc}" "${target_rev}" "${ROLLBACK_REASON}"
+  fi
 done
 
 if [[ "${RUN_SMOKE}" == "true" ]]; then
@@ -393,4 +841,14 @@ if [[ "${RUN_SMOKE}" == "true" ]]; then
     echo "ERROR: Post-rollback smoke test FAILED for '${SERVICE}' in '${NAMESPACE}' (exit ${smoke_rc})." >&2
     exit "${smoke_rc}"
   fi
+fi
+
+if [[ -n "${PROMETHEUS_URL}" && "${ROLLBACK_VERIFY_METRICS}" == "true" ]]; then
+  echo "==> Verifying post-rollback recovery via Prometheus for '${SERVICE}'"
+  verify_prometheus_recovery "${SERVICE}"
+fi
+
+if [[ "${AUTO_ON_METRICS}" == "true" ]]; then
+  echo "WARN: Auto-rollback completed and verified after Prometheus breach for '${SERVICE}' (${ROLLBACK_REASON}); exiting 2 to block promotion." >&2
+  exit 2
 fi

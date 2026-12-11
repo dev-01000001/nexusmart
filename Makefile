@@ -5,7 +5,9 @@ export PROTOC := $(HOME)/.local/bin/protoc
 GO_MODULES := pkg/common gen/go \
 	$(wildcard services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant tools/catalog-gen evals/assistant)
 
-.PHONY: proto lint test test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
+PY_TEST_DIRS := deploy/observability deploy/k8s tools/chaos tools/backup tools/healthcheck tools/catalog-gen tools/import-vn-wards
+
+.PHONY: proto lint test test-py test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
 
 proto:
 	buf lint
@@ -52,6 +54,23 @@ test:
 		echo "==> cargo test services/aiops"; \
 		(cd services/aiops && cargo test); \
 	fi
+	$(MAKE) test-py
+
+test-py:
+	@set -euo pipefail; \
+	found=0; \
+	for root in $(PY_TEST_DIRS); do \
+		[ -d "$$root" ] || continue; \
+		while IFS= read -r f; do \
+			[ -n "$$f" ] || continue; \
+			found=1; \
+			dir="$$(dirname "$$f")"; \
+			base="$$(basename "$$f")"; \
+			echo "==> python3 -I -m unittest $$f"; \
+			python3 -I -m unittest discover -s "$$dir" -p "$$base" || exit 1; \
+		done < <(find "$$root" -type f \( -name 'test_*.py' -o -name '*_test.py' \) | LC_ALL=C sort); \
+	done; \
+	if [ "$$found" -eq 0 ]; then echo "ERROR: no Python unittest files discovered" >&2; exit 1; fi
 
 test-db:
 	@bash scripts/test-db.sh

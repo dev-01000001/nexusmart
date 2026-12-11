@@ -1,0 +1,12 @@
+# Custom CloudNativePG v1.30.2 operand image: PostgreSQL 16.16 + pgvector (ADR-0008).
+# CNPG requires UID 26 and its standard operand layout; Image Volume Extensions require PG 18+.
+# Build from repo root:
+#   docker build -f deploy/k8s/cnpg/Dockerfile.pg16-pgvector -t ghcr.io/nexusmart/cnpg-postgres:16.16-pgvector .
+FROM ghcr.io/cloudnative-pg/postgresql:16.16
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-16-pgvector \
+    && rm -rf /var/lib/apt/lists/*
+
+USER 26

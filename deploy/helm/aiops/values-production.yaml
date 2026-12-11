@@ -24,5 +24,8 @@ pdb:
 
 config:
   APP_ENV: "production"
+  GRAFANA_URL: "https://grafana.nexusmart.vn"
+  ALERTMANAGER_URL: "http://alertmanager:9093"
+  AIOPS_BASELINE_DAYS: "3"
   LLM_MODE: "mock"
   AIOPS_DRY_RUN: "true"

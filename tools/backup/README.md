@@ -9,7 +9,8 @@ Zero-dependency bash tooling for daily logical backups of every NexusMart micros
 | `backup.sh` | Dynamically discovers and dumps all non-system databases using MVCC-synchronized snapshots (`pg_export_snapshot` + `pg_dump --snapshot`), records exact per-table row counts in `manifest.tsv`, writes `SHA256SUMS`, and prunes old snapshots. |
 | `restore-drill.sh` | Verifies `SHA256SUMS`, boots an isolated temporary Postgres container (`f-test-restore-pg`, always cleaned up on exit), restores every database, and verifies 100% exact `SELECT count(*)` parity against `manifest.tsv`. |
 | `daily-backup.cron` | Host cron schedule example (daily backup at 02:00 UTC, weekly restore drill Sunday at 03:00 UTC). |
-| `k8s-cronjob.yaml` | Kubernetes `batch/v1` `CronJob` (`0 2 * * *` UTC), non-root UID 70, `readOnlyRootFilesystem`, credentials strictly via `secretKeyRef`. |
+| `k8s-cronjob.yaml` | Kubernetes `batch/v1` `CronJob` (`0 2 * * *` UTC), non-root UID 70, `readOnlyRootFilesystem`, credentials strictly via `secretKeyRef`, encrypted upload to S3. |
+| `pitr-drill.sh` | Automated CloudNativePG Point-in-Time Recovery (PITR) drill into isolated namespace `restore-drill` (`deploy/k8s/cnpg/pitr-restore-template.yaml`), measuring exact RTO and cleaning up on exit. |
 
 ## Snapshot Layout
 
@@ -47,7 +48,7 @@ New databases added by services (e.g., `search_db`, `chat_db`, `assistant_db`) a
 ### Manual backup (Docker Compose target)
 
 ```bash
-# Default: discovers all DBs in nexus_ecom-postgres-1, writes to /tmp/nexusmart-backups
+# Default: discovers all DBs in ${COMPOSE_PROJECT_NAME:-nexusmart}-postgres-1 (plus search-postgres), writes to /tmp/nexusmart-backups
 ./tools/backup/backup.sh
 
 # Custom destination, retention, or format
@@ -78,19 +79,25 @@ See `tools/backup/daily-backup.cron`. Create `/var/backups/nexusmart` and `/var/
 
 ### Daily schedule — Kubernetes CronJob
 
-1. Ensure the `nexusmart-postgres-credentials` Secret (`host`, `port`, `username`, `password`) and PVC `nexusmart-postgres-backups` exist in namespace `nexusmart-production` (never commit Secret values to git).
-2. Apply the CronJob:
+1. Pre-create the 4 required backup Secrets (`nexusmart-postgres-credentials`, `nexusmart-search-postgres-credentials`, `nexusmart-backup-encryption-key`, `nexusmart-backup-s3`) via `./deploy/k8s/create-secrets.sh nexusmart-production` and apply the backup PVC:
+   ```bash
+   kubectl apply -f deploy/k8s/backup-pvc.yaml
+   ```
+2. Apply the CronJob (or CloudNativePG continuous WAL + PITR manifests in `deploy/k8s/cnpg/`):
    ```bash
    kubectl apply -f tools/backup/k8s-cronjob.yaml
+   # CloudNativePG Cluster + ScheduledBackup (ADR-0008):
+   kubectl apply -f deploy/k8s/cnpg/cluster.yaml -f deploy/k8s/cnpg/scheduled-backup.yaml
    ```
-3. Trigger an on-demand test job:
+3. Trigger an on-demand test job or PITR drill into isolated namespace `restore-drill`:
    ```bash
    kubectl -n nexusmart-production create job --from=cronjob/nexusmart-postgres-backup manual-backup-$(date +%s)
+   ./tools/backup/pitr-drill.sh --target-time "2026-12-09 02:15:00+00"
    ```
 
 ## Running a Restore Drill
 
-`restore-drill.sh` never touches or mutates the live `nexus_ecom-postgres-1` container. It spins up an isolated `f-test-restore-pg` container with no published host ports and removes it automatically via `trap` on exit.
+`restore-drill.sh` never touches or mutates the live `nexusmart-postgres-1` container. It spins up an isolated `f-test-restore-pg` container with no published host ports and removes it automatically via `trap` on exit.
 
 ```bash
 # Drill the latest snapshot in BACKUP_DIR
@@ -115,7 +122,7 @@ Exit code is `0` **only** when `SHA256SUMS` passes, every database restores with
 ```bash
 SNAPSHOT=/var/backups/nexusmart/latest
 DB=order_db
-PG_CONTAINER=nexus_ecom-postgres-1
+PG_CONTAINER=nexusmart-postgres-1
 PG_USER=nexusmart
 
 # 1. Verify archive integrity first

@@ -5,6 +5,11 @@ name: NexusMart Core CI
 # Daily local gate: make lint, make test, make e2e
 on:
   workflow_dispatch:
+    inputs:
+      base_ref:
+        description: "Optional git base ref/SHA for path filtering via git diff --name-only (empty runs full CI matrix)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -14,8 +19,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect-changes:
+    name: Detect Changed Modules
+    runs-on: ubuntu-latest
+    outputs:
+      go_matrix: ${{ steps.changes.outputs.go_matrix }}
+      rust_matrix: ${{ steps.changes.outputs.rust_matrix }}
+      docker_matrix: ${{ steps.changes.outputs.docker_matrix }}
+      go_modules_json: ${{ steps.changes.outputs.go_modules_json }}
+      rust_services_json: ${{ steps.changes.outputs.rust_services_json }}
+      run_proto_lint: ${{ steps.changes.outputs.run_proto_lint }}
+      run_go: ${{ steps.changes.outputs.run_go }}
+      run_rust: ${{ steps.changes.outputs.run_rust }}
+      run_web: ${{ steps.changes.outputs.run_web }}
+      run_helm_lint: ${{ steps.changes.outputs.run_helm_lint }}
+      run_eval_assistant: ${{ steps.changes.outputs.run_eval_assistant }}
+      run_observability_rules: ${{ steps.changes.outputs.run_observability_rules }}
+      run_python_tests: ${{ steps.changes.outputs.run_python_tests }}
+      run_docker: ${{ steps.changes.outputs.run_docker }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compute affected matrices via git diff --name-only
+        id: changes
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          python3 -I deploy/k8s/scripts/detect-changes.py \
+            --base-ref "${BASE_REF}" \
+            --github-output "${GITHUB_OUTPUT}"
+
   proto-lint:
     name: Protobuf Lint
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_proto_lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,24 +64,12 @@ jobs:
 
   go-lint-and-test:
     name: Go Lint & Test (${{ matrix.module }})
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        module:
-          - pkg/common
-          - gen/go
-          - services/gateway
-          - services/user
-          - services/product
-          - services/cart
-          - services/promotion
-          - services/order
-          - services/shipping
-          - services/notification
-          - services/search
-          - services/chat
-          - services/assistant
+      matrix: ${{ fromJson(needs.detect-changes.outputs.go_matrix) }}
     steps:
       - uses: actions/checkout@v4
       - name: Check Go module exists
@@ -83,13 +109,12 @@ jobs:
 
   rust-lint-and-test:
     name: Rust Lint & Test (${{ matrix.service }})
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_rust == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        service:
-          - payment
-          - aiops
+      matrix: ${{ fromJson(needs.detect-changes.outputs.rust_matrix) }}
     steps:
       - uses: actions/checkout@v4
       - name: Check Rust crate exists
@@ -127,6 +152,8 @@ jobs:
 
   web:
     name: Web Frontend (lint, format, typecheck, data, unit tests, build)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -157,6 +184,8 @@ jobs:
 
   helm-lint:
     name: Helm & Kubernetes Manifest Validation
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_helm_lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -205,6 +234,8 @@ jobs:
 
   go-vuln-scan:
     name: Go Dependency Scan (govulncheck)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -213,10 +244,13 @@ jobs:
           go-version: "1.22.2"
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
-      - name: Run govulncheck across all Go modules
+      - name: Run govulncheck across changed Go modules
+        env:
+          GO_MODULES_JSON: ${{ needs.detect-changes.outputs.go_modules_json }}
         run: |
           set -euo pipefail
-          for mod in pkg/common gen/go services/gateway services/user services/product services/cart services/promotion services/order services/shipping services/notification services/search services/chat services/assistant; do
+          mapfile -t mods < <(python3 -I -c 'import json,os; print("\n".join(json.loads(os.environ["GO_MODULES_JSON"])))')
+          for mod in "${mods[@]}"; do
             if [ ! -f "$mod/go.mod" ]; then
               echo "::notice::Skipping $mod (go.mod not present yet)"
               continue
@@ -227,16 +261,22 @@ jobs:
 
   rust-audit:
     name: Rust Dependency Scan (cargo audit)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-      - name: Run cargo audit across Rust services
+      - name: Run cargo audit across changed Rust services
+        env:
+          RUST_SERVICES_JSON: ${{ needs.detect-changes.outputs.rust_services_json }}
         run: |
           set -euo pipefail
-          for crate in services/payment services/aiops; do
+          mapfile -t svcs < <(python3 -I -c 'import json,os; print("\n".join(json.loads(os.environ["RUST_SERVICES_JSON"])))')
+          for svc in "${svcs[@]}"; do
+            crate="services/${svc}"
             if [ ! -f "$crate/Cargo.toml" ]; then
               echo "::notice::Skipping $crate (Cargo.toml not present yet)"
               continue
@@ -247,6 +287,8 @@ jobs:
 
   web-audit:
     name: Web Dependency Scan (npm audit)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -263,6 +305,8 @@ jobs:
 
   eval-assistant:
     name: AI Assistant Evaluation Gate (mock)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_eval_assistant == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -276,6 +320,8 @@ jobs:
 
   observability-rules:
     name: Prometheus Rules & SLO Coverage Gate
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_observability_rules == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -305,42 +351,35 @@ jobs:
       - name: Verify SLO coverage for all services
         run: python3 deploy/observability/prometheus/check_slo_coverage.py
 
+  python-tests:
+    name: Python Unit Tests (make test-py)
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_python_tests == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML for manifest tests
+        run: python3 -m pip install --no-cache-dir pyyaml
+      - name: Run all Python unittest suites
+        run: make test-py
+
   docker-build:
     name: Docker Build & Image Scan (${{ matrix.target.service }})
     runs-on: ubuntu-latest
-    needs: [proto-lint, go-lint-and-test, rust-lint-and-test, web, helm-lint, go-vuln-scan, rust-audit, web-audit, eval-assistant, observability-rules]
+    needs: [detect-changes, proto-lint, go-lint-and-test, rust-lint-and-test, web, helm-lint, go-vuln-scan, rust-audit, web-audit, eval-assistant, observability-rules, python-tests]
+    if: >-
+      always() &&
+      needs.detect-changes.result == 'success' &&
+      needs.detect-changes.outputs.run_docker == 'true' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
     strategy:
       fail-fast: false
-      matrix:
-        target:
-          - service: gateway
-            dockerfile: services/gateway/Dockerfile
-          - service: user
-            dockerfile: services/user/Dockerfile
-          - service: product
-            dockerfile: services/product/Dockerfile
-          - service: cart
-            dockerfile: services/cart/Dockerfile
-          - service: promotion
-            dockerfile: services/promotion/Dockerfile
-          - service: order
-            dockerfile: services/order/Dockerfile
-          - service: payment
-            dockerfile: services/payment/Dockerfile
-          - service: shipping
-            dockerfile: services/shipping/Dockerfile
-          - service: notification
-            dockerfile: services/notification/Dockerfile
-          - service: search
-            dockerfile: services/search/Dockerfile
-          - service: chat
-            dockerfile: services/chat/Dockerfile
-          - service: assistant
-            dockerfile: services/assistant/Dockerfile
-          - service: aiops
-            dockerfile: services/aiops/Dockerfile
-          - service: web
-            dockerfile: web/Dockerfile
+      matrix: ${{ fromJson(needs.detect-changes.outputs.docker_matrix) }}
     steps:
       - uses: actions/checkout@v4
       - name: Check Dockerfile exists

@@ -1,0 +1,18 @@
+# Daily CloudNativePG base backup complementing continuous WAL archiving (ADR-0008, UC-OPS09).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: nexusmart-postgres-daily
+  namespace: nexusmart-production
+  labels:
+    app.kubernetes.io/name: nexusmart-postgres-daily
+    app.kubernetes.io/component: backup
+    app.kubernetes.io/part-of: nexusmart
+spec:
+  # CloudNativePG uses 6-field cron (sec min hour dom mon dow): daily at 02:00:00 UTC.
+  schedule: "0 0 2 * * *"
+  backupOwnerReference: self
+  immediate: false
+  method: barmanObjectStore
+  cluster:
+    name: nexusmart-postgres

@@ -103,8 +103,10 @@ config:
   HTTP_PORT: "8092"
   PROMETHEUS_URL: "http://prometheus:9090"
   ALERTMANAGER_URL: "http://alertmanager:9093"
+  GRAFANA_URL: "http://localhost:3400"
   LOKI_URL: "http://loki:3100"
   TEMPO_URL: "http://tempo:3200"
+  AIOPS_BASELINE_DAYS: "3"
   LLM_MODE: "mock"
   LLM_MODEL: "claude-opus-5-5"
   AIOPS_DRY_RUN: "true"
@@ -115,6 +117,7 @@ config:
   RUST_LOG: "info"
 
 # Runtime secrets injected via pre-created Kubernetes Secret (never committed in Git).
+# Contains AIOPS_DATABASE_URL (aiops_db), AIOPS_API_TOKEN, ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
 secrets:
   existingSecret: "nexusmart-aiops-secret"
   optional: false

@@ -1,0 +1,64 @@
+# CloudNativePG Point-in-Time Recovery (PITR) drill template into isolated namespace `restore-drill`.
+# Rendered and executed by `tools/backup/pitr-drill.sh` (NEVER targets production namespaces).
+# Placeholders replaced safely by pitr-drill.sh:
+#   __DRILL_NAMESPACE__, __DRILL_CLUSTER_NAME__, __SOURCE_CLUSTER_NAME__,
+#   __PITR_TARGET_TIME__, __S3_DESTINATION__, __S3_ENDPOINT__
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __DRILL_NAMESPACE__
+  labels:
+    app.kubernetes.io/part-of: nexusmart
+    nexusmart.vn/environment: restore-drill
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: __DRILL_CLUSTER_NAME__
+  namespace: __DRILL_NAMESPACE__
+  labels:
+    app.kubernetes.io/name: __DRILL_CLUSTER_NAME__
+    app.kubernetes.io/component: pitr-drill
+    app.kubernetes.io/part-of: nexusmart
+spec:
+  instances: 1
+  imageName: ghcr.io/nexusmart/cnpg-postgres:16.16-pgvector
+  imagePullPolicy: IfNotPresent
+  enableSuperuserAccess: false
+
+  bootstrap:
+    recovery:
+      source: nexusmart-postgres-archive
+      recoveryTarget:
+        # Target timestamp in UTC, e.g. "2026-12-09 02:15:00.00000+00"
+        targetTime: "__PITR_TARGET_TIME__"
+
+  externalClusters:
+    - name: nexusmart-postgres-archive
+      barmanObjectStore:
+        serverName: __SOURCE_CLUSTER_NAME__
+        destinationPath: "__S3_DESTINATION__"
+        endpointURL: "__S3_ENDPOINT__"
+        s3Credentials:
+          accessKeyId:
+            name: nexusmart-backup-s3
+            key: access_key_id
+          secretAccessKey:
+            name: nexusmart-backup-s3
+            key: secret_access_key
+        wal:
+          maxParallel: 2
+
+  storage:
+    size: 10Gi
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+  monitoring:
+    enablePodMonitor: false

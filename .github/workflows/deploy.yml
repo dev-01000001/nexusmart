@@ -44,6 +44,22 @@ on:
         description: "Run Helm dry-run validation without mutating the target cluster"
         type: boolean
         default: false
+      staging_e2e_pattern:
+        description: "Go test -run regex for staging post-deploy E2E subset"
+        type: string
+        default: "TestE2E_HealthAndObservability/Gateway_TraceIDHeader"
+      prometheus_error_rate_threshold:
+        description: "Max 5m Prometheus 5xx/gRPC error rate before post-deploy auto-rollback (e.g. 0.05 = 5%)"
+        type: string
+        default: "0.05"
+      prometheus_p95_threshold:
+        description: "Max 5m Prometheus p95 latency in seconds before post-deploy auto-rollback"
+        type: string
+        default: "1.5"
+      prometheus_watch_seconds:
+        description: "Post-deploy Prometheus observation window in seconds (default 300 = 5m)"
+        type: string
+        default: "300"
 
 permissions:
   contents: read
@@ -181,9 +197,22 @@ jobs:
       - name: Run npm audit
         run: npm audit --omit=dev --audit-level=high
 
+  eval-assistant:
+    name: AI Assistant Evaluation Gate (mock, UC-AI13)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.2"
+      - name: Run AI Assistant evaluation suite (mock mode)
+        env:
+          LLM_MODE: mock
+        run: make eval-assistant
+
   build-and-push:
     name: Build, Scan & Push (${{ matrix.service }})
-    needs: [validate, go-vuln-scan, rust-audit, web-audit]
+    needs: [validate, go-vuln-scan, rust-audit, web-audit, eval-assistant]
     if: inputs.push_images == true
     runs-on: ubuntu-latest
     permissions:
@@ -237,8 +266,8 @@ jobs:
 
   deploy-staging:
     name: Deploy to Staging (nexusmart-staging)
-    needs: [validate, go-vuln-scan, rust-audit, web-audit, build-and-push]
-    if: always() && needs.validate.result == 'success' && needs.go-vuln-scan.result == 'success' && needs.rust-audit.result == 'success' && needs.web-audit.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+    needs: [validate, go-vuln-scan, rust-audit, web-audit, eval-assistant, build-and-push]
+    if: always() && needs.validate.result == 'success' && needs.go-vuln-scan.result == 'success' && needs.rust-audit.result == 'success' && needs.web-audit.result == 'success' && needs.eval-assistant.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
     runs-on: ubuntu-latest
     environment: staging
     steps:
@@ -310,17 +339,68 @@ jobs:
           K8S_NAMESPACE: nexusmart-staging
         run: ./deploy/k8s/scripts/smoke-test.sh
 
-      - name: Auto-rollback staging on smoke test failure
-        if: failure() && steps.smoke.outcome == 'failure'
+      - name: Setup Go for staging E2E subset
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.2"
+
+      - name: Run staging E2E integration subset (blocks production on failure)
+        id: e2e_staging
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          GATEWAY_URL: ${{ secrets.STAGING_GATEWAY_URL }}
+          REDIS_ADDR: ""
+          ADMIN_EMAIL: ${{ secrets.STAGING_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_E2E_RUN: ${{ inputs.staging_e2e_pattern }}
+        working-directory: tests/e2e
+        run: |
+          set -euo pipefail
+          if [[ -z "${GATEWAY_URL}" ]]; then
+            echo "::error::STAGING_GATEWAY_URL secret is required for staging E2E subset."
+            exit 1
+          fi
+          PATTERN="${STAGING_E2E_RUN:-TestE2E_HealthAndObservability/Gateway_TraceIDHeader}"
+          go test -v -count=1 -timeout 5m -run "${PATTERN}" ./...
+
+      - name: Auto-rollback staging on smoke or E2E failure
+        if: failure() && (steps.smoke.outcome == 'failure' || steps.e2e_staging.outcome == 'failure')
         env:
           SERVICE: ${{ inputs.service }}
           NAMESPACE: nexusmart-staging
           K8S_NAMESPACE: nexusmart-staging
           GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
         run: |
           set -euo pipefail
-          echo "::warning::Staging smoke test failed; running pre-flighted rollback for ${SERVICE} in ${NAMESPACE}."
+          echo "::warning::Staging smoke/E2E check failed; running pre-flighted rollback for ${SERVICE} in ${NAMESPACE}."
           ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
+
+      - name: Check post-deploy Prometheus error rate & p95 (5m window, auto-rollback on breach)
+        id: prom_gate
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          SERVICE: ${{ inputs.service }}
+          NAMESPACE: nexusmart-staging
+          K8S_NAMESPACE: nexusmart-staging
+          GATEWAY_BASE_URL: ${{ secrets.STAGING_GATEWAY_URL }}
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+          PROMETHEUS_WINDOW: "5m"
+          PROMETHEUS_WATCH_SECONDS: ${{ inputs.prometheus_watch_seconds }}
+          PROMETHEUS_ERROR_RATE_THRESHOLD: ${{ inputs.prometheus_error_rate_threshold }}
+          PROMETHEUS_P95_LATENCY_THRESHOLD: ${{ inputs.prometheus_p95_threshold }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PROMETHEUS_URL}" ]]; then
+            echo "::warning::PROMETHEUS_URL secret not configured; skipping post-deploy Prometheus check."
+            exit 0
+          fi
+          ./deploy/k8s/scripts/rollback.sh --auto-on-metrics "${SERVICE}" "" "${NAMESPACE}"
 
       - name: Record Grafana deploy annotation (staging)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
@@ -335,8 +415,8 @@ jobs:
 
   deploy-production:
     name: Deploy to Production (nexusmart-production)
-    needs: [validate, build-and-push, deploy-staging]
-    if: always() && inputs.environment == 'production' && needs.validate.result == 'success' && needs.deploy-staging.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+    needs: [validate, eval-assistant, build-and-push, deploy-staging]
+    if: always() && inputs.environment == 'production' && needs.validate.result == 'success' && needs.eval-assistant.result == 'success' && needs.deploy-staging.result == 'success' && (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
     runs-on: ubuntu-latest
     # Configure required reviewers on the 'production' GitHub Environment for manual approval (UC-OPS05).
     environment: production
@@ -416,10 +496,36 @@ jobs:
           NAMESPACE: nexusmart-production
           K8S_NAMESPACE: nexusmart-production
           GATEWAY_BASE_URL: ${{ secrets.PRODUCTION_GATEWAY_URL }}
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
         run: |
           set -euo pipefail
           echo "::warning::Production smoke test failed; running pre-flighted rollback for ${SERVICE} in ${NAMESPACE}."
           ./deploy/k8s/scripts/rollback.sh "${SERVICE}" "" "${NAMESPACE}"
+
+      - name: Check post-deploy Prometheus error rate & p95 (5m window, auto-rollback on breach)
+        id: prom_gate
+        if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'
+        env:
+          SERVICE: ${{ inputs.service }}
+          NAMESPACE: nexusmart-production
+          K8S_NAMESPACE: nexusmart-production
+          GATEWAY_BASE_URL: ${{ secrets.PRODUCTION_GATEWAY_URL }}
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+          PROMETHEUS_WINDOW: "5m"
+          PROMETHEUS_WATCH_SECONDS: ${{ inputs.prometheus_watch_seconds }}
+          PROMETHEUS_ERROR_RATE_THRESHOLD: ${{ inputs.prometheus_error_rate_threshold }}
+          PROMETHEUS_P95_LATENCY_THRESHOLD: ${{ inputs.prometheus_p95_threshold }}
+          AIOPS_URL: ${{ secrets.AIOPS_URL }}
+          AIOPS_API_TOKEN: ${{ secrets.AIOPS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PROMETHEUS_URL}" ]]; then
+            echo "::warning::PROMETHEUS_URL secret not configured; skipping post-deploy Prometheus check."
+            exit 0
+          fi
+          ./deploy/k8s/scripts/rollback.sh --auto-on-metrics "${SERVICE}" "" "${NAMESPACE}"
 
       - name: Record Grafana deploy annotation (production)
         if: inputs.dry_run == false && steps.kube.outputs.offline_template != 'true'

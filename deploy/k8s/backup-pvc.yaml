@@ -1,0 +1,17 @@
+# PersistentVolumeClaim for NexusMart PostgreSQL backup CronJob (tools/backup/k8s-cronjob.yaml).
+# Retains encrypted `.tar.gz.enc` archives only (plaintext dumps are wiped immediately after encryption).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nexusmart-postgres-backups
+  namespace: nexusmart-production
+  labels:
+    app.kubernetes.io/name: nexusmart-postgres-backup
+    app.kubernetes.io/component: backup
+    app.kubernetes.io/part-of: nexusmart
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

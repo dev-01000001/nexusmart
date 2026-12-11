@@ -11,8 +11,8 @@ func TestE2E_HealthAndObservability(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 
-	// 1. Verify all 9 core services respond 200 on /healthz and /readyz.
-	t.Run("All9Services_HealthzAndReadyz", func(t *testing.T) {
+	// 1. Verify all services respond 200 on /healthz and /readyz.
+	t.Run("AllServices_HealthzAndReadyz", func(t *testing.T) {
 		for _, svc := range env.cfg.AllServices() {
 			for _, endpoint := range []string{"/healthz", "/readyz"} {
 				url := svc.BaseURL + endpoint
@@ -45,7 +45,7 @@ func TestE2E_HealthAndObservability(t *testing.T) {
 
 	// 3. Exercise one lightweight read-only request per backend service through Gateway
 	// so Prometheus CounterVec metrics emit at least one RED sample on every service.
-	t.Run("All9Services_REDMetrics", func(t *testing.T) {
+	t.Run("AllServices_REDMetrics", func(t *testing.T) {
 		adminTok := env.adminLogin(t)
 
 		// Lightweight probes touching each backend service via Gateway:
@@ -56,6 +56,18 @@ func TestE2E_HealthAndObservability(t *testing.T) {
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/orders", adminTok, nil, nil, http.StatusOK)
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/admin/ledger/summary", adminTok, nil, nil, http.StatusOK)
 		env.mustDoJSON(t, http.MethodGet, "/api/v1/notifications", adminTok, nil, nil, http.StatusOK)
+		env.mustDoJSON(t, http.MethodGet, "/api/v1/search/history", adminTok, nil, nil, http.StatusOK)
+		env.mustDoJSON(t, http.MethodGet, "/api/v1/chat/conversations", adminTok, nil, nil, http.StatusOK)
+		env.mustDoJSON(t, http.MethodGet, "/api/v1/admin/support-tickets", adminTok, nil, nil, http.StatusOK)
+
+		if env.cfg.AiopsHTTPURL != "" {
+			resp, err := env.client.DoAbsolute(ctx, http.MethodGet, env.cfg.AiopsHTTPURL+"/healthz", "", nil, nil)
+			if err != nil {
+				t.Errorf("service=aiops probe GET %s/healthz failed: %v", env.cfg.AiopsHTTPURL, err)
+			} else if resp.StatusCode != http.StatusOK {
+				t.Errorf("service=aiops probe GET %s/healthz returned HTTP %d (want 200)", env.cfg.AiopsHTTPURL, resp.StatusCode)
+			}
+		}
 
 		for _, svc := range env.cfg.AllServices() {
 			metricsURL := svc.BaseURL + "/metrics"
@@ -82,6 +94,40 @@ func TestE2E_HealthAndObservability(t *testing.T) {
 			} else if !hasHTTP && !hasGRPC {
 				t.Errorf("service=%s /metrics missing RED metrics (expected http_requests_total or grpc_requests_total)", svc.Name)
 			}
+		}
+	})
+}
+
+func TestConfigAllServices(t *testing.T) {
+	t.Run("DefaultIncludesSearchChatAssistantWithoutAiops", func(t *testing.T) {
+		t.Setenv("E2E_AIOPS_URL", "")
+		svcs := LoadConfig().AllServices()
+		byName := make(map[string]string, len(svcs))
+		for _, s := range svcs {
+			byName[s.Name] = s.BaseURL
+		}
+		if len(svcs) != 12 {
+			t.Fatalf("got %d services, want 12: %+v", len(svcs), svcs)
+		}
+		for _, want := range []string{"gateway", "user", "product", "cart", "promotion", "order", "payment", "shipping", "notification", "search", "chat", "assistant"} {
+			if byName[want] == "" {
+				t.Errorf("AllServices() missing %q", want)
+			}
+		}
+		if _, hasAiops := byName["aiops"]; hasAiops {
+			t.Errorf("AllServices() must omit aiops when E2E_AIOPS_URL is unset")
+		}
+	})
+
+	t.Run("IncludesAiopsWhenEnvSet", func(t *testing.T) {
+		t.Setenv("E2E_AIOPS_URL", "http://aiops:8092/")
+		svcs := LoadConfig().AllServices()
+		if len(svcs) != 13 {
+			t.Fatalf("got %d services, want 13: %+v", len(svcs), svcs)
+		}
+		last := svcs[len(svcs)-1]
+		if last.Name != "aiops" || last.BaseURL != "http://aiops:8092" {
+			t.Fatalf("unexpected aiops endpoint: %+v", last)
 		}
 	})
 }

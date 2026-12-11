@@ -44,6 +44,7 @@ BASE_PROD_ENV = {
     "SHIPPING_CONFIG_KEY": "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=",
     "MEILI_MASTER_KEY": "ProdMeiliMasterKey_2026_99",
     "SMTP_PASSWORD": "re_prod_smtp_key_2026_realvalue",
+    "BACKUP_ENCRYPTION_PASSPHRASE": "UHJvZEJhY2t1cEVuY3J5cHRpb25LZXlfMjAyNl94OQ==",
     "VIETQR_MODE": "payos",
     "PAYOS_CLIENT_ID": "prod-payos-client-2026",
     "PAYOS_API_KEY": "prod-payos-api-key-2026",

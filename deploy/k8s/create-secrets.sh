@@ -190,6 +190,7 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var GHTK_TOKEN "required by shipping Config.Validate in production"
   require_prod_var MEILI_MASTER_KEY
   require_prod_var SMTP_PASSWORD "required by notification Resend SMTP"
+  require_prod_var BACKUP_ENCRYPTION_PASSPHRASE "required to encrypt PostgreSQL backups in production"
 
   case "${VIETQR_MODE_NORM}" in
     payos)
@@ -233,6 +234,17 @@ PAYMENT_WEBHOOK_SECRET="$(require_or_generate PAYMENT_WEBHOOK_SECRET)"
 SHIPPING_WEBHOOK_SECRET="$(require_or_generate SHIPPING_WEBHOOK_SECRET)"
 SHIPPING_CONFIG_KEY="$(require_or_generate_base64_32 SHIPPING_CONFIG_KEY)"
 MEILI_MASTER_KEY="$(require_or_generate MEILI_MASTER_KEY)"
+BACKUP_ENCRYPTION_PASSPHRASE="$(require_or_generate_base64_32 BACKUP_ENCRYPTION_PASSPHRASE)"
+SEARCH_POSTGRES_HOST="${SEARCH_POSTGRES_HOST:-search-postgres}"
+SEARCH_POSTGRES_PORT="${SEARCH_POSTGRES_PORT:-5432}"
+SEARCH_POSTGRES_USER="${SEARCH_POSTGRES_USER:-${POSTGRES_USER}}"
+SEARCH_POSTGRES_PASSWORD="${SEARCH_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD}}"
+BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-nexusmart-backups}"
+BACKUP_S3_ENDPOINT="${BACKUP_S3_ENDPOINT:-http://seaweedfs:8333}"
+BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-postgres-backups}"
+BACKUP_S3_REGION="${BACKUP_S3_REGION:-us-east-1}"
+BACKUP_S3_ACCESS_KEY="${BACKUP_S3_ACCESS_KEY:-${S3_ACCESS_KEY}}"
+BACKUP_S3_SECRET_KEY="${BACKUP_S3_SECRET_KEY:-${S3_SECRET_KEY}}"
 
 # Payment provider credentials (required in nexusmart-production per payment Config::validate; optional/empty in mock mode).
 ZALOPAY_APP_ID="$(optional_env ZALOPAY_APP_ID)"
@@ -404,9 +416,34 @@ apply_secret nexusmart-assistant-secret \
   "VOYAGE_API_KEY=${VOYAGE_API_KEY}"
 
 apply_secret nexusmart-aiops-secret \
+  "AIOPS_DATABASE_URL=$(db_url aiops_db)" \
   "AIOPS_API_TOKEN=${AIOPS_API_TOKEN}" \
   "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
   "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}" \
   "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}"
 
-echo "==> Done: 13 per-service secrets ready in ${NAMESPACE}"
+# PostgreSQL backup CronJob & CloudNativePG Secrets (UC-OPS09, ADR-0008).
+apply_secret nexusmart-postgres-credentials \
+  "host=${POSTGRES_HOST}" \
+  "port=${POSTGRES_PORT}" \
+  "username=${POSTGRES_USER}" \
+  "password=${POSTGRES_PASSWORD}"
+
+apply_secret nexusmart-search-postgres-credentials \
+  "host=${SEARCH_POSTGRES_HOST}" \
+  "port=${SEARCH_POSTGRES_PORT}" \
+  "username=${SEARCH_POSTGRES_USER}" \
+  "password=${SEARCH_POSTGRES_PASSWORD}"
+
+apply_secret nexusmart-backup-encryption-key \
+  "passphrase=${BACKUP_ENCRYPTION_PASSPHRASE}"
+
+apply_secret nexusmart-backup-s3 \
+  "bucket=${BACKUP_S3_BUCKET}" \
+  "endpoint=${BACKUP_S3_ENDPOINT}" \
+  "prefix=${BACKUP_S3_PREFIX}" \
+  "region=${BACKUP_S3_REGION}" \
+  "access_key_id=${BACKUP_S3_ACCESS_KEY}" \
+  "secret_access_key=${BACKUP_S3_SECRET_KEY}"
+
+echo "==> Done: 13 per-service secrets + 4 backup secrets ready in ${NAMESPACE}"

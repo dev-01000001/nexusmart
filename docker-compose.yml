@@ -877,6 +877,7 @@ services:
       SEARCH_HTTP_URL: http://search:8089
       CHAT_HTTP_URL: http://chat:8090
       ASSISTANT_HTTP_URL: http://assistant:8091
+      E2E_AIOPS_URL: ${E2E_AIOPS_URL:-}
       USER_GRPC_ADDR: user:50051
       PRODUCT_GRPC_ADDR: product:50052
       CART_GRPC_ADDR: cart:50053
@@ -1093,13 +1094,17 @@ services:
       SERVICE_NAME: aiops
       APP_ENV: ${APP_ENV:-development}
       HTTP_PORT: "8092"
+      AIOPS_DATABASE_URL: postgres://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-nexusmart_dev_password}@postgres:5432/aiops_db?sslmode=disable
       AIOPS_API_TOKEN: ${AIOPS_API_TOKEN:-dev-only-aiops-api-token}
       PROMETHEUS_URL: http://prometheus:9090
+      ALERTMANAGER_URL: ${ALERTMANAGER_URL:-http://alertmanager:9093}
+      GRAFANA_URL: ${GRAFANA_URL:-http://localhost:3400}
       LOKI_URL: http://loki:3100
       TEMPO_URL: http://tempo:3200
       NATS_MONITOR_URL: http://nats:8222/healthz
       TELEGRAM_WEBHOOK_URL: http://telegram-relay:8099/webhook
       AIOPS_POLL_INTERVAL_SECS: ${AIOPS_POLL_INTERVAL_SECS:-10}
+      AIOPS_BASELINE_DAYS: ${AIOPS_BASELINE_DAYS:-3}
       AIOPS_DRY_RUN: ${AIOPS_DRY_RUN:-true}
       AIOPS_AUTO_REMEDIATE: ${AIOPS_AUTO_REMEDIATE:-false}
       AIOPS_ADAPTER: ${AIOPS_ADAPTER:-docker}
@@ -1117,7 +1122,11 @@ services:
     ports:
       - "127.0.0.1:${AIOPS_HTTP_PORT:-8092}:8092"
     depends_on:
+      postgres:
+        condition: service_healthy
       prometheus:
+        condition: service_healthy
+      alertmanager:
         condition: service_healthy
       loki:
         condition: service_healthy

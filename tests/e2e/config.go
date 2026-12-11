@@ -24,6 +24,7 @@ type Config struct {
 	SearchHTTPURL       string
 	ChatHTTPURL         string
 	AssistantHTTPURL    string
+	AiopsHTTPURL        string
 
 	UserGRPCAddr         string
 	ProductGRPCAddr      string
@@ -101,6 +102,7 @@ func LoadConfig() Config {
 		SearchHTTPURL:       envOr("SEARCH_HTTP_URL", "http://localhost:8089"),
 		ChatHTTPURL:         envOr("CHAT_HTTP_URL", "http://localhost:8090"),
 		AssistantHTTPURL:    envOr("ASSISTANT_HTTP_URL", "http://localhost:8091"),
+		AiopsHTTPURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("E2E_AIOPS_URL")), "/"),
 
 		UserGRPCAddr:         envOr("USER_GRPC_ADDR", "localhost:50051"),
 		ProductGRPCAddr:      envOr("PRODUCT_GRPC_ADDR", "localhost:50052"),
@@ -166,9 +168,10 @@ func LoadConfig() Config {
 	}
 }
 
-// AllServices returns the 9 core services and their HTTP ops ports.
+// AllServices returns all core backend services (12 by default: gateway + 11 domain services)
+// plus aiops when E2E_AIOPS_URL is explicitly set (profile "obs" is off in the default e2e stack).
 func (c Config) AllServices() []ServiceEndpoint {
-	return []ServiceEndpoint{
+	svcs := []ServiceEndpoint{
 		{Name: "gateway", BaseURL: c.GatewayURL},
 		{Name: "user", BaseURL: c.UserHTTPURL},
 		{Name: "product", BaseURL: c.ProductHTTPURL},
@@ -178,7 +181,14 @@ func (c Config) AllServices() []ServiceEndpoint {
 		{Name: "payment", BaseURL: c.PaymentHTTPURL},
 		{Name: "shipping", BaseURL: c.ShippingHTTPURL},
 		{Name: "notification", BaseURL: c.NotificationHTTPURL},
+		{Name: "search", BaseURL: c.SearchHTTPURL},
+		{Name: "chat", BaseURL: c.ChatHTTPURL},
+		{Name: "assistant", BaseURL: c.AssistantHTTPURL},
 	}
+	if c.AiopsHTTPURL != "" {
+		svcs = append(svcs, ServiceEndpoint{Name: "aiops", BaseURL: c.AiopsHTTPURL})
+	}
+	return svcs
 }
 
 func envOr(key, fallback string) string {

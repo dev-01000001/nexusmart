@@ -1,0 +1,86 @@
+# CloudNativePG Cluster for NexusMart PostgreSQL 16 + pgvector (ADR-0008, UC-OPS09).
+# Provides continuous WAL archiving (PITR) + AES-256 encrypted backups to SeaweedFS/S3 (ADR-0005).
+# Pre-create required Secrets out-of-band via `./deploy/k8s/create-secrets.sh <namespace>`:
+#   - nexusmart-postgres-credentials (username, password)
+#   - nexusmart-backup-s3 (access_key_id, secret_access_key)
+# NEVER commit `kind: Secret` manifests to Git.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: nexusmart-postgres
+  namespace: nexusmart-production
+  labels:
+    app.kubernetes.io/name: nexusmart-postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: nexusmart
+spec:
+  # Set instances: 1 for resource-constrained local k3d staging clusters.
+  instances: 2
+  # Built from deploy/k8s/cnpg/Dockerfile.pg16-pgvector (ghcr.io/cloudnative-pg/postgresql:16.16 + pgvector).
+  imageName: ghcr.io/nexusmart/cnpg-postgres:16.16-pgvector
+  imagePullPolicy: IfNotPresent
+  enableSuperuserAccess: false
+
+  bootstrap:
+    initdb:
+      database: postgres
+      owner: nexusmart
+      secret:
+        name: nexusmart-postgres-credentials
+      postInitSQL:
+        - CREATE DATABASE user_db OWNER nexusmart;
+        - CREATE DATABASE product_db OWNER nexusmart;
+        - CREATE DATABASE promotion_db OWNER nexusmart;
+        - CREATE DATABASE order_db OWNER nexusmart;
+        - CREATE DATABASE payment_db OWNER nexusmart;
+        - CREATE DATABASE shipping_db OWNER nexusmart;
+        - CREATE DATABASE notification_db OWNER nexusmart;
+        - CREATE DATABASE search_db OWNER nexusmart;
+        - CREATE DATABASE chat_db OWNER nexusmart;
+        - CREATE DATABASE assistant_db OWNER nexusmart;
+        - CREATE DATABASE aiops_db OWNER nexusmart;
+
+  postgresql:
+    parameters:
+      max_connections: "300"
+      # Force WAL segment switch at least every 5 minutes for continuous PITR RPO <= 5m.
+      archive_timeout: "300s"
+      shared_buffers: "256MB"
+
+  storage:
+    size: 20Gi
+  walStorage:
+    size: 5Gi
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+  monitoring:
+    enablePodMonitor: true
+
+  backup:
+    retentionPolicy: "14d"
+    barmanObjectStore:
+      destinationPath: "s3://nexusmart-backups/cnpg/"
+      endpointURL: "http://seaweedfs.nexusmart-production.svc.cluster.local:8333"
+      s3Credentials:
+        accessKeyId:
+          name: nexusmart-backup-s3
+          key: access_key_id
+        secretAccessKey:
+          name: nexusmart-backup-s3
+          key: secret_access_key
+      wal:
+        compression: gzip
+        encryption: AES256
+        maxParallel: 2
+      data:
+        compression: gzip
+        encryption: AES256
+        immediateCheckpoint: true
+        jobs: 2

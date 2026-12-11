@@ -35,6 +35,7 @@ if __package__ in (None, ""):
         utc_now_iso,
     )
     from docker_ops import DockerOps, default_compose_project
+    from k8s_ops import K8sOps, default_k8s_namespace
     from lock import StackLock
     from report import ScenarioResult, build_json_report, write_reports
     from scenarios import (
@@ -55,6 +56,7 @@ else:
         utc_now_iso,
     )
     from .docker_ops import DockerOps, default_compose_project
+    from .k8s_ops import K8sOps, default_k8s_namespace
     from .lock import StackLock
     from .report import ScenarioResult, build_json_report, write_reports
     from .scenarios import (
@@ -105,6 +107,7 @@ def check_production_guard(
     compose_project: str,
     kube_context: str,
     allow_production: bool,
+    k8s_namespace: str = "",
 ) -> list[str]:
     """Return blocking reasons if chaos is targeting a production environment without confirmation."""
     if allow_production:
@@ -116,6 +119,8 @@ def check_production_guard(
         reasons.append(f"compose_project={compose_project!r}")
     if kube_context.strip() and _PROD_TOKEN_RE.search(kube_context.strip()):
         reasons.append(f"kube_context={kube_context!r}")
+    if k8s_namespace.strip() and _PROD_TOKEN_RE.search(k8s_namespace.strip()):
+        reasons.append(f"k8s_namespace={k8s_namespace!r}")
     return reasons
 
 
@@ -455,6 +460,17 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         description="NexusMart Chaos Engineering fault-injection & AIOps measurement harness (UC-OPS08).",
     )
     parser.add_argument(
+        "--runtime",
+        choices=("docker", "k8s"),
+        default="docker",
+        help="Target chaos runtime: docker (Compose, default) or k8s (Kubernetes staging namespace).",
+    )
+    parser.add_argument(
+        "--k8s-namespace",
+        default=None,
+        help="Target Kubernetes namespace when --runtime k8s (default: $K8S_NAMESPACE or nexusmart-staging).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Simulate the full runner, stack lock, scenario flow, and reports without touching Docker or live services.",
@@ -590,11 +606,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     app_env = os.environ.get("APP_ENV", "development")
     kube_context = detect_kube_context(args.kube_context)
+    k8s_namespace = (
+        (args.k8s_namespace or "").strip() or default_k8s_namespace()
+        if args.runtime == "k8s"
+        else (args.k8s_namespace or "").strip()
+    )
     guard_reasons = check_production_guard(
         app_env=app_env,
         compose_project=compose_project,
         kube_context=kube_context,
         allow_production=args.allow_production,
+        k8s_namespace=k8s_namespace,
     )
     if guard_reasons:
         _log(
@@ -605,13 +627,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     scenario_names = _expand_scenario_names(args.scenarios)
 
-    docker = DockerOps(
-        dry_run=args.dry_run,
-        compose_project=compose_project,
-        compose_network=compose_network,
-    )
-    endpoints = _resolve_endpoints(args, docker)
-    scenarios = build_scenarios(scenario_names, docker, endpoints)
+    if args.runtime == "k8s":
+        ops: Any = K8sOps(
+            dry_run=args.dry_run,
+            namespace=k8s_namespace,
+            kube_context=kube_context or None,
+        )
+    else:
+        ops = DockerOps(
+            dry_run=args.dry_run,
+            compose_project=compose_project,
+            compose_network=compose_network,
+        )
+    endpoints = _resolve_endpoints(args, ops)
+    scenarios = build_scenarios(scenario_names, ops, endpoints)
     client = AiopsClient(endpoints.aiops_url)
 
     lock: Optional[StackLock] = None
@@ -699,6 +728,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             duration_seconds=duration_secs,
             aiops_url=endpoints.aiops_url,
             config={
+                "runtime": args.runtime,
+                "k8s_namespace": k8s_namespace if args.runtime == "k8s" else None,
                 "scenarios": scenario_names,
                 "detect_timeout": args.detect_timeout,
                 "poll_interval": args.poll_interval,
