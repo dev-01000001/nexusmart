@@ -1665,17 +1665,13 @@ describe("Wave 3a web requirements — unit tests", () => {
       retrySrc.includes("isTerminalPaymentStatus"),
       "RetryPaymentBox must close SSE immediately on terminal status"
     );
-    const connectIdx = retrySrc.indexOf("const connectSse =");
-    const flagDeclIdx = retrySrc.indexOf("let refreshedForThisDisconnect = false;");
-    const onOpenIdx = retrySrc.indexOf("nextSource.onopen =");
     assert.ok(
-      flagDeclIdx > 0 && connectIdx > 0 && flagDeclIdx < connectIdx,
-      "refreshedForThisDisconnect must be declared at useEffect scope (before connectSse)"
+      !retrySrc.includes("refreshSessionOnce"),
+      "RetryPaymentBox must NOT call refreshSessionOnce() proactively on SSE onerror"
     );
     assert.ok(
-      onOpenIdx > 0 &&
-        retrySrc.slice(onOpenIdx, onOpenIdx + 220).includes("refreshedForThisDisconnect = false"),
-      "refreshedForThisDisconnect must reset inside nextSource.onopen"
+      retrySrc.includes("startPaymentSseLifecycle"),
+      "RetryPaymentBox must delegate SSE reconnect/pagehide lifecycle to startPaymentSseLifecycle"
     );
   });
 

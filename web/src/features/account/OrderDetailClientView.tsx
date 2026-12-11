@@ -104,6 +104,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ProductAddonStrip } from "@/features/commerce/ProductAddonStrip";
 import { RetryPaymentBox } from "@/features/commerce/RetryPaymentBox";
+import {
+  extractActiveAwaitingTopupPaymentId,
+  resolveOrderContinuePaymentHref,
+} from "@/features/commerce/paymentSseLifecycle";
 import { formatAddressLine, splitVariantParts } from "@/features/commerce/cartEnrich";
 import { usePageStateParam } from "@/features/commerce/usePageStateParam";
 import { resolveDeletedTargetState } from "@/features/site/deletedTargetCopy";
@@ -136,6 +140,8 @@ import { EvidenceImageUploader } from "./EvidenceImageUploader";
 import {
   EVIDENCE_MAX_COUNT,
   buildEvidenceDownloadPath,
+  getBuyerReturnCopy,
+  getBuyerReturnStatusDescription,
   getReturnTypeLabel,
   normalizeReturnType,
   type ExchangeSkuOption,
@@ -242,6 +248,7 @@ const RETURN_REASONS = [
   "Giao sai sản phẩm hoặc phân loại",
   "Không đúng mô tả",
   "Thiếu hàng hoặc phụ kiện",
+  "Không vừa kích cỡ",
   "Lý do khác",
 ];
 
@@ -330,6 +337,7 @@ function OrderDetailInner({
   const [refunds, setRefunds] = useState<GatewayRefund[]>(initialRefunds);
   const [reviews, setReviews] = useState<GatewayProductReview[]>(initialReviews);
   const [addresses, setAddresses] = useState<GatewayAddress[]>(initialAddresses);
+  const [awaitingTopupPaymentId, setAwaitingTopupPaymentId] = useState<string | null>(null);
 
   const prevOrderIdRef = useRef(orderId);
   const prevInitialOrderRef = useRef(initialOrder);
@@ -371,6 +379,9 @@ function OrderDetailInner({
     if (orderChanged || prevInitialOrderRef.current !== initialOrder) {
       prevInitialOrderRef.current = initialOrder;
       setOrder((prev) => (orderChanged ? initialOrder : (initialOrder ?? prev)));
+      if (orderChanged) {
+        setAwaitingTopupPaymentId(null);
+      }
     }
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
       prevInitialShipmentRef.current = initialShipment;
@@ -693,6 +704,8 @@ function OrderDetailInner({
       return;
     }
 
+    const submittedReturnType = returnType;
+    const submittedCopy = getBuyerReturnCopy(submittedReturnType);
     const combinedReason = `${returnReason}. ${cleanNote}`.slice(0, 500);
     setReturnError(null);
     setSubmittingReturn(true);
@@ -705,8 +718,8 @@ function OrderDetailInner({
         method: "POST",
         body: {
           reason: combinedReason,
-          return_type: returnType,
-          ...(returnType === "EXCHANGE" ? { exchange_sku_id: exchangeSkuId } : {}),
+          return_type: submittedReturnType,
+          ...(submittedReturnType === "EXCHANGE" ? { exchange_sku_id: exchangeSkuId } : {}),
           evidence_keys: returnEvidenceItems.map((it) => it.key),
         },
       });
@@ -739,18 +752,10 @@ function OrderDetailInner({
       setReturnEvidenceItems([]);
       setReturnWizardStep(1);
       setReturnSheetOpen(false);
-      showToast(
-        returnType === "EXCHANGE"
-          ? `Đã gửi yêu cầu đổi hàng tới ${brandName}.`
-          : `Đã gửi yêu cầu trả hàng/hoàn tiền tới ${brandName}.`
-      );
+      showToast(submittedCopy.submitSuccessToast(brandName));
       router.refresh();
     } catch (err) {
-      setReturnError(
-        err instanceof ApiError
-          ? err.message
-          : "Không thể gửi yêu cầu trả hàng/hoàn tiền lúc này. Vui lòng thử lại sau."
-      );
+      setReturnError(err instanceof ApiError ? err.message : submittedCopy.submitErrorFallback);
     } finally {
       setSubmittingReturn(false);
     }
@@ -791,7 +796,8 @@ function OrderDetailInner({
       setEscalateReason("");
       setEscalateEvidenceItems([]);
       setEscalateFeedback({ ok: true, message: "Đã gửi khiếu nại lên NexusMart." });
-      showToast("Đã gửi khiếu nại trả hàng/hoàn tiền.");
+      const activeReturnExtras = returnRequest as GatewayReturnRequest & ReturnRequestB09Fields;
+      showToast(getBuyerReturnCopy(activeReturnExtras.return_type).escalateSuccessToast);
       router.refresh();
     } catch (err) {
       setEscalateFeedback({
@@ -1302,14 +1308,17 @@ function OrderDetailInner({
   const returnTracking = returnRequest?.return_tracking_code || returnShipment?.tracking_code || "";
   const returnLabelHref = buildShippingLabelHref(returnTracking, order.id);
   const returnStatusMeta = returnRequest ? getReturnStatusInfo(returnRequest.status) : null;
-  const returnStatusDescription =
-    returnStatusNorm === "REFUNDING" && pendingBankRefund
-      ? "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Khoản hoàn tiền đang chờ chuyển khoản; vui lòng kiểm tra hoặc cung cấp tài khoản ngân hàng nhận hoàn bên dưới."
-      : returnStatusNorm === "REFUNDED" && isRefundOnly
-        ? "Yêu cầu hoàn tiền không cần gửi trả hàng đã hoàn tất."
-        : (returnStatusMeta?.description ?? "");
   const returnExtras = returnRequest as (GatewayReturnRequest & ReturnRequestB09Fields) | null;
   const returnRequestType = normalizeReturnType(returnExtras?.return_type);
+  const returnRequestCopy = getBuyerReturnCopy(returnExtras?.return_type);
+  const wizardReturnCopy = getBuyerReturnCopy(returnType);
+  const returnStatusDescription = getBuyerReturnStatusDescription({
+    status: returnStatusNorm,
+    returnType: returnExtras?.return_type,
+    isRefundOnly,
+    hasPendingBankRefund: pendingBankRefund,
+    defaultDescription: returnStatusMeta?.description,
+  });
   const returnRefundSummary = returnRequest
     ? resolveBuyerReturnRefundSummary(
         {
@@ -1412,6 +1421,9 @@ function OrderDetailInner({
           paymentId={order.paymentId}
           order={{ ...order, carrier: undefined }}
           hasFlashSaleItem={order.hasFlashSaleItem}
+          onPaymentChange={(nextPayment) =>
+            setAwaitingTopupPaymentId(extractActiveAwaitingTopupPaymentId(nextPayment))
+          }
           onPaymentReplaced={() => void reloadOrder()}
           onPaid={() => void reloadOrder()}
           onSwitchedToCod={() => void reloadOrder()}
@@ -1650,9 +1662,12 @@ function OrderDetailInner({
 
       {/* Return Request (10-status lifecycle + Escalate + Additional Evidence) */}
       {returnRequest && returnStatusMeta && returnProgress && (
-        <Card className="border border-border shadow-none" aria-label="Yêu cầu trả hàng/hoàn tiền">
+        <Card
+          className="border border-border shadow-none"
+          aria-label={returnRequestCopy.cardAriaLabel}
+        >
           <CardHeader className="border-b border-border pb-4">
-            <CardTitle>Yêu cầu trả hàng/hoàn tiền</CardTitle>
+            <CardTitle>{returnRequestCopy.cardTitle}</CardTitle>
             <CardAction>
               <StatusBadge tone={returnStatusTone(returnRequest.status)}>
                 {returnStatusMeta.label}
@@ -1663,7 +1678,7 @@ function OrderDetailInner({
             <div className="space-y-2.5">
               <Progress
                 value={returnProgress.percent}
-                aria-label="Tiến độ xử lý trả hàng/hoàn tiền"
+                aria-label={returnRequestCopy.progressAriaLabel}
               />
               {!returnProgress.isDisputeBranch && !returnProgress.isClosed && (
                 <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -1925,7 +1940,7 @@ function OrderDetailInner({
                   </FieldLabel>
                   <Textarea
                     id="escalate-return-reason"
-                    aria-label="Lý do khiếu nại trả hàng/hoàn tiền"
+                    aria-label={returnRequestCopy.escalateReasonAriaLabel}
                     value={escalateReason}
                     onChange={(e) => setEscalateReason(e.target.value)}
                     placeholder="Trình bày rõ lý do bạn yêu cầu NexusMart xem xét phân xử (tối thiểu 10 ký tự)..."
@@ -2682,14 +2697,6 @@ function OrderDetailInner({
                         alt="Mã QR thanh toán phụ phí đổi địa chỉ"
                         className="size-44 rounded-lg border border-border bg-white p-1.5 object-contain"
                       />
-                      {pendingSurcharge.qrCode && (
-                        <p className="text-xs text-muted-foreground">
-                          Nội dung chuyển khoản:{" "}
-                          <strong className="font-mono text-foreground">
-                            {pendingSurcharge.qrCode}
-                          </strong>
-                        </p>
-                      )}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -2980,7 +2987,11 @@ function OrderDetailInner({
           {showOnlinePaymentBox && order.paymentId && (
             <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-9">
               <Link
-                href={`/checkout/pending/${encodeURIComponent(order.paymentId)}?order=${encodeURIComponent(order.id)}`}
+                href={resolveOrderContinuePaymentHref({
+                  orderId: order.id,
+                  paymentId: order.paymentId,
+                  awaitingTopupPaymentId,
+                })}
               >
                 Tiếp tục thanh toán
               </Link>
@@ -3057,7 +3068,7 @@ function OrderDetailInner({
         <Sheet open={returnSheetOpen} onOpenChange={setReturnSheetOpen}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
             <SheetHeader className="border-b border-border px-5 py-4">
-              <SheetTitle>Yêu cầu trả hàng/hoàn tiền</SheetTitle>
+              <SheetTitle>{wizardReturnCopy.sheetTitle}</SheetTitle>
               <SheetDescription className="tabular-nums">
                 Bước {returnWizardStep} / {RETURN_WIZARD_STEPS.length} · Đơn{" "}
                 <span className="whitespace-nowrap">{order.orderCode}</span>
@@ -3356,7 +3367,7 @@ function OrderDetailInner({
                     disabled={submittingReturn}
                     className="order-1 min-h-10 w-full whitespace-normal shadow-none sm:order-3 sm:w-auto"
                   >
-                    {submittingReturn ? "Đang gửi..." : "Gửi yêu cầu trả hàng/hoàn tiền"}
+                    {submittingReturn ? "Đang gửi..." : wizardReturnCopy.submitButtonLabel}
                   </Button>
                 )}
 

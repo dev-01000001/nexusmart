@@ -14,7 +14,7 @@ import type {
   GatewayPaymentResponse,
   GatewayRetryPaymentResponse,
 } from "@/lib/gateway-types";
-import { ApiError, api, getErrorMessage, refreshSessionOnce } from "@/lib/api";
+import { ApiError, api, getErrorMessage } from "@/lib/api";
 import { GATEWAY_PAYMENT_METHOD_LABELS, formatVnd } from "@/lib/format";
 import { validateSafePayUrl } from "@/lib/payment-url";
 import { ErrorState } from "@/components/app/ErrorState";
@@ -35,11 +35,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { VietQrPreview } from "./VietQrPreview";
+import { startPaymentSseLifecycle } from "./paymentSseLifecycle";
 import { SiteLoadingSkeleton } from "./ui/SiteLoadingSkeleton";
 import { formatCountdown, getPaymentStatusView } from "@/features/checkout/messages";
 import {
   type StableReferenceCache,
-  getSseReconnectDelayMs,
   isPaymentDeadlinePassed,
   isSyntheticPayment,
   isTerminalPaymentStatus,
@@ -323,15 +323,18 @@ export function RetryPaymentBox({
     return () => window.clearInterval(timer);
   }, [tracksExpiry, payment?.expires_at]);
 
-  // Live SSE subscription while PENDING via explicit BFF route
+  // Live SSE subscription while PENDING via explicit BFF route.
+  // Never rotates refresh tokens proactively on SSE errors (navigation/pagehide/disconnect);
+  // repeated disconnects probe via regular api() GET so refresh only runs on a real HTTP 401.
   useEffect(() => {
     if (!isPending || !activePaymentId) return;
+    if (typeof window === "undefined" || typeof EventSource === "undefined") {
+      setSseDisconnected(true);
+      return;
+    }
 
     let closed = false;
-    let source: EventSource | null = null;
-    let reconnectTimer: number | null = null;
-    let retryAttempt = 0;
-    let refreshedForThisDisconnect = false;
+    let lifecycle: { dispose: () => void; markTerminal: () => void } | null = null;
 
     const handleSsePayload = (rawData: string) => {
       if (closed) return;
@@ -341,14 +344,7 @@ export function RetryPaymentBox({
         if (evtStatus && evtStatus !== "PENDING" && evtStatus !== "UNKNOWN") {
           if (isTerminalPaymentStatus(evtStatus)) {
             closed = true;
-            if (reconnectTimer !== null) {
-              window.clearTimeout(reconnectTimer);
-              reconnectTimer = null;
-            }
-            if (source) {
-              source.close();
-              source = null;
-            }
+            lifecycle?.markTerminal();
           }
           void fetchPayment(activePaymentId, true);
         }
@@ -372,26 +368,13 @@ export function RetryPaymentBox({
       }
     };
 
-    const connectSse = () => {
-      if (closed) return;
-      if (typeof window === "undefined" || typeof EventSource === "undefined") {
-        setSseDisconnected(true);
-        return;
-      }
-
-      try {
+    lifecycle = startPaymentSseLifecycle({
+      windowObj: window,
+      createSource: () => {
         const nextSource = new EventSource(
           `/api/payments/${encodeURIComponent(activePaymentId)}/events`,
           { withCredentials: true }
         );
-        source = nextSource;
-
-        nextSource.onopen = () => {
-          if (closed) return;
-          retryAttempt = 0;
-          refreshedForThisDisconnect = false;
-          setSseDisconnected(false);
-        };
         for (const name of eventNames) {
           nextSource.addEventListener(name, onNamedEvent);
         }
@@ -400,63 +383,69 @@ export function RetryPaymentBox({
             handleSsePayload(ev.data);
           }
         };
-        nextSource.onerror = () => {
-          if (closed) return;
-          nextSource.close();
-          if (source === nextSource) {
-            source = null;
-          }
-          setSseDisconnected(true);
-          if (!refreshedForThisDisconnect) {
-            refreshedForThisDisconnect = true;
-            void refreshSessionOnce();
-          }
-          const delayMs = getSseReconnectDelayMs(retryAttempt);
-          retryAttempt += 1;
-          reconnectTimer = window.setTimeout(() => {
-            reconnectTimer = null;
-            connectSse();
-          }, delayMs);
-        };
-      } catch {
-        setSseDisconnected(true);
-        const delayMs = getSseReconnectDelayMs(retryAttempt);
-        retryAttempt += 1;
-        reconnectTimer = window.setTimeout(() => {
-          reconnectTimer = null;
-          connectSse();
-        }, delayMs);
-      }
-    };
-
-    connectSse();
-
-    return () => {
-      closed = true;
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer);
-      }
-      if (source) {
-        source.close();
-      }
-    };
-  }, [activePaymentId, fetchPayment, isPending]);
-
-  // Separate polling fallback effect while PENDING
-  useEffect(() => {
-    if (!isPending || !activePaymentId) return;
-    let closed = false;
-    const pollInterval = window.setInterval(
-      () => {
+        return nextSource;
+      },
+      onConnected: () => setSseDisconnected(false),
+      onDisconnected: () => setSseDisconnected(true),
+      onProbeViaApi: () => {
+        void fetchPayment(activePaymentId, true);
+      },
+      onResume: () => {
         if (!closed) {
           void fetchPayment(activePaymentId, true);
         }
       },
-      sseDisconnected ? SSE_FALLBACK_POLL_MS : POLL_INTERVAL_MS
-    );
+    });
+
     return () => {
       closed = true;
-      window.clearInterval(pollInterval);
+      lifecycle?.dispose();
+    };
+  }, [activePaymentId, fetchPayment, isPending]);
+
+  // Separate polling fallback effect while PENDING (suspends on pagehide, resumes on bfcache pageshow)
+  useEffect(() => {
+    if (!isPending || !activePaymentId) return;
+    let disposed = false;
+    let pollInterval: number | null = null;
+    const intervalMs = sseDisconnected ? SSE_FALLBACK_POLL_MS : POLL_INTERVAL_MS;
+
+    const startPolling = () => {
+      if (disposed || pollInterval !== null) return;
+      pollInterval = window.setInterval(() => {
+        if (!disposed) {
+          void fetchPayment(activePaymentId, true);
+        }
+      }, intervalMs);
+    };
+
+    const stopPolling = () => {
+      if (pollInterval !== null) {
+        window.clearInterval(pollInterval);
+        pollInterval = null;
+      }
+    };
+
+    const onPageHide = () => {
+      stopPolling();
+    };
+
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (!ev.persisted || disposed) return;
+      if (typeof EventSource === "undefined") {
+        void fetchPayment(activePaymentId, true);
+      }
+      startPolling();
+    };
+
+    startPolling();
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      disposed = true;
+      stopPolling();
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [activePaymentId, fetchPayment, isPending, sseDisconnected]);
 

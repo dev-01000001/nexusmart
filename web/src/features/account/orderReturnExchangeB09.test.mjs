@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  BUYER_RETURN_REASONS,
   buildEvidenceDownloadPath,
   buildExchangeSkuOptionsForOrder,
+  getBuyerReturnCopy,
+  getBuyerReturnStatusDescription,
   validateEvidenceKeys,
   validateReturnTypeAndExchange,
 } from "./orderReturnExchangeB09.ts";
@@ -87,4 +90,67 @@ test("B09 pure exchange SKU options, evidence key validation, and EXCHANGED life
   const progress = getReturnLifecycleProgress("EXCHANGED", { returnType: "EXCHANGE" });
   assert.equal(progress.percent, 100);
   assert.equal(progress.milestones.at(-1)?.key, "EXCHANGED");
+});
+
+test("Bug C (B09): buyer exchange copy uses 'đổi hàng' while refund keeps 'trả hàng/hoàn tiền' and includes size reason", () => {
+  const exchangeCopy = getBuyerReturnCopy("EXCHANGE");
+  assert.equal(exchangeCopy.cardTitle, "Yêu cầu đổi hàng");
+  assert.equal(exchangeCopy.cardAriaLabel, "Yêu cầu đổi hàng");
+  assert.equal(exchangeCopy.progressAriaLabel, "Tiến độ xử lý đổi hàng");
+  assert.equal(exchangeCopy.sheetTitle, "Yêu cầu đổi hàng");
+  assert.equal(exchangeCopy.submitButtonLabel, "Gửi yêu cầu đổi hàng");
+  assert.equal(
+    exchangeCopy.submitSuccessToast("Gốm Việt"),
+    "Đã gửi yêu cầu đổi hàng tới Gốm Việt."
+  );
+  assert.equal(
+    exchangeCopy.submitErrorFallback,
+    "Không thể gửi yêu cầu đổi hàng lúc này. Vui lòng thử lại sau."
+  );
+  assert.equal(exchangeCopy.escalateSuccessToast, "Đã gửi khiếu nại đổi hàng.");
+  assert.equal(exchangeCopy.escalateReasonAriaLabel, "Lý do khiếu nại đổi hàng");
+
+  // Proto-prefixed return type also resolves to EXCHANGE copy.
+  assert.equal(getBuyerReturnCopy("RETURN_TYPE_EXCHANGE").cardTitle, "Yêu cầu đổi hàng");
+
+  // Refund copy remains unchanged.
+  const refundCopy = getBuyerReturnCopy("REFUND");
+  assert.equal(refundCopy.cardTitle, "Yêu cầu trả hàng/hoàn tiền");
+  assert.equal(refundCopy.sheetTitle, "Yêu cầu trả hàng/hoàn tiền");
+  assert.equal(refundCopy.submitButtonLabel, "Gửi yêu cầu trả hàng/hoàn tiền");
+  assert.equal(
+    refundCopy.submitSuccessToast("Gốm Việt"),
+    "Đã gửi yêu cầu trả hàng/hoàn tiền tới Gốm Việt."
+  );
+  assert.equal(refundCopy.escalateSuccessToast, "Đã gửi khiếu nại trả hàng/hoàn tiền.");
+
+  // Status descriptions adapt to exchange wording without mentioning "hoàn tiền".
+  for (const status of ["PENDING", "AWAITING_SHIPMENT", "RECEIVED", "CLOSED"]) {
+    const desc = getBuyerReturnStatusDescription({
+      status,
+      returnType: "EXCHANGE",
+      defaultDescription: getReturnStatusInfo(status).description,
+    });
+    assert.ok(desc.includes("đổi hàng"), `status=${status} exchange copy must mention 'đổi hàng'`);
+    assert.ok(
+      !desc.includes("hoàn tiền"),
+      `status=${status} exchange copy must not mention 'hoàn tiền', got: ${desc}`
+    );
+  }
+
+  // Refund status descriptions remain intact.
+  const refundPendingBank = getBuyerReturnStatusDescription({
+    status: "REFUNDING",
+    returnType: "REFUND",
+    hasPendingBankRefund: true,
+    defaultDescription: getReturnStatusInfo("REFUNDING").description,
+  });
+  assert.ok(refundPendingBank.includes("trả hàng/hoàn tiền"));
+  assert.ok(refundPendingBank.includes("tài khoản ngân hàng"));
+
+  // BUYER_RETURN_REASONS includes "Không vừa kích cỡ" strictly before "Lý do khác".
+  const sizeIdx = BUYER_RETURN_REASONS.indexOf("Không vừa kích cỡ");
+  const otherIdx = BUYER_RETURN_REASONS.indexOf("Lý do khác");
+  assert.ok(sizeIdx >= 0, "BUYER_RETURN_REASONS must include 'Không vừa kích cỡ'");
+  assert.ok(otherIdx > sizeIdx, "'Không vừa kích cỡ' must appear before 'Lý do khác'");
 });

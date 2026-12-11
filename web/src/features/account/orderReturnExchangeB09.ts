@@ -10,7 +10,29 @@ export const EVIDENCE_FILENAME_RE = /^[0-9a-f]{64}\.(jpg|png|webp)$/;
 export const EXCHANGE_OUT_OF_STOCK_MESSAGE =
   "Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.";
 
+export const BUYER_RETURN_REASONS: readonly string[] = [
+  "Sản phẩm lỗi hoặc hư hỏng",
+  "Giao sai sản phẩm hoặc phân loại",
+  "Không đúng mô tả",
+  "Thiếu hàng hoặc phụ kiện",
+  "Không vừa kích cỡ",
+  "Lý do khác",
+];
+
 export type ReturnRequestType = "REFUND" | "EXCHANGE";
+
+export interface BuyerReturnCopy {
+  returnType: ReturnRequestType;
+  cardTitle: string;
+  cardAriaLabel: string;
+  progressAriaLabel: string;
+  sheetTitle: string;
+  submitButtonLabel: string;
+  submitSuccessToast: (brandName: string) => string;
+  submitErrorFallback: string;
+  escalateSuccessToast: string;
+  escalateReasonAriaLabel: string;
+}
 
 export interface ReturnRequestB09Fields {
   return_type?: ReturnRequestType | string;
@@ -150,6 +172,87 @@ export function normalizeReturnType(raw: string | null | undefined): ReturnReque
 
 export function getReturnTypeLabel(raw: string | null | undefined): string {
   return normalizeReturnType(raw) === "EXCHANGE" ? "Đổi hàng" : "Trả hàng hoàn tiền";
+}
+
+/**
+ * Pure buyer-facing copy selector for B09 return/exchange requests.
+ * Uses "đổi hàng" terminology when `returnType` is `EXCHANGE`, while keeping
+ * "trả hàng/hoàn tiền" unchanged for `REFUND` requests.
+ */
+export function getBuyerReturnCopy(rawReturnType: string | null | undefined): BuyerReturnCopy {
+  const returnType = normalizeReturnType(rawReturnType);
+  if (returnType === "EXCHANGE") {
+    return {
+      returnType: "EXCHANGE",
+      cardTitle: "Yêu cầu đổi hàng",
+      cardAriaLabel: "Yêu cầu đổi hàng",
+      progressAriaLabel: "Tiến độ xử lý đổi hàng",
+      sheetTitle: "Yêu cầu đổi hàng",
+      submitButtonLabel: "Gửi yêu cầu đổi hàng",
+      submitSuccessToast: (brandName: string) => `Đã gửi yêu cầu đổi hàng tới ${brandName}.`,
+      submitErrorFallback: "Không thể gửi yêu cầu đổi hàng lúc này. Vui lòng thử lại sau.",
+      escalateSuccessToast: "Đã gửi khiếu nại đổi hàng.",
+      escalateReasonAriaLabel: "Lý do khiếu nại đổi hàng",
+    };
+  }
+  return {
+    returnType: "REFUND",
+    cardTitle: "Yêu cầu trả hàng/hoàn tiền",
+    cardAriaLabel: "Yêu cầu trả hàng/hoàn tiền",
+    progressAriaLabel: "Tiến độ xử lý trả hàng/hoàn tiền",
+    sheetTitle: "Yêu cầu trả hàng/hoàn tiền",
+    submitButtonLabel: "Gửi yêu cầu trả hàng/hoàn tiền",
+    submitSuccessToast: (brandName: string) =>
+      `Đã gửi yêu cầu trả hàng/hoàn tiền tới ${brandName}.`,
+    submitErrorFallback: "Không thể gửi yêu cầu trả hàng/hoàn tiền lúc này. Vui lòng thử lại sau.",
+    escalateSuccessToast: "Đã gửi khiếu nại trả hàng/hoàn tiền.",
+    escalateReasonAriaLabel: "Lý do khiếu nại trả hàng/hoàn tiền",
+  };
+}
+
+/**
+ * Resolves the buyer-facing status description inside the return/exchange progress card,
+ * adapting exchange-specific milestones to "đổi hàng" wording without altering refund copy.
+ */
+export function getBuyerReturnStatusDescription(input: {
+  status: string | null | undefined;
+  returnType?: string | null;
+  isRefundOnly?: boolean;
+  hasPendingBankRefund?: boolean;
+  defaultDescription?: string | null;
+}): string {
+  const raw = (input.status ?? "").trim().toUpperCase();
+  const status = raw.startsWith("RETURN_STATUS_") ? raw.slice("RETURN_STATUS_".length) : raw;
+  const returnType = normalizeReturnType(input.returnType);
+
+  if (status === "REFUNDING" && input.hasPendingBankRefund) {
+    return "Yêu cầu trả hàng/hoàn tiền đã được duyệt. Khoản hoàn tiền đang chờ chuyển khoản; vui lòng kiểm tra hoặc cung cấp tài khoản ngân hàng nhận hoàn bên dưới.";
+  }
+  if (status === "REFUNDED" && input.isRefundOnly) {
+    return "Yêu cầu hoàn tiền không cần gửi trả hàng đã hoàn tất.";
+  }
+
+  if (returnType === "EXCHANGE") {
+    switch (status) {
+      case "PENDING":
+        return "Cửa hàng có 3 ngày để phản hồi. Nếu quá hạn chưa phản hồi, hệ thống tự động chấp thuận yêu cầu đổi hàng.";
+      case "AWAITING_SHIPMENT":
+        return "Vui lòng đóng gói và bàn giao kiện hàng trả theo mã vận đơn trong vòng 5 ngày để tiếp tục xử lý đổi hàng.";
+      case "RECEIVED":
+        return "Cửa hàng có 3 ngày để kiểm tra hàng trả và xác nhận đổi hàng. Nếu quá hạn, hệ thống tự động xác nhận.";
+      case "CLOSED":
+        return "Yêu cầu đổi hàng đã đóng và đơn hàng chuyển sang trạng thái Hoàn tất.";
+      default: {
+        const fallback = (input.defaultDescription ?? "").trim();
+        if (!fallback) {
+          return "Yêu cầu đổi hàng đang được hệ thống cập nhật.";
+        }
+        return fallback.replace(/trả hàng\/hoàn tiền/gi, "đổi hàng");
+      }
+    }
+  }
+
+  return input.defaultDescription ?? "";
 }
 
 export function mapEvidenceUploadError(status: number, code?: string): string {
