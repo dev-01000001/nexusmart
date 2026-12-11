@@ -7,6 +7,11 @@
 set -euo pipefail
 umask 077
 
+if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
+  printf 'ERROR: backup.sh cần bash >= 4 (coproc); trên macOS dùng /opt/homebrew/bin/bash (hiện tại: %s)\n' "${BASH_VERSION:-unknown}" >&2
+  exit 2
+fi
+
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nexusmart}"
@@ -342,9 +347,14 @@ run_pg_dumpall() {
 STAGING_DIR=""
 ENC_TMP_DIR=""
 ACTIVE_SNAP_PID=""
+BACKUP_COMPLETED="false"
 
 cleanup() {
   local rc=$?
+  trap - EXIT INT TERM
+  if [[ "$rc" -eq 0 && "$BACKUP_COMPLETED" != "true" ]]; then
+    rc=1
+  fi
   exec 3>&- 2>/dev/null || true
   exec 4<&- 2>/dev/null || true
   if [[ -n "$ACTIVE_SNAP_PID" ]]; then
@@ -652,19 +662,21 @@ PY
     )"
     rm -f "$enc_key_tmp"
     printf '%s  %s\n' "$hmac_hex" "${TIMESTAMP}.tar.gz.enc" > "$enc_hmac"
-    aws "${s3_args[@]}" s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
-    aws "${s3_args[@]}" s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
-    aws "${s3_args[@]}" s3 cp "$enc_hmac" "${s3_base}/${TIMESTAMP}.tar.gz.enc.hmac" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "$enc_archive" "${s3_base}/${TIMESTAMP}.tar.gz.enc" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "$enc_sha" "${s3_base}/${TIMESTAMP}.tar.gz.enc.sha256" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "$enc_hmac" "${s3_base}/${TIMESTAMP}.tar.gz.enc.hmac" --only-show-errors
     rm -rf "$ENC_TMP_DIR"
     ENC_TMP_DIR=""
     log "Uploaded encrypted snapshot + HMAC tag -> ${s3_base}/${TIMESTAMP}.tar.gz.enc"
   else
-    aws "${s3_args[@]}" s3 cp "$SNAPSHOT_DIR" "${s3_base}/${TIMESTAMP}/" --recursive --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "$SNAPSHOT_DIR" "${s3_base}/${TIMESTAMP}/" --recursive --only-show-errors
     log "Uploaded snapshot directory -> ${s3_base}/${TIMESTAMP}/"
   fi
 fi
 
 if [[ "$VERIFY_AFTER_BACKUP" == "true" ]]; then
   log "Running post-backup restore drill (--verify)..."
-  "${SCRIPT_DIR}/restore-drill.sh" "$SNAPSHOT_DIR"
+  "${BASH}" "${SCRIPT_DIR}/restore-drill.sh" "$SNAPSHOT_DIR"
 fi
+
+BACKUP_COMPLETED="true"

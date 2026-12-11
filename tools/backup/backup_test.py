@@ -20,6 +20,41 @@ RESTORE_SH = BACKUP_DIR_SRC / "restore-drill.sh"
 CRON_FILE = BACKUP_DIR_SRC / "daily-backup.cron"
 
 
+def bash_major_version(bash_path: str) -> int | None:
+    if not pathlib.Path(bash_path).is_file():
+        return None
+    res = subprocess.run(
+        [bash_path, "-c", 'printf "%s" "${BASH_VERSINFO[0]:-0}"'],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    if res.returncode != 0 or not res.stdout.strip().isdigit():
+        return None
+    return int(res.stdout.strip())
+
+
+def find_bash4() -> str:
+    candidates: list[str] = []
+    which_bash = shutil.which("bash")
+    if which_bash:
+        candidates.append(which_bash)
+    candidates.extend(["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/bin/bash"])
+    for candidate in candidates:
+        major = bash_major_version(candidate)
+        if major is not None and major >= 4:
+            return candidate
+    raise unittest.SkipTest("bash >= 4 not available on this host")
+
+
+def find_bash3() -> str | None:
+    for candidate in ("/bin/bash", "/usr/bin/bash"):
+        major = bash_major_version(candidate)
+        if major == 3:
+            return candidate
+    return None
+
+
 def make_executable(path: pathlib.Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -196,10 +231,12 @@ class TestBackupO5(unittest.TestCase):
             env.pop("PG_CONTAINER", None)
             env.pop("SEARCH_PG_CONTAINER", None)
 
+            bash4 = find_bash4()
+
             # 1. Run backup.sh with encryption + S3 upload
             res = subprocess.run(
                 [
-                    "bash",
+                    bash4,
                     str(BACKUP_SH),
                     "--upload-s3",
                     "--s3-bucket",
@@ -250,7 +287,7 @@ class TestBackupO5(unittest.TestCase):
             ):
                 drill_ok = subprocess.run(
                     [
-                        "bash",
+                        bash4,
                         str(RESTORE_SH),
                         "--from-s3",
                         s3_uri,
@@ -284,7 +321,7 @@ class TestBackupO5(unittest.TestCase):
             # 3. Wrong decryption key must fail HMAC verification before decrypting
             drill_wrong_key = subprocess.run(
                 [
-                    "bash",
+                    bash4,
                     str(RESTORE_SH),
                     "--from-s3",
                     s3_uri,
@@ -314,7 +351,7 @@ class TestBackupO5(unittest.TestCase):
             hmac_file.write_text(f"{legacy_mac}  {enc_name}\n", encoding="utf-8")
             drill_legacy = subprocess.run(
                 [
-                    "bash",
+                    bash4,
                     str(RESTORE_SH),
                     "--from-s3",
                     s3_uri,
@@ -345,7 +382,7 @@ class TestBackupO5(unittest.TestCase):
             enc_files[0].write_bytes(bytes(data))
             drill_tampered = subprocess.run(
                 [
-                    "bash",
+                    bash4,
                     str(RESTORE_SH),
                     "--from-s3",
                     s3_uri,
@@ -362,6 +399,90 @@ class TestBackupO5(unittest.TestCase):
                 drill_tampered.returncode,
                 0,
                 "restore-drill.sh must reject tampered ciphertext",
+            )
+
+    def test_backup_rejects_bash3_with_exit_2_and_clear_message(self) -> None:
+        bash3 = find_bash3()
+        if bash3 is None:
+            self.skipTest("bash 3.x is not installed on this host")
+
+        with tempfile.TemporaryDirectory() as tmp_str:
+            backup_root = pathlib.Path(tmp_str) / "backups"
+            res = subprocess.run(
+                [bash3, str(BACKUP_SH), "--backup-dir", str(backup_root)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            self.assertEqual(
+                res.returncode,
+                2,
+                f"backup.sh under {bash3} must exit 2, got {res.returncode}\nstdout={res.stdout}\nstderr={res.stderr}",
+            )
+            self.assertIn(
+                "backup.sh cần bash >= 4 (coproc); trên macOS dùng /opt/homebrew/bin/bash",
+                res.stderr,
+                f"expected clear bash >= 4 message on stderr, got: {res.stderr}",
+            )
+            self.assertFalse(
+                (backup_root / "latest").exists() or (backup_root / "latest").is_symlink(),
+                "failed bash 3.2 run must not create latest symlink",
+            )
+
+    def test_backup_mid_run_failure_exits_nonzero_and_preserves_latest(self) -> None:
+        bash4 = find_bash4()
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp = pathlib.Path(tmp_str)
+            bin_dir = tmp / "bin"
+            bin_dir.mkdir()
+            s3_root = tmp / "s3"
+            s3_root.mkdir()
+            backup_root = tmp / "backups"
+            prev_snap = backup_root / "20260101T000000Z"
+            prev_snap.mkdir(parents=True)
+            (backup_root / "latest").symlink_to("20260101T000000Z")
+            log_file = tmp / "cli.log"
+
+            build_fake_docker_and_aws(bin_dir, log_file, s3_root)
+            # Replace fake docker so pg_dump succeeds on order_db but fails mid-run on user_db.
+            orig_docker = (bin_dir / "docker").read_text(encoding="utf-8")
+            failing_docker = orig_docker.replace(
+                '      pg_dump)\n        printf \'PGDMP_FAKE_CONTENT_%s\\n\' "$*"\n        exit 0\n',
+                '      pg_dump)\n        if [[ "$*" == *"user_db"* ]]; then\n          echo "simulated pg_dump crash on user_db" >&2\n          exit 1\n        fi\n        printf \'PGDMP_FAKE_CONTENT_%s\\n\' "$*"\n        exit 0\n',
+            )
+            make_executable(bin_dir / "docker", failing_docker)
+
+            env = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "COMPOSE_PROJECT_NAME": "nexusmart-audit",
+                "BACKUP_DIR": str(backup_root),
+            }
+            env.pop("PG_CONTAINER", None)
+            env.pop("SEARCH_PG_CONTAINER", None)
+
+            res = subprocess.run(
+                [bash4, str(BACKUP_SH), "--no-search-db"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertNotEqual(
+                res.returncode,
+                0,
+                f"backup.sh must exit non-zero on mid-run pg_dump failure\nstdout={res.stdout}\nstderr={res.stderr}",
+            )
+            self.assertEqual(
+                os.readlink(backup_root / "latest"),
+                "20260101T000000Z",
+                "mid-run failure must not repoint latest to an incomplete snapshot",
+            )
+            entries = sorted(p.name for p in backup_root.iterdir())
+            self.assertEqual(
+                entries,
+                ["20260101T000000Z", "latest"],
+                f"mid-run failure must clean up staging dir and leave no partial snapshot, got {entries}",
             )
 
 

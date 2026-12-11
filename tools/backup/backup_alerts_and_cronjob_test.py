@@ -24,6 +24,26 @@ BACKUP_DOCKERFILE = BACKUP_DIR_SRC / "Dockerfile"
 BACKUP_RULES_YAML = REPO_ROOT / "deploy" / "observability" / "prometheus" / "rules" / "backup.yml"
 
 
+def find_bash4() -> str:
+    candidates: list[str] = []
+    which_bash = shutil.which("bash")
+    if which_bash:
+        candidates.append(which_bash)
+    candidates.extend(["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/bin/bash"])
+    for candidate in candidates:
+        if not pathlib.Path(candidate).is_file():
+            continue
+        res = subprocess.run(
+            [candidate, "-c", 'printf "%s" "${BASH_VERSINFO[0]:-0}"'],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip().isdigit() and int(res.stdout.strip()) >= 4:
+            return candidate
+    raise unittest.SkipTest("bash >= 4 not available on this host")
+
+
 def make_executable(path: pathlib.Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -248,8 +268,9 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                 "AWS_ACCESS_KEY_ID": "test-ak",
                 "AWS_SECRET_ACCESS_KEY": "test-sk",
             }
+            bash4 = find_bash4()
             res = subprocess.run(
-                ["bash", "-euo", "pipefail", "-c", script_body],
+                [bash4, "-euo", "pipefail", "-c", script_body],
                 env=env,
                 capture_output=True,
                 text=True,
@@ -293,7 +314,7 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
             # including BOTH primary DBs and search_db (F-20).
             drill = subprocess.run(
                 [
-                    "bash",
+                    bash4,
                     str(RESTORE_SH),
                     "--from-s3",
                     f"s3://nm-prod-backups/k8s-pg/{enc_name}",
@@ -319,7 +340,7 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
             # F-20 fail-closed: REQUIRE_SEARCH_DB=true with missing SEARCH_PGHOST must fail cleanly
             env_no_search = {**env, "SEARCH_PGHOST": ""}
             res_no_search = subprocess.run(
-                ["bash", "-euo", "pipefail", "-c", script_body],
+                [bash4, "-euo", "pipefail", "-c", script_body],
                 env=env_no_search,
                 capture_output=True,
                 text=True,
@@ -390,8 +411,9 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                     "BACKUP_ALERT_WEBHOOK_URL": f"http://127.0.0.1:{port}/webhook?token={secret_tok}",
                     "BACKUP_ALERT_TIMEOUT": "3",
                 }
+                bash4 = find_bash4()
                 res = subprocess.run(
-                    ["bash", str(BACKUP_SH), "--backup-dir", str(tmp / "out")],
+                    [bash4, str(BACKUP_SH), "--backup-dir", str(tmp / "out")],
                     env=env,
                     capture_output=True,
                     text=True,
@@ -416,7 +438,7 @@ class TestOps09BackupAlertsAndCronJob(unittest.TestCase):
                     "BACKUP_ALERT_TIMEOUT": "2",
                 }
                 res_bad = subprocess.run(
-                    ["bash", str(BACKUP_SH), "--backup-dir", str(tmp / "out2")],
+                    [bash4, str(BACKUP_SH), "--backup-dir", str(tmp / "out2")],
                     env=bad_env,
                     capture_output=True,
                     text=True,

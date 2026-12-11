@@ -141,11 +141,16 @@ command -v sha256sum >/dev/null 2>&1 || die "sha256sum not found in PATH"
 
 DRILL_START_MS="$(now_ms)"
 STARTED_CONTAINER="false"
+DRILL_COMPLETED="false"
 TMP_DIR="$(mktemp -d -t nexusmart-restore-drill.XXXXXX)"
 chmod 700 "$TMP_DIR"
 
 cleanup() {
   local rc=$?
+  trap - EXIT INT TERM
+  if [[ "$rc" -eq 0 && "$DRILL_COMPLETED" != "true" ]]; then
+    rc=1
+  fi
   if [[ "$STARTED_CONTAINER" == "true" ]]; then
     log "Cleaning up temporary container ${RESTORE_CONTAINER}..."
     docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
@@ -263,7 +268,7 @@ PY
 if [[ "$RUN_FRESH" == "true" ]]; then
   [[ -z "$SNAPSHOT_DIR" && -z "$RESTORE_S3_URI" ]] || die "Do not pass --fresh together with snapshot_dir or --from-s3"
   log "Running fresh backup via backup.sh into ${BACKUP_DIR}..."
-  BACKUP_DIR="$BACKUP_DIR" "${SCRIPT_DIR}/backup.sh"
+  BACKUP_DIR="$BACKUP_DIR" "${BASH}" "${SCRIPT_DIR}/backup.sh"
 fi
 
 if [[ -n "$RESTORE_S3_URI" ]]; then
@@ -280,13 +285,13 @@ if [[ -n "$RESTORE_S3_URI" ]]; then
   if [[ "$RESTORE_S3_URI" == *.tar.gz.enc ]]; then
     enc_name="$(basename -- "$RESTORE_S3_URI")"
     log "Downloading encrypted snapshot from ${RESTORE_S3_URI}..."
-    aws "${s3_args[@]}" s3 cp "$RESTORE_S3_URI" "${s3_work}/${enc_name}" --only-show-errors
-    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI}.sha256" "${s3_work}/${enc_name}.sha256" --only-show-errors
-    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI}.hmac" "${s3_work}/${enc_name}.hmac" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "$RESTORE_S3_URI" "${s3_work}/${enc_name}" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "${RESTORE_S3_URI}.sha256" "${s3_work}/${enc_name}.sha256" --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "${RESTORE_S3_URI}.hmac" "${s3_work}/${enc_name}.hmac" --only-show-errors
     decrypt_and_extract_archive "${s3_work}/${enc_name}"
   else
     log "Downloading snapshot directory from ${RESTORE_S3_URI}..."
-    aws "${s3_args[@]}" s3 cp "${RESTORE_S3_URI%/}/" "${s3_work}/snapshot/" --recursive --only-show-errors
+    aws ${s3_args[@]+"${s3_args[@]}"} s3 cp "${RESTORE_S3_URI%/}/" "${s3_work}/snapshot/" --recursive --only-show-errors
     SNAPSHOT_DIR="${s3_work}/snapshot"
   fi
 elif [[ -n "$SNAPSHOT_DIR" && -f "$SNAPSHOT_DIR" && "$SNAPSHOT_DIR" == *.tar.gz.enc ]]; then
@@ -332,6 +337,7 @@ log "Step 1/4: Verifying SHA256SUMS in ${SNAPSHOT_DIR}"
 
 if [[ "$VERIFY_ARCHIVE_ONLY" == "true" ]]; then
   log "Archive verification PASSED (--verify-archive-only): ${#DUMP_FILES[@]} DB dump(s) verified."
+  DRILL_COMPLETED="true"
   exit 0
 fi
 
@@ -521,7 +527,7 @@ done
 while IFS= read -r manifest_db; do
   [[ -n "$manifest_db" ]] || continue
   found="false"
-  for rdb in "${RESTORED_DBS[@]}"; do
+  for rdb in ${RESTORED_DBS[@]+"${RESTORED_DBS[@]}"}; do
     if [[ "$rdb" == "$manifest_db" ]]; then
       found="true"
       break
@@ -544,7 +550,7 @@ log "Step 4/4: Restore drill summary (snapshot=${SNAPSHOT_DIR}, total_drill_time
 printf '\n'
 printf '%-20s %6s %14s %14s %10s   %s\n' "DATABASE" "TABLES" "EXPECTED_ROWS" "RESTORED_ROWS" "RESTORE_S" "STATUS"
 printf '%s\n' "--------------------------------------------------------------------------------"
-for line in "${SUMMARY_LINES[@]}"; do
+for line in ${SUMMARY_LINES[@]+"${SUMMARY_LINES[@]}"}; do
   printf '%s\n' "$line"
 done
 printf '%s\n' "--------------------------------------------------------------------------------"
@@ -557,3 +563,4 @@ if [[ "$OVERALL_FAILED" -ne 0 ]]; then
 fi
 
 log "Restore drill PASSED: SHA256SUMS valid, ${#DUMP_FILES[@]} DBs restored, ${GRAND_TABLES} tables and ${GRAND_RESTORED} rows matched 100%."
+DRILL_COMPLETED="true"
