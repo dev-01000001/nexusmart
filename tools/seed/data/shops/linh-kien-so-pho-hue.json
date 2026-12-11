@@ -238,7 +238,7 @@
       "name": "Đế sạc không dây chuẩn Qi công suất 15W mặt chống trượt",
       "category_slug": "phu-kien-dien-thoai-may-tinh",
       "description": "Đế sạc không dây tương thích rộng rãi với các mẫu điện thoại và hộp tai nghe hỗ trợ chuẩn Qi, tự nhận diện công suất 5W / 7,5W / 10W / 15W và truyền điện ổn định ngay cả qua ốp lưng mỏng dưới 4 mm. Bề mặt phủ vòng silicon chống trượt giữ máy cố định khi có cuộc gọi rung, đèn báo dịu nhẹ không gây chói mắt đặt trên tủ đầu giường. Cảm biến phát hiện vật lạ kim loại giúp ngắt nhiệt an toàn. Kèm dây nguồn USB-C dài 1,2 mét.",
-      "images": ["linh-kien/de-sac-qi", "linh-kien/cap-sac-cong"],
+      "images": ["linh-kien/de-sac-qi"],
       "skus": [
         {
           "sku_code": "LKS-QI08-DEN",
@@ -265,11 +265,7 @@
       "name": "Kệ nâng màn hình gỗ sồi chân nhôm giúp gọn bàn làm việc",
       "category_slug": "phu-kien-dien-thoai-may-tinh",
       "description": "Kệ nâng màn hình cao 10 cm giúp đưa màn hình máy tính lên đúng tầm mắt, giảm mỏi cổ vai gáy khi làm việc lâu và tạo thêm khoảng trống bên dưới để cất gọn bàn phím, sổ tay hay bộ hub chia cổng USB-C. Mặt gỗ sồi ghép thanh phủ dầu bảo vệ chịu tải lên đến 20 kg, chân hợp kim nhôm có đệm cao su chống trầy mặt bàn. Lắp ráp trong 2 phút không cần khoan đục, phù hợp mọi phong cách bàn làm việc tối giản.",
-      "images": [
-        "linh-kien/ke-nang-man-hinh",
-        "linh-kien/ban-may-tinh-nhom",
-        "linh-kien/bang-ve-ban-lam-viec"
-      ],
+      "images": ["linh-kien/ke-nang-man-hinh", "linh-kien/ban-may-tinh-nhom"],
       "skus": [
         {
           "sku_code": "LKS-KN09-60",
@@ -296,7 +292,7 @@
       "name": "Đèn bàn LED chống chói 3 mức nhiệt màu cổng nguồn USB-C",
       "category_slug": "phu-kien-dien-thoai-may-tinh",
       "description": "Đèn bàn LED thiết kế trục xoay linh hoạt góc 180 độ chiếu sáng tập trung vùng bàn phím và tài liệu mà không hắt lóa lên màn hình máy tính. Chỉ số hoàn màu CRI trên 90 cho ánh sáng trung thực không nhấp nháy, chuyển nhanh 3 chế độ nhiệt màu trắng lạnh 5500K, trung tính 4000K và vàng ấm 3000K cùng cảm ứng tăng giảm độ sáng mượt mà. Chân đế kim loại đầm chắc kèm miếng chống trượt, dùng nguồn USB-C 5V/2A tiết kiệm điện.",
-      "images": ["linh-kien/den-ban-led-1", "linh-kien/den-ban-led-2"],
+      "images": ["linh-kien/den-ban-led-2", "linh-kien/den-ban-led-1"],
       "skus": [
         {
           "sku_code": "LKS-DB10-DEN",

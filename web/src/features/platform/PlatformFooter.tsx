@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { NexusMark } from "@/components/Icons";
 import { UiScope } from "@/components/ui/ui-scope";
+import { PLATFORM_SUPPORT_EMAIL, PLATFORM_SUPPORT_MAILTO } from "./platformConfig";
 
 const LINK_CLASS =
   "inline-flex min-h-6 items-center text-[length:var(--home-fs-small)] leading-[1.4] font-[420] [overflow-wrap:anywhere] text-[var(--home-ink-3)] transition-colors duration-200 hover:text-[var(--home-ink)]";
@@ -81,8 +82,8 @@ export function PlatformFooter() {
                 <p className={COL_TITLE_CLASS}>Liên hệ</p>
                 <ul className="flex flex-col gap-3">
                   <li>
-                    <a href="mailto:hotro@nexusmart.vn" className={LINK_CLASS}>
-                      hotro@nexusmart.vn
+                    <a href={PLATFORM_SUPPORT_MAILTO} className={LINK_CLASS}>
+                      {PLATFORM_SUPPORT_EMAIL}
                     </a>
                   </li>
                 </ul>

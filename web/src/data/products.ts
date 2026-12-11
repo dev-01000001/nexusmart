@@ -792,7 +792,6 @@ export const PRODUCTS: Product[] = [
       "/products/ao-thun-cotton-xanh-than.png",
       "/models/model-ao-thun-xanh-than.jpg",
       "/products/ao-thun-cotton-xam-da.png",
-      "/products/ao-thun-cotton-trang.png",
       "/atmosphere/cotton-twill-slate.jpg",
     ],
     colors: [
@@ -904,7 +903,6 @@ export const PRODUCTS: Product[] = [
       "/products/ao-thun-dryfit-co-vit.png",
       "/models/model-ao-thun-dryfit.jpg",
       "/products/ao-thun-oversize-than-chi.png",
-      "/products/quan-short-run-xam-dam.png",
     ],
     colors: [
       {
@@ -1568,12 +1566,7 @@ export const PRODUCTS: Product[] = [
     originalPrice: 279000,
     image: "/products/quan-short-run-xam-dam.png",
     onModelImage: "/models/model-short-run-xam.jpg",
-    gallery: [
-      "/products/quan-short-run-xam-dam.png",
-      "/models/model-short-run-xam.jpg",
-      "/products/quan-short-daily-be.png",
-      "/products/ao-thun-dryfit-co-vit.png",
-    ],
+    gallery: ["/products/quan-short-run-xam-dam.png", "/models/model-short-run-xam.jpg"],
     colors: [
       {
         code: "xamdam",
@@ -1897,7 +1890,6 @@ export const PRODUCTS: Product[] = [
       "/products/quan-jogger-tech-den.png",
       "/models/model-jogger-tech-den.jpg",
       "/products/quan-jogger-terry-xam.png",
-      "/products/ao-polo-det-kim-den.png",
     ],
     colors: [
       {
@@ -2007,7 +1999,6 @@ export const PRODUCTS: Product[] = [
     gallery: [
       "/products/do-lot-boxer-modal-3.png",
       "/models/model-mac-nha-modal.jpg",
-      "/products/do-lot-brief-tre-3.png",
       "/atmosphere/cotton-jersey-drape.webp",
     ],
     colors: [
@@ -2105,7 +2096,6 @@ export const PRODUCTS: Product[] = [
     gallery: [
       "/products/do-lot-brief-tre-3.png",
       "/models/model-mac-nha-bamboo.jpg",
-      "/products/do-lot-boxer-modal-3.png",
       "/atmosphere/cotton-boll-harvest.jpg",
     ],
     colors: [
@@ -2205,7 +2195,6 @@ export const PRODUCTS: Product[] = [
     gallery: [
       "/products/tat-cotton-co-trung-5.png",
       "/models/model-tat-co-trung.jpg",
-      "/products/tat-the-thao-co-thap-4.png",
       "/atmosphere/cotton-jersey-weave.webp",
     ],
     colors: [
@@ -2305,12 +2294,7 @@ export const PRODUCTS: Product[] = [
     price: 109000,
     image: "/products/tat-the-thao-co-thap-4.png",
     onModelImage: "/models/model-tat-the-thao.jpg",
-    gallery: [
-      "/products/tat-the-thao-co-thap-4.png",
-      "/models/model-tat-the-thao.jpg",
-      "/products/tat-cotton-co-trung-5.png",
-      "/products/quan-short-run-xam-dam.png",
-    ],
+    gallery: ["/products/tat-the-thao-co-thap-4.png", "/models/model-tat-the-thao.jpg"],
     colors: [
       {
         code: "combo-trangxam",
@@ -2411,7 +2395,6 @@ export const PRODUCTS: Product[] = [
     gallery: [
       "/products/ao-khoac-gio-xam-tro.png",
       "/models/model-ao-khoac-gio.jpg",
-      "/products/ao-thun-cotton-xam-da.png",
       "/atmosphere/cotton-twill-slate.jpg",
     ],
     colors: [

@@ -720,12 +720,14 @@ func effectiveSellerShopID(u db.User) string {
 	return ""
 }
 
+const supportEmail = "hotro@nexusmartai.store"
+
 func lockedAccountMessage(reason string) string {
 	reason = strings.TrimSpace(reason)
 	if reason != "" {
-		return fmt.Sprintf("Tài khoản đã bị khóa. Lý do: %s. Vui lòng liên hệ support@nexusmart.vn để được hỗ trợ.", reason)
+		return fmt.Sprintf("Tài khoản đã bị khóa. Lý do: %s. Vui lòng liên hệ %s để được hỗ trợ.", reason, supportEmail)
 	}
-	return "Tài khoản đã bị khóa. Vui lòng liên hệ support@nexusmart.vn để được hỗ trợ."
+	return fmt.Sprintf("Tài khoản đã bị khóa. Vui lòng liên hệ %s để được hỗ trợ.", supportEmail)
 }
 
 func auditShopSnapshot(s db.Shop) map[string]any {

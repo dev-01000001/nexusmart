@@ -314,7 +314,7 @@ func TestW2A_USRB8_AntiEnumerationAndLockedLoginReason(t *testing.T) {
 		t.Fatalf("LOCKED + right password: want PermissionDenied, got %v", errLockedRight)
 	}
 	msg := status.Convert(errLockedRight).Message()
-	if !strings.Contains(msg, "Phát hiện giao dịch bất thường") || !strings.Contains(strings.ToLower(msg), "support@nexusmart.vn") {
+	if !strings.Contains(msg, "Phát hiện giao dịch bất thường") || !strings.Contains(strings.ToLower(msg), "hotro@nexusmartai.store") {
 		t.Fatalf("LOCKED + right password message missing reason or support contact: %q", msg)
 	}
 

@@ -10,6 +10,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import {
+  PLATFORM_SUPPORT_EMAIL,
+  PLATFORM_SUPPORT_MAILTO,
+} from "@/features/platform/platformConfig";
+import {
   PLATFORM_BTN_PRIMARY,
   PLATFORM_CONTAINER,
   PLATFORM_LEAD,
@@ -300,11 +304,11 @@ export default function PlatformHelpPage() {
           <div className="flex flex-wrap items-center justify-between gap-6 rounded-[var(--home-radius-tile)] border border-[var(--home-border)] bg-[var(--home-card-dark)] p-6 shadow-[var(--home-shadow-card)] sm:p-8">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <a
-                href="mailto:hotro@nexusmart.vn"
+                href={PLATFORM_SUPPORT_MAILTO}
                 className="inline-flex min-h-10 items-center gap-2.5 text-[length:var(--home-fs-lead)] font-medium text-[var(--home-ink)] transition-colors hover:text-[var(--home-accent)] hover:underline motion-reduce:transition-none"
               >
                 <Mail className="size-4 shrink-0 text-[var(--home-accent)]" aria-hidden="true" />
-                hotro@nexusmart.vn
+                {PLATFORM_SUPPORT_EMAIL}
               </a>
               <span className="text-[length:var(--home-fs-small)] text-[var(--home-ink-2)]">
                 08:30 – 22:00 hằng ngày

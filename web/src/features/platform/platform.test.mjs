@@ -16,6 +16,7 @@ import { sanitizeNextPath } from "../../lib/redirect.ts";
 import { checkSubdomain, resolveAfterRegisterHref, suggestSubdomain } from "./subdomain.ts";
 import { legacySiteTarget, shopMatchesLegacySlug } from "./legacyModel.ts";
 import { legacyNotFound, legacyRedirect, safeDecode } from "./legacyResponse.ts";
+import { PLATFORM_SUPPORT_EMAIL, PLATFORM_SUPPORT_MAILTO } from "./platformConfig.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -296,5 +297,29 @@ test("platform navigation keeps /shops directory links while auth pages route bu
   assert.ok(
     homeSrc.includes('href="#shop-directory"'),
     "PlatformHome hero CTA must keep in-page scroll to #shop-directory"
+  );
+});
+
+test("platform support email uses shared constant pointing to nexusmartai.store", () => {
+  assert.equal(PLATFORM_SUPPORT_EMAIL, "hotro@nexusmartai.store");
+  assert.equal(PLATFORM_SUPPORT_MAILTO, "mailto:hotro@nexusmartai.store");
+
+  const footerSrc = readFileSync(resolve(__dirname, "PlatformFooter.tsx"), "utf8");
+  assert.ok(
+    footerSrc.includes("PLATFORM_SUPPORT_EMAIL") &&
+      footerSrc.includes("PLATFORM_SUPPORT_MAILTO") &&
+      !footerSrc.includes("hotro@nexusmart.vn"),
+    "PlatformFooter must render the shared support email constant"
+  );
+
+  const helpSrc = readFileSync(
+    resolve(__dirname, "../../app/(shop)/(public)/help/page.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    helpSrc.includes("PLATFORM_SUPPORT_EMAIL") &&
+      helpSrc.includes("PLATFORM_SUPPORT_MAILTO") &&
+      !helpSrc.includes("hotro@nexusmart.vn"),
+    "/help must render the shared support email constant"
   );
 });
