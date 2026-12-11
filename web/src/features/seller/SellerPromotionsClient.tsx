@@ -27,6 +27,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -219,6 +220,7 @@ export function SellerPromotionsClient({
   const [vBudget, setVBudget] = useState("2500000");
   const [vStartsAt, setVStartsAt] = useState(defaultStarts);
   const [vEndsAt, setVEndsAt] = useState(defaultEnds);
+  const [vNewUserOnly, setVNewUserOnly] = useState(false);
   const [vBusy, setVBusy] = useState(false);
   const [vError, setVError] = useState<string | null>(null);
 
@@ -353,6 +355,7 @@ export function SellerPromotionsClient({
     setVBudget("2500000");
     setVStartsAt(defaultStarts);
     setVEndsAt(defaultEnds);
+    setVNewUserOnly(false);
     setVError(null);
   };
 
@@ -371,6 +374,7 @@ export function SellerPromotionsClient({
     setVBudget(String(v.budget_vnd ?? 0));
     setVStartsAt(v.starts_at ? isoToVnLocalInput(v.starts_at) || defaultStarts : defaultStarts);
     setVEndsAt(v.ends_at ? isoToVnLocalInput(v.ends_at) || defaultEnds : defaultEnds);
+    setVNewUserOnly(Boolean(v.new_user_only));
     setVError(null);
     setShowVoucherForm(true);
   };
@@ -405,6 +409,7 @@ export function SellerPromotionsClient({
           budgetVnd,
           startsAtLocal: vStartsAt,
           endsAtLocal: vEndsAt,
+          newUserOnly: vNewUserOnly,
         },
         editingVoucher
       );
@@ -489,6 +494,7 @@ export function SellerPromotionsClient({
           budget_vnd: budgetVnd,
           starts_at: startIso,
           ends_at: endIso,
+          new_user_only: vNewUserOnly,
         },
       });
       if (res.voucher) {
@@ -799,16 +805,21 @@ export function SellerPromotionsClient({
                                 onClick={() => setDrawerVoucherId(v.id)}
                               >
                                 <TableCell>
-                                  <button
-                                    type="button"
-                                    className="text-left font-semibold text-brand hover:underline"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setDrawerVoucherId(v.id);
-                                    }}
-                                  >
-                                    {v.code}
-                                  </button>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      className="text-left font-semibold text-brand hover:underline"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDrawerVoucherId(v.id);
+                                      }}
+                                    >
+                                      {v.code}
+                                    </button>
+                                    {v.new_user_only ? (
+                                      <Badge variant="info">Khách mới</Badge>
+                                    ) : null}
+                                  </div>
                                   {v.ends_at && (
                                     <div className="text-xs text-muted-foreground tabular-nums">
                                       Đến {formatDateTimeVi(v.ends_at)}
@@ -916,7 +927,10 @@ export function SellerPromotionsClient({
                                 onClick={() => setDrawerVoucherId(v.id)}
                                 className="min-w-0 text-left"
                               >
-                                <div className="font-semibold text-brand">{v.code}</div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-semibold text-brand">{v.code}</span>
+                                  {v.new_user_only ? <Badge variant="info">Khách mới</Badge> : null}
+                                </div>
                                 <div className="truncate text-xs text-muted-foreground">
                                   {v.name}
                                 </div>
@@ -1469,6 +1483,33 @@ export function SellerPromotionsClient({
                     />
                   </Field>
                 </div>
+
+                <Field orientation="horizontal">
+                  <label
+                    htmlFor="v-new-user-only"
+                    className="flex cursor-pointer items-start gap-2.5 text-sm leading-snug"
+                  >
+                    <Checkbox
+                      id="v-new-user-only"
+                      checked={vNewUserOnly}
+                      onCheckedChange={(checked) => setVNewUserOnly(checked === true)}
+                      disabled={
+                        Boolean(editingVoucher) &&
+                        !canEditVoucherField(editingVoucher!, "new_user_only")
+                      }
+                      className="mt-0.5"
+                    />
+                    <span className="space-y-0.5">
+                      <span className="block font-medium text-foreground">
+                        Chỉ áp dụng cho khách hàng mới
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        Chỉ khách hàng chưa từng đặt đơn thành công tại cửa hàng mới lưu và áp dụng
+                        được mã này.
+                      </span>
+                    </span>
+                  </label>
+                </Field>
               </FieldGroup>
             </div>
 
@@ -1690,6 +1731,12 @@ export function SellerPromotionsClient({
                       {drawerVoucher.budget_vnd > 0
                         ? ` / ${formatVnd(drawerVoucher.budget_vnd)}`
                         : ""}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-[13px] text-muted-foreground">Đối tượng áp dụng</dt>
+                    <dd className="text-foreground">
+                      {drawerVoucher.new_user_only ? "Chỉ khách hàng mới" : "Tất cả khách hàng"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">

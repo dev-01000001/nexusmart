@@ -9,7 +9,7 @@ import type {
 } from "@/lib/gateway-types";
 import { USER_ROLE_LABELS } from "../../lib/admin-rbac.ts";
 import { getErrorMessage } from "../../lib/api.ts";
-import { GATEWAY_ORDER_STATUS_LABELS } from "../../lib/format.ts";
+import { GATEWAY_ORDER_STATUS_LABELS, formatVnd } from "../../lib/format.ts";
 import { getAdminOrderStatusMeta as getCanonicalAdminOrderStatusMeta } from "./adminApiTypes.ts";
 import type { PillTone } from "./adminMeta.ts";
 
@@ -72,7 +72,7 @@ export const RECONCILE_ITEM_STATUS_META: Record<string, { label: string; tone: P
 
 export function getReconciliationQueueStatusMeta(
   status: string,
-  opts?: { expectedPaymentId?: string | null }
+  opts?: { expectedPaymentId?: string | null; shortfallVnd?: number | null }
 ): {
   label: string;
   tone: PillTone;
@@ -82,6 +82,18 @@ export function getReconciliationQueueStatusMeta(
       return { label: "Chờ xử lý", tone: "warning" };
     case "suspended":
       return { label: "Đang tạm treo", tone: "warning" };
+    case "awaiting_topup": {
+      const shortfall =
+        typeof opts?.shortfallVnd === "number" &&
+        Number.isFinite(opts.shortfallVnd) &&
+        opts.shortfallVnd > 0
+          ? Math.trunc(opts.shortfallVnd)
+          : 0;
+      return {
+        label: shortfall > 0 ? `Chờ chuyển bù (${formatVnd(shortfall)})` : "Chờ chuyển bù",
+        tone: "warning",
+      };
+    }
     case "assigned":
       return { label: "Đã gán khớp", tone: "positive" };
     case "refunded":

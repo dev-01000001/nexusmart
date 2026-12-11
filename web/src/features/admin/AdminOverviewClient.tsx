@@ -80,6 +80,7 @@ import {
   buildAdminChartMetricView,
   buildAdminDailyTableSummary,
   buildAdminReportDailySeries,
+  formatAdminReportSeriesSubtitle,
   getAvailableAdminChartMetrics,
   normalizePlatformProductStats,
   shouldUseOrderBarChart,
@@ -873,7 +874,7 @@ function AdminOverviewContent({
             </h2>
             <p className="text-xs text-muted-foreground">
               {report
-                ? `Hiển thị đủ chuỗi ${formatInt(dailySeries.length)} ngày theo kỳ đã chọn (tối đa 366 ngày).`
+                ? formatAdminReportSeriesSubtitle(dailySeries.length)
                 : "Đang hiển thị tổng hợp 7 ngày gần nhất từ danh sách đơn hàng gần đây."}
             </p>
           </div>

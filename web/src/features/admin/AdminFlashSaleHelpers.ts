@@ -302,6 +302,7 @@ export interface ValidatedCreateFlashSaleInput {
   ends_at: string;
   min_discount_percent: number;
   category_ids: string[];
+  queue_enabled: boolean;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -404,6 +405,18 @@ export function validateCreateFlashSaleInput(
     }
   }
 
+  let queueEnabled = false;
+  if (rec.queue_enabled !== undefined && rec.queue_enabled !== null) {
+    if (typeof rec.queue_enabled !== "boolean") {
+      return {
+        ok: false,
+        code: "INVALID_QUEUE_ENABLED",
+        message: "Tùy chọn bật hàng chờ Flash Sale không hợp lệ.",
+      };
+    }
+    queueEnabled = rec.queue_enabled;
+  }
+
   return {
     ok: true,
     value: {
@@ -412,6 +425,7 @@ export function validateCreateFlashSaleInput(
       ends_at: new Date(endMs).toISOString(),
       min_discount_percent: minDiscount,
       category_ids: categoryIds,
+      queue_enabled: queueEnabled,
     },
   };
 }

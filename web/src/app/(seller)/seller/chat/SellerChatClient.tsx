@@ -1890,7 +1890,14 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                         {card.code}
                                       </span>
                                     </div>
-                                    <div className="font-semibold">{card.discountLabel}</div>
+                                    <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                                      <span>{card.discountLabel}</span>
+                                      {card.newUserOnly ? (
+                                        <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-medium">
+                                          Khách mới
+                                        </span>
+                                      ) : null}
+                                    </div>
                                     {card.title && card.title !== card.code ? (
                                       <div className="opacity-90">{card.title}</div>
                                     ) : null}
@@ -2061,6 +2068,9 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 <span className="font-medium text-brand">
                                   {formatVoucherDiscountLabel(voucher)}
                                 </span>
+                                {voucher.new_user_only ? (
+                                  <Badge variant="info">Khách mới</Badge>
+                                ) : null}
                               </div>
                               <div className="truncate text-[11px] text-muted-foreground tabular-nums">
                                 {voucher.name ? `${voucher.name} · ` : ""}

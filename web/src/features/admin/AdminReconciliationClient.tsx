@@ -83,11 +83,8 @@ import type {
   GatewayCarrierConfig,
   GatewayImportCodReconciliationResponse,
   GatewayOrder,
-  GatewayReconciliationAction,
-  GatewayReconciliationQueueItem,
   GatewayRefund,
   GatewayRefundResponse,
-  GatewayResolveReconciliationResponse,
   GatewaySellerPayout,
   GatewaySellerPayoutDecision,
   GatewaySellerPayoutListResponse,
@@ -144,7 +141,9 @@ import {
   buildAdminMoneyFingerprint,
   buildAdminRefundOrderFilter,
   buildAssignOrderLookupQuery,
+  canRequestReconciliationTopup,
   computePendingPayoutTotalVnd,
+  computeReconciliationShortfallVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
   filterReconciliationQueueItems,
@@ -153,11 +152,17 @@ import {
   formatAdminShopDisplay,
   formatEscrowReleaseToastMessage,
   formatReconciliationQueueResolveToast,
+  getReconciliationQueueItemStatus,
   isUnmatchedReconciliationRefund,
   mapEscrowReleaseErrorMessage,
   nextAdminMoneyIdempotencyCacheAfterError,
+  normalizeReconciliationQueueItem,
   resolveAdminMoneyIdempotencyKey,
   type AdminEscrowReleaseResponse,
+  type AdminReconciliationAction,
+  type AdminReconciliationQueueItem,
+  type AdminReconciliationTopupPayment,
+  type AdminResolveReconciliationResponse,
   type StableReferenceCache,
   validateEscrowReleaseOrderId,
   validateManualRefundInput,
@@ -207,7 +212,7 @@ function ledgerUrlFor(channel: SalesChannelFilter): string {
 type DrawerTarget =
   | { kind: "account"; account: GwAccountBalance }
   | { kind: "recon"; item: GwReconciliationItem; runId: string }
-  | { kind: "queue"; item: GatewayReconciliationQueueItem }
+  | { kind: "queue"; item: AdminReconciliationQueueItem }
   | { kind: "refund"; refund: GatewayRefund }
   | { kind: "create-refund" }
   | { kind: "needs-review"; order: GatewayOrder };
@@ -215,7 +220,7 @@ type DrawerTarget =
 export interface AdminReconciliationClientProps {
   initialTab?: ReconciliationMainTab;
   initialLedger: GwLedgerSummary | null;
-  initialQueueItems?: GatewayReconciliationQueueItem[];
+  initialQueueItems?: AdminReconciliationQueueItem[];
   initialQueueTotal?: number;
   initialRefunds?: GatewayRefund[];
   initialRefundsTotal?: number;
@@ -370,7 +375,12 @@ function ReconciliationContent({
   const [exportingRunId, setExportingRunId] = useState<string | null>(null);
 
   // --- Mismatch queue ---
-  const [queueItems, setQueueItems] = useState<GatewayReconciliationQueueItem[]>(initialQueueItems);
+  const [queueItems, setQueueItems] = useState<AdminReconciliationQueueItem[]>(() =>
+    initialQueueItems.map(normalizeReconciliationQueueItem)
+  );
+  const [topupPaymentByItemId, setTopupPaymentByItemId] = useState<
+    Record<string, AdminReconciliationTopupPayment>
+  >({});
   const [queueTotal, setQueueTotal] = useState(initialQueueTotal);
   const [queueStatus, setQueueStatus] = useState<string>("pending");
   const [queueSearch, setQueueSearch] = useState("");
@@ -421,7 +431,7 @@ function ReconciliationContent({
       </span>
     );
   };
-  const [queueAction, setQueueAction] = useState<GatewayReconciliationAction>("ASSIGN");
+  const [queueAction, setQueueAction] = useState<AdminReconciliationAction>("ASSIGN");
   const [queuePaymentId, setQueuePaymentId] = useState("");
   const [queueNote, setQueueNote] = useState("");
   const [queueFormError, setQueueFormError] = useState<string | null>(null);
@@ -628,10 +638,10 @@ function ReconciliationContent({
           page_size: String(PAGE_SIZE),
         });
         if (nextStatus) qs.set("status", nextStatus);
-        const res = await api<PaginatedResponse<GatewayReconciliationQueueItem>>(
+        const res = await api<PaginatedResponse<AdminReconciliationQueueItem>>(
           `/api/admin/reconciliation/queue?${qs.toString()}`
         );
-        setQueueItems(res.items ?? []);
+        setQueueItems((res.items ?? []).map(normalizeReconciliationQueueItem));
         setQueueTotal(res.total ?? 0);
       } catch (err) {
         showToast(getErrorMessage(err, "Không thể tải hàng đợi giao dịch lệch. Vui lòng thử lại."));
@@ -916,17 +926,18 @@ function ReconciliationContent({
     }
   };
 
-  const handleResolveQueueItem = async (
-    e: React.FormEvent,
-    item: GatewayReconciliationQueueItem
-  ) => {
+  const handleResolveQueueItem = async (e: React.FormEvent, item: AdminReconciliationQueueItem) => {
     e.preventDefault();
     if (queueSubmitting || !canWriteRecon) return;
     const hasExpectedPayment = Boolean(item.expected_payment_id?.trim());
+    const effectivePaymentId =
+      queueAction === "REQUEST_TOPUP"
+        ? (item.expected_payment_id ?? "").trim() || queuePaymentId
+        : queuePaymentId;
     const validated = validateReconciliationQueueResolveInput(
       {
         action: queueAction,
-        payment_id: queuePaymentId,
+        payment_id: effectivePaymentId,
         note: queueNote,
       },
       { hasExpectedPayment }
@@ -952,7 +963,7 @@ function ReconciliationContent({
       });
       queueIdemCacheRef.current = cache;
 
-      const res = await api<GatewayResolveReconciliationResponse>(
+      const res = await api<AdminResolveReconciliationResponse>(
         `/api/admin/reconciliation/queue/${encodeURIComponent(item.id)}/resolve`,
         {
           method: "POST",
@@ -961,14 +972,20 @@ function ReconciliationContent({
         }
       );
       queueIdemCacheRef.current = null;
-      setQueueItems((prev) => prev.map((q) => (q.id === item.id ? res.item : q)));
-      setDrawerTarget({ kind: "queue", item: res.item });
+      const updatedItem = normalizeReconciliationQueueItem(res.item);
+      setQueueItems((prev) => prev.map((q) => (q.id === item.id ? updatedItem : q)));
+      if (res.topup_payment) {
+        setTopupPaymentByItemId((prev) => ({ ...prev, [item.id]: res.topup_payment! }));
+      }
+      setDrawerTarget({ kind: "queue", item: updatedItem });
       setQueueNote("");
       showToast(
         formatReconciliationQueueResolveToast({
           action: validated.value.action,
           hasExpectedPayment,
           hasRefund: Boolean(res.refund),
+          shortfallVnd:
+            res.topup_payment?.amount_vnd ?? computeReconciliationShortfallVnd(updatedItem),
         })
       );
       void loadQueue(queueStatus, queuePage);
@@ -2217,6 +2234,7 @@ function ReconciliationContent({
                     ariaLabel="Lọc trạng thái hàng đợi giao dịch lệch"
                     options={[
                       { value: "pending", label: "Chờ xử lý" },
+                      { value: "awaiting_topup", label: "Chờ chuyển bù" },
                       { value: "suspended", label: "Đang tạm treo" },
                       { value: "assigned", label: "Đã gán khớp" },
                       { value: "refunded", label: "Đã tạo hoàn tiền" },
@@ -2289,11 +2307,18 @@ function ReconciliationContent({
                       </TableHeader>
                       <TableBody>
                         {filteredQueueItems.map((item) => {
-                          const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
-                            expectedPaymentId: item.expected_payment_id,
-                          });
+                          const itemShortfall = computeReconciliationShortfallVnd(item);
+                          const meta = getReconciliationQueueStatusMeta(
+                            getReconciliationQueueItemStatus(item),
+                            {
+                              expectedPaymentId: item.expected_payment_id,
+                              shortfallVnd: itemShortfall,
+                            }
+                          );
                           const openQueueSheet = () => {
-                            setQueueAction("ASSIGN");
+                            setQueueAction(
+                              canRequestReconciliationTopup(item) ? "REQUEST_TOPUP" : "ASSIGN"
+                            );
                             setQueuePaymentId(item.expected_payment_id || "");
                             setQueueNote("");
                             setQueueFormError(null);
@@ -2367,9 +2392,14 @@ function ReconciliationContent({
 
                   <div className="md:hidden">
                     {filteredQueueItems.map((item) => {
-                      const meta = getReconciliationQueueStatusMeta(item.resolution_status, {
-                        expectedPaymentId: item.expected_payment_id,
-                      });
+                      const itemShortfall = computeReconciliationShortfallVnd(item);
+                      const meta = getReconciliationQueueStatusMeta(
+                        getReconciliationQueueItemStatus(item),
+                        {
+                          expectedPaymentId: item.expected_payment_id,
+                          shortfallVnd: itemShortfall,
+                        }
+                      );
                       return (
                         <IndexRowCard
                           key={item.id}
@@ -2401,7 +2431,9 @@ function ReconciliationContent({
                             </>
                           }
                           onClick={() => {
-                            setQueueAction("ASSIGN");
+                            setQueueAction(
+                              canRequestReconciliationTopup(item) ? "REQUEST_TOPUP" : "ASSIGN"
+                            );
                             setQueuePaymentId(item.expected_payment_id || "");
                             setQueueNote("");
                             setQueueFormError(null);
@@ -3339,19 +3371,20 @@ function ReconciliationContent({
                       {isBalanced ? "Cân đối" : "Có chênh lệch"}
                     </StatusBadge>
                   ) : drawerTarget.kind === "queue" ? (
-                    <StatusBadge
-                      tone={pillToneToStatusTone(
-                        getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status, {
+                    (() => {
+                      const drawerStatusMeta = getReconciliationQueueStatusMeta(
+                        getReconciliationQueueItemStatus(drawerTarget.item),
+                        {
                           expectedPaymentId: drawerTarget.item.expected_payment_id,
-                        }).tone
-                      )}
-                    >
-                      {
-                        getReconciliationQueueStatusMeta(drawerTarget.item.resolution_status, {
-                          expectedPaymentId: drawerTarget.item.expected_payment_id,
-                        }).label
-                      }
-                    </StatusBadge>
+                          shortfallVnd: computeReconciliationShortfallVnd(drawerTarget.item),
+                        }
+                      );
+                      return (
+                        <StatusBadge tone={pillToneToStatusTone(drawerStatusMeta.tone)}>
+                          {drawerStatusMeta.label}
+                        </StatusBadge>
+                      );
+                    })()
                   ) : drawerTarget.kind === "refund" ? (
                     <StatusBadge tone={refundStatusTone(drawerTarget.refund.status)}>
                       {
@@ -3491,6 +3524,21 @@ function ReconciliationContent({
                       <DetailItem label="Số tiền thực nhận" numeric>
                         {formatVnd(drawerTarget.item.actual_amount_vnd)}
                       </DetailItem>
+                      {computeReconciliationShortfallVnd(drawerTarget.item) > 0 ? (
+                        <DetailItem label="Số tiền chuyển thiếu" numeric>
+                          <span className="font-semibold text-destructive tabular-nums">
+                            {formatVnd(computeReconciliationShortfallVnd(drawerTarget.item))}
+                          </span>
+                        </DetailItem>
+                      ) : null}
+                      {drawerTarget.item.topup_payment_id ? (
+                        <DetailItem label="Mã giao dịch chuyển bù" numeric>
+                          {renderCopyableRef(
+                            drawerTarget.item.topup_payment_id,
+                            "mã giao dịch chuyển bù"
+                          )}
+                        </DetailItem>
+                      ) : null}
                       <DetailItem label="Mã giao dịch dự kiến" numeric>
                         {renderCopyableRef(
                           drawerTarget.item.expected_payment_id,
@@ -3507,14 +3555,52 @@ function ReconciliationContent({
                       ) : null}
                     </DetailGrid>
 
+                    {getReconciliationQueueItemStatus(drawerTarget.item) === "awaiting_topup"
+                      ? (() => {
+                          const shortfall = computeReconciliationShortfallVnd(drawerTarget.item);
+                          const topupPayment = topupPaymentByItemId[drawerTarget.item.id];
+                          return (
+                            <div className="space-y-2 rounded-xl border border-badge-warning-ink/25 bg-badge-warning-bg/35 p-3.5 text-xs">
+                              <div className="font-semibold text-badge-warning-ink">
+                                Đang chờ khách hàng chuyển bù
+                                {shortfall > 0 ? ` ${formatVnd(shortfall)}` : ""}
+                              </div>
+                              <p className="text-foreground">
+                                Hệ thống đã tạo giao dịch chuyển bù và gửi thông báo cho khách hàng.
+                                Nếu giao dịch chuyển bù hết hạn hoặc thất bại, mục này sẽ quay lại
+                                trạng thái chờ xử lý để bạn hoàn tiền hoặc gửi lại.
+                              </p>
+                              {topupPayment ? (
+                                <div className="space-y-1 border-t border-badge-warning-ink/20 pt-2 text-[11px] text-muted-foreground tabular-nums">
+                                  <div>
+                                    Số tiền chuyển bù:{" "}
+                                    <strong className="text-foreground">
+                                      {formatVnd(topupPayment.amount_vnd)}
+                                    </strong>{" "}
+                                    ({getPaymentMethodLabel(topupPayment.method)})
+                                  </div>
+                                  {topupPayment.expires_at ? (
+                                    <div>
+                                      Hạn thanh toán: {formatDateTimeVi(topupPayment.expires_at)}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })()
+                      : null}
+
                     {canWriteRecon &&
                     ["pending", "suspended"].includes(
-                      drawerTarget.item.resolution_status.toLowerCase()
+                      getReconciliationQueueItemStatus(drawerTarget.item)
                     )
                       ? (() => {
                           const hasExpectedPayment = Boolean(
                             drawerTarget.item.expected_payment_id?.trim()
                           );
+                          const shortfallVnd = computeReconciliationShortfallVnd(drawerTarget.item);
+                          const topupEligible = canRequestReconciliationTopup(drawerTarget.item);
                           const isUnmatchedRefund = isUnmatchedReconciliationRefund(
                             queueAction,
                             drawerTarget.item.expected_payment_id
@@ -3535,7 +3621,7 @@ function ReconciliationContent({
                                     value={queueAction}
                                     disabled={queueSubmitting}
                                     onValueChange={(v) => {
-                                      setQueueAction(v as GatewayReconciliationAction);
+                                      setQueueAction(v as AdminReconciliationAction);
                                       setQueueFormError(null);
                                     }}
                                   >
@@ -3543,6 +3629,11 @@ function ReconciliationContent({
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
+                                      {topupEligible ? (
+                                        <SelectItem value="REQUEST_TOPUP">
+                                          Yêu cầu chuyển bù (thiếu {formatVnd(shortfallVnd)})
+                                        </SelectItem>
+                                      ) : null}
                                       <SelectItem value="ASSIGN">
                                         Gán khớp vào giao dịch nội bộ
                                       </SelectItem>
@@ -3555,6 +3646,26 @@ function ReconciliationContent({
                                     </SelectContent>
                                   </Select>
                                 </Field>
+
+                                {queueAction === "REQUEST_TOPUP" && topupEligible ? (
+                                  <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                                    <div className="font-semibold text-foreground">
+                                      Yêu cầu khách hàng chuyển bù số tiền còn thiếu
+                                    </div>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                                      <span className="text-muted-foreground">
+                                        Số tiền còn thiếu
+                                      </span>
+                                      <span className="font-semibold text-destructive">
+                                        {formatVnd(shortfallVnd)}
+                                      </span>
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground">
+                                      Hệ thống sẽ tạo mã thanh toán VietQR cho phần còn thiếu gắn
+                                      với giao dịch gốc và thông báo cho khách hàng.
+                                    </div>
+                                  </div>
+                                ) : null}
 
                                 {queueAction === "ASSIGN" ? (
                                   <div className="space-y-3">
@@ -3781,9 +3892,11 @@ function ReconciliationContent({
                               <Button type="submit" size="sm" disabled={queueSubmitting}>
                                 {queueSubmitting
                                   ? "Đang xử lý..."
-                                  : isUnmatchedRefund
-                                    ? "Đánh dấu hoàn tiền"
-                                    : "Xác nhận xử lý"}
+                                  : queueAction === "REQUEST_TOPUP"
+                                    ? "Gửi yêu cầu chuyển bù"
+                                    : isUnmatchedRefund
+                                      ? "Đánh dấu hoàn tiền"
+                                      : "Xác nhận xử lý"}
                               </Button>
                             </form>
                           );

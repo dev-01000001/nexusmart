@@ -143,6 +143,7 @@ const LEDGER_REFERENCE_TYPE_LABELS: Record<string, string> = {
   payout_hold: "Tạm giữ rút tiền",
   payout_reject: "Hoàn tiền từ chối rút",
   cod_reconcile: "Đối soát COD",
+  return_shipping_fee: "Phí vận chuyển trả hàng",
 };
 
 /**

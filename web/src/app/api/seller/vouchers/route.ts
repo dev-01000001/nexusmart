@@ -18,6 +18,7 @@ interface CreateVoucherBody {
   budget_vnd?: unknown;
   starts_at?: unknown;
   ends_at?: unknown;
+  new_user_only?: unknown;
 }
 
 const VALID_VOUCHER_STATUS = new Set(["ACTIVE", "PAUSED", "DELETED"]);
@@ -51,9 +52,16 @@ export const POST = apiRoute(
     const discountType =
       typeof raw?.discount_type === "string" ? raw.discount_type.trim().toUpperCase() : "";
     const quota = Math.trunc(Number(raw?.quota) || 0);
-    if (!code || code.length > 64 || !["FIXED", "PERCENT"].includes(discountType) || quota <= 0) {
+    if (
+      !code ||
+      code.length > 64 ||
+      !["FIXED", "PERCENT"].includes(discountType) ||
+      quota <= 0 ||
+      (raw?.new_user_only !== undefined && typeof raw.new_user_only !== "boolean")
+    ) {
       throw new GatewayError("invalid", "INVALID_VOUCHER");
     }
+    const newUserOnly = Boolean(raw?.new_user_only);
 
     const now = new Date();
     const startsAt =
@@ -84,6 +92,7 @@ export const POST = apiRoute(
         budget_vnd: Math.max(0, Math.trunc(Number(raw?.budget_vnd) || 0)),
         starts_at: startsAt,
         ends_at: endsAt,
+        new_user_only: newUserOnly,
       },
     });
     await revalidateSellerSitePagesCache(session.user.shopId);

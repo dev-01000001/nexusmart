@@ -267,6 +267,8 @@ export function getReturnStatusMeta(status: string): ReturnStatusMeta {
     case "COMPLETED":
     case "RETURNED":
       return { label: "Đã hoàn tiền", tone: "pos", canDecide: false };
+    case "EXCHANGED":
+      return { label: "Đã duyệt đổi hàng", tone: "pos", canDecide: false };
     case "APPROVED":
     case "ACCEPTED":
       return { label: "Đã duyệt", tone: "pos", canDecide: false };

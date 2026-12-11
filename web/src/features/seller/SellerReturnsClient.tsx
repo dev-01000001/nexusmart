@@ -3,7 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ExternalLink, Plus, RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
+import {
+  ExternalLink,
+  PackageCheck,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -40,7 +48,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, getErrorMessage } from "@/lib/api";
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
-import type { ReturnSellerDecision } from "@/lib/gateway-types";
 import {
   MAX_EVIDENCE_URLS,
   buildShippingLabelHref,
@@ -54,10 +61,19 @@ import {
 import { cn } from "@/lib/utils";
 import { resolveSellerReturnTone } from "./ops/sellerTone";
 import type { GwSellerReturnRequest } from "./sellerApiTypes";
+import {
+  countSellerReturnsByFilter,
+  getSellerReturnTypeLabelVi,
+  matchesSellerReturnFilter,
+  normalizeSellerReturnType,
+  parseSellerPrivateEvidenceKey,
+  type SellerReturnDecision,
+  type SellerReturnFilterKey,
+} from "./sellerReturnExchangeHelpers";
 import { useSellerContext } from "./SellerShell";
 import { SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE, parseUiState } from "./types";
 
-type ReturnFilterKey = "all" | "PENDING" | "RETURNING" | "RECEIVED" | "ESCALATED" | "DONE";
+type ReturnFilterKey = SellerReturnFilterKey;
 
 const EMPTY_DASH = "—";
 
@@ -89,6 +105,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
   // Action form state inside Sheet
   const [responseNote, setResponseNote] = useState("");
+  const [exchangeSkuInput, setExchangeSkuInput] = useState("");
   const [evidenceUrls, setEvidenceUrls] = useState<string[]>([""]);
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeUrls, setDisputeUrls] = useState<string[]>([""]);
@@ -119,41 +136,18 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
     }
   }, []);
 
-  const counts = useMemo(() => {
-    const c = { all: returns.length, PENDING: 0, RETURNING: 0, RECEIVED: 0, ESCALATED: 0, DONE: 0 };
-    for (const r of returns) {
-      const st = normalizeEnumSuffix(r.status, "RETURN_STATUS_");
-      if (st === "PENDING") c.PENDING += 1;
-      else if (st === "AWAITING_SHIPMENT" || st === "IN_TRANSIT") c.RETURNING += 1;
-      else if (st === "RECEIVED") c.RECEIVED += 1;
-      else if (st === "ESCALATED" || st === "EVIDENCE_REQUESTED") c.ESCALATED += 1;
-      else c.DONE += 1;
-    }
-    return c;
-  }, [returns]);
+  const counts = useMemo(() => countSellerReturnsByFilter(returns), [returns]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return returns.filter((r) => {
-      const st = normalizeEnumSuffix(r.status, "RETURN_STATUS_");
-      if (filter === "PENDING" && st !== "PENDING") return false;
-      if (filter === "RETURNING" && st !== "AWAITING_SHIPMENT" && st !== "IN_TRANSIT") return false;
-      if (filter === "RECEIVED" && st !== "RECEIVED") return false;
-      if (filter === "ESCALATED" && st !== "ESCALATED" && st !== "EVIDENCE_REQUESTED") return false;
-      if (
-        filter === "DONE" &&
-        st !== "REFUNDING" &&
-        st !== "REFUNDED" &&
-        st !== "REJECTED" &&
-        st !== "CLOSED"
-      ) {
-        return false;
-      }
+      if (!matchesSellerReturnFilter(r.status, filter)) return false;
       if (!q) return true;
       return (
         (r.order_code ?? "").toLowerCase().includes(q) ||
         (r.reason ?? "").toLowerCase().includes(q) ||
-        (r.return_tracking_code ?? "").toLowerCase().includes(q)
+        (r.return_tracking_code ?? "").toLowerCase().includes(q) ||
+        (r.exchange_sku_id ?? "").toLowerCase().includes(q)
       );
     });
   }, [returns, filter, query]);
@@ -163,9 +157,14 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
     [returns, drawerReturnId]
   );
 
+  useEffect(() => {
+    setExchangeSkuInput((activeReturn?.exchange_sku_id ?? "").trim());
+  }, [activeReturn?.id, activeReturn?.exchange_sku_id]);
+
   const openReturnDrawer = (ret: GwSellerReturnRequest) => {
     setDrawerReturnId(ret.id);
     setResponseNote("");
+    setExchangeSkuInput((ret.exchange_sku_id ?? "").trim());
     setEvidenceUrls([""]);
     setDisputeReason("");
     setDisputeUrls([""]);
@@ -177,7 +176,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
     setFormError(null);
   };
 
-  const handleRespond = async (ret: GwSellerReturnRequest, decision: ReturnSellerDecision) => {
+  const handleRespond = async (ret: GwSellerReturnRequest, decision: SellerReturnDecision) => {
     if (busy) return;
     const cleanNote = responseNote.trim();
     if (decision === "REJECT" && cleanNote.length < 5) {
@@ -189,6 +188,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       setFormError(urlCheck.error ?? "Liên kết bằng chứng chưa hợp lệ.");
       return;
     }
+    const effectiveExchangeSku =
+      decision === "EXCHANGE" ? exchangeSkuInput.trim() || (ret.exchange_sku_id ?? "").trim() : "";
     setFormError(null);
     setBusy(true);
     try {
@@ -200,6 +201,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
             decision,
             note: cleanNote,
             evidence_urls: urlCheck.urls,
+            ...(effectiveExchangeSku ? { exchange_sku_id: effectiveExchangeSku } : {}),
           },
         }
       );
@@ -216,11 +218,18 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
           ? "Đã chấp nhận hoàn tiền ngay không cần trả hàng."
           : decision === "ACCEPT_RETURN"
             ? "Đã chấp nhận trả hàng và tạo vận đơn chiều trả."
-            : "Đã từ chối yêu cầu trả hàng/hoàn tiền.";
+            : decision === "EXCHANGE"
+              ? "Đã chấp nhận đổi hàng và tạo đơn thay thế 0₫."
+              : "Đã từ chối yêu cầu trả hàng/hoàn tiền.";
       showToast(actionMsg);
     } catch (err) {
       if (err instanceof ApiError && err.code === "SHOP_PICKUP_ADDRESS_REQUIRED") {
         setFormError(SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE);
+      } else if (
+        err instanceof ApiError &&
+        (err.code === "EXCHANGE_OUT_OF_STOCK" || err.code === "INSUFFICIENT_STOCK")
+      ) {
+        setFormError("Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.");
       } else {
         setFormError(getErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."));
       }
@@ -299,7 +308,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
     { key: "RETURNING", label: "Đang vận chuyển hàng trả", count: counts.RETURNING },
     { key: "RECEIVED", label: "Cửa hàng đã nhận", count: counts.RECEIVED },
     { key: "ESCALATED", label: "Đang khiếu nại", count: counts.ESCALATED },
-    { key: "DONE", label: "Hoàn tiền / Đóng", count: counts.DONE },
+    { key: "DONE", label: "Đã xong", count: counts.DONE },
   ];
 
   const activeStatusKey = activeReturn
@@ -439,16 +448,21 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                           onClick={() => openReturnDrawer(ret)}
                         >
                           <TableCell className="max-w-[280px]">
-                            <button
-                              type="button"
-                              className="font-semibold text-foreground hover:text-brand hover:underline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openReturnDrawer(ret);
-                              }}
-                            >
-                              {ret.order_code || ret.order_id.slice(0, 8)}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                className="font-semibold text-foreground hover:text-brand hover:underline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openReturnDrawer(ret);
+                                }}
+                              >
+                                {ret.order_code || ret.order_id.slice(0, 8)}
+                              </button>
+                              {normalizeSellerReturnType(ret.return_type) === "EXCHANGE" ? (
+                                <StatusBadge tone="info">Đổi hàng</StatusBadge>
+                              ) : null}
+                            </div>
                             <div className="truncate text-xs text-muted-foreground">
                               {ret.reason}
                             </div>
@@ -496,8 +510,13 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                         className="block w-full space-y-1 px-4 pt-3 pb-2 text-left transition-colors hover:bg-accent/55"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
-                            {ret.order_code || ret.order_id.slice(0, 8)}
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                              {ret.order_code || ret.order_id.slice(0, 8)}
+                            </span>
+                            {normalizeSellerReturnType(ret.return_type) === "EXCHANGE" ? (
+                              <StatusBadge tone="info">Đổi hàng</StatusBadge>
+                            ) : null}
                           </span>
                           <StatusBadge tone={tone}>{meta.label}</StatusBadge>
                         </div>
@@ -552,11 +571,25 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {/* Summary metadata */}
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
+                    <dt className="text-xs text-muted-foreground">Loại yêu cầu</dt>
+                    <dd className="mt-0.5 text-[13px] font-medium text-foreground">
+                      {getSellerReturnTypeLabelVi(activeReturn.return_type)}
+                    </dd>
+                  </div>
+                  <div>
                     <dt className="text-xs text-muted-foreground">Hoàn dự kiến</dt>
                     <dd className="mt-0.5">
                       <Money vnd={activeReturn.refund_amount_vnd} />
                     </dd>
                   </div>
+                  {activeReturn.exchange_sku_id ? (
+                    <div className="sm:col-span-2">
+                      <dt className="text-xs text-muted-foreground">Phân loại đổi (SKU)</dt>
+                      <dd className="mt-0.5 font-mono text-xs text-foreground">
+                        {activeReturn.exchange_sku_id}
+                      </dd>
+                    </div>
+                  ) : null}
                   <div>
                     <dt className="text-xs text-muted-foreground">Hạn xử lý kế tiếp</dt>
                     <dd className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums">
@@ -574,7 +607,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                       {getReturnFeeBearerLabel(activeReturn.return_fee_bearer)}
                     </dd>
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <dt className="text-xs text-muted-foreground">Vận đơn chiều trả</dt>
                     <dd className="mt-0.5 text-[13px] font-medium text-foreground">
                       {activeReturn.return_tracking_code ? (
@@ -607,6 +640,28 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   </div>
                 </dl>
 
+                {activeReturn.replacement_order_id ? (
+                  <div className="space-y-1.5 rounded-lg border border-badge-success-ink/25 bg-badge-success-bg/35 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-badge-success-ink">
+                      <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
+                      <span>Đơn thay thế (0₫)</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                      <span className="font-mono text-xs text-foreground">
+                        {activeReturn.replacement_order_id}
+                      </span>
+                      <Link
+                        href={`/seller/orders/${encodeURIComponent(activeReturn.replacement_order_id)}`}
+                        onClick={closeDrawer}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+                      >
+                        <span>Xem đơn thay thế</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
+
                 <Separator />
 
                 {/* Buyer & seller notes */}
@@ -617,13 +672,55 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   <p className="text-foreground">{activeReturn.reason}</p>
 
                   {(() => {
+                    const buyerPrivateImages = (activeReturn.evidence_keys ?? [])
+                      .map((k) => parseSellerPrivateEvidenceKey(k, activeReturn.order_id))
+                      .filter((x): x is NonNullable<typeof x> => x !== null);
                     const buyerLinks = (activeReturn.evidence_urls ?? [])
                       .map((u) => parseSafeEvidenceUrl(u))
                       .filter((x): x is NonNullable<typeof x> => x !== null);
-                    if (buyerLinks.length === 0) return null;
+                    if (buyerPrivateImages.length === 0 && buyerLinks.length === 0) return null;
                     return (
-                      <div className="space-y-1 pt-1">
-                        <div className="text-xs text-muted-foreground">Bằng chứng khách hàng</div>
+                      <div className="space-y-2 pt-1">
+                        <div className="text-xs text-muted-foreground">
+                          Bằng chứng khách hàng (
+                          {formatInt(buyerPrivateImages.length + buyerLinks.length)})
+                        </div>
+                        {buyerPrivateImages.length > 0 ? (
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            {buyerPrivateImages.map((img, idx) => (
+                              <div
+                                key={img.key}
+                                className="overflow-hidden rounded-lg border border-border bg-card"
+                              >
+                                <a
+                                  href={img.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block aspect-square bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  title={`Xem ảnh bằng chứng #${idx + 1}`}
+                                >
+                                  <img
+                                    src={img.href}
+                                    alt={`Bằng chứng khách hàng #${idx + 1}`}
+                                    loading="lazy"
+                                    className="size-full object-cover"
+                                  />
+                                </a>
+                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                                  <span className="truncate text-muted-foreground">
+                                    Ảnh #{idx + 1}
+                                  </span>
+                                  <a
+                                    href={`${img.href}?download=1`}
+                                    className="shrink-0 font-medium text-brand hover:underline"
+                                  >
+                                    Tải về
+                                  </a>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                         {buyerLinks.map((ev, idx) => (
                           <a
                             key={`${ev.href}-${idx}`}
@@ -632,7 +729,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                             rel="noopener noreferrer nofollow"
                             className="block break-all text-xs font-medium text-brand hover:underline"
                           >
-                            Bằng chứng #{idx + 1} ({ev.hostname})
+                            Bằng chứng #{buyerPrivateImages.length + idx + 1} ({ev.hostname})
                           </a>
                         ))}
                       </div>
@@ -647,13 +744,55 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   ) : null}
 
                   {(() => {
+                    const sellerPrivateImages = (activeReturn.seller_evidence_keys ?? [])
+                      .map((k) => parseSellerPrivateEvidenceKey(k, activeReturn.order_id))
+                      .filter((x): x is NonNullable<typeof x> => x !== null);
                     const sellerLinks = (activeReturn.seller_evidence_urls ?? [])
                       .map((u) => parseSafeEvidenceUrl(u))
                       .filter((x): x is NonNullable<typeof x> => x !== null);
-                    if (sellerLinks.length === 0) return null;
+                    if (sellerPrivateImages.length === 0 && sellerLinks.length === 0) return null;
                     return (
-                      <div className="space-y-1 pt-1">
-                        <div className="text-xs text-muted-foreground">Chứng từ cửa hàng</div>
+                      <div className="space-y-2 pt-1">
+                        <div className="text-xs text-muted-foreground">
+                          Chứng từ cửa hàng (
+                          {formatInt(sellerPrivateImages.length + sellerLinks.length)})
+                        </div>
+                        {sellerPrivateImages.length > 0 ? (
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            {sellerPrivateImages.map((img, idx) => (
+                              <div
+                                key={img.key}
+                                className="overflow-hidden rounded-lg border border-border bg-card"
+                              >
+                                <a
+                                  href={img.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block aspect-square bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  title={`Xem ảnh chứng từ #${idx + 1}`}
+                                >
+                                  <img
+                                    src={img.href}
+                                    alt={`Chứng từ cửa hàng #${idx + 1}`}
+                                    loading="lazy"
+                                    className="size-full object-cover"
+                                  />
+                                </a>
+                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                                  <span className="truncate text-muted-foreground">
+                                    Ảnh #{idx + 1}
+                                  </span>
+                                  <a
+                                    href={`${img.href}?download=1`}
+                                    className="shrink-0 font-medium text-brand hover:underline"
+                                  >
+                                    Tải về
+                                  </a>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                         {sellerLinks.map((ev, idx) => (
                           <a
                             key={`${ev.href}-${idx}`}
@@ -662,7 +801,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                             rel="noopener noreferrer nofollow"
                             className="block break-all text-xs font-medium text-brand hover:underline"
                           >
-                            Chứng từ #{idx + 1} ({ev.hostname})
+                            Chứng từ #{sellerPrivateImages.length + idx + 1} ({ev.hostname})
                           </a>
                         ))}
                       </div>
@@ -682,10 +821,29 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   ) : null}
                 </div>
 
-                {/* PENDING: ACCEPT_RETURN, ACCEPT_REFUND, or REJECT */}
+                {/* PENDING: EXCHANGE (when return_type=EXCHANGE), ACCEPT_RETURN, ACCEPT_REFUND, or REJECT */}
                 {activeStatusKey === "PENDING" ? (
                   <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
                     <h3 className="text-sm font-semibold text-foreground">Phản hồi yêu cầu</h3>
+                    {normalizeSellerReturnType(activeReturn.return_type) === "EXCHANGE" ? (
+                      <Field>
+                        <FieldLabel htmlFor="seller-ret-exchange-sku">
+                          Mã SKU sản phẩm thay thế
+                        </FieldLabel>
+                        <Input
+                          id="seller-ret-exchange-sku"
+                          type="text"
+                          value={exchangeSkuInput}
+                          onChange={(e) => setExchangeSkuInput(e.target.value)}
+                          placeholder={
+                            activeReturn.exchange_sku_id
+                              ? `Mặc định: ${activeReturn.exchange_sku_id}`
+                              : "Nhập mã SKU sản phẩm cần đổi"
+                          }
+                          disabled={busy}
+                        />
+                      </Field>
+                    ) : null}
                     <Field>
                       <FieldLabel htmlFor="seller-ret-note">
                         Ghi chú phản hồi (bắt buộc nếu từ chối)
@@ -769,14 +927,36 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                       >
                         Hoàn tiền ngay
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void handleRespond(activeReturn, "ACCEPT_RETURN")}
-                      >
-                        {busy ? "Đang xử lý..." : "Yêu cầu trả hàng về"}
-                      </Button>
+                      {normalizeSellerReturnType(activeReturn.return_type) === "EXCHANGE" ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void handleRespond(activeReturn, "ACCEPT_RETURN")}
+                          >
+                            Yêu cầu trả hàng về
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void handleRespond(activeReturn, "EXCHANGE")}
+                          >
+                            {busy ? "Đang xử lý..." : "Chấp nhận đổi hàng"}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleRespond(activeReturn, "ACCEPT_RETURN")}
+                        >
+                          {busy ? "Đang xử lý..." : "Yêu cầu trả hàng về"}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ) : null}

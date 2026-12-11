@@ -1,9 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, Check, ExternalLink, Package, RefreshCw, Search, Sparkles } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Check,
+  ExternalLink,
+  Package,
+  RefreshCw,
+  Search,
+  Sparkles,
+} from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -17,10 +26,19 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, getErrorMessage } from "@/lib/api";
 import { formatDateTimeVi, formatInt, formatVnd } from "@/lib/format";
+import type { GatewayNotificationPreferences } from "@/lib/gateway-types";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
+import { hasAnyPushPreferenceEnabled } from "@/features/account/pushSubscription";
+import {
+  detectSellerPushSubscribed,
+  isSellerPushToggleVisible,
+  toggleSellerBrowserPush,
+  type PushConfigDTO,
+  type PushRegistrationLike,
+} from "@/features/seller/sellerPushToggle";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { getSellerProductStatusMeta, type GwSellerProduct } from "@/features/seller/sellerApiTypes";
@@ -69,11 +87,120 @@ function SellerInteractionContent({
   const [productQuery, setProductQuery] = useState("");
   const [summaryMap, setSummaryMap] = useState<Record<string, ProductSummaryState>>({});
 
-  // Tab 2: Notifications
+  // Tab 2: Notifications & Browser Web Push (UC-B14)
   const [notifications, setNotifications] = useState<SellerNotification[]>(initialNotifications);
   const [notifError, setNotifError] = useState<string | null>(notificationsError);
   const [notifFilter, setNotifFilter] = useState<NotifFilter>("all");
   const [notifBusy, setNotifBusy] = useState(false);
+  const [pushConfig, setPushConfig] = useState<PushConfigDTO | null>(null);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const pushVisible = isSellerPushToggleVisible(pushConfig);
+
+  useEffect(() => {
+    let active = true;
+    api<PushConfigDTO>("/api/notifications/push/config", { retryOn401: false })
+      .then((cfg) => {
+        if (!active) return;
+        setPushConfig({
+          enabled: Boolean(cfg?.enabled),
+          vapid_public_key:
+            typeof cfg?.vapid_public_key === "string" ? cfg.vapid_public_key.trim() : "",
+        });
+      })
+      .catch(() => {
+        if (active) setPushConfig({ enabled: false, vapid_public_key: "" });
+      });
+
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      void detectSellerPushSubscribed({
+        getRegistration: async (swUrl) => {
+          const reg = await navigator.serviceWorker.getRegistration(swUrl);
+          return (reg ?? null) as unknown as PushRegistrationLike | null;
+        },
+      }).then((subscribed) => {
+        if (active) setPushSubscribed(subscribed);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleBrowserPush = async (enable: boolean) => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushFeedback(null);
+    try {
+      const browserSupported =
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window;
+      const result = await toggleSellerBrowserPush({
+        enable,
+        config: pushConfig,
+        browserSupported,
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+        requestPermission: () => Notification.requestPermission(),
+        registerSw: async (swUrl) => {
+          const reg = await navigator.serviceWorker.register(swUrl, { scope: "/" });
+          return reg as unknown as PushRegistrationLike;
+        },
+        getRegistration: async (swUrl) => {
+          const reg = await navigator.serviceWorker.getRegistration(swUrl);
+          return (reg ?? null) as unknown as PushRegistrationLike | null;
+        },
+        subscribeApi: async (payload) => {
+          await api("/api/notifications/push/subscriptions", {
+            method: "POST",
+            body: payload,
+          });
+        },
+        unsubscribeApi: async (endpoint) => {
+          await api("/api/notifications/push/subscriptions", {
+            method: "DELETE",
+            body: { endpoint },
+          });
+        },
+      });
+      setPushSubscribed(result.subscribed);
+      setPushFeedback({ ok: result.ok, message: result.message });
+      if (result.ok) {
+        if (enable) {
+          // Ensure order/system push flags are enabled when seller turns browser push on.
+          void api<{ preferences?: GatewayNotificationPreferences }>(
+            "/api/notifications/preferences",
+            { retryOn401: false }
+          )
+            .then((res) => {
+              const prefs = res?.preferences;
+              if (prefs && !hasAnyPushPreferenceEnabled(prefs)) {
+                return api("/api/notifications/preferences", {
+                  method: "PUT",
+                  body: { ...prefs, order_push: true, system_push: true },
+                });
+              }
+              return undefined;
+            })
+            .catch(() => {});
+        }
+        showToast(result.message);
+      }
+    } catch (err) {
+      setPushFeedback({
+        ok: false,
+        message: getErrorMessage(
+          err,
+          "Không thể cập nhật thông báo đẩy trên trình duyệt. Vui lòng thử lại."
+        ),
+      });
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
@@ -442,7 +569,60 @@ function SellerInteractionContent({
           </TabsContent>
 
           {/* TAB 2: Notifications */}
-          <TabsContent value="notifications">
+          <TabsContent value="notifications" className="space-y-4">
+            {pushVisible ? (
+              <Card aria-label="Thông báo đẩy trên trình duyệt">
+                <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        Thông báo đẩy trên trình duyệt
+                      </span>
+                      <StatusBadge tone={pushSubscribed ? "success" : "neutral"}>
+                        {pushSubscribed ? "Đang bật" : "Đang tắt"}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Nhận thông báo khi có đơn hàng, yêu cầu trả hàng hoặc tin nhắn mới từ khách
+                      hàng ngay trên trình duyệt này.
+                    </p>
+                    {pushFeedback ? (
+                      <p
+                        role={pushFeedback.ok ? "status" : "alert"}
+                        className={cn(
+                          "text-xs",
+                          pushFeedback.ok ? "text-badge-success-ink" : "text-destructive"
+                        )}
+                      >
+                        {pushFeedback.message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant={pushSubscribed ? "outline" : "default"}
+                    size="sm"
+                    className="min-h-10 shrink-0 sm:min-h-8"
+                    disabled={pushBusy}
+                    onClick={() => void handleToggleBrowserPush(!pushSubscribed)}
+                  >
+                    {pushSubscribed ? (
+                      <BellOff className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <Bell className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {pushBusy
+                        ? "Đang cập nhật..."
+                        : pushSubscribed
+                          ? "Tắt thông báo đẩy"
+                          : "Bật thông báo đẩy"}
+                    </span>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+
             <Card aria-labelledby="notif-heading" className="gap-0 overflow-hidden py-0">
               <CardHeader className="flex-col gap-3 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle id="notif-heading">

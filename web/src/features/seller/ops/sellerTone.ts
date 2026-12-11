@@ -48,6 +48,7 @@ export function resolveSellerReturnTone(status?: string | null): StatusTone {
       return "info";
     case "APPROVED":
     case "ACCEPTED":
+    case "EXCHANGED":
     case "REFUNDED":
     case "COMPLETED":
     case "RETURNED":

@@ -37,19 +37,26 @@ export const GET = apiRoute(
   }
 );
 
-export const POST = apiRoute(async (req) => {
-  await assertCapability("flash_sales.write");
-  const raw = await readJson<unknown>(req);
-  const validated = validateCreateFlashSaleInput(raw);
-  if (!validated.ok) {
-    throw new GatewayError("invalid", validated.code, "", "", {
-      safeMessage: validated.message,
-    });
-  }
+export const POST = apiRoute(
+  async (req) => {
+    await assertCapability("flash_sales.write");
+    const raw = await readJson<unknown>(req);
+    const validated = validateCreateFlashSaleInput(raw);
+    if (!validated.ok) {
+      throw new GatewayError("invalid", validated.code, "", "", {
+        safeMessage: validated.message,
+      });
+    }
 
-  const data = await gw<{ flash_sale: GwAdminFlashSaleExtended }>("/api/v1/admin/flash-sales", {
-    method: "POST",
-    body: validated.value,
-  });
-  return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
-});
+    const data = await gw<{ flash_sale: GwAdminFlashSaleExtended }>("/api/v1/admin/flash-sales", {
+      method: "POST",
+      body: validated.value,
+    });
+    return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
+  },
+  {
+    messages: {
+      INVALID_QUEUE_ENABLED: "Tùy chọn bật hàng chờ Flash Sale không hợp lệ.",
+    },
+  }
+);

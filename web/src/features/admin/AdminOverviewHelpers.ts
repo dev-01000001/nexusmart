@@ -277,7 +277,7 @@ function safeInt(v: number | null | undefined): number {
 
 /**
  * Converts every daily point returned by `/api/admin/reports` into chart series points
- * without truncating the selected 7/30/90-day or custom window (up to 366 days).
+ * without truncating the selected 7/30/90-day or custom window (up to 1,825 days).
  */
 export function buildAdminReportDailySeries(
   daily: readonly AdminReportDailyInput[] | null | undefined,
@@ -468,6 +468,11 @@ export function shouldUseOrderBarChart(pointCount: number): boolean {
 
 /** Max span accepted by GET /api/v1/admin/reports & /export per docs/contracts.md (UC-A06). */
 export const MAX_ADMIN_REPORT_RANGE_DAYS = 1825;
+
+export function formatAdminReportSeriesSubtitle(dayCount: number): string {
+  const safeDays = Number.isFinite(dayCount) ? Math.max(0, Math.trunc(dayCount)) : 0;
+  return `Hiển thị đủ chuỗi ${safeDays.toLocaleString("vi-VN")} ngày theo kỳ đã chọn (tối đa ${MAX_ADMIN_REPORT_RANGE_DAYS.toLocaleString("vi-VN")} ngày).`;
+}
 
 const ADMIN_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

@@ -21,6 +21,7 @@ interface UpdateVoucherBody {
   budget_vnd?: unknown;
   starts_at?: unknown;
   ends_at?: unknown;
+  new_user_only?: unknown;
 }
 
 export const PUT = apiRoute<RouteCtx>(
@@ -78,6 +79,12 @@ export const PUT = apiRoute<RouteCtx>(
         throw new GatewayError("invalid", "INVALID_VOUCHER");
       }
       body.ends_at = e;
+    }
+    if (raw && "new_user_only" in raw && raw.new_user_only !== undefined) {
+      if (typeof raw.new_user_only !== "boolean") {
+        throw new GatewayError("invalid", "INVALID_VOUCHER");
+      }
+      body.new_user_only = raw.new_user_only;
     }
 
     const data = await gw<{ voucher: GwSellerVoucher }>(

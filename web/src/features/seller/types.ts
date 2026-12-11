@@ -580,7 +580,8 @@ export type EditableVoucherField =
   | "per_user_limit"
   | "starts_at"
   | "ends_at"
-  | "category_ids";
+  | "category_ids"
+  | "new_user_only";
 
 const USED_VOUCHER_EDITABLE_FIELDS = new Set<EditableVoucherField>([
   "name",
@@ -616,6 +617,7 @@ export interface SellerVoucherUpdateFormInput {
   budgetVnd: number;
   startsAtLocal: string;
   endsAtLocal: string;
+  newUserOnly?: boolean;
 }
 
 export interface SellerVoucherUpdateReference {
@@ -739,6 +741,7 @@ export function buildSellerVoucherUpdatePayload(
       budget_vnd: budgetVnd,
       ...(startsIso !== undefined ? { starts_at: startsIso } : {}),
       ...(endsIso !== undefined ? { ends_at: endsIso } : {}),
+      ...(input.newUserOnly !== undefined ? { new_user_only: Boolean(input.newUserOnly) } : {}),
     },
   };
 }

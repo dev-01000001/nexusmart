@@ -257,6 +257,7 @@ function FlashSaleWorkspace({
   const [endLocal, setEndLocal] = useState(defaultRange.endLocal);
   const [minDiscountPercent, setMinDiscountPercent] = useState("10");
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [queueEnabled, setQueueEnabled] = useState(false);
   const [createDirty, setCreateDirty] = useState(false);
   const [creating, setCreating] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<CreateFieldErrors>({});
@@ -355,6 +356,7 @@ function FlashSaleWorkspace({
     setEndLocal(defaultRange.endLocal);
     setMinDiscountPercent("10");
     setSelectedCategoryIds([]);
+    setQueueEnabled(false);
     setFieldErrors({});
     setSubmitError(null);
     setCreateDirty(false);
@@ -768,6 +770,7 @@ function FlashSaleWorkspace({
       ends_at: endsIso,
       min_discount_percent: parsedDiscount,
       category_ids: selectedCategoryIds,
+      queue_enabled: queueEnabled,
     });
 
     if (!validated.ok) {
@@ -1121,6 +1124,30 @@ function FlashSaleWorkspace({
                           <FieldError>{fieldErrors.categories}</FieldError>
                         </Field>
                       ) : null}
+
+                      <Field orientation="horizontal">
+                        <label
+                          htmlFor="fs-queue-enabled"
+                          className="flex cursor-pointer items-start gap-2.5 text-sm leading-snug"
+                        >
+                          <Checkbox
+                            id="fs-queue-enabled"
+                            checked={queueEnabled}
+                            onCheckedChange={(checked) => {
+                              setQueueEnabled(checked === true);
+                              setCreateDirty(true);
+                            }}
+                            className="mt-0.5"
+                          />
+                          <span className="space-y-0.5">
+                            <span className="block font-medium text-foreground">Bật hàng chờ</span>
+                            <span className="block text-xs text-muted-foreground">
+                              Điều tiết lượt khách hàng vào mua theo hàng chờ trực tuyến khi khung
+                              giờ mở bán.
+                            </span>
+                          </span>
+                        </label>
+                      </Field>
                     </FieldGroup>
                   </CardContent>
                 </Card>
@@ -1167,6 +1194,12 @@ function FlashSaleWorkspace({
                         {selectedCategoryIds.length > 0
                           ? `${formatInt(selectedCategoryIds.length)} danh mục`
                           : "Tất cả danh mục"}
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-muted-foreground">Hàng chờ</span>
+                      <span className="text-right font-medium text-foreground">
+                        {queueEnabled ? "Bật" : "Tắt"}
                       </span>
                     </div>
                   </div>
@@ -1690,7 +1723,10 @@ function FlashSaleWorkspace({
                                   setSheet({ kind: "window", flashSaleId: fs.id });
                                 }}
                               >
-                                <span className="font-medium text-foreground">{fs.name}</span>
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span className="font-medium text-foreground">{fs.name}</span>
+                                  {fs.queue_enabled ? <Badge variant="info">Hàng chờ</Badge> : null}
+                                </span>
                                 <span className="text-xs text-muted-foreground">
                                   Giảm tối thiểu {formatInt(fs.min_discount_percent ?? 0)}%
                                   {catNames.length > 0
@@ -1758,6 +1794,12 @@ function FlashSaleWorkspace({
                             <span className="tabular-nums">
                               {formatInt((fs.items ?? []).length)} SKU
                             </span>
+                            {fs.queue_enabled ? (
+                              <>
+                                <span>·</span>
+                                <span>Có hàng chờ</span>
+                              </>
+                            ) : null}
                           </>
                         }
                         onClick={() => setSheet({ kind: "window", flashSaleId: fs.id })}
@@ -2309,6 +2351,9 @@ function FlashSaleWorkspace({
                           .map((id) => categoryNameById.get(id) ?? id.slice(0, 8))
                           .join(", ")
                       : "Tất cả danh mục"}
+                  </DetailItem>
+                  <DetailItem label="Hàng chờ">
+                    {sheetWindowData.queue_enabled ? "Đang bật" : "Tắt"}
                   </DetailItem>
                 </DetailGrid>
 

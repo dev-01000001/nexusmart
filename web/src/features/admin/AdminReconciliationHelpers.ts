@@ -1,6 +1,11 @@
 // Pure validation helpers for Admin Reconciliation, Refunds & Needs-Review Orders (/admin/reconciliation).
 // Zero I/O, zero DOM, safe for route handlers, client components, and Node tests.
-import type { GatewayReconciliationAction } from "../../lib/gateway-types.ts";
+import type {
+  GatewayReconciliationAction,
+  GatewayReconciliationQueueItem,
+  GatewayRefund,
+} from "../../lib/gateway-types.ts";
+import { formatVnd } from "../../lib/format.ts";
 import {
   isAmbiguousCheckoutSubmitError,
   resolveStableReferenceKey,
@@ -98,20 +103,127 @@ export function nextAdminMoneyIdempotencyCacheAfterError(
   return isDefinitiveAdminMoneyError(err) ? null : cache;
 }
 
-export const RECON_QUEUE_ACTIONS: readonly GatewayReconciliationAction[] = [
+export type AdminReconciliationAction = GatewayReconciliationAction | "REQUEST_TOPUP";
+
+export const RECON_QUEUE_ACTIONS: readonly AdminReconciliationAction[] = [
   "ASSIGN",
+  "REQUEST_TOPUP",
   "REFUND",
   "SUSPEND",
 ] as const;
 
+export const RECONCILIATION_TOPUP_NOT_APPLICABLE_MESSAGE =
+  "Giao dịch này không đủ điều kiện yêu cầu chuyển bù (không phải giao dịch chuyển thiếu hoặc đơn hàng không còn chờ thanh toán).";
+
+export interface AdminReconciliationTopupPayment {
+  payment_id: string;
+  amount_vnd: number;
+  method: string;
+  qr_url?: string;
+  qr_code?: string;
+  pay_url?: string;
+  expires_at?: string | null;
+}
+
+export type AdminReconciliationQueueItem = GatewayReconciliationQueueItem & {
+  status?: string;
+  shortfall_vnd?: number;
+  topup_payment_id?: string;
+};
+
+export interface AdminResolveReconciliationResponse {
+  item: AdminReconciliationQueueItem;
+  refund?: GatewayRefund | null;
+  topup_payment?: AdminReconciliationTopupPayment | null;
+  already_resolved: boolean;
+}
+
 export interface ValidatedQueueResolveInput {
-  action: GatewayReconciliationAction;
+  action: AdminReconciliationAction;
   payment_id: string;
   note: string;
 }
 
 export interface ReconciliationQueueResolveOptions {
   hasExpectedPayment?: boolean;
+}
+
+export function getReconciliationQueueItemStatus(
+  item: Pick<AdminReconciliationQueueItem, "resolution_status" | "status"> | null | undefined
+): string {
+  return ((item?.resolution_status ?? "").trim() || (item?.status ?? "").trim()).toLowerCase();
+}
+
+export function normalizeReconciliationQueueItem(
+  item: AdminReconciliationQueueItem
+): AdminReconciliationQueueItem {
+  const normalizedStatus = getReconciliationQueueItemStatus(item);
+  return {
+    ...item,
+    resolution_status: normalizedStatus || item.resolution_status || "",
+    ...(item.status
+      ? { status: item.status }
+      : normalizedStatus
+        ? { status: normalizedStatus }
+        : {}),
+  };
+}
+
+/**
+ * Returns the integer VND shortfall for an underpayment queue item (0 when not underpaid).
+ */
+export function computeReconciliationShortfallVnd(
+  item:
+    | Pick<
+        AdminReconciliationQueueItem,
+        "expected_amount_vnd" | "actual_amount_vnd" | "shortfall_vnd"
+      >
+    | null
+    | undefined
+): number {
+  if (!item) return 0;
+  if (
+    typeof item.shortfall_vnd === "number" &&
+    Number.isFinite(item.shortfall_vnd) &&
+    item.shortfall_vnd > 0
+  ) {
+    return Math.trunc(item.shortfall_vnd);
+  }
+  const expected =
+    typeof item.expected_amount_vnd === "number" && Number.isFinite(item.expected_amount_vnd)
+      ? Math.trunc(item.expected_amount_vnd)
+      : 0;
+  const actual =
+    typeof item.actual_amount_vnd === "number" && Number.isFinite(item.actual_amount_vnd)
+      ? Math.trunc(item.actual_amount_vnd)
+      : 0;
+  if (expected > 0 && actual > 0 && expected > actual) {
+    return expected - actual;
+  }
+  return 0;
+}
+
+/**
+ * Eligible for UC-A14 REQUEST_TOPUP when the item is a non-COD underpayment linked to an expected
+ * order payment (`actual_amount_vnd < expected_amount_vnd`).
+ */
+export function canRequestReconciliationTopup(
+  item:
+    | Pick<
+        AdminReconciliationQueueItem,
+        | "expected_payment_id"
+        | "expected_amount_vnd"
+        | "actual_amount_vnd"
+        | "shortfall_vnd"
+        | "source_type"
+      >
+    | null
+    | undefined
+): boolean {
+  if (!item) return false;
+  if (!(item.expected_payment_id ?? "").trim()) return false;
+  if ((item.source_type ?? "").trim().toLowerCase() === "cod_file") return false;
+  return computeReconciliationShortfallVnd(item) > 0;
 }
 
 export function isUnmatchedReconciliationRefund(
@@ -122,10 +234,17 @@ export function isUnmatchedReconciliationRefund(
 }
 
 export function formatReconciliationQueueResolveToast(input: {
-  action: GatewayReconciliationAction;
+  action: AdminReconciliationAction;
   hasExpectedPayment: boolean;
   hasRefund: boolean;
+  shortfallVnd?: number;
 }): string {
+  if (input.action === "REQUEST_TOPUP") {
+    if (typeof input.shortfallVnd === "number" && input.shortfallVnd > 0) {
+      return `Đã gửi yêu cầu chuyển bù ${formatVnd(Math.trunc(input.shortfallVnd))}.`;
+    }
+    return "Đã gửi yêu cầu chuyển bù cho khách hàng.";
+  }
   if (input.action === "REFUND" && !input.hasExpectedPayment && !input.hasRefund) {
     return "Đã đánh dấu hoàn tiền.";
   }
@@ -178,13 +297,20 @@ export function validateReconciliationQueueResolveInput(
       message: "Hành động xử lý giao dịch lệch không hợp lệ.",
     };
   }
-  const action = rawAction as GatewayReconciliationAction;
+  const action = rawAction as AdminReconciliationAction;
   const paymentId = asString(rec.payment_id);
   if (action === "ASSIGN" && !isValidAdminPathId(paymentId)) {
     return {
       ok: false,
       code: "INVALID_PAYMENT_ID",
       message: "Vui lòng nhập mã giao dịch nội bộ hợp lệ để gán khớp.",
+    };
+  }
+  if (action === "REQUEST_TOPUP" && !isValidAdminPathId(paymentId)) {
+    return {
+      ok: false,
+      code: "INVALID_PAYMENT_ID",
+      message: "Vui lòng chọn hoặc nhập mã giao dịch đơn hàng hợp lệ để yêu cầu chuyển bù.",
     };
   }
   if (paymentId && !isValidAdminPathId(paymentId)) {
@@ -215,7 +341,7 @@ export function validateReconciliationQueueResolveInput(
     ok: true,
     value: {
       action,
-      payment_id: action === "ASSIGN" ? paymentId : "",
+      payment_id: action === "ASSIGN" || action === "REQUEST_TOPUP" ? paymentId : "",
       note,
     },
   };

@@ -344,6 +344,7 @@ export interface GwAdminFlashSaleExtended extends GwAdminFlashSale {
   status?: string;
   min_discount_percent?: number;
   category_ids?: string[];
+  queue_enabled?: boolean;
   items: GwAdminFlashSaleItemExtended[];
 }
 

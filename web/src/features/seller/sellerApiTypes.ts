@@ -216,6 +216,7 @@ export interface GwSellerVoucher {
   ends_at?: string;
   is_active: boolean;
   status?: string;
+  new_user_only?: boolean;
 }
 
 export interface GwFlashSaleItem {
@@ -534,14 +535,19 @@ export interface GwSellerReturnRequest {
   buyer_id: string;
   shop_id: string;
   status: string;
+  return_type?: "REFUND" | "EXCHANGE" | string;
+  exchange_sku_id?: string;
+  replacement_order_id?: string;
   reason: string;
   refund_amount_vnd: number;
   return_fee_vnd: number;
   return_fee_bearer: string;
   evidence_urls: string[];
+  evidence_keys?: string[];
   seller_response?: string;
   seller_note?: string;
   seller_evidence_urls?: string[];
+  seller_evidence_keys?: string[];
   dispute_reason?: string;
   admin_note?: string;
   return_tracking_code?: string;

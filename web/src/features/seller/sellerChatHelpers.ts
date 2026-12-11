@@ -44,6 +44,7 @@ export type SellerChatVoucherMetadata = {
   title: string;
   discount_label: string;
   min_order_vnd: number;
+  new_user_only?: boolean;
   ends_at?: string;
 };
 
@@ -53,6 +54,7 @@ export interface ParsedVoucherCard {
   title: string;
   discountLabel: string;
   minOrderVnd: number;
+  newUserOnly: boolean;
   endsAt: string;
 }
 
@@ -133,6 +135,7 @@ export function buildVoucherMessagePayload(voucher: GwSellerVoucher): {
       title,
       discount_label: discountLabel,
       min_order_vnd: minOrderVnd,
+      new_user_only: Boolean(voucher.new_user_only),
       ...(endsAt ? { ends_at: endsAt } : {}),
     },
   };
@@ -185,12 +188,15 @@ export function validateSellerOutgoingMessage(
   const endsAt =
     typeof meta.ends_at === "string" && meta.ends_at.trim() ? meta.ends_at.trim() : undefined;
 
+  const newUserOnly = typeof meta.new_user_only === "boolean" ? meta.new_user_only : undefined;
+
   const cleanMeta: Record<string, unknown> = {
     voucher_id: voucherId,
     code,
     title,
     discount_label: discountLabel,
     min_order_vnd: minOrderVnd,
+    ...(newUserOnly !== undefined ? { new_user_only: newUserOnly } : {}),
     ...(endsAt ? { ends_at: endsAt } : {}),
   };
 
@@ -219,6 +225,7 @@ export function parseVoucherCard(
   const rawMinOrder = Number(meta.min_order_vnd ?? 0);
   const minOrderVnd = Number.isFinite(rawMinOrder) && rawMinOrder > 0 ? Math.trunc(rawMinOrder) : 0;
   const endsAt = typeof meta.ends_at === "string" ? meta.ends_at.trim() : "";
+  const newUserOnly = meta.new_user_only === true;
 
   return {
     voucherId,
@@ -226,6 +233,7 @@ export function parseVoucherCard(
     title,
     discountLabel,
     minOrderVnd,
+    newUserOnly,
     endsAt,
   };
 }

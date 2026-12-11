@@ -4,7 +4,13 @@ import { gw } from "@/lib/server/gateway";
 import { assertCapability } from "@/lib/server/session";
 import type { GatewayReconciliationQueueItem, PaginatedResponse } from "@/lib/gateway-types";
 
-const ALLOWED_QUEUE_STATUSES = new Set(["pending", "suspended", "assigned", "refunded"]);
+const ALLOWED_QUEUE_STATUSES = new Set([
+  "pending",
+  "suspended",
+  "awaiting_topup",
+  "assigned",
+  "refunded",
+]);
 
 export const GET = apiRoute(
   async (req) => {
