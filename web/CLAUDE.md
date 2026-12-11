@@ -1,5 +1,7 @@
 # Web Frontend (`web/`)
 
+> **Đợt `ui-unify` (12/12/2026) đang thay đổi giao diện.** Chỗ nào trong file này trái với `.agents/briefs/ui-unify/contract.md` thì contract thắng: trang công khai và đăng nhập nền sáng, bỏ `--home-*`, site cửa hàng chỉ đổi màu nhấn + font + sáng/tối (bo góc `0.75rem`, có `shadow-card`), bỏ bậc chữ 13 px, cấm giá trị Tailwind tuỳ ý cho cỡ chữ/bo góc/màu.
+
 Next.js 15 (`^15.5.29`) App Router, React 19 (`^19.1.0`), TypeScript 5.8 (`^5.8.3`, `strict: true`, alias `@/*` → `src/*`), runtime Node 24. Mô hình **đa cửa hàng độc lập theo tên miền phụ & tên miền riêng** (đã **bỏ sàn chung**): gồm **4 route group** với **64 `page.tsx`**, **2 chuyển hướng `308` (`route.ts`)** và **219 BFF API route handler tường minh (`src/app/api/**`)**:
 
 - **`(shop)` — Host gốc nền tảng (`<SITE_ROOT_DOMAIN>`, mặc định `nexusmart.localhost`, hoặc `localhost`):** **8 trang** chia 2 nhóm layout và **2 chuyển hướng `308`**:

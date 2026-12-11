@@ -5,6 +5,8 @@ description: "Hệ thống thiết kế UI NexusMart trên shadcn/ui (style new-
 
 # NexusMart Design System (shadcn/ui + Tailwind v4)
 
+> **Đợt `ui-unify` (12/12/2026) đang thay đổi giao diện.** Chỗ nào trong file này trái với `.agents/briefs/ui-unify/contract.md` thì contract thắng: trang công khai và đăng nhập nền sáng, bỏ `--home-*`, site cửa hàng chỉ đổi màu nhấn + font + sáng/tối (bo góc `0.75rem`, có `shadow-card`), bỏ bậc chữ 13 px, cấm giá trị Tailwind tuỳ ý cho cỡ chữ/bo góc/màu.
+
 Đặc tả đầy đủ: [design.md](../../../.agents/briefs/shadcn-redesign/design.md) · Quyết định kiến trúc: [ADR-0011](../../../docs/adr/0011-shadcn-ui-tailwind-v4.md). Ảnh tham chiếu Figma ở `.agents/briefs/shadcn-redesign/figma/`.
 
 Toàn bộ `web/` dùng chung một bộ component **shadcn/ui** (`web/src/components/ui/`) và pattern ứng dụng (`web/src/components/app/`), styling bằng **Tailwind CSS v4** với **preflight bật toàn cục** tại `web/src/styles/ui.css` (nạp ở `web/src/app/layout.tsx`, cộng `web/src/features/platform/home/home-tokens.css` và `web/src/features/platform/home/home-keyframes.css` cho khu công khai/trang chủ `/`), `web/postcss.config.mjs` dùng `"@tailwindcss/postcss": { optimize: false }` và lớp biến `--ui-*`.
