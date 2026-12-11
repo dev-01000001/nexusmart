@@ -327,7 +327,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\", status=~\"5..\"}[5m])) or (0 * sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])))) / clamp_min(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])), 1e-9)",
+          "expr": "(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\", status=~\"5..|error\"}[5m])) or (0 * sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])))) / clamp_min(sum by (service) (rate(http_requests_total{job=\"nexusmart-services\", service=~\"$service\"}[5m])), 1e-9)",
           "legendFormat": "{{service}}"
         }
       ],

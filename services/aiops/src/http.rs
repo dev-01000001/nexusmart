@@ -8,7 +8,6 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use tracing::{info_span, warn, Instrument};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
 use crate::engine::{
@@ -18,7 +17,7 @@ use crate::engine::{
 use crate::metrics::red_metrics_middleware;
 use crate::models::{AlertmanagerWebhook, DeployRecord};
 use crate::remediator::RemediationPolicyError;
-use crate::telemetry::{extract_or_generate_trace_id, extract_otel_context, sanitize_urls_in_text};
+use crate::telemetry::{attach_parent_context, extract_otel_context, sanitize_urls_in_text};
 
 pub fn build_router(engine: AiopsEngine) -> Router {
     let metrics = engine.metrics.clone();
@@ -138,19 +137,21 @@ async fn api_auth_middleware(
 
 async fn trace_context_middleware(req: Request, next: Next) -> Response {
     let headers = req.headers();
-    let traceparent = headers.get("traceparent").and_then(|v| v.to_str().ok());
-    let x_trace_id = headers.get("x-trace-id").and_then(|v| v.to_str().ok());
-    let trace_id = extract_or_generate_trace_id(traceparent, x_trace_id);
+    let x_trace_id = headers
+        .get("x-trace-id")
+        .and_then(|v| v.to_str().ok())
+        .map(ToString::to_string);
     let parent_cx = extract_otel_context(headers);
 
     let span = info_span!(
         "http_request",
         service = "aiops",
-        trace_id = %trace_id,
+        trace_id = tracing::field::Empty,
         method = %req.method(),
         path = %req.uri().path()
     );
-    span.set_parent(parent_cx);
+    let trace_id = attach_parent_context(&span, parent_cx, x_trace_id.as_deref());
+    span.record("trace_id", trace_id.as_str());
 
     let mut resp = next.run(req).instrument(span).await;
     if let Ok(val) = HeaderValue::from_str(&trace_id) {
@@ -634,5 +635,167 @@ mod tests {
             HeaderValue::from_static("Basic dXNlcjpwYXNz"),
         );
         assert_eq!(extract_auth_token(&h), None);
+    }
+
+    #[tokio::test]
+    async fn test_trace_context_middleware_uses_active_otel_trace_id_for_logs_and_header() {
+        use std::io;
+        use std::sync::{Arc, Mutex};
+
+        use axum::body::Body;
+        use opentelemetry::trace::TracerProvider as _;
+        use opentelemetry_sdk::export::trace::SpanData;
+        use opentelemetry_sdk::trace::{SpanProcessor, TracerProvider};
+        use tower::ServiceExt;
+        use tracing::instrument::WithSubscriber;
+        use tracing_subscriber::layer::SubscriberExt;
+
+        #[derive(Debug, Default, Clone)]
+        struct CaptureProcessor {
+            spans: Arc<Mutex<Vec<SpanData>>>,
+        }
+
+        impl SpanProcessor for CaptureProcessor {
+            fn on_start(
+                &self,
+                _span: &mut opentelemetry_sdk::trace::Span,
+                _cx: &opentelemetry::Context,
+            ) {
+            }
+            fn on_end(&self, span: SpanData) {
+                self.spans.lock().unwrap().push(span);
+            }
+            fn force_flush(&self) -> opentelemetry::trace::TraceResult<()> {
+                Ok(())
+            }
+            fn shutdown(&self) -> opentelemetry::trace::TraceResult<()> {
+                Ok(())
+            }
+        }
+
+        #[derive(Clone, Default)]
+        struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+
+        impl io::Write for SharedBuf {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for SharedBuf {
+            type Writer = SharedBuf;
+            fn make_writer(&'a self) -> Self::Writer {
+                self.clone()
+            }
+        }
+
+        let processor = CaptureProcessor::default();
+        let captured_spans = processor.spans.clone();
+        let tp = TracerProvider::builder()
+            .with_span_processor(processor)
+            .build();
+        let tracer = tp.tracer("aiops-http-test");
+
+        let log_buf = SharedBuf::default();
+        let dispatch = tracing::Dispatch::new(
+            tracing_subscriber::registry()
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .json()
+                        .with_current_span(true)
+                        .with_span_list(false)
+                        .flatten_event(true)
+                        .with_writer(log_buf.clone()),
+                )
+                .with(tracing_opentelemetry::layer().with_tracer(tracer)),
+        );
+
+        let app = Router::new()
+            .route(
+                "/ping",
+                get(|| async {
+                    tracing::info!(service = "aiops", "handled ping");
+                    StatusCode::OK
+                }),
+            )
+            .layer(middleware::from_fn(trace_context_middleware));
+
+        // 1. Request WITHOUT traceparent: log trace_id and x-trace-id must match the active OTel span.
+        let resp_no_parent = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/ping")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .with_subscriber(dispatch.clone())
+            .await
+            .unwrap();
+        assert_eq!(resp_no_parent.status(), StatusCode::OK);
+        let hdr_tid_1 = resp_no_parent
+            .headers()
+            .get("x-trace-id")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+
+        // 2. Request WITH traceparent: OTel span, x-trace-id header, and log trace_id all inherit parent.
+        const PARENT_TRACE_ID: &str = "4bf92f3577b34da6a3ce929d0e0e4736";
+        const PARENT_SPAN_ID: &str = "00f067aa0ba902b7";
+        let resp_with_parent = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/ping")
+                    .header(
+                        "traceparent",
+                        format!("00-{PARENT_TRACE_ID}-{PARENT_SPAN_ID}-01"),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .with_subscriber(dispatch)
+            .await
+            .unwrap();
+        assert_eq!(resp_with_parent.status(), StatusCode::OK);
+        let hdr_tid_2 = resp_with_parent
+            .headers()
+            .get("x-trace-id")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+
+        let spans = captured_spans.lock().unwrap();
+        assert_eq!(spans.len(), 2, "expected 2 OTel spans from 2 requests");
+        let otel_tid_1 = spans[0].span_context.trace_id().to_string();
+        let otel_tid_2 = spans[1].span_context.trace_id().to_string();
+        assert_eq!(hdr_tid_1, otel_tid_1);
+        assert_eq!(otel_tid_2, PARENT_TRACE_ID);
+        assert_eq!(spans[1].parent_span_id.to_string(), PARENT_SPAN_ID);
+        assert_eq!(hdr_tid_2, PARENT_TRACE_ID);
+
+        let logs_raw = String::from_utf8(log_buf.0.lock().unwrap().clone()).unwrap();
+        let log_lines: Vec<serde_json::Value> = logs_raw
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(log_lines.len(), 2, "expected 2 JSON log lines: {logs_raw}");
+        assert_eq!(
+            log_lines[0]["span"]["trace_id"].as_str(),
+            Some(otel_tid_1.as_str()),
+            "request without traceparent must log active OTel trace_id"
+        );
+        assert_eq!(
+            log_lines[1]["span"]["trace_id"].as_str(),
+            Some(PARENT_TRACE_ID),
+            "request with traceparent must log parent OTel trace_id"
+        );
     }
 }
