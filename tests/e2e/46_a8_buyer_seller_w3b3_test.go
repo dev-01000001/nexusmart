@@ -89,7 +89,8 @@ type w3b46OrderAddressSnapshotDTO struct {
 
 type w3b46OrderWithAddressDTO struct {
 	OrderDTO
-	ShippingAddress *w3b46OrderAddressSnapshotDTO `json:"shipping_address"`
+	ShippingAddress               *w3b46OrderAddressSnapshotDTO `json:"shipping_address"`
+	PendingAddressChangePaymentID string                        `json:"pending_address_change_payment_id"`
 }
 
 type w3b46OrderWithAddressResponse struct {
@@ -119,6 +120,12 @@ type w3b46UpdateAddressResponse struct {
 	ShipmentQueued          bool                          `json:"shipment_queued"`
 	ShipmentJobID           string                        `json:"shipment_job_id"`
 	ResolvedAddress         *w3b46OrderAddressSnapshotDTO `json:"resolved_address"`
+	AddressChangePaymentID  string                        `json:"address_change_payment_id"`
+	SurchargeAmountVND      int64                         `json:"surcharge_amount_vnd"`
+	SurchargeQRURL          string                        `json:"surcharge_qr_url"`
+	SurchargeQRCode         string                        `json:"surcharge_qr_code"`
+	SurchargePayURL         string                        `json:"surcharge_pay_url"`
+	SurchargeExpiresAt      string                        `json:"surcharge_expires_at"`
 }
 
 type w3b46FeeChangedEnvelope struct {
@@ -667,7 +674,7 @@ func w3b46UploadMultipartCSV(
 }
 
 // w3b46EnsureKnownShippingAndPaymentState resets shared seller shipping-settings to platform defaults
-// (both ghn and mock_express enabled, freeship disabled, default parcel 500g / 20x15x10cm) and verifies
+// (ghn, ghtk, and mock_express enabled, freeship disabled, default parcel 500g / 20x15x10cm) and verifies
 // platform carriers & payment methods are enabled so tests are independent of execution order.
 func w3b46EnsureKnownShippingAndPaymentState(t *testing.T, env *testEnv, adminTok string, sellers ...*sellerFixture) {
 	t.Helper()
@@ -676,7 +683,7 @@ func w3b46EnsureKnownShippingAndPaymentState(t *testing.T, env *testEnv, adminTo
 			continue
 		}
 		env.mustDoJSON(t, http.MethodPut, "/api/v1/seller/shipping-settings", s.AccessToken, nil, map[string]any{
-			"enabled_carrier_codes":   []string{"ghn", "mock_express"},
+			"enabled_carrier_codes":   []string{"ghn", "ghtk", "mock_express"},
 			"default_weight_grams":    500,
 			"default_length_cm":       20,
 			"default_width_cm":        15,
@@ -689,7 +696,7 @@ func w3b46EnsureKnownShippingAndPaymentState(t *testing.T, env *testEnv, adminTo
 	if adminTok == "" {
 		return
 	}
-	// Self-heal platform carriers (ghn, mock_express) only if a prior test left one disabled.
+	// Self-heal platform carriers (ghn, ghtk, mock_express) only if a prior test left one disabled.
 	cResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/admin/carriers", adminTok, nil, nil, http.StatusOK)
 	var cList struct {
 		Carriers []struct {
@@ -702,7 +709,7 @@ func w3b46EnsureKnownShippingAndPaymentState(t *testing.T, env *testEnv, adminTo
 	}
 	for _, c := range cList.Carriers {
 		code := strings.ToLower(strings.TrimSpace(c.CarrierCode))
-		if (code == "ghn" || code == "mock_express") && !c.Enabled {
+		if (code == "ghn" || code == "ghtk" || code == "mock_express") && !c.Enabled {
 			env.mustDoJSON(t, http.MethodPut, "/api/v1/admin/carriers/"+url.PathEscape(code), adminTok, nil, map[string]any{
 				"enabled": true,
 			}, http.StatusOK)
@@ -783,18 +790,19 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 	_, sku2 := env.createApprovedProduct(t, seller2, cat.ID, "W3B3 B26 Quần Kaki "+env.runID, 200000, 100, 500)
 
 	// -----------------------------------------------------------------------------------------
-	// 1a. COD PREPARING with live mock_express shipment: preview -> fee guards -> increase ->
-	//     shipment recreated + COD/payment synced + PII-free notification -> deliver & balanced ledger.
+	// 1a. COD PREPARING with live ghtk shipment (UpdateShipment UNSUPPORTED -> cancel + recreate):
+	//     preview -> fee guards -> increase -> shipment recreated + COD/payment synced +
+	//     PII-free notification with new tracking & reprint reminder -> deliver & balanced ledger.
 	// -----------------------------------------------------------------------------------------
 	t.Run("COD_Preparing_IncreaseFee_RecreateShipment_Notification_And_Ledger", func(t *testing.T) {
-		co := w3b42PlaceCODOrder(t, env, buyer, addrSame.ID, seller1, sku1, "mock_express", "STANDARD")
+		co := w3b42PlaceCODOrder(t, env, buyer, addrSame.ID, seller1, sku1, "ghtk", "ROAD")
 		ord := co.Orders[0]
 
-		// Confirm & ship to reach PREPARING with a live forward shipment.
+		// Confirm & ship to reach PREPARING with a live forward ghtk shipment.
 		env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/confirm", url.PathEscape(ord.ID)), seller1.AccessToken, nil, nil, http.StatusOK)
 		shipResp := env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/ship", url.PathEscape(ord.ID)), seller1.AccessToken, nil, SellerShipRequest{
-			CarrierCode: "mock_express",
-			ServiceCode: "STANDARD",
+			CarrierCode: "ghtk",
+			ServiceCode: "ROAD",
 		}, http.StatusOK)
 		var shipOut SellerShipResponse
 		if err := DecodeJSON(shipResp, &shipOut); err != nil || shipOut.TrackingCode == "" {
@@ -825,7 +833,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 			t.Fatalf("decode preview address update: %v", err)
 		}
 		if !prev.PreviewOnly || prev.FeeDeltaVND <= 0 || !prev.RequiresFeeConfirmation || prev.NewShippingFeeVND <= oldFee {
-			t.Fatalf("G2 preview mismatch: got %+v (oldFee=%d expected farFee=%d)", prev, oldFee, farFee)
+			t.Fatalf("G2 preview mismatch: got %+v (oldFee=%d)", prev, oldFee)
 		}
 		if prev.NewTotalPayableVND != oldTotal+prev.FeeDeltaVND {
 			t.Fatalf("G2 preview total=%d, want %d", prev.NewTotalPayableVND, oldTotal+prev.FeeDeltaVND)
@@ -940,20 +948,20 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 
 		// Seller notification (in-app + Mailpit email) on order.address_updated:
-		// Emitted ONCE at Step 4 (before Step 5 recreates the shipment) with shipment_queued=true,
-		// shipment_recreated=false, tracking_code=""; reminds seller to reprint label, ZERO PII!
-		sellerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, ord.OrderCode)
+		// Emitted after Step 5 recreates the shipment with shipment_recreated=true and the new
+		// tracking_code; reminds seller to reprint label, ZERO PII!
+		sellerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, "địa chỉ")
 		notifText := sellerNotif.Title + "\n" + sellerNotif.Body
-		if !strings.Contains(strings.ToLower(notifText), "in lại phiếu vận đơn") {
-			t.Fatalf("G3 seller notification missing label-reprint reminder: %q", notifText)
+		if !strings.Contains(strings.ToLower(notifText), "in lại phiếu vận đơn") || !strings.Contains(notifText, newTracking) {
+			t.Fatalf("G3 seller notification missing label-reprint reminder or new tracking %s: %q", newTracking, notifText)
 		}
 		if strings.Contains(notifText, secretFarStreet) || strings.Contains(notifText, secretPhone) {
 			t.Fatalf("G3 seller notification leaked street_address or phone PII: %q", notifText)
 		}
-		sellerMail := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, ord.OrderCode)
+		sellerMail := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, fmt.Sprintf("Đơn hàng %s đổi địa chỉ", ord.OrderCode))
 		mailAll := sellerMail.Subject + "\n" + sellerMail.Text + "\n" + sellerMail.HTML
-		if !strings.Contains(strings.ToLower(mailAll), "in lại phiếu vận đơn") || !strings.Contains(mailAll, ord.OrderCode) {
-			t.Fatalf("G3 seller email missing reprint reminder or order code %s: subject=%q body=%q", ord.OrderCode, sellerMail.Subject, sellerMail.Text)
+		if !strings.Contains(strings.ToLower(mailAll), "in lại phiếu vận đơn") || !strings.Contains(mailAll, ord.OrderCode) || !strings.Contains(mailAll, newTracking) {
+			t.Fatalf("G3 seller email missing reprint reminder, order code %s, or new tracking %s: subject=%q body=%q", ord.OrderCode, newTracking, sellerMail.Subject, sellerMail.Text)
 		}
 		if strings.Contains(mailAll, secretFarStreet) || strings.Contains(mailAll, secretPhone) {
 			t.Fatalf("G3 seller email leaked street_address or phone PII: body=%q", sellerMail.Text)
@@ -961,7 +969,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 
 		// Buyer receives in-app confirmation (no PII leak) and no duplicate email for address update.
 		// Per sitelink.go (merged notification contract), MARKETPLACE orders carry an empty buyer link "".
-		buyerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, buyer.AccessToken, "", ord.OrderCode)
+		buyerNotif := w3b46WaitNotificationByLinkAndSubstr(t, env, buyer.AccessToken, "", fmt.Sprintf("địa chỉ giao hàng cho đơn hàng %s", ord.OrderCode))
 		if buyerNotif.Link != "" {
 			t.Fatalf("G3 MARKETPLACE buyer notification link = %q, want empty \"\" (no platform buyer order page)", buyerNotif.Link)
 		}
@@ -988,7 +996,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		codRecBefore := w3b42FindAccountBalance(ledgerBefore, "cod_receivable")
 		shipPayBefore := w3b42FindAccountBalance(ledgerBefore, "shipping_fee_payable")
 
-		w3b42PostShippingWebhook(t, env, "mock_express", ord.ID, newTracking, "delivered", "Giao thành công sau đổi địa chỉ")
+		w3b42PostShippingWebhook(t, env, "ghtk", ord.ID, newTracking, "delivered", "Giao thành công sau đổi địa chỉ")
 		env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "COD order DELIVERED", func() (bool, string) {
 			cur := env.getOrder(t, buyer.AccessToken, ord.ID)
 			return StatusEquals(cur.Status, "DELIVERED") && StatusEquals(cur.PaymentStatus, "SUCCEEDED"), cur.Status + "/" + cur.PaymentStatus
@@ -1157,11 +1165,12 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 	})
 
 	// -----------------------------------------------------------------------------------------
-	// 1c. Prepaid (VIETQR + ZALOPAY), Invalid States (PENDING/SHIPPING), RBAC,
-	//     Address Ownership, No custom_address, Direct gRPC Auth, Concurrent Double-Click.
+	// 1c. Prepaid (VIETQR + ZALOPAY), PENDING Online (Equal-Fee + Supersede), Prepaid Surcharge,
+	//     Forbidden State (SHIPPING), RBAC, Address Ownership, No custom_address, Direct gRPC Auth,
+	//     Concurrent Double-Click.
 	// -----------------------------------------------------------------------------------------
 	t.Run("Prepaid_States_RBAC_AddressOwnership_And_ConcurrentDoubleClick", func(t *testing.T) {
-		// VietQR PENDING order -> 409 ADDRESS_UPDATE_NOT_ALLOWED.
+		// UC-B26: VietQR PENDING order with equal shipping fee -> 200 direct update, NO payment supersede.
 		vqrResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/checkout", buyer.AccessToken, map[string]string{
 			"Idempotency-Key": "w3b46-vqr-" + uuid.NewString(),
 		}, CheckoutRequest{
@@ -1180,12 +1189,123 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		vqrOrd := vqrCo.Orders[0]
 		vqrAddrPath := fmt.Sprintf("/api/v1/orders/%s/address", url.PathEscape(vqrOrd.ID))
 
-		pendResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+		pendEqResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
 			AddressID: addrSame2.ID,
-		}, http.StatusConflict)
-		w3b41AssertErrorCode(t, "PENDING VietQR address update", pendResp, "ADDRESS_UPDATE_NOT_ALLOWED")
+		}, http.StatusOK)
+		var pendEq w3b46UpdateAddressResponse
+		if err := DecodeJSON(pendEqResp, &pendEq); err != nil {
+			t.Fatalf("decode PENDING VietQR equal-fee update: %v", err)
+		}
+		if pendEq.FeeAdjusted || pendEq.FeeDeltaVND != 0 ||
+			pendEq.OldShippingFeeVND != vqrOrd.ShippingFeeVND || pendEq.NewShippingFeeVND != vqrOrd.ShippingFeeVND ||
+			pendEq.OldTotalPayableVND != vqrOrd.TotalPayableVND || pendEq.NewTotalPayableVND != vqrOrd.TotalPayableVND ||
+			pendEq.ShipmentRecreated || pendEq.ShipmentQueued ||
+			pendEq.AddressChangePaymentID != "" || pendEq.SurchargeAmountVND != 0 {
+			t.Fatalf("UC-B26 PENDING VietQR equal-fee update mismatch: %+v", pendEq)
+		}
+		if !StatusEquals(pendEq.Order.Status, "PENDING") || pendEq.Order.PaymentID != vqrCo.PaymentID {
+			t.Fatalf("UC-B26 PENDING VietQR equal-fee must stay PENDING without superseding payment %s: status=%s pay=%s",
+				vqrCo.PaymentID, pendEq.Order.Status, pendEq.Order.PaymentID)
+		}
+		if pendEq.Order.ShippingAddress == nil || pendEq.Order.ShippingAddress.StreetAddress != secretSame2Street {
+			t.Fatalf("UC-B26 PENDING VietQR equal-fee did not update address: %+v", pendEq.Order.ShippingAddress)
+		}
 
-		// Pay VietQR -> CONFIRMED.
+		// UC-B26: VietQR PENDING order with higher shipping fee -> 200 updates total & supersedes pending payment.
+		vqrSupResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/checkout", buyer.AccessToken, map[string]string{
+			"Idempotency-Key": "w3b46-vqr-sup-" + uuid.NewString(),
+		}, CheckoutRequest{
+			SalesChannel:  "MARKETPLACE",
+			AddressID:     addrSame.ID,
+			Items:         []CheckoutItemInputDTO{{SKUID: sku1.ID, Quantity: 1}},
+			PaymentMethod: "VIETQR",
+			ShippingChoices: []ShopShippingChoiceDTO{
+				{ShopID: seller1.ShopID, CarrierCode: "mock_express", ServiceCode: "STANDARD"},
+			},
+		}, http.StatusCreated)
+		var vqrSupCo CheckoutResponse
+		if err := DecodeJSON(vqrSupResp, &vqrSupCo); err != nil || len(vqrSupCo.Orders) != 1 {
+			t.Fatalf("VietQR supersede checkout failed: err=%v body=%s", err, string(vqrSupResp.Body))
+		}
+		vqrSupOrd := vqrSupCo.Orders[0]
+		vqrSupPath := fmt.Sprintf("/api/v1/orders/%s/address", url.PathEscape(vqrSupOrd.ID))
+
+		pendPrevResp := env.mustDoJSON(t, http.MethodPatch, vqrSupPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:   addrFar.ID,
+			PreviewOnly: true,
+		}, http.StatusOK)
+		var pendPrev w3b46UpdateAddressResponse
+		if err := DecodeJSON(pendPrevResp, &pendPrev); err != nil {
+			t.Fatalf("decode PENDING VietQR fee-increase preview: %v", err)
+		}
+		if !pendPrev.PreviewOnly || !pendPrev.FeeAdjusted || pendPrev.FeeDeltaVND <= 0 ||
+			!pendPrev.RequiresFeeConfirmation || pendPrev.BlockedPrepaidIncrease ||
+			pendPrev.SurchargeAmountVND != 0 ||
+			pendPrev.NewTotalPayableVND != vqrSupOrd.TotalPayableVND+pendPrev.FeeDeltaVND {
+			t.Fatalf("UC-B26 PENDING VietQR fee-increase preview mismatch: %+v", pendPrev)
+		}
+		pendNoAcceptResp := env.mustDoJSON(t, http.MethodPatch, vqrSupPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:         addrFar.ID,
+			AcceptFeeIncrease: false,
+		}, http.StatusConflict)
+		w3b41AssertErrorCode(t, "PENDING VietQR fee increase without accept_fee_increase", pendNoAcceptResp, "ADDRESS_FEE_CONFIRMATION_REQUIRED")
+
+		pendIncResp := env.mustDoJSON(t, http.MethodPatch, vqrSupPath, buyer.AccessToken, map[string]string{
+			"Idempotency-Key": "w3b46-vqr-sup-apply-" + uuid.NewString(),
+		}, w3b46UpdateAddressRequest{
+			AddressID:                 addrFar.ID,
+			AcceptFeeIncrease:         true,
+			ExpectedNewShippingFeeVND: pendPrev.NewShippingFeeVND,
+		}, http.StatusOK)
+		var pendInc w3b46UpdateAddressResponse
+		if err := DecodeJSON(pendIncResp, &pendInc); err != nil {
+			t.Fatalf("decode PENDING VietQR fee-increase supersede: %v", err)
+		}
+		if !pendInc.FeeAdjusted || pendInc.FeeDeltaVND != pendPrev.FeeDeltaVND ||
+			pendInc.OldShippingFeeVND != vqrSupOrd.ShippingFeeVND || pendInc.NewShippingFeeVND != pendPrev.NewShippingFeeVND ||
+			pendInc.OldTotalPayableVND != vqrSupOrd.TotalPayableVND || pendInc.NewTotalPayableVND != pendPrev.NewTotalPayableVND ||
+			pendInc.ShipmentRecreated || pendInc.ShipmentQueued || pendInc.SurchargeAmountVND != 0 {
+			t.Fatalf("UC-B26 PENDING VietQR supersede response mismatch: %+v", pendInc)
+		}
+		newSupPayID := pendInc.AddressChangePaymentID
+		if newSupPayID == "" || newSupPayID == vqrSupCo.PaymentID || pendInc.Order.PaymentID != newSupPayID {
+			t.Fatalf("UC-B26 PENDING VietQR must supersede payment %s -> new payment_id, got addrChangePay=%q order.pay=%q",
+				vqrSupCo.PaymentID, newSupPayID, pendInc.Order.PaymentID)
+		}
+		if pendInc.Order.ShippingFeeVND != pendPrev.NewShippingFeeVND || pendInc.Order.TotalPayableVND != pendPrev.NewTotalPayableVND ||
+			pendInc.Order.ShippingAddress == nil || pendInc.Order.ShippingAddress.ProvinceCode != farProv.Code {
+			t.Fatalf("UC-B26 PENDING VietQR supersede did not update order fee/total/address: %+v", pendInc.Order)
+		}
+		// gRPC PaymentStatus maps DB "superseded" to PAYMENT_STATUS_CANCELLED ("CANCELLED").
+		oldSupPay := w3b46GetPaymentDetail(t, env, buyer.AccessToken, vqrSupCo.PaymentID)
+		if !StatusEquals(oldSupPay.Status, "CANCELLED") {
+			t.Fatalf("UC-B26 old PENDING payment %s status=%q, want CANCELLED (superseded)", vqrSupCo.PaymentID, oldSupPay.Status)
+		}
+		newSupPay := w3b46GetPaymentDetail(t, env, buyer.AccessToken, newSupPayID)
+		if !StatusEquals(newSupPay.Status, "PENDING") || newSupPay.AmountVND != pendPrev.NewTotalPayableVND {
+			t.Fatalf("UC-B26 superseded payment %s status=%q amount=%d, want PENDING / %d",
+				newSupPayID, newSupPay.Status, newSupPay.AmountVND, pendPrev.NewTotalPayableVND)
+		}
+		// Paying the superseded payment confirms the order.
+		supWhResp, err := env.client.PostSignedWebhook(env.ctx(t), "/webhooks/payment", PaymentWebhookPayload{
+			Provider:     "vietqr_mock",
+			ProviderTxID: "W3B46-VQR-SUP-" + uuid.NewString(),
+			PaymentID:    newSupPayID,
+			OrderGroupID: vqrSupCo.CheckoutGroupID,
+			AmountVND:    pendPrev.NewTotalPayableVND,
+			Status:       "SUCCEEDED",
+			Reference:    "NEXUSMART " + vqrSupCo.CheckoutGroupID,
+			OccurredAt:   time.Now().UTC().Format(time.RFC3339),
+		}, env.cfg.PaymentWebhookSecret, time.Now().UTC(), "")
+		if err != nil || supWhResp.StatusCode != http.StatusOK {
+			t.Fatalf("superseded VietQR payment webhook failed: err=%v resp=%+v", err, supWhResp)
+		}
+		env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "superseded VietQR order CONFIRMED", func() (bool, string) {
+			o := env.getOrder(t, buyer.AccessToken, vqrSupOrd.ID)
+			return StatusEquals(o.Status, "CONFIRMED") && StatusEquals(o.PaymentStatus, "SUCCEEDED"), o.Status + "/" + o.PaymentStatus
+		})
+
+		// Pay first VietQR order (still on original payment after equal-fee PENDING update) -> CONFIRMED.
 		whResp, err := env.client.PostSignedWebhook(env.ctx(t), "/webhooks/payment", PaymentWebhookPayload{
 			Provider:     "vietqr_mock",
 			ProviderTxID: "W3B46-VQR-" + uuid.NewString(),
@@ -1204,27 +1324,49 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 			return StatusEquals(o.Status, "CONFIRMED"), o.Status
 		})
 
-		// Prepaid VietQR fee increase -> 409 ADDRESS_FEE_INCREASE_PREPAID, keeps old address.
-		vqrIncResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+		// UC-B26: Paid VietQR fee increase -> preview offers surcharge (blocked_prepaid_increase=false),
+		// requires accept_fee_increase + exact expected_new_shipping_fee_vnd, keeping old address on rejection.
+		vqrIncPrevResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:   addrFar.ID,
+			PreviewOnly: true,
+		}, http.StatusOK)
+		var vqrIncPrev w3b46UpdateAddressResponse
+		if err := DecodeJSON(vqrIncPrevResp, &vqrIncPrev); err != nil {
+			t.Fatalf("decode paid VietQR fee-increase preview: %v", err)
+		}
+		if !vqrIncPrev.PreviewOnly || vqrIncPrev.BlockedPrepaidIncrease || !vqrIncPrev.RequiresFeeConfirmation ||
+			!vqrIncPrev.FeeAdjusted || vqrIncPrev.FeeDeltaVND <= 0 ||
+			vqrIncPrev.SurchargeAmountVND != vqrIncPrev.FeeDeltaVND {
+			t.Fatalf("UC-B26 paid VietQR fee-increase preview mismatch: %+v", vqrIncPrev)
+		}
+		vqrNoAcceptResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:         addrFar.ID,
+			AcceptFeeIncrease: false,
+		}, http.StatusConflict)
+		w3b41AssertErrorCode(t, "paid VietQR fee increase without accept_fee_increase", vqrNoAcceptResp, "ADDRESS_FEE_CONFIRMATION_REQUIRED")
+		vqrWrongFeeResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
 			AddressID:         addrFar.ID,
 			AcceptFeeIncrease: true,
 		}, http.StatusConflict)
-		w3b41AssertErrorCode(t, "VietQR prepaid fee increase", vqrIncResp, "ADDRESS_FEE_INCREASE_PREPAID")
+		w3b41AssertErrorCode(t, "paid VietQR fee increase without matching expected fee", vqrWrongFeeResp, "ADDRESS_FEE_CHANGED")
 		if got := w3b46GetOrderWithAddress(t, env, buyer.AccessToken, vqrOrd.ID); got.ShippingAddress != nil && got.ShippingAddress.ProvinceCode != baseProv.Code {
-			t.Fatalf("VietQR prepaid increase mutated province to %s", got.ShippingAddress.ProvinceCode)
+			t.Fatalf("paid VietQR rejected increase mutated province to %s", got.ShippingAddress.ProvinceCode)
 		}
 
-		// Prepaid VietQR equal fee -> 200, total_payable_vnd unchanged.
+		// Prepaid VietQR equal fee (addrSame2 -> addrSame) -> 200, total_payable_vnd unchanged.
 		vqrEqResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
-			AddressID: addrSame2.ID,
+			AddressID: addrSame.ID,
 		}, http.StatusOK)
 		var vqrEq w3b46UpdateAddressResponse
 		if err := DecodeJSON(vqrEqResp, &vqrEq); err != nil {
 			t.Fatalf("decode VietQR equal-fee update: %v", err)
 		}
-		if vqrEq.FeeAdjusted || vqrEq.Order.TotalPayableVND != vqrOrd.TotalPayableVND {
-			t.Fatalf("G2 VietQR equal-fee update must keep total=%d, got adjusted=%v total=%d",
-				vqrOrd.TotalPayableVND, vqrEq.FeeAdjusted, vqrEq.Order.TotalPayableVND)
+		if vqrEq.FeeAdjusted || vqrEq.Order.TotalPayableVND != vqrOrd.TotalPayableVND || vqrEq.AddressChangePaymentID != "" {
+			t.Fatalf("G2 VietQR equal-fee update must keep total=%d with no surcharge, got adjusted=%v total=%d pay=%q",
+				vqrOrd.TotalPayableVND, vqrEq.FeeAdjusted, vqrEq.Order.TotalPayableVND, vqrEq.AddressChangePaymentID)
+		}
+		if vqrEq.Order.ShippingAddress == nil || vqrEq.Order.ShippingAddress.StreetAddress != secretSameStreet {
+			t.Fatalf("G2 VietQR equal-fee update did not apply addrSame: %+v", vqrEq.Order.ShippingAddress)
 		}
 
 		// Manager review: only address_id allowed (custom_address rejected); foreign address_id -> 403/404; other buyer -> 403.
@@ -1244,7 +1386,7 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 			AddressID: otherAddr.ID,
 		}, http.StatusForbidden)
 
-		// Ship VietQR order + move to SHIPPING -> 409 ADDRESS_UPDATE_NOT_ALLOWED.
+		// Ship VietQR order + move to SHIPPING -> 409 ADDRESS_UPDATE_NOT_ALLOWED (forbidden state preserved).
 		vqrShipResp := env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/ship", url.PathEscape(vqrOrd.ID)), seller1.AccessToken, nil, SellerShipRequest{
 			CarrierCode: "mock_express", ServiceCode: "STANDARD",
 		}, http.StatusOK)
@@ -1258,13 +1400,108 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 			return StatusEquals(o.Status, "SHIPPING"), o.Status
 		})
 		shipStateResp := env.mustDoJSON(t, http.MethodPatch, vqrAddrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
-			AddressID: addrSame.ID,
+			AddressID: addrSame2.ID,
 		}, http.StatusConflict)
 		w3b41AssertErrorCode(t, "SHIPPING order address update", shipStateResp, "ADDRESS_UPDATE_NOT_ALLOWED")
 
+		// UC-B26: Paid VietQR fee increase -> creates surcharge payment preserving old address until paid,
+		// then applies new address & fee upon payment.succeeded while keeping ledger balanced.
+		vqrSurResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/checkout", buyer.AccessToken, map[string]string{
+			"Idempotency-Key": "w3b46-vqr-sur-" + uuid.NewString(),
+		}, CheckoutRequest{
+			SalesChannel:  "MARKETPLACE",
+			AddressID:     addrSame.ID,
+			Items:         []CheckoutItemInputDTO{{SKUID: sku1.ID, Quantity: 1}},
+			PaymentMethod: "VIETQR",
+			ShippingChoices: []ShopShippingChoiceDTO{
+				{ShopID: seller1.ShopID, CarrierCode: "mock_express", ServiceCode: "STANDARD"},
+			},
+		}, http.StatusCreated)
+		var vqrSurCo CheckoutResponse
+		if err := DecodeJSON(vqrSurResp, &vqrSurCo); err != nil || len(vqrSurCo.Orders) != 1 {
+			t.Fatalf("VietQR surcharge checkout failed: err=%v body=%s", err, string(vqrSurResp.Body))
+		}
+		vqrSurOrd := vqrSurCo.Orders[0]
+		surOrigWh, err := env.client.PostSignedWebhook(env.ctx(t), "/webhooks/payment", PaymentWebhookPayload{
+			Provider:     "vietqr_mock",
+			ProviderTxID: "W3B46-VQR-SUR-ORIG-" + uuid.NewString(),
+			PaymentID:    vqrSurCo.PaymentID,
+			OrderGroupID: vqrSurCo.CheckoutGroupID,
+			AmountVND:    vqrSurCo.TotalPayableVND,
+			Status:       "SUCCEEDED",
+			Reference:    "NEXUSMART " + vqrSurCo.CheckoutGroupID,
+			OccurredAt:   time.Now().UTC().Format(time.RFC3339),
+		}, env.cfg.PaymentWebhookSecret, time.Now().UTC(), "")
+		if err != nil || surOrigWh.StatusCode != http.StatusOK {
+			t.Fatalf("VietQR surcharge base payment webhook failed: err=%v resp=%+v", err, surOrigWh)
+		}
+		env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "VietQR surcharge order CONFIRMED", func() (bool, string) {
+			o := env.getOrder(t, buyer.AccessToken, vqrSurOrd.ID)
+			return StatusEquals(o.Status, "CONFIRMED"), o.Status
+		})
+		vqrSurPath := fmt.Sprintf("/api/v1/orders/%s/address", url.PathEscape(vqrSurOrd.ID))
+		surPrevResp := env.mustDoJSON(t, http.MethodPatch, vqrSurPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:   addrFar.ID,
+			PreviewOnly: true,
+		}, http.StatusOK)
+		var surPrev w3b46UpdateAddressResponse
+		if err := DecodeJSON(surPrevResp, &surPrev); err != nil {
+			t.Fatalf("decode surcharge preview: %v", err)
+		}
+		surApplyResp := env.mustDoJSON(t, http.MethodPatch, vqrSurPath, buyer.AccessToken, map[string]string{
+			"Idempotency-Key": "w3b46-vqr-sur-apply-" + uuid.NewString(),
+		}, w3b46UpdateAddressRequest{
+			AddressID:                 addrFar.ID,
+			AcceptFeeIncrease:         true,
+			ExpectedNewShippingFeeVND: surPrev.NewShippingFeeVND,
+		}, http.StatusOK)
+		var surApply w3b46UpdateAddressResponse
+		if err := DecodeJSON(surApplyResp, &surApply); err != nil {
+			t.Fatalf("decode surcharge apply: %v", err)
+		}
+		if surApply.AddressChangePaymentID == "" || surApply.SurchargeAmountVND != surPrev.FeeDeltaVND ||
+			surApply.BlockedPrepaidIncrease || !surApply.FeeAdjusted || surApply.FeeDeltaVND != surPrev.FeeDeltaVND {
+			t.Fatalf("UC-B26 paid VietQR surcharge apply mismatch: %+v", surApply)
+		}
+		// Old address and fees MUST remain preserved until surcharge payment.succeeded arrives.
+		if surApply.Order.ShippingAddress == nil || surApply.Order.ShippingAddress.ProvinceCode != baseProv.Code ||
+			surApply.Order.ShippingFeeVND != vqrSurOrd.ShippingFeeVND ||
+			surApply.Order.TotalPayableVND != vqrSurOrd.TotalPayableVND ||
+			surApply.Order.PendingAddressChangePaymentID != surApply.AddressChangePaymentID {
+			t.Fatalf("UC-B26 surcharge must preserve old address/fees and set pending_address_change_payment_id until paid: %+v", surApply.Order)
+		}
+		surPay := w3b46GetPaymentDetail(t, env, buyer.AccessToken, surApply.AddressChangePaymentID)
+		if !StatusEquals(surPay.Status, "PENDING") || surPay.AmountVND != surPrev.FeeDeltaVND || !strings.HasPrefix(surPay.OrderGroupID, "address-surcharge:") {
+			t.Fatalf("UC-B26 surcharge payment detail mismatch: %+v (want PENDING, amount=%d, prefix address-surcharge:)", surPay, surPrev.FeeDeltaVND)
+		}
+		surWhResp, err := env.client.PostSignedWebhook(env.ctx(t), "/webhooks/payment", PaymentWebhookPayload{
+			Provider:     "vietqr_mock",
+			ProviderTxID: "W3B46-VQR-SUR-PAY-" + uuid.NewString(),
+			PaymentID:    surApply.AddressChangePaymentID,
+			OrderGroupID: surPay.OrderGroupID,
+			AmountVND:    surPay.AmountVND,
+			Status:       "SUCCEEDED",
+			Reference:    "NEXUSMART " + surPay.OrderGroupID,
+			OccurredAt:   time.Now().UTC().Format(time.RFC3339),
+		}, env.cfg.PaymentWebhookSecret, time.Now().UTC(), "")
+		if err != nil || surWhResp.StatusCode != http.StatusOK {
+			t.Fatalf("VietQR surcharge payment webhook failed: err=%v resp=%+v", err, surWhResp)
+		}
+		env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "paid VietQR address applied after surcharge", func() (bool, string) {
+			o := w3b46GetOrderWithAddress(t, env, buyer.AccessToken, vqrSurOrd.ID)
+			prov := ""
+			if o.ShippingAddress != nil {
+				prov = o.ShippingAddress.ProvinceCode
+			}
+			return prov == farProv.Code && o.ShippingFeeVND == surPrev.NewShippingFeeVND &&
+					o.TotalPayableVND == surPrev.NewTotalPayableVND && o.PendingAddressChangePaymentID == "",
+				fmt.Sprintf("prov=%s fee=%d total=%d pendingSur=%q", prov, o.ShippingFeeVND, o.TotalPayableVND, o.PendingAddressChangePaymentID)
+		})
+		w3b44AssertLedgerBalanced(t, env)
+
 		// ZaloPay paid order (started at addrFar): decrease to addrSame -> 200 keeping paid fee & total unchanged;
 		// switching back to addrFar has delta=0 against the original paid fee -> 200 keeping total unchanged.
-		// (Prepaid fee increase -> 409 ADDRESS_FEE_INCREASE_PREPAID is already verified above on VietQR.)
+		// (Prepaid fee increase surcharge flow is verified above on VietQR.)
 		zpResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/checkout", buyer.AccessToken, map[string]string{
 			"Idempotency-Key": "w3b46-zp-" + uuid.NewString(),
 		}, CheckoutRequest{
@@ -1406,17 +1643,108 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 				t.Fatalf("G2 AdjustCODShippingFee with %s want PermissionDenied, got %v", tc.name, gErr)
 			}
 		}
-		// 3) ShippingService.CreateShipment rejects non-order service token (shipping-r0 ca #1).
+		// 3) ShippingService.CreateShipment and UpdateShipment reject non-order service token (shipping-r0 ca #1 / UC-B26).
 		shipGRPC := shpW2BDialShipping(t)
 		if _, gErr := shipGRPC.CreateShipment(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("product-service")), &shippingv1.CreateShipmentRequest{
 			OrderId: uuid.NewString(), ShopId: seller1.ShopID,
 		}); status.Code(gErr) != codes.PermissionDenied {
 			t.Fatalf("G3 CreateShipment with product-service token want PermissionDenied, got %v", gErr)
 		}
+		if _, gErr := shipGRPC.UpdateShipment(w3b45AuthCtx(env.ctx(t), promoMintServiceToken("product-service")), &shippingv1.UpdateShipmentRequest{
+			OrderId: raceOrd.ID,
+		}); status.Code(gErr) != codes.PermissionDenied {
+			t.Fatalf("UC-B26 UpdateShipment with product-service token want PermissionDenied, got %v", gErr)
+		}
 	})
 
 	// -----------------------------------------------------------------------------------------
-	// 1d. Optional transient carrier fault during address update -> shipment_queued=true (G3 + notification-r0 ca #3).
+	// 1d(a). UC-B26 in-place ShippingService.UpdateShipment on supported carrier (mock_express):
+	//        shipment_recreated=false, shipment_queued=false, tracking code preserved, COD & payment
+	//        synced, seller notification/email have ZERO PII and do NOT ask to reprint label.
+	// -----------------------------------------------------------------------------------------
+	t.Run("COD_AddressUpdate_InPlaceUpdate_SupportedCarrier", func(t *testing.T) {
+		co := w3b42PlaceCODOrder(t, env, buyer, addrSame.ID, seller1, sku1, "mock_express", "STANDARD")
+		ord := co.Orders[0]
+		shipResp := env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/ship", url.PathEscape(ord.ID)), seller1.AccessToken, nil, SellerShipRequest{
+			CarrierCode: "mock_express", ServiceCode: "STANDARD",
+		}, http.StatusOK)
+		var shipOut SellerShipResponse
+		if err := DecodeJSON(shipResp, &shipOut); err != nil || shipOut.TrackingCode == "" {
+			t.Fatalf("ship mock_express COD order failed: err=%v body=%s", err, string(shipResp.Body))
+		}
+		origTracking := shipOut.TrackingCode
+		addrPath := fmt.Sprintf("/api/v1/orders/%s/address", url.PathEscape(ord.ID))
+
+		prevResp := env.mustDoJSON(t, http.MethodPatch, addrPath, buyer.AccessToken, nil, w3b46UpdateAddressRequest{
+			AddressID:   addrFar.ID,
+			PreviewOnly: true,
+		}, http.StatusOK)
+		var prev w3b46UpdateAddressResponse
+		if err := DecodeJSON(prevResp, &prev); err != nil {
+			t.Fatalf("decode mock_express in-place preview: %v", err)
+		}
+		if !prev.PreviewOnly || prev.FeeDeltaVND <= 0 || prev.NewShippingFeeVND <= ord.ShippingFeeVND {
+			t.Fatalf("UC-B26 mock_express preview mismatch: got %+v (oldFee=%d expected farFee=%d)", prev, ord.ShippingFeeVND, farFee)
+		}
+
+		sellerMailSeen, _ := env.mailpit.SnapshotRecipientMessageIDs(env.ctx(t), seller1.Email)
+		updResp := env.mustDoJSON(t, http.MethodPatch, addrPath, buyer.AccessToken, map[string]string{
+			"Idempotency-Key": "w3b46-b26-inplace-" + uuid.NewString(),
+		}, w3b46UpdateAddressRequest{
+			AddressID:                 addrFar.ID,
+			AcceptFeeIncrease:         true,
+			ExpectedNewShippingFeeVND: prev.NewShippingFeeVND,
+		}, http.StatusOK)
+		var upd w3b46UpdateAddressResponse
+		if err := DecodeJSON(updResp, &upd); err != nil {
+			t.Fatalf("decode mock_express in-place update: %v", err)
+		}
+		if upd.ShipmentRecreated || upd.ShipmentQueued || upd.ShipmentJobID != "" {
+			t.Fatalf("UC-B26 mock_express in-place update expected recreated=false queued=false job_id=\"\", got %+v", upd)
+		}
+		if upd.Order.TrackingCode != origTracking {
+			t.Fatalf("UC-B26 mock_express in-place update must keep tracking_code=%q, got %q", origTracking, upd.Order.TrackingCode)
+		}
+		if !upd.FeeAdjusted || upd.FeeDeltaVND != prev.FeeDeltaVND ||
+			upd.Order.ShippingFeeVND != prev.NewShippingFeeVND || upd.Order.TotalPayableVND != prev.NewTotalPayableVND {
+			t.Fatalf("UC-B26 mock_express in-place fee/total mismatch: %+v (want fee=%d total=%d)",
+				upd, prev.NewShippingFeeVND, prev.NewTotalPayableVND)
+		}
+		if upd.Order.ShippingAddress == nil || upd.Order.ShippingAddress.ProvinceCode != farProv.Code ||
+			upd.Order.ShippingAddress.StreetAddress != secretFarStreet {
+			t.Fatalf("UC-B26 mock_express in-place address not updated: %+v", upd.Order.ShippingAddress)
+		}
+		if sh := w3b46GetShipment(t, env, seller1.AccessToken, ord.ID); sh.TrackingCode != origTracking || sh.CODAmountVND != prev.NewTotalPayableVND {
+			t.Fatalf("UC-B26 mock_express in-place shipment mismatch: tracking=%q cod=%d, want %q / %d",
+				sh.TrackingCode, sh.CODAmountVND, origTracking, prev.NewTotalPayableVND)
+		}
+		if pay := w3b46GetPaymentDetail(t, env, adminTok, co.PaymentID); pay.AmountVND != prev.NewTotalPayableVND {
+			t.Fatalf("UC-B26 mock_express in-place payment.amount_vnd=%d, want %d", pay.AmountVND, prev.NewTotalPayableVND)
+		}
+
+		// In-place update keeps the existing shipment -> seller notification & email have ZERO PII and do NOT ask to reprint label.
+		n := w3b46WaitNotificationByLinkAndSubstr(t, env, seller1.AccessToken, "/seller/orders/"+ord.ID, "địa chỉ")
+		nText := n.Title + "\n" + n.Body
+		if strings.Contains(strings.ToLower(nText), "in lại phiếu vận đơn") {
+			t.Fatalf("UC-B26 in-place update notification should not ask to reprint label: %q", nText)
+		}
+		if strings.Contains(nText, secretFarStreet) || strings.Contains(nText, secretPhone) {
+			t.Fatalf("UC-B26 in-place update notification leaked PII: %q", nText)
+		}
+		m := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, fmt.Sprintf("Đơn hàng %s đã cập nhật địa chỉ", ord.OrderCode))
+		mAll := m.Subject + "\n" + m.Text + "\n" + m.HTML
+		if strings.Contains(strings.ToLower(mAll), "in lại phiếu vận đơn") {
+			t.Fatalf("UC-B26 in-place update email should not ask to reprint label: subject=%q body=%q", m.Subject, m.Text)
+		}
+		if strings.Contains(mAll, secretFarStreet) || strings.Contains(mAll, secretPhone) {
+			t.Fatalf("UC-B26 in-place update email leaked PII: body=%q", m.Text)
+		}
+	})
+
+	// -----------------------------------------------------------------------------------------
+	// 1d(b). Optional transient carrier fault during UNSUPPORTED fallback (ghtk UpdateShipment
+	//        returns UNSUPPORTED -> CancelShipment + CreateShipment with injected 503 ->
+	//        shipment_queued=true, reprint reminder, async A5 worker recreates shipment).
 	// -----------------------------------------------------------------------------------------
 	t.Run("COD_AddressUpdate_TransientCarrierFault_QueuedFlag", func(t *testing.T) {
 		if !env.cfg.ShippingTestFaultInjection {
@@ -1424,19 +1752,25 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		}
 		_, carrierMaxRetries, estBackoff := w3b42RequireFaultInjectionTestConfig(t, env.cfg)
 
-		co := w3b42PlaceCODOrder(t, env, buyer, addrSame.ID, seller1, sku1, "mock_express", "STANDARD")
+		// ghtk returns UNSUPPORTED on UpdateShipment and supports /internal/test/carrier-fault on CreateShipment in mock mode.
+		co := w3b42PlaceCODOrder(t, env, buyer, addrSame.ID, seller1, sku1, "ghtk", "ROAD")
 		ord := co.Orders[0]
-		env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/ship", url.PathEscape(ord.ID)), seller1.AccessToken, nil, SellerShipRequest{
-			CarrierCode: "mock_express", ServiceCode: "STANDARD",
+		shipResp := env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/seller/orders/%s/ship", url.PathEscape(ord.ID)), seller1.AccessToken, nil, SellerShipRequest{
+			CarrierCode: "ghtk", ServiceCode: "ROAD",
 		}, http.StatusOK)
+		var shipOut SellerShipResponse
+		if err := DecodeJSON(shipResp, &shipOut); err != nil || shipOut.TrackingCode == "" {
+			t.Fatalf("ship ghtk COD order failed: err=%v body=%s", err, string(shipResp.Body))
+		}
+		origTracking := shipOut.TrackingCode
 
 		sellerMailSeen, _ := env.mailpit.SnapshotRecipientMessageIDs(env.ctx(t), seller1.Email)
-		// Inject deterministic 503 on CreateShipment so Step 5 queues into shipment_create_jobs.
+		// Inject deterministic 503 on ghtk CreateShipment so Step 5 (after UpdateShipment UNSUPPORTED + CancelShipment) queues into shipment_create_jobs.
 		faultCount := carrierMaxRetries
 		if faultCount < 1 {
 			faultCount = 1
 		}
-		w3b42InjectCarrierFault(t, env, "mock_express", ord.ID, http.StatusServiceUnavailable, faultCount)
+		w3b42InjectCarrierFault(t, env, "ghtk", ord.ID, http.StatusServiceUnavailable, faultCount)
 
 		// Step 4 already committed -> REST always returns 200 immediately with shipment_queued=true.
 		updResp := env.mustDoJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/orders/%s/address", url.PathEscape(ord.ID)), buyer.AccessToken, nil, w3b46UpdateAddressRequest{
@@ -1458,19 +1792,20 @@ func TestE2E_W3B3_A8_UC_B26_UpdateOrderAddress(t *testing.T) {
 		if strings.Contains(n.Body, secretSame2Street) || strings.Contains(n.Body, secretPhone) {
 			t.Fatalf("G3 queued notification leaked PII: %+v", n)
 		}
-		m := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, ord.OrderCode)
+		m := w3b46WaitNewMailpitEmail(t, env, seller1.Email, sellerMailSeen, fmt.Sprintf("Đơn hàng %s đổi địa chỉ", ord.OrderCode))
 		if !strings.Contains(strings.ToLower(m.Subject+"\n"+m.Text), "in lại phiếu vận đơn") {
 			t.Fatalf("G3 queued email missing reprint reminder: subject=%q body=%q", m.Subject, m.Text)
 		}
 
-		// Wait for A5 worker to recreate the shipment.
+		// Wait for A5 worker to recreate the shipment with a new tracking code.
 		waitDur := env.cfg.PollTimeout
 		if estBackoff+10*time.Second > waitDur {
 			waitDur = estBackoff + 10*time.Second
 		}
 		env.pollUntil(t, waitDur, 300*time.Millisecond, "queued address-update shipment created", func() (bool, string) {
 			cur := env.getOrder(t, seller1.AccessToken, ord.ID)
-			return cur.TrackingCode != "" && cur.ShipmentJobStatus == "", fmt.Sprintf("trk=%q job=%q", cur.TrackingCode, cur.ShipmentJobStatus)
+			return cur.TrackingCode != "" && cur.TrackingCode != origTracking && cur.ShipmentJobStatus == "",
+				fmt.Sprintf("trk=%q (orig=%q) job=%q", cur.TrackingCode, origTracking, cur.ShipmentJobStatus)
 		})
 	})
 }
