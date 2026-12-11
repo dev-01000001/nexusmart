@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { gw } from "@/lib/server/gateway";
 import { requireCapability } from "@/lib/server/session";
 import type { PaginatedResponse } from "@/lib/gateway-types";
@@ -10,6 +11,10 @@ import {
 import { AdminAuditLogClient } from "@/features/admin/AdminAuditLogClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Nhật ký hoạt động",
+};
 
 export default async function AdminAuditLogPage({
   searchParams,

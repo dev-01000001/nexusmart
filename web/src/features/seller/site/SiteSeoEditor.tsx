@@ -74,7 +74,7 @@ export function SiteSeoEditor({
               <FieldLabel htmlFor="site-seo-meta-title" className="text-xs font-medium">
                 Tiêu đề SEO (Meta title)
               </FieldLabel>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {Array.from(metaTitle).length}/{MAX_SEO_META_TITLE_RUNES}
               </span>
             </div>
@@ -101,7 +101,7 @@ export function SiteSeoEditor({
               <FieldLabel htmlFor="site-seo-meta-description" className="text-xs font-medium">
                 Mô tả SEO (Meta description)
               </FieldLabel>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {Array.from(metaDescription).length}/{MAX_SEO_META_DESC_RUNES}
               </span>
             </div>
@@ -177,13 +177,13 @@ export function SiteSeoEditor({
             <CardTitle className="text-sm">Xem trước trên kết quả tìm kiếm</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1.5 rounded-lg border border-border bg-background p-4">
+            <div className="space-y-1.5 rounded-xl border border-border bg-background p-4">
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Globe className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">https://{hostDisplay}</span>
               </div>
               <p className="line-clamp-2 text-base font-semibold text-brand">{previewTitle}</p>
-              <p className="line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
+              <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                 {previewDescription}
               </p>
             </div>
@@ -195,7 +195,7 @@ export function SiteSeoEditor({
             <CardTitle className="text-sm">Xem trước thẻ chia sẻ mạng xã hội</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-lg border border-border bg-background">
+            <div className="overflow-hidden rounded-xl border border-border bg-background">
               {cleanPreviewImage ? (
                 <div className="aspect-[1200/630] w-full overflow-hidden border-b border-border bg-muted">
                   <img

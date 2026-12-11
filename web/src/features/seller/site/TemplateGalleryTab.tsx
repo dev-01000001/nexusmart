@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { cloneTemplateConfigForShop } from "@/features/site/templateCatalog";
 import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
+import { isDarkHex } from "@/lib/site/theme";
+import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import type { PlatformTemplateDTO, SiteTemplateConfig, TemplatePageKey } from "./siteEditorTypes";
 import { ARCHETYPE_OPTIONS } from "./siteEditorUtils";
@@ -128,6 +130,8 @@ export function TemplateGalleryTab({
           const isActive = currentTemplateId === tpl.id;
           const isApplying = applyingTemplateId === tpl.id;
           const theme = tpl.config.theme;
+          const isDarkTheme = isDarkHex(theme.bg_color);
+          const fontLabel = SITE_FONT_LABELS[theme.font_family] ?? theme.font_family;
           const photoUrl = getTemplatePhoto(tpl);
           const description = getTemplateDescription(tpl);
           const features =
@@ -147,45 +151,31 @@ export function TemplateGalleryTab({
                 <div className="flex min-h-6 items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isActive ? <StatusBadge tone="info">Đang dùng</StatusBadge> : null}
-                    <Badge variant="neutral" className="rounded-sm font-medium">
-                      {labelOf(ARCHETYPE_OPTIONS, tpl.archetype)}
-                    </Badge>
+                    <Badge variant="neutral">{labelOf(ARCHETYPE_OPTIONS, tpl.archetype)}</Badge>
+                    <Badge variant="neutral">{isDarkTheme ? "Nền tối" : "Nền sáng"}</Badge>
                   </div>
                   <span
-                    className="inline-flex shrink-0 items-center gap-1"
-                    aria-label="Bảng màu mẫu"
+                    className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+                    title={`Màu nhấn ${theme.accent_color} · Phông ${fontLabel}`}
                   >
                     <span
-                      className="size-3 rounded-full border border-input/60"
-                      style={{ backgroundColor: theme.bg_color }}
-                      title={`Nền ${theme.bg_color}`}
-                    />
-                    <span
-                      className="size-3 rounded-full border border-input/60"
-                      style={{ backgroundColor: theme.surface_color }}
-                      title={`Thẻ ${theme.surface_color}`}
-                    />
-                    <span
-                      className="size-3 rounded-full border border-input/60"
-                      style={{ backgroundColor: theme.text_color }}
-                      title={`Chữ ${theme.text_color}`}
-                    />
-                    <span
-                      className="size-3 rounded-full border border-input/60"
+                      className="size-3 shrink-0 rounded-full border border-input"
                       style={{ backgroundColor: theme.accent_color }}
-                      title={`Nhấn ${theme.accent_color}`}
+                      aria-hidden="true"
                     />
+                    <span className="sr-only">Màu nhấn {theme.accent_color}</span>
+                    <span className="font-medium text-foreground">{fontLabel}</span>
                   </span>
                 </div>
 
-                <h2 className="text-2xl leading-8 font-semibold tracking-tight text-foreground">
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
                   {tpl.name}
                 </h2>
                 <CardDescription className="line-clamp-2 min-h-9">{description}</CardDescription>
               </CardHeader>
 
               <CardContent className="flex flex-1 flex-col gap-4">
-                <div className="overflow-hidden rounded-lg border border-border bg-muted">
+                <div className="overflow-hidden rounded-xl border border-border bg-muted">
                   <img
                     src={photoUrl}
                     alt={`Ảnh minh họa mẫu ${tpl.name}`}
@@ -198,7 +188,7 @@ export function TemplateGalleryTab({
                 <div className="space-y-2">
                   <Button
                     type="button"
-                    className="min-h-10 w-full md:min-h-9"
+                    className="w-full"
                     variant={isActive ? "outline" : "default"}
                     disabled={Boolean(applyingTemplateId)}
                     onClick={() => setConfirmTemplate(tpl)}
@@ -213,7 +203,7 @@ export function TemplateGalleryTab({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="min-h-10 w-full md:min-h-8"
+                    className="w-full"
                     onClick={() => {
                       setPreviewTemplate(tpl);
                       setPreviewPage("home");
@@ -227,7 +217,7 @@ export function TemplateGalleryTab({
 
                 <div className="mt-auto space-y-2 border-t border-border pt-3">
                   <div className="text-xs font-semibold text-foreground">Đặc điểm bố cục</div>
-                  <ul className="space-y-1.5 text-[13px] text-muted-foreground">
+                  <ul className="space-y-1.5 text-sm text-muted-foreground">
                     {features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2">
                         <Check className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
@@ -251,7 +241,7 @@ export function TemplateGalleryTab({
       >
         <DialogContent
           showCloseButton={false}
-          className="flex h-[90vh] max-h-[880px] w-[calc(100%-1.5rem)] max-w-[min(1280px,calc(100vw-1.5rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1280px,calc(100vw-2rem))]"
+          className="flex h-11/12 max-h-220 w-11/12 flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl"
         >
           {previewTemplate && previewConfig ? (
             <>
@@ -265,7 +255,7 @@ export function TemplateGalleryTab({
                       <StatusBadge tone="info">Đang dùng</StatusBadge>
                     ) : null}
                   </div>
-                  <DialogDescription className="text-[13px]">
+                  <DialogDescription className="text-sm">
                     Xem trước với dữ liệu cửa hàng, chưa thay đổi website đang hiển thị.
                   </DialogDescription>
                 </div>

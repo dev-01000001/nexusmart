@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import {
   SELLER_PRODUCTS_PAGE_SIZE,
   deriveSellerProductTabCountsFromCompleteList,
@@ -14,6 +15,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Sản phẩm",
+};
 
 export default async function SellerProductsPage() {
   await requireSellerPage();

@@ -56,7 +56,7 @@ export function PreviewToolbar({
                 href={getPageHref(tab.key)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 items-center rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
+                  "inline-flex min-h-10 items-center rounded-md border px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
                   isActive
                     ? "border-brand/40 bg-card font-semibold text-foreground shadow-card"
                     : "border-transparent text-muted-foreground hover:bg-card/80 hover:text-foreground"
@@ -83,7 +83,7 @@ export function PreviewToolbar({
                 aria-selected={isActive}
                 onClick={() => onPageChange?.(tab.key)}
                 className={cn(
-                  "inline-flex min-h-10 items-center rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
+                  "inline-flex min-h-10 items-center rounded-md border px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
                   isActive
                     ? "border-brand/40 bg-card font-semibold text-foreground shadow-card"
                     : "border-transparent text-muted-foreground hover:bg-card/80 hover:text-foreground"
@@ -97,7 +97,7 @@ export function PreviewToolbar({
       )}
 
       <div
-        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1"
+        className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-border bg-card p-1"
         role="group"
         aria-label="Chọn chiều rộng khung xem trước"
       >

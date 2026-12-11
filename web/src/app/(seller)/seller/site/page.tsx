@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { loadSellerCollectionsServer } from "@/lib/server/collections";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
@@ -20,6 +21,10 @@ import {
 } from "@/features/seller/site/SellerSiteEditorClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Thiết kế website",
+};
 
 function resolveTabQuery(rawTab: string | undefined): {
   tab: EditorTab;

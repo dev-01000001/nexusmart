@@ -402,10 +402,10 @@ function NavigationLinkRow({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+    <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge variant="neutral" className="rounded-sm tabular-nums">
+          <Badge variant="neutral" className="tabular-nums">
             #{index + 1}
           </Badge>
           {resolved ? (
@@ -458,7 +458,7 @@ function NavigationLinkRow({
             <FieldLabel htmlFor={`${idPrefix}-label`} className="text-xs font-medium">
               Tên hiển thị
             </FieldLabel>
-            <span className="text-[11px] text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {Array.from(link.label).length}/{MAX_NAV_LABEL_RUNES}
             </span>
           </div>
@@ -470,7 +470,7 @@ function NavigationLinkRow({
             disabled={disabled}
             onChange={(e) => onChange({ ...link, label: e.target.value })}
             placeholder="Ví dụ: Bộ sưu tập"
-            className="h-8 bg-card text-[13px]"
+            className="h-8 bg-card text-sm"
           />
           {labelError ? <FieldError className="text-xs">{labelError}</FieldError> : null}
         </Field>
@@ -591,7 +591,7 @@ export function SiteNavigationEditor({
 
         <CardContent className="space-y-3">
           {header.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
+            <div className="rounded-xl border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
               <p className="text-foreground font-medium">Đang dùng menu đầu trang mặc định</p>
               <p className="mt-1 text-xs leading-relaxed">
                 Website hiện hiển thị sẵn: Sản phẩm, Flash Sale, Mã giảm giá và Giới thiệu. Thêm mục
@@ -683,7 +683,7 @@ export function SiteNavigationEditor({
 
         <CardContent className="space-y-4">
           {footerColumns.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
+            <div className="rounded-xl border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">Đang dùng chân trang mặc định</p>
               <p className="mt-1 text-xs leading-relaxed">
                 Thêm cột chân trang để giới thiệu trang chính sách, hướng dẫn bảo quản, bộ sưu tập
@@ -761,7 +761,7 @@ export function SiteNavigationEditor({
                           >
                             Tiêu đề cột
                           </FieldLabel>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {Array.from(col.title).length}/{MAX_NAV_COLUMN_TITLE_RUNES}
                           </span>
                         </div>
@@ -775,7 +775,7 @@ export function SiteNavigationEditor({
                             handleUpdateColumn(colIdx, { ...col, title: e.target.value })
                           }
                           placeholder="Ví dụ: Hỗ trợ khách hàng"
-                          className="h-8 bg-card text-[13px]"
+                          className="h-8 bg-card text-sm"
                         />
                         {colTitleError ? (
                           <FieldError className="text-xs">{colTitleError}</FieldError>

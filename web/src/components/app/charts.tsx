@@ -387,14 +387,12 @@ export function LineChart({
 
       {hoverIdx != null ? (
         <div
-          className="pointer-events-none absolute top-2 z-10 min-w-[120px] rounded-lg border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-overlay tabular-nums"
+          className="pointer-events-none absolute top-2 z-10 min-w-30 rounded-xl border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-overlay tabular-nums"
           style={{
             left: `${Math.min(Math.max(8, xScale(hoverIdx) + 12), Math.max(8, width - 170))}px`,
           }}
         >
-          <div className="mb-1 text-[11px] font-medium text-muted-foreground">
-            {labels[hoverIdx]}
-          </div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">{labels[hoverIdx]}</div>
           {series.map((sr) => {
             const val = sr.values[hoverIdx];
             return (
@@ -578,12 +576,12 @@ export function BarChart({
 
       {activeHoverIdx != null ? (
         <div
-          className="pointer-events-none absolute top-2 z-10 min-w-[110px] rounded-lg border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-overlay tabular-nums"
+          className="pointer-events-none absolute top-2 z-10 min-w-28 rounded-xl border border-border bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-overlay tabular-nums"
           style={{
             left: `${Math.min(Math.max(8, barX(activeHoverIdx) + 12), Math.max(8, width - 160))}px`,
           }}
         >
-          <div className="mb-0.5 text-[11px] font-medium text-muted-foreground">
+          <div className="mb-0.5 text-xs font-medium text-muted-foreground">
             {labels[activeHoverIdx]}
           </div>
           <div className="font-semibold text-foreground">{formatValue(values[activeHoverIdx])}</div>

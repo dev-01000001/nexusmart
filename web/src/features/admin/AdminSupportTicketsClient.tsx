@@ -455,7 +455,7 @@ export function AdminSupportTicketsClient({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm mã phiếu, lý do, tóm tắt..."
-                    className="h-8 pl-8 text-[13px]"
+                    className="h-8 pl-8 text-sm"
                     aria-label="Tìm kiếm phiếu hỗ trợ"
                   />
                 </div>
@@ -487,13 +487,13 @@ export function AdminSupportTicketsClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[130px]">Mã phiếu</TableHead>
+                      <TableHead className="w-32">Mã phiếu</TableHead>
                       <TableHead>Tóm tắt yêu cầu</TableHead>
-                      <TableHead className="w-[180px]">Cửa hàng</TableHead>
-                      <TableHead className="w-[140px]">Trạng thái</TableHead>
-                      <TableHead className="w-[150px]">Người phụ trách</TableHead>
-                      <TableHead className="w-[140px]">Thời gian tạo</TableHead>
-                      <TableHead className="w-[110px] text-right">Thao tác</TableHead>
+                      <TableHead className="w-44">Cửa hàng</TableHead>
+                      <TableHead className="w-36">Trạng thái</TableHead>
+                      <TableHead className="w-40">Người phụ trách</TableHead>
+                      <TableHead className="w-36">Thời gian tạo</TableHead>
+                      <TableHead className="w-28 text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -509,7 +509,7 @@ export function AdminSupportTicketsClient({
                           <TableCell className="font-mono text-xs font-semibold text-foreground">
                             {ticket.ticket_code || ticket.id.slice(0, 8)}
                           </TableCell>
-                          <TableCell className="max-w-[340px]">
+                          <TableCell className="max-w-sm">
                             <p className="truncate font-medium text-foreground">
                               {ticket.reason || "Yêu cầu gặp nhân viên hỗ trợ"}
                             </p>
@@ -519,7 +519,7 @@ export function AdminSupportTicketsClient({
                               </p>
                             ) : null}
                           </TableCell>
-                          <TableCell className="max-w-[180px] truncate text-[13px] text-muted-foreground">
+                          <TableCell className="max-w-44 truncate text-sm text-muted-foreground">
                             {shopLabel}
                           </TableCell>
                           <TableCell>
@@ -639,7 +639,7 @@ export function AdminSupportTicketsClient({
                       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Lý do chuyển tiếp
                       </h3>
-                      <p className="mt-1 rounded-lg bg-muted/50 p-3 text-[13px] leading-5 text-foreground">
+                      <p className="mt-1 rounded-xl bg-muted/50 p-3 text-sm text-foreground">
                         {selectedTicket.reason || EMPTY_DASH}
                       </p>
                     </div>
@@ -649,7 +649,7 @@ export function AdminSupportTicketsClient({
                         <MessageSquare className="size-3.5" aria-hidden="true" />
                         <span>Tóm tắt ngữ cảnh hội thoại AI</span>
                       </h3>
-                      <p className="mt-1 whitespace-pre-wrap rounded-lg border border-border bg-card p-3 text-[13px] leading-5 text-foreground">
+                      <p className="mt-1 whitespace-pre-wrap rounded-xl border border-border bg-card p-3 text-sm text-foreground">
                         {selectedTicket.summary || "Không có tóm tắt hội thoại."}
                       </p>
                     </div>
@@ -692,7 +692,7 @@ export function AdminSupportTicketsClient({
                         </AlertDescription>
                       </Alert>
                     ) : (
-                      <div className="space-y-2.5 rounded-lg border border-border bg-card p-3">
+                      <div className="space-y-2.5 rounded-xl border border-border bg-card p-3">
                         {chatHasMore && chatNextBefore ? (
                           <div className="flex justify-center">
                             <Button
@@ -745,13 +745,13 @@ export function AdminSupportTicketsClient({
                                   className={`flex flex-col ${isSupport ? "items-end" : "items-start"}`}
                                 >
                                   <div
-                                    className={`max-w-[88%] rounded-lg border px-3 py-2 text-[13px] ${
+                                    className={`max-w-11/12 rounded-xl border px-3 py-2 text-sm ${
                                       isSupport
                                         ? "border-brand/35 bg-brand/10 text-foreground"
                                         : "border-border bg-muted/40 text-foreground"
                                     }`}
                                   >
-                                    <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                    <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <span
                                         className={
                                           isSupport
@@ -801,7 +801,7 @@ export function AdminSupportTicketsClient({
                                 placeholder="Nhập phản hồi tới khách hàng với tư cách Nhân viên hỗ trợ NexusMart..."
                                 aria-label="Nội dung tin nhắn hỗ trợ"
                                 maxLength={2000}
-                                className="min-h-[56px] flex-1 bg-background text-[13px]"
+                                className="min-h-14 flex-1 bg-background text-sm"
                               />
                               <Button
                                 type="submit"
@@ -813,7 +813,7 @@ export function AdminSupportTicketsClient({
                                 <span>{chatSending ? "Đang gửi" : "Gửi"}</span>
                               </Button>
                             </div>
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               Tin nhắn hiển thị tới khách hàng dưới tên{" "}
                               <strong className="font-medium text-foreground">
                                 {SUPPORT_STAFF_SENDER_LABEL}
@@ -926,7 +926,7 @@ export function AdminSupportTicketsClient({
                       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Ghi chú xử lý
                       </h3>
-                      <p className="mt-1 whitespace-pre-wrap rounded-lg bg-muted/50 p-3 text-[13px] leading-5 text-foreground">
+                      <p className="mt-1 whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm text-foreground">
                         {selectedTicket.resolution_note}
                       </p>
                     </div>

@@ -68,16 +68,10 @@ export function PageHeader({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 truncate text-xl leading-7 font-semibold tracking-tight text-foreground">
-              {title}
-            </h1>
+            <h1 className="min-w-0 truncate text-xl font-semibold text-foreground">{title}</h1>
             {badges ? <div className="flex flex-wrap items-center gap-1.5">{badges}</div> : null}
           </div>
-          {subtitle ? (
-            <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
-              {subtitle}
-            </div>
-          ) : null}
+          {subtitle ? <div className="mt-0.5 text-sm text-muted-foreground">{subtitle}</div> : null}
         </div>
       </div>
 
@@ -117,14 +111,9 @@ export function PageHeader({
             </DropdownMenu>
           ) : null}
           {pager ? (
-            <div className="inline-flex items-center overflow-hidden rounded-md border border-border bg-card shadow-card">
+            <div className="inline-flex items-center gap-1">
               {pager.prevHref ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  asChild
-                  className="rounded-none border-r border-border"
-                >
+                <Button variant="outline" size="icon-sm" asChild>
                   <Link href={pager.prevHref} aria-label="Mục trước">
                     <ChevronLeft className="size-4" aria-hidden="true" />
                   </Link>
@@ -132,17 +121,16 @@ export function PageHeader({
               ) : (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="icon-sm"
                   disabled
                   aria-label="Không có mục trước"
-                  className="rounded-none border-r border-border"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                 </Button>
               )}
               {pager.nextHref ? (
-                <Button variant="ghost" size="icon-sm" asChild className="rounded-none">
+                <Button variant="outline" size="icon-sm" asChild>
                   <Link href={pager.nextHref} aria-label="Mục tiếp theo">
                     <ChevronRight className="size-4" aria-hidden="true" />
                   </Link>
@@ -150,11 +138,10 @@ export function PageHeader({
               ) : (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="icon-sm"
                   disabled
                   aria-label="Không có mục tiếp theo"
-                  className="rounded-none"
                 >
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </Button>

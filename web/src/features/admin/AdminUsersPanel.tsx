@@ -614,7 +614,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                             <span className="inline-flex flex-wrap items-center gap-1.5 font-medium text-foreground">
                               <span>{u.full_name || u.email}</span>
                               {isSelf ? (
-                                <Badge variant="info" className="px-2 py-0 text-[11px]">
+                                <Badge variant="info" className="px-2 py-0">
                                   Bạn
                                 </Badge>
                               ) : null}
@@ -631,7 +631,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                             {stMeta.label}
                           </StatusBadge>
                         </TableCell>
-                        <TableCell className="text-[13px] text-muted-foreground tabular-nums">
+                        <TableCell className="text-sm text-muted-foreground tabular-nums">
                           {u.created_at ? formatDateTimeVi(u.created_at) : EMPTY_DASH}
                         </TableCell>
                         <TableCell className="text-right">
@@ -724,7 +724,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                 ) : null}
 
                 {canModifySelectedRole || canModifySelectedStatus ? (
-                  <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+                  <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                     <FieldGroup className="gap-3">
                       {canModifySelectedRole ? (
                         <Field className="gap-1.5">
@@ -851,18 +851,16 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                   </div>
 
                   {activitiesLoading ? (
-                    <p className="text-[13px] text-muted-foreground">
-                      Đang tải nhật ký hoạt động...
-                    </p>
+                    <p className="text-sm text-muted-foreground">Đang tải nhật ký hoạt động...</p>
                   ) : activitiesError ? (
                     <FieldError>{activitiesError}</FieldError>
                   ) : !activities || activities.items.length === 0 ? (
-                    <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
+                    <p className="rounded-xl border border-border bg-muted/35 p-4 text-center text-sm text-muted-foreground">
                       Chưa ghi nhận sự kiện hoạt động nào.
                     </p>
                   ) : (
                     <>
-                      <div className="hidden overflow-hidden rounded-lg border border-border sm:block">
+                      <div className="hidden overflow-hidden rounded-xl border border-border sm:block">
                         <Table>
                           <TableHeader>
                             <TableRow>
@@ -889,10 +887,10 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                         </Table>
                       </div>
 
-                      <div className="divide-y divide-border rounded-lg border border-border sm:hidden">
+                      <div className="divide-y divide-border rounded-xl border border-border sm:hidden">
                         {activities.items.map((act) => (
                           <div key={act.id} className="space-y-0.5 p-3">
-                            <div className="flex items-start justify-between gap-2 text-[13px]">
+                            <div className="flex items-start justify-between gap-2 text-sm">
                               <span className="font-medium text-foreground">
                                 {formatUserActivityEventType(act.event_type)}
                               </span>
@@ -918,7 +916,7 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                       <h4 className="text-sm font-semibold text-foreground">
                         Đơn hàng gần đây ({formatInt(activities.recent_orders.length)})
                       </h4>
-                      <div className="hidden overflow-hidden rounded-lg border border-border sm:block">
+                      <div className="hidden overflow-hidden rounded-xl border border-border sm:block">
                         <Table>
                           <TableHeader>
                             <TableRow>
@@ -956,12 +954,12 @@ export function AdminUsersPanel({ initialQuery = "" }: AdminUsersPanelProps) {
                         </Table>
                       </div>
 
-                      <div className="divide-y divide-border rounded-lg border border-border sm:hidden">
+                      <div className="divide-y divide-border rounded-xl border border-border sm:hidden">
                         {activities.recent_orders.map((ord) => {
                           const ordMeta = getAdminOrderStatusMeta(ord.status);
                           return (
                             <div key={ord.id} className="space-y-1 p-3">
-                              <div className="flex items-center justify-between gap-2 text-[13px]">
+                              <div className="flex items-center justify-between gap-2 text-sm">
                                 <span className="font-semibold text-foreground tabular-nums">
                                   {ord.order_code}
                                 </span>

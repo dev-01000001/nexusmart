@@ -1032,7 +1032,7 @@ function ShopApprovalContent({
                       return (
                         <li
                           key={doc.key}
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-2.5"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card p-2.5"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             {doc.isImage ? (
@@ -1057,7 +1057,7 @@ function ShopApprovalContent({
                               <div className="truncate text-xs font-medium text-foreground">
                                 Giấy tờ xác minh #{idx + 1} ({doc.ext.toUpperCase()})
                               </div>
-                              <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                              <div className="truncate text-xs text-muted-foreground tabular-nums">
                                 {doc.filename}
                               </div>
                             </div>
@@ -1131,7 +1131,7 @@ function ShopApprovalContent({
 
         {/* Shop approval review (PENDING only, D6 expected_owner_name lock) */}
         {canReviewShop && isPendingShop && (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <Field>
               <FieldLabel htmlFor={`drawer-shop-note-${shop.id}`}>
                 Ghi chú thẩm định hoặc lý do từ chối
@@ -1212,7 +1212,7 @@ function ShopApprovalContent({
 
         {/* 2-person shop suspension request */}
         {shop.status.toUpperCase() === "ACTIVE" && canRequestSuspend && (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <Field>
               <FieldLabel htmlFor={`drawer-suspend-note-${shop.id}`}>
                 Đề xuất tạm khóa cửa hàng (phê duyệt 2 người)
@@ -1243,7 +1243,7 @@ function ShopApprovalContent({
 
         {/* Unsuspend shop */}
         {shop.status.toUpperCase() === "SUSPENDED" && canUnsuspend && (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <Field>
               <FieldLabel htmlFor={`drawer-unsuspend-note-${shop.id}`}>Mở khóa cửa hàng</FieldLabel>
               <Input
@@ -1354,7 +1354,7 @@ function ShopApprovalContent({
                   </AdminDetailGrid>
 
                   {bankAcc.status === "PENDING_ADMIN_REVIEW" && canReviewBank && (
-                    <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+                    <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                       <Field>
                         <FieldLabel htmlFor={`drawer-bank-note-${shop.id}`}>
                           Ghi chú thẩm định tài khoản ngân hàng
@@ -1441,16 +1441,16 @@ function ShopApprovalContent({
                 return (
                   <li
                     key={v.id}
-                    className="space-y-1.5 rounded-lg border border-border bg-card p-3 text-xs"
+                    className="space-y-1.5 rounded-xl border border-border bg-card p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <StatusBadge tone={kindMeta.tone}>{kindMeta.label}</StatusBadge>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {v.created_at ? formatDateTimeVi(v.created_at) : EMPTY_DASH}
                       </span>
                     </div>
                     {v.note ? <p className="text-foreground">{v.note}</p> : null}
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
                       {v.ref_id ? (
                         refHref ? (
                           <Link href={refHref} className="font-medium text-brand hover:underline">
@@ -1472,7 +1472,7 @@ function ShopApprovalContent({
           {!violationState?.loading &&
           !violationState?.error &&
           violationTotal > violationItems.length ? (
-            <p className="text-[11px] text-muted-foreground tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums">
               Hiển thị {formatInt(violationItems.length)} / {formatInt(violationTotal)} vi phạm gần
               nhất.
             </p>
@@ -1674,15 +1674,15 @@ function ShopApprovalContent({
                         className="cursor-pointer"
                         onClick={() => openShopSheet(shop)}
                       >
-                        <TableCell className="max-w-[280px] whitespace-normal">
+                        <TableCell className="max-w-72 whitespace-normal">
                           <div className="font-medium text-foreground">{shop.name}</div>
                           <div className="text-xs text-muted-foreground tabular-nums">
                             {shop.slug ? `/${shop.slug} · ` : ""}
                             {shop.id.slice(0, 12)}
                           </div>
                         </TableCell>
-                        <TableCell className="hidden max-w-[260px] whitespace-normal lg:table-cell">
-                          <div className="text-[13px] text-foreground tabular-nums">
+                        <TableCell className="hidden max-w-64 whitespace-normal lg:table-cell">
+                          <div className="text-sm text-foreground tabular-nums">
                             {shop.contact_phone || EMPTY_DASH}
                           </div>
                           <div className="truncate text-xs text-muted-foreground">

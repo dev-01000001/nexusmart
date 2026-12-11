@@ -56,14 +56,14 @@ export function SitePreviewContent({
 
     return (
       <div
-        className="mx-auto flex max-w-[1160px] flex-col gap-5 px-5 pt-7 pb-11"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pt-7 pb-11 md:px-6 lg:px-8"
         data-cart-layout={cartCfg.layout}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-2xl leading-tight font-semibold text-foreground">
             Giỏ hàng tại {brandName}
           </h1>
-          <span className="rounded-sm border border-border bg-card px-2.5 py-1 text-[13px] text-muted-foreground">
+          <span className="rounded-full border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground">
             Bố cục: {labelForOption(CART_LAYOUT_OPTIONS, cartCfg.layout)}
           </span>
         </div>
@@ -83,7 +83,7 @@ export function SitePreviewContent({
                 <div
                   key={item.id}
                   className={cn(
-                    "flex items-center gap-3 rounded-lg border border-border bg-card text-card-foreground",
+                    "flex items-center gap-3 rounded-xl border border-border bg-card text-card-foreground",
                     isTable ? "px-2.5 py-2" : "p-3"
                   )}
                 >
@@ -96,7 +96,7 @@ export function SitePreviewContent({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-foreground">{item.name}</div>
-                    <div className="text-[13px] text-muted-foreground">
+                    <div className="text-sm text-muted-foreground">
                       {(() => {
                         const firstSku = item.skus[0];
                         const rawAttrs = firstSku
@@ -119,11 +119,11 @@ export function SitePreviewContent({
             })}
 
             {cartCfg.show_addons && products[2] && (
-              <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3 text-card-foreground">
-                <div className="text-[13px] font-semibold text-muted-foreground">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-3 text-card-foreground">
+                <div className="text-sm font-semibold text-muted-foreground">
                   Gợi ý mua thêm cùng đơn
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-sm">
                   <span>{products[2].name}</span>
                   <strong className="tabular-nums">{formatVnd(products[2].price)}</strong>
                 </div>
@@ -131,21 +131,21 @@ export function SitePreviewContent({
             )}
           </div>
 
-          <aside className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4 text-card-foreground">
-            <div className="text-[15px] font-semibold text-foreground">Tóm tắt đơn hàng</div>
+          <aside className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 text-card-foreground">
+            <div className="text-base font-semibold text-foreground">Tóm tắt đơn hàng</div>
             {cartCfg.show_vouchers && (
-              <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-2.5 py-2 text-[13px]">
+              <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-2.5 py-2 text-sm">
                 <span className="text-muted-foreground">Mã giảm giá cửa hàng</span>
                 <span className="font-semibold text-foreground tabular-nums">
                   {vouchers[0]?.code || "SHOP30K"}
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2 text-[13px]">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">Tạm tính</span>
               <strong className="text-foreground tabular-nums">{formatVnd(subtotal)}</strong>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[13px]">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">Vận chuyển</span>
               <span className="text-muted-foreground">Tính ở bước thanh toán</span>
             </div>
@@ -153,9 +153,7 @@ export function SitePreviewContent({
               Tiến hành thanh toán
             </div>
             {cartCfg.trust_note && (
-              <p className="text-[13px] leading-[18px] text-muted-foreground">
-                {cartCfg.trust_note}
-              </p>
+              <p className="text-sm text-muted-foreground">{cartCfg.trust_note}</p>
             )}
           </aside>
         </div>
@@ -185,12 +183,12 @@ export function SitePreviewContent({
 
     return (
       <div
-        className="mx-auto flex max-w-[1160px] flex-col gap-5 px-5 pt-7 pb-11"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pt-7 pb-11 md:px-6 lg:px-8"
         data-info-layout={infoCfg.layout}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-2xl leading-tight font-semibold text-foreground">Về {brandName}</h1>
-          <span className="rounded-sm border border-border bg-card px-2.5 py-1 text-[13px] text-muted-foreground">
+          <span className="rounded-full border border-border bg-card px-2.5 py-1 text-sm text-muted-foreground">
             Bố cục: {labelForOption(INFO_LAYOUT_OPTIONS, infoCfg.layout)}
           </span>
         </div>
@@ -203,9 +201,9 @@ export function SitePreviewContent({
           }
         >
           {infoCfg.show_toc && (
-            <aside className="rounded-lg border border-border bg-card p-3.5 text-card-foreground">
-              <div className="mb-2 text-[13px] font-semibold text-foreground">Mục lục</div>
-              <ul className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+            <aside className="rounded-xl border border-border bg-card p-3.5 text-card-foreground">
+              <div className="mb-2 text-sm font-semibold text-foreground">Mục lục</div>
+              <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
                 <li>Câu chuyện thương hiệu</li>
                 {infoCfg.show_factory_profile && <li>Thông tin cửa hàng</li>}
                 <li>Chính sách đổi trả &amp; giao hàng</li>
@@ -215,9 +213,9 @@ export function SitePreviewContent({
           )}
 
           <div className="flex min-w-0 flex-col gap-4">
-            <div className="grid grid-cols-1 items-center gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground md:grid-cols-2">
+            <div className="grid grid-cols-1 items-center gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground md:grid-cols-2">
               <div>
-                <p className="text-[15px] leading-6 text-foreground">
+                <p className="text-base text-foreground">
                   {config.theme.tagline ||
                     shop.description ||
                     `${brandName} cung cấp sản phẩm chính hãng, minh bạch thông tin và tồn kho.`}
@@ -238,7 +236,7 @@ export function SitePreviewContent({
                   sec.type === "text" ? (
                     <article
                       key={sec.id}
-                      className="rounded-lg border border-border bg-card p-4 text-card-foreground"
+                      className="rounded-xl border border-border bg-card p-4 text-card-foreground"
                     >
                       <h3 className="mb-1.5 text-base font-semibold text-foreground">
                         {sec.props.title}
@@ -254,19 +252,19 @@ export function SitePreviewContent({
 
             {infoCfg.show_factory_profile && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3.5 text-[13px] text-card-foreground">
+                <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3.5 text-sm text-card-foreground">
                   <strong className="font-semibold text-foreground">Nguồn gốc rõ ràng</strong>
                   <span className="text-muted-foreground">
                     Sản phẩm chọn lọc, minh bạch thông số và mô tả thực tế.
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3.5 text-[13px] text-card-foreground">
+                <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3.5 text-sm text-card-foreground">
                   <strong className="font-semibold text-foreground">Kiểm soát chất lượng</strong>
                   <span className="text-muted-foreground">
                     Kiểm tra kỹ từng sản phẩm và đóng gói cẩn thận trước khi giao.
                   </span>
                 </div>
-                <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3.5 text-[13px] text-card-foreground">
+                <div className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3.5 text-sm text-card-foreground">
                   <strong className="font-semibold text-foreground">Hậu mãi minh bạch</strong>
                   <span className="text-muted-foreground">
                     Hỗ trợ đổi trả theo chính sách cửa hàng và đồng kiểm COD toàn quốc.
@@ -286,7 +284,7 @@ export function SitePreviewContent({
                     return (
                       <div
                         key={p.id}
-                        className="flex flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground"
+                        className="flex flex-col gap-1.5 overflow-hidden rounded-xl border border-border bg-card p-2 text-card-foreground"
                       >
                         <img
                           src={img}
@@ -295,10 +293,10 @@ export function SitePreviewContent({
                           height={220}
                           className="aspect-[4/5] w-full rounded-md object-cover"
                         />
-                        <div className="line-clamp-2 text-[13px] font-medium text-foreground">
+                        <div className="line-clamp-2 text-sm font-medium text-foreground">
                           {p.shortName || p.name}
                         </div>
-                        <div className="text-[13px] font-semibold text-foreground tabular-nums">
+                        <div className="text-sm font-semibold text-foreground tabular-nums">
                           {formatVnd(p.price)}
                         </div>
                       </div>
@@ -375,7 +373,7 @@ export function SitePreviewContent({
             previewMode={true}
           />
         ) : (
-          <div className="mx-auto max-w-[1160px] px-5 py-10 text-sm text-muted-foreground">
+          <div className="mx-auto w-full max-w-7xl px-4 py-10 text-sm text-muted-foreground md:px-6 lg:px-8">
             <p>Cửa hàng chưa có sản phẩm để hiển thị trang chi tiết.</p>
           </div>
         ))}

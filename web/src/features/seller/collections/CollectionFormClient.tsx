@@ -744,7 +744,7 @@ export function CollectionFormClient({
                       />
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-foreground">Thủ công</div>
-                        <p className="text-xs leading-[18px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Tự chọn từng sản phẩm của cửa hàng và sắp xếp thứ tự hiển thị (tối đa{" "}
                           {formatInt(MAX_COLLECTION_MANUAL_PRODUCTS)} sản phẩm).
                         </p>
@@ -766,7 +766,7 @@ export function CollectionFormClient({
                           <span>Tự động</span>
                           <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
                         </div>
-                        <p className="text-xs leading-[18px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Tự động lọc sản phẩm theo danh mục, khoảng giá và tình trạng còn hàng.
                         </p>
                       </div>
@@ -1183,14 +1183,14 @@ export function CollectionFormClient({
                               <Badge
                                 key={catId}
                                 variant="secondary"
-                                className="gap-1 rounded-sm py-1 pr-1.5 pl-2.5 text-xs"
+                                className="gap-1 rounded-md py-1 pr-1.5 pl-2.5 text-xs"
                               >
                                 <span>{label}</span>
                                 <button
                                   type="button"
                                   aria-label={`Bỏ chọn danh mục ${label}`}
                                   onClick={() => handleToggleSmartCategory(catId, false)}
-                                  className="inline-flex size-4 items-center justify-center rounded-sm hover:bg-background/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  className="inline-flex size-4 items-center justify-center rounded-md hover:bg-background/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   <X className="size-3" aria-hidden="true" />
                                 </button>
@@ -1211,7 +1211,7 @@ export function CollectionFormClient({
                           value={categoryQuery}
                           onChange={(e) => setCategoryQuery(e.target.value)}
                           placeholder="Tìm danh mục..."
-                          className="h-8 pl-9 text-[13px]"
+                          className="h-8 pl-9 text-sm"
                         />
                       </div>
 
@@ -1244,7 +1244,7 @@ export function CollectionFormClient({
                                     />
                                     <Label
                                       htmlFor={checkboxId}
-                                      className="min-w-0 flex-1 cursor-pointer truncate text-[13px] font-normal text-foreground"
+                                      className="min-w-0 flex-1 cursor-pointer truncate text-sm font-normal text-foreground"
                                     >
                                       {node.name}
                                     </Label>
@@ -1467,7 +1467,7 @@ export function CollectionFormClient({
                 <CardHeader>
                   <CardTitle>Thông tin bổ sung</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-[13px]">
+                <CardContent className="space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Số sản phẩm công khai</span>
                     <span className="font-medium text-foreground tabular-nums">

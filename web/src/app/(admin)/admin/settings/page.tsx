@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ErrorState, PageHeader } from "@/components/app";
 import { ADMIN_STAFF_ROLES, canAccessAdminPath, roleHasCapability } from "@/lib/admin-rbac";
@@ -9,6 +10,10 @@ import { requireRole, type Session } from "@/lib/server/session";
 import { AdminConfigClient } from "@/features/admin/AdminConfigClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Cài đặt nền tảng",
+};
 
 function safeLoadError(err: unknown): string {
   if (err instanceof GatewayError) {

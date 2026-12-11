@@ -166,6 +166,19 @@ export function createDefaultFooterColumn(existingCount: number): SiteFooterColu
 
 export const MAX_SECTIONS = 20;
 export const MIN_WCAG_CONTRAST = 4.5;
+export const DEFAULT_ACCENT_COLOR = "#0D7480";
+const ACCENT_LIGHT_TEXT = "#FFFFFF";
+const ACCENT_DARK_TEXT = "#1F3038";
+
+/**
+ * Picks white (`#FFFFFF`) or dark slate (`#1F3038`) foreground text with higher WCAG 2.1
+ * contrast against the chosen accent color (matching contract §2).
+ */
+export function pickContrastingAccentText(accentHex: string): string {
+  const lightRatio = contrastRatio(accentHex, ACCENT_LIGHT_TEXT) ?? 0;
+  const darkRatio = contrastRatio(accentHex, ACCENT_DARK_TEXT) ?? 0;
+  return lightRatio >= darkRatio ? ACCENT_LIGHT_TEXT : ACCENT_DARK_TEXT;
+}
 
 export interface ThemePalettePreset {
   id: string;

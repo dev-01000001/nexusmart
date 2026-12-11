@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
@@ -10,6 +11,10 @@ import { loadSellerSiteServer } from "@/features/seller/site/siteServer";
 import { buildPublicSiteUrl } from "@/features/seller/site/siteSummary";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Tạo trang nội dung",
+};
 
 interface NewSitePageProps {
   searchParams?: Promise<{ system?: string | string[] }>;

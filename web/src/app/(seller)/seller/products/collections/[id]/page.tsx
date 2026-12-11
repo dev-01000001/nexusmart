@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { loadSellerCollectionById } from "@/lib/server/collections";
 import { CollectionFormClient } from "@/features/seller/collections/CollectionFormClient";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
@@ -9,6 +10,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Chỉnh sửa bộ sưu tập",
+};
 
 export default async function SellerEditCollectionPage({
   params,

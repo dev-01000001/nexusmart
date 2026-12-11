@@ -509,7 +509,7 @@ export function PromotionsDiscountProgramsTab({
                       );
                       return (
                         <TableRow key={program.id}>
-                          <TableCell className="max-w-[220px] whitespace-normal">
+                          <TableCell className="max-w-56 whitespace-normal">
                             <div className="font-semibold text-foreground">{program.name}</div>
                             <div className="text-xs text-muted-foreground tabular-nums">
                               {formatInt(program.items?.length ?? 0)} biến thể SKU
@@ -528,7 +528,7 @@ export function PromotionsDiscountProgramsTab({
                               đến {program.ends_at ? formatDateTimeVi(program.ends_at) : "—"}
                             </div>
                           </TableCell>
-                          <TableCell className="max-w-[300px] whitespace-normal">
+                          <TableCell className="max-w-xs whitespace-normal">
                             <div className="space-y-1.5">
                               {(program.items ?? []).slice(0, 3).map((it) => {
                                 const found = skuLookup.get(it.sku_id);
@@ -545,7 +545,7 @@ export function PromotionsDiscountProgramsTab({
                                         alt={found?.product.name ?? deletedSku!.productName}
                                         width={28}
                                         height={28}
-                                        className="size-7 shrink-0 rounded border border-border bg-muted object-cover"
+                                        className="size-7 shrink-0 rounded-md border border-border bg-muted object-cover"
                                       />
                                     )}
                                     <div className="min-w-0 text-xs">

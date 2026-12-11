@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { ProductFormView } from "@/features/seller/ProductFormView";
 import {
@@ -8,6 +9,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Chỉnh sửa sản phẩm",
+};
 
 export default async function SellerEditProductPage({
   params,

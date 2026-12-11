@@ -423,7 +423,7 @@ function ReconciliationContent({
             }}
             aria-label={`Sao chép ${label} đầy đủ`}
             title={`Sao chép ${label} đầy đủ`}
-            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <Copy className="size-3" aria-hidden="true" />
           </button>
@@ -1391,7 +1391,7 @@ function ReconciliationContent({
                       data-channel-tab={ch.dataChannelTab}
                       onClick={() => void handleSelectChannel(ch.id)}
                       className={cn(
-                        "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                         isActive
                           ? "bg-secondary font-semibold text-foreground"
                           : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -1483,7 +1483,7 @@ function ReconciliationContent({
                   }
                 >
                   {report.items.length === 0 ? (
-                    <p className="p-6 text-center text-[13px] text-muted-foreground">
+                    <p className="p-6 text-center text-sm text-muted-foreground">
                       Không có giao dịch phát sinh ngày {formatDateVi(reportDate)}.
                     </p>
                   ) : (
@@ -1544,7 +1544,7 @@ function ReconciliationContent({
                                             }}
                                             aria-label="Sao chép mã giao dịch nội bộ đầy đủ"
                                             title="Sao chép mã giao dịch nội bộ đầy đủ"
-                                            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                                            className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                                           >
                                             <Copy className="size-3" aria-hidden="true" />
                                           </button>
@@ -1582,7 +1582,7 @@ function ReconciliationContent({
                                       {meta.label}
                                     </StatusBadge>
                                   </TableCell>
-                                  <TableCell className="max-w-[240px] whitespace-normal text-muted-foreground">
+                                  <TableCell className="max-w-60 whitespace-normal text-muted-foreground">
                                     {formatReconciliationNote(item.note) || EMPTY_DASH}
                                   </TableCell>
                                 </TableRow>
@@ -1906,7 +1906,7 @@ function ReconciliationContent({
                                     {meta.label}
                                   </StatusBadge>
                                 </TableCell>
-                                <TableCell className="max-w-[240px] whitespace-normal text-muted-foreground">
+                                <TableCell className="max-w-60 whitespace-normal text-muted-foreground">
                                   {formatReconciliationNote(item.note) || EMPTY_DASH}
                                 </TableCell>
                               </TableRow>
@@ -2242,7 +2242,7 @@ function ReconciliationContent({
                     ]}
                   />
                 </div>
-                <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+                <div className="relative min-w-56 flex-1 sm:max-w-sm">
                   <Search
                     className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -2591,7 +2591,7 @@ function ReconciliationContent({
                                     : ""}
                                 </div>
                               </TableCell>
-                              <TableCell className="max-w-[280px] whitespace-normal">
+                              <TableCell className="max-w-72 whitespace-normal">
                                 {localizeRefundReason(rf.reason) || EMPTY_DASH}
                               </TableCell>
                               <TableCell className="text-right">
@@ -2856,7 +2856,7 @@ function ReconciliationContent({
                               <TableCell>
                                 <StatusBadge tone={stMeta.tone}>{stMeta.label}</StatusBadge>
                               </TableCell>
-                              <TableCell className="max-w-[240px] whitespace-normal">
+                              <TableCell className="max-w-60 whitespace-normal">
                                 {isRejected ? (
                                   <span className="text-destructive">
                                     {po.reject_reason || EMPTY_DASH}
@@ -3571,7 +3571,7 @@ function ReconciliationContent({
                                 trạng thái chờ xử lý để bạn hoàn tiền hoặc gửi lại.
                               </p>
                               {topupPayment ? (
-                                <div className="space-y-1 border-t border-badge-warning-ink/20 pt-2 text-[11px] text-muted-foreground tabular-nums">
+                                <div className="space-y-1 border-t border-badge-warning-ink/20 pt-2 text-xs text-muted-foreground tabular-nums">
                                   <div>
                                     Số tiền chuyển bù:{" "}
                                     <strong className="text-foreground">
@@ -3648,7 +3648,7 @@ function ReconciliationContent({
                                 </Field>
 
                                 {queueAction === "REQUEST_TOPUP" && topupEligible ? (
-                                  <div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                                  <div className="space-y-1.5 rounded-xl border border-border bg-muted/40 p-3 text-xs">
                                     <div className="font-semibold text-foreground">
                                       Yêu cầu khách hàng chuyển bù số tiền còn thiếu
                                     </div>
@@ -3660,7 +3660,7 @@ function ReconciliationContent({
                                         {formatVnd(shortfallVnd)}
                                       </span>
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground">
+                                    <div className="text-xs text-muted-foreground">
                                       Hệ thống sẽ tạo mã thanh toán VietQR cho phần còn thiếu gắn
                                       với giao dịch gốc và thông báo cho khách hàng.
                                     </div>
@@ -3670,7 +3670,7 @@ function ReconciliationContent({
                                 {queueAction === "ASSIGN" ? (
                                   <div className="space-y-3">
                                     {canReadOrders ? (
-                                      <div className="space-y-2.5 rounded-lg border border-border bg-muted/25 p-3">
+                                      <div className="space-y-2.5 rounded-xl border border-border bg-muted/25 p-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                           <span className="text-xs font-semibold text-foreground">
                                             Tìm đơn hàng khớp để điền mã thanh toán
@@ -3798,7 +3798,7 @@ function ReconciliationContent({
                                                           )
                                                         </span>
                                                       </div>
-                                                      <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                                      <div className="truncate font-mono text-xs text-muted-foreground">
                                                         {pid
                                                           ? `Mã TT: ${pid}`
                                                           : "Đơn chưa có mã thanh toán"}
@@ -3846,7 +3846,7 @@ function ReconciliationContent({
                                 ) : null}
 
                                 {isUnmatchedRefund ? (
-                                  <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                                  <p className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                                     Giao dịch chưa khớp đơn hàng trên hệ thống. Quản trị viên tự
                                     chuyển trả tiền cho người gửi rồi ghi mã giao dịch chuyển trả
                                     vào ô bên dưới.

@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerCustomersClient } from "@/features/seller/customers/SellerCustomersClient";
 import { loadSellerCustomers } from "@/features/seller/customers/customerServer";
@@ -13,6 +14,10 @@ import {
 import { requireSellerPage } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Danh sách khách hàng",
+};
 
 function firstParam(val: string | string[] | undefined): string {
   if (Array.isArray(val)) return val[0] ?? "";

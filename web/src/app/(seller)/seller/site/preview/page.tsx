@@ -22,7 +22,7 @@ import { SiteDraftPreviewClient } from "@/features/seller/site/SiteDraftPreviewC
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Xem trước bản nháp website",
+  title: "Xem trước",
   robots: {
     index: false,
     follow: false,

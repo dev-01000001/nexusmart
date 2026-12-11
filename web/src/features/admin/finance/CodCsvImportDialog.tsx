@@ -95,7 +95,7 @@ export function CodCsvImportDialog({
                 disabled={codImporting}
                 aria-invalid={Boolean(codError)}
                 onChange={(e) => onCodFileChange(e.target.files?.[0] ?? null)}
-                className="h-auto bg-card py-2 text-[13px] file:mr-3 file:rounded-md file:border file:border-border file:bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-secondary-foreground"
+                className="h-auto bg-card py-2 text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-secondary-foreground"
               />
               <FieldDescription>
                 {codFile ? (
@@ -104,19 +104,19 @@ export function CodCsvImportDialog({
                   </span>
                 ) : null}
                 Tối đa 2 MB · 5.000 dòng. Cột bắt buộc:{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs">
                   tracking_code
                 </code>
                 ,{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs">
                   cod_amount_vnd
                 </code>
                 ,{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs">
                   delivered_at
                 </code>{" "}
                 (tùy chọn:{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs">
                   order_code
                 </code>
                 ).

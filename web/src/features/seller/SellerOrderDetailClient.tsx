@@ -186,7 +186,7 @@ export function SellerOrderDetailClient({
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-[1000px] space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <ErrorState
           title="Không thể tải chi tiết đơn hàng"
@@ -199,7 +199,7 @@ export function SellerOrderDetailClient({
 
   if (!order) {
     return (
-      <div className="mx-auto max-w-[1000px] space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         <PageHeader title="Chi tiết đơn hàng" backHref="/seller/orders" />
         <EmptyState
           icon={Package}
@@ -392,7 +392,7 @@ export function SellerOrderDetailClient({
   });
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader
         title={order.order_code}
         backHref="/seller/orders"
@@ -546,7 +546,7 @@ export function SellerOrderDetailClient({
                   </StatusBadge>
                 ) : null}
               </div>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {order.return_status
                   ? `Trạng thái: ${getReturnStatusInfo(order.return_status).label}`
                   : "Đơn hàng có hồ sơ trả hàng đang được xử lý tại mục Trả hàng/Hoàn tiền."}
@@ -753,18 +753,18 @@ export function SellerOrderDetailClient({
 
                 <Separator />
 
-                <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
+                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                   <span>Phí vận chuyển khách hàng trả</span>
                   <span>{formatVnd(order.shipping_fee_vnd)}</span>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
+                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                   <span>Khách hàng thanh toán ({formatInt(totalQty)} sản phẩm)</span>
                   <span className="font-medium text-foreground">
                     {formatVnd(order.total_payable_vnd)}
                   </span>
                 </div>
                 {shipment && shipment.cod_amount_vnd > 0 ? (
-                  <div className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
+                  <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                     <span>Thu hộ COD</span>
                     <span className="font-medium text-foreground">
                       {formatVnd(shipment.cod_amount_vnd)}
@@ -809,7 +809,7 @@ export function SellerOrderDetailClient({
               <CardHeader>
                 <CardTitle>Khách hàng</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-[13px]">
+              <CardContent className="space-y-3 text-sm">
                 {order.buyer_id ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
@@ -885,7 +885,7 @@ export function SellerOrderDetailClient({
               <CardHeader>
                 <CardTitle>Vận chuyển</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2.5 text-[13px]">
+              <CardContent className="space-y-2.5 text-sm">
                 <div className="flex items-center gap-2 font-medium text-foreground">
                   <Truck className="size-4 shrink-0 text-brand" aria-hidden="true" />
                   <span>
@@ -898,7 +898,7 @@ export function SellerOrderDetailClient({
                 {order.tracking_code ? (
                   <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
                     <div className="min-w-0">
-                      <div className="text-[11px] text-muted-foreground">Mã vận đơn</div>
+                      <div className="text-xs text-muted-foreground">Mã vận đơn</div>
                       <div className="truncate font-mono text-xs font-medium text-foreground">
                         {order.tracking_code}
                       </div>

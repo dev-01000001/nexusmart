@@ -1,10 +1,15 @@
 import React from "react";
+import type { Metadata } from "next";
 import { gw } from "@/lib/server/gateway";
 import { requireCapability } from "@/lib/server/session";
 import type { GatewayReturnRequest, PaginatedResponse } from "@/lib/gateway-types";
 import { AdminReturnsClient } from "@/features/admin/AdminReturnsClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Khiếu nại",
+};
 
 export default async function AdminComplaintsPage() {
   await requireCapability("returns.read");

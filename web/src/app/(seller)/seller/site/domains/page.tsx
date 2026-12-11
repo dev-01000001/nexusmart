@@ -13,7 +13,7 @@ import { SellerSiteDomainsSection } from "@/features/seller/site/SellerSiteDomai
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Tên miền cửa hàng",
+  title: "Tên miền riêng",
 };
 
 export default async function SellerSiteDomainsPage() {
@@ -30,7 +30,7 @@ export default async function SellerSiteDomainsPage() {
 
   if (siteRes.error) {
     return (
-      <div className="mx-auto max-w-[800px] space-y-6">
+      <div className="mx-auto max-w-3xl space-y-6">
         <PageHeader
           title="Tên miền"
           backHref="/seller/site"
@@ -51,7 +51,7 @@ export default async function SellerSiteDomainsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[800px] space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="Tên miền"
         backHref="/seller/site"

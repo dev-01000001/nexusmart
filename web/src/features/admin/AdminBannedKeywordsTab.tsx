@@ -481,7 +481,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
             </form>
 
             {previewResult && (
-              <div className="space-y-3 rounded-lg border border-border bg-muted/35 p-4">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/35 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
                     Kết quả xem trước: {formatInt(previewResult.affected_count)} sản phẩm bị ảnh
@@ -492,12 +492,12 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                   </span>
                 </div>
                 {(previewResult.samples?.length ?? 0) === 0 ? (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Không có sản phẩm đang bán hoặc chờ duyệt nào khớp với cụm từ này.
                   </p>
                 ) : (
                   <>
-                    <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
+                    <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -533,7 +533,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                         </TableBody>
                       </Table>
                     </div>
-                    <div className="overflow-hidden rounded-lg border border-border bg-card md:hidden">
+                    <div className="overflow-hidden rounded-xl border border-border bg-card md:hidden">
                       {previewResult.samples.map((s) => {
                         const statusMeta = getAdminProductStatusMeta(s.status);
                         return (
@@ -574,7 +574,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Quy tắc chặn sẽ tự động từ chối sản phẩm; quy tắc gắn cờ sẽ chuyển về hàng đợi chờ
               duyệt.
             </p>
@@ -613,7 +613,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
             </div>
 
             {rescanError && (
-              <p className="text-[13px] font-medium text-destructive" role="alert">
+              <p className="text-sm font-medium text-destructive" role="alert">
                 {rescanError}
               </p>
             )}
@@ -641,7 +641,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
 
                 {rescanProgress.samples.length > 0 && (
                   <>
-                    <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
+                    <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -677,7 +677,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                         </TableBody>
                       </Table>
                     </div>
-                    <div className="overflow-hidden rounded-lg border border-border md:hidden">
+                    <div className="overflow-hidden rounded-xl border border-border md:hidden">
                       {rescanProgress.samples.map((s) => {
                         const statusMeta = getAdminProductStatusMeta(s.status);
                         return (
@@ -771,7 +771,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
 
           {editError && (
             <div className="border-b border-border bg-badge-critical-bg/40 px-4 py-2.5">
-              <p className="text-[13px] font-medium text-destructive" role="alert">
+              <p className="text-sm font-medium text-destructive" role="alert">
                 {editError}
               </p>
             </div>
@@ -821,7 +821,7 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                       const isBusy = busyId === kw.id;
                       return (
                         <TableRow key={kw.id}>
-                          <TableCell className="max-w-[260px] whitespace-normal">
+                          <TableCell className="max-w-64 whitespace-normal">
                             {isEditing ? (
                               <Input
                                 type="text"
@@ -971,10 +971,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                     </Button>
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="destructive"
                                       size="xs"
                                       disabled={isBusy}
-                                      className="text-destructive hover:bg-badge-critical-bg/60 hover:text-destructive"
                                       onClick={() => setConfirmDeleteKeyword(kw)}
                                     >
                                       Xóa
@@ -1136,10 +1135,9 @@ export function AdminBannedKeywordsTab({ onMutated }: Props) {
                                 </Button>
                                 <Button
                                   type="button"
-                                  variant="ghost"
+                                  variant="destructive"
                                   size="xs"
                                   disabled={isBusy}
-                                  className="text-destructive hover:bg-badge-critical-bg/60 hover:text-destructive"
                                   onClick={() => setConfirmDeleteKeyword(kw)}
                                 >
                                   Xóa

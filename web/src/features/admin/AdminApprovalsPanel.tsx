@@ -340,7 +340,7 @@ export function AdminApprovalsPanel() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {shopApprovals.length === 0 ? (
-                  <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
+                  <p className="rounded-xl border border-border bg-muted/35 p-4 text-center text-sm text-muted-foreground">
                     Không có yêu cầu tạm khóa cửa hàng nào phù hợp bộ lọc.
                   </p>
                 ) : (
@@ -482,7 +482,7 @@ export function AdminApprovalsPanel() {
                     </AlertDescription>
                   </Alert>
                 ) : refundApprovals.length === 0 ? (
-                  <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
+                  <p className="rounded-xl border border-border bg-muted/35 p-4 text-center text-sm text-muted-foreground">
                     Không có yêu cầu hoàn tiền giá trị lớn nào phù hợp bộ lọc.
                   </p>
                 ) : (

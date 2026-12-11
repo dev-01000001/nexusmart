@@ -266,6 +266,6 @@ test("Review #9: daily breakdown table renders <table> directly inside the scrol
     block.includes("<table") && block.includes('aria-label="Bảng số liệu vận hành theo ngày"'),
     "daily breakdown table should render a direct <table> inside the scroll container"
   );
-  assert.ok(block.includes("max-h-[360px]") && block.includes("overflow-auto"));
+  assert.ok(block.includes("max-h-90") && block.includes("overflow-auto"));
   assert.ok(block.includes("sticky top-0") && block.includes("sticky bottom-0"));
 });

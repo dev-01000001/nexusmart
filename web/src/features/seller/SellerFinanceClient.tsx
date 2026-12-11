@@ -647,7 +647,7 @@ export function SellerFinanceClient({
                     >
                       Lịch sử rút tiền ({formatInt(payoutsTotal)})
                     </h2>
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       Theo dõi trạng thái các lệnh rút tiền về tài khoản ngân hàng của cửa hàng.
                     </p>
                   </div>
@@ -772,7 +772,7 @@ export function SellerFinanceClient({
                                   <TableCell>
                                     <StatusBadge tone={stMeta.tone}>{stMeta.label}</StatusBadge>
                                   </TableCell>
-                                  <TableCell className="max-w-[260px] whitespace-normal">
+                                  <TableCell className="max-w-64 whitespace-normal">
                                     {statusUpper === "REJECTED" ? (
                                       <span className="text-destructive">
                                         {po.reject_reason || EMPTY_DASH}
@@ -838,7 +838,7 @@ export function SellerFinanceClient({
                   <h2 id="seller-ledger-heading" className="text-sm font-semibold text-foreground">
                     Sổ cái giao dịch ({formatInt(ledgerTotal)})
                   </h2>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Bút toán trên tài khoản tạm giữ và khả dụng.
                   </p>
                 </div>
@@ -955,7 +955,7 @@ export function SellerFinanceClient({
                                     ) || EMPTY_DASH}
                                   </div>
                                 </TableCell>
-                                <TableCell className="max-w-[260px] whitespace-normal text-foreground">
+                                <TableCell className="max-w-64 whitespace-normal text-foreground">
                                   {entry.description || EMPTY_DASH}
                                 </TableCell>
                                 <TableCell className="text-right text-destructive tabular-nums">
@@ -1034,7 +1034,7 @@ export function SellerFinanceClient({
                   <h2 id="order-recon-heading" className="text-sm font-semibold text-foreground">
                     Đối chiếu doanh thu theo đơn hàng
                   </h2>
-                  <p className="text-[13px] text-muted-foreground tabular-nums">
+                  <p className="text-sm text-muted-foreground tabular-nums">
                     Tiền hàng ({formatVnd(visibleGross)}) {TRUE_MINUS} Chiết khấu &amp; phí (
                     {formatVnd(visibleDeductions)}) = Thực nhận dự kiến{" "}
                     <strong className="font-semibold text-foreground">
@@ -1196,7 +1196,7 @@ export function SellerFinanceClient({
 
             {/* Bank Account + Email OTP + 24h Payout Lock (A5: 800px, 1/3 + 2/3) */}
             <TabsContent value="bank">
-              <div className="mx-auto w-full max-w-[800px] space-y-6">
+              <div className="mx-auto w-full max-w-3xl space-y-6">
                 <section
                   aria-labelledby="bank-account-heading"
                   className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
@@ -1205,7 +1205,7 @@ export function SellerFinanceClient({
                     <h2 id="bank-account-heading" className="text-sm font-semibold text-foreground">
                       Tài khoản ngân hàng nhận tiền
                     </h2>
-                    <p className="text-[13px] leading-[18px] text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       Xác thực OTP qua email và khóa giải ngân 24 giờ khi thay đổi.
                     </p>
                     <Button
@@ -1243,7 +1243,7 @@ export function SellerFinanceClient({
                             )}
                           </div>
 
-                          <div className="text-[13px] text-muted-foreground">
+                          <div className="text-sm text-muted-foreground">
                             Chủ tài khoản:{" "}
                             <strong className="font-medium text-foreground">
                               {bankAccount.account_holder_name}
@@ -1263,7 +1263,7 @@ export function SellerFinanceClient({
                           {bankAccount.review_note && (
                             <p
                               className={cn(
-                                "text-[13px]",
+                                "text-sm",
                                 bankAccount.status === "REJECTED"
                                   ? "text-destructive"
                                   : "text-muted-foreground"
@@ -1293,7 +1293,7 @@ export function SellerFinanceClient({
                           )}
                         </div>
                       ) : (
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Chưa liên kết tài khoản ngân hàng nhận giải ngân.
                         </p>
                       )}
@@ -1350,7 +1350,7 @@ export function SellerFinanceClient({
                         <h3 className="text-sm font-semibold text-foreground">
                           {bankAccount ? "Cập nhật tài khoản ngân hàng" : "Liên kết tài khoản mới"}
                         </h3>
-                        <p className="text-[13px] leading-[18px] text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Sau khi lưu, hệ thống gửi mã OTP 6 chữ số tới email đăng nhập của chủ cửa
                           hàng để xác nhận.
                         </p>
@@ -1569,7 +1569,7 @@ export function SellerFinanceClient({
                   className="space-y-4"
                   noValidate
                 >
-                  <div className="space-y-1.5 rounded-lg border border-border bg-muted/50 p-3 text-[13px]">
+                  <div className="space-y-1.5 rounded-lg border border-border bg-muted/50 p-3 text-sm">
                     <div className="text-xs text-muted-foreground">
                       Tài khoản ngân hàng nhận tiền
                     </div>

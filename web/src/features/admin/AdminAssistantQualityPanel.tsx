@@ -104,8 +104,8 @@ export function AdminAssistantQualityPanel() {
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle className="text-[15px]">Bộ lọc thống kê chất lượng</CardTitle>
-              <CardDescription className="text-[12.5px]">
+              <CardTitle>Bộ lọc thống kê chất lượng</CardTitle>
+              <CardDescription className="text-xs">
                 Tổng hợp phản hồi hữu ích của khách hàng và kết quả đánh giá tự động (eval) theo
                 từng phiên bản prompt và mô hình (tối đa 366 ngày).
               </CardDescription>
@@ -129,7 +129,7 @@ export function AdminAssistantQualityPanel() {
         <CardContent>
           <form onSubmit={handleApply} className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label htmlFor="ai-quality-from" className="text-[12px]">
+              <Label htmlFor="ai-quality-from" className="text-xs">
                 Từ ngày
               </Label>
               <Input
@@ -137,11 +137,11 @@ export function AdminAssistantQualityPanel() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="h-8 w-40 text-[13px] tabular-nums"
+                className="h-8 w-40 text-sm tabular-nums"
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="ai-quality-to" className="text-[12px]">
+              <Label htmlFor="ai-quality-to" className="text-xs">
                 Đến ngày
               </Label>
               <Input
@@ -149,7 +149,7 @@ export function AdminAssistantQualityPanel() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="h-8 w-40 text-[13px] tabular-nums"
+                className="h-8 w-40 text-sm tabular-nums"
               />
             </div>
             <Button type="submit" size="sm" disabled={loading}>
@@ -161,7 +161,7 @@ export function AdminAssistantQualityPanel() {
             </Button>
           </form>
           {rangeError && (
-            <p className="mt-2 text-[12.5px] text-destructive" role="alert">
+            <p className="mt-2 text-xs text-destructive" role="alert">
               {rangeError}
             </p>
           )}
@@ -203,10 +203,8 @@ export function AdminAssistantQualityPanel() {
       ) : (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-[15px]">
-              Chất lượng theo phiên bản prompt & mô hình
-            </CardTitle>
-            <CardDescription className="text-[12.5px]">
+            <CardTitle>Chất lượng theo phiên bản prompt & mô hình</CardTitle>
+            <CardDescription className="text-xs">
               {stats.fromTime && stats.toTime
                 ? `Dữ liệu từ ${formatDateTimeVi(stats.fromTime)} đến ${formatDateTimeVi(stats.toTime)}.`
                 : "Kết hợp phản hồi thực tế và điểm đánh giá hồi quy mới nhất."}
@@ -214,7 +212,7 @@ export function AdminAssistantQualityPanel() {
           </CardHeader>
           <CardContent className="p-0">
             {loading && !rawStats ? (
-              <div className="p-8 text-center text-[13px] text-muted-foreground">
+              <div className="p-8 text-center text-sm text-muted-foreground">
                 Đang tải thống kê chất lượng Trợ lý AI...
               </div>
             ) : stats.buckets.length === 0 ? (
@@ -241,16 +239,16 @@ export function AdminAssistantQualityPanel() {
                   <TableBody>
                     {stats.buckets.map((bucket) => (
                       <TableRow key={`${bucket.promptVersion}::${bucket.model}`}>
-                        <TableCell className="font-mono text-[12.5px] font-medium text-foreground">
+                        <TableCell className="font-mono text-xs font-medium text-foreground">
                           {bucket.promptVersion}
                         </TableCell>
-                        <TableCell className="font-mono text-[12.5px] text-muted-foreground">
+                        <TableCell className="font-mono text-xs text-muted-foreground">
                           {bucket.model}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-[13px] tabular-nums">
+                        <TableCell className="text-right font-mono text-sm tabular-nums">
                           {formatInt(bucket.totalFeedback)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-[12.5px] tabular-nums text-muted-foreground">
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
                           {formatInt(bucket.helpfulCount)} / {formatInt(bucket.unhelpfulCount)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -259,13 +257,13 @@ export function AdminAssistantQualityPanel() {
                               {formatHelpfulRatePct(bucket.helpfulRatePct)}
                             </StatusBadge>
                           ) : (
-                            <span className="text-[12.5px] text-muted-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-[12.5px]">
+                        <TableCell className="text-xs">
                           {bucket.hasEval ? (
                             <div className="space-y-0.5 tabular-nums">
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[12px]">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs">
                                 <span>
                                   Đạt:{" "}
                                   <strong>{formatEvalRatePct(bucket.latestEvalPassRate)}</strong>
@@ -279,7 +277,7 @@ export function AdminAssistantQualityPanel() {
                                 </span>
                               </div>
                               {bucket.latestEvalAt && (
-                                <div className="text-[11.5px] text-muted-foreground">
+                                <div className="text-xs text-muted-foreground">
                                   Đo lúc {formatDateTimeVi(bucket.latestEvalAt)}
                                 </div>
                               )}

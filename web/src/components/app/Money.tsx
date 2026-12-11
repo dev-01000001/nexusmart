@@ -11,9 +11,9 @@ export interface MoneyProps {
 }
 
 const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
-  sm: "text-[13px] leading-[18px]",
-  md: "text-sm leading-5",
-  lg: "text-lg leading-7 font-semibold",
+  sm: "text-sm",
+  md: "text-sm",
+  lg: "text-lg font-semibold",
 };
 
 export function Money({ vnd, maxVnd, compareAtVnd, size = "md", className }: MoneyProps) {

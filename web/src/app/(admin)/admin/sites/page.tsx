@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ErrorState, PageHeader } from "@/components/app";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
@@ -8,6 +9,10 @@ import { loadAdminSitesServer } from "@/features/admin/sites/adminSitesServer";
 import { AdminSitesClient } from "@/features/admin/sites/AdminSitesClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Website cửa hàng",
+};
 
 export default async function AdminSitesPage() {
   try {

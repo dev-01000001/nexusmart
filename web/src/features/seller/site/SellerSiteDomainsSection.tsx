@@ -349,13 +349,13 @@ export function SellerSiteDomainsSection({
 
   const renderDnsRecords = (records: DomainVerificationRecord[]) => (
     <div className="space-y-3">
-      <p className="text-[13px] leading-[18px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Đăng nhập vào trang quản lý nơi bạn đã mua tên miền, mở mục quản lý DNS và thêm đầy đủ các
         bản ghi bên dưới. Sau khi lưu, quay lại đây và chọn Kiểm tra lại.
       </p>
 
       {/* Desktop DNS Table */}
-      <div className="hidden overflow-hidden rounded-lg border border-border md:block">
+      <div className="hidden overflow-hidden rounded-xl border border-border md:block">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -373,7 +373,7 @@ export function SellerSiteDomainsSection({
               return (
                 <TableRow key={`${rec.type}-${rec.name}-${idx}`}>
                   <TableCell className="align-top">
-                    <Badge variant="neutral" className="rounded-sm font-mono">
+                    <Badge variant="neutral" className="font-mono">
                       {rec.type}
                     </Badge>
                   </TableCell>
@@ -438,10 +438,10 @@ export function SellerSiteDomainsSection({
           return (
             <div
               key={`mobile-${rec.type}-${rec.name}-${idx}`}
-              className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3"
+              className="space-y-2.5 rounded-xl border border-border bg-muted/35 p-3"
             >
               <div>
-                <Badge variant="neutral" className="rounded-sm font-mono">
+                <Badge variant="neutral" className="font-mono">
                   {rec.type}
                 </Badge>
               </div>
@@ -514,7 +514,7 @@ export function SellerSiteDomainsSection({
       : "";
 
   return (
-    <div className="mx-auto max-w-[800px] space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       {/* A5 Section 1: Địa chỉ mặc định & Tên miền phụ */}
       <section
         aria-label="Địa chỉ mặc định của cửa hàng"
@@ -522,7 +522,7 @@ export function SellerSiteDomainsSection({
       >
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Địa chỉ mặc định</h2>
-          <p className="text-[13px] leading-[18px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Tên miền phụ miễn phí dưới *.{rootDomain}. Khách hàng có thể truy cập trực tiếp ngay sau
             khi website được xuất bản.
           </p>
@@ -565,7 +565,7 @@ export function SellerSiteDomainsSection({
                 {subdomainEditor.error ? (
                   <FieldError>{subdomainEditor.error}</FieldError>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[13px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
                     <span className="font-semibold break-all text-foreground">
                       {subdomainEditor.cleanSub}
                       <span className="font-normal text-muted-foreground">.{rootDomain}</span>
@@ -577,11 +577,11 @@ export function SellerSiteDomainsSection({
             ) : null}
 
             {site && defaultHost ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 p-3">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2">
                     <Globe className="size-4 shrink-0 text-brand" aria-hidden="true" />
-                    <span className="text-sm font-semibold break-words [overflow-wrap:anywhere] text-foreground">
+                    <span className="text-sm font-semibold wrap-anywhere text-foreground">
                       {defaultHost}
                     </span>
                   </div>
@@ -622,7 +622,7 @@ export function SellerSiteDomainsSection({
                 </div>
               </div>
             ) : !subdomainEditor ? (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Cửa hàng chưa có địa chỉ mặc định. Lưu cấu hình trong trình chỉnh sửa giao diện để
                 kích hoạt địa chỉ dưới *.{rootDomain}.
               </p>
@@ -640,7 +640,7 @@ export function SellerSiteDomainsSection({
       >
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Tên miền riêng</h2>
-          <p className="text-[13px] leading-[18px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Kết nối tên miền thương hiệu của riêng bạn qua bản ghi DNS. Khi xác minh hoàn tất, địa
             chỉ mặc định sẽ tự động chuyển hướng về tên miền riêng.
           </p>
@@ -672,8 +672,8 @@ export function SellerSiteDomainsSection({
             )}
 
             {!site ? (
-              <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-                <p className="text-[13px] text-muted-foreground">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
+                <p className="text-sm text-muted-foreground">
                   Bạn cần tạo và lưu cấu hình website cửa hàng trước khi kết nối tên miền riêng.
                 </p>
                 {onSwitchToTheme ? (
@@ -732,11 +732,11 @@ export function SellerSiteDomainsSection({
               </form>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-muted/35 p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-muted/35 p-3.5">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2">
                       <Globe className="size-4 shrink-0 text-brand" aria-hidden="true" />
-                      <span className="text-sm font-semibold break-words [overflow-wrap:anywhere] text-foreground">
+                      <span className="text-sm font-semibold wrap-anywhere text-foreground">
                         {customDomain.host}
                       </span>
                     </div>
@@ -788,7 +788,7 @@ export function SellerSiteDomainsSection({
                 {customDomain.status === "ACTIVE" && (
                   <div
                     role="status"
-                    className="space-y-2 rounded-lg border border-badge-success-ink/20 bg-badge-success-bg/55 p-3.5 text-[13px] text-badge-success-ink"
+                    className="space-y-2 rounded-xl border border-badge-success-ink/20 bg-badge-success-bg/55 p-3.5 text-sm text-badge-success-ink"
                   >
                     <div className="flex items-start gap-2">
                       <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

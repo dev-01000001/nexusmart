@@ -94,7 +94,7 @@ type PendingProductDecisionConfirm = {
 
 function ProductThumb({ src, alt, size }: { src?: string; alt: string; size: "sm" | "lg" }) {
   const cleanSrc = (src ?? "").trim();
-  const dimCls = size === "lg" ? "size-24 rounded-lg" : "size-11 rounded-md";
+  const dimCls = size === "lg" ? "size-24 rounded-xl" : "size-11 rounded-md";
   if (!cleanSrc) {
     return (
       <div
@@ -562,7 +562,7 @@ function ModerationContent({
               type="button"
               onClick={() => setPreviewImage({ urls: productImages, index: 0, alt: item.name })}
               aria-label={`Xem lớn ảnh sản phẩm ${item.name}`}
-              className="shrink-0 cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="shrink-0 cursor-zoom-in rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <ProductThumb src={productImages[0]} alt={item.name} size="lg" />
             </button>
@@ -573,11 +573,7 @@ function ModerationContent({
             <AdminDetailField label="Danh mục">
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span>{categoryLabel}</span>
-                {category?.is_prohibited && (
-                  <Badge variant="critical" className="text-[11px]">
-                    Danh mục hàng cấm
-                  </Badge>
-                )}
+                {category?.is_prohibited && <Badge variant="critical">Danh mục hàng cấm</Badge>}
               </span>
             </AdminDetailField>
             <AdminDetailField label="Khoảng giá bán" mono>
@@ -628,7 +624,7 @@ function ModerationContent({
 
         <div className="space-y-1">
           <div className="text-xs font-medium text-muted-foreground">Mô tả sản phẩm</div>
-          <p className="rounded-lg border border-border bg-muted/30 p-3 text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
+          <p className="rounded-xl border border-border bg-muted/30 p-3 text-sm text-foreground [overflow-wrap:anywhere]">
             {item.description || "Cửa hàng chưa nhập mô tả."}
           </p>
         </div>
@@ -638,7 +634,7 @@ function ModerationContent({
             <div className="text-xs font-medium text-muted-foreground">
               Danh sách phân loại ({formatInt(item.skus.length)} SKU)
             </div>
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div className="overflow-x-auto rounded-xl border border-border">
               <Table className="w-full">
                 <TableHeader>
                   <TableRow>
@@ -656,7 +652,7 @@ function ModerationContent({
                       <TableCell className="h-auto px-2.5 py-2.5 align-top font-mono text-xs break-words whitespace-normal [overflow-wrap:anywhere]">
                         {sku.sku_code}
                       </TableCell>
-                      <TableCell className="h-auto px-2.5 py-2.5 align-top text-[13px] break-words whitespace-normal">
+                      <TableCell className="h-auto px-2.5 py-2.5 align-top text-sm break-words whitespace-normal">
                         {formatVariantLabel({
                           attributes: (sku as { attributes?: Record<string, string> | null })
                             .attributes,
@@ -679,16 +675,16 @@ function ModerationContent({
         )}
 
         {item.rejection_reason && (
-          <div className="rounded-lg border border-border bg-badge-warning-bg/40 p-3">
+          <div className="rounded-xl border border-border bg-badge-warning-bg/40 p-3">
             <div className="text-xs font-medium text-muted-foreground">Lý do từ chối gần nhất</div>
-            <p className="mt-0.5 text-[13px] font-medium text-badge-warning-ink">
+            <p className="mt-0.5 text-sm font-medium text-badge-warning-ink">
               {item.rejection_reason}
             </p>
           </div>
         )}
 
         {canReviewProducts ? (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <Field>
               <FieldLabel htmlFor={noteInputId}>Lý do kiểm duyệt (bắt buộc khi từ chối)</FieldLabel>
               <Input
@@ -865,7 +861,7 @@ function ModerationContent({
                           className="cursor-pointer"
                           onClick={() => openProductSheet(item)}
                         >
-                          <TableCell className="max-w-[340px] whitespace-normal">
+                          <TableCell className="max-w-sm whitespace-normal">
                             <div className="flex items-center gap-3">
                               <ProductThumb src={item.images[0]} alt="" size="sm" />
                               <div className="min-w-0 flex-1">
@@ -888,7 +884,7 @@ function ModerationContent({
                               {meta.label}
                             </StatusBadge>
                           </TableCell>
-                          <TableCell className="hidden text-[13px] tabular-nums lg:table-cell">
+                          <TableCell className="hidden text-sm tabular-nums lg:table-cell">
                             <span
                               className={
                                 totalStock === 0
@@ -907,7 +903,7 @@ function ModerationContent({
                             {item.min_price_vnd === item.max_price_vnd ? (
                               <Money vnd={item.min_price_vnd} />
                             ) : (
-                              <span className="text-[13px] font-medium">
+                              <span className="text-sm font-medium">
                                 {formatVnd(item.min_price_vnd)} – {formatVnd(item.max_price_vnd)}
                               </span>
                             )}
@@ -1064,7 +1060,7 @@ function ModerationContent({
                 <img
                   src={previewImage.urls[previewImage.index]}
                   alt={`${previewImage.alt} — ảnh ${previewImage.index + 1}`}
-                  className="max-h-[70vh] w-full rounded-md border border-border bg-muted object-contain"
+                  className="max-h-[70vh] w-full rounded-xl border border-border bg-muted object-contain"
                 />
                 {previewImage.urls.length > 1 && (
                   <div className="flex items-center gap-2">
@@ -1134,13 +1130,13 @@ function ModerationContent({
           <TabsList aria-label="Chuyển khu vực kiểm duyệt">
             <TabsTrigger value="products" className="gap-1.5">
               <span>Sản phẩm</span>
-              <Badge variant="neutral" className="px-1.5 py-0 text-[11px] tabular-nums">
+              <Badge variant="neutral" className="px-1.5 py-0 tabular-nums">
                 {formatInt(tabCounts.PENDING)}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value="banned_keywords" className="gap-1.5">
               <span>Từ khóa cấm</span>
-              <Badge variant="neutral" className="px-1.5 py-0 text-[11px] tabular-nums">
+              <Badge variant="neutral" className="px-1.5 py-0 tabular-nums">
                 {formatInt(bannedCount)}
               </Badge>
             </TabsTrigger>

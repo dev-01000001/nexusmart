@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerOrderDetailClient } from "@/features/seller/SellerOrderDetailClient";
 import {
@@ -8,6 +9,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Chi tiết đơn hàng",
+};
 
 export default async function SellerOrderDetailPage({
   params,

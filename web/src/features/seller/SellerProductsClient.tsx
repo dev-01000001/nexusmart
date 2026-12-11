@@ -1104,7 +1104,7 @@ export function SellerProductsClient({
             >
               {showFilters && (
                 <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-3 py-2.5 md:px-4">
-                  <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+                  <div className="relative min-w-52 flex-1 sm:max-w-xs">
                     <Search
                       className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                       aria-hidden="true"
@@ -1248,7 +1248,7 @@ export function SellerProductsClient({
                                 className="cursor-pointer"
                                 onClick={() => setDrawerProductId(p.id)}
                               >
-                                <TableCell className="max-w-[300px] whitespace-normal">
+                                <TableCell className="max-w-xs whitespace-normal">
                                   <div className="flex items-center gap-3">
                                     <img
                                       src={cover}
@@ -1316,7 +1316,7 @@ export function SellerProductsClient({
                                     </Button>
                                   </div>
                                 </TableCell>
-                                <TableCell className="max-w-[160px] truncate text-muted-foreground">
+                                <TableCell className="max-w-40 truncate text-muted-foreground">
                                   <span title={catName}>{catName}</span>
                                 </TableCell>
                                 <TableCell className="text-right font-medium tabular-nums">
@@ -1615,7 +1615,7 @@ export function SellerProductsClient({
                         const isSaving = savingSkuId === sku.id;
                         return (
                           <TableRow key={sku.id}>
-                            <TableCell className="max-w-[280px] whitespace-normal">
+                            <TableCell className="max-w-72 whitespace-normal">
                               <div className="flex items-center gap-3">
                                 <img
                                   src={sku.image_url || getCoverImage(product)}
@@ -1842,7 +1842,7 @@ export function SellerProductsClient({
           if (!open) closeStockHistory();
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-5/6 overflow-y-auto sm:max-w-3xl">
           {historyTarget ? (
             <>
               <DialogHeader>
@@ -2107,7 +2107,7 @@ export function SellerProductsClient({
           }
         }}
       >
-        <DialogContent className="max-h-[85vh] grid-cols-1 overflow-x-hidden overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-5/6 grid-cols-1 overflow-x-hidden overflow-y-auto sm:max-w-3xl">
           <DialogHeader className="min-w-0 pr-8 text-left">
             <DialogTitle>Nhập sản phẩm hàng loạt bằng tệp CSV</DialogTitle>
             <DialogDescription>
@@ -2198,7 +2198,7 @@ export function SellerProductsClient({
                     <RadioGroupItem id="import-mode-create" value="CREATE" className="mt-0.5" />
                     <span className="space-y-0.5">
                       <span className="block text-xs font-semibold text-foreground">Thêm mới</span>
-                      <span className="block text-[11px] font-normal text-muted-foreground">
+                      <span className="block text-xs font-normal text-muted-foreground">
                         Tạo sản phẩm mới từ từng dòng hợp lệ; báo lỗi nếu trùng mã SKU hiện có.
                       </span>
                     </span>
@@ -2217,7 +2217,7 @@ export function SellerProductsClient({
                       <span className="block text-xs font-semibold text-foreground">
                         Cập nhật theo mã SKU
                       </span>
-                      <span className="block text-[11px] font-normal text-muted-foreground">
+                      <span className="block text-xs font-normal text-muted-foreground">
                         Cập nhật giá, tồn kho và thông tin khi trùng mã SKU trong cửa hàng; mã mới
                         sẽ tạo mới.
                       </span>

@@ -394,7 +394,7 @@ function SellerInteractionContent({
                     onChange={(e) => setProductQuery(e.target.value)}
                     placeholder="Tìm tên sản phẩm..."
                     aria-label="Tìm sản phẩm để xem tóm tắt đánh giá AI"
-                    className="h-8 bg-card pl-8 text-[13px]"
+                    className="h-8 bg-card pl-8 text-sm"
                   />
                 </div>
               </CardHeader>
@@ -480,7 +480,7 @@ function SellerInteractionContent({
                         </div>
 
                         {sumState && !sumState.loading ? (
-                          <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-[13px]">
+                          <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-sm">
                             {sumState.error ? (
                               <div className="flex flex-wrap items-center justify-between gap-2 text-destructive">
                                 <span>{sumState.error}</span>
@@ -532,7 +532,7 @@ function SellerInteractionContent({
                                         Chưa có ghi nhận.
                                       </p>
                                     ) : (
-                                      <ul className="list-disc space-y-1 pl-4 text-[13px] text-foreground">
+                                      <ul className="list-disc space-y-1 pl-4 text-sm text-foreground">
                                         {sumState.data.pros.map((item, idx) => (
                                           <li key={`${product.id}-pro-${idx}`}>{item}</li>
                                         ))}
@@ -548,7 +548,7 @@ function SellerInteractionContent({
                                         Chưa có ghi nhận.
                                       </p>
                                     ) : (
-                                      <ul className="list-disc space-y-1 pl-4 text-[13px] text-foreground">
+                                      <ul className="list-disc space-y-1 pl-4 text-sm text-foreground">
                                         {sumState.data.cons.map((item, idx) => (
                                           <li key={`${product.id}-con-${idx}`}>{item}</li>
                                         ))}
@@ -700,9 +700,7 @@ function SellerInteractionContent({
                               </strong>
                             </div>
                             {notif.body ? (
-                              <p className="text-[13px] leading-[18px] text-muted-foreground">
-                                {notif.body}
-                              </p>
+                              <p className="text-sm text-muted-foreground">{notif.body}</p>
                             ) : null}
                             {notif.created_at ? (
                               <span className="block text-xs text-muted-foreground tabular-nums">

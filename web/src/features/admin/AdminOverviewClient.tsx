@@ -718,7 +718,7 @@ function AdminOverviewContent({
                     }}
                     aria-label="Ngày bắt đầu báo cáo"
                   />
-                  <span className="text-[13px] text-muted-foreground">đến</span>
+                  <span className="text-sm text-muted-foreground">đến</span>
                   <label htmlFor="report-to" className="sr-only">
                     Đến ngày
                   </label>
@@ -754,7 +754,7 @@ function AdminOverviewContent({
               </div>
 
               {reportError && (
-                <p className="text-[13px] font-medium text-destructive" role="alert">
+                <p className="text-sm font-medium text-destructive" role="alert">
                   {reportError}
                 </p>
               )}
@@ -762,8 +762,8 @@ function AdminOverviewContent({
               {report ? (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                      <div className="text-[13px] text-muted-foreground">Doanh thu ròng</div>
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                      <div className="text-sm text-muted-foreground">Doanh thu ròng</div>
                       <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
                         {formatVnd(report.net_revenue_vnd)}
                       </div>
@@ -771,8 +771,8 @@ function AdminOverviewContent({
                         GMV {formatVnd(report.gmv_vnd)}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                      <div className="text-[13px] text-muted-foreground">
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                      <div className="text-sm text-muted-foreground">
                         Hoa hồng &amp; phí thanh toán
                       </div>
                       <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
@@ -782,8 +782,8 @@ function AdminOverviewContent({
                         Phí thanh toán {formatVnd(report.payment_fee_vnd)}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                      <div className="text-[13px] text-muted-foreground">Tỷ lệ hủy / trả hàng</div>
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                      <div className="text-sm text-muted-foreground">Tỷ lệ hủy / trả hàng</div>
                       <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
                         {formatBpsPercent(report.cancel_rate_bps)} /{" "}
                         {formatBpsPercent(report.return_rate_bps)}
@@ -793,10 +793,8 @@ function AdminOverviewContent({
                         {formatInt(report.returned_orders)} đơn trả
                       </div>
                     </div>
-                    <div className="rounded-lg border border-border bg-muted/40 p-3.5">
-                      <div className="text-[13px] text-muted-foreground">
-                        Tăng trưởng kỳ báo cáo
-                      </div>
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+                      <div className="text-sm text-muted-foreground">Tăng trưởng kỳ báo cáo</div>
                       <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
                         {report.user_stats
                           ? `+${formatInt(report.user_stats.new_users)} người dùng`
@@ -814,7 +812,7 @@ function AdminOverviewContent({
                     const productStats = normalizePlatformProductStats(report.product_stats);
                     if (!productStats) return null;
                     return (
-                      <div className="space-y-2 rounded-lg border border-border bg-card p-3.5">
+                      <div className="space-y-2 rounded-xl border border-border bg-card p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-xs font-semibold text-foreground">
                             Thống kê sản phẩm toàn nền tảng
@@ -854,7 +852,7 @@ function AdminOverviewContent({
                   })()}
                 </div>
               ) : (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Chưa có dữ liệu báo cáo trong khoảng ngày đã chọn.
                 </p>
               )}
@@ -936,9 +934,7 @@ function AdminOverviewContent({
 
           <Card className="gap-3 md:col-span-2 xl:col-span-1">
             <CardHeader className="gap-1">
-              <CardTitle className="text-[13px] font-medium">
-                Tóm tắt sổ cái &amp; phân hệ
-              </CardTitle>
+              <CardTitle className="text-sm font-semibold">Tóm tắt sổ cái &amp; phân hệ</CardTitle>
               <div className="text-2xl leading-8 font-semibold tracking-tight text-foreground tabular-nums">
                 {canLedger
                   ? isBalanced
@@ -947,7 +943,7 @@ function AdminOverviewContent({
                   : `${formatInt(overviewCounts.activeShopsTotal)} cửa hàng`}
               </div>
             </CardHeader>
-            <CardContent className="space-y-2.5 pt-0 text-[13px]">
+            <CardContent className="space-y-2.5 pt-0 text-sm">
               {canLedger && (
                 <>
                   <div className="flex items-center justify-between gap-2">
@@ -969,7 +965,7 @@ function AdminOverviewContent({
                 {canShops && (
                   <Link
                     href="/admin/shops"
-                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                    className="rounded-xl border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                   >
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Store className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
@@ -984,7 +980,7 @@ function AdminOverviewContent({
                 {canProducts && (
                   <Link
                     href="/admin/moderation"
-                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                    className="rounded-xl border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                   >
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <ShieldCheck className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
@@ -998,7 +994,7 @@ function AdminOverviewContent({
                 {canReturns && (
                   <Link
                     href="/admin/disputes"
-                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                    className="rounded-xl border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                   >
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Flag className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
@@ -1012,7 +1008,7 @@ function AdminOverviewContent({
                 {canOrders && (
                   <Link
                     href="/admin/reconciliation?tab=needs-review"
-                    className="rounded-lg border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
+                    className="rounded-xl border border-border bg-muted/40 p-2.5 transition-colors hover:bg-accent"
                   >
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Wallet className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
@@ -1061,14 +1057,14 @@ function AdminOverviewContent({
           <CardContent className="p-0">
             <div
               data-slot="table-container"
-              className="relative hidden max-h-[360px] w-full overflow-auto md:block"
+              className="relative hidden max-h-90 w-full overflow-auto md:block"
             >
               <table
                 data-slot="table"
                 aria-label="Bảng số liệu vận hành theo ngày"
                 className="w-full caption-bottom text-sm tabular-nums"
               >
-                <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
+                <TableHeader className="sticky top-0 z-10 border-b border-border bg-card">
                   <TableRow>
                     <TableHead>Ngày</TableHead>
                     <TableHead className="text-right">Tổng đơn</TableHead>
@@ -1112,7 +1108,7 @@ function AdminOverviewContent({
                     </TableRow>
                   ))}
                 </TableBody>
-                <TableFooter className="sticky bottom-0 z-10 bg-muted/95 shadow-[0_-1px_0_0_var(--border)]">
+                <TableFooter className="sticky bottom-0 z-10 border-t border-border bg-muted/95">
                   <TableRow>
                     <TableCell className="font-semibold">Tổng kỳ</TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
@@ -1140,7 +1136,7 @@ function AdminOverviewContent({
                 </TableFooter>
               </table>
             </div>
-            <div className="max-h-[360px] divide-y divide-border overflow-y-auto md:hidden">
+            <div className="max-h-90 divide-y divide-border overflow-y-auto md:hidden">
               {dailyTable.rows.map((row) => (
                 <IndexRowCard
                   key={row.date}
@@ -1235,7 +1231,7 @@ function AdminOverviewContent({
                 })}
               </ul>
               {visibleQueue.length <= 2 && (
-                <div className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
                   <CheckCircle2
                     className="size-4 shrink-0 text-badge-success-ink"
                     aria-hidden="true"
@@ -1245,7 +1241,7 @@ function AdminOverviewContent({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-lg bg-badge-success-bg/60 px-3.5 py-3 text-[13px] font-medium text-badge-success-ink">
+            <div className="flex items-center gap-2 rounded-xl bg-badge-success-bg/60 px-3.5 py-3 text-sm font-medium text-badge-success-ink">
               <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
               <span>Không còn mục tồn đọng cần xử lý.</span>
             </div>
@@ -1272,7 +1268,7 @@ function AdminOverviewContent({
                 <TableBody>
                   {report.top_products.map((tp) => (
                     <TableRow key={tp.product_id}>
-                      <TableCell className="max-w-[360px] whitespace-normal font-medium text-foreground">
+                      <TableCell className="max-w-90 whitespace-normal font-medium text-foreground">
                         {tp.product_name}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
@@ -1335,7 +1331,7 @@ function AdminOverviewContent({
           </CardHeader>
           <CardContent className="p-0">
             {filteredRecentOrders.length === 0 ? (
-              <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+              <p className="px-5 py-8 text-center text-sm text-muted-foreground">
                 Chưa có đơn hàng thuộc kênh đang chọn.
               </p>
             ) : (
@@ -1448,7 +1444,7 @@ function AdminOverviewContent({
               </CardHeader>
               <CardContent className="p-0">
                 {!ledger || ledger.accounts.length === 0 ? (
-                  <p className="px-5 py-8 text-center text-[13px] text-muted-foreground">
+                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
                     Chưa phát sinh bút toán trên sổ cái.
                   </p>
                 ) : (
@@ -1477,7 +1473,7 @@ function AdminOverviewContent({
                               <TableRow key={acc.account_code}>
                                 <TableCell className="px-3">
                                   <div
-                                    className="text-[13px] font-medium text-foreground"
+                                    className="text-sm font-medium text-foreground"
                                     title={accDisplay.tooltip}
                                   >
                                     {accDisplay.label}
@@ -1487,13 +1483,13 @@ function AdminOverviewContent({
                                     {accDisplay.subtitle ? ` · ${accDisplay.subtitle}` : ""}
                                   </div>
                                 </TableCell>
-                                <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
+                                <TableCell className="hidden px-3 text-right text-sm tabular-nums lg:table-cell">
                                   {formatVnd(acc.debit_total_vnd)}
                                 </TableCell>
-                                <TableCell className="hidden px-3 text-right text-[13px] tabular-nums lg:table-cell">
+                                <TableCell className="hidden px-3 text-right text-sm tabular-nums lg:table-cell">
                                   {formatVnd(acc.credit_total_vnd)}
                                 </TableCell>
-                                <TableCell className="px-3 text-right text-[13px] font-medium tabular-nums">
+                                <TableCell className="px-3 text-right text-sm font-medium tabular-nums">
                                   {formatVnd(acc.balance_vnd)}
                                 </TableCell>
                               </TableRow>
@@ -1503,15 +1499,15 @@ function AdminOverviewContent({
                         <TableFooter>
                           <TableRow>
                             <TableCell className="px-3 font-semibold">Tổng sổ cái</TableCell>
-                            <TableCell className="hidden px-3 text-right text-[13px] font-semibold tabular-nums lg:table-cell">
+                            <TableCell className="hidden px-3 text-right text-sm font-semibold tabular-nums lg:table-cell">
                               {formatVnd(ledger.total_debits_vnd)}
                             </TableCell>
-                            <TableCell className="hidden px-3 text-right text-[13px] font-semibold tabular-nums lg:table-cell">
+                            <TableCell className="hidden px-3 text-right text-sm font-semibold tabular-nums lg:table-cell">
                               {formatVnd(ledger.total_credits_vnd)}
                             </TableCell>
                             <TableCell
                               className={cn(
-                                "px-3 text-right text-[13px] font-semibold tabular-nums",
+                                "px-3 text-right text-sm font-semibold tabular-nums",
                                 !isBalanced ? "text-destructive" : "text-badge-success-ink"
                               )}
                             >
@@ -1574,7 +1570,7 @@ function AdminOverviewContent({
               </CardHeader>
               <CardContent className="pt-4">
                 {recentAuditLogs.length === 0 ? (
-                  <p className="py-4 text-center text-[13px] text-muted-foreground">
+                  <p className="py-4 text-center text-sm text-muted-foreground">
                     Chưa có bản ghi hoạt động.
                   </p>
                 ) : (

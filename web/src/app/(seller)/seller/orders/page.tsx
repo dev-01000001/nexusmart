@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerOrdersClient } from "@/features/seller/SellerOrdersClient";
 import {
@@ -9,6 +10,10 @@ import {
 import { SELLER_ORDERS_PAGE_SIZE } from "@/lib/a8-types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Đơn hàng",
+};
 
 export default async function SellerOrdersPage() {
   const session = await requireSellerPage();

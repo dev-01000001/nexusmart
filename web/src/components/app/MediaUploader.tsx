@@ -277,7 +277,7 @@ export function MediaUploader({
         }}
         onDrop={handleDropFiles}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-5 text-center transition-colors",
+          "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-center transition-colors",
           dragActive
             ? "border-brand bg-badge-info-bg/40"
             : "border-input bg-muted/35 hover:border-foreground/40",
@@ -308,7 +308,7 @@ export function MediaUploader({
           )}
         </div>
         <div className="space-y-1">
-          <p className="text-[13px] font-medium text-foreground">
+          <p className="text-sm font-medium text-foreground">
             Kéo thả ảnh vào đây hoặc chọn tệp từ thiết bị
           </p>
           <p className="text-xs text-muted-foreground tabular-nums">
@@ -390,7 +390,7 @@ export function MediaUploader({
                   setDropTargetIdx(null);
                 }}
                 className={cn(
-                  "group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-all",
+                  "group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-all",
                   isPrimary ? "border-brand ring-1 ring-brand" : "border-border",
                   isDropTarget && "ring-2 ring-brand ring-offset-1",
                   draggedIdx === idx && "opacity-50"
@@ -409,7 +409,7 @@ export function MediaUploader({
                       Ảnh chính
                     </Badge>
                   ) : (
-                    <span className="absolute top-1.5 left-1.5 rounded-full bg-topbar/80 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
+                    <span className="absolute top-1.5 left-1.5 rounded-full bg-topbar/80 px-2 py-0.5 text-xs font-medium text-white tabular-nums">
                       #{idx + 1}
                     </span>
                   )}
@@ -429,7 +429,7 @@ export function MediaUploader({
                 {showPrimaryControls && (
                   <div className="flex items-center justify-between gap-1 border-t border-border bg-card px-1.5 py-1.5">
                     {isPrimary ? (
-                      <span className="inline-flex items-center gap-1 px-1 text-[11px] font-medium text-brand">
+                      <span className="inline-flex items-center gap-1 px-1 text-xs font-medium text-brand">
                         <Star className="size-3 fill-current" aria-hidden="true" />
                         <span>Ảnh chính</span>
                       </span>
@@ -440,7 +440,7 @@ export function MediaUploader({
                         size="xs"
                         disabled={disabled}
                         onClick={() => handleSetPrimary(url)}
-                        className="h-7 px-1.5 text-[11px] text-foreground"
+                        className="text-foreground"
                       >
                         Đặt ảnh chính
                       </Button>
@@ -481,7 +481,7 @@ export function MediaUploader({
           {queue.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+              className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
               role="status"
               aria-label={`Đang tải ảnh ${item.name} ${item.progress}%`}
             >
@@ -498,12 +498,12 @@ export function MediaUploader({
                 </div>
               </div>
               <div className="space-y-1.5 border-t border-border p-2">
-                <div className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground tabular-nums">
                   <span className="truncate">{item.name}</span>
                   <span className="shrink-0 font-medium text-foreground">{item.progress}%</span>
                 </div>
                 <Progress value={item.progress} className="h-1.5" />
-                <div className="text-[11px] text-muted-foreground tabular-nums">
+                <div className="text-xs text-muted-foreground tabular-nums">
                   {formatMediaBytes(item.size)}
                 </div>
               </div>
@@ -586,19 +586,18 @@ export function SingleMediaUploadButton({
         <Button
           type="button"
           variant="outline"
-          size="xs"
+          size="sm"
           disabled={disabled || uploading}
           onClick={() => inputRef.current?.click()}
-          className="h-8 gap-1.5 px-2.5 text-xs"
         >
           {uploading ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Upload className="size-3.5" aria-hidden="true" />
+            <Upload className="size-4" aria-hidden="true" />
           )}
           <span className="tabular-nums">{uploading ? `Đang tải lên ${progress}%` : label}</span>
         </Button>
-        <span className="text-[11px] text-muted-foreground">JPEG, PNG, WebP ≤ 5 MB</span>
+        <span className="text-xs text-muted-foreground">JPEG, PNG, WebP ≤ 5 MB</span>
       </div>
       {uploading && <Progress value={progress} className="h-1.5" />}
       {errorMsg && (

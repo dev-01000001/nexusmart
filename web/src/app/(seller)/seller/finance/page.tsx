@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import type { GatewaySellerPayoutListResponse } from "@/lib/gateway-types";
 import { gw } from "@/lib/server/gateway";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
@@ -11,6 +12,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Tài chính",
+};
 
 export default async function SellerFinancePage() {
   await requireSellerPage();

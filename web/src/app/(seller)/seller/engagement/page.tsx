@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
@@ -11,6 +12,10 @@ import { resolveLegacyInteractionTab } from "@/features/seller/sellerValidation"
 import SellerInteractionClient from "./SellerInteractionClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Thông báo & đánh giá",
+};
 
 async function loadInitialNotifications(): Promise<{
   items: SellerNotification[];

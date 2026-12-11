@@ -1098,7 +1098,7 @@ function FlashSaleWorkspace({
                           <FieldLabel>
                             Danh mục áp dụng ({formatInt(selectedCategoryIds.length)} đã chọn)
                           </FieldLabel>
-                          <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-border bg-muted/35 p-3 sm:grid-cols-2">
+                          <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-border bg-muted/35 p-3 sm:grid-cols-2">
                             {categories.map((cat) => {
                               const checked = selectedCategoryIds.includes(cat.id);
                               const boxId = `fs-cat-${cat.id}`;
@@ -1106,7 +1106,7 @@ function FlashSaleWorkspace({
                                 <label
                                   key={cat.id}
                                   htmlFor={boxId}
-                                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-[13px] text-foreground transition-colors hover:bg-accent/55"
+                                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-foreground transition-colors hover:bg-accent/55"
                                 >
                                   <Checkbox
                                     id={boxId}
@@ -1158,7 +1158,7 @@ function FlashSaleWorkspace({
                 <CardHeader>
                   <CardTitle>Tóm tắt khung giờ</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4 text-[13px]">
+                <CardContent className="space-y-4 text-sm">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-muted-foreground">Tên</span>
@@ -1359,11 +1359,7 @@ function FlashSaleWorkspace({
             </TabsList>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {hasLiveCampaign ? (
-              <Badge variant="success" className="text-[11px]">
-                Tự làm mới mỗi 30 giây
-              </Badge>
-            ) : null}
+            {hasLiveCampaign ? <Badge variant="success">Tự làm mới mỗi 30 giây</Badge> : null}
             <span>Giờ Việt Nam (GMT+7)</span>
           </div>
         </div>
@@ -1484,7 +1480,7 @@ function FlashSaleWorkspace({
                               });
                             }}
                           >
-                            <TableCell className="max-w-[320px] whitespace-normal">
+                            <TableCell className="max-w-xs whitespace-normal">
                               <button
                                 type="button"
                                 className="flex items-start gap-2.5 text-left focus-visible:underline focus-visible:outline-none"
@@ -1524,7 +1520,7 @@ function FlashSaleWorkspace({
                                 </span>
                               </button>
                             </TableCell>
-                            <TableCell className="max-w-[220px] whitespace-normal">
+                            <TableCell className="max-w-56 whitespace-normal">
                               {flashSale.name}
                             </TableCell>
                             <TableCell className="text-right">
@@ -1736,7 +1732,7 @@ function FlashSaleWorkspace({
                               </button>
                             </TableCell>
                             <TableCell className="tabular-nums">
-                              <div className="text-[13px] text-foreground">
+                              <div className="text-sm text-foreground">
                                 {fs.starts_at ? formatDateTimeVi(fs.starts_at) : "Chưa có"}
                               </div>
                               <div className="text-xs text-muted-foreground">
@@ -1826,7 +1822,7 @@ function FlashSaleWorkspace({
 
             {vouchers.length > 0 ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-border bg-card p-3.5">
+                <div className="rounded-xl border border-border bg-card p-3.5">
                   <div className="text-xs text-muted-foreground">Ngân sách đã dùng</div>
                   <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
                     {formatVnd(vouchersSummary.totalUsedBudgetVnd)}
@@ -1837,7 +1833,7 @@ function FlashSaleWorkspace({
                       : "Các mã hiện không đặt trần ngân sách"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-border bg-card p-3.5">
+                <div className="rounded-xl border border-border bg-card p-3.5">
                   <div className="text-xs text-muted-foreground">Lượt sử dụng</div>
                   <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
                     {formatInt(vouchersSummary.totalUsedCount)} /{" "}
@@ -1849,7 +1845,7 @@ function FlashSaleWorkspace({
                       : "Chưa có lượt phát hành"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-border bg-card p-3.5">
+                <div className="rounded-xl border border-border bg-card p-3.5">
                   <div className="text-xs text-muted-foreground">Tình trạng chương trình</div>
                   <div className="mt-1 text-base font-semibold text-foreground tabular-nums">
                     {formatInt(vouchersSummary.liveCount)} đang chạy
@@ -1996,7 +1992,7 @@ function FlashSaleWorkspace({
                             (v.status ?? "").toUpperCase() === "PAUSED" || !v.is_active;
                           return (
                             <TableRow key={v.id}>
-                              <TableCell className="max-w-[185px] px-2 whitespace-normal">
+                              <TableCell className="max-w-48 px-2 whitespace-normal">
                                 <div className="break-all font-semibold text-foreground">
                                   {v.code}
                                 </div>
@@ -2007,8 +2003,8 @@ function FlashSaleWorkspace({
                                   {scopeMeta.label}
                                 </StatusBadge>
                               </TableCell>
-                              <TableCell className="max-w-[140px] px-2 whitespace-normal">
-                                <div className="text-[13px] font-medium text-foreground">
+                              <TableCell className="max-w-36 px-2 whitespace-normal">
+                                <div className="text-sm font-medium text-foreground">
                                   {formatVoucherBenefit(v)}
                                 </div>
                                 {v.min_order_vnd > 0 ? (
@@ -2184,7 +2180,7 @@ function FlashSaleWorkspace({
 
               <div className="space-y-4 px-4 pb-6">
                 {sheetSlotData.item.product_image || sheetSlotData.item.product_name ? (
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/35 p-3">
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/35 p-3">
                     {sheetSlotData.item.product_image ? (
                       <img
                         src={sheetSlotData.item.product_image}
@@ -2247,7 +2243,7 @@ function FlashSaleWorkspace({
                       );
                       if (!slotReview.canReview) {
                         return (
-                          <div className="rounded-lg border border-border bg-muted/35 p-3 text-xs text-muted-foreground">
+                          <div className="rounded-xl border border-border bg-muted/35 p-3 text-xs text-muted-foreground">
                             Trạng thái:{" "}
                             <span className="font-medium text-foreground">
                               {slotReview.statusLabel}
@@ -2256,7 +2252,7 @@ function FlashSaleWorkspace({
                         );
                       }
                       return (
-                        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+                        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                           <Field className="gap-1.5">
                             <FieldLabel htmlFor="fs-reject-reason">
                               Lý do từ chối (tùy chọn)
@@ -2366,7 +2362,7 @@ function FlashSaleWorkspace({
                       ? "Báo cáo tổng kết khung giờ"
                       : "Báo cáo trực tiếp khung giờ";
                   return (
-                    <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5">
+                    <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold text-foreground">{summaryHeading}</h3>
                         <Button
@@ -2404,47 +2400,47 @@ function FlashSaleWorkspace({
                         <>
                           <div className="grid grid-cols-2 gap-2.5">
                             <div className="rounded-md border border-border bg-card p-2.5">
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 Doanh thu ròng (sau hủy/hoàn)
                               </div>
                               <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                                 {formatVnd(backendReport.netVnd)}
                               </div>
-                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 Doanh số gộp {formatVnd(backendReport.grossVnd)}
                               </div>
                             </div>
                             <div className="rounded-md border border-border bg-card p-2.5">
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 Đơn hàng &amp; khách hàng mua
                               </div>
                               <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                                 {formatInt(backendReport.ordersCount)} đơn
                               </div>
-                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 {formatInt(backendReport.uniqueBuyers)} khách hàng ·{" "}
                                 {formatInt(backendReport.unitsSold)} sản phẩm bán ra
                               </div>
                             </div>
                             <div className="rounded-md border border-border bg-card p-2.5">
-                              <div className="text-[11px] text-muted-foreground">Suất đã bán</div>
+                              <div className="text-xs text-muted-foreground">Suất đã bán</div>
                               <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                                 {formatInt(backendReport.soldSlots)} /{" "}
                                 {formatInt(backendReport.totalSlots)}
                               </div>
-                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 Tỷ lệ bán {formatInt(backendReport.sellThroughPercent)}% · Còn{" "}
                                 {formatInt(backendReport.remainingSlots)} suất
                               </div>
                             </div>
                             <div className="rounded-md border border-border bg-card p-2.5">
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 Trợ giá chương trình
                               </div>
                               <div className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                                 {formatVnd(backendReport.subsidyVnd)}
                               </div>
-                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                              <div className="text-xs text-muted-foreground tabular-nums">
                                 {formatInt(backendReport.approvedItems)} /{" "}
                                 {formatInt(backendReport.totalItems)} SKU đã duyệt
                               </div>
@@ -2453,7 +2449,7 @@ function FlashSaleWorkspace({
 
                           {backendReport.items.length > 0 ? (
                             <div className="space-y-1.5">
-                              <div className="text-[11px] font-semibold text-muted-foreground">
+                              <div className="text-xs font-semibold text-muted-foreground">
                                 Hiệu quả theo từng suất SKU
                               </div>
                               <ul className="divide-y divide-border rounded-md border border-border bg-card">
@@ -2463,10 +2459,10 @@ function FlashSaleWorkspace({
                                     className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs"
                                   >
                                     <div className="min-w-0">
-                                      <div className="font-mono text-[11px] font-medium text-foreground">
+                                      <div className="font-mono text-xs font-medium text-foreground">
                                         SKU {row.skuId.slice(0, 8)} · {formatVnd(row.flashPriceVnd)}
                                       </div>
-                                      <div className="text-[11px] text-muted-foreground tabular-nums">
+                                      <div className="text-xs text-muted-foreground tabular-nums">
                                         Suất {formatInt(row.soldSlots)}/{formatInt(row.totalSlots)}{" "}
                                         · {formatInt(row.ordersCount)} đơn (
                                         {formatInt(row.unitsSold)} sản phẩm)
@@ -2476,7 +2472,7 @@ function FlashSaleWorkspace({
                                       <div className="font-semibold text-foreground">
                                         {formatVnd(row.netVnd)}
                                       </div>
-                                      <div className="text-[11px] text-muted-foreground">
+                                      <div className="text-xs text-muted-foreground">
                                         Trợ giá {formatVnd(row.subsidyVnd)}
                                       </div>
                                     </div>
@@ -2505,7 +2501,7 @@ function FlashSaleWorkspace({
                 ) : null}
 
                 {(sheetWindowData.items ?? []).length === 0 ? (
-                  <p className="rounded-lg border border-border bg-muted/35 p-4 text-center text-[13px] text-muted-foreground">
+                  <p className="rounded-xl border border-border bg-muted/35 p-4 text-center text-sm text-muted-foreground">
                     Chưa có cửa hàng đăng ký SKU cho khung giờ này.
                   </p>
                 ) : (
@@ -2516,7 +2512,7 @@ function FlashSaleWorkspace({
                       return (
                         <li
                           key={it.id}
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-3"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card p-3"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-medium text-foreground">
@@ -2832,7 +2828,7 @@ function FlashSaleWorkspace({
                   </div>
 
                   {editingVoucher ? (
-                    <div className="rounded-lg border border-border bg-muted/35 p-3 text-xs text-muted-foreground tabular-nums">
+                    <div className="rounded-xl border border-border bg-muted/35 p-3 text-xs text-muted-foreground tabular-nums">
                       Đã dùng:{" "}
                       <strong className="text-foreground">
                         {formatInt(editingVoucher.used_count)}

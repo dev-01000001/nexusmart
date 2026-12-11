@@ -138,7 +138,7 @@ function QuotaProgress({
 }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 100))) : 0;
   return (
-    <div className="min-w-[132px] space-y-1">
+    <div className="min-w-34 space-y-1">
       <Progress value={pct} className="h-1.5" />
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
         <span>{leftLabel}</span>
@@ -826,7 +826,7 @@ export function SellerPromotionsClient({
                                     </div>
                                   )}
                                 </TableCell>
-                                <TableCell className="max-w-[260px] whitespace-normal">
+                                <TableCell className="max-w-64 whitespace-normal">
                                   <div
                                     className="line-clamp-1 font-medium text-foreground"
                                     title={v.name}
@@ -1119,7 +1119,7 @@ export function SellerPromotionsClient({
                             );
                             return (
                               <TableRow key={row.item.id}>
-                                <TableCell className="max-w-[280px] whitespace-normal">
+                                <TableCell className="max-w-72 whitespace-normal">
                                   <div className="flex items-center gap-3">
                                     {row.thumb ? (
                                       <img
@@ -1180,7 +1180,7 @@ export function SellerPromotionsClient({
                                     {stMeta.label}
                                   </StatusBadge>
                                 </TableCell>
-                                <TableCell className="max-w-[200px] whitespace-normal">
+                                <TableCell className="max-w-52 whitespace-normal">
                                   {row.item.rejection_reason ? (
                                     <span className="text-xs text-destructive">
                                       {row.item.rejection_reason}
@@ -1697,7 +1697,7 @@ export function SellerPromotionsClient({
               <div className="px-4">
                 <dl className="divide-y divide-border text-sm">
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Mức giảm</dt>
+                    <dt className="text-sm text-muted-foreground">Mức giảm</dt>
                     <dd className="font-semibold text-foreground tabular-nums">
                       {drawerVoucher.discount_type.toUpperCase() === "PERCENT"
                         ? `${drawerVoucher.discount_percent}%`
@@ -1706,26 +1706,26 @@ export function SellerPromotionsClient({
                   </div>
                   {drawerVoucher.max_discount_vnd > 0 && (
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-[13px] text-muted-foreground">Giảm tối đa</dt>
+                      <dt className="text-sm text-muted-foreground">Giảm tối đa</dt>
                       <dd className="text-foreground tabular-nums">
                         {formatVnd(drawerVoucher.max_discount_vnd)}
                       </dd>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Đơn tối thiểu</dt>
+                    <dt className="text-sm text-muted-foreground">Đơn tối thiểu</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatVnd(drawerVoucher.min_order_vnd)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Đã dùng / phát hành</dt>
+                    <dt className="text-sm text-muted-foreground">Đã dùng / phát hành</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatInt(drawerVoucher.used_count)} / {formatInt(drawerVoucher.quota)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Ngân sách đã dùng</dt>
+                    <dt className="text-sm text-muted-foreground">Ngân sách đã dùng</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatVnd(drawerVoucher.used_budget_vnd)}
                       {drawerVoucher.budget_vnd > 0
@@ -1734,20 +1734,20 @@ export function SellerPromotionsClient({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Đối tượng áp dụng</dt>
+                    <dt className="text-sm text-muted-foreground">Đối tượng áp dụng</dt>
                     <dd className="text-foreground">
                       {drawerVoucher.new_user_only ? "Chỉ khách hàng mới" : "Tất cả khách hàng"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-[13px] text-muted-foreground">Giới hạn mỗi khách hàng</dt>
+                    <dt className="text-sm text-muted-foreground">Giới hạn mỗi khách hàng</dt>
                     <dd className="text-foreground tabular-nums">
                       {formatInt(drawerVoucher.per_user_limit)} lượt
                     </dd>
                   </div>
                   {drawerVoucher.starts_at && (
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-[13px] text-muted-foreground">Bắt đầu</dt>
+                      <dt className="text-sm text-muted-foreground">Bắt đầu</dt>
                       <dd className="text-foreground tabular-nums">
                         {formatDateTimeVi(drawerVoucher.starts_at)}
                       </dd>
@@ -1755,7 +1755,7 @@ export function SellerPromotionsClient({
                   )}
                   {drawerVoucher.ends_at && (
                     <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-[13px] text-muted-foreground">Kết thúc</dt>
+                      <dt className="text-sm text-muted-foreground">Kết thúc</dt>
                       <dd className="text-foreground tabular-nums">
                         {formatDateTimeVi(drawerVoucher.ends_at)}
                       </dd>

@@ -256,7 +256,7 @@ export function SellerCollectionsClient({
           }}
           toolbar={
             <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] sm:w-60">
+              <div className="relative min-w-52 sm:w-60">
                 <Search
                   className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
@@ -267,14 +267,14 @@ export function SellerCollectionsClient({
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Tìm theo tên hoặc đường dẫn..."
                   aria-label="Tìm bộ sưu tập"
-                  className="h-8 bg-card pr-7 pl-8 text-[13px]"
+                  className="h-8 bg-card pr-7 pl-8 text-sm"
                 />
                 {searchInput ? (
                   <button
                     type="button"
                     onClick={handleClearSearch}
                     aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -375,7 +375,7 @@ export function SellerCollectionsClient({
                     </Link>
                   </Button>
                 }
-                className="rounded-none shadow-none"
+                className="shadow-none"
               />
             ) : (
               <EmptyState
@@ -395,7 +395,7 @@ export function SellerCollectionsClient({
                     Xóa bộ lọc
                   </Button>
                 }
-                className="rounded-none shadow-none"
+                className="shadow-none"
               />
             )
           ) : (
@@ -406,11 +406,11 @@ export function SellerCollectionsClient({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Bộ sưu tập</TableHead>
-                      <TableHead className="w-[120px]">Loại</TableHead>
-                      <TableHead className="w-[110px] text-right">Sản phẩm</TableHead>
-                      <TableHead className="w-[130px]">Trạng thái</TableHead>
-                      <TableHead className="w-[120px]">Cập nhật</TableHead>
-                      <TableHead className="w-[170px] text-right">Thao tác</TableHead>
+                      <TableHead className="w-30">Loại</TableHead>
+                      <TableHead className="w-28 text-right">Sản phẩm</TableHead>
+                      <TableHead className="w-32">Trạng thái</TableHead>
+                      <TableHead className="w-30">Cập nhật</TableHead>
+                      <TableHead className="w-44 text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -422,7 +422,7 @@ export function SellerCollectionsClient({
                           : "";
                       return (
                         <TableRow key={col.id}>
-                          <TableCell className="max-w-[340px]">
+                          <TableCell className="max-w-sm">
                             <div className="flex items-center gap-3">
                               {col.cover_image_url ? (
                                 <img
@@ -464,7 +464,7 @@ export function SellerCollectionsClient({
                               {col.is_visible ? "Hiển thị" : "Đang ẩn"}
                             </StatusBadge>
                           </TableCell>
-                          <TableCell className="text-[13px] text-muted-foreground tabular-nums">
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
                             {col.updated_at ? formatDateVi(col.updated_at) : "—"}
                           </TableCell>
                           <TableCell>

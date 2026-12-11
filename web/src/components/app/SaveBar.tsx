@@ -53,7 +53,7 @@ export function SaveBar({
           size="sm"
           disabled={saving}
           onClick={onSave}
-          className="bg-white text-[#152229] shadow-none hover:bg-white/90"
+          className="bg-card text-topbar shadow-none hover:bg-card/90"
         >
           {saving ? "Đang lưu..." : "Lưu"}
         </Button>

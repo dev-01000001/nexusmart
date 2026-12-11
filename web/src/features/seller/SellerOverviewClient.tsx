@@ -586,7 +586,7 @@ export function SellerOverviewClient({
               </h2>
               <Link
                 href="/seller/finance"
-                className="inline-flex flex-wrap items-baseline gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[13px] text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
+                className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
               >
                 <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
                 <span>Khả dụng</span>
@@ -615,14 +615,14 @@ export function SellerOverviewClient({
                   key={task.key}
                   href={task.href}
                   className={cn(
-                    "group flex min-h-[88px] flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     task.urgent && "ring-1 ring-brand/25"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "text-[13px] font-medium",
+                        "text-sm font-medium",
                         task.urgent ? "text-foreground" : "text-muted-foreground"
                       )}
                     >
@@ -682,7 +682,7 @@ export function SellerOverviewClient({
                   <div className="flex flex-wrap items-center gap-2">
                     <label
                       htmlFor="rep-from"
-                      className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
+                      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"
                     >
                       <span>Từ</span>
                       <Input
@@ -690,12 +690,12 @@ export function SellerOverviewClient({
                         type="date"
                         value={fromDate}
                         onChange={(e) => setFromDate(e.target.value)}
-                        className="h-8 w-auto bg-card text-[13px] tabular-nums"
+                        className="h-8 w-auto bg-card text-sm tabular-nums"
                       />
                     </label>
                     <label
                       htmlFor="rep-to"
-                      className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
+                      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"
                     >
                       <span>Đến</span>
                       <Input
@@ -703,7 +703,7 @@ export function SellerOverviewClient({
                         type="date"
                         value={toDate}
                         onChange={(e) => setToDate(e.target.value)}
-                        className="h-8 w-auto bg-card text-[13px] tabular-nums"
+                        className="h-8 w-auto bg-card text-sm tabular-nums"
                       />
                     </label>
                   </div>
@@ -1018,7 +1018,7 @@ export function SellerOverviewClient({
                             className="cursor-pointer"
                             onClick={() => setDrawerOrderId(order.id)}
                           >
-                            <TableCell className="max-w-[280px]">
+                            <TableCell className="max-w-72">
                               <div className="flex items-center gap-3">
                                 {thumb ? (
                                   <img
@@ -1051,7 +1051,7 @@ export function SellerOverviewClient({
                                 </div>
                               </div>
                             </TableCell>
-                            <TableCell className="max-w-[160px]">
+                            <TableCell className="max-w-40">
                               <div
                                 className="truncate font-medium text-foreground"
                                 title={recipient}

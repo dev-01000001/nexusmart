@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { roleHasAnyCapability, roleHasCapability } from "@/lib/admin-rbac";
 import { gw } from "@/lib/server/gateway";
@@ -18,6 +19,10 @@ import { enrichAdminFlashSaleItemsServer } from "@/features/admin/adminFlashSale
 import AdminFlashSaleClient from "./AdminFlashSaleClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Flash Sale",
+};
 
 export default async function AdminFlashSalePage() {
   const session = await requireSession("/admin/flash-sale");

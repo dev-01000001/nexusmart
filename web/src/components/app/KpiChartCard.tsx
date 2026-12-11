@@ -33,9 +33,9 @@ export function KpiChartCard({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex min-w-0 items-center gap-1.5 text-left text-[13px] font-medium text-foreground underline decoration-border decoration-dotted underline-offset-4 hover:decoration-muted-foreground"
+                    className="inline-flex min-w-0 items-center gap-1.5 text-left text-sm font-semibold text-foreground underline decoration-border decoration-dotted underline-offset-4 hover:decoration-muted-foreground"
                   >
-                    <CardTitle className="truncate text-[13px] font-medium">{title}</CardTitle>
+                    <CardTitle className="truncate text-sm font-semibold">{title}</CardTitle>
                     <Info className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </button>
                 </TooltipTrigger>
@@ -45,10 +45,10 @@ export function KpiChartCard({
               </Tooltip>
             </TooltipProvider>
           ) : (
-            <CardTitle className="truncate text-[13px] font-medium">{title}</CardTitle>
+            <CardTitle className="truncate text-sm font-semibold">{title}</CardTitle>
           )}
         </div>
-        <div className="text-2xl leading-8 font-semibold tracking-tight text-foreground tabular-nums">
+        <div className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
           {value}
         </div>
       </CardHeader>

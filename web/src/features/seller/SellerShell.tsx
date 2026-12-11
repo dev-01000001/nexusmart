@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, type AppAccount } from "@/components/app";
@@ -29,6 +29,7 @@ import {
   buildSellerCommandItems,
   buildSellerNavGroups,
 } from "./shell/sellerNav";
+import { resolveSellerAccountDisplay, resolveSellerShopState } from "./shell/sellerShopState";
 import type { SellerSiteSummary } from "./site/siteSummary";
 
 interface SellerContextValue {
@@ -52,6 +53,8 @@ export function useSellerContext(): SellerContextValue {
 export interface SellerShellProps {
   user: SessionUser;
   shop: GwSellerShop | null;
+  shopLoadError?: string | null;
+  shellDegraded?: readonly string[] | null;
   pendingOrdersCount: number;
   pendingReturnsCount?: number;
   unreadChatCount?: number;
@@ -62,6 +65,8 @@ export interface SellerShellProps {
 export function SellerShell({
   user,
   shop,
+  shopLoadError = null,
+  shellDegraded = null,
   pendingOrdersCount,
   pendingReturnsCount = 0,
   unreadChatCount = 0,
@@ -69,6 +74,7 @@ export function SellerShell({
   children,
 }: SellerShellProps) {
   const pathname = usePathname() || "/seller";
+  const router = useRouter();
   const { logout } = useSession();
 
   const [liveUnreadChatCount, setLiveUnreadChatCount] = useState<number>(() =>
@@ -96,11 +102,18 @@ export function SellerShell({
     toast(message);
   }, []);
 
-  const hasOperationalShop =
-    user.role === "seller" &&
-    Boolean(user.shopId) &&
-    Boolean(shop) &&
-    (shop?.status === "ACTIVE" || shop?.status === "SUSPENDED");
+  const shopState = useMemo(
+    () =>
+      resolveSellerShopState({
+        userRole: user.role,
+        sessionShopId: user.shopId,
+        shop,
+        loadError: shopLoadError,
+        degraded: shellDegraded,
+      }),
+    [user.role, user.shopId, shop, shopLoadError, shellDegraded]
+  );
+  const hasOperationalShop = shopState.hasOperationalNav;
   const isSuspended = shop?.status === "SUSPENDED";
   const blockedBySuspension = isSuspended && !isSellerRouteAllowedWhenSuspended(pathname);
 
@@ -121,7 +134,6 @@ export function SellerShell({
     [hasOperationalShop]
   );
 
-  const shopDisplayName = shop?.name || "Cửa hàng mới";
   const shopStatus = shop ? getShopStatusLabel(shop.status) : null;
   const userName = user.fullName || user.email;
 
@@ -152,10 +164,17 @@ export function SellerShell({
       },
     });
 
-    const subtitleParts = [shopStatus?.label, site.host || userName].filter(Boolean);
+    const display = resolveSellerAccountDisplay({
+      shopName: shop?.name,
+      shopStatusLabel: shopStatus?.label,
+      siteHost: site.host,
+      userName,
+      userEmail: user.email,
+      shopState,
+    });
     return {
-      name: shop ? shopDisplayName : userName,
-      subtitle: subtitleParts.join(" · ") || user.email,
+      name: display.name,
+      subtitle: display.subtitle,
       menu,
     };
   }, [
@@ -163,11 +182,11 @@ export function SellerShell({
     site.url,
     site.host,
     site.state,
-    shop,
-    shopDisplayName,
+    shop?.name,
     shopStatus?.label,
     userName,
     user.email,
+    shopState,
     logout,
   ]);
 
@@ -197,6 +216,21 @@ export function SellerShell({
           ) : undefined
         }
       >
+        {shopState.state === "transient_error" &&
+        shopState.hasOperationalNav &&
+        shopState.errorMessage ? (
+          <Alert variant="destructive" className="mb-4">
+            <AlertCircle className="size-4" aria-hidden="true" />
+            <AlertTitle>Không thể tải thông tin cửa hàng</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>{shopState.errorMessage}</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => router.refresh()}>
+                Thử lại
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {isSuspended && shop ? (
           <Alert variant="destructive" className="mb-4">
             <AlertTriangle className="size-4" aria-hidden="true" />
@@ -225,7 +259,7 @@ export function SellerShell({
             <h1 className="text-base font-semibold text-foreground">
               Chức năng bị hạn chế do cửa hàng đang tạm khóa
             </h1>
-            <p className="mt-1.5 max-w-md text-[13px] leading-[18px] text-muted-foreground">
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
               Cửa hàng hiện chỉ được phép truy cập Tổng quan, Đơn hàng, Trả hàng/Hoàn tiền và Tài
               chính để hoàn tất các đơn đang phát sinh.
             </p>

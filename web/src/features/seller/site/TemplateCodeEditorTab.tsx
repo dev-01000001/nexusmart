@@ -244,11 +244,11 @@ export function TemplateCodeEditorTab({
             </div>
           </div>
 
-          <div className="flex h-[500px] overflow-hidden rounded-lg border border-input bg-card">
+          <div className="flex h-125 overflow-hidden rounded-xl border border-input bg-card">
             <div
               ref={gutterRef}
               aria-hidden="true"
-              className="w-12 shrink-0 overflow-hidden border-r border-border bg-muted/60 py-3 text-right font-mono text-[13px] leading-[20px] text-muted-foreground tabular-nums select-none"
+              className="w-12 shrink-0 overflow-hidden border-r border-border bg-muted/60 py-3 text-right font-mono text-sm text-muted-foreground tabular-nums select-none"
             >
               {Array.from({ length: lineCount }, (_, i) => {
                 const ln = i + 1;
@@ -258,7 +258,7 @@ export function TemplateCodeEditorTab({
                   <div
                     key={ln}
                     className={cn(
-                      "h-[20px] pr-2 pl-1",
+                      "h-5 pr-2 pl-1",
                       isFocused
                         ? "bg-brand font-semibold text-brand-foreground"
                         : isErr
@@ -282,14 +282,14 @@ export function TemplateCodeEditorTab({
               wrap="off"
               style={{ tabSize: 2 }}
               aria-label="Nội dung mã JSON giao diện"
-              className="h-full min-w-0 flex-1 resize-none overflow-auto border-0 bg-card px-3.5 py-3 font-mono text-[13px] leading-[20px] whitespace-pre text-foreground outline-none focus-visible:ring-0"
+              className="h-full min-w-0 flex-1 resize-none overflow-auto border-0 bg-card px-3.5 py-3 font-mono text-sm whitespace-pre text-foreground outline-none focus-visible:ring-0"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground tabular-nums">
             <span>
               {lineCount} dòng · {countAllSections(lastValidConfig)} khối ·{" "}
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
                 {formatSiteTemplateDisplayName(lastValidConfig.template_id)}
               </span>
             </span>
@@ -302,7 +302,7 @@ export function TemplateCodeEditorTab({
 
           {!validation.ok && validation.issues.length > 0 && (
             <div
-              className="overflow-hidden rounded-lg border border-destructive/30 bg-badge-critical-bg/40"
+              className="overflow-hidden rounded-xl border border-destructive/30 bg-badge-critical-bg/40"
               role="alert"
               aria-label="Danh sách lỗi mã JSON"
             >
@@ -331,17 +331,17 @@ export function TemplateCodeEditorTab({
                               e.stopPropagation();
                               handleJumpToIssue(issue);
                             }}
-                            className="inline-flex min-h-7 items-center rounded-sm bg-badge-critical-bg px-2 py-0.5 font-mono text-xs font-semibold text-badge-critical-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex min-h-7 items-center rounded-md bg-badge-critical-bg px-2 py-0.5 font-mono text-xs font-semibold text-badge-critical-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             Dòng {issue.line}:{issue.column}
                           </button>
                         </TableCell>
                         <TableCell className="h-auto px-2.5 py-2 align-top text-xs whitespace-normal text-foreground">
                           <div className="flex flex-wrap items-baseline gap-1.5">
-                            <span className="font-mono text-[11px] font-medium text-badge-critical-ink">
+                            <span className="font-mono text-xs font-medium text-badge-critical-ink">
                               [{issue.code}]
                             </span>
-                            <code className="font-mono text-[11px] text-muted-foreground">
+                            <code className="font-mono text-xs text-muted-foreground">
                               {issue.path}
                             </code>
                           </div>
@@ -360,7 +360,7 @@ export function TemplateCodeEditorTab({
       {/* Right pane: Live Preview with 5-page switcher & 390 / 768 / 1440 device frame */}
       <Card
         aria-label="Xem trước trực tiếp mã JSON"
-        className="gap-0 overflow-hidden py-0 xl:sticky xl:top-[72px]"
+        className="gap-0 overflow-hidden py-0 xl:sticky xl:top-18"
       >
         <PreviewToolbar
           activePage={previewPage}

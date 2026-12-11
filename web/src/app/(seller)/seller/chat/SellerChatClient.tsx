@@ -1157,14 +1157,14 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const renderContextBody = () => {
     if (!activeConv) {
       return (
-        <p className="p-4 text-[13px] text-muted-foreground">
+        <p className="p-4 text-sm text-muted-foreground">
           Chọn hội thoại để xem thông tin khách hàng.
         </p>
       );
     }
 
     return (
-      <div className="space-y-4 p-4 text-[13px]">
+      <div className="space-y-4 p-4 text-sm">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <Avatar className="size-9 shrink-0">
@@ -1295,7 +1295,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         <Separator />
 
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Đơn hàng &amp; sản phẩm đã nhắc
           </h3>
           {referencedEntities.orders.length === 0 && referencedEntities.products.length === 0 ? (
@@ -1376,7 +1376,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               Câu trả lời nhanh
             </h3>
             <Button
@@ -1552,7 +1552,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Tìm khách hàng hoặc tin nhắn..."
                   aria-label="Tìm hội thoại khách hàng"
-                  className="h-9 bg-card pl-8 text-[13px]"
+                  className="h-9 bg-card pl-8 text-sm"
                 />
               </div>
 
@@ -1606,7 +1606,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               className="flex-1 divide-y divide-border overflow-y-auto"
             >
               {filteredConversations.length === 0 ? (
-                <p className="p-5 text-center text-[13px] text-muted-foreground">
+                <p className="p-5 text-center text-sm text-muted-foreground">
                   Không có hội thoại phù hợp.
                 </p>
               ) : (
@@ -1655,7 +1655,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             {conv.buyer_name}
                           </span>
                           {conv.last_message_at ? (
-                            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                               {formatTimeVi(conv.last_message_at)}
                             </span>
                           ) : null}
@@ -1676,7 +1676,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             );
                             return (
                               <span
-                                className="truncate text-[11px] text-muted-foreground"
+                                className="truncate text-xs text-muted-foreground"
                                 title={
                                   source.hostHint
                                     ? `${source.label} (${source.hostHint})`
@@ -1688,7 +1688,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             );
                           })()}
                           {unread ? (
-                            <Badge variant="info" className="px-1.5 py-0 text-[11px] tabular-nums">
+                            <Badge variant="info" className="px-1.5 py-0 text-xs tabular-nums">
                               {conv.unread_count}
                             </Badge>
                           ) : null}
@@ -1777,7 +1777,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                       onRetry={() => void loadMessages(activeConv.id)}
                     />
                   ) : activeMessages.length === 0 ? (
-                    <p className="py-8 text-center text-[13px] text-muted-foreground">
+                    <p className="py-8 text-center text-sm text-muted-foreground">
                       Chưa có tin nhắn. Gửi lời chào đến khách hàng ngay bên dưới.
                     </p>
                   ) : (
@@ -1787,7 +1787,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                         <div
                           key={msg.id}
                           className={cn(
-                            "flex max-w-[82%] flex-col gap-1",
+                            "flex max-w-5/6 flex-col gap-1",
                             sellerSent ? "ml-auto items-end" : "mr-auto items-start"
                           )}
                         >
@@ -1819,7 +1819,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                     <img
                                       src={safeImg}
                                       alt="Ảnh đính kèm trong hội thoại"
-                                      className="max-h-60 max-w-[240px] rounded-md object-cover"
+                                      className="max-h-60 max-w-60 rounded-md object-cover"
                                     />
                                   </a>
                                 );
@@ -1830,7 +1830,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 return (
                                   <Link
                                     href={`/seller/products/${encodeURIComponent(msg.ref_id)}`}
-                                    className="flex min-w-[190px] items-center gap-2.5"
+                                    className="flex min-w-48 items-center gap-2.5"
                                   >
                                     {card.image ? (
                                       <img
@@ -1859,7 +1859,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                 return (
                                   <Link
                                     href={`/seller/orders/${encodeURIComponent(msg.ref_id)}`}
-                                    className="flex min-w-[190px] items-center gap-2.5"
+                                    className="flex min-w-48 items-center gap-2.5"
                                   >
                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15">
                                       <Package className="size-4" aria-hidden="true" />
@@ -1880,20 +1880,20 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                               (() => {
                                 const card = parseVoucherCard(msg);
                                 return (
-                                  <div className="min-w-[210px] space-y-1.5 text-xs">
+                                  <div className="min-w-52 space-y-1.5 text-xs">
                                     <div className="flex items-center justify-between gap-2">
                                       <span className="inline-flex items-center gap-1 font-medium opacity-85">
                                         <Ticket className="size-3.5" aria-hidden="true" />
                                         <span>Mã giảm giá cửa hàng</span>
                                       </span>
-                                      <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
+                                      <span className="rounded-md bg-primary-foreground/15 px-1.5 py-0.5 font-mono text-xs font-semibold">
                                         {card.code}
                                       </span>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-1.5 font-semibold">
                                       <span>{card.discountLabel}</span>
                                       {card.newUserOnly ? (
-                                        <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-medium">
+                                        <span className="rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-xs font-medium">
                                           Khách mới
                                         </span>
                                       ) : null}
@@ -1901,7 +1901,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                     {card.title && card.title !== card.code ? (
                                       <div className="opacity-90">{card.title}</div>
                                     ) : null}
-                                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums opacity-80">
+                                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums opacity-80">
                                       {card.minOrderVnd > 0 ? (
                                         <span>Đơn từ {formatVnd(card.minOrderVnd)}</span>
                                       ) : (
@@ -1918,7 +1918,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                               <span className="whitespace-pre-wrap">{msg.body}</span>
                             )}
                           </div>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {sellerSent
                               ? msg.is_auto_reply
                                 ? "Trả lời tự động"
@@ -2072,7 +2072,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                   <Badge variant="info">Khách mới</Badge>
                                 ) : null}
                               </div>
-                              <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                              <div className="truncate text-xs text-muted-foreground tabular-nums">
                                 {voucher.name ? `${voucher.name} · ` : ""}
                                 Đơn từ {formatVnd(voucher.min_order_vnd || 0)} · Còn{" "}
                                 {formatInt(voucher.remaining_quota)} lượt
@@ -2103,7 +2103,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                         onChange={(e) => setAttachUrl(e.target.value)}
                         placeholder="Liên kết ảnh (/products/... hoặc https://...)"
                         aria-label="Liên kết ảnh cần gửi"
-                        className="h-8 min-w-[180px] flex-1 bg-card text-xs"
+                        className="h-8 min-w-44 flex-1 bg-card text-xs"
                       />
                     ) : (
                       <>
@@ -2115,7 +2115,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                             attachMode === "product" ? "Nhập mã sản phẩm..." : "Nhập mã đơn hàng..."
                           }
                           aria-label={attachMode === "product" ? "Mã sản phẩm" : "Mã đơn hàng"}
-                          className="h-8 min-w-[140px] flex-1 bg-card text-xs"
+                          className="h-8 min-w-36 flex-1 bg-card text-xs"
                         />
                         <Input
                           type="text"
@@ -2127,7 +2127,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                               : "Ghi chú đơn hàng (tùy chọn)"
                           }
                           aria-label="Mô tả đính kèm"
-                          className="h-8 min-w-[140px] flex-1 bg-card text-xs"
+                          className="h-8 min-w-36 flex-1 bg-card text-xs"
                         />
                       </>
                     )}
@@ -2280,7 +2280,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   <Label htmlFor="qr-title" className="text-xs">
                     Tiêu đề ngắn
                   </Label>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {Array.from(qrTitleDraft).length} / {formatInt(MAX_QUICK_REPLY_TITLE_RUNES)}
                   </span>
                 </div>
@@ -2298,7 +2298,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                   <Label htmlFor="qr-text" className="text-xs">
                     Nội dung tin nhắn
                   </Label>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {Array.from(qrTextDraft).length} / {formatInt(MAX_QUICK_REPLY_TEXT_RUNES)}
                   </span>
                 </div>
@@ -2438,7 +2438,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                           <div className="text-muted-foreground">Lý do: {entry.reason}</div>
                         ) : null}
                         {entry.created_at ? (
-                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                          <div className="text-xs text-muted-foreground tabular-nums">
                             Chặn lúc {formatDateTimeVi(entry.created_at)}
                           </div>
                         ) : null}

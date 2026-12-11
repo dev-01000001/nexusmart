@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { gw } from "@/lib/server/gateway";
 import { requireCapability } from "@/lib/server/session";
 import { AdminPoliciesClient } from "@/features/admin/AdminPoliciesClient";
@@ -8,6 +9,10 @@ import type {
 } from "@/features/admin/adminAssistantHelpers";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Chính sách Trợ lý AI",
+};
 
 export default async function AdminPoliciesPage() {
   await requireCapability("assistant_policies.read");

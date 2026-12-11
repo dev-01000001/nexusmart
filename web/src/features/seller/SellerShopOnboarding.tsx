@@ -486,7 +486,7 @@ export function SellerShopOnboarding({
   const reasonText = (shop?.rejection_reason ?? "").trim();
 
   return (
-    <div className="mx-auto max-w-[820px] space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title={isActive ? "Cửa hàng đã được duyệt" : shop ? "Hồ sơ cửa hàng" : "Mở cửa hàng"}
         subtitle={
@@ -585,14 +585,14 @@ export function SellerShopOnboarding({
             </CardHeader>
             <CardContent className="space-y-4">
               {isPlainPending ? (
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Hồ sơ mở cửa hàng đã được ghi nhận và đang chờ quản trị viên xét duyệt. Trang sẽ
                   tự động cập nhật khi cửa hàng được duyệt, hoặc bạn có thể chọn Kiểm tra lại trạng
                   thái.
                 </p>
               ) : null}
               {isActive ? (
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Cửa hàng đã được duyệt và sẵn sàng hoạt động. Chọn Bắt đầu bán hàng để vào trang
                   Tổng quan Kênh Người Bán.
                 </p>
@@ -668,7 +668,7 @@ export function SellerShopOnboarding({
               <h2 className="text-sm font-semibold text-foreground">
                 {isResubmitting ? "Cập nhật và nộp lại hồ sơ" : "Thông tin cửa hàng"}
               </h2>
-              <p className="text-[13px] leading-[18px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Hồ sơ sẽ được quản trị viên duyệt trước khi mở bán. Tên cửa hàng và số điện thoại
                 hiển thị trên hóa đơn giao hàng.
               </p>
@@ -810,7 +810,7 @@ export function SellerShopOnboarding({
                                     <div className="truncate text-xs font-medium text-foreground">
                                       Tệp xác minh #{idx + 1} ({parsed.ext.toUpperCase()})
                                     </div>
-                                    <div className="truncate text-[11px] text-muted-foreground tabular-nums">
+                                    <div className="truncate text-xs text-muted-foreground tabular-nums">
                                       {parsed.filename}
                                     </div>
                                   </div>
@@ -930,7 +930,7 @@ export function SellerShopOnboarding({
                   <h2 className="text-sm font-semibold text-foreground">
                     Thêm địa chỉ kho lấy hàng
                   </h2>
-                  <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Dùng để đơn vị vận chuyển đến lấy hàng và tính phí vận chuyển chính xác theo 2
                     cấp hành chính.
                   </p>

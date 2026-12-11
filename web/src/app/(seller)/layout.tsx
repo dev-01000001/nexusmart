@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ErrorState } from "@/components/app";
 import { UiScope } from "@/components/ui/ui-scope";
@@ -17,6 +18,13 @@ import { mapSellerShellResponse } from "@/features/seller/sellerShellData";
 import { summarizeSellerSite } from "@/features/seller/site/siteSummary";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Kênh Người Bán · NexusMart",
+    template: "%s · Kênh Người Bán · NexusMart",
+  },
+};
 
 export default async function SellerLayout({ children }: { children: React.ReactNode }) {
   let session: Session;
@@ -54,6 +62,7 @@ export default async function SellerLayout({ children }: { children: React.React
       <SellerShell
         user={session.user}
         shop={myShopRes.data}
+        shopLoadError={myShopRes.error}
         pendingOrdersCount={0}
         pendingReturnsCount={0}
         unreadChatCount={0}
@@ -86,6 +95,8 @@ export default async function SellerLayout({ children }: { children: React.React
     <SellerShell
       user={session.user}
       shop={shellData.shop}
+      shopLoadError={shellRes.error}
+      shellDegraded={shellRes.data?.degraded}
       pendingOrdersCount={shellData.pendingOrdersCount}
       pendingReturnsCount={shellData.pendingReturnsCount}
       unreadChatCount={shellData.unreadChatCount}

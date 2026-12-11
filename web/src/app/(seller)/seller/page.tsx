@@ -1,9 +1,15 @@
 import React from "react";
+import type { Metadata } from "next";
+import { ErrorState, PageHeader } from "@/components/app";
 import { formatVnDateOffset } from "@/lib/format";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerOverviewClient } from "@/features/seller/SellerOverviewClient";
 import { SellerShopOnboarding } from "@/features/seller/SellerShopOnboarding";
+import {
+  DEFAULT_SHOP_LOOKUP_ERROR,
+  resolveSellerShopState,
+} from "@/features/seller/shell/sellerShopState";
 import {
   loadMyShop,
   loadSellerAddresses,
@@ -17,6 +23,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Tổng quan",
+};
 
 function firstParam(raw: string | string[] | undefined): string {
   return (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
@@ -46,14 +56,28 @@ export default async function SellerOverviewPage({
 
   const myShopRes = await loadMyShop();
   const shop = myShopRes.data;
+  const shopState = resolveSellerShopState({
+    userRole: session.user.role,
+    sessionShopId: session.user.shopId,
+    shop,
+    loadError: myShopRes.error,
+  });
+
+  if (shopState.state === "transient_error") {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Tổng quan" />
+        <ErrorState
+          title="Không thể tải thông tin cửa hàng"
+          description={shopState.errorMessage ?? DEFAULT_SHOP_LOOKUP_ERROR}
+          retryHref={returnPath}
+        />
+      </div>
+    );
+  }
+
   const justApproved = firstParam(sp.approved) === "1" && shop?.status === "ACTIVE";
-  const needsOnboarding =
-    justApproved ||
-    session.user.role !== "seller" ||
-    !session.user.shopId ||
-    !shop ||
-    shop.status === "PENDING" ||
-    shop.status === "REJECTED";
+  const needsOnboarding = justApproved || shopState.showOnboarding;
 
   if (needsOnboarding) {
     const addressesRes = justApproved

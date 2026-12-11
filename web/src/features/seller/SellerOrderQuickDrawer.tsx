@@ -91,14 +91,14 @@ export function SellerOrderQuickDrawer({
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm">
               {/* Items */}
               <section className="space-y-2.5">
-                <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   Sản phẩm
                 </h3>
                 <div className="divide-y divide-border rounded-lg border border-border bg-muted/30">
                   {(order.items ?? []).map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-start justify-between gap-3 px-3 py-2.5 text-[13px]"
+                      className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm"
                     >
                       <span className="min-w-0 flex-1 text-foreground">
                         {item.product_name}
@@ -119,10 +119,10 @@ export function SellerOrderQuickDrawer({
 
               {/* Settlement */}
               <section className="space-y-2">
-                <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   Đối soát
                 </h3>
-                <div className="space-y-1.5 text-[13px] tabular-nums">
+                <div className="space-y-1.5 text-sm tabular-nums">
                   {breakdownLines.map((line) => (
                     <div key={line.key} className="flex items-baseline justify-between gap-3">
                       <span className="text-muted-foreground">{line.label}</span>
@@ -160,10 +160,10 @@ export function SellerOrderQuickDrawer({
 
               {/* Shipping */}
               <section className="space-y-2">
-                <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   Giao nhận
                 </h3>
-                <dl className="space-y-2 text-[13px]">
+                <dl className="space-y-2 text-sm">
                   <div className="flex items-baseline justify-between gap-3">
                     <dt className="shrink-0 text-muted-foreground">Người nhận</dt>
                     <dd className="text-right font-medium text-foreground">

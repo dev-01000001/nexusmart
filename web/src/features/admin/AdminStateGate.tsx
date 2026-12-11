@@ -22,7 +22,7 @@ function TableLoadingSkeleton({ rows }: { rows: number }) {
   const count = Math.max(1, Math.min(rows, 10));
   return (
     <div role="status" aria-live="polite" className="space-y-3 rounded-xl bg-card p-5 shadow-card">
-      <p className="text-[13px] text-muted-foreground">Đang tải dữ liệu...</p>
+      <p className="text-sm text-muted-foreground">Đang tải dữ liệu...</p>
       <div className="space-y-2.5">
         {Array.from({ length: count }).map((_, idx) => (
           <div key={idx} className="flex items-center gap-3">

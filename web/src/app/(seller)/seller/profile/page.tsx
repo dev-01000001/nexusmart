@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import {
   loadSellerAddresses,
   loadSellerShippingSettings,
@@ -10,6 +11,10 @@ import { loadSellerSiteSummaryServer } from "@/features/seller/site/siteServer";
 import SellerProfileClient from "./SellerProfileClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Hồ sơ cửa hàng",
+};
 
 export default async function SellerProfileOpsPage() {
   const session = await requireSellerPage();

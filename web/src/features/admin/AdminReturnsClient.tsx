@@ -797,7 +797,7 @@ function ReturnsWorkspace({
                 {privateImages.map((img, idx) => (
                   <div
                     key={img.key}
-                    className="overflow-hidden rounded-lg border border-border bg-card"
+                    className="overflow-hidden rounded-xl border border-border bg-card"
                   >
                     <a
                       href={img.href}
@@ -813,7 +813,7 @@ function ReturnsWorkspace({
                         className="size-full object-cover"
                       />
                     </a>
-                    <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                    <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-xs">
                       <span className="truncate text-muted-foreground">Ảnh #{idx + 1}</span>
                       <a
                         href={`${img.href}?download=1`}
@@ -1027,7 +1027,7 @@ function ReturnsWorkspace({
             </AdminDetailGrid>
 
             {replacementOrderId ? (
-              <div className="space-y-1.5 rounded-lg border border-badge-success-ink/25 bg-badge-success-bg/35 p-3">
+              <div className="space-y-1.5 rounded-xl border border-badge-success-ink/25 bg-badge-success-bg/35 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-badge-success-ink">
                     <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
@@ -1039,7 +1039,7 @@ function ReturnsWorkspace({
                     </StatusBadge>
                   ) : null}
                 </div>
-                <div className="text-[13px] font-medium text-foreground tabular-nums">
+                <div className="text-sm font-medium text-foreground tabular-nums">
                   {replacementOrder?.order_code
                     ? `Đơn ${replacementOrder.order_code}`
                     : `Mã đơn ${replacementOrderId.slice(0, 8)}`}
@@ -1058,7 +1058,7 @@ function ReturnsWorkspace({
 
             {/* Order line items (UC-A05) */}
             {canReadOrders && ret.order_id && (
-              <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+              <div className="space-y-2 rounded-xl border border-border bg-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-xs font-semibold text-foreground">Sản phẩm trong đơn hàng</h3>
                   {linkedOrder ? (
@@ -1095,7 +1095,7 @@ function ReturnsWorkspace({
                         className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
+                          <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                             {line.productName}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -1108,7 +1108,7 @@ function ReturnsWorkspace({
                             </span>
                           </div>
                         </div>
-                        <div className="shrink-0 text-right text-[13px] font-medium text-foreground tabular-nums">
+                        <div className="shrink-0 text-right text-sm font-medium text-foreground tabular-nums">
                           {formatVnd(line.lineTotalVnd)}
                         </div>
                       </li>
@@ -1124,40 +1124,40 @@ function ReturnsWorkspace({
 
             {/* Statements */}
             <div className="space-y-2.5">
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
+              <div className="rounded-xl border border-border bg-muted/30 p-3">
                 <div className="text-xs font-medium text-muted-foreground">
                   {returnCopy.reasonHeading}
                 </div>
-                <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                <p className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]">
                   {ret.reason || "Chưa có mô tả chi tiết."}
                 </p>
               </div>
               {ret.seller_response && (
-                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="rounded-xl border border-border bg-muted/30 p-3">
                   <div className="text-xs font-medium text-muted-foreground">
                     Phản hồi từ cửa hàng
                   </div>
-                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <p className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]">
                     {ret.seller_response}
                   </p>
                 </div>
               )}
               {ret.dispute_reason && (
-                <div className="rounded-lg border border-border bg-badge-critical-bg/30 p-3">
+                <div className="rounded-xl border border-border bg-badge-critical-bg/30 p-3">
                   <div className="text-xs font-medium text-badge-critical-ink">
                     Nội dung khiếu nại lên nền tảng
                   </div>
-                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <p className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]">
                     {ret.dispute_reason}
                   </p>
                 </div>
               )}
               {ret.admin_note && (
-                <div className="rounded-lg border border-border bg-muted/30 p-3">
+                <div className="rounded-xl border border-border bg-muted/30 p-3">
                   <div className="text-xs font-medium text-muted-foreground">
                     Ghi chú quản trị viên
                   </div>
-                  <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
+                  <p className="mt-1 text-sm text-foreground [overflow-wrap:anywhere]">
                     {ret.admin_note}
                   </p>
                 </div>
@@ -1218,7 +1218,7 @@ function ReturnsWorkspace({
               <>
                 <Separator />
                 <form
-                  className="space-y-4 rounded-lg border border-border bg-card p-4"
+                  className="space-y-4 rounded-xl border border-border bg-card p-4"
                   onSubmit={(e) => void handleResolveSubmit(e, ret)}
                   noValidate
                 >
@@ -1244,7 +1244,7 @@ function ReturnsWorkspace({
                           key={opt.value}
                           htmlFor={optId}
                           className={cn(
-                            "flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal transition-colors",
+                            "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 font-normal transition-colors",
                             checked && "border-brand bg-brand/5",
                             disabled && "cursor-not-allowed opacity-55"
                           )}
@@ -1256,7 +1256,7 @@ function ReturnsWorkspace({
                             className="mt-0.5 shrink-0"
                           />
                           <span className="min-w-0 flex-1 space-y-0.5">
-                            <span className="block text-[13px] font-medium text-foreground">
+                            <span className="block text-sm font-medium text-foreground">
                               {opt.title}
                             </span>
                             <span className="block text-xs text-muted-foreground">
@@ -1460,7 +1460,7 @@ function ReturnsWorkspace({
             </Alert>
 
             {!canReadCaseConv ? (
-              <div className="rounded-lg border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
+              <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
                 {returnCopy.closedConversationNotice}
               </div>
             ) : caseConv?.loading ? (
@@ -1468,12 +1468,12 @@ function ReturnsWorkspace({
                 <p className="text-xs text-muted-foreground">
                   Đang tải lịch sử trao đổi giữa hai bên...
                 </p>
-                <Skeleton className="h-14 w-full rounded-lg" />
-                <Skeleton className="h-14 w-full rounded-lg" />
-                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-14 w-full rounded-xl" />
+                <Skeleton className="h-14 w-full rounded-xl" />
+                <Skeleton className="h-14 w-full rounded-xl" />
               </div>
             ) : caseConv?.error ? (
-              <div className="space-y-2 rounded-lg border border-destructive/30 bg-badge-critical-bg/25 p-3">
+              <div className="space-y-2 rounded-xl border border-destructive/30 bg-badge-critical-bg/25 p-3">
                 <p className="text-xs text-badge-critical-ink">{caseConv.error}</p>
                 <Button
                   type="button"
@@ -1485,7 +1485,7 @@ function ReturnsWorkspace({
                 </Button>
               </div>
             ) : !caseConv || caseConv.items.length === 0 ? (
-              <div className="space-y-2 rounded-lg border border-border bg-muted/25 p-4 text-center">
+              <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-4 text-center">
                 <p className="text-xs text-muted-foreground">
                   Chưa có tin nhắn trao đổi nào giữa khách hàng và cửa hàng.
                 </p>
@@ -1524,7 +1524,7 @@ function ReturnsWorkspace({
                       <li
                         key={msg.id}
                         className={cn(
-                          "rounded-lg border p-3 text-[13px]",
+                          "rounded-xl border p-3 text-sm",
                           isSupport
                             ? "border-brand/40 bg-brand/5"
                             : isSeller
@@ -1665,7 +1665,7 @@ function ReturnsWorkspace({
                 aria-selected={isActive}
                 onClick={() => handleTabChange(tab.key as ReturnFilterTab)}
                 className={cn(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   isActive
                     ? "bg-secondary font-semibold text-foreground"
                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -1781,8 +1781,8 @@ function ReturnsWorkspace({
                             {meta.label}
                           </StatusBadge>
                         </TableCell>
-                        <TableCell className="hidden max-w-[280px] whitespace-normal xl:table-cell">
-                          <span className="line-clamp-2 text-[13px] text-foreground">
+                        <TableCell className="hidden max-w-72 whitespace-normal xl:table-cell">
+                          <span className="line-clamp-2 text-sm text-foreground">
                             {item.dispute_reason || item.reason || "Chưa có lý do"}
                           </span>
                         </TableCell>

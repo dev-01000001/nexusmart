@@ -267,9 +267,7 @@ export function SellerSitePagesListClient({
                   <Card key={card.slug}>
                     <CardHeader className="pb-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-base">
-                          {existing?.title || card.defaultTitle}
-                        </CardTitle>
+                        <CardTitle>{existing?.title || card.defaultTitle}</CardTitle>
                         {statusMeta ? (
                           <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                         ) : (
@@ -388,7 +386,7 @@ export function SellerSitePagesListClient({
                       onChange={(e) => setKeyword(e.target.value)}
                       placeholder="Tìm theo tiêu đề hoặc đường dẫn..."
                       aria-label="Tìm trang nội dung"
-                      className="h-8 bg-card pl-8 text-[13px]"
+                      className="h-8 bg-card pl-8 text-sm"
                     />
                   </div>
                 }
@@ -432,7 +430,7 @@ export function SellerSitePagesListClient({
 
                             return (
                               <TableRow key={page.id}>
-                                <TableCell className="max-w-[260px] whitespace-normal">
+                                <TableCell className="max-w-64 whitespace-normal">
                                   <Link
                                     href={`/seller/site/pages/${page.id}`}
                                     className="font-medium text-foreground hover:text-brand hover:underline"
@@ -451,7 +449,7 @@ export function SellerSitePagesListClient({
                                 <TableCell>
                                   <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
                                 </TableCell>
-                                <TableCell className="text-[13px] text-muted-foreground tabular-nums">
+                                <TableCell className="text-sm text-muted-foreground tabular-nums">
                                   {page.updated_at ? formatDateTimeVi(page.updated_at) : "—"}
                                 </TableCell>
                                 <TableCell className="text-right">

@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ErrorState, PageHeader } from "@/components/app";
 import { ADMIN_STAFF_ROLES, canAccessAdminPath, roleHasCapability } from "@/lib/admin-rbac";
@@ -16,6 +17,10 @@ import {
 } from "@/features/admin/AdminShopsHelpers";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Duyệt cửa hàng",
+};
 
 function safeLoadError(err: unknown): string {
   if (err instanceof GatewayError) {

@@ -1,9 +1,14 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerReturnsClient } from "@/features/seller/SellerReturnsClient";
 import { loadSellerReturns, requireSellerPage } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Trả hàng/Hoàn tiền",
+};
 
 export default async function SellerReturnsPage() {
   const session = await requireSellerPage();

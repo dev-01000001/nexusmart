@@ -126,7 +126,7 @@ export function AdminSearchReindexBlock() {
           <h2 id="search-reindex-heading" className="text-sm font-semibold text-foreground">
             Chỉ mục tìm kiếm
           </h2>
-          <p className="text-[13px] leading-[18px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Đồng bộ lại dữ liệu sản phẩm, danh mục và cửa hàng cho tìm kiếm.
           </p>
         </div>
@@ -162,7 +162,7 @@ export function AdminSearchReindexBlock() {
             </div>
 
             {job && statusMeta ? (
-              <p className="text-[13px] text-muted-foreground tabular-nums">
+              <p className="text-sm text-muted-foreground tabular-nums">
                 {statusMeta.state === "RUNNING"
                   ? job.products_indexed > 0
                     ? `Đang đồng bộ ${formatInt(job.products_indexed)} sản phẩm...`

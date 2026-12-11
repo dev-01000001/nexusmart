@@ -263,7 +263,7 @@ export function AdminPoliciesClient({
 
       {!canWrite && (
         <Alert>
-          <AlertDescription className="text-[13px]">
+          <AlertDescription className="text-sm">
             Tài khoản của bạn hiện chỉ có quyền xem tài liệu chính sách. Liên hệ quản trị viên để
             chỉnh sửa nội dung.
           </AlertDescription>
@@ -289,7 +289,7 @@ export function AdminPoliciesClient({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm mã slug, tiêu đề, nội dung..."
-                className="h-8 pl-8 text-[13px]"
+                className="h-8 pl-8 text-sm"
                 aria-label="Tìm kiếm tài liệu chính sách"
               />
             </div>
@@ -309,11 +309,11 @@ export function AdminPoliciesClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[220px]">Mã tài liệu (slug)</TableHead>
+                  <TableHead className="w-56">Mã tài liệu (slug)</TableHead>
                   <TableHead>Tiêu đề</TableHead>
-                  <TableHead className="w-[130px] text-right">Độ dài</TableHead>
-                  <TableHead className="w-[170px]">Cập nhật lúc</TableHead>
-                  <TableHead className="w-[110px] text-right">Thao tác</TableHead>
+                  <TableHead className="w-32 text-right">Độ dài</TableHead>
+                  <TableHead className="w-44">Cập nhật lúc</TableHead>
+                  <TableHead className="w-28 text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -323,19 +323,19 @@ export function AdminPoliciesClient({
                     className="cursor-pointer"
                     onClick={() => openEditSheet(doc)}
                   >
-                    <TableCell className="font-mono text-[12.5px] font-medium text-foreground">
+                    <TableCell className="font-mono text-xs font-medium text-foreground">
                       {doc.slug}
                     </TableCell>
                     <TableCell>
                       <div className="font-medium text-foreground">{doc.title}</div>
-                      <p className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">
+                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                         {doc.body_markdown.replace(/\s+/g, " ").slice(0, 120)}
                       </p>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-[12.5px] tabular-nums text-muted-foreground">
+                    <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
                       {formatInt(countRunes(doc.body_markdown))} ký tự
                     </TableCell>
-                    <TableCell className="text-[12.5px] tabular-nums text-muted-foreground">
+                    <TableCell className="text-xs tabular-nums text-muted-foreground">
                       {doc.updated_at ? formatDateTimeVi(doc.updated_at) : EMPTY_DASH}
                     </TableCell>
                     <TableCell className="text-right">
@@ -386,7 +386,7 @@ export function AdminPoliciesClient({
                 value={draftSlug}
                 onChange={(e) => setDraftSlug(e.target.value.toLowerCase())}
                 placeholder="vd: chinh-sach-doi-tra"
-                className="font-mono text-[13px]"
+                className="font-mono text-sm"
                 disabled={!isCreating || !canWrite || saving}
                 required
               />
@@ -398,7 +398,7 @@ export function AdminPoliciesClient({
             <Field>
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel htmlFor="policy-title">Tiêu đề</FieldLabel>
-                <span className="text-[11.5px] tabular-nums text-muted-foreground">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {formatInt(titleRuneCount)} / {formatInt(MAX_POLICY_TITLE_RUNES)}
                 </span>
               </div>
@@ -418,7 +418,7 @@ export function AdminPoliciesClient({
                   <TabsTrigger value="edit">Soạn Markdown</TabsTrigger>
                   <TabsTrigger value="preview">Xem trước nội dung</TabsTrigger>
                 </TabsList>
-                <span className="text-[11.5px] tabular-nums text-muted-foreground">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {formatInt(bodyRuneCount)} / {formatInt(MAX_POLICY_BODY_RUNES)} ký tự
                 </span>
               </div>
@@ -434,7 +434,7 @@ export function AdminPoliciesClient({
                     onChange={(e) => setDraftBody(e.target.value)}
                     placeholder="# Quy định chính sách&#10;&#10;Viết nội dung rõ ràng bằng Markdown..."
                     rows={16}
-                    className="font-mono text-[13px] leading-relaxed"
+                    className="font-mono text-sm leading-relaxed"
                     disabled={!canWrite || saving}
                     required
                   />
@@ -445,19 +445,19 @@ export function AdminPoliciesClient({
               </TabsContent>
 
               <TabsContent value="preview" className="mt-2">
-                <div className="min-h-[320px] rounded-md border border-border bg-muted/20 p-4">
+                <div className="min-h-80 rounded-xl border border-border bg-muted/20 p-4">
                   <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
-                    <span className="text-[14px] font-semibold text-foreground">
+                    <span className="text-sm font-semibold text-foreground">
                       {draftTitle.trim() || "Chưa có tiêu đề"}
                     </span>
                     <StatusBadge tone="info">Markdown</StatusBadge>
                   </div>
                   {draftBody.trim() ? (
-                    <pre className="whitespace-pre-wrap break-words font-sans text-[13.5px] leading-relaxed text-foreground">
+                    <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground">
                       {draftBody}
                     </pre>
                   ) : (
-                    <p className="text-[13px] text-muted-foreground">Chưa có nội dung.</p>
+                    <p className="text-sm text-muted-foreground">Chưa có nội dung.</p>
                   )}
                 </div>
               </TabsContent>

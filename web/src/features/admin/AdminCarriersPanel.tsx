@@ -298,11 +298,11 @@ export function AdminCarriersPanel() {
                     {draft.enabled ? "Đang bật" : "Đang tắt"}
                   </StatusBadge>
                 </div>
-                <p className="text-xs leading-[18px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Mã: {code} · Khóa API:{" "}
                   {carrier.token_configured ? "Đã cấu hình" : "Chưa cấu hình"}
                 </p>
-                <p className="text-xs leading-[18px] text-muted-foreground tabular-nums">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   Phí nội tỉnh dự phòng: {formatVnd(draft.fallback_rates[0]?.base_fee_vnd ?? 0)}
                   {carrier.updated_at ? ` · ${formatDateTimeVi(carrier.updated_at)}` : ""}
                 </p>
@@ -311,7 +311,7 @@ export function AdminCarriersPanel() {
               <Card>
                 <form method="post" onSubmit={(e) => void handleSaveCarrier(e, carrier)} noValidate>
                   <CardContent className="space-y-4 pt-4">
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-3.5 py-2.5">
                       <span className="text-sm font-medium text-foreground">Bật {displayName}</span>
                       <Switch
                         checked={draft.enabled}
@@ -346,7 +346,7 @@ export function AdminCarriersPanel() {
                     </Field>
 
                     {/* Desktop fallback rates table */}
-                    <div className="hidden overflow-hidden rounded-lg border border-border md:block">
+                    <div className="hidden overflow-hidden rounded-xl border border-border md:block">
                       <Table>
                         <TableHeader>
                           <TableRow>
@@ -440,9 +440,9 @@ export function AdminCarriersPanel() {
                         return (
                           <div
                             key={rate.region}
-                            className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3"
+                            className="space-y-2.5 rounded-xl border border-border bg-muted/35 p-3"
                           >
-                            <div className="text-[13px] font-semibold text-foreground">
+                            <div className="text-sm font-semibold text-foreground">
                               {regionLabel}
                             </div>
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">

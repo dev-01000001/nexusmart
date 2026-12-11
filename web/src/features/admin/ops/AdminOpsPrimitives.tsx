@@ -38,7 +38,7 @@ export function AdminDetailGrid({
   return (
     <dl
       className={cn(
-        "grid grid-cols-1 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/35 p-3.5 sm:grid-cols-2",
+        "grid grid-cols-1 gap-x-4 gap-y-3 rounded-xl border border-border bg-muted/35 p-3.5 sm:grid-cols-2",
         className
       )}
     >
@@ -64,10 +64,7 @@ export function AdminDetailField({
     <div className={cn("min-w-0 space-y-0.5", wide && "sm:col-span-2", className)}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd
-        className={cn(
-          "text-[13px] leading-[18px] text-foreground [overflow-wrap:anywhere]",
-          mono && "tabular-nums"
-        )}
+        className={cn("text-sm text-foreground [overflow-wrap:anywhere]", mono && "tabular-nums")}
       >
         {children}
       </dd>
@@ -112,7 +109,7 @@ export function AdminConfirmActionDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {children ? <div className="text-[13px] text-foreground">{children}</div> : null}
+        {children ? <div className="text-sm text-foreground">{children}</div> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy} onClick={onCancel}>
             {cancelLabel}
@@ -139,10 +136,10 @@ export function AdminKbdHint({ label = "chuyển hồ sơ" }: { label?: string }
       className="hidden items-center gap-1 text-xs text-muted-foreground md:inline-flex"
       aria-label={`Phím tắt ${label}`}
     >
-      <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground shadow-card">
+      <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground shadow-card">
         J
       </kbd>
-      <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground shadow-card">
+      <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground shadow-card">
         K
       </kbd>
       <span>{label}</span>

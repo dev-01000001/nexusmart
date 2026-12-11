@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { ErrorState } from "@/components/app";
 import { Toaster } from "@/components/ui/sonner";
 import { UiScope } from "@/components/ui/ui-scope";
@@ -11,6 +12,13 @@ import { AdminShell } from "@/features/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: {
+    default: "Quản trị · NexusMart",
+    template: "%s · Quản trị · NexusMart",
+  },
+};
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   let session: Session;
   try {
@@ -20,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       return (
         <UiScope className="flex min-h-svh items-center justify-center bg-background p-6 text-sm text-foreground">
           <main className="w-full max-w-md space-y-4">
-            <h1 className="text-center text-xl leading-7 font-semibold tracking-tight text-foreground">
+            <h1 className="text-center text-xl font-semibold text-foreground">
               Trang quản trị NexusMart
             </h1>
             <ErrorState

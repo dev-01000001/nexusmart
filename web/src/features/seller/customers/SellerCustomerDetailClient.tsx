@@ -238,7 +238,7 @@ export function SellerCustomerDetailClient({
 
   if (uiState === "loading") {
     return (
-      <div className="mx-auto max-w-[1000px] space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         <PageHeader title="Hồ sơ khách hàng" backHref="/seller/customers" />
         <Card role="status" aria-label="Đang tải hồ sơ khách hàng...">
           <CardContent className="space-y-3 py-6">
@@ -253,7 +253,7 @@ export function SellerCustomerDetailClient({
 
   if (uiState === "error" || (errorMsg && !customer)) {
     return (
-      <div className="mx-auto max-w-[1000px] space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         <PageHeader title="Hồ sơ khách hàng" backHref="/seller/customers" />
         <ErrorState
           title="Không thể tải hồ sơ khách hàng"
@@ -266,7 +266,7 @@ export function SellerCustomerDetailClient({
 
   if (uiState === "empty" || !customer) {
     return (
-      <div className="mx-auto max-w-[1000px] space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         <PageHeader title="Không tìm thấy khách hàng" backHref="/seller/customers" />
         <EmptyState
           icon={UserX}
@@ -305,7 +305,7 @@ export function SellerCustomerDetailClient({
   );
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <SaveBar
         visible={isDirty}
         saving={saving}
@@ -410,7 +410,7 @@ export function SellerCustomerDetailClient({
                   ))}
                 </div>
               ) : orders.length === 0 ? (
-                <p className="px-4 py-6 text-center text-[13px] text-muted-foreground md:px-5">
+                <p className="px-4 py-6 text-center text-sm text-muted-foreground md:px-5">
                   Chưa có đơn hàng nào để hiển thị.
                 </p>
               ) : (
@@ -504,7 +504,7 @@ export function SellerCustomerDetailClient({
             </CardContent>
 
             {ordersTotalPages > 1 ? (
-              <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border text-[13px] text-muted-foreground">
+              <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border text-sm text-muted-foreground">
                 <span className="tabular-nums">
                   Trang {formatInt(ordersPage)} / {formatInt(ordersTotalPages)}
                 </span>
@@ -545,7 +545,7 @@ export function SellerCustomerDetailClient({
               <CardHeader>
                 <CardTitle>Thông tin liên hệ</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-[13px]">
+              <CardContent className="space-y-3 text-sm">
                 <div>
                   <div className="font-medium text-foreground">Số điện thoại</div>
                   <div className="mt-0.5 text-muted-foreground tabular-nums">
@@ -637,7 +637,7 @@ export function SellerCustomerDetailClient({
                       }}
                       placeholder="Nhập tag (ví dụ: vip) rồi chọn Thêm"
                       aria-invalid={Boolean(tagError)}
-                      className="h-9 flex-1 text-[13px]"
+                      className="h-9 flex-1 text-sm"
                     />
                     <Button
                       type="button"
@@ -665,14 +665,14 @@ export function SellerCustomerDetailClient({
                         <Badge
                           key={tag}
                           variant="secondary"
-                          className="max-w-full gap-1 rounded-sm pr-1 text-xs break-all whitespace-normal"
+                          className="max-w-full gap-1 rounded-md pr-1 text-xs break-all whitespace-normal"
                         >
                           <span>{tag}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveTag(tag)}
                             aria-label={`Xóa tag ${tag}`}
-                            className="inline-flex size-4 shrink-0 items-center justify-center rounded-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="inline-flex size-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                           >
                             <X className="size-3" aria-hidden="true" />
                           </button>

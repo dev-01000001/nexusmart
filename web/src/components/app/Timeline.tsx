@@ -18,7 +18,7 @@ export function Timeline({ items, className }: TimelineProps) {
 
   return (
     <ol className={cn("relative flex flex-col gap-4 pl-5", className)}>
-      <span aria-hidden="true" className="absolute top-2 bottom-2 left-[7px] w-px bg-border" />
+      <span aria-hidden="true" className="absolute top-2 bottom-2 left-1.75 w-px bg-border" />
       {items.map((item, idx) => (
         <li key={item.id} className="relative flex flex-col gap-0.5">
           <span
@@ -33,7 +33,7 @@ export function Timeline({ items, className }: TimelineProps) {
             <time className="text-xs text-muted-foreground tabular-nums">{item.at}</time>
           </div>
           {item.description ? (
-            <p className="text-[13px] leading-[18px] text-muted-foreground">{item.description}</p>
+            <p className="text-sm text-muted-foreground">{item.description}</p>
           ) : null}
         </li>
       ))}

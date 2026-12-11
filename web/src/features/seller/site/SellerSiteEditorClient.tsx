@@ -80,7 +80,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewayCollection, GatewaySitePage } from "@/lib/gateway-types";
 import type { SiteDomainDTO } from "@/lib/site/domains";
-import { SITE_UI_FONT_STACKS } from "@/lib/site/theme";
+import { SITE_UI_FONT_STACKS, isDarkHex } from "@/lib/site/theme";
 import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { PLATFORM_TEMPLATES, cloneTemplateConfigForShop } from "@/features/site/templateCatalog";
@@ -108,7 +108,6 @@ import type {
   SiteLayoutConfig,
   SitePdpGalleryStyle,
   SitePdpLayout,
-  SiteRadius,
   SiteSectionV2,
   SiteSectionV2Type,
   SiteTemplateConfig,
@@ -121,6 +120,7 @@ import {
   CART_LAYOUT_OPTIONS,
   CATALOG_LAYOUT_OPTIONS,
   CONTAINER_WIDTH_OPTIONS,
+  DEFAULT_ACCENT_COLOR,
   DENSITY_OPTIONS,
   FOOTER_STYLE_OPTIONS,
   HEADER_STYLE_OPTIONS,
@@ -129,7 +129,6 @@ import {
   PDP_GALLERY_OPTIONS,
   PDP_LAYOUT_OPTIONS,
   QUICK_MEDIA_ASSETS,
-  RADIUS_OPTIONS,
   SECTION_V2_TYPE_META,
   SECTION_V2_TYPE_ORDER,
   SECTION_VARIANT_LABELS,
@@ -147,6 +146,7 @@ import {
   getSiteStatusMeta,
   isValidHexColor,
   normalizeSubdomainInput,
+  pickContrastingAccentText,
   setPageSections,
   suggestSubdomainForShop,
   validateImageUrlStrict,
@@ -708,9 +708,7 @@ export function SellerSiteEditorClient({
     return (
       <div className="space-y-4">
         <div className="rounded-xl bg-card px-4 py-3 shadow-card">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground">
-            Thiết kế website
-          </h1>
+          <h1 className="text-xl font-semibold text-foreground">Thiết kế website</h1>
         </div>
         <ErrorState
           title="Không thể tải cấu hình website"
@@ -722,21 +720,25 @@ export function SellerSiteEditorClient({
   }
 
   const activePresetId = THEME_PRESETS.find(
-    (p) =>
-      p.colors.bg_color.toUpperCase() === config.theme.bg_color.toUpperCase() &&
-      p.colors.surface_color.toUpperCase() === config.theme.surface_color.toUpperCase() &&
-      p.colors.text_color.toUpperCase() === config.theme.text_color.toUpperCase() &&
-      p.colors.accent_color.toUpperCase() === config.theme.accent_color.toUpperCase() &&
-      p.colors.accent_text_color.toUpperCase() === config.theme.accent_text_color.toUpperCase()
+    (p) => p.colors.accent_color.toUpperCase() === config.theme.accent_color.toUpperCase()
   )?.id;
 
-  const colorFields: Array<{ key: keyof SiteThemeV2; label: string }> = [
-    { key: "bg_color", label: "Nền trang" },
-    { key: "surface_color", label: "Nền thẻ" },
-    { key: "text_color", label: "Chữ chính" },
-    { key: "accent_color", label: "Màu nhấn" },
-    { key: "accent_text_color", label: "Chữ trên nút" },
-  ];
+  const accentContrastCheck = contrastChecks.find((c) => c.id === "accent-text") ?? null;
+  const accentRawVal = String(config.theme.accent_color ?? "");
+  const accentValidHex = isValidHexColor(accentRawVal);
+  const isDarkThemeMode = isDarkHex(config.theme.bg_color);
+
+  const handleAccentColorChange = (rawHex: string) => {
+    const upper = rawHex.toUpperCase();
+    if (isValidHexColor(upper)) {
+      updateTheme({
+        accent_color: upper,
+        accent_text_color: pickContrastingAccentText(upper),
+      });
+    } else {
+      updateTheme({ accent_color: upper });
+    }
+  };
 
   const brandUnsafe = checkUnsafeText(config.theme.brand_name);
   const taglineUnsafe = checkUnsafeText(config.theme.tagline ?? "");
@@ -766,9 +768,7 @@ export function SellerSiteEditorClient({
       <header className="flex flex-col gap-3 rounded-xl bg-card px-4 py-3 shadow-card md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg leading-7 font-semibold tracking-tight text-foreground sm:text-xl">
-              Thiết kế website
-            </h1>
+            <h1 className="text-xl font-semibold text-foreground">Thiết kế website</h1>
             <StatusBadge tone={siteStatusTone(site?.status)}>
               {statusMeta.label}
               {activePublishedVersionNumber ? ` v${activePublishedVersionNumber}` : ""}
@@ -785,7 +785,7 @@ export function SellerSiteEditorClient({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <span className="font-medium break-words [overflow-wrap:anywhere] text-foreground">
               {activeHostDisplay}
             </span>
@@ -923,17 +923,22 @@ export function SellerSiteEditorClient({
             <Card className="py-2 md:py-2">
               <CardContent className="px-4">
                 <Accordion type="multiple" value={openAccordions} onValueChange={setOpenAccordions}>
-                  {/* Group 1: Colors & WCAG Contrast */}
+                  {/* Group 1: Accent Color & Contrast */}
                   <AccordionItem value="colors">
                     <AccordionTrigger className="items-center py-3.5 hover:no-underline">
                       <span className="flex items-center gap-2 font-semibold text-foreground">
-                        <span>Màu sắc &amp; tương phản</span>
+                        <span>Màu nhấn &amp; tương phản</span>
                         <StatusBadge tone={allContrastPass ? "success" : "critical"}>
                           {allContrastPass ? "Đạt chuẩn" : "Cần sửa"}
                         </StatusBadge>
                       </span>
                     </AccordionTrigger>
                     <AccordionContent className="space-y-3.5">
+                      <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+                        <span>Chế độ giao diện mẫu</span>
+                        <Badge variant="neutral">{isDarkThemeMode ? "Nền tối" : "Nền sáng"}</Badge>
+                      </div>
+
                       <div className="grid grid-cols-2 gap-2">
                         {THEME_PRESETS.map((preset) => {
                           const active = activePresetId === preset.id;
@@ -941,9 +946,9 @@ export function SellerSiteEditorClient({
                             <button
                               key={preset.id}
                               type="button"
-                              onClick={() => updateTheme(preset.colors)}
+                              onClick={() => handleAccentColorChange(preset.colors.accent_color)}
                               className={cn(
-                                "flex flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "flex flex-col gap-1.5 rounded-md border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 active
                                   ? "border-brand bg-badge-info-bg/45"
                                   : "border-border bg-muted/35 hover:border-input hover:bg-muted/70"
@@ -954,109 +959,82 @@ export function SellerSiteEditorClient({
                                   {preset.name}
                                 </span>
                                 <span
-                                  className="inline-flex shrink-0 items-center gap-1"
+                                  className="size-3 shrink-0 rounded-full border border-input"
+                                  style={{ backgroundColor: preset.colors.accent_color }}
                                   aria-hidden="true"
-                                >
-                                  <span
-                                    className="size-2.5 rounded-full border border-input/60"
-                                    style={{ backgroundColor: preset.colors.bg_color }}
-                                  />
-                                  <span
-                                    className="size-2.5 rounded-full border border-input/60"
-                                    style={{ backgroundColor: preset.colors.text_color }}
-                                  />
-                                  <span
-                                    className="size-2.5 rounded-full border border-input/60"
-                                    style={{ backgroundColor: preset.colors.accent_color }}
-                                  />
-                                </span>
+                                />
                               </div>
                             </button>
                           );
                         })}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {colorFields.map((field) => {
-                          const rawVal = String(config.theme[field.key] ?? "");
-                          const validHex = isValidHexColor(rawVal);
-                          return (
-                            <Field key={field.key} className="gap-1">
-                              <FieldLabel
-                                htmlFor={`color-${field.key}`}
-                                className="text-xs font-medium"
-                              >
-                                {field.label}
-                              </FieldLabel>
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="color"
-                                  aria-label={`Chọn ${field.label}`}
-                                  value={validHex ? rawVal : "#FFFFFF"}
-                                  onChange={(e) =>
-                                    updateTheme({ [field.key]: e.target.value.toUpperCase() })
-                                  }
-                                  className="h-8 w-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-0.5"
-                                />
-                                <Input
-                                  id={`color-${field.key}`}
-                                  type="text"
-                                  value={rawVal}
-                                  maxLength={7}
-                                  onChange={(e) =>
-                                    updateTheme({ [field.key]: e.target.value.toUpperCase() })
-                                  }
-                                  placeholder="#FFFFFF"
-                                  className="h-8 bg-card px-2 font-mono text-xs tabular-nums"
-                                />
-                              </div>
-                            </Field>
-                          );
-                        })}
-                      </div>
+                      <Field className="gap-1">
+                        <FieldLabel htmlFor="color-accent_color" className="text-xs font-medium">
+                          Màu nhấn
+                        </FieldLabel>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            aria-label="Chọn Màu nhấn"
+                            value={accentValidHex ? accentRawVal : DEFAULT_ACCENT_COLOR}
+                            onChange={(e) => handleAccentColorChange(e.target.value)}
+                            className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-0.5"
+                          />
+                          <Input
+                            id="color-accent_color"
+                            type="text"
+                            value={accentRawVal}
+                            maxLength={7}
+                            onChange={(e) => handleAccentColorChange(e.target.value)}
+                            placeholder={DEFAULT_ACCENT_COLOR}
+                            className="h-8 bg-card px-2 font-mono text-xs tabular-nums"
+                          />
+                        </div>
+                        <FieldDescription className="text-xs">
+                          Màu nền, chữ và bo góc được đồng bộ tự động theo chuẩn giao diện mẫu.
+                        </FieldDescription>
+                      </Field>
 
-                      <div
-                        className={cn(
-                          "space-y-2 rounded-lg border p-3",
-                          allContrastPass
-                            ? "border-border bg-muted/35"
-                            : "border-destructive/40 bg-badge-critical-bg/45"
-                        )}
-                        aria-live="polite"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-                          <span>Tương phản chữ / nền (≥ 4,5:1)</span>
-                        </div>
-                        {!allContrastPass && (
-                          <p
-                            role="alert"
-                            className="text-xs leading-snug font-medium text-badge-critical-ink"
-                          >
-                            Cảnh báo tương phản thấp: vui lòng điều chỉnh cặp màu đạt tối thiểu
-                            4,5:1 để đảm bảo dễ đọc trước khi lưu nháp.
-                          </p>
-                        )}
-                        <div className="space-y-1.5">
-                          {contrastChecks.map((check) => (
-                            <div
-                              key={check.id}
-                              className="flex items-center justify-between gap-2 text-xs"
+                      {accentContrastCheck ? (
+                        <div
+                          className={cn(
+                            "space-y-2 rounded-xl border p-3",
+                            allContrastPass
+                              ? "border-border bg-muted/35"
+                              : "border-destructive/40 bg-badge-critical-bg/45"
+                          )}
+                          aria-live="polite"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+                            <span>Tương phản màu nhấn (≥ 4,5:1)</span>
+                          </div>
+                          {!allContrastPass && (
+                            <p
+                              role="alert"
+                              className="text-xs leading-snug font-medium text-badge-critical-ink"
                             >
-                              <span className="min-w-0 truncate text-muted-foreground">
-                                {check.label}
+                              Cảnh báo tương phản thấp: vui lòng điều chỉnh màu nhấn đạt tối thiểu
+                              4,5:1 để đảm bảo dễ đọc trước khi lưu nháp.
+                            </p>
+                          )}
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="min-w-0 truncate text-muted-foreground">
+                              {accentContrastCheck.label}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              <span className="font-semibold text-foreground tabular-nums">
+                                {formatContrastRatio(accentContrastCheck.ratio)}
                               </span>
-                              <span className="flex shrink-0 items-center gap-1.5">
-                                <span className="font-semibold text-foreground tabular-nums">
-                                  {formatContrastRatio(check.ratio)}
-                                </span>
-                                <StatusBadge tone={check.passes ? "success" : "critical"}>
-                                  {check.passes ? "Đạt" : "Thấp"}
-                                </StatusBadge>
-                              </span>
-                            </div>
-                          ))}
+                              <StatusBadge
+                                tone={accentContrastCheck.passes ? "success" : "critical"}
+                              >
+                                {accentContrastCheck.passes ? "Đạt" : "Thấp"}
+                              </StatusBadge>
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      ) : null}
                     </AccordionContent>
                   </AccordionItem>
 
@@ -1102,7 +1080,7 @@ export function SellerSiteEditorClient({
                           <FieldLabel htmlFor="site-brand" className="text-xs font-medium">
                             Tên thương hiệu
                           </FieldLabel>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {config.theme.brand_name.length}/80
                           </span>
                         </div>
@@ -1112,77 +1090,47 @@ export function SellerSiteEditorClient({
                           value={config.theme.brand_name}
                           maxLength={80}
                           onChange={(e) => updateTheme({ brand_name: e.target.value })}
-                          className="h-8 bg-card text-[13px]"
+                          className="h-8 bg-card text-sm"
                         />
                         {brandUnsafe ? (
                           <FieldError className="text-xs">Bị chặn vì {brandUnsafe}.</FieldError>
                         ) : null}
                       </Field>
 
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <Field className="gap-1">
-                          <FieldLabel htmlFor="site-radius" className="text-xs font-medium">
-                            Bo góc
-                          </FieldLabel>
-                          <Select
-                            value={config.theme.radius || DEFAULT_SELECT_VALUE}
-                            onValueChange={(v) =>
-                              updateTheme({
-                                radius: (v === DEFAULT_SELECT_VALUE ? "" : v) as SiteRadius,
-                              })
-                            }
-                          >
-                            <SelectTrigger id="site-radius" size="sm" className="w-full bg-card">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {RADIUS_OPTIONS.map((r) => (
-                                <SelectItem
-                                  key={r.value || "default"}
-                                  value={r.value || DEFAULT_SELECT_VALUE}
-                                >
-                                  {r.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </Field>
-
-                        <Field className="gap-1">
-                          <FieldLabel htmlFor="site-density" className="text-xs font-medium">
-                            Mật độ
-                          </FieldLabel>
-                          <Select
-                            value={config.theme.density || DEFAULT_SELECT_VALUE}
-                            onValueChange={(v) =>
-                              updateTheme({
-                                density: (v === DEFAULT_SELECT_VALUE ? "" : v) as SiteDensity,
-                              })
-                            }
-                          >
-                            <SelectTrigger id="site-density" size="sm" className="w-full bg-card">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {DENSITY_OPTIONS.map((d) => (
-                                <SelectItem
-                                  key={d.value || "default"}
-                                  value={d.value || DEFAULT_SELECT_VALUE}
-                                >
-                                  {d.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                      </div>
+                      <Field className="gap-1">
+                        <FieldLabel htmlFor="site-density" className="text-xs font-medium">
+                          Mật độ
+                        </FieldLabel>
+                        <Select
+                          value={config.theme.density || DEFAULT_SELECT_VALUE}
+                          onValueChange={(v) =>
+                            updateTheme({
+                              density: (v === DEFAULT_SELECT_VALUE ? "" : v) as SiteDensity,
+                            })
+                          }
+                        >
+                          <SelectTrigger id="site-density" size="sm" className="w-full bg-card">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {DENSITY_OPTIONS.map((d) => (
+                              <SelectItem
+                                key={d.value || "default"}
+                                value={d.value || DEFAULT_SELECT_VALUE}
+                              >
+                                {d.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
 
                       <Field className="gap-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <FieldLabel htmlFor="site-tagline" className="text-xs font-medium">
                             Khẩu hiệu ngắn
                           </FieldLabel>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {(config.theme.tagline ?? "").length}/160
                           </span>
                         </div>
@@ -1193,7 +1141,7 @@ export function SellerSiteEditorClient({
                           maxLength={160}
                           onChange={(e) => updateTheme({ tagline: e.target.value })}
                           placeholder="Sản phẩm chính hãng, giao nhanh toàn quốc"
-                          className="h-8 bg-card text-[13px]"
+                          className="h-8 bg-card text-sm"
                         />
                         {taglineUnsafe ? (
                           <FieldError className="text-xs">Bị chặn vì {taglineUnsafe}.</FieldError>
@@ -1222,7 +1170,7 @@ export function SellerSiteEditorClient({
                             onChange={(e) => updateTheme({ logo_url: e.target.value })}
                             placeholder="/banners/vietnam-workshop.jpg"
                             aria-invalid={Boolean(logoUrlError)}
-                            className="h-8 bg-card text-[13px]"
+                            className="h-8 bg-card text-sm"
                           />
                         </div>
                         <SingleMediaUploadButton
@@ -1277,7 +1225,7 @@ export function SellerSiteEditorClient({
                             onChange={(e) => updateTheme({ banner_url: e.target.value })}
                             placeholder="/banners/campaign-everyday.jpg"
                             aria-invalid={Boolean(bannerUrlError)}
-                            className="h-8 bg-card text-[13px]"
+                            className="h-8 bg-card text-sm"
                           />
                         </div>
                         <SingleMediaUploadButton
@@ -1468,7 +1416,7 @@ export function SellerSiteEditorClient({
                               >
                                 Nội dung thông báo
                               </FieldLabel>
-                              <span className="text-[11px] text-muted-foreground tabular-nums">
+                              <span className="text-xs text-muted-foreground tabular-nums">
                                 {(config.layout.announcement_text ?? "").length}/140
                               </span>
                             </div>
@@ -1479,7 +1427,7 @@ export function SellerSiteEditorClient({
                               maxLength={140}
                               onChange={(e) => updateLayout({ announcement_text: e.target.value })}
                               placeholder="Giao toàn quốc 1-3 ngày, hỗ trợ đổi trả minh bạch"
-                              className="h-8 bg-card text-[13px]"
+                              className="h-8 bg-card text-sm"
                             />
                             {announceUnsafe ? (
                               <FieldError className="text-xs">
@@ -1598,7 +1546,7 @@ export function SellerSiteEditorClient({
                                   ),
                                 })
                               }
-                              className="h-8 bg-card text-[13px] tabular-nums"
+                              className="h-8 bg-card text-sm tabular-nums"
                             />
                           </Field>
                         </div>
@@ -1613,7 +1561,7 @@ export function SellerSiteEditorClient({
                             maxLength={120}
                             value={config.pages.catalog.intro_title}
                             onChange={(e) => updateCatalogPage({ intro_title: e.target.value })}
-                            className="h-8 bg-card text-[13px]"
+                            className="h-8 bg-card text-sm"
                           />
                         </Field>
 
@@ -1627,7 +1575,7 @@ export function SellerSiteEditorClient({
                             maxLength={300}
                             value={config.pages.catalog.intro_subtitle}
                             onChange={(e) => updateCatalogPage({ intro_subtitle: e.target.value })}
-                            className="h-8 bg-card text-[13px]"
+                            className="h-8 bg-card text-sm"
                           />
                         </Field>
 
@@ -1791,7 +1739,7 @@ export function SellerSiteEditorClient({
                             maxLength={240}
                             value={config.pages.cart.trust_note}
                             onChange={(e) => updateCartPage({ trust_note: e.target.value })}
-                            className="bg-card text-[13px]"
+                            className="bg-card text-sm"
                           />
                         </Field>
                         <div className="space-y-2 pt-0.5">
@@ -1981,7 +1929,7 @@ export function SellerSiteEditorClient({
                                   onClick={() => setSelectedSectionId(sec.id)}
                                   className="block w-full min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <span className="block truncate text-[13px] font-semibold text-foreground">
+                                  <span className="block truncate text-sm font-semibold text-foreground">
                                     {getSectionHeadingPreview(sec)}
                                   </span>
                                   <span className="block truncate text-xs text-muted-foreground">
@@ -2074,7 +2022,7 @@ export function SellerSiteEditorClient({
             {/* Right Sticky Live Preview */}
             <Card
               aria-label="Xem trước trực tiếp website"
-              className="gap-0 overflow-hidden py-0 lg:sticky lg:top-[72px]"
+              className="gap-0 overflow-hidden py-0 lg:sticky lg:top-18"
             >
               <PreviewToolbar
                 activePage={previewPage}
@@ -2132,7 +2080,7 @@ export function SellerSiteEditorClient({
 
             <Card
               aria-label="Xem trước điều hướng website"
-              className="gap-0 overflow-hidden py-0 xl:sticky xl:top-[72px]"
+              className="gap-0 overflow-hidden py-0 xl:sticky xl:top-18"
             >
               <div className="border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground">
                 Xem trước trực tiếp thanh điều hướng và chân trang
@@ -2280,14 +2228,12 @@ export function SellerSiteEditorClient({
                             v{ver.version_number}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="neutral" className="rounded-sm">
-                              {tplLabel}
-                            </Badge>
+                            <Badge variant="neutral">{tplLabel}</Badge>
                           </TableCell>
-                          <TableCell className="text-[13px] text-muted-foreground tabular-nums">
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
                             {ver.created_at ? formatDateTimeVi(ver.created_at) : "Không xác định"}
                           </TableCell>
-                          <TableCell className="max-w-[280px] text-[13px] whitespace-normal text-foreground">
+                          <TableCell className="max-w-72 text-sm whitespace-normal text-foreground">
                             {ver.note || "Xuất bản cập nhật"}
                           </TableCell>
                           <TableCell>

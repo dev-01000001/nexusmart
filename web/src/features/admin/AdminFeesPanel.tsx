@@ -279,7 +279,7 @@ export function AdminFeesPanel() {
               <h2 id="cat-fee-heading" className="text-sm font-semibold text-foreground">
                 Biểu phí hoa hồng danh mục ({formatInt(catSchedules.length)})
               </h2>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 100 bps = 1% — lên lịch điều chỉnh theo ngày hiệu lực giờ Việt Nam.
               </p>
             </div>
@@ -306,7 +306,7 @@ export function AdminFeesPanel() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start">
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-foreground">Lên lịch phí danh mục</h3>
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Áp dụng tự động cho đơn hàng mới kể từ mốc hiệu lực đã đặt.
                 </p>
               </div>
@@ -438,7 +438,7 @@ export function AdminFeesPanel() {
                           <TableCell>
                             <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                           </TableCell>
-                          <TableCell className="max-w-[260px] whitespace-normal text-muted-foreground">
+                          <TableCell className="max-w-64 whitespace-normal text-muted-foreground">
                             {sch.note || EMPTY_DASH}
                           </TableCell>
                         </TableRow>
@@ -490,7 +490,7 @@ export function AdminFeesPanel() {
             <h2 id="pay-fee-heading" className="text-sm font-semibold text-foreground">
               Phí thanh toán ({formatInt(paymentFees.length)})
             </h2>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Biểu phí xử lý giao dịch áp dụng cho VietQR, ZaloPay và COD.
             </p>
           </div>
@@ -499,7 +499,7 @@ export function AdminFeesPanel() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start">
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-foreground">Lên lịch phí thanh toán</h3>
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Mức phí hợp lệ từ 0 đến 2.000 bps (0% – 20%).
                 </p>
               </div>
@@ -638,7 +638,7 @@ export function AdminFeesPanel() {
                           <TableCell>
                             <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                           </TableCell>
-                          <TableCell className="max-w-[260px] whitespace-normal text-muted-foreground">
+                          <TableCell className="max-w-64 whitespace-normal text-muted-foreground">
                             {cfg.note || EMPTY_DASH}
                           </TableCell>
                         </TableRow>

@@ -83,14 +83,14 @@ export function SellerMobileNav({
             aria-current={active ? "page" : undefined}
             onClick={() => setOpenMobile(false)}
             className={cn(
-              "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active ? "font-semibold text-brand" : "text-muted-foreground hover:text-foreground"
             )}
           >
             <span className="relative inline-flex items-center justify-center">
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               {typeof tab.badge === "number" && tab.badge > 0 ? (
-                <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-semibold text-brand-foreground tabular-nums">
+                <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs leading-4 font-semibold text-brand-foreground tabular-nums">
                   {formatMobileBadge(tab.badge)}
                 </span>
               ) : null}
@@ -106,7 +106,7 @@ export function SellerMobileNav({
         aria-expanded={openMobile}
         aria-label="Mở thêm mục quản lý"
         className={cn(
-          "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isOverflowActive
             ? "font-semibold text-brand"
             : "text-muted-foreground hover:text-foreground"
@@ -115,7 +115,7 @@ export function SellerMobileNav({
         <span className="relative inline-flex items-center justify-center">
           <Menu className="size-4 shrink-0" aria-hidden="true" />
           {pendingReturnsCount > 0 ? (
-            <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-semibold text-brand-foreground tabular-nums">
+            <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs leading-4 font-semibold text-brand-foreground tabular-nums">
               {formatMobileBadge(pendingReturnsCount)}
             </span>
           ) : null}

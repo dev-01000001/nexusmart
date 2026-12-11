@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { roleHasAnyCapability, roleHasCapability } from "@/lib/admin-rbac";
 import { gw } from "@/lib/server/gateway";
@@ -19,6 +20,10 @@ import {
 } from "@/features/admin/AdminReconciliationClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Đối soát & sổ cái",
+};
 
 const ALLOWED_TABS = new Set<ReconciliationMainTab>([
   "ledger",

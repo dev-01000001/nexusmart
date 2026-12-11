@@ -27,13 +27,9 @@ export function MetricStrip({ items, className }: MetricStripProps) {
           key={`${item.label}-${idx}`}
           className="flex min-w-0 flex-col gap-1 px-4 py-3.5 md:px-5"
         >
-          <span className="truncate text-[13px] leading-[18px] font-medium text-muted-foreground">
-            {item.label}
-          </span>
+          <span className="truncate text-sm font-medium text-muted-foreground">{item.label}</span>
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-lg leading-6 font-semibold text-foreground tabular-nums">
-              {item.value}
-            </span>
+            <span className="text-lg font-semibold text-foreground tabular-nums">{item.value}</span>
             {item.hint ? <span className="text-xs text-muted-foreground">{item.hint}</span> : null}
           </div>
         </div>

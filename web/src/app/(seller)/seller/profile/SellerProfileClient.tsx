@@ -838,7 +838,7 @@ function SellerProfileContent({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[800px] space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <SaveBar
         visible={Boolean(!uiState && activeDirty)}
         saving={activeSaving}
@@ -940,7 +940,7 @@ function SellerProfileContent({
                     </StatusBadge>
                   )}
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Thông tin định danh, chứng từ kinh doanh và kho mặc định của cửa hàng.
                 </p>
               </div>
@@ -956,7 +956,7 @@ function SellerProfileContent({
                     />
                   </CardContent>
                 ) : !shop ? (
-                  <CardContent className="py-6 text-[13px] text-muted-foreground">
+                  <CardContent className="py-6 text-sm text-muted-foreground">
                     Tài khoản hiện chưa gắn hồ sơ cửa hàng trên hệ thống.
                   </CardContent>
                 ) : (
@@ -972,31 +972,29 @@ function SellerProfileContent({
 
                       <dl className="divide-y divide-border text-sm">
                         <div className="flex flex-col gap-1 py-2.5 first:pt-0 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Tên cửa hàng</dt>
+                          <dt className="text-sm text-muted-foreground">Tên cửa hàng</dt>
                           <dd className="font-medium text-foreground sm:text-right">{shop.name}</dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Trạng thái</dt>
+                          <dt className="text-sm text-muted-foreground">Trạng thái</dt>
                           <dd className="text-foreground sm:text-right">
                             {shopStatusMeta ? shopStatusMeta.label : shop.status}
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Số điện thoại</dt>
+                          <dt className="text-sm text-muted-foreground">Số điện thoại</dt>
                           <dd className="text-foreground tabular-nums sm:text-right">
                             {shop.contact_phone || "Chưa cập nhật"}
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Mô tả</dt>
-                          <dd className="text-foreground sm:max-w-[65%] sm:text-right">
+                          <dt className="text-sm text-muted-foreground">Mô tả</dt>
+                          <dd className="text-foreground sm:max-w-2/3 sm:text-right">
                             {shop.description || "Chưa cập nhật"}
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">
-                            Giấy phép kinh doanh
-                          </dt>
+                          <dt className="text-sm text-muted-foreground">Giấy phép kinh doanh</dt>
                           <dd className="space-y-1.5 text-foreground sm:text-right">
                             <div>
                               {safeLicenseUrl ? (
@@ -1037,7 +1035,7 @@ function SellerProfileContent({
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Vi phạm vận hành</dt>
+                          <dt className="text-sm text-muted-foreground">Vi phạm vận hành</dt>
                           <dd className="flex flex-wrap items-center gap-2 sm:justify-end">
                             <StatusBadge tone={violationsTotal > 0 ? "critical" : "success"}>
                               {violationsTotal > 0
@@ -1055,14 +1053,14 @@ function SellerProfileContent({
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Ngày khởi tạo</dt>
+                          <dt className="text-sm text-muted-foreground">Ngày khởi tạo</dt>
                           <dd className="text-foreground tabular-nums sm:text-right">
                             {shop.created_at ? formatDateTimeVi(shop.created_at) : "Chưa cập nhật"}
                           </dd>
                         </div>
                         <div className="flex flex-col gap-1 py-2.5 last:pb-0 sm:flex-row sm:justify-between sm:gap-4">
-                          <dt className="text-[13px] text-muted-foreground">Kho mặc định</dt>
-                          <dd className="space-y-1.5 text-foreground sm:max-w-[65%] sm:text-right">
+                          <dt className="text-sm text-muted-foreground">Kho mặc định</dt>
+                          <dd className="space-y-1.5 text-foreground sm:max-w-2/3 sm:text-right">
                             <div>
                               {pickupAddress
                                 ? formatSellerAddressLine(pickupAddress)
@@ -1082,7 +1080,7 @@ function SellerProfileContent({
                         </div>
                       </dl>
                     </CardContent>
-                    <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px]">
+                    <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
                       <span className="text-muted-foreground">
                         Chỉnh sửa giao diện và chính sách trên website cửa hàng
                       </span>
@@ -1115,7 +1113,7 @@ function SellerProfileContent({
                         {shop.vacation_mode ? "Đang tạm nghỉ" : "Đang nhận đơn"}
                       </StatusBadge>
                     </div>
-                    <p className="text-[13px] leading-[18px] text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       Tạm ngừng nhận đơn mới trong thời gian nghỉ lễ hoặc kiểm kê kho. Khách hàng
                       vẫn xem được sản phẩm và thông báo mở lại của cửa hàng.
                     </p>
@@ -1229,7 +1227,7 @@ function SellerProfileContent({
                       : "Chưa xác thực số điện thoại"}
                   </StatusBadge>
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Thông tin liên hệ của người phụ trách quản lý cửa hàng.
                 </p>
               </div>
@@ -1317,7 +1315,7 @@ function SellerProfileContent({
                       >
                         Cài đặt vận chuyển &amp; miễn phí vận chuyển
                       </h2>
-                      <p className="text-[13px] leading-[18px] text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {shipSettingsUpdatedAt
                           ? `Cập nhật lúc ${formatDateTimeVi(shipSettingsUpdatedAt)}`
                           : "Đồng bộ với tính phí vận chuyển và tạo vận đơn."}
@@ -1410,7 +1408,7 @@ function SellerProfileContent({
                       <h3 className="text-sm font-semibold text-foreground">
                         Quy cách kiện mặc định
                       </h3>
-                      <p className="text-[13px] leading-[18px] text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Áp dụng tính phí vận chuyển khi sản phẩm chưa có khối lượng hoặc kích thước
                         riêng.
                       </p>
@@ -1497,7 +1495,7 @@ function SellerProfileContent({
                   <section className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-foreground">Miễn phí vận chuyển</h3>
-                      <p className="text-[13px] leading-[18px] text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Tự động trừ phí vận chuyển cho đơn đạt ngưỡng và tính vào chi phí khuyến mãi
                         của cửa hàng.
                       </p>
@@ -1607,7 +1605,7 @@ function SellerProfileContent({
                 <h2 id="warehouse-heading" className="text-sm font-semibold text-foreground">
                   Kho lấy hàng ({formatInt(addressList.length)})
                 </h2>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Địa chỉ lấy hàng để tính phí vận chuyển và in thông tin người gửi trên nhãn A6.
                 </p>
                 <Button
@@ -1653,7 +1651,7 @@ function SellerProfileContent({
                       className="shadow-none"
                     />
                   ) : addressList.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       Chưa có địa chỉ kho lấy hàng nào được lưu trong sổ địa chỉ của chủ cửa hàng.
                     </p>
                   ) : (
@@ -1696,7 +1694,7 @@ function SellerProfileContent({
                                 )}
                               </div>
                             </div>
-                            <p className="mt-2 text-[13px] text-muted-foreground">{fullLine}</p>
+                            <p className="mt-2 text-sm text-muted-foreground">{fullLine}</p>
                             {!eligibility.eligible && eligibility.reason ? (
                               <p className="mt-1.5 text-xs text-muted-foreground">
                                 {eligibility.reason}
@@ -1744,7 +1742,7 @@ function SellerProfileContent({
                   </h2>
                   <StatusBadge tone={siteMeta.tone}>{siteMeta.label}</StatusBadge>
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Tên miền phụ, trạng thái xuất bản và đường dẫn trực tiếp tới website cửa hàng.
                 </p>
               </div>
@@ -1753,18 +1751,18 @@ function SellerProfileContent({
                 <CardContent className="pt-4">
                   <dl className="divide-y divide-border text-sm">
                     <div className="flex flex-col gap-1 py-2.5 first:pt-0 sm:flex-row sm:justify-between sm:gap-4">
-                      <dt className="text-[13px] text-muted-foreground">Tên miền</dt>
+                      <dt className="text-sm text-muted-foreground">Tên miền</dt>
                       <dd className="font-medium text-foreground sm:text-right">
                         {site.host || "Chưa thiết lập"}
                       </dd>
                     </div>
                     <div className="flex flex-col gap-1 py-2.5 last:pb-0 sm:flex-row sm:justify-between sm:gap-4">
-                      <dt className="text-[13px] text-muted-foreground">Trạng thái</dt>
+                      <dt className="text-sm text-muted-foreground">Trạng thái</dt>
                       <dd className="text-foreground sm:text-right">{siteMeta.label}</dd>
                     </div>
                     {site.suspendedReason && (
                       <div className="flex flex-col gap-1 py-2.5 last:pb-0 sm:flex-row sm:justify-between sm:gap-4">
-                        <dt className="text-[13px] text-muted-foreground">Lý do tạm khóa</dt>
+                        <dt className="text-sm text-muted-foreground">Lý do tạm khóa</dt>
                         <dd className="text-destructive sm:text-right">{site.suspendedReason}</dd>
                       </div>
                     )}
@@ -1782,7 +1780,7 @@ function SellerProfileContent({
                       href={site.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[13px] font-medium text-brand hover:underline"
+                      className="text-sm font-medium text-brand hover:underline"
                     >
                       Xem website
                     </a>
@@ -1801,7 +1799,7 @@ function SellerProfileContent({
                 <h2 id="autoreply-heading" className="text-sm font-semibold text-foreground">
                   Trả lời tự động khi ngoại tuyến
                 </h2>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Gửi lời chào ngay khi khách hàng mở hội thoại ngoài giờ trực.
                 </p>
                 <Button
@@ -1917,7 +1915,7 @@ function SellerProfileContent({
                     {autoReplyEnabled ? "Đang bật" : "Đang tắt"}
                   </StatusBadge>
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Hiển thị giống tin nhắn tự động khách hàng nhận được trong hộp thư.
                 </p>
               </div>
@@ -1934,7 +1932,7 @@ function SellerProfileContent({
                     </p>
                   </div>
                 </CardContent>
-                <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13px]">
+                <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
                   <span className="text-muted-foreground">Hội thoại trực tiếp với khách hàng</span>
                   <Link href="/seller/chat" className="font-medium text-brand hover:underline">
                     Mở tin nhắn
@@ -1961,7 +1959,7 @@ function SellerProfileContent({
                     {aiSuggestEnabled ? "Đang bật" : "Đang tắt"}
                   </StatusBadge>
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Gợi ý phương án phản hồi nhanh cho người bán trong hộp thư và theo dõi tỷ lệ chọn
                   dùng 30 ngày gần nhất.
                 </p>
@@ -2047,19 +2045,19 @@ function SellerProfileContent({
                       ) : (
                         <dl className="grid grid-cols-3 gap-2 text-center tabular-nums">
                           <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-                            <dt className="text-[11px] text-muted-foreground">Dùng nguyên văn</dt>
+                            <dt className="text-xs text-muted-foreground">Dùng nguyên văn</dt>
                             <dd className="mt-0.5 text-sm font-semibold text-foreground">
                               {formatInt(aiSuggestStats.accepted_count)}
                             </dd>
                           </div>
                           <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-                            <dt className="text-[11px] text-muted-foreground">Chỉnh sửa rồi gửi</dt>
+                            <dt className="text-xs text-muted-foreground">Chỉnh sửa rồi gửi</dt>
                             <dd className="mt-0.5 text-sm font-semibold text-foreground">
                               {formatInt(aiSuggestStats.edited_count)}
                             </dd>
                           </div>
                           <div className="rounded-lg border border-border bg-muted/40 p-2.5">
-                            <dt className="text-[11px] text-muted-foreground">Bỏ qua</dt>
+                            <dt className="text-xs text-muted-foreground">Bỏ qua</dt>
                             <dd className="mt-0.5 text-sm font-semibold text-foreground">
                               {formatInt(aiSuggestStats.dismissed_count)}
                             </dd>
@@ -2079,7 +2077,7 @@ function SellerProfileContent({
                   )}
                   <Link
                     href="/seller/chat"
-                    className="text-[13px] font-medium text-brand hover:underline"
+                    className="text-sm font-medium text-brand hover:underline"
                   >
                     Mở tin nhắn
                   </Link>
@@ -2107,7 +2105,7 @@ function SellerProfileContent({
                       : "Không có vi phạm"}
                   </StatusBadge>
                 </div>
-                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Lịch sử ghi nhận vi phạm vận hành như đăng sản phẩm thuộc danh mục hàng cấm hoặc
                   đơn hàng quá hạn xác nhận 48 giờ.
                 </p>
@@ -2170,9 +2168,7 @@ function SellerProfileContent({
                                 {v.created_at ? formatDateTimeVi(v.created_at) : "—"}
                               </span>
                             </div>
-                            {v.note ? (
-                              <p className="text-[13px] leading-5 text-foreground">{v.note}</p>
-                            ) : null}
+                            {v.note ? <p className="text-sm text-foreground">{v.note}</p> : null}
                             {v.ref_id ? (
                               <div className="text-xs text-muted-foreground tabular-nums">
                                 {refHref ? (
@@ -2257,7 +2253,7 @@ function SellerProfileContent({
                       {pendingPickupAddress.recipient_name} ·{" "}
                       <span className="tabular-nums">{pendingPickupAddress.recipient_phone}</span>
                     </div>
-                    <div className="mt-1 text-[13px] text-muted-foreground">
+                    <div className="mt-1 text-sm text-muted-foreground">
                       {formatSellerAddressLine(pendingPickupAddress)}
                     </div>
                   </div>

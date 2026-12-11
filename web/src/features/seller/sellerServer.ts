@@ -111,6 +111,9 @@ export const loadSellerShell = cache(async (): Promise<LoadResult<GwSellerShellR
     const res = await gw<GwSellerShellResponse>("/api/v1/seller/shell");
     return { data: res, error: null };
   } catch (err) {
+    if (err instanceof GatewayError && err.kind === "not_found") {
+      return { data: null, error: null };
+    }
     return { data: null, error: safeLoadError(err) };
   }
 });

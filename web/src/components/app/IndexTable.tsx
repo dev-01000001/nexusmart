@@ -49,7 +49,7 @@ export function IndexTable({
         <div className="flex flex-col items-stretch gap-2 border-b border-border px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4">
           {hasSelection && selection ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground tabular-nums">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground tabular-nums">
                 <span>Đã chọn {selection.count} mục</span>
                 <Button
                   type="button"
@@ -75,7 +75,7 @@ export function IndexTable({
                   {tabs.map((tab) => {
                     const isActive = tab.key === activeTab;
                     const tabClass = cn(
-                      "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8",
                       isActive
                         ? "bg-secondary font-semibold text-foreground"
                         : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -134,7 +134,7 @@ export function IndexTable({
       <div className="min-w-0">{children}</div>
 
       {footer ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-sm text-muted-foreground">
           {footer}
         </div>
       ) : null}

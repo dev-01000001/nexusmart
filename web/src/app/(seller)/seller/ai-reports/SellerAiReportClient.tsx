@@ -197,7 +197,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                   aria-pressed={active}
                   onClick={() => setPeriod(opt.value)}
                   className={cn(
-                    "min-h-10 min-w-[64px] px-2.5 text-[13px] md:h-8 md:min-h-0",
+                    "min-h-10 min-w-16 px-2.5 text-sm md:h-8 md:min-h-0",
                     active && "font-semibold"
                   )}
                 >
@@ -236,7 +236,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                 size="sm"
                 disabled={loading}
                 onClick={() => handleQuickChip(chip)}
-                className="h-auto min-h-10 py-1.5 text-left text-[13px] font-normal whitespace-normal md:min-h-9"
+                className="h-auto min-h-10 py-1.5 text-left text-sm font-normal whitespace-normal md:min-h-9"
               >
                 {chip.label}
               </Button>
@@ -465,7 +465,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
             </CardHeader>
             <CardContent>
               {history.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Câu hỏi đã phân tích sẽ lưu tại đây.
                 </p>
               ) : (
@@ -492,9 +492,7 @@ export function SellerAiReportClient({ hasShop }: SellerAiReportClientProps) {
                               : "border-transparent bg-muted/50 text-foreground hover:border-border hover:bg-accent/60"
                           )}
                         >
-                          <span className="line-clamp-2 text-[13px] font-medium">
-                            {entry.question}
-                          </span>
+                          <span className="line-clamp-2 text-sm font-medium">{entry.question}</span>
                           <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                             <span>{getPeriodLabel(entry.period)}</span>
                             <span>{formatDateTimeVi(entry.createdAt)}</span>

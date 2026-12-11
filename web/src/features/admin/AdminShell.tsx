@@ -161,7 +161,7 @@ export function AdminShell({
                 <h2 className="text-sm font-semibold text-foreground">
                   Không đủ quyền truy cập mục này
                 </h2>
-                <p className="mt-1.5 max-w-md text-[13px] leading-[18px] text-muted-foreground">
+                <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
                   Vai trò {roleLabel} không có quyền truy cập trang này.
                 </p>
                 <div className="mt-4">

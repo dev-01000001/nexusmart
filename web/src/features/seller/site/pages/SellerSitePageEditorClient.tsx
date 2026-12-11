@@ -455,7 +455,7 @@ export function SellerSitePageEditorClient({
                     <FieldLabel htmlFor="page-title" className="text-xs font-medium">
                       Tiêu đề trang
                     </FieldLabel>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.title).length}/{MAX_PAGE_TITLE_RUNES}
                     </span>
                   </div>
@@ -479,7 +479,7 @@ export function SellerSitePageEditorClient({
                     <FieldLabel htmlFor="page-slug" className="text-xs font-medium">
                       Đường dẫn (slug)
                     </FieldLabel>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {form.slug.length}/{MAX_PAGE_SLUG_LENGTH}
                     </span>
                   </div>
@@ -605,7 +605,7 @@ export function SellerSitePageEditorClient({
                     <FieldLabel htmlFor="page-meta-title" className="text-xs font-medium">
                       Tiêu đề SEO
                     </FieldLabel>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_title).length}/{MAX_PAGE_META_TITLE_RUNES}
                     </span>
                   </div>
@@ -629,7 +629,7 @@ export function SellerSitePageEditorClient({
                     <FieldLabel htmlFor="page-meta-description" className="text-xs font-medium">
                       Mô tả SEO
                     </FieldLabel>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_description).length}/{MAX_PAGE_META_DESC_RUNES}
                     </span>
                   </div>
@@ -675,8 +675,8 @@ export function SellerSitePageEditorClient({
                 </Field>
 
                 {/* Compact Search Snippet Preview */}
-                <div className="space-y-1 rounded-lg border border-border bg-background p-3">
-                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <div className="space-y-1 rounded-xl border border-border bg-background p-3">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Globe className="size-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">
                       https://{hostDisplay}

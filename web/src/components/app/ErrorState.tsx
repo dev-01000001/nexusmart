@@ -31,9 +31,7 @@ export function ErrorState({
         <AlertCircle className="size-5" aria-hidden="true" />
       </div>
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <p className="mt-1.5 max-w-md text-[13px] leading-[18px] text-muted-foreground">
-        {description}
-      </p>
+      <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{description}</p>
       {onRetry ? (
         <div className="mt-4">
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>

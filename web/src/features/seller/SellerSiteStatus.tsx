@@ -83,7 +83,7 @@ export function SellerSiteStatus() {
               {isDraft ? site.host || "Website chưa xuất bản" : "Chưa mở bán công khai"}
             </h2>
           </div>
-          <p className="text-[13px] text-topbar-foreground">
+          <p className="text-sm text-topbar-foreground">
             Xuất bản website để nhận đơn hàng từ khách hàng.
           </p>
         </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerPromotionsClient } from "@/features/seller/SellerPromotionsClient";
 import {
@@ -11,6 +12,10 @@ import {
 } from "@/features/seller/sellerServer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Khuyến mãi",
+};
 
 export default async function SellerPromotionsPage() {
   await requireSellerPage();

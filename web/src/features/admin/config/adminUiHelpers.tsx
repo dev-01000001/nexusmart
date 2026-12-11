@@ -142,7 +142,7 @@ export function DetailGrid({
   return (
     <dl
       className={cn(
-        "grid grid-cols-1 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/35 p-3.5 sm:grid-cols-2",
+        "grid grid-cols-1 gap-x-4 gap-y-3 rounded-xl border border-border bg-muted/35 p-3.5 sm:grid-cols-2",
         className
       )}
     >
@@ -169,7 +169,7 @@ export function DetailItem({
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "text-[13px] leading-[18px] text-foreground [overflow-wrap:anywhere]",
+          "text-sm text-foreground [overflow-wrap:anywhere]",
           numeric && "tabular-nums"
         )}
       >
@@ -290,7 +290,7 @@ export function TableLoadingSkeleton({
   const count = Math.max(1, Math.min(rows, 10));
   return (
     <div role="status" aria-live="polite" className="space-y-3 rounded-xl bg-card p-5 shadow-card">
-      <p className="text-[13px] text-muted-foreground">{label}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
       <div className="space-y-2.5">
         {Array.from({ length: count }).map((_, idx) => (
           <div key={idx} className="flex items-center gap-3">

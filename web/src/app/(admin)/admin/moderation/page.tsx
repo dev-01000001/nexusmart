@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { roleHasAnyCapability, roleHasCapability } from "@/lib/admin-rbac";
 import { gw } from "@/lib/server/gateway";
@@ -14,6 +15,10 @@ import {
 } from "./moderationHelpers";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Kiểm duyệt sản phẩm",
+};
 
 export default async function AdminModerationPage() {
   const session = await requireSession("/admin/moderation");

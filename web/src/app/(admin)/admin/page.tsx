@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import { ErrorState, PageHeader } from "@/components/app";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatVnDateOffset } from "@/lib/format";
@@ -24,6 +25,10 @@ import { AdminOverviewClient } from "@/features/admin/AdminOverviewClient";
 import { computeAdminOverviewCounts } from "@/features/admin/AdminOverviewHelpers";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Tổng quan",
+};
 
 export default async function AdminOverviewPage() {
   let session: Session;

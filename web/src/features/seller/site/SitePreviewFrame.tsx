@@ -26,7 +26,7 @@ html, body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  background: var(--ui-card, #ffffff);
+  background: var(--ui-card);
 }
 #nm-preview-root {
   min-height: 100%;
@@ -282,10 +282,10 @@ export function SitePreviewFrame({
 
   const frameBorderClass =
     device === "390"
-      ? "rounded-[14px] border-input"
+      ? "rounded-xl border-input"
       : device === "768"
-        ? "rounded-[10px] border-input"
-        : "rounded-lg border-border";
+        ? "rounded-xl border-input"
+        : "rounded-xl border-border";
 
   return (
     <div ref={stageRef} className="flex w-full min-w-0 justify-center">

@@ -75,7 +75,7 @@ export function SectionEditorPanel({
 
   if (!section) {
     return (
-      <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-[13px] text-muted-foreground">
+      <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-sm text-muted-foreground">
         Chọn một khối ở danh sách phía trên để chỉnh sửa nội dung, biến thể và các thành phần con,
         hoặc thêm khối mới.
       </div>
@@ -171,7 +171,7 @@ export function SectionEditorPanel({
             }
             maxLength={500}
             aria-invalid={Boolean(err)}
-            className="h-8 bg-card text-[13px]"
+            className="h-8 bg-card text-sm"
           />
         </div>
         {kind === "image" ? (
@@ -190,7 +190,7 @@ export function SectionEditorPanel({
                   type="button"
                   onClick={() => onUpdate(targetVal)}
                   className={cn(
-                    "inline-flex min-h-7 items-center rounded-sm border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-7 items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active
                       ? "border-brand/40 bg-badge-info-bg text-badge-info-ink"
                       : "border-border bg-muted/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -227,7 +227,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, text: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.text)}
             </Field>
@@ -267,7 +267,7 @@ export function SectionEditorPanel({
               onChange={(e) =>
                 replaceBlock({ ...blk, props: { ...blk.props, text: e.target.value } })
               }
-              className="bg-card text-[13px]"
+              className="bg-card text-sm"
             />
             {renderUnsafeWarning(blk.props.text)}
           </Field>
@@ -288,7 +288,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, label: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.label)}
             </Field>
@@ -333,7 +333,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, label: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.label)}
             </Field>
@@ -394,7 +394,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, alt: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.alt)}
             </Field>
@@ -434,7 +434,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, caption: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.caption)}
             </Field>
@@ -458,7 +458,7 @@ export function SectionEditorPanel({
                     replaceBlock({ ...blk, props: { ...blk.props, value: e.target.value } })
                   }
                   placeholder="220gsm"
-                  className="h-8 bg-card text-[13px]"
+                  className="h-8 bg-card text-sm"
                 />
                 {renderUnsafeWarning(blk.props.value)}
               </Field>
@@ -475,7 +475,7 @@ export function SectionEditorPanel({
                     replaceBlock({ ...blk, props: { ...blk.props, label: e.target.value } })
                   }
                   placeholder="Định lượng vải"
-                  className="h-8 bg-card text-[13px]"
+                  className="h-8 bg-card text-sm"
                 />
                 {renderUnsafeWarning(blk.props.label)}
               </Field>
@@ -492,7 +492,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, note: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.note)}
             </Field>
@@ -514,7 +514,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, heading: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.heading)}
             </Field>
@@ -530,7 +530,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, detail: e.target.value } })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.detail)}
             </Field>
@@ -552,7 +552,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, body: e.target.value } })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.body)}
             </Field>
@@ -569,7 +569,7 @@ export function SectionEditorPanel({
                   onChange={(e) =>
                     replaceBlock({ ...blk, props: { ...blk.props, author: e.target.value } })
                   }
-                  className="h-8 bg-card text-[13px]"
+                  className="h-8 bg-card text-sm"
                 />
                 {renderUnsafeWarning(blk.props.author)}
               </Field>
@@ -585,7 +585,7 @@ export function SectionEditorPanel({
                   onChange={(e) =>
                     replaceBlock({ ...blk, props: { ...blk.props, role: e.target.value } })
                   }
-                  className="h-8 bg-card text-[13px]"
+                  className="h-8 bg-card text-sm"
                 />
                 {renderUnsafeWarning(blk.props.role)}
               </Field>
@@ -608,7 +608,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.title)}
             </Field>
@@ -624,7 +624,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, tag: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.tag)}
             </Field>
@@ -640,7 +640,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   replaceBlock({ ...blk, props: { ...blk.props, detail: e.target.value } })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(blk.props.detail)}
             </Field>
@@ -650,7 +650,7 @@ export function SectionEditorPanel({
   };
 
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-3.5">
+    <div className="space-y-4 rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-foreground">{meta.label}</h3>
@@ -668,7 +668,7 @@ export function SectionEditorPanel({
       </div>
 
       {/* Section Variant & Layout Settings */}
-      <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3">
+      <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3">
         <div className="text-xs font-semibold text-foreground">Biến thể &amp; bố cục khối</div>
         <div className="space-y-2.5">
           <Field className="gap-1">
@@ -789,7 +789,7 @@ export function SectionEditorPanel({
                     columns: Math.max(0, Math.min(5, Math.trunc(Number(e.target.value) || 0))),
                   })
                 }
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
             </Field>
 
@@ -808,7 +808,7 @@ export function SectionEditorPanel({
                     max_items: Math.max(0, Math.min(24, Math.trunc(Number(e.target.value) || 0))),
                   })
                 }
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
             </Field>
           </div>
@@ -824,7 +824,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-hero-kicker" className="text-xs font-medium">
                   Nhãn ngắn phía trên tiêu đề (tùy chọn)
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {(section.props.eyebrow ?? "").length}/60
                 </span>
               </div>
@@ -840,7 +840,7 @@ export function SectionEditorPanel({
                   })
                 }
                 placeholder="Ví dụ: Xưởng dệt Hải Phòng"
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.eyebrow)}
             </Field>
@@ -850,7 +850,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-hero-title" className="text-xs font-medium">
                   Tiêu đề chính
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -865,7 +865,7 @@ export function SectionEditorPanel({
                     props: { ...section.props, title: e.target.value },
                   })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -875,7 +875,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-hero-sub" className="text-xs font-medium">
                   Mô tả ngắn
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {(section.props.subtitle ?? "").length}/400
                 </span>
               </div>
@@ -890,7 +890,7 @@ export function SectionEditorPanel({
                     props: { ...section.props, subtitle: e.target.value },
                   })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -908,7 +908,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-hero-cta" className="text-xs font-medium">
                   Nhãn nút hành động
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {(section.props.cta_label ?? "").length}/40
                 </span>
               </div>
@@ -924,7 +924,7 @@ export function SectionEditorPanel({
                   })
                 }
                 placeholder="Xem sản phẩm"
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.cta_label)}
             </Field>
@@ -946,7 +946,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-fp-title" className="text-xs font-medium">
                   Tiêu đề khối sản phẩm
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -958,7 +958,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -975,7 +975,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -994,7 +994,7 @@ export function SectionEditorPanel({
                   const num = Math.max(0, Math.min(12, Math.trunc(Number(e.target.value) || 0)));
                   onChange({ ...section, props: { ...section.props, limit: num } });
                 }}
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
             </Field>
 
@@ -1003,7 +1003,7 @@ export function SectionEditorPanel({
                 <span className="text-xs font-medium text-foreground">
                   Ghim sản phẩm nổi bật (để trống để tự lấy mới nhất)
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {(section.props.product_ids ?? []).length}/12
                 </span>
               </div>
@@ -1012,7 +1012,7 @@ export function SectionEditorPanel({
                   Cửa hàng chưa có sản phẩm nào. Sản phẩm bạn thêm sẽ hiển thị tại đây.
                 </FieldDescription>
               ) : (
-                <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-md border border-border bg-muted/35 p-2">
+                <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-muted/35 p-2">
                   {products.map((prod) => {
                     const selectedIds = section.props.product_ids ?? [];
                     const checked = selectedIds.includes(prod.id);
@@ -1043,7 +1043,7 @@ export function SectionEditorPanel({
                           <span className="block truncate font-medium text-foreground">
                             {prod.name}
                           </span>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {formatVnd(prod.min_price_vnd)}
                           </span>
                         </span>
@@ -1063,7 +1063,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-col-title" className="text-xs font-medium">
                   Tiêu đề bộ sưu tập
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1075,7 +1075,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1092,7 +1092,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1202,7 +1202,7 @@ export function SectionEditorPanel({
                   const num = Math.max(0, Math.min(12, Math.trunc(Number(e.target.value) || 0)));
                   onChange({ ...section, props: { ...section.props, limit: num } });
                 }}
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
             </Field>
 
@@ -1223,7 +1223,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-txt-title" className="text-xs font-medium">
                   Tiêu đề đoạn giới thiệu
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1235,7 +1235,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1268,7 +1268,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-txt-body" className="text-xs font-medium">
                   Nội dung văn bản thuần
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.body.length}/2000
                 </span>
               </div>
@@ -1280,7 +1280,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, body: e.target.value } })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.body)}
               <FieldDescription className="text-xs">
@@ -1297,7 +1297,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-ban-title" className="text-xs font-medium">
                   Tiêu đề dải quảng bá
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1309,7 +1309,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1326,7 +1326,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="bg-card text-[13px]"
+                className="bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1354,7 +1354,7 @@ export function SectionEditorPanel({
                     props: { ...section.props, cta_label: e.target.value },
                   })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.cta_label)}
             </Field>
@@ -1376,7 +1376,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-vs-title" className="text-xs font-medium">
                   Tiêu đề khu vực mã giảm giá
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1388,7 +1388,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1405,7 +1405,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1424,7 +1424,7 @@ export function SectionEditorPanel({
                   const num = Math.max(0, Math.min(6, Math.trunc(Number(e.target.value) || 0)));
                   onChange({ ...section, props: { ...section.props, limit: num } });
                 }}
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
               <FieldDescription className="text-xs">
                 Tự động hiển thị các mã giảm giá đang hoạt động do cửa hàng phát hành.
@@ -1440,7 +1440,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-pol-title" className="text-xs font-medium">
                   Tiêu đề khối cam kết &amp; chính sách
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1452,7 +1452,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1461,7 +1461,7 @@ export function SectionEditorPanel({
               {section.props.items.map((item: PolicyItem, idx: number) => (
                 <div
                   key={`pol-${idx}`}
-                  className="space-y-2 rounded-lg border border-border bg-muted/40 p-2.5"
+                  className="space-y-2 rounded-xl border border-border bg-muted/40 p-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">
@@ -1498,7 +1498,7 @@ export function SectionEditorPanel({
                         );
                         onChange({ ...section, props: { ...section.props, items: nextItems } });
                       }}
-                      className="h-8 bg-card text-[13px]"
+                      className="h-8 bg-card text-sm"
                     />
                     {renderUnsafeWarning(item.heading)}
                   </Field>
@@ -1517,7 +1517,7 @@ export function SectionEditorPanel({
                         );
                         onChange({ ...section, props: { ...section.props, items: nextItems } });
                       }}
-                      className="bg-card text-[13px]"
+                      className="bg-card text-sm"
                     />
                     {renderUnsafeWarning(item.detail)}
                   </Field>
@@ -1557,7 +1557,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-lb-title" className="text-xs font-medium">
                   Tiêu đề bộ ảnh trưng bày
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1569,7 +1569,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1585,7 +1585,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1604,7 +1604,7 @@ export function SectionEditorPanel({
                     props: { ...section.props, cta_label: e.target.value },
                   })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.cta_label)}
             </Field>
@@ -1629,7 +1629,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-ms-title" className="text-xs font-medium">
                   Tiêu đề dải chỉ số
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1641,7 +1641,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1657,7 +1657,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1675,7 +1675,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-sku-title" className="text-xs font-medium">
                   Tiêu đề bảng ma trận SKU
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1687,7 +1687,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1703,7 +1703,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1755,7 +1755,7 @@ export function SectionEditorPanel({
                     },
                   })
                 }
-                className="h-8 bg-card text-[13px] tabular-nums"
+                className="h-8 bg-card text-sm tabular-nums"
               />
             </Field>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
@@ -1780,7 +1780,7 @@ export function SectionEditorPanel({
                 <FieldLabel htmlFor="sec-ts-title" className="text-xs font-medium">
                   Tiêu đề khu vực đánh giá
                 </FieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {section.props.title.length}/120
                 </span>
               </div>
@@ -1792,7 +1792,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, title: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.title)}
             </Field>
@@ -1808,7 +1808,7 @@ export function SectionEditorPanel({
                 onChange={(e) =>
                   onChange({ ...section, props: { ...section.props, subtitle: e.target.value } })
                 }
-                className="h-8 bg-card text-[13px]"
+                className="h-8 bg-card text-sm"
               />
               {renderUnsafeWarning(section.props.subtitle)}
             </Field>
@@ -1860,7 +1860,7 @@ export function SectionEditorPanel({
         </div>
 
         {blocks.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border bg-muted/35 p-3 text-xs text-muted-foreground">
+          <div className="rounded-xl border border-dashed border-border bg-muted/35 p-3 text-xs text-muted-foreground">
             Khối này chưa có thành phần con nào. Chọn loại thành phần ở trên để bổ sung chi tiết.
           </div>
         ) : (
@@ -1868,13 +1868,11 @@ export function SectionEditorPanel({
             {blocks.map((blk, idx) => (
               <div
                 key={blk.id}
-                className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3"
+                className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <Badge variant="info" className="rounded-sm px-2 py-0.5 text-[11px]">
-                      {BLOCK_TYPE_META[blk.type].label}
-                    </Badge>
+                    <Badge variant="info">{BLOCK_TYPE_META[blk.type].label}</Badge>
                     <span className="truncate text-xs text-muted-foreground tabular-nums">
                       #{idx + 1}
                     </span>

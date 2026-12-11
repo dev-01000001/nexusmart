@@ -417,7 +417,7 @@ export function SellerCustomersClient({
           {/* Search, Filter & Sort Bar */}
           <div className="space-y-2 border-b border-border bg-muted/40 px-3 py-2.5 md:px-4">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+              <div className="relative min-w-52 flex-1 sm:max-w-xs">
                 <Search
                   className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground"
                   aria-hidden="true"
@@ -435,7 +435,7 @@ export function SellerCustomersClient({
                   placeholder="Tìm theo tên hoặc 4 số cuối số điện thoại..."
                   aria-label="Tìm theo tên hoặc 4 số cuối số điện thoại"
                   aria-invalid={!keywordValidation.ok}
-                  className="h-8 bg-card pl-8 text-[13px]"
+                  className="h-8 bg-card pl-8 text-sm"
                 />
               </div>
 
@@ -448,7 +448,7 @@ export function SellerCustomersClient({
               >
                 <SelectTrigger
                   aria-label="Lọc theo tag"
-                  className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[140px]"
+                  className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-36"
                 >
                   <SelectValue>{tagFilter || "Tất cả tag"}</SelectValue>
                 </SelectTrigger>
@@ -478,7 +478,7 @@ export function SellerCustomersClient({
                 placeholder="Chi tiêu tối thiểu (₫)"
                 aria-label="Chi tiêu tối thiểu (₫)"
                 aria-invalid={!minSpentValidation.ok}
-                className="h-8 w-full bg-card text-[13px] tabular-nums sm:w-[175px]"
+                className="h-8 w-full bg-card text-sm tabular-nums sm:w-44"
               />
 
               <Input
@@ -497,7 +497,7 @@ export function SellerCustomersClient({
                 placeholder="Số đơn tối thiểu"
                 aria-label="Số đơn tối thiểu"
                 aria-invalid={!minOrdersValidation.ok}
-                className="h-8 w-full bg-card text-[13px] tabular-nums sm:w-[140px]"
+                className="h-8 w-full bg-card text-sm tabular-nums sm:w-36"
               />
 
               <Select
@@ -509,7 +509,7 @@ export function SellerCustomersClient({
               >
                 <SelectTrigger
                   aria-label="Sắp xếp khách hàng"
-                  className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[160px]"
+                  className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-40"
                 >
                   <SelectValue>{activeSortLabel}</SelectValue>
                 </SelectTrigger>
@@ -578,7 +578,7 @@ export function SellerCustomersClient({
                   </Button>
                 ) : undefined
               }
-              className="rounded-none shadow-none"
+              className="shadow-none"
             />
           ) : loading && customers.length === 0 ? (
             <div
@@ -620,7 +620,7 @@ export function SellerCustomersClient({
                       return (
                         <TableRow key={customer.buyer_id}>
                           <TableCell className="whitespace-normal">
-                            <div className="min-w-[180px] space-y-0.5">
+                            <div className="min-w-44 space-y-0.5">
                               <Link
                                 href={detailHref}
                                 className="font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
@@ -638,12 +638,12 @@ export function SellerCustomersClient({
 
                           <TableCell className="whitespace-normal">
                             {visibleTags.length > 0 ? (
-                              <div className="flex max-w-[220px] flex-wrap gap-1">
+                              <div className="flex max-w-56 flex-wrap gap-1">
                                 {visibleTags.map((tag) => (
                                   <Badge
                                     key={tag}
                                     variant="secondary"
-                                    className="rounded-sm px-2 py-0.5 text-[11px]"
+                                    className="rounded-md px-2 py-0.5 text-xs"
                                   >
                                     {tag}
                                   </Badge>
@@ -651,7 +651,7 @@ export function SellerCustomersClient({
                                 {hiddenTagCount > 0 ? (
                                   <Badge
                                     variant="neutral"
-                                    className="rounded-sm px-1.5 py-0.5 text-[11px] tabular-nums"
+                                    className="rounded-md px-1.5 py-0.5 text-xs tabular-nums"
                                   >
                                     +{formatInt(hiddenTagCount)}
                                   </Badge>
@@ -681,12 +681,12 @@ export function SellerCustomersClient({
                                 {customer.last_order_id && customer.last_order_code ? (
                                   <Link
                                     href={`/seller/orders/${encodeURIComponent(customer.last_order_id)}`}
-                                    className="text-[13px] font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
+                                    className="text-sm font-medium text-foreground underline-offset-4 hover:text-brand hover:underline"
                                   >
                                     {customer.last_order_code}
                                   </Link>
                                 ) : (
-                                  <span className="text-[13px] text-muted-foreground">
+                                  <span className="text-sm text-muted-foreground">
                                     {customer.last_order_code || EMPTY_DASH}
                                   </span>
                                 )}
@@ -748,7 +748,7 @@ export function SellerCustomersClient({
                                 <Badge
                                   key={tag}
                                   variant="secondary"
-                                  className="rounded-sm px-1.5 py-0 text-[11px]"
+                                  className="rounded-md px-1.5 py-0 text-xs"
                                 >
                                   {tag}
                                 </Badge>
@@ -756,7 +756,7 @@ export function SellerCustomersClient({
                               {hiddenTagCount > 0 ? (
                                 <Badge
                                   variant="neutral"
-                                  className="rounded-sm px-1.5 py-0 text-[11px] tabular-nums"
+                                  className="rounded-md px-1.5 py-0 text-xs tabular-nums"
                                 >
                                   +{formatInt(hiddenTagCount)}
                                 </Badge>

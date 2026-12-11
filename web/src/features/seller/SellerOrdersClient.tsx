@@ -955,7 +955,7 @@ export function SellerOrdersClient({
                           <TableCell>
                             <StatusBadge tone={progressTone}>{progressLabel}</StatusBadge>
                           </TableCell>
-                          <TableCell className="whitespace-normal text-[13px] text-muted-foreground">
+                          <TableCell className="whitespace-normal text-sm text-muted-foreground">
                             {detailText}
                           </TableCell>
                         </TableRow>
@@ -1015,7 +1015,7 @@ export function SellerOrdersClient({
                         >
                           <SelectTrigger
                             aria-label="Đơn vị vận chuyển hàng loạt"
-                            className="h-8 w-auto min-w-[160px] bg-card text-xs"
+                            className="h-8 w-auto min-w-40 bg-card text-xs"
                           >
                             <SelectValue>
                               {batchCarrierCode
@@ -1039,7 +1039,7 @@ export function SellerOrdersClient({
                           <Select value={batchServiceCode} onValueChange={setBatchServiceCode}>
                             <SelectTrigger
                               aria-label="Gói dịch vụ vận chuyển hàng loạt"
-                              className="h-8 w-auto min-w-[140px] bg-card text-xs"
+                              className="h-8 w-auto min-w-36 bg-card text-xs"
                             >
                               <SelectValue>
                                 {activeBatchCarrier.services.find(
@@ -1151,7 +1151,7 @@ export function SellerOrdersClient({
             {/* Search & Filters Bar */}
             {filtersOpen ? (
               <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-2.5 md:px-4">
-                <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+                <div className="relative min-w-52 flex-1 sm:max-w-xs">
                   <Search
                     className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground"
                     aria-hidden="true"
@@ -1162,7 +1162,7 @@ export function SellerOrdersClient({
                     onChange={(e) => setQueryInput(e.target.value)}
                     placeholder="Tìm mã đơn, tên khách hàng, mã vận đơn..."
                     aria-label="Tìm kiếm đơn hàng"
-                    className="h-8 bg-card pl-8 text-[13px]"
+                    className="h-8 bg-card pl-8 text-sm"
                   />
                 </div>
 
@@ -1175,7 +1175,7 @@ export function SellerOrdersClient({
                 >
                   <SelectTrigger
                     aria-label="Lọc theo đơn vị vận chuyển"
-                    className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[160px]"
+                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-40"
                   >
                     <SelectValue>
                       {carrierFilter === "all"
@@ -1203,7 +1203,7 @@ export function SellerOrdersClient({
                 >
                   <SelectTrigger
                     aria-label="Lọc theo phương thức thanh toán"
-                    className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[165px]"
+                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-44"
                   >
                     <SelectValue>
                       {paymentFilter === "all"
@@ -1232,7 +1232,7 @@ export function SellerOrdersClient({
                 >
                   <SelectTrigger
                     aria-label="Lọc theo kênh bán"
-                    className="h-8 w-full bg-card text-[13px] sm:w-auto sm:min-w-[140px]"
+                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-36"
                   >
                     <SelectValue>
                       {CHANNEL_FILTER_OPTIONS.find(
@@ -1263,7 +1263,7 @@ export function SellerOrdersClient({
                       setPage(1);
                     }}
                     aria-label="Lọc theo hạn giao trước ngày"
-                    className="h-8 flex-1 bg-card text-[13px] tabular-nums sm:w-auto"
+                    className="h-8 flex-1 bg-card text-sm tabular-nums sm:w-auto"
                   />
                 </label>
 
@@ -1389,7 +1389,7 @@ export function SellerOrdersClient({
                                       ) : null}
                                       <Badge
                                         variant={channel === "STOREFRONT" ? "info" : "secondary"}
-                                        className="rounded-sm px-1.5 py-0 text-[11px]"
+                                        className="rounded-md px-1.5 py-0 text-xs"
                                       >
                                         {channelBadge.shortLabel}
                                       </Badge>
@@ -1397,7 +1397,7 @@ export function SellerOrdersClient({
                                   </div>
                                 </div>
                               </TableCell>
-                              <TableCell className="max-w-[125px]">
+                              <TableCell className="max-w-32">
                                 <div className="truncate font-medium text-foreground">
                                   {o.shipping_address?.recipient_name || "Khách hàng"}
                                 </div>
@@ -1405,7 +1405,7 @@ export function SellerOrdersClient({
                                   {o.shipping_address?.province_name || "—"}
                                 </div>
                               </TableCell>
-                              <TableCell className="max-w-[200px] xl:max-w-[240px]">
+                              <TableCell className="max-w-52 xl:max-w-60">
                                 <div
                                   className="truncate text-foreground"
                                   title={summarizeOrderItems(o.items)}
@@ -1481,7 +1481,7 @@ export function SellerOrdersClient({
                               <TableRow className="bg-muted/50 hover:bg-muted/50">
                                 <TableCell colSpan={7} className="py-3">
                                   <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <span className="text-[13px] text-muted-foreground">
+                                    <span className="text-sm text-muted-foreground">
                                       Tạo vận đơn cho đơn{" "}
                                       <strong className="text-foreground">{o.order_code}</strong>
                                     </span>
@@ -1492,7 +1492,7 @@ export function SellerOrdersClient({
                                       >
                                         <SelectTrigger
                                           aria-label="Chọn đơn vị vận chuyển"
-                                          className="h-8 w-auto min-w-[160px] bg-card text-xs"
+                                          className="h-8 w-auto min-w-40 bg-card text-xs"
                                         >
                                           <SelectValue>
                                             {activeCarrierOption.carrierLabel}
@@ -1509,7 +1509,7 @@ export function SellerOrdersClient({
                                       <Select value={serviceCode} onValueChange={setServiceCode}>
                                         <SelectTrigger
                                           aria-label="Chọn gói dịch vụ vận chuyển"
-                                          className="h-8 w-auto min-w-[150px] bg-card text-xs"
+                                          className="h-8 w-auto min-w-40 bg-card text-xs"
                                         >
                                           <SelectValue>
                                             {activeCarrierOption.services.find(
@@ -1555,7 +1555,7 @@ export function SellerOrdersClient({
                     />
                     <label
                       htmlFor="mobile-select-all-orders"
-                      className="cursor-pointer text-[13px] font-medium text-foreground"
+                      className="cursor-pointer text-sm font-medium text-foreground"
                     >
                       Chọn tất cả trang này ({formatInt(orders.length)})
                     </label>

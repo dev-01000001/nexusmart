@@ -392,7 +392,7 @@ function AuditLogContent({
             </Field>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 sm:col-span-2 lg:col-span-4">
-              <span className="text-[13px] text-muted-foreground tabular-nums">
+              <span className="text-sm text-muted-foreground tabular-nums">
                 Hiển thị {formatInt(filtered.length)} / {formatInt(logs.length)} bản ghi trang này
                 {reasonQuery.trim() ? " · Đang lọc lý do trong trang hiện tại" : ""}
               </span>
@@ -502,7 +502,7 @@ function AuditLogContent({
                       className="cursor-pointer"
                       onClick={() => setSelectedLog(log)}
                     >
-                      <TableCell className="text-[13px] text-muted-foreground tabular-nums">
+                      <TableCell className="text-sm text-muted-foreground tabular-nums">
                         {log.created_at ? formatDateTimeVi(log.created_at) : EMPTY_DASH}
                       </TableCell>
                       <TableCell>
@@ -516,7 +516,7 @@ function AuditLogContent({
                       <TableCell>
                         <StatusBadge tone="neutral">{targetLabel}</StatusBadge>
                       </TableCell>
-                      <TableCell className="max-w-[440px] whitespace-normal">
+                      <TableCell className="max-w-md whitespace-normal">
                         <button
                           type="button"
                           className="flex flex-col items-start text-left focus-visible:underline focus-visible:outline-none"
@@ -629,7 +629,7 @@ function AuditLogContent({
                 </DetailGrid>
 
                 {selectedDiff && selectedDiff.rows.length > 0 ? (
-                  <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3.5">
+                  <div className="space-y-2.5 rounded-xl border border-border bg-muted/35 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs font-semibold text-foreground">
                         {selectedDiff.hasBefore && selectedDiff.hasAfter
@@ -679,7 +679,7 @@ function AuditLogContent({
                         return (
                           <div
                             key={row.key}
-                            className={`rounded-md border px-3 py-2 text-[13px] ${rowToneClass}`}
+                            className={`rounded-md border px-3 py-2 text-sm ${rowToneClass}`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <dt className="font-medium text-foreground [overflow-wrap:anywhere]">

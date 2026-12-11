@@ -1010,12 +1010,10 @@ export function ProductFormView({
                             </p>
                           )}
                           {aiDraft.description && (
-                            <p className="text-[13px] leading-5 text-foreground">
-                              {aiDraft.description}
-                            </p>
+                            <p className="text-sm text-foreground">{aiDraft.description}</p>
                           )}
                           {aiDraft.highlights.length > 0 && (
-                            <ul className="list-disc space-y-1 pl-4 text-[13px] text-muted-foreground">
+                            <ul className="list-disc space-y-1 pl-4 text-sm text-muted-foreground">
                               {aiDraft.highlights.map((item) => (
                                 <li key={item}>{item}</li>
                               ))}
@@ -1115,7 +1113,7 @@ export function ProductFormView({
                       <span className="text-xs font-medium text-foreground">
                         Thư viện ảnh mẫu (tùy chọn phụ)
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         Chọn để thêm hoặc bỏ khỏi danh sách ảnh
                       </span>
                     </div>
@@ -1150,7 +1148,7 @@ export function ProductFormView({
                             />
                             {active && (
                               <span
-                                className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-white"
+                                className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-brand-foreground"
                                 aria-hidden="true"
                               >
                                 <Check className="size-3" />
@@ -1241,7 +1239,7 @@ export function ProductFormView({
                 <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-[13px] font-semibold text-foreground">
+                      <h3 className="text-sm font-semibold text-foreground">
                         Tùy chọn phân loại (tối đa {MAX_VARIANT_OPTIONS})
                       </h3>
                       <p className="text-xs text-muted-foreground">
@@ -1264,7 +1262,7 @@ export function ProductFormView({
 
                   {options.length < MAX_VARIANT_OPTIONS && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground">Gợi ý nhanh:</span>
+                      <span className="text-xs text-muted-foreground">Gợi ý nhanh:</span>
                       {OPTION_NAME_SUGGESTIONS.filter(
                         (s) => !usedOptionNamesLower.has(s.toLowerCase())
                       ).map((suggestion) => (
@@ -1273,7 +1271,7 @@ export function ProductFormView({
                           type="button"
                           variant="secondary"
                           size="xs"
-                          className="h-6 rounded-sm px-2 text-xs font-normal"
+                          className="font-normal"
                           onClick={() => handleAddOption(suggestion)}
                         >
                           + {suggestion}
@@ -1353,13 +1351,13 @@ export function ProductFormView({
                                   <Badge
                                     key={val}
                                     variant="secondary"
-                                    className="gap-1 rounded-sm pr-1 pl-2 text-xs font-normal"
+                                    className="gap-1 rounded-md pr-1 pl-2 text-xs font-normal"
                                   >
                                     <span>{val}</span>
                                     <button
                                       type="button"
                                       aria-label={`Bỏ giá trị ${val}`}
-                                      className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                                      className="rounded-md p-0.5 text-muted-foreground hover:text-foreground"
                                       onClick={() => handleRemoveOptionValue(opt.id, val)}
                                     >
                                       <X className="size-3" aria-hidden="true" />
@@ -1421,7 +1419,7 @@ export function ProductFormView({
                                       aria-hidden="true"
                                     />
                                   ) : null}
-                                  <span className="[overflow-wrap:anywhere]">{variantDisplay}</span>
+                                  <span className="wrap-anywhere">{variantDisplay}</span>
                                 </div>
                                 <Input
                                   type="text"
@@ -1433,7 +1431,7 @@ export function ProductFormView({
                                   }}
                                   aria-label={`Mã SKU ${variantDisplay}`}
                                   aria-invalid={Boolean(codeErr)}
-                                  className="h-8 w-full min-w-[140px] px-2 font-mono text-xs"
+                                  className="h-8 w-full min-w-36 px-2 font-mono text-xs"
                                 />
                                 {codeErr ? (
                                   <FieldError className="text-xs">{codeErr}</FieldError>
@@ -1445,7 +1443,7 @@ export function ProductFormView({
                                       alt={`Ảnh biến thể ${variantDisplay}`}
                                       width={28}
                                       height={28}
-                                      className="size-7 shrink-0 rounded-sm border border-border bg-muted object-cover"
+                                      className="size-7 shrink-0 rounded-md border border-border bg-muted object-cover"
                                     />
                                     <Select
                                       value={
@@ -1462,7 +1460,7 @@ export function ProductFormView({
                                       <SelectTrigger
                                         size="sm"
                                         aria-label={`Chọn ảnh cho biến thể ${variantDisplay}`}
-                                        className="h-7 min-w-[120px] flex-1 bg-card px-2 text-xs"
+                                        className="h-7 min-w-32 flex-1 bg-card px-2 text-xs"
                                       >
                                         <SelectValue />
                                       </SelectTrigger>
@@ -1502,7 +1500,7 @@ export function ProductFormView({
                                 }}
                                 aria-label={`Đơn giá ${row.skuCode}`}
                                 aria-invalid={Boolean(priceErr)}
-                                className="ml-auto h-8 w-[92px] px-2 text-right text-xs tabular-nums"
+                                className="ml-auto h-8 w-24 px-2 text-right text-xs tabular-nums"
                               />
                               {priceErr ? (
                                 <FieldError className="mt-1 text-right text-xs">
@@ -1526,11 +1524,11 @@ export function ProductFormView({
                                 aria-label={`Tồn kho ${row.skuCode}`}
                                 aria-invalid={Boolean(stockErr)}
                                 className={cn(
-                                  "ml-auto h-8 w-[68px] px-1.5 text-right text-xs tabular-nums",
+                                  "ml-auto h-8 w-18 px-1.5 text-right text-xs tabular-nums",
                                   lowAvail && "border-destructive/60 text-destructive"
                                 )}
                               />
-                              <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                              <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                                 Giữ: {formatInt(row.reservedStock)}
                               </div>
                               {stockErr ? (
@@ -1554,7 +1552,7 @@ export function ProductFormView({
                                   })
                                 }
                                 aria-label={`Khối lượng ${row.skuCode}`}
-                                className="ml-auto h-8 w-[64px] px-1.5 text-right text-xs tabular-nums"
+                                className="ml-auto h-8 w-16 px-1.5 text-right text-xs tabular-nums"
                               />
                             </TableCell>
                             <TableCell className="px-2 align-top text-right">
@@ -1619,7 +1617,7 @@ export function ProductFormView({
                                 aria-hidden="true"
                               />
                             ) : null}
-                            <span className="[overflow-wrap:anywhere]">{variantDisplay}</span>
+                            <span className="wrap-anywhere">{variantDisplay}</span>
                           </div>
                           {(mode === "edit" && row.id && row.version) || skuRows.length > 1 ? (
                             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1983,20 +1981,20 @@ export function ProductFormView({
                       <div className="space-y-1">
                         {previewOptionSummary.map((opt) => (
                           <div key={opt.label} className="flex flex-wrap items-center gap-1">
-                            <span className="text-[11px] font-medium text-muted-foreground">
+                            <span className="text-xs font-medium text-muted-foreground">
                               {opt.label}:
                             </span>
                             {opt.values.slice(0, 5).map((v) => (
                               <Badge
                                 key={v}
                                 variant="secondary"
-                                className="rounded-sm px-1.5 py-0 text-[11px] font-normal"
+                                className="rounded-md px-1.5 py-0 text-xs font-normal"
                               >
                                 {v}
                               </Badge>
                             ))}
                             {opt.values.length > 5 && (
-                              <span className="text-[11px] text-muted-foreground tabular-nums">
+                              <span className="text-xs text-muted-foreground tabular-nums">
                                 +{opt.values.length - 5}
                               </span>
                             )}
@@ -2013,7 +2011,7 @@ export function ProductFormView({
 
                 <Separator />
 
-                <dl className="space-y-2 text-[13px] tabular-nums">
+                <dl className="space-y-2 text-sm tabular-nums">
                   <div className="flex items-center justify-between gap-2">
                     <dt className="text-muted-foreground">Biến thể SKU</dt>
                     <dd className="font-medium text-foreground">{formatInt(skuRows.length)}</dd>

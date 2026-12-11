@@ -120,7 +120,7 @@ export function SitePageBlockEditor({
         <div
           role="toolbar"
           aria-label="Thêm khối nội dung"
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/35 p-2.5"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/35 p-2.5"
         >
           <span className="px-1 text-xs font-medium text-muted-foreground">Thêm khối:</span>
           {SITE_PAGE_BLOCK_ORDER.map((type) => {
@@ -130,10 +130,9 @@ export function SitePageBlockEditor({
                 key={type}
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 disabled={disabled || blocks.length >= MAX_PAGE_BLOCKS}
                 onClick={() => handleAddBlock(type)}
-                className="h-8 gap-1.5 bg-card px-2.5 text-xs"
               >
                 <Icon className="size-3.5" aria-hidden="true" />
                 <span>{SITE_PAGE_BLOCK_META[type].label}</span>
@@ -145,7 +144,7 @@ export function SitePageBlockEditor({
         {errors.blocks ? <FieldError>{errors.blocks}</FieldError> : null}
 
         {blocks.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center">
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center">
             <p className="text-sm font-medium text-foreground">Trang chưa có khối nội dung nào</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Chọn Tiêu đề, Đoạn văn, Danh sách, Hình ảnh hoặc Hỏi đáp (FAQ) ở thanh trên để bắt đầu
@@ -166,7 +165,7 @@ export function SitePageBlockEditor({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <Badge variant="neutral" className="gap-1 rounded-sm">
+                      <Badge variant="neutral">
                         <Icon className="size-3" aria-hidden="true" />
                         <span>{meta.label}</span>
                       </Badge>
@@ -251,7 +250,7 @@ export function SitePageBlockEditor({
                           <FieldLabel htmlFor={`${block.id}-text`} className="text-xs font-medium">
                             Nội dung tiêu đề
                           </FieldLabel>
-                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {Array.from(block.props.text).length}/160
                           </span>
                         </div>
@@ -284,7 +283,7 @@ export function SitePageBlockEditor({
                         <FieldLabel htmlFor={`${block.id}-text`} className="text-xs font-medium">
                           Nội dung đoạn văn
                         </FieldLabel>
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {Array.from(block.props.text).length}/4000
                         </span>
                       </div>
@@ -312,7 +311,7 @@ export function SitePageBlockEditor({
                   {/* Block type 3: List */}
                   {block.type === "list" ? (
                     <div className="space-y-3">
-                      <Field className="max-w-[240px] gap-1.5">
+                      <Field className="max-w-60 gap-1.5">
                         <FieldLabel htmlFor={`${block.id}-style`} className="text-xs font-medium">
                           Kiểu danh sách
                         </FieldLabel>
@@ -366,7 +365,7 @@ export function SitePageBlockEditor({
                                   });
                                 }}
                                 placeholder={`Nhập mục ${itemIdx + 1}`}
-                                className="h-8 bg-card text-[13px]"
+                                className="h-8 bg-card text-sm"
                               />
                               <Button
                                 type="button"
@@ -460,7 +459,7 @@ export function SitePageBlockEditor({
                       </Field>
 
                       {block.props.image_url.trim() && !errors[`${prefix}.image_url`] ? (
-                        <div className="max-w-[320px] overflow-hidden rounded-lg border border-border bg-muted">
+                        <div className="max-w-xs overflow-hidden rounded-xl border border-border bg-muted">
                           <img
                             src={block.props.image_url.trim()}
                             alt={block.props.alt || "Xem trước hình ảnh"}
@@ -601,7 +600,7 @@ export function SitePageBlockEditor({
                         {block.props.items.map((faqItem, faqIdx) => (
                           <div
                             key={`${block.id}-faq-${faqIdx}`}
-                            className="space-y-2 rounded-lg border border-border bg-muted/25 p-3"
+                            className="space-y-2 rounded-xl border border-border bg-muted/25 p-3"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-foreground tabular-nums">
@@ -652,7 +651,7 @@ export function SitePageBlockEditor({
                                   });
                                 }}
                                 placeholder="Ví dụ: Sản phẩm có dùng được với máy rửa bát không?"
-                                className="h-8 bg-card text-[13px]"
+                                className="h-8 bg-card text-sm"
                               />
                               {errors[`${prefix}.items.${faqIdx}.question`] ? (
                                 <FieldError className="text-xs">
@@ -684,7 +683,7 @@ export function SitePageBlockEditor({
                                   });
                                 }}
                                 placeholder="Nhập câu trả lời ngắn gọn, rõ ràng cho khách hàng."
-                                className="bg-card text-[13px]"
+                                className="bg-card text-sm"
                               />
                               {errors[`${prefix}.items.${faqIdx}.answer`] ? (
                                 <FieldError className="text-xs">

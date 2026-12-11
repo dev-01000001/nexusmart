@@ -72,12 +72,12 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
             <div className="min-w-0 flex-1 space-y-1.5">
               <CardTitle className="text-sm font-semibold">{title}</CardTitle>
               {summary.complete ? (
-                <div className="inline-flex items-center gap-1.5 text-[13px] font-medium text-badge-success-ink">
+                <div className="inline-flex items-center gap-1.5 text-sm font-medium text-badge-success-ink">
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                   <span>Đã thiết lập xong</span>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
                   <span>
                     {summary.done} / {summary.total} bước hoàn thành
                   </span>
@@ -115,7 +115,7 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
                     open={isOpen}
                     onOpenChange={(next) => setOpenStepId(next ? step.id : null)}
                     className={cn(
-                      "rounded-lg transition-colors",
+                      "rounded-md transition-colors",
                       isOpen ? "bg-muted/70" : "hover:bg-muted/40"
                     )}
                   >
@@ -172,9 +172,7 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
                       <div className="flex flex-col gap-4 px-3 pt-0 pb-3.5 pl-11 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex-1 space-y-3">
                           {step.description ? (
-                            <p className="text-[13px] leading-[18px] text-muted-foreground">
-                              {step.description}
-                            </p>
+                            <p className="text-sm text-muted-foreground">{step.description}</p>
                           ) : null}
                           {step.primary || step.secondary ? (
                             <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +182,7 @@ export function SetupGuide({ title, steps, storageKey, className }: SetupGuidePr
                           ) : null}
                         </div>
                         {step.image ? (
-                          <div className="hidden shrink-0 overflow-hidden rounded-lg border border-border bg-card sm:block">
+                          <div className="hidden shrink-0 overflow-hidden rounded-md border border-border bg-card sm:block">
                             <img
                               src={step.image.src}
                               alt={step.image.alt}

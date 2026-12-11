@@ -457,7 +457,7 @@ function AdminSitesContent({
             <p className="text-xs text-muted-foreground">Đang tải danh sách tên miền...</p>
           ) : domainState?.error ? (
             <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-badge-critical-bg/40 p-3 text-xs text-destructive"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-badge-critical-bg/40 p-3 text-xs text-destructive"
               role="alert"
             >
               <span>{domainState.error}</span>
@@ -488,11 +488,11 @@ function AdminSitesContent({
                 return (
                   <div
                     key={domain.id}
-                    className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
+                        <span className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">
                           {domain.host}
                         </span>
                         {domain.is_primary && <Badge variant="info">Địa chỉ chính</Badge>}
@@ -519,10 +519,9 @@ function AdminSitesContent({
                       {isCustom && canWriteDomains && (
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="destructive"
                           size="xs"
                           disabled={Boolean(removingDomainKey)}
-                          className="text-destructive hover:bg-badge-critical-bg/60 hover:text-destructive"
                           onClick={() => setConfirmRemoveDomain({ site, domain })}
                         >
                           Gỡ tên miền
@@ -539,7 +538,7 @@ function AdminSitesContent({
         {canSuspendSite && (
           <>
             <Separator />
-            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+            <div className="space-y-3 rounded-xl border border-border bg-card p-4">
               <Field>
                 <FieldLabel htmlFor={`site-reason-${site.id}`}>
                   {isSuspended
@@ -712,7 +711,7 @@ function AdminSitesContent({
                         className="cursor-pointer"
                         onClick={() => openSiteDrawer(site)}
                       >
-                        <TableCell className="max-w-[240px] whitespace-normal">
+                        <TableCell className="max-w-60 whitespace-normal">
                           <div className="font-medium text-foreground" title={site.shop_id}>
                             {shopName}
                           </div>
@@ -720,7 +719,7 @@ function AdminSitesContent({
                             {fullHost}
                           </div>
                         </TableCell>
-                        <TableCell className="hidden max-w-[260px] whitespace-normal lg:table-cell">
+                        <TableCell className="hidden max-w-64 whitespace-normal lg:table-cell">
                           <div className="font-medium text-foreground">{site.subdomain}</div>
                           <div className="truncate text-xs text-muted-foreground">{fullHost}</div>
                         </TableCell>
@@ -731,7 +730,7 @@ function AdminSitesContent({
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums lg:table-cell">
                           {site.published_version_id ? (
-                            <Badge variant="secondary" className="rounded-md font-mono">
+                            <Badge variant="secondary" className="font-mono">
                               {versionLabel}
                             </Badge>
                           ) : (

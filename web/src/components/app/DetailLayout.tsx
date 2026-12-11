@@ -11,7 +11,7 @@ export function DetailLayout({ main, aside, className }: DetailLayoutProps) {
   return (
     <div
       className={cn(
-        "mx-auto grid w-full max-w-[1000px] grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start",
+        "mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start",
         className
       )}
     >

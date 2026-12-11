@@ -614,7 +614,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm mã đơn, lý do, mã vận đơn trả..."
                 aria-label="Tìm yêu cầu trả hàng"
-                className="h-8 bg-card pl-8 text-[13px]"
+                className="h-8 bg-card pl-8 text-sm"
               />
             </div>
           </div>
@@ -653,7 +653,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                           className="cursor-pointer"
                           onClick={() => openReturnDrawer(ret)}
                         >
-                          <TableCell className="max-w-[280px]">
+                          <TableCell className="max-w-72">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
@@ -792,7 +792,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <dt className="text-xs text-muted-foreground">Loại yêu cầu</dt>
-                    <dd className="mt-0.5 text-[13px] font-medium text-foreground">
+                    <dd className="mt-0.5 text-sm font-medium text-foreground">
                       {getSellerReturnTypeLabelVi(activeReturn.return_type)}
                     </dd>
                   </div>
@@ -802,7 +802,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     </dt>
                     <dd className="mt-0.5">
                       {activeAmountDisplay?.isExchange ? (
-                        <span className="text-[13px] font-medium text-foreground">
+                        <span className="text-sm font-medium text-foreground">
                           {activeAmountDisplay.detailValue}
                         </span>
                       ) : (
@@ -818,7 +818,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     <div className="sm:col-span-2">
                       <dt className="text-xs text-muted-foreground">Phân loại cần đổi</dt>
                       <dd
-                        className="mt-0.5 text-[13px] font-medium text-foreground"
+                        className="mt-0.5 text-sm font-medium text-foreground"
                         title={
                           activeExchangeSkuDisplay.isFallback
                             ? activeExchangeSkuDisplay.skuId
@@ -841,7 +841,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   ) : null}
                   <div>
                     <dt className="text-xs text-muted-foreground">Hạn xử lý kế tiếp</dt>
-                    <dd className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums">
+                    <dd className="mt-0.5 text-sm font-medium text-foreground tabular-nums">
                       {activeReturn.deadline_at
                         ? formatDateTimeVi(activeReturn.deadline_at)
                         : EMPTY_DASH}
@@ -849,7 +849,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Phí trả hàng</dt>
-                    <dd className="mt-0.5 text-[13px] font-medium text-foreground tabular-nums">
+                    <dd className="mt-0.5 text-sm font-medium text-foreground tabular-nums">
                       {activeReturn.return_fee_vnd > 0
                         ? `${formatVnd(activeReturn.return_fee_vnd)} · `
                         : ""}
@@ -858,7 +858,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-muted-foreground">Vận đơn chiều trả</dt>
-                    <dd className="mt-0.5 text-[13px] font-medium text-foreground">
+                    <dd className="mt-0.5 text-sm font-medium text-foreground">
                       {activeReturn.return_tracking_code ? (
                         <span className="inline-flex flex-wrap items-center gap-1.5">
                           <span className="font-mono text-xs">
@@ -895,7 +895,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                       <PackageCheck className="size-4 shrink-0" aria-hidden="true" />
                       <span>Đơn thay thế (0₫)</span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <span
                         className="font-medium text-foreground tabular-nums"
                         title={activeReturn.replacement_order_id}
@@ -920,8 +920,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 <Separator />
 
                 {/* Buyer & seller notes */}
-                <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3.5 text-[13px]">
-                  <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <div className="space-y-2.5 rounded-lg border border-border bg-muted/40 p-3.5 text-sm">
+                  <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     Nội dung từ khách hàng
                   </h3>
                   <p className="text-foreground">{activeReturn.reason}</p>
@@ -961,7 +961,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                                     className="size-full object-cover"
                                   />
                                 </a>
-                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-xs">
                                   <span className="truncate text-muted-foreground">
                                     Ảnh #{idx + 1}
                                   </span>
@@ -1033,7 +1033,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                                     className="size-full object-cover"
                                   />
                                 </a>
-                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-[11px]">
+                                <div className="flex items-center justify-between gap-1 border-t border-border px-2 py-1 text-xs">
                                   <span className="truncate text-muted-foreground">
                                     Ảnh #{idx + 1}
                                   </span>
@@ -1387,7 +1387,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {/* Timeline */}
                 {activeTimelineItems.length > 0 ? (
                   <div className="space-y-2.5">
-                    <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                       Lịch sử xử lý
                     </h3>
                     <Timeline items={activeTimelineItems} />

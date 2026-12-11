@@ -1,10 +1,15 @@
 import React from "react";
+import type { Metadata } from "next";
 import { gw } from "@/lib/server/gateway";
 import { requireCapability } from "@/lib/server/session";
 import type { GatewaySupportTicket, GatewaySupportTicketsResponse } from "@/lib/gateway-types";
 import { AdminSupportTicketsClient } from "@/features/admin/AdminSupportTicketsClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Hỗ trợ CSKH",
+};
 
 export default async function AdminSupportTicketsPage() {
   await requireCapability("support_tickets.read");
