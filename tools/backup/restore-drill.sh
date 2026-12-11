@@ -335,7 +335,135 @@ log "Step 1/4: Verifying SHA256SUMS in ${SNAPSHOT_DIR}"
   sha256sum -c --strict SHA256SUMS
 ) || die "SHA256SUMS verification failed"
 
+declare -a MEDIA_SUMMARY_LINES=()
+MEDIA_FAILED=0
+MEDIA_BUCKETS_VERIFIED=0
+MEDIA_OBJECTS_EXPECTED=0
+MEDIA_OBJECTS_ACTUAL=0
+MEDIA_BYTES_TOTAL=0
+
+verify_media_manifest() {
+  local manifest="${SNAPSHOT_DIR}/media/MANIFEST.tsv"
+  [[ -f "$manifest" ]] || return 0
+
+  local header bad_rows buckets_file bucket bucket_dir expected_rows_file
+  local expected_count actual_count bad_count bucket_bytes bucket_status
+  local m_key m_size m_sha obj_path actual_size actual_sha
+
+  IFS= read -r header < "$manifest" || header=""
+  if [[ "$header" != $'bucket\tkey\tsize\tsha256' ]]; then
+    log "ERROR: Invalid header in media/MANIFEST.tsv: '${header}'"
+    MEDIA_SUMMARY_LINES+=("$(printf '%-28s %10s %10s %14s   %s' "media/MANIFEST.tsv" "-" "-" "-" "FAIL(header)")")
+    MEDIA_FAILED=1
+    return 0
+  fi
+
+  bad_rows="$(awk -F'\t' 'NR > 1 && (NF != 4 || $1 == "" || $2 == "" || $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9a-fA-F]{64}$/) { c++ } END { print c + 0 }' "$manifest")"
+  if [[ "$bad_rows" -ne 0 ]]; then
+    log "ERROR: Malformed row(s) (${bad_rows}) in media/MANIFEST.tsv"
+    MEDIA_SUMMARY_LINES+=("$(printf '%-28s %10s %10s %14s   %s' "media/MANIFEST.tsv" "-" "-" "-" "FAIL(format)")")
+    MEDIA_FAILED=1
+  fi
+
+  buckets_file="${TMP_DIR}/media.buckets"
+  {
+    awk -F'\t' 'NR > 1 && $1 != "" { print $1 }' "$manifest"
+    if [[ -d "${SNAPSHOT_DIR}/media" ]]; then
+      find "${SNAPSHOT_DIR}/media" -mindepth 1 -maxdepth 1 -type d -exec basename {} \;
+    fi
+  } | LC_ALL=C sort -u > "$buckets_file"
+
+  while IFS= read -r bucket; do
+    [[ -n "$bucket" ]] || continue
+    MEDIA_BUCKETS_VERIFIED=$((MEDIA_BUCKETS_VERIFIED + 1))
+
+    if ! [[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+      log "ERROR: Unsafe media bucket name in manifest: '${bucket}'"
+      MEDIA_SUMMARY_LINES+=("$(printf '%-28s %10s %10s %14s   %s' "$bucket" "-" "-" "-" "FAIL(unsafe)")")
+      MEDIA_FAILED=1
+      continue
+    fi
+
+    bucket_dir="${SNAPSHOT_DIR}/media/${bucket}"
+    expected_rows_file="${TMP_DIR}/media.${bucket}.expected.tsv"
+    awk -F'\t' -v b="$bucket" 'NR > 1 && $1 == b { print $0 }' "$manifest" > "$expected_rows_file"
+    expected_count="$(wc -l < "$expected_rows_file" | tr -d '[:space:]')"
+
+    if [[ -d "$bucket_dir" ]]; then
+      actual_count="$(find "$bucket_dir" -type f | wc -l | tr -d '[:space:]')"
+    else
+      actual_count=0
+    fi
+
+    bad_count=0
+    bucket_bytes=0
+    while IFS=$'\t' read -r _ m_key m_size m_sha; do
+      [[ -n "$m_key" ]] || { bad_count=$((bad_count + 1)); continue; }
+      if [[ "$m_key" == /* || "$m_key" == ../* || "$m_key" == */../* || "$m_key" == */.. || "$m_key" == ".." ]]; then
+        log "ERROR: Unsafe media key path in manifest: '${bucket}/${m_key}'"
+        bad_count=$((bad_count + 1))
+        continue
+      fi
+      obj_path="${bucket_dir}/${m_key}"
+      if [[ ! -f "$obj_path" ]]; then
+        log "ERROR: Missing media object: media/${bucket}/${m_key}"
+        bad_count=$((bad_count + 1))
+        continue
+      fi
+      actual_size="$(wc -c < "$obj_path" | tr -d '[:space:]')"
+      actual_sha="$(sha256sum "$obj_path" | awk '{print $1}')"
+      bucket_bytes=$((bucket_bytes + actual_size))
+      if [[ "$actual_size" != "$m_size" || "$actual_sha" != "$m_sha" ]]; then
+        log "ERROR: Media mismatch for media/${bucket}/${m_key} (expected size=${m_size} sha=${m_sha}, got size=${actual_size} sha=${actual_sha})"
+        bad_count=$((bad_count + 1))
+      fi
+    done < "$expected_rows_file"
+
+    if [[ "$actual_count" -ne "$expected_count" ]]; then
+      log "ERROR: Media object count mismatch for bucket '${bucket}' (manifest=${expected_count}, disk=${actual_count})"
+    fi
+
+    MEDIA_OBJECTS_EXPECTED=$((MEDIA_OBJECTS_EXPECTED + expected_count))
+    MEDIA_OBJECTS_ACTUAL=$((MEDIA_OBJECTS_ACTUAL + actual_count))
+    MEDIA_BYTES_TOTAL=$((MEDIA_BYTES_TOTAL + bucket_bytes))
+
+    if [[ "$bad_count" -eq 0 && "$actual_count" -eq "$expected_count" ]]; then
+      bucket_status="PASS"
+    else
+      bucket_status="FAIL(media)"
+      MEDIA_FAILED=1
+    fi
+    MEDIA_SUMMARY_LINES+=("$(printf '%-28s %10s %10s %14s   %s' "$bucket" "$expected_count" "$actual_count" "$bucket_bytes" "$bucket_status")")
+  done < "$buckets_file"
+}
+
+print_media_summary() {
+  [[ -f "${SNAPSHOT_DIR}/media/MANIFEST.tsv" ]] || return 0
+  local media_final="PASS"
+  if [[ "$MEDIA_FAILED" -ne 0 ]]; then
+    media_final="FAIL"
+  fi
+  printf '\n'
+  printf '%-28s %10s %10s %14s   %s\n' "MEDIA BUCKET" "EXPECTED" "ACTUAL" "BYTES" "STATUS"
+  printf '%s\n' "--------------------------------------------------------------------------------"
+  local line
+  for line in ${MEDIA_SUMMARY_LINES[@]+"${MEDIA_SUMMARY_LINES[@]}"}; do
+    printf '%s\n' "$line"
+  done
+  printf '%s\n' "--------------------------------------------------------------------------------"
+  printf '%-28s %10s %10s %14s   %s\n' \
+    "TOTAL (${MEDIA_BUCKETS_VERIFIED} buckets)" "$MEDIA_OBJECTS_EXPECTED" "$MEDIA_OBJECTS_ACTUAL" "$MEDIA_BYTES_TOTAL" "$media_final"
+  printf '\n'
+}
+
 if [[ "$VERIFY_ARCHIVE_ONLY" == "true" ]]; then
+  if [[ -f "${SNAPSHOT_DIR}/media/MANIFEST.tsv" ]]; then
+    verify_media_manifest
+    print_media_summary
+    if [[ "$MEDIA_FAILED" -ne 0 ]]; then
+      die "Media verification FAILED (--verify-archive-only) — see mismatches above"
+    fi
+  fi
   log "Archive verification PASSED (--verify-archive-only): ${#DUMP_FILES[@]} DB dump(s) verified."
   DRILL_COMPLETED="true"
   exit 0
@@ -540,6 +668,13 @@ while IFS= read -r manifest_db; do
   fi
 done < <(awk -F'\t' 'NR > 1 && $1 != "" { print $1 }' "${SNAPSHOT_DIR}/manifest.tsv" | LC_ALL=C sort -u)
 
+if [[ -f "${SNAPSHOT_DIR}/media/MANIFEST.tsv" ]]; then
+  verify_media_manifest
+  if [[ "$MEDIA_FAILED" -ne 0 ]]; then
+    OVERALL_FAILED=1
+  fi
+fi
+
 DRILL_ELAPSED_MS=$(( $(now_ms) - DRILL_START_MS ))
 FINAL_STATUS="PASS"
 if [[ "$OVERALL_FAILED" -ne 0 ]]; then
@@ -557,6 +692,8 @@ printf '%s\n' "-----------------------------------------------------------------
 printf '%-20s %6s %14s %14s %10s   %s\n' \
   "TOTAL (${#DUMP_FILES[@]} DBs)" "$GRAND_TABLES" "$GRAND_EXPECTED" "$GRAND_RESTORED" "$(fmt_ms "$GRAND_RESTORE_MS")" "$FINAL_STATUS"
 printf '\n'
+
+print_media_summary
 
 if [[ "$OVERALL_FAILED" -ne 0 ]]; then
   die "Restore drill FAILED — see mismatches above"

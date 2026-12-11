@@ -147,3 +147,39 @@ awk -F'\t' -v db="$DB" 'NR > 1 && $1 == db { print $2 "\t" $3 }' "${SNAPSHOT}/ma
 ### Note on `globals.sql`
 
 `globals.sql` records cluster-level roles (`pg_dumpall --globals-only`) for full bare-metal / new-cluster disaster recovery. When restoring into an existing cluster where the bootstrap superuser (`nexusmart`) already exists, skip re-applying `globals.sql` (or apply only custom non-bootstrap roles) to avoid `role already exists` errors.
+
+## Media (SeaweedFS)
+
+In default Docker Compose mode (not `--direct`), `backup.sh` automatically syncs the SeaweedFS buckets (`MEDIA_BUCKETS`, default `nexusmart-media-public nexusmart-media-private`) from `${COMPOSE_PROJECT_NAME:-nexusmart}-seaweedfs-1` via `amazon/aws-cli` attached to the compose network, writes `media/MANIFEST.tsv` (`bucket`, `key`, `size`, `sha256`), and includes all synced files plus `media/MANIFEST.tsv` in `SHA256SUMS` (and in `--encrypt-key-file` / `--upload-s3` archives).
+
+- **Flags & env vars**:
+  - `--media-container <name>` (`MEDIA_CONTAINER`): override the SeaweedFS container name (implies fail-closed if not running).
+  - `--no-media` (`INCLUDE_MEDIA=false`): skip media backup.
+  - `REQUIRE_MEDIA=true`: fail the backup if the SeaweedFS container is not running (default `false`: warn and skip when absent; once detected, any sync or manifest error fails the entire backup and preserves `latest`).
+  - `MEDIA_BUCKETS`: space-separated bucket list (default `nexusmart-media-public nexusmart-media-private`).
+- **Verification**: `restore-drill.sh` automatically verifies per-bucket object counts and SHA-256 hashes against `media/MANIFEST.tsv` and prints a `MEDIA BUCKET` summary table (`PASS`/`FAIL`) without spinning up a temporary SeaweedFS container.
+- **Note (`# ponytail`)**: `backup.sh` currently performs a full daily sync per snapshot; switch to incremental/hardlink snapshots once total media volume grows to several GB.
+
+### Restoring Media Buckets to SeaweedFS
+
+Extract S3 credentials from the running SeaweedFS container into a mode-`0600` temp file (never pass secrets in CLI argv), then sync each bucket back through `amazon/aws-cli` on the compose network:
+
+```bash
+SNAPSHOT=/var/backups/nexusmart/latest
+MEDIA_CONTAINER="${COMPOSE_PROJECT_NAME:-nexusmart}-seaweedfs-1"
+NET="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{println}}{{end}}' "$MEDIA_CONTAINER" | awk 'NF { print $1; exit }')"
+TMP_ENV_DIR="$(mktemp -d)" && chmod 700 "$TMP_ENV_DIR"
+trap 'rm -rf "$TMP_ENV_DIR"' EXIT
+(
+  umask 077
+  printf 'AWS_DEFAULT_REGION=us-east-1\nAWS_EC2_METADATA_DISABLED=true\n' > "${TMP_ENV_DIR}/aws.env"
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$MEDIA_CONTAINER" \
+    | grep -E '^(AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY)=' >> "${TMP_ENV_DIR}/aws.env"
+)
+for bucket in nexusmart-media-public nexusmart-media-private; do
+  docker run --rm --network "$NET" --env-file "${TMP_ENV_DIR}/aws.env" \
+    -v "${SNAPSHOT}/media:/snapshot/media:ro" \
+    amazon/aws-cli --endpoint-url http://seaweedfs:8333 \
+    s3 sync "/snapshot/media/${bucket}" "s3://${bucket}" --only-show-errors
+done
+```
