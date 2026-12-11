@@ -21,12 +21,14 @@ use uuid::Uuid;
 use nexusmart_payment::config::{AppEnv, Config, VietQrMode, ZaloPayConfig, ZaloPayMode};
 use nexusmart_payment::domain::{
     build_reconciliation_resolved_event_payload, format_seller_ledger_description,
-    has_conflicting_succeeded_payment, is_address_surcharge_idempotency_key,
-    parse_reconciliation_run_type_filter, validate_address_surcharge_create_payment,
-    validate_and_normalize_credentials, validate_surcharge_group_can_create_payment,
+    has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
+    is_address_surcharge_idempotency_key, parse_reconciliation_run_type_filter,
+    validate_address_pending_supersede_create_payment, validate_address_surcharge_create_payment,
+    validate_and_normalize_credentials, validate_supersede_allocation_parity_with_mode,
+    validate_supersede_previous_payments_with_mode, validate_surcharge_group_can_create_payment,
     ChannelAttribution, PaymentMethod, PaymentMethodConfigRecord, PaymentRecord,
-    ReconciliationActionKind, ReconciliationQueueItem, ReturnFeeBearer,
-    UpdatePaymentMethodConfigInput,
+    ReconciliationActionKind, ReconciliationQueueItem, ReturnFeeBearer, ShopAllocationInput,
+    ShopAllocationRecord, SupersedeParityMode, UpdatePaymentMethodConfigInput,
 };
 use nexusmart_payment::error::PaymentError;
 use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceTrait;
@@ -1332,6 +1334,495 @@ async fn test_b26_address_surcharge_validation_and_grpc_buyer_vs_service_rules()
                 expires_at: None,
                 idempotency_key: "address-surcharge:intent-1".into(),
                 supersede_previous: false,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-1".into(),
+            },
+            "buyer",
+            "buyer-2",
+            None,
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(idor_err.code(), tonic::Code::PermissionDenied);
+}
+
+#[tokio::test]
+async fn test_b26_address_pending_supersede_domain_and_grpc_rules() {
+    // 1. Prefix & request-level validation.
+    assert!(is_address_pending_supersede_idempotency_key(Some(
+        "address-pending-supersede:chg-123"
+    )));
+    assert!(!is_address_pending_supersede_idempotency_key(Some(
+        "retry:grp-1"
+    )));
+    assert!(validate_address_pending_supersede_create_payment(
+        Some("address-pending-supersede:chg-123"),
+        PaymentMethod::VietQr,
+        235_000,
+        true,
+    )
+    .is_ok());
+    assert!(validate_address_pending_supersede_create_payment(
+        Some("address-pending-supersede:chg-456"),
+        PaymentMethod::ZaloPay,
+        180_000,
+        true,
+    )
+    .is_ok());
+
+    for (key, method, amt, supersede) in [
+        (
+            "address-pending-supersede:",
+            PaymentMethod::VietQr,
+            100_000,
+            true,
+        ),
+        (
+            "address-pending-supersede:  ",
+            PaymentMethod::VietQr,
+            100_000,
+            true,
+        ),
+        (
+            "address-pending-supersede:bad id",
+            PaymentMethod::VietQr,
+            100_000,
+            true,
+        ),
+        (
+            "ADDRESS-PENDING-SUPERSEDE:chg-1",
+            PaymentMethod::VietQr,
+            100_000,
+            true,
+        ),
+        (
+            "address-pending-supersede:chg-1",
+            PaymentMethod::VietQr,
+            100_000,
+            false,
+        ),
+        (
+            "address-pending-supersede:chg-1",
+            PaymentMethod::Cod,
+            100_000,
+            true,
+        ),
+        (
+            "address-pending-supersede:chg-1",
+            PaymentMethod::VietQr,
+            -1,
+            true,
+        ),
+    ] {
+        assert!(
+            validate_address_pending_supersede_create_payment(Some(key), method, amt, supersede)
+                .is_err(),
+            "expected error for key={key:?} method={method:?} amt={amt} supersede={supersede}"
+        );
+    }
+
+    // 2. Payment-level supersede rules: Strict vs AddressPendingFeeChange.
+    let now = Utc::now();
+    let old_exp = now + chrono::Duration::minutes(12);
+    let old_pid = Uuid::new_v4();
+    let old_pending = PaymentRecord {
+        id: old_pid,
+        order_group_id: "grp-b26".into(),
+        order_id: "grp-b26".into(),
+        user_id: "buyer-1".into(),
+        method: "VIETQR".into(),
+        provider: "vietqr_mock".into(),
+        amount_vnd: 210_000,
+        status: "pending".into(),
+        provider_tx_id: None,
+        provider_order_code: "NM0000000099".into(),
+        qr_code: None,
+        qr_url: None,
+        pay_url: None,
+        idempotency_key: Some("checkout:grp-b26".into()),
+        expires_at: Some(old_exp),
+        paid_at: None,
+        trace_id: String::new(),
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: "shop-1".into(),
+        created_at: now,
+        updated_at: now,
+    };
+
+    // Strict mode rejects changed amount; AddressPendingFeeChange accepts increase & decrease.
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::Strict,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(validate_supersede_previous_payments_with_mode(
+        std::slice::from_ref(&old_pending),
+        &["awaiting_collection"],
+        PaymentMethod::VietQr,
+        225_000,
+        Some(old_exp),
+        Some("grp-b26"),
+        Some("grp-b26"),
+        Some("buyer-1"),
+        SupersedeParityMode::AddressPendingFeeChange,
+    )
+    .is_ok());
+    assert!(validate_supersede_previous_payments_with_mode(
+        std::slice::from_ref(&old_pending),
+        &["awaiting_collection"],
+        PaymentMethod::VietQr,
+        195_000,
+        Some(old_exp - chrono::Duration::seconds(10)),
+        Some("grp-b26"),
+        Some("grp-b26"),
+        Some("buyer-1"),
+        SupersedeParityMode::AddressPendingFeeChange,
+    )
+    .is_ok());
+
+    // Reject non-pending (succeeded) old payment, buyer mismatch, order/group mismatch, extended or cleared expiry, held alloc.
+    let mut old_succeeded = old_pending.clone();
+    old_succeeded.status = "succeeded".into();
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            &[old_succeeded],
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-2"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-other"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-b26"),
+            Some("grp-other"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp + chrono::Duration::seconds(1)),
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::FailedPrecondition(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["awaiting_collection"],
+            PaymentMethod::VietQr,
+            225_000,
+            None,
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::FailedPrecondition(_))
+    ));
+    assert!(matches!(
+        validate_supersede_previous_payments_with_mode(
+            std::slice::from_ref(&old_pending),
+            &["held"],
+            PaymentMethod::VietQr,
+            225_000,
+            Some(old_exp),
+            Some("grp-b26"),
+            Some("grp-b26"),
+            Some("buyer-1"),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    // 3. Allocation parity rules: Strict vs AddressPendingFeeChange.
+    let sf_ch = ChannelAttribution::from_parts("STOREFRONT", "shop-1").unwrap();
+    let old_alloc = ShopAllocationRecord {
+        id: Uuid::new_v4(),
+        payment_id: old_pid,
+        order_id: "ord-a".into(),
+        order_code: Some("NM-20261211-A".into()),
+        shop_id: "shop-1".into(),
+        subtotal_vnd: 200_000,
+        commission_vnd: 4_000,
+        shipping_fee_vnd: 20_000,
+        platform_discount_vnd: 10_000,
+        escrow_status: "awaiting_collection".into(),
+        tracking_code: None,
+        carrier_code: None,
+        cod_reconciled_at: None,
+        cod_reconciliation_run_id: None,
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: "shop-1".into(),
+        settled_at: None,
+        released_at: None,
+        created_at: now,
+    };
+    let valid_new = vec![ShopAllocationInput {
+        order_id: Some("ord-a".into()),
+        order_code: Some("NM-20261211-A".into()),
+        shop_id: "shop-1".into(),
+        subtotal_vnd: 200_000,
+        commission_vnd: 4_500,    // recalculated payment fee
+        shipping_fee_vnd: 35_000, // changed shipping fee (+15k)
+        platform_discount_vnd: 10_000,
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: "shop-1".into(),
+    }];
+
+    // Strict rejects changed shipping_fee_vnd; AddressPendingFeeChange accepts it when total matches.
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &valid_new,
+            "grp-b26",
+            &sf_ch,
+            Some(225_000),
+            SupersedeParityMode::Strict,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+    assert!(validate_supersede_allocation_parity_with_mode(
+        &[&old_alloc],
+        &valid_new,
+        "grp-b26",
+        &sf_ch,
+        Some(225_000),
+        SupersedeParityMode::AddressPendingFeeChange,
+    )
+    .is_ok());
+
+    // Reject total != sum(subtotal + shipping - discount).
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &valid_new,
+            "grp-b26",
+            &sf_ch,
+            Some(220_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Validation(_))
+    ));
+
+    // Reject changed subtotal, platform_discount, shop_id, order_id, channel, negative shipping, excessive commission.
+    let mut bad_sub = valid_new.clone();
+    bad_sub[0].subtotal_vnd = 190_000;
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_sub,
+            "grp-b26",
+            &sf_ch,
+            Some(215_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    let mut bad_disc = valid_new.clone();
+    bad_disc[0].platform_discount_vnd = 20_000;
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_disc,
+            "grp-b26",
+            &sf_ch,
+            Some(215_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    let mut bad_shop = valid_new.clone();
+    bad_shop[0].shop_id = "shop-2".into();
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_shop,
+            "grp-b26",
+            &sf_ch,
+            Some(225_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    let mut bad_ord = valid_new.clone();
+    bad_ord[0].order_id = Some("ord-other".into());
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_ord,
+            "grp-b26",
+            &sf_ch,
+            Some(225_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    let mp_ch = ChannelAttribution::marketplace();
+    let mut bad_ch = valid_new.clone();
+    bad_ch[0].sales_channel = "MARKETPLACE".into();
+    bad_ch[0].storefront_shop_id = String::new();
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_ch,
+            "grp-b26",
+            &mp_ch,
+            Some(225_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Conflict(_))
+    ));
+
+    let mut bad_neg_ship = valid_new.clone();
+    bad_neg_ship[0].shipping_fee_vnd = -5_000;
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_neg_ship,
+            "grp-b26",
+            &sf_ch,
+            None,
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Validation(_))
+    ));
+
+    let mut bad_comm = valid_new.clone();
+    bad_comm[0].commission_vnd = 200_001;
+    assert!(matches!(
+        validate_supersede_allocation_parity_with_mode(
+            &[&old_alloc],
+            &bad_comm,
+            "grp-b26",
+            &sf_ch,
+            Some(225_000),
+            SupersedeParityMode::AddressPendingFeeChange,
+        ),
+        Err(PaymentError::Validation(_))
+    ));
+
+    // 4. gRPC CreatePayment: service token rejected (PermissionDenied); buyer malformed key rejected (InvalidArgument).
+    let mut cfg = Config::from_env();
+    common::apply_test_auth_config(&mut cfg);
+    let server = build_lazy_grpc_server(cfg);
+
+    let svc_err = server
+        .create_payment(with_service_auth(
+            CreatePaymentRequest {
+                order_group_id: "grp-b26".into(),
+                order_id: "grp-b26".into(),
+                user_id: "buyer-1".into(),
+                amount_vnd: 225_000,
+                method: PbPaymentMethod::Vietqr as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "address-pending-supersede:chg-1".into(),
+                supersede_previous: true,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-1".into(),
+            },
+            "order-service",
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(svc_err.code(), tonic::Code::PermissionDenied);
+
+    let bad_flag_err = server
+        .create_payment(with_user_auth(
+            CreatePaymentRequest {
+                order_group_id: "grp-b26".into(),
+                order_id: "grp-b26".into(),
+                user_id: "buyer-1".into(),
+                amount_vnd: 225_000,
+                method: PbPaymentMethod::Vietqr as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "address-pending-supersede:chg-1".into(),
+                supersede_previous: false,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-1".into(),
+            },
+            "buyer",
+            "buyer-1",
+            None,
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(bad_flag_err.code(), tonic::Code::InvalidArgument);
+
+    let idor_err = server
+        .create_payment(with_user_auth(
+            CreatePaymentRequest {
+                order_group_id: "grp-b26".into(),
+                order_id: "grp-b26".into(),
+                user_id: "buyer-1".into(),
+                amount_vnd: 225_000,
+                method: PbPaymentMethod::Vietqr as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "address-pending-supersede:chg-1".into(),
+                supersede_previous: true,
                 sales_channel: "STOREFRONT".into(),
                 storefront_shop_id: "shop-1".into(),
             },

@@ -1949,8 +1949,23 @@ pub fn reconciliation_provider_matches_method(provider: &str, method: &str) -> b
     }
 }
 
+/// Controls allocation and total-amount parity when `create_payment(supersede_previous = true)`
+/// replaces an active pending online payment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SupersedeParityMode {
+    /// Regular retry / payment-method switch (F5 / H-07): requires exact `amount_vnd` and exact
+    /// `shipping_fee_vnd` parity; only `commission_vnd` may vary within `0..=subtotal_vnd`.
+    Strict,
+    /// Buyer-JWT `address-pending-supersede:<change_id>` on an unpaid `PENDING` online order
+    /// (UC-B26): allows `shipping_fee_vnd` (plus derived `amount_vnd` and `commission_vnd`) to
+    /// change while strictly preserving `order_id`, `order_group_id`, `user_id`, per-allocation
+    /// `(order_id, shop_id, subtotal_vnd, platform_discount_vnd, sales_channel, storefront_shop_id)`,
+    /// `expires_at <= old_expires_at`, and `amount_vnd == sum(subtotal + shipping - discount)`.
+    AddressPendingFeeChange,
+}
+
 /// Defense-in-depth guards for `create_payment(supersede_previous = true)` (F5 / p4 Item K):
-/// - Every superseded pending payment MUST be an online method (`VIETQR`/`ZALOPAY`), never `COD`.
+/// - Every superseded pending payment MUST be `pending` and an online method (`VIETQR`/`ZALOPAY`), never `COD`.
 /// - `amount_vnd` MUST match the superseded payment's `amount_vnd`.
 /// - No allocation on any superseded payment may be in `'held' | 'pending_release' | 'released' | 'refunded'`.
 /// - When the replacement payment is also online, its `expires_at` MUST NOT exceed the old payment's `expires_at`.
@@ -1961,32 +1976,110 @@ pub fn validate_supersede_previous_payments(
     new_amount_vnd: i64,
     new_expires_at: Option<DateTime<Utc>>,
 ) -> Result<()> {
+    validate_supersede_previous_payments_with_mode(
+        old_pending,
+        old_alloc_statuses,
+        new_method,
+        new_amount_vnd,
+        new_expires_at,
+        None,
+        None,
+        None,
+        SupersedeParityMode::Strict,
+    )
+}
+
+/// Mode-aware supersede guard supporting both strict retries (`SupersedeParityMode::Strict`)
+/// and buyer-JWT pending address updates (`SupersedeParityMode::AddressPendingFeeChange`, UC-B26).
+#[allow(clippy::too_many_arguments)]
+pub fn validate_supersede_previous_payments_with_mode(
+    old_pending: &[PaymentRecord],
+    old_alloc_statuses: &[&str],
+    new_method: PaymentMethod,
+    new_amount_vnd: i64,
+    new_expires_at: Option<DateTime<Utc>>,
+    new_order_id: Option<&str>,
+    new_order_group_id: Option<&str>,
+    new_user_id: Option<&str>,
+    mode: SupersedeParityMode,
+) -> Result<()> {
     if old_pending.is_empty() {
         return Err(PaymentError::Conflict(
             "cannot supersede: no pending payment exists for checkout group".to_string(),
         ));
     }
+    if mode == SupersedeParityMode::AddressPendingFeeChange
+        && !is_online_method(new_method.as_str())
+    {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede requires an online payment method (VIETQR or ZALOPAY)"
+                .to_string(),
+        ));
+    }
     for old in old_pending {
+        if old.status != "pending" {
+            return Err(PaymentError::Conflict(format!(
+                "cannot supersede non-pending payment {} (status='{}')",
+                old.id, old.status
+            )));
+        }
         if !is_online_method(&old.method) {
             return Err(PaymentError::Conflict(format!(
                 "cannot supersede non-online payment {} (method='{}')",
                 old.id, old.method
             )));
         }
-        if old.amount_vnd != new_amount_vnd {
+        if let Some(uid) = new_user_id {
+            if old.user_id.trim() != uid.trim() {
+                return Err(PaymentError::Conflict(format!(
+                    "cannot supersede payment {}: buyer user_id does not match existing payment",
+                    old.id
+                )));
+            }
+        }
+        if mode == SupersedeParityMode::AddressPendingFeeChange {
+            if let Some(oid) = new_order_id {
+                if old.order_id.trim() != oid.trim() {
+                    return Err(PaymentError::Conflict(format!(
+                        "cannot supersede payment {}: order_id '{}' does not match existing '{}'",
+                        old.id,
+                        oid.trim(),
+                        old.order_id.trim()
+                    )));
+                }
+            }
+            if let Some(gid) = new_order_group_id {
+                if old.order_group_id.trim() != gid.trim() {
+                    return Err(PaymentError::Conflict(format!(
+                        "cannot supersede payment {}: order_group_id '{}' does not match existing '{}'",
+                        old.id,
+                        gid.trim(),
+                        old.order_group_id.trim()
+                    )));
+                }
+            }
+        }
+        if mode == SupersedeParityMode::Strict && old.amount_vnd != new_amount_vnd {
             return Err(PaymentError::Conflict(format!(
                 "cannot supersede payment {}: amount_vnd {} does not match existing {}",
                 old.id, new_amount_vnd, old.amount_vnd
             )));
         }
         if is_online_method(new_method.as_str()) {
-            if let (Some(old_exp), Some(new_exp)) = (old.expires_at, new_expires_at) {
-                if new_exp > old_exp {
+            match (old.expires_at, new_expires_at) {
+                (Some(old_exp), Some(new_exp)) if new_exp > old_exp => {
                     return Err(PaymentError::FailedPrecondition(format!(
                         "cannot extend payment expiry beyond original deadline when superseding payment {}",
                         old.id
                     )));
                 }
+                (Some(_), None) if mode == SupersedeParityMode::AddressPendingFeeChange => {
+                    return Err(PaymentError::FailedPrecondition(format!(
+                        "cannot clear payment expiry deadline when superseding payment {}",
+                        old.id
+                    )));
+                }
+                _ => {}
             }
         }
     }
@@ -2013,6 +2106,26 @@ pub fn validate_supersede_allocation_parity(
     default_order_id: &str,
     payment_channel: &ChannelAttribution,
 ) -> Result<()> {
+    validate_supersede_allocation_parity_with_mode(
+        old_allocs,
+        new_allocs,
+        default_order_id,
+        payment_channel,
+        None,
+        SupersedeParityMode::Strict,
+    )
+}
+
+/// Mode-aware allocation parity validator supporting both strict retries and UC-B26
+/// `address-pending-supersede:<change_id>` shipping-fee updates.
+pub fn validate_supersede_allocation_parity_with_mode(
+    old_allocs: &[&ShopAllocationRecord],
+    new_allocs: &[ShopAllocationInput],
+    default_order_id: &str,
+    payment_channel: &ChannelAttribution,
+    expected_amount_vnd: Option<i64>,
+    mode: SupersedeParityMode,
+) -> Result<()> {
     if old_allocs.len() != new_allocs.len() {
         return Err(PaymentError::Conflict(format!(
             "cannot supersede payment: shop allocation count ({}) does not match existing ({})",
@@ -2020,16 +2133,29 @@ pub fn validate_supersede_allocation_parity(
             old_allocs.len()
         )));
     }
+    if mode == SupersedeParityMode::AddressPendingFeeChange && new_allocs.is_empty() {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede requires non-empty shop_allocations".to_string(),
+        ));
+    }
+    if let Some(amt) = expected_amount_vnd {
+        validate_allocations_sum(amt, new_allocs)?;
+    }
 
-    let mut old_keys: Vec<(String, String, i64, i64, i64, String, String)> = old_allocs
+    type AllocationParityKey = (String, String, i64, Option<i64>, i64, String, String);
+    let mut old_keys: Vec<AllocationParityKey> = old_allocs
         .iter()
         .map(|a| {
             let ch = ChannelAttribution::from_db(&a.sales_channel, &a.storefront_shop_id);
+            let ship_key = match mode {
+                SupersedeParityMode::Strict => Some(a.shipping_fee_vnd),
+                SupersedeParityMode::AddressPendingFeeChange => None,
+            };
             (
                 a.order_id.trim().to_string(),
                 a.shop_id.trim().to_string(),
                 a.subtotal_vnd,
-                a.shipping_fee_vnd,
+                ship_key,
                 a.platform_discount_vnd,
                 ch.sales_channel.as_str().to_string(),
                 ch.storefront_shop_id,
@@ -2037,9 +2163,13 @@ pub fn validate_supersede_allocation_parity(
         })
         .collect();
 
-    let mut new_keys: Vec<(String, String, i64, i64, i64, String, String)> =
-        Vec::with_capacity(new_allocs.len());
+    let mut new_keys: Vec<AllocationParityKey> = Vec::with_capacity(new_allocs.len());
     for a in new_allocs {
+        if a.shipping_fee_vnd < 0 {
+            return Err(PaymentError::Validation(
+                "shipping_fee_vnd must be non-negative".to_string(),
+            ));
+        }
         if a.commission_vnd < 0 || a.commission_vnd > a.subtotal_vnd {
             return Err(PaymentError::Validation(format!(
                 "commission_vnd ({}) must be within 0..=subtotal_vnd ({})",
@@ -2064,11 +2194,15 @@ pub fn validate_supersede_allocation_parity(
             a.storefront_shop_id.trim().to_string()
         };
         let eff_ch = ChannelAttribution::from_parts(sc.as_str(), &sf)?;
+        let ship_key = match mode {
+            SupersedeParityMode::Strict => Some(a.shipping_fee_vnd),
+            SupersedeParityMode::AddressPendingFeeChange => None,
+        };
         new_keys.push((
             eff_order_id,
             a.shop_id.trim().to_string(),
             a.subtotal_vnd,
-            a.shipping_fee_vnd,
+            ship_key,
             a.platform_discount_vnd,
             eff_ch.sales_channel.as_str().to_string(),
             eff_ch.storefront_shop_id,
@@ -2419,10 +2553,74 @@ pub fn select_payment_for_group_action(group: &[PaymentRecord]) -> GroupPaymentS
 /// address-change surcharge payment (UC-B26, `PATCH /api/v1/orders/{id}/address`).
 pub const ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX: &str = "address-surcharge:";
 
+/// Canonical `idempotency_key` prefix used by `order` when superseding a PENDING unpaid online
+/// payment after a buyer address change modifies shipping fee/total (UC-B26).
+pub const ADDRESS_PENDING_SUPERSEDE_IDEMPOTENCY_PREFIX: &str = "address-pending-supersede:";
+
 /// Returns true when `key` carries the canonical `address-surcharge:<intent_id>` prefix.
 pub fn is_address_surcharge_idempotency_key(key: Option<&str>) -> bool {
     key.map(str::trim)
         .is_some_and(|k| k.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX))
+}
+
+/// Returns true when `key` carries the canonical `address-pending-supersede:<change_id>` prefix.
+pub fn is_address_pending_supersede_idempotency_key(key: Option<&str>) -> bool {
+    key.map(str::trim)
+        .is_some_and(|k| k.starts_with(ADDRESS_PENDING_SUPERSEDE_IDEMPOTENCY_PREFIX))
+}
+
+/// Validates buyer-JWT `CreatePayment` calls using an `address-pending-supersede:` idempotency key (UC-B26).
+/// - Requires exact lowercase prefix `address-pending-supersede:` followed by a non-empty,
+///   whitespace/control-free `<change_id>` (<= 128 chars); rejects malformed variants (including wrong case).
+/// - Requires `supersede_previous == true`.
+/// - Requires an online payment method (`VIETQR` or `ZALOPAY`, never `COD`) and `amount_vnd >= 0`.
+pub fn validate_address_pending_supersede_create_payment(
+    idempotency_key: Option<&str>,
+    method: PaymentMethod,
+    amount_vnd: i64,
+    supersede_previous: bool,
+) -> Result<()> {
+    let Some(raw) = idempotency_key.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(());
+    };
+    let lower = raw.to_ascii_lowercase();
+    if !lower.starts_with(ADDRESS_PENDING_SUPERSEDE_IDEMPOTENCY_PREFIX) {
+        return Ok(());
+    }
+    let Some(change_id) = raw.strip_prefix(ADDRESS_PENDING_SUPERSEDE_IDEMPOTENCY_PREFIX) else {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede idempotency_key must use exact lowercase prefix 'address-pending-supersede:<change_id>'"
+                .to_string(),
+        ));
+    };
+    if change_id.is_empty()
+        || change_id.len() > 128
+        || change_id
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede idempotency_key must have format 'address-pending-supersede:<change_id>'"
+                .to_string(),
+        ));
+    }
+    if !supersede_previous {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede payment requires supersede_previous=true".to_string(),
+        ));
+    }
+    if method == PaymentMethod::Cod {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede payment requires an online payment method (VIETQR or ZALOPAY)"
+                .to_string(),
+        ));
+    }
+    if amount_vnd < 0 {
+        return Err(PaymentError::Validation(
+            "address-pending-supersede payment amount_vnd must be non-negative".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Validates buyer-JWT `CreatePayment` calls using an `address-surcharge:` idempotency key (UC-B26).

@@ -1433,3 +1433,307 @@ async fn pg_b26_prepaid_address_surcharge_coexists_with_succeeded_payment() {
 
     db.cleanup().await;
 }
+
+// =============================================================================
+// PG Test 6: UC-B26 Pending Online Address Change Supersede (`address-pending-supersede:`)
+// =============================================================================
+
+#[tokio::test]
+async fn pg_b26_address_pending_supersede_fee_change_webhooks_and_strict_parity() {
+    let Some(db) = TestDb::setup("pg_b26_pending_supersede").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    let grp_id = "grp-b26-pend";
+    let ord_a = "ord-b26-pend-a";
+    let ord_b = "ord-b26-pend-b";
+    let shop_a = "shop-b26-pend-a";
+    let shop_b = "shop-b26-pend-b";
+    let orig_exp = Utc::now() + ChronoDuration::minutes(12);
+
+    let make_allocs = |ship_a: i64, comm_a: i64, sub_a: i64, disc_a: i64| {
+        vec![
+            ShopAllocationInput {
+                order_id: Some(ord_a.into()),
+                order_code: Some("NM-20261211-PENDA".into()),
+                shop_id: shop_a.into(),
+                subtotal_vnd: sub_a,
+                commission_vnd: comm_a,
+                shipping_fee_vnd: ship_a,
+                platform_discount_vnd: disc_a,
+                sales_channel: "MARKETPLACE".into(),
+                storefront_shop_id: String::new(),
+            },
+            ShopAllocationInput {
+                order_id: Some(ord_b.into()),
+                order_code: Some("NM-20261211-PENDB".into()),
+                shop_id: shop_b.into(),
+                subtotal_vnd: 100_000,
+                commission_vnd: 3_000,
+                shipping_fee_vnd: 15_000,
+                platform_discount_vnd: 0,
+                sales_channel: "MARKETPLACE".into(),
+                storefront_shop_id: String::new(),
+            },
+        ]
+    };
+
+    // 1. Initial PENDING multi-shop VietQR payment: (200k + 20k - 15k) + (100k + 15k) = 320,000 VND.
+    let orig = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 320_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(20_000, 5_000, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some(format!("checkout:{grp_id}")),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-1".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(orig.payment.status, "pending");
+
+    // 2. Regular supersede (without `address-pending-supersede:`) MUST still reject fee/amount change.
+    let regular_fee_change = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 335_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("retry-regular-fee-change".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-reg-fail".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(regular_fee_change, PaymentError::Conflict(_)));
+
+    // 3. `address-pending-supersede:` MUST still reject tampering with subtotal, discount, buyer, or expiry.
+    let bad_subtotal = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 325_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 190_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-bad-sub".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-bad-sub".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(bad_subtotal, PaymentError::Conflict(_)));
+
+    let bad_discount = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 325_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 25_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-bad-disc".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-bad-disc".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(bad_discount, PaymentError::Conflict(_)));
+
+    let bad_expiry = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 335_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 15_000),
+            expires_at: Some(orig_exp + ChronoDuration::seconds(60)),
+            idempotency_key: Some("address-pending-supersede:chg-bad-exp".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-bad-exp".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(bad_expiry, PaymentError::FailedPrecondition(_)));
+
+    let bad_buyer = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-attacker".into(),
+            amount_vnd: 335_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-bad-buyer".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-bad-buyer".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(bad_buyer, PaymentError::Conflict(_)));
+
+    // 4. Valid `address-pending-supersede:<change_id>` succeeds with new shipping_fee (+15k) & commission (+300).
+    let replaced = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 335_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-ok-1".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-ok".into(),
+        })
+        .await
+        .unwrap();
+    assert_ne!(replaced.payment.id, orig.payment.id);
+    assert_eq!(replaced.payment.status, "pending");
+    assert_eq!(replaced.payment.amount_vnd, 335_000);
+
+    // Old payment is superseded with cancelled allocations.
+    let orig_after = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(orig_after.payment.status, "superseded");
+    assert!(orig_after
+        .allocations
+        .iter()
+        .all(|a| a.escrow_status == "cancelled"));
+
+    // Idempotent replay of the exact same change_id returns the existing replacement payment.
+    let replayed = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 335_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(35_000, 5_300, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-ok-1".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-replay".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(replayed.payment.id, replaced.payment.id);
+
+    // 5. Late SUCCEEDED webhook for the OLD superseded payment -> late_payment_refund_queued (UC-B25).
+    let wh_old = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-PEND-OLD-{}", Uuid::new_v4()),
+        "payment_id": orig.payment.id.to_string(),
+        "order_id": grp_id,
+        "amount_vnd": 320_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let wh_old_res = svc
+        .process_verified_webhook(
+            serde_json::from_value(wh_old.clone()).unwrap(),
+            wh_old,
+            "vietqr_mock",
+            "tr-pend-wh-old",
+        )
+        .await
+        .unwrap();
+    assert_eq!(wh_old_res.status, "late_payment_refund_queued");
+    let old_late_refunds: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM refunds WHERE payment_id = $1 AND is_late_payment = TRUE AND status = 'pending'",
+    )
+    .bind(orig.payment.id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(old_late_refunds, 1);
+
+    // 6. SUCCEEDED webhook for the NEW superseding payment -> processed & confirmed (335,000 VND).
+    let wh_new = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-PEND-NEW-{}", Uuid::new_v4()),
+        "payment_id": replaced.payment.id.to_string(),
+        "order_id": grp_id,
+        "amount_vnd": 335_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let wh_new_res = svc
+        .process_verified_webhook(
+            serde_json::from_value(wh_new.clone()).unwrap(),
+            wh_new,
+            "vietqr_mock",
+            "tr-pend-wh-new",
+        )
+        .await
+        .unwrap();
+    assert_eq!(wh_new_res.status, "processed");
+    let replaced_after = svc
+        .get_payment(Some(replaced.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(replaced_after.payment.status, "succeeded");
+    assert!(replaced_after
+        .allocations
+        .iter()
+        .all(|a| a.escrow_status == "held"));
+
+    // 7. Cannot supersede an already-succeeded payment even with `address-pending-supersede:`.
+    let after_paid = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: "buyer-pend".into(),
+            amount_vnd: 340_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: make_allocs(40_000, 5_400, 200_000, 15_000),
+            expires_at: Some(orig_exp),
+            idempotency_key: Some("address-pending-supersede:chg-after-paid".into()),
+            supersede_previous: true,
+            sales_channel: "MARKETPLACE".into(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-pend-after-paid".into(),
+        })
+        .await
+        .unwrap_err();
+    assert!(matches!(after_paid, PaymentError::Conflict(_)));
+
+    // 8. Double-entry ledger strictly balanced: 320,000 (late refund accrual) + 335,000 (confirmed) = 655,000.
+    let summary = svc.get_ledger_summary(None).await.unwrap();
+    assert!(summary.is_balanced);
+    assert_eq!(summary.unbalanced_transactions, 0);
+    assert_eq!(summary.total_debits_vnd, 655_000);
+    assert_eq!(summary.total_credits_vnd, 655_000);
+
+    db.cleanup().await;
+}

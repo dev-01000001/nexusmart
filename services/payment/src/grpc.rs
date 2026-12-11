@@ -16,12 +16,12 @@ use crate::auth::{
 use crate::domain::{
     normalize_cod_carrier_code, normalize_payout_status, parse_and_validate_reconciliation_date,
     parse_payout_status_filter, parse_reconciliation_run_type_filter,
-    parse_seller_ledger_account_filter, validate_address_surcharge_create_payment,
-    validate_cod_reconciliation_rows, validate_user_refund_idempotency_key,
-    AdjustCodShippingFeeInput, CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput,
-    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter,
-    ImportCodReconciliationInput, ListReconciliationRunsFilter, ListRefundsFilter,
-    ListSellerLedgerFilter, ListSellerPayoutsFilter, PaymentFeeConfigRecord,
+    parse_seller_ledger_account_filter, validate_address_pending_supersede_create_payment,
+    validate_address_surcharge_create_payment, validate_cod_reconciliation_rows,
+    validate_user_refund_idempotency_key, AdjustCodShippingFeeInput, CodReconciliationRowInput,
+    CreatePaymentInput, CreateRefundInput, DecideRefundApprovalInput, DecideSellerPayoutInput,
+    GetFeeConfigFilter, ImportCodReconciliationInput, ListReconciliationRunsFilter,
+    ListRefundsFilter, ListSellerLedgerFilter, ListSellerPayoutsFilter, PaymentFeeConfigRecord,
     PaymentMethod as DomainMethod, PaymentMethodConfigRecord, PaymentWithAllocations,
     PayoutDecision, ReconciliationActionKind, ReconciliationItemRecord,
     ReconciliationQueueItem as DomainQueueItem, ReconciliationRunRecord,
@@ -286,6 +286,13 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
             if !caller.caller.is_service {
                 validate_address_surcharge_create_payment(
+                    idempotency_key.as_deref(),
+                    method,
+                    req.amount_vnd,
+                    req.supersede_previous,
+                )
+                .map_err(|e| e.to_tonic_status())?;
+                validate_address_pending_supersede_create_payment(
                     idempotency_key.as_deref(),
                     method,
                     req.amount_vnd,
