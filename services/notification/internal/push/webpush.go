@@ -465,6 +465,11 @@ func decodeBase64URL(raw string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(s)
 }
 
+var nat64WellKnownPrefix = &net.IPNet{
+	IP:   net.IP{0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	Mask: net.CIDRMask(96, 128),
+}
+
 func isDisallowedPushIP(ip net.IP) bool {
 	if ip == nil {
 		return true
@@ -473,11 +478,15 @@ func isDisallowedPushIP(ip net.IP) bool {
 		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
 		return true
 	}
-	// Block carrier-grade NAT 100.64.0.0/10 as well.
-	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127 {
-		return true
+	if ip4 := ip.To4(); ip4 != nil {
+		// Block "this network" 0.0.0.0/8 and carrier-grade NAT 100.64.0.0/10.
+		if ip4[0] == 0 || (ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127) {
+			return true
+		}
+		return false
 	}
-	return false
+	// Block NAT64 well-known IPv4-embedded IPv6 prefix 64:ff9b::/96.
+	return nat64WellKnownPrefix.Contains(ip)
 }
 
 func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback bool) *http.Client {
@@ -493,7 +502,9 @@ func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback
 	}
 	dialer := &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
+		// Explicitly disable env proxies (HTTP_PROXY/HTTPS_PROXY) so proxy forwarding
+		// cannot bypass the post-DNS internal IP guard in DialContext.
+		Proxy:               nil,
 		MaxIdleConns:        20,
 		IdleConnTimeout:     60 * time.Second,
 		TLSHandshakeTimeout: timeout,

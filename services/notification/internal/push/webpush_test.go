@@ -16,6 +16,7 @@ import (
 	"io"
 	"log/slog"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -321,5 +322,88 @@ func TestWebPushSender_HTTPDelivery_VAPIDVerify_410Gone_And_CircuitBreaker(t *te
 	}
 	if failCalls.Load() != 2 {
 		t.Fatalf("open breaker must not call push service, got %d calls", failCalls.Load())
+	}
+}
+
+func TestBuildPushHTTPClient_DisablesProxyAndBlocksInternalDial(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:8888")
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:8888")
+
+	pub, priv, err := GenerateVAPIDKeys()
+	if err != nil {
+		t.Fatalf("GenerateVAPIDKeys: %v", err)
+	}
+	sender, err := NewWebPushSender(Config{
+		VAPIDPublicKey:       pub,
+		VAPIDPrivateKey:      priv,
+		Subject:              "mailto:ops@nexusmart.vn",
+		Timeout:              time.Second,
+		AllowLoopbackForTest: false,
+	})
+	if err != nil {
+		t.Fatalf("NewWebPushSender: %v", err)
+	}
+
+	tr, ok := sender.client.Transport.(*http.Transport)
+	if !ok || tr == nil {
+		t.Fatalf("expected *http.Transport, got %T", sender.client.Transport)
+	}
+	if tr.Proxy != nil {
+		t.Fatalf("push HTTP transport must disable Proxy (Proxy == nil) to prevent SSRF bypass")
+	}
+	if tr.DialContext == nil {
+		t.Fatalf("push HTTP transport must set DialContext when allowLoopback == false")
+	}
+
+	for _, addr := range []string{"127.0.0.1:443", "169.254.169.254:443", "0.0.0.1:443", "[64:ff9b::127.0.0.1]:443"} {
+		conn, dialErr := tr.DialContext(context.Background(), "tcp", addr)
+		if conn != nil {
+			_ = conn.Close()
+		}
+		if !errors.Is(dialErr, ErrInvalidEndpoint) {
+			t.Fatalf("DialContext(%q): want ErrInvalidEndpoint, got %v", addr, dialErr)
+		}
+	}
+}
+
+func TestIsDisallowedPushIP_ZeroNetworkAndNAT64(t *testing.T) {
+	cases := []struct {
+		ip         string
+		disallowed bool
+	}{
+		// 0.0.0.0/8 ("this network") including IPv4-mapped IPv6 form
+		{"0.0.0.0", true},
+		{"0.0.0.1", true},
+		{"0.10.20.30", true},
+		{"0.255.255.255", true},
+		{"::ffff:0.0.0.1", true},
+		// NAT64 well-known prefix 64:ff9b::/96
+		{"64:ff9b::", true},
+		{"64:ff9b::127.0.0.1", true},
+		{"64:ff9b::169.254.169.254", true},
+		{"64:ff9b::a00:1", true},
+		{"64:ff9b::8.8.8.8", true},
+		// Existing disallowed ranges
+		{"100.64.0.1", true},
+		{"127.0.0.1", true},
+		{"10.0.0.1", true},
+		{"169.254.169.254", true},
+		{"::1", true},
+		{"fe80::1", true},
+		// Public IPs remain allowed
+		{"8.8.8.8", false},
+		{"1.1.1.1", false},
+		{"142.250.190.78", false},
+		{"2001:4860:4860::8888", false},
+		{"64:ff9c::1", false},
+	}
+	for _, tc := range cases {
+		ip := net.ParseIP(tc.ip)
+		if ip == nil {
+			t.Fatalf("invalid test IP %q", tc.ip)
+		}
+		if got := isDisallowedPushIP(ip); got != tc.disallowed {
+			t.Fatalf("isDisallowedPushIP(%q) = %v, want %v", tc.ip, got, tc.disallowed)
+		}
 	}
 }
