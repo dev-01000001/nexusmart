@@ -40,18 +40,37 @@ func IsReturnRefundRecordedOnOrder(timeline []db.OrderTimelineEvent, refundID st
 	return false
 }
 
-// ComputeEffectiveReturnRefunded returns the cumulative refunded amount on ord once rr's own
-// refund is accounted for:
+// BuyerReturnFeeDeductionVND returns the return shipping fee to deduct from a buyer refund
+// target when return_fee_bearer == "BUYER" and return_fee_vnd > 0 (UC-SHIP08).
+func BuyerReturnFeeDeductionVND(grossTargetVND int64, rr db.ReturnRequest) int64 {
+	if grossTargetVND <= 0 || rr.ReturnFeeVND <= 0 {
+		return 0
+	}
+	if !strings.EqualFold(strings.TrimSpace(rr.ReturnFeeBearer), "BUYER") {
+		return 0
+	}
+	return min(grossTargetVND, rr.ReturnFeeVND)
+}
+
+// ComputeEffectiveReturnRefunded returns the cumulative order payable amount consumed by refunds
+// (plus any buyer-borne return shipping fee deducted from the buyer's refund under UC-SHIP08)
+// once rr's own refund is accounted for:
 //   - If RecordPaymentRefunded has already applied rr's own refund (detected by rr.RefundID in
-//     order_timeline_events written atomically with UpdateOrderRefunded), returns ord.RefundedVND.
-//   - Otherwise, returns min(ord.TotalPayableVND, ord.RefundedVND + rr.RefundAmountVND).
+//     order_timeline_events written atomically with UpdateOrderRefunded), starts from ord.RefundedVND.
+//   - Otherwise, starts from min(ord.TotalPayableVND, ord.RefundedVND + rr.RefundAmountVND).
+//   - Adds BuyerReturnFeeDeductionVND against the remaining unrefunded balance so partial-vs-full
+//     settlement and reward-coin calculations treat the buyer-deducted return fee as consumed escrow.
 func ComputeEffectiveReturnRefunded(ord db.Order, timeline []db.OrderTimelineEvent, rr db.ReturnRequest) int64 {
 	total := max64(0, ord.TotalPayableVND)
 	recorded := max64(0, ord.RefundedVND)
+	var base int64
 	if IsReturnRefundRecordedOnOrder(timeline, rr.RefundID) {
-		return min(total, recorded)
+		base = min(total, recorded)
+	} else {
+		base = min(total, recorded+max64(0, rr.RefundAmountVND))
 	}
-	return min(total, recorded+max64(0, rr.RefundAmountVND))
+	feeDeducted := BuyerReturnFeeDeductionVND(max64(0, total-base), rr)
+	return min(total, base+feeDeducted)
 }
 
 // OrderFreeshipFloorVND returns the minimum shipping fee an order may be updated to on COD address
@@ -157,10 +176,10 @@ func SelectReturnItems(orderItems []db.OrderItem, itemsJSON []byte) ([]db.OrderI
 	return selected, true
 }
 
-// ResolveReturnRefundTarget returns the refund amount to issue for a return request.
-// Full returns (isPartial=false) always refund the remaining unrefunded balance (TotalPayableVND - RefundedVND).
-// Partial returns (isPartial=true) refund min(max(0, rr.RefundAmountVND), remaining).
-func ResolveReturnRefundTarget(ord db.Order, rr db.ReturnRequest, isPartial bool) int64 {
+// ResolveReturnGrossRefundTarget returns the pre-fee refund target for a return request.
+// Full returns (isPartial=false) target the remaining unrefunded balance (TotalPayableVND - RefundedVND).
+// Partial returns (isPartial=true) target min(max(0, rr.RefundAmountVND), remaining).
+func ResolveReturnGrossRefundTarget(ord db.Order, rr db.ReturnRequest, isPartial bool) int64 {
 	rem := max64(0, ord.TotalPayableVND-ord.RefundedVND)
 	if !isPartial {
 		return rem
@@ -168,6 +187,26 @@ func ResolveReturnRefundTarget(ord db.Order, rr db.ReturnRequest, isPartial bool
 	target := max64(0, rr.RefundAmountVND)
 	if target > rem {
 		target = rem
+	}
+	return target
+}
+
+// ResolveReturnRefundTarget returns the net refund amount to issue to the buyer for a return
+// request, deducting min(grossTarget, return_fee_vnd) when return_fee_bearer == "BUYER" (UC-SHIP08).
+func ResolveReturnRefundTarget(ord db.Order, rr db.ReturnRequest, isPartial bool) int64 {
+	gross := ResolveReturnGrossRefundTarget(ord, rr, isPartial)
+	return gross - BuyerReturnFeeDeductionVND(gross, rr)
+}
+
+// ResolveRefundingPartialTarget returns the net refund amount to disburse for a partial return
+// already in REFUNDING (where rr.RefundAmountVND was already net-adjusted on entry to REFUNDING,
+// preventing double deduction of return_fee_vnd while still capping against remaining balance).
+func ResolveRefundingPartialTarget(ord db.Order, rr db.ReturnRequest) int64 {
+	rem := max64(0, ord.TotalPayableVND-ord.RefundedVND)
+	netCap := rem - BuyerReturnFeeDeductionVND(rem, rr)
+	target := max64(0, rr.RefundAmountVND)
+	if target > netCap {
+		target = netCap
 	}
 	return target
 }

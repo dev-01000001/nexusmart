@@ -950,10 +950,37 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 				shopID := "payw2-codret-shop-" + uuid.NewString()
 				const payAmt int64 = 230000
 
-				beforeSum := payW2AssertLedgerBalanced(t, env)
-				codBefore, _ := payW2FindAccount(beforeSum, "cod_receivable")
-				escBefore, _ := payW2FindAccount(beforeSum, "escrow_liability")
-				rpBefore, _ := payW2FindAccount(beforeSum, "refund_payable")
+				// Snapshot MARKETPLACE channel ledger deltas (this synthetic gRPC COD payment runs in
+				// MARKETPLACE channel, isolating strict per-test deltas from unrelated STOREFRONT
+				// background auto-complete/expiry sweeps on older orders), while still asserting full
+				// global ledger balance below.
+				getMarketplaceSum := func() *paymentv1.GetLedgerSummaryResponse {
+					s, sErr := grpcClient.GetLedgerSummary(payW2AuthCtx(ctx, adminTok), &paymentv1.GetLedgerSummaryRequest{
+						SalesChannel: "MARKETPLACE",
+					})
+					if sErr != nil {
+						t.Fatalf("GetLedgerSummary(MARKETPLACE): %v", sErr)
+					}
+					if !s.GetIsBalanced() || s.GetTotalDebitsVnd() != s.GetTotalCreditsVnd() {
+						t.Fatalf("MARKETPLACE ledger unbalanced: is_balanced=%v debits=%d credits=%d",
+							s.GetIsBalanced(), s.GetTotalDebitsVnd(), s.GetTotalCreditsVnd())
+					}
+					return s
+				}
+				findPBAccount := func(s *paymentv1.GetLedgerSummaryResponse, code string) (debits, credits, bal int64) {
+					for _, acc := range s.GetAccounts() {
+						if acc.GetAccountCode() == code {
+							return acc.GetDebitTotalVnd(), acc.GetCreditTotalVnd(), acc.GetBalanceVnd()
+						}
+					}
+					return 0, 0, 0
+				}
+
+				_ = payW2AssertLedgerBalanced(t, env)
+				beforeSum := getMarketplaceSum()
+				codBeforeDr, _, _ := findPBAccount(beforeSum, "cod_receivable")
+				_, _, escBeforeBal := findPBAccount(beforeSum, "escrow_liability")
+				_, _, rpBeforeBal := findPBAccount(beforeSum, "refund_payable")
 
 				pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
 					OrderGroupId: grpID,
@@ -1093,22 +1120,23 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 					t.Fatalf("%s: late order.completed must be no-op, got pending=%d available=%d", mode, bal.GetPendingVnd(), bal.GetAvailableVnd())
 				}
 
-				afterSum := payW2AssertLedgerBalanced(t, env)
-				codAfter, _ := payW2FindAccount(afterSum, "cod_receivable")
-				escAfter, _ := payW2FindAccount(afterSum, "escrow_liability")
-				rpAfter, _ := payW2FindAccount(afterSum, "refund_payable")
+				_ = payW2AssertLedgerBalanced(t, env)
+				afterSum := getMarketplaceSum()
+				codAfterDr, _, _ := findPBAccount(afterSum, "cod_receivable")
+				_, _, escAfterBal := findPBAccount(afterSum, "escrow_liability")
+				_, _, rpAfterBal := findPBAccount(afterSum, "refund_payable")
 
-				if codAfter.DebitTotalVND-codBefore.DebitTotalVND != payAmt {
+				if codAfterDr-codBeforeDr != payAmt {
 					t.Fatalf("%s: expected exactly one cod-collect (%d), got cod_receivable debit delta=%d",
-						mode, payAmt, codAfter.DebitTotalVND-codBefore.DebitTotalVND)
+						mode, payAmt, codAfterDr-codBeforeDr)
 				}
-				if escAfter.BalanceVND-escBefore.BalanceVND != 0 {
+				if escAfterBal-escBeforeBal != 0 {
 					t.Fatalf("%s: expected net escrow_liability delta=0, got %d",
-						mode, escAfter.BalanceVND-escBefore.BalanceVND)
+						mode, escAfterBal-escBeforeBal)
 				}
-				if rpAfter.BalanceVND-rpBefore.BalanceVND != payAmt {
+				if rpAfterBal-rpBeforeBal != payAmt {
 					t.Fatalf("%s: expected exactly one refund (%d), got refund_payable delta=%d",
-						mode, payAmt, rpAfter.BalanceVND-rpBefore.BalanceVND)
+						mode, payAmt, rpAfterBal-rpBeforeBal)
 				}
 			})
 		}

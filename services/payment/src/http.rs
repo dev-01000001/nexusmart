@@ -1547,6 +1547,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: "MARKETPLACE".into(),
                     storefront_shop_id: String::new(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 },
                 ShopAllocationRecord {
@@ -1568,6 +1569,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: "MARKETPLACE".into(),
                     storefront_shop_id: String::new(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 },
             ],

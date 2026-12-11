@@ -18,6 +18,9 @@ pub enum PaymentError {
     #[error("failed precondition: {0}")]
     FailedPrecondition(String),
 
+    #[error("reconciliation top-up not applicable: {0}")]
+    ReconciliationTopupNotApplicable(String),
+
     #[error("unauthorized: {0}")]
     Unauthorized(String),
 
@@ -71,6 +74,7 @@ impl PaymentError {
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::Conflict(_)
             | Self::FailedPrecondition(_)
+            | Self::ReconciliationTopupNotApplicable(_)
             | Self::InsufficientBalance { .. }
             | Self::PayoutPendingExists(_)
             | Self::RefundExceedsPaid { .. }
@@ -92,6 +96,7 @@ impl PaymentError {
             Self::NotFound(_) => "NOT_FOUND",
             Self::Conflict(_) => "CONFLICT",
             Self::FailedPrecondition(_) => "FAILED_PRECONDITION",
+            Self::ReconciliationTopupNotApplicable(_) => "RECONCILIATION_TOPUP_NOT_APPLICABLE",
             Self::Unauthorized(_) => "UNAUTHORIZED",
             Self::Forbidden(_) => "FORBIDDEN",
             Self::LedgerInvariant(_) => "LEDGER_INVARIANT_ERROR",
@@ -114,6 +119,9 @@ impl PaymentError {
             Self::NotFound(m) => tonic::Status::not_found(m.clone()),
             Self::Conflict(m) => tonic::Status::already_exists(m.clone()),
             Self::FailedPrecondition(m) => tonic::Status::failed_precondition(m.clone()),
+            Self::ReconciliationTopupNotApplicable(m) => tonic::Status::failed_precondition(
+                format!("RECONCILIATION_TOPUP_NOT_APPLICABLE: {m}"),
+            ),
             Self::Unauthorized(m) => tonic::Status::unauthenticated(m.clone()),
             Self::Forbidden(m) => tonic::Status::permission_denied(m.clone()),
             Self::InsufficientBalance {

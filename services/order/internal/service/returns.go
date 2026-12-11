@@ -1182,7 +1182,12 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			return latest, nil
 		}
 
-		remaining := store.ResolveReturnRefundTarget(ord, curRR, isPartial)
+		var remaining int64
+		if isPartial {
+			remaining = store.ResolveRefundingPartialTarget(ord, curRR)
+		} else {
+			remaining = store.ResolveReturnRefundTarget(ord, curRR, false)
+		}
 		var refundAmtToSave *int64
 		if remaining > 0 {
 			if s.clients.Payment == nil {
@@ -1370,6 +1375,20 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		if updated, uErr := s.store.UpdateReturnSideEffectProgress(compCtx, curRR.ID, false, false, true, nil); uErr == nil && updated != nil {
 			curRR = *updated
 		}
+	}
+
+	// UC-SHIP08: For partial returns where buyer bears return shipping, record the buyer return
+	// shipping fee in payment_db BEFORE emitting order.completed so escrow settlement deducts both
+	// the refunded amount and the buyer-borne return shipping fee from escrow_liability.
+	if isPartialWithRemainder &&
+		!curRR.ReturnFeeRecorded &&
+		curRR.ReturnFeeVND > 0 &&
+		strings.EqualFold(strings.TrimSpace(curRR.ReturnFeeBearer), feeBearerBuyer) &&
+		s.clients.Payment != nil {
+		if !s.recordReturnShippingFeeIfNeeded(ctx, curRR) {
+			return nil, fmt.Errorf("RecordReturnShippingFee for partial return %s (order %s): failed before order completion", curRR.ID, ord.ID)
+		}
+		curRR.ReturnFeeRecorded = true
 	}
 
 	traceID, traceparent := traceMetaFromContext(ctx)

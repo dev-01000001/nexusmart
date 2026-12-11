@@ -48,6 +48,7 @@ enum ReconciliationAction {
   RECONCILIATION_ACTION_ASSIGN = 1;
   RECONCILIATION_ACTION_REFUND = 2;
   RECONCILIATION_ACTION_SUSPEND = 3;
+  RECONCILIATION_ACTION_REQUEST_TOPUP = 4;
 }
 
 // Per-sub-order financial allocation.
@@ -161,6 +162,10 @@ message ReconciliationQueueItem {
   // Origin of queue entry (e.g. "webhook", "reconciliation", "cod_file") (E20).
   string source_type = 14;
   string tracking_code = 15;
+  // Remaining shortfall VND requested from buyer when resolution_status == "awaiting_topup" (UC-A14).
+  int64 shortfall_vnd = 16;
+  // Synthetic VietQR top-up payment ID created for REQUEST_TOPUP (UC-A14).
+  string topup_payment_id = 17;
 }
 
 message CreatePaymentRequest {
@@ -364,6 +369,8 @@ message ResolveReconciliationItemResponse {
   ReconciliationQueueItem item = 1;
   Refund refund = 2;
   bool already_resolved = 3;
+  // Populated on REQUEST_TOPUP (including idempotent replays) with the buyer's VietQR top-up payment (UC-A14).
+  Payment topup_payment = 4;
 }
 
 message PaymentFeeConfigItem {

@@ -842,9 +842,10 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 ReconciliationAction::Assign => ReconciliationActionKind::Assign,
                 ReconciliationAction::Refund => ReconciliationActionKind::Refund,
                 ReconciliationAction::Suspend => ReconciliationActionKind::Suspend,
+                ReconciliationAction::RequestTopup => ReconciliationActionKind::RequestTopup,
                 ReconciliationAction::Unspecified => {
                     return Err(Status::invalid_argument(
-                        "action must be ASSIGN, REFUND, or SUSPEND",
+                        "action must be ASSIGN, REFUND, SUSPEND, or REQUEST_TOPUP",
                     ));
                 }
             };
@@ -867,6 +868,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 item: Some(to_proto_reconciliation_queue_item(out.item)),
                 refund: out.refund.map(|r| to_proto_refund(r, true)),
                 already_resolved: out.already_resolved,
+                topup_payment: out.topup_payment.map(to_proto_topup_payment),
             }))
         }
         .instrument(span.clone())
@@ -2066,6 +2068,50 @@ fn to_proto_seller_payout(p: SellerPayoutRecord) -> SellerPayout {
     }
 }
 
+fn to_proto_topup_payment(p: crate::domain::PaymentRecord) -> Payment {
+    let method = match p.method.as_str() {
+        "COD" => PaymentMethod::Cod as i32,
+        "VIETQR" => PaymentMethod::Vietqr as i32,
+        "ZALOPAY" => PaymentMethod::Zalopay as i32,
+        _ => PaymentMethod::Unspecified as i32,
+    };
+    let status = match p.status.as_str() {
+        "pending" => PaymentStatus::Pending as i32,
+        "succeeded" => PaymentStatus::Succeeded as i32,
+        "failed" => PaymentStatus::Failed as i32,
+        "expired" => PaymentStatus::Expired as i32,
+        "cancelled" | "superseded" => PaymentStatus::Cancelled as i32,
+        "refunded" => PaymentStatus::Refunded as i32,
+        _ => PaymentStatus::Unspecified as i32,
+    };
+    let provider_ref = p.provider_tx_id.unwrap_or(p.provider_order_code);
+    let sales_channel = if p.sales_channel.trim().is_empty() {
+        SalesChannel::Marketplace.as_str().to_string()
+    } else {
+        p.sales_channel
+    };
+    Payment {
+        payment_id: p.id.to_string(),
+        order_group_id: p.order_group_id,
+        order_id: p.order_id,
+        user_id: p.user_id,
+        amount_vnd: p.amount_vnd,
+        method,
+        status,
+        qr_url: p.qr_url.unwrap_or_default(),
+        qr_code: p.qr_code.unwrap_or_default(),
+        pay_url: p.pay_url.unwrap_or_default(),
+        provider: p.provider,
+        provider_ref,
+        shop_allocations: Vec::new(),
+        sales_channel,
+        storefront_shop_id: p.storefront_shop_id,
+        expires_at: p.expires_at.map(chrono_to_proto),
+        created_at: Some(chrono_to_proto(p.created_at)),
+        updated_at: Some(chrono_to_proto(p.updated_at)),
+    }
+}
+
 fn to_proto_reconciliation_queue_item(item: DomainQueueItem) -> ReconciliationQueueItem {
     ReconciliationQueueItem {
         id: item.id.to_string(),
@@ -2089,6 +2135,11 @@ fn to_proto_reconciliation_queue_item(item: DomainQueueItem) -> ReconciliationQu
         resolved_at: item.resolved_at.map(chrono_to_proto),
         source_type: item.source_type,
         tracking_code: item.tracking_code,
+        shortfall_vnd: item.shortfall_vnd,
+        topup_payment_id: item
+            .topup_payment_id
+            .map(|u| u.to_string())
+            .unwrap_or_default(),
     }
 }
 
@@ -2870,6 +2921,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: String::new(),
                     storefront_shop_id: String::new(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 }],
             },
@@ -2924,6 +2976,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: "STOREFRONT".into(),
                     storefront_shop_id: "shop-sf".into(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 }],
             },
@@ -3944,6 +3997,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: "MARKETPLACE".into(),
                     storefront_shop_id: String::new(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 },
                 ShopAllocationRecord {
@@ -3965,6 +4019,7 @@ mod tests {
                     cod_reconciliation_run_id: None,
                     sales_channel: "MARKETPLACE".into(),
                     storefront_shop_id: String::new(),
+                    buyer_return_fee_vnd: 0,
                     created_at: now,
                 },
             ],

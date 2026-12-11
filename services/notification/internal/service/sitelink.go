@@ -305,6 +305,116 @@ func (s *NotificationService) resolveChatURL(ctx context.Context, shopID, conver
 	return base + "?chat=" + url.QueryEscape(conversationID)
 }
 
+// siteTopupPaymentURL builds "<scheme>://<host>[:port]/checkout/pending/<topupPaymentID>[?order=<orderID>]"
+// or "" when host or topupPaymentID is unusable (UC-A14).
+func (c SiteLinkConfig) siteTopupPaymentURL(host, topupPaymentID, orderID string) string {
+	topupPaymentID = strings.TrimSpace(topupPaymentID)
+	orderID = strings.TrimSpace(orderID)
+	if topupPaymentID == "" || strings.ContainsAny(topupPaymentID, "/?#") {
+		return ""
+	}
+	base := c.sitePathURL(host, "/checkout/pending/", topupPaymentID)
+	if base == "" {
+		return ""
+	}
+	if orderID != "" && !strings.ContainsAny(orderID, "/?#") {
+		return base + "?order=" + url.QueryEscape(orderID)
+	}
+	return base
+}
+
+// resolveTopupPaymentURL returns the absolute storefront checkout-pending link for a reconciliation
+// top-up payment ("<scheme>://<subdomain>.<RootDomain>[:port]/checkout/pending/<topupPaymentID>?order=<orderID>"),
+// or "" when the order has no PUBLISHED site or lookup fails (UC-A14).
+func (s *NotificationService) resolveTopupPaymentURL(
+	ctx context.Context,
+	orderID, orderGroupID, storefrontShopID, topupPaymentID string,
+) string {
+	orderID = strings.TrimSpace(orderID)
+	orderGroupID = strings.TrimSpace(orderGroupID)
+	shopID := strings.TrimSpace(storefrontShopID)
+	topupPaymentID = strings.TrimSpace(topupPaymentID)
+	if s.siteResolver == nil || topupPaymentID == "" || strings.ContainsAny(topupPaymentID, "/?#") {
+		return ""
+	}
+
+	targetOrderID := ""
+	if orderID != "" && orderGroupID != "" && orderID != orderGroupID {
+		targetOrderID = orderID
+		if shopID == "" {
+			if part, found, err := s.repo.GetOrderParticipant(ctx, orderID); err == nil && found {
+				shopID = strings.TrimSpace(part.StorefrontShopID)
+			}
+		}
+	} else {
+		foundParticipant := false
+		if orderID != "" {
+			if part, found, err := s.repo.GetOrderParticipant(ctx, orderID); err == nil && found {
+				foundParticipant = true
+				targetOrderID = orderID
+				if shopID == "" {
+					shopID = strings.TrimSpace(part.StorefrontShopID)
+				}
+			}
+		}
+		if !foundParticipant {
+			groupLookup := orderGroupID
+			if groupLookup == "" {
+				groupLookup = orderID
+			}
+			var parts []store.OrderParticipant
+			if groupLookup != "" {
+				if listed, err := s.repo.ListOrderParticipantsByGroup(ctx, groupLookup); err == nil {
+					parts = listed
+				}
+			}
+			switch len(parts) {
+			case 1:
+				targetOrderID = parts[0].OrderID
+				if shopID == "" {
+					shopID = strings.TrimSpace(parts[0].StorefrontShopID)
+				}
+			case 0:
+				if orderID != "" && (orderGroupID == "" || orderID != orderGroupID) {
+					targetOrderID = orderID
+				}
+			default:
+				if shopID == "" {
+					shopID = commonStorefrontShopID(parts)
+				}
+			}
+		}
+	}
+
+	if shopID == "" {
+		return ""
+	}
+
+	lookupCtx, cancel := context.WithTimeout(ctx, s.siteLinks.LookupTimeout)
+	defer cancel()
+	subdomain, err := s.siteResolver.GetSiteSubdomain(lookupCtx, shopID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to resolve site subdomain for topup payment link",
+			slog.String("order_id", orderID),
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return ""
+	}
+	host := s.siteLinks.platformHost(subdomain)
+	return s.siteLinks.siteTopupPaymentURL(host, topupPaymentID, targetOrderID)
+}
+
+// applyDeliveryTopupLink sets the buyer in-app link and appends the top-up payment link to email (UC-A14).
+func applyDeliveryTopupLink(d *recipientDelivery, link string) {
+	if d.inApp != nil {
+		d.inApp.Link = link
+	}
+	if d.email != nil && link != "" {
+		d.email.Body += "Thanh toán phần chuyển bù: " + link + "\n"
+	}
+}
+
 // applyDeliveryOrderLink sets the buyer in-app link and appends the link to the buyer email body.
 // An empty link leaves the notification without a link (no platform page to point to).
 func applyDeliveryOrderLink(d *recipientDelivery, link string) {

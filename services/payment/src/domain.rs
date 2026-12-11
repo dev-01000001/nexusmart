@@ -588,6 +588,8 @@ pub struct ShopAllocationRecord {
     pub sales_channel: String,
     #[serde(default)]
     pub storefront_shop_id: String,
+    #[serde(default)]
+    pub buyer_return_fee_vnd: i64,
     pub created_at: DateTime<Utc>,
 }
 
@@ -943,6 +945,7 @@ pub enum ReconciliationActionKind {
     Assign,
     Refund,
     Suspend,
+    RequestTopup,
 }
 
 impl ReconciliationActionKind {
@@ -951,6 +954,7 @@ impl ReconciliationActionKind {
             Self::Assign => "ASSIGN",
             Self::Refund => "REFUND",
             Self::Suspend => "SUSPEND",
+            Self::RequestTopup => "REQUEST_TOPUP",
         }
     }
 }
@@ -979,6 +983,7 @@ pub struct ResolveReconciliationInput {
 pub struct ResolveReconciliationOutput {
     pub item: ReconciliationQueueItem,
     pub refund: Option<RefundRecord>,
+    pub topup_payment: Option<PaymentRecord>,
     pub already_resolved: bool,
 }
 
@@ -1009,6 +1014,16 @@ pub struct ReconciliationQueueItem {
     pub source_type: String,
     #[serde(default)]
     pub tracking_code: String,
+    #[serde(default)]
+    pub shortfall_vnd: i64,
+    #[serde(default)]
+    pub topup_payment_id: Option<Uuid>,
+    #[serde(default)]
+    pub topup_attempt: i32,
+    #[serde(default)]
+    pub topup_requested_by: Option<String>,
+    #[serde(default)]
+    pub topup_requested_note: Option<String>,
     pub created_at: DateTime<Utc>,
     pub resolved_at: Option<DateTime<Utc>>,
 }
@@ -1779,22 +1794,28 @@ pub fn format_seller_ledger_description(
 ) -> String {
     let ref_id = format_ledger_display_ref(reference_id);
     match reference_type.trim() {
-        "escrow_settle" => match (shop_discount_vnd > 0, platform_fee_vnd > 0) {
-            (true, true) => format!(
-                "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {} và phí nền tảng {})",
-                format_vnd(shop_discount_vnd),
-                format_vnd(platform_fee_vnd)
-            ),
-            (true, false) => format!(
-                "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {})",
-                format_vnd(shop_discount_vnd)
-            ),
-            (false, true) => format!(
-                "Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {})",
-                format_vnd(platform_fee_vnd)
-            ),
-            (false, false) => format!("Tiền đơn hàng {ref_id}"),
-        },
+        "escrow_settle" => {
+            if account_code.starts_with("seller_fee_receivable:") {
+                format!("Khấu trừ công nợ phí vận chuyển trả hàng từ đơn {ref_id}")
+            } else {
+                match (shop_discount_vnd > 0, platform_fee_vnd > 0) {
+                    (true, true) => format!(
+                        "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {} và phí nền tảng {})",
+                        format_vnd(shop_discount_vnd),
+                        format_vnd(platform_fee_vnd)
+                    ),
+                    (true, false) => format!(
+                        "Tiền đơn hàng {ref_id} (đã trừ khuyến mãi của cửa hàng {})",
+                        format_vnd(shop_discount_vnd)
+                    ),
+                    (false, true) => format!(
+                        "Tiền đơn hàng {ref_id} (đã trừ phí nền tảng {})",
+                        format_vnd(platform_fee_vnd)
+                    ),
+                    (false, false) => format!("Tiền đơn hàng {ref_id}"),
+                }
+            }
+        }
         "escrow_release" => {
             if account_code.starts_with("seller_pending:") {
                 format!("Giải ngân đơn hàng {ref_id} (chuyển sang số dư khả dụng)")
@@ -1806,7 +1827,15 @@ pub fn format_seller_ledger_description(
         "payout_hold" => format!("Tạm giữ tiền chờ phê duyệt rút tiền ({ref_id})"),
         "payout_reject" => format!("Hoàn số dư khả dụng do từ chối rút tiền ({ref_id})"),
         "payout" => format!("Rút tiền về tài khoản ngân hàng ({ref_id})"),
-        "return_shipping_fee" => format!("Phí vận chuyển trả hàng ({ref_id})"),
+        "return_shipping_fee" => {
+            if account_code.starts_with("seller_fee_receivable:") {
+                format!(
+                    "Phí vận chuyển trả hàng ({ref_id}) — ghi công nợ khấu trừ kỳ quyết toán sau"
+                )
+            } else {
+                format!("Phí vận chuyển trả hàng ({ref_id})")
+            }
+        }
         _ => format!("Giao dịch khác ({ref_id})"),
     }
 }
@@ -2372,6 +2401,7 @@ pub fn validate_resolve_reconciliation_idempotency_match(
             "assigned" => "ASSIGN",
             "refunded" => "REFUND",
             "suspended" => "SUSPEND",
+            "awaiting_topup" => "REQUEST_TOPUP",
             _ => "",
         },
     );
@@ -2418,8 +2448,18 @@ pub fn plan_reconciliation_refund<'a>(
     Ok(ReconciliationRefundPlan::MarkManualRefund { note: trimmed })
 }
 
+/// Optional linked order/buyer context included in `payment.reconciliation.resolved` events (UC-A14).
+#[derive(Debug, Clone, Default)]
+pub struct ReconciliationResolvedContext {
+    pub order_id: String,
+    pub order_group_id: String,
+    pub order_code: String,
+    pub user_id: String,
+    pub storefront_shop_id: String,
+}
+
 /// Builds the canonical `payment.reconciliation.resolved` outbox payload for every
-/// terminal reconciliation resolution branch (ASSIGN, LinkedPayment REFUND, MarkManualRefund; UC-A14).
+/// reconciliation resolution branch (ASSIGN, LinkedPayment REFUND, MarkManualRefund, REQUEST_TOPUP; UC-A14).
 pub fn build_reconciliation_resolved_event_payload(
     event_id: Uuid,
     item: &ReconciliationQueueItem,
@@ -2427,6 +2467,29 @@ pub fn build_reconciliation_resolved_event_payload(
     note: &str,
     resolved_by: &str,
     resolved_at: DateTime<Utc>,
+) -> serde_json::Value {
+    build_reconciliation_resolved_event_payload_with_context(
+        event_id,
+        item,
+        action,
+        note,
+        resolved_by,
+        resolved_at,
+        &ReconciliationResolvedContext::default(),
+    )
+}
+
+/// Builds the canonical `payment.reconciliation.resolved` outbox payload enriched with linked
+/// order/buyer metadata (`order_id`, `user_id`, `shortfall_vnd`, `topup_payment_id`, plus optional
+/// `order_group_id`, `order_code`, `storefront_shop_id` when linked to a payment; UC-A14).
+pub fn build_reconciliation_resolved_event_payload_with_context(
+    event_id: Uuid,
+    item: &ReconciliationQueueItem,
+    action: ReconciliationActionKind,
+    note: &str,
+    resolved_by: &str,
+    resolved_at: DateTime<Utc>,
+    ctx: &ReconciliationResolvedContext,
 ) -> serde_json::Value {
     let mut obj = serde_json::Map::new();
     obj.insert(
@@ -2455,6 +2518,43 @@ pub fn build_reconciliation_resolved_event_payload(
         "resolved_at".to_string(),
         serde_json::json!(resolved_at.to_rfc3339()),
     );
+    obj.insert(
+        "order_id".to_string(),
+        serde_json::json!(ctx.order_id.trim()),
+    );
+    obj.insert("user_id".to_string(), serde_json::json!(ctx.user_id.trim()));
+    let shortfall = if action == ReconciliationActionKind::RequestTopup {
+        item.shortfall_vnd.max(0)
+    } else {
+        0
+    };
+    obj.insert("shortfall_vnd".to_string(), serde_json::json!(shortfall));
+    let topup_pid = if action == ReconciliationActionKind::RequestTopup {
+        item.topup_payment_id
+            .map(|id| id.to_string())
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    obj.insert("topup_payment_id".to_string(), serde_json::json!(topup_pid));
+    if !ctx.order_group_id.trim().is_empty() {
+        obj.insert(
+            "order_group_id".to_string(),
+            serde_json::json!(ctx.order_group_id.trim()),
+        );
+    }
+    if !ctx.order_code.trim().is_empty() {
+        obj.insert(
+            "order_code".to_string(),
+            serde_json::json!(ctx.order_code.trim()),
+        );
+    }
+    if !ctx.storefront_shop_id.trim().is_empty() {
+        obj.insert(
+            "storefront_shop_id".to_string(),
+            serde_json::json!(ctx.storefront_shop_id.trim()),
+        );
+    }
     if let Some(pid) = item.expected_payment_id {
         obj.insert("payment_id".to_string(), serde_json::json!(pid.to_string()));
     }
@@ -2557,10 +2657,74 @@ pub const ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX: &str = "address-surcharge:";
 /// payment after a buyer address change modifies shipping fee/total (UC-B26).
 pub const ADDRESS_PENDING_SUPERSEDE_IDEMPOTENCY_PREFIX: &str = "address-pending-supersede:";
 
+/// Canonical prefix for synthetic VietQR top-up payments created by `ResolveReconciliationItem(REQUEST_TOPUP)` (UC-A14).
+pub const RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX: &str = "reconciliation-topup:";
+
 /// Returns true when `key` carries the canonical `address-surcharge:<intent_id>` prefix.
 pub fn is_address_surcharge_idempotency_key(key: Option<&str>) -> bool {
     key.map(str::trim)
         .is_some_and(|k| k.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX))
+}
+
+/// Returns true when `key` carries the canonical `reconciliation-topup:<item_id>` prefix.
+pub fn is_reconciliation_topup_idempotency_key(key: Option<&str>) -> bool {
+    key.map(str::trim)
+        .is_some_and(|k| k.starts_with(RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX))
+}
+
+/// Returns true when `payment` is a synthetic reconciliation top-up VietQR intent (UC-A14).
+pub fn is_reconciliation_topup_payment(payment: &PaymentRecord) -> bool {
+    is_reconciliation_topup_idempotency_key(payment.idempotency_key.as_deref())
+        || payment
+            .order_id
+            .trim()
+            .starts_with(RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX)
+        || payment
+            .order_group_id
+            .trim()
+            .starts_with(RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX)
+}
+
+/// Canonical synthetic `order_id`/`order_group_id` for a reconciliation top-up payment (UC-A14).
+pub fn reconciliation_topup_order_ref(item_id: Uuid) -> String {
+    format!("{RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX}{item_id}")
+}
+
+/// Canonical `idempotency_key` for a reconciliation top-up payment attempt (UC-A14):
+/// attempt 1 uses `"reconciliation-topup:<item_id>"` verbatim; subsequent retries after expiry/failure
+/// use `"reconciliation-topup:<item_id>:retry:<attempt>"`.
+pub fn reconciliation_topup_idempotency_key(item_id: Uuid, attempt: i32) -> String {
+    if attempt <= 1 {
+        reconciliation_topup_order_ref(item_id)
+    } else {
+        format!("{RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX}{item_id}:retry:{attempt}")
+    }
+}
+
+/// Validates and computes the positive shortfall VND for `REQUEST_TOPUP` (UC-A14).
+/// Rejects when `actual_amount_vnd >= expected_amount_vnd` or amounts are non-positive with
+/// `PaymentError::ReconciliationTopupNotApplicable` (HTTP 409 `RECONCILIATION_TOPUP_NOT_APPLICABLE`).
+pub fn compute_reconciliation_topup_shortfall(
+    expected_amount_vnd: i64,
+    actual_amount_vnd: i64,
+) -> Result<i64> {
+    if expected_amount_vnd <= 0 || actual_amount_vnd <= 0 {
+        return Err(PaymentError::ReconciliationTopupNotApplicable(
+            "expected and actual amounts must be positive VND".to_string(),
+        ));
+    }
+    if actual_amount_vnd >= expected_amount_vnd {
+        return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+            "top-up requires underpayment: actual_vnd={actual_amount_vnd} >= expected_vnd={expected_amount_vnd}"
+        )));
+    }
+    expected_amount_vnd
+        .checked_sub(actual_amount_vnd)
+        .ok_or_else(|| {
+            PaymentError::ReconciliationTopupNotApplicable(
+                "shortfall calculation overflow".to_string(),
+            )
+        })
 }
 
 /// Returns true when `key` carries the canonical `address-pending-supersede:<change_id>` prefix.
@@ -3232,6 +3396,78 @@ impl PostSettlementRefundSplit {
             + self.commission_reversal_vnd
             + self.shipping_reversal_vnd
     }
+}
+
+/// Post-settlement buyer-borne return shipping fee clawback split (UC-SHIP08).
+/// Mirrors `compute_settlement_split` in reverse, draining `seller_pending` then `seller_available`
+/// and recording any uncovered seller over-settlement into `seller_fee_receivable` so seller
+/// balances never go negative and recording never stalls on insufficient balance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PostSettlementBuyerFeeClawbackSplit {
+    pub seller_from_pending_vnd: i64,
+    pub seller_from_available_vnd: i64,
+    pub seller_to_receivable_vnd: i64,
+    pub commission_reversal_vnd: i64,
+    pub shipping_reversal_vnd: i64,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn compute_post_settlement_buyer_fee_clawback_split(
+    order_id: &str,
+    shop_id: &str,
+    subtotal_vnd: i64,
+    commission_vnd: i64,
+    shipping_fee_vnd: i64,
+    platform_discount_vnd: i64,
+    already_consumed_vnd: i64,
+    clawback_vnd: i64,
+    pending_vnd: i64,
+    available_vnd: i64,
+) -> Result<PostSettlementBuyerFeeClawbackSplit> {
+    if clawback_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "clawback_vnd must be positive".to_string(),
+        ));
+    }
+    let after_consumed_vnd = already_consumed_vnd
+        .checked_add(clawback_vnd)
+        .ok_or_else(|| PaymentError::LedgerInvariant("clawback sum overflow".to_string()))?;
+
+    let before = compute_settlement_split(
+        order_id,
+        shop_id,
+        subtotal_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        platform_discount_vnd,
+        already_consumed_vnd,
+    )?;
+    let after = compute_settlement_split(
+        order_id,
+        shop_id,
+        subtotal_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        platform_discount_vnd,
+        after_consumed_vnd,
+    )?;
+
+    let seller_clawback = (before.seller_net_vnd - after.seller_net_vnd).max(0);
+    let commission_reversal = (before.commission_vnd - after.commission_vnd).max(0);
+    let shipping_reversal = (before.shipping_fee_vnd - after.shipping_fee_vnd).max(0);
+
+    let seller_from_pending = pending_vnd.max(0).min(seller_clawback);
+    let after_pending = seller_clawback - seller_from_pending;
+    let seller_from_available = available_vnd.max(0).min(after_pending);
+    let seller_to_receivable = after_pending - seller_from_available;
+
+    Ok(PostSettlementBuyerFeeClawbackSplit {
+        seller_from_pending_vnd: seller_from_pending,
+        seller_from_available_vnd: seller_from_available,
+        seller_to_receivable_vnd: seller_to_receivable,
+        commission_reversal_vnd: commission_reversal,
+        shipping_reversal_vnd: shipping_reversal,
+    })
 }
 
 /// Computes the exact post-settlement refund reversal by diffing `compute_settlement_split`
@@ -4567,6 +4803,7 @@ mod tests {
             cod_reconciliation_run_id: None,
             sales_channel: sc.to_string(),
             storefront_shop_id: sf.to_string(),
+            buyer_return_fee_vnd: 0,
             created_at: now,
         };
         let old1 = make_old(
@@ -5248,6 +5485,11 @@ mod tests {
             occurred_at: Some(now),
             source_type: "webhook".into(),
             tracking_code: String::new(),
+            shortfall_vnd: 0,
+            topup_payment_id: None,
+            topup_attempt: 0,
+            topup_requested_by: None,
+            topup_requested_note: None,
             created_at: now,
             resolved_at: Some(now),
         };
@@ -5351,6 +5593,11 @@ mod tests {
             occurred_at: Some(now),
             source_type: "webhook".into(),
             tracking_code: String::new(),
+            shortfall_vnd: 0,
+            topup_payment_id: None,
+            topup_attempt: 0,
+            topup_requested_by: None,
+            topup_requested_note: None,
             created_at: now,
             resolved_at: Some(now),
         };
@@ -6056,6 +6303,7 @@ mod tests {
             cod_reconciliation_run_id: None,
             sales_channel: "MARKETPLACE".into(),
             storefront_shop_id: String::new(),
+            buyer_return_fee_vnd: 0,
             created_at: now,
         };
 

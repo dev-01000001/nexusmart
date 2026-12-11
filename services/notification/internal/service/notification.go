@@ -401,7 +401,10 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 		if d.userID == "" {
 			continue
 		}
-		if d.resolveOrderSite {
+		if d.resolveTopupSite {
+			link := s.resolveTopupPaymentURL(ctx, d.siteOrderID, d.siteOrderGroupID, d.siteStorefrontShop, d.siteTopupPaymentID)
+			applyDeliveryTopupLink(d, link)
+		} else if d.resolveOrderSite {
 			link := s.resolveOrderURL(ctx, d.siteOrderID, d.siteOrderGroupID, d.siteStorefrontShop)
 			applyDeliveryOrderLink(d, link)
 		} else if d.resolveChatSite {
@@ -806,11 +809,13 @@ type recipientDelivery struct {
 	forceEmail         bool
 	emailDedupKey      string
 	resolveOrderSite   bool // buyer order/payment/shipment/return/address links resolved via sitelink.go
+	resolveTopupSite   bool // UC-A14: buyer reconciliation top-up payment link (/checkout/pending/<id>?order=<order_id>)
 	appendReorderLink  bool // UC-PAY06: append ?action=reorder + "Mua lại" CTA for payment-timeout cancellations
 	resolveChatSite    bool // buyer chat notification links resolved via sitelink.go
 	siteOrderID        string
 	siteOrderGroupID   string
 	siteStorefrontShop string
+	siteTopupPaymentID string
 	siteConversationID string
 }
 
@@ -2345,6 +2350,116 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				},
 			}},
 		}, nil
+
+	case "payment.reconciliation.resolved":
+		var p struct {
+			EventID          string `json:"event_id"`
+			ItemID           string `json:"item_id"`
+			ProviderTxID     string `json:"provider_tx_id"`
+			Action           string `json:"action"`
+			ActualAmountVND  int64  `json:"actual_amount_vnd"`
+			ShortfallVND     int64  `json:"shortfall_vnd"`
+			TopupPaymentID   string `json:"topup_payment_id"`
+			PaymentID        string `json:"payment_id"`
+			RefundID         string `json:"refund_id"`
+			OrderID          string `json:"order_id"`
+			OrderGroupID     string `json:"order_group_id"`
+			OrderCode        string `json:"order_code"`
+			UserID           string `json:"user_id"`
+			StorefrontShopID string `json:"storefront_shop_id"`
+			Note             string `json:"note"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, fmt.Errorf("%w: invalid payment.reconciliation.resolved payload", ErrMalformedPayload)
+		}
+		buyerID := strings.TrimSpace(p.UserID)
+		if buyerID == "" {
+			return &eventPlan{}, nil
+		}
+		action := strings.ToUpper(strings.TrimSpace(p.Action))
+		switch action {
+		case "REQUEST_TOPUP":
+			topupID := strings.TrimSpace(p.TopupPaymentID)
+			if p.ShortfallVND <= 0 || topupID == "" {
+				return nil, fmt.Errorf("%w: invalid REQUEST_TOPUP payload", ErrMalformedPayload)
+			}
+			shortfall := FormatVND(p.ShortfallVND)
+			buildDelivery := func(orderCode string) []recipientDelivery {
+				code := friendlyOrderCode(orderCode)
+				var body, emailSubject string
+				if code != "" {
+					body = fmt.Sprintf("Bạn đã chuyển thiếu %s cho đơn %s. Vui lòng chuyển bù để hoàn tất đơn.", shortfall, code)
+					emailSubject = fmt.Sprintf("NexusMart - Yêu cầu chuyển bù %s cho đơn hàng %s", shortfall, code)
+				} else {
+					body = fmt.Sprintf("Bạn đã chuyển thiếu %s cho đơn hàng của bạn. Vui lòng chuyển bù để hoàn tất đơn.", shortfall)
+					emailSubject = fmt.Sprintf("NexusMart - Yêu cầu chuyển bù thanh toán (%s)", shortfall)
+				}
+				return []recipientDelivery{{
+					role:               "buyer",
+					userID:             buyerID,
+					category:           store.CategoryOrder,
+					resolveTopupSite:   true,
+					siteOrderID:        p.OrderID,
+					siteOrderGroupID:   p.OrderGroupID,
+					siteStorefrontShop: p.StorefrontShopID,
+					siteTopupPaymentID: topupID,
+					inApp: &store.Notification{
+						Category:  store.CategoryOrder,
+						Title:     "Yêu cầu chuyển bù thanh toán",
+						Body:      body,
+						CreatedAt: now,
+					},
+					email: &mailer.Message{
+						Subject: emailSubject,
+						Body:    body + "\n",
+					},
+				}}
+			}
+			return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
+
+		case "REFUND":
+			amount := FormatVND(p.ActualAmountVND)
+			buildDelivery := func(orderCode string) []recipientDelivery {
+				code := friendlyOrderCode(orderCode)
+				var body, emailSubject string
+				if code != "" && p.ActualAmountVND > 0 {
+					body = fmt.Sprintf("Đã hoàn tiền %s cho đơn hàng %s.", amount, code)
+					emailSubject = fmt.Sprintf("NexusMart - Đã hoàn tiền đơn hàng %s (%s)", code, amount)
+				} else if p.ActualAmountVND > 0 {
+					body = fmt.Sprintf("Đã hoàn tiền %s cho giao dịch thanh toán của bạn.", amount)
+					emailSubject = fmt.Sprintf("NexusMart - Đã hoàn tiền (%s)", amount)
+				} else if code != "" {
+					body = fmt.Sprintf("Đã hoàn tiền giao dịch thanh toán cho đơn hàng %s.", code)
+					emailSubject = fmt.Sprintf("NexusMart - Đã hoàn tiền đơn hàng %s", code)
+				} else {
+					body = "Đã hoàn tiền giao dịch thanh toán của bạn."
+					emailSubject = "NexusMart - Đã hoàn tiền giao dịch"
+				}
+				return []recipientDelivery{{
+					role:               "buyer",
+					userID:             buyerID,
+					category:           store.CategoryOrder,
+					resolveOrderSite:   true,
+					siteOrderID:        p.OrderID,
+					siteOrderGroupID:   p.OrderGroupID,
+					siteStorefrontShop: p.StorefrontShopID,
+					inApp: &store.Notification{
+						Category:  store.CategoryOrder,
+						Title:     "Đã hoàn tiền",
+						Body:      body,
+						CreatedAt: now,
+					},
+					email: &mailer.Message{
+						Subject: emailSubject,
+						Body:    body + "\n",
+					},
+				}}
+			}
+			return buildBuyerPaymentOrderPlan(p.OrderID, p.OrderGroupID, p.OrderCode, buildDelivery), nil
+
+		default:
+			return &eventPlan{}, nil
+		}
 
 	case "shipment.updated":
 		return buildShipmentUpdatedPlan(env.Payload, now)

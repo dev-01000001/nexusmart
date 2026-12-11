@@ -36,6 +36,17 @@ type PaymentResultInput struct {
 	ActorRole             string
 }
 
+const reconciliationTopupRefPrefix = "reconciliation-topup:"
+
+func isReconciliationTopupRef(vals ...string) bool {
+	for _, v := range vals {
+		if strings.HasPrefix(strings.TrimSpace(v), reconciliationTopupRefPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // HandlePaymentResult processes payment.succeeded, payment.failed, and payment.expired idempotently
 // and runs required stock confirmation or full stock+promotion saga compensation.
 func (s *OrderService) HandlePaymentResult(ctx context.Context, in PaymentResultInput) error {
@@ -47,6 +58,17 @@ func (s *OrderService) HandlePaymentResult(ctx context.Context, in PaymentResult
 		if processed {
 			return nil
 		}
+	}
+
+	// UC-A14: Synthetic reconciliation top-up payments ("reconciliation-topup:<item_id>") never
+	// represent a checkout order; safely ack and mark processed so they never error or hit DLQ.
+	if isReconciliationTopupRef(in.CheckoutGroupID, in.OrderID) {
+		if in.EventID != "" {
+			if err := s.store.MarkEventProcessed(ctx, in.EventID, in.EventType); err != nil {
+				return fmt.Errorf("mark reconciliation topup payment event processed: %w", err)
+			}
+		}
+		return nil
 	}
 
 	// UC-B26: Check whether this payment event belongs to a prepaid address-change surcharge payment
@@ -303,6 +325,14 @@ func isPendingRefundStatus(status string) bool {
 // it does NOT accumulate refunded_vnd or finalize REFUNDING -> REFUNDED; settlement is driven
 // by HandlePaymentRefundSettled when payment confirms transfer completion (qa-order4-06).
 func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string, payload events.PaymentRefundedPayload) error {
+	if isReconciliationTopupRef(payload.OrderID) {
+		if eventID != "" {
+			if err := s.store.MarkEventProcessed(ctx, eventID, events.SubjectPaymentRefunded); err != nil {
+				return fmt.Errorf("mark reconciliation topup refund event processed: %w", err)
+			}
+		}
+		return nil
+	}
 	if isPendingRefundStatus(payload.Status) {
 		_, err := s.store.RecordPaymentRefunded(ctx, store.PaymentRefundedParams{
 			EventID:          eventID,
@@ -325,6 +355,14 @@ func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string
 // transfer is settled by admin or a ZaloPay wallet refund completes), idempotently accumulating
 // refunded_vnd, advancing any matching REFUNDING return to REFUNDED, and clawing back reward coins.
 func (s *OrderService) HandlePaymentRefundSettled(ctx context.Context, eventID string, payload events.PaymentRefundedPayload) error {
+	if isReconciliationTopupRef(payload.OrderID) {
+		if eventID != "" {
+			if err := s.store.MarkEventProcessed(ctx, eventID, events.SubjectPaymentRefundSettled); err != nil {
+				return fmt.Errorf("mark reconciliation topup refund_settled event processed: %w", err)
+			}
+		}
+		return nil
+	}
 	if payload.IsLatePayment || (payload.AffectsEscrow != nil && !*payload.AffectsEscrow) {
 		// Late/superseded payment refunds and non-escrow reconciliation refunds (e.g. buyer overpayment)
 		// must never mutate order_db financial fields; still mark event_id processed idempotently.
@@ -439,6 +477,15 @@ func (s *OrderService) HandlePaymentRefundRejected(ctx context.Context, eventID 
 		if processed {
 			return nil
 		}
+	}
+
+	if isReconciliationTopupRef(payload.OrderID) {
+		if eventID != "" {
+			if err := s.store.MarkEventProcessed(ctx, eventID, events.SubjectPaymentRefundRejected); err != nil {
+				return fmt.Errorf("mark reconciliation topup refund_rejected event processed: %w", err)
+			}
+		}
+		return nil
 	}
 
 	if err := s.onPaymentRefundRejectedForReturn(ctx, payload); err != nil {
@@ -740,6 +787,11 @@ func (s *OrderService) processExpiredGroup(ctx context.Context, cand store.Expir
 						// and retry cleanly on the next watchdog sweep.
 						return fmt.Errorf("%w: cancel expired payment %s: %w", errExpiryDeferred, activePaymentID, cancelErr)
 					case codes.AlreadyExists, codes.FailedPrecondition:
+						// UC-A14: Original payment is protected while an underpayment reconciliation
+						// item is awaiting buyer top-up; defer expiry cleanly without cancelling order.
+						if code == codes.FailedPrecondition && strings.Contains(cancelErr.Error(), "PAYMENT_AWAITING_TOPUP") {
+							return fmt.Errorf("%w: cancel expired payment %s: %w", errExpiryDeferred, activePaymentID, cancelErr)
+						}
 						// Concurrent webhook or state transition raced ahead at payment service;
 						// re-read authoritative active payment status for the group before deciding.
 						reResp, reErr := s.clients.Payment.GetPayment(sysCtx, &paymentv1.GetPaymentRequest{

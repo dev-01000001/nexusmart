@@ -121,13 +121,26 @@ type reconciliationQueueItemDTO struct {
 	OrderRef          string `json:"order_ref"`
 	ExpectedAmountVND int64  `json:"expected_amount_vnd"`
 	ActualAmountVND   int64  `json:"actual_amount_vnd"`
+	ShortfallVND      int64  `json:"shortfall_vnd"`
+	TopupPaymentID    string `json:"topup_payment_id"`
 	Reason            string `json:"reason"`
 	ResolutionStatus  string `json:"resolution_status"`
+	Status            string `json:"status"`
 	Notes             string `json:"notes"`
 	SourceType        string `json:"source_type"`
 	TrackingCode      string `json:"tracking_code"`
 	CreatedAt         string `json:"created_at,omitempty"`
 	ResolvedAt        string `json:"resolved_at,omitempty"`
+}
+
+type topupPaymentDTO struct {
+	PaymentID string `json:"payment_id"`
+	AmountVND int64  `json:"amount_vnd"`
+	Method    string `json:"method"`
+	QRURL     string `json:"qr_url"`
+	QRCode    string `json:"qr_code"`
+	PayURL    string `json:"pay_url"`
+	ExpiresAt string `json:"expires_at,omitempty"`
 }
 
 type accountBalanceDTO struct {
@@ -425,13 +438,31 @@ func mapReconciliationQueueItem(it *paymentv1.ReconciliationQueueItem) *reconcil
 		OrderRef:          it.GetOrderRef(),
 		ExpectedAmountVND: it.GetExpectedAmountVnd(),
 		ActualAmountVND:   it.GetActualAmountVnd(),
+		ShortfallVND:      it.GetShortfallVnd(),
+		TopupPaymentID:    it.GetTopupPaymentId(),
 		Reason:            it.GetReason(),
 		ResolutionStatus:  it.GetResolutionStatus(),
+		Status:            it.GetResolutionStatus(),
 		Notes:             it.GetNotes(),
 		SourceType:        it.GetSourceType(),
 		TrackingCode:      it.GetTrackingCode(),
 		CreatedAt:         httpx.FormatTimestamp(it.GetCreatedAt()),
 		ResolvedAt:        httpx.FormatTimestamp(it.GetResolvedAt()),
+	}
+}
+
+func mapTopupPayment(p *paymentv1.Payment) *topupPaymentDTO {
+	if p == nil {
+		return nil
+	}
+	return &topupPaymentDTO{
+		PaymentID: p.GetPaymentId(),
+		AmountVND: p.GetAmountVnd(),
+		Method:    paymentMethodString(p.GetMethod()),
+		QRURL:     p.GetQrUrl(),
+		QRCode:    p.GetQrCode(),
+		PayURL:    p.GetPayUrl(),
+		ExpiresAt: httpx.FormatTimestamp(p.GetExpiresAt()),
 	}
 }
 
@@ -559,6 +590,8 @@ func parseReconciliationAction(s string) paymentv1.ReconciliationAction {
 		return paymentv1.ReconciliationAction_RECONCILIATION_ACTION_REFUND
 	case "SUSPEND", "RECONCILIATION_ACTION_SUSPEND":
 		return paymentv1.ReconciliationAction_RECONCILIATION_ACTION_SUSPEND
+	case "REQUEST_TOPUP", "RECONCILIATION_ACTION_REQUEST_TOPUP":
+		return paymentv1.ReconciliationAction_RECONCILIATION_ACTION_REQUEST_TOPUP
 	default:
 		return paymentv1.ReconciliationAction_RECONCILIATION_ACTION_UNSPECIFIED
 	}
@@ -1253,12 +1286,19 @@ func (h *handler) handleAdminResolveReconciliationItem(w http.ResponseWriter, r 
 		IdempotencyKey: idemKey,
 	})
 	if err != nil {
+		if st, ok := status.FromError(err); ok &&
+			st.Code() == codes.FailedPrecondition &&
+			strings.HasPrefix(strings.TrimSpace(st.Message()), "RECONCILIATION_TOPUP_NOT_APPLICABLE") {
+			httpx.WriteError(w, r, http.StatusConflict, "RECONCILIATION_TOPUP_NOT_APPLICABLE", st.Message())
+			return
+		}
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"item":             mapReconciliationQueueItem(resp.GetItem()),
 		"refund":           mapRefund(resp.GetRefund(), true),
+		"topup_payment":    mapTopupPayment(resp.GetTopupPayment()),
 		"already_resolved": resp.GetAlreadyResolved(),
 	})
 }

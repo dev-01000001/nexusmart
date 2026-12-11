@@ -39,8 +39,8 @@ use nexusmart_payment::grpc::pb::{
 };
 use nexusmart_payment::grpc::PaymentGrpcServer;
 use nexusmart_payment::ledger::{
-    account_seller_available, account_seller_pending, build_escrow_settle_tx,
-    build_return_shipping_fee_tx, build_vietqr_confirm_tx, InMemoryLedger,
+    account_seller_available, account_seller_fee_receivable, account_seller_pending,
+    build_escrow_settle_tx, build_return_shipping_fee_tx, build_vietqr_confirm_tx, InMemoryLedger,
     ACCOUNT_ESCROW_LIABILITY, ACCOUNT_PLATFORM_PROMO_EXPENSE, ACCOUNT_REFUND_PAYABLE,
     ACCOUNT_SHIPPING_FEE_PAYABLE,
 };
@@ -656,6 +656,11 @@ fn test_a14_reconciliation_resolved_payload_all_branches() {
             occurred_at: Some(now),
             source_type: "webhook".into(),
             tracking_code: String::new(),
+            shortfall_vnd: 0,
+            topup_payment_id: None,
+            topup_attempt: 0,
+            topup_requested_by: None,
+            topup_requested_note: None,
             created_at: now,
             resolved_at: Some(now),
         };
@@ -969,7 +974,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         30_000,
         ReturnFeeBearer::Seller,
         100_000,
-        false,
+        0,
         ch.clone(),
     )
     .unwrap();
@@ -977,7 +982,8 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
     // Idempotent replay posts 0 duplicates.
     assert!(!ledger.post(&tx_seller_1).unwrap());
 
-    // 2. SELLER with partial pending (remaining 70,000 pending, fee 90,000 -> 70k pending + 20k available debt).
+    // 2. SELLER with partial pending (remaining 70,000 pending, available=0, fee 90,000 ->
+    //    70k from pending + 20k booked to seller_fee_receivable Asset; seller_available stays 0 >= 0).
     let tx_seller_2 = build_return_shipping_fee_tx(
         "ret-seller-2",
         "ord-2",
@@ -985,27 +991,27 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         90_000,
         ReturnFeeBearer::Seller,
         70_000,
-        false,
+        0,
         ch.clone(),
     )
     .unwrap();
     assert!(ledger.post(&tx_seller_2).unwrap());
 
-    // 3. BUYER deducted from refund_payable.
-    let tx_buyer_refund = build_return_shipping_fee_tx(
+    // 3. BUYER always debits escrow_liability (never refund_payable; UC-SHIP08).
+    let tx_buyer_1 = build_return_shipping_fee_tx(
         "ret-buyer-1",
         "ord-3",
         "shop-s1",
         25_000,
         ReturnFeeBearer::Buyer,
         0,
-        true,
+        0,
         ch.clone(),
     )
     .unwrap();
-    assert!(ledger.post(&tx_buyer_refund).unwrap());
+    assert!(ledger.post(&tx_buyer_1).unwrap());
 
-    // 4. BUYER deducted from escrow_liability when no open refund_payable exists.
+    // 4. BUYER second return also debits escrow_liability cleanly.
     let tx_buyer_escrow = build_return_shipping_fee_tx(
         "ret-buyer-2",
         "ord-4",
@@ -1013,7 +1019,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         18_000,
         ReturnFeeBearer::Buyer,
         0,
-        false,
+        0,
         ch.clone(),
     )
     .unwrap();
@@ -1027,7 +1033,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         22_000,
         ReturnFeeBearer::Platform,
         0,
-        false,
+        0,
         ch,
     )
     .unwrap();
@@ -1048,11 +1054,12 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
             .unwrap_or(0)
     };
     assert_eq!(acct_bal(&account_seller_pending("shop-s1")), 0);
-    assert_eq!(acct_bal(&account_seller_available("shop-s1")), -20_000);
-    assert_eq!(acct_bal(ACCOUNT_REFUND_PAYABLE), -25_000);
+    assert_eq!(acct_bal(&account_seller_available("shop-s1")), 0);
+    assert_eq!(acct_bal(&account_seller_fee_receivable("shop-s1")), 20_000);
+    assert_eq!(acct_bal(ACCOUNT_REFUND_PAYABLE), 0);
     assert_eq!(
         acct_bal(ACCOUNT_ESCROW_LIABILITY),
-        500_000 - 120_000 - 18_000
+        500_000 - 120_000 - 25_000 - 18_000
     );
     assert_eq!(acct_bal(ACCOUNT_PLATFORM_PROMO_EXPENSE), 22_000);
     assert_eq!(
@@ -1610,6 +1617,7 @@ async fn test_b26_address_pending_supersede_domain_and_grpc_rules() {
         cod_reconciliation_run_id: None,
         sales_channel: "STOREFRONT".into(),
         storefront_shop_id: "shop-1".into(),
+        buyer_return_fee_vnd: 0,
         settled_at: None,
         released_at: None,
         created_at: now,

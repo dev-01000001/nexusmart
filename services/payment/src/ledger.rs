@@ -28,6 +28,14 @@ pub fn account_seller_payout_hold(shop_id: &str) -> String {
     format!("seller_payout_hold:{shop_id}")
 }
 
+/// Asset account tracking unpaid seller-borne return shipping fees (or post-settlement return
+/// shipping fee clawbacks) when `seller_pending` + `seller_available` are insufficient, so
+/// `seller_pending` and `seller_available` never go negative (UC-SHIP08).
+/// Automatically offset from `seller_net_vnd` during subsequent `escrow_settle` postings.
+pub fn account_seller_fee_receivable(shop_id: &str) -> String {
+    format!("seller_fee_receivable:{shop_id}")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum AccountType {
@@ -543,18 +551,52 @@ pub fn build_escrow_settle_tx(
     shipping_fee_vnd: i64,
     channel: ChannelAttribution,
 ) -> Result<LedgerTransactionDraft> {
+    build_escrow_settle_tx_with_fee_offset(
+        order_id,
+        shop_id,
+        escrow_debit_vnd,
+        platform_promo_debit_vnd,
+        seller_net_vnd,
+        0,
+        commission_vnd,
+        shipping_fee_vnd,
+        channel,
+    )
+}
+
+/// Order completed with optional seller return-shipping-fee debt offset (UC-SHIP08):
+/// Debits `escrow_liability` + `platform_promo_expense`, credits `seller_fee_receivable:<shop_id>`
+/// by `fee_offset_vnd` (`0 <= fee_offset_vnd <= seller_net_vnd`) to repay prior unpaid seller
+/// return shipping fees, and credits `seller_pending:<shop_id>` with the remaining
+/// `seller_net_vnd - fee_offset_vnd`, plus `platform_fee_revenue` and `shipping_fee_payable`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_escrow_settle_tx_with_fee_offset(
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    platform_promo_debit_vnd: i64,
+    seller_net_vnd: i64,
+    fee_offset_vnd: i64,
+    commission_vnd: i64,
+    shipping_fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
     if escrow_debit_vnd < 0
         || platform_promo_debit_vnd < 0
         || seller_net_vnd < 0
+        || fee_offset_vnd < 0
+        || fee_offset_vnd > seller_net_vnd
         || commission_vnd < 0
         || shipping_fee_vnd < 0
     {
         return Err(PaymentError::LedgerInvariant(
-            "escrow settle amounts must be non-negative".to_string(),
+            "escrow settle amounts must be non-negative and fee_offset_vnd <= seller_net_vnd"
+                .to_string(),
         ));
     }
 
-    let mut lines = Vec::with_capacity(5);
+    let seller_pending_credit_vnd = seller_net_vnd - fee_offset_vnd;
+    let mut lines = Vec::with_capacity(6);
     if escrow_debit_vnd > 0 {
         lines.push(LedgerLine::debit(
             ACCOUNT_ESCROW_LIABILITY,
@@ -572,12 +614,20 @@ pub fn build_escrow_settle_tx(
         ));
     }
 
-    if seller_net_vnd > 0 {
+    if seller_pending_credit_vnd > 0 {
         lines.push(LedgerLine::credit(
             account_seller_pending(shop_id),
             AccountType::Liability,
             Some(shop_id.to_string()),
-            seller_net_vnd,
+            seller_pending_credit_vnd,
+        ));
+    }
+    if fee_offset_vnd > 0 {
+        lines.push(LedgerLine::credit(
+            account_seller_fee_receivable(shop_id),
+            AccountType::Asset,
+            Some(shop_id.to_string()),
+            fee_offset_vnd,
         ));
     }
     if commission_vnd > 0 {
@@ -757,8 +807,14 @@ pub fn return_shipping_fee_tx_description(
 /// - `SELLER`: Debit `seller_pending:<shop_id>` (up to positive pending balance) and
 ///   `seller_available:<shop_id>` (remainder, creating wallet debt if needed) /
 ///   Credit `shipping_fee_payable`.
-/// - `BUYER`: Debit `refund_payable` (when `deduct_from_refund_payable` is true) or
-///   `escrow_liability` / Credit `shipping_fee_payable`.
+/// - `SELLER`: Debit `seller_pending:<shop_id>` up to `seller_pending_balance_vnd.max(0)`, then
+///   `seller_available:<shop_id>` up to `seller_available_balance_vnd.max(0)`, then
+///   `seller_fee_receivable:<shop_id>` (`ASSET`, automatically offset from future order settlements)
+///   for any shortfall so neither `seller_pending` nor `seller_available` ever goes negative /
+///   Credit `shipping_fee_payable`.
+/// - `BUYER`: Debit `escrow_liability` (NEVER `refund_payable`: buyer refund is already net of
+///   the return shipping fee, so the withheld fee remains in `escrow_liability`) /
+///   Credit `shipping_fee_payable`.
 /// - `PLATFORM`: Debit `platform_promo_expense` / Credit `shipping_fee_payable`.
 #[allow(clippy::too_many_arguments)]
 pub fn build_return_shipping_fee_tx(
@@ -768,7 +824,7 @@ pub fn build_return_shipping_fee_tx(
     fee_vnd: i64,
     bearer: ReturnFeeBearer,
     seller_pending_balance_vnd: i64,
-    deduct_from_refund_payable: bool,
+    seller_available_balance_vnd: i64,
     channel: ChannelAttribution,
 ) -> Result<LedgerTransactionDraft> {
     let rid = return_id.trim();
@@ -788,7 +844,7 @@ pub fn build_return_shipping_fee_tx(
         ));
     }
 
-    let mut lines = Vec::with_capacity(3);
+    let mut lines = Vec::with_capacity(4);
     match bearer {
         ReturnFeeBearer::Seller => {
             if sid.is_empty() {
@@ -797,7 +853,9 @@ pub fn build_return_shipping_fee_tx(
                 ));
             }
             let from_pending = seller_pending_balance_vnd.max(0).min(fee_vnd);
-            let from_available = fee_vnd - from_pending;
+            let after_pending = fee_vnd - from_pending;
+            let from_available = seller_available_balance_vnd.max(0).min(after_pending);
+            let to_receivable = after_pending - from_available;
             if from_pending > 0 {
                 lines.push(LedgerLine::debit(
                     account_seller_pending(sid),
@@ -814,15 +872,18 @@ pub fn build_return_shipping_fee_tx(
                     from_available,
                 ));
             }
+            if to_receivable > 0 {
+                lines.push(LedgerLine::debit(
+                    account_seller_fee_receivable(sid),
+                    AccountType::Asset,
+                    Some(sid.to_string()),
+                    to_receivable,
+                ));
+            }
         }
         ReturnFeeBearer::Buyer => {
-            let debit_acct = if deduct_from_refund_payable {
-                ACCOUNT_REFUND_PAYABLE
-            } else {
-                ACCOUNT_ESCROW_LIABILITY
-            };
             lines.push(LedgerLine::debit(
-                debit_acct,
+                ACCOUNT_ESCROW_LIABILITY,
                 AccountType::Liability,
                 None,
                 fee_vnd,
@@ -849,6 +910,174 @@ pub fn build_return_shipping_fee_tx(
         reference_type: "return_shipping_fee".to_string(),
         reference_id: rid.to_string(),
         description: return_shipping_fee_tx_description(rid, oid, bearer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
+/// Buyer-borne return shipping fee ledger posting against held escrow (UC-SHIP08):
+/// Debits `escrow_liability` up to `escrow_available_vnd` (the portion withheld from the buyer's
+/// refund) and debits `platform_promo_expense` for any unrecoverable overflow when `fee_vnd`
+/// exceeds available order escrow, crediting `shipping_fee_payable` for the full carrier fee.
+/// NEVER debits `refund_payable`.
+pub fn build_buyer_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    fee_vnd: i64,
+    escrow_available_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<(LedgerTransactionDraft, i64)> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    if rid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id is required".to_string(),
+        ));
+    }
+    if oid.is_empty() {
+        return Err(PaymentError::Validation("order_id is required".to_string()));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+    let from_escrow = escrow_available_vnd.max(0).min(fee_vnd);
+    let overflow = fee_vnd - from_escrow;
+
+    let mut lines = Vec::with_capacity(3);
+    if from_escrow > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_ESCROW_LIABILITY,
+            AccountType::Liability,
+            None,
+            from_escrow,
+        ));
+    }
+    if overflow > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_PROMO_EXPENSE,
+            AccountType::Expense,
+            None,
+            overflow,
+        ));
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, ReturnFeeBearer::Buyer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok((draft, from_escrow))
+}
+
+/// Post-settlement buyer-borne return shipping fee clawback (UC-SHIP08):
+/// Used when `order.completed` settled escrow on a partial return BEFORE `RecordReturnShippingFee(BUYER)`
+/// arrived, reversing the over-settled seller/commission/shipping portion into `shipping_fee_payable`
+/// (recording any uncovered seller portion in `seller_fee_receivable:<shop_id>` instead of pushing
+/// `seller_available` negative, and any unrecoverable excess in `platform_promo_expense`) so
+/// `escrow_liability`, `seller_pending`, and `seller_available` never go negative.
+#[allow(clippy::too_many_arguments)]
+pub fn build_post_settlement_buyer_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    shop_id: &str,
+    seller_from_pending_vnd: i64,
+    seller_from_available_vnd: i64,
+    seller_to_receivable_vnd: i64,
+    commission_reversal_vnd: i64,
+    shipping_reversal_vnd: i64,
+    overflow_expense_vnd: i64,
+    fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    let sid = shop_id.trim();
+    if rid.is_empty() || oid.is_empty() || sid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id, order_id, and shop_id are required".to_string(),
+        ));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+
+    let mut lines = Vec::with_capacity(7);
+    if seller_from_pending_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_pending(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_pending_vnd,
+        ));
+    }
+    if seller_from_available_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_available(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_available_vnd,
+        ));
+    }
+    if seller_to_receivable_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_fee_receivable(sid),
+            AccountType::Asset,
+            Some(sid.to_string()),
+            seller_to_receivable_vnd,
+        ));
+    }
+    if commission_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_FEE_REVENUE,
+            AccountType::Revenue,
+            None,
+            commission_reversal_vnd,
+        ));
+    }
+    if shipping_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_SHIPPING_FEE_PAYABLE,
+            AccountType::Liability,
+            None,
+            shipping_reversal_vnd,
+        ));
+    }
+    if overflow_expense_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_PROMO_EXPENSE,
+            AccountType::Expense,
+            None,
+            overflow_expense_vnd,
+        ));
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, ReturnFeeBearer::Buyer),
         channel,
         lines,
     };
@@ -1108,6 +1337,7 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
     let pending_acct = account_seller_pending(shop_id);
     let available_acct = account_seller_available(shop_id);
     let payout_hold_acct = account_seller_payout_hold(shop_id);
+    let fee_receivable_acct = account_seller_fee_receivable(shop_id);
 
     let row = sqlx::query(
         r#"
@@ -1117,16 +1347,18 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
             COALESCE(SUM(CASE WHEN e.account_id = $3 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS payout_pending_vnd,
             (
                 COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.credit_vnd ELSE 0 END), 0)
+                + COALESCE(SUM(CASE WHEN lt.reference_type = 'escrow_settle' AND e.account_id = $4 THEN e.credit_vnd ELSE 0 END), 0)
                 - COALESCE(SUM(CASE WHEN lt.reference_type = 'refund' AND e.account_id IN ($1, $2) THEN e.debit_vnd ELSE 0 END), 0)
             )::BIGINT AS total_earned_vnd
         FROM ledger_entries e
         JOIN ledger_transactions lt ON lt.id = e.transaction_id
-        WHERE e.account_id IN ($1, $2, $3)
+        WHERE e.account_id IN ($1, $2, $3, $4)
         "#,
     )
     .bind(&pending_acct)
     .bind(&available_acct)
     .bind(&payout_hold_acct)
+    .bind(&fee_receivable_acct)
     .fetch_one(pool)
     .await?;
 
@@ -1144,25 +1376,31 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
     })
 }
 
-/// Locks `seller_pending:<shop_id>` and `seller_available:<shop_id>` in deterministic ascending
-/// order and returns the current `seller_pending:<shop_id>` signed balance inside an active TX
-/// (UC-SHIP08).
-pub async fn lock_seller_pending_and_available_accounts_tx(
+/// Locks `seller_available:<shop_id>`, `seller_fee_receivable:<shop_id>`, and
+/// `seller_pending:<shop_id>` in deterministic ascending order inside an active TX and returns
+/// `(pending_vnd, available_vnd, fee_receivable_vnd)` (UC-SHIP08).
+pub async fn lock_and_get_seller_fee_accounts_tx(
     tx: &mut Transaction<'_, Postgres>,
     shop_id: &str,
-) -> Result<i64> {
-    let pending_acct = account_seller_pending(shop_id);
+) -> Result<(i64, i64, i64)> {
     let available_acct = account_seller_available(shop_id);
+    let fee_receivable_acct = account_seller_fee_receivable(shop_id);
+    let pending_acct = account_seller_pending(shop_id);
 
-    for acct in [&pending_acct, &available_acct] {
+    for (acct, acct_type) in [
+        (&available_acct, "LIABILITY"),
+        (&fee_receivable_acct, "ASSET"),
+        (&pending_acct, "LIABILITY"),
+    ] {
         sqlx::query(
             r#"
             INSERT INTO ledger_accounts (id, account_type, shop_id)
-            VALUES ($1, 'LIABILITY', $2)
+            VALUES ($1, $2, $3)
             ON CONFLICT (id) DO NOTHING
             "#,
         )
         .bind(acct)
+        .bind(acct_type)
         .bind(shop_id)
         .execute(&mut **tx)
         .await?;
@@ -1171,28 +1409,38 @@ pub async fn lock_seller_pending_and_available_accounts_tx(
     sqlx::query(
         r#"
         SELECT id FROM ledger_accounts
-        WHERE id IN ($1, $2)
+        WHERE id IN ($1, $2, $3)
         ORDER BY id ASC
         FOR UPDATE
         "#,
     )
-    .bind(&pending_acct)
     .bind(&available_acct)
+    .bind(&fee_receivable_acct)
+    .bind(&pending_acct)
     .fetch_all(&mut **tx)
     .await?;
 
-    let pending_vnd: i64 = sqlx::query_scalar(
+    let row = sqlx::query(
         r#"
-        SELECT COALESCE(SUM(credit_vnd - debit_vnd), 0)::BIGINT
+        SELECT
+            COALESCE(SUM(CASE WHEN account_id = $1 THEN credit_vnd - debit_vnd ELSE 0 END), 0)::BIGINT AS pending_vnd,
+            COALESCE(SUM(CASE WHEN account_id = $2 THEN credit_vnd - debit_vnd ELSE 0 END), 0)::BIGINT AS available_vnd,
+            COALESCE(SUM(CASE WHEN account_id = $3 THEN debit_vnd - credit_vnd ELSE 0 END), 0)::BIGINT AS fee_receivable_vnd
         FROM ledger_entries
-        WHERE account_id = $1
+        WHERE account_id IN ($1, $2, $3)
         "#,
     )
     .bind(&pending_acct)
+    .bind(&available_acct)
+    .bind(&fee_receivable_acct)
     .fetch_one(&mut **tx)
     .await?;
 
-    Ok(pending_vnd)
+    let pending_vnd: i64 = row.try_get("pending_vnd")?;
+    let available_vnd: i64 = row.try_get("available_vnd")?;
+    let fee_receivable_vnd: i64 = row.try_get("fee_receivable_vnd")?;
+
+    Ok((pending_vnd, available_vnd, fee_receivable_vnd))
 }
 
 /// Locks `seller_available:<shop_id>` and `seller_payout_hold:<shop_id>` in deterministic
@@ -1387,6 +1635,7 @@ impl InMemoryLedger {
         let pending_acct = account_seller_pending(shop_id);
         let available_acct = account_seller_available(shop_id);
         let payout_hold_acct = account_seller_payout_hold(shop_id);
+        let fee_receivable_acct = account_seller_fee_receivable(shop_id);
         let pending_vnd = self.balance_of(&pending_acct);
         let available_vnd = self.balance_of(&available_acct);
         let payout_pending_vnd = self.balance_of(&payout_hold_acct);
@@ -1394,7 +1643,10 @@ impl InMemoryLedger {
         let mut refund_clawbacks = 0_i64;
         for tx in &self.transactions {
             for line in &tx.lines {
-                if line.account_id == pending_acct {
+                if line.account_id == pending_acct
+                    || (tx.reference_type == "escrow_settle"
+                        && line.account_id == fee_receivable_acct)
+                {
                     settled_credits += line.credit_vnd;
                 }
                 if tx.reference_type == "refund"

@@ -173,8 +173,13 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
 		_, isPartial := SelectReturnItems(m.items[ord.ID], rr.ItemsJSON)
 		rem := max64(0, ord.TotalPayableVND-ord.RefundedVND)
-		nextRefundAmt = ResolveReturnRefundTarget(ord, rr, isPartial)
-		hasUnrefundedPartialRemainder = isPartial && nextRefundAmt < rem
+		rrForCalc := rr
+		if params.ReturnFeeBearer != nil {
+			rrForCalc.ReturnFeeBearer = *params.ReturnFeeBearer
+		}
+		grossTarget := ResolveReturnGrossRefundTarget(ord, rrForCalc, isPartial)
+		nextRefundAmt = ResolveReturnRefundTarget(ord, rrForCalc, isPartial)
+		hasUnrefundedPartialRemainder = isPartial && grossTarget < rem
 	}
 
 	markOrderReturnedLocked := func(note string) error {

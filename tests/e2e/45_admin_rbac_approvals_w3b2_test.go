@@ -1326,6 +1326,25 @@ func TestE2E_W3B2_A7_AdminRBACApprovalsAndAudit(t *testing.T) {
 		env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/returns/%s/escalate", url.PathEscape(retLargeID)),
 			verifiedBuyer.AccessToken, nil, map[string]any{"reason": "w3b45 escalate large return"}, http.StatusOK)
 
+		// Drain any auto-managed PENDING ZaloPay wallet refunds from earlier tests (e.g. test 44
+		// late-IPN refund settled asynchronously by the 15s background poller) before snapshotting
+		// global refund_payable so the strict zero-mutation assertion below has zero cross-test noise.
+		env.pollUntil(t, 30*time.Second, 500*time.Millisecond, "prior auto-managed ZaloPay PENDING refunds settled", func() (bool, string) {
+			resp := env.mustDoJSON(t, http.MethodGet, "/api/v1/admin/refunds?status=PENDING&page=1&page_size=50",
+				accountant.AccessToken, nil, nil, http.StatusOK)
+			var list w3b45RefundListResponse
+			if err := DecodeJSON(resp, &list); err != nil {
+				return false, err.Error()
+			}
+			inFlight := 0
+			for _, rf := range list.Items {
+				if strings.TrimSpace(rf.ProviderMRefundID) != "" {
+					inFlight++
+				}
+			}
+			return inFlight == 0, fmt.Sprintf("in_flight_zalopay_pending_refunds=%d", inFlight)
+		})
+
 		ledgerBeforeRet := w3b45AssertLedgerBalanced(t, env)
 		rpBeforeRet := w3b45FindAccount(ledgerBeforeRet, "refund_payable")
 
@@ -1410,9 +1429,12 @@ func TestE2E_W3B2_A7_AdminRBACApprovalsAndAudit(t *testing.T) {
 
 		ledgerAfterRetRej := w3b45AssertLedgerBalanced(t, env)
 		rpAfterRetRej := w3b45FindAccount(ledgerAfterRetRej, "refund_payable")
-		if rpAfterRetRej.BalanceVND != rpBeforeRet.BalanceVND {
-			t.Fatalf("rejected large return refund mutated refund_payable: before=%d after=%d",
-				rpBeforeRet.BalanceVND, rpAfterRetRej.BalanceVND)
+		if rpAfterRetRej.BalanceVND != rpBeforeRet.BalanceVND ||
+			rpAfterRetRej.CreditTotalVND != rpBeforeRet.CreditTotalVND ||
+			rpAfterRetRej.DebitTotalVND != rpBeforeRet.DebitTotalVND {
+			t.Fatalf("rejected large return refund mutated refund_payable: before=(bal=%d cr=%d dr=%d) after=(bal=%d cr=%d dr=%d)",
+				rpBeforeRet.BalanceVND, rpBeforeRet.CreditTotalVND, rpBeforeRet.DebitTotalVND,
+				rpAfterRetRej.BalanceVND, rpAfterRetRej.CreditTotalVND, rpAfterRetRej.DebitTotalVND)
 		}
 	})
 

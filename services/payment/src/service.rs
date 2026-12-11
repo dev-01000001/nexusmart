@@ -12,22 +12,26 @@ use uuid::Uuid;
 use crate::config::{Config, VietQrMode, ZaloPayMode};
 use crate::domain::{
     allocation_buyer_payable_vnd, build_payout_decided_event_payload,
-    build_reconciliation_resolved_event_payload, cod_reconcile_mismatch_provider_tx_id,
-    cod_reconcile_provider_tx_id, compute_capped_escrow_release_vnd,
+    build_reconciliation_resolved_event_payload_with_context,
+    cod_reconcile_mismatch_provider_tx_id, cod_reconcile_provider_tx_id,
+    compute_capped_escrow_release_vnd, compute_post_settlement_buyer_fee_clawback_split,
     compute_post_settlement_refund_split, compute_reconciliation_assign_split,
-    compute_settlement_split, compute_shop_discount_vnd, compute_suborder_refund_amount,
-    decide_cod_allocation_reconciliation, decide_reconciliation_match_action,
-    decide_return_allocation_action, decide_zalopay_cancel_final_state,
-    decide_zalopay_expiry_query_error, decide_zalopay_watchdog_deferral,
-    decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
+    compute_reconciliation_topup_shortfall, compute_settlement_split, compute_shop_discount_vnd,
+    compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
+    decide_reconciliation_match_action, decide_return_allocation_action,
+    decide_zalopay_cancel_final_state, decide_zalopay_expiry_query_error,
+    decide_zalopay_watchdog_deferral, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
     has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
     is_address_surcharge_idempotency_key, is_online_method, is_payment_already_cancelled_terminal,
+    is_reconciliation_topup_idempotency_key, is_reconciliation_topup_payment,
     late_payment_refund_key, normalize_cod_carrier_code, order_cancel_refund_key,
     order_expiry_candidate_indices, plan_cod_shipping_fee_adjustment, plan_initial_payment,
     plan_reconciliation_refund, reconciliation_channel_matches, reconciliation_overpay_key,
-    reconciliation_provider_matches_method, reconciliation_refund_key, resolve_cod_payment_status,
-    select_payment_for_group_action, should_require_large_refund_approval, utc_to_vn_date,
+    reconciliation_provider_matches_method, reconciliation_refund_key,
+    reconciliation_topup_idempotency_key, reconciliation_topup_order_ref,
+    resolve_cod_payment_status, select_payment_for_group_action,
+    should_require_large_refund_approval, utc_to_vn_date,
     validate_address_pending_supersede_create_payment, validate_address_surcharge_create_payment,
     validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
     validate_and_normalize_credentials, validate_cod_fee_adjustment_replay,
@@ -53,26 +57,28 @@ use crate::domain::{
     PaymentMethodConfigRecord, PaymentRecord, PaymentSseEvent, PaymentWithAllocations,
     PayoutDecision, PostSettlementRefundSplit, ProviderTxAccountingState, ReconciliationActionKind,
     ReconciliationDecision, ReconciliationItemRecord, ReconciliationQueueItem,
-    ReconciliationRefundPlan, ReconciliationReport, ReconciliationRunRecord,
-    RecordReturnShippingFeeInput, RecordReturnShippingFeeOutput, RefundRecord,
-    RequestSellerPayoutInput, ResolveReconciliationInput, ResolveReconciliationOutput,
-    ReturnAllocationAction, ReturnFeeBearer, SalesChannel, SellerLedgerAccountFilter,
-    SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput,
-    SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput, SupersedeParityMode,
-    UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction, ZaloPayExpiryQueryErrorDecision,
-    ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind, ZaloPayWindowExhaustedDecision,
-    ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED, EVENT_PAYMENT_RECONCILIATION_RESOLVED,
-    PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH, PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED,
-    PROVIDER_FINAL_STATUS_MANUAL_REVIEW, PROVIDER_FINAL_STATUS_NOT_PAID,
-    PROVIDER_FINAL_STATUS_PAID_CONFIRMED, REFUND_PROVIDER_STATUS_FAILED,
-    REFUND_PROVIDER_STATUS_PENDING, REFUND_PROVIDER_STATUS_PROCESSING,
-    REFUND_PROVIDER_STATUS_SUCCEEDED, ZALOPAY_DEFAULT_EXPIRY_MINUTES,
-    ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS, ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS,
+    ReconciliationRefundPlan, ReconciliationReport, ReconciliationResolvedContext,
+    ReconciliationRunRecord, RecordReturnShippingFeeInput, RecordReturnShippingFeeOutput,
+    RefundRecord, RequestSellerPayoutInput, ResolveReconciliationInput,
+    ResolveReconciliationOutput, ReturnAllocationAction, ReturnFeeBearer, SalesChannel,
+    SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
+    SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
+    SupersedeParityMode, UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction,
+    ZaloPayExpiryQueryErrorDecision, ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind,
+    ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED,
+    EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
+    PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
+    PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
+    REFUND_PROVIDER_STATUS_FAILED, REFUND_PROVIDER_STATUS_PENDING,
+    REFUND_PROVIDER_STATUS_PROCESSING, REFUND_PROVIDER_STATUS_SUCCEEDED,
+    ZALOPAY_DEFAULT_EXPIRY_MINUTES, ZALOPAY_EXPIRY_QUERY_MAX_ATTEMPTS,
+    ZALOPAY_EXPIRY_QUERY_MIN_COOLDOWN_SECS,
 };
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
-    self, build_cod_collect_tx, build_cod_reconcile_tx, build_escrow_release_tx,
-    build_escrow_settle_tx, build_late_payment_refund_tx, build_post_settlement_refund_tx,
+    self, build_buyer_return_shipping_fee_tx, build_cod_collect_tx, build_cod_reconcile_tx,
+    build_escrow_release_tx, build_escrow_settle_tx_with_fee_offset, build_late_payment_refund_tx,
+    build_post_settlement_buyer_return_shipping_fee_tx, build_post_settlement_refund_tx,
     build_reconciliation_refund_tx, build_refund_settle_tx, build_refund_tx,
     build_return_shipping_fee_tx, build_seller_payout_approve_tx, build_seller_payout_hold_tx,
     build_seller_payout_reject_tx, build_vietqr_confirm_tx, build_zalopay_confirm_tx,
@@ -845,6 +851,18 @@ impl PaymentService {
         }
         if input.user_id.trim().is_empty() {
             return Err(PaymentError::Validation("user_id is required".to_string()));
+        }
+
+        // UC-A14: `reconciliation-topup:` payments are reserved exclusively for
+        // `ResolveReconciliationItem(REQUEST_TOPUP)` and cannot be created via external `CreatePayment`.
+        if is_reconciliation_topup_idempotency_key(input.idempotency_key.as_deref())
+            || order_id.starts_with(crate::domain::RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX)
+            || order_group_id.starts_with(crate::domain::RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX)
+        {
+            return Err(PaymentError::Validation(
+                "reconciliation-topup prefix is reserved for internal reconciliation top-up requests"
+                    .to_string(),
+            ));
         }
 
         // UC-B26: Validate prepaid address-change surcharge and pending-supersede idempotency keys.
@@ -2004,6 +2022,32 @@ impl PaymentService {
             )));
         }
 
+        // UC-A14: Hold expiry of the original pending payment while an underpayment reconciliation
+        // item is `awaiting_topup`, so order-expiry watchdog defers without cancelling the order.
+        // Explicit user/admin cancellations (`expiry_watchdog == false`) remain allowed and
+        // cancel the linked top-up payment + revert the reconciliation item back to `pending`.
+        if expiry_watchdog {
+            let awaiting_topup: bool = sqlx::query_scalar(
+                r#"
+                SELECT EXISTS(
+                    SELECT 1
+                    FROM reconciliation_queue
+                    WHERE expected_payment_id = $1
+                      AND resolution_status = 'awaiting_topup'
+                )
+                "#,
+            )
+            .bind(payment.id)
+            .fetch_one(&mut *tx)
+            .await?;
+            if awaiting_topup {
+                return Err(PaymentError::FailedPrecondition(
+                    "PAYMENT_AWAITING_TOPUP: payment has an active reconciliation top-up request; deferring expiry"
+                        .to_string(),
+                ));
+            }
+        }
+
         if payment.method == "COD" {
             sqlx::query(
                 r#"
@@ -2112,6 +2156,22 @@ impl PaymentService {
         let allocations = fetch_allocations_tx(&mut tx, updated.id).await?;
         tx.commit().await?;
         self.emit_sse(&updated);
+        if !expiry_watchdog && !is_reconciliation_topup_payment(&updated) {
+            if let Err(err) = self
+                .cancel_awaiting_topup_for_original_payment(
+                    updated.id,
+                    "Đơn hàng gốc đã hủy trong lúc chờ chuyển bù",
+                )
+                .await
+            {
+                warn!(
+                    trace_id = %trace_id,
+                    payment_id = %updated.id,
+                    error = %err,
+                    "failed to revert awaiting_topup reconciliation item after payment cancellation"
+                );
+            }
+        }
         Ok(PaymentWithAllocations {
             payment: updated,
             allocations,
@@ -2361,14 +2421,27 @@ impl PaymentService {
                 },
             }
         } else {
-            decide_webhook_action(
+            let base = decide_webhook_action(
                 payment.as_ref().map(|p| p.status.as_str()),
                 payment.as_ref().map(|p| p.amount_vnd),
                 payload.amount_vnd,
                 webhook_status,
                 order_already_succeeded,
                 has_cancelled_alloc,
-            )
+            );
+            // UC-A14: Any transfer arriving for a non-pending reconciliation top-up payment
+            // (e.g. after the original order was cancelled or the top-up expired) goes into
+            // `reconciliation_queue` as a mismatched transfer so accounting can REFUND it.
+            match (&payment, base) {
+                (Some(p), WebhookDecision::LatePaymentRefund { .. })
+                    if is_reconciliation_topup_payment(p) =>
+                {
+                    WebhookDecision::QueueReconciliation {
+                        reason: "topup_order_cancelled",
+                    }
+                }
+                (_, other) => other,
+            }
         };
 
         match decision {
@@ -2453,22 +2526,33 @@ impl PaymentService {
                     .fetch_one(&mut *tx)
                     .await?;
 
-                    insert_outbox_event(
-                        &mut tx,
-                        "payment.failed",
-                        &row.order_group_id,
-                        trace_id,
-                        json!({
-                            "payment_id": row.id.to_string(),
-                            "order_group_id": row.order_group_id,
-                            "order_id": row.order_id,
-                            "user_id": row.user_id,
-                            "reason": payload.status,
-                            "sales_channel": row.sales_channel,
-                            "storefront_shop_id": row.storefront_shop_id,
-                        }),
-                    )
-                    .await?;
+                    if is_reconciliation_topup_payment(&row) {
+                        // UC-A14: Top-up failure reverts the reconciliation item back to `pending`
+                        // with a note and NEVER emits a synthetic order payment.failed event.
+                        revert_awaiting_topup_item_tx(
+                            &mut tx,
+                            row.id,
+                            "Thanh toán chuyển bù thất bại",
+                        )
+                        .await?;
+                    } else {
+                        insert_outbox_event(
+                            &mut tx,
+                            "payment.failed",
+                            &row.order_group_id,
+                            trace_id,
+                            json!({
+                                "payment_id": row.id.to_string(),
+                                "order_group_id": row.order_group_id,
+                                "order_id": row.order_id,
+                                "user_id": row.user_id,
+                                "reason": payload.status,
+                                "sales_channel": row.sales_channel,
+                                "storefront_shop_id": row.storefront_shop_id,
+                            }),
+                        )
+                        .await?;
+                    }
                     Some(row)
                 } else {
                     None
@@ -2554,49 +2638,93 @@ impl PaymentService {
 
             WebhookDecision::ConfirmPayment => {
                 let p = payment.expect("payment present for ConfirmPayment");
-                let updated = confirm_online_payment_tx(
+                let confirm_outcome = confirm_online_or_topup_payment_tx(
                     &mut tx,
                     &p,
                     &payload.provider_tx_id,
                     webhook_occurred_at,
+                    Some(webhook_event_id),
+                    "webhook",
                     Some("auto_closed:webhook_confirm"),
                     trace_id,
                     &self.metrics,
                 )
                 .await?;
 
-                sqlx::query(
-                    r#"
-                    UPDATE webhook_events
-                    SET payment_id = $1, status = 'processed', processed_at = NOW()
-                    WHERE id = $2
-                    "#,
-                )
-                .bind(p.id)
-                .bind(webhook_event_id)
-                .execute(&mut *tx)
-                .await?;
+                match confirm_outcome {
+                    OnlineConfirmOutcome::Confirmed {
+                        payment: updated,
+                        original_payment,
+                    } => {
+                        sqlx::query(
+                            r#"
+                            UPDATE webhook_events
+                            SET payment_id = $1, status = 'processed', processed_at = NOW()
+                            WHERE id = $2
+                            "#,
+                        )
+                        .bind(p.id)
+                        .bind(webhook_event_id)
+                        .execute(&mut *tx)
+                        .await?;
 
-                tx.commit().await?;
+                        tx.commit().await?;
 
-                self.metrics.record_webhook("confirmed");
-                self.emit_sse(&updated);
-                info!(
-                    trace_id = %trace_id,
-                    payment_id = %updated.id,
-                    order_group_id = %updated.order_group_id,
-                    order_id = %updated.order_id,
-                    provider_tx_id = %payload.provider_tx_id,
-                    amount_vnd = updated.amount_vnd,
-                    "VietQR payment confirmed via webhook"
-                );
+                        self.metrics.record_webhook("confirmed");
+                        self.emit_sse(&updated);
+                        if let Some(ref orig) = original_payment {
+                            self.emit_sse(orig);
+                        }
+                        info!(
+                            trace_id = %trace_id,
+                            payment_id = %updated.id,
+                            original_payment_id = ?original_payment.as_ref().map(|o| o.id),
+                            order_group_id = %updated.order_group_id,
+                            order_id = %updated.order_id,
+                            provider_tx_id = %payload.provider_tx_id,
+                            amount_vnd = updated.amount_vnd,
+                            "VietQR payment confirmed via webhook"
+                        );
 
-                Ok(WebhookProcessResult {
-                    status: "processed".to_string(),
-                    provider_tx_id: payload.provider_tx_id,
-                    payment_id: Some(updated.id),
-                    duplicate: false,
-                })
+                        Ok(WebhookProcessResult {
+                            status: "processed".to_string(),
+                            provider_tx_id: payload.provider_tx_id,
+                            payment_id: Some(updated.id),
+                            duplicate: false,
+                        })
+                    }
+                    OnlineConfirmOutcome::TopupOrderCancelled { topup_payment } => {
+                        sqlx::query(
+                            r#"
+                            UPDATE webhook_events
+                            SET payment_id = $1, status = 'mismatched', processed_at = NOW()
+                            WHERE id = $2
+                            "#,
+                        )
+                        .bind(p.id)
+                        .bind(webhook_event_id)
+                        .execute(&mut *tx)
+                        .await?;
+
+                        tx.commit().await?;
+                        self.metrics.record_webhook("topup_order_cancelled");
+                        self.emit_sse(&topup_payment);
+                        warn!(
+                            trace_id = %trace_id,
+                            topup_payment_id = %topup_payment.id,
+                            provider_tx_id = %payload.provider_tx_id,
+                            amount_vnd = topup_payment.amount_vnd,
+                            "reconciliation top-up transfer arrived after original order cancelled; queued for manual refund"
+                        );
+
+                        Ok(WebhookProcessResult {
+                            status: "queued_for_reconciliation:topup_order_cancelled".to_string(),
+                            provider_tx_id: payload.provider_tx_id,
+                            payment_id: Some(topup_payment.id),
+                            duplicate: false,
+                        })
+                    }
+                }
             }
         }
     }
@@ -3296,6 +3424,13 @@ impl PaymentService {
         .fetch_one(&mut *tx)
         .await?;
 
+        let payment_buyer_return_fees_vnd: i64 = allocations
+            .iter()
+            .map(|a| a.buyer_return_fee_vnd.max(0))
+            .sum();
+        let payment_already_consumed_vnd =
+            already_refunded_vnd.saturating_add(payment_buyer_return_fees_vnd);
+
         let suborder_alloc_payable = target_alloc.map(allocation_buyer_payable_vnd).transpose()?;
 
         let suborder_already_refunded_vnd: i64 = if let Some(alloc) = target_alloc {
@@ -3310,12 +3445,17 @@ impl PaymentService {
         } else {
             0
         };
+        let suborder_buyer_return_fee_vnd: i64 = target_alloc
+            .map(|a| a.buyer_return_fee_vnd.max(0))
+            .unwrap_or(0);
+        let suborder_already_consumed_vnd =
+            suborder_already_refunded_vnd.saturating_add(suborder_buyer_return_fee_vnd);
 
         let (remaining_after, suborder_remaining_after) = validate_suborder_refund_cap(
             payment_collected_vnd,
-            already_refunded_vnd,
+            payment_already_consumed_vnd,
             suborder_alloc_payable,
-            suborder_already_refunded_vnd,
+            suborder_already_consumed_vnd,
             input.amount_vnd,
         )?;
 
@@ -3422,7 +3562,7 @@ impl PaymentService {
                         alloc.commission_vnd,
                         alloc.shipping_fee_vnd,
                         alloc.platform_discount_vnd,
-                        suborder_already_refunded_vnd,
+                        suborder_already_consumed_vnd,
                         input.amount_vnd,
                         pending_bal,
                         available_bal,
@@ -3808,6 +3948,13 @@ impl PaymentService {
         .fetch_one(&mut *tx)
         .await?;
 
+        let payment_buyer_return_fees_vnd: i64 = allocations
+            .iter()
+            .map(|a| a.buyer_return_fee_vnd.max(0))
+            .sum();
+        let payment_already_consumed_vnd =
+            already_refunded_vnd.saturating_add(payment_buyer_return_fees_vnd);
+
         let suborder_alloc_payable = target_alloc.map(allocation_buyer_payable_vnd).transpose()?;
         let suborder_already_refunded_vnd: i64 = if let Some(alloc) = target_alloc {
             sum_suborder_refunded_tx(
@@ -3821,12 +3968,17 @@ impl PaymentService {
         } else {
             0
         };
+        let suborder_buyer_return_fee_vnd: i64 = target_alloc
+            .map(|a| a.buyer_return_fee_vnd.max(0))
+            .unwrap_or(0);
+        let suborder_already_consumed_vnd =
+            suborder_already_refunded_vnd.saturating_add(suborder_buyer_return_fee_vnd);
 
         let (remaining_after, suborder_remaining_after) = validate_suborder_refund_cap(
             payment_collected_vnd,
-            already_refunded_vnd,
+            payment_already_consumed_vnd,
             suborder_alloc_payable,
-            suborder_already_refunded_vnd,
+            suborder_already_consumed_vnd,
             refund.amount_vnd,
         )?;
 
@@ -3844,7 +3996,7 @@ impl PaymentService {
                         alloc.commission_vnd,
                         alloc.shipping_fee_vnd,
                         alloc.platform_discount_vnd,
-                        suborder_already_refunded_vnd,
+                        suborder_already_consumed_vnd,
                         refund.amount_vnd,
                         pending_bal,
                         available_bal,
@@ -5926,10 +6078,18 @@ impl PaymentService {
 
     /// Posts a balanced double-entry ledger transaction for return shipping fee allocation
     /// (UC-SHIP08, `order-service` only, idempotent by `idempotency_key = "return-shipping-fee:" + return_id`):
-    /// - `SELLER`: Debit `seller_pending:<shop_id>` (falling back to `seller_available:<shop_id>`
-    ///   when pending is insufficient) / Credit `shipping_fee_payable`.
-    /// - `BUYER`: Debit `refund_payable` (when an open refund exists for `order_id`) or
-    ///   `escrow_liability` / Credit `shipping_fee_payable`.
+    /// - `SELLER`: Debit `seller_pending:<shop_id>` (up to available pending), then
+    ///   `seller_available:<shop_id>` (up to available balance), then
+    ///   `seller_fee_receivable:<shop_id>` (`ASSET`, automatically offset from future order
+    ///   settlements) for any shortfall so `seller_pending` and `seller_available` never go
+    ///   negative / Credit `shipping_fee_payable`.
+    /// - `BUYER`: Debit `escrow_liability` up to the sub-order's remaining unrefunded escrow
+    ///   (NEVER `refund_payable`, because the buyer's refund amount was already reduced by
+    ///   `min(remaining, return_fee_vnd)` in `order`) and `platform_promo_expense` for any
+    ///   unrecoverable overflow when `fee_vnd` exceeds remaining escrow (or post-settlement
+    ///   seller/commission/shipping clawback if `order.completed` settled escrow first on a
+    ///   partial return) / Credit `shipping_fee_payable`. Also increments
+    ///   `payment_shop_allocations.buyer_return_fee_vnd` and closes fully consumed escrow.
     /// - `PLATFORM`: Debit `platform_promo_expense` / Credit `shipping_fee_payable`.
     pub async fn record_return_shipping_fee(
         &self,
@@ -5961,6 +6121,321 @@ impl PaymentService {
             });
         }
 
+        let mut sse_updated: Option<PaymentRecord> = None;
+
+        if input.bearer == ReturnFeeBearer::Buyer {
+            // Locate active payment for this sub-order and lock in strict global order:
+            // `payments (ORDER BY id ASC) -> payment_shop_allocations -> ledger_accounts`.
+            let target_meta: Option<(Uuid, String, String)> = sqlx::query_as(
+                r#"
+                SELECT p.id, p.order_id, p.order_group_id
+                FROM payment_shop_allocations a
+                JOIN payments p ON p.id = a.payment_id
+                WHERE a.order_id = $1
+                  AND p.status NOT IN ('cancelled', 'expired', 'failed', 'superseded')
+                ORDER BY p.created_at DESC
+                LIMIT 1
+                "#,
+            )
+            .bind(order_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+            let mut buyer_alloc_update: Option<(
+                PaymentRecord,
+                ShopAllocationRecord,
+                i64,
+                i64,
+                i64,
+            )> = None;
+            let draft = if let Some((target_pid, pay_order_id, pay_group_id)) = target_meta {
+                let group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
+                let locked_payment = group.into_iter().find(|p| p.id == target_pid);
+                if let Some(payment) = locked_payment {
+                    let all_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+                        r#"
+                        SELECT *
+                        FROM payment_shop_allocations
+                        WHERE payment_id = $1
+                        ORDER BY id ASC
+                        FOR UPDATE
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .fetch_all(&mut *tx)
+                    .await?;
+                    if let Some(alloc) = all_allocs.iter().find(|a| a.order_id == order_id).cloned()
+                    {
+                        let channel = ChannelAttribution::from_db(
+                            &alloc.sales_channel,
+                            &alloc.storefront_shop_id,
+                        );
+                        let alloc_payable = allocation_buyer_payable_vnd(&alloc)?;
+                        let suborder_refunded = sum_suborder_refunded_tx(
+                            &mut tx,
+                            payment.id,
+                            &alloc.order_id,
+                            &payment.order_id,
+                            all_allocs.len() == 1,
+                        )
+                        .await?;
+                        let already_consumed =
+                            suborder_refunded.saturating_add(alloc.buyer_return_fee_vnd.max(0));
+                        let remaining_cap = alloc_payable.saturating_sub(already_consumed).max(0);
+
+                        match alloc.escrow_status.as_str() {
+                            "held" => {
+                                let (d, from_escrow) = build_buyer_return_shipping_fee_tx(
+                                    return_id,
+                                    order_id,
+                                    input.fee_vnd,
+                                    remaining_cap,
+                                    channel,
+                                )?;
+                                buyer_alloc_update = Some((
+                                    payment,
+                                    alloc,
+                                    from_escrow,
+                                    already_consumed,
+                                    alloc_payable,
+                                ));
+                                d
+                            }
+                            "pending_release" | "released" => {
+                                let clawback_vnd = input.fee_vnd.min(remaining_cap);
+                                let overflow_vnd = input.fee_vnd - clawback_vnd;
+                                if clawback_vnd > 0 {
+                                    let (pending_bal, available_bal, _) =
+                                        ledger::lock_and_get_seller_fee_accounts_tx(
+                                            &mut tx,
+                                            &alloc.shop_id,
+                                        )
+                                        .await?;
+                                    let split = compute_post_settlement_buyer_fee_clawback_split(
+                                        &alloc.order_id,
+                                        &alloc.shop_id,
+                                        alloc.subtotal_vnd,
+                                        alloc.commission_vnd,
+                                        alloc.shipping_fee_vnd,
+                                        alloc.platform_discount_vnd,
+                                        already_consumed,
+                                        clawback_vnd,
+                                        pending_bal,
+                                        available_bal,
+                                    )?;
+                                    buyer_alloc_update = Some((
+                                        payment,
+                                        alloc.clone(),
+                                        clawback_vnd,
+                                        already_consumed,
+                                        alloc_payable,
+                                    ));
+                                    build_post_settlement_buyer_return_shipping_fee_tx(
+                                        return_id,
+                                        order_id,
+                                        &alloc.shop_id,
+                                        split.seller_from_pending_vnd,
+                                        split.seller_from_available_vnd,
+                                        split.seller_to_receivable_vnd,
+                                        split.commission_reversal_vnd,
+                                        split.shipping_reversal_vnd,
+                                        overflow_vnd,
+                                        input.fee_vnd,
+                                        channel,
+                                    )?
+                                } else {
+                                    let (d, _) = build_buyer_return_shipping_fee_tx(
+                                        return_id,
+                                        order_id,
+                                        input.fee_vnd,
+                                        0,
+                                        channel,
+                                    )?;
+                                    d
+                                }
+                            }
+                            _ => {
+                                // Already refunded / uncollected COD / cancelled: never debit
+                                // escrow_liability or refund_payable below zero.
+                                let (d, _) = build_buyer_return_shipping_fee_tx(
+                                    return_id,
+                                    order_id,
+                                    input.fee_vnd,
+                                    0,
+                                    channel,
+                                )?;
+                                d
+                            }
+                        }
+                    } else {
+                        let channel = ChannelAttribution::from_db(
+                            &payment.sales_channel,
+                            &payment.storefront_shop_id,
+                        );
+                        build_return_shipping_fee_tx(
+                            return_id,
+                            order_id,
+                            shop_id,
+                            input.fee_vnd,
+                            ReturnFeeBearer::Buyer,
+                            0,
+                            0,
+                            channel,
+                        )?
+                    }
+                } else {
+                    build_return_shipping_fee_tx(
+                        return_id,
+                        order_id,
+                        shop_id,
+                        input.fee_vnd,
+                        ReturnFeeBearer::Buyer,
+                        0,
+                        0,
+                        ChannelAttribution::marketplace(),
+                    )?
+                }
+            } else {
+                build_return_shipping_fee_tx(
+                    return_id,
+                    order_id,
+                    shop_id,
+                    input.fee_vnd,
+                    ReturnFeeBearer::Buyer,
+                    0,
+                    0,
+                    ChannelAttribution::marketplace(),
+                )?
+            };
+
+            if let Some(tx_id) = ledger::post_transaction(&mut tx, &draft).await? {
+                if let Some((payment, alloc, consumed_delta, already_consumed, alloc_payable)) =
+                    buyer_alloc_update
+                {
+                    if consumed_delta > 0 {
+                        sqlx::query(
+                            r#"
+                            UPDATE payment_shop_allocations
+                            SET buyer_return_fee_vnd = buyer_return_fee_vnd + $1
+                            WHERE id = $2
+                            "#,
+                        )
+                        .bind(consumed_delta)
+                        .bind(alloc.id)
+                        .execute(&mut *tx)
+                        .await?;
+                    }
+                    if alloc_payable > 0
+                        && already_consumed.saturating_add(consumed_delta) >= alloc_payable
+                    {
+                        sqlx::query(
+                            r#"
+                            UPDATE payment_shop_allocations
+                            SET escrow_status = 'refunded'
+                            WHERE id = $1
+                              AND escrow_status IN ('held', 'pending_release', 'released')
+                            "#,
+                        )
+                        .bind(alloc.id)
+                        .execute(&mut *tx)
+                        .await?;
+
+                        if payment.method == "COD" {
+                            sse_updated =
+                                sync_cod_payment_status_tx(&mut tx, payment.id, &payment.status)
+                                    .await?;
+                        } else if payment.status == "succeeded" {
+                            let remaining_active_allocs: i64 = sqlx::query_scalar(
+                                r#"
+                                SELECT COUNT(*)::BIGINT
+                                FROM payment_shop_allocations
+                                WHERE payment_id = $1
+                                  AND escrow_status IN ('awaiting_collection', 'held', 'pending_release')
+                                "#,
+                            )
+                            .bind(payment.id)
+                            .fetch_one(&mut *tx)
+                            .await?;
+                            if remaining_active_allocs == 0 {
+                                let total_refunded: i64 = sqlx::query_scalar(
+                                    r#"
+                                    SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
+                                    FROM refunds
+                                    WHERE payment_id = $1
+                                      AND status IN ('pending', 'completed', 'manual_review')
+                                      AND affects_escrow
+                                      AND NOT is_late_payment
+                                    "#,
+                                )
+                                .bind(payment.id)
+                                .fetch_one(&mut *tx)
+                                .await?;
+                                let total_buyer_fees: i64 = sqlx::query_scalar(
+                                    r#"
+                                    SELECT COALESCE(SUM(buyer_return_fee_vnd), 0)::BIGINT
+                                    FROM payment_shop_allocations
+                                    WHERE payment_id = $1
+                                    "#,
+                                )
+                                .bind(payment.id)
+                                .fetch_one(&mut *tx)
+                                .await?;
+                                if total_refunded.saturating_add(total_buyer_fees)
+                                    >= payment.amount_vnd
+                                {
+                                    sse_updated = sqlx::query_as::<_, PaymentRecord>(
+                                        "UPDATE payments SET status = 'refunded', updated_at = NOW() WHERE id = $1 RETURNING *",
+                                    )
+                                    .bind(payment.id)
+                                    .fetch_optional(&mut *tx)
+                                    .await?;
+                                }
+                            }
+                        }
+                    }
+                }
+                tx.commit().await?;
+                if let Some(ref updated) = sse_updated {
+                    self.emit_sse(updated);
+                }
+                self.metrics.record_ledger_tx("return_shipping_fee");
+                info!(
+                    trace_id = %input.trace_id,
+                    return_id = return_id,
+                    order_id = order_id,
+                    shop_id = shop_id,
+                    fee_vnd = input.fee_vnd,
+                    bearer = input.bearer.as_str(),
+                    ledger_transaction_id = %tx_id,
+                    "return shipping fee recorded to ledger"
+                );
+                return Ok(RecordReturnShippingFeeOutput {
+                    ledger_transaction_id: tx_id,
+                    already_recorded: false,
+                });
+            }
+
+            let existing_id = check_existing_return_shipping_fee_tx(
+                &mut tx,
+                &idem_key,
+                input.fee_vnd,
+                &expected_desc,
+                input.bearer,
+                shop_id,
+            )
+            .await?
+            .ok_or_else(|| {
+                PaymentError::Internal(format!(
+                    "return shipping fee '{idem_key}' conflicted on insert but was not found"
+                ))
+            })?;
+            tx.commit().await?;
+            return Ok(RecordReturnShippingFeeOutput {
+                ledger_transaction_id: existing_id,
+                already_recorded: true,
+            });
+        }
+
         // Resolve channel attribution from order's allocation/payment, defaulting to MARKETPLACE.
         let channel = sqlx::query_as::<_, (String, String)>(
             r#"
@@ -5977,28 +6452,14 @@ impl PaymentService {
         .map(|(sc, sid)| ChannelAttribution::from_db(&sc, &sid))
         .unwrap_or_else(ChannelAttribution::marketplace);
 
-        let seller_pending_balance = if input.bearer == ReturnFeeBearer::Seller {
-            ledger::lock_seller_pending_and_available_accounts_tx(&mut tx, shop_id).await?
-        } else {
-            0
-        };
-
-        let deduct_from_refund_payable = if input.bearer == ReturnFeeBearer::Buyer {
-            sqlx::query_scalar::<_, bool>(
-                r#"
-                SELECT EXISTS(
-                    SELECT 1 FROM refunds
-                    WHERE order_id = $1
-                      AND status IN ('pending', 'manual_review')
-                )
-                "#,
-            )
-            .bind(order_id)
-            .fetch_one(&mut *tx)
-            .await?
-        } else {
-            false
-        };
+        let (seller_pending_balance, seller_available_balance) =
+            if input.bearer == ReturnFeeBearer::Seller {
+                let (pending_bal, available_bal, _) =
+                    ledger::lock_and_get_seller_fee_accounts_tx(&mut tx, shop_id).await?;
+                (pending_bal, available_bal)
+            } else {
+                (0, 0)
+            };
 
         let draft = build_return_shipping_fee_tx(
             return_id,
@@ -6007,7 +6468,7 @@ impl PaymentService {
             input.fee_vnd,
             input.bearer,
             seller_pending_balance,
-            deduct_from_refund_payable,
+            seller_available_balance,
             channel,
         )?;
 
@@ -6186,7 +6647,7 @@ impl PaymentService {
             WHERE a.shop_id IS NOT NULL
               AND ($1::TEXT IS NULL OR a.shop_id = $1)
               AND (
-                  ($2 = 'all' AND (a.id = 'seller_pending:' || a.shop_id OR a.id = 'seller_available:' || a.shop_id))
+                  ($2 = 'all' AND (a.id = 'seller_pending:' || a.shop_id OR a.id = 'seller_available:' || a.shop_id OR a.id = 'seller_fee_receivable:' || a.shop_id))
                   OR ($2 = 'pending' AND a.id = 'seller_pending:' || a.shop_id)
                   OR ($2 = 'available' AND a.id = 'seller_available:' || a.shop_id)
               )
@@ -6218,7 +6679,7 @@ impl PaymentService {
                 WHERE a.shop_id IS NOT NULL
                   AND ($1::TEXT IS NULL OR a.shop_id = $1)
                   AND (
-                      ($2 = 'all' AND (a.id = 'seller_pending:' || a.shop_id OR a.id = 'seller_available:' || a.shop_id))
+                      ($2 = 'all' AND (a.id = 'seller_pending:' || a.shop_id OR a.id = 'seller_available:' || a.shop_id OR a.id = 'seller_fee_receivable:' || a.shop_id))
                       OR ($2 = 'pending' AND a.id = 'seller_pending:' || a.shop_id)
                       OR ($2 = 'available' AND a.id = 'seller_available:' || a.shop_id)
                   )
@@ -6341,7 +6802,7 @@ impl PaymentService {
                 let lower = raw.to_ascii_lowercase();
                 if !matches!(
                     lower.as_str(),
-                    "pending" | "assigned" | "refunded" | "suspended"
+                    "pending" | "awaiting_topup" | "assigned" | "refunded" | "suspended"
                 ) {
                     return Err(PaymentError::Validation(format!(
                         "invalid reconciliation queue status '{raw}'; expected pending|assigned|refunded|suspended"
@@ -6457,13 +6918,147 @@ impl PaymentService {
                 }
                 None => None,
             };
+            let topup_payment = match existing.topup_payment_id {
+                Some(tid) => {
+                    sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                        .bind(tid)
+                        .fetch_optional(&mut *tx)
+                        .await?
+                }
+                None => None,
+            };
             tx.commit().await?;
             return Ok(ResolveReconciliationOutput {
                 item: existing,
                 refund,
+                topup_payment,
                 already_resolved: true,
             });
         }
+
+        // UC-A14: For REQUEST_TOPUP, pre-validate read-only and create the VietQR top-up QR intent
+        // strictly OUTSIDE the DB transaction so external provider HTTP calls never hold PG locks.
+        struct PreparedTopupIntent {
+            payment_id: Uuid,
+            order_ref: String,
+            shortfall_vnd: i64,
+            expires_at: DateTime<Utc>,
+            provider: String,
+            provider_order_code: String,
+            qr_code: String,
+            qr_url: String,
+        }
+        let prepared_topup: Option<PreparedTopupIntent> = if input.action
+            == ReconciliationActionKind::RequestTopup
+        {
+            let peek_item = sqlx::query_as::<_, ReconciliationQueueItem>(
+                "SELECT * FROM reconciliation_queue WHERE id = $1",
+            )
+            .bind(input.item_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| {
+                PaymentError::NotFound("reconciliation queue item not found".to_string())
+            })?;
+
+            if !matches!(
+                peek_item.resolution_status.as_str(),
+                "pending" | "suspended"
+            ) {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                    "reconciliation item {} is in status '{}' and cannot request top-up",
+                    peek_item.id, peek_item.resolution_status
+                )));
+            }
+            if peek_item.source_type == "cod_file" {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(
+                    "COD file reconciliation items cannot request VietQR top-up".to_string(),
+                ));
+            }
+
+            let target_payment_id = input
+                .payment_id
+                .or(peek_item.expected_payment_id)
+                .ok_or_else(|| {
+                    PaymentError::Validation("payment_id is required for REQUEST_TOPUP".to_string())
+                })?;
+
+            let peek_payment =
+                sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                    .bind(target_payment_id)
+                    .fetch_optional(&mut *tx)
+                    .await?
+                    .ok_or_else(|| {
+                        PaymentError::NotFound("target payment not found".to_string())
+                    })?;
+
+            if is_reconciliation_topup_payment(&peek_payment)
+                || is_address_surcharge_idempotency_key(peek_payment.idempotency_key.as_deref())
+            {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(
+                    "cannot request top-up against a synthetic surcharge or top-up payment"
+                        .to_string(),
+                ));
+            }
+            if !is_online_method(&peek_payment.method)
+                || !reconciliation_provider_matches_method(
+                    &peek_item.provider,
+                    &peek_payment.method,
+                )
+            {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                    "cannot request top-up for provider '{}' against payment {} with method '{}'",
+                    peek_item.provider, peek_payment.id, peek_payment.method
+                )));
+            }
+            if peek_payment.status != "pending" {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                    "target payment {} is in status '{}' (expected 'pending')",
+                    peek_payment.id, peek_payment.status
+                )));
+            }
+            let shortfall_vnd = compute_reconciliation_topup_shortfall(
+                peek_payment.amount_vnd,
+                peek_item.actual_amount_vnd,
+            )?;
+            let vietqr_expiry_minutes: Option<i32> = sqlx::query_scalar(
+                "SELECT expiry_minutes FROM payment_method_configs WHERE method = 'VIETQR'",
+            )
+            .fetch_optional(&mut *tx)
+            .await?;
+            tx.commit().await?;
+
+            let now = Utc::now();
+            let topup_expires_at = match vietqr_expiry_minutes {
+                Some(mins) if mins > 0 => now + Duration::minutes(i64::from(mins)),
+                _ => now + Duration::seconds(self.config.vietqr_expiry_secs),
+            };
+            let topup_payment_id = Uuid::new_v4();
+            let topup_order_ref = reconciliation_topup_order_ref(peek_item.id);
+            let effective_vietqr = self.effective_vietqr().await?;
+            let intent = effective_vietqr
+                .create_qr_intent(
+                    topup_payment_id,
+                    &topup_order_ref,
+                    shortfall_vnd,
+                    topup_expires_at,
+                )
+                .await?;
+
+            tx = self.pool.begin().await?;
+            Some(PreparedTopupIntent {
+                payment_id: topup_payment_id,
+                order_ref: topup_order_ref,
+                shortfall_vnd,
+                expires_at: topup_expires_at,
+                provider: intent.provider,
+                provider_order_code: intent.provider_order_code,
+                qr_code: intent.qr_code,
+                qr_url: intent.qr_url,
+            })
+        } else {
+            None
+        };
 
         // Locate provider_tx_id read-only first, then acquire the transaction-scoped advisory
         // lock per provider_tx_id BEFORE locking reconciliation_queue or payments rows (P0-1).
@@ -6516,15 +7111,31 @@ impl PaymentService {
                 }
                 None => None,
             };
+            let topup_payment = match item.topup_payment_id {
+                Some(tid) => {
+                    sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                        .bind(tid)
+                        .fetch_optional(&mut *tx)
+                        .await?
+                }
+                None => None,
+            };
             tx.commit().await?;
             return Ok(ResolveReconciliationOutput {
                 item,
                 refund,
+                topup_payment,
                 already_resolved: true,
             });
         }
 
         if !matches!(item.resolution_status.as_str(), "pending" | "suspended") {
+            if input.action == ReconciliationActionKind::RequestTopup {
+                return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                    "reconciliation item {} is in status '{}' and cannot request top-up",
+                    item.id, item.resolution_status
+                )));
+            }
             return Err(PaymentError::Conflict(format!(
                 "reconciliation item {} is already finalized with status '{}'",
                 item.id, item.resolution_status
@@ -6540,6 +7151,11 @@ impl PaymentService {
             {
                 Err(PaymentError::Conflict(
                     "COD file reconciliation items cannot be resolved via VietQR ASSIGN/REFUND; re-import carrier file after fixing or use SUSPEND".to_string(),
+                ))
+            }
+            ReconciliationActionKind::RequestTopup if item.source_type == "cod_file" => {
+                Err(PaymentError::ReconciliationTopupNotApplicable(
+                    "COD file reconciliation items cannot request VietQR top-up".to_string(),
                 ))
             }
             ReconciliationActionKind::Suspend => {
@@ -6587,6 +7203,206 @@ impl PaymentService {
                 Ok(ResolveReconciliationOutput {
                     item: updated,
                     refund: None,
+                    topup_payment: None,
+                    already_resolved: false,
+                })
+            }
+
+            ReconciliationActionKind::RequestTopup => {
+                let prepared = prepared_topup.ok_or_else(|| {
+                    PaymentError::Internal(
+                        "missing prepared VietQR intent for REQUEST_TOPUP".to_string(),
+                    )
+                })?;
+                let target_payment_id =
+                    input
+                        .payment_id
+                        .or(item.expected_payment_id)
+                        .ok_or_else(|| {
+                            PaymentError::Validation(
+                                "payment_id is required for REQUEST_TOPUP".to_string(),
+                            )
+                        })?;
+
+                let found =
+                    sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                        .bind(target_payment_id)
+                        .fetch_optional(&mut *tx)
+                        .await?
+                        .ok_or_else(|| {
+                            PaymentError::NotFound("target payment not found".to_string())
+                        })?;
+
+                let group =
+                    lock_payment_group_tx(&mut tx, &found.order_id, &found.order_group_id).await?;
+                let locked = group
+                    .iter()
+                    .find(|p| p.id == found.id)
+                    .cloned()
+                    .unwrap_or(found);
+
+                if is_reconciliation_topup_payment(&locked)
+                    || is_address_surcharge_idempotency_key(locked.idempotency_key.as_deref())
+                {
+                    return Err(PaymentError::ReconciliationTopupNotApplicable(
+                        "cannot request top-up against a synthetic surcharge or top-up payment"
+                            .to_string(),
+                    ));
+                }
+                if !is_online_method(&locked.method)
+                    || !reconciliation_provider_matches_method(&item.provider, &locked.method)
+                {
+                    return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                        "cannot request top-up for '{}' transfer against payment {} with method '{}'",
+                        item.provider, locked.id, locked.method
+                    )));
+                }
+
+                let order_already_succeeded = has_conflicting_succeeded_payment(&group, &locked);
+                let group_has_terminal_unpaid = group.iter().any(|p| {
+                    p.id != locked.id
+                        && !is_address_surcharge_idempotency_key(p.idempotency_key.as_deref())
+                        && matches!(p.status.as_str(), "cancelled" | "expired" | "failed")
+                });
+                let has_cancelled_alloc = has_cancelled_allocation_tx(&mut tx, locked.id).await?;
+                if locked.status != "pending"
+                    || order_already_succeeded
+                    || group_has_terminal_unpaid
+                    || has_cancelled_alloc
+                {
+                    return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                        "target payment {} is not awaiting payment (status='{}', group_cancelled={}, already_succeeded={})",
+                        locked.id,
+                        locked.status,
+                        group_has_terminal_unpaid || has_cancelled_alloc,
+                        order_already_succeeded
+                    )));
+                }
+
+                let shortfall_vnd =
+                    compute_reconciliation_topup_shortfall(locked.amount_vnd, item.actual_amount_vnd)?;
+                if shortfall_vnd != prepared.shortfall_vnd {
+                    return Err(PaymentError::ReconciliationTopupNotApplicable(
+                        "target payment amount changed concurrently; retry REQUEST_TOPUP".to_string(),
+                    ));
+                }
+
+                let other_awaiting_topup: bool = sqlx::query_scalar(
+                    r#"
+                    SELECT EXISTS(
+                        SELECT 1
+                        FROM reconciliation_queue
+                        WHERE expected_payment_id = $1
+                          AND resolution_status = 'awaiting_topup'
+                          AND id <> $2
+                    )
+                    "#,
+                )
+                .bind(locked.id)
+                .bind(item.id)
+                .fetch_one(&mut *tx)
+                .await?;
+                if other_awaiting_topup {
+                    return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
+                        "target payment {} already has another reconciliation item awaiting top-up",
+                        locked.id
+                    )));
+                }
+
+                let next_attempt = item.topup_attempt.saturating_add(1).max(1);
+                let topup_idem_key = reconciliation_topup_idempotency_key(item.id, next_attempt);
+                let topup_payment = sqlx::query_as::<_, PaymentRecord>(
+                    r#"
+                    INSERT INTO payments (
+                        id, order_group_id, order_id, user_id, method, provider,
+                        amount_vnd, status, provider_order_code, qr_code, qr_url, pay_url,
+                        idempotency_key, expires_at, trace_id, sales_channel, storefront_shop_id
+                    )
+                    VALUES ($1, $2, $3, $4, 'VIETQR', $5, $6, 'pending', $7, $8, $9, NULL, $10, $11, $12, $13, $14)
+                    RETURNING *
+                    "#,
+                )
+                .bind(prepared.payment_id)
+                .bind(&prepared.order_ref)
+                .bind(&prepared.order_ref)
+                .bind(&locked.user_id)
+                .bind(&prepared.provider)
+                .bind(shortfall_vnd)
+                .bind(&prepared.provider_order_code)
+                .bind(&prepared.qr_code)
+                .bind(&prepared.qr_url)
+                .bind(&topup_idem_key)
+                .bind(prepared.expires_at)
+                .bind(&input.trace_id)
+                .bind(&locked.sales_channel)
+                .bind(&locked.storefront_shop_id)
+                .fetch_one(&mut *tx)
+                .await?;
+
+                let updated_item = sqlx::query_as::<_, ReconciliationQueueItem>(
+                    r#"
+                    UPDATE reconciliation_queue
+                    SET resolution_status = 'awaiting_topup',
+                        expected_payment_id = $1,
+                        expected_amount_vnd = $2,
+                        shortfall_vnd = $3,
+                        topup_payment_id = $4,
+                        topup_attempt = $5,
+                        topup_requested_by = $6,
+                        topup_requested_note = $7,
+                        notes = COALESCE(NULLIF($7, ''), notes),
+                        resolution_idempotency_key = $8,
+                        resolution_action = $9,
+                        resolution_payment_id = $10,
+                        resolved_at = NULL
+                    WHERE id = $11
+                    RETURNING *
+                    "#,
+                )
+                .bind(locked.id)
+                .bind(locked.amount_vnd)
+                .bind(shortfall_vnd)
+                .bind(topup_payment.id)
+                .bind(next_attempt)
+                .bind(&input.resolved_by)
+                .bind(note)
+                .bind(idempotency_key)
+                .bind(input.action.as_str())
+                .bind(input.payment_id)
+                .bind(item.id)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(map_recon_idempotency_conflict)?;
+
+                let resolved_note = if note.is_empty() {
+                    updated_item.notes.as_deref().unwrap_or("")
+                } else {
+                    note
+                };
+                let event_id = emit_reconciliation_resolved_outbox_tx(
+                    &mut tx,
+                    &updated_item,
+                    input.action,
+                    resolved_note,
+                    &input.resolved_by,
+                    &input.trace_id,
+                )
+                .await?;
+
+                tx.commit().await?;
+                info!(
+                    trace_id = %input.trace_id,
+                    item_id = %updated_item.id,
+                    original_payment_id = %locked.id,
+                    topup_payment_id = %topup_payment.id,
+                    shortfall_vnd = shortfall_vnd,
+                    event_id = %event_id,
+                    "reconciliation queue item moved to awaiting_topup with VietQR top-up payment"
+                );
+                Ok(ResolveReconciliationOutput {
+                    item: updated_item,
+                    refund: None,
+                    topup_payment: Some(topup_payment),
                     already_resolved: false,
                 })
             }
@@ -6685,16 +7501,30 @@ impl PaymentService {
                     .or(Some(item.created_at)),
                 };
 
-                let confirmed = confirm_online_payment_tx(
+                let (confirmed, confirmed_original) = match confirm_online_or_topup_payment_tx(
                     &mut tx,
                     &locked,
                     &item.provider_tx_id,
                     transfer_paid_at,
+                    item.webhook_event_id,
+                    &item.source_type,
                     None,
                     &input.trace_id,
                     &self.metrics,
                 )
-                .await?;
+                .await?
+                {
+                    OnlineConfirmOutcome::Confirmed {
+                        payment,
+                        original_payment,
+                    } => (payment, original_payment),
+                    OnlineConfirmOutcome::TopupOrderCancelled { .. } => {
+                        return Err(PaymentError::Conflict(format!(
+                            "cannot assign transfer to top-up payment {}: original order payment is no longer pending",
+                            locked.id
+                        )));
+                    }
+                };
 
                 let excess_refund = match split {
                     AssignAmountSplit::Exact { .. } => None,
@@ -6790,6 +7620,24 @@ impl PaymentService {
 
                 tx.commit().await?;
                 self.emit_sse(&confirmed);
+                if let Some(ref orig) = confirmed_original {
+                    self.emit_sse(orig);
+                } else if !is_reconciliation_topup_payment(&confirmed) {
+                    if let Err(err) = self
+                        .cancel_awaiting_topup_for_original_payment(
+                            confirmed.id,
+                            "Đơn hàng gốc đã được xác nhận thanh toán",
+                        )
+                        .await
+                    {
+                        warn!(
+                            trace_id = %input.trace_id,
+                            payment_id = %confirmed.id,
+                            error = %err,
+                            "failed to revert awaiting_topup item after ASSIGN confirmed original payment"
+                        );
+                    }
+                }
                 info!(
                     trace_id = %input.trace_id,
                     item_id = %updated_item.id,
@@ -6801,6 +7649,7 @@ impl PaymentService {
                 Ok(ResolveReconciliationOutput {
                     item: updated_item,
                     refund: excess_refund,
+                    topup_payment: None,
                     already_resolved: false,
                 })
             }
@@ -6924,6 +7773,7 @@ impl PaymentService {
                         Ok(ResolveReconciliationOutput {
                             item: updated_item,
                             refund: Some(refund),
+                            topup_payment: None,
                             already_resolved: false,
                         })
                     }
@@ -6980,6 +7830,7 @@ impl PaymentService {
                         Ok(ResolveReconciliationOutput {
                             item: updated_item,
                             refund: None,
+                            topup_payment: None,
                             already_resolved: false,
                         })
                     }
@@ -7025,6 +7876,8 @@ impl PaymentService {
     ) -> Result<usize> {
         // H-11: Query VIETQR and ZALOPAY independently (LIMIT 50 each) so stuck/unreachable
         // VietQR provider batches can never starve expired ZaloPay payments.
+        // UC-A14: Hold pending payments that have an active `awaiting_topup` reconciliation item
+        // so the original order is never expired while waiting for the buyer's top-up transfer.
         let mut expired_candidates = sqlx::query_as::<_, PaymentRecord>(
             r#"
             SELECT * FROM payments
@@ -7032,6 +7885,12 @@ impl PaymentService {
               AND method = 'VIETQR'
               AND expires_at IS NOT NULL
               AND expires_at <= $1
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM reconciliation_queue rq
+                  WHERE rq.expected_payment_id = payments.id
+                    AND rq.resolution_status = 'awaiting_topup'
+              )
             ORDER BY expires_at ASC
             LIMIT 50
             "#,
@@ -7055,6 +7914,12 @@ impl PaymentService {
               AND expires_at IS NOT NULL
               AND expires_at <= $1
               AND (provider_last_checked_at IS NULL OR provider_last_checked_at <= $2)
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM reconciliation_queue rq
+                  WHERE rq.expected_payment_id = payments.id
+                    AND rq.resolution_status = 'awaiting_topup'
+              )
             ORDER BY provider_last_checked_at ASC NULLS FIRST, expires_at ASC
             LIMIT 50
             FOR UPDATE SKIP LOCKED
@@ -7301,6 +8166,26 @@ impl PaymentService {
                     // or mismatched-amount to `reconciliation_queue` strictly once.
                     if payment.status != "pending" {
                         if provider_tx.amount_vnd == payment.amount_vnd {
+                            if is_reconciliation_topup_payment(&payment) {
+                                enqueue_reconciliation_item_tx(
+                                    &mut tx,
+                                    None,
+                                    &payment.provider,
+                                    &provider_tx.provider_tx_id,
+                                    Some(payment.id),
+                                    Some(&payment.order_id),
+                                    Some(payment.amount_vnd),
+                                    provider_tx.amount_vnd,
+                                    "topup_order_cancelled",
+                                    Some(provider_tx.occurred_at),
+                                    "reconciliation",
+                                    None,
+                                )
+                                .await?;
+                                tx.commit().await?;
+                                handled = true;
+                                break;
+                            }
                             let zp_app = if payment.method == "ZALOPAY" {
                                 zalopay_app_id
                             } else {
@@ -7401,18 +8286,34 @@ impl PaymentService {
                             .await?;
                             tx.commit().await?;
                         } else {
-                            let confirmed = confirm_online_payment_tx(
+                            match confirm_online_or_topup_payment_tx(
                                 &mut tx,
                                 &payment,
                                 &provider_tx.provider_tx_id,
                                 Some(provider_tx.occurred_at),
+                                None,
+                                "reconciliation",
                                 Some("auto_closed:expiry_scan_confirm"),
                                 &payment.trace_id,
                                 &self.metrics,
                             )
-                            .await?;
-                            tx.commit().await?;
-                            self.emit_sse(&confirmed);
+                            .await?
+                            {
+                                OnlineConfirmOutcome::Confirmed {
+                                    payment: confirmed,
+                                    original_payment,
+                                } => {
+                                    tx.commit().await?;
+                                    self.emit_sse(&confirmed);
+                                    if let Some(ref orig) = original_payment {
+                                        self.emit_sse(orig);
+                                    }
+                                }
+                                OnlineConfirmOutcome::TopupOrderCancelled { topup_payment } => {
+                                    tx.commit().await?;
+                                    self.emit_sse(&topup_payment);
+                                }
+                            }
                         }
                         handled = true;
                         break;
@@ -7473,6 +8374,26 @@ impl PaymentService {
                     continue;
                 };
                 if payment.status != "pending" {
+                    tx.commit().await?;
+                    continue;
+                }
+
+                // UC-A14: Re-verify under group lock that no `awaiting_topup` reconciliation item
+                // protects this original payment from expiry.
+                let awaiting_topup: bool = sqlx::query_scalar(
+                    r#"
+                    SELECT EXISTS(
+                        SELECT 1
+                        FROM reconciliation_queue
+                        WHERE expected_payment_id = $1
+                          AND resolution_status = 'awaiting_topup'
+                    )
+                    "#,
+                )
+                .bind(payment.id)
+                .fetch_one(&mut *tx)
+                .await?;
+                if awaiting_topup {
                     tx.commit().await?;
                     continue;
                 }
@@ -7547,22 +8468,34 @@ impl PaymentService {
                     continue;
                 };
 
-                insert_outbox_event(
-                    &mut tx,
-                    "payment.expired",
-                    &updated.order_group_id,
-                    &updated.trace_id,
-                    json!({
-                        "payment_id": updated.id.to_string(),
-                        "order_group_id": updated.order_group_id,
-                        "order_id": updated.order_id,
-                        "user_id": updated.user_id,
-                        "reason": "payment_timeout_expired",
-                        "sales_channel": updated.sales_channel,
-                        "storefront_shop_id": updated.storefront_shop_id,
-                    }),
-                )
-                .await?;
+                if is_reconciliation_topup_payment(&updated) {
+                    // UC-A14: Expired top-up payment reverts the reconciliation queue item back to
+                    // `pending` with a note so accounting can REFUND or retry REQUEST_TOPUP, and
+                    // NEVER emits a synthetic order payment.expired event.
+                    revert_awaiting_topup_item_tx(
+                        &mut tx,
+                        updated.id,
+                        "Yêu cầu chuyển bù đã hết hạn",
+                    )
+                    .await?;
+                } else {
+                    insert_outbox_event(
+                        &mut tx,
+                        "payment.expired",
+                        &updated.order_group_id,
+                        &updated.trace_id,
+                        json!({
+                            "payment_id": updated.id.to_string(),
+                            "order_group_id": updated.order_group_id,
+                            "order_id": updated.order_id,
+                            "user_id": updated.user_id,
+                            "reason": "payment_timeout_expired",
+                            "sales_channel": updated.sales_channel,
+                            "storefront_shop_id": updated.storefront_shop_id,
+                        }),
+                    )
+                    .await?;
+                }
 
                 tx.commit().await?;
                 self.emit_sse(&updated);
@@ -9034,7 +9967,7 @@ impl PaymentService {
                         matched_payment_ids.insert(local.id);
                     }
 
-                    let mut healed_sse: Option<PaymentRecord> = None;
+                    let mut healed_sse: Vec<PaymentRecord> = Vec::new();
 
                     match decision {
                         ReconciliationDecision::AmountMismatch => {
@@ -9072,72 +10005,137 @@ impl PaymentService {
                             .await?;
                         }
                         ReconciliationDecision::AutoHealAndMatch => {
-                            let healed = confirm_online_payment_tx(
+                            match confirm_online_or_topup_payment_tx(
                                 &mut tx,
                                 &current,
                                 &ptx.provider_tx_id,
                                 Some(ptx.occurred_at),
+                                None,
+                                "reconciliation",
                                 Some("auto_closed:reconciliation_auto_heal"),
                                 &current.trace_id,
                                 &self.metrics,
                             )
-                            .await?;
-                            healed_sse = Some(healed);
-                            auto_healed_count += 1;
-                            matched_count += 1;
-                            items.push(
-                                insert_reconciliation_item(
-                                    &mut tx,
-                                    run_id,
-                                    "matched",
-                                    Some(current.id),
-                                    Some(&ptx.provider_tx_id),
-                                    Some(current.amount_vnd),
-                                    Some(ptx.amount_vnd),
-                                    "Hệ thống tự đồng bộ giao dịch bị thiếu thông báo từ cổng thanh toán",
-                                    local_ch.sales_channel.as_str(),
-                                    &local_ch.storefront_shop_id,
-                                )
-                                .await?,
-                            );
+                            .await?
+                            {
+                                OnlineConfirmOutcome::Confirmed {
+                                    payment: healed,
+                                    original_payment,
+                                } => {
+                                    healed_sse.push(healed);
+                                    if let Some(orig) = original_payment {
+                                        healed_sse.push(*orig);
+                                    }
+                                    auto_healed_count += 1;
+                                    matched_count += 1;
+                                    items.push(
+                                        insert_reconciliation_item(
+                                            &mut tx,
+                                            run_id,
+                                            "matched",
+                                            Some(current.id),
+                                            Some(&ptx.provider_tx_id),
+                                            Some(current.amount_vnd),
+                                            Some(ptx.amount_vnd),
+                                            "Hệ thống tự đồng bộ giao dịch bị thiếu thông báo từ cổng thanh toán",
+                                            local_ch.sales_channel.as_str(),
+                                            &local_ch.storefront_shop_id,
+                                        )
+                                        .await?,
+                                    );
+                                }
+                                OnlineConfirmOutcome::TopupOrderCancelled { topup_payment } => {
+                                    healed_sse.push(topup_payment);
+                                    amount_mismatch_count += 1;
+                                    items.push(
+                                        insert_reconciliation_item(
+                                            &mut tx,
+                                            run_id,
+                                            "amount_mismatch",
+                                            Some(current.id),
+                                            Some(&ptx.provider_tx_id),
+                                            Some(current.amount_vnd),
+                                            Some(ptx.amount_vnd),
+                                            "Tiền chuyển bù đến sau khi đơn hàng gốc đã hủy; đã chuyển sang hàng đợi đối soát",
+                                            local_ch.sales_channel.as_str(),
+                                            &local_ch.storefront_shop_id,
+                                        )
+                                        .await?,
+                                    );
+                                }
+                            }
                         }
                         ReconciliationDecision::LatePaymentRefund => {
-                            let pending_next_status = if current.status == "pending" {
-                                Some(if has_cancelled_alloc {
-                                    "cancelled"
-                                } else {
-                                    "superseded"
-                                })
-                            } else {
-                                None
-                            };
-                            record_late_payment_refund_tx(
-                                &mut tx,
-                                &current,
-                                &ptx.provider_tx_id,
-                                ptx.amount_vnd,
-                                pending_next_status,
-                                "auto_closed:reconciliation_late_refund",
-                                zalopay_app_id,
-                                &self.metrics,
-                            )
-                            .await?;
-                            matched_count += 1;
-                            items.push(
-                                insert_reconciliation_item(
+                            if is_reconciliation_topup_payment(&current) {
+                                amount_mismatch_count += 1;
+                                enqueue_reconciliation_item_tx(
                                     &mut tx,
-                                    run_id,
-                                    "matched",
+                                    None,
+                                    provider_name,
+                                    &ptx.provider_tx_id,
                                     Some(current.id),
-                                    Some(&ptx.provider_tx_id),
+                                    Some(&current.order_id),
                                     Some(current.amount_vnd),
-                                    Some(ptx.amount_vnd),
-                                    "Thanh toán trễ, trùng lặp hoặc đơn hàng đã đóng; đã tự động tạo yêu cầu hoàn tiền",
-                                    local_ch.sales_channel.as_str(),
-                                    &local_ch.storefront_shop_id,
+                                    ptx.amount_vnd,
+                                    "topup_order_cancelled",
+                                    Some(ptx.occurred_at),
+                                    "reconciliation",
+                                    None,
                                 )
-                                .await?,
-                            );
+                                .await?;
+                                items.push(
+                                    insert_reconciliation_item(
+                                        &mut tx,
+                                        run_id,
+                                        "amount_mismatch",
+                                        Some(current.id),
+                                        Some(&ptx.provider_tx_id),
+                                        Some(current.amount_vnd),
+                                        Some(ptx.amount_vnd),
+                                        "Tiền chuyển bù đến sau khi đơn hàng gốc đã hủy; đã chuyển sang hàng đợi đối soát",
+                                        local_ch.sales_channel.as_str(),
+                                        &local_ch.storefront_shop_id,
+                                    )
+                                    .await?,
+                                );
+                            } else {
+                                let pending_next_status = if current.status == "pending" {
+                                    Some(if has_cancelled_alloc {
+                                        "cancelled"
+                                    } else {
+                                        "superseded"
+                                    })
+                                } else {
+                                    None
+                                };
+                                record_late_payment_refund_tx(
+                                    &mut tx,
+                                    &current,
+                                    &ptx.provider_tx_id,
+                                    ptx.amount_vnd,
+                                    pending_next_status,
+                                    "auto_closed:reconciliation_late_refund",
+                                    zalopay_app_id,
+                                    &self.metrics,
+                                )
+                                .await?;
+                                matched_count += 1;
+                                items.push(
+                                    insert_reconciliation_item(
+                                        &mut tx,
+                                        run_id,
+                                        "matched",
+                                        Some(current.id),
+                                        Some(&ptx.provider_tx_id),
+                                        Some(current.amount_vnd),
+                                        Some(ptx.amount_vnd),
+                                        "Thanh toán trễ, trùng lặp hoặc đơn hàng đã đóng; đã tự động tạo yêu cầu hoàn tiền",
+                                        local_ch.sales_channel.as_str(),
+                                        &local_ch.storefront_shop_id,
+                                    )
+                                    .await?,
+                                );
+                            }
                         }
                         _ => {
                             matched_count += 1;
@@ -9160,7 +10158,7 @@ impl PaymentService {
                     }
 
                     tx.commit().await?;
-                    if let Some(ref h) = healed_sse {
+                    for h in &healed_sse {
                         self.emit_sse(h);
                     }
                 }
@@ -10678,9 +11676,16 @@ impl PaymentService {
                 let total_alloc_count = locked_allocs.len() as i64;
                 let mut suborder_held_count: i64 = 0;
                 let mut suborder_alloc_total: i64 = 0;
+                let mut suborder_buyer_return_fees: i64 = 0;
+                let total_buyer_return_fees: i64 = locked_allocs
+                    .iter()
+                    .map(|a| a.buyer_return_fee_vnd.max(0))
+                    .sum();
                 for alloc in &locked_allocs {
                     if alloc.order_id == order_id && alloc.escrow_status == "held" {
                         suborder_held_count += 1;
+                        suborder_buyer_return_fees = suborder_buyer_return_fees
+                            .saturating_add(alloc.buyer_return_fee_vnd.max(0));
                         let payable = allocation_buyer_payable_vnd(alloc)?;
                         suborder_alloc_total =
                             suborder_alloc_total.checked_add(payable).ok_or_else(|| {
@@ -10700,12 +11705,13 @@ impl PaymentService {
                 )
                 .await?;
 
-                let suborder_remaining_alloc =
-                    suborder_alloc_total.saturating_sub(suborder_already_refunded);
+                let suborder_remaining_alloc = suborder_alloc_total.saturating_sub(
+                    suborder_already_refunded.saturating_add(suborder_buyer_return_fees),
+                );
 
                 let refund_amount = compute_suborder_refund_amount(
                     payment.amount_vnd,
-                    already_refunded,
+                    already_refunded.saturating_add(total_buyer_return_fees),
                     total_alloc_count > 0,
                     suborder_remaining_alloc,
                 );
@@ -10837,6 +11843,22 @@ impl PaymentService {
         tx.commit().await?;
         if let Some(ref updated) = sse_updated {
             self.emit_sse(updated);
+            if updated.status == "cancelled" && !is_reconciliation_topup_payment(updated) {
+                if let Err(err) = self
+                    .cancel_awaiting_topup_for_original_payment(
+                        updated.id,
+                        "Đơn hàng gốc đã hủy trong lúc chờ chuyển bù",
+                    )
+                    .await
+                {
+                    warn!(
+                        trace_id = %trace_id,
+                        payment_id = %updated.id,
+                        error = %err,
+                        "failed to revert awaiting_topup reconciliation item after order.cancelled"
+                    );
+                }
+            }
         }
         if let Some(refund_id) = zalopay_auto_refund_id {
             let _ = self
@@ -10844,6 +11866,52 @@ impl PaymentService {
                 .await;
         }
         Ok(true)
+    }
+
+    /// Cancels any pending synthetic top-up payment linked to `orig_payment_id` and reverts its
+    /// `awaiting_topup` reconciliation item back to `pending` (UC-A14).
+    /// Runs in a dedicated follow-up transaction after `orig_payment_id` is committed as cancelled,
+    /// preserving the strict DAG lock order (`topup_payment -> reconciliation_queue -> orig_payment`).
+    async fn cancel_awaiting_topup_for_original_payment(
+        &self,
+        orig_payment_id: Uuid,
+        note: &str,
+    ) -> Result<()> {
+        let topup_ids: Vec<Uuid> = sqlx::query_scalar(
+            r#"
+            SELECT topup_payment_id
+            FROM reconciliation_queue
+            WHERE expected_payment_id = $1
+              AND resolution_status = 'awaiting_topup'
+              AND topup_payment_id IS NOT NULL
+            ORDER BY id ASC
+            "#,
+        )
+        .bind(orig_payment_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        for topup_pid in topup_ids {
+            let mut tx = self.pool.begin().await?;
+            let cancelled_topup = sqlx::query_as::<_, PaymentRecord>(
+                r#"
+                UPDATE payments
+                SET status = 'cancelled', updated_at = NOW()
+                WHERE id = $1 AND status = 'pending'
+                RETURNING *
+                "#,
+            )
+            .bind(topup_pid)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+            revert_awaiting_topup_item_tx(&mut tx, topup_pid, note).await?;
+            tx.commit().await?;
+            if let Some(ref u) = cancelled_topup {
+                self.emit_sse(u);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -12036,6 +13104,289 @@ async fn find_payment_for_webhook_tx(
     Ok(None)
 }
 
+enum OnlineConfirmOutcome {
+    Confirmed {
+        payment: PaymentRecord,
+        original_payment: Option<Box<PaymentRecord>>,
+    },
+    TopupOrderCancelled {
+        topup_payment: PaymentRecord,
+    },
+}
+
+/// Reverts an `awaiting_topup` reconciliation queue item linked to `topup_payment_id` back to
+/// `pending` with an audit note and clears resolution idempotency/top-up pointers so accounting
+/// can subsequently `REFUND` or issue a fresh `REQUEST_TOPUP` (UC-A14).
+async fn revert_awaiting_topup_item_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    topup_payment_id: Uuid,
+    note: &str,
+) -> Result<()> {
+    sqlx::query(
+        r#"
+        UPDATE reconciliation_queue
+        SET resolution_status = 'pending',
+            resolution_idempotency_key = NULL,
+            resolution_action = NULL,
+            resolution_payment_id = NULL,
+            shortfall_vnd = 0,
+            topup_payment_id = NULL,
+            notes = CASE
+                WHEN COALESCE(BTRIM(notes), '') = '' THEN $2
+                ELSE notes || ' | ' || $2
+            END
+        WHERE topup_payment_id = $1
+          AND resolution_status = 'awaiting_topup'
+        "#,
+    )
+    .bind(topup_payment_id)
+    .bind(note.trim())
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Confirms a regular online payment via `confirm_online_payment_tx`, OR atomically completes a
+/// reconciliation top-up payment (`reconciliation-topup:<item_id>`) in ONE transaction (UC-A14):
+/// - Top-up payment transitions `pending -> succeeded` with ZERO escrow ledger postings and ZERO
+///   synthetic `payment.succeeded` outbox events.
+/// - Original payment transitions `pending -> succeeded` with ONE balanced ledger transaction for
+///   its full expected amount (`actual + shortfall`), marks allocations `held`, emits ONE normal
+///   `payment.succeeded` outbox event for the original order, and finalizes the reconciliation
+///   item as `assigned`.
+/// - If the original payment/order was cancelled or is no longer confirmable, cancels the top-up
+///   payment, reverts the original item to `pending`, and enqueues the top-up transfer into
+///   `reconciliation_queue` (`reason = "topup_order_cancelled"`) so accounting can `REFUND` it.
+#[allow(clippy::too_many_arguments)]
+async fn confirm_online_or_topup_payment_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    payment: &PaymentRecord,
+    provider_tx_id: &str,
+    paid_at: Option<DateTime<Utc>>,
+    webhook_event_id: Option<Uuid>,
+    source_type: &str,
+    accounting_source: Option<&str>,
+    trace_id: &str,
+    metrics: &Metrics,
+) -> Result<OnlineConfirmOutcome> {
+    if !is_reconciliation_topup_payment(payment) {
+        let confirmed = confirm_online_payment_tx(
+            tx,
+            payment,
+            provider_tx_id,
+            paid_at,
+            accounting_source,
+            trace_id,
+            metrics,
+        )
+        .await?;
+        return Ok(OnlineConfirmOutcome::Confirmed {
+            payment: confirmed,
+            original_payment: None,
+        });
+    }
+
+    let acct = check_provider_tx_accounting_tx(tx, provider_tx_id).await?;
+    if acct.is_accounted() {
+        return Err(PaymentError::Conflict(format!(
+            "provider_tx_id '{provider_tx_id}' is already accounted for"
+        )));
+    }
+
+    let linked_item = sqlx::query_as::<_, ReconciliationQueueItem>(
+        r#"
+        SELECT *
+        FROM reconciliation_queue
+        WHERE topup_payment_id = $1
+        ORDER BY id ASC
+        FOR UPDATE
+        "#,
+    )
+    .bind(payment.id)
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    let mut confirmable_orig: Option<(ReconciliationQueueItem, PaymentRecord)> = None;
+    if let Some(item) = linked_item.clone() {
+        if item.resolution_status == "awaiting_topup" {
+            let orig_acct = check_provider_tx_accounting_tx(tx, &item.provider_tx_id).await?;
+            if !orig_acct.is_accounted() {
+                if let Some(orig_pid) = item.expected_payment_id {
+                    if let Some(orig_found) =
+                        sqlx::query_as::<_, PaymentRecord>("SELECT * FROM payments WHERE id = $1")
+                            .bind(orig_pid)
+                            .fetch_optional(&mut **tx)
+                            .await?
+                    {
+                        let orig_group = lock_payment_group_tx(
+                            tx,
+                            &orig_found.order_id,
+                            &orig_found.order_group_id,
+                        )
+                        .await?;
+                        let locked_orig = orig_group
+                            .iter()
+                            .find(|p| p.id == orig_found.id)
+                            .cloned()
+                            .unwrap_or(orig_found);
+                        let already_succeeded =
+                            has_conflicting_succeeded_payment(&orig_group, &locked_orig);
+                        let group_has_terminal_unpaid = orig_group.iter().any(|p| {
+                            p.id != locked_orig.id
+                                && !is_address_surcharge_idempotency_key(
+                                    p.idempotency_key.as_deref(),
+                                )
+                                && matches!(p.status.as_str(), "cancelled" | "expired" | "failed")
+                        });
+                        let has_cancelled_alloc =
+                            has_cancelled_allocation_tx(tx, locked_orig.id).await?;
+                        let sum_matches = item.actual_amount_vnd.checked_add(payment.amount_vnd)
+                            == Some(locked_orig.amount_vnd);
+
+                        if locked_orig.status == "pending"
+                            && !already_succeeded
+                            && !group_has_terminal_unpaid
+                            && !has_cancelled_alloc
+                            && sum_matches
+                        {
+                            confirmable_orig = Some((item, locked_orig));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let Some((item, locked_orig)) = confirmable_orig else {
+        // Original order/payment was cancelled, expired, or otherwise finalized before top-up
+        // money arrived: cancel top-up intent, revert item to pending, and queue the top-up
+        // transfer into reconciliation_queue so accounting can REFUND it.
+        let cancelled_topup = sqlx::query_as::<_, PaymentRecord>(
+            r#"
+            UPDATE payments
+            SET status = 'cancelled', updated_at = NOW()
+            WHERE id = $1 AND status = 'pending'
+            RETURNING *
+            "#,
+        )
+        .bind(payment.id)
+        .fetch_optional(&mut **tx)
+        .await?
+        .unwrap_or_else(|| payment.clone());
+
+        revert_awaiting_topup_item_tx(
+            tx,
+            payment.id,
+            "Đơn hàng gốc đã hủy trước khi nhận được tiền chuyển bù",
+        )
+        .await?;
+
+        enqueue_reconciliation_item_tx(
+            tx,
+            webhook_event_id,
+            &payment.provider,
+            provider_tx_id,
+            Some(payment.id),
+            Some(&payment.order_id),
+            Some(payment.amount_vnd),
+            payment.amount_vnd,
+            "topup_order_cancelled",
+            paid_at,
+            source_type,
+            None,
+        )
+        .await?;
+
+        return Ok(OnlineConfirmOutcome::TopupOrderCancelled {
+            topup_payment: cancelled_topup,
+        });
+    };
+
+    // 1. Mark synthetic top-up payment as succeeded WITHOUT posting a separate escrow ledger
+    //    transaction and WITHOUT emitting a synthetic `payment.succeeded` outbox event.
+    let updated_topup = match sqlx::query_as::<_, PaymentRecord>(
+        r#"
+        UPDATE payments
+        SET status = 'succeeded',
+            provider_tx_id = $1,
+            paid_at = COALESCE($2, NOW()),
+            provider_final_status = $4,
+            provider_next_check_at = NULL,
+            updated_at = NOW()
+        WHERE id = $3 AND status = 'pending'
+        RETURNING *
+        "#,
+    )
+    .bind(provider_tx_id)
+    .bind(paid_at)
+    .bind(payment.id)
+    .bind(PROVIDER_FINAL_STATUS_PAID_CONFIRMED)
+    .fetch_optional(&mut **tx)
+    .await
+    {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return Err(PaymentError::Conflict(format!(
+                "top-up payment {} is no longer pending and cannot be confirmed",
+                payment.id
+            )));
+        }
+        Err(err)
+            if is_unique_violation(&err, "provider_tx_id")
+                || is_unique_violation(&err, "idx_payments_one_succeeded_per_order")
+                || is_unique_violation(&err, "idx_payments_one_succeeded_per_group") =>
+        {
+            return Err(PaymentError::Conflict(format!(
+                "top-up payment {} conflicts with an existing succeeded payment or provider_tx_id",
+                payment.id
+            )));
+        }
+        Err(err) => return Err(PaymentError::Database(err)),
+    };
+
+    // 2. Confirm the original payment in the SAME transaction as exact full amount
+    //    (actual + shortfall = locked_orig.amount_vnd): posts ONE Debit gateway_clearing /
+    //    Credit escrow_liability transaction and emits ONE normal `payment.succeeded` outbox event.
+    let confirmed_orig = confirm_online_payment_tx(
+        tx,
+        &locked_orig,
+        &item.provider_tx_id,
+        paid_at.or(item.occurred_at),
+        None,
+        trace_id,
+        metrics,
+    )
+    .await?;
+
+    // 3. Finalize the reconciliation item as `assigned` in the SAME transaction.
+    let topup_note = format!("Đã nhận đủ tiền chuyển bù ({provider_tx_id})");
+    sqlx::query(
+        r#"
+        UPDATE reconciliation_queue
+        SET resolution_status = 'assigned',
+            expected_payment_id = $1,
+            expected_amount_vnd = $2,
+            resolved_at = NOW(),
+            notes = CASE
+                WHEN COALESCE(BTRIM(notes), '') = '' THEN $3
+                ELSE notes || ' | ' || $3
+            END
+        WHERE id = $4
+        "#,
+    )
+    .bind(confirmed_orig.id)
+    .bind(confirmed_orig.amount_vnd)
+    .bind(&topup_note)
+    .bind(item.id)
+    .execute(&mut **tx)
+    .await?;
+
+    Ok(OnlineConfirmOutcome::Confirmed {
+        payment: updated_topup,
+        original_payment: Some(Box::new(confirmed_orig)),
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn confirm_online_payment_tx(
     tx: &mut Transaction<'_, Postgres>,
@@ -12297,6 +13648,7 @@ async fn release_pending_allocation_tx(
         alloc_count == 1,
     )
     .await?;
+    let suborder_consumed = suborder_refunded.saturating_add(alloc.buyer_return_fee_vnd.max(0));
 
     let split = compute_settlement_split(
         &alloc.order_id,
@@ -12305,7 +13657,7 @@ async fn release_pending_allocation_tx(
         alloc.commission_vnd,
         alloc.shipping_fee_vnd,
         alloc.platform_discount_vnd,
-        suborder_refunded,
+        suborder_consumed,
     )?;
 
     let (pending_bal, _) = ledger::lock_and_get_seller_balances_tx(tx, &alloc.shop_id).await?;
@@ -12326,6 +13678,7 @@ async fn release_pending_allocation_tx(
                     a.commission_vnd,
                     a.shipping_fee_vnd,
                     a.platform_discount_vnd,
+                    a.buyer_return_fee_vnd,
                     p.order_id AS payment_order_id,
                     (SELECT COUNT(*)::BIGINT FROM payment_shop_allocations a2 WHERE a2.payment_id = a.payment_id) AS alloc_count
                 FROM payment_shop_allocations a
@@ -12361,7 +13714,7 @@ async fn release_pending_allocation_tx(
                 u.commission_vnd,
                 u.shipping_fee_vnd,
                 u.platform_discount_vnd,
-                COALESCE(SUM(r.amount_vnd), 0)::BIGINT AS refunded_vnd
+                (COALESCE(SUM(r.amount_vnd), 0)::BIGINT + u.buyer_return_fee_vnd) AS refunded_vnd
             FROM unmatured u
             LEFT JOIN refunds r
                 ON r.payment_id = u.payment_id
@@ -12370,7 +13723,7 @@ async fn release_pending_allocation_tx(
                AND r.affects_escrow
                AND NOT r.is_late_payment
             GROUP BY
-                u.id, u.order_id, u.shop_id, u.subtotal_vnd, u.commission_vnd, u.shipping_fee_vnd, u.platform_discount_vnd
+                u.id, u.order_id, u.shop_id, u.subtotal_vnd, u.commission_vnd, u.shipping_fee_vnd, u.platform_discount_vnd, u.buyer_return_fee_vnd
             "#,
         )
         .bind(&alloc.shop_id)
@@ -12493,6 +13846,7 @@ async fn settle_order_to_pending_tx(
             alloc_count == 1,
         )
         .await?;
+        let suborder_consumed = suborder_refunded.saturating_add(alloc.buyer_return_fee_vnd.max(0));
 
         let split = compute_settlement_split(
             &alloc.order_id,
@@ -12501,18 +13855,26 @@ async fn settle_order_to_pending_tx(
             alloc.commission_vnd,
             alloc.shipping_fee_vnd,
             alloc.platform_discount_vnd,
-            suborder_refunded,
+            suborder_consumed,
         )?;
 
         if split.total_debit_vnd() > 0 {
+            let fee_offset_vnd = if split.seller_net_vnd > 0 {
+                let (_, _, fee_receivable_vnd) =
+                    ledger::lock_and_get_seller_fee_accounts_tx(tx, &alloc.shop_id).await?;
+                split.seller_net_vnd.min(fee_receivable_vnd.max(0))
+            } else {
+                0
+            };
             let channel =
                 ChannelAttribution::from_db(&alloc.sales_channel, &alloc.storefront_shop_id);
-            let draft = build_escrow_settle_tx(
+            let draft = build_escrow_settle_tx_with_fee_offset(
                 &alloc.order_id,
                 &alloc.shop_id,
                 split.escrow_debit_vnd,
                 split.platform_promo_debit_vnd,
                 split.seller_net_vnd,
+                fee_offset_vnd,
                 split.commission_vnd,
                 split.shipping_fee_vnd,
                 channel,
@@ -12839,6 +14201,61 @@ async fn check_existing_return_shipping_fee_tx(
     Ok(Some(existing_id))
 }
 
+async fn resolve_reconciliation_event_context_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    payment_id: Option<Uuid>,
+) -> Result<ReconciliationResolvedContext> {
+    let Some(pid) = payment_id else {
+        return Ok(ReconciliationResolvedContext::default());
+    };
+    let Some((pay_order_id, pay_group_id, user_id, storefront_shop_id)) =
+        sqlx::query_as::<_, (String, String, String, String)>(
+            r#"
+            SELECT order_id, order_group_id, user_id, storefront_shop_id
+            FROM payments
+            WHERE id = $1
+            "#,
+        )
+        .bind(pid)
+        .fetch_optional(&mut **tx)
+        .await?
+    else {
+        return Ok(ReconciliationResolvedContext::default());
+    };
+
+    let allocs: Vec<(String, Option<String>)> = sqlx::query_as(
+        r#"
+        SELECT order_id, order_code
+        FROM payment_shop_allocations
+        WHERE payment_id = $1
+        ORDER BY id ASC
+        "#,
+    )
+    .bind(pid)
+    .fetch_all(&mut **tx)
+    .await?;
+
+    let (order_id, order_code) = if allocs.len() == 1 {
+        (allocs[0].0.clone(), allocs[0].1.clone().unwrap_or_default())
+    } else {
+        (
+            pay_order_id,
+            allocs
+                .first()
+                .and_then(|(_, c)| c.clone())
+                .unwrap_or_default(),
+        )
+    };
+
+    Ok(ReconciliationResolvedContext {
+        order_id,
+        order_group_id: pay_group_id,
+        order_code,
+        user_id,
+        storefront_shop_id,
+    })
+}
+
 async fn emit_reconciliation_resolved_outbox_tx(
     tx: &mut Transaction<'_, Postgres>,
     updated_item: &ReconciliationQueueItem,
@@ -12849,13 +14266,15 @@ async fn emit_reconciliation_resolved_outbox_tx(
 ) -> Result<Uuid> {
     let event_id = Uuid::new_v4();
     let resolved_at = updated_item.resolved_at.unwrap_or_else(Utc::now);
-    let event_payload = build_reconciliation_resolved_event_payload(
+    let ctx = resolve_reconciliation_event_context_tx(tx, updated_item.expected_payment_id).await?;
+    let event_payload = build_reconciliation_resolved_event_payload_with_context(
         event_id,
         updated_item,
         action,
         note,
         resolved_by,
         resolved_at,
+        &ctx,
     );
     // Row `updated_item.id` is already locked FOR UPDATE under `lock_provider_tx_xact`
     // before inserting into `outbox_events`.

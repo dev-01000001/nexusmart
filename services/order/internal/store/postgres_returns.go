@@ -285,8 +285,11 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 			_, isPartial = SelectReturnItems(ordItems, rr.ItemsJSON)
 		}
 		rem := max64(0, ord.TotalPayableVND-ord.RefundedVND)
-		nextRefundAmt = ResolveReturnRefundTarget(ord, rr, isPartial)
-		hasUnrefundedPartialRemainder = isPartial && nextRefundAmt < rem
+		rrForCalc := rr
+		rrForCalc.ReturnFeeBearer = nextBearer
+		grossTarget := ResolveReturnGrossRefundTarget(ord, rrForCalc, isPartial)
+		nextRefundAmt = ResolveReturnRefundTarget(ord, rrForCalc, isPartial)
+		hasUnrefundedPartialRemainder = isPartial && grossTarget < rem
 	}
 
 	markOrderReturnedInTx := func(note string) error {

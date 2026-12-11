@@ -742,7 +742,7 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
     .expect("insert legacy ledger entries");
     legacy_tx.commit().await.expect("commit legacy ledger tx");
 
-    // 2. Apply additive migrations 0002..0021 on top of populated tables
+    // 2. Apply additive migrations 0002..0025 on top of populated tables
     sqlx::raw_sql(include_str!("../migrations/0002_sales_channel.sql"))
         .execute(&pool)
         .await
@@ -769,6 +769,22 @@ async fn test_pg_migration_immutability_and_channel_filtered_ledger_and_reconcil
         (
             "0021_allocation_shop_discount.sql",
             include_str!("../migrations/0021_allocation_shop_discount.sql"),
+        ),
+        (
+            "0022_payment_method_credentials.sql",
+            include_str!("../migrations/0022_payment_method_credentials.sql"),
+        ),
+        (
+            "0023_reconciliation_online_providers_and_surcharge.sql",
+            include_str!("../migrations/0023_reconciliation_online_providers_and_surcharge.sql"),
+        ),
+        (
+            "0024_return_shipping_fee_buyer_tracking.sql",
+            include_str!("../migrations/0024_return_shipping_fee_buyer_tracking.sql"),
+        ),
+        (
+            "0025_reconciliation_topup.sql",
+            include_str!("../migrations/0025_reconciliation_topup.sql"),
         ),
     ] {
         sqlx::raw_sql(sql)
