@@ -915,7 +915,7 @@ describe("Wave 2a web features — unit tests", () => {
       error: {
         code: "PERMISSION_DENIED",
         message:
-          "Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ support@nexusmart.vn để được xử lý.",
+          "Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ hotro@nexusmartai.store để được xử lý.",
       },
     });
     assert.equal(

@@ -148,7 +148,7 @@ func TestUserW2AAccountSecurity(t *testing.T) {
 			Password: u.Password,
 		}, http.StatusForbidden)
 		_, rightMsg := usrW2DecodeError(t, rightResp)
-		if !strings.Contains(rightMsg, lockReason) || !strings.Contains(strings.ToLower(rightMsg), "support@nexusmart.vn") {
+		if !strings.Contains(rightMsg, lockReason) || !strings.Contains(strings.ToLower(rightMsg), "hotro@nexusmartai.store") {
 			t.Fatalf("LOCKED + right password missing reason or support contact: %q", rightMsg)
 		}
 
