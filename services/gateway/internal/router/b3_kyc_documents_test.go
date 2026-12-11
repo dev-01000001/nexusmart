@@ -119,6 +119,7 @@ func TestB3_PrivateKYCDocumentUploadAndDownloadSecurity(t *testing.T) {
 	cskhTok, _, _, _ := authMgr.SignAccessToken(uuid.NewString(), "cskh", "")
 
 	mediaStore := newMemMediaStore()
+	privateMediaStore := newMemMediaStore()
 	uc := &b3KYCUserClient{
 		shopsByOwner: map[string]*userv1.Shop{
 			activeOwnerID: {
@@ -140,6 +141,7 @@ func TestB3_PrivateKYCDocumentUploadAndDownloadSecurity(t *testing.T) {
 		AuthManager:         authMgr,
 		Clients:             &clients.Clients{User: uc, Timeout: 5 * time.Second},
 		MediaStore:          mediaStore,
+		PrivateMediaStore:   privateMediaStore,
 		RateLimiter:         rl,
 		RateLimitIPPerMin:   1000,
 		RateLimitUserPerMin: 1000,

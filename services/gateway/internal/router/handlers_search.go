@@ -45,6 +45,8 @@ type searchProductHitDTO struct {
 	ThumbnailURL       string   `json:"thumbnail_url"`
 	MinPriceVND        int64    `json:"min_price_vnd"`
 	MaxPriceVND        int64    `json:"max_price_vnd"`
+	EffectivePriceVND  int64    `json:"effective_price_vnd"`
+	OriginalPriceVND   int64    `json:"original_price_vnd"`
 	Status             string   `json:"status"`
 	RatingAvgX100      int32    `json:"rating_avg_x100"`
 	ReviewCount        int32    `json:"review_count"`
@@ -106,6 +108,8 @@ func mapSearchProductHit(in *searchv1.SearchProductHit) *searchProductHitDTO {
 		ThumbnailURL:       in.GetThumbnailUrl(),
 		MinPriceVND:        in.GetMinPriceVnd(),
 		MaxPriceVND:        in.GetMaxPriceVnd(),
+		EffectivePriceVND:  in.GetEffectivePriceVnd(),
+		OriginalPriceVND:   in.GetOriginalPriceVnd(),
 		Status:             in.GetStatus(),
 		RatingAvgX100:      in.GetRatingAvgX100(),
 		ReviewCount:        in.GetReviewCount(),

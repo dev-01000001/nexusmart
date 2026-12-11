@@ -1153,11 +1153,13 @@ type productImportJobDTO struct {
 	ShopID       string `json:"shop_id"`
 	CreatedBy    string `json:"created_by"`
 	Filename     string `json:"filename"`
+	Mode         string `json:"mode"`
 	Status       string `json:"status"`
 	TotalRows    int32  `json:"total_rows"`
 	ValidRows    int32  `json:"valid_rows"`
 	InvalidRows  int32  `json:"invalid_rows"`
 	CreatedRows  int32  `json:"created_rows"`
+	UpdatedRows  int32  `json:"updated_rows"`
 	FailedRows   int32  `json:"failed_rows"`
 	ErrorMessage string `json:"error_message"`
 	CreatedAt    string `json:"created_at,omitempty"`
@@ -1180,6 +1182,7 @@ type productImportRowDTO struct {
 	Stock            int32  `json:"stock"`
 	WeightGrams      int32  `json:"weight_grams"`
 	CreatedProductID string `json:"created_product_id"`
+	UpdatedProductID string `json:"updated_product_id"`
 	RawRowJSON       string `json:"raw_row_json"`
 }
 
@@ -1202,6 +1205,28 @@ func productImportJobStatusString(st productv1.ProductImportJobStatus) string {
 	}
 }
 
+func productImportModeString(m productv1.ProductImportMode) string {
+	switch m {
+	case productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UPSERT:
+		return "UPSERT"
+	case productv1.ProductImportMode_PRODUCT_IMPORT_MODE_CREATE, productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UNSPECIFIED:
+		return "CREATE"
+	default:
+		return "CREATE"
+	}
+}
+
+func parseProductImportMode(s string) (productv1.ProductImportMode, bool) {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "", "CREATE", "PRODUCT_IMPORT_MODE_CREATE":
+		return productv1.ProductImportMode_PRODUCT_IMPORT_MODE_CREATE, true
+	case "UPSERT", "PRODUCT_IMPORT_MODE_UPSERT":
+		return productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UPSERT, true
+	default:
+		return productv1.ProductImportMode_PRODUCT_IMPORT_MODE_UNSPECIFIED, false
+	}
+}
+
 func productImportRowStatusString(st productv1.ProductImportRowStatus) string {
 	switch st {
 	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_PENDING:
@@ -1212,6 +1237,8 @@ func productImportRowStatusString(st productv1.ProductImportRowStatus) string {
 		return "INVALID"
 	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_CREATED:
 		return "CREATED"
+	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_UPDATED:
+		return "UPDATED"
 	case productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_FAILED:
 		return "FAILED"
 	default:
@@ -1229,6 +1256,8 @@ func parseProductImportRowStatus(s string) productv1.ProductImportRowStatus {
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_INVALID
 	case "CREATED", "PRODUCT_IMPORT_ROW_STATUS_CREATED":
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_CREATED
+	case "UPDATED", "PRODUCT_IMPORT_ROW_STATUS_UPDATED":
+		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_UPDATED
 	case "FAILED", "PRODUCT_IMPORT_ROW_STATUS_FAILED":
 		return productv1.ProductImportRowStatus_PRODUCT_IMPORT_ROW_STATUS_FAILED
 	default:
@@ -1245,11 +1274,13 @@ func mapProductImportJob(j *productv1.ProductImportJob) *productImportJobDTO {
 		ShopID:       j.GetShopId(),
 		CreatedBy:    j.GetCreatedBy(),
 		Filename:     j.GetFilename(),
+		Mode:         productImportModeString(j.GetMode()),
 		Status:       productImportJobStatusString(j.GetStatus()),
 		TotalRows:    j.GetTotalRows(),
 		ValidRows:    j.GetValidRows(),
 		InvalidRows:  j.GetInvalidRows(),
 		CreatedRows:  j.GetCreatedRows(),
+		UpdatedRows:  j.GetUpdatedRows(),
 		FailedRows:   j.GetFailedRows(),
 		ErrorMessage: j.GetErrorMessage(),
 		CreatedAt:    httpx.FormatTimestamp(j.GetCreatedAt()),
@@ -1277,6 +1308,7 @@ func mapProductImportRow(r *productv1.ProductImportRow) *productImportRowDTO {
 		Stock:            r.GetStock(),
 		WeightGrams:      r.GetWeightGrams(),
 		CreatedProductID: r.GetCreatedProductId(),
+		UpdatedProductID: r.GetUpdatedProductId(),
 		RawRowJSON:       r.GetRawRowJson(),
 	}
 }
@@ -1318,13 +1350,14 @@ func (h *handler) handleSellerProductImportTemplate(w http.ResponseWriter, r *ht
 	writeReportCSV(w, r, "product-import-template.csv", header, rows)
 }
 
-func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName string, httpStatus int, errCode, errMsg string) {
+func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName string, mode productv1.ProductImportMode, httpStatus int, errCode, errMsg string) {
 	maxBytes := h.productImportMaxBytes
 	if maxBytes <= 0 {
 		maxBytes = 1 << 20
 	}
 
 	q := r.URL.Query()
+	rawMode := strings.TrimSpace(q.Get("mode"))
 	fileName = strings.TrimSpace(q.Get("filename"))
 	if fileName == "" {
 		fileName = strings.TrimSpace(q.Get("file_name"))
@@ -1337,7 +1370,7 @@ func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName
 	if ct := strings.TrimSpace(r.Header.Get("Content-Type")); ct != "" {
 		mt, _, err := mime.ParseMediaType(ct)
 		if err != nil {
-			return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", "invalid Content-Type header"
+			return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid Content-Type header"
 		}
 		mediaType = strings.ToLower(strings.TrimSpace(mt))
 	}
@@ -1346,12 +1379,15 @@ func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName
 		if err := r.ParseMultipartForm(maxBytes + codImportMultipartOverheadBytes); err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
-				return nil, "", http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
+				return nil, "", 0, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
 			}
-			return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", "invalid multipart/form-data payload"
+			return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid multipart/form-data payload"
 		}
 		if r.MultipartForm != nil {
 			defer func() { _ = r.MultipartForm.RemoveAll() }()
+		}
+		if rawMode == "" {
+			rawMode = strings.TrimSpace(r.FormValue("mode"))
 		}
 		if fileName == "" {
 			fileName = strings.TrimSpace(r.FormValue("filename"))
@@ -1363,7 +1399,7 @@ func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName
 		if err != nil {
 			f, fh, err = r.FormFile("csv")
 			if err != nil {
-				return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", "multipart file field 'file' or 'csv' is required"
+				return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", "multipart file field 'file' or 'csv' is required"
 			}
 		}
 		defer func() { _ = f.Close() }()
@@ -1374,49 +1410,54 @@ func (h *handler) readProductImportUpload(r *http.Request) (raw []byte, fileName
 		if err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
-				return nil, "", http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
+				return nil, "", 0, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
 			}
-			return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", "failed to read uploaded CSV file"
+			return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", "failed to read uploaded CSV file"
 		}
 		if int64(len(data)) > maxBytes {
-			return nil, "", http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
+			return nil, "", 0, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
 		}
 		raw = data
 	} else {
 		switch mediaType {
 		case "", "text/csv", "text/plain", "application/csv", "application/octet-stream", "application/vnd.ms-excel":
 		default:
-			return nil, "", http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be text/csv or multipart/form-data"
+			return nil, "", 0, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be text/csv or multipart/form-data"
 		}
 		data, err := io.ReadAll(io.LimitReader(r.Body, maxBytes+1))
 		if err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
-				return nil, "", http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
+				return nil, "", 0, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
 			}
-			return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", "failed to read CSV body"
+			return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", "failed to read CSV body"
 		}
 		if int64(len(data)) > maxBytes {
-			return nil, "", http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
+			return nil, "", 0, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "CSV upload exceeds maximum size limit"
 		}
 		raw = data
 	}
 
+	parsedMode, modeOK := parseProductImportMode(rawMode)
+	if !modeOK {
+		return nil, "", 0, http.StatusBadRequest, "INVALID_IMPORT_MODE", "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ tạo mới (CREATE) hoặc cập nhật (UPSERT)."
+	}
+
 	if len(raw) == 0 {
-		return nil, "", http.StatusBadRequest, "IMPORT_EMPTY_FILE", "CSV upload is empty"
+		return nil, "", 0, http.StatusBadRequest, "IMPORT_EMPTY_FILE", "CSV upload is empty"
 	}
 	if !utf8.Valid(raw) {
-		return nil, "", http.StatusBadRequest, "IMPORT_INVALID_UTF8", "CSV file must be valid UTF-8"
+		return nil, "", 0, http.StatusBadRequest, "IMPORT_INVALID_UTF8", "CSV file must be valid UTF-8"
 	}
 	cleanedName, err := cleanProductImportFilename(fileName)
 	if err != nil {
-		return nil, "", http.StatusBadRequest, "INVALID_ARGUMENT", err.Error()
+		return nil, "", 0, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error()
 	}
-	return raw, cleanedName, 0, "", ""
+	return raw, cleanedName, parsedMode, 0, "", ""
 }
 
 func (h *handler) handleSellerCreateProductImport(w http.ResponseWriter, r *http.Request) {
-	raw, fileName, errStatus, errCode, errMsg := h.readProductImportUpload(r)
+	raw, fileName, mode, errStatus, errCode, errMsg := h.readProductImportUpload(r)
 	if errStatus != 0 {
 		httpx.WriteError(w, r, errStatus, errCode, errMsg)
 		return
@@ -1428,6 +1469,7 @@ func (h *handler) handleSellerCreateProductImport(w http.ResponseWriter, r *http
 	resp, err := h.clients.Product.CreateProductImportJob(ctx, &productv1.CreateProductImportJobRequest{
 		Filename:   fileName,
 		CsvContent: raw,
+		Mode:       mode,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1525,6 +1567,7 @@ var productImportRowErrorLabelsVN = map[string]string{
 	"INVALID_ATTRIBUTES":    "Thuộc tính phân loại sản phẩm không đúng định dạng.",
 	"BANNED_CONTENT":        "Nội dung sản phẩm chứa từ khóa vi phạm quy định kiểm duyệt.",
 	"SHOP_SUSPENDED":        "Cửa hàng đang tạm khóa nên không thể tạo sản phẩm mới.",
+	"STOCK_BELOW_RESERVED":  "Tồn kho mới thấp hơn số lượng đang giữ chỗ.",
 	"INTERNAL_ERROR":        "Không thể xử lý dòng này do lỗi hệ thống. Vui lòng thử lại.",
 }
 

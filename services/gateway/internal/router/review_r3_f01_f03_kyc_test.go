@@ -90,6 +90,7 @@ func TestReviewR3_F01_F03_KYCHardening(t *testing.T) {
 	}
 
 	mediaStore := newMemMediaStore()
+	privateMediaStore := newMemMediaStore()
 	uc := &b3KYCUserClient{
 		shopsByOwner: map[string]*userv1.Shop{
 			pendingCleanOwner: {
@@ -119,6 +120,7 @@ func TestReviewR3_F01_F03_KYCHardening(t *testing.T) {
 		AuthManager:         authMgr,
 		Clients:             &clients.Clients{User: uc, Timeout: 5 * time.Second},
 		MediaStore:          mediaStore,
+		PrivateMediaStore:   privateMediaStore,
 		RateLimiter:         rl,
 		RateLimitIPPerMin:   10000,
 		RateLimitUserPerMin: 10000,
@@ -162,12 +164,12 @@ func TestReviewR3_F01_F03_KYCHardening(t *testing.T) {
 			rl.mu.Unlock()
 		}()
 
-		beforeObjs := len(mediaStore.objects)
+		beforeObjs := len(privateMediaStore.objects)
 		rec := upload(tokFor(pdfOwner), "application/pdf", samplePDF)
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("F-01b: Redis error on KYC per-min rate limit must fail-closed 503, got %d (%s)", rec.Code, rec.Body.String())
 		}
-		if len(mediaStore.objects) != beforeObjs {
+		if len(privateMediaStore.objects) != beforeObjs {
 			t.Fatalf("F-01b: file must not be written when rate limit fails closed")
 		}
 

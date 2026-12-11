@@ -47,6 +47,7 @@ type Config struct {
 	SearchFallbackTimeout            time.Duration
 	GRPCCallTimeout                  time.Duration
 	S3                               storage.Config
+	S3Private                        storage.Config
 	OTLPEndpoint                     string
 	OTLPInsecure                     bool
 	LogLevel                         string
@@ -55,6 +56,9 @@ type Config struct {
 // DefaultMediaUploadMaxConcurrency caps simultaneous in-flight media uploads per gateway process (SEC-04).
 // Kept at 4 because full-image decode/re-encode (up to 6000x6000) can allocate ~100 MB per upload.
 const DefaultMediaUploadMaxConcurrency = 4
+
+// DefaultS3PrivateBucket is the default private bucket for KYC documents and return/dispute evidence (F-02).
+const DefaultS3PrivateBucket = "nexusmart-media-private"
 
 // LoadMediaUploadMaxConcurrency reads MEDIA_UPLOAD_MAX_CONCURRENCY with a safe positive default.
 func LoadMediaUploadMaxConcurrency() int {
@@ -82,6 +86,12 @@ func Load() Config {
 	trustedProxies := strings.TrimSpace(env.EnvString("TRUSTED_PROXIES", ""))
 	if trustedProxies == "" {
 		trustedProxies = strings.TrimSpace(env.EnvString("TRUSTED_PROXY_CIDRS", ""))
+	}
+	s3Cfg := storage.LoadConfigFromEnv()
+	s3PrivateCfg := s3Cfg
+	s3PrivateCfg.Bucket = strings.TrimSpace(env.EnvString("S3_PRIVATE_BUCKET", DefaultS3PrivateBucket))
+	if s3PrivateCfg.Bucket == "" {
+		s3PrivateCfg.Bucket = DefaultS3PrivateBucket
 	}
 	return Config{
 		ServiceName:                      env.EnvString("SERVICE_NAME", "gateway"),
@@ -119,7 +129,8 @@ func Load() Config {
 		SearchGRPCAddr:                   env.EnvString("SEARCH_GRPC_ADDR", "search:50059"),
 		SearchFallbackTimeout:            time.Duration(searchFallbackMS) * time.Millisecond,
 		GRPCCallTimeout:                  env.EnvDuration("GRPC_CALL_TIMEOUT", 10*time.Second),
-		S3:                               storage.LoadConfigFromEnv(),
+		S3:                               s3Cfg,
+		S3Private:                        s3PrivateCfg,
 		OTLPEndpoint:                     env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTLPInsecure:                     env.EnvBool("OTEL_EXPORTER_OTLP_INSECURE", true),
 		LogLevel:                         env.EnvString("LOG_LEVEL", "info"),

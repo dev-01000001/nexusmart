@@ -737,8 +737,18 @@ func (h *handler) handleSellerUpdateShippingSettings(w http.ResponseWriter, r *h
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
+	warnings := resp.GetWarnings()
+	if warnings == nil {
+		warnings = []string{}
+	}
+	disabledCarriers := resp.GetDisabledCarrierCodes()
+	if disabledCarriers == nil {
+		disabledCarriers = []string{}
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"settings": mapShopShippingSettings(resp.GetSettings()),
+		"settings":               mapShopShippingSettings(resp.GetSettings()),
+		"warnings":               warnings,
+		"disabled_carrier_codes": disabledCarriers,
 	})
 }
 

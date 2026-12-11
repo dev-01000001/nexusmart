@@ -15,7 +15,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
+	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
 	"github.com/nexusmart/core/pkg/common/telemetry"
@@ -78,9 +80,11 @@ func setChatTestUpstream(client chatv1.ChatServiceClient, wsURL string) func() {
 }
 
 type chatHandler struct {
-	serviceName string
-	timeout     time.Duration
-	log         *slog.Logger
+	serviceName    string
+	timeout        time.Duration
+	log            *slog.Logger
+	clients        *clients.Clients
+	trustedProxies *middleware.TrustedProxies
 
 	overrideClient chatv1.ChatServiceClient
 	overrideWSURL  string
@@ -131,6 +135,20 @@ type chatKeywordRuleDTO struct {
 	Reply    string   `json:"reply"`
 }
 
+type chatQuickReplyDTO struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+type chatBlockedBuyerDTO struct {
+	ShopID    string `json:"shop_id"`
+	BuyerID   string `json:"buyer_id"`
+	Reason    string `json:"reason"`
+	BlockedBy string `json:"blocked_by"`
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
 type chatAutoReplyConfigDTO struct {
 	ShopID          string                `json:"shop_id"`
 	Enabled         bool                  `json:"enabled"`
@@ -142,6 +160,7 @@ type chatAutoReplyConfigDTO struct {
 	Timezone        string                `json:"timezone"`
 	CooldownMinutes int32                 `json:"cooldown_minutes"`
 	KeywordRules    []*chatKeywordRuleDTO `json:"keyword_rules"`
+	QuickReplies    []*chatQuickReplyDTO  `json:"quick_replies"`
 	UpdatedAt       string                `json:"updated_at,omitempty"`
 }
 
@@ -160,9 +179,11 @@ func mountChatRoutes(r chi.Router, deps Dependencies) *chatHandler {
 	}
 
 	ch := &chatHandler{
-		serviceName: serviceName,
-		timeout:     timeout,
-		log:         deps.Logger,
+		serviceName:    serviceName,
+		timeout:        timeout,
+		log:            deps.Logger,
+		clients:        deps.Clients,
+		trustedProxies: deps.TrustedProxies,
 	}
 
 	chatTestMu.RLock()
@@ -215,6 +236,9 @@ func mountChatRoutes(r chi.Router, deps Dependencies) *chatHandler {
 			seller.Get("/api/v1/seller/chat/conversations", ch.handleSellerListConversations)
 			seller.Get("/api/v1/seller/chat/auto-reply", ch.handleSellerGetAutoReply)
 			seller.Put("/api/v1/seller/chat/auto-reply", ch.handleSellerPutAutoReply)
+			seller.Get("/api/v1/seller/chat/blocked-buyers", ch.handleSellerListBlockedBuyers)
+			seller.Post("/api/v1/seller/chat/blocked-buyers", ch.handleSellerBlockBuyer)
+			seller.Delete("/api/v1/seller/chat/blocked-buyers/{buyer_id}", ch.handleSellerUnblockBuyer)
 		})
 	})
 
@@ -706,7 +730,7 @@ func (h *chatHandler) handleSendMessage(w http.ResponseWriter, r *http.Request) 
 
 	kind, ok := parseChatMessageKind(body.Kind)
 	if !ok {
-		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid message kind; expected text, image, product, or order")
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid message kind; expected text, image, product, order, or voucher")
 		return
 	}
 
@@ -935,6 +959,7 @@ func (h *chatHandler) handleSellerPutAutoReply(w http.ResponseWriter, r *http.Re
 		Timezone        string               `json:"timezone"`
 		CooldownMinutes int32                `json:"cooldown_minutes"`
 		KeywordRules    []chatKeywordRuleDTO `json:"keyword_rules"`
+		QuickReplies    []chatQuickReplyDTO  `json:"quick_replies"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -954,6 +979,14 @@ func (h *chatHandler) handleSellerPutAutoReply(w http.ResponseWriter, r *http.Re
 			Reply:    rule.Reply,
 		})
 	}
+	quickReplies := make([]*chatv1.QuickReply, 0, len(body.QuickReplies))
+	for _, qr := range body.QuickReplies {
+		quickReplies = append(quickReplies, &chatv1.QuickReply{
+			Id:    strings.TrimSpace(qr.ID),
+			Title: qr.Title,
+			Text:  qr.Text,
+		})
+	}
 
 	ctx, cancel := h.outgoingContext(r.Context())
 	defer cancel()
@@ -971,6 +1004,7 @@ func (h *chatHandler) handleSellerPutAutoReply(w http.ResponseWriter, r *http.Re
 			Timezone:        strings.TrimSpace(body.Timezone),
 			CooldownMinutes: body.CooldownMinutes,
 			KeywordRules:    rules,
+			QuickReplies:    quickReplies,
 		},
 	})
 	if err != nil {
@@ -980,6 +1014,348 @@ func (h *chatHandler) handleSellerPutAutoReply(w http.ResponseWriter, r *http.Re
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"config": mapChatAutoReplyConfig(resp.GetConfig()),
+	})
+}
+
+func (h *chatHandler) handleSellerListBlockedBuyers(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSpace(auth.ShopIDFromContext(r.Context())) == "" {
+		httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "seller account has no active shop")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.ListBlockedBuyers(ctx, &chatv1.ListBlockedBuyersRequest{
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	items := make([]*chatBlockedBuyerDTO, 0, len(resp.GetItems()))
+	for _, b := range resp.GetItems() {
+		items = append(items, mapChatBlockedBuyer(b))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":     items,
+		"page":      page,
+		"page_size": pageSize,
+		"total":     resp.GetTotal(),
+	})
+}
+
+func (h *chatHandler) handleSellerBlockBuyer(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSpace(auth.ShopIDFromContext(r.Context())) == "" {
+		httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "seller account has no active shop")
+		return
+	}
+	var body struct {
+		BuyerID string `json:"buyer_id"`
+		Reason  string `json:"reason"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	buyerID := strings.TrimSpace(body.BuyerID)
+	if _, err := uuid.Parse(buyerID); err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "valid buyer_id UUID is required")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.BlockBuyer(ctx, &chatv1.BlockBuyerRequest{
+		BuyerId: buyerID,
+		Reason:  body.Reason,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"blocked":         mapChatBlockedBuyer(resp.GetBlocked()),
+		"already_blocked": resp.GetAlreadyBlocked(),
+	})
+}
+
+func (h *chatHandler) handleSellerUnblockBuyer(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSpace(auth.ShopIDFromContext(r.Context())) == "" {
+		httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "seller account has no active shop")
+		return
+	}
+	buyerID := strings.TrimSpace(chi.URLParam(r, "buyer_id"))
+	if _, err := uuid.Parse(buyerID); err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "valid buyer_id UUID is required")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.UnblockBuyer(ctx, &chatv1.UnblockBuyerRequest{
+		BuyerId: buyerID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":          resp.GetOk(),
+		"was_blocked": resp.GetWasBlocked(),
+	})
+}
+
+func (h *chatHandler) handleGetShopResponseStats(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if _, err := uuid.Parse(shopID); err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid shop_id")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.GetShopResponseStats(ctx, &chatv1.GetShopResponseStatsRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shop_id":                    resp.GetShopId(),
+		"response_rate_pct":          resp.GetResponseRatePct(),
+		"avg_first_response_seconds": resp.GetAvgFirstResponseSeconds(),
+		"window_days":                resp.GetWindowDays(),
+		"conversations_considered":   resp.GetConversationsConsidered(),
+	})
+}
+
+// handleAdminListCaseMessages implements UC-A05 read-only return conversation lookup.
+// Because this is a GET route, AdminAudit does not auto-log it; we synchronously invoke
+// UserService.WriteAuditLog ("admin.returns.conversation.read") fail-closed (503 on error).
+func (h *chatHandler) handleAdminListCaseMessages(w http.ResponseWriter, r *http.Request) {
+	returnID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if returnID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "return id is required")
+		return
+	}
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok || strings.TrimSpace(claims.UserID()) == "" {
+		httpx.WriteError(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return
+	}
+	if h.clients == nil || h.clients.User == nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "audit logging service unavailable")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+
+	pageSize := httpx.ParseInt32Query(r, "page_size", 0)
+	if pageSize < 0 {
+		pageSize = 0
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.AdminListCaseMessages(ctx, &chatv1.AdminListCaseMessagesRequest{
+		ReturnId:  returnID,
+		PageToken: strings.TrimSpace(r.URL.Query().Get("page_token")),
+		PageSize:  pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	// Fail-closed audit log BEFORE returning conversation data (UC-A05).
+	convID := ""
+	if resp.GetConversation() != nil {
+		convID = resp.GetConversation().GetId()
+	}
+	afterPayload, _ := json.Marshal(map[string]any{
+		"return_id":       returnID,
+		"conversation_id": convID,
+		"message_count":   len(resp.GetMessages()),
+		"has_more":        resp.GetHasMore(),
+	})
+	auditCtx, auditCancel := h.clients.OutgoingContext(r.Context())
+	_, auditErr := h.clients.User.WriteAuditLog(auditCtx, &userv1.WriteAuditLogRequest{
+		ActorId:    claims.UserID(),
+		ActorRole:  claims.Role,
+		Action:     "admin.returns.conversation.read",
+		TargetType: "return_request",
+		TargetId:   returnID,
+		BeforeJson: "{}",
+		AfterJson:  string(afterPayload),
+		IpAddress:  h.trustedProxies.ClientIP(r),
+	})
+	auditCancel()
+	if auditErr != nil {
+		if h.log != nil {
+			h.log.ErrorContext(r.Context(), "fail-closed audit log write failed for return conversation read",
+				slog.String("return_id", returnID),
+				slog.String("error", auditErr.Error()),
+			)
+		}
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "failed to record audit log")
+		return
+	}
+
+	items := make([]*chatMessageDTO, 0, len(resp.GetMessages()))
+	for _, m := range resp.GetMessages() {
+		items = append(items, mapChatMessage(m))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"conversation":    mapChatConversation(resp.GetConversation()),
+		"items":           items,
+		"next_page_token": resp.GetNextPageToken(),
+		"has_more":        resp.GetHasMore(),
+	})
+}
+
+func (h *chatHandler) handleAdminSupportListMessages(w http.ResponseWriter, r *http.Request) {
+	ticketID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if ticketID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "ticket id is required")
+		return
+	}
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+
+	q := r.URL.Query()
+	limit := httpx.ParseInt32Query(r, "limit", 0)
+	if limit < 0 {
+		limit = 0
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.SupportListMessages(ctx, &chatv1.SupportListMessagesRequest{
+		TicketId: ticketID,
+		Before:   strings.TrimSpace(q.Get("before")),
+		After:    strings.TrimSpace(q.Get("after")),
+		Limit:    limit,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	items := make([]*chatMessageDTO, 0, len(resp.GetMessages()))
+	for _, m := range resp.GetMessages() {
+		items = append(items, mapChatMessage(m))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"conversation":  mapChatConversation(resp.GetConversation()),
+		"items":         items,
+		"next_before":   resp.GetNextBefore(),
+		"latest_cursor": resp.GetLatestCursor(),
+		"has_more":      resp.GetHasMore(),
+	})
+}
+
+func (h *chatHandler) handleAdminSupportSendMessage(w http.ResponseWriter, r *http.Request) {
+	ticketID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if ticketID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "ticket id is required")
+		return
+	}
+
+	var body struct {
+		ClientMsgID string          `json:"client_msg_id"`
+		Kind        string          `json:"kind"`
+		Body        string          `json:"body"`
+		RefID       string          `json:"ref_id"`
+		Metadata    json.RawMessage `json:"metadata"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	kind, ok := parseChatMessageKind(body.Kind)
+	if !ok || (kind != chatv1.MessageKind_MESSAGE_KIND_TEXT && kind != chatv1.MessageKind_MESSAGE_KIND_IMAGE) {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "invalid message kind; expected text or image")
+		return
+	}
+
+	metadataJSON, err := normalizeChatMetadataJSON(body.Metadata)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "metadata must be a JSON object")
+		return
+	}
+
+	cli, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "chat service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := cli.SupportSendMessage(ctx, &chatv1.SupportSendMessageRequest{
+		TicketId:     ticketID,
+		ClientMsgId:  strings.TrimSpace(body.ClientMsgID),
+		Kind:         kind,
+		Body:         body.Body,
+		RefId:        strings.TrimSpace(body.RefID),
+		MetadataJson: metadataJSON,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	msg := resp.GetMessage()
+	middleware.SetAuditSummary(r.Context(), ticketID, map[string]any{
+		"ticket_id":       ticketID,
+		"message_id":      msg.GetId(),
+		"conversation_id": msg.GetConversationId(),
+		"kind":            chatMessageKindString(msg.GetKind()),
+	})
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"message": mapChatMessage(msg),
 	})
 }
 
@@ -1029,6 +1405,19 @@ func mapChatMessage(m *chatv1.ChatMessage) *chatMessageDTO {
 	}
 }
 
+func mapChatBlockedBuyer(b *chatv1.BlockedBuyer) *chatBlockedBuyerDTO {
+	if b == nil {
+		return nil
+	}
+	return &chatBlockedBuyerDTO{
+		ShopID:    b.GetShopId(),
+		BuyerID:   b.GetBuyerId(),
+		Reason:    b.GetReason(),
+		BlockedBy: b.GetBlockedBy(),
+		CreatedAt: httpx.FormatTimestamp(b.GetCreatedAt()),
+	}
+}
+
 func mapChatAutoReplyConfig(cfg *chatv1.AutoReplyConfig) *chatAutoReplyConfigDTO {
 	if cfg == nil {
 		return nil
@@ -1042,6 +1431,14 @@ func mapChatAutoReplyConfig(cfg *chatv1.AutoReplyConfig) *chatAutoReplyConfigDTO
 			Reply:    r.GetReply(),
 		})
 	}
+	quickReplies := make([]*chatQuickReplyDTO, 0, len(cfg.GetQuickReplies()))
+	for _, qr := range cfg.GetQuickReplies() {
+		quickReplies = append(quickReplies, &chatQuickReplyDTO{
+			ID:    qr.GetId(),
+			Title: qr.GetTitle(),
+			Text:  qr.GetText(),
+		})
+	}
 	return &chatAutoReplyConfigDTO{
 		ShopID:          cfg.GetShopId(),
 		Enabled:         cfg.GetEnabled(),
@@ -1053,6 +1450,7 @@ func mapChatAutoReplyConfig(cfg *chatv1.AutoReplyConfig) *chatAutoReplyConfigDTO
 		Timezone:        cfg.GetTimezone(),
 		CooldownMinutes: cfg.GetCooldownMinutes(),
 		KeywordRules:    rules,
+		QuickReplies:    quickReplies,
 		UpdatedAt:       httpx.FormatTimestamp(cfg.GetUpdatedAt()),
 	}
 }
@@ -1067,6 +1465,8 @@ func chatMessageKindString(k chatv1.MessageKind) string {
 		return "product"
 	case chatv1.MessageKind_MESSAGE_KIND_ORDER:
 		return "order"
+	case chatv1.MessageKind_MESSAGE_KIND_VOUCHER:
+		return "voucher"
 	default:
 		return ""
 	}
@@ -1082,6 +1482,8 @@ func parseChatMessageKind(s string) (chatv1.MessageKind, bool) {
 		return chatv1.MessageKind_MESSAGE_KIND_PRODUCT, true
 	case "order", "message_kind_order":
 		return chatv1.MessageKind_MESSAGE_KIND_ORDER, true
+	case "voucher", "message_kind_voucher":
+		return chatv1.MessageKind_MESSAGE_KIND_VOUCHER, true
 	default:
 		return chatv1.MessageKind_MESSAGE_KIND_UNSPECIFIED, false
 	}

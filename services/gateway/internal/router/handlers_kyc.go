@@ -62,7 +62,7 @@ type kycDocumentUploadDTO struct {
 // for an authenticated user who is applying for a shop (no shop yet, PENDING, or REJECTED).
 // Stored under the private prefix kyc/<owner_user_id>/<random_uuid>.<ext>, which is never served by /media/*.
 func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.Request) {
-	if h.mediaStore == nil {
+	if h.privateMediaStore == nil {
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "document storage not configured")
 		return
 	}
@@ -216,7 +216,7 @@ func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.R
 	storeCtx, cancel := context.WithTimeout(req.Context(), h.mediaOpTimeout())
 	defer cancel()
 
-	if _, putErr := h.mediaStore.Put(storeCtx, key, bytes.NewReader(cleanData), int64(len(cleanData)), detectedMIME); putErr != nil {
+	if _, putErr := h.privateMediaStore.Put(storeCtx, key, bytes.NewReader(cleanData), int64(len(cleanData)), detectedMIME); putErr != nil {
 		h.logMediaError(req, "put kyc document failed", key, putErr)
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "document storage temporarily unavailable")
 		return
@@ -235,7 +235,7 @@ func (h *handler) handleUploadShopKYCDocument(w http.ResponseWriter, req *http.R
 // handleGetShopKYCDocument streams a private KYC document exclusively to the document owner
 // or internal staff holding shops.review (after verifying the key is attached to the owner's shop).
 func (h *handler) handleGetShopKYCDocument(w http.ResponseWriter, req *http.Request) {
-	if h.mediaStore == nil {
+	if h.privateMediaStore == nil && h.mediaStore == nil {
 		httpx.WriteError(w, req, http.StatusServiceUnavailable, "UNAVAILABLE", "document storage not configured")
 		return
 	}
@@ -284,7 +284,18 @@ func (h *handler) handleGetShopKYCDocument(w http.ResponseWriter, req *http.Requ
 	storeCtx, cancel := context.WithTimeout(req.Context(), h.mediaOpTimeout())
 	defer cancel()
 
-	obj, err := h.mediaStore.Get(storeCtx, key)
+	var (
+		obj *storage.Object
+		err error
+	)
+	if h.privateMediaStore != nil {
+		obj, err = h.privateMediaStore.Get(storeCtx, key)
+	} else {
+		err = storage.ErrNotFound
+	}
+	if errors.Is(err, storage.ErrNotFound) && h.mediaStore != nil {
+		obj, err = h.mediaStore.Get(storeCtx, key)
+	}
 	if err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
 			httpx.WriteError(w, req, http.StatusNotFound, "NOT_FOUND", "document not found")

@@ -208,3 +208,105 @@ func (h *handler) handleUpdateNotificationPreferences(w http.ResponseWriter, r *
 		"preferences": mapNotificationPreferences(resp.GetPreferences()),
 	})
 }
+
+type pushSubscriptionDTO struct {
+	ID        string `json:"id"`
+	UserID    string `json:"user_id"`
+	Endpoint  string `json:"endpoint"`
+	UserAgent string `json:"user_agent"`
+	CreatedAt string `json:"created_at,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
+func mapPushSubscription(s *notificationv1.PushSubscription) *pushSubscriptionDTO {
+	if s == nil {
+		return nil
+	}
+	return &pushSubscriptionDTO{
+		ID:        s.GetId(),
+		UserID:    s.GetUserId(),
+		Endpoint:  s.GetEndpoint(),
+		UserAgent: s.GetUserAgent(),
+		CreatedAt: httpx.FormatTimestamp(s.GetCreatedAt()),
+		UpdatedAt: httpx.FormatTimestamp(s.GetUpdatedAt()),
+	}
+}
+
+func (h *handler) handleGetPushConfig(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Notification.GetPushConfig(ctx, &notificationv1.GetPushConfigRequest{})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"vapid_public_key": resp.GetVapidPublicKey(),
+		"enabled":          resp.GetEnabled(),
+	})
+}
+
+func (h *handler) handleRegisterPushSubscription(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Endpoint  string `json:"endpoint"`
+		P256dh    string `json:"p256dh"`
+		Auth      string `json:"auth"`
+		UserAgent string `json:"user_agent"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	userAgent := strings.TrimSpace(body.UserAgent)
+	if userAgent == "" {
+		userAgent = strings.TrimSpace(r.UserAgent())
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Notification.RegisterPushSubscription(ctx, &notificationv1.RegisterPushSubscriptionRequest{
+		Endpoint:  strings.TrimSpace(body.Endpoint),
+		P256Dh:    strings.TrimSpace(body.P256dh),
+		Auth:      strings.TrimSpace(body.Auth),
+		UserAgent: userAgent,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"subscription": mapPushSubscription(resp.GetSubscription()),
+	})
+}
+
+func (h *handler) handleUnregisterPushSubscription(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Endpoint string `json:"endpoint"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	endpoint := strings.TrimSpace(body.Endpoint)
+	if endpoint == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_PUSH_ENDPOINT", "endpoint is required")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Notification.UnregisterPushSubscription(ctx, &notificationv1.UnregisterPushSubscriptionRequest{
+		Endpoint: endpoint,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":      resp.GetOk(),
+		"removed": resp.GetRemoved(),
+	})
+}

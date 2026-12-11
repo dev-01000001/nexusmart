@@ -118,6 +118,16 @@ func MapGRPCError(err error) (int, string, string) {
 			"IMPORT_INVALID_UTF8",
 			"SITE_PAGE_RESERVED_SLUG",
 			"INVALID_CURRENT_PASSWORD",
+			"INVALID_VACATION_UNTIL",
+			"INVALID_DATE_OF_BIRTH",
+			"HANDOFF_INVALID",
+			"INVALID_IMPORT_MODE",
+			"INVALID_CREDENTIAL_KEY",
+			"INVALID_PUSH_ENDPOINT",
+			"INVALID_PUSH_KEYS",
+			"INVALID_POLICY_SLUG",
+			"POLICY_BODY_TOO_LARGE",
+			"INVALID_DATE_RANGE",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
@@ -125,12 +135,24 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.Unauthenticated:
 		return http.StatusUnauthorized, "UNAUTHENTICATED", msg
 	case codes.PermissionDenied:
-		if code := extractDomainCode(msg, "MAKER_CHECKER_CONFLICT"); code != "" {
+		if code := extractDomainCode(msg,
+			"MAKER_CHECKER_CONFLICT",
+			"BUYER_BLOCKED_BY_SHOP",
+			"VOUCHER_MESSAGE_SELLER_ONLY",
+			"SUPPORT_TICKET_NOT_ASSIGNED",
+			"OAUTH_EMAIL_UNVERIFIED",
+			"ACCOUNT_LOCKED",
+		); code != "" {
 			return http.StatusForbidden, code, msg
 		}
 		return http.StatusForbidden, "PERMISSION_DENIED", msg
 	case codes.NotFound:
-		if code := extractDomainCode(msg, "ORDER_LOOKUP_NOT_FOUND"); code != "" {
+		if code := extractDomainCode(msg,
+			"ORDER_LOOKUP_NOT_FOUND",
+			"SHOP_NOT_FOUND",
+			"RECONCILIATION_RUN_NOT_FOUND",
+			"POLICY_DOC_NOT_FOUND",
+		); code != "" {
 			return http.StatusNotFound, code, msg
 		}
 		return http.StatusNotFound, "NOT_FOUND", msg
@@ -149,12 +171,20 @@ func MapGRPCError(err error) (int, string, string) {
 			return http.StatusPreconditionFailed, code, msg
 		}
 		if code := extractDomainCode(msg,
+			"OAUTH_DISABLED",
+			"CREDENTIALS_ENCRYPTION_UNAVAILABLE",
+		); code != "" {
+			return http.StatusServiceUnavailable, code, msg
+		}
+		if code := extractDomainCode(msg,
 			"SKU_INACTIVE",
 			"COD_PHONE_NOT_VERIFIED",
 			"COD_AREA_NOT_SUPPORTED",
 			"COD_REJECTED_LIMIT_EXCEEDED",
 			"OWNER_NAME_CHANGED",
 			"SHOP_SUSPENDED",
+			"SHOP_NOT_ACTIVE",
+			"SHOP_ON_VACATION",
 			"PAYMENT_METHOD_DISABLED",
 			"ORDER_AMOUNT_OUT_OF_RANGE",
 			"VERSION_CONFLICT",
@@ -175,6 +205,18 @@ func MapGRPCError(err error) (int, string, string) {
 			"SITE_PAGE_SYSTEM_PROTECTED",
 			"SITE_SUSPENDED",
 			"NO_SELECTED_ITEMS",
+			"CASE_NOT_OPEN",
+			"SUPPORT_TICKET_CLOSED",
+			"SUPPORT_TICKET_NO_CONVERSATION",
+			"EXCHANGE_OUT_OF_STOCK",
+			"VOUCHER_NEW_USER_ONLY",
+			"FLASH_SALE_NOT_ACTIVE",
+			"FLASH_SALE_ADMISSION_REQUIRED",
+			"FLASH_SALE_ADMISSION_INVALID",
+			"STOCK_BELOW_RESERVED",
+			"NO_SUPPORTED_CARRIER_FOR_PICKUP",
+			"PUSH_SUBSCRIPTION_LIMIT_REACHED",
+			"PUSH_DISABLED",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}
@@ -186,6 +228,9 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.Unavailable:
 		return http.StatusServiceUnavailable, "UNAVAILABLE", "service temporarily unavailable"
 	case codes.Unimplemented:
+		if code := extractDomainCode(msg, "UNSUPPORTED"); code != "" {
+			return http.StatusNotImplemented, code, msg
+		}
 		return http.StatusNotImplemented, "UNIMPLEMENTED", msg
 	case codes.Internal, codes.Unknown, codes.DataLoss:
 		return http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error"

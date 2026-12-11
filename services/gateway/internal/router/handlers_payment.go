@@ -71,17 +71,19 @@ type publicPaymentMethodConfigDTO struct {
 }
 
 type adminPaymentMethodConfigDTO struct {
-	Method                string `json:"method"`
-	Enabled               bool   `json:"enabled"`
-	MinOrderVND           int64  `json:"min_order_vnd"`
-	MaxOrderVND           int64  `json:"max_order_vnd"`
-	ExpiryMinutes         int32  `json:"expiry_minutes"`
-	CredentialsConfigured bool   `json:"credentials_configured"`
-	CredentialPreview     string `json:"credential_preview"`
-	UpdatedBy             string `json:"updated_by"`
-	UpdatedAt             string `json:"updated_at,omitempty"`
-	Note                  string `json:"note"`
-	Version               int64  `json:"version"`
+	Method                string            `json:"method"`
+	Enabled               bool              `json:"enabled"`
+	MinOrderVND           int64             `json:"min_order_vnd"`
+	MaxOrderVND           int64             `json:"max_order_vnd"`
+	ExpiryMinutes         int32             `json:"expiry_minutes"`
+	CredentialsConfigured bool              `json:"credentials_configured"`
+	CredentialPreview     string            `json:"credential_preview"`
+	CredentialPreviews    map[string]string `json:"credential_previews"`
+	CredentialsUpdatedAt  string            `json:"credentials_updated_at,omitempty"`
+	UpdatedBy             string            `json:"updated_by"`
+	UpdatedAt             string            `json:"updated_at,omitempty"`
+	Note                  string            `json:"note"`
+	Version               int64             `json:"version"`
 }
 
 type refundDTO struct {
@@ -249,11 +251,21 @@ func mapAdminPaymentMethodConfig(c *paymentv1.PaymentMethodConfig) *adminPayment
 		ExpiryMinutes:         c.GetExpiryMinutes(),
 		CredentialsConfigured: c.GetCredentialsConfigured(),
 		CredentialPreview:     c.GetCredentialPreview(),
+		CredentialPreviews:    copyStringMap(c.GetCredentialPreviews()),
+		CredentialsUpdatedAt:  httpx.FormatTimestamp(c.GetCredentialsUpdatedAt()),
 		UpdatedBy:             c.GetUpdatedBy(),
 		UpdatedAt:             httpx.FormatTimestamp(c.GetUpdatedAt()),
 		Note:                  c.GetNote(),
 		Version:               c.GetVersion(),
 	}
+}
+
+func copyStringMap(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }
 
 func canAdminReadPayment(claims *auth.Claims) bool {
@@ -1768,8 +1780,10 @@ func (h *handler) handleAdminListReconciliationRuns(w http.ResponseWriter, r *ht
 		return
 	}
 	runType := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("run_type")))
-	if runType != "" && runType != "vietqr" && runType != "cod_file" {
-		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "run_type must be vietqr or cod_file")
+	switch runType {
+	case "", "vietqr", "zalopay", "payos", "cod_file":
+	default:
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "run_type must be vietqr, zalopay, payos, or cod_file")
 		return
 	}
 	salesChannel, errMsg := validateSalesChannelFilter(r.URL.Query().Get("sales_channel"))
@@ -1800,6 +1814,52 @@ func (h *handler) handleAdminListReconciliationRuns(w http.ResponseWriter, r *ht
 		"items":     items,
 		"page":      page,
 		"page_size": pageSize,
+		"total":     resp.GetTotal(),
+	})
+}
+
+func (h *handler) handleAdminGetReconciliationRunItems(w http.ResponseWriter, r *http.Request) {
+	runID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if runID == "" || uuid.Validate(runID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "run id must be a valid UUID")
+		return
+	}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Payment.GetReconciliationRunItems(ctx, &paymentv1.GetReconciliationRunItemsRequest{
+		RunId:    runID,
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	items := make([]*reconciliationItemDTO, 0, len(resp.GetItems()))
+	for _, it := range resp.GetItems() {
+		items = append(items, mapReconciliationItem(it))
+	}
+	respPage := resp.GetPage()
+	if respPage <= 0 {
+		respPage = page
+	}
+	respPageSize := resp.GetPageSize()
+	if respPageSize <= 0 {
+		respPageSize = pageSize
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"run":       mapReconciliationRunSummary(resp.GetRun()),
+		"items":     items,
+		"page":      respPage,
+		"page_size": respPageSize,
 		"total":     resp.GetTotal(),
 	})
 }
@@ -1871,12 +1931,13 @@ func (h *handler) handleAdminUpdatePaymentMethodConfig(w http.ResponseWriter, r 
 	}
 
 	var body struct {
-		Enabled         *bool  `json:"enabled"`
-		MinOrderVND     int64  `json:"min_order_vnd"`
-		MaxOrderVND     int64  `json:"max_order_vnd"`
-		ExpiryMinutes   int32  `json:"expiry_minutes"`
-		Note            string `json:"note"`
-		ExpectedVersion *int64 `json:"expected_version"`
+		Enabled         *bool             `json:"enabled"`
+		MinOrderVND     int64             `json:"min_order_vnd"`
+		MaxOrderVND     int64             `json:"max_order_vnd"`
+		ExpiryMinutes   int32             `json:"expiry_minutes"`
+		Note            string            `json:"note"`
+		ExpectedVersion *int64            `json:"expected_version"`
+		Credentials     map[string]string `json:"credentials"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1906,19 +1967,27 @@ func (h *handler) handleAdminUpdatePaymentMethodConfig(w http.ResponseWriter, r 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
-	// Capture best-effort before snapshot for full before/after audit logging (F7).
+	// Capture best-effort before snapshot for full before/after audit logging (F7 / UC-A13).
+	// Never logs raw credentials; preserves only masked credential previews and timestamp.
 	if beforeResp, bErr := h.clients.Payment.GetPaymentMethodConfigs(ctx, &paymentv1.GetPaymentMethodConfigsRequest{Method: pm}); bErr == nil {
 		for _, c := range beforeResp.GetConfigs() {
 			if c.GetMethod() == pm {
-				middleware.SetAuditBefore(r.Context(), map[string]any{
-					"method":         paymentMethodString(c.GetMethod()),
-					"enabled":        c.GetEnabled(),
-					"min_order_vnd":  c.GetMinOrderVnd(),
-					"max_order_vnd":  c.GetMaxOrderVnd(),
-					"expiry_minutes": c.GetExpiryMinutes(),
-					"note":           c.GetNote(),
-					"version":        c.GetVersion(),
-				})
+				before := map[string]any{
+					"method":                 paymentMethodString(c.GetMethod()),
+					"enabled":                c.GetEnabled(),
+					"min_order_vnd":          c.GetMinOrderVnd(),
+					"max_order_vnd":          c.GetMaxOrderVnd(),
+					"expiry_minutes":         c.GetExpiryMinutes(),
+					"credentials_configured": c.GetCredentialsConfigured(),
+					"credential_preview":     c.GetCredentialPreview(),
+					"credential_previews":    copyStringMap(c.GetCredentialPreviews()),
+					"note":                   c.GetNote(),
+					"version":                c.GetVersion(),
+				}
+				if ts := httpx.FormatTimestamp(c.GetCredentialsUpdatedAt()); ts != "" {
+					before["credentials_updated_at"] = ts
+				}
+				middleware.SetAuditBefore(r.Context(), before)
 				break
 			}
 		}
@@ -1932,6 +2001,7 @@ func (h *handler) handleAdminUpdatePaymentMethodConfig(w http.ResponseWriter, r 
 		ExpiryMinutes:   body.ExpiryMinutes,
 		Note:            body.Note,
 		ExpectedVersion: *body.ExpectedVersion,
+		Credentials:     body.Credentials,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

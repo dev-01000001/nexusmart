@@ -180,6 +180,45 @@ func RateLimitFlashSale(
 	})
 }
 
+// AllowFlashCheckout enforces a dedicated per-user sliding-window rate limit on POST /api/v1/checkout
+// when the request contains at least one flash_sale_item_id (`rl:flash_checkout:user:<uid>` — UC-B16).
+// Returns false after writing HTTP 429 RATE_LIMITED + Retry-After when exceeded.
+func AllowFlashCheckout(
+	w http.ResponseWriter,
+	r *http.Request,
+	limiter RateLimiter,
+	limitPerMin int,
+	log *slog.Logger,
+) bool {
+	if limiter == nil || limitPerMin <= 0 {
+		return true
+	}
+	uid := auth.UserIDFromContext(r.Context())
+	if uid == "" {
+		return true
+	}
+	key := "rl:flash_checkout:user:" + uid
+	res, err := limiter.Allow(r.Context(), key, limitPerMin, time.Minute)
+	if err != nil {
+		if log != nil {
+			log.WarnContext(r.Context(), "flash checkout rate limiter unavailable, failing open", slog.String("error", err.Error()))
+		}
+		return true
+	}
+	w.Header().Set("X-RateLimit-Limit", strconv.Itoa(limitPerMin))
+	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(res.Remaining))
+	if !res.Allowed {
+		retrySec := int(math.Ceil(res.RetryAfter.Seconds()))
+		if retrySec < 1 {
+			retrySec = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(retrySec))
+		httpx.WriteError(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "rate limit exceeded, please retry later")
+		return false
+	}
+	return true
+}
+
 // RateLimitAuth enforces tighter per-IP rate limiting on sensitive auth endpoints.
 // An optional bucket name isolates separate auth groups ("rl:auth:<bucket>:ip:<ip>").
 // When omitted, login/register/OTP/refresh paths use "rl:auth:login:ip:<ip>" while
@@ -211,7 +250,9 @@ func isAuthLoginPath(r *http.Request) bool {
 		"/api/v1/auth/verify-otp",
 		"/api/v1/auth/resend-otp",
 		"/api/v1/auth/login",
-		"/api/v1/auth/refresh":
+		"/api/v1/auth/refresh",
+		"/api/v1/auth/google",
+		"/api/v1/auth/handoff/redeem":
 		return true
 	default:
 		return false

@@ -29,6 +29,7 @@ type userDTO struct {
 	PhoneVerified    bool   `json:"phone_verified"`
 	CODRejectedCount int32  `json:"cod_rejected_count"`
 	AvatarURL        string `json:"avatar_url"`
+	DateOfBirth      string `json:"date_of_birth"`
 	LockReason       string `json:"lock_reason"`
 	CreatedAt        string `json:"created_at,omitempty"`
 	UpdatedAt        string `json:"updated_at,omitempty"`
@@ -49,6 +50,10 @@ type shopDTO struct {
 	SuspendedReason    string   `json:"suspended_reason"`
 	SuspendedAt        string   `json:"suspended_at,omitempty"`
 	StatusVersion      int64    `json:"status_version"`
+	FollowerCount      int64    `json:"follower_count"`
+	VacationMode       bool     `json:"vacation_mode"`
+	VacationMessage    string   `json:"vacation_message"`
+	VacationUntil      string   `json:"vacation_until,omitempty"`
 	CreatedAt          string   `json:"created_at,omitempty"`
 	UpdatedAt          string   `json:"updated_at,omitempty"`
 }
@@ -84,13 +89,17 @@ type adminShopDTO struct {
 
 // publicShopDTO exposes only non-sensitive fields for unauthenticated storefront reads.
 type publicShopDTO struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Description string `json:"description"`
-	Status      string `json:"status"`
-	CreatedAt   string `json:"created_at,omitempty"`
-	UpdatedAt   string `json:"updated_at,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Slug            string `json:"slug"`
+	Description     string `json:"description"`
+	Status          string `json:"status"`
+	FollowerCount   int64  `json:"follower_count"`
+	VacationMode    bool   `json:"vacation_mode"`
+	VacationMessage string `json:"vacation_message"`
+	VacationUntil   string `json:"vacation_until,omitempty"`
+	CreatedAt       string `json:"created_at,omitempty"`
+	UpdatedAt       string `json:"updated_at,omitempty"`
 }
 
 type addressDTO struct {
@@ -233,6 +242,7 @@ func mapUser(u *userv1.User) *userDTO {
 		PhoneVerified:    u.GetPhoneVerified(),
 		CODRejectedCount: u.GetCodRejectedCount(),
 		AvatarURL:        u.GetAvatarUrl(),
+		DateOfBirth:      u.GetDateOfBirth(),
 		LockReason:       u.GetLockReason(),
 		CreatedAt:        httpx.FormatTimestamp(u.GetCreatedAt()),
 		UpdatedAt:        httpx.FormatTimestamp(u.GetUpdatedAt()),
@@ -259,6 +269,10 @@ func mapShop(s *userv1.Shop) *shopDTO {
 		SuspendedReason:    s.GetSuspendedReason(),
 		SuspendedAt:        httpx.FormatTimestamp(s.GetSuspendedAt()),
 		StatusVersion:      s.GetStatusVersion(),
+		FollowerCount:      s.GetFollowerCount(),
+		VacationMode:       s.GetVacationMode(),
+		VacationMessage:    s.GetVacationMessage(),
+		VacationUntil:      httpx.FormatTimestamp(s.GetVacationUntil()),
 		CreatedAt:          httpx.FormatTimestamp(s.GetCreatedAt()),
 		UpdatedAt:          httpx.FormatTimestamp(s.GetUpdatedAt()),
 	}
@@ -325,13 +339,17 @@ func mapPublicShop(s *userv1.Shop) *publicShopDTO {
 		return nil
 	}
 	return &publicShopDTO{
-		ID:          s.GetId(),
-		Name:        s.GetName(),
-		Slug:        s.GetSlug(),
-		Description: s.GetDescription(),
-		Status:      shopStatusString(s.GetStatus()),
-		CreatedAt:   httpx.FormatTimestamp(s.GetCreatedAt()),
-		UpdatedAt:   httpx.FormatTimestamp(s.GetUpdatedAt()),
+		ID:              s.GetId(),
+		Name:            s.GetName(),
+		Slug:            s.GetSlug(),
+		Description:     s.GetDescription(),
+		Status:          shopStatusString(s.GetStatus()),
+		FollowerCount:   s.GetFollowerCount(),
+		VacationMode:    s.GetVacationMode(),
+		VacationMessage: s.GetVacationMessage(),
+		VacationUntil:   httpx.FormatTimestamp(s.GetVacationUntil()),
+		CreatedAt:       httpx.FormatTimestamp(s.GetCreatedAt()),
+		UpdatedAt:       httpx.FormatTimestamp(s.GetUpdatedAt()),
 	}
 }
 
@@ -655,6 +673,99 @@ func (h *handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *handler) handleLoginWithGoogle(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code         string `json:"code"`
+		CodeVerifier string `json:"code_verifier"`
+		RedirectURI  string `json:"redirect_uri"`
+		Nonce        string `json:"nonce"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.LoginWithGoogle(ctx, &userv1.LoginWithGoogleRequest{
+		Code:         strings.TrimSpace(body.Code),
+		CodeVerifier: strings.TrimSpace(body.CodeVerifier),
+		RedirectUri:  strings.TrimSpace(body.RedirectURI),
+		Nonce:        strings.TrimSpace(body.Nonce),
+		UserAgent:    strings.TrimSpace(r.UserAgent()),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"access_token":       resp.GetAccessToken(),
+		"refresh_token":      resp.GetRefreshToken(),
+		"expires_in_seconds": resp.GetExpiresInSeconds(),
+		"user":               mapUser(resp.GetUser()),
+		"is_new_user":        resp.GetIsNewUser(),
+	})
+}
+
+func (h *handler) handleCreateLoginHandoff(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		TargetHost string `json:"target_host"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	targetHost := strings.TrimSpace(body.TargetHost)
+	if targetHost == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "HANDOFF_INVALID", "target_host is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.CreateLoginHandoff(ctx, &userv1.CreateLoginHandoffRequest{
+		TargetHost: targetHost,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
+		"code":               resp.GetCode(),
+		"expires_in_seconds": resp.GetExpiresInSeconds(),
+		"target_host":        resp.GetTargetHost(),
+	})
+}
+
+func (h *handler) handleRedeemLoginHandoff(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+		Host string `json:"host"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.RedeemLoginHandoff(ctx, &userv1.RedeemLoginHandoffRequest{
+		Code:      strings.TrimSpace(body.Code),
+		Host:      strings.TrimSpace(body.Host),
+		UserAgent: strings.TrimSpace(r.UserAgent()),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"access_token":       resp.GetAccessToken(),
+		"refresh_token":      resp.GetRefreshToken(),
+		"expires_in_seconds": resp.GetExpiresInSeconds(),
+		"user":               mapUser(resp.GetUser()),
+	})
+}
+
 func (h *handler) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RefreshToken string `json:"refresh_token"`
@@ -734,9 +845,10 @@ func (f *optionalNullableString) UnmarshalJSON(data []byte) error {
 
 func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		FullName  string                 `json:"full_name"`
-		Phone     string                 `json:"phone"`
-		AvatarURL optionalNullableString `json:"avatar_url"`
+		FullName    string                 `json:"full_name"`
+		Phone       string                 `json:"phone"`
+		AvatarURL   optionalNullableString `json:"avatar_url"`
+		DateOfBirth optionalNullableString `json:"date_of_birth"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -747,13 +859,17 @@ func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 
 	avatarURL := strings.TrimSpace(body.AvatarURL.value)
 	clearAvatarURL := body.AvatarURL.set && avatarURL == ""
+	dateOfBirth := strings.TrimSpace(body.DateOfBirth.value)
+	clearDateOfBirth := body.DateOfBirth.set && dateOfBirth == ""
 
 	resp, err := h.clients.User.UpdateProfile(ctx, &userv1.UpdateProfileRequest{
-		UserId:         auth.UserIDFromContext(r.Context()),
-		FullName:       body.FullName,
-		Phone:          body.Phone,
-		AvatarUrl:      avatarURL,
-		ClearAvatarUrl: clearAvatarURL,
+		UserId:           auth.UserIDFromContext(r.Context()),
+		FullName:         body.FullName,
+		Phone:            body.Phone,
+		AvatarUrl:        avatarURL,
+		ClearAvatarUrl:   clearAvatarURL,
+		DateOfBirth:      dateOfBirth,
+		ClearDateOfBirth: clearDateOfBirth,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -762,10 +878,23 @@ func (h *handler) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": mapUser(resp.GetUser())})
 }
 
+func extractRefreshCookieToken(r *http.Request) string {
+	for _, name := range []string{"__Host-nm_rt", "nm_rt"} {
+		if c, err := r.Cookie(name); err == nil {
+			if val := strings.TrimSpace(c.Value); val != "" {
+				return val
+			}
+		}
+	}
+	return ""
+}
+
 func (h *handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		CurrentPassword string `json:"current_password"`
-		NewPassword     string `json:"new_password"`
+		CurrentPassword     string `json:"current_password"`
+		NewPassword         string `json:"new_password"`
+		CurrentRefreshToken string `json:"current_refresh_token"`
+		RefreshToken        string `json:"refresh_token"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -780,21 +909,44 @@ func (h *handler) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	currentRT := strings.TrimSpace(r.Header.Get("X-Refresh-Token"))
+	if currentRT == "" {
+		currentRT = strings.TrimSpace(body.CurrentRefreshToken)
+	}
+	if currentRT == "" {
+		currentRT = strings.TrimSpace(body.RefreshToken)
+	}
+	if currentRT == "" {
+		currentRT = extractRefreshCookieToken(r)
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.User.ChangePassword(ctx, &userv1.ChangePasswordRequest{
-		CurrentPassword: body.CurrentPassword,
-		NewPassword:     body.NewPassword,
+		CurrentPassword:     body.CurrentPassword,
+		NewPassword:         body.NewPassword,
+		CurrentRefreshToken: currentRT,
+		UserAgent:           strings.TrimSpace(r.UserAgent()),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+	payload := map[string]any{
 		"ok":              resp.GetOk(),
 		"reauth_required": resp.GetReauthRequired(),
-	})
+	}
+	if resp.GetAccessToken() != "" {
+		payload["access_token"] = resp.GetAccessToken()
+	}
+	if resp.GetRefreshToken() != "" {
+		payload["refresh_token"] = resp.GetRefreshToken()
+	}
+	if resp.GetExpiresInSeconds() > 0 {
+		payload["expires_in_seconds"] = resp.GetExpiresInSeconds()
+	}
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 func (h *handler) handleRequestPhoneOTP(w http.ResponseWriter, r *http.Request) {
@@ -1102,39 +1254,159 @@ func (h *handler) handleCreateAddress(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) handleUpdateAddress(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		RecipientName  string `json:"recipient_name"`
-		RecipientPhone string `json:"recipient_phone"`
-		ProvinceCode   string `json:"province_code"`
-		ProvinceName   string `json:"province_name"`
-		WardCode       string `json:"ward_code"`
-		WardName       string `json:"ward_name"`
-		StreetAddress  string `json:"street_address"`
-		IsDefault      bool   `json:"is_default"`
+		RecipientName      string `json:"recipient_name"`
+		RecipientPhone     string `json:"recipient_phone"`
+		ProvinceCode       string `json:"province_code"`
+		ProvinceName       string `json:"province_name"`
+		WardCode           string `json:"ward_code"`
+		WardName           string `json:"ward_name"`
+		StreetAddress      string `json:"street_address"`
+		IsDefault          bool   `json:"is_default"`
+		LegacyProvince     string `json:"legacy_province"`
+		LegacyDistrict     string `json:"legacy_district"`
+		LegacyWard         string `json:"legacy_ward"`
+		LegacyProvinceCode string `json:"legacy_province_code"`
+		LegacyDistrictCode string `json:"legacy_district_code"`
+		LegacyWardCode     string `json:"legacy_ward_code"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
+	legacyProv := strings.TrimSpace(body.LegacyProvinceCode)
+	if legacyProv == "" {
+		legacyProv = strings.TrimSpace(body.LegacyProvince)
+	}
+	legacyDist := strings.TrimSpace(body.LegacyDistrictCode)
+	if legacyDist == "" {
+		legacyDist = strings.TrimSpace(body.LegacyDistrict)
+	}
+	legacyWard := strings.TrimSpace(body.LegacyWardCode)
+	if legacyWard == "" {
+		legacyWard = strings.TrimSpace(body.LegacyWard)
+	}
+
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.User.UpdateAddress(ctx, &userv1.UpdateAddressRequest{
-		UserId:         auth.UserIDFromContext(r.Context()),
-		AddressId:      chi.URLParam(r, "id"),
-		RecipientName:  body.RecipientName,
-		RecipientPhone: body.RecipientPhone,
-		ProvinceCode:   body.ProvinceCode,
-		ProvinceName:   body.ProvinceName,
-		WardCode:       body.WardCode,
-		WardName:       body.WardName,
-		StreetAddress:  body.StreetAddress,
-		IsDefault:      body.IsDefault,
+		UserId:             auth.UserIDFromContext(r.Context()),
+		AddressId:          chi.URLParam(r, "id"),
+		RecipientName:      body.RecipientName,
+		RecipientPhone:     body.RecipientPhone,
+		ProvinceCode:       body.ProvinceCode,
+		ProvinceName:       body.ProvinceName,
+		WardCode:           body.WardCode,
+		WardName:           body.WardName,
+		StreetAddress:      body.StreetAddress,
+		IsDefault:          body.IsDefault,
+		LegacyProvinceCode: legacyProv,
+		LegacyDistrictCode: legacyDist,
+		LegacyWardCode:     legacyWard,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"address": mapAddress(resp.GetAddress())})
+}
+
+func (h *handler) handleGetShopFollowState(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if shopID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.GetShopFollowState(ctx, &userv1.GetShopFollowStateRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"following":      resp.GetFollowing(),
+		"follower_count": resp.GetFollowerCount(),
+	})
+}
+
+func (h *handler) handleFollowShop(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if shopID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.FollowShop(ctx, &userv1.FollowShopRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"following":      resp.GetFollowing(),
+		"follower_count": resp.GetFollowerCount(),
+	})
+}
+
+func (h *handler) handleUnfollowShop(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if shopID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.UnfollowShop(ctx, &userv1.UnfollowShopRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"following":      resp.GetFollowing(),
+		"follower_count": resp.GetFollowerCount(),
+	})
+}
+
+func (h *handler) handleSellerUpdateShopVacation(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		VacationMode    bool   `json:"vacation_mode"`
+		VacationMessage string `json:"vacation_message"`
+		VacationUntil   string `json:"vacation_until"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	vacationUntil, err := httpx.ParseTimestamp(body.VacationUntil)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_VACATION_UNTIL", "invalid vacation_until timestamp; expected RFC3339")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.User.UpdateShopVacation(ctx, &userv1.UpdateShopVacationRequest{
+		VacationMode:    body.VacationMode,
+		VacationMessage: body.VacationMessage,
+		VacationUntil:   vacationUntil,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shop": mapShop(resp.GetShop()),
+	})
 }
 
 func (h *handler) handleDeleteAddress(w http.ResponseWriter, r *http.Request) {

@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
+	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
@@ -60,46 +61,48 @@ type orderAddressSnapshotDTO struct {
 }
 
 type orderDTO struct {
-	ID                         string                   `json:"id"`
-	OrderCode                  string                   `json:"order_code"`
-	CheckoutGroupID            string                   `json:"checkout_group_id"`
-	BuyerID                    string                   `json:"buyer_id"`
-	ShopID                     string                   `json:"shop_id"`
-	SalesChannel               string                   `json:"sales_channel"`
-	StorefrontShopID           string                   `json:"storefront_shop_id"`
-	Status                     string                   `json:"status"`
-	PaymentMethod              string                   `json:"payment_method"`
-	PaymentID                  string                   `json:"payment_id"`
-	PaymentStatus              string                   `json:"payment_status"`
-	SubtotalVND                int64                    `json:"subtotal_vnd"`
-	FlashSaleDiscountVND       int64                    `json:"flash_sale_discount_vnd"`
-	ShopProgramDiscountVND     int64                    `json:"shop_program_discount_vnd"`
-	ShopVoucherDiscountVND     int64                    `json:"shop_voucher_discount_vnd"`
-	ShopFreeshipDiscountVND    int64                    `json:"shop_freeship_discount_vnd"`
-	PlatformVoucherDiscountVND int64                    `json:"platform_voucher_discount_vnd"`
-	FreeshipDiscountVND        int64                    `json:"freeship_discount_vnd"`
-	CoinsDiscountVND           int64                    `json:"coins_discount_vnd"`
-	ShippingFeeVND             int64                    `json:"shipping_fee_vnd"`
-	CommissionVND              int64                    `json:"commission_vnd"`
-	PaymentFeeVND              int64                    `json:"payment_fee_vnd"`
-	PaymentFeeBps              int32                    `json:"payment_fee_bps"`
-	NeedsManualReview          bool                     `json:"needs_manual_review"`
-	ShipmentJobStatus          string                   `json:"shipment_job_status,omitempty"`
-	TotalPayableVND            int64                    `json:"total_payable_vnd"`
-	CarrierCode                string                   `json:"carrier_code"`
-	ServiceCode                string                   `json:"service_code"`
-	TrackingCode               string                   `json:"tracking_code"`
-	LabelURL                   string                   `json:"label_url"`
-	CancelReason               string                   `json:"cancel_reason"`
-	ShippingAddress            *orderAddressSnapshotDTO `json:"shipping_address,omitempty"`
-	Items                      []*orderItemDTO          `json:"items"`
-	Timeline                   []*orderTimelineEventDTO `json:"timeline"`
-	PaymentExpiresAt           string                   `json:"payment_expires_at,omitempty"`
-	CreatedAt                  string                   `json:"created_at,omitempty"`
-	UpdatedAt                  string                   `json:"updated_at,omitempty"`
-	DeliveredAt                string                   `json:"delivered_at,omitempty"`
-	ReturnRequestID            string                   `json:"return_request_id"`
-	ReturnStatus               string                   `json:"return_status"`
+	ID                            string                   `json:"id"`
+	OrderCode                     string                   `json:"order_code"`
+	CheckoutGroupID               string                   `json:"checkout_group_id"`
+	BuyerID                       string                   `json:"buyer_id"`
+	ShopID                        string                   `json:"shop_id"`
+	SalesChannel                  string                   `json:"sales_channel"`
+	StorefrontShopID              string                   `json:"storefront_shop_id"`
+	Status                        string                   `json:"status"`
+	PaymentMethod                 string                   `json:"payment_method"`
+	PaymentID                     string                   `json:"payment_id"`
+	PaymentStatus                 string                   `json:"payment_status"`
+	SubtotalVND                   int64                    `json:"subtotal_vnd"`
+	FlashSaleDiscountVND          int64                    `json:"flash_sale_discount_vnd"`
+	ShopProgramDiscountVND        int64                    `json:"shop_program_discount_vnd"`
+	ShopVoucherDiscountVND        int64                    `json:"shop_voucher_discount_vnd"`
+	ShopFreeshipDiscountVND       int64                    `json:"shop_freeship_discount_vnd"`
+	PlatformVoucherDiscountVND    int64                    `json:"platform_voucher_discount_vnd"`
+	FreeshipDiscountVND           int64                    `json:"freeship_discount_vnd"`
+	CoinsDiscountVND              int64                    `json:"coins_discount_vnd"`
+	ShippingFeeVND                int64                    `json:"shipping_fee_vnd"`
+	CommissionVND                 int64                    `json:"commission_vnd"`
+	PaymentFeeVND                 int64                    `json:"payment_fee_vnd"`
+	PaymentFeeBps                 int32                    `json:"payment_fee_bps"`
+	NeedsManualReview             bool                     `json:"needs_manual_review"`
+	ShipmentJobStatus             string                   `json:"shipment_job_status,omitempty"`
+	TotalPayableVND               int64                    `json:"total_payable_vnd"`
+	CarrierCode                   string                   `json:"carrier_code"`
+	ServiceCode                   string                   `json:"service_code"`
+	TrackingCode                  string                   `json:"tracking_code"`
+	LabelURL                      string                   `json:"label_url"`
+	CancelReason                  string                   `json:"cancel_reason"`
+	ShippingAddress               *orderAddressSnapshotDTO `json:"shipping_address,omitempty"`
+	Items                         []*orderItemDTO          `json:"items"`
+	Timeline                      []*orderTimelineEventDTO `json:"timeline"`
+	PaymentExpiresAt              string                   `json:"payment_expires_at,omitempty"`
+	CreatedAt                     string                   `json:"created_at,omitempty"`
+	UpdatedAt                     string                   `json:"updated_at,omitempty"`
+	DeliveredAt                   string                   `json:"delivered_at,omitempty"`
+	ReturnRequestID               string                   `json:"return_request_id"`
+	ReturnStatus                  string                   `json:"return_status"`
+	ReplacementForOrderID         string                   `json:"replacement_for_order_id"`
+	PendingAddressChangePaymentID string                   `json:"pending_address_change_payment_id"`
 }
 
 type returnEventDTO struct {
@@ -119,10 +122,15 @@ type returnRequestDTO struct {
 	BuyerID            string            `json:"buyer_id"`
 	ShopID             string            `json:"shop_id"`
 	Status             string            `json:"status"`
+	ReturnType         string            `json:"return_type"`
+	ExchangeSKUID      string            `json:"exchange_sku_id"`
+	ReplacementOrderID string            `json:"replacement_order_id"`
 	Reason             string            `json:"reason"`
 	EvidenceURLs       []string          `json:"evidence_urls"`
+	EvidenceKeys       []string          `json:"evidence_keys"`
 	SellerResponse     string            `json:"seller_response"`
 	SellerEvidenceURLs []string          `json:"seller_evidence_urls"`
+	SellerEvidenceKeys []string          `json:"seller_evidence_keys"`
 	DisputeReason      string            `json:"dispute_reason"`
 	AdminNote          string            `json:"admin_note"`
 	RefundAmountVND    int64             `json:"refund_amount_vnd"`
@@ -235,46 +243,48 @@ func mapOrderView(o *orderv1.Order, showFees, isAdmin bool) *orderDTO {
 		payFeeBps = o.GetPaymentFeeBps()
 	}
 	return &orderDTO{
-		ID:                         o.GetId(),
-		OrderCode:                  o.GetOrderCode(),
-		CheckoutGroupID:            o.GetCheckoutGroupId(),
-		BuyerID:                    o.GetBuyerId(),
-		ShopID:                     o.GetShopId(),
-		SalesChannel:               normalizeSalesChannelOutput(o.GetSalesChannel()),
-		StorefrontShopID:           o.GetStorefrontShopId(),
-		Status:                     orderStatusString(o.GetStatus()),
-		PaymentMethod:              orderPaymentMethodString(o.GetPaymentMethod()),
-		PaymentID:                  o.GetPaymentId(),
-		PaymentStatus:              o.GetPaymentStatus(),
-		SubtotalVND:                o.GetSubtotalVnd(),
-		FlashSaleDiscountVND:       o.GetFlashSaleDiscountVnd(),
-		ShopProgramDiscountVND:     o.GetShopProgramDiscountVnd(),
-		ShopVoucherDiscountVND:     o.GetShopVoucherDiscountVnd(),
-		ShopFreeshipDiscountVND:    o.GetShopFreeshipDiscountVnd(),
-		PlatformVoucherDiscountVND: o.GetPlatformVoucherDiscountVnd(),
-		FreeshipDiscountVND:        o.GetFreeshipDiscountVnd(),
-		CoinsDiscountVND:           o.GetCoinsDiscountVnd(),
-		ShippingFeeVND:             o.GetShippingFeeVnd(),
-		CommissionVND:              commVND,
-		PaymentFeeVND:              payFeeVND,
-		PaymentFeeBps:              payFeeBps,
-		NeedsManualReview:          isAdmin && o.GetNeedsManualReview(),
-		ShipmentJobStatus:          shipmentJobStatus,
-		TotalPayableVND:            o.GetTotalPayableVnd(),
-		CarrierCode:                o.GetCarrierCode(),
-		ServiceCode:                o.GetServiceCode(),
-		TrackingCode:               o.GetTrackingCode(),
-		LabelURL:                   o.GetLabelUrl(),
-		CancelReason:               o.GetCancelReason(),
-		ShippingAddress:            addr,
-		Items:                      items,
-		Timeline:                   timeline,
-		PaymentExpiresAt:           httpx.FormatTimestamp(o.GetPaymentExpiresAt()),
-		CreatedAt:                  httpx.FormatTimestamp(o.GetCreatedAt()),
-		UpdatedAt:                  httpx.FormatTimestamp(o.GetUpdatedAt()),
-		DeliveredAt:                httpx.FormatTimestamp(o.GetDeliveredAt()),
-		ReturnRequestID:            o.GetReturnRequestId(),
-		ReturnStatus:               returnStatusString(o.GetReturnStatus()),
+		ID:                            o.GetId(),
+		OrderCode:                     o.GetOrderCode(),
+		CheckoutGroupID:               o.GetCheckoutGroupId(),
+		BuyerID:                       o.GetBuyerId(),
+		ShopID:                        o.GetShopId(),
+		SalesChannel:                  normalizeSalesChannelOutput(o.GetSalesChannel()),
+		StorefrontShopID:              o.GetStorefrontShopId(),
+		Status:                        orderStatusString(o.GetStatus()),
+		PaymentMethod:                 orderPaymentMethodString(o.GetPaymentMethod()),
+		PaymentID:                     o.GetPaymentId(),
+		PaymentStatus:                 o.GetPaymentStatus(),
+		SubtotalVND:                   o.GetSubtotalVnd(),
+		FlashSaleDiscountVND:          o.GetFlashSaleDiscountVnd(),
+		ShopProgramDiscountVND:        o.GetShopProgramDiscountVnd(),
+		ShopVoucherDiscountVND:        o.GetShopVoucherDiscountVnd(),
+		ShopFreeshipDiscountVND:       o.GetShopFreeshipDiscountVnd(),
+		PlatformVoucherDiscountVND:    o.GetPlatformVoucherDiscountVnd(),
+		FreeshipDiscountVND:           o.GetFreeshipDiscountVnd(),
+		CoinsDiscountVND:              o.GetCoinsDiscountVnd(),
+		ShippingFeeVND:                o.GetShippingFeeVnd(),
+		CommissionVND:                 commVND,
+		PaymentFeeVND:                 payFeeVND,
+		PaymentFeeBps:                 payFeeBps,
+		NeedsManualReview:             isAdmin && o.GetNeedsManualReview(),
+		ShipmentJobStatus:             shipmentJobStatus,
+		TotalPayableVND:               o.GetTotalPayableVnd(),
+		CarrierCode:                   o.GetCarrierCode(),
+		ServiceCode:                   o.GetServiceCode(),
+		TrackingCode:                  o.GetTrackingCode(),
+		LabelURL:                      o.GetLabelUrl(),
+		CancelReason:                  o.GetCancelReason(),
+		ShippingAddress:               addr,
+		Items:                         items,
+		Timeline:                      timeline,
+		PaymentExpiresAt:              httpx.FormatTimestamp(o.GetPaymentExpiresAt()),
+		CreatedAt:                     httpx.FormatTimestamp(o.GetCreatedAt()),
+		UpdatedAt:                     httpx.FormatTimestamp(o.GetUpdatedAt()),
+		DeliveredAt:                   httpx.FormatTimestamp(o.GetDeliveredAt()),
+		ReturnRequestID:               o.GetReturnRequestId(),
+		ReturnStatus:                  returnStatusString(o.GetReturnStatus()),
+		ReplacementForOrderID:         o.GetReplacementForOrderId(),
+		PendingAddressChangePaymentID: o.GetPendingAddressChangePaymentId(),
 	}
 }
 
@@ -286,9 +296,17 @@ func mapReturnRequest(rr *orderv1.ReturnRequest) *returnRequestDTO {
 	if evURLs == nil {
 		evURLs = []string{}
 	}
+	evKeys := rr.GetEvidenceKeys()
+	if evKeys == nil {
+		evKeys = []string{}
+	}
 	sellerEvURLs := rr.GetSellerEvidenceUrls()
 	if sellerEvURLs == nil {
 		sellerEvURLs = []string{}
+	}
+	sellerEvKeys := rr.GetSellerEvidenceKeys()
+	if sellerEvKeys == nil {
+		sellerEvKeys = []string{}
 	}
 	events := make([]*returnEventDTO, 0, len(rr.GetEvents()))
 	for _, ev := range rr.GetEvents() {
@@ -309,10 +327,15 @@ func mapReturnRequest(rr *orderv1.ReturnRequest) *returnRequestDTO {
 		BuyerID:            rr.GetBuyerId(),
 		ShopID:             rr.GetShopId(),
 		Status:             returnStatusString(rr.GetStatus()),
+		ReturnType:         returnTypeString(rr.GetReturnType()),
+		ExchangeSKUID:      rr.GetExchangeSkuId(),
+		ReplacementOrderID: rr.GetReplacementOrderId(),
 		Reason:             rr.GetReason(),
 		EvidenceURLs:       evURLs,
+		EvidenceKeys:       evKeys,
 		SellerResponse:     rr.GetSellerResponse(),
 		SellerEvidenceURLs: sellerEvURLs,
+		SellerEvidenceKeys: sellerEvKeys,
 		DisputeReason:      rr.GetDisputeReason(),
 		AdminNote:          rr.GetAdminNote(),
 		RefundAmountVND:    rr.GetRefundAmountVnd(),
@@ -350,8 +373,32 @@ func returnStatusString(st orderv1.ReturnStatus) string {
 		return "EVIDENCE_REQUESTED"
 	case orderv1.ReturnStatus_RETURN_STATUS_CLOSED:
 		return "CLOSED"
+	case orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED:
+		return "EXCHANGED"
 	default:
 		return ""
+	}
+}
+
+func returnTypeString(t orderv1.ReturnType) string {
+	switch t {
+	case orderv1.ReturnType_RETURN_TYPE_EXCHANGE:
+		return "EXCHANGE"
+	case orderv1.ReturnType_RETURN_TYPE_REFUND, orderv1.ReturnType_RETURN_TYPE_UNSPECIFIED:
+		return "REFUND"
+	default:
+		return "REFUND"
+	}
+}
+
+func parseReturnType(s string) (orderv1.ReturnType, bool) {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "", "REFUND", "RETURN_TYPE_REFUND":
+		return orderv1.ReturnType_RETURN_TYPE_REFUND, true
+	case "EXCHANGE", "RETURN_TYPE_EXCHANGE":
+		return orderv1.ReturnType_RETURN_TYPE_EXCHANGE, true
+	default:
+		return orderv1.ReturnType_RETURN_TYPE_UNSPECIFIED, false
 	}
 }
 
@@ -377,6 +424,8 @@ func parseReturnStatus(s string) orderv1.ReturnStatus {
 		return orderv1.ReturnStatus_RETURN_STATUS_EVIDENCE_REQUESTED
 	case "CLOSED", "RETURN_STATUS_CLOSED":
 		return orderv1.ReturnStatus_RETURN_STATUS_CLOSED
+	case "EXCHANGED", "RETURN_STATUS_EXCHANGED":
+		return orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED
 	default:
 		return orderv1.ReturnStatus_RETURN_STATUS_UNSPECIFIED
 	}
@@ -390,6 +439,8 @@ func parseReturnSellerDecision(s string) orderv1.ReturnSellerDecision {
 		return orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_ACCEPT_RETURN
 	case "REJECT", "RETURN_SELLER_DECISION_REJECT":
 		return orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_REJECT
+	case "EXCHANGE", "RETURN_SELLER_DECISION_EXCHANGE":
+		return orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_EXCHANGE
 	default:
 		return orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_UNSPECIFIED
 	}
@@ -405,6 +456,8 @@ func parseReturnAdminDecision(s string) orderv1.ReturnAdminDecision {
 		return orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REJECT
 	case "REQUEST_EVIDENCE", "RETURN_ADMIN_DECISION_REQUEST_EVIDENCE":
 		return orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REQUEST_EVIDENCE
+	case "EXCHANGE", "RETURN_ADMIN_DECISION_EXCHANGE":
+		return orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_EXCHANGE
 	default:
 		return orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_UNSPECIFIED
 	}
@@ -513,6 +566,7 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		} `json:"shipping_choices"`
 		SalesChannel     string `json:"sales_channel"`
 		StorefrontShopID string `json:"storefront_shop_id"`
+		AdmissionToken   string `json:"admission_token"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -524,13 +578,22 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	hasFlashSaleItem := false
 	items := make([]*orderv1.CheckoutItemInput, 0, len(body.Items))
 	for _, it := range body.Items {
+		if strings.TrimSpace(it.FlashSaleItemID) != "" {
+			hasFlashSaleItem = true
+		}
 		items = append(items, &orderv1.CheckoutItemInput{
 			SkuId:           it.SKUID,
 			Quantity:        it.Quantity,
 			FlashSaleItemId: it.FlashSaleItemID,
 		})
+	}
+	if hasFlashSaleItem {
+		if !middleware.AllowFlashCheckout(w, r, h.rateLimiter, h.rateLimitFlashPerMin, h.log) {
+			return
+		}
 	}
 	choices := make([]*orderv1.ShopShippingChoice, 0, len(body.ShippingChoices))
 	for _, c := range body.ShippingChoices {
@@ -558,6 +621,7 @@ func (h *handler) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		ShippingChoices:   choices,
 		SalesChannel:      salesChannel,
 		StorefrontShopId:  storefrontShopID,
+		AdmissionToken:    strings.TrimSpace(body.AdmissionToken),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -724,21 +788,37 @@ func (h *handler) handleConfirmReceived(w http.ResponseWriter, r *http.Request) 
 
 func (h *handler) handleRequestReturn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Reason       string   `json:"reason"`
-		EvidenceURLs []string `json:"evidence_urls"`
+		Reason        string   `json:"reason"`
+		ReturnType    string   `json:"return_type"`
+		ExchangeSKUID string   `json:"exchange_sku_id"`
+		EvidenceURLs  []string `json:"evidence_urls"`
+		EvidenceKeys  []string `json:"evidence_keys"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	retType, ok := parseReturnType(body.ReturnType)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "return_type must be REFUND or EXCHANGE")
+		return
+	}
+	orderID := chi.URLParam(r, "id")
+	if err := validateEvidenceKeysForOrder(orderID, body.EvidenceKeys); err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
 		return
 	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
 	resp, err := h.clients.Order.RequestReturn(ctx, &orderv1.RequestReturnRequest{
-		OrderId:      chi.URLParam(r, "id"),
-		BuyerId:      auth.UserIDFromContext(r.Context()),
-		Reason:       body.Reason,
-		EvidenceUrls: body.EvidenceURLs,
+		OrderId:       orderID,
+		BuyerId:       auth.UserIDFromContext(r.Context()),
+		Reason:        body.Reason,
+		EvidenceUrls:  body.EvidenceURLs,
+		ReturnType:    retType,
+		ExchangeSkuId: strings.TrimSpace(body.ExchangeSKUID),
+		EvidenceKeys:  body.EvidenceKeys,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1086,6 +1166,11 @@ func (h *handler) handleUpdateOrderAddress(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	var surchargeExpiresAt any
+	if ts := httpx.FormatTimestamp(resp.GetSurchargeExpiresAt()); ts != "" {
+		surchargeExpiresAt = ts
+	}
+
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"order":                     mapOrderForBuyer(resp.GetOrder()),
 		"old_shipping_fee_vnd":      resp.GetOldShippingFeeVnd(),
@@ -1101,6 +1186,12 @@ func (h *handler) handleUpdateOrderAddress(w http.ResponseWriter, r *http.Reques
 		"shipment_queued":           resp.GetShipmentQueued(),
 		"shipment_job_id":           resp.GetShipmentJobId(),
 		"resolved_address":          mapOrderAddressSnapshot(resp.GetResolvedAddress()),
+		"address_change_payment_id": resp.GetAddressChangePaymentId(),
+		"surcharge_amount_vnd":      resp.GetSurchargeAmountVnd(),
+		"surcharge_qr_url":          resp.GetSurchargeQrUrl(),
+		"surcharge_qr_code":         resp.GetSurchargeQrCode(),
+		"surcharge_pay_url":         resp.GetSurchargePayUrl(),
+		"surcharge_expires_at":      surchargeExpiresAt,
 	})
 }
 
@@ -1242,6 +1333,27 @@ func (h *handler) handleAdminListOrders(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "storefront_shop_id must be a UUID")
 		return
 	}
+	var amountVND int64
+	if rawAmount := strings.TrimSpace(q.Get("amount_vnd")); rawAmount != "" {
+		parsed, parseErr := strconv.ParseInt(rawAmount, 10, 64)
+		if parseErr != nil || parsed <= 0 {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "amount_vnd must be a positive integer")
+			return
+		}
+		amountVND = parsed
+	}
+	buyerPhoneSuffix := strings.TrimSpace(q.Get("buyer_phone_suffix"))
+	if buyerPhoneSuffix != "" {
+		if len(buyerPhoneSuffix) < 4 || len(buyerPhoneSuffix) > 10 || !isAllASCIIDigits(buyerPhoneSuffix) {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "buyer_phone_suffix must be 4 to 10 digits")
+			return
+		}
+	}
+	orderCodePrefix := strings.TrimSpace(q.Get("order_code_prefix"))
+	if len(orderCodePrefix) > 64 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "order_code_prefix must be at most 64 characters")
+		return
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
@@ -1254,6 +1366,9 @@ func (h *handler) handleAdminListOrders(w http.ResponseWriter, r *http.Request) 
 		PageSize:         pageSize,
 		SalesChannel:     salesChannel,
 		StorefrontShopId: storefrontShopID,
+		AmountVnd:        amountVND,
+		BuyerPhoneSuffix: buyerPhoneSuffix,
+		OrderCodePrefix:  orderCodePrefix,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1338,6 +1453,7 @@ func (h *handler) handleEscalateReturn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Reason       string   `json:"reason"`
 		EvidenceURLs []string `json:"evidence_urls"`
+		EvidenceKeys []string `json:"evidence_keys"`
 	}
 	if err := httpx.DecodeOptionalJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1346,10 +1462,17 @@ func (h *handler) handleEscalateReturn(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	returnID := chi.URLParam(r, "id")
+	if st, code, msg, ok := h.validateEvidenceKeysForReturn(ctx, returnID, body.EvidenceKeys); !ok {
+		httpx.WriteError(w, r, st, code, msg)
+		return
+	}
+
 	resp, err := h.clients.Order.EscalateReturn(ctx, &orderv1.EscalateReturnRequest{
-		ReturnRequestId: chi.URLParam(r, "id"),
+		ReturnRequestId: returnID,
 		Reason:          body.Reason,
 		EvidenceUrls:    body.EvidenceURLs,
+		EvidenceKeys:    body.EvidenceKeys,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1362,6 +1485,7 @@ func (h *handler) handleAddReturnEvidence(w http.ResponseWriter, r *http.Request
 	var body struct {
 		Note         string   `json:"note"`
 		EvidenceURLs []string `json:"evidence_urls"`
+		EvidenceKeys []string `json:"evidence_keys"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1370,10 +1494,17 @@ func (h *handler) handleAddReturnEvidence(w http.ResponseWriter, r *http.Request
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	returnID := chi.URLParam(r, "id")
+	if st, code, msg, ok := h.validateEvidenceKeysForReturn(ctx, returnID, body.EvidenceKeys); !ok {
+		httpx.WriteError(w, r, st, code, msg)
+		return
+	}
+
 	resp, err := h.clients.Order.AddReturnEvidence(ctx, &orderv1.AddReturnEvidenceRequest{
-		ReturnRequestId: chi.URLParam(r, "id"),
+		ReturnRequestId: returnID,
 		Note:            body.Note,
 		EvidenceUrls:    body.EvidenceURLs,
+		EvidenceKeys:    body.EvidenceKeys,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1412,9 +1543,11 @@ func (h *handler) handleSellerGetReturn(w http.ResponseWriter, r *http.Request) 
 
 func (h *handler) handleSellerRespondReturn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Decision     string   `json:"decision"`
-		Note         string   `json:"note"`
-		EvidenceURLs []string `json:"evidence_urls"`
+		Decision      string   `json:"decision"`
+		Note          string   `json:"note"`
+		ExchangeSKUID string   `json:"exchange_sku_id"`
+		EvidenceURLs  []string `json:"evidence_urls"`
+		EvidenceKeys  []string `json:"evidence_keys"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1423,11 +1556,19 @@ func (h *handler) handleSellerRespondReturn(w http.ResponseWriter, r *http.Reque
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	returnID := chi.URLParam(r, "id")
+	if st, code, msg, ok := h.validateEvidenceKeysForReturn(ctx, returnID, body.EvidenceKeys); !ok {
+		httpx.WriteError(w, r, st, code, msg)
+		return
+	}
+
 	resp, err := h.clients.Order.RespondReturn(ctx, &orderv1.RespondReturnRequest{
-		ReturnRequestId: chi.URLParam(r, "id"),
+		ReturnRequestId: returnID,
 		Decision:        parseReturnSellerDecision(body.Decision),
 		Note:            body.Note,
 		EvidenceUrls:    body.EvidenceURLs,
+		EvidenceKeys:    body.EvidenceKeys,
+		ExchangeSkuId:   strings.TrimSpace(body.ExchangeSKUID),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1454,6 +1595,7 @@ func (h *handler) handleSellerDisputeReturnGoods(w http.ResponseWriter, r *http.
 	var body struct {
 		Reason       string   `json:"reason"`
 		EvidenceURLs []string `json:"evidence_urls"`
+		EvidenceKeys []string `json:"evidence_keys"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1462,10 +1604,17 @@ func (h *handler) handleSellerDisputeReturnGoods(w http.ResponseWriter, r *http.
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
+	returnID := chi.URLParam(r, "id")
+	if st, code, msg, ok := h.validateEvidenceKeysForReturn(ctx, returnID, body.EvidenceKeys); !ok {
+		httpx.WriteError(w, r, st, code, msg)
+		return
+	}
+
 	resp, err := h.clients.Order.DisputeReturnGoods(ctx, &orderv1.DisputeReturnGoodsRequest{
-		ReturnRequestId: chi.URLParam(r, "id"),
+		ReturnRequestId: returnID,
 		Reason:          body.Reason,
 		EvidenceUrls:    body.EvidenceURLs,
+		EvidenceKeys:    body.EvidenceKeys,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1487,6 +1636,7 @@ func (h *handler) handleAdminResolveReturn(w http.ResponseWriter, r *http.Reques
 		Decision        string `json:"decision"`
 		Note            string `json:"note"`
 		ReturnFeeBearer string `json:"return_fee_bearer"`
+		ExchangeSKUID   string `json:"exchange_sku_id"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -1503,6 +1653,7 @@ func (h *handler) handleAdminResolveReturn(w http.ResponseWriter, r *http.Reques
 		Decision:        parseReturnAdminDecision(body.Decision),
 		Note:            body.Note,
 		ReturnFeeBearer: strings.ToUpper(strings.TrimSpace(body.ReturnFeeBearer)),
+		ExchangeSkuId:   strings.TrimSpace(body.ExchangeSKUID),
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -1562,6 +1713,13 @@ type sellerReportDTO struct {
 	TopProducts     []*topProductStatDTO   `json:"top_products"`
 }
 
+type platformProductStatsDTO struct {
+	ActiveProducts     int64 `json:"active_products"`
+	NewProductsInRange int64 `json:"new_products_in_range"`
+	PendingModeration  int64 `json:"pending_moderation"`
+	TotalProducts      int64 `json:"total_products"`
+}
+
 type platformReportDTO struct {
 	FromDate           string                      `json:"from_date"`
 	ToDate             string                      `json:"to_date"`
@@ -1580,6 +1738,7 @@ type platformReportDTO struct {
 	Daily              []*adminDailyReportPointDTO `json:"daily"`
 	TopProducts        []*topProductStatDTO        `json:"top_products"`
 	UserStats          *platformUserStatsDTO       `json:"user_stats,omitempty"`
+	ProductStats       *platformProductStatsDTO    `json:"product_stats,omitempty"`
 }
 
 func mapOrderStatusCounts(in []*orderv1.OrderStatusCount) []*orderStatusCountDTO {
@@ -1757,25 +1916,44 @@ func (h *handler) handleAdminReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	resolvedFrom := ordResp.GetFromDate()
+	if resolvedFrom == "" {
+		resolvedFrom = fromDate
+	}
+	resolvedTo := ordResp.GetToDate()
+	if resolvedTo == "" {
+		resolvedTo = toDate
+	}
+
 	var userStats *platformUserStatsDTO
 	if h.clients.User != nil {
-		uFrom := ordResp.GetFromDate()
-		if uFrom == "" {
-			uFrom = fromDate
-		}
-		uTo := ordResp.GetToDate()
-		if uTo == "" {
-			uTo = toDate
-		}
 		uResp, uErr := h.clients.User.GetPlatformUserStats(ctx, &userv1.GetPlatformUserStatsRequest{
-			FromDate: uFrom,
-			ToDate:   uTo,
+			FromDate: resolvedFrom,
+			ToDate:   resolvedTo,
 		})
 		if uErr != nil {
 			httpx.WriteGRPCError(w, r, uErr)
 			return
 		}
 		userStats = mapPlatformUserStats(uResp)
+	}
+
+	var productStats *platformProductStatsDTO
+	if h.clients.Product != nil {
+		pResp, pErr := h.clients.Product.GetPlatformProductStats(ctx, &productv1.GetPlatformProductStatsRequest{
+			FromDate: resolvedFrom,
+			ToDate:   resolvedTo,
+		})
+		if pErr != nil {
+			httpx.WriteGRPCError(w, r, pErr)
+			return
+		}
+		productStats = &platformProductStatsDTO{
+			ActiveProducts:     pResp.GetActiveProducts(),
+			NewProductsInRange: pResp.GetNewProductsInRange(),
+			PendingModeration:  pResp.GetPendingModeration(),
+			TotalProducts:      pResp.GetTotalProducts(),
+		}
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
@@ -1797,8 +1975,21 @@ func (h *handler) handleAdminReports(w http.ResponseWriter, r *http.Request) {
 			Daily:              mapAdminDailyReportPoints(ordResp.GetDaily()),
 			TopProducts:        mapTopProductStats(ordResp.GetTopProducts()),
 			UserStats:          userStats,
+			ProductStats:       productStats,
 		},
 	})
+}
+
+func isAllASCIIDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 const maxCSVExportBytes = 5 << 20 // 5 MiB cap per CSV report export

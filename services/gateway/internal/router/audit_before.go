@@ -193,6 +193,7 @@ func (h *handler) captureVoucherAuditBefore(r *http.Request, voucherID string) {
 					"per_user_limit":   v.GetPerUserLimit(),
 					"budget_vnd":       v.GetBudgetVnd(),
 					"used_budget_vnd":  v.GetUsedBudgetVnd(),
+					"new_user_only":    v.GetNewUserOnly(),
 					"starts_at":        httpx.FormatTimestamp(v.GetStartsAt()),
 					"ends_at":          httpx.FormatTimestamp(v.GetEndsAt()),
 				}

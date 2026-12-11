@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	promotionv1 "github.com/nexusmart/core/gen/go/nexusmart/promotion/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -37,6 +38,7 @@ type voucherDTO struct {
 	IsActive         bool     `json:"is_active"`
 	Status           string   `json:"status"`
 	CategoryIDs      []string `json:"category_ids"`
+	NewUserOnly      bool     `json:"new_user_only"`
 	Saved            bool     `json:"saved"`
 	Eligible         bool     `json:"eligible"`
 	IneligibleReason string   `json:"ineligible_reason"`
@@ -65,6 +67,7 @@ type flashSaleDTO struct {
 	Status             string              `json:"status,omitempty"`
 	MinDiscountPercent int32               `json:"min_discount_percent"`
 	CategoryIDs        []string            `json:"category_ids"`
+	QueueEnabled       bool                `json:"queue_enabled"`
 	Items              []*flashSaleItemDTO `json:"items"`
 }
 
@@ -181,6 +184,7 @@ func mapVoucher(v *promotionv1.Voucher) *voucherDTO {
 		IsActive:         v.GetIsActive(),
 		Status:           voucherStatusString(v.GetStatus()),
 		CategoryIDs:      catIDs,
+		NewUserOnly:      v.GetNewUserOnly(),
 		Saved:            v.GetSaved(),
 		Eligible:         v.GetEligible(),
 		IneligibleReason: v.GetIneligibleReason(),
@@ -227,6 +231,7 @@ func mapFlashSale(fs *promotionv1.FlashSale) *flashSaleDTO {
 		Status:             fs.GetStatus(),
 		MinDiscountPercent: fs.GetMinDiscountPercent(),
 		CategoryIDs:        catIDs,
+		QueueEnabled:       fs.GetQueueEnabled(),
 		Items:              items,
 	}
 }
@@ -478,6 +483,7 @@ type createVoucherBody struct {
 	StartsAt        string   `json:"starts_at"`
 	EndsAt          string   `json:"ends_at"`
 	CategoryIDs     []string `json:"category_ids"`
+	NewUserOnly     bool     `json:"new_user_only"`
 }
 
 func validateCreateVoucherBody(b *createVoucherBody) (promotionv1.DiscountType, int64, int32, int32, string) {
@@ -521,6 +527,7 @@ type updateVoucherBody struct {
 	EndsAt             string   `json:"ends_at"`
 	CategoryIDs        []string `json:"category_ids"`
 	ReplaceCategoryIDs bool     `json:"replace_category_ids"`
+	NewUserOnly        *bool    `json:"new_user_only"`
 }
 
 type shopDiscountProgramItemInputBody struct {
@@ -667,6 +674,7 @@ func (h *handler) handleUpdateVoucherCommon(w http.ResponseWriter, r *http.Reque
 		BudgetVnd:       body.BudgetVND,
 		StartsAt:        startsAt,
 		EndsAt:          endsAt,
+		NewUserOnly:     body.NewUserOnly,
 	}
 	if body.DiscountType != nil {
 		dt := parseDiscountType(*body.DiscountType)
@@ -826,6 +834,7 @@ func (h *handler) handleSellerCreateVoucher(w http.ResponseWriter, r *http.Reque
 		StartsAt:        startsAt,
 		EndsAt:          endsAt,
 		CreatedBy:       auth.UserIDFromContext(r.Context()),
+		NewUserOnly:     body.NewUserOnly,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -881,6 +890,7 @@ func (h *handler) handleAdminCreateVoucher(w http.ResponseWriter, r *http.Reques
 		EndsAt:          endsAt,
 		CreatedBy:       auth.UserIDFromContext(r.Context()),
 		CategoryIds:     body.CategoryIDs,
+		NewUserOnly:     body.NewUserOnly,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
@@ -914,6 +924,7 @@ func (h *handler) handleAdminCreateFlashSale(w http.ResponseWriter, r *http.Requ
 		EndsAt             string   `json:"ends_at"`
 		MinDiscountPercent int32    `json:"min_discount_percent"`
 		CategoryIDs        []string `json:"category_ids"`
+		QueueEnabled       bool     `json:"queue_enabled"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
@@ -940,12 +951,201 @@ func (h *handler) handleAdminCreateFlashSale(w http.ResponseWriter, r *http.Requ
 		CreatedBy:          auth.UserIDFromContext(r.Context()),
 		MinDiscountPercent: body.MinDiscountPercent,
 		CategoryIds:        body.CategoryIDs,
+		QueueEnabled:       body.QueueEnabled,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"flash_sale": mapFlashSale(resp.GetFlashSale())})
+}
+
+func flashSaleQueueStatusString(st promotionv1.FlashSaleQueueStatus) string {
+	switch st {
+	case promotionv1.FlashSaleQueueStatus_FLASH_SALE_QUEUE_STATUS_NOT_IN_QUEUE:
+		return "NOT_IN_QUEUE"
+	case promotionv1.FlashSaleQueueStatus_FLASH_SALE_QUEUE_STATUS_WAITING:
+		return "WAITING"
+	case promotionv1.FlashSaleQueueStatus_FLASH_SALE_QUEUE_STATUS_ADMITTED:
+		return "ADMITTED"
+	case promotionv1.FlashSaleQueueStatus_FLASH_SALE_QUEUE_STATUS_ENDED:
+		return "ENDED"
+	default:
+		return ""
+	}
+}
+
+func (h *handler) handleJoinFlashSaleQueue(w http.ResponseWriter, r *http.Request) {
+	flashSaleID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if flashSaleID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "flash_sale_id is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Promotion.JoinFlashSaleQueue(ctx, &promotionv1.JoinFlashSaleQueueRequest{
+		FlashSaleId: flashSaleID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	var expiresAt any
+	if ts := httpx.FormatTimestamp(resp.GetAdmissionExpiresAt()); ts != "" {
+		expiresAt = ts
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"flash_sale_id":        resp.GetFlashSaleId(),
+		"status":               flashSaleQueueStatusString(resp.GetStatus()),
+		"position":             resp.GetPosition(),
+		"total_waiting":        resp.GetTotalWaiting(),
+		"admission_token":      resp.GetAdmissionToken(),
+		"admission_expires_at": expiresAt,
+		"retry_after_ms":       resp.GetRetryAfterMs(),
+	})
+}
+
+func (h *handler) handleGetFlashSaleQueueStatus(w http.ResponseWriter, r *http.Request) {
+	flashSaleID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if flashSaleID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "flash_sale_id is required")
+		return
+	}
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	resp, err := h.clients.Promotion.GetFlashSaleQueueStatus(ctx, &promotionv1.GetFlashSaleQueueStatusRequest{
+		FlashSaleId: flashSaleID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	var expiresAt any
+	if ts := httpx.FormatTimestamp(resp.GetAdmissionExpiresAt()); ts != "" {
+		expiresAt = ts
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"flash_sale_id":        resp.GetFlashSaleId(),
+		"status":               flashSaleQueueStatusString(resp.GetStatus()),
+		"position":             resp.GetPosition(),
+		"total_waiting":        resp.GetTotalWaiting(),
+		"admission_token":      resp.GetAdmissionToken(),
+		"admission_expires_at": expiresAt,
+		"retry_after_ms":       resp.GetRetryAfterMs(),
+	})
+}
+
+type flashSaleCampaignItemReportDTO struct {
+	ItemID           string `json:"item_id"`
+	ShopID           string `json:"shop_id"`
+	SKUID            string `json:"sku_id"`
+	OriginalPriceVND int64  `json:"original_price_vnd"`
+	FlashPriceVND    int64  `json:"flash_price_vnd"`
+	TotalSlots       int32  `json:"total_slots"`
+	RemainingSlots   int32  `json:"remaining_slots"`
+	SoldSlots        int32  `json:"sold_slots"`
+	PerUserLimit     int32  `json:"per_user_limit"`
+	Status           string `json:"status"`
+}
+
+type flashSaleItemOrderStatDTO struct {
+	FlashSaleItemID string `json:"flash_sale_item_id"`
+	SKUID           string `json:"sku_id"`
+	OrdersCount     int64  `json:"orders_count"`
+	UnitsSold       int64  `json:"units_sold"`
+	GrossVND        int64  `json:"gross_vnd"`
+	NetVND          int64  `json:"net_vnd"`
+	SubsidyVND      int64  `json:"subsidy_vnd"`
+}
+
+// handleAdminFlashSaleReport merges PromotionService.GetFlashSaleCampaignReport and
+// OrderService.GetFlashSaleOrderStats (passing item IDs collected from promotion) — UC-A07.
+func (h *handler) handleAdminFlashSaleReport(w http.ResponseWriter, r *http.Request) {
+	flashSaleID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if flashSaleID == "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "flash_sale_id is required")
+		return
+	}
+	if h.clients == nil || h.clients.Promotion == nil || h.clients.Order == nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "flash sale report services unavailable")
+		return
+	}
+
+	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	defer cancel()
+
+	campResp, err := h.clients.Promotion.GetFlashSaleCampaignReport(ctx, &promotionv1.GetFlashSaleCampaignReportRequest{
+		FlashSaleId: flashSaleID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	campItems := make([]*flashSaleCampaignItemReportDTO, 0, len(campResp.GetItems()))
+	itemIDs := make([]string, 0, len(campResp.GetItems()))
+	for _, it := range campResp.GetItems() {
+		if id := strings.TrimSpace(it.GetItemId()); id != "" {
+			itemIDs = append(itemIDs, id)
+		}
+		campItems = append(campItems, &flashSaleCampaignItemReportDTO{
+			ItemID:           it.GetItemId(),
+			ShopID:           it.GetShopId(),
+			SKUID:            it.GetSkuId(),
+			OriginalPriceVND: it.GetOriginalPriceVnd(),
+			FlashPriceVND:    it.GetFlashPriceVnd(),
+			TotalSlots:       it.GetTotalSlots(),
+			RemainingSlots:   it.GetRemainingSlots(),
+			SoldSlots:        it.GetSoldSlots(),
+			PerUserLimit:     it.GetPerUserLimit(),
+			Status:           flashSaleItemStatusString(it.GetStatus()),
+		})
+	}
+
+	orderResp, err := h.clients.Order.GetFlashSaleOrderStats(ctx, &orderv1.GetFlashSaleOrderStatsRequest{
+		FlashSaleId:      flashSaleID,
+		FlashSaleItemIds: itemIDs,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	orderItems := make([]*flashSaleItemOrderStatDTO, 0, len(orderResp.GetItems()))
+	for _, it := range orderResp.GetItems() {
+		orderItems = append(orderItems, &flashSaleItemOrderStatDTO{
+			FlashSaleItemID: it.GetFlashSaleItemId(),
+			SKUID:           it.GetSkuId(),
+			OrdersCount:     it.GetOrdersCount(),
+			UnitsSold:       it.GetUnitsSold(),
+			GrossVND:        it.GetGrossVnd(),
+			NetVND:          it.GetNetVnd(),
+			SubsidyVND:      it.GetSubsidyVnd(),
+		})
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"flash_sale": mapFlashSale(campResp.GetFlashSale()),
+		"campaign": map[string]any{
+			"total_items":     campResp.GetTotalItems(),
+			"approved_items":  campResp.GetApprovedItems(),
+			"total_slots":     campResp.GetTotalSlots(),
+			"sold_slots":      campResp.GetSoldSlots(),
+			"remaining_slots": campResp.GetRemainingSlots(),
+			"items":           campItems,
+		},
+		"orders": map[string]any{
+			"orders_count":  orderResp.GetOrdersCount(),
+			"units_sold":    orderResp.GetUnitsSold(),
+			"gross_vnd":     orderResp.GetGrossVnd(),
+			"net_vnd":       orderResp.GetNetVnd(),
+			"unique_buyers": orderResp.GetUniqueBuyers(),
+			"subsidy_vnd":   orderResp.GetSubsidyVnd(),
+			"items":         orderItems,
+		},
+	})
 }
 
 func (h *handler) handleListAllFlashSales(w http.ResponseWriter, r *http.Request) {

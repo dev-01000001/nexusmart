@@ -94,6 +94,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 	}
 
 	var mediaStore storage.Store
+	var privateMediaStore storage.Store
 	if cfg.S3.Enabled() {
 		s3Client, s3Err := storage.New(cfg.S3)
 		if s3Err != nil {
@@ -104,6 +105,16 @@ func run(cfg config.Config, log *slog.Logger) error {
 		}
 		mediaStore = s3Client
 		log.Info("media object storage ready", slog.String("bucket", s3Client.Bucket()))
+
+		privClient, privErr := storage.New(cfg.S3Private)
+		if privErr != nil {
+			return fmt.Errorf("init private media storage: %w", privErr)
+		}
+		if ensureErr := ensureMediaBucketWithRetry(ctx, privClient, log); ensureErr != nil {
+			return fmt.Errorf("ensure private media bucket: %w", ensureErr)
+		}
+		privateMediaStore = privClient
+		log.Info("private media object storage ready", slog.String("bucket", privClient.Bucket()))
 	}
 
 	reg := newMetricsRegistry()
@@ -156,6 +167,7 @@ func run(cfg config.Config, log *slog.Logger) error {
 		ShippingLabelProxy:               shippingLabelProxy,
 		PaymentSSEProxy:                  paymentSSEProxy,
 		MediaStore:                       mediaStore,
+		PrivateMediaStore:                privateMediaStore,
 		Logger:                           log,
 	})
 

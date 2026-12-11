@@ -50,6 +50,7 @@ type Dependencies struct {
 	ShippingLabelProxy               http.Handler
 	PaymentSSEProxy                  http.Handler
 	MediaStore                       storage.Store
+	PrivateMediaStore                storage.Store
 	MediaStorageTimeout              time.Duration
 	Logger                           *slog.Logger
 }
@@ -60,11 +61,13 @@ type handler struct {
 	assistant                        *assistantHandler
 	log                              *slog.Logger
 	rateLimiter                      middleware.RateLimiter
+	rateLimitFlashPerMin             int
 	rateLimitOrderLookupCodePer10Min int
 	productImportMaxRows             int
 	productImportMaxBytes            int64
 	searchFallbackTimeout            time.Duration
 	mediaStore                       storage.Store
+	privateMediaStore                storage.Store
 	mediaStorageTimeout              time.Duration
 }
 
@@ -98,11 +101,13 @@ func New(deps Dependencies) http.Handler {
 		clients:                          deps.Clients,
 		log:                              deps.Logger,
 		rateLimiter:                      deps.RateLimiter,
+		rateLimitFlashPerMin:             deps.RateLimitFlashPerMin,
 		rateLimitOrderLookupCodePer10Min: deps.RateLimitOrderLookupCodePer10Min,
 		productImportMaxRows:             importMaxRows,
 		productImportMaxBytes:            importMaxBytes,
 		searchFallbackTimeout:            searchTimeout,
 		mediaStore:                       deps.MediaStore,
+		privateMediaStore:                deps.PrivateMediaStore,
 		mediaStorageTimeout:              mediaTimeout,
 	}
 
@@ -213,6 +218,8 @@ func New(deps Dependencies) http.Handler {
 				authPublic.Post("/auth/resend-otp", h.handleResendOTP)
 				authPublic.Post("/auth/login", h.handleLogin)
 				authPublic.Post("/auth/refresh", h.handleRefreshToken)
+				authPublic.Post("/auth/google", h.handleLoginWithGoogle)
+				authPublic.Post("/auth/handoff/redeem", h.handleRedeemLoginHandoff)
 			})
 
 			api.Group(func(authTight chi.Router) {
@@ -224,6 +231,7 @@ func New(deps Dependencies) http.Handler {
 			api.Get("/shops", h.handleListPublicShops)
 			api.Get("/shops/slug/{slug}", h.handleGetShopBySlug)
 			api.Get("/shops/{id}/rating-summary", h.handleGetShopRatingSummary)
+			api.Get("/shops/{id}/response-stats", h.chat.handleGetShopResponseStats)
 			api.Get("/categories", h.handleListCategories)
 			api.Get("/products", h.handleListProducts)
 			api.Get("/products/slug/{slug}", h.handleGetProductBySlug)
@@ -275,6 +283,7 @@ func New(deps Dependencies) http.Handler {
 				opt.Get("/vouchers", h.handleListVouchers)
 				opt.Get("/payment-methods", h.handleListPublicPaymentMethods)
 				opt.Get("/shops/{id}", h.handleGetShop)
+				opt.Get("/shops/{id}/follow", h.handleGetShopFollowState)
 				opt.Get("/search", h.handleSearchProducts)
 			})
 
@@ -293,6 +302,7 @@ func New(deps Dependencies) http.Handler {
 
 				// Section 4.1 Auth & Profile & Addresses
 				authed.Post("/auth/logout", h.handleLogout)
+				authed.Post("/auth/handoff", h.handleCreateLoginHandoff)
 				authed.Get("/users/me", h.handleGetMe)
 				authed.Patch("/users/me", h.handleUpdateMe)
 				authed.Post("/me/media", h.handleUserUploadMedia)
@@ -315,7 +325,9 @@ func New(deps Dependencies) http.Handler {
 				authed.Put("/users/me/addresses/{id}", h.handleUpdateAddress)
 				authed.Delete("/users/me/addresses/{id}", h.handleDeleteAddress)
 
-				// Shop ownership, KYC documents & registration (buyer, seller)
+				// Shop ownership, follow, KYC documents & registration (buyer, seller)
+				authed.Post("/shops/{id}/follow", h.handleFollowShop)
+				authed.Delete("/shops/{id}/follow", h.handleUnfollowShop)
 				authed.Get("/shops/me", h.handleGetMyShop)
 				authed.Get("/shops/kyc-documents/{owner_id}/{filename}", h.handleGetShopKYCDocument)
 				authed.Group(func(shopReg chi.Router) {
@@ -332,10 +344,15 @@ func New(deps Dependencies) http.Handler {
 				authed.Delete("/cart/items/{sku_id}", h.handleRemoveCartItem)
 				authed.Delete("/cart", h.handleClearCart)
 
-				// Section 4.4 Vouchers, Coins, Promotion Preview
+				// Section 4.4 Vouchers, Coins, Promotion Preview & Flash Sale Queue (UC-B16)
 				authed.Post("/vouchers/{id}/save", h.handleSaveVoucher)
 				authed.Get("/coins/balance", h.handleGetCoinBalance)
 				authed.Post("/promotions/preview", h.handlePreviewDiscounts)
+				authed.Group(func(fsq chi.Router) {
+					fsq.Use(middleware.RateLimitFlashSale(deps.RateLimiter, deps.RateLimitFlashPerMin, deps.Logger, deps.TrustedProxies))
+					fsq.Post("/flash-sales/{id}/queue", h.handleJoinFlashSaleQueue)
+					fsq.Get("/flash-sales/{id}/queue", h.handleGetFlashSaleQueueStatus)
+				})
 
 				// Section 4.5 Checkout & Buyer Orders / Returns
 				authed.Post("/checkout", h.handleCheckout)
@@ -347,6 +364,8 @@ func New(deps Dependencies) http.Handler {
 				authed.Post("/orders/{id}/confirm-received", h.handleConfirmReceived)
 				authed.Post("/orders/{id}/return", h.handleRequestReturn)
 				authed.Get("/orders/{id}/return", h.handleGetOrderReturn)
+				authed.Post("/orders/{id}/evidence", h.handleUploadOrderEvidence)
+				authed.Get("/orders/{id}/evidence/{name}", h.handleGetOrderEvidence)
 				authed.Post("/orders/{id}/reviews", h.handleCreateOrderReview)
 				authed.Get("/orders/{id}/reviews", h.handleListOrderReviews)
 				authed.Get("/returns", h.handleListBuyerReturns)
@@ -385,11 +404,14 @@ func New(deps Dependencies) http.Handler {
 				})
 				authed.Post("/orders/{id}/redelivery", h.handleRequestRedelivery)
 
-				// Section 4.8 Notifications
+				// Section 4.8 Notifications & Web Push (UC-B23 / UC-B14)
 				authed.Get("/notifications", h.handleListNotifications)
 				authed.Post("/notifications/read", h.handleMarkNotificationsRead)
 				authed.Get("/notifications/preferences", h.handleGetNotificationPreferences)
 				authed.Put("/notifications/preferences", h.handleUpdateNotificationPreferences)
+				authed.Get("/notifications/push/config", h.handleGetPushConfig)
+				authed.Post("/notifications/push/subscriptions", h.handleRegisterPushSubscription)
+				authed.Delete("/notifications/push/subscriptions", h.handleUnregisterPushSubscription)
 
 				// Section 4.8a Search History (B1 / G14)
 				authed.Get("/search/history", h.handleListSearchHistory)
@@ -405,6 +427,7 @@ func New(deps Dependencies) http.Handler {
 					seller.Get("/shell", h.handleSellerShell)
 					seller.Get("/shop", h.handleSellerGetShop)
 					seller.Patch("/shop/pickup-address", h.handleSellerUpdateShopPickupAddress)
+					seller.Put("/shop/vacation", h.handleSellerUpdateShopVacation)
 					seller.Get("/violations", h.handleSellerListViolations)
 					seller.Get("/bank-account", h.handleSellerGetBankAccount)
 					seller.Group(func(bankOTP chi.Router) {
@@ -557,6 +580,7 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapVouchersWrite)).Delete("/vouchers/{id}", h.handleDeleteVoucher)
 					admin.With(middleware.RequireCapability(auth.CapFlashSalesRead)).Get("/flash-sales", h.handleListAllFlashSales)
 					admin.With(middleware.RequireCapability(auth.CapFlashSalesWrite)).Post("/flash-sales", h.handleAdminCreateFlashSale)
+					admin.With(middleware.RequireCapability(auth.CapFlashSalesRead)).Get("/flash-sales/{id}/report", h.handleAdminFlashSaleReport)
 					admin.With(middleware.RequireCapability(auth.CapFlashSalesWrite)).Post("/flash-sales/{id}/end", h.handleAdminEndFlashSaleWindow)
 					admin.With(middleware.RequireCapability(auth.CapFlashSalesRead)).Get("/flash-sale-items", h.handleAdminListFlashSaleItems)
 					admin.With(middleware.RequireCapability(auth.CapFlashSalesItemApprove)).Post("/flash-sale-items/{item_id}/approve", h.handleAdminApproveFlashSaleItem)
@@ -570,6 +594,7 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapReportsRead)).Get("/reports/export", h.handleAdminReportsExport)
 					admin.With(middleware.RequireCapability(auth.CapReturnsRead)).Get("/returns", h.handleAdminListReturns)
 					admin.With(middleware.RequireCapability(auth.CapReturnsRead)).Get("/returns/{id}", h.handleAdminGetReturn)
+					admin.With(middleware.RequireCapability(auth.CapReturnsRead)).Get("/returns/{id}/conversation", h.chat.handleAdminListCaseMessages)
 					admin.With(middleware.RequireCapability(auth.CapReturnsResolve)).Post("/returns/{id}/resolve", h.handleAdminResolveReturn)
 
 					// Section 4.6 Admin Payment Methods, Fee Config, Ledger, Refunds & Reconciliation
@@ -587,6 +612,7 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapReconciliationWrite)).Post("/payments/reconcile", h.handleAdminReconcilePayments)
 					admin.With(middleware.RequireCapability(auth.CapReconciliationWrite)).Post("/reconciliation/cod/import", h.handleAdminImportCodReconciliation)
 					admin.With(middleware.RequireCapability(auth.CapLedgerRead)).Get("/reconciliation/runs", h.handleAdminListReconciliationRuns)
+					admin.With(middleware.RequireCapability(auth.CapLedgerRead)).Get("/reconciliation/runs/{id}/items", h.handleAdminGetReconciliationRunItems)
 					admin.With(middleware.RequireCapability(auth.CapLedgerRead)).Get("/reconciliation/queue", h.handleAdminListReconciliationQueue)
 					admin.With(middleware.RequireCapability(auth.CapReconciliationWrite)).Post("/reconciliation/queue/{id}/resolve", h.handleAdminResolveReconciliationItem)
 
@@ -599,9 +625,16 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapSearchReindex)).Post("/search/reindex", h.handleAdminSearchReindex)
 					admin.With(middleware.RequireCapability(auth.CapSearchReindex)).Get("/search/reindex/{job_id}", h.handleAdminGetSearchReindexStatus)
 
-					// Section 4.8b Admin Support Tickets (UC-AI12)
+					// Section 4.8b/4.8c Admin Support Tickets, Policies & Quality Stats (UC-AI11 / UC-AI12 / UC-AI13)
 					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/support-tickets", h.assistant.handleAdminListSupportTickets)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/support-tickets/{id}", h.assistant.handleAdminGetSupportTicket)
 					admin.With(middleware.RequireCapability(auth.CapSupportTicketsWrite)).Patch("/support-tickets/{id}", h.assistant.handleAdminUpdateSupportTicket)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/support/tickets/{id}/messages", h.chat.handleAdminSupportListMessages)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsWrite)).Post("/support/tickets/{id}/messages", h.chat.handleAdminSupportSendMessage)
+					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesRead)).Get("/assistant/policies", h.assistant.handleAdminListPolicyDocs)
+					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesWrite)).Put("/assistant/policies/{slug}", h.assistant.handleAdminUpsertPolicyDoc)
+					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesWrite)).Delete("/assistant/policies/{slug}", h.assistant.handleAdminDeletePolicyDoc)
+					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/assistant/quality-stats", h.assistant.handleAdminGetQualityStats)
 				})
 			})
 		})
@@ -634,16 +667,21 @@ func (h *handler) requestBodyLimit(r *http.Request) int64 {
 			isMultipart = true
 		}
 	}
-	switch r.URL.Path {
-	case sellerMediaRoutePath, userMediaRoutePath:
+	switch {
+	case r.URL.Path == sellerMediaRoutePath || r.URL.Path == userMediaRoutePath:
 		return mediaMaxUploadBytes
-	case kycDocUploadRoutePath:
+	case r.URL.Path == kycDocUploadRoutePath:
 		return kycDocMaxUploadBytes
-	case codImportRoutePath:
+	case isOrderEvidenceUploadPath(r.URL.Path):
+		if isMultipart {
+			return mediaMaxUploadBytes + evidenceMultipartOverhead
+		}
+		return mediaMaxUploadBytes
+	case r.URL.Path == codImportRoutePath:
 		if isMultipart {
 			return httpx.MaxBodyBytes + codImportMultipartOverheadBytes
 		}
-	case productImportRoutePath:
+	case r.URL.Path == productImportRoutePath:
 		limit := h.productImportMaxBytes
 		if limit <= 0 {
 			limit = 1 << 20

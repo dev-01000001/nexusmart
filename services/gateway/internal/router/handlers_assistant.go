@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +29,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -972,4 +974,268 @@ func mapHandoffTicketItem(it *assistantv1.HandoffTicketItem) map[string]any {
 		out["closed_at"] = ts
 	}
 	return out
+}
+
+var assistantPolicySlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+type assistantPolicyDocDTO struct {
+	Slug         string `json:"slug"`
+	Title        string `json:"title"`
+	BodyMarkdown string `json:"body_markdown"`
+	UpdatedBy    string `json:"updated_by"`
+	CreatedAt    string `json:"created_at,omitempty"`
+	UpdatedAt    string `json:"updated_at,omitempty"`
+}
+
+func mapAssistantPolicyDoc(d *assistantv1.PolicyDoc) *assistantPolicyDocDTO {
+	if d == nil {
+		return nil
+	}
+	return &assistantPolicyDocDTO{
+		Slug:         d.GetSlug(),
+		Title:        d.GetTitle(),
+		BodyMarkdown: d.GetBodyMarkdown(),
+		UpdatedBy:    d.GetUpdatedBy(),
+		CreatedAt:    httpx.FormatTimestamp(d.GetCreatedAt()),
+		UpdatedAt:    httpx.FormatTimestamp(d.GetUpdatedAt()),
+	}
+}
+
+func (h *assistantHandler) handleAdminGetSupportTicket(w http.ResponseWriter, r *http.Request) {
+	ticketID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if ticketID == "" || uuid.Validate(ticketID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "ticket id must be a valid UUID")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetSupportTicket(ctx, &assistantv1.GetSupportTicketRequest{
+		TicketId: ticketID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ticket": mapHandoffTicketItem(resp.GetTicket()),
+	})
+}
+
+func (h *assistantHandler) handleAdminListPolicyDocs(w http.ResponseWriter, r *http.Request) {
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminListPolicyDocs(ctx, &assistantv1.AdminListPolicyDocsRequest{})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	docs := make([]*assistantPolicyDocDTO, 0, len(resp.GetDocs()))
+	for _, d := range resp.GetDocs() {
+		docs = append(docs, mapAssistantPolicyDoc(d))
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"docs":            docs,
+		"rag_reloaded_at": httpx.FormatTimestamp(resp.GetRagReloadedAt()),
+	})
+}
+
+func (h *assistantHandler) handleAdminUpsertPolicyDoc(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
+	if len(slug) == 0 || len(slug) > 80 || !assistantPolicySlugPattern.MatchString(slug) {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_POLICY_SLUG", "Định danh tài liệu chính sách không hợp lệ (chỉ gồm chữ thường không dấu, số và dấu gạch ngang).")
+		return
+	}
+
+	var body struct {
+		Title        string `json:"title"`
+		BodyMarkdown string `json:"body_markdown"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminUpsertPolicyDoc(ctx, &assistantv1.AdminUpsertPolicyDocRequest{
+		Slug:         slug,
+		Title:        body.Title,
+		BodyMarkdown: body.BodyMarkdown,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	doc := resp.GetDoc()
+	middleware.SetAuditSummary(r.Context(), slug, map[string]any{
+		"slug":         slug,
+		"title":        doc.GetTitle(),
+		"body_bytes":   len(doc.GetBodyMarkdown()),
+		"created":      resp.GetCreated(),
+		"rag_reloaded": resp.GetRagReloaded(),
+	})
+
+	statusCode := http.StatusOK
+	if resp.GetCreated() {
+		statusCode = http.StatusCreated
+	}
+	httpx.WriteJSON(w, statusCode, map[string]any{
+		"doc":          mapAssistantPolicyDoc(doc),
+		"created":      resp.GetCreated(),
+		"rag_reloaded": resp.GetRagReloaded(),
+	})
+}
+
+func (h *assistantHandler) handleAdminDeletePolicyDoc(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
+	if len(slug) == 0 || len(slug) > 80 || !assistantPolicySlugPattern.MatchString(slug) {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_POLICY_SLUG", "Định danh tài liệu chính sách không hợp lệ (chỉ gồm chữ thường không dấu, số và dấu gạch ngang).")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminDeletePolicyDoc(ctx, &assistantv1.AdminDeletePolicyDocRequest{
+		Slug: slug,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	middleware.SetAuditSummary(r.Context(), slug, map[string]any{
+		"slug":         slug,
+		"ok":           resp.GetOk(),
+		"rag_reloaded": resp.GetRagReloaded(),
+	})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":           resp.GetOk(),
+		"rag_reloaded": resp.GetRagReloaded(),
+	})
+}
+
+type qualityStatsBucketDTO struct {
+	PromptVersion               string  `json:"prompt_version"`
+	Model                       string  `json:"model"`
+	TotalFeedback               int64   `json:"total_feedback"`
+	HelpfulCount                int64   `json:"helpful_count"`
+	UnhelpfulCount              int64   `json:"unhelpful_count"`
+	HelpfulRatePct              float64 `json:"helpful_rate_pct"`
+	HasEval                     bool    `json:"has_eval"`
+	LatestEvalPassRate          float64 `json:"latest_eval_pass_rate"`
+	LatestEvalRecallAtK         float64 `json:"latest_eval_recall_at_k"`
+	LatestEvalMRR               float64 `json:"latest_eval_mrr"`
+	LatestEvalHallucinationRate float64 `json:"latest_eval_hallucination_rate"`
+	LatestEvalAt                string  `json:"latest_eval_at,omitempty"`
+}
+
+func parseQualityStatsTimeBound(raw string, endOfDay bool) (*timestamppb.Timestamp, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, nil
+	}
+	if ts, err := httpx.ParseTimestamp(s); err == nil {
+		return ts, nil
+	}
+	d, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return nil, err
+	}
+	if endOfDay {
+		d = time.Date(d.Year(), d.Month(), d.Day(), 23, 59, 59, 999999999, time.UTC)
+	}
+	return timestamppb.New(d.UTC()), nil
+}
+
+func (h *assistantHandler) handleAdminGetQualityStats(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	fromTS, err := parseQualityStatsTimeBound(q.Get("from"), false)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_DATE_RANGE", "Khoảng thời gian thống kê không hợp lệ.")
+		return
+	}
+	toTS, err := parseQualityStatsTimeBound(q.Get("to"), true)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_DATE_RANGE", "Khoảng thời gian thống kê không hợp lệ.")
+		return
+	}
+	if fromTS != nil && toTS != nil && fromTS.AsTime().After(toTS.AsTime()) {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_DATE_RANGE", "Khoảng thời gian thống kê không hợp lệ.")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminGetQualityStats(ctx, &assistantv1.AdminGetQualityStatsRequest{
+		FromTime: fromTS,
+		ToTime:   toTS,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	buckets := make([]*qualityStatsBucketDTO, 0, len(resp.GetBuckets()))
+	for _, b := range resp.GetBuckets() {
+		buckets = append(buckets, &qualityStatsBucketDTO{
+			PromptVersion:               b.GetPromptVersion(),
+			Model:                       b.GetModel(),
+			TotalFeedback:               b.GetTotalFeedback(),
+			HelpfulCount:                b.GetHelpfulCount(),
+			UnhelpfulCount:              b.GetUnhelpfulCount(),
+			HelpfulRatePct:              b.GetHelpfulRatePct(),
+			HasEval:                     b.GetHasEval(),
+			LatestEvalPassRate:          b.GetLatestEvalPassRate(),
+			LatestEvalRecallAtK:         b.GetLatestEvalRecallAtK(),
+			LatestEvalMRR:               b.GetLatestEvalMrr(),
+			LatestEvalHallucinationRate: b.GetLatestEvalHallucinationRate(),
+			LatestEvalAt:                httpx.FormatTimestamp(b.GetLatestEvalAt()),
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"from_time":                httpx.FormatTimestamp(resp.GetFromTime()),
+		"to_time":                  httpx.FormatTimestamp(resp.GetToTime()),
+		"total_feedback":           resp.GetTotalFeedback(),
+		"helpful_count":            resp.GetHelpfulCount(),
+		"overall_helpful_rate_pct": resp.GetOverallHelpfulRatePct(),
+		"buckets":                  buckets,
+	})
 }

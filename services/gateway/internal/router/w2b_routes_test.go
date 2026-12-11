@@ -210,6 +210,15 @@ type w2bProductClient struct {
 	lastGetSKUsBatch *productv1.GetSKUsBatchRequest
 }
 
+func (p *w2bProductClient) GetPlatformProductStats(_ context.Context, _ *productv1.GetPlatformProductStatsRequest, _ ...grpc.CallOption) (*productv1.GetPlatformProductStatsResponse, error) {
+	return &productv1.GetPlatformProductStatsResponse{
+		ActiveProducts:     10,
+		NewProductsInRange: 2,
+		PendingModeration:  1,
+		TotalProducts:      12,
+	}, nil
+}
+
 func (p *w2bProductClient) UpdateCategory(_ context.Context, in *productv1.UpdateCategoryRequest, _ ...grpc.CallOption) (*productv1.UpdateCategoryResponse, error) {
 	p.mu.Lock()
 	p.lastUpdateCat = in

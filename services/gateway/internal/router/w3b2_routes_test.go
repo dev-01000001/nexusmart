@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	assistantv1 "github.com/nexusmart/core/gen/go/nexusmart/assistant/v1"
+	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
@@ -283,6 +285,9 @@ func (p *w3b2ProductClient) SetCategoryFeeSchedule(_ context.Context, in *produc
 func (p *w3b2ProductClient) ListProducts(_ context.Context, _ *productv1.ListProductsRequest, _ ...grpc.CallOption) (*productv1.ListProductsResponse, error) {
 	return &productv1.ListProductsResponse{Products: []*productv1.Product{}, Total: 0}, nil
 }
+func (p *w3b2ProductClient) GetPlatformProductStats(_ context.Context, _ *productv1.GetPlatformProductStatsRequest, _ ...grpc.CallOption) (*productv1.GetPlatformProductStatsResponse, error) {
+	return &productv1.GetPlatformProductStatsResponse{}, nil
+}
 func (p *w3b2ProductClient) GetProduct(_ context.Context, in *productv1.GetProductRequest, _ ...grpc.CallOption) (*productv1.GetProductResponse, error) {
 	return &productv1.GetProductResponse{Product: &productv1.Product{Id: in.GetId(), Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED}}, nil
 }
@@ -351,6 +356,12 @@ func (p *w3b2PromotionClient) ApproveFlashSaleItem(_ context.Context, in *promot
 }
 func (p *w3b2PromotionClient) CreditCoins(_ context.Context, in *promotionv1.CreditCoinsRequest, _ ...grpc.CallOption) (*promotionv1.CreditCoinsResponse, error) {
 	return &promotionv1.CreditCoinsResponse{UserId: in.GetUserId(), Balance: in.GetAmount()}, nil
+}
+func (p *w3b2PromotionClient) GetFlashSaleCampaignReport(_ context.Context, in *promotionv1.GetFlashSaleCampaignReportRequest, _ ...grpc.CallOption) (*promotionv1.GetFlashSaleCampaignReportResponse, error) {
+	return &promotionv1.GetFlashSaleCampaignReportResponse{
+		FlashSale: &promotionv1.FlashSale{Id: in.GetFlashSaleId(), Name: "FS"},
+		Items:     []*promotionv1.FlashSaleCampaignItemReport{{ItemId: "fsi-1"}},
+	}, nil
 }
 
 type w3b2OrderClient struct {
@@ -515,6 +526,10 @@ func (o *w3b2OrderClient) ListOrdersNeedingReview(_ context.Context, _ *orderv1.
 
 func (o *w3b2OrderClient) ResolveOrderReview(_ context.Context, in *orderv1.ResolveOrderReviewRequest, _ ...grpc.CallOption) (*orderv1.ResolveOrderReviewResponse, error) {
 	return &orderv1.ResolveOrderReviewResponse{Order: &orderv1.Order{Id: in.GetOrderId()}}, nil
+}
+
+func (o *w3b2OrderClient) GetFlashSaleOrderStats(_ context.Context, in *orderv1.GetFlashSaleOrderStatsRequest, _ ...grpc.CallOption) (*orderv1.GetFlashSaleOrderStatsResponse, error) {
+	return &orderv1.GetFlashSaleOrderStatsResponse{FlashSaleId: in.GetFlashSaleId()}, nil
 }
 
 func (o *w3b2OrderClient) GetPlatformReport(_ context.Context, in *orderv1.GetPlatformReportRequest, _ ...grpc.CallOption) (*orderv1.GetPlatformReportResponse, error) {
@@ -751,6 +766,15 @@ func (p *w3b2PaymentClient) ImportCodReconciliation(_ context.Context, _ *paymen
 
 func (p *w3b2PaymentClient) ListReconciliationRuns(_ context.Context, _ *paymentv1.ListReconciliationRunsRequest, _ ...grpc.CallOption) (*paymentv1.ListReconciliationRunsResponse, error) {
 	return &paymentv1.ListReconciliationRunsResponse{Runs: []*paymentv1.ReconciliationRunSummary{}, Total: 0}, nil
+}
+
+func (p *w3b2PaymentClient) GetReconciliationRunItems(_ context.Context, in *paymentv1.GetReconciliationRunItemsRequest, _ ...grpc.CallOption) (*paymentv1.GetReconciliationRunItemsResponse, error) {
+	return &paymentv1.GetReconciliationRunItemsResponse{
+		Run:      &paymentv1.ReconciliationRunSummary{RunId: in.GetRunId()},
+		Items:    []*paymentv1.ReconciliationItem{},
+		Page:     in.GetPage(),
+		PageSize: in.GetPageSize(),
+	}, nil
 }
 
 func (p *w3b2PaymentClient) ListReconciliationQueue(_ context.Context, _ *paymentv1.ListReconciliationQueueRequest, _ ...grpc.CallOption) (*paymentv1.ListReconciliationQueueResponse, error) {
@@ -1016,9 +1040,45 @@ func (hw *w3b2Harness) do(method, target, token, contentType, body string, heade
 	return rec
 }
 
+type w3b2AssistantClient struct {
+	*fakeAssistantClient
+}
+
+func (a *w3b2AssistantClient) GetSupportTicket(_ context.Context, in *assistantv1.GetSupportTicketRequest, _ ...grpc.CallOption) (*assistantv1.GetSupportTicketResponse, error) {
+	return &assistantv1.GetSupportTicketResponse{Ticket: &assistantv1.HandoffTicketItem{Id: in.GetTicketId(), Status: "open"}}, nil
+}
+func (a *w3b2AssistantClient) AdminListPolicyDocs(_ context.Context, _ *assistantv1.AdminListPolicyDocsRequest, _ ...grpc.CallOption) (*assistantv1.AdminListPolicyDocsResponse, error) {
+	return &assistantv1.AdminListPolicyDocsResponse{Docs: []*assistantv1.PolicyDoc{}}, nil
+}
+func (a *w3b2AssistantClient) AdminUpsertPolicyDoc(_ context.Context, in *assistantv1.AdminUpsertPolicyDocRequest, _ ...grpc.CallOption) (*assistantv1.AdminUpsertPolicyDocResponse, error) {
+	return &assistantv1.AdminUpsertPolicyDocResponse{Doc: &assistantv1.PolicyDoc{Slug: in.GetSlug(), Title: in.GetTitle(), BodyMarkdown: in.GetBodyMarkdown()}, RagReloaded: true}, nil
+}
+func (a *w3b2AssistantClient) AdminDeletePolicyDoc(_ context.Context, _ *assistantv1.AdminDeletePolicyDocRequest, _ ...grpc.CallOption) (*assistantv1.AdminDeletePolicyDocResponse, error) {
+	return &assistantv1.AdminDeletePolicyDocResponse{Ok: true, RagReloaded: true}, nil
+}
+func (a *w3b2AssistantClient) AdminGetQualityStats(_ context.Context, _ *assistantv1.AdminGetQualityStatsRequest, _ ...grpc.CallOption) (*assistantv1.AdminGetQualityStatsResponse, error) {
+	return &assistantv1.AdminGetQualityStatsResponse{Buckets: []*assistantv1.QualityStatsBucket{}}, nil
+}
+
+type w3b2ChatClient struct {
+	chatv1.ChatServiceClient
+}
+
+func (c *w3b2ChatClient) AdminListCaseMessages(_ context.Context, _ *chatv1.AdminListCaseMessagesRequest, _ ...grpc.CallOption) (*chatv1.AdminListCaseMessagesResponse, error) {
+	return &chatv1.AdminListCaseMessagesResponse{Messages: []*chatv1.ChatMessage{}}, nil
+}
+func (c *w3b2ChatClient) SupportListMessages(_ context.Context, _ *chatv1.SupportListMessagesRequest, _ ...grpc.CallOption) (*chatv1.SupportListMessagesResponse, error) {
+	return &chatv1.SupportListMessagesResponse{Conversation: &chatv1.Conversation{Id: "conv-1"}, Messages: []*chatv1.ChatMessage{}}, nil
+}
+func (c *w3b2ChatClient) SupportSendMessage(_ context.Context, in *chatv1.SupportSendMessageRequest, _ ...grpc.CallOption) (*chatv1.SupportSendMessageResponse, error) {
+	return &chatv1.SupportSendMessageResponse{Message: &chatv1.ChatMessage{Id: "msg-1", ConversationId: "conv-1", SenderRole: "support", Kind: in.GetKind(), Body: in.GetBody()}}, nil
+}
+
 func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
-	restoreAssistant := setAssistantTestUpstream(&fakeAssistantClient{}, "")
+	restoreAssistant := setAssistantTestUpstream(&w3b2AssistantClient{fakeAssistantClient: &fakeAssistantClient{}}, "")
 	defer restoreAssistant()
+	restoreChat := setChatTestUpstream(&w3b2ChatClient{}, "")
+	defer restoreChat()
 	hw := newW3B2Harness(t, 0)
 
 	type adminRouteCase struct {
@@ -1083,6 +1143,7 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodDelete, "/api/v1/admin/vouchers/{id}", "/api/v1/admin/vouchers/v-1", auth.CapVouchersWrite, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/flash-sales", "/api/v1/admin/flash-sales", auth.CapFlashSalesRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/flash-sales", "/api/v1/admin/flash-sales", auth.CapFlashSalesWrite, "", `{"name":"FS"}`, nil},
+		{http.MethodGet, "/api/v1/admin/flash-sales/{id}/report", "/api/v1/admin/flash-sales/fs-1/report", auth.CapFlashSalesRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/flash-sales/{id}/end", "/api/v1/admin/flash-sales/fs-1/end", auth.CapFlashSalesWrite, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/flash-sale-items", "/api/v1/admin/flash-sale-items", auth.CapFlashSalesRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/flash-sale-items/{item_id}/approve", "/api/v1/admin/flash-sale-items/fsi-1/approve", auth.CapFlashSalesItemApprove, "", `{"approve":true}`, nil},
@@ -1096,6 +1157,7 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/reports/export", "/api/v1/admin/reports/export", auth.CapReportsRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/returns", "/api/v1/admin/returns", auth.CapReturnsRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/returns/{id}", "/api/v1/admin/returns/ret-1", auth.CapReturnsRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/returns/{id}/conversation", "/api/v1/admin/returns/ret-1/conversation", auth.CapReturnsRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/returns/{id}/resolve", "/api/v1/admin/returns/ret-1/resolve", auth.CapReturnsResolve, "", `{"decision":"REFUND","return_fee_bearer":"SELLER"}`, nil},
 
 		// Section 4.6 Payment Methods / Fees / Ledger / Refunds / Reconciliation
@@ -1113,6 +1175,7 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/payments/reconcile", "/api/v1/admin/payments/reconcile", auth.CapReconciliationWrite, "", `{"date":"2026-11-24"}`, nil},
 		{http.MethodPost, "/api/v1/admin/reconciliation/cod/import", "/api/v1/admin/reconciliation/cod/import?carrier_code=ghn", auth.CapReconciliationWrite, "text/csv", validCODCSV, nil},
 		{http.MethodGet, "/api/v1/admin/reconciliation/runs", "/api/v1/admin/reconciliation/runs", auth.CapLedgerRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/reconciliation/runs/{id}/items", "/api/v1/admin/reconciliation/runs/11111111-1111-4111-8111-111111111111/items", auth.CapLedgerRead, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/reconciliation/queue", "/api/v1/admin/reconciliation/queue", auth.CapLedgerRead, "", "", nil},
 		{http.MethodPost, "/api/v1/admin/reconciliation/queue/{id}/resolve", "/api/v1/admin/reconciliation/queue/rq-1/resolve", auth.CapReconciliationWrite, "", `{"action":"SUSPEND"}`, idemHdr},
 
@@ -1125,9 +1188,16 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/search/reindex", "/api/v1/admin/search/reindex", auth.CapSearchReindex, "", `{"batch_size":200}`, nil},
 		{http.MethodGet, "/api/v1/admin/search/reindex/{job_id}", "/api/v1/admin/search/reindex/reindex-1", auth.CapSearchReindex, "", "", nil},
 
-		// Section 4.8b Admin Support Tickets (UC-AI12)
+		// Section 4.8b/4.8c Admin Support Tickets, Policies & Quality Stats (UC-AI11 / UC-AI12 / UC-AI13)
 		{http.MethodGet, "/api/v1/admin/support-tickets", "/api/v1/admin/support-tickets", auth.CapSupportTicketsRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/support-tickets/{id}", "/api/v1/admin/support-tickets/11111111-1111-4111-8111-111111111111", auth.CapSupportTicketsRead, "", "", nil},
 		{http.MethodPatch, "/api/v1/admin/support-tickets/{id}", "/api/v1/admin/support-tickets/11111111-1111-4111-8111-111111111111", auth.CapSupportTicketsWrite, "", `{"status":"in_progress","resolution_note":"Đang kiểm tra"}`, nil},
+		{http.MethodGet, "/api/v1/admin/support/tickets/{id}/messages", "/api/v1/admin/support/tickets/11111111-1111-4111-8111-111111111111/messages", auth.CapSupportTicketsRead, "", "", nil},
+		{http.MethodPost, "/api/v1/admin/support/tickets/{id}/messages", "/api/v1/admin/support/tickets/11111111-1111-4111-8111-111111111111/messages", auth.CapSupportTicketsWrite, "", `{"kind":"text","body":"Xin chao"}`, nil},
+		{http.MethodGet, "/api/v1/admin/assistant/policies", "/api/v1/admin/assistant/policies", auth.CapAssistantPoliciesRead, "", "", nil},
+		{http.MethodPut, "/api/v1/admin/assistant/policies/{slug}", "/api/v1/admin/assistant/policies/doi-tra", auth.CapAssistantPoliciesWrite, "", `{"title":"Chinh sach doi tra","body_markdown":"# Doi tra"}`, nil},
+		{http.MethodDelete, "/api/v1/admin/assistant/policies/{slug}", "/api/v1/admin/assistant/policies/doi-tra", auth.CapAssistantPoliciesWrite, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/assistant/quality-stats", "/api/v1/admin/assistant/quality-stats", auth.CapSupportTicketsRead, "", "", nil},
 	}
 
 	// 1. Verify EVERY /api/v1/admin/* route registered in chi router is present in the test matrix.

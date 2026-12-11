@@ -119,11 +119,15 @@ func mapSitePublicShop(s *userv1.PublicShop) *publicShopDTO {
 		return nil
 	}
 	return &publicShopDTO{
-		ID:          s.GetId(),
-		Name:        s.GetName(),
-		Description: s.GetDescription(),
-		Status:      shopStatusString(s.GetStatus()),
-		CreatedAt:   httpx.FormatTimestamp(s.GetCreatedAt()),
+		ID:              s.GetId(),
+		Name:            s.GetName(),
+		Description:     s.GetDescription(),
+		Status:          shopStatusString(s.GetStatus()),
+		FollowerCount:   s.GetFollowerCount(),
+		VacationMode:    s.GetVacationMode(),
+		VacationMessage: s.GetVacationMessage(),
+		VacationUntil:   httpx.FormatTimestamp(s.GetVacationUntil()),
+		CreatedAt:       httpx.FormatTimestamp(s.GetCreatedAt()),
 	}
 }
 

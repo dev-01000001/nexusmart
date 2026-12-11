@@ -362,6 +362,10 @@ func auditTargetType(routePattern string) string {
 		return "payment_method_config"
 	case strings.HasPrefix(trimmed, "search/reindex"):
 		return "search_reindex"
+	case strings.HasPrefix(trimmed, "assistant/policies"):
+		return "assistant_policy_doc"
+	case strings.HasPrefix(trimmed, "support/tickets"):
+		return "support_ticket"
 	}
 	seg, _, _ := strings.Cut(trimmed, "/")
 	switch seg {
@@ -409,7 +413,7 @@ func auditTargetType(routePattern string) string {
 
 func auditTargetID(r *http.Request, respBody []byte, routePattern string) string {
 	if rctx := chi.RouteContext(r.Context()); rctx != nil {
-		for _, key := range []string{"id", "item_id", "code", "method"} {
+		for _, key := range []string{"id", "item_id", "code", "method", "slug"} {
 			if val := strings.TrimSpace(rctx.URLParam(key)); val != "" {
 				return val
 			}
@@ -485,7 +489,7 @@ var auditSensitiveSubstrings = []string{
 func isSensitiveAuditKey(key string) bool {
 	lower := strings.ToLower(strings.TrimSpace(key))
 	switch lower {
-	case "token_configured", "credentials_configured", "credential_preview", "bank_account_masked", "account_number_masked", "bank_account_id", "bank_account_name", "otp_sent":
+	case "token_configured", "credentials_configured", "credential_preview", "credential_previews", "credentials_updated_at", "bank_account_masked", "account_number_masked", "bank_account_id", "bank_account_name", "otp_sent":
 		return false
 	}
 	for _, sub := range auditSensitiveSubstrings {
@@ -510,10 +514,44 @@ func sanitizeAuditValue(v any) any {
 					continue
 				}
 			}
+			// Preserve masked credential previews (whose map keys are credential names such as api_key/client_secret)
+			// while scrubbing values for accidental secret patterns. Raw "credentials" remains redacted below.
+			if lower == "credential_previews" {
+				switch nested := item.(type) {
+				case map[string]any:
+					previewOut := make(map[string]any, len(nested))
+					for pk, pv := range nested {
+						if s, ok := pv.(string); ok {
+							previewOut[pk] = logger.ScrubSecrets(s)
+						} else {
+							previewOut[pk] = sanitizeAuditValue(pv)
+						}
+					}
+					out[k] = previewOut
+					continue
+				case map[string]string:
+					previewOut := make(map[string]string, len(nested))
+					for pk, pv := range nested {
+						previewOut[pk] = logger.ScrubSecrets(pv)
+					}
+					out[k] = previewOut
+					continue
+				}
+			}
 			if isSensitiveAuditKey(k) {
 				out[k] = auditRedactedValue
 			} else {
 				out[k] = sanitizeAuditValue(item)
+			}
+		}
+		return out
+	case map[string]string:
+		out := make(map[string]string, len(val))
+		for k, item := range val {
+			if isSensitiveAuditKey(k) {
+				out[k] = auditRedactedValue
+			} else {
+				out[k] = logger.ScrubSecrets(item)
 			}
 		}
 		return out
