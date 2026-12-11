@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -283,7 +284,7 @@ func TestPG_S18_ShopDiscountChanged_IndexingFilterSortAndIdempotency(t *testing.
 	idx := indexer.New(ctx, st, mockMeili, emb, nil, nil, nil, nil)
 	defer idx.Stop()
 
-	suffix := time.Now().UTC().Format("20060102150405.000000000")
+	suffix := strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
 	shopID := "shop-s18-" + suffix
 	catID := "cat-s18-" + suffix
 	pSale := "prod-s18-sale-" + suffix
@@ -296,12 +297,16 @@ func TestPG_S18_ShopDiscountChanged_IndexingFilterSortAndIdempotency(t *testing.
 		_, _ = pool.Exec(context.Background(), `DELETE FROM processed_events WHERE event_id LIKE $1`, "ev-s18-"+suffix+"%")
 	})
 
-	_ = st.Queries().UpsertShopMetadata(ctx, db.UpsertShopMetadataParams{
-		ShopID: shopID, Name: "Shop S18", NameFolded: "shop s18", Slug: "shop-s18", Status: "ACTIVE",
-	})
-	_ = st.Queries().UpsertCategory(ctx, db.UpsertCategoryParams{
-		CategoryID: catID, Name: "Áo S18", NameFolded: "ao s18", Slug: "ao-s18", SourceUpdatedAt: time.Now().UTC(),
-	})
+	if err := st.Queries().UpsertShopMetadata(ctx, db.UpsertShopMetadataParams{
+		ShopID: shopID, Name: "Shop S18", NameFolded: "shop s18", Slug: "shop-s18-" + suffix, Status: "ACTIVE",
+	}); err != nil {
+		t.Fatalf("UpsertShopMetadata: %v", err)
+	}
+	if err := st.Queries().UpsertCategory(ctx, db.UpsertCategoryParams{
+		CategoryID: catID, Name: "Áo S18", NameFolded: "ao s18", Slug: "ao-s18-" + suffix, SourceUpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("UpsertCategory: %v", err)
+	}
 
 	t0 := time.Now().UTC().Truncate(time.Second)
 	if err := idx.HandleProductUpserted(ctx, "ev-s18-"+suffix+"-u1", indexer.ProductUpsertInput{
@@ -438,10 +443,10 @@ func TestPG_S18_PriceAscDescMonotonicEffectivePriceAndExpiryReset(t *testing.T) 
 		RRFK:                60,
 		MeiliTimeout:        time.Second,
 		VectorTimeout:       time.Second,
-		VectorMinSimilarity: 0.0,
+		VectorMinSimilarity: 0.01,
 	})
 
-	suffix := time.Now().UTC().Format("20060102150405.000000000")
+	suffix := strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
 	shopID := "shop-s18-sort-" + suffix
 	catID := "cat-s18-sort-" + suffix
 	pDisc := "prod-s18-189k-" + suffix
@@ -455,12 +460,16 @@ func TestPG_S18_PriceAscDescMonotonicEffectivePriceAndExpiryReset(t *testing.T) 
 		_, _ = pool.Exec(context.Background(), `DELETE FROM processed_events WHERE event_id LIKE $1`, "ev-s18-sort-"+suffix+"%")
 	})
 
-	_ = st.Queries().UpsertShopMetadata(ctx, db.UpsertShopMetadataParams{
+	if err := st.Queries().UpsertShopMetadata(ctx, db.UpsertShopMetadataParams{
 		ShopID: shopID, Name: "Xưởng Bạch Đằng S18", NameFolded: "xuong bach dang s18", Slug: "xuong-bach-dang-" + suffix, Status: "ACTIVE",
-	})
-	_ = st.Queries().UpsertCategory(ctx, db.UpsertCategoryParams{
+	}); err != nil {
+		t.Fatalf("UpsertShopMetadata: %v", err)
+	}
+	if err := st.Queries().UpsertCategory(ctx, db.UpsertCategoryParams{
 		CategoryID: catID, Name: "Áo Thun S18", NameFolded: "ao thun s18", Slug: "ao-thun-" + suffix, SourceUpdatedAt: time.Now().UTC(),
-	})
+	}); err != nil {
+		t.Fatalf("UpsertCategory: %v", err)
+	}
 
 	t0 := time.Now().UTC().Truncate(time.Second)
 	for i, in := range []indexer.ProductUpsertInput{
@@ -559,6 +568,9 @@ func TestPG_S18_PriceAscDescMonotonicEffectivePriceAndExpiryReset(t *testing.T) 
 	sug, err := svc.Suggest(ctx, &searchv1.SuggestRequest{Query: "ao thun", ShopId: shopID, Limit: 5})
 	if err != nil {
 		t.Fatalf("Suggest PG fallback: %v", err)
+	}
+	if len(sug.Products) != 3 {
+		t.Fatalf("Suggest PG fallback want 3 products, got %d: %+v", len(sug.Products), sug.Products)
 	}
 	for _, p := range sug.Products {
 		if p.EffectivePriceVnd <= 0 {
