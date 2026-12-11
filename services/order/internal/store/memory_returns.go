@@ -373,6 +373,9 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 	if params.ReturnFeeBearer != nil {
 		rr.ReturnFeeBearer = *params.ReturnFeeBearer
 	}
+	if params.ClearReturnFee {
+		rr.ReturnFeeVND = 0
+	}
 	if params.GoodsReceived != nil {
 		rr.GoodsReceived = *params.GoodsReceived
 	}
@@ -707,6 +710,9 @@ func (m *MemoryStore) ApplyReturnShipmentUpdate(_ context.Context, params Return
 			rr.DeadlineAt = nil
 			rr.ReturnShipmentTerminal = true
 			rr.DisputeReason = note
+			if shipStatus == "cancelled" && curStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT {
+				rr.ReturnFeeVND = 0
+			}
 		}
 	case "failed":
 		if (curStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT ||

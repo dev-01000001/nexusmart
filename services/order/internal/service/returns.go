@@ -962,8 +962,12 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 			!agg.Request.ReturnShipmentTerminal {
 			// Cancel any still-live RETURN shipment BEFORE closing so we never close & pay seller
 			// while the carrier has already picked up the buyer's parcel.
-			if cErr := s.cancelReturnShipment(ctx, agg.Request.OrderID, rejectNote); cErr != nil {
+			cancelled, cErr := s.cancelReturnShipment(ctx, agg.Request.OrderID, rejectNote)
+			if cErr != nil {
 				return nil, cErr
+			}
+			if cancelled {
+				params.ClearReturnFee = true
 			}
 		}
 		params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_CLOSED
@@ -1734,9 +1738,9 @@ func (s *OrderService) syncReturnFromShipping(ctx context.Context, rr db.ReturnR
 	return false
 }
 
-func (s *OrderService) cancelReturnShipment(ctx context.Context, orderID, reason string) error {
+func (s *OrderService) cancelReturnShipment(ctx context.Context, orderID, reason string) (bool, error) {
 	if s.clients.Shipping == nil || strings.TrimSpace(orderID) == "" {
-		return nil
+		return false, nil
 	}
 	svcCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
@@ -1749,9 +1753,12 @@ func (s *OrderService) cancelReturnShipment(ctx context.Context, orderID, reason
 		return cErr
 	})
 	if err != nil && status.Code(err) == codes.NotFound {
-		return nil
+		return true, nil
 	}
-	return err
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ScanReturnDeadlines processes expired return request deadlines
@@ -1821,7 +1828,8 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 		} else {
 			closeNote := "Closed automatically: buyer did not ship return within deadline"
 			// Cancel RETURN shipment BEFORE closing so an already-picked-up parcel never causes buyer to lose goods + money.
-			if cErr := s.cancelReturnShipment(ctx, rr.OrderID, closeNote); cErr != nil {
+			cancelled, cErr := s.cancelReturnShipment(ctx, rr.OrderID, closeNote)
+			if cErr != nil {
 				if status.Code(cErr) == codes.FailedPrecondition {
 					// P1-2: First sync live status via GetShipment(RETURN) in case delivering/delivered webhook was missed.
 					if s.syncReturnFromShipping(ctx, rr, traceID, traceparent, now) {
@@ -1856,6 +1864,7 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 			} else {
 				params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_CLOSED
 				params.RequireHasTracking = true
+				params.ClearReturnFee = cancelled
 				params.Note = closeNote
 				params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
 					return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
@@ -2195,6 +2204,21 @@ func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr d
 	if !ok {
 		return false
 	}
+	st := statemachine.StringToReturnStatus(rr.Status)
+	isRefundOutcome := st == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING ||
+		st == orderv1.ReturnStatus_RETURN_STATUS_REFUNDED
+	effectiveBearer := bearerEnum
+	if bearerEnum == paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER && !isRefundOutcome {
+		effectiveBearer = paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_PLATFORM
+		s.logger.InfoContext(ctx, "return closed without refund under BUYER return fee bearer; recording under PLATFORM to protect seller payout",
+			"return_request_id", rr.ID,
+			"order_id", rr.OrderID,
+			"return_status", rr.Status,
+			"stored_bearer", rr.ReturnFeeBearer,
+			"effective_bearer", feeBearerPlatform,
+			"fee_vnd", rr.ReturnFeeVND,
+		)
+	}
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 
@@ -2204,13 +2228,14 @@ func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr d
 			OrderId:  rr.OrderID,
 			ShopId:   rr.ShopID,
 			FeeVnd:   rr.ReturnFeeVND,
-			Bearer:   bearerEnum,
+			Bearer:   effectiveBearer,
 		})
 		return callErr
 	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "RecordReturnShippingFee failed; watchdog will retry",
-			"return_request_id", rr.ID, "order_id", rr.OrderID, "fee_vnd", rr.ReturnFeeVND, "bearer", rr.ReturnFeeBearer, "error", err)
+			"return_request_id", rr.ID, "order_id", rr.OrderID, "fee_vnd", rr.ReturnFeeVND,
+			"stored_bearer", rr.ReturnFeeBearer, "effective_bearer", effectiveBearer.String(), "error", err)
 		return false
 	}
 	if mErr := s.store.MarkReturnFeeRecorded(compCtx, rr.ID); mErr != nil {

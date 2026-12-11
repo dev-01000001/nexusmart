@@ -2042,3 +2042,103 @@ async fn pg_r4_a14_get_payment_populates_and_clears_awaiting_topup() {
 
     db.cleanup().await;
 }
+
+// =============================================================================
+// PG Test 13 (Run7 Bug 2): BUYER return shipping fee for an order with NO row
+// in `payments` / `payment_shop_allocations` (e.g. 0 VND exchange replacement
+// order) or a payment row lacking an allocation must book balanced
+// platform_promo_expense -> shipping_fee_payable and NEVER drive
+// escrow_liability or refund_payable negative.
+// =============================================================================
+
+#[tokio::test]
+async fn pg_r7_ship08_buyer_fee_without_payment_row_keeps_escrow_non_negative() {
+    let Some(db) = TestDb::setup("pg_r7_buyer_no_pay").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    // Case 1: Order has NO payment row and NO payment_shop_allocations row (e.g. 0 VND replacement order).
+    let out_no_pay = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: "ret-r7-no-pay".into(),
+            order_id: "ord-r7-replacement-zero".into(),
+            shop_id: "shop-r7-1".into(),
+            fee_vnd: 25_000,
+            bearer: ReturnFeeBearer::Buyer,
+            trace_id: "tr-r7-no-pay".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!out_no_pay.already_recorded);
+
+    let summary1 = svc.get_ledger_summary(None).await.unwrap();
+    assert!(summary1.is_balanced, "ledger must be balanced");
+    assert_eq!(summary1.unbalanced_transactions, 0);
+    assert_eq!(summary1.total_debits_vnd, summary1.total_credits_vnd);
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await,
+        0,
+        "escrow_liability must never go negative when payment row is absent"
+    );
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await,
+        0,
+        "refund_payable must never go negative when payment row is absent"
+    );
+    assert_eq!(acct_bal(&svc, ACCOUNT_PLATFORM_PROMO_EXPENSE).await, 25_000);
+    assert_eq!(acct_bal(&svc, ACCOUNT_SHIPPING_FEE_PAYABLE).await, 25_000);
+
+    // Case 2: Payment row exists for order_id but has NO matching payment_shop_allocations row.
+    let ord_no_alloc = "ord-r7-no-alloc";
+    svc.create_payment(CreatePaymentInput {
+        order_group_id: ord_no_alloc.into(),
+        order_id: ord_no_alloc.into(),
+        user_id: "buyer-r7".into(),
+        amount_vnd: 100_000,
+        method: PaymentMethod::VietQr,
+        shop_allocations: vec![],
+        expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+        idempotency_key: Some(format!("checkout:{ord_no_alloc}")),
+        supersede_previous: false,
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: "shop-r7-1".into(),
+        trace_id: "tr-r7-no-alloc-pay".into(),
+    })
+    .await
+    .unwrap();
+
+    let out_no_alloc = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: "ret-r7-no-alloc".into(),
+            order_id: ord_no_alloc.into(),
+            shop_id: "shop-r7-1".into(),
+            fee_vnd: 18_000,
+            bearer: ReturnFeeBearer::Buyer,
+            trace_id: "tr-r7-no-alloc".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!out_no_alloc.already_recorded);
+
+    let summary2 = svc.get_ledger_summary(None).await.unwrap();
+    assert!(summary2.is_balanced, "ledger must remain balanced");
+    assert_eq!(summary2.unbalanced_transactions, 0);
+    assert_eq!(summary2.total_debits_vnd, summary2.total_credits_vnd);
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await,
+        0,
+        "escrow_liability must stay 0 when allocation row is missing"
+    );
+    assert_eq!(acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await, 0);
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_PLATFORM_PROMO_EXPENSE).await,
+        25_000 + 18_000
+    );
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_SHIPPING_FEE_PAYABLE).await,
+        25_000 + 18_000
+    );
+
+    db.cleanup().await;
+}

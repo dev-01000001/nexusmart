@@ -6320,44 +6320,43 @@ impl PaymentService {
                             }
                         }
                     } else {
+                        // Payment exists but has no allocation for order_id: never debit
+                        // escrow_liability or refund_payable below zero.
                         let channel = ChannelAttribution::from_db(
                             &payment.sales_channel,
                             &payment.storefront_shop_id,
                         );
-                        build_return_shipping_fee_tx(
+                        let (d, _) = build_buyer_return_shipping_fee_tx(
                             return_id,
                             order_id,
-                            shop_id,
                             input.fee_vnd,
-                            ReturnFeeBearer::Buyer,
-                            0,
                             0,
                             channel,
-                        )?
+                        )?;
+                        d
                     }
                 } else {
-                    build_return_shipping_fee_tx(
+                    // Payment row missing under lock: never debit escrow_liability below zero.
+                    let (d, _) = build_buyer_return_shipping_fee_tx(
                         return_id,
                         order_id,
-                        shop_id,
                         input.fee_vnd,
-                        ReturnFeeBearer::Buyer,
-                        0,
                         0,
                         ChannelAttribution::marketplace(),
-                    )?
+                    )?;
+                    d
                 }
             } else {
-                build_return_shipping_fee_tx(
+                // No payment/allocation row for order_id (e.g. 0 VND exchange replacement order):
+                // never debit escrow_liability or refund_payable below zero.
+                let (d, _) = build_buyer_return_shipping_fee_tx(
                     return_id,
                     order_id,
-                    shop_id,
                     input.fee_vnd,
-                    ReturnFeeBearer::Buyer,
-                    0,
                     0,
                     ChannelAttribution::marketplace(),
-                )?
+                )?;
+                d
             };
 
             if let Some(tx_id) = ledger::post_transaction(&mut tx, &draft).await? {

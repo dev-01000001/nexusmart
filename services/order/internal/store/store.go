@@ -915,6 +915,7 @@ type ReturnTransitionParams struct {
 	DisputeReason                    *string
 	AdminNote                        *string
 	ReturnFeeBearer                  *string
+	ClearReturnFee                   bool
 	ExchangeSKUID                    *string
 	ReplacementOrderID               *string
 	GoodsReceived                    *bool

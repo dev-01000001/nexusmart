@@ -1506,7 +1506,8 @@ func TestTronBo_Item8_SHIP08_RecordReturnShippingFeeAndRetry(t *testing.T) {
 		t.Fatalf("second sweep must be no-op: handled=%d err=%v newCalls=%d", handled2, err, len(h.payment.recordReturnFeeCalls)-callsAfter)
 	}
 
-	// 2. Admin resolves disputed return as REJECT (CLOSED) with return_fee_bearer=BUYER -> records BUYER fee immediately.
+	// 2. Admin resolves disputed return as REJECT (CLOSED) with return_fee_bearer=BUYER -> stored bearer remains BUYER,
+	// while Payment.RecordReturnShippingFee receives PLATFORM because no buyer refund exists to withhold from.
 	ord2 := deliverTestOrderForReturn(t, h, "buyer-1", "idem-ship08-buyer", SalesChannelMarketplace, "")
 	reqRet2, err := h.svc.RequestReturn(buyerCtx, &orderv1.RequestReturnRequest{OrderId: ord2.GetId(), Reason: "Không vừa"})
 	if err != nil {
@@ -1535,17 +1536,21 @@ func TestTronBo_Item8_SHIP08_RecordReturnShippingFeeAndRetry(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("DisputeReturnGoods: %v", err)
 	}
-	if _, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
+	res2, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
 		ReturnRequestId: ret2ID,
 		Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REJECT,
 		ReturnFeeBearer: "BUYER",
 		Note:            "Bác khiếu nại, người mua chịu phí vận chuyển hoàn",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("AdminResolveReturn REJECT: %v", err)
 	}
+	if res2.GetReturnRequest().GetReturnFeeBearer() != "BUYER" {
+		t.Fatalf("stored return_fee_bearer = %q, want BUYER", res2.GetReturnRequest().GetReturnFeeBearer())
+	}
 	lastCall2 := h.payment.recordReturnFeeCalls[len(h.payment.recordReturnFeeCalls)-1]
-	if lastCall2.GetReturnId() != ret2ID || lastCall2.GetFeeVnd() != 25000 || lastCall2.GetBearer() != paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER {
-		t.Fatalf("expected BUYER return shipping fee recorded on CLOSED, got %+v", lastCall2)
+	if lastCall2.GetReturnId() != ret2ID || lastCall2.GetFeeVnd() != 25000 || lastCall2.GetBearer() != paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_PLATFORM {
+		t.Fatalf("expected PLATFORM return shipping fee recorded on non-refund CLOSED return, got %+v", lastCall2)
 	}
 
 	// Ensure unused imports stay clean by checking outbox JSON parse sanity.

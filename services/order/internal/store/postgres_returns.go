@@ -471,6 +471,9 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	nextTrackingCode := rr.ReturnTrackingCode
 	nextLabelURL := rr.ReturnLabelURL
 	nextFeeVND := rr.ReturnFeeVND
+	if params.ClearReturnFee {
+		nextFeeVND = 0
+	}
 	eventNote := params.Note
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT {
 		if prevTrk := strings.TrimSpace(rr.ReturnTrackingCode); prevTrk != "" {
@@ -899,6 +902,7 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 	nextGoodsRecv := rr.GoodsReceived
 	nextDispute := rr.DisputeReason
 	nextShipmentTerminal := rr.ReturnShipmentTerminal
+	nextFeeVND := rr.ReturnFeeVND
 
 	switch shipStatus {
 	case "delivering", "returning":
@@ -930,6 +934,9 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 			nextDeadline = nil
 			nextShipmentTerminal = true
 			nextDispute = note
+			if shipStatus == "cancelled" && curStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT {
+				nextFeeVND = 0
+			}
 		}
 	case "failed":
 		if (curStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT ||
@@ -971,7 +978,7 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 		RefundAmountVND:             rr.RefundAmountVND,
 		ReturnTrackingCode:          rr.ReturnTrackingCode,
 		ReturnLabelURL:              rr.ReturnLabelURL,
-		ReturnFeeVND:                rr.ReturnFeeVND,
+		ReturnFeeVND:                nextFeeVND,
 		ReturnFeeBearer:             rr.ReturnFeeBearer,
 		GoodsReceived:               nextGoodsRecv,
 		ShouldRestock:               rr.ShouldRestock,

@@ -273,3 +273,213 @@ func TestPostgresR2Money_SHIP08_BuyerReturnFeeDeductionFullAndPartial(t *testing
 		t.Fatalf("effectiveRefundedVND passed to order.completed = %d, want 100000 (75k refund + 25k buyer fee)", completedEffective)
 	}
 }
+
+// TestPostgresR7_SHIP08_ClearReturnFeeOnPrePickupCancel verifies that cancelling a return shipment
+// before pickup clears return_fee_vnd to 0 atomically in Postgres so FindReturnsPendingFeeRecord
+// skips it, while non-cancelled closes preserve return_fee_vnd. Auto-skips when TEST_ORDER_DB_URL is unset.
+func TestPostgresR7_SHIP08_ClearReturnFeeOnPrePickupCancel(t *testing.T) {
+	st, pool := openTempPostgresStore(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
+
+	addrBytes, _ := json.Marshal(&orderv1.OrderAddressSnapshot{
+		RecipientName:  "Le Van C",
+		RecipientPhone: "0912345679",
+		ProvinceCode:   "79",
+		ProvinceName:   "TP. Ho Chi Minh",
+		WardCode:       "26734",
+		WardName:       "Ben Nghe",
+		StreetAddress:  "99 Nguyen Hue",
+	})
+
+	seedReturn := func(suffix, statusStr, bearer string, feeVND int64, tracking string) string {
+		grpID := uuid.NewString()
+		ordID := uuid.NewString()
+		retID := uuid.NewString()
+		if _, err := st.CreateCheckoutGroup(ctx, db.CreateCheckoutGroupParams{
+			ID:               grpID,
+			BuyerID:          "buyer-r7-" + suffix,
+			IdempotencyKey:   "idem-r7-" + suffix,
+			RequestHash:      "hash-r7-" + suffix,
+			Status:           "IN_PROGRESS",
+			PaymentMethod:    "VIETQR",
+			TotalPayableVND:  200000,
+			SalesChannel:     "STOREFRONT",
+			StorefrontShopID: "shop-r7-1",
+		}); err != nil {
+			t.Fatalf("CreateCheckoutGroup %s: %v", suffix, err)
+		}
+		if _, err := st.PersistCheckoutBatch(ctx, CheckoutBatch{
+			CheckoutGroupID: grpID,
+			Now:             now,
+			Orders: []NewOrderRecord{{
+				Order: db.InsertOrderParams{
+					ID:                  ordID,
+					OrderCode:           "NM-R7-" + suffix,
+					CheckoutGroupID:     grpID,
+					BuyerID:             "buyer-r7-" + suffix,
+					ShopID:              "shop-r7-1",
+					Status:              "DELIVERED",
+					PaymentMethod:       "VIETQR",
+					PaymentID:           "pay-r7-" + suffix,
+					PaymentStatus:       "SUCCEEDED",
+					SubtotalVND:         200000,
+					ShippingFeeVND:      0,
+					CommissionVND:       10000,
+					TotalPayableVND:     200000,
+					CarrierCode:         "ghn",
+					ServiceCode:         "standard",
+					ShippingAddressJSON: addrBytes,
+					SalesChannel:        "STOREFRONT",
+					StorefrontShopID:    "shop-r7-1",
+				},
+				Items: []db.InsertOrderItemParams{{
+					ID:                    uuid.NewString(),
+					OrderID:               ordID,
+					SKUID:                 "sku-r7-" + suffix,
+					ProductID:             "prod-r7-1",
+					ProductName:           "Item R7",
+					SKUName:               "L",
+					UnitPriceVND:          200000,
+					EffectiveUnitPriceVND: 200000,
+					Quantity:              1,
+					LineTotalVND:          200000,
+					WeightGrams:           300,
+				}},
+			}},
+		}); err != nil {
+			t.Fatalf("PersistCheckoutBatch %s: %v", suffix, err)
+		}
+		if _, _, err := st.TransitionOrderReturnRequested(ctx, ReturnRequestParams{
+			OrderID:          ordID,
+			BuyerID:          "buyer-r7-" + suffix,
+			ShopID:           "shop-r7-1",
+			ReturnRequestID:  retID,
+			ReturnType:       "REFUND",
+			Reason:           "Không vừa",
+			EvidenceURLsJSON: []byte("[]"),
+			EvidenceKeysJSON: []byte("[]"),
+			RefundAmountVND:  200000,
+			ActorID:          "buyer-r7-" + suffix,
+			ActorRole:        "buyer",
+		}); err != nil {
+			t.Fatalf("TransitionOrderReturnRequested %s: %v", suffix, err)
+		}
+		if _, err := pool.Exec(ctx, `
+			UPDATE return_requests
+			SET status = $2,
+			    return_tracking_code = $3,
+			    return_fee_vnd = $4,
+			    return_fee_bearer = $5,
+			    deadline_at = $6
+			WHERE id = $1
+		`, retID, statusStr, tracking, feeVND, bearer, now.Add(-time.Hour)); err != nil {
+			t.Fatalf("seed return_requests %s: %v", suffix, err)
+		}
+		return retID
+	}
+
+	buildCompleted := func(o db.Order) (db.InsertOutboxEventParams, error) {
+		payload, _ := json.Marshal(events.OrderCompletedPayload{OrderID: o.ID, OrderCode: o.OrderCode})
+		return db.InsertOutboxEventParams{
+			ID:          uuid.NewString(),
+			EventType:   events.SubjectOrderCompleted,
+			PayloadJSON: payload,
+		}, nil
+	}
+
+	// 1. Pre-pickup cancel via TransitionReturnRequest (AWAITING_SHIPMENT -> CLOSED, ClearReturnFee: true)
+	//    sets return_fee_vnd = 0 atomically and excludes it from FindReturnsPendingFeeRecord.
+	retCancelled := seedReturn("CAN1", "AWAITING_SHIPMENT", "SELLER", 25000, "TRK-R7-CAN-1")
+	resCan, err := st.TransitionReturnRequest(ctx, ReturnTransitionParams{
+		ReturnRequestID:        retCancelled,
+		ExpectedStatus:         orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT,
+		TargetStatus:           orderv1.ReturnStatus_RETURN_STATUS_CLOSED,
+		RequireDeadlineExpired: true,
+		RequireHasTracking:     true,
+		ClearReturnFee:         true,
+		ActorID:                "order-return-watchdog",
+		ActorRole:              "system",
+		Note:                   "Closed automatically: buyer did not ship return within deadline",
+		UpdateDeadline:         true,
+		DeadlineAt:             nil,
+		BuildCompletedOutboxFn: buildCompleted,
+		Now:                    now,
+	})
+	if err != nil {
+		t.Fatalf("TransitionReturnRequest(ClearReturnFee=true): %v", err)
+	}
+	if resCan.Return.Request.Status != "CLOSED" || resCan.Return.Request.ReturnFeeVND != 0 {
+		t.Fatalf("cancelled return = (status=%q, fee=%d), want (CLOSED, 0)",
+			resCan.Return.Request.Status, resCan.Return.Request.ReturnFeeVND)
+	}
+	reloadedCan, err := st.GetReturnRequest(ctx, retCancelled, "")
+	if err != nil {
+		t.Fatalf("GetReturnRequest(cancelled): %v", err)
+	}
+	if reloadedCan.Request.ReturnFeeVND != 0 {
+		t.Fatalf("persisted return_fee_vnd = %d, want 0", reloadedCan.Request.ReturnFeeVND)
+	}
+
+	// 2. Control: CLOSED without ClearReturnFee (e.g. shipment already delivered/disputed) preserves return_fee_vnd
+	//    and remains discoverable by FindReturnsPendingFeeRecord.
+	retKept := seedReturn("KEPT1", "ESCALATED", "BUYER", 25000, "TRK-R7-KEPT-1")
+	resKept, err := st.TransitionReturnRequest(ctx, ReturnTransitionParams{
+		ReturnRequestID:        retKept,
+		ExpectedStatus:         orderv1.ReturnStatus_RETURN_STATUS_ESCALATED,
+		TargetStatus:           orderv1.ReturnStatus_RETURN_STATUS_CLOSED,
+		ClearReturnFee:         false,
+		ActorID:                "admin-r7",
+		ActorRole:              "admin",
+		Note:                   "Admin rejected dispute after delivery",
+		BuildCompletedOutboxFn: buildCompleted,
+		Now:                    now,
+	})
+	if err != nil {
+		t.Fatalf("TransitionReturnRequest(ClearReturnFee=false): %v", err)
+	}
+	if resKept.Return.Request.ReturnFeeVND != 25000 {
+		t.Fatalf("control return_fee_vnd = %d, want 25000", resKept.Return.Request.ReturnFeeVND)
+	}
+
+	pendingIDs, err := st.FindReturnsPendingFeeRecord(ctx, 50)
+	if err != nil {
+		t.Fatalf("FindReturnsPendingFeeRecord: %v", err)
+	}
+	var foundCancelled, foundKept bool
+	for _, id := range pendingIDs {
+		if id == retCancelled {
+			foundCancelled = true
+		}
+		if id == retKept {
+			foundKept = true
+		}
+	}
+	if foundCancelled {
+		t.Fatalf("FindReturnsPendingFeeRecord must NOT return pre-pickup cancelled return %s (got %v)", retCancelled, pendingIDs)
+	}
+	if !foundKept {
+		t.Fatalf("FindReturnsPendingFeeRecord must return non-cancelled CLOSED return %s (got %v)", retKept, pendingIDs)
+	}
+
+	// 3. Carrier webhook "cancelled" while still in AWAITING_SHIPMENT also zeroes return_fee_vnd atomically.
+	retCarrierCan := seedReturn("CARCAN1", "AWAITING_SHIPMENT", "SELLER", 25000, "TRK-R7-CAR-1")
+	outCarrier, err := st.ApplyReturnShipmentUpdate(ctx, ReturnShipmentUpdateParams{
+		EventID:         "ev-r7-pg-carrier-cancel",
+		EventType:       events.SubjectShipmentUpdated,
+		OrderID:         "",
+		ReturnRequestID: retCarrierCan,
+		ShipmentStatus:  "cancelled",
+		RawStatus:       "cancel",
+		TrackingCode:    "TRK-R7-CAR-1",
+		Description:     "Carrier cancelled before pickup",
+		Now:             now,
+	})
+	if err != nil || !outCarrier.Transitioned {
+		t.Fatalf("ApplyReturnShipmentUpdate(cancelled): out=%+v err=%v", outCarrier, err)
+	}
+	if outCarrier.Return.Request.Status != "ESCALATED" || outCarrier.Return.Request.ReturnFeeVND != 0 {
+		t.Fatalf("carrier-cancelled return = (status=%q, fee=%d), want (ESCALATED, 0)",
+			outCarrier.Return.Request.Status, outCarrier.Return.Request.ReturnFeeVND)
+	}
+}
