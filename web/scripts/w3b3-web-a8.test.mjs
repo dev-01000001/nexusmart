@@ -1063,8 +1063,8 @@ describe("Wave 3b-3 Round 6 — W2–W6 real-browser QA fixes", () => {
     );
     assert.ok(
       donHangTsx.includes("xl:block") &&
-        donHangTsx.includes("max-w-[200px]") &&
-        donHangTsx.includes("xl:max-w-[240px]"),
+        donHangTsx.includes("max-w-52") &&
+        donHangTsx.includes("xl:max-w-60"),
       "W5: compact responsive breakpoint (<xl) must exist for seller orders table"
     );
     assert.ok(
