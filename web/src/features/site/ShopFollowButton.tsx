@@ -132,7 +132,7 @@ export function ShopFollowButton({
           disabled={busy}
           aria-pressed={following}
           className={cn(
-            "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+            "inline-flex min-h-10 min-w-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8 sm:min-w-0",
             btnCls
           )}
         >

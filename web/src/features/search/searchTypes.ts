@@ -202,6 +202,18 @@ export function parseNonNegativeInt(raw: unknown, max = MAX_PRICE_VND): number |
   return Math.min(max, n);
 }
 
+/**
+ * Returns the first candidate that parses as a strictly positive integer VND (`> 0`), else `0`.
+ * Prevents `0 ?? fallback` from masking valid fallback prices when a gateway/DTO sends `0`.
+ */
+function firstPositivePriceVnd(...candidates: unknown[]): number {
+  for (const raw of candidates) {
+    const parsed = parseNonNegativeInt(raw);
+    if (parsed !== undefined && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
 export function parseMinRatingX100(raw: unknown): { ok: true; value?: number } | { ok: false } {
   if (raw === null || raw === undefined) return { ok: true, value: undefined };
   if (typeof raw === "number") {
@@ -336,10 +348,10 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
   const skuCount =
     Number.isFinite(rawSkuCount) && rawSkuCount >= 0 ? Math.trunc(rawSkuCount) : undefined;
 
-  const rawEffective = parseNonNegativeInt(obj.effective_price_vnd ?? obj.effectivePriceVnd) ?? 0;
-  const rawMinPrice = parseNonNegativeInt(obj.min_price_vnd ?? obj.priceVnd) ?? 0;
-  const rawMaxPrice = parseNonNegativeInt(obj.max_price_vnd ?? obj.maxPriceVnd) ?? 0;
-  const rawOriginal = parseNonNegativeInt(obj.original_price_vnd ?? obj.originalPriceVnd) ?? 0;
+  const rawEffective = firstPositivePriceVnd(obj.effective_price_vnd, obj.effectivePriceVnd);
+  const rawMinPrice = firstPositivePriceVnd(obj.min_price_vnd, obj.priceVnd);
+  const rawMaxPrice = firstPositivePriceVnd(obj.max_price_vnd, obj.maxPriceVnd);
+  const rawOriginal = firstPositivePriceVnd(obj.original_price_vnd, obj.originalPriceVnd);
 
   const hasActiveShopDiscount =
     rawEffective > 0 &&
@@ -362,7 +374,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
       rawOriginal > priceVnd ? rawOriginal : rawMinPrice > priceVnd ? rawMinPrice : 0;
     originalPriceVnd = candidateOriginal > priceVnd ? candidateOriginal : undefined;
   } else {
-    priceVnd = rawMinPrice;
+    priceVnd = rawMinPrice > 0 ? rawMinPrice : rawEffective;
     maxPriceVnd = rawMaxPrice > priceVnd ? rawMaxPrice : undefined;
     const compareFloor = maxPriceVnd ?? priceVnd;
     originalPriceVnd = rawOriginal > compareFloor ? rawOriginal : undefined;
@@ -703,16 +715,20 @@ export function normalizeSuggestResponse(
       const productId = cleanText(rec.productId, 128) || undefined;
       const slug = cleanText(rec.slug, 200) || undefined;
       const categorySlug = cleanText(rec.categorySlug, 100) || undefined;
-      const price = parseNonNegativeInt(rec.minPriceVnd);
-      const maxPrice = parseNonNegativeInt(rec.maxPriceVnd ?? rec.max_price_vnd);
+      const price = firstPositivePriceVnd(
+        rec.minPriceVnd,
+        rec.effective_price_vnd,
+        rec.min_price_vnd
+      );
+      const maxPrice = firstPositivePriceVnd(rec.maxPriceVnd, rec.max_price_vnd);
       push({
         text,
         kind,
         ...(productId ? { productId } : {}),
         ...(slug ? { slug } : {}),
         ...(categorySlug ? { categorySlug } : {}),
-        ...(price && price > 0 ? { minPriceVnd: price } : {}),
-        ...(price && price > 0 && maxPrice && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
+        ...(price > 0 ? { minPriceVnd: price } : {}),
+        ...(price > 0 && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
       });
     }
     return { suggestions, trending };
@@ -787,16 +803,20 @@ export function normalizeSuggestResponse(
         if (!text || !productId) continue;
         const slug = cleanText(rec.slug, 200) || productId;
         const categorySlug = cleanText(rec.category_slug, 100) || undefined;
-        const price = parseNonNegativeInt(rec.min_price_vnd);
-        const maxPrice = parseNonNegativeInt(rec.max_price_vnd ?? rec.maxPriceVnd);
+        const rawEff = firstPositivePriceVnd(rec.effective_price_vnd, rec.effectivePriceVnd);
+        const rawMin = firstPositivePriceVnd(rec.min_price_vnd, rec.minPriceVnd);
+        const rawMax = firstPositivePriceVnd(rec.max_price_vnd, rec.maxPriceVnd);
+        const hasDiscount = rawEff > 0 && rawMin > 0 && rawEff < rawMin;
+        const price = hasDiscount ? rawEff : rawMin > 0 ? rawMin : rawEff;
+        const maxPrice = hasDiscount ? (rawMax > rawMin ? rawMax : 0) : rawMax > price ? rawMax : 0;
         push({
           text,
           kind: "product",
           productId,
           slug,
           ...(categorySlug ? { categorySlug } : {}),
-          ...(price && price > 0 ? { minPriceVnd: price } : {}),
-          ...(price && price > 0 && maxPrice && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
+          ...(price > 0 ? { minPriceVnd: price } : {}),
+          ...(price > 0 && maxPrice > price ? { maxPriceVnd: maxPrice } : {}),
         });
       }
     }
@@ -1368,22 +1388,13 @@ export function buildSearchResponseFromGatewayProducts(
     const images = Array.from(
       new Set(rawImages.map((u) => sanitizeSearchImageUrl(cleanText(u, 1024))).filter(Boolean))
     );
-    const minPrice = parseNonNegativeInt(rec.effective_price_vnd ?? rec.min_price_vnd) ?? 0;
-    const maxPriceRaw = parseNonNegativeInt(rec.max_price_vnd);
-    const maxPriceVnd = maxPriceRaw && maxPriceRaw > minPrice ? maxPriceRaw : undefined;
-    const origPriceRaw = parseNonNegativeInt(rec.original_price_vnd);
-    const rawRating = rec.rating_avg_x100;
-    const ratingAvgX100 =
-      typeof rawRating === "number" && Number.isFinite(rawRating) && rawRating >= 0
-        ? Math.trunc(rawRating)
-        : undefined;
-    if (ratingAvgX100 !== undefined) hasRatingData = true;
-
     const skus = Array.isArray(rec.skus) ? rec.skus : [];
     let totalStock = 0;
+    let activeSkuCount = 0;
     for (const s of skus) {
       const sRec = asRecord(s);
       if (!sRec || sRec.is_active === false) continue;
+      activeSkuCount += 1;
       const avail =
         typeof sRec.available_stock === "number" && Number.isFinite(sRec.available_stock)
           ? Math.max(0, Math.trunc(sRec.available_stock))
@@ -1393,6 +1404,46 @@ export function buildSearchResponseFromGatewayProducts(
             );
       totalStock += avail;
     }
+
+    const rawEffective = firstPositivePriceVnd(rec.effective_price_vnd);
+    const rawMinPrice = firstPositivePriceVnd(rec.min_price_vnd);
+    const rawMaxPrice = firstPositivePriceVnd(rec.max_price_vnd);
+    const rawOrigPrice = firstPositivePriceVnd(rec.original_price_vnd);
+    const hasActiveDiscount =
+      rawEffective > 0 &&
+      (rawMinPrice === 0 || rawEffective < rawMinPrice) &&
+      (rawOrigPrice > rawEffective || (rawMinPrice > 0 && rawEffective < rawMinPrice));
+
+    let minPrice: number;
+    let maxPriceVnd: number | undefined;
+    let originalPriceVnd: number | undefined;
+    let priceFrom: boolean | undefined;
+
+    if (hasActiveDiscount) {
+      minPrice = rawEffective;
+      const isMultiVariant = (rawMinPrice > 0 && rawMaxPrice > rawMinPrice) || activeSkuCount > 1;
+      if (isMultiVariant) {
+        priceFrom = true;
+      }
+      const candidateOriginal =
+        rawOrigPrice > minPrice ? rawOrigPrice : rawMinPrice > minPrice ? rawMinPrice : 0;
+      originalPriceVnd = candidateOriginal > minPrice ? candidateOriginal : undefined;
+    } else {
+      minPrice = rawMinPrice > 0 ? rawMinPrice : rawEffective;
+      maxPriceVnd = rawMaxPrice > minPrice ? rawMaxPrice : undefined;
+      originalPriceVnd =
+        rawOrigPrice > 0 && hasValidCompareAtPrice(minPrice, rawOrigPrice, maxPriceVnd)
+          ? rawOrigPrice
+          : undefined;
+    }
+
+    const rawRating = rec.rating_avg_x100;
+    const ratingAvgX100 =
+      typeof rawRating === "number" && Number.isFinite(rawRating) && rawRating >= 0
+        ? Math.trunc(rawRating)
+        : undefined;
+    if (ratingAvgX100 !== undefined) hasRatingData = true;
+
     const status = cleanText(rec.status, 40).toUpperCase();
     const inStock =
       totalStock > 0 || (skus.length === 0 && (status === "" || status === "APPROVED"));
@@ -1407,9 +1458,8 @@ export function buildSearchResponseFromGatewayProducts(
       categoryName: cleanText(rec.category_name, 100),
       priceVnd: minPrice,
       ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
-      ...(origPriceRaw !== undefined && hasValidCompareAtPrice(minPrice, origPriceRaw, maxPriceVnd)
-        ? { originalPriceVnd: origPriceRaw }
-        : {}),
+      ...(originalPriceVnd !== undefined ? { originalPriceVnd } : {}),
+      ...(priceFrom ? { priceFrom } : {}),
       ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
       image: images[0] ?? "",
       images,

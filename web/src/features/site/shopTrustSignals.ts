@@ -201,8 +201,9 @@ export function normalizeShopResponseStats(raw: unknown): ShopResponseStats | nu
   };
 }
 
-function formatResponseDuration(seconds: number): string | null {
-  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+function formatResponseDuration(seconds: number, hasReplied = false): string | null {
+  if (!Number.isFinite(seconds) || seconds < 0) return null;
+  if (seconds === 0) return hasReplied ? "dưới 1 phút" : null;
   if (seconds < 60) return "dưới 1 phút";
   if (seconds < 3600) return `trong ${Math.max(1, Math.round(seconds / 60))} phút`;
   if (seconds < 86400) return `trong ${Math.max(1, Math.round(seconds / 3600))} giờ`;
@@ -221,8 +222,9 @@ export function formatShopResponseDisplay(
       label: "Chưa có dữ liệu phản hồi",
     };
   }
-  const rateText = `${Math.min(100, Math.max(0, Math.trunc(stats.response_rate_pct)))}%`;
-  const timeText = formatResponseDuration(stats.avg_first_response_seconds);
+  const clampedRate = Math.min(100, Math.max(0, Math.trunc(stats.response_rate_pct)));
+  const rateText = `${clampedRate}%`;
+  const timeText = formatResponseDuration(stats.avg_first_response_seconds, clampedRate > 0);
   return {
     hasStats: true,
     rateText,
