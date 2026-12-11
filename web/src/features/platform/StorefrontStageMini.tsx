@@ -1,8 +1,12 @@
 import React from "react";
 import Image from "next/image";
-import { IconBag, IconMenu } from "@/components/Icons";
+import { Menu, ShoppingBag } from "lucide-react";
 import { formatVnd } from "@/lib/format";
-import { SHOWCASE_TEMPLATES, type ShowcaseTemplateSpec } from "./showcaseTemplates";
+import {
+  buildShowcaseStageVars,
+  SHOWCASE_TEMPLATES,
+  type ShowcaseTemplateSpec,
+} from "./showcaseTemplates";
 
 export interface StorefrontStageMiniProps {
   template?: ShowcaseTemplateSpec;
@@ -17,25 +21,24 @@ export interface StorefrontStageMiniProps {
 }
 
 const STAGE_BASE =
-  "relative flex h-full w-full select-none flex-col overflow-hidden rounded-[var(--home-radius-media)] bg-[var(--stage-bg)] font-[family-name:var(--home-font)] text-[var(--stage-text)]";
+  "relative flex h-full w-full select-none flex-col overflow-hidden rounded-xl border border-border bg-background text-foreground";
 
 const DESKTOP_NAV_CLS =
-  "flex flex-none items-center justify-between gap-3 [border-bottom:1px_solid_color-mix(in_srgb,var(--stage-text)_12%,transparent)] bg-[var(--stage-bg)] px-4 py-3";
+  "flex flex-none items-center justify-between gap-3 border-b border-border bg-card px-4 py-2.5";
 
-const NAV_BRAND_CLS =
-  "overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--home-fs-caption)] font-semibold tracking-[-0.01em] text-[var(--stage-text)]";
+const NAV_BRAND_CLS = "truncate text-xs font-semibold tracking-tight text-foreground";
 
 const NAV_LINKS_CLS =
-  "inline-flex flex-none items-center gap-3 whitespace-nowrap text-[length:var(--home-fs-caption)] text-[color-mix(in_srgb,var(--stage-text)_72%,transparent)]";
+  "inline-flex flex-none items-center gap-3 whitespace-nowrap text-xs text-muted-foreground";
 
 const HERO_CTA_CLS =
-  "inline-flex items-center justify-center whitespace-nowrap rounded-full bg-[var(--stage-accent)] px-4 py-2 text-[length:var(--home-fs-caption)] font-semibold leading-[1.2] text-[var(--stage-accent-text)]";
+  "inline-flex items-center justify-center whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground";
 
 const SIZE_CHIP_BASE =
-  "inline-flex h-6 w-6 flex-none items-center justify-center rounded-[4px] text-[length:var(--home-fs-caption)] text-[var(--stage-text)]";
+  "inline-flex size-6 flex-none items-center justify-center rounded-md text-xs text-foreground";
 
 const STRIP_TILE_CLS =
-  "inline-flex items-center gap-2 whitespace-nowrap rounded-[4px] [border:1px_solid_color-mix(in_srgb,var(--stage-text)_10%,transparent)] bg-[var(--stage-surface)] px-3 py-1 text-[length:var(--home-fs-caption)] text-[var(--stage-text)]";
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-muted px-2.5 py-1 text-xs text-foreground";
 
 export function StorefrontStageMini({
   template = SHOWCASE_TEMPLATES[0],
@@ -51,14 +54,7 @@ export function StorefrontStageMini({
   const title = brandName || template.defaultBrand;
   const heroCopy = headline || template.headline;
   const photo = imageSrc || template.primaryImg;
-
-  const stageStyle = {
-    "--stage-bg": template.bg,
-    "--stage-surface": template.surface,
-    "--stage-text": template.text,
-    "--stage-accent": template.accent,
-    "--stage-accent-text": template.accentText,
-  } as React.CSSProperties;
+  const stageStyle = buildShowcaseStageVars(template);
 
   const wrapperA11y = decorative
     ? { "aria-hidden": true as const }
@@ -71,61 +67,43 @@ export function StorefrontStageMini({
     return (
       <div className={STAGE_BASE} style={stageStyle} {...wrapperA11y}>
         <div
-          className="flex flex-none items-center justify-between bg-[var(--stage-bg)] p-3 text-[var(--stage-text)]"
+          className="flex flex-none items-center justify-between border-b border-border bg-card p-3 text-foreground"
           aria-hidden="true"
         >
-          <IconMenu size={13} />
-          <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--home-fs-caption)] font-semibold tracking-[-0.01em]">
-            {title}
-          </span>
-          <IconBag size={13} />
+          <Menu className="size-4" aria-hidden="true" />
+          <span className="truncate text-xs font-semibold tracking-tight">{title}</span>
+          <ShoppingBag className="size-4" aria-hidden="true" />
         </div>
 
-        <div
-          className="relative min-h-0 w-full flex-1 overflow-hidden bg-[var(--stage-surface)]"
-          aria-hidden="true"
-        >
+        <div className="relative min-h-0 w-full flex-1 overflow-hidden bg-muted" aria-hidden="true">
           <Image
             src={photo}
             alt=""
             fill
             sizes="(max-width: 900px) 78vw, 240px"
-            className="object-cover object-[center_16%]"
+            className="object-cover object-top"
           />
         </div>
 
         <div
-          className="flex flex-none flex-col gap-2 [border-top:1px_solid_color-mix(in_srgb,var(--stage-text)_12%,transparent)] bg-[var(--stage-bg)] p-3"
+          className="flex flex-none flex-col gap-2 border-t border-border bg-card p-3"
           aria-hidden="true"
         >
-          <div className="flex flex-col gap-[2px]">
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[length:var(--home-fs-caption)] font-medium text-[var(--stage-text)]">
+          <div className="flex flex-col gap-0.5">
+            <span className="truncate text-xs font-medium text-foreground">
               {template.sampleProduct}
             </span>
-            <span
-              className="tabular-nums text-[length:var(--home-fs-caption)] font-semibold text-[var(--stage-accent)]"
-              data-demo-price=""
-            >
+            <span className="text-xs font-semibold text-brand tabular-nums" data-demo-price="">
               {formatVnd(template.samplePriceVnd)}
             </span>
           </div>
           <div className="flex items-center gap-1">
-            <span
-              className={`${SIZE_CHIP_BASE} [border:1px_solid_color-mix(in_srgb,var(--stage-text)_22%,transparent)]`}
-            >
-              S
-            </span>
-            <span
-              className={`${SIZE_CHIP_BASE} [border:1px_solid_var(--stage-accent)] bg-[var(--stage-surface)] font-semibold`}
-            >
+            <span className={`${SIZE_CHIP_BASE} border border-border`}>S</span>
+            <span className={`${SIZE_CHIP_BASE} border border-brand bg-muted font-semibold`}>
               M
             </span>
-            <span
-              className={`${SIZE_CHIP_BASE} [border:1px_solid_color-mix(in_srgb,var(--stage-text)_22%,transparent)]`}
-            >
-              L
-            </span>
-            <span className="ml-auto inline-flex h-6 items-center justify-center whitespace-nowrap rounded-[4px] bg-[var(--stage-accent)] px-2 py-0 text-[length:var(--home-fs-caption)] font-semibold text-[var(--stage-accent-text)]">
+            <span className={`${SIZE_CHIP_BASE} border border-border`}>L</span>
+            <span className="ml-auto inline-flex h-6 items-center justify-center rounded-md bg-primary px-2 text-xs font-medium whitespace-nowrap text-primary-foreground">
               Thêm vào giỏ
             </span>
           </div>
@@ -142,30 +120,28 @@ export function StorefrontStageMini({
           <div className={NAV_LINKS_CLS}>
             <span>Sản phẩm</span>
             <span>Bộ sưu tập</span>
-            <IconBag size={12} />
+            <ShoppingBag className="size-4" aria-hidden="true" />
           </div>
         </div>
         <div
-          className="flex flex-1 flex-col items-start justify-end gap-3 px-5 py-6 [background:radial-gradient(ellipse_65%_65%_at_80%_25%,var(--home-glow-soft),transparent_65%),var(--stage-bg)]"
+          className="flex flex-1 flex-col items-start justify-end gap-3 bg-background px-5 py-6"
           aria-hidden="true"
         >
           {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt=""
-              width={64}
-              height={64}
-              loading="lazy"
-              className="h-12 w-12 rounded-[var(--home-radius-card)] bg-[var(--home-ink)] object-cover"
-            />
-          ) : null}
-          <span className="text-[length:clamp(1.5rem,2.2vw,2.125rem)] font-[330] leading-[1.1] tracking-[-0.02em] text-[var(--stage-text)]">
-            {title}
-          </span>
-          {heroCopy ? (
-            <span className="max-w-[34ch] text-[length:var(--home-fs-small)] text-[color-mix(in_srgb,var(--stage-text)_72%,transparent)]">
-              {heroCopy}
+            <span className="size-12 overflow-hidden rounded-md border border-border bg-card">
+              <img
+                src={logoUrl}
+                alt=""
+                width={48}
+                height={48}
+                loading="lazy"
+                className="size-full object-cover"
+              />
             </span>
+          ) : null}
+          <span className="text-xl font-semibold tracking-tight text-foreground">{title}</span>
+          {heroCopy ? (
+            <span className="max-w-xs text-sm text-muted-foreground">{heroCopy}</span>
           ) : null}
           <span className={HERO_CTA_CLS}>Xem cửa hàng</span>
         </div>
@@ -183,15 +159,13 @@ export function StorefrontStageMini({
           <span>Hàng mới</span>
           <span>Bộ sưu tập</span>
           {!isStudio ? <span>Giới thiệu</span> : null}
-          <IconBag size={13} />
+          <ShoppingBag className="size-4" aria-hidden="true" />
         </div>
       </div>
 
       <div
-        className={`relative flex min-h-0 flex-1 items-end overflow-hidden p-5 ${
-          selectedLabel
-            ? "m-2 w-auto rounded-[var(--home-radius-media)] [outline:2px_solid_var(--home-accent)] [outline-offset:-2px]"
-            : "w-full"
+        className={`relative flex min-h-0 flex-1 items-end overflow-hidden p-4 ${
+          selectedLabel ? "m-2 rounded-xl ring-2 ring-brand" : "w-full"
         }`}
         aria-hidden="true"
       >
@@ -200,46 +174,34 @@ export function StorefrontStageMini({
           alt=""
           fill
           sizes={isStudio ? "(max-width: 900px) 85vw, 560px" : "(max-width: 900px) 85vw, 520px"}
-          className="object-cover object-[center_22%]"
+          className="object-cover object-top"
         />
-        <div className="absolute inset-0 z-[1] [background:linear-gradient(180deg,transparent_25%,rgba(2,9,10,0.72)_100%),linear-gradient(90deg,rgba(2,9,10,0.56)_0%,transparent_65%)]" />
 
         {selectedLabel ? (
-          <span className="absolute left-3 top-3 z-[3] inline-flex items-center rounded-[4px] bg-[var(--home-accent)] px-3 py-1 text-[length:var(--home-fs-caption)] font-semibold leading-[1.2] text-[var(--home-ink-dark)]">
+          <span className="absolute top-3 left-3 z-10 inline-flex items-center rounded-md bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground">
             {selectedLabel}
           </span>
         ) : null}
 
-        <div className="relative z-[2] flex max-w-[82%] flex-col items-start gap-3">
-          <span
-            className={`${
-              isStudio
-                ? "text-[length:clamp(1.25rem,1.6vw,1.625rem)]"
-                : "text-[length:clamp(1.375rem,1.9vw,1.875rem)]"
-            } font-normal leading-[1.12] tracking-[-0.025em] text-[var(--home-ink)]`}
-          >
-            {heroCopy}
-          </span>
+        <div className="relative z-10 flex max-w-xs flex-col items-start gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-card">
+          <span className="text-sm font-semibold tracking-tight text-foreground">{heroCopy}</span>
           <span className={HERO_CTA_CLS}>Xem bộ sưu tập</span>
         </div>
       </div>
 
       <div
-        className="flex flex-none items-center gap-2 overflow-hidden bg-[var(--stage-bg)] px-4 pb-3 pt-2"
+        className="flex flex-none items-center gap-2 overflow-hidden border-t border-border bg-card px-3 py-2.5"
         aria-hidden="true"
       >
         {template.chips.map((chip) => (
           <span key={chip} className={STRIP_TILE_CLS}>
-            <span className="h-2 w-2 flex-none rounded-full bg-[var(--stage-accent)]" />
-            <span className="overflow-hidden text-ellipsis">{chip}</span>
+            <span className="size-1.5 flex-none rounded-full bg-brand" />
+            <span className="truncate">{chip}</span>
           </span>
         ))}
         <span className={STRIP_TILE_CLS}>
-          <span className="overflow-hidden text-ellipsis">{template.sampleProduct}</span>
-          <span
-            className="tabular-nums font-semibold text-[var(--stage-accent)]"
-            data-demo-price=""
-          >
+          <span className="truncate">{template.sampleProduct}</span>
+          <span className="font-semibold text-brand tabular-nums" data-demo-price="">
             {formatVnd(template.samplePriceVnd)}
           </span>
         </span>

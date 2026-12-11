@@ -1,3 +1,4 @@
+import type React from "react";
 import { PLATFORM_TEMPLATES } from "@/features/site/templateCatalog";
 
 export type ShowcaseTemplateKey = "sport-active" | "luxury-maison" | "craft-atelier" | "editorial";
@@ -6,9 +7,7 @@ export interface ShowcaseTemplateSpec {
   key: ShowcaseTemplateKey;
   label: string;
   defaultBrand: string;
-  bg: string;
-  surface: string;
-  text: string;
+  mode: "light" | "dark";
   accent: string;
   accentText: string;
   primaryImg: string;
@@ -17,6 +16,8 @@ export interface ShowcaseTemplateSpec {
   samplePriceVnd: number;
   chips: readonly string[];
 }
+
+const DARK_TEMPLATE_KEYS = new Set<ShowcaseTemplateKey>(["sport-active", "luxury-maison"]);
 
 const SHOWCASE_MEDIA: Record<
   ShowcaseTemplateKey,
@@ -70,19 +71,81 @@ const SHOWCASE_ORDER: readonly ShowcaseTemplateKey[] = [
   "editorial",
 ];
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const clean = hex.replace(/^#/, "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(hex: string): number {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0;
+  const [r, g, b] = rgb.map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const lighter = Math.max(la, lb);
+  const darker = Math.min(la, lb);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function mixHex(hexA: string, hexB: string, ratioB: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  if (!a || !b) return hexA;
+  const t = Math.max(0, Math.min(1, ratioB));
+  const out = [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+  return `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+
+function ensureAccentContrast(accentHex: string, bgHex: string, mode: "light" | "dark"): string {
+  if (contrastRatio(accentHex, bgHex) >= 4.5) return accentHex;
+  const target = mode === "dark" ? "#FFFFFF" : "#1F3038";
+  for (let step = 1; step <= 20; step += 1) {
+    const candidate = mixHex(accentHex, target, step * 0.05);
+    if (contrastRatio(candidate, bgHex) >= 4.5) return candidate;
+  }
+  return target;
+}
+
+function pickPrimaryForeground(accentHex: string): string {
+  return contrastRatio(accentHex, "#FFFFFF") >= contrastRatio(accentHex, "#1F3038")
+    ? "#FFFFFF"
+    : "#1F3038";
+}
+
 export const SHOWCASE_TEMPLATES: readonly ShowcaseTemplateSpec[] = SHOWCASE_ORDER.map((key) => {
   const tpl = PLATFORM_TEMPLATES.find((item) => item.id === key);
   const theme = tpl?.config.theme;
   const media = SHOWCASE_MEDIA[key];
+  const mode = DARK_TEMPLATE_KEYS.has(key) ? "dark" : "light";
+  const baseBg = mode === "dark" ? "#12161B" : "#FFFFFF";
+  const rawAccent = theme?.accent_color || (mode === "dark" ? "#66CCD7" : "#0D7480");
+  const accent = ensureAccentContrast(rawAccent, baseBg, mode);
   return {
     key,
     label: media.label,
     defaultBrand: theme?.brand_name || media.label,
-    bg: theme?.bg_color || "#12161B",
-    surface: theme?.surface_color || "#1B222A",
-    text: theme?.text_color || "#F3F6F9",
-    accent: theme?.accent_color || "#D97706",
-    accentText: theme?.accent_text_color || "#111418",
+    mode,
+    accent,
+    accentText: pickPrimaryForeground(accent),
     primaryImg: media.primaryImg,
     headline: media.headline,
     sampleProduct: media.sampleProduct,
@@ -91,18 +154,39 @@ export const SHOWCASE_TEMPLATES: readonly ShowcaseTemplateSpec[] = SHOWCASE_ORDE
   };
 });
 
-/** Rich dark & accent colours harvested from PLATFORM_TEMPLATES for the S8 tool wall. */
-export const TEMPLATE_WALL_SWATCHES: readonly string[] = (() => {
-  const raw = new Set<string>();
-  for (const tpl of PLATFORM_TEMPLATES) {
-    const t = tpl.config.theme;
-    for (const candidate of [t.accent_color, t.bg_color, t.surface_color, t.text_color]) {
-      const hex = candidate.trim().toUpperCase();
-      // Keep saturated accents and deep dark surfaces so white icons inside stay crisp
-      if (hex && !hex.startsWith("#F") && !hex.startsWith("#E") && hex !== "#FFFFFF") {
-        raw.add(hex);
-      }
-    }
+/** Scoped `--ui-*` variables for `StorefrontStageMini` matching the unified light/dark storefront contract. */
+export function buildShowcaseStageVars(template: ShowcaseTemplateSpec): React.CSSProperties {
+  if (template.mode === "dark") {
+    return {
+      ["--ui-background" as string]: "#12161B",
+      ["--ui-foreground" as string]: "#E6ECEF",
+      ["--ui-card" as string]: "#1A2026",
+      ["--ui-card-foreground" as string]: "#E6ECEF",
+      ["--ui-muted" as string]: "#222A31",
+      ["--ui-muted-foreground" as string]: "#9FB0B8",
+      ["--ui-secondary" as string]: "#222A31",
+      ["--ui-secondary-foreground" as string]: "#E6ECEF",
+      ["--ui-border" as string]: "#2A333B",
+      ["--ui-primary" as string]: template.accent,
+      ["--ui-primary-foreground" as string]: template.accentText,
+      ["--ui-brand" as string]: template.accent,
+      ["--ui-brand-foreground" as string]: template.accentText,
+    };
   }
-  return Array.from(raw);
-})();
+
+  return {
+    ["--ui-background" as string]: "#FFFFFF",
+    ["--ui-foreground" as string]: "#1F3038",
+    ["--ui-card" as string]: "#FFFFFF",
+    ["--ui-card-foreground" as string]: "#1F3038",
+    ["--ui-muted" as string]: "#EFF3F5",
+    ["--ui-muted-foreground" as string]: "#52626A",
+    ["--ui-secondary" as string]: "#EFF3F5",
+    ["--ui-secondary-foreground" as string]: "#1F3038",
+    ["--ui-border" as string]: "#DDE4E8",
+    ["--ui-primary" as string]: template.accent,
+    ["--ui-primary-foreground" as string]: template.accentText,
+    ["--ui-brand" as string]: template.accent,
+    ["--ui-brand-foreground" as string]: template.accentText,
+  };
+}

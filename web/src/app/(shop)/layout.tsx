@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import React from "react";
 import { Toaster } from "@/components/ui/sonner";
-import "@/features/platform/home/home-keyframes.css";
-import "@/features/platform/home/home-tokens.css";
 import { PlatformFooter } from "@/features/platform/PlatformFooter";
 import { PlatformHeader } from "@/features/platform/PlatformHeader";
-import { platformInter } from "@/features/platform/platformFont";
-import { PLATFORM_SHELL_ROOT } from "@/features/platform/platformStyles";
+import { PLATFORM_PUBLIC_VARS, PLATFORM_SHELL_ROOT } from "@/features/platform/platformStyles";
 
 export const metadata: Metadata = {
   title: {
@@ -20,8 +17,8 @@ export const metadata: Metadata = {
 export default function ShopRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      data-platform-public="true"
-      className={`${platformInter.variable} ${PLATFORM_SHELL_ROOT} [&>.nm-page-enter]:flex [&>.nm-page-enter]:min-w-0 [&>.nm-page-enter]:flex-1 [&>.nm-page-enter]:flex-col`}
+      style={PLATFORM_PUBLIC_VARS}
+      className={`${PLATFORM_SHELL_ROOT} [&>.nm-page-enter]:flex [&>.nm-page-enter]:min-w-0 [&>.nm-page-enter]:flex-1 [&>.nm-page-enter]:flex-col`}
     >
       <PlatformHeader />
       {children}

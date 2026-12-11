@@ -2,6 +2,7 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { checkSubdomain, suggestSubdomain } from "./subdomain";
 
 export interface SubdomainPreviewProps {
@@ -38,12 +39,12 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
 
   return (
     <div className="flex w-full flex-col gap-2">
-      <div className="flex w-full flex-wrap items-stretch gap-3">
+      <div className="flex w-full flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
         <label htmlFor="platform-shop-name-input" className="sr-only">
           Tên thương hiệu của bạn
         </label>
 
-        <div className="flex min-h-[var(--home-btn-mid-h)] min-w-0 flex-[1_1_260px] items-center gap-1 rounded-full [border:1px_solid_var(--home-border-strong)] bg-[var(--home-glass)] px-5 py-0 [transition:border-color_200ms_cubic-bezier(0.22,1,0.36,1),background-color_200ms_cubic-bezier(0.22,1,0.36,1)] focus-within:border-[color:var(--home-accent)] focus-within:bg-[var(--home-glass-strong)] [@media(max-width:520px)]:flex-[1_1_100%] [@media(max-width:520px)]:px-4">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-md border border-input bg-card px-3 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
           <input
             id="platform-shop-name-input"
             type="text"
@@ -52,33 +53,30 @@ export function SubdomainPreview({ rootDomain, value, onValueChange }: Subdomain
             placeholder="ten-thuong-hieu"
             maxLength={64}
             autoComplete="organization"
-            className="h-[var(--home-btn-mid-h)] min-w-0 flex-[1_1_90px] border-0 bg-transparent p-0 font-[family-name:var(--home-font)] text-[length:var(--home-fs-body)] font-normal text-[var(--home-ink)] outline-none placeholder:font-normal placeholder:text-[var(--home-ink-dim)]"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground"
             aria-describedby="platform-subdomain-status"
           />
           <span
-            className="flex-none select-none whitespace-nowrap text-[length:var(--home-fs-small)] font-normal text-[var(--home-ink-2)] [@media(max-width:520px)]:text-[length:var(--home-fs-caption)]"
+            className="flex-none text-xs font-medium whitespace-nowrap text-muted-foreground select-none"
             aria-hidden="true"
           >
             .{rootDomain}
           </span>
         </div>
 
-        <Link
-          href={ctaHref}
-          className="inline-flex min-h-[var(--home-btn-mid-h)] flex-[0_0_auto] items-center justify-center whitespace-nowrap rounded-full bg-[var(--home-ink)] px-6 py-0 font-[family-name:var(--home-font)] text-[length:var(--home-fs-body)] font-[550] text-[var(--home-bg)] [transition:background-color_200ms_cubic-bezier(0.22,1,0.36,1),transform_140ms_cubic-bezier(0.22,1,0.36,1)] hover:bg-[#eff3f5] active:scale-[0.98] [@media(max-width:520px)]:w-full"
-        >
-          Mở cửa hàng
-        </Link>
+        <Button size="lg" className="w-full sm:w-auto" asChild>
+          <Link href={ctaHref}>Mở cửa hàng</Link>
+        </Button>
       </div>
 
       <p
         id="platform-subdomain-status"
         aria-live="polite"
-        className={`min-h-5 px-2 text-[length:var(--home-fs-small)] leading-[1.45] [transition:opacity_200ms_cubic-bezier(0.22,1,0.36,1)] [word-break:break-word] ${
+        className={`min-h-5 text-xs break-words transition-opacity ${
           status === "ok"
-            ? "font-medium text-[var(--home-accent)]"
+            ? "font-medium text-brand"
             : status === "reserved" || status === "short"
-              ? "font-medium text-[color-mix(in_srgb,#9e6b13_45%,var(--home-ink))]"
+              ? "font-medium text-badge-warning-ink"
               : "opacity-0"
         }`}
       >

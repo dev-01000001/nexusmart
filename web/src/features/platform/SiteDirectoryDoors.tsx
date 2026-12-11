@@ -2,29 +2,26 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { IconAlert, IconRefresh } from "@/components/Icons";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 export function DirectoryErrorState() {
   const router = useRouter();
   return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-[var(--home-radius-card)] [border:1px_solid_var(--home-border)] bg-[var(--home-card)] px-5 py-4"
-      role="alert"
-    >
-      <div className="inline-flex items-center gap-3">
-        <IconAlert size={18} className="flex-none text-[var(--home-accent)]" />
-        <p className="text-[length:var(--home-fs-small)] font-[450] text-[var(--home-ink)]">
-          Không thể tải danh sách cửa hàng. Vui lòng thử lại.
-        </p>
-      </div>
-      <button
-        type="button"
-        className="inline-flex min-h-[var(--home-btn-header-h)] items-center gap-2 rounded-full [border:1px_solid_var(--home-border-strong)] bg-[var(--home-glass-strong)] px-4 py-0 text-[length:var(--home-fs-small)] font-medium text-[var(--home-ink)] [transition:background-color_200ms_cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--home-border-strong)]"
-        onClick={() => router.refresh()}
-      >
-        <IconRefresh size={14} />
-        <span>Thử lại</span>
-      </button>
-    </div>
+    <Card className="border border-border" role="alert">
+      <CardContent className="flex flex-wrap items-center justify-between gap-4 py-1">
+        <div className="inline-flex items-center gap-3">
+          <AlertCircle className="size-5 shrink-0 text-destructive" aria-hidden="true" />
+          <p className="text-sm font-medium text-foreground">
+            Không thể tải danh sách cửa hàng. Vui lòng thử lại.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => router.refresh()}>
+          <RefreshCw className="size-4" aria-hidden="true" />
+          <span>Thử lại</span>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

@@ -36,11 +36,8 @@ export function AuthSplit({
   const cardContent = (
     <div
       className={cn(
-        "grid w-full grid-cols-1 overflow-hidden bg-card text-card-foreground",
+        "mx-auto grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-card",
         aside ? "lg:grid-cols-2" : "",
-        variant === "standalone"
-          ? "min-h-svh max-w-[1180px] lg:min-h-[680px] lg:rounded-2xl lg:shadow-overlay"
-          : "mx-auto max-w-[1000px] rounded-xl border border-border",
         className
       )}
     >
@@ -54,12 +51,10 @@ export function AuthSplit({
             <span className="truncate">{brand.name}</span>
           </Link>
 
-          <div className="mx-auto mt-8 w-full max-w-[420px] lg:mt-10">
-            <h1 className="text-xl leading-7 font-semibold tracking-tight text-foreground sm:text-2xl sm:leading-8">
-              {title}
-            </h1>
+          <div className="mx-auto mt-8 w-full max-w-md lg:mt-10">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
             {subtitle ? (
-              <div className="mt-1.5 text-sm leading-5 text-muted-foreground">{subtitle}</div>
+              <div className="mt-1.5 text-sm text-muted-foreground">{subtitle}</div>
             ) : null}
 
             <div className="mt-6">{children}</div>
@@ -67,7 +62,7 @@ export function AuthSplit({
         </div>
 
         {footer ? (
-          <div className="mx-auto mt-8 w-full max-w-[420px] border-t border-border pt-4 text-xs text-muted-foreground">
+          <div className="mx-auto mt-8 w-full max-w-md border-t border-border pt-4 text-xs text-muted-foreground">
             {footer}
           </div>
         ) : null}
@@ -75,14 +70,14 @@ export function AuthSplit({
 
       {aside ? (
         <div className="hidden p-3 lg:block">
-          <div className="relative flex h-full min-h-[540px] w-full flex-col justify-end overflow-hidden rounded-xl bg-topbar">
+          <div className="relative flex h-full min-h-96 w-full flex-col justify-end overflow-hidden rounded-xl border border-border bg-muted">
             <img
               src={aside.imageSrc}
               alt=""
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="relative z-10 m-4 rounded-xl bg-[#152229]/85 p-5 text-white">
-              <p className="text-base leading-6 font-medium text-white">{aside.caption}</p>
+            <div className="relative z-10 m-4 rounded-xl border border-border bg-card/95 p-4 text-card-foreground shadow-card">
+              <p className="text-sm font-medium text-foreground">{aside.caption}</p>
             </div>
           </div>
         </div>
@@ -92,7 +87,7 @@ export function AuthSplit({
 
   if (variant === "standalone") {
     return (
-      <UiScope className="flex min-h-svh w-full items-center justify-center bg-card text-sm text-foreground lg:bg-topbar lg:p-6">
+      <UiScope className="flex min-h-svh w-full items-center justify-center bg-muted px-4 py-8 text-sm text-foreground md:px-6 lg:px-8">
         {cardContent}
       </UiScope>
     );
