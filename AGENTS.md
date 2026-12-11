@@ -43,7 +43,7 @@ Coder (agy) làm đúng phạm vi task, báo rõ phần đã làm và chưa xong
 
 - Lint và format sạch: `golangci-lint`, `gofmt`, `clippy`, `rustfmt`, `eslint`/`prettier` cho `web/`.
 - Build và test liên quan chạy xanh. Logic không tầm thường phải có test.
-- Stack dev (compose) chạy trên Mac: dùng `nm-mac <target>` thay `make <target>` cho `up`, `seed`, `e2e`, `e2e-web`, `test-db`; `make lint`/`make test` chạy tại chỗ.
+- Máy dev là Mac (macOS, userland BSD: `sed -i ''`, không có `timeout`/`cp --parents`). Stack compose, `make up|seed|e2e|e2e-web|test-db` chỉ manager chạy.
 - Docker image nhiều giai đoạn (build context ở root repo), chạy bằng user không phải root.
 - Dùng skill `codebase-memory` để tìm cấu trúc code (tìm trong `pkg/common/env` bằng `rg`), `frontend-design` khi làm UI.
 
