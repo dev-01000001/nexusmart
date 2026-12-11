@@ -8,9 +8,9 @@ Container names in Docker mode follow `COMPOSE_PROJECT_NAME` (default `nexusmart
 
 | # | Scenario | Docker Target (`<project>=nexusmart`) | K8s Staging Target (`--runtime k8s`) | Expected Root Cause | Idempotent Cleanup |
 |---|---|---|---|---|---|
-| 1 | `slow-payment` | `nexusmart-payment-1` (`:8086`) — `tc netem` or `docker pause`/`unpause` pulse | `payment` (staging) | `payment` (`latency_degradation`) | Remove netem qdisc + unpause + verify `/readyz == 200` |
+| 1 | `slow-payment` | `nexusmart-payment-1` (`:8086`) — `tc netem` or `docker pause`/`unpause` pulse | `kubectl debug --profile=netadmin` `tc netem` on `payment` Pod (fails clearly if `NET_ADMIN` ephemeral containers are unsupported) | `payment` (`latency_degradation`) | Remove netem qdisc + unpause (Docker) + verify `/readyz == 200` |
 | 2 | `stop-order` | `nexusmart-order-1` (`:8085`) — `docker stop` | `kubectl delete pod -l app.kubernetes.io/name=order` | `order` (`service_unavailable`) | Start container / wait Deployment rollout + verify `/healthz == 200` |
-| 3 | `promotion-db-error` | `promotion_db` in `nexusmart-postgres-1` (`ALLOW_CONNECTIONS false`) | `kubectl exec statefulset/postgres -- psql ...` (`promotion_db` only) | `promotion` (`database_error`) | `ALTER DATABASE promotion_db WITH ALLOW_CONNECTIONS true` + verify `/readyz == 200` |
+| 3 | `promotion-db-error` | `promotion_db` in `nexusmart-postgres-1` (`ALLOW_CONNECTIONS false`) | `kubectl exec pod/nexusmart-postgres-1 -- psql ...` (CNPG default, override via `--k8s-postgres-pod`) | `promotion` (`database_error`) | `ALTER DATABASE promotion_db WITH ALLOW_CONNECTIONS true` + verify `/readyz == 200` |
 | 4 | `nats-outage` | `nexusmart-nats-1` (`:8222`) — `docker stop` | `kubectl delete pod -l app.kubernetes.io/name=nats` | `nats` (`message_broker_outage`) | Start container / wait rollout + verify NATS `/healthz` & `promotion /readyz` |
 | 5 | `search-high-cpu` | `nexusmart-search-1` or `e-test-search` stand-in (`--cpus=1.5`) | Non-root bounded CPU stress Pod `e-test-search` in `nexusmart-staging` | `search` (`cpu_saturation`) | Kill PIDs or remove stand-in container / delete stress Pod |
 | 6 | `memory-pressure` | Bounded tmpfs stand-in `e-test-memory` (`--memory=640m`, TTL 180s) | Non-root bounded Memory `emptyDir` stress Pod `e-test-memory` in `nexusmart-staging` | `cart` (`memory_pressure`) | Remove stand-in container / `kubectl delete pod e-test-memory` |
@@ -65,6 +65,7 @@ python3 tools/chaos/run_chaos.py \
 Useful flags:
 - `--runtime docker|k8s` — target Docker Compose (default) or Kubernetes staging.
 - `--k8s-namespace <ns>` — target K8s namespace when `--runtime k8s` (default: `nexusmart-staging`).
+- `--k8s-postgres-pod <pod>` — target Postgres Pod / resource when `--runtime k8s` (default: `$K8S_POSTGRES_POD` or CNPG `nexusmart-postgres-1`).
 - `--scenario <name>` (repeatable or comma-separated) — run specific scenario(s).
 - `--trigger-scan` — trigger `POST /api/v1/scan` on every poll (default: off; measures natural background detection).
 - `--lock-file <path>` / `--lock-timeout <secs>` — configure `.runs/stack.lock` path and wait timeout.

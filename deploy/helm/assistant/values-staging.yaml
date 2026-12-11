@@ -18,4 +18,4 @@ pdb:
 
 config:
   LLM_MODE: "mock"
-  EMBED_MODE: "mock"
+  EMBEDDING_MODE: "mock"

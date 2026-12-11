@@ -229,7 +229,7 @@ class TestOps07SloCoverageAndCiGate(unittest.TestCase):
             None,
         )
         self.assertIsNotNone(web_sc, "prometheus.yml must scrape web under nexusmart-services")
-        self.assertEqual(web_sc["targets"], ["web:3300"])
+        self.assertEqual(web_sc["targets"], ["web:3000"])
         relabels = svc_job.get("relabel_configs", [])
         self.assertTrue(
             any(

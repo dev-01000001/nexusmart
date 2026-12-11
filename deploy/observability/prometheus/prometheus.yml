@@ -68,7 +68,7 @@ scrape_configs:
       - targets: ["aiops:8092"]
         labels:
           service: aiops
-      - targets: ["web:3300"]
+      - targets: ["web:3000"]
         labels:
           service: web
     relabel_configs:

@@ -181,7 +181,10 @@ class SlowPaymentScenario(ChaosScenario):
 
     def prepare(self) -> None:
         self.runtime.target_container = self.docker.container_name("payment")
-        self.runtime.target_mode = "live_container"
+        if getattr(self.docker, "runtime_name", "docker") == "k8s":
+            self.runtime.target_mode = "k8s_pod"
+        else:
+            self.runtime.target_mode = "live_container"
 
     def traffic_targets(self) -> list[TrafficTarget]:
         # In pause/unpause fallback mode, unpaced requests during unpause windows would dilute
@@ -262,7 +265,11 @@ class SlowPaymentScenario(ChaosScenario):
         )
         if netem_img:
             self._netem_image = netem_img
-            self.runtime.injection_method = "tc_netem"
+            self.runtime.injection_method = (
+                "k8s_ephemeral_tc_netem"
+                if getattr(self.docker, "runtime_name", "docker") == "k8s"
+                else "tc_netem"
+            )
             self.runtime.details["netem_image"] = netem_img
             self.runtime.details["delay_ms"] = self.netem_delay_ms
             self._pulse_stop.clear()
@@ -274,6 +281,13 @@ class SlowPaymentScenario(ChaosScenario):
                 )
                 self._pulse_thread.start()
             return
+
+        if getattr(self.docker, "runtime_name", "docker") == "k8s":
+            self.runtime.injection_method = "unsupported"
+            raise RuntimeError(
+                "slow-payment is unsupported on --runtime k8s without NET_ADMIN ephemeral containers: "
+                f"kubectl debug tc netem failed on {container} and Kubernetes does not support cgroup pause"
+            )
 
         self.runtime.injection_method = "docker_pause_pulse"
         self.runtime.details["pause_secs"] = self.pause_secs
@@ -302,8 +316,9 @@ class SlowPaymentScenario(ChaosScenario):
             self.docker.remove_tc_netem(container, self._netem_image)
             self._netem_image = None
 
-        # Always unpause idempotently so payment can never be left frozen.
-        self.docker.unpause_container(container)
+        # Always unpause idempotently on Docker so payment can never be left frozen.
+        if getattr(self.docker, "runtime_name", "docker") != "k8s":
+            self.docker.unpause_container(container)
         self.runtime.details["pulse_cycles"] = self._pulse_cycles
 
     def verify_recovered(self, timeout: float = 90.0) -> bool:

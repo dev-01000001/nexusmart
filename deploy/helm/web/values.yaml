@@ -50,8 +50,8 @@ service:
   httpPort: 3000
 
 metrics:
-  enabled: false
-  path: "/metrics"
+  enabled: true
+  path: "/api/metrics"
 
 probes:
   readiness:

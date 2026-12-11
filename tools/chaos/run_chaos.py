@@ -166,10 +166,22 @@ def _resolve_endpoints(args: argparse.Namespace, docker: DockerOps) -> ChaosEndp
         docker.container_name("nats"), 8222, f"http://127.0.0.1:{nats_port}"
     )
 
-    netem_images = (args.netem_image,) if args.netem_image else (
-        "e-test-netem:local",
-        "nicolaka/netshoot:latest",
-        "nicolaka/netshoot",
+    if args.netem_image:
+        netem_images: tuple[str, ...] = (args.netem_image,)
+    elif getattr(docker, "runtime_name", "docker") == "k8s":
+        netem_images = ("nicolaka/netshoot:latest",)
+    else:
+        netem_images = (
+            "e-test-netem:local",
+            "nicolaka/netshoot:latest",
+            "nicolaka/netshoot",
+        )
+
+    k8s_pg_pod = getattr(args, "k8s_postgres_pod", None)
+    postgres_target = (
+        (k8s_pg_pod or args.postgres_container or docker.container_name("postgres"))
+        if getattr(docker, "runtime_name", "docker") == "k8s"
+        else (args.postgres_container or docker.container_name("postgres"))
     )
 
     return ChaosEndpoints(
@@ -179,7 +191,7 @@ def _resolve_endpoints(args: argparse.Namespace, docker: DockerOps) -> ChaosEndp
         promotion_url=promotion_url,
         order_url=order_url,
         nats_monitor_url=nats_monitor_url,
-        postgres_container=args.postgres_container or docker.container_name("postgres"),
+        postgres_container=postgres_target,
         postgres_user=args.postgres_user or os.environ.get("POSTGRES_USER", "nexusmart"),
         netem_images=netem_images,
         buyer_bearer_token=args.buyer_token or os.environ.get("CHAOS_BUYER_TOKEN", ""),
@@ -471,6 +483,11 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Target Kubernetes namespace when --runtime k8s (default: $K8S_NAMESPACE or nexusmart-staging).",
     )
     parser.add_argument(
+        "--k8s-postgres-pod",
+        default=None,
+        help="Target Postgres Pod (or resource/name) when --runtime k8s (default: $K8S_POSTGRES_POD or nexusmart-postgres-1 for CNPG).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Simulate the full runner, stack lock, scenario flow, and reports without touching Docker or live services.",
@@ -632,6 +649,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dry_run=args.dry_run,
             namespace=k8s_namespace,
             kube_context=kube_context or None,
+            postgres_pod=args.k8s_postgres_pod,
         )
     else:
         ops = DockerOps(
@@ -730,6 +748,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             config={
                 "runtime": args.runtime,
                 "k8s_namespace": k8s_namespace if args.runtime == "k8s" else None,
+                "k8s_postgres_pod": endpoints.postgres_container if args.runtime == "k8s" else None,
                 "scenarios": scenario_names,
                 "detect_timeout": args.detect_timeout,
                 "poll_interval": args.poll_interval,

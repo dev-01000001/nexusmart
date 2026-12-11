@@ -86,7 +86,13 @@ class TestDetectChangesScript(unittest.TestCase):
             sel = json.loads(proc.stdout)
             self.assertEqual(len(sel["go_modules"]), 13)
             self.assertEqual(sel["rust_services"], ["payment", "aiops"])
-            self.assertGreaterEqual(len(sel["docker_targets"]), 14)
+            docker_by_svc = {t["service"]: t["dockerfile"] for t in sel["docker_targets"]}
+            self.assertGreaterEqual(len(docker_by_svc), 16)
+            self.assertEqual(docker_by_svc.get("pg-backup"), "tools/backup/Dockerfile")
+            self.assertEqual(
+                docker_by_svc.get("cnpg-postgres"),
+                "deploy/k8s/cnpg/Dockerfile.pg16-pgvector",
+            )
             self.assertEqual(gh_out["run_go"], "true")
             self.assertEqual(gh_out["run_rust"], "true")
             self.assertEqual(gh_out["run_web"], "true")
@@ -153,6 +159,35 @@ class TestDetectChangesScript(unittest.TestCase):
             docker_svcs = [t["service"] for t in json.loads(gh_out["docker_matrix"])["target"]]
             self.assertEqual(docker_svcs, ["web", "pg-backup"])
 
+    def test_cnpg_change_selects_cnpg_postgres_docker_helm_and_python_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            base_sha = self._init_repo(repo)
+            cnpg_df = repo / "deploy" / "k8s" / "cnpg" / "Dockerfile.pg16-pgvector"
+            cnpg_df.parent.mkdir(parents=True)
+            cnpg_df.write_text("FROM ghcr.io/cloudnative-pg/postgresql:16.16\n", encoding="utf-8")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-q", "-m", "touch cnpg dockerfile")
+
+            proc, gh_out = self._run_detector(repo, base_sha)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(gh_out["run_helm_lint"], "true")
+            self.assertEqual(gh_out["run_python_tests"], "true")
+            self.assertEqual(gh_out["run_docker"], "true")
+            self.assertEqual(gh_out["run_go"], "false")
+            self.assertEqual(gh_out["run_rust"], "false")
+            self.assertEqual(gh_out["run_web"], "false")
+            docker_targets = json.loads(gh_out["docker_matrix"])["target"]
+            self.assertEqual(
+                docker_targets,
+                [
+                    {
+                        "service": "cnpg-postgres",
+                        "dockerfile": "deploy/k8s/cnpg/Dockerfile.pg16-pgvector",
+                    }
+                ],
+            )
+
     def test_invalid_base_ref_fails_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = pathlib.Path(tmp)
@@ -208,6 +243,76 @@ class TestOps05WorkflowWiring(unittest.TestCase):
             self.assertEqual(prom_step["env"].get("PROMETHEUS_WINDOW"), "5m")
             self.assertIn("PROMETHEUS_ERROR_RATE_THRESHOLD", prom_step["env"])
             self.assertIn("--auto-on-metrics", prom_step.get("run", ""))
+
+    def test_deploy_workflow_builds_pg_backup_and_cnpg_postgres_images_safely(self) -> None:
+        deploy = _load_workflow("deploy.yml")
+        service_options = deploy["on"]["workflow_dispatch"]["inputs"]["service"]["options"]
+        self.assertIn("pg-backup", service_options)
+        self.assertIn("cnpg-postgres", service_options)
+
+        validate_steps = deploy["jobs"]["validate"]["steps"]
+        meta_step = next(s for s in validate_steps if s.get("id") == "meta")
+        meta_script = meta_step["run"]
+
+        # Execute the real validate/meta shell script with jq to verify matrix output for all + infra images.
+        with tempfile.TemporaryDirectory() as tmp:
+            for input_svc, expected_svcs in (
+                ("all", {"gateway", "web", "pg-backup", "cnpg-postgres"}),
+                ("pg-backup", {"pg-backup"}),
+                ("cnpg-postgres", {"cnpg-postgres"}),
+            ):
+                out_file = pathlib.Path(tmp) / f"out-{input_svc}.txt"
+                env = {
+                    **os.environ,
+                    "PATH": f"/opt/homebrew/bin:{os.environ['PATH']}",
+                    "INPUT_TAG": "sha-1234567",
+                    "INPUT_SERVICE": input_svc,
+                    "GITHUB_SHA": "1234567890abcdef",
+                    "GITHUB_OUTPUT": str(out_file),
+                }
+                proc = subprocess.run(
+                    ["bash", "-c", meta_script],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"deploy.yml meta step failed for service={input_svc}: {proc.stderr}",
+                )
+                gh_out = dict(
+                    line.split("=", 1)
+                    for line in out_file.read_text(encoding="utf-8").splitlines()
+                    if "=" in line
+                )
+                includes = json.loads(gh_out["matrix"])["include"]
+                by_svc = {item["service"]: item["dockerfile"] for item in includes}
+                self.assertTrue(
+                    expected_svcs.issubset(by_svc.keys()),
+                    f"service={input_svc} missing expected targets {expected_svcs - set(by_svc.keys())}",
+                )
+                for svc, df in by_svc.items():
+                    self.assertTrue(
+                        (REPO_ROOT / df).is_file(),
+                        f"deploy.yml target '{svc}' references missing Dockerfile '{df}'",
+                    )
+                if input_svc == "all":
+                    self.assertEqual(len(by_svc), 16)
+                    self.assertEqual(by_svc["pg-backup"], "tools/backup/Dockerfile")
+                    self.assertEqual(
+                        by_svc["cnpg-postgres"],
+                        "deploy/k8s/cnpg/Dockerfile.pg16-pgvector",
+                    )
+                else:
+                    self.assertEqual(len(by_svc), 1)
+
+        # Infra-only image builds must not run Helm app deploys (no Helm chart under deploy/helm/).
+        for job_name in ("deploy-staging", "deploy-production"):
+            cond = deploy["jobs"][job_name]["if"]
+            self.assertIn("inputs.service != 'pg-backup'", cond)
+            self.assertIn("inputs.service != 'cnpg-postgres'", cond)
 
 
 if __name__ == "__main__":

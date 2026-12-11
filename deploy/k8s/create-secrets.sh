@@ -275,7 +275,6 @@ GHN_TOKEN="$(optional_env GHN_TOKEN)"
 GHTK_TOKEN="$(optional_env GHTK_TOKEN)"
 ANTHROPIC_API_KEY="$(optional_env ANTHROPIC_API_KEY)"
 EMBEDDING_API_KEY="$(optional_env EMBEDDING_API_KEY)"
-VOYAGE_API_KEY="$(optional_env VOYAGE_API_KEY)"
 TELEGRAM_BOT_TOKEN="$(optional_env TELEGRAM_BOT_TOKEN)"
 TELEGRAM_CHAT_ID="$(optional_env TELEGRAM_CHAT_ID)"
 
@@ -423,7 +422,7 @@ apply_secret nexusmart-assistant-secret \
   "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
   "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
   "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
-  "VOYAGE_API_KEY=${VOYAGE_API_KEY}"
+  "EMBEDDING_API_KEY=${EMBEDDING_API_KEY}"
 
 apply_secret nexusmart-aiops-secret \
   "AIOPS_DATABASE_URL=$(db_url aiops_db)" \

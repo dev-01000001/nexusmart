@@ -53,6 +53,7 @@ ALL_DOCKER_TARGETS: tuple[dict[str, str], ...] = (
     {"service": "aiops", "dockerfile": "services/aiops/Dockerfile"},
     {"service": "web", "dockerfile": "web/Dockerfile"},
     {"service": "pg-backup", "dockerfile": "tools/backup/Dockerfile"},
+    {"service": "cnpg-postgres", "dockerfile": "deploy/k8s/cnpg/Dockerfile.pg16-pgvector"},
 )
 
 DOCKER_BY_SERVICE: dict[str, dict[str, str]] = {
@@ -155,6 +156,12 @@ def classify_changes(changed_files: list[str] | None) -> dict[str, object]:
         if path.startswith("web/"):
             run_web = True
             docker_svcs.add("web")
+            continue
+
+        if path.startswith("deploy/k8s/cnpg/"):
+            run_helm_lint = True
+            run_python_tests = True
+            docker_svcs.add("cnpg-postgres")
             continue
 
         if path.startswith("deploy/helm/") or path.startswith("deploy/k8s/"):

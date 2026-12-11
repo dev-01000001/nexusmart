@@ -27,6 +27,10 @@ kubectl -n nexusmart-production exec -i deploy/postgres -- \
 
 ### 1.2 Tạo bucket private `nexusmart-media-private` (KYC & bằng chứng khiếu nại)
 - **Compose / SeaweedFS cục bộ**: `gateway` tự chạy `EnsureBucket` (`HeadBucket` → `CreateBucket`) cho cả `S3_BUCKET` (`nexusmart-media-public`) lẫn `S3_PRIVATE_BUCKET` (`nexusmart-media-private`) khi khởi động (`services/gateway/cmd/gateway/main.go`). SeaweedFS chạy nội bộ (không publish cổng host, `-filer.exposeDirectoryData=false`, yêu cầu SigV4) nên bucket không có quyền public-read ẩn danh.
+- **Production dùng SeaweedFS qua Compose (đã có `seaweedfs_data`)**: mặc định SeaweedFS cấp `copy_1 = 7` volume cho mỗi collection/bucket nên giới hạn cũ `-volume.max=10` bị chiếm hết bởi các collection sẵn có, khiến upload vào `nexusmart-media-private` (`POST /api/v1/shops/kyc-documents`, bằng chứng khiếu nại) trả `503` (`No writable volumes and no free volumes left`). **Bắt buộc khởi động lại container `seaweedfs` với giới hạn mới `-volume.max=30` (giữ `-master.volumeSizeLimitMB=256`) trước khi bật KYC/bằng chứng riêng tư** (giữ nguyên dữ liệu trong `seaweedfs_data` và mở thêm slot trống):
+  ```bash
+  docker compose up -d --no-deps seaweedfs
+  ```
 - **Production (S3 / R2 / SeaweedFS IAM riêng)**: tạo sẵn bucket `nexusmart-media-private` với **Block Public Access / private ACL** (tuyệt đối KHÔNG gắn policy `public-read`, KHÔNG trỏ CDN công khai vào bucket này) và cấp quyền `s3:GetObject`, `s3:PutObject`, `s3:HeadObject`, `s3:HeadBucket` cho IAM user của `gateway`:
   ```bash
   aws --endpoint-url "${S3_ENDPOINT}" s3api create-bucket --bucket "${S3_PRIVATE_BUCKET:-nexusmart-media-private}"
@@ -40,7 +44,7 @@ kubectl -n nexusmart-production exec -i deploy/postgres -- \
    ```bash
    ./deploy/k8s/create-secrets.sh nexusmart-production
    ```
-   Script sẽ fail-closed nếu thiếu hoặc dùng khoá dev (`ZGV2LW9ubHkt...`) cho `PAYMENT_CREDENTIALS_KEY`, và cập nhật đồng thời `nexusmart-payment-secret`, `nexusmart-user-secret`, `nexusmart-notification-secret`, `nexusmart-web-secret`.
+   Script sẽ fail-closed nếu thiếu hoặc dùng khoá dev (`ZGV2LW9ubHkt...`) cho `PAYMENT_CREDENTIALS_KEY`, và cập nhật đồng thời `nexusmart-payment-secret`, `nexusmart-user-secret`, `nexusmart-notification-secret`, `nexusmart-assistant-secret` (`EMBEDDING_API_KEY`, bỏ `VOYAGE_API_KEY`), `nexusmart-web-secret`.
 2. Reload Prometheus để nạp 4 alert backup/CNPG trong nguồn duy nhất `deploy/observability/prometheus/rules/backup.yml` (`NexusMartPostgresBackupFailed`, `NexusMartPostgresBackupStale`, `NexusMartCnpgBackupStale`, `NexusMartCnpgWalArchivingFailing`).
 
 ---
@@ -83,8 +87,13 @@ kubectl -n nexusmart-production exec -i deploy/postgres -- \
 | `SMS_HTTP_BODY_TEMPLATE` | `notification` | Không (ConfigMap) | Tuỳ chọn | `""` (JSON mặc định của adapter) |
 | `SMS_BRANDNAME` | `notification` | Không (ConfigMap) | Tuỳ chọn | `NexusMart` |
 | `SMS_HTTP_TIMEOUT_SECONDS` | `notification` | Không (ConfigMap) | Tuỳ chọn | `5` |
+| `EMBEDDING_MODE` | `search`, `assistant` | Không (ConfigMap) | Tuỳ chọn (`mock` hoặc `openai`; thay `EMBED_MODE` cũ của `assistant`) | `mock` |
+| `EMBEDDING_MODEL` | `search`, `assistant` | Không (ConfigMap) | Tuỳ chọn (thay `VOYAGE_MODEL` cũ) | `text-embedding-3-small` |
+| `EMBEDDING_BASE_URL` | `search`, `assistant` | Không (ConfigMap) | Tuỳ chọn (endpoint tương thích OpenAI `/embeddings`) | `https://api.openai.com/v1` |
+| `EMBEDDING_DIM` | `search`, `assistant` | Không (ConfigMap) | Tuỳ chọn | `1536` |
+| `EMBEDDING_API_KEY` | `search`, `assistant` | **Có** (`nexusmart-search-secret`, `nexusmart-assistant-secret`) | Bắt buộc khi `EMBEDDING_MODE=openai` (thay `VOYAGE_API_KEY` cũ) | `""` |
 | `ASSISTANT_PROMPT_VERSION` | `assistant` | Không (ConfigMap) | Tuỳ chọn | `prompt_v1` |
-| `ASSISTANT_EVAL_HISTORY_PATH` | `assistant` | Không (ConfigMap) | Tuỳ chọn | `""` |
+| `ASSISTANT_EVAL_HISTORY_PATH` | `assistant` | Không (ConfigMap) | Tuỳ chọn (file `evals/assistant/history.jsonl` đóng gói sẵn trong image) | `/app/evals/history.jsonl` |
 
 ---
 
@@ -114,7 +123,7 @@ Mọi migration đều forward-only và tự động áp dụng khi service kh�
 Mọi thay đổi proto đợt này đều additive, tuy nhiên để tránh lỗi `Unimplemented` tạm thời hoặc bỏ sót event NATS mới:
 
 1. **Hạ tầng & Secret trước**:
-   - Tạo `aiops_db`, đảm bảo bucket private `nexusmart-media-private` tồn tại (private ACL), chạy `./deploy/k8s/create-secrets.sh <ns>`, nạp Prometheus rule `rules/backup.yml`.
+   - Tạo `aiops_db`, khởi động lại `seaweedfs` với `-volume.max=30` (nếu dùng SeaweedFS trong Compose) trước khi bật upload KYC/bằng chứng riêng tư, đảm bảo bucket private `nexusmart-media-private` tồn tại (private ACL), chạy `./deploy/k8s/create-secrets.sh <ns>`, nạp Prometheus rule `rules/backup.yml`.
 2. **Backend consumer & gRPC server nền trước**:
    - `user`, `product`, `shipping`, `notification`, `search`, `assistant` (đăng ký trước các RPC mới và NATS consumer cho sự kiện `shop_discount` / `assistant.handoff.*` / push / SMS).
 3. **Miền thanh toán & khuyến mãi**:

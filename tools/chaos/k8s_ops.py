@@ -24,6 +24,8 @@ except ImportError:
 
 
 DEFAULT_K8S_NAMESPACE = "nexusmart-staging"
+DEFAULT_K8S_POSTGRES_POD = "nexusmart-postgres-1"
+DEFAULT_K8S_NETEM_IMAGE = "nicolaka/netshoot:latest"
 
 
 class K8sCommandError(RuntimeError):
@@ -33,6 +35,11 @@ class K8sCommandError(RuntimeError):
 def default_k8s_namespace() -> str:
     """Resolve target Kubernetes namespace from K8S_NAMESPACE, defaulting to nexusmart-staging."""
     return (os.environ.get("K8S_NAMESPACE") or "").strip() or DEFAULT_K8S_NAMESPACE
+
+
+def default_k8s_postgres_pod() -> str:
+    """Resolve target Kubernetes Postgres pod (CNPG primary default: nexusmart-postgres-1)."""
+    return (os.environ.get("K8S_POSTGRES_POD") or "").strip() or DEFAULT_K8S_POSTGRES_POD
 
 
 class K8sOps:
@@ -46,14 +53,17 @@ class K8sOps:
         dry_run: bool = False,
         namespace: Optional[str] = None,
         kube_context: Optional[str] = None,
+        postgres_pod: Optional[str] = None,
         log_stream: Optional[TextIO] = None,
         run_fn: Optional[Callable[..., subprocess.CompletedProcess[str]]] = None,
     ) -> None:
         self.dry_run = dry_run
         self.namespace = (namespace or "").strip() or default_k8s_namespace()
         self.kube_context = (kube_context or "").strip()
+        self.postgres_pod = (postgres_pod or "").strip() or default_k8s_postgres_pod()
         self.log_stream = log_stream if log_stream is not None else sys.stderr
         self._run_fn = run_fn or subprocess.run
+        self._netem_pods: dict[str, list[str]] = {}
 
     def _log(self, msg: str) -> None:
         if self.log_stream is not None:
@@ -101,6 +111,8 @@ class K8sOps:
         return res
 
     def container_name(self, service: str) -> str:
+        if service == "postgres":
+            return self.postgres_pod
         return service
 
     def resolve_service_url(
@@ -183,11 +195,49 @@ class K8sOps:
         )
 
     def pause_container(self, container: str) -> bool:
-        self._log(f"k8s runtime does not support cgroup pause on {container}; skipping pause")
-        return True
+        self._log(f"k8s runtime does not support cgroup pause on {container}")
+        return False
 
     def unpause_container(self, container: str) -> bool:
-        return True
+        self._log(f"k8s runtime does not support cgroup unpause on {container}")
+        return False
+
+    def _running_pods(self, service: str) -> list[str]:
+        res = self.run_cli(
+            [
+                "get",
+                "pods",
+                "-l",
+                f"app.kubernetes.io/name={service}",
+                "--field-selector=status.phase=Running",
+                "-o",
+                "jsonpath={.items[*].metadata.name}",
+            ],
+            check=False,
+            timeout=15.0,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        return [name for name in res.stdout.split() if name]
+
+    def _run_netem_debug(self, pod: str, image: str, script: str) -> CommandResult:
+        return self.run_cli(
+            [
+                "debug",
+                pod,
+                f"--image={image}",
+                "--profile=netadmin",
+                "--image-pull-policy=IfNotPresent",
+                "--attach=true",
+                "--quiet",
+                "--",
+                "sh",
+                "-c",
+                script,
+            ],
+            check=False,
+            timeout=30.0,
+        )
 
     def try_apply_tc_netem(
         self,
@@ -197,14 +247,81 @@ class K8sOps:
         jitter_ms: int = 100,
         candidate_images: Sequence[str] = (),
     ) -> Optional[str]:
-        self._log(
-            f"k8s runtime skips privileged tc netem on {container} "
-            f"(delay_ms={delay_ms}, jitter_ms={jitter_ms})"
+        """Apply tc netem latency via kubectl debug ephemeral container with --profile=netadmin.
+
+        Returns the image name used on verified success, or None if ephemeral containers /
+        NET_ADMIN / tc are unavailable (never returns a fake success).
+        """
+        images = tuple(img for img in candidate_images if img) or (DEFAULT_K8S_NETEM_IMAGE,)
+        apply_script = (
+            "command -v tc >/dev/null 2>&1 && "
+            f"tc qdisc replace dev eth0 root netem delay {delay_ms}ms {jitter_ms}ms && "
+            "echo NETEM_APPLIED"
         )
+        if self.dry_run:
+            self._log(
+                f"would run kubectl debug on running pods for {container} with "
+                f"--profile=netadmin --image={images[0]}: {apply_script}"
+            )
+            return images[0]
+
+        pods = self._running_pods(container)
+        if not pods:
+            self._log(f"no running pod found for service {container} in namespace {self.namespace}")
+            return None
+
+        remove_script = "tc qdisc del dev eth0 root 2>/dev/null || true; echo NETEM_REMOVED"
+        for img in images:
+            applied: list[str] = []
+            failed = False
+            for pod in pods:
+                res = self._run_netem_debug(pod, img, apply_script)
+                if res.returncode == 0 and "NETEM_APPLIED" in res.stdout:
+                    applied.append(pod)
+                    continue
+                self._log(
+                    f"kubectl debug tc netem on pod/{pod} via {img} failed "
+                    f"(rc={res.returncode}): {res.stderr or res.stdout}"
+                )
+                failed = True
+                break
+            if not failed and applied:
+                self._netem_pods[container] = applied
+                self._log(
+                    f"applied tc netem delay {delay_ms}ms ({jitter_ms}ms jitter) "
+                    f"on {applied} via kubectl debug --profile=netadmin ({img})"
+                )
+                return img
+            for pod in applied:
+                self._run_netem_debug(pod, img, remove_script)
         return None
 
     def remove_tc_netem(self, container: str, netem_image: str) -> bool:
-        return True
+        """Idempotently remove root netem qdisc from injected pod(s) via kubectl debug."""
+        if not netem_image:
+            return False
+        remove_script = "tc qdisc del dev eth0 root 2>/dev/null || true; echo NETEM_REMOVED"
+        if self.dry_run:
+            self._log(
+                f"would remove tc netem qdisc on {container} via kubectl debug "
+                f"--profile=netadmin --image={netem_image}"
+            )
+            return True
+
+        pods = self._netem_pods.pop(container, None) or self._running_pods(container)
+        if not pods:
+            return True
+
+        all_ok = True
+        for pod in pods:
+            res = self._run_netem_debug(pod, netem_image, remove_script)
+            if res.returncode != 0 or "NETEM_REMOVED" not in res.stdout:
+                self._log(
+                    f"failed to remove tc netem on pod/{pod} via {netem_image} "
+                    f"(rc={res.returncode}): {res.stderr or res.stdout}"
+                )
+                all_ok = False
+        return all_ok
 
     def exec_psql(
         self,
@@ -213,12 +330,12 @@ class K8sOps:
         user: str,
         database: str,
         sql: str,
+        pod: Optional[str] = None,
     ) -> CommandResult:
-        target = (
-            postgres_container
-            if "/" in postgres_container
-            else f"statefulset/{postgres_container}"
-        )
+        raw = (pod or "").strip() or (postgres_container or "").strip() or self.postgres_pod
+        if raw == "postgres":
+            raw = self.postgres_pod
+        target = raw if "/" in raw else f"pod/{raw}"
         self._log(f"kubectl exec psql ({target}, db={database}): {sql}")
         return self.run_cli(
             [

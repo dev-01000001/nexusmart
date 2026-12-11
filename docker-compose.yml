@@ -133,7 +133,9 @@ services:
     mem_limit: 384m
     command:
       - "server"
-      - "-volume.max=10"
+      # SeaweedFS default master.volume_growth.copy_1=7 allocates 7 volumes per bucket/collection;
+      # 30 slots cover nexusmart-media-public + nexusmart-media-private + default/filer + headroom.
+      - "-volume.max=30"
       - "-master.volumeSizeLimitMB=256"
       - "-filer"
       - "-filer.exposeDirectoryData=false"
@@ -667,15 +669,18 @@ services:
       LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-claude-haiku-5-5}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
-      EMBED_MODE: ${EMBED_MODE:-mock}
-      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-mock}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1536}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-https://api.openai.com/v1}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       ASSISTANT_DAILY_USER_TOKEN_LIMIT: ${ASSISTANT_DAILY_USER_TOKEN_LIMIT:-50000}
       ASSISTANT_DAILY_COST_LIMIT_VND: ${ASSISTANT_DAILY_COST_LIMIT_VND:-500000}
       ASSISTANT_CACHE_TTL: ${ASSISTANT_CACHE_TTL:-10m}
       ASSISTANT_REVIEW_SUMMARY_TTL: ${ASSISTANT_REVIEW_SUMMARY_TTL:-1h}
       ASSISTANT_MIN_REVIEWS_SUMMARY: ${ASSISTANT_MIN_REVIEWS_SUMMARY:-10}
       ASSISTANT_PROMPT_VERSION: ${ASSISTANT_PROMPT_VERSION:-prompt_v1}
-      ASSISTANT_EVAL_HISTORY_PATH: ${ASSISTANT_EVAL_HISTORY_PATH:-}
+      ASSISTANT_EVAL_HISTORY_PATH: ${ASSISTANT_EVAL_HISTORY_PATH:-/app/evals/history.jsonl}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-otel-collector:4317}
       OTEL_EXPORTER_OTLP_INSECURE: ${OTEL_EXPORTER_OTLP_INSECURE:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
