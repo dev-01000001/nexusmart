@@ -11,17 +11,14 @@ export interface WebOtelConfig {
 const SCHEME_RE = /^https?:\/\//i;
 
 /**
- * Decide whether the Next.js server should register OpenTelemetry tracing.
- * Tracing is enabled ONLY when `NEXT_RUNTIME === "nodejs"` AND `OTEL_EXPORTER_OTLP_ENDPOINT`
- * is configured (non-empty). Otherwise returns `null` so startup is a silent no-op.
+ * Resolve OpenTelemetry OTLP exporter settings from environment variables.
+ * Returns `null` when `OTEL_EXPORTER_OTLP_ENDPOINT` is missing/blank so startup is a silent no-op.
+ * Note: the `process.env.NEXT_RUNTIME === "nodejs"` check MUST stay as a literal expression in
+ * `src/instrumentation.ts` so Next.js's webpack DefinePlugin can inline it for standalone builds.
  */
 export function resolveWebOtelConfig(
   env: Record<string, string | undefined> = process.env
 ): WebOtelConfig | null {
-  if ((env.NEXT_RUNTIME ?? "").trim() !== "nodejs") {
-    return null;
-  }
-
   const rawEndpoint = (env.OTEL_EXPORTER_OTLP_ENDPOINT ?? "").trim();
   if (!rawEndpoint) {
     return null;

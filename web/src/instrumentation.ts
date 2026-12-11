@@ -9,6 +9,11 @@ declare global {
 }
 
 export async function register(): Promise<void> {
+  // Literal check required: Next.js standalone does not populate process.env.NEXT_RUNTIME at
+  // runtime; webpack DefinePlugin replaces the literal expression with "nodejs" at build time.
+  if (process.env.NEXT_RUNTIME !== "nodejs") {
+    return;
+  }
   const cfg = resolveWebOtelConfig(process.env);
   if (!cfg || globalThis.__NM_WEB_OTEL_REGISTERED__) {
     return;
@@ -62,6 +67,14 @@ export async function register(): Promise<void> {
   trace.setGlobalTracerProvider(provider);
   globalThis.__NM_WEB_OTEL_REGISTERED__ = true;
   globalThis.__NM_WEB_OTEL_PROVIDER__ = provider;
+
+  console.info(
+    JSON.stringify({
+      msg: "otel tracing registered",
+      service: cfg.serviceName,
+      endpoint: cfg.endpoint,
+    })
+  );
 
   const shutdown = () => {
     void provider.shutdown().catch(() => {});

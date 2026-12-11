@@ -75,24 +75,12 @@ const { errorResponse, logServer } = await import("./errors.ts");
 const { gw, gwRaw } = await import("./gateway.ts");
 const { renderPrometheusMetrics, resetMetricsForTest } = await import("./metrics.ts");
 
-test("resolveWebOtelConfig enables tracing only in nodejs runtime when OTEL_EXPORTER_OTLP_ENDPOINT is set", () => {
+test("resolveWebOtelConfig resolves endpoint, TLS mode, and service name without requiring NEXT_RUNTIME", () => {
   assert.equal(resolveWebOtelConfig({}), null);
-  assert.equal(resolveWebOtelConfig({ NEXT_RUNTIME: "nodejs" }), null);
-  assert.equal(
-    resolveWebOtelConfig({ NEXT_RUNTIME: "nodejs", OTEL_EXPORTER_OTLP_ENDPOINT: "   " }),
-    null
-  );
-  assert.equal(
-    resolveWebOtelConfig({
-      NEXT_RUNTIME: "edge",
-      OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317",
-    }),
-    null
-  );
+  assert.equal(resolveWebOtelConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: "   " }), null);
 
   assert.deepEqual(
     resolveWebOtelConfig({
-      NEXT_RUNTIME: "nodejs",
       OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317",
       OTEL_EXPORTER_OTLP_INSECURE: "true",
     }),
@@ -106,7 +94,6 @@ test("resolveWebOtelConfig enables tracing only in nodejs runtime when OTEL_EXPO
 
   assert.deepEqual(
     resolveWebOtelConfig({
-      NEXT_RUNTIME: "nodejs",
       OTEL_SERVICE_NAME: "nexusmart-web-staging",
       OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317",
       OTEL_EXPORTER_OTLP_INSECURE: "false",
@@ -121,7 +108,6 @@ test("resolveWebOtelConfig enables tracing only in nodejs runtime when OTEL_EXPO
 
   assert.deepEqual(
     resolveWebOtelConfig({
-      NEXT_RUNTIME: "nodejs",
       OTEL_EXPORTER_OTLP_ENDPOINT: "https://collector.internal:4317",
     }),
     {
@@ -134,7 +120,6 @@ test("resolveWebOtelConfig enables tracing only in nodejs runtime when OTEL_EXPO
 
   assert.deepEqual(
     resolveWebOtelConfig({
-      NEXT_RUNTIME: "nodejs",
       OTEL_EXPORTER_OTLP_ENDPOINT: "https://collector.internal:4317",
       OTEL_EXPORTER_OTLP_INSECURE: "true",
     }),
@@ -147,32 +132,59 @@ test("resolveWebOtelConfig enables tracing only in nodejs runtime when OTEL_EXPO
   );
 });
 
-test("instrumentation.register() is a silent no-op when runtime or OTLP endpoint is missing", async () => {
+test("instrumentation.register() gates on literal NEXT_RUNTIME, stays silent when off, and logs once when registered", async () => {
   const prevRuntime = process.env.NEXT_RUNTIME;
   const prevEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   const prevInsecure = process.env.OTEL_EXPORTER_OTLP_INSECURE;
   const prevServiceName = process.env.OTEL_SERVICE_NAME;
   const prevFlag = globalThis.__NM_WEB_OTEL_REGISTERED__;
+  const origInfo = console.info;
+  const infoLogs = [];
+  console.info = (line) => infoLogs.push(String(line));
+
   delete process.env.NEXT_RUNTIME;
   delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   delete globalThis.__NM_WEB_OTEL_REGISTERED__;
 
   try {
+    // Missing NEXT_RUNTIME -> silent no-op.
+    process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "127.0.0.1:4317";
     await register();
     assert.equal(globalThis.__NM_WEB_OTEL_REGISTERED__, undefined);
+    assert.equal(infoLogs.length, 0);
 
+    // Non-nodejs runtime -> silent no-op.
+    process.env.NEXT_RUNTIME = "edge";
+    await register();
+    assert.equal(globalThis.__NM_WEB_OTEL_REGISTERED__, undefined);
+    assert.equal(infoLogs.length, 0);
+
+    // Node.js runtime without endpoint -> silent no-op.
     process.env.NEXT_RUNTIME = "nodejs";
+    delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
     await register();
     assert.equal(globalThis.__NM_WEB_OTEL_REGISTERED__, undefined);
+    assert.equal(infoLogs.length, 0);
 
-    // Enabling both NEXT_RUNTIME=nodejs and OTEL_EXPORTER_OTLP_ENDPOINT registers OTel provider cleanly.
+    // Enabling both NEXT_RUNTIME=nodejs and OTEL_EXPORTER_OTLP_ENDPOINT registers once and logs JSON.
     process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "127.0.0.1:4317";
     process.env.OTEL_EXPORTER_OTLP_INSECURE = "true";
     process.env.OTEL_SERVICE_NAME = "web";
     await register();
     assert.equal(globalThis.__NM_WEB_OTEL_REGISTERED__, true);
     assert.ok(globalThis.__NM_WEB_OTEL_PROVIDER__);
+    assert.equal(infoLogs.length, 1);
+    assert.deepEqual(JSON.parse(infoLogs[0]), {
+      msg: "otel tracing registered",
+      service: "web",
+      endpoint: "http://127.0.0.1:4317",
+    });
+
+    // Idempotent second call must not log again.
+    await register();
+    assert.equal(infoLogs.length, 1);
   } finally {
+    console.info = origInfo;
     if (globalThis.__NM_WEB_OTEL_PROVIDER__) {
       await globalThis.__NM_WEB_OTEL_PROVIDER__.shutdown();
       delete globalThis.__NM_WEB_OTEL_PROVIDER__;
