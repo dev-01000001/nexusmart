@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -25,8 +25,15 @@ import {
 } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -60,12 +67,18 @@ import {
 } from "@/features/account/orderMeta";
 import { cn } from "@/lib/utils";
 import { resolveSellerReturnTone } from "./ops/sellerTone";
-import type { GwSellerReturnRequest } from "./sellerApiTypes";
+import type { GwSellerOrder, GwSellerProduct, GwSellerReturnRequest } from "./sellerApiTypes";
 import {
+  buildSellerExchangeSkuOptions,
   countSellerReturnsByFilter,
+  formatSellerExchangeSkuDisplay,
+  formatSellerReplacementOrderLabel,
+  getSellerReturnAmountDisplay,
+  getSellerReturnCopy,
+  getSellerReturnRespondToast,
   getSellerReturnTypeLabelVi,
+  isSellerExchangeReturn,
   matchesSellerReturnFilter,
-  normalizeSellerReturnType,
   parseSellerPrivateEvidenceKey,
   type SellerReturnDecision,
   type SellerReturnFilterKey,
@@ -105,12 +118,22 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
   // Action form state inside Sheet
   const [responseNote, setResponseNote] = useState("");
-  const [exchangeSkuInput, setExchangeSkuInput] = useState("");
+  const [exchangeSkuOverride, setExchangeSkuOverride] = useState("");
   const [evidenceUrls, setEvidenceUrls] = useState<string[]>([""]);
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeUrls, setDisputeUrls] = useState<string[]>([""]);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Lazy lookup cache for order items & product SKUs (to resolve readable variant names for EXCHANGE)
+  const [orderById, setOrderById] = useState<Record<string, GwSellerOrder>>({});
+  const [productById, setProductById] = useState<Record<string, GwSellerProduct>>({});
+  const [loadingExchangeSku, setLoadingExchangeSku] = useState(false);
+  const orderCacheRef = useRef<Record<string, GwSellerOrder>>({});
+  const productCacheRef = useRef<Record<string, GwSellerProduct>>({});
+  const orderFetchedRef = useRef<Set<string>>(new Set());
+  const productFetchedRef = useRef<Set<string>>(new Set());
+  const catalogFallbackLoadedRef = useRef(false);
 
   useEffect(() => {
     setReturns(initialReturns);
@@ -158,13 +181,152 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
   );
 
   useEffect(() => {
-    setExchangeSkuInput((activeReturn?.exchange_sku_id ?? "").trim());
+    setExchangeSkuOverride("");
   }, [activeReturn?.id, activeReturn?.exchange_sku_id]);
+
+  const activeReturnId = activeReturn?.id ?? "";
+  const activeOrderId = activeReturn?.order_id ?? "";
+  const activeExchangeSkuId = (activeReturn?.exchange_sku_id ?? "").trim();
+  const activeReplacementOrderId = (activeReturn?.replacement_order_id ?? "").trim();
+  const activeReturnType = activeReturn?.return_type ?? "";
+  const activeReturnStatus = activeReturn?.status ?? "";
+
+  useEffect(() => {
+    if (!activeReturnId) return;
+    const isExchange = isSellerExchangeReturn({
+      return_type: activeReturnType,
+      status: activeReturnStatus,
+    });
+    if (!isExchange && !activeExchangeSkuId && !activeReplacementOrderId) return;
+
+    let cancelled = false;
+    const loadExchangeContext = async () => {
+      setLoadingExchangeSku(Boolean(isExchange || activeExchangeSkuId));
+      try {
+        let linkedOrder = orderCacheRef.current[activeOrderId];
+        if (!linkedOrder && activeOrderId && !orderFetchedRef.current.has(activeOrderId)) {
+          orderFetchedRef.current.add(activeOrderId);
+          try {
+            const res = await api<{ order?: GwSellerOrder }>(
+              `/api/seller/orders/${encodeURIComponent(activeOrderId)}`
+            );
+            if (res?.order) {
+              linkedOrder = res.order;
+              orderCacheRef.current[activeOrderId] = res.order;
+              if (!cancelled) {
+                setOrderById((prev) => ({ ...prev, [activeOrderId]: res.order! }));
+              }
+            }
+          } catch {
+            // Non-fatal: fallback label handles missing order detail cleanly.
+          }
+        }
+
+        if (
+          activeReplacementOrderId &&
+          !orderCacheRef.current[activeReplacementOrderId] &&
+          !orderFetchedRef.current.has(activeReplacementOrderId)
+        ) {
+          orderFetchedRef.current.add(activeReplacementOrderId);
+          void api<{ order?: GwSellerOrder }>(
+            `/api/seller/orders/${encodeURIComponent(activeReplacementOrderId)}`
+          )
+            .then((res) => {
+              if (res?.order) {
+                orderCacheRef.current[activeReplacementOrderId] = res.order;
+                if (!cancelled) {
+                  setOrderById((prev) => ({ ...prev, [activeReplacementOrderId]: res.order! }));
+                }
+              }
+            })
+            .catch(() => {});
+        }
+
+        const productIds = Array.from(
+          new Set(
+            (linkedOrder?.items ?? []).map((it) => (it.product_id ?? "").trim()).filter(Boolean)
+          )
+        );
+        const missingProductIds = productIds.filter(
+          (pid) => !productCacheRef.current[pid] && !productFetchedRef.current.has(pid)
+        );
+
+        if (missingProductIds.length > 0) {
+          for (const pid of missingProductIds) productFetchedRef.current.add(pid);
+          const settled = await Promise.allSettled(
+            missingProductIds.map((pid) =>
+              api<{ product?: GwSellerProduct }>(`/api/seller/products/${encodeURIComponent(pid)}`)
+            )
+          );
+          const newlyFetched: GwSellerProduct[] = [];
+          for (const entry of settled) {
+            if (entry.status === "fulfilled" && entry.value?.product?.id) {
+              productCacheRef.current[entry.value.product.id] = entry.value.product;
+              newlyFetched.push(entry.value.product);
+            }
+          }
+          if (!cancelled && newlyFetched.length > 0) {
+            setProductById((prev) => {
+              const next = { ...prev };
+              for (const p of newlyFetched) next[p.id] = p;
+              return next;
+            });
+          }
+        }
+
+        if (activeExchangeSkuId && !cancelled && !catalogFallbackLoadedRef.current) {
+          const foundInProducts = Object.values(productCacheRef.current).some((p) =>
+            (p.skus ?? []).some(
+              (s) => s.id.trim().toLowerCase() === activeExchangeSkuId.toLowerCase()
+            )
+          );
+          if (!foundInProducts) {
+            catalogFallbackLoadedRef.current = true;
+            try {
+              const catalogRes = await api<{ items?: GwSellerProduct[] }>(
+                "/api/seller/products?page=1&page_size=100"
+              );
+              if (Array.isArray(catalogRes?.items) && catalogRes.items.length > 0) {
+                for (const p of catalogRes.items) {
+                  if (p?.id) productCacheRef.current[p.id] = p;
+                }
+                if (!cancelled) {
+                  setProductById((prev) => {
+                    const next = { ...prev };
+                    for (const p of catalogRes.items!) {
+                      if (p?.id) next[p.id] = p;
+                    }
+                    return next;
+                  });
+                }
+              }
+            } catch {
+              // Non-fatal: fallback label renders short code without raw UUID.
+            }
+          }
+        }
+      } finally {
+        if (!cancelled) setLoadingExchangeSku(false);
+      }
+    };
+
+    void loadExchangeContext();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeReturnId,
+    activeOrderId,
+    activeExchangeSkuId,
+    activeReplacementOrderId,
+    activeReturnType,
+    activeReturnStatus,
+  ]);
 
   const openReturnDrawer = (ret: GwSellerReturnRequest) => {
     setDrawerReturnId(ret.id);
     setResponseNote("");
-    setExchangeSkuInput((ret.exchange_sku_id ?? "").trim());
+    setExchangeSkuOverride("");
     setEvidenceUrls([""]);
     setDisputeReason("");
     setDisputeUrls([""]);
@@ -189,7 +351,9 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       return;
     }
     const effectiveExchangeSku =
-      decision === "EXCHANGE" ? exchangeSkuInput.trim() || (ret.exchange_sku_id ?? "").trim() : "";
+      decision === "EXCHANGE"
+        ? exchangeSkuOverride.trim() || (ret.exchange_sku_id ?? "").trim()
+        : "";
     setFormError(null);
     setBusy(true);
     try {
@@ -211,17 +375,10 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
         await reloadReturns();
       }
       setResponseNote("");
+      setExchangeSkuOverride("");
       setEvidenceUrls([""]);
       router.refresh();
-      const actionMsg =
-        decision === "ACCEPT_REFUND"
-          ? "Đã chấp nhận hoàn tiền ngay không cần trả hàng."
-          : decision === "ACCEPT_RETURN"
-            ? "Đã chấp nhận trả hàng và tạo vận đơn chiều trả."
-            : decision === "EXCHANGE"
-              ? "Đã chấp nhận đổi hàng và tạo đơn thay thế 0₫."
-              : "Đã từ chối yêu cầu trả hàng/hoàn tiền.";
-      showToast(actionMsg);
+      showToast(getSellerReturnRespondToast(decision, ret.return_type));
     } catch (err) {
       if (err instanceof ApiError && err.code === "SHOP_PICKUP_ADDRESS_REQUIRED") {
         setFormError(SHOP_PICKUP_ADDRESS_REQUIRED_SELLER_MESSAGE);
@@ -314,6 +471,54 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
   const activeStatusKey = activeReturn
     ? normalizeEnumSuffix(activeReturn.status, "RETURN_STATUS_")
     : "";
+
+  const activeAmountDisplay = activeReturn ? getSellerReturnAmountDisplay(activeReturn) : null;
+  const activeCopy = activeReturn ? getSellerReturnCopy(activeReturn) : null;
+  const activeLinkedOrder = activeReturn?.order_id ? orderById[activeReturn.order_id] : undefined;
+  const activeReplacementOrder = activeReturn?.replacement_order_id
+    ? orderById[activeReturn.replacement_order_id]
+    : undefined;
+
+  const activeOrderSkuOptions = useMemo(() => {
+    const orderProductIds = Array.from(
+      new Set(
+        (activeLinkedOrder?.items ?? []).map((it) => (it.product_id ?? "").trim()).filter(Boolean)
+      )
+    );
+    const linkedProducts = orderProductIds
+      .map((pid) => productById[pid])
+      .filter((p): p is GwSellerProduct => Boolean(p));
+    return buildSellerExchangeSkuOptions({
+      products: linkedProducts,
+      orderItems: activeLinkedOrder?.items ?? [],
+    });
+  }, [activeLinkedOrder, productById]);
+
+  const allCachedSkuOptions = useMemo(
+    () =>
+      buildSellerExchangeSkuOptions({
+        products: Object.values(productById),
+        orderItems: [...(activeLinkedOrder?.items ?? []), ...(activeReplacementOrder?.items ?? [])],
+      }),
+    [activeLinkedOrder, activeReplacementOrder, productById]
+  );
+
+  const activeExchangeSkuDisplay = useMemo(
+    () => formatSellerExchangeSkuDisplay(activeReturn?.exchange_sku_id, allCachedSkuOptions),
+    [activeReturn?.exchange_sku_id, allCachedSkuOptions]
+  );
+
+  const selectableExchangeSkus = useMemo(() => {
+    const base = [...activeOrderSkuOptions];
+    const requestedId = (activeReturn?.exchange_sku_id ?? "").trim();
+    if (requestedId && !base.some((opt) => opt.skuId.toLowerCase() === requestedId.toLowerCase())) {
+      const fromCatalog = allCachedSkuOptions.find(
+        (opt) => opt.skuId.toLowerCase() === requestedId.toLowerCase()
+      );
+      if (fromCatalog) base.unshift(fromCatalog);
+    }
+    return base;
+  }, [activeOrderSkuOptions, activeReturn?.exchange_sku_id, allCachedSkuOptions]);
 
   const activeTimelineItems: TimelineItem[] = (activeReturn?.events ?? []).map((ev) => {
     const toInfo = getReturnStatusInfo(ev.to_status);
@@ -439,6 +644,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     {filtered.map((ret) => {
                       const meta = getReturnStatusInfo(ret.status);
                       const tone = resolveSellerReturnTone(ret.status);
+                      const amountDisplay = getSellerReturnAmountDisplay(ret);
                       const isSelected = drawerReturnId === ret.id;
                       return (
                         <TableRow
@@ -459,7 +665,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                               >
                                 {ret.order_code || ret.order_id.slice(0, 8)}
                               </button>
-                              {normalizeSellerReturnType(ret.return_type) === "EXCHANGE" ? (
+                              {amountDisplay.isExchange ? (
                                 <StatusBadge tone="info">Đổi hàng</StatusBadge>
                               ) : null}
                             </div>
@@ -468,7 +674,13 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Money vnd={ret.refund_amount_vnd} />
+                            {amountDisplay.isExchange ? (
+                              <span className="text-xs font-medium text-muted-foreground">
+                                {amountDisplay.tableLabel}
+                              </span>
+                            ) : (
+                              <Money vnd={amountDisplay.refundAmountVnd} />
+                            )}
                           </TableCell>
                           <TableCell className="font-mono text-xs text-foreground">
                             {ret.return_tracking_code || EMPTY_DASH}
@@ -501,6 +713,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {filtered.map((ret) => {
                   const meta = getReturnStatusInfo(ret.status);
                   const tone = resolveSellerReturnTone(ret.status);
+                  const amountDisplay = getSellerReturnAmountDisplay(ret);
                   const reasonText = (ret.reason ?? "").trim();
                   return (
                     <div key={ret.id} className="border-b border-border last:border-b-0">
@@ -514,15 +727,21 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                             <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
                               {ret.order_code || ret.order_id.slice(0, 8)}
                             </span>
-                            {normalizeSellerReturnType(ret.return_type) === "EXCHANGE" ? (
+                            {amountDisplay.isExchange ? (
                               <StatusBadge tone="info">Đổi hàng</StatusBadge>
                             ) : null}
                           </span>
                           <StatusBadge tone={tone}>{meta.label}</StatusBadge>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                          <span>Hoàn:</span>
-                          <Money vnd={ret.refund_amount_vnd} size="sm" />
+                          {amountDisplay.isExchange ? (
+                            <span>{amountDisplay.mobileLabel}</span>
+                          ) : (
+                            <>
+                              <span>Hoàn:</span>
+                              <Money vnd={amountDisplay.refundAmountVnd} size="sm" />
+                            </>
+                          )}
                         </div>
                         {reasonText ? (
                           <p className="line-clamp-2 text-xs text-muted-foreground">{reasonText}</p>
@@ -556,7 +775,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
               <SheetHeader className="border-b border-border px-5 py-4 pr-12">
                 <div className="flex flex-wrap items-center gap-2">
                   <SheetTitle className="text-base font-semibold">
-                    Yêu cầu trả hàng · {activeReturn.order_code}
+                    {activeCopy?.sheetTitlePrefix ?? "Yêu cầu trả hàng/hoàn tiền"} ·{" "}
+                    {activeReturn.order_code}
                   </SheetTitle>
                   <StatusBadge tone={resolveSellerReturnTone(activeReturn.status)}>
                     {getReturnStatusInfo(activeReturn.status).label}
@@ -577,16 +797,45 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Hoàn dự kiến</dt>
+                    <dt className="text-xs text-muted-foreground">
+                      {activeAmountDisplay?.detailTerm ?? "Hoàn dự kiến"}
+                    </dt>
                     <dd className="mt-0.5">
-                      <Money vnd={activeReturn.refund_amount_vnd} />
+                      {activeAmountDisplay?.isExchange ? (
+                        <span className="text-[13px] font-medium text-foreground">
+                          {activeAmountDisplay.detailValue}
+                        </span>
+                      ) : (
+                        <Money
+                          vnd={
+                            activeAmountDisplay?.refundAmountVnd ?? activeReturn.refund_amount_vnd
+                          }
+                        />
+                      )}
                     </dd>
                   </div>
-                  {activeReturn.exchange_sku_id ? (
+                  {activeExchangeSkuDisplay ? (
                     <div className="sm:col-span-2">
-                      <dt className="text-xs text-muted-foreground">Phân loại đổi (SKU)</dt>
-                      <dd className="mt-0.5 font-mono text-xs text-foreground">
-                        {activeReturn.exchange_sku_id}
+                      <dt className="text-xs text-muted-foreground">Phân loại cần đổi</dt>
+                      <dd
+                        className="mt-0.5 text-[13px] font-medium text-foreground"
+                        title={
+                          activeExchangeSkuDisplay.isFallback
+                            ? activeExchangeSkuDisplay.skuId
+                            : undefined
+                        }
+                      >
+                        <span>{activeExchangeSkuDisplay.label}</span>
+                        {activeExchangeSkuDisplay.skuCode ? (
+                          <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
+                            ({activeExchangeSkuDisplay.skuCode})
+                          </span>
+                        ) : null}
+                        {loadingExchangeSku && activeExchangeSkuDisplay.isFallback ? (
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                            (đang tải...)
+                          </span>
+                        ) : null}
                       </dd>
                     </div>
                   ) : null}
@@ -647,8 +896,14 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                       <span>Đơn thay thế (0₫)</span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                      <span className="font-mono text-xs text-foreground">
-                        {activeReturn.replacement_order_id}
+                      <span
+                        className="font-medium text-foreground tabular-nums"
+                        title={activeReturn.replacement_order_id}
+                      >
+                        {formatSellerReplacementOrderLabel(
+                          activeReturn.replacement_order_id,
+                          activeReplacementOrder?.order_code
+                        )}
                       </span>
                       <Link
                         href={`/seller/orders/${encodeURIComponent(activeReturn.replacement_order_id)}`}
@@ -824,24 +1079,97 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 {/* PENDING: EXCHANGE (when return_type=EXCHANGE), ACCEPT_RETURN, ACCEPT_REFUND, or REJECT */}
                 {activeStatusKey === "PENDING" ? (
                   <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
-                    <h3 className="text-sm font-semibold text-foreground">Phản hồi yêu cầu</h3>
-                    {normalizeSellerReturnType(activeReturn.return_type) === "EXCHANGE" ? (
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {activeCopy?.respondHeading ?? "Phản hồi yêu cầu"}
+                    </h3>
+                    {activeCopy?.isExchange ? (
                       <Field>
                         <FieldLabel htmlFor="seller-ret-exchange-sku">
-                          Mã SKU sản phẩm thay thế
+                          Phân loại sản phẩm thay thế
                         </FieldLabel>
-                        <Input
-                          id="seller-ret-exchange-sku"
-                          type="text"
-                          value={exchangeSkuInput}
-                          onChange={(e) => setExchangeSkuInput(e.target.value)}
-                          placeholder={
-                            activeReturn.exchange_sku_id
-                              ? `Mặc định: ${activeReturn.exchange_sku_id}`
-                              : "Nhập mã SKU sản phẩm cần đổi"
-                          }
-                          disabled={busy}
-                        />
+                        {selectableExchangeSkus.length > 0 ? (
+                          (() => {
+                            const selectedSkuId =
+                              exchangeSkuOverride.trim() ||
+                              (activeReturn.exchange_sku_id ?? "").trim();
+                            const selectedOpt = selectableExchangeSkus.find(
+                              (opt) => opt.skuId.toLowerCase() === selectedSkuId.toLowerCase()
+                            );
+                            const selectValue = selectedOpt?.skuId ?? "";
+                            return (
+                              <>
+                                <Select
+                                  value={selectValue}
+                                  disabled={busy}
+                                  onValueChange={(val) => {
+                                    setExchangeSkuOverride(val);
+                                    setFormError(null);
+                                  }}
+                                >
+                                  <SelectTrigger
+                                    id="seller-ret-exchange-sku"
+                                    className="w-full bg-card"
+                                  >
+                                    <SelectValue
+                                      placeholder={
+                                        activeExchangeSkuDisplay?.shortLabel ??
+                                        "Chọn phân loại sản phẩm thay thế"
+                                      }
+                                    >
+                                      {selectedOpt
+                                        ? formatSellerExchangeSkuDisplay(
+                                            selectedOpt.skuId,
+                                            selectableExchangeSkus
+                                          )?.label
+                                        : activeExchangeSkuDisplay?.label}
+                                    </SelectValue>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {selectableExchangeSkus.map((opt) => {
+                                      const optDisplay = formatSellerExchangeSkuDisplay(
+                                        opt.skuId,
+                                        selectableExchangeSkus
+                                      );
+                                      const stockSuffix =
+                                        opt.availableStock !== null
+                                          ? opt.availableStock > 0
+                                            ? ` · Còn ${formatInt(opt.availableStock)}`
+                                            : " · Hết hàng"
+                                          : "";
+                                      return (
+                                        <SelectItem key={opt.skuId} value={opt.skuId}>
+                                          {optDisplay?.label ?? opt.skuCode}
+                                          {stockSuffix}
+                                        </SelectItem>
+                                      );
+                                    })}
+                                  </SelectContent>
+                                </Select>
+                                <FieldDescription>
+                                  Mặc định giữ phân loại khách hàng đã chọn. Chấp nhận đổi hàng sẽ
+                                  tạo đơn thay thế 0₫ và không hoàn tiền.
+                                </FieldDescription>
+                              </>
+                            );
+                          })()
+                        ) : (
+                          <>
+                            <Input
+                              id="seller-ret-exchange-sku"
+                              type="text"
+                              value={exchangeSkuOverride}
+                              onChange={(e) => setExchangeSkuOverride(e.target.value)}
+                              placeholder={
+                                activeExchangeSkuDisplay?.placeholder ??
+                                "Nhập mã phân loại thay thế"
+                              }
+                              disabled={busy}
+                            />
+                            <FieldDescription>
+                              Chấp nhận đổi hàng sẽ tạo đơn thay thế 0₫ và không hoàn tiền.
+                            </FieldDescription>
+                          </>
+                        )}
                       </Field>
                     ) : null}
                     <Field>
@@ -853,7 +1181,10 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                         rows={3}
                         value={responseNote}
                         onChange={(e) => setResponseNote(e.target.value)}
-                        placeholder="Nhập hướng dẫn gửi trả hoặc lý do từ chối..."
+                        placeholder={
+                          activeCopy?.notePlaceholder ??
+                          "Nhập hướng dẫn gửi trả hoặc lý do từ chối..."
+                        }
                         disabled={busy}
                       />
                     </Field>
@@ -927,7 +1258,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                       >
                         Hoàn tiền ngay
                       </Button>
-                      {normalizeSellerReturnType(activeReturn.return_type) === "EXCHANGE" ? (
+                      {activeCopy?.isExchange ? (
                         <>
                           <Button
                             type="button"

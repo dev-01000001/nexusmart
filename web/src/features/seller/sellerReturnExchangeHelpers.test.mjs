@@ -3,8 +3,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buildSellerExchangeSkuOptions,
   countSellerReturnsByFilter,
+  formatSellerExchangeSkuDisplay,
+  formatSellerReplacementOrderLabel,
+  getSellerReturnAmountDisplay,
+  getSellerReturnCopy,
+  getSellerReturnRespondToast,
   getSellerReturnTypeLabelVi,
+  isSellerExchangeReturn,
   matchesSellerReturnFilter,
   normalizeSellerReturnType,
   parseSellerOrderEvidenceParams,
@@ -113,4 +120,146 @@ test("UC-B09: validateSellerReturnRespondInput accepts EXCHANGE with exchange_sk
   });
   assert.equal(shortReject.ok, false);
   if (!shortReject.ok) assert.equal(shortReject.code, "INVALID_RETURN_NOTE");
+});
+
+const SKU_SIZE_S = "aaaa1111-2222-4333-8444-555555555501";
+const SKU_SIZE_M = "bbbb2222-3333-4444-8555-666666666602";
+const SKU_CODE_ONLY = "cccc3333-4444-4555-8666-777777777703";
+const SKU_UNKNOWN = "dddd4444-5555-4666-8777-888888888804";
+
+test("UC-B09: getSellerReturnAmountDisplay hides refund amount for EXCHANGE and preserves REFUND", () => {
+  const exchange = getSellerReturnAmountDisplay({
+    return_type: "EXCHANGE",
+    status: "PENDING",
+    refund_amount_vnd: 213000,
+  });
+  assert.equal(exchange.isExchange, true);
+  assert.equal(exchange.refundAmountVnd, null);
+  assert.equal(exchange.tableLabel, "Đổi hàng");
+  assert.equal(exchange.mobileLabel, "Đổi hàng, không hoàn tiền");
+  assert.equal(exchange.detailTerm, "Hình thức");
+  assert.equal(exchange.detailValue, "Đổi sang phân loại khác, không hoàn tiền");
+
+  const exchangedStatus = getSellerReturnAmountDisplay({
+    return_type: "",
+    status: "EXCHANGED",
+    refund_amount_vnd: 213000,
+  });
+  assert.equal(exchangedStatus.isExchange, true);
+  assert.equal(exchangedStatus.refundAmountVnd, null);
+  assert.equal(isSellerExchangeReturn({ return_type: "RETURN_TYPE_EXCHANGE" }), true);
+
+  const refund = getSellerReturnAmountDisplay({
+    return_type: "REFUND",
+    status: "PENDING",
+    refund_amount_vnd: 213000,
+  });
+  assert.equal(refund.isExchange, false);
+  assert.equal(refund.refundAmountVnd, 213000);
+  assert.equal(refund.tableLabel, null);
+  assert.equal(refund.detailTerm, "Hoàn dự kiến");
+  assert.equal(refund.detailValue, null);
+});
+
+test("UC-B09: seller exchange copy and toasts use 'đổi hàng' for EXCHANGE and keep REFUND unchanged", () => {
+  const exCopy = getSellerReturnCopy({ return_type: "EXCHANGE", status: "PENDING" });
+  assert.equal(exCopy.isExchange, true);
+  assert.equal(exCopy.sheetTitlePrefix, "Yêu cầu đổi hàng");
+  assert.equal(exCopy.respondHeading, "Phản hồi yêu cầu đổi hàng");
+  assert.ok(exCopy.notePlaceholder.includes("đổi hàng"));
+
+  const rfCopy = getSellerReturnCopy({ return_type: "REFUND", status: "PENDING" });
+  assert.equal(rfCopy.isExchange, false);
+  assert.equal(rfCopy.sheetTitlePrefix, "Yêu cầu trả hàng/hoàn tiền");
+  assert.equal(rfCopy.respondHeading, "Phản hồi yêu cầu");
+
+  assert.equal(
+    getSellerReturnRespondToast("EXCHANGE", "EXCHANGE"),
+    "Đã chấp nhận đổi hàng và tạo đơn thay thế 0₫."
+  );
+  assert.equal(getSellerReturnRespondToast("REJECT", "EXCHANGE"), "Đã từ chối yêu cầu đổi hàng.");
+  assert.equal(
+    getSellerReturnRespondToast("REJECT", "REFUND"),
+    "Đã từ chối yêu cầu trả hàng/hoàn tiền."
+  );
+  assert.equal(
+    getSellerReturnRespondToast("ACCEPT_RETURN", "REFUND"),
+    "Đã chấp nhận trả hàng và tạo vận đơn chiều trả."
+  );
+  assert.equal(
+    getSellerReturnRespondToast("ACCEPT_REFUND", "REFUND"),
+    "Đã chấp nhận hoàn tiền ngay không cần trả hàng."
+  );
+});
+
+test("UC-B09: seller exchange SKU label resolves variant names, sku_code, or 8-char code without raw UUID", () => {
+  const options = buildSellerExchangeSkuOptions({
+    products: [
+      {
+        id: "prod-1",
+        name: "Áo thun cotton",
+        skus: [
+          {
+            id: SKU_SIZE_S,
+            sku_code: "AT-S",
+            name: "Size S",
+            attributes: { size: "S" },
+            available_stock: 5,
+            is_active: true,
+          },
+          {
+            id: SKU_SIZE_M,
+            sku_code: "AT-M",
+            name: "Size M",
+            attributes: { size: "M" },
+            available_stock: 8,
+            is_active: true,
+          },
+          {
+            id: SKU_CODE_ONLY,
+            sku_code: "AT-XL-01",
+            name: "",
+            attributes: {},
+            available_stock: 2,
+            is_active: true,
+          },
+        ],
+      },
+    ],
+    orderItems: [
+      {
+        sku_id: SKU_SIZE_S,
+        product_id: "prod-1",
+        product_name: "Áo thun cotton",
+        sku_name: "Size S",
+      },
+    ],
+  });
+
+  const resolvedM = formatSellerExchangeSkuDisplay(SKU_SIZE_M, options);
+  assert.ok(resolvedM);
+  assert.equal(resolvedM.isFallback, false);
+  assert.equal(resolvedM.label, "Áo thun cotton (Kích cỡ: M)");
+  assert.equal(resolvedM.shortLabel, "Kích cỡ: M");
+  assert.equal(resolvedM.skuCode, "AT-M");
+  assert.equal(resolvedM.placeholder.includes(SKU_SIZE_M), false);
+  assert.ok(resolvedM.placeholder.includes("Kích cỡ: M"));
+
+  const resolvedCode = formatSellerExchangeSkuDisplay(SKU_CODE_ONLY, options);
+  assert.ok(resolvedCode);
+  assert.equal(resolvedCode.isFallback, false);
+  assert.equal(resolvedCode.label, "Áo thun cotton (AT-XL-01)");
+  assert.equal(resolvedCode.placeholder.includes(SKU_CODE_ONLY), false);
+
+  const fallback = formatSellerExchangeSkuDisplay(SKU_UNKNOWN, options);
+  assert.ok(fallback);
+  assert.equal(fallback.isFallback, true);
+  assert.equal(fallback.label, "Mã phân loại dddd4444");
+  assert.equal(fallback.label.includes(SKU_UNKNOWN), false);
+  assert.equal(fallback.placeholder.includes(SKU_UNKNOWN), false);
+  assert.ok(fallback.placeholder.includes("Mã phân loại dddd4444"));
+
+  assert.equal(formatSellerExchangeSkuDisplay("", options), null);
+  assert.equal(formatSellerReplacementOrderLabel(ORDER_ID, "NM-2026-0099"), "Đơn NM-2026-0099");
+  assert.equal(formatSellerReplacementOrderLabel(ORDER_ID, ""), "Mã đơn 11111111");
 });

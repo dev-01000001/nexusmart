@@ -80,11 +80,16 @@ import { AdminStateGate, AdminSuspenseFallback } from "./AdminStateGate";
 import { useAdminContext } from "./AdminShell";
 import { getAdminOrderStatusMeta, getAdminReturnStatusMeta } from "./types";
 import {
+  buildAdminExchangeSkuOptions,
   canAdminResolveReturn,
   formatAdminBuyerDisplay,
-  getReturnDecisionLabelVi,
-  getReturnFeeBearerLabelVi,
+  formatAdminExchangeSkuDisplay,
+  getAdminReturnAmountDisplay,
+  getAdminReturnCopy,
+  getAdminReturnResolveToast,
   getReturnTypeLabelVi,
+  getReturnFeeBearerLabelVi,
+  isAdminExchangeReturn,
   isCaseConversationReadable,
   normalizeDisputeOrderItems,
   parsePrivateEvidenceKey,
@@ -93,6 +98,7 @@ import {
   type AdminCaseConversationResponse,
   type AdminReturnDecision,
   type AdminReturnRequest,
+  type AdminSkuSourceProduct,
 } from "./AdminReturnsHelpers";
 import { useAdminShopNames } from "./useAdminShopNames";
 import {
@@ -137,7 +143,7 @@ const DECISION_OPTIONS: Array<{
   {
     value: "EXCHANGE",
     title: "Đổi hàng",
-    hint: "Tạo đơn thay thế 0₫ cùng cửa hàng (giữ tồn kho SKU đổi), không hoàn tiền.",
+    hint: "Tạo đơn thay thế 0₫ cùng cửa hàng (giữ tồn kho phân loại đổi), không hoàn tiền.",
   },
   {
     value: "REQUEST_EVIDENCE",
@@ -211,6 +217,7 @@ function ReturnsWorkspace({
   const canResolve = roleHasCapability(user.role, "returns.resolve");
   const canOpenRefunds = roleHasCapability(user.role, "refunds.read");
   const canReadOrders = roleHasCapability(user.role, "orders.read");
+  const canReadProducts = roleHasCapability(user.role, "products.read");
   const canReadShops = roleHasCapability(user.role, "shops.read");
   const canReadUsers = roleHasCapability(user.role, "users.read");
 
@@ -230,6 +237,10 @@ function ReturnsWorkspace({
   const [orderById, setOrderById] = useState<Record<string, GwAdminOrder>>({});
   const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null);
   const [orderErrorById, setOrderErrorById] = useState<Record<string, string>>({});
+  const [productById, setProductById] = useState<Record<string, AdminSkuSourceProduct>>({});
+  const productCacheRef = useRef<Record<string, AdminSkuSourceProduct>>({});
+  const productFetchedRef = useRef<Set<string>>(new Set());
+  const [loadingExchangeSku, setLoadingExchangeSku] = useState(false);
   const [buyerById, setBuyerById] = useState<
     Record<string, Pick<GatewayUser, "id" | "full_name" | "email">>
   >({});
@@ -547,15 +558,87 @@ function ReturnsWorkspace({
     setFormError(null);
     setExchangeOutOfStock(false);
     setNote("");
-    const isExchangeRequest =
-      (activeReturn?.return_type ?? "")
-        .trim()
-        .toUpperCase()
-        .replace(/^RETURN_TYPE_/, "") === "EXCHANGE";
+    const isExchangeRequest = isAdminExchangeReturn({
+      return_type: activeReturn?.return_type,
+      status: activeReturn?.status,
+    });
     setDecision(isExchangeRequest ? "EXCHANGE" : "REFUND");
-    setExchangeSkuId((activeReturn?.exchange_sku_id ?? "").trim());
+    setExchangeSkuId("");
     setFeeBearer("SELLER");
-  }, [activeReturn?.id, activeReturn?.return_type, activeReturn?.exchange_sku_id]);
+  }, [
+    activeReturn?.id,
+    activeReturn?.return_type,
+    activeReturn?.status,
+    activeReturn?.exchange_sku_id,
+  ]);
+
+  const activeLinkedOrder = activeReturn?.order_id ? orderById[activeReturn.order_id] : undefined;
+  const activeReplacementOrder = (activeReturn?.replacement_order_id ?? "").trim()
+    ? orderById[(activeReturn?.replacement_order_id ?? "").trim()]
+    : undefined;
+
+  useEffect(() => {
+    if (!drawerOpen || !canReadProducts || !activeReturn) return;
+    const needsSkuLabels =
+      isAdminExchangeReturn(activeReturn) ||
+      Boolean((activeReturn.exchange_sku_id ?? "").trim()) ||
+      decision === "EXCHANGE";
+    if (!needsSkuLabels) return;
+
+    const productIds = Array.from(
+      new Set(
+        [...(activeLinkedOrder?.items ?? []), ...(activeReplacementOrder?.items ?? [])]
+          .map((it) => (it.product_id ?? "").trim())
+          .filter(Boolean)
+      )
+    );
+    const missingIds = productIds.filter(
+      (pid) => !productCacheRef.current[pid] && !productFetchedRef.current.has(pid)
+    );
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    for (const pid of missingIds) productFetchedRef.current.add(pid);
+    setLoadingExchangeSku(true);
+    void Promise.allSettled(
+      missingIds.map((pid) =>
+        api<{ product?: AdminSkuSourceProduct }>(`/api/admin/products/${encodeURIComponent(pid)}`)
+      )
+    )
+      .then((settled) => {
+        const fetched: AdminSkuSourceProduct[] = [];
+        for (const entry of settled) {
+          if (entry.status === "fulfilled" && entry.value?.product?.id) {
+            const p = entry.value.product;
+            productCacheRef.current[p.id!] = p;
+            fetched.push(p);
+          }
+        }
+        if (!cancelled && fetched.length > 0) {
+          setProductById((prev) => {
+            const next = { ...prev };
+            for (const p of fetched) {
+              if (p.id) next[p.id] = p;
+            }
+            return next;
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingExchangeSku(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    drawerOpen,
+    canReadProducts,
+    activeReturn,
+    activeLinkedOrder,
+    activeReplacementOrder,
+    decision,
+  ]);
 
   const handleInspectorTabChange = useCallback(
     (nextTab: string, target: AdminReturnRequest) => {
@@ -666,7 +749,11 @@ function ReturnsWorkspace({
       setItems((prev) => prev.map((it) => (it.id === target.id ? updated : it)));
       setNote("");
       showToast(
-        `Đã phân xử đơn ${target.order_code || target.order_id.slice(0, 8)}: ${getReturnDecisionLabelVi(validated.value.decision)}.`
+        getAdminReturnResolveToast(
+          target.order_code || target.order_id.slice(0, 8),
+          validated.value.decision,
+          target.return_type
+        )
       );
       router.refresh();
     } catch (err) {
@@ -776,9 +863,23 @@ function ReturnsWorkspace({
     const replacementOrderId = (ret.replacement_order_id ?? "").trim();
     const replacementOrder = replacementOrderId ? orderById[replacementOrderId] : undefined;
     const orderItems = normalizeDisputeOrderItems(linkedOrder);
-    const rawOrderSkus = (linkedOrder?.items ?? []).filter(
-      (item): item is typeof item & { sku_id: string } => Boolean(item.sku_id?.trim())
+    const amountDisplay = getAdminReturnAmountDisplay(ret);
+    const returnCopy = getAdminReturnCopy(ret);
+    const linkedProductIds = Array.from(
+      new Set(
+        [...(linkedOrder?.items ?? []), ...(replacementOrder?.items ?? [])]
+          .map((it) => (it.product_id ?? "").trim())
+          .filter(Boolean)
+      )
     );
+    const linkedProducts = linkedProductIds
+      .map((pid) => productById[pid])
+      .filter((p): p is AdminSkuSourceProduct => Boolean(p));
+    const skuOptions = buildAdminExchangeSkuOptions({
+      products: linkedProducts,
+      orderItems: [...(linkedOrder?.items ?? []), ...(replacementOrder?.items ?? [])],
+    });
+    const exchangeSkuDisplay = formatAdminExchangeSkuDisplay(ret.exchange_sku_id, skuOptions);
     const orderError = ret.order_id ? orderErrorById[ret.order_id] : undefined;
     const isLoadingOrder = Boolean(ret.order_id && loadingOrderId === ret.order_id);
     const buyerDisplay = formatAdminBuyerDisplay({
@@ -830,9 +931,11 @@ function ReturnsWorkspace({
                   {getReturnTypeLabelVi(ret.return_type)}
                 </span>
               </AdminDetailField>
-              <AdminDetailField label="Số tiền hoàn dự kiến" mono>
-                {ret.refund_amount_vnd > 0 ? (
-                  <Money vnd={ret.refund_amount_vnd} size="sm" />
+              <AdminDetailField label={amountDisplay.detailTerm} mono={!amountDisplay.isExchange}>
+                {amountDisplay.isExchange ? (
+                  <span className="font-medium text-foreground">{amountDisplay.detailValue}</span>
+                ) : amountDisplay.refundAmountVnd > 0 ? (
+                  <Money vnd={amountDisplay.refundAmountVnd} size="sm" />
                 ) : (
                   EMPTY_DASH
                 )}
@@ -884,9 +987,22 @@ function ReturnsWorkspace({
               <AdminDetailField label="Hạn xử lý" mono>
                 {ret.deadline_at ? formatDateTimeVi(ret.deadline_at) : EMPTY_DASH}
               </AdminDetailField>
-              {ret.exchange_sku_id ? (
-                <AdminDetailField label="SKU yêu cầu đổi" mono wide>
-                  <span title={ret.exchange_sku_id}>{ret.exchange_sku_id}</span>
+              {exchangeSkuDisplay ? (
+                <AdminDetailField label="Phân loại yêu cầu đổi" wide>
+                  <span
+                    className="font-medium text-foreground"
+                    title={exchangeSkuDisplay.isFallback ? exchangeSkuDisplay.skuId : undefined}
+                  >
+                    {exchangeSkuDisplay.label}
+                  </span>
+                  {exchangeSkuDisplay.skuCode ? (
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                      ({exchangeSkuDisplay.skuCode})
+                    </span>
+                  ) : null}
+                  {loadingExchangeSku && exchangeSkuDisplay.isFallback ? (
+                    <span className="ml-1.5 text-xs text-muted-foreground">(đang tải...)</span>
+                  ) : null}
                 </AdminDetailField>
               ) : null}
               {ret.return_tracking_code && (
@@ -926,10 +1042,13 @@ function ReturnsWorkspace({
                 <div className="text-[13px] font-medium text-foreground tabular-nums">
                   {replacementOrder?.order_code
                     ? `Đơn ${replacementOrder.order_code}`
-                    : `Mã đơn ${replacementOrderId}`}
+                    : `Mã đơn ${replacementOrderId.slice(0, 8)}`}
                 </div>
-                <div className="font-mono text-xs text-muted-foreground" title={replacementOrderId}>
-                  ID: {replacementOrderId}
+                <div
+                  className="text-xs text-muted-foreground tabular-nums"
+                  title={replacementOrderId}
+                >
+                  <span className="font-mono">Mã {replacementOrderId.slice(0, 8)}</span>
                   {replacementOrder?.created_at
                     ? ` · Tạo lúc ${formatDateTimeVi(replacementOrder.created_at)}`
                     : ""}
@@ -1007,7 +1126,7 @@ function ReturnsWorkspace({
             <div className="space-y-2.5">
               <div className="rounded-lg border border-border bg-muted/30 p-3">
                 <div className="text-xs font-medium text-muted-foreground">
-                  Lý do khách hàng yêu cầu trả hàng
+                  {returnCopy.reasonHeading}
                 </div>
                 <p className="mt-1 text-[13px] text-foreground [overflow-wrap:anywhere]">
                   {ret.reason || "Chưa có mô tả chi tiết."}
@@ -1112,7 +1231,7 @@ function ReturnsWorkspace({
                       setFormError(null);
                       setExchangeOutOfStock(false);
                     }}
-                    aria-label="Chọn quyết định phân xử trả hàng"
+                    aria-label={returnCopy.radioAriaLabel}
                     className="space-y-2"
                   >
                     {DECISION_OPTIONS.map((opt) => {
@@ -1182,55 +1301,85 @@ function ReturnsWorkspace({
                   {decision === "EXCHANGE" && (
                     <Field>
                       <FieldLabel htmlFor={exchangeSkuInputId}>
-                        Mã SKU sản phẩm thay thế
+                        Phân loại sản phẩm thay thế
                         {!(ret.exchange_sku_id ?? "").trim()
                           ? " (bắt buộc)"
                           : " (tùy chọn thay đổi)"}
                       </FieldLabel>
-                      {rawOrderSkus.length > 0 && (
-                        <div className="mb-1.5 flex flex-wrap gap-1.5">
-                          {rawOrderSkus.map((item) => {
-                            const isPicked = exchangeSkuId.trim() === item.sku_id.trim();
-                            return (
-                              <Button
-                                key={`${item.id}-${item.sku_id}`}
-                                type="button"
-                                variant={isPicked ? "default" : "outline"}
-                                size="xs"
-                                disabled={submitting}
-                                onClick={() => {
-                                  setExchangeSkuId(item.sku_id.trim());
-                                  setFormError(null);
-                                  setExchangeOutOfStock(false);
-                                }}
-                              >
-                                {item.sku_name
-                                  ? `${item.product_name} (${item.sku_name})`
-                                  : item.product_name}
-                              </Button>
-                            );
-                          })}
-                        </div>
+                      {skuOptions.length > 0 ? (
+                        (() => {
+                          const selectedSkuId =
+                            exchangeSkuId.trim() || (ret.exchange_sku_id ?? "").trim();
+                          const selectedOpt = skuOptions.find(
+                            (opt) => opt.skuId.toLowerCase() === selectedSkuId.toLowerCase()
+                          );
+                          const selectValue = selectedOpt?.skuId ?? "";
+                          return (
+                            <Select
+                              value={selectValue}
+                              disabled={submitting}
+                              onValueChange={(val) => {
+                                setExchangeSkuId(val);
+                                setFormError(null);
+                                setExchangeOutOfStock(false);
+                              }}
+                            >
+                              <SelectTrigger id={exchangeSkuInputId} className="w-full bg-card">
+                                <SelectValue
+                                  placeholder={
+                                    exchangeSkuDisplay?.shortLabel ??
+                                    "Chọn phân loại sản phẩm thay thế"
+                                  }
+                                >
+                                  {selectedOpt
+                                    ? formatAdminExchangeSkuDisplay(selectedOpt.skuId, skuOptions)
+                                        ?.label
+                                    : exchangeSkuDisplay?.label}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {skuOptions.map((opt) => {
+                                  const optDisplay = formatAdminExchangeSkuDisplay(
+                                    opt.skuId,
+                                    skuOptions
+                                  );
+                                  const stockSuffix =
+                                    opt.availableStock !== null
+                                      ? opt.availableStock > 0
+                                        ? ` · Còn ${formatInt(opt.availableStock)}`
+                                        : " · Hết hàng"
+                                      : "";
+                                  return (
+                                    <SelectItem key={opt.skuId} value={opt.skuId}>
+                                      {optDisplay?.label ?? opt.skuCode}
+                                      {stockSuffix}
+                                    </SelectItem>
+                                  );
+                                })}
+                              </SelectContent>
+                            </Select>
+                          );
+                        })()
+                      ) : (
+                        <Input
+                          id={exchangeSkuInputId}
+                          value={exchangeSkuId}
+                          disabled={submitting}
+                          onChange={(e) => {
+                            setExchangeSkuId(e.target.value);
+                            setFormError(null);
+                            setExchangeOutOfStock(false);
+                          }}
+                          placeholder={
+                            exchangeSkuDisplay?.placeholder ??
+                            "Nhập mã phân loại cùng cửa hàng để tạo đơn thay thế 0₫"
+                          }
+                          className="bg-card text-xs"
+                        />
                       )}
-                      <Input
-                        id={exchangeSkuInputId}
-                        value={exchangeSkuId}
-                        disabled={submitting}
-                        onChange={(e) => {
-                          setExchangeSkuId(e.target.value);
-                          setFormError(null);
-                          setExchangeOutOfStock(false);
-                        }}
-                        placeholder={
-                          ret.exchange_sku_id
-                            ? `Mặc định: ${ret.exchange_sku_id}`
-                            : "Nhập mã SKU cùng cửa hàng để tạo đơn thay thế 0₫"
-                        }
-                        className="bg-card font-mono text-xs"
-                      />
                       <FieldDescription>
-                        Hệ thống giữ tồn kho SKU đổi trong cùng cửa hàng và tạo đơn thay thế 0₫,
-                        không hoàn tiền.
+                        Mặc định giữ phân loại khách hàng đã chọn. Hệ thống giữ tồn kho phân loại
+                        đổi trong cùng cửa hàng và tạo đơn thay thế 0₫, không hoàn tiền.
                       </FieldDescription>
                     </Field>
                   )}
@@ -1283,7 +1432,11 @@ function ReturnsWorkspace({
 
                   <div className="flex items-center justify-end gap-2">
                     <Button type="submit" size="sm" disabled={submitting}>
-                      {submitting ? "Đang gửi..." : "Xác nhận phân xử"}
+                      {submitting
+                        ? "Đang gửi..."
+                        : decision === "EXCHANGE"
+                          ? "Xác nhận đổi hàng"
+                          : "Xác nhận phân xử"}
                     </Button>
                   </div>
                 </form>
@@ -1308,8 +1461,7 @@ function ReturnsWorkspace({
 
             {!canReadCaseConv ? (
               <div className="rounded-lg border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
-                Yêu cầu trả hàng/hoàn tiền đã đóng hoặc đã hoàn tiền nên không thể xem lịch sử trao
-                đổi.
+                {returnCopy.closedConversationNotice}
               </div>
             ) : caseConv?.loading ? (
               <div className="space-y-2" role="status" aria-live="polite">
@@ -1593,6 +1745,7 @@ function ReturnsWorkspace({
                 <TableBody>
                   {filteredItems.map((item) => {
                     const meta = getAdminReturnStatusMeta(item.status);
+                    const amountDisplay = getAdminReturnAmountDisplay(item);
                     const isSelected = drawerOpen && activeReturn?.id === item.id;
                     return (
                       <TableRow
@@ -1602,17 +1755,25 @@ function ReturnsWorkspace({
                         onClick={() => openReturnSheet(item)}
                       >
                         <TableCell>
-                          <div className="font-medium text-foreground">
-                            Đơn {item.order_code || item.order_id.slice(0, 8)}
+                          <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                            <span>Đơn {item.order_code || item.order_id.slice(0, 8)}</span>
+                            {amountDisplay.isExchange ? (
+                              <StatusBadge tone="info">Đổi hàng</StatusBadge>
+                            ) : null}
                           </div>
                           <div className="text-xs text-muted-foreground tabular-nums">
                             {item.id.slice(0, 12)}
-                            {item.refund_amount_vnd > 0 && (
+                            {amountDisplay.isExchange ? (
                               <span className="lg:hidden">
                                 {" · "}
-                                {formatVnd(item.refund_amount_vnd)}
+                                {amountDisplay.tableLabel}
                               </span>
-                            )}
+                            ) : amountDisplay.refundAmountVnd > 0 ? (
+                              <span className="lg:hidden">
+                                {" · "}
+                                {formatVnd(amountDisplay.refundAmountVnd)}
+                              </span>
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -1626,8 +1787,12 @@ function ReturnsWorkspace({
                           </span>
                         </TableCell>
                         <TableCell className="hidden text-right lg:table-cell">
-                          {item.refund_amount_vnd > 0 ? (
-                            <Money vnd={item.refund_amount_vnd} />
+                          {amountDisplay.isExchange ? (
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {amountDisplay.tableLabel}
+                            </span>
+                          ) : amountDisplay.refundAmountVnd > 0 ? (
+                            <Money vnd={amountDisplay.refundAmountVnd} />
                           ) : (
                             <span className="text-xs text-muted-foreground">{EMPTY_DASH}</span>
                           )}
@@ -1657,6 +1822,7 @@ function ReturnsWorkspace({
             <div className="divide-y divide-border md:hidden">
               {filteredItems.map((item) => {
                 const meta = getAdminReturnStatusMeta(item.status);
+                const amountDisplay = getAdminReturnAmountDisplay(item);
                 const orderLabel = `Đơn ${item.order_code || item.order_id.slice(0, 8)}`;
                 return (
                   <button
@@ -1666,8 +1832,13 @@ function ReturnsWorkspace({
                     className="block w-full space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-accent/55"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
-                        {orderLabel}
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                          {orderLabel}
+                        </span>
+                        {amountDisplay.isExchange ? (
+                          <StatusBadge tone="info">Đổi hàng</StatusBadge>
+                        ) : null}
                       </span>
                       <StatusBadge tone={adminReturnStatusTone(item.status)}>
                         {meta.label}
@@ -1675,9 +1846,11 @@ function ReturnsWorkspace({
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
                       <span>
-                        {item.refund_amount_vnd > 0
-                          ? formatVnd(item.refund_amount_vnd)
-                          : EMPTY_DASH}
+                        {amountDisplay.isExchange
+                          ? amountDisplay.mobileLabel
+                          : amountDisplay.refundAmountVnd > 0
+                            ? formatVnd(amountDisplay.refundAmountVnd)
+                            : EMPTY_DASH}
                       </span>
                       {item.created_at ? (
                         <>
@@ -1704,7 +1877,8 @@ function ReturnsWorkspace({
               <SheetHeader className="border-b border-border pr-12">
                 <div className="flex flex-wrap items-center gap-2">
                   <SheetTitle>
-                    Đơn {activeReturn.order_code || activeReturn.order_id.slice(0, 8)}
+                    {getAdminReturnCopy(activeReturn).sheetTitlePrefix} · Đơn{" "}
+                    {activeReturn.order_code || activeReturn.order_id.slice(0, 8)}
                   </SheetTitle>
                   <StatusBadge tone={adminReturnStatusTone(activeReturn.status)}>
                     {getAdminReturnStatusMeta(activeReturn.status).label}

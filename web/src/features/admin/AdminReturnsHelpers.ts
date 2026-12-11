@@ -5,6 +5,8 @@ import type {
   ReturnAdminDecision,
   ReturnFeeBearer,
 } from "../../lib/gateway-types.ts";
+import { formatVnd } from "../../lib/format.ts";
+import { formatVariantLabel } from "../../lib/formatVariant.ts";
 import type { ValidationResult } from "./adminComplaintsTypes.ts";
 
 const SAFE_PATH_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
@@ -138,6 +140,287 @@ export function getReturnTypeLabelVi(returnType: string | null | undefined): str
     .toUpperCase()
     .replace(/^RETURN_TYPE_/, "");
   return norm === "EXCHANGE" ? "Đổi hàng" : "Trả hàng/Hoàn tiền";
+}
+
+export function isAdminExchangeReturn(ret: {
+  return_type?: string | null;
+  status?: string | null;
+}): boolean {
+  const normType = (ret.return_type ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^RETURN_TYPE_/, "");
+  if (normType === "EXCHANGE") return true;
+  const normStatus = (ret.status ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^RETURN_STATUS_/, "");
+  return normStatus === "EXCHANGED";
+}
+
+export type AdminReturnAmountDisplay =
+  | {
+      isExchange: true;
+      refundAmountVnd: null;
+      tableLabel: string;
+      mobileLabel: string;
+      detailTerm: string;
+      detailValue: string;
+    }
+  | {
+      isExchange: false;
+      refundAmountVnd: number;
+      tableLabel: null;
+      mobileLabel: null;
+      detailTerm: string;
+      detailValue: null;
+    };
+
+/**
+ * Resolves how amount/type is shown for an admin return/dispute row or inspector.
+ * EXCHANGE requests create a 0-VND replacement order with no refund and never return a refund amount.
+ */
+export function getAdminReturnAmountDisplay(ret: {
+  return_type?: string | null;
+  status?: string | null;
+  refund_amount_vnd?: number | null;
+}): AdminReturnAmountDisplay {
+  if (isAdminExchangeReturn(ret)) {
+    return {
+      isExchange: true,
+      refundAmountVnd: null,
+      tableLabel: "Đổi hàng",
+      mobileLabel: "Đổi hàng, không hoàn tiền",
+      detailTerm: "Hình thức",
+      detailValue: "Đổi sang phân loại khác, không hoàn tiền",
+    };
+  }
+  const raw = Number(ret.refund_amount_vnd ?? 0);
+  const refundAmountVnd = Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
+  return {
+    isExchange: false,
+    refundAmountVnd,
+    tableLabel: null,
+    mobileLabel: null,
+    detailTerm: "Số tiền hoàn dự kiến",
+    detailValue: null,
+  };
+}
+
+/**
+ * Formats the secondary metadata line for escalated returns on Admin Overview.
+ * Never shows "Hoàn dự kiến ..." for EXCHANGE requests.
+ */
+export function formatAdminReturnOverviewMeta(ret: {
+  return_type?: string | null;
+  status?: string | null;
+  refund_amount_vnd?: number | null;
+  reason?: string | null;
+}): string {
+  const display = getAdminReturnAmountDisplay(ret);
+  if (display.isExchange) {
+    return "Đổi hàng, không hoàn tiền";
+  }
+  if (display.refundAmountVnd > 0) {
+    return `Hoàn dự kiến ${formatVnd(display.refundAmountVnd)}`;
+  }
+  return (ret.reason ?? "").trim() || "Đang khiếu nại";
+}
+
+export interface AdminReturnCopy {
+  isExchange: boolean;
+  sheetTitlePrefix: string;
+  reasonHeading: string;
+  radioAriaLabel: string;
+  closedConversationNotice: string;
+}
+
+export function getAdminReturnCopy(ret: {
+  return_type?: string | null;
+  status?: string | null;
+}): AdminReturnCopy {
+  if (isAdminExchangeReturn(ret)) {
+    return {
+      isExchange: true,
+      sheetTitlePrefix: "Yêu cầu đổi hàng",
+      reasonHeading: "Lý do khách hàng yêu cầu đổi hàng",
+      radioAriaLabel: "Chọn quyết định phân xử yêu cầu đổi hàng",
+      closedConversationNotice:
+        "Yêu cầu đổi hàng đã đóng hoặc đã hoàn tất nên không thể xem lịch sử trao đổi.",
+    };
+  }
+  return {
+    isExchange: false,
+    sheetTitlePrefix: "Yêu cầu trả hàng/hoàn tiền",
+    reasonHeading: "Lý do khách hàng yêu cầu trả hàng",
+    radioAriaLabel: "Chọn quyết định phân xử yêu cầu trả hàng/hoàn tiền",
+    closedConversationNotice:
+      "Yêu cầu trả hàng/hoàn tiền đã đóng hoặc đã hoàn tiền nên không thể xem lịch sử trao đổi.",
+  };
+}
+
+export function getAdminReturnResolveToast(
+  orderLabel: string,
+  decision: AdminReturnDecision,
+  returnType?: string | null
+): string {
+  if (decision === "EXCHANGE") {
+    return `Đã chấp nhận đổi hàng đơn ${orderLabel} và tạo đơn thay thế 0₫.`;
+  }
+  if (decision === "REJECT" && isAdminExchangeReturn({ return_type: returnType })) {
+    return `Đã từ chối yêu cầu đổi hàng đơn ${orderLabel}.`;
+  }
+  return `Đã phân xử đơn ${orderLabel}: ${getReturnDecisionLabelVi(decision)}.`;
+}
+
+export interface AdminExchangeSkuOption {
+  skuId: string;
+  productId: string;
+  productName: string;
+  variantLabel: string;
+  skuCode: string;
+  availableStock: number | null;
+  isActive: boolean;
+}
+
+export interface AdminExchangeSkuDisplay {
+  skuId: string;
+  label: string;
+  shortLabel: string;
+  skuCode: string;
+  placeholder: string;
+  isFallback: boolean;
+}
+
+export interface AdminSkuSourceProduct {
+  id?: string | null;
+  name?: string | null;
+  skus?: ReadonlyArray<{
+    id?: string | null;
+    sku_code?: string | null;
+    name?: string | null;
+    attributes?: Record<string, string> | null;
+    available_stock?: number | null;
+    is_active?: boolean | null;
+  }> | null;
+}
+
+export interface AdminSkuSourceOrderItem {
+  sku_id?: string | null;
+  product_id?: string | null;
+  product_name?: string | null;
+  sku_name?: string | null;
+}
+
+export function buildAdminExchangeSkuOptions(input: {
+  products?: ReadonlyArray<AdminSkuSourceProduct | null | undefined>;
+  orderItems?: ReadonlyArray<AdminSkuSourceOrderItem | null | undefined>;
+}): AdminExchangeSkuOption[] {
+  const seen = new Map<string, AdminExchangeSkuOption>();
+
+  for (const product of input.products ?? []) {
+    if (!product) continue;
+    const productId = (product.id ?? "").trim();
+    const productName = (product.name ?? "").trim();
+    for (const sku of product.skus ?? []) {
+      const skuId = (sku?.id ?? "").trim();
+      if (!skuId) continue;
+      const key = skuId.toLowerCase();
+      if (seen.has(key)) continue;
+      const variantLabel = formatVariantLabel({
+        attributes: sku.attributes,
+        skuName: sku.name,
+      });
+      const skuCode = (sku.sku_code ?? "").trim();
+      const avail =
+        typeof sku.available_stock === "number" && Number.isFinite(sku.available_stock)
+          ? Math.max(0, Math.trunc(sku.available_stock))
+          : null;
+      seen.set(key, {
+        skuId,
+        productId,
+        productName,
+        variantLabel,
+        skuCode,
+        availableStock: avail,
+        isActive: sku.is_active !== false,
+      });
+    }
+  }
+
+  for (const item of input.orderItems ?? []) {
+    if (!item) continue;
+    const skuId = (item.sku_id ?? "").trim();
+    if (!skuId) continue;
+    const key = skuId.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.set(key, {
+      skuId,
+      productId: (item.product_id ?? "").trim(),
+      productName: (item.product_name ?? "").trim(),
+      variantLabel: formatVariantLabel({ skuName: item.sku_name }),
+      skuCode: "",
+      availableStock: null,
+      isActive: true,
+    });
+  }
+
+  return Array.from(seen.values());
+}
+
+/**
+ * Formats an exchange SKU ID for Admin Disputes UI without exposing a raw 36-char UUID as primary text
+ * or input placeholder.
+ */
+export function formatAdminExchangeSkuDisplay(
+  rawSkuId: string | null | undefined,
+  options: ReadonlyArray<AdminExchangeSkuOption> = []
+): AdminExchangeSkuDisplay | null {
+  const cleanId = (rawSkuId ?? "").trim();
+  if (!cleanId) return null;
+
+  const targetLower = cleanId.toLowerCase();
+  const matched = options.find((opt) => opt.skuId.toLowerCase() === targetLower);
+
+  if (matched) {
+    if (matched.variantLabel) {
+      const label = matched.productName
+        ? `${matched.productName} (${matched.variantLabel})`
+        : matched.variantLabel;
+      return {
+        skuId: cleanId,
+        label,
+        shortLabel: matched.variantLabel,
+        skuCode: matched.skuCode,
+        placeholder: `Để trống để giữ phân loại khách đã chọn (${matched.variantLabel})`,
+        isFallback: false,
+      };
+    }
+    if (matched.skuCode) {
+      const label = matched.productName
+        ? `${matched.productName} (${matched.skuCode})`
+        : `Mã phân loại ${matched.skuCode}`;
+      return {
+        skuId: cleanId,
+        label,
+        shortLabel: matched.skuCode,
+        skuCode: matched.skuCode,
+        placeholder: `Để trống để giữ phân loại khách đã chọn (${matched.skuCode})`,
+        isFallback: false,
+      };
+    }
+  }
+
+  const shortToken = UUID_RE.test(cleanId) ? cleanId.slice(0, 8) : cleanId;
+  const fallbackLabel = `Mã phân loại ${shortToken}`;
+  return {
+    skuId: cleanId,
+    label: fallbackLabel,
+    shortLabel: fallbackLabel,
+    skuCode: "",
+    placeholder: `Để trống để giữ phân loại khách đã chọn (${fallbackLabel})`,
+    isFallback: true,
+  };
 }
 
 export function isCaseConversationReadable(status: string | null | undefined): boolean {

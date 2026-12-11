@@ -1,6 +1,7 @@
 // Pure validation and display helpers for Seller Return Exchange & Private Evidence (UC-B09).
 // Zero React/Next runtime imports so unit tests can import directly under node --test.
 
+import { formatVariantLabel } from "../../lib/formatVariant.ts";
 import { isValidResourceId, validateEvidenceUrls } from "./sellerValidation.ts";
 
 export type SellerReturnDecision = "ACCEPT_REFUND" | "ACCEPT_RETURN" | "EXCHANGE" | "REJECT";
@@ -63,6 +64,276 @@ export function normalizeSellerReturnType(raw: string | null | undefined): Selle
 
 export function getSellerReturnTypeLabelVi(raw: string | null | undefined): string {
   return normalizeSellerReturnType(raw) === "EXCHANGE" ? "Đổi hàng" : "Trả hàng/Hoàn tiền";
+}
+
+export function isSellerExchangeReturn(ret: {
+  return_type?: string | null;
+  status?: string | null;
+}): boolean {
+  return (
+    normalizeSellerReturnType(ret.return_type) === "EXCHANGE" ||
+    normalizeSellerReturnStatus(ret.status) === "EXCHANGED"
+  );
+}
+
+export type SellerReturnAmountDisplay =
+  | {
+      isExchange: true;
+      refundAmountVnd: null;
+      tableLabel: string;
+      mobileLabel: string;
+      detailTerm: string;
+      detailValue: string;
+    }
+  | {
+      isExchange: false;
+      refundAmountVnd: number;
+      tableLabel: null;
+      mobileLabel: string;
+      detailTerm: string;
+      detailValue: null;
+    };
+
+/**
+ * Resolves how money/type is presented for a seller return request.
+ * EXCHANGE creates a 0-VND replacement order with no refund, so it never returns a refund amount.
+ */
+export function getSellerReturnAmountDisplay(ret: {
+  return_type?: string | null;
+  status?: string | null;
+  refund_amount_vnd?: number | null;
+}): SellerReturnAmountDisplay {
+  if (isSellerExchangeReturn(ret)) {
+    return {
+      isExchange: true,
+      refundAmountVnd: null,
+      tableLabel: "Đổi hàng",
+      mobileLabel: "Đổi hàng, không hoàn tiền",
+      detailTerm: "Hình thức",
+      detailValue: "Đổi sang phân loại khác, không hoàn tiền",
+    };
+  }
+  const raw = Number(ret.refund_amount_vnd ?? 0);
+  const refundAmountVnd = Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
+  return {
+    isExchange: false,
+    refundAmountVnd,
+    tableLabel: null,
+    mobileLabel: "Hoàn:",
+    detailTerm: "Hoàn dự kiến",
+    detailValue: null,
+  };
+}
+
+export interface SellerReturnCopy {
+  isExchange: boolean;
+  sheetTitlePrefix: string;
+  respondHeading: string;
+  notePlaceholder: string;
+}
+
+export function getSellerReturnCopy(ret: {
+  return_type?: string | null;
+  status?: string | null;
+}): SellerReturnCopy {
+  const isExchange = isSellerExchangeReturn(ret);
+  if (isExchange) {
+    return {
+      isExchange: true,
+      sheetTitlePrefix: "Yêu cầu đổi hàng",
+      respondHeading: "Phản hồi yêu cầu đổi hàng",
+      notePlaceholder: "Nhập ghi chú đổi hàng hoặc lý do từ chối...",
+    };
+  }
+  return {
+    isExchange: false,
+    sheetTitlePrefix: "Yêu cầu trả hàng/hoàn tiền",
+    respondHeading: "Phản hồi yêu cầu",
+    notePlaceholder: "Nhập hướng dẫn gửi trả hoặc lý do từ chối...",
+  };
+}
+
+export function getSellerReturnRespondToast(
+  decision: SellerReturnDecision,
+  returnType?: string | null
+): string {
+  if (decision === "ACCEPT_REFUND") {
+    return "Đã chấp nhận hoàn tiền ngay không cần trả hàng.";
+  }
+  if (decision === "ACCEPT_RETURN") {
+    return "Đã chấp nhận trả hàng và tạo vận đơn chiều trả.";
+  }
+  if (decision === "EXCHANGE") {
+    return "Đã chấp nhận đổi hàng và tạo đơn thay thế 0₫.";
+  }
+  return normalizeSellerReturnType(returnType) === "EXCHANGE"
+    ? "Đã từ chối yêu cầu đổi hàng."
+    : "Đã từ chối yêu cầu trả hàng/hoàn tiền.";
+}
+
+export interface SellerExchangeSkuOption {
+  skuId: string;
+  productId: string;
+  productName: string;
+  variantLabel: string;
+  skuCode: string;
+  availableStock: number | null;
+  isActive: boolean;
+}
+
+export interface SellerExchangeSkuDisplay {
+  skuId: string;
+  label: string;
+  shortLabel: string;
+  skuCode: string;
+  placeholder: string;
+  isFallback: boolean;
+}
+
+export interface SellerSkuSourceProduct {
+  id?: string | null;
+  name?: string | null;
+  skus?: ReadonlyArray<{
+    id?: string | null;
+    sku_code?: string | null;
+    name?: string | null;
+    attributes?: Record<string, string> | null;
+    available_stock?: number | null;
+    is_active?: boolean | null;
+  }> | null;
+}
+
+export interface SellerSkuSourceOrderItem {
+  sku_id?: string | null;
+  product_id?: string | null;
+  product_name?: string | null;
+  sku_name?: string | null;
+}
+
+/**
+ * Builds deduplicated human-readable SKU options from fetched seller products and order items.
+ */
+export function buildSellerExchangeSkuOptions(input: {
+  products?: ReadonlyArray<SellerSkuSourceProduct | null | undefined>;
+  orderItems?: ReadonlyArray<SellerSkuSourceOrderItem | null | undefined>;
+}): SellerExchangeSkuOption[] {
+  const seen = new Map<string, SellerExchangeSkuOption>();
+
+  for (const product of input.products ?? []) {
+    if (!product) continue;
+    const productId = (product.id ?? "").trim();
+    const productName = (product.name ?? "").trim();
+    for (const sku of product.skus ?? []) {
+      const skuId = (sku?.id ?? "").trim();
+      if (!skuId) continue;
+      const key = skuId.toLowerCase();
+      if (seen.has(key)) continue;
+      const variantLabel = formatVariantLabel({
+        attributes: sku.attributes,
+        skuName: sku.name,
+      });
+      const skuCode = (sku.sku_code ?? "").trim();
+      const avail =
+        typeof sku.available_stock === "number" && Number.isFinite(sku.available_stock)
+          ? Math.max(0, Math.trunc(sku.available_stock))
+          : null;
+      seen.set(key, {
+        skuId,
+        productId,
+        productName,
+        variantLabel,
+        skuCode,
+        availableStock: avail,
+        isActive: sku.is_active !== false,
+      });
+    }
+  }
+
+  for (const item of input.orderItems ?? []) {
+    if (!item) continue;
+    const skuId = (item.sku_id ?? "").trim();
+    if (!skuId) continue;
+    const key = skuId.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.set(key, {
+      skuId,
+      productId: (item.product_id ?? "").trim(),
+      productName: (item.product_name ?? "").trim(),
+      variantLabel: formatVariantLabel({ skuName: item.sku_name }),
+      skuCode: "",
+      availableStock: null,
+      isActive: true,
+    });
+  }
+
+  return Array.from(seen.values());
+}
+
+/**
+ * Formats an exchange SKU ID into a readable variant label.
+ * Never returns a raw 36-char UUID as primary label or placeholder; falls back to
+ * seller sku_code or `"Mã phân loại <8 chars>"`.
+ */
+export function formatSellerExchangeSkuDisplay(
+  rawSkuId: string | null | undefined,
+  options: ReadonlyArray<SellerExchangeSkuOption> = []
+): SellerExchangeSkuDisplay | null {
+  const cleanId = (rawSkuId ?? "").trim();
+  if (!cleanId) return null;
+
+  const targetLower = cleanId.toLowerCase();
+  const matched = options.find((opt) => opt.skuId.toLowerCase() === targetLower);
+
+  if (matched) {
+    if (matched.variantLabel) {
+      const label = matched.productName
+        ? `${matched.productName} (${matched.variantLabel})`
+        : matched.variantLabel;
+      return {
+        skuId: cleanId,
+        label,
+        shortLabel: matched.variantLabel,
+        skuCode: matched.skuCode,
+        placeholder: `Để trống để giữ phân loại khách đã chọn (${matched.variantLabel})`,
+        isFallback: false,
+      };
+    }
+    if (matched.skuCode) {
+      const label = matched.productName
+        ? `${matched.productName} (${matched.skuCode})`
+        : `Mã phân loại ${matched.skuCode}`;
+      return {
+        skuId: cleanId,
+        label,
+        shortLabel: matched.skuCode,
+        skuCode: matched.skuCode,
+        placeholder: `Để trống để giữ phân loại khách đã chọn (${matched.skuCode})`,
+        isFallback: false,
+      };
+    }
+  }
+
+  const shortToken = UUID_RE.test(cleanId) ? cleanId.slice(0, 8) : cleanId;
+  const fallbackLabel = `Mã phân loại ${shortToken}`;
+  return {
+    skuId: cleanId,
+    label: fallbackLabel,
+    shortLabel: fallbackLabel,
+    skuCode: "",
+    placeholder: `Để trống để giữ phân loại khách đã chọn (${fallbackLabel})`,
+    isFallback: true,
+  };
+}
+
+export function formatSellerReplacementOrderLabel(
+  orderId: string | null | undefined,
+  orderCode?: string | null
+): string {
+  const cleanCode = (orderCode ?? "").trim();
+  if (cleanCode) return `Đơn ${cleanCode}`;
+  const cleanId = (orderId ?? "").trim();
+  if (!cleanId) return "";
+  return `Mã đơn ${UUID_RE.test(cleanId) ? cleanId.slice(0, 8) : cleanId}`;
 }
 
 /**

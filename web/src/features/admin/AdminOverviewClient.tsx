@@ -98,6 +98,7 @@ import {
   extractLedgerAccountShopId,
   formatAdminLedgerAccountDisplay,
 } from "./AdminReconciliationHelpers";
+import { formatAdminReturnOverviewMeta } from "./AdminReturnsHelpers";
 import { extractAuditLogTargetName } from "./adminShopNames";
 import { useAdminShopNames } from "./useAdminShopNames";
 
@@ -342,10 +343,7 @@ function AdminOverviewContent({
           category: "return",
           categoryLabel: "Khiếu nại",
           title: `Đơn ${ret.order_code || ret.order_id.slice(0, 8)} (${shopLabel})`,
-          meta:
-            ret.refund_amount_vnd > 0
-              ? `Hoàn dự kiến ${formatVnd(ret.refund_amount_vnd)}`
-              : ret.reason || "Đang khiếu nại",
+          meta: formatAdminReturnOverviewMeta(ret),
           href: `/admin/disputes?selected=${encodeURIComponent(ret.id)}`,
           cta: "Phân xử",
           urgent: true,
