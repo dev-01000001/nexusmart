@@ -674,7 +674,7 @@ func TestW2B_GetPlatformUserStats_VNTimezoneAndValidation(t *testing.T) {
 		}
 	}
 
-	// Validation: bad format, inverted range, > 366 days -> InvalidArgument.
+	// Validation: bad format, inverted range, > 1825 days -> InvalidArgument.
 	badCases := []struct {
 		name string
 		from string
@@ -683,7 +683,7 @@ func TestW2B_GetPlatformUserStats_VNTimezoneAndValidation(t *testing.T) {
 		{"bad from", "23-11-2026", "2026-11-23"},
 		{"bad to", "2026-11-22", "2026/11/23"},
 		{"from after to", "2026-11-24", "2026-11-23"},
-		{"span 367 days", "2025-11-22", "2026-11-23"},
+		{"span 1826 days", "2021-11-24", "2026-11-23"},
 	}
 	for _, tc := range badCases {
 		if _, err := srv.GetPlatformUserStats(adminCtx, &userv1.GetPlatformUserStatsRequest{
@@ -693,15 +693,15 @@ func TestW2B_GetPlatformUserStats_VNTimezoneAndValidation(t *testing.T) {
 		}
 	}
 
-	// Exact 366-day span inclusive MUST succeed!
-	span366, err := srv.GetPlatformUserStats(adminCtx, &userv1.GetPlatformUserStatsRequest{
-		FromDate: "2025-11-23", ToDate: "2026-11-23",
+	// Exact 1825-day span inclusive MUST succeed!
+	span1825, err := srv.GetPlatformUserStats(adminCtx, &userv1.GetPlatformUserStatsRequest{
+		FromDate: "2021-11-25", ToDate: "2026-11-23",
 	})
 	if err != nil {
-		t.Fatalf("366-day inclusive span should succeed, got %v", err)
+		t.Fatalf("1825-day inclusive span should succeed, got %v", err)
 	}
-	if len(span366.GetDaily()) != 366 {
-		t.Fatalf("want 366 daily points, got %d", len(span366.GetDaily()))
+	if len(span1825.GetDaily()) != 1825 {
+		t.Fatalf("want 1825 daily points, got %d", len(span1825.GetDaily()))
 	}
 
 	// VN timezone boundary verification over [2026-11-21 .. 2026-11-23] (3 days, 2026-11-21 has 0).

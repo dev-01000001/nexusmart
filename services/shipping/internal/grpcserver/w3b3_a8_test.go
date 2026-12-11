@@ -280,7 +280,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		svc := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), ghn), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		srv := New(svc)
 
-		// Missing GHN mapping (unmapped / unknown ward code) must fail immediately with FailedPrecondition, 0 jobs, 0 HTTP calls.
+		// Missing GHN mapping on unsupported offshore ward (26732 Con Dao) fails immediately with FailedPrecondition, 0 jobs, 0 HTTP calls.
 		_, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-ghn-nomap",
 			ShopId:      "shop-1",
@@ -288,7 +288,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 			WeightGrams: 500,
 			EnqueueOnly: true,
 			ToAddress: &shippingv1.ShipmentAddress{
-				Name: "Khách", Phone: "0901112223", ProvinceCode: "04", WardCode: "01273", StreetAddress: "Cao Bằng",
+				Name: "Khách", Phone: "0901112223", ProvinceCode: "79", WardCode: "26732", StreetAddress: "Côn Đảo",
 			},
 		})
 		if status.Code(err) != codes.FailedPrecondition {
@@ -299,6 +299,33 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		}
 		if httpHits.Load() != 0 {
 			t.Fatalf("G4 GHN sandbox missing ward mapping must make 0 HTTP calls, got %d", httpHits.Load())
+		}
+
+		// Without GHN token (no Master Data lookup possible), unmapped mainland ward 01273 also fails with 0 jobs and 0 HTTP calls.
+		ghnNoTok := carrier.NewGHNAdapter(carrier.GHNConfig{
+			Mode:       "sandbox",
+			BaseURL:    ghnSrv.URL,
+			Token:      "",
+			ShopID:     12345,
+			HTTPClient: ghnSrv.Client(),
+		})
+		svcNoTok := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), ghnNoTok), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		srvNoTok := New(svcNoTok)
+		_, err = srvNoTok.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+			OrderId:     "ord-g4-ghn-nomap-notok",
+			ShopId:      "shop-1",
+			CarrierCode: carrier.CodeGHN,
+			WeightGrams: 500,
+			EnqueueOnly: true,
+			ToAddress: &shippingv1.ShipmentAddress{
+				Name: "Khách", Phone: "0901112223", ProvinceCode: "04", WardCode: "01273", StreetAddress: "Cao Bằng",
+			},
+		})
+		if status.Code(err) != codes.FailedPrecondition {
+			t.Fatalf("G4 GHN sandbox no-token unmapped ward want FailedPrecondition, got %v", err)
+		}
+		if len(repo.jobs) != 0 || httpHits.Load() != 0 {
+			t.Fatalf("G4 GHN sandbox no-token unmapped ward want 0 jobs & 0 HTTP, got jobs=%d hits=%d", len(repo.jobs), httpHits.Load())
 		}
 
 		// Valid GHN-mapped ward (26740 Ben Nghe, HCMC) in GHN sandbox enqueues with 0 HTTP calls synchronously.

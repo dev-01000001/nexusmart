@@ -40,12 +40,18 @@ if queue_ttl_ms < admission_ttl_ms then
   queue_ttl_ms = admission_ttl_ms
 end
 
--- 1. If the user already holds a valid live admission token, preserve it without rotating.
+-- 1. If the user already holds a valid live admission token:
+--    - mode == "join": rotate to token_hash while preserving remaining PTTL (UC-B16).
+--    - mode == "status": preserve existing token without issuing a new one.
 local existing_admit = redis.call("GET", KEYS[5])
 if existing_admit then
   local pttl = tonumber(redis.call("PTTL", KEYS[5])) or 0
   if pttl > 0 then
     local waiting = tonumber(redis.call("ZCARD", KEYS[1])) or 0
+    if mode == "join" and token_hash ~= "" then
+      redis.call("SET", KEYS[5], token_hash, "PX", pttl)
+      return { "ADMITTED", tostring(pttl), tostring(waiting) }
+    end
     return { "ALREADY_ADMITTED", tostring(pttl), tostring(waiting) }
   end
 end

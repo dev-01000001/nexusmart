@@ -14,7 +14,7 @@ import (
 
 const (
 	vnDateLayout             = "2006-01-02"
-	maxPlatformStatsDays     = 366
+	maxPlatformStatsDays     = 1825
 	defaultPlatformStatsDays = 30
 )
 
@@ -62,7 +62,7 @@ func parseVNDateRange(fromRaw, toRaw string, now time.Time) (fromStr, toStr stri
 
 	numDays := int(toDay.Sub(fromDay)/(24*time.Hour)) + 1
 	if numDays > maxPlatformStatsDays {
-		return "", "", time.Time{}, time.Time{}, nil, status.Error(codes.InvalidArgument, "date range must not exceed 366 days")
+		return "", "", time.Time{}, time.Time{}, nil, status.Error(codes.InvalidArgument, "date range must not exceed 1825 days")
 	}
 
 	dates = make([]string, 0, numDays)

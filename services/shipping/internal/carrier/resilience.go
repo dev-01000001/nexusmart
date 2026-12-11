@@ -197,6 +197,16 @@ func (r *ResilientCarrier) SupportsPickup(ctx context.Context, addr Address) (bo
 	return r.inner.SupportsPickup(ctx, addr)
 }
 
+// ResolveGHNMapping delegates optional GHN Master Data lookup to the wrapped carrier when supported (UC-SHIP01).
+func (r *ResilientCarrier) ResolveGHNMapping(ctx context.Context, addr Address) (int, string, error) {
+	if resolver, ok := r.inner.(interface {
+		ResolveGHNMapping(context.Context, Address) (int, string, error)
+	}); ok {
+		return resolver.ResolveGHNMapping(ctx, addr)
+	}
+	return addr.GHNDistrictID, addr.GHNWardCode, nil
+}
+
 // TestConnection tests carrier connectivity/credentials with a single attempt timeout
 // so invalid tokens fail fast without tripping the production circuit breaker.
 func (r *ResilientCarrier) TestConnection(ctx context.Context, token string) error {

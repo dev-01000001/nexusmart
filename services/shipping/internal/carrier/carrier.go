@@ -146,6 +146,7 @@ type FeeRequest struct {
 	FromWardName          string
 	FromLegacyProvince    string
 	FromLegacyDistrict    string
+	FromLegacyWard        string
 	FromDistrictID        int
 	FromGHNWardCode       string
 	ToProvinceCode        string
@@ -154,6 +155,7 @@ type FeeRequest struct {
 	ToWardName            string
 	ToLegacyProvince      string
 	ToLegacyDistrict      string
+	ToLegacyWard          string
 	ToDistrictID          int
 	ToGHNWardCode         string
 	WeightGrams           int32
@@ -184,6 +186,7 @@ type Address struct {
 	WardName       string
 	LegacyProvince string
 	LegacyDistrict string
+	LegacyWard     string
 	StreetAddress  string
 	GHNDistrictID  int
 	GHNWardCode    string

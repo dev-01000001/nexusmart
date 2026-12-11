@@ -123,11 +123,12 @@ func run() error {
 	}
 	// Always register all built-in carrier adapters so admin can toggle enabled/disabled at runtime (UC-A12).
 	ghn, err := carrier.NewGHNAdapterStrict(carrier.GHNConfig{
-		Mode:         cfg.GHNMode,
-		BaseURL:      cfg.GHNBaseURL,
-		Token:        cfg.GHNToken,
-		ShopID:       cfg.GHNShopID,
-		LabelBaseURL: cfg.LabelBaseURL,
+		Mode:                 cfg.GHNMode,
+		BaseURL:              cfg.GHNBaseURL,
+		Token:                cfg.GHNToken,
+		ShopID:               cfg.GHNShopID,
+		LabelBaseURL:         cfg.LabelBaseURL,
+		MasterDataResilience: &resCfg,
 	})
 	if err != nil {
 		log.Error("failed to init ghn carrier adapter", slog.String("error", err.Error()))

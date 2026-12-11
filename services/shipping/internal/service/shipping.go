@@ -650,6 +650,7 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	req.FromWardName = fromEnriched.WardName
 	req.FromLegacyProvince = fromEnriched.LegacyProvince
 	req.FromLegacyDistrict = fromEnriched.LegacyDistrict
+	req.FromLegacyWard = fromEnriched.LegacyWard
 
 	toEnriched := s.enrichAddress(ctx, carrier.Address{
 		ProvinceCode:  req.ToProvinceCode,
@@ -661,6 +662,7 @@ func (s *ShippingService) CalculateFeeWithEstimate(ctx context.Context, req carr
 	req.ToWardName = toEnriched.WardName
 	req.ToLegacyProvince = toEnriched.LegacyProvince
 	req.ToLegacyDistrict = toEnriched.LegacyDistrict
+	req.ToLegacyWard = toEnriched.LegacyWard
 
 	fallbackRates := s.selectFallbackRates(ctx, eligible)
 	quotes, isFallback, err := s.aggregator.CalculateFeeForCarriers(ctx, req, eligible, fallbackRates)
@@ -846,6 +848,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		FromWardName:       in.FromAddress.WardName,
 		FromLegacyProvince: in.FromAddress.LegacyProvince,
 		FromLegacyDistrict: in.FromAddress.LegacyDistrict,
+		FromLegacyWard:     in.FromAddress.LegacyWard,
 		FromDistrictID:     in.FromAddress.GHNDistrictID,
 		FromGHNWardCode:    in.FromAddress.GHNWardCode,
 		ToProvinceCode:     in.ToAddress.ProvinceCode,
@@ -854,6 +857,7 @@ func (s *ShippingService) CreateReturnShipment(ctx context.Context, in CreateRet
 		ToWardName:         in.ToAddress.WardName,
 		ToLegacyProvince:   in.ToAddress.LegacyProvince,
 		ToLegacyDistrict:   in.ToAddress.LegacyDistrict,
+		ToLegacyWard:       in.ToAddress.LegacyWard,
 		ToDistrictID:       in.ToAddress.GHNDistrictID,
 		ToGHNWardCode:      in.ToAddress.GHNWardCode,
 		WeightGrams:        in.WeightGrams,
@@ -1198,6 +1202,7 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 			FromWardName:       fromAddr.WardName,
 			FromLegacyProvince: fromAddr.LegacyProvince,
 			FromLegacyDistrict: fromAddr.LegacyDistrict,
+			FromLegacyWard:     fromAddr.LegacyWard,
 			FromDistrictID:     fromAddr.GHNDistrictID,
 			FromGHNWardCode:    fromAddr.GHNWardCode,
 			ToProvinceCode:     toAddr.ProvinceCode,
@@ -1206,6 +1211,7 @@ func (s *ShippingService) UpdateShipment(ctx context.Context, in UpdateShipmentI
 			ToWardName:         toAddr.WardName,
 			ToLegacyProvince:   toAddr.LegacyProvince,
 			ToLegacyDistrict:   toAddr.LegacyDistrict,
+			ToLegacyWard:       toAddr.LegacyWard,
 			ToDistrictID:       toAddr.GHNDistrictID,
 			ToGHNWardCode:      toAddr.GHNWardCode,
 			WeightGrams:        weightGrams,
@@ -2311,6 +2317,9 @@ func (s *ShippingService) enrichAddress(ctx context.Context, addr carrier.Addres
 			}
 			if addr.LegacyDistrict == "" {
 				addr.LegacyDistrict = fb.LegacyDistrict
+			}
+			if addr.LegacyWard == "" {
+				addr.LegacyWard = fb.LegacyWard
 			}
 		}
 	}

@@ -1153,10 +1153,11 @@ func TestGHNSandbox_ServiceCalculateCreateAndReturn_UnmappedWardZeroHTTP(t *test
 		CarrierCode: carrier.CodeMockExpress, Name: carrier.NameMockExpress, Enabled: false,
 	}, nil)
 
+	// Without GHN token (no Master Data lookup), unmapped ward 31825 preserves the zero-HTTP missing-mapping behavior (UC-SHIP01).
 	ghnSandbox := carrier.NewGHNAdapter(carrier.GHNConfig{
 		Mode:       "sandbox",
 		BaseURL:    srv.URL,
-		Token:      "valid-sandbox-token",
+		Token:      "",
 		ShopID:     999,
 		HTTPClient: srv.Client(),
 	})

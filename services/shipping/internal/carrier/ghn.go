@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/services/shipping/internal/address"
+	"github.com/sony/gobreaker/v2"
 )
 
 const (
@@ -24,12 +25,14 @@ const (
 
 // GHNConfig configures the GHN carrier adapter.
 type GHNConfig struct {
-	Mode         string // "mock" or "sandbox"
-	BaseURL      string
-	Token        string
-	ShopID       int
-	LabelBaseURL string
-	HTTPClient   *http.Client
+	Mode                 string // "mock" or "sandbox"
+	BaseURL              string
+	Token                string
+	ShopID               int
+	LabelBaseURL         string
+	HTTPClient           *http.Client
+	MasterDataCacheTTL   time.Duration
+	MasterDataResilience *ResilienceConfig
 }
 
 // GHNAdapter implements Carrier for Giao Hang Nhanh (sandbox HTTP + deterministic mock mode).
@@ -42,6 +45,9 @@ type GHNAdapter struct {
 	labelBaseURL string
 	client       *http.Client
 	faults       mockFaultInjector
+	mdCache      *ghnMasterDataCache
+	mdResCfg     ResilienceConfig
+	mdCB         *gobreaker.CircuitBreaker[any]
 }
 
 // SetTestFaultInjectionEnabled toggles test-only fault injection in mock mode (never active in sandbox mode).
@@ -73,6 +79,7 @@ func NewGHNAdapterStrict(cfg GHNConfig) (*GHNAdapter, error) {
 	if labelBase == "" {
 		labelBase = DefaultLabelBaseURL
 	}
+	mdResCfg := normalizeMasterDataResilience(cfg.MasterDataResilience)
 	return &GHNAdapter{
 		mode:         mode,
 		baseURL:      strings.TrimRight(cfg.BaseURL, "/"),
@@ -80,6 +87,9 @@ func NewGHNAdapterStrict(cfg GHNConfig) (*GHNAdapter, error) {
 		shopID:       cfg.ShopID,
 		labelBaseURL: labelBase,
 		client:       httpClient,
+		mdCache:      newGHNMasterDataCache(cfg.MasterDataCacheTTL),
+		mdResCfg:     mdResCfg,
+		mdCB:         newGHNMasterDataBreaker(mdResCfg),
 	}, nil
 }
 
@@ -98,9 +108,14 @@ func (g *GHNAdapter) Name() string { return NameGHN }
 func (g *GHNAdapter) IsMock() bool { return g.mode != "sandbox" }
 
 func (g *GHNAdapter) SetToken(token string) {
+	trimmed := strings.TrimSpace(token)
 	g.mu.Lock()
-	g.token = strings.TrimSpace(token)
+	changed := g.token != trimmed
+	g.token = trimmed
 	g.mu.Unlock()
+	if changed && g.mdCache != nil {
+		g.mdCache.clear()
+	}
 }
 
 func (g *GHNAdapter) getToken() string {
@@ -186,7 +201,7 @@ func (g *GHNAdapter) UpdateShipment(ctx context.Context, req UpdateShipmentReque
 	return g.sandboxUpdateShipment(ctx, req)
 }
 
-func (g *GHNAdapter) SupportsPickup(_ context.Context, addr Address) (bool, string) {
+func (g *GHNAdapter) SupportsPickup(ctx context.Context, addr Address) (bool, string) {
 	if ok, reason := checkBasePickupArea(addr); !ok {
 		return false, reason
 	}
@@ -194,19 +209,8 @@ func (g *GHNAdapter) SupportsPickup(_ context.Context, addr Address) (bool, stri
 		return false, "khu vực hải đảo xa chưa nằm trong vùng lấy hàng của GHN"
 	}
 	if g.mode == "sandbox" {
-		distID := addr.GHNDistrictID
-		wardCode := strings.TrimSpace(addr.GHNWardCode)
-		if (distID <= 0 || wardCode == "") && strings.TrimSpace(addr.WardCode) != "" {
-			if w, ok := address.WardByCode(addr.WardCode); ok {
-				if distID <= 0 {
-					distID = w.GHNDistrictID
-				}
-				if wardCode == "" {
-					wardCode = strings.TrimSpace(w.GHNWardCode)
-				}
-			}
-		}
-		if distID <= 0 || wardCode == "" {
+		distID, wardCode, err := g.ResolveGHNMapping(ctx, addr)
+		if err != nil || distID <= 0 || wardCode == "" {
 			return false, "phường/xã lấy hàng chưa có mã kết nối GHN"
 		}
 	}
@@ -326,16 +330,26 @@ type ghnUpdatePayload struct {
 }
 
 func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipmentRequest) (*UpdateShipmentResult, error) {
-	if req.ToAddress.GHNDistrictID <= 0 || strings.TrimSpace(req.ToAddress.GHNWardCode) == "" {
-		return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
+	toDistrictID := req.ToAddress.GHNDistrictID
+	toWardCode := strings.TrimSpace(req.ToAddress.GHNWardCode)
+	if toDistrictID <= 0 || toWardCode == "" {
+		resolvedDist, resolvedWard, err := g.ResolveGHNMapping(ctx, req.ToAddress)
+		if err != nil {
+			if errors.Is(err, ErrMissingGHNMapping) {
+				return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
+			}
+			return nil, err
+		}
+		toDistrictID = resolvedDist
+		toWardCode = resolvedWard
 	}
 	payload := ghnUpdatePayload{
 		OrderCode:    strings.TrimSpace(req.TrackingCode),
 		ToName:       strings.TrimSpace(req.ToAddress.Name),
 		ToPhone:      strings.TrimSpace(req.ToAddress.Phone),
 		ToAddress:    strings.TrimSpace(req.ToAddress.StreetAddress),
-		ToWardCode:   strings.TrimSpace(req.ToAddress.GHNWardCode),
-		ToDistrictID: req.ToAddress.GHNDistrictID,
+		ToWardCode:   toWardCode,
+		ToDistrictID: toDistrictID,
 	}
 	if req.HasCODAmountVND {
 		cod := req.CODAmountVND
@@ -355,14 +369,26 @@ func (g *GHNAdapter) sandboxUpdateShipment(ctx context.Context, req UpdateShipme
 	var feeVND int64
 	if req.FromAddress.GHNDistrictID > 0 {
 		if quotes, err := g.sandboxCalculateFee(ctx, FeeRequest{
-			FromProvinceCode: req.FromAddress.ProvinceCode,
-			FromDistrictID:   req.FromAddress.GHNDistrictID,
-			FromGHNWardCode:  req.FromAddress.GHNWardCode,
-			ToProvinceCode:   req.ToAddress.ProvinceCode,
-			ToDistrictID:     req.ToAddress.GHNDistrictID,
-			ToGHNWardCode:    req.ToAddress.GHNWardCode,
-			WeightGrams:      req.WeightGrams,
-			CODAmountVND:     req.CODAmountVND,
+			FromProvinceCode:   req.FromAddress.ProvinceCode,
+			FromProvinceName:   req.FromAddress.ProvinceName,
+			FromWardCode:       req.FromAddress.WardCode,
+			FromWardName:       req.FromAddress.WardName,
+			FromLegacyProvince: req.FromAddress.LegacyProvince,
+			FromLegacyDistrict: req.FromAddress.LegacyDistrict,
+			FromLegacyWard:     req.FromAddress.LegacyWard,
+			FromDistrictID:     req.FromAddress.GHNDistrictID,
+			FromGHNWardCode:    req.FromAddress.GHNWardCode,
+			ToProvinceCode:     req.ToAddress.ProvinceCode,
+			ToProvinceName:     req.ToAddress.ProvinceName,
+			ToWardCode:         req.ToAddress.WardCode,
+			ToWardName:         req.ToAddress.WardName,
+			ToLegacyProvince:   req.ToAddress.LegacyProvince,
+			ToLegacyDistrict:   req.ToAddress.LegacyDistrict,
+			ToLegacyWard:       req.ToAddress.LegacyWard,
+			ToDistrictID:       toDistrictID,
+			ToGHNWardCode:      toWardCode,
+			WeightGrams:        req.WeightGrams,
+			CODAmountVND:       req.CODAmountVND,
 		}); err == nil && len(quotes) > 0 {
 			feeVND = quotes[0].FeeVND
 			for _, q := range quotes {
@@ -394,9 +420,53 @@ type ghnFeeResponse struct {
 }
 
 func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([]Quote, error) {
-	if req.FromDistrictID <= 0 || req.ToDistrictID <= 0 || strings.TrimSpace(req.ToGHNWardCode) == "" {
+	fromDistrictID := req.FromDistrictID
+	if fromDistrictID <= 0 {
+		resolvedDist, _, err := g.resolveMasterDataLocation(ctx, ghnLocationQuery{
+			ProvinceCode:   req.FromProvinceCode,
+			ProvinceName:   req.FromProvinceName,
+			WardCode:       req.FromWardCode,
+			WardName:       req.FromWardName,
+			LegacyProvince: req.FromLegacyProvince,
+			LegacyDistrict: req.FromLegacyDistrict,
+			LegacyWard:     req.FromLegacyWard,
+		}, false)
+		if err != nil {
+			if errors.Is(err, ErrMissingGHNMapping) {
+				return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
+					ErrMissingGHNMapping, fromDistrictID, req.ToDistrictID, req.ToGHNWardCode)}
+			}
+			return nil, err
+		}
+		fromDistrictID = resolvedDist
+	}
+
+	toDistrictID := req.ToDistrictID
+	toWardCode := strings.TrimSpace(req.ToGHNWardCode)
+	if toDistrictID <= 0 || toWardCode == "" {
+		resolvedDist, resolvedWard, err := g.resolveMasterDataLocation(ctx, ghnLocationQuery{
+			ProvinceCode:   req.ToProvinceCode,
+			ProvinceName:   req.ToProvinceName,
+			WardCode:       req.ToWardCode,
+			WardName:       req.ToWardName,
+			LegacyProvince: req.ToLegacyProvince,
+			LegacyDistrict: req.ToLegacyDistrict,
+			LegacyWard:     req.ToLegacyWard,
+		}, true)
+		if err != nil {
+			if errors.Is(err, ErrMissingGHNMapping) {
+				return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
+					ErrMissingGHNMapping, fromDistrictID, toDistrictID, toWardCode)}
+			}
+			return nil, err
+		}
+		toDistrictID = resolvedDist
+		toWardCode = resolvedWard
+	}
+
+	if fromDistrictID <= 0 || toDistrictID <= 0 || toWardCode == "" {
 		return nil, &NonRetryableError{Err: fmt.Errorf("%w: missing ghn codes (from_district=%d to_district=%d to_ward=%q)",
-			ErrMissingGHNMapping, req.FromDistrictID, req.ToDistrictID, req.ToGHNWardCode)}
+			ErrMissingGHNMapping, fromDistrictID, toDistrictID, toWardCode)}
 	}
 	weight := req.WeightGrams
 	if weight <= 0 {
@@ -404,9 +474,9 @@ func (g *GHNAdapter) sandboxCalculateFee(ctx context.Context, req FeeRequest) ([
 	}
 	payload := ghnFeePayload{
 		ServiceTypeID:  2, // Standard GHN e-commerce service
-		FromDistrictID: req.FromDistrictID,
-		ToDistrictID:   req.ToDistrictID,
-		ToWardCode:     req.ToGHNWardCode,
+		FromDistrictID: fromDistrictID,
+		ToDistrictID:   toDistrictID,
+		ToWardCode:     toWardCode,
 		Weight:         weight,
 		InsuranceValue: req.CODAmountVND,
 	}
@@ -508,8 +578,18 @@ type ghnCreateResponse struct {
 }
 
 func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequest) (*ShipmentResult, error) {
-	if req.ToAddress.GHNDistrictID <= 0 || strings.TrimSpace(req.ToAddress.GHNWardCode) == "" {
-		return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
+	toDistrictID := req.ToAddress.GHNDistrictID
+	toWardCode := strings.TrimSpace(req.ToAddress.GHNWardCode)
+	if toDistrictID <= 0 || toWardCode == "" {
+		resolvedDist, resolvedWard, err := g.ResolveGHNMapping(ctx, req.ToAddress)
+		if err != nil {
+			if errors.Is(err, ErrMissingGHNMapping) {
+				return nil, &NonRetryableError{Err: fmt.Errorf("%w (to_ward_code=%s)", ErrMissingGHNMapping, req.ToAddress.WardCode)}
+			}
+			return nil, err
+		}
+		toDistrictID = resolvedDist
+		toWardCode = resolvedWard
 	}
 	weight := req.WeightGrams
 	if weight <= 0 {
@@ -532,8 +612,8 @@ func (g *GHNAdapter) sandboxCreateShipment(ctx context.Context, req ShipmentRequ
 		ToName:           req.ToAddress.Name,
 		ToPhone:          req.ToAddress.Phone,
 		ToAddress:        req.ToAddress.StreetAddress,
-		ToWardCode:       req.ToAddress.GHNWardCode,
-		ToDistrictID:     req.ToAddress.GHNDistrictID,
+		ToWardCode:       toWardCode,
+		ToDistrictID:     toDistrictID,
 		CODAmount:        req.CODAmountVND,
 		Weight:           weight,
 		ServiceTypeID:    2,

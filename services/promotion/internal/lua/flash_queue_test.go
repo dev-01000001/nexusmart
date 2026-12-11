@@ -55,14 +55,24 @@ func TestFlashQueue_OrderSinglePositionRateMaxSizeAndSingleUse(t *testing.T) {
 		t.Fatalf("expected hashed token in Redis, got %q", storedHash)
 	}
 
-	// Re-joining while already admitted preserves token without rotating.
+	// Status while already admitted preserves token without issuing or rotating.
+	u1Stat, err := engine.GetFlashSaleQueueStatus(ctx, baseInput("u1", t0.Add(50*time.Millisecond)))
+	if err != nil {
+		t.Fatalf("u1 status while admitted: %v", err)
+	}
+	if u1Stat.State != lua.FlashQueueStateAlreadyAdmitted || u1Stat.AdmissionToken != "" {
+		t.Fatalf("expected ALREADY_ADMITTED without token on status, got %+v", u1Stat)
+	}
+
+	// Re-joining while already admitted rotates to a fresh token while preserving PTTL (UC-B16).
 	u1Again, err := engine.JoinFlashSaleQueue(ctx, baseInput("u1", t0.Add(100*time.Millisecond)))
 	if err != nil {
 		t.Fatalf("u1 re-join: %v", err)
 	}
-	if u1Again.State != lua.FlashQueueStateAlreadyAdmitted || u1Again.AdmissionToken != "" {
-		t.Fatalf("expected ALREADY_ADMITTED without rotating token, got %+v", u1Again)
+	if u1Again.State != lua.FlashQueueStateAdmitted || u1Again.AdmissionToken == "" || u1Again.AdmissionToken == u1Out.AdmissionToken {
+		t.Fatalf("expected ADMITTED with rotated token on re-join, got %+v", u1Again)
 	}
+	u1Out = u1Again
 
 	u2Out, err := engine.JoinFlashSaleQueue(ctx, baseInput("u2", t0))
 	if err != nil {
