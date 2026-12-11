@@ -47,7 +47,9 @@ export default async function SiteFlashSalePage({ params }: PageProps) {
       <FlashSaleClient
         brandName={data.brandName}
         slots={data.slots}
+        queueEnabledBySlotId={data.queueEnabledBySlotId}
         products={data.products}
+        shopVacation={data.vacation}
         loadError={data.error}
         serverNowMs={Date.now()}
       />

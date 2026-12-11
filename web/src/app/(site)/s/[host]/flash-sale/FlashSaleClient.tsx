@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Clock, Flame, Loader2, ShoppingBag, Tag, Zap } from "lucide-react";
+import { AlertCircle, Clock, Flame, Loader2, ShoppingBag, Tag, Users, Zap } from "lucide-react";
 import { FLASH_SALE_RULES, type FlashSaleSlot } from "@/data/flash-sale";
 import type { Product } from "@/data/products";
 import {
@@ -16,6 +16,7 @@ import {
   type SiteFlashSaleSlot,
 } from "@/lib/catalog-map";
 import { formatDiscountPercent } from "@/lib/format";
+import { ApiError, api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/context/StoreContext";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -23,10 +24,16 @@ import { ErrorState } from "@/components/app/ErrorState";
 import { Money } from "@/components/app/Money";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import type { StatusTone } from "@/components/app/statusTone";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  formatQueueRateLimitMessage,
+  saveFlashAdmissionToken,
+  type FlashSaleQueueStatusDTO,
+} from "@/features/checkout/flashSaleQueue";
 import { SiteLoadingSkeleton } from "@/features/commerce/ui/SiteLoadingSkeleton";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
 import {
@@ -37,11 +44,14 @@ import {
   vnShortDate,
 } from "@/features/commerce/flashSaleHelpers";
 import { buildProductHref, resolveDisplayFlashQuota } from "@/features/site/homeDiscovery";
+import type { ShopVacationState } from "@/features/site/shopTrustSignals";
 
 export interface FlashSaleClientProps {
   brandName: string;
   slots: Array<FlashSaleSlot | SiteFlashSaleSlot>;
+  queueEnabledBySlotId?: Record<string, boolean>;
   products: Product[];
+  shopVacation?: ShopVacationState | null;
   loadError: string | null;
   serverNowMs: number;
 }
@@ -88,10 +98,13 @@ function slotStatusTone(status: FlashSaleSlot["status"]): StatusTone {
 export function FlashSaleClient({
   brandName,
   slots,
+  queueEnabledBySlotId = {},
   products,
+  shopVacation = null,
   loadError,
   serverNowMs,
 }: FlashSaleClientProps) {
+  const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -108,6 +121,18 @@ export function FlashSaleClient({
   const [claimedCounts, setClaimedCounts] = useState<Record<string, number>>({});
   const [selectedSkuIds, setSelectedSkuIds] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [queuePendingTarget, setQueuePendingTarget] = useState<{
+    flashSaleId: string;
+    item: SiteFlashSaleItem;
+    option: FlashSaleSkuOption;
+    productName: string;
+    already: number;
+  } | null>(null);
+  const [queueState, setQueueState] = useState<FlashSaleQueueStatusDTO | null>(null);
+  const [queueNextCheckSec, setQueueNextCheckSec] = useState<number>(0);
+  const [queueError, setQueueError] = useState<string | null>(null);
+  const [queuePausedOnRateLimit, setQueuePausedOnRateLimit] = useState<boolean>(false);
+  const queuePollTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -138,6 +163,134 @@ export function FlashSaleClient({
   const hrs = twoDigit(Math.floor(secondsLeft / 3600));
   const mins = twoDigit(Math.floor((secondsLeft % 3600) / 60));
   const secs = twoDigit(secondsLeft % 60);
+
+  const completeAdmittedPurchase = useCallback(
+    async (
+      target: {
+        flashSaleId: string;
+        item: SiteFlashSaleItem;
+        option: FlashSaleSkuOption;
+        productName: string;
+        already: number;
+      },
+      token: string,
+      expiresAt: string | null
+    ) => {
+      saveFlashAdmissionToken({
+        flashSaleId: target.flashSaleId,
+        token,
+        expiresAt,
+      });
+      setQueuePendingTarget(null);
+      setQueueState(null);
+      setQueueError(null);
+      setQueuePausedOnRateLimit(false);
+      setBusyKey(target.item.id);
+      try {
+        const res = await addToCart({
+          skuId: target.option.skuId,
+          quantity: 1,
+          flashSaleItemId: target.option.detail.id,
+          productName: target.productName,
+          size: target.option.label,
+          silentSuccessToast: true,
+        });
+        const step = resolveFlashBuyNextStep(res);
+        if (step.kind === "login") {
+          router.push(step.href);
+          return;
+        }
+        if (step.kind === "checkout") {
+          setClaimedCounts((prev) => ({
+            ...prev,
+            [target.option.detail.id]: target.already + 1,
+          }));
+          router.push(step.href);
+        }
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [addToCart, router]
+  );
+
+  const pollQueueOnce = useCallback(
+    async (target: {
+      flashSaleId: string;
+      item: SiteFlashSaleItem;
+      option: FlashSaleSkuOption;
+      productName: string;
+      already: number;
+    }) => {
+      try {
+        const status = await api<FlashSaleQueueStatusDTO>(
+          `/api/checkout/flash-sales/${encodeURIComponent(target.flashSaleId)}/queue`,
+          { retryOn401: false }
+        );
+        setQueueError(null);
+        setQueuePausedOnRateLimit(false);
+        setQueueState(status);
+
+        if (status.status === "ADMITTED" && status.admission_token) {
+          await completeAdmittedPurchase(
+            target,
+            status.admission_token,
+            status.admission_expires_at
+          );
+          return;
+        }
+        if (status.status === "ENDED" || status.status === "NOT_IN_QUEUE") {
+          setQueuePendingTarget(null);
+          showToast(
+            status.status === "ENDED"
+              ? "Khung giờ Flash Sale đã kết thúc."
+              : "Lượt xếp hàng đã hết hạn. Vui lòng thử xếp hàng lại."
+          );
+          return;
+        }
+        setQueueNextCheckSec(Math.max(1, Math.ceil((status.retry_after_ms || 2000) / 1000)));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setQueuePendingTarget(null);
+          router.push("/login?next=%2Fflash-sale");
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 429 || err.code === "RATE_LIMITED")) {
+          setQueuePausedOnRateLimit(true);
+          setQueueError(err.message || formatQueueRateLimitMessage());
+          return;
+        }
+        setQueueError(
+          err instanceof ApiError
+            ? err.message
+            : "Không thể kiểm tra vị trí hàng đợi lúc này. Vui lòng thử lại."
+        );
+      }
+    },
+    [completeAdmittedPurchase, router, showToast]
+  );
+
+  // Automatic queue status polling while waiting (paused on 429 rate-limit).
+  useEffect(() => {
+    if (!queuePendingTarget || queueState?.status !== "WAITING" || queuePausedOnRateLimit) {
+      return;
+    }
+    const delayMs = Math.max(1000, Math.min(15_000, queueState.retry_after_ms || 2000));
+    setQueueNextCheckSec(Math.ceil(delayMs / 1000));
+    const tickId = window.setInterval(() => {
+      setQueueNextCheckSec((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    queuePollTimerRef.current = window.setTimeout(() => {
+      void pollQueueOnce(queuePendingTarget);
+    }, delayMs);
+    return () => {
+      window.clearInterval(tickId);
+      if (queuePollTimerRef.current !== null) {
+        window.clearTimeout(queuePollTimerRef.current);
+        queuePollTimerRef.current = null;
+      }
+    };
+  }, [pollQueueOnce, queuePausedOnRateLimit, queuePendingTarget, queueState]);
 
   if (stateParam === "loading") {
     return (
@@ -210,6 +363,10 @@ export function FlashSaleClient({
     option: FlashSaleSkuOption | null,
     liveRemaining: number
   ) => {
+    if (isShopOnVacation) {
+      showToast(shopVacation?.message || "Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.");
+      return;
+    }
     if (busyKey) return;
     const product = productById.get(item.productId);
     if (!product) return;
@@ -231,6 +388,63 @@ export function FlashSaleClient({
       return;
     }
     if (!option) return;
+
+    const slotUsesQueue = Boolean(activeSlot && queueEnabledBySlotId[activeSlot.id]);
+    if (slotUsesQueue && activeSlot) {
+      const target = {
+        flashSaleId: activeSlot.id,
+        item,
+        option,
+        productName: product.shortName,
+        already,
+      };
+      setBusyKey(item.id);
+      setQueueError(null);
+      setQueuePausedOnRateLimit(false);
+      try {
+        const joined = await api<FlashSaleQueueStatusDTO>(
+          `/api/checkout/flash-sales/${encodeURIComponent(activeSlot.id)}/queue`,
+          { method: "POST", retryOn401: false }
+        );
+        setQueueState(joined);
+        if (joined.status === "ADMITTED" && joined.admission_token) {
+          await completeAdmittedPurchase(
+            target,
+            joined.admission_token,
+            joined.admission_expires_at
+          );
+          return;
+        }
+        if (joined.status === "WAITING") {
+          setQueuePendingTarget(target);
+          setQueueNextCheckSec(Math.max(1, Math.ceil((joined.retry_after_ms || 2000) / 1000)));
+          return;
+        }
+        showToast("Khung giờ Flash Sale hiện chưa mở hoặc đã kết thúc.");
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          router.push("/login?next=%2Fflash-sale");
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 429 || err.code === "RATE_LIMITED")) {
+          const msg = err.message || formatQueueRateLimitMessage();
+          setQueuePendingTarget(target);
+          setQueuePausedOnRateLimit(true);
+          setQueueError(msg);
+          showToast(msg);
+          return;
+        }
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Không thể vào hàng đợi Flash Sale lúc này. Vui lòng thử lại sau.";
+        setQueueError(msg);
+        showToast(msg);
+      } finally {
+        setBusyKey(null);
+      }
+      return;
+    }
 
     setBusyKey(item.id);
     try {
@@ -415,6 +629,79 @@ export function FlashSaleClient({
           </nav>
         )}
       </section>
+
+      {/* Flash sale waiting room status (UC-B16) */}
+      {(queuePendingTarget || queueError) && (
+        <section aria-label="Hàng đợi mua Flash Sale" data-flash-queue-panel="true">
+          <Alert
+            variant={queueError ? "destructive" : "default"}
+            className="border border-brand/40 bg-card shadow-none"
+          >
+            {queueError ? (
+              <AlertCircle className="size-4" aria-hidden="true" />
+            ) : (
+              <Users className="size-4 text-brand" aria-hidden="true" />
+            )}
+            <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {queueError
+                  ? "Tạm giới hạn lượt kiểm tra hàng đợi"
+                  : "Đang xếp hàng chờ lượt mua Flash Sale"}
+              </span>
+              {queueState?.status === "WAITING" && (
+                <Badge variant="outline" className="tabular-nums">
+                  Vị trí #{queueState.position} /{" "}
+                  {Math.max(queueState.position, queueState.total_waiting)}
+                </Badge>
+              )}
+            </AlertTitle>
+            <AlertDescription className="space-y-3 pt-1 text-sm">
+              {queuePendingTarget && (
+                <p className="text-foreground">
+                  Sản phẩm đã chọn:{" "}
+                  <strong>
+                    {queuePendingTarget.productName} ({queuePendingTarget.option.label})
+                  </strong>
+                </p>
+              )}
+              {queueError ? (
+                <p>{queueError}</p>
+              ) : (
+                <p className="text-muted-foreground tabular-nums">
+                  Hệ thống sẽ tự động chuyển bạn sang trang thanh toán ngay khi tới lượt. Kiểm tra
+                  lại sau <strong>{queueNextCheckSec}s</strong>...
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {queuePendingTarget && queuePausedOnRateLimit && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-9 shadow-none"
+                    onClick={() => void pollQueueOnce(queuePendingTarget)}
+                  >
+                    Thử lại ngay
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9 shadow-none"
+                  onClick={() => {
+                    setQueuePendingTarget(null);
+                    setQueueState(null);
+                    setQueueError(null);
+                    setQueuePausedOnRateLimit(false);
+                  }}
+                >
+                  Đóng hàng đợi
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        </section>
+      )}
 
       {/* Flash sale products grid */}
       <section className="space-y-4" aria-labelledby="flash-slot-heading">
@@ -624,6 +911,7 @@ export function FlashSaleClient({
                             type="button"
                             className="h-auto min-h-10 w-full px-4 py-2 text-center leading-snug whitespace-normal shadow-none"
                             disabled={
+                              isShopOnVacation ||
                               !chosenOption ||
                               liveRemaining <= 0 ||
                               skuOutOfStock ||
@@ -637,13 +925,15 @@ export function FlashSaleClient({
                               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                             )}
                             <span>
-                              {liveRemaining <= 0
-                                ? "Đã hết suất"
-                                : skuOutOfStock
-                                  ? "Hết hàng"
-                                  : busyKey === item.id
-                                    ? "Đang chuyển..."
-                                    : `Mua ưu đãi (${chosenOption?.label ?? ""})`}
+                              {isShopOnVacation
+                                ? "Cửa hàng đang tạm nghỉ"
+                                : liveRemaining <= 0
+                                  ? "Đã hết suất"
+                                  : skuOutOfStock
+                                    ? "Hết hàng"
+                                    : busyKey === item.id
+                                      ? "Đang chuyển..."
+                                      : `Mua ưu đãi (${chosenOption?.label ?? ""})`}
                             </span>
                           </Button>
                         </>

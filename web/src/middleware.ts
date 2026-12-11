@@ -343,8 +343,9 @@ export const config = {
      * `/robots.txt`, and `/sitemap.xml` (including paths ending in static suffixes such as
      * `.json`/`.js`) so multi-tenant host isolation runs before any route handler.
      * Excludes ONLY Next internals (`_next/static/*` without traversal, `_next/image`), app
-     * icons (`favicon.ico`, `icon.svg`), and real static files under `web/public`.
+     * icons (`favicon.ico`, `icon.svg`), root Web Push worker (`sw-push.js`, scope `/`), and
+     * real static files under `web/public`.
      */
-    "/((?!_next/static/(?!.*(?:\\.\\.|%2[eE]|%2[fF]|%5[cC]|\\\\))|_next/image$|favicon\\.ico$|icon\\.svg$|media-manifest\\.json$|globe/land-dots\\.json$|(?:products|models|banners|atmosphere)/[a-z0-9][a-z0-9_-]*\\.(?:png|jpg|jpeg|gif|webp|webm)$).*)",
+    "/((?!_next/static/(?!.*(?:\\.\\.|%2[eE]|%2[fF]|%5[cC]|\\\\))|_next/image$|favicon\\.ico$|icon\\.svg$|media-manifest\\.json$|sw-push\\.js$|globe/land-dots\\.json$|(?:products|models|banners|atmosphere)/[a-z0-9][a-z0-9_-]*\\.(?:png|jpg|jpeg|gif|webp|webm)$).*)",
   ],
 };

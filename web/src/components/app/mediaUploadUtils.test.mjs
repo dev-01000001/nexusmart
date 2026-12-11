@@ -259,11 +259,13 @@ test("createBoundedMediaStream streams within cap and aborts + cancels source wh
     },
   });
   const over5MiBBounded = createBoundedMediaStream(over5MiBSource);
+  let overflowRead = 0;
   await assert.rejects(async () => {
-    for await (const _chunk of over5MiBBounded.stream) {
-      // drain
+    for await (const chunk of over5MiBBounded.stream) {
+      overflowRead += chunk.byteLength;
     }
   }, MediaStreamTooLargeError);
+  assert.equal(overflowRead, MEDIA_MAX_BYTES);
   assert.equal(over5MiBBounded.isExceeded(), true);
 });
 

@@ -5,6 +5,10 @@ import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { verifySiteReturnAccess } from "@/lib/server/storefront";
 import { validateEvidenceUrls } from "@/features/account/orderMeta";
+import {
+  EVIDENCE_MAX_COUNT,
+  validateEvidenceKeys,
+} from "@/features/account/orderReturnExchangeB09";
 import type { GwOrder } from "@/features/account/orderView";
 import type { GatewayReturnRequest } from "@/lib/gateway-types";
 
@@ -23,6 +27,7 @@ export const POST = apiRoute<RouteCtx>(
     const body = await readJson<{
       note?: unknown;
       evidence_urls?: unknown;
+      evidence_keys?: unknown;
     }>(req);
 
     const note = typeof body?.note === "string" ? body.note.trim() : "";
@@ -33,12 +38,9 @@ export const POST = apiRoute<RouteCtx>(
     if (!urlCheck.ok) {
       throw new GatewayError("invalid", "INVALID_EVIDENCE_URLS");
     }
-    if (note.length < 4 && urlCheck.urls.length === 0) {
-      throw new GatewayError("invalid", "EMPTY_EVIDENCE");
-    }
 
     // Derive the order strictly from gateway GET /api/v1/returns/{id}; never trust client order_id.
-    await verifySiteReturnAccess({
+    const verified = await verifySiteReturnAccess({
       returnId: cleanId,
       shopId: site.shopId,
       session,
@@ -50,6 +52,15 @@ export const POST = apiRoute<RouteCtx>(
         gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`),
     });
 
+    const rawKeys = Array.isArray(body?.evidence_keys) ? body.evidence_keys : [];
+    const keyCheck = validateEvidenceKeys(rawKeys, verified.returnRequest.order_id);
+    if (!keyCheck.ok || keyCheck.keys.length + urlCheck.urls.length > EVIDENCE_MAX_COUNT) {
+      throw new GatewayError("invalid", "INVALID_EVIDENCE_KEYS");
+    }
+    if (note.length < 4 && urlCheck.urls.length === 0 && keyCheck.keys.length === 0) {
+      throw new GatewayError("invalid", "EMPTY_EVIDENCE");
+    }
+
     const data = await gw<{ return_request: GatewayReturnRequest }>(
       `/api/v1/returns/${encodeURIComponent(cleanId)}/evidence`,
       {
@@ -57,6 +68,7 @@ export const POST = apiRoute<RouteCtx>(
         body: {
           note: note.slice(0, 1000),
           evidence_urls: urlCheck.urls,
+          evidence_keys: keyCheck.keys,
         },
       }
     );
@@ -65,9 +77,11 @@ export const POST = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      EMPTY_EVIDENCE: "Vui lòng nhập ghi chú bổ sung hoặc ít nhất một liên kết bằng chứng.",
+      EMPTY_EVIDENCE: "Vui lòng nhập ghi chú bổ sung hoặc tải lên ít nhất một ảnh bằng chứng.",
       INVALID_EVIDENCE_URLS:
         "Tối đa 5 liên kết bằng chứng hợp lệ (bắt đầu bằng http:// hoặc https://, tối đa 500 ký tự).",
+      INVALID_EVIDENCE_KEYS:
+        "Ảnh bằng chứng không hợp lệ hoặc vượt quá giới hạn 5 ảnh cho đơn hàng này.",
     },
   }
 );

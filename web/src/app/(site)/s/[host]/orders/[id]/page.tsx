@@ -11,6 +11,7 @@ import {
   buildOrderDetailNextPath,
   isReorderActionParam,
 } from "@/features/account/orderReorderHelpers";
+import { buildExchangeSkuOptionsForOrder } from "@/features/account/orderReturnExchangeB09";
 import { classifyOrderDetailErrorKind } from "@/features/site/deletedTargetCopy";
 import { loadShopSkuAttributesMap, loadSiteContext } from "@/features/site/siteContext.server";
 
@@ -60,6 +61,11 @@ export default async function SiteOrderDetailPage({ params, searchParams }: Page
       siteShop: bundle.shopProfile,
       skuAttributesById,
     });
+    const exchangeOptions = buildExchangeSkuOptionsForOrder(
+      res.order,
+      bundle.products,
+      skuAttributesById
+    );
     return (
       <OrderDetailClientView
         brandName={brandName}
@@ -73,6 +79,7 @@ export default async function SiteOrderDetailPage({ params, searchParams }: Page
         initialRefunds={res.refunds}
         initialReviews={res.reviews}
         initialAddresses={res.addresses}
+        exchangeOptions={exchangeOptions}
         chatEnabled={chatEnabled}
         autoReorder={autoReorder}
       />

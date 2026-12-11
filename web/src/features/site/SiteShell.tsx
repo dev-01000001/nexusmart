@@ -1,7 +1,9 @@
 import React from "react";
 import Link from "next/link";
+import { CalendarOff } from "lucide-react";
 import type { SiteConfig, SiteNavigationLink } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
+import type { ShopVacationState } from "./shopTrustSignals";
 import { SiteHeaderActions, SiteNav, type ResolvedSiteNavItem } from "./SiteChrome";
 import { SiteSupportDock } from "./SiteSupportDock";
 import { SiteThemeRoot } from "./shell/SiteThemeRoot";
@@ -27,6 +29,8 @@ export interface SiteShellProps {
   previewMode?: boolean;
   /** Optional lazy-loaded toaster rendered inside `UiScope` on live site hosts. */
   toaster?: React.ReactNode;
+  /** Optional active vacation notice banner shown across the storefront (UC-B21). */
+  vacation?: ShopVacationState | null;
   children: React.ReactNode;
 }
 
@@ -99,6 +103,7 @@ export function SiteShell({
   platformOrigin,
   previewMode = false,
   toaster,
+  vacation = null,
   children,
 }: SiteShellProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shopName) ?? {
@@ -821,6 +826,35 @@ export function SiteShell({
       )}
 
       {renderHeader()}
+
+      {vacation?.isOnVacation && (
+        <div
+          role="status"
+          data-site-vacation-banner="true"
+          className={cn(
+            "w-full border-b border-border bg-badge-warning-bg text-badge-warning-ink",
+            SITE_PX
+          )}
+        >
+          <div
+            className={cn(
+              containerCls,
+              "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5 text-sm"
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <CalendarOff className="size-4 shrink-0" aria-hidden="true" />
+              <span className="font-semibold">Cửa hàng đang tạm nghỉ:</span>
+              <span className="min-w-0 break-words">{vacation.message}</span>
+            </div>
+            {vacation.untilLabel && (
+              <span className="shrink-0 text-xs font-medium tabular-nums">
+                Dự kiến hoạt động lại: {vacation.untilLabel}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       <main id="main-content" tabIndex={-1} className="w-full flex-1">
         {children}

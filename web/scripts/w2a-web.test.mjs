@@ -45,6 +45,7 @@ registerHooks({
 const formatMod = await import("../src/lib/format.ts");
 const redirectMod = await import("../src/lib/redirect.ts");
 const orderMetaMod = await import("../src/features/account/orderMeta.ts");
+const orderReturnB09Mod = await import("../src/features/account/orderReturnExchangeB09.ts");
 const sellerTypesMod = await import("../src/features/seller/types.ts");
 const adminTypesMod = await import("../src/features/admin/types.ts");
 
@@ -205,13 +206,31 @@ describe("Wave 2a web features — unit tests", () => {
       "redelivery applies only to FORWARD shipments"
     );
 
+    // UC-B09 replaced URL-only notice with direct private evidence image upload & validation.
+    const validEvidenceSha = "a".repeat(64);
+    assert.equal(orderReturnB09Mod.normalizeEvidenceMimeType("image/jpeg"), "image/jpeg");
+    assert.equal(orderReturnB09Mod.normalizeEvidenceMimeType("image/svg+xml"), null);
+    assert.deepEqual(
+      orderReturnB09Mod.validateEvidenceKeys([`evidence/ord-1/${validEvidenceSha}.jpg`], "ord-1"),
+      { ok: true, keys: [`evidence/ord-1/${validEvidenceSha}.jpg`] }
+    );
+    assert.equal(
+      orderReturnB09Mod.validateEvidenceKeys([`evidence/ord-2/${validEvidenceSha}.jpg`], "ord-1")
+        .ok,
+      false,
+      "evidence keys from another order must be rejected"
+    );
+    assert.equal(
+      orderReturnB09Mod.buildEvidenceDownloadPath(
+        "ord-1",
+        `evidence/ord-1/${validEvidenceSha}.jpg`
+      ),
+      `/api/orders/ord-1/evidence/${validEvidenceSha}.jpg`
+    );
+
     const detailSrc = readFileSync(
       resolve(WEB_SRC, "features/account/OrderDetailClientView.tsx"),
       "utf8"
-    );
-    assert.ok(
-      /chưa hỗ trợ tải ảnh trực tiếp/i.test(detailSrc),
-      "OrderDetailClientView must explicitly note direct image upload is not yet supported"
     );
     assert.ok(
       detailSrc.includes("/escalate"),
@@ -367,10 +386,7 @@ describe("Wave 2a web features — unit tests", () => {
       "\n" +
       readFileSync(resolve(WEB_SRC, "features/admin/AdminReturnsClient.tsx"), "utf8");
     assert.ok(disputesSrc.includes("admin/returns"), "/admin/disputes must use admin/returns API");
-    assert.ok(
-      disputesSrc.includes("/resolve"),
-      "/admin/disputes must wire admin resolve endpoint"
-    );
+    assert.ok(disputesSrc.includes("/resolve"), "/admin/disputes must wire admin resolve endpoint");
     assert.ok(
       disputesSrc.includes("return_fee_bearer"),
       "/admin/disputes must send return_fee_bearer"
@@ -394,7 +410,10 @@ describe("Wave 2a web features — unit tests", () => {
       doiSoatSrc.includes("admin/refunds"),
       "/admin/reconciliation must load admin/refunds queue"
     );
-    assert.ok(doiSoatSrc.includes("/settle"), "/admin/reconciliation must wire refund settle endpoint");
+    assert.ok(
+      doiSoatSrc.includes("/settle"),
+      "/admin/reconciliation must wire refund settle endpoint"
+    );
 
     // /admin/settings wires AdminCarriersPanel using real admin/carriers API
     const carriersPanelPath = resolve(WEB_SRC, "features/admin/AdminCarriersPanel.tsx");

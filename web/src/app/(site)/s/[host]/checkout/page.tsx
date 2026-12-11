@@ -44,8 +44,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SiteCheckoutPage({ params }: PageProps) {
   const { host } = await params;
   const decodedHost = decodeURIComponent(host);
-  const bundle = await loadPublicSitePageBundle(decodedHost);
-  if (!bundle) notFound();
+  const [ctx, bundle] = await Promise.all([
+    loadSiteContext(host),
+    loadPublicSitePageBundle(decodedHost),
+  ]);
+  if (!ctx || !bundle) notFound();
 
   const initialIdempotencyKey = randomUUID();
   const shopId = bundle.payload.site.shop_id;
@@ -120,6 +123,7 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
       initialPaymentMethods={initialPaymentMethods}
       initialShopDiscounts={initialShopDiscounts}
       initialFlashSales={initialFlashSales}
+      shopVacation={ctx.vacation}
       initialError={initialError}
       serverNowMs={Date.now()}
     />

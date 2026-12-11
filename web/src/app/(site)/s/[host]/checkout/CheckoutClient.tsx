@@ -82,6 +82,10 @@ import {
   type FreshSessionFetchResult,
 } from "@/features/checkout/helpers";
 import {
+  clearFlashAdmissionToken,
+  readActiveFlashAdmissionToken,
+} from "@/features/checkout/flashSaleQueue";
+import {
   AMBIGUOUS_CHECKOUT_MESSAGE,
   CHECKOUT_FAILED_BUYER_MESSAGE,
   translateCheckoutError,
@@ -100,6 +104,7 @@ import {
   summarizeCheckoutUnavailableItems,
 } from "@/features/commerce/cartEnrich";
 import { isCartItemSelected, resolveCheckoutCartGate } from "@/features/commerce/cartSelection";
+import type { ShopVacationState } from "@/features/site/shopTrustSignals";
 import type {
   GwAddress,
   GwCarrierQuote,
@@ -169,6 +174,7 @@ export interface CheckoutClientProps {
   initialPaymentMethods?: GatewayPaymentMethodConfig[];
   initialShopDiscounts?: GatewayActiveShopDiscount[];
   initialFlashSales?: GatewayFlashSale[];
+  shopVacation?: ShopVacationState | null;
   initialError: string | null;
   serverNowMs?: number;
 }
@@ -195,9 +201,11 @@ export function CheckoutClient({
   initialPaymentMethods = [],
   initialShopDiscounts = [],
   initialFlashSales = [],
+  shopVacation = null,
   initialError,
   serverNowMs,
 }: CheckoutClientProps) {
+  const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
   const router = useRouter();
   const [anchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
   const { user, isAuthenticated, loading: sessionLoading, setUser } = useSession();
@@ -1143,6 +1151,12 @@ export function CheckoutClient({
     if (selectedCarrier) {
       checkoutRequestBody.shipping_choice = selectedCarrier;
     }
+    if (flashItems.length > 0) {
+      const admission = readActiveFlashAdmissionToken();
+      if (admission?.token) {
+        checkoutRequestBody.admission_token = admission.token;
+      }
+    }
 
     try {
       const res = await api<GwCheckoutResponse>("/api/checkout", {
@@ -1173,6 +1187,7 @@ export function CheckoutClient({
       resetVoucherSelection();
       selectedVoucherCodeRef.current = null;
       clearOptedOutFlashSkus();
+      clearFlashAdmissionToken();
       void refreshCart();
       if (Array.isArray(res.warnings) && res.warnings.length > 0) {
         saveCheckoutWarnings({
@@ -1246,6 +1261,12 @@ export function CheckoutClient({
           return;
         }
         setFormErrorCode(err.code || null);
+        if (
+          err.code === "FLASH_SALE_ADMISSION_REQUIRED" ||
+          err.code === "FLASH_SALE_ADMISSION_INVALID"
+        ) {
+          clearFlashAdmissionToken();
+        }
         setFormError(
           translateCheckoutError(err, {
             paymentMethod,
@@ -1454,15 +1475,17 @@ export function CheckoutClient({
 
   const payLabel = PAYMENT_METHOD_COPY[paymentMethod].shortLabel;
   const ctaLabel = `Đặt hàng ${formatVnd(finalPayable)} (${payLabel})`;
-  const canPlaceOrder = canSubmitCheckoutOrder({
-    isSubmitting,
-    isCalculating,
-    hasStockIssue,
-    hasUnavailableItems: unavailableState.hasUnavailableItems,
-    availableItemCount: effectiveSelectedCount,
-    hasSelectedAddress: Boolean(selectedAddress),
-    paymentAllowed: activePaymentSubmission.allowedToClick,
-  });
+  const canPlaceOrder =
+    !isShopOnVacation &&
+    canSubmitCheckoutOrder({
+      isSubmitting,
+      isCalculating,
+      hasStockIssue,
+      hasUnavailableItems: unavailableState.hasUnavailableItems,
+      availableItemCount: effectiveSelectedCount,
+      hasSelectedAddress: Boolean(selectedAddress),
+      paymentAllowed: activePaymentSubmission.allowedToClick,
+    });
 
   const renderOrderSummaryBody = (inputIdPrefix: string) => (
     <div className="space-y-4">
@@ -1787,6 +1810,24 @@ export function CheckoutClient({
         </Alert>
       )}
 
+      {isShopOnVacation && (
+        <Alert
+          className="border-border bg-badge-warning-bg text-badge-warning-ink shadow-none"
+          role="status"
+        >
+          <AlertTriangle className="size-4" aria-hidden="true" />
+          <AlertDescription className="space-y-1 text-xs">
+            <p className="font-semibold">Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.</p>
+            <p>{shopVacation?.message}</p>
+            {shopVacation?.untilLabel && (
+              <p className="font-medium tabular-nums">
+                Dự kiến hoạt động lại: {shopVacation.untilLabel}
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {formError && (
         <Alert variant="destructive" className="shadow-none" role="alert">
           <AlertCircle className="size-4" aria-hidden="true" />
@@ -1810,6 +1851,14 @@ export function CheckoutClient({
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
                   <Link href="/account#verify-phone">Xác minh số điện thoại</Link>
+                </Button>
+              </div>
+            )}
+            {(formErrorCode === "FLASH_SALE_ADMISSION_REQUIRED" ||
+              formErrorCode === "FLASH_SALE_ADMISSION_INVALID") && (
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm" className="min-h-9 shadow-none">
+                  <Link href="/flash-sale">Vào hàng đợi Flash Sale</Link>
                 </Button>
               </div>
             )}
@@ -1866,7 +1915,9 @@ export function CheckoutClient({
         disabled={!canPlaceOrder}
         onClick={() => void handlePlaceOrder()}
       >
-        {isSubmitting ? (
+        {isShopOnVacation ? (
+          "Cửa hàng đang tạm nghỉ"
+        ) : isSubmitting ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             <span>Đang tạo đơn hàng...</span>

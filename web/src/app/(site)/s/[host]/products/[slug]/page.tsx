@@ -155,6 +155,7 @@ export default async function SubdomainSiteProductDetailPage({ params, searchPar
       pageConfig={ctx.templateConfig.pages.pdp}
       templateConfig={ctx.templateConfig}
       shop={payload.shop}
+      shopVacation={ctx.vacation}
       initialSkuId={typeof sp.sku === "string" ? sp.sku : undefined}
       initialColor={typeof sp.color === "string" ? sp.color : undefined}
       initialSize={typeof sp.size === "string" ? sp.size : undefined}

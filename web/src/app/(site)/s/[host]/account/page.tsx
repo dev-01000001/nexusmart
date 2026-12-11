@@ -88,6 +88,7 @@ export default async function SiteAccountPage({ params }: PageProps) {
           role: session.user.role,
           shopId: session.user.shopId,
           avatarUrl: session.user.avatarUrl,
+          dateOfBirth: "",
           phoneVerified: session.user.phoneVerified,
           memberSince: "",
           coins: 0,

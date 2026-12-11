@@ -20,7 +20,7 @@ import type {
   SiteSectionV2,
   SiteTemplateConfig,
 } from "../templateTypes";
-import { sanitizeSafeImageUrl } from "../templateValidator";
+import { sanitizeSafeImageUrl } from "../safeImageUrl";
 import { renderInlineBlocks, renderMaskedHeading, SITE_PRIMARY_BTN_CLS } from "./SiteSectionBlocks";
 
 /** Splits a Vietnamese headline cleanly into two balanced halves for flanking minimal-fashion portrait. */

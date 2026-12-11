@@ -254,6 +254,10 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     return "Cửa hàng hiện đang tạm khóa nên không thể đặt hàng từ cửa hàng này.";
   }
 
+  if (err.code === "SHOP_ON_VACATION") {
+    return "Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.";
+  }
+
   if (err.code === "PAYMENT_METHOD_DISABLED") {
     return "Phương thức thanh toán bạn chọn hiện đang tạm tắt. Vui lòng chọn phương thức khác.";
   }
@@ -283,6 +287,14 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
 
   if (err.code === "FLASH_SALE_COD_NOT_ALLOWED") {
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn thanh toán trực tuyến (VietQR hoặc ZaloPay).";
+  }
+
+  if (err.code === "FLASH_SALE_ADMISSION_REQUIRED") {
+    return "Chương trình Flash Sale đang có lượng truy cập lớn. Vui lòng xếp hàng chờ lượt mua.";
+  }
+
+  if (err.code === "FLASH_SALE_ADMISSION_INVALID") {
+    return "Lượt mua Flash Sale đã hết hạn hoặc không hợp lệ. Vui lòng xếp hàng lại.";
   }
 
   if (

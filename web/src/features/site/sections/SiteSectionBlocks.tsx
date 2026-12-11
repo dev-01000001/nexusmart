@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { SafeActionLink } from "../SafeActionLink";
 import { parseNumericStat } from "../siteMetrics";
 import type { SiteSectionBlock } from "../templateTypes";
-import { sanitizeSafeImageUrl } from "../templateValidator";
+import { sanitizeSafeImageUrl } from "../safeImageUrl";
 
 export const SITE_PRIMARY_BTN_CLS = cn(
   buttonVariants({ variant: "default", size: "lg" }),

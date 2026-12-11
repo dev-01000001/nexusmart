@@ -1185,6 +1185,11 @@ export const RETURN_STATUS_INFO: Record<string, StatusMeta> = {
     tone: "pos",
     description: "Đơn hàng đã hoàn tất thủ tục trả hàng và hoàn tiền.",
   },
+  EXCHANGED: {
+    label: "Đã duyệt đổi hàng",
+    tone: "pos",
+    description: "Yêu cầu đổi hàng đã được duyệt và hệ thống đã tạo đơn thay thế cho bạn.",
+  },
   REJECTED: {
     label: "Cửa hàng từ chối",
     tone: "neg",
@@ -1271,9 +1276,15 @@ export const RETURN_REFUND_ONLY_MILESTONES: readonly ReturnLifecycleStep[] = [
   { key: "REFUNDED", label: "Đã hoàn tiền" },
 ] as const;
 
+/** Compact 2-step progression for exchange returns (UC-B09). */
+export const RETURN_EXCHANGE_MILESTONES: readonly ReturnLifecycleStep[] = [
+  { key: "PENDING", label: "Chờ cửa hàng phản hồi" },
+  { key: "EXCHANGED", label: "Đã duyệt đổi hàng" },
+] as const;
+
 export function getReturnLifecycleProgress(
   rawStatus: string | undefined,
-  opts?: { isRefundOnly?: boolean }
+  opts?: { isRefundOnly?: boolean; returnType?: string | null }
 ): {
   milestones: readonly ReturnLifecycleStep[];
   stepIndex: number;
@@ -1281,8 +1292,15 @@ export function getReturnLifecycleProgress(
   isDisputeBranch: boolean;
   isClosed: boolean;
 } {
-  const milestones = opts?.isRefundOnly ? RETURN_REFUND_ONLY_MILESTONES : RETURN_MAIN_MILESTONES;
   const key = normalizeEnumSuffix(rawStatus, "RETURN_STATUS_");
+  const isExchange =
+    key === "EXCHANGED" ||
+    normalizeEnumSuffix(opts?.returnType ?? undefined, "RETURN_TYPE_") === "EXCHANGE";
+  const milestones = isExchange
+    ? RETURN_EXCHANGE_MILESTONES
+    : opts?.isRefundOnly
+      ? RETURN_REFUND_ONLY_MILESTONES
+      : RETURN_MAIN_MILESTONES;
   const idx = milestones.findIndex((m) => m.key === key);
   if (idx >= 0) {
     return {

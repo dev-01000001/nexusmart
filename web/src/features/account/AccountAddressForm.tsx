@@ -16,10 +16,13 @@ import {
   type LegacyCandidateSelection,
   type MappedLegacyAddressCodes,
   buildSelectionFromLegacyCandidate,
-  resolveLegacyCodesForPayload,
   resolveLoadedWardSelection,
   resolveMapLegacyAddressOutcome,
 } from "@/features/commerce/addressHelpers";
+import {
+  buildAccountAddressSubmitPayload,
+  resolveInitialMappedLegacyCodes,
+} from "./accountAddressPayload";
 import {
   toStorefrontProvinceCode,
   type AddressView,
@@ -36,6 +39,9 @@ interface BffAddressItem {
   wardCode: string;
   wardName: string;
   streetAddress: string;
+  legacyProvinceCode?: string;
+  legacyDistrictCode?: string;
+  legacyWardCode?: string;
   isDefault: boolean;
 }
 
@@ -104,7 +110,9 @@ export function AccountAddressForm({
   const [legacyProvince, setLegacyProvince] = useState("");
   const [legacyDistrict, setLegacyDistrict] = useState("");
   const [legacyWard, setLegacyWard] = useState("");
-  const [mappedLegacyCodes, setMappedLegacyCodes] = useState<MappedLegacyAddressCodes | null>(null);
+  const [mappedLegacyCodes, setMappedLegacyCodes] = useState<MappedLegacyAddressCodes | null>(() =>
+    resolveInitialMappedLegacyCodes(editingAddress)
+  );
   const [legacyCandidates, setLegacyCandidates] = useState<LegacyCandidateOption[]>([]);
   const [selectedLegacyCandidateKey, setSelectedLegacyCandidateKey] = useState("");
   const [mappingLegacy, setMappingLegacy] = useState(false);
@@ -318,25 +326,16 @@ export function AccountAddressForm({
         ? `/api/auth/addresses/${encodeURIComponent(editingAddress.id)}`
         : "/api/auth/addresses";
       const method = editingAddress ? "PUT" : "POST";
-      const legacyCodes = resolveLegacyCodesForPayload(
+      const payload = buildAccountAddressSubmitPayload({
+        values,
+        selectedProvince,
+        selectedWard,
         mappedLegacyCodes,
-        selectedProvince.code,
-        selectedWard.code
-      );
+      });
 
       const res = await api<{ address: BffAddressItem }>(endpoint, {
         method,
-        body: {
-          recipientName: values.recipientName,
-          recipientPhone: values.phone,
-          provinceCode: selectedProvince.code,
-          provinceName: selectedProvince.name,
-          wardCode: selectedWard.code,
-          wardName: selectedWard.name,
-          streetAddress: values.streetAddress,
-          isDefault: values.isDefault,
-          ...legacyCodes,
-        },
+        body: payload,
       });
       const a = res.address;
       onSaved({
@@ -348,6 +347,9 @@ export function AccountAddressForm({
         wardCode: a.wardCode,
         wardName: a.wardName,
         streetDetail: a.streetAddress,
+        ...(a.legacyProvinceCode ? { legacyProvinceCode: a.legacyProvinceCode } : {}),
+        ...(a.legacyDistrictCode ? { legacyDistrictCode: a.legacyDistrictCode } : {}),
+        ...(a.legacyWardCode ? { legacyWardCode: a.legacyWardCode } : {}),
         isDefault: a.isDefault,
       });
     } catch (err) {

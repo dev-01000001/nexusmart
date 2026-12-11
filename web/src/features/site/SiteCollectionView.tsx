@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { SiteProductCard } from "./SiteProductCard";
 import { archetypeTitleTone, containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
 import type { SiteArchetype, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
-import { sanitizeSafeImageUrl } from "./templateValidator";
+import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 export interface SiteCollectionViewProps {
   collection: GatewayCollection;

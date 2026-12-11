@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatInt, resolveProductMaxPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SafeActionLink } from "./SafeActionLink";
-import { sanitizeSafeImageUrl } from "./templateValidator";
+import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 export interface MultiSkuDirectoryProps {
   title: string;

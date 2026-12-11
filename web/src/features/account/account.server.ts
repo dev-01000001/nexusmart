@@ -24,6 +24,7 @@ import { mapGatewayOrder, type GwOrder, type OrderView } from "./orderView";
 
 interface FullGatewayUser extends GatewayUser {
   created_at?: string;
+  date_of_birth?: string;
 }
 
 export interface AccountPageData {
@@ -93,6 +94,7 @@ export async function fetchAccountPageData(
     role: session.user.role,
     shopId: session.user.shopId,
     avatarUrl: u?.avatar_url ?? session.user.avatarUrl,
+    dateOfBirth: u?.date_of_birth ?? "",
     phoneVerified: u?.phone_verified ?? session.user.phoneVerified,
     memberSince: u?.created_at ?? "",
     coins: 0,

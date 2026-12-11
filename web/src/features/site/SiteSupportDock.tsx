@@ -10,7 +10,7 @@ import {
   pruneSiteChatContextForPath,
   type ActiveSiteChatContext,
   type OpenSiteChatDetail,
-} from "@/features/chat/chatTypes";
+} from "@/features/chat/chatEvents";
 import { cn } from "@/lib/utils";
 import { useSitePathname } from "./SiteChrome";
 

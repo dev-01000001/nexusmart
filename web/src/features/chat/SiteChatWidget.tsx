@@ -5,12 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AlertTriangle,
+  Check,
   ImagePlus,
   Loader2,
   MessageCircle,
   Package,
   RefreshCw,
   Send,
+  Ticket,
   X,
 } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
@@ -34,11 +36,13 @@ import {
   applyReadReceiptCursor,
   buildChatUploadedImagePayload,
   detectOffPlatformContact,
+  formatChatVoucherSaveError,
   mergeMessages,
   normalizeConversation,
   normalizeMessage,
   parseOrderRefCard,
   parseProductRefCard,
+  parseVoucherRefCard,
   resolveChatImageDisplaySrc,
   resolveLastSeenOwnMessageId,
   resolveMarkReadTarget,
@@ -47,6 +51,7 @@ import {
   type ChatConversationDTO,
   type ChatMessageDTO,
   type ChatMessageKind,
+  type ChatVoucherRefCard,
   type OpenSiteChatDetail,
   type SiteChatWidgetProps,
   type WsIncomingEvent,
@@ -136,6 +141,9 @@ export function SiteChatWidget({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [connStatus, setConnStatus] = useState<ChatConnectionStatus>("idle");
   const [sellerLastReadSeq, setSellerLastReadSeq] = useState<number>(0);
+  const [voucherSaveState, setVoucherSaveState] = useState<
+    Record<string, { status: "saving" | "saved" | "error"; message?: string }>
+  >({});
 
   const socketRef = useRef<ChatSocketManager | null>(null);
   const conversationIdRef = useRef<string>(conversationId);
@@ -626,6 +634,34 @@ export function SiteChatWidget({
     });
   };
 
+  const handleSaveChatVoucher = useCallback(async (card: ChatVoucherRefCard) => {
+    const targetId = (card.voucherId || card.code).trim();
+    if (!targetId) return;
+    setVoucherSaveState((prev) => ({
+      ...prev,
+      [targetId]: { status: "saving" },
+    }));
+    try {
+      await api<{ saved?: boolean }>(`/api/vouchers/${encodeURIComponent(targetId)}/save`, {
+        method: "POST",
+        body: card.code ? { code: card.code } : {},
+      });
+      setVoucherSaveState((prev) => ({
+        ...prev,
+        [targetId]: { status: "saved" },
+      }));
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? formatChatVoucherSaveError({ code: err.code, message: err.message })
+          : "Không thể lưu mã giảm giá lúc này. Vui lòng thử lại sau.";
+      setVoucherSaveState((prev) => ({
+        ...prev,
+        [targetId]: { status: "error", message },
+      }));
+    }
+  }, []);
+
   const loginHref = `/login?next=${encodeURIComponent(pathname || "/")}`;
   const statusInfo = connectionStatusMeta(connStatus);
   const safeContextImage = sanitizeSafeUrl(productContext?.image);
@@ -832,7 +868,9 @@ export function SiteChatWidget({
                       >
                         <div
                           className={cn(
-                            msg.kind === "order" ? "max-w-[92%]" : "max-w-[85%]",
+                            msg.kind === "order" || msg.kind === "voucher"
+                              ? "max-w-[92%]"
+                              : "max-w-[85%]",
                             "rounded-xl px-3.5 py-2.5 text-[13px] leading-5 break-words",
                             own
                               ? "bg-primary text-primary-foreground"
@@ -922,6 +960,77 @@ export function SiteChatWidget({
                                     </span>
                                   </span>
                                 </Link>
+                              );
+                            })()
+                          ) : msg.kind === "voucher" ? (
+                            (() => {
+                              const card = parseVoucherRefCard(msg);
+                              const stateKey = (card.voucherId || card.code).trim();
+                              const saveInfo = stateKey ? voucherSaveState[stateKey] : undefined;
+                              const isSaving = saveInfo?.status === "saving";
+                              const isSaved = saveInfo?.status === "saved";
+                              return (
+                                <div
+                                  data-chat-voucher-card={card.code || card.voucherId}
+                                  className="space-y-2 rounded-lg border border-border bg-card p-2.5 text-card-foreground"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="flex min-w-0 items-start gap-2">
+                                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-brand/10 text-brand">
+                                        <Ticket className="size-4" aria-hidden="true" />
+                                      </span>
+                                      <div className="min-w-0 space-y-0.5">
+                                        <span className="block text-[11px] font-medium text-muted-foreground">
+                                          Mã giảm giá{card.newUserOnly ? " · Khách mới" : ""}
+                                        </span>
+                                        <p className="m-0 text-xs font-semibold text-foreground">
+                                          {card.discountLabel || card.title}
+                                        </p>
+                                        {card.code && (
+                                          <p className="m-0 font-mono text-xs font-bold tracking-wide text-brand">
+                                            {card.code}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={isSaved ? "secondary" : "default"}
+                                      className="h-8 shrink-0 px-3 text-xs shadow-none"
+                                      disabled={!stateKey || isSaving || isSaved}
+                                      onClick={() => void handleSaveChatVoucher(card)}
+                                    >
+                                      {isSaving ? (
+                                        <Loader2
+                                          className="size-3.5 animate-spin"
+                                          aria-hidden="true"
+                                        />
+                                      ) : isSaved ? (
+                                        <>
+                                          <Check className="size-3.5" aria-hidden="true" />
+                                          <span>Đã lưu</span>
+                                        </>
+                                      ) : (
+                                        "Lưu"
+                                      )}
+                                    </Button>
+                                  </div>
+                                  <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
+                                    {card.minOrderVnd
+                                      ? `Đơn từ ${formatVnd(card.minOrderVnd)}`
+                                      : "Áp dụng tại cửa hàng"}
+                                    {card.endsAt ? ` · HSD: ${formatDateTimeVi(card.endsAt)}` : ""}
+                                  </p>
+                                  {saveInfo?.status === "error" && saveInfo.message && (
+                                    <p
+                                      role="alert"
+                                      className="m-0 rounded-md bg-badge-critical-bg px-2 py-1 text-[11px] text-badge-critical-ink"
+                                    >
+                                      {saveInfo.message}
+                                    </p>
+                                  )}
+                                </div>
                               );
                             })()
                           ) : (

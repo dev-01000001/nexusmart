@@ -5,6 +5,10 @@ import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { verifySiteReturnAccess } from "@/lib/server/storefront";
 import { validateEvidenceUrls } from "@/features/account/orderMeta";
+import {
+  EVIDENCE_MAX_COUNT,
+  validateEvidenceKeys,
+} from "@/features/account/orderReturnExchangeB09";
 import type { GwOrder } from "@/features/account/orderView";
 import type { GatewayReturnRequest } from "@/lib/gateway-types";
 
@@ -23,6 +27,7 @@ export const POST = apiRoute<RouteCtx>(
     const body = await readJson<{
       reason?: unknown;
       evidence_urls?: unknown;
+      evidence_keys?: unknown;
     }>(req);
 
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
@@ -38,7 +43,7 @@ export const POST = apiRoute<RouteCtx>(
     }
 
     // Derive the order strictly from gateway GET /api/v1/returns/{id}; never trust client order_id.
-    await verifySiteReturnAccess({
+    const verified = await verifySiteReturnAccess({
       returnId: cleanId,
       shopId: site.shopId,
       session,
@@ -50,6 +55,12 @@ export const POST = apiRoute<RouteCtx>(
         gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`),
     });
 
+    const rawKeys = Array.isArray(body?.evidence_keys) ? body.evidence_keys : [];
+    const keyCheck = validateEvidenceKeys(rawKeys, verified.returnRequest.order_id);
+    if (!keyCheck.ok || keyCheck.keys.length + urlCheck.urls.length > EVIDENCE_MAX_COUNT) {
+      throw new GatewayError("invalid", "INVALID_EVIDENCE_KEYS");
+    }
+
     const data = await gw<{ return_request: GatewayReturnRequest }>(
       `/api/v1/returns/${encodeURIComponent(cleanId)}/escalate`,
       {
@@ -57,6 +68,7 @@ export const POST = apiRoute<RouteCtx>(
         body: {
           reason: reason.slice(0, 1000),
           evidence_urls: urlCheck.urls,
+          evidence_keys: keyCheck.keys,
         },
       }
     );
@@ -68,6 +80,8 @@ export const POST = apiRoute<RouteCtx>(
       INVALID_ESCALATE_REASON: "Vui lòng nêu rõ lý do khiếu nại (tối thiểu 6 ký tự).",
       INVALID_EVIDENCE_URLS:
         "Tối đa 5 liên kết bằng chứng hợp lệ (bắt đầu bằng http:// hoặc https://, tối đa 500 ký tự).",
+      INVALID_EVIDENCE_KEYS:
+        "Ảnh bằng chứng không hợp lệ hoặc vượt quá giới hạn 5 ảnh cho đơn hàng này.",
     },
   }
 );

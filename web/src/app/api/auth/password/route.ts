@@ -4,7 +4,7 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
-import { clearAuthCookies, invalidateRefreshCache } from "@/lib/server/tokens";
+import { clearAuthCookies, invalidateRefreshCache, setAuthCookies } from "@/lib/server/tokens";
 import {
   PASSWORD_MIN_LENGTH_MESSAGE,
   parseChangePasswordRequest,
@@ -15,6 +15,9 @@ export const dynamic = "force-dynamic";
 interface GatewayChangePasswordResponse {
   ok?: boolean;
   reauth_required?: boolean;
+  access_token?: string;
+  refresh_token?: string;
+  expires_in_seconds?: number;
 }
 
 export const POST = apiRoute(
@@ -35,6 +38,7 @@ export const POST = apiRoute(
     const res = await gw<GatewayChangePasswordResponse>("/api/v1/users/me/password", {
       method: "POST",
       body: parsed.payload,
+      forwardRefreshTokenHeader: true,
     });
 
     const latestRefresh = store.get(REFRESH_COOKIE)?.value || initialRefresh;
@@ -42,12 +46,35 @@ export const POST = apiRoute(
     if (latestRefresh && latestRefresh !== initialRefresh) {
       await invalidateRefreshCache(latestRefresh);
     }
+
+    const canKeepSession =
+      res.reauth_required === false &&
+      typeof res.access_token === "string" &&
+      res.access_token.trim().length > 0 &&
+      typeof res.refresh_token === "string" &&
+      res.refresh_token.trim().length > 0;
+
+    if (canKeepSession) {
+      setAuthCookies(store, {
+        accessToken: res.access_token!.trim(),
+        refreshToken: res.refresh_token!.trim(),
+        expiresIn: Number(res.expires_in_seconds) || 900,
+      });
+      return Response.json(
+        {
+          ok: Boolean(res.ok ?? true),
+          reauth_required: false,
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     clearAuthCookies(store);
 
     return Response.json(
       {
         ok: Boolean(res.ok ?? true),
-        reauth_required: Boolean(res.reauth_required ?? true),
+        reauth_required: true,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

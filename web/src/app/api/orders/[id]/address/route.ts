@@ -5,8 +5,9 @@ import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { assertInStorefront } from "@/lib/server/storefront";
 import { assertBuyerOrderOwnership } from "@/features/account/orders.server";
+import type { UpdateOrderAddressResponseB26 } from "@/features/account/orderAddressUpdateB26";
 import type { GwOrder } from "@/features/account/orderView";
-import type { UpdateOrderAddressRequest, UpdateOrderAddressResponse } from "@/lib/a8-types";
+import type { UpdateOrderAddressRequest } from "@/lib/a8-types";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export const PATCH = apiRoute<RouteCtx>(async (req, { params }) => {
     (typeof body.idempotency_key === "string" ? body.idempotency_key.trim() : "") ||
     undefined;
 
-  const data = await gw<UpdateOrderAddressResponse>(
+  const data = await gw<UpdateOrderAddressResponseB26>(
     `/api/v1/orders/${encodeURIComponent(cleanId)}/address`,
     {
       method: "PATCH",

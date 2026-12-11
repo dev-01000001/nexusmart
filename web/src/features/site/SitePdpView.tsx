@@ -57,7 +57,7 @@ import {
 import { buildDynamicOptionGroups, formatVariantLabel, getSkuOptionMap } from "@/lib/formatVariant";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
-import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
+import { dispatchOpenSiteChat } from "@/features/chat/chatEvents";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
 import {
@@ -78,9 +78,10 @@ import {
   resolvePdpVoucherButtonState,
 } from "./pdpVoucherHelpers";
 import { useSitePathname } from "./SiteChrome";
+import type { ShopVacationState } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
 import type { PdpPageConfig, SiteCardStyle, SiteTemplateConfig } from "./templateTypes";
-import { sanitizeSafeImageUrl } from "./templateValidator";
+import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 const SiteRenderer = dynamic(() => import("./SiteRenderer").then((mod) => mod.SiteRenderer));
 
@@ -113,6 +114,7 @@ export interface SitePdpViewProps {
   pageConfig?: PdpPageConfig;
   templateConfig?: SiteTemplateConfig;
   shop?: SitePublicShopDTO;
+  shopVacation?: ShopVacationState | null;
   previewMode?: boolean;
   /** Optional SKU id or code from `?sku=` query param to pre-select on PDP load. */
   initialSkuId?: string;
@@ -136,6 +138,7 @@ export function SitePdpView({
   pageConfig,
   templateConfig,
   shop,
+  shopVacation = null,
   previewMode = false,
   initialSkuId,
   initialColor,
@@ -586,7 +589,13 @@ export function SitePdpView({
     [selectedSkuMeta, skuMetaList.length]
   );
 
+  const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
+
   const handleCartAction = async (mode: "add" | "buy") => {
+    if (isShopOnVacation) {
+      showToast(shopVacation?.message || "Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.");
+      return;
+    }
     if (previewMode) {
       setAddedNotice(
         mode === "buy"
@@ -1554,7 +1563,20 @@ export function SitePdpView({
       )}
 
       <div className="flex flex-col gap-2.5">
-        {maxStock > 0 && (skuId || previewMode) ? (
+        {isShopOnVacation ? (
+          <div className="space-y-2 rounded-lg border border-border bg-badge-warning-bg px-3.5 py-3 text-sm text-badge-warning-ink">
+            <p className="font-semibold">Cửa hàng đang tạm nghỉ</p>
+            <p>{shopVacation?.message}</p>
+            {shopVacation?.untilLabel && (
+              <p className="text-xs font-medium tabular-nums">
+                Dự kiến hoạt động lại: {shopVacation.untilLabel}
+              </p>
+            )}
+            <Button type="button" size="lg" className="mt-1 min-h-11 w-full shadow-none" disabled>
+              Tạm ngưng nhận đơn
+            </Button>
+          </div>
+        ) : maxStock > 0 && (skuId || previewMode) ? (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Button
               type="button"
@@ -1799,25 +1821,41 @@ export function SitePdpView({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11 shadow-none"
-              disabled={maxStock <= 0 || !skuId || busyAction !== null}
-              onClick={() => void handleCartAction("add")}
-              aria-label="Thêm vào giỏ hàng"
-            >
-              <ShoppingBag className="size-[18px]" aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11 px-5 text-[15px] font-semibold shadow-none"
-              disabled={maxStock <= 0 || !skuId || busyAction !== null}
-              onClick={() => void handleCartAction("buy")}
-            >
-              {maxStock <= 0 ? "Hết hàng" : busyAction === "buy" ? "Đang chuyển..." : "Mua ngay"}
-            </Button>
+            {isShopOnVacation ? (
+              <Button
+                type="button"
+                className="min-h-11 px-4 text-sm font-semibold shadow-none"
+                disabled
+              >
+                Cửa hàng tạm nghỉ
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-11 shadow-none"
+                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  onClick={() => void handleCartAction("add")}
+                  aria-label="Thêm vào giỏ hàng"
+                >
+                  <ShoppingBag className="size-[18px]" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  className="min-h-11 px-5 text-[15px] font-semibold shadow-none"
+                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  onClick={() => void handleCartAction("buy")}
+                >
+                  {maxStock <= 0
+                    ? "Hết hàng"
+                    : busyAction === "buy"
+                      ? "Đang chuyển..."
+                      : "Mua ngay"}
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

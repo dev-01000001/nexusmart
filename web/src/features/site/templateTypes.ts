@@ -28,7 +28,7 @@ export const MAX_HOME_SECTIONS = 20;
 export const MAX_PAGE_SECTIONS = 8;
 export const MAX_TOTAL_SECTIONS = 32;
 export const MAX_BLOCKS_PER_SECTION = 12;
-export const MAX_URL_LENGTH = 500;
+export { MAX_URL_LENGTH } from "./safeImageUrl.ts";
 export const MIN_WCAG_CONTRAST = 4.5;
 
 export const ALLOWED_RADII = ["", "none", "sm", "md", "lg"] as const;

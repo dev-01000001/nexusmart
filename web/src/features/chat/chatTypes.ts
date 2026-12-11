@@ -6,8 +6,20 @@ import {
   normalizeMediaContentType,
 } from "../../components/app/mediaUploadUtils.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
+import type { SiteChatOrderContext, SiteChatProductContext } from "./chatEvents.ts";
 
-export type ChatMessageKind = "text" | "image" | "product" | "order";
+export {
+  OPEN_SITE_CHAT_EVENT,
+  applyOpenSiteChatContext,
+  dispatchOpenSiteChat,
+  pruneSiteChatContextForPath,
+  type ActiveSiteChatContext,
+  type OpenSiteChatDetail,
+  type SiteChatOrderContext,
+  type SiteChatProductContext,
+} from "./chatEvents.ts";
+
+export type ChatMessageKind = "text" | "image" | "product" | "order" | "voucher";
 export type ChatSenderRole = "buyer" | "seller" | "system";
 export type ChatConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "offline";
 
@@ -18,66 +30,13 @@ export const ALLOWED_CHAT_MESSAGE_KINDS: readonly ChatMessageKind[] = [
   "order",
 ];
 
+export const VOUCHER_NEW_USER_ONLY_MESSAGE =
+  "Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.";
+
 export const MAX_CHAT_BODY_LENGTH = 2000;
 export const MAX_CHAT_REF_ID_LENGTH = 120;
 export const MAX_AUTO_REPLY_LENGTH = 500;
 export const SELLER_AUTO_REPLY_GATEWAY_PATH = "/api/v1/seller/chat/auto-reply";
-
-export const OPEN_SITE_CHAT_EVENT = "nexusmart:open-chat";
-
-export interface OpenSiteChatDetail {
-  conversationId?: string;
-  productContext?: SiteChatProductContext;
-  orderContext?: SiteChatOrderContext;
-}
-
-export interface ActiveSiteChatContext {
-  productContext?: SiteChatProductContext;
-  orderContext?: SiteChatOrderContext;
-  pathname: string;
-}
-
-export function applyOpenSiteChatContext(
-  current: ActiveSiteChatContext | null,
-  detail: OpenSiteChatDetail | undefined,
-  pathname: string
-): ActiveSiteChatContext | null {
-  const prod = detail?.productContext;
-  if (prod && prod.id.trim() && prod.name.trim()) {
-    return {
-      productContext: {
-        ...prod,
-        id: prod.id.trim(),
-        name: prod.name.trim(),
-      },
-      pathname,
-    };
-  }
-  const ord = detail?.orderContext;
-  if (ord && ord.id.trim() && ord.orderCode.trim()) {
-    return {
-      orderContext: {
-        id: ord.id.trim(),
-        orderCode: ord.orderCode.trim(),
-      },
-      pathname,
-    };
-  }
-  return current && current.pathname === pathname ? current : null;
-}
-
-export function pruneSiteChatContextForPath(
-  current: ActiveSiteChatContext | null,
-  pathname: string
-): ActiveSiteChatContext | null {
-  if (!current || current.pathname === pathname) return current;
-  return null;
-}
-
-export function dispatchOpenSiteChat(detail: OpenSiteChatDetail = {}): void {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<OpenSiteChatDetail>(OPEN_SITE_CHAT_EVENT, { detail }));
-}
 
 export interface ChatMessageDTO {
   id: string;
@@ -148,19 +107,6 @@ export type WsIncomingEvent =
       message?: ChatMessageDTO;
     }
   | { type: "error"; code: string; message: string };
-
-export interface SiteChatProductContext {
-  id: string;
-  slug?: string;
-  name: string;
-  priceVnd: number;
-  image?: string;
-}
-
-export interface SiteChatOrderContext {
-  id: string;
-  orderCode: string;
-}
 
 export interface SiteChatWidgetProps {
   shopId: string;
@@ -233,6 +179,7 @@ export function normalizeMessageKind(raw: unknown): ChatMessageKind {
     if (raw === 2) return "image";
     if (raw === 3) return "product";
     if (raw === 4) return "order";
+    if (raw === 5) return "voucher";
     return "text";
   }
   if (typeof raw !== "string") return "text";
@@ -240,6 +187,7 @@ export function normalizeMessageKind(raw: unknown): ChatMessageKind {
   if (clean === "image" || clean === "message_kind_image") return "image";
   if (clean === "product" || clean === "message_kind_product") return "product";
   if (clean === "order" || clean === "message_kind_order") return "order";
+  if (clean === "voucher" || clean === "message_kind_voucher") return "voucher";
   return "text";
 }
 
@@ -971,6 +919,51 @@ export function parseOrderRefCard(msg: ChatMessageDTO): { label: string; orderCo
     codeFromMeta || (bodyWithoutPrefix.startsWith("NM-") ? bodyWithoutPrefix : "") || msg.ref_id;
   const label = msg.body || `Đơn hàng ${orderCode}`;
   return { label, orderCode };
+}
+
+export interface ChatVoucherRefCard {
+  voucherId: string;
+  code: string;
+  title: string;
+  discountLabel: string;
+  minOrderVnd?: number;
+  endsAt?: string;
+  newUserOnly: boolean;
+}
+
+export function parseVoucherRefCard(msg: ChatMessageDTO): ChatVoucherRefCard {
+  const meta = msg.metadata;
+  const voucherId =
+    (meta ? readStr(meta.voucher_id ?? meta.voucherId).trim() : "") || msg.ref_id.trim();
+  const code = (meta ? readStr(meta.code).trim() : "") || msg.body.trim();
+  const title =
+    (meta ? readStr(meta.title ?? meta.name).trim() : "") ||
+    (code ? `Mã giảm giá ${code}` : "Mã giảm giá từ cửa hàng");
+  const discountLabel = meta ? readStr(meta.discount_label ?? meta.discountLabel).trim() : "";
+  const rawMin = meta ? readNum(meta.min_order_vnd ?? meta.minOrderVnd, 0) : 0;
+  const endsAt = meta ? readIsoTimestamp(meta.ends_at ?? meta.endsAt) : "";
+  const newUserOnly = Boolean(meta?.new_user_only ?? meta?.newUserOnly);
+
+  return {
+    voucherId,
+    code,
+    title,
+    discountLabel,
+    ...(rawMin > 0 ? { minOrderVnd: rawMin } : {}),
+    ...(endsAt ? { endsAt } : {}),
+    newUserOnly,
+  };
+}
+
+export function formatChatVoucherSaveError(
+  err: { code?: string; message?: string } | null | undefined
+): string {
+  const code = (err?.code ?? "").trim().toUpperCase();
+  const message = (err?.message ?? "").trim();
+  if (code === "VOUCHER_NEW_USER_ONLY" || message.toUpperCase().includes("VOUCHER_NEW_USER_ONLY")) {
+    return VOUCHER_NEW_USER_ONLY_MESSAGE;
+  }
+  return message || "Không thể lưu mã giảm giá lúc này. Vui lòng thử lại sau.";
 }
 
 export interface ChatMarkReadPayload {

@@ -28,7 +28,11 @@ import {
 } from "./homeDiscovery";
 import { SafeActionLink } from "./SafeActionLink";
 import { ShopTrustSignalsStrip } from "./ShopTrustSignalsStrip";
-import { resolveShopTrustSignals, type ShopRatingSummary } from "./shopTrustSignals";
+import {
+  resolveShopTrustSignals,
+  type ShopRatingSummary,
+  type ShopResponseStats,
+} from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
 import { renderHeroSection } from "./sections/SiteHeroSection";
 import { SiteVoucherStripClient } from "./sections/SiteVoucherStripClient";
@@ -82,6 +86,12 @@ export interface SiteRendererProps {
   showTodayRecommendations?: boolean;
   /** Optional shop rating summary (UC-B21); omitted/null hides rating chip gracefully. */
   shopRatingSummary?: ShopRatingSummary | null;
+  /** Optional shop chat response stats (UC-B21). */
+  shopResponseStats?: ShopResponseStats | null;
+  /** Optional public follower count (UC-B21). */
+  followerCount?: number | null;
+  /** True when shop is currently on vacation (UC-B21). */
+  shopOnVacation?: boolean;
   /** Optional deterministic clock (ms) for evaluating live Flash Sale slot expiry. */
   nowMs?: number;
 }
@@ -1327,6 +1337,9 @@ export function SiteRenderer({
   liveFlashSlots,
   showTodayRecommendations = false,
   shopRatingSummary = null,
+  shopResponseStats = null,
+  followerCount = null,
+  shopOnVacation = false,
   nowMs,
 }: SiteRendererProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shop.name) ?? {
@@ -1374,6 +1387,10 @@ export function SiteRenderer({
             <ShopTrustSignalsStrip
               shopCreatedAt={shop.created_at}
               ratingSummary={shopRatingSummary}
+              responseStats={shopResponseStats}
+              followerCount={followerCount}
+              showFollowAction={!previewMode}
+              previewMode={previewMode}
             />
             <div className="mt-1 flex flex-wrap gap-3">
               <SafeActionLink
@@ -1579,6 +1596,7 @@ export function SiteRenderer({
                 previewMode={previewMode}
                 index={i}
                 cardStyle={cardStyle}
+                shopOnVacation={shopOnVacation}
               />
             ))}
           </div>
@@ -1591,11 +1609,14 @@ export function SiteRenderer({
     ? resolveShopTrustSignals({
         createdAt: shop.created_at,
         ratingSummary: shopRatingSummary,
+        responseStats: shopResponseStats,
+        followerCount,
       })
     : null;
 
   const renderHomeShopTrustBar = () => {
-    if (!shopTrustSignals) return null;
+    if (!shopTrustSignals && previewMode) return null;
+    if (sectionsOverride) return null;
     return (
       <section
         aria-label={`Thông tin ${brandDisplayName}`}
@@ -1610,6 +1631,10 @@ export function SiteRenderer({
           <ShopTrustSignalsStrip
             shopCreatedAt={shop.created_at}
             ratingSummary={shopRatingSummary}
+            responseStats={shopResponseStats}
+            followerCount={followerCount}
+            showFollowAction={!previewMode}
+            previewMode={previewMode}
           />
           <SafeActionLink
             href="/about"
@@ -1648,10 +1673,14 @@ export function SiteRenderer({
                 {tpl.theme.tagline}
               </p>
             )}
-            {shopTrustSignals && (
+            {(shopTrustSignals || !previewMode) && (
               <ShopTrustSignalsStrip
                 shopCreatedAt={shop.created_at}
                 ratingSummary={shopRatingSummary}
+                responseStats={shopResponseStats}
+                followerCount={followerCount}
+                showFollowAction={!previewMode}
+                previewMode={previewMode}
                 className="mt-4"
               />
             )}

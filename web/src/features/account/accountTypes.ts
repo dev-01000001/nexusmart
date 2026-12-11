@@ -13,6 +13,9 @@ export interface GwAddress {
   ward_code: string;
   ward_name: string;
   street_address: string;
+  legacy_province_code?: string;
+  legacy_district_code?: string;
+  legacy_ward_code?: string;
   is_default: boolean;
   created_at?: string;
   updated_at?: string;
@@ -27,6 +30,9 @@ export interface AddressView {
   wardCode: string;
   wardName: string;
   streetDetail: string;
+  legacyProvinceCode?: string;
+  legacyDistrictCode?: string;
+  legacyWardCode?: string;
   isDefault: boolean;
 }
 
@@ -49,12 +55,16 @@ export interface AccountProfile {
   role: string;
   shopId: string;
   avatarUrl: string;
+  dateOfBirth?: string;
   phoneVerified: boolean;
   memberSince: string;
   coins: number;
 }
 
 export function mapGatewayAddress(a: GwAddress): AddressView {
+  const legacyProvinceCode = (a.legacy_province_code ?? "").trim();
+  const legacyDistrictCode = (a.legacy_district_code ?? "").trim();
+  const legacyWardCode = (a.legacy_ward_code ?? "").trim();
   return {
     id: a.id,
     recipientName: a.recipient_name,
@@ -64,6 +74,9 @@ export function mapGatewayAddress(a: GwAddress): AddressView {
     wardCode: a.ward_code,
     wardName: a.ward_name,
     streetDetail: a.street_address,
+    ...(legacyProvinceCode ? { legacyProvinceCode } : {}),
+    ...(legacyDistrictCode ? { legacyDistrictCode } : {}),
+    ...(legacyWardCode ? { legacyWardCode } : {}),
     isDefault: Boolean(a.is_default),
   };
 }
@@ -87,9 +100,9 @@ export function toOrderAddressBookItem(view: AddressView): OrderAddressBookItem 
     ward_code: view.wardCode,
     ward_name: view.wardName,
     street_address: view.streetDetail,
-    legacy_province_code: "",
-    legacy_district_code: "",
-    legacy_ward_code: "",
+    legacy_province_code: (view.legacyProvinceCode ?? "").trim(),
+    legacy_district_code: (view.legacyDistrictCode ?? "").trim(),
+    legacy_ward_code: (view.legacyWardCode ?? "").trim(),
     is_default: Boolean(view.isDefault),
   };
 }
@@ -869,7 +882,100 @@ export interface ProfileUpdatePatch {
   fullName?: string;
   phone?: string;
   avatarUrl?: string;
+  dateOfBirth?: string;
   phoneVerified?: boolean;
+}
+
+const DATE_OF_BIRTH_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const VN_YMD_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export const INVALID_DATE_OF_BIRTH_MESSAGE =
+  "Ngày sinh không hợp lệ. Vui lòng nhập theo định dạng YYYY-MM-DD (độ tuổi từ 13 đến 120).";
+
+export type OptionalDateOfBirthResult =
+  { ok: true; dateOfBirth: string } | { ok: false; error: string };
+
+export type ProfileDateOfBirthSubmissionResult =
+  | {
+      ok: true;
+      /** Defined only when changed (including `""` to clear an existing value). */
+      dateOfBirth?: string;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Validates optional `date_of_birth` (`YYYY-MM-DD`, valid calendar date, age 13..120 in Vietnam time).
+ */
+export function parseOptionalDateOfBirth(
+  raw: string | null | undefined,
+  nowMs = Date.now()
+): OptionalDateOfBirthResult {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) {
+    return { ok: true, dateOfBirth: "" };
+  }
+  const match = DATE_OF_BIRTH_RE.exec(trimmed);
+  if (!match) {
+    return { ok: false, error: INVALID_DATE_OF_BIRTH_MESSAGE };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() + 1 !== month ||
+    probe.getUTCDate() !== day
+  ) {
+    return { ok: false, error: INVALID_DATE_OF_BIRTH_MESSAGE };
+  }
+
+  const parts = VN_YMD_FORMATTER.formatToParts(new Date(nowMs));
+  const nowYear = Number(parts.find((p) => p.type === "year")?.value ?? 0);
+  const nowMonth = Number(parts.find((p) => p.type === "month")?.value ?? 0);
+  const nowDay = Number(parts.find((p) => p.type === "day")?.value ?? 0);
+  if (!nowYear || !nowMonth || !nowDay) {
+    return { ok: false, error: INVALID_DATE_OF_BIRTH_MESSAGE };
+  }
+
+  let age = nowYear - year;
+  if (nowMonth < month || (nowMonth === month && nowDay < day)) {
+    age -= 1;
+  }
+  if (age < 13 || age > 120) {
+    return { ok: false, error: INVALID_DATE_OF_BIRTH_MESSAGE };
+  }
+
+  return { ok: true, dateOfBirth: trimmed };
+}
+
+export function resolveProfileDateOfBirthSubmission(
+  draftDob: string | null | undefined,
+  existingDob: string | null | undefined,
+  nowMs = Date.now()
+): ProfileDateOfBirthSubmissionResult {
+  const draft = (draftDob ?? "").trim();
+  const existing = (existingDob ?? "").trim();
+  if (draft === existing) {
+    return { ok: true };
+  }
+  const check = parseOptionalDateOfBirth(draft, nowMs);
+  if (!check.ok) {
+    return check;
+  }
+  return { ok: true, dateOfBirth: check.dateOfBirth };
+}
+
+export function formatDateOfBirthDisplay(isoDate: string | null | undefined): string {
+  const trimmed = (isoDate ?? "").trim();
+  const match = DATE_OF_BIRTH_RE.exec(trimmed);
+  if (!match) return "";
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 const MAX_AVATAR_URL_LENGTH = 500;
@@ -1003,7 +1109,7 @@ export function partitionAccountVouchers<T extends { saved?: boolean }>(
 export function mergeUpdatedAccountProfile(
   prev: AccountProfile,
   updatedUser: ProfileUpdatePatch | null | undefined,
-  submitted?: { fullName?: string; phone?: string; avatarUrl?: string }
+  submitted?: { fullName?: string; phone?: string; avatarUrl?: string; dateOfBirth?: string }
 ): { profile: AccountProfile; phoneChanged: boolean } {
   const nextFullName = (updatedUser?.fullName ?? submitted?.fullName ?? prev.fullName).trim();
   const nextPhone = (updatedUser?.phone ?? submitted?.phone ?? prev.phone).trim();
@@ -1025,12 +1131,20 @@ export function mergeUpdatedAccountProfile(
         ? submitted.avatarUrl.trim()
         : prev.avatarUrl;
 
+  const nextDateOfBirth =
+    updatedUser?.dateOfBirth !== undefined
+      ? updatedUser.dateOfBirth.trim()
+      : submitted?.dateOfBirth !== undefined
+        ? submitted.dateOfBirth.trim()
+        : (prev.dateOfBirth ?? "");
+
   return {
     profile: {
       ...prev,
       fullName: nextFullName,
       phone: nextPhone,
       avatarUrl: nextAvatarUrl,
+      dateOfBirth: nextDateOfBirth,
       phoneVerified: nextPhoneVerified,
     },
     phoneChanged,

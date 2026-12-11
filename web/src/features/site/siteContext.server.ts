@@ -2,6 +2,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { CATEGORIES, PRODUCTS, type CategoryInfo, type Product } from "@/data/products";
+import { extractQueueEnabledByFlashSaleId } from "@/features/checkout/flashSaleQueue";
 import { SHOPS, type Shop } from "@/data/shops";
 import { VOUCHERS, type Voucher } from "@/data/vouchers";
 import {
@@ -29,12 +30,26 @@ import {
   type SiteDTO,
   type SitePublicShopDTO,
 } from "@/lib/site/types";
-import { fetchShopRatingSummaryWith, type ShopRatingSummary } from "./shopTrustSignals";
+import {
+  fetchShopRatingSummaryWith,
+  fetchShopResponseStatsWith,
+  resolveShopVacationState,
+  type ShopRatingSummary,
+  type ShopResponseStats,
+  type ShopVacationState,
+} from "./shopTrustSignals";
 import type { SiteTemplateConfig } from "./templateTypes";
 import { normalizeSiteTemplateConfig } from "./templateValidator";
 
 const SITE_REVALIDATE_SECONDS = 30;
 const SHOP_RATING_SUMMARY_TIMEOUT_MS = 2_500;
+
+interface RawPublicShopFields extends Partial<SitePublicShopDTO> {
+  follower_count?: number;
+  vacation_mode?: boolean;
+  vacation_message?: string;
+  vacation_until?: string | null;
+}
 
 interface RawPublicSiteResponse {
   site?: Partial<SiteDTO> & {
@@ -42,13 +57,15 @@ interface RawPublicSiteResponse {
     published_config?: unknown;
     config_json?: unknown;
   };
-  shop?: Partial<SitePublicShopDTO>;
+  shop?: RawPublicShopFields;
   config?: unknown;
 }
 
 interface PublishedSiteTemplateRecord {
   payload: PublicSitePayload;
   templateConfig: SiteTemplateConfig;
+  followerCount: number | null;
+  vacation: ShopVacationState;
 }
 
 function normalizePublishedSiteTemplate(
@@ -96,9 +113,21 @@ function normalizePublishedSiteTemplate(
     updated_at: s.updated_at,
   };
 
+  const rawFollowerCount = raw.shop?.follower_count;
+  const followerCount =
+    typeof rawFollowerCount === "number" &&
+    Number.isFinite(rawFollowerCount) &&
+    Number.isInteger(rawFollowerCount) &&
+    rawFollowerCount >= 0
+      ? rawFollowerCount
+      : null;
+  const vacation = resolveShopVacationState(raw.shop);
+
   return {
     payload: { site, shop, config: v1Config },
     templateConfig,
+    followerCount,
+    vacation,
   };
 }
 
@@ -149,6 +178,20 @@ export const loadShopRatingSummary = cache(
     )
 );
 
+/**
+ * Public, short-cached server fetch of a shop's chat response stats (UC-B21).
+ */
+export const loadShopResponseStats = cache(
+  async (shopId: string): Promise<ShopResponseStats | null> =>
+    fetchShopResponseStatsWith(shopId, (cleanShopId) =>
+      gw<unknown>(`/api/v1/shops/${encodeURIComponent(cleanShopId)}/response-stats`, {
+        auth: "none",
+        revalidate: SITE_REVALIDATE_SECONDS,
+        timeoutMs: SHOP_RATING_SUMMARY_TIMEOUT_MS,
+      })
+    )
+);
+
 export interface SiteRequestContext {
   payload: PublicSitePayload;
   /** Full v2 template config (legacy v1 configs are upgraded losslessly). */
@@ -160,6 +203,8 @@ export interface SiteRequestContext {
   /** Origin of the NexusMart root host. */
   platformOrigin: string;
   brandName: string;
+  followerCount: number | null;
+  vacation: ShopVacationState;
 }
 
 /**
@@ -172,7 +217,7 @@ export const loadSiteContext = cache(
     const record = await fetchPublishedSiteTemplateByHost(decodedHost);
     if (!record) return null;
 
-    const { payload, templateConfig } = record;
+    const { payload, templateConfig, followerCount, vacation } = record;
     const siteHost = payload.site.primary_host || decodedHost;
     const h = await headers();
     const rawHost = resolveRequestHost(h, siteHost);
@@ -189,6 +234,8 @@ export const loadSiteContext = cache(
         appOrigin: APP_ORIGINS[0],
       }),
       brandName: templateConfig.theme.brand_name?.trim() || payload.shop.name,
+      followerCount,
+      vacation,
     };
   }
 );
@@ -201,6 +248,8 @@ export interface SiteTemplateBundle {
   products: Product[];
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
+  followerCount: number | null;
+  vacation: ShopVacationState;
 }
 
 /**
@@ -213,7 +262,7 @@ export const loadSiteTemplateBundle = cache(
     const record = await fetchPublishedSiteTemplateByHost(decodedHost);
     if (!record) return null;
 
-    const { payload, templateConfig } = record;
+    const { payload, templateConfig, followerCount, vacation } = record;
     const renderData = await loadShopSiteRenderData(payload.shop, {
       siteId: payload.site.id,
       siteHost: payload.site.primary_host || decodedHost,
@@ -222,6 +271,8 @@ export const loadSiteTemplateBundle = cache(
     return {
       payload,
       templateConfig,
+      followerCount,
+      vacation,
       ...renderData,
     };
   }
@@ -235,14 +286,16 @@ export async function loadSiteFlashSales(hostParam: string): Promise<{
   brandName: string;
   shopName: string;
   slots: SiteFlashSaleSlot[];
+  queueEnabledBySlotId: Record<string, boolean>;
   products: Product[];
+  vacation: ShopVacationState;
   error: string | null;
 } | null> {
   const decodedHost = decodeURIComponent(hostParam);
   const record = await fetchPublishedSiteTemplateByHost(decodedHost);
   if (!record) return null;
 
-  const { payload, templateConfig } = record;
+  const { payload, templateConfig, vacation } = record;
   const shop = payload.shop;
   const shopId = payload.site.shop_id;
   const brandName = templateConfig.theme.brand_name?.trim() || shop.name;
@@ -287,11 +340,17 @@ export async function loadSiteFlashSales(hostParam: string): Promise<{
       },
     });
 
+    const queueEnabledBySlotId = extractQueueEnabledByFlashSaleId(
+      res.flash_sales as Array<{ id?: string; queue_enabled?: boolean }> | null | undefined
+    );
+
     return {
       brandName,
       shopName: shop.name,
       slots,
+      queueEnabledBySlotId,
       products,
+      vacation,
       error: null,
     };
   } catch (err) {
@@ -299,7 +358,9 @@ export async function loadSiteFlashSales(hostParam: string): Promise<{
       brandName,
       shopName: shop.name,
       slots: [],
+      queueEnabledBySlotId: {},
       products: [],
+      vacation,
       error: err instanceof GatewayError ? SAFE_MESSAGES[err.kind] : SAFE_MESSAGES.unavailable,
     };
   }

@@ -18,7 +18,7 @@ import {
   type ProductWithFlashPreview,
 } from "./homeDiscovery";
 import type { SiteCardStyle } from "./templateTypes";
-import { sanitizeSafeImageUrl } from "./templateValidator";
+import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 export interface SiteProductCardProps {
   product: Product;
@@ -31,6 +31,8 @@ export interface SiteProductCardProps {
   layoutMode?: "default" | "single-wide";
   /** Optional live Flash Sale preview for this product (overrides product-level enrichment). */
   flashSale?: ProductFlashSalePreview | null;
+  /** True when shop is on vacation (UC-B21): surfaces pause notice on card. */
+  shopOnVacation?: boolean;
 }
 
 export function SiteProductCard({
@@ -41,6 +43,7 @@ export function SiteProductCard({
   showExcerpt = false,
   layoutMode = "default",
   flashSale,
+  shopOnVacation = false,
 }: SiteProductCardProps) {
   const candidates = Array.from(
     new Set(
@@ -71,8 +74,13 @@ export function SiteProductCard({
   const discountLabel = hasDiscount ? formatDiscountPercent(comparePrice, displayPrice) : "";
 
   const totalStock = product.skus.reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
-  const stockNotice =
-    totalStock <= 0 ? "Hết hàng" : totalStock <= 5 ? `Còn ${formatInt(totalStock)}` : "";
+  const stockNotice = shopOnVacation
+    ? "Cửa hàng tạm nghỉ"
+    : totalStock <= 0
+      ? "Hết hàng"
+      : totalStock <= 5
+        ? `Còn ${formatInt(totalStock)}`
+        : "";
 
   const realColors = product.colors.filter((c) => c.code !== "mac-dinh" && c.name !== "Mặc định");
   const availableSizes = Array.from(

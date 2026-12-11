@@ -14,9 +14,43 @@ export interface ShopRatingDisplay {
   label: string;
 }
 
+export interface ShopResponseStats {
+  response_rate_pct: number;
+  avg_first_response_seconds: number;
+  window_days: number;
+  conversations_considered: number;
+}
+
+export interface ShopResponseDisplay {
+  hasStats: boolean;
+  rateText: string | null;
+  timeText: string | null;
+  label: string;
+}
+
+export interface ShopFollowState {
+  following: boolean;
+  follower_count: number;
+}
+
+export interface ShopVacationInput {
+  vacation_mode?: boolean;
+  vacation_message?: string | null;
+  vacation_until?: string | null;
+}
+
+export interface ShopVacationState {
+  isOnVacation: boolean;
+  message: string;
+  untilIso: string | null;
+  untilLabel: string | null;
+}
+
 export interface ShopTrustSignals {
   joinedLabel: string | null;
   rating: ShopRatingDisplay | null;
+  response: ShopResponseDisplay | null;
+  followerLabel: string | null;
 }
 
 const VN_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat("en-CA", {
@@ -24,6 +58,15 @@ const VN_MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",
   month: "2-digit",
 });
+
+const VN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+export const DEFAULT_SHOP_VACATION_MESSAGE = "Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.";
 
 /**
  * Validates and normalizes `GET /api/v1/shops/{id}/rating-summary` payload.
@@ -105,14 +148,172 @@ export function formatShopRatingDisplay(
   };
 }
 
+/**
+ * Validates and normalizes `GET /api/v1/shops/{id}/response-stats` payload (UC-B21).
+ */
+export function normalizeShopResponseStats(raw: unknown): ShopResponseStats | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rec = raw as Record<string, unknown>;
+  const rate = rec.response_rate_pct;
+  const avgSec = rec.avg_first_response_seconds;
+  const windowDays = rec.window_days ?? 30;
+  const considered = rec.conversations_considered ?? 0;
+
+  if (
+    typeof rate !== "number" ||
+    !Number.isFinite(rate) ||
+    !Number.isInteger(rate) ||
+    rate < 0 ||
+    rate > 100
+  ) {
+    return null;
+  }
+  if (
+    typeof avgSec !== "number" ||
+    !Number.isFinite(avgSec) ||
+    !Number.isInteger(avgSec) ||
+    avgSec < 0
+  ) {
+    return null;
+  }
+  if (
+    typeof windowDays !== "number" ||
+    !Number.isFinite(windowDays) ||
+    !Number.isInteger(windowDays) ||
+    windowDays < 0
+  ) {
+    return null;
+  }
+  if (
+    typeof considered !== "number" ||
+    !Number.isFinite(considered) ||
+    !Number.isInteger(considered) ||
+    considered < 0
+  ) {
+    return null;
+  }
+
+  return {
+    response_rate_pct: rate,
+    avg_first_response_seconds: avgSec,
+    window_days: windowDays || 30,
+    conversations_considered: considered,
+  };
+}
+
+function formatResponseDuration(seconds: number): string | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  if (seconds < 60) return "dưới 1 phút";
+  if (seconds < 3600) return `trong ${Math.max(1, Math.round(seconds / 60))} phút`;
+  if (seconds < 86400) return `trong ${Math.max(1, Math.round(seconds / 3600))} giờ`;
+  return `trong ${Math.max(1, Math.round(seconds / 86400))} ngày`;
+}
+
+export function formatShopResponseDisplay(
+  stats: ShopResponseStats | null | undefined
+): ShopResponseDisplay | null {
+  if (!stats) return null;
+  if (stats.conversations_considered <= 0) {
+    return {
+      hasStats: false,
+      rateText: null,
+      timeText: null,
+      label: "Chưa có dữ liệu phản hồi",
+    };
+  }
+  const rateText = `${Math.min(100, Math.max(0, Math.trunc(stats.response_rate_pct)))}%`;
+  const timeText = formatResponseDuration(stats.avg_first_response_seconds);
+  return {
+    hasStats: true,
+    rateText,
+    timeText,
+    label: timeText ? `Phản hồi ${rateText} · ${timeText}` : `Phản hồi ${rateText}`,
+  };
+}
+
+export function normalizeShopFollowState(raw: unknown): ShopFollowState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rec = raw as Record<string, unknown>;
+  const count = rec.follower_count;
+  if (
+    typeof count !== "number" ||
+    !Number.isFinite(count) ||
+    !Number.isInteger(count) ||
+    count < 0
+  ) {
+    return null;
+  }
+  return {
+    following: Boolean(rec.following),
+    follower_count: count,
+  };
+}
+
+export function formatShopFollowerCount(count: number | null | undefined): string | null {
+  if (
+    typeof count !== "number" ||
+    !Number.isFinite(count) ||
+    !Number.isInteger(count) ||
+    count < 0
+  ) {
+    return null;
+  }
+  return `${formatInt(count)} người theo dõi`;
+}
+
+export function resolveShopVacationState(
+  shop: ShopVacationInput | null | undefined,
+  nowMs = Date.now()
+): ShopVacationState {
+  if (!shop?.vacation_mode) {
+    return {
+      isOnVacation: false,
+      message: "",
+      untilIso: null,
+      untilLabel: null,
+    };
+  }
+
+  const rawUntil = (shop.vacation_until ?? "").trim();
+  let untilIso: string | null = null;
+  let untilLabel: string | null = null;
+  if (rawUntil) {
+    const parsedMs = Date.parse(rawUntil);
+    if (Number.isFinite(parsedMs)) {
+      if (parsedMs <= nowMs) {
+        return {
+          isOnVacation: false,
+          message: "",
+          untilIso: null,
+          untilLabel: null,
+        };
+      }
+      untilIso = rawUntil;
+      untilLabel = VN_DATE_FORMATTER.format(new Date(parsedMs));
+    }
+  }
+
+  const rawMsg = (shop.vacation_message ?? "").trim();
+  return {
+    isOnVacation: true,
+    message: rawMsg || DEFAULT_SHOP_VACATION_MESSAGE,
+    untilIso,
+    untilLabel,
+  };
+}
+
 export function resolveShopTrustSignals(input: {
   createdAt?: string | null;
   ratingSummary?: ShopRatingSummary | null;
+  responseStats?: ShopResponseStats | null;
+  followerCount?: number | null;
 }): ShopTrustSignals | null {
   const joinedLabel = formatShopJoinedMonthYear(input.createdAt);
   const rating = formatShopRatingDisplay(input.ratingSummary);
-  if (!joinedLabel && !rating) return null;
-  return { joinedLabel, rating };
+  const response = formatShopResponseDisplay(input.responseStats);
+  const followerLabel = formatShopFollowerCount(input.followerCount);
+  if (!joinedLabel && !rating && !response && !followerLabel) return null;
+  return { joinedLabel, rating, response, followerLabel };
 }
 
 /**
@@ -128,6 +329,23 @@ export async function fetchShopRatingSummaryWith(
   try {
     const raw = await fetcher(cleanId);
     return normalizeShopRatingSummary(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fail-safe wrapper around any shop response-stats fetcher (UC-B21).
+ */
+export async function fetchShopResponseStatsWith(
+  shopId: string | null | undefined,
+  fetcher: (cleanShopId: string) => Promise<unknown>
+): Promise<ShopResponseStats | null> {
+  const cleanId = (shopId ?? "").trim();
+  if (!cleanId) return null;
+  try {
+    const raw = await fetcher(cleanId);
+    return normalizeShopResponseStats(raw);
   } catch {
     return null;
   }

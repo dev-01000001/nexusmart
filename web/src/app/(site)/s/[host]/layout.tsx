@@ -22,6 +22,7 @@ export default async function SiteHostLayout({ children, params }: SiteHostLayou
       shopName={ctx.payload.shop.name}
       shopId={ctx.payload.site.shop_id}
       platformOrigin={ctx.platformOrigin}
+      vacation={ctx.vacation}
       toaster={<SiteToaster />}
     >
       {children}

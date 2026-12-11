@@ -14,7 +14,6 @@ import {
   PackageSearch,
   Plus,
   Star,
-  Trash2,
 } from "lucide-react";
 import type { Product } from "@/data/products";
 import type {
@@ -34,15 +33,19 @@ import {
   formatVnd,
 } from "@/lib/format";
 import {
-  type UpdateOrderAddressResponse,
-  applyTopLevelAddressFeeQuote,
-  canBuyerUpdateOrderAddress,
-  classifyAddressUpdatePreview,
   isAddressPreviewStale,
   isAddressUpdateInProgressError,
   translateAddressUpdateError,
 } from "@/lib/a8-types";
-import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
+import {
+  applyTopLevelAddressFeeQuoteB26,
+  canBuyerUpdateOrderAddressB26,
+  classifyAddressUpdatePreviewB26,
+  extractSurchargePaymentInfo,
+  type SurchargePaymentInfo,
+  type UpdateOrderAddressResponseB26,
+} from "./orderAddressUpdateB26";
+import { dispatchOpenSiteChat } from "@/features/chat/chatEvents";
 import { readCheckoutWarnings } from "@/features/checkout/helpers";
 import { useStore } from "@/context/StoreContext";
 import { DetailLayout } from "@/components/app/DetailLayout";
@@ -128,11 +131,19 @@ import {
 } from "./orderReturnSync";
 import { buildOrderDetailNextPath, shouldPromptAutoReorder } from "./orderReorderHelpers";
 import type { OrderView } from "./orderView";
+import { EvidenceImageUploader } from "./EvidenceImageUploader";
 import {
-  MAX_EVIDENCE_URLS,
+  EVIDENCE_MAX_COUNT,
+  buildEvidenceDownloadPath,
+  getReturnTypeLabel,
+  normalizeReturnType,
+  type ExchangeSkuOption,
+  type ReturnRequestB09Fields,
+  type ReturnRequestType,
+  type UploadedEvidenceItem,
+} from "./orderReturnExchangeB09";
+import {
   VN_BANK_OPTIONS,
-  appendEscalateEvidenceUrl,
-  buildEscalateReturnPayload,
   buildShippingLabelHref,
   canRequestRedelivery,
   canSubmitBuyerRefundBankAccount,
@@ -153,7 +164,6 @@ import {
   resolveShippingInTransitGuidance,
   shouldShowSeparatePaymentBadge,
   validateBankAccountNumber,
-  validateEvidenceUrls,
 } from "./orderMeta";
 import {
   SITE_PAGE_CONTAINER,
@@ -278,6 +288,7 @@ export interface OrderDetailClientViewProps {
   initialRefunds?: GatewayRefund[];
   initialReviews?: GatewayProductReview[];
   initialAddresses?: GatewayAddress[];
+  exchangeOptions?: ExchangeSkuOption[];
   initialError?: string | null;
   chatEnabled?: boolean;
   autoReorder?: boolean;
@@ -295,6 +306,7 @@ function OrderDetailInner({
   initialRefunds = [],
   initialReviews = [],
   initialAddresses = [],
+  exchangeOptions = [],
   initialError = null,
   chatEnabled = true,
   autoReorder = false,
@@ -437,26 +449,23 @@ function OrderDetailInner({
   // Return request creation Sheet wizard (3 guided steps, singular POST /api/orders/[id]/return)
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
   const [returnWizardStep, setReturnWizardStep] = useState<1 | 2 | 3>(1);
+  const [returnType, setReturnType] = useState<ReturnRequestType>("REFUND");
+  const [exchangeSkuId, setExchangeSkuId] = useState<string>(exchangeOptions[0]?.skuId ?? "");
   const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
   const [returnDetail, setReturnDetail] = useState("");
-  const [returnEvidenceUrls, setReturnEvidenceUrls] = useState<string[]>([]);
-  const [evidenceInput, setEvidenceInput] = useState("");
-  const [evidenceInputError, setEvidenceInputError] = useState<string | null>(null);
+  const [returnEvidenceItems, setReturnEvidenceItems] = useState<UploadedEvidenceItem[]>([]);
   const [submittingReturn, setSubmittingReturn] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
 
   // Return escalate & additional evidence
   const [escalateReason, setEscalateReason] = useState("");
-  const [escalateEvidenceUrls, setEscalateEvidenceUrls] = useState<string[]>([]);
-  const [escalateEvidenceInput, setEscalateEvidenceInput] = useState("");
-  const [escalateEvidenceError, setEscalateEvidenceError] = useState<string | null>(null);
+  const [escalateEvidenceItems, setEscalateEvidenceItems] = useState<UploadedEvidenceItem[]>([]);
   const [escalating, setEscalating] = useState(false);
   const [escalateFeedback, setEscalateFeedback] = useState<{ ok: boolean; message: string } | null>(
     null
   );
   const [extraEvidenceNote, setExtraEvidenceNote] = useState("");
-  const [extraEvidenceUrls, setExtraEvidenceUrls] = useState<string[]>([]);
-  const [extraEvidenceInput, setExtraEvidenceInput] = useState("");
+  const [extraEvidenceItems, setExtraEvidenceItems] = useState<UploadedEvidenceItem[]>([]);
   const [submittingExtraEvidence, setSubmittingExtraEvidence] = useState(false);
   const [extraEvidenceFeedback, setExtraEvidenceFeedback] = useState<{
     ok: boolean;
@@ -493,8 +502,9 @@ function OrderDetailInner({
   const [loadingProvinces, setLoadingProvinces] = useState(false);
   const [provincesError, setProvincesError] = useState<string | null>(null);
   const [selectedNewAddrId, setSelectedNewAddrId] = useState<string>(initialAddresses[0]?.id ?? "");
-  const [addrPreview, setAddrPreview] = useState<UpdateOrderAddressResponse | null>(null);
+  const [addrPreview, setAddrPreview] = useState<UpdateOrderAddressResponseB26 | null>(null);
   const [addrPreviewForId, setAddrPreviewForId] = useState<string>("");
+  const [pendingSurcharge, setPendingSurcharge] = useState<SurchargePaymentInfo | null>(null);
   const [acceptFeeIncrease, setAcceptFeeIncrease] = useState<boolean>(false);
   const [loadingAddrPreview, setLoadingAddrPreview] = useState<boolean>(false);
   const [submittingAddrUpdate, setSubmittingAddrUpdate] = useState<boolean>(false);
@@ -642,29 +652,12 @@ function OrderDetailInner({
     }
   };
 
-  const handleAddEvidenceUrl = () => {
-    setEvidenceInputError(null);
-    const trimmed = evidenceInput.trim();
-    if (!trimmed) {
-      setEvidenceInputError("Vui lòng nhập đường dẫn https:// của ảnh hoặc video trước khi thêm.");
-      return;
-    }
-    const candidateList = [...returnEvidenceUrls, trimmed];
-    const check = validateEvidenceUrls(candidateList);
-    if (!check.ok) {
-      setEvidenceInputError(check.error ?? "Liên kết bằng chứng không hợp lệ.");
-      return;
-    }
-    if (returnEvidenceUrls.includes(trimmed)) {
-      setEvidenceInputError("Liên kết này đã được thêm.");
-      return;
-    }
-    setReturnEvidenceUrls(check.urls);
-    setEvidenceInput("");
-  };
-
   const handleAdvanceReturnStep = () => {
     if (returnWizardStep === 1) {
+      if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
+        setReturnError("Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.");
+        return;
+      }
       if (returnDetail.trim().length < 5) {
         setReturnError("Vui lòng mô tả tình trạng sản phẩm (tối thiểu 5 ký tự).");
         return;
@@ -674,12 +667,7 @@ function OrderDetailInner({
       return;
     }
     if (returnWizardStep === 2) {
-      const evCheck = validateEvidenceUrls(returnEvidenceUrls);
-      if (!evCheck.ok) {
-        setEvidenceInputError(evCheck.error ?? "Liên kết bằng chứng không hợp lệ.");
-        return;
-      }
-      setEvidenceInputError(null);
+      setReturnError(null);
       setReturnWizardStep(3);
     }
   };
@@ -691,16 +679,15 @@ function OrderDetailInner({
       handleAdvanceReturnStep();
       return;
     }
+    if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
+      setReturnError("Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.");
+      setReturnWizardStep(1);
+      return;
+    }
     const cleanNote = returnDetail.trim();
     if (cleanNote.length < 5) {
       setReturnError("Vui lòng mô tả tình trạng sản phẩm (tối thiểu 5 ký tự).");
       setReturnWizardStep(1);
-      return;
-    }
-    const evCheck = validateEvidenceUrls(returnEvidenceUrls);
-    if (!evCheck.ok) {
-      setReturnError(evCheck.error ?? "Liên kết bằng chứng không hợp lệ.");
-      setReturnWizardStep(2);
       return;
     }
 
@@ -714,7 +701,12 @@ function OrderDetailInner({
         order?: OrderView | null;
       }>(`/api/orders/${encodeURIComponent(order.id)}/return`, {
         method: "POST",
-        body: { reason: combinedReason, evidence_urls: evCheck.urls },
+        body: {
+          reason: combinedReason,
+          return_type: returnType,
+          ...(returnType === "EXCHANGE" ? { exchange_sku_id: exchangeSkuId } : {}),
+          evidence_keys: returnEvidenceItems.map((it) => it.key),
+        },
       });
       const resolvedReturnRequest = await resolveReturnRequest(res.return_request, () =>
         api<{ return_request?: GatewayReturnRequest | null }>(
@@ -739,12 +731,17 @@ function OrderDetailInner({
             : prev
         );
       }
+      setReturnType("REFUND");
+      setExchangeSkuId(exchangeOptions[0]?.skuId ?? "");
       setReturnDetail("");
-      setReturnEvidenceUrls([]);
-      setEvidenceInput("");
+      setReturnEvidenceItems([]);
       setReturnWizardStep(1);
       setReturnSheetOpen(false);
-      showToast(`Đã gửi yêu cầu trả hàng/hoàn tiền tới ${brandName}.`);
+      showToast(
+        returnType === "EXCHANGE"
+          ? `Đã gửi yêu cầu đổi hàng tới ${brandName}.`
+          : `Đã gửi yêu cầu trả hàng/hoàn tiền tới ${brandName}.`
+      );
       router.refresh();
     } catch (err) {
       setReturnError(
@@ -757,45 +754,29 @@ function OrderDetailInner({
     }
   };
 
-  const handleAddEscalateEvidenceUrl = () => {
-    setEscalateEvidenceError(null);
-    const check = appendEscalateEvidenceUrl(
-      escalateEvidenceUrls,
-      escalateEvidenceInput,
-      returnRequest?.evidence_urls ?? []
-    );
-    if (!check.ok) {
-      setEscalateEvidenceError(check.error ?? "Liên kết bằng chứng không hợp lệ.");
-      return;
-    }
-    setEscalateEvidenceUrls(check.urls);
-    setEscalateEvidenceInput("");
-  };
-
   const handleEscalateReturn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!order || !returnRequest || escalating) return;
-    const built = buildEscalateReturnPayload({
-      reason: escalateReason,
-      evidenceUrls: escalateEvidenceUrls,
-      existingEvidenceUrls: returnRequest.evidence_urls ?? [],
-      pendingEvidenceInput: escalateEvidenceInput,
-    });
-    if (!built.ok) {
-      if (built.field === "evidence") {
-        setEscalateEvidenceError(built.error);
-      } else {
-        setEscalateFeedback({ ok: false, message: built.error });
-      }
+    const cleanReason = escalateReason.trim();
+    if (cleanReason.length < 6) {
+      setEscalateFeedback({
+        ok: false,
+        message: "Vui lòng nêu rõ lý do khiếu nại (tối thiểu 6 ký tự).",
+      });
       return;
     }
-    setEscalateEvidenceError(null);
     setEscalateFeedback(null);
     setEscalating(true);
     try {
       const res = await api<{ return_request?: GatewayReturnRequest | null }>(
         `/api/returns/${encodeURIComponent(returnRequest.id)}/escalate`,
-        { method: "POST", body: built.payload }
+        {
+          method: "POST",
+          body: {
+            reason: cleanReason.slice(0, 1000),
+            evidence_keys: escalateEvidenceItems.map((it) => it.key),
+          },
+        }
       );
       const resolvedReturnRequest = await resolveReturnRequest(res.return_request, () =>
         api<{ return_request?: GatewayReturnRequest | null }>(
@@ -806,9 +787,7 @@ function OrderDetailInner({
         setReturnRequest(resolvedReturnRequest);
       }
       setEscalateReason("");
-      setEscalateEvidenceUrls([]);
-      setEscalateEvidenceInput("");
-      setEscalateEvidenceError(null);
+      setEscalateEvidenceItems([]);
       setEscalateFeedback({ ok: true, message: "Đã gửi khiếu nại lên NexusMart." });
       showToast("Đã gửi khiếu nại trả hàng/hoàn tiền.");
       router.refresh();
@@ -828,16 +807,10 @@ function OrderDetailInner({
   const handleSubmitExtraEvidence = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!order || !returnRequest || submittingExtraEvidence) return;
-    const evCheck = validateEvidenceUrls(extraEvidenceUrls);
-    if (!evCheck.ok) {
-      setExtraEvidenceFeedback({ ok: false, message: evCheck.error ?? "Liên kết không hợp lệ." });
-      return;
-    }
-    if (evCheck.urls.length === 0 && extraEvidenceNote.trim().length < 5) {
+    if (extraEvidenceItems.length === 0 && extraEvidenceNote.trim().length < 5) {
       setExtraEvidenceFeedback({
         ok: false,
-        message:
-          "Vui lòng nhập ghi chú (tối thiểu 5 ký tự) hoặc thêm ít nhất 1 liên kết bằng chứng.",
+        message: "Vui lòng nhập ghi chú (tối thiểu 5 ký tự) hoặc tải lên ít nhất 1 ảnh bằng chứng.",
       });
       return;
     }
@@ -850,7 +823,7 @@ function OrderDetailInner({
           method: "POST",
           body: {
             note: extraEvidenceNote.trim(),
-            evidence_urls: evCheck.urls,
+            evidence_keys: extraEvidenceItems.map((it) => it.key),
           },
         }
       );
@@ -863,8 +836,7 @@ function OrderDetailInner({
         setReturnRequest(resolvedReturnRequest);
       }
       setExtraEvidenceNote("");
-      setExtraEvidenceUrls([]);
-      setExtraEvidenceInput("");
+      setExtraEvidenceItems([]);
       setExtraEvidenceFeedback({ ok: true, message: "Đã bổ sung bằng chứng." });
       showToast("Đã gửi bằng chứng bổ sung.");
       router.refresh();
@@ -1068,7 +1040,7 @@ function OrderDetailInner({
     setAcceptFeeIncrease(false);
     setLoadingAddrPreview(true);
     try {
-      const res = await api<UpdateOrderAddressResponse>(
+      const res = await api<UpdateOrderAddressResponseB26>(
         `/api/orders/${encodeURIComponent(order.id)}/address`,
         {
           method: "PATCH",
@@ -1106,7 +1078,12 @@ function OrderDetailInner({
       });
       return;
     }
-    const cls = classifyAddressUpdatePreview(order.paymentMethodRaw, addrPreview);
+    const cls = classifyAddressUpdatePreviewB26({
+      paymentMethod: order.paymentMethodRaw,
+      paymentStatus: order.paymentStatusRaw,
+      orderStatus: order.backendStatus,
+      preview: addrPreview,
+    });
     if (cls === "prepaid_increase_blocked") {
       setAddrUpdateFeedback({
         ok: false,
@@ -1115,7 +1092,7 @@ function OrderDetailInner({
       });
       return;
     }
-    if (cls === "cod_increase" && !acceptFeeIncrease) {
+    if ((cls === "cod_increase" || cls === "pending_online_increase") && !acceptFeeIncrease) {
       setAddrUpdateFeedback({
         ok: false,
         message: "Vui lòng xác nhận đồng ý chênh lệch phí vận chuyển trước khi cập nhật.",
@@ -1123,21 +1100,41 @@ function OrderDetailInner({
       return;
     }
 
+    const acceptFee =
+      cls === "prepaid_surcharge_required"
+        ? true
+        : cls === "cod_increase" || cls === "pending_online_increase"
+          ? acceptFeeIncrease
+          : false;
+
     setAddrUpdateFeedback(null);
     setSubmittingAddrUpdate(true);
     try {
-      const res = await api<UpdateOrderAddressResponse>(
+      const res = await api<UpdateOrderAddressResponseB26>(
         `/api/orders/${encodeURIComponent(order.id)}/address`,
         {
           method: "PATCH",
           body: {
             address_id: selectedNewAddrId,
             preview_only: false,
-            accept_fee_increase: cls === "cod_increase" ? acceptFeeIncrease : false,
+            accept_fee_increase: acceptFee,
             expected_new_shipping_fee_vnd: addrPreview.new_shipping_fee_vnd,
           },
         }
       );
+      const surcharge = extractSurchargePaymentInfo(res);
+      if (surcharge) {
+        setPendingSurcharge(surcharge);
+        setAddrPreview(null);
+        setAddrPreviewForId("");
+        setAcceptFeeIncrease(false);
+        setAddrUpdateFeedback({
+          ok: true,
+          message: `Đã tạo giao dịch phụ phí ${formatVnd(surcharge.amountVnd)}. Địa chỉ cũ được giữ nguyên cho tới khi bạn hoàn tất thanh toán phụ phí.`,
+        });
+        showToast("Vui lòng thanh toán khoản phụ phí để hoàn tất đổi địa chỉ.");
+        return;
+      }
       if (res.resolved_address) {
         setOrder((prev) =>
           prev
@@ -1156,6 +1153,7 @@ function OrderDetailInner({
             : prev
         );
       }
+      setPendingSurcharge(null);
       setAddrPreview(null);
       setAddrPreviewForId("");
       setAddrUpdateFeedback({ ok: true, message: "Đã cập nhật địa chỉ nhận hàng cho đơn hàng." });
@@ -1166,11 +1164,7 @@ function OrderDetailInner({
         setAddressInProgressLock(true);
       }
       if (err instanceof ApiError && err.code === "ADDRESS_FEE_CHANGED" && err.quote) {
-        const updatedPreview = applyTopLevelAddressFeeQuote(
-          { quote: err.quote },
-          addrPreview,
-          order.paymentMethodRaw
-        );
+        const updatedPreview = applyTopLevelAddressFeeQuoteB26({ quote: err.quote }, addrPreview);
         if (updatedPreview) {
           setAddrPreview(updatedPreview);
           setAcceptFeeIncrease(false);
@@ -1309,12 +1303,33 @@ function OrderDetailInner({
       : returnStatusNorm === "REFUNDED" && isRefundOnly
         ? "Yêu cầu hoàn tiền không cần gửi trả hàng đã hoàn tất."
         : (returnStatusMeta?.description ?? "");
+  const returnExtras = returnRequest as (GatewayReturnRequest & ReturnRequestB09Fields) | null;
+  const returnRequestType = normalizeReturnType(returnExtras?.return_type);
+  const replacementOrderId = (returnExtras?.replacement_order_id ?? "").trim();
+  const buyerEvidenceKeys = Array.isArray(returnExtras?.evidence_keys)
+    ? returnExtras.evidence_keys.filter(
+        (k): k is string => typeof k === "string" && Boolean(k.trim())
+      )
+    : [];
+  const sellerEvidenceKeys = Array.isArray(returnExtras?.seller_evidence_keys)
+    ? returnExtras.seller_evidence_keys.filter(
+        (k): k is string => typeof k === "string" && Boolean(k.trim())
+      )
+    : [];
+  const selectedExchangeOption = exchangeOptions.find((opt) => opt.skuId === exchangeSkuId) ?? null;
+  const requestedExchangeOption = returnExtras?.exchange_sku_id
+    ? (exchangeOptions.find((opt) => opt.skuId === returnExtras.exchange_sku_id) ?? null)
+    : null;
+
   const returnProgress = returnRequest
-    ? getReturnLifecycleProgress(returnRequest.status, { isRefundOnly })
+    ? getReturnLifecycleProgress(returnRequest.status, {
+        isRefundOnly,
+        returnType: returnExtras?.return_type,
+      })
     : null;
   const canRedeliver = canRequestRedelivery(shipment);
   const canReview = canReviewOrderStatus(order.backendStatus);
-  const canUpdateAddress = canBuyerUpdateOrderAddress({
+  const canUpdateAddress = canBuyerUpdateOrderAddressB26({
     status: order.backendStatus,
     shipment_job_status: order.shipmentJobStatus,
   });
@@ -1327,15 +1342,16 @@ function OrderDetailInner({
       ? formatCarrierLabel(shipment.carrier_code)
       : order.carrier,
   });
-  const existingReturnEvidenceCount = (returnRequest?.evidence_urls ?? []).filter((u) =>
-    u.trim()
-  ).length;
-  const remainingEscalateEvidenceSlots = Math.max(
-    0,
-    MAX_EVIDENCE_URLS - existingReturnEvidenceCount - escalateEvidenceUrls.length
-  );
+  const existingReturnEvidenceCount =
+    (returnRequest?.evidence_urls ?? []).filter((u) => u.trim()).length + buyerEvidenceKeys.length;
+  const maxEscalateUploadSlots = Math.max(0, EVIDENCE_MAX_COUNT - existingReturnEvidenceCount);
   const addrPreviewCls = addrPreview
-    ? classifyAddressUpdatePreview(order.paymentMethodRaw, addrPreview)
+    ? classifyAddressUpdatePreviewB26({
+        paymentMethod: order.paymentMethodRaw,
+        paymentStatus: order.paymentStatusRaw,
+        orderStatus: order.backendStatus,
+        preview: addrPreview,
+      })
     : null;
 
   const orderTimelineItems: TimelineItem[] = order.timeline
@@ -1676,6 +1692,29 @@ function OrderDetailInner({
               </p>
             )}
 
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>Hình thức:</span>
+              <Badge variant="outline" className="font-medium">
+                {getReturnTypeLabel(returnExtras?.return_type)}
+              </Badge>
+              {returnRequestType === "EXCHANGE" && requestedExchangeOption && (
+                <span className="text-foreground">· Đổi sang {requestedExchangeOption.label}</span>
+              )}
+            </div>
+
+            {replacementOrderId && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/30 bg-badge-success-bg/30 px-3.5 py-2.5 text-sm">
+                <span className="text-foreground">
+                  Đơn thay thế đã được tạo sau khi yêu cầu đổi hàng được duyệt.
+                </span>
+                <Button asChild size="sm" variant="outline" className="shadow-none">
+                  <Link href={`/orders/${encodeURIComponent(replacementOrderId)}`}>
+                    Xem đơn thay thế
+                  </Link>
+                </Button>
+              </div>
+            )}
+
             {returnRequest.deadline_at && (
               <p className="text-xs text-muted-foreground tabular-nums">
                 Hạn xử lý:{" "}
@@ -1683,6 +1722,35 @@ function OrderDetailInner({
                   {formatDateTimeVi(returnRequest.deadline_at)}
                 </strong>
               </p>
+            )}
+
+            {buyerEvidenceKeys.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Ảnh bằng chứng của bạn
+                </span>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {buyerEvidenceKeys.map((key, idx) => {
+                    const href = buildEvidenceDownloadPath(order.id, key);
+                    if (!href) return null;
+                    return (
+                      <a
+                        key={key}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+                      >
+                        <img
+                          src={href}
+                          alt={`Ảnh bằng chứng ${idx + 1}`}
+                          className="size-full object-cover"
+                        />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
             )}
 
             {returnRequest.evidence_urls && returnRequest.evidence_urls.length > 0 && (
@@ -1706,6 +1774,35 @@ function OrderDetailInner({
                           Bằng chứng {idx + 1} ({parsed.hostname})
                         </span>
                         <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {sellerEvidenceKeys.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Ảnh bằng chứng từ {brandName}
+                </span>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {sellerEvidenceKeys.map((key, idx) => {
+                    const href = buildEvidenceDownloadPath(order.id, key);
+                    if (!href) return null;
+                    return (
+                      <a
+                        key={key}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+                      >
+                        <img
+                          src={href}
+                          alt={`Bằng chứng từ cửa hàng ${idx + 1}`}
+                          className="size-full object-cover"
+                        />
                       </a>
                     );
                   })}
@@ -1792,79 +1889,20 @@ function OrderDetailInner({
                     className="bg-card"
                   />
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="escalate-evidence-url">
-                    Liên kết bằng chứng bổ sung (tối đa {MAX_EVIDENCE_URLS} liên kết)
-                  </FieldLabel>
-                  <FieldDescription>
-                    {existingReturnEvidenceCount >= MAX_EVIDENCE_URLS
-                      ? `Yêu cầu trả hàng đã đạt giới hạn ${MAX_EVIDENCE_URLS} liên kết bằng chứng.`
-                      : "Hiện chưa hỗ trợ tải ảnh trực tiếp; vui lòng dán đường dẫn https:// của ảnh hoặc video minh chứng (không bắt buộc)."}
-                  </FieldDescription>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      id="escalate-evidence-url"
-                      type="url"
-                      aria-describedby={
-                        escalateEvidenceError ? "escalate-evidence-error" : undefined
-                      }
-                      value={escalateEvidenceInput}
-                      onChange={(e) => {
-                        setEscalateEvidenceInput(e.target.value);
-                        if (escalateEvidenceError) setEscalateEvidenceError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddEscalateEvidenceUrl();
-                        }
-                      }}
-                      placeholder="https://..."
-                      disabled={escalating || remainingEscalateEvidenceSlots <= 0}
-                      className="h-10 bg-card"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="min-h-10 shrink-0"
-                      disabled={escalating || remainingEscalateEvidenceSlots <= 0}
-                      onClick={handleAddEscalateEvidenceUrl}
-                    >
-                      Thêm
-                    </Button>
-                  </div>
-                  {escalateEvidenceError && (
-                    <FieldError id="escalate-evidence-error">{escalateEvidenceError}</FieldError>
-                  )}
-                  {escalateEvidenceUrls.length > 0 && (
-                    <div className="space-y-2 pt-2">
-                      {escalateEvidenceUrls.map((url, idx) => (
-                        <div
-                          key={url}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs"
-                        >
-                          <span className="min-w-0 truncate text-foreground">{url}</span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Xóa liên kết khiếu nại ${idx + 1}`}
-                            disabled={escalating}
-                            onClick={() => {
-                              setEscalateEvidenceUrls((prev) => prev.filter((u) => u !== url));
-                              setEscalateEvidenceError(null);
-                            }}
-                            className="h-8 shrink-0 text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                            <span>Xóa</span>
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </Field>
+                <EvidenceImageUploader
+                  id="escalate-evidence-upload"
+                  orderId={order.id}
+                  label={`Ảnh bằng chứng bổ sung (tối đa ${EVIDENCE_MAX_COUNT} ảnh cho cả yêu cầu)`}
+                  description={
+                    maxEscalateUploadSlots <= 0
+                      ? `Yêu cầu trả hàng đã đạt giới hạn ${EVIDENCE_MAX_COUNT} ảnh bằng chứng.`
+                      : "Tải ảnh chụp thực tế tình trạng sản phẩm hoặc gói hàng để NexusMart xem xét."
+                  }
+                  items={escalateEvidenceItems}
+                  onChange={setEscalateEvidenceItems}
+                  maxItems={maxEscalateUploadSlots}
+                  disabled={escalating}
+                />
                 {escalateFeedback && (
                   <Alert
                     variant={escalateFeedback.ok ? "default" : "destructive"}
@@ -1903,62 +1941,16 @@ function OrderDetailInner({
                     className="bg-card"
                   />
                 </Field>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input
-                    type="url"
-                    value={extraEvidenceInput}
-                    onChange={(e) => setExtraEvidenceInput(e.target.value)}
-                    placeholder="https://... (liên kết ảnh/video bổ sung)"
-                    disabled={
-                      submittingExtraEvidence || extraEvidenceUrls.length >= MAX_EVIDENCE_URLS
-                    }
-                    className="h-10 bg-card"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="min-h-10 shrink-0"
-                    disabled={
-                      submittingExtraEvidence || extraEvidenceUrls.length >= MAX_EVIDENCE_URLS
-                    }
-                    onClick={() => {
-                      const check = validateEvidenceUrls([
-                        ...extraEvidenceUrls,
-                        extraEvidenceInput.trim(),
-                      ]);
-                      if (!check.ok) {
-                        setExtraEvidenceFeedback({
-                          ok: false,
-                          message: check.error ?? "Liên kết không hợp lệ.",
-                        });
-                        return;
-                      }
-                      setExtraEvidenceUrls(check.urls);
-                      setExtraEvidenceInput("");
-                      setExtraEvidenceFeedback(null);
-                    }}
-                  >
-                    Thêm liên kết
-                  </Button>
-                </div>
-                {extraEvidenceUrls.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {extraEvidenceUrls.map((u, idx) => (
-                      <Button
-                        key={u}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="shadow-none"
-                        onClick={() => setExtraEvidenceUrls((prev) => prev.filter((x) => x !== u))}
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                        <span>Xóa liên kết {idx + 1}</span>
-                      </Button>
-                    ))}
-                  </div>
-                )}
+                <EvidenceImageUploader
+                  id="extra-evidence-upload"
+                  orderId={order.id}
+                  label={`Ảnh bằng chứng bổ sung (tối đa ${EVIDENCE_MAX_COUNT} ảnh)`}
+                  description="Tải thêm ảnh chụp sản phẩm hoặc hóa đơn gửi hàng theo yêu cầu của quản trị viên."
+                  items={extraEvidenceItems}
+                  onChange={setExtraEvidenceItems}
+                  maxItems={EVIDENCE_MAX_COUNT}
+                  disabled={submittingExtraEvidence}
+                />
                 {extraEvidenceFeedback && (
                   <Alert
                     variant={extraEvidenceFeedback.ok ? "default" : "destructive"}
@@ -2522,7 +2514,20 @@ function OrderDetailInner({
                     </Alert>
                   ) : (
                     <>
-                      {addrPreviewCls === "cod_increase" && (
+                      {addrPreviewCls === "prepaid_surcharge_required" && (
+                        <Alert className="border-border bg-badge-warning-bg/50 shadow-none">
+                          <AlertDescription className="text-foreground">
+                            Đơn hàng đã thanh toán trước. Phí vận chuyển mới tăng thêm{" "}
+                            <strong className="tabular-nums">
+                              {formatVnd(addrPreview.fee_delta_vnd)}
+                            </strong>
+                            . Địa chỉ cũ vẫn được giữ nguyên cho tới khi bạn hoàn tất thanh toán
+                            khoản phụ phí này.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                      {(addrPreviewCls === "cod_increase" ||
+                        addrPreviewCls === "pending_online_increase") && (
                         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                           <Checkbox
                             checked={acceptFeeIncrease}
@@ -2534,7 +2539,9 @@ function OrderDetailInner({
                             <strong className="tabular-nums">
                               {formatVnd(addrPreview.fee_delta_vnd)}
                             </strong>{" "}
-                            chênh lệch phí vận chuyển khi nhận hàng (COD).
+                            {addrPreviewCls === "cod_increase"
+                              ? "chênh lệch phí vận chuyển khi nhận hàng (COD)."
+                              : "chênh lệch phí vận chuyển cho đơn đang chờ thanh toán."}
                           </span>
                         </label>
                       )}
@@ -2545,16 +2552,21 @@ function OrderDetailInner({
                           disabled={
                             submittingAddrUpdate ||
                             addressInProgressLock ||
-                            (addrPreviewCls === "cod_increase" && !acceptFeeIncrease)
+                            ((addrPreviewCls === "cod_increase" ||
+                              addrPreviewCls === "pending_online_increase") &&
+                              !acceptFeeIncrease)
                           }
                           onClick={() => void handleConfirmAddressUpdate()}
                           className="min-h-10 shadow-none sm:min-h-8"
                         >
                           {submittingAddrUpdate
                             ? "Đang cập nhật..."
-                            : addrPreviewCls === "cod_increase"
-                              ? "Xác nhận trả thêm"
-                              : "Xác nhận đổi địa chỉ"}
+                            : addrPreviewCls === "prepaid_surcharge_required"
+                              ? `Trả thêm ${formatVnd(addrPreview.fee_delta_vnd)}`
+                              : addrPreviewCls === "cod_increase" ||
+                                  addrPreviewCls === "pending_online_increase"
+                                ? "Xác nhận trả thêm"
+                                : "Xác nhận đổi địa chỉ"}
                         </Button>
                         <Button
                           type="button"
@@ -2573,6 +2585,76 @@ function OrderDetailInner({
                       </div>
                     </>
                   )}
+                </div>
+              )}
+
+              {pendingSurcharge && (
+                <div
+                  data-address-surcharge-panel="true"
+                  className="space-y-3 rounded-lg border border-brand/40 bg-background p-4 text-sm"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">
+                      Thanh toán phụ phí đổi địa chỉ:{" "}
+                      <span className="text-brand tabular-nums">
+                        {formatVnd(pendingSurcharge.amountVnd)}
+                      </span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Địa chỉ giao hàng cũ vẫn được giữ nguyên nếu bạn chưa hoàn tất khoản phụ phí
+                      này.
+                      {pendingSurcharge.expiresAt
+                        ? ` Hạn thanh toán: ${formatDateTimeVi(pendingSurcharge.expiresAt)}.`
+                        : ""}
+                    </p>
+                  </div>
+                  {pendingSurcharge.qrUrl && (
+                    <div className="flex flex-col items-start gap-2">
+                      <img
+                        src={pendingSurcharge.qrUrl}
+                        alt="Mã QR thanh toán phụ phí đổi địa chỉ"
+                        className="size-44 rounded-lg border border-border bg-white p-1.5 object-contain"
+                      />
+                      {pendingSurcharge.qrCode && (
+                        <p className="text-xs text-muted-foreground">
+                          Nội dung chuyển khoản:{" "}
+                          <strong className="font-mono text-foreground">
+                            {pendingSurcharge.qrCode}
+                          </strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-8">
+                      <Link
+                        href={`/checkout/pending/${encodeURIComponent(pendingSurcharge.paymentId)}?order=${encodeURIComponent(order.id)}`}
+                      >
+                        Mở trang thanh toán phụ phí
+                      </Link>
+                    </Button>
+                    {pendingSurcharge.payUrl && (
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="min-h-10 shadow-none sm:min-h-8"
+                      >
+                        <a href={pendingSurcharge.payUrl} target="_blank" rel="noopener noreferrer">
+                          Thanh toán qua cổng thanh toán
+                        </a>
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-10 sm:min-h-8"
+                      onClick={() => setPendingSurcharge(null)}
+                    >
+                      Giữ địa chỉ cũ
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -2856,7 +2938,6 @@ function OrderDetailInner({
               className="min-h-10 shadow-none sm:min-h-9"
               onClick={() => {
                 setReturnError(null);
-                setEvidenceInputError(null);
                 setReturnWizardStep(1);
                 setReturnSheetOpen(true);
               }}
@@ -2964,7 +3045,106 @@ function OrderDetailInner({
                 {returnWizardStep === 1 && (
                   <>
                     <Field>
-                      <FieldLabel htmlFor="return-reason">Lý do trả hàng/hoàn tiền</FieldLabel>
+                      <FieldLabel>Hình thức xử lý</FieldLabel>
+                      <div
+                        className="grid grid-cols-2 gap-2"
+                        role="radiogroup"
+                        aria-label="Hình thức xử lý"
+                      >
+                        {(
+                          [
+                            {
+                              value: "REFUND" as const,
+                              title: "Trả hàng hoàn tiền",
+                              desc: "Gửi trả hàng và nhận lại tiền thanh toán",
+                            },
+                            {
+                              value: "EXCHANGE" as const,
+                              title: "Đổi hàng",
+                              desc: "Đổi sang phân loại khác cùng sản phẩm",
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const active = returnType === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              disabled={submittingReturn}
+                              onClick={() => {
+                                setReturnType(opt.value);
+                                if (
+                                  opt.value === "EXCHANGE" &&
+                                  !exchangeSkuId &&
+                                  exchangeOptions[0]
+                                ) {
+                                  setExchangeSkuId(exchangeOptions[0].skuId);
+                                }
+                                if (returnError) setReturnError(null);
+                              }}
+                              className={cn(
+                                "rounded-lg border p-3 text-left transition-colors",
+                                active
+                                  ? "border-brand bg-background ring-1 ring-brand/30"
+                                  : "border-border bg-background hover:bg-muted/40"
+                              )}
+                            >
+                              <span className="block text-sm font-medium text-foreground">
+                                {opt.title}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {opt.desc}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </Field>
+
+                    {returnType === "EXCHANGE" && (
+                      <Field>
+                        <FieldLabel htmlFor="return-exchange-sku">
+                          Phân loại sản phẩm thay thế
+                        </FieldLabel>
+                        {exchangeOptions.length > 0 ? (
+                          <Select
+                            value={exchangeSkuId}
+                            onValueChange={(val) => {
+                              setExchangeSkuId(val);
+                              if (returnError) setReturnError(null);
+                            }}
+                            disabled={submittingReturn}
+                          >
+                            <SelectTrigger
+                              id="return-exchange-sku"
+                              className="h-10 w-full bg-background"
+                            >
+                              <SelectValue placeholder="Chọn phân loại thay thế" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {exchangeOptions.map((opt) => (
+                                <SelectItem key={opt.skuId} value={opt.skuId}>
+                                  {opt.label} (Còn {opt.stock})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Alert className="border-border shadow-none">
+                            <AlertCircle className="size-4" aria-hidden="true" />
+                            <AlertDescription>
+                              Sản phẩm hiện không còn phân loại thay thế còn hàng. Vui lòng chọn Trả
+                              hàng hoàn tiền.
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                      </Field>
+                    )}
+
+                    <Field>
+                      <FieldLabel htmlFor="return-reason">Lý do trả hàng/đổi hàng</FieldLabel>
                       <Select
                         value={returnReason}
                         onValueChange={setReturnReason}
@@ -2997,95 +3177,29 @@ function OrderDetailInner({
                           setReturnDetail(e.target.value);
                           if (returnError) setReturnError(null);
                         }}
-                        placeholder="Mô tả chi tiết tình trạng sản phẩm khi nhận và lý do trả hàng/hoàn tiền..."
+                        placeholder="Mô tả chi tiết tình trạng sản phẩm khi nhận và lý do trả hàng/đổi hàng..."
                         disabled={submittingReturn}
                         className="bg-background"
                       />
                       <FieldDescription>
-                        Nêu rõ tình trạng sản phẩm hoặc lý do trả hàng/hoàn tiền (tối thiểu 5 ký tự)
-                        để {brandName} phản hồi nhanh hơn.
+                        Nêu rõ tình trạng sản phẩm hoặc lý do (tối thiểu 5 ký tự) để {brandName}{" "}
+                        phản hồi nhanh hơn.
                       </FieldDescription>
                     </Field>
                   </>
                 )}
 
                 {returnWizardStep === 2 && (
-                  <Field>
-                    {/* ponytail: buyer direct media upload is deferred (current POST /api/v1/seller/media is seller-only; ceiling: return evidence accepts pasted https:// links until a dedicated buyer upload endpoint with quota/moderation is added). */}
-                    <FieldLabel htmlFor="return-evidence-url">
-                      Liên kết bằng chứng (tối đa {MAX_EVIDENCE_URLS} liên kết)
-                    </FieldLabel>
-                    <FieldDescription>
-                      Hiện chưa hỗ trợ tải ảnh trực tiếp; vui lòng dán đường dẫn https:// của ảnh
-                      hoặc video minh chứng.
-                    </FieldDescription>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input
-                        id="return-evidence-url"
-                        type="url"
-                        aria-describedby={evidenceInputError ? "return-evidence-error" : undefined}
-                        value={evidenceInput}
-                        onChange={(e) => {
-                          setEvidenceInput(e.target.value);
-                          if (evidenceInputError) setEvidenceInputError(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddEvidenceUrl();
-                          }
-                        }}
-                        placeholder="https://..."
-                        disabled={
-                          submittingReturn || returnEvidenceUrls.length >= MAX_EVIDENCE_URLS
-                        }
-                        className="h-10 bg-background"
-                      />
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="min-h-10 shrink-0"
-                        disabled={
-                          submittingReturn || returnEvidenceUrls.length >= MAX_EVIDENCE_URLS
-                        }
-                        onClick={handleAddEvidenceUrl}
-                      >
-                        Thêm
-                      </Button>
-                    </div>
-                    {evidenceInputError && (
-                      <FieldError id="return-evidence-error">{evidenceInputError}</FieldError>
-                    )}
-
-                    {returnEvidenceUrls.length > 0 && (
-                      <div className="space-y-2 pt-2">
-                        {returnEvidenceUrls.map((url, idx) => (
-                          <div
-                            key={url}
-                            className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs"
-                          >
-                            <span className="min-w-0 truncate text-foreground">{url}</span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`Xóa liên kết ${idx + 1}`}
-                              disabled={submittingReturn}
-                              onClick={() => {
-                                setReturnEvidenceUrls((prev) => prev.filter((u) => u !== url));
-                                setEvidenceInputError(null);
-                              }}
-                              className="h-8 shrink-0 text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                              <span>Xóa</span>
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </Field>
+                  <EvidenceImageUploader
+                    id="return-evidence-upload"
+                    orderId={order.id}
+                    label={`Ảnh bằng chứng (tối đa ${EVIDENCE_MAX_COUNT} ảnh)`}
+                    description="Tải ảnh chụp thực tế tình trạng sản phẩm hoặc tem nhãn. Ảnh được lưu riêng tư và chỉ hiển thị cho bạn, cửa hàng và quản trị viên."
+                    items={returnEvidenceItems}
+                    onChange={setReturnEvidenceItems}
+                    maxItems={EVIDENCE_MAX_COUNT}
+                    disabled={submittingReturn}
+                  />
                 )}
 
                 {returnWizardStep === 3 && (
@@ -3093,7 +3207,19 @@ function OrderDetailInner({
                     <div className="space-y-2.5 rounded-lg border border-border bg-background p-4 text-sm">
                       <div>
                         <span className="text-xs font-medium text-muted-foreground">
-                          Lý do trả hàng/hoàn tiền
+                          Hình thức xử lý
+                        </span>
+                        <p className="font-medium text-foreground">
+                          {getReturnTypeLabel(returnType)}
+                          {returnType === "EXCHANGE" && selectedExchangeOption
+                            ? ` · ${selectedExchangeOption.label}`
+                            : ""}
+                        </p>
+                      </div>
+                      <Separator />
+                      <div>
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Lý do trả hàng/đổi hàng
                         </span>
                         <p className="font-medium text-foreground">{returnReason}</p>
                       </div>
@@ -3107,20 +3233,27 @@ function OrderDetailInner({
                       <Separator />
                       <div className="min-w-0">
                         <span className="text-xs font-medium text-muted-foreground">
-                          Liên kết bằng chứng ({returnEvidenceUrls.length}/{MAX_EVIDENCE_URLS})
+                          Ảnh bằng chứng ({returnEvidenceItems.length}/{EVIDENCE_MAX_COUNT})
                         </span>
-                        {returnEvidenceUrls.length === 0 ? (
+                        {returnEvidenceItems.length === 0 ? (
                           <p className="text-xs text-muted-foreground">
-                            Chưa đính kèm liên kết bằng chứng.
+                            Chưa đính kèm ảnh bằng chứng.
                           </p>
                         ) : (
-                          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-                            {returnEvidenceUrls.map((u) => (
-                              <li key={u} className="truncate">
-                                {u}
-                              </li>
+                          <div className="mt-2 grid grid-cols-4 gap-2">
+                            {returnEvidenceItems.map((item, idx) => (
+                              <div
+                                key={item.key}
+                                className="aspect-square overflow-hidden rounded-md border border-border bg-muted"
+                              >
+                                <img
+                                  src={item.downloadPath}
+                                  alt={`Ảnh bằng chứng ${idx + 1}`}
+                                  className="size-full object-cover"
+                                />
+                              </div>
                             ))}
-                          </ul>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -3128,8 +3261,9 @@ function OrderDetailInner({
                     <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-xs leading-5 text-muted-foreground">
                       <p className="font-medium text-foreground">Quy trình xử lý sau khi gửi:</p>
                       <p className="mt-1">
-                        {brandName} có 3 ngày phản hồi. Sau khi được duyệt, bạn bàn giao hàng hoàn
-                        theo vận đơn trong 5 ngày và nhận hoàn tiền sau khi cửa hàng kiểm tra xong.
+                        {returnType === "EXCHANGE"
+                          ? `${brandName} có 3 ngày phản hồi. Khi được duyệt đổi hàng, hệ thống sẽ tạo đơn thay thế với phân loại bạn đã chọn.`
+                          : `${brandName} có 3 ngày phản hồi. Sau khi được duyệt, bạn bàn giao hàng hoàn theo vận đơn trong 5 ngày và nhận hoàn tiền sau khi cửa hàng kiểm tra xong.`}
                       </p>
                     </div>
                   </div>

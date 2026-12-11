@@ -11,7 +11,11 @@ import {
   toSessionUser,
 } from "@/lib/server/session";
 import { clearAuthCookies } from "@/lib/server/tokens";
-import { parseOptionalHttpsAvatarUrl } from "@/features/account/accountTypes";
+import {
+  INVALID_DATE_OF_BIRTH_MESSAGE,
+  parseOptionalDateOfBirth,
+  parseOptionalHttpsAvatarUrl,
+} from "@/features/account/accountTypes";
 
 interface UpdateMeInput {
   fullName?: string;
@@ -19,6 +23,12 @@ interface UpdateMeInput {
   phone?: string;
   avatarUrl?: string | null;
   avatar_url?: string | null;
+  dateOfBirth?: string | null;
+  date_of_birth?: string | null;
+}
+
+interface GatewayUserWithDob extends GatewayUser {
+  date_of_birth?: string;
 }
 
 export const GET = apiRoute(async () => {
@@ -58,25 +68,63 @@ export const PATCH = apiRoute(
         safeMessageSpecific: true,
       });
     }
-    const payload: { full_name: string; phone: string; avatar_url?: string } = {
+
+    const hasDobField = body.dateOfBirth !== undefined || body.date_of_birth !== undefined;
+    const rawDob = body.dateOfBirth !== undefined ? body.dateOfBirth : body.date_of_birth;
+    if (hasDobField && rawDob !== null && typeof rawDob !== "string") {
+      throw new GatewayError(
+        "invalid",
+        "INVALID_DATE_OF_BIRTH",
+        "date_of_birth must be a string",
+        "",
+        {
+          safeMessage: INVALID_DATE_OF_BIRTH_MESSAGE,
+          safeMessageSpecific: true,
+        }
+      );
+    }
+    const dobCheck = hasDobField
+      ? parseOptionalDateOfBirth(rawDob)
+      : { ok: true as const, dateOfBirth: "" };
+    if (!dobCheck.ok) {
+      throw new GatewayError("invalid", "INVALID_DATE_OF_BIRTH", dobCheck.error, "", {
+        safeMessage: dobCheck.error,
+        safeMessageSpecific: true,
+      });
+    }
+
+    const payload: {
+      full_name: string;
+      phone: string;
+      avatar_url?: string;
+      date_of_birth?: string;
+    } = {
       full_name: (body.fullName ?? body.full_name ?? "").trim(),
       phone: (body.phone ?? "").trim(),
       ...(hasAvatarField ? { avatar_url: avatarCheck.url } : {}),
+      ...(hasDobField ? { date_of_birth: dobCheck.dateOfBirth } : {}),
     };
 
-    const res = await gw<{ user: GatewayUser }>("/api/v1/users/me", {
+    const res = await gw<{ user: GatewayUserWithDob }>("/api/v1/users/me", {
       method: "PATCH",
       body: payload,
     });
 
-    return Response.json(
-      { user: toSessionUser(res.user) },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    const userPayload = {
+      ...toSessionUser(res.user),
+      ...(typeof res.user.date_of_birth === "string"
+        ? { dateOfBirth: res.user.date_of_birth }
+        : hasDobField
+          ? { dateOfBirth: dobCheck.dateOfBirth }
+          : {}),
+    };
+
+    return Response.json({ user: userPayload }, { headers: { "Cache-Control": "no-store" } });
   },
   {
     messages: {
       ALREADY_EXISTS: "Số điện thoại này đã được sử dụng cho tài khoản khác.",
+      INVALID_DATE_OF_BIRTH: INVALID_DATE_OF_BIRTH_MESSAGE,
       INVALID_ARGUMENT: "Thông tin cập nhật chưa hợp lệ. Vui lòng kiểm tra lại.",
     },
   }

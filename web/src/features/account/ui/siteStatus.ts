@@ -88,6 +88,7 @@ export function returnStatusTone(rawStatus: string | undefined): StatusTone {
     case "REFUNDING":
       return "info";
     case "REFUNDED":
+    case "EXCHANGED":
       return "success";
     case "REJECTED":
       return "critical";

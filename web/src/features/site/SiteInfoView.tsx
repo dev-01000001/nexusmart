@@ -13,7 +13,7 @@ import type { PolicyItem, SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { CollapsibleProse } from "./CollapsibleProse";
 import { ShopTrustSignalsStrip } from "./ShopTrustSignalsStrip";
-import type { ShopRatingSummary } from "./shopTrustSignals";
+import type { ShopRatingSummary, ShopResponseStats } from "./shopTrustSignals";
 import { SiteProductCard } from "./SiteProductCard";
 import { SiteRenderer } from "./SiteRenderer";
 import {
@@ -31,6 +31,8 @@ export interface SiteInfoViewProps {
   shop: SitePublicShopDTO;
   shopProfile: Shop | null;
   shopRatingSummary?: ShopRatingSummary | null;
+  shopResponseStats?: ShopResponseStats | null;
+  followerCount?: number | null;
   products: Product[];
   categories?: CategoryInfo[];
   vouchers?: Voucher[];
@@ -43,6 +45,8 @@ export function SiteInfoView({
   shop,
   shopProfile,
   shopRatingSummary = null,
+  shopResponseStats = null,
+  followerCount = null,
   products,
   categories = [],
   vouchers = [],
@@ -177,6 +181,10 @@ export function SiteInfoView({
                 <ShopTrustSignalsStrip
                   shopCreatedAt={shop.created_at}
                   ratingSummary={shopRatingSummary}
+                  responseStats={shopResponseStats}
+                  followerCount={followerCount}
+                  showFollowAction={!previewMode}
+                  previewMode={previewMode}
                   tone="on-band"
                 />
               )}
@@ -218,6 +226,10 @@ export function SiteInfoView({
                 <ShopTrustSignalsStrip
                   shopCreatedAt={shop.created_at}
                   ratingSummary={shopRatingSummary}
+                  responseStats={shopResponseStats}
+                  followerCount={followerCount}
+                  showFollowAction={!previewMode}
+                  previewMode={previewMode}
                   align="center"
                 />
               )}
@@ -267,6 +279,10 @@ export function SiteInfoView({
                 <ShopTrustSignalsStrip
                   shopCreatedAt={shop.created_at}
                   ratingSummary={shopRatingSummary}
+                  responseStats={shopResponseStats}
+                  followerCount={followerCount}
+                  showFollowAction={!previewMode}
+                  previewMode={previewMode}
                   className="mt-4"
                 />
               )}
@@ -303,6 +319,10 @@ export function SiteInfoView({
                 <ShopTrustSignalsStrip
                   shopCreatedAt={shop.created_at}
                   ratingSummary={shopRatingSummary}
+                  responseStats={shopResponseStats}
+                  followerCount={followerCount}
+                  showFollowAction={!previewMode}
+                  previewMode={previewMode}
                 />
               )}
               <div

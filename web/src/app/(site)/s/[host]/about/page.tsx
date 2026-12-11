@@ -8,6 +8,7 @@ import { SiteContentBlocks } from "@/features/site/SiteContentBlocks";
 import { SiteInfoView } from "@/features/site/SiteInfoView";
 import {
   loadShopRatingSummary,
+  loadShopResponseStats,
   loadSiteContext,
   loadSiteTemplateBundle,
 } from "@/features/site/siteContext.server";
@@ -53,9 +54,10 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
   const ctx = await loadSiteContext(host);
   if (!ctx) notFound();
 
-  const [customPage, shopRatingSummary] = await Promise.all([
+  const [customPage, shopRatingSummary, shopResponseStats] = await Promise.all([
     loadPublicSitePageByHostServer(ctx.siteHost, "about"),
     loadShopRatingSummary(ctx.payload.site.shop_id),
+    loadShopResponseStats(ctx.payload.site.shop_id),
   ]);
   if (customPage) {
     return (
@@ -69,6 +71,9 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
           <ShopTrustSignalsStrip
             shopCreatedAt={ctx.payload.shop.created_at}
             ratingSummary={shopRatingSummary}
+            responseStats={shopResponseStats}
+            followerCount={ctx.followerCount}
+            showFollowAction
             className="mt-4"
           />
         }
@@ -86,6 +91,8 @@ export default async function SubdomainSiteAboutPage({ params }: PageProps) {
       shop={bundle.payload.shop}
       shopProfile={bundle.shopProfile}
       shopRatingSummary={shopRatingSummary}
+      shopResponseStats={shopResponseStats}
+      followerCount={bundle.followerCount}
       products={bundle.products}
       categories={bundle.categories}
       vouchers={bundle.vouchers}

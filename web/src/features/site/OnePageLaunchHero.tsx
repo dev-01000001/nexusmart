@@ -7,7 +7,7 @@ import { formatVnd } from "@/lib/format";
 import { sanitizeSafeHref } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
 import { SafeActionLink } from "./SafeActionLink";
-import { sanitizeSafeImageUrl } from "./templateValidator";
+import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
 export interface OnePageLaunchHeroProps {
   title: string;

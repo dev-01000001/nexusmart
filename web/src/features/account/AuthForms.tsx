@@ -30,6 +30,7 @@ import {
   shouldProbeMyShopAfterLogin,
   type AuthVariant,
 } from "./authRedirect";
+import { getGoogleOAuthErrorMessage } from "./googleOAuthErrors";
 
 export type { AuthVariant };
 
@@ -64,6 +65,78 @@ function withNext(href: string, nextParam: string | null): string {
   return `${href}${sep}next=${encodeURIComponent(nextParam)}`;
 }
 
+function GoogleSignInSection({
+  nextParam,
+  disabled,
+}: {
+  nextParam: string | null;
+  disabled?: boolean;
+}) {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/google/config", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ enabled?: boolean }>) : null))
+      .then((data) => {
+        if (active && data?.enabled === true) {
+          setEnabled(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!enabled) return null;
+
+  const startHref = withNext("/api/auth/google/start", nextParam);
+
+  return (
+    <div className="space-y-3">
+      <div className="relative flex items-center py-0.5">
+        <div className="flex-1 border-t border-border" />
+        <span className="px-3 text-xs font-medium text-muted-foreground">hoặc</span>
+        <div className="flex-1 border-t border-border" />
+      </div>
+      <Button
+        variant="outline"
+        size="lg"
+        className="w-full gap-2.5 bg-card"
+        asChild={!disabled}
+        disabled={disabled}
+      >
+        {disabled ? (
+          <span>Đăng nhập bằng Google</span>
+        ) : (
+          <a href={startHref} data-google-oauth-button="true">
+            <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.11 0-5.75-2.1-6.69-4.93H1.3v3.09A12 12 0 0 0 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.31 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.3a12 12 0 0 0 0 10.82l4.01-3.09Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09C6.25 6.85 8.89 4.75 12 4.75Z"
+              />
+            </svg>
+            <span>Đăng nhập bằng Google</span>
+          </a>
+        )}
+      </Button>
+    </div>
+  );
+}
+
 function FormFallback({ title }: { title: string }) {
   return (
     <div className="space-y-4" role="status" aria-label={title}>
@@ -93,6 +166,7 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
   const passwordChangedNotice = searchParams.get("passwordChanged") === "1";
   const emailChangedNotice = searchParams.get("emailChanged") === "1";
   const expiredParam = searchParams.get("expired") === "1";
+  const oauthErrorMessage = getGoogleOAuthErrorMessage(searchParams.get("oauthError"));
 
   useEffect(() => {
     if (!expiredParam || loading || isAuthenticated) return;
@@ -230,6 +304,12 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
           </AlertDescription>
         </Alert>
       )}
+      {oauthErrorMessage && (
+        <Alert variant="destructive" className="shadow-none">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertDescription>{oauthErrorMessage}</AlertDescription>
+        </Alert>
+      )}
 
       {isAuthenticated && user && (
         <div className="space-y-3 rounded-xl border border-border bg-muted/60 p-4 text-sm text-foreground">
@@ -355,6 +435,8 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
           "Đăng nhập"
         )}
       </Button>
+
+      <GoogleSignInSection nextParam={nextParam} disabled={submitting} />
 
       {variant === "site" ? (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm text-muted-foreground">
@@ -985,6 +1067,11 @@ function RegisterFormInner({
           "Tạo tài khoản"
         )}
       </Button>
+
+      <GoogleSignInSection
+        nextParam={nextParam ?? afterRegisterHref ?? null}
+        disabled={submitting}
+      />
 
       <p className="pt-1 text-sm text-muted-foreground">
         Đã có tài khoản?{" "}

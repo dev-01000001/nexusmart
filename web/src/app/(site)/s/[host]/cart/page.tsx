@@ -63,6 +63,7 @@ export default async function SiteCartPage({ params }: PageProps) {
       cartConfig={bundle.templateConfig.pages.cart}
       templateConfig={bundle.templateConfig}
       shop={bundle.payload.shop}
+      shopVacation={bundle.vacation}
       vouchers={bundle.vouchers}
       serverNowMs={Date.now()}
     />

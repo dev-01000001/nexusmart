@@ -56,6 +56,7 @@ import {
 import { computeCartSelectionSummary, isCartItemSelected } from "@/features/commerce/cartSelection";
 import type { GwDiscountBreakdown, GwVoucher } from "@/features/commerce/types";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
+import type { ShopVacationState } from "@/features/site/shopTrustSignals";
 import type {
   CartPageConfig,
   SiteCartLayout,
@@ -83,6 +84,7 @@ export interface CartClientProps {
   cartConfig?: CartPageConfig;
   templateConfig?: SiteTemplateConfig;
   shop?: SitePublicShopDTO;
+  shopVacation?: ShopVacationState | null;
   vouchers?: Voucher[];
   serverNowMs?: number;
 }
@@ -145,9 +147,11 @@ export function CartClient({
   cartConfig,
   templateConfig,
   shop,
+  shopVacation = null,
   vouchers: siteVouchers = [],
   serverNowMs,
 }: CartClientProps) {
+  const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
   const [anchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
   const { isAuthenticated, loading: sessionLoading } = useSession();
   const {
@@ -1396,7 +1400,24 @@ export function CartClient({
                   </p>
                 )}
 
-                {!canProceedCheckout ? (
+                {isShopOnVacation ? (
+                  <div className="space-y-2 pt-1">
+                    <Button
+                      type="button"
+                      size="lg"
+                      className="min-h-11 w-full shadow-none"
+                      disabled
+                    >
+                      Cửa hàng đang tạm nghỉ
+                    </Button>
+                    <p className="text-xs leading-relaxed text-badge-warning-ink">
+                      {shopVacation?.message}
+                      {shopVacation?.untilLabel
+                        ? ` Dự kiến hoạt động lại: ${shopVacation.untilLabel}.`
+                        : ""}
+                    </p>
+                  </div>
+                ) : !canProceedCheckout ? (
                   <div className="space-y-2 pt-1">
                     <Button
                       type="button"
@@ -1452,7 +1473,11 @@ export function CartClient({
             {formatVnd(grandTotal)}
           </span>
         </div>
-        {!canProceedCheckout ? (
+        {isShopOnVacation ? (
+          <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
+            Cửa hàng tạm nghỉ
+          </Button>
+        ) : !canProceedCheckout ? (
           <Button type="button" className="min-h-10 shrink-0 shadow-none" disabled>
             {availableItems.length === 0
               ? "Không khả dụng"

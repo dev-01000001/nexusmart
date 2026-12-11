@@ -1,0 +1,237 @@
+// UC-B09 return/exchange helpers and private evidence key/file validation.
+import type { Product } from "../../data/products";
+import { formatVariantLabel } from "../../lib/formatVariant.ts";
+import type { OrderView } from "./orderView";
+
+export const EVIDENCE_MAX_COUNT = 5;
+export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
+export const EVIDENCE_FILENAME_RE = /^[0-9a-f]{64}\.(jpg|png|webp)$/;
+
+export const EXCHANGE_OUT_OF_STOCK_MESSAGE =
+  "Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.";
+
+export type ReturnRequestType = "REFUND" | "EXCHANGE";
+
+export interface ReturnRequestB09Fields {
+  return_type?: ReturnRequestType | string;
+  exchange_sku_id?: string;
+  replacement_order_id?: string;
+  evidence_keys?: string[];
+  seller_evidence_keys?: string[];
+}
+
+export interface UploadedEvidenceItem {
+  key: string;
+  downloadPath: string;
+  contentType?: string;
+  bytes?: number;
+}
+
+export interface ExchangeSkuOption {
+  skuId: string;
+  skuCode: string;
+  productId: string;
+  productName: string;
+  label: string;
+  stock: number;
+  priceVnd: number;
+  isCurrentSku: boolean;
+}
+
+export function normalizeEvidenceMimeType(raw: string | null | undefined): string | null {
+  const clean = (raw ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  if (clean === "image/jpeg" || clean === "image/jpg") return "image/jpeg";
+  if (clean === "image/png") return "image/png";
+  if (clean === "image/webp") return "image/webp";
+  return null;
+}
+
+export function isValidEvidenceFilename(name: string | null | undefined): boolean {
+  return EVIDENCE_FILENAME_RE.test((name ?? "").trim());
+}
+
+export function extractEvidenceFilenameFromKey(
+  keyOrName: string | null | undefined,
+  orderId: string
+): string | null {
+  const clean = (keyOrName ?? "").trim();
+  const cleanOrderId = orderId.trim();
+  if (!clean || !cleanOrderId) return null;
+
+  if (EVIDENCE_FILENAME_RE.test(clean)) {
+    return clean;
+  }
+
+  const prefix = `evidence/${cleanOrderId}/`;
+  if (!clean.startsWith(prefix)) return null;
+  const filename = clean.slice(prefix.length);
+  return EVIDENCE_FILENAME_RE.test(filename) ? filename : null;
+}
+
+export function buildEvidenceDownloadPath(orderId: string, keyOrName: string): string | null {
+  const cleanOrderId = orderId.trim();
+  const filename = extractEvidenceFilenameFromKey(keyOrName, cleanOrderId);
+  if (!cleanOrderId || !filename) return null;
+  return `/api/orders/${encodeURIComponent(cleanOrderId)}/evidence/${encodeURIComponent(filename)}`;
+}
+
+export function validateEvidenceKeys(
+  rawKeys: readonly unknown[],
+  orderId: string,
+  maxCount = EVIDENCE_MAX_COUNT
+): { ok: true; keys: string[] } | { ok: false; error: string } {
+  const cleanOrderId = orderId.trim();
+  if (!cleanOrderId) {
+    return { ok: false, error: "Mã đơn hàng không hợp lệ." };
+  }
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const item of rawKeys) {
+    if (typeof item !== "string") {
+      return { ok: false, error: "Ảnh bằng chứng không hợp lệ." };
+    }
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const filename = extractEvidenceFilenameFromKey(trimmed, cleanOrderId);
+    if (!filename) {
+      return { ok: false, error: "Ảnh bằng chứng không thuộc đơn hàng này hoặc không hợp lệ." };
+    }
+    const canonical = `evidence/${cleanOrderId}/${filename}`;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      unique.push(canonical);
+    }
+  }
+  if (unique.length > maxCount) {
+    return { ok: false, error: `Tối đa ${maxCount} ảnh bằng chứng.` };
+  }
+  return { ok: true, keys: unique };
+}
+
+export function validateReturnTypeAndExchange(
+  rawReturnType: unknown,
+  rawExchangeSkuId: unknown
+):
+  | { ok: true; returnType: ReturnRequestType; exchangeSkuId: string }
+  | { ok: false; code: "INVALID_RETURN_TYPE" | "MISSING_EXCHANGE_SKU"; error: string } {
+  const normalized =
+    typeof rawReturnType === "string" && rawReturnType.trim()
+      ? rawReturnType.trim().toUpperCase()
+      : "REFUND";
+
+  if (normalized !== "REFUND" && normalized !== "EXCHANGE") {
+    return {
+      ok: false,
+      code: "INVALID_RETURN_TYPE",
+      error: "Hình thức xử lý không hợp lệ. Vui lòng chọn Trả hàng hoàn tiền hoặc Đổi hàng.",
+    };
+  }
+
+  const exchangeSkuId = typeof rawExchangeSkuId === "string" ? rawExchangeSkuId.trim() : "";
+  if (normalized === "EXCHANGE" && !exchangeSkuId) {
+    return {
+      ok: false,
+      code: "MISSING_EXCHANGE_SKU",
+      error: "Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.",
+    };
+  }
+
+  return {
+    ok: true,
+    returnType: normalized,
+    exchangeSkuId: normalized === "EXCHANGE" ? exchangeSkuId : "",
+  };
+}
+
+export function normalizeReturnType(raw: string | null | undefined): ReturnRequestType {
+  const upper = (raw ?? "").trim().toUpperCase();
+  return upper === "EXCHANGE" || upper === "RETURN_TYPE_EXCHANGE" ? "EXCHANGE" : "REFUND";
+}
+
+export function getReturnTypeLabel(raw: string | null | undefined): string {
+  return normalizeReturnType(raw) === "EXCHANGE" ? "Đổi hàng" : "Trả hàng hoàn tiền";
+}
+
+export function mapEvidenceUploadError(status: number, code?: string): string {
+  const upper = (code ?? "").trim().toUpperCase();
+  if (status === 413 || upper === "PAYLOAD_TOO_LARGE") {
+    return "Ảnh vượt quá dung lượng tối đa 5 MB. Vui lòng chọn ảnh nhỏ hơn.";
+  }
+  if (status === 415 || upper === "UNSUPPORTED_MEDIA_TYPE") {
+    return "Chỉ hỗ trợ định dạng ảnh JPEG, PNG hoặc WebP.";
+  }
+  if (status === 429 || upper === "RATE_LIMITED") {
+    return "Bạn tải ảnh lên quá nhanh. Vui lòng đợi một lát rồi thử lại.";
+  }
+  if (status === 403 || upper === "FORBIDDEN") {
+    return "Bạn không có quyền tải ảnh bằng chứng cho đơn hàng này.";
+  }
+  if (status === 401 || upper === "UNAUTHENTICATED") {
+    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  }
+  if (status === 400 || upper === "INVALID_ARGUMENT") {
+    return "Tệp ảnh không hợp lệ hoặc bị hỏng. Vui lòng chọn ảnh khác.";
+  }
+  return "Không thể tải ảnh bằng chứng lúc này. Vui lòng thử lại sau.";
+}
+
+export function buildExchangeSkuOptionsForOrder(
+  order: Pick<OrderView, "items" | "itemSkuIds"> | null | undefined,
+  siteProducts: readonly Product[],
+  skuAttributesById?: Record<string, Record<string, string>>
+): ExchangeSkuOption[] {
+  if (!order || !Array.isArray(order.items) || order.items.length === 0) return [];
+  const productIds = new Set(order.items.map((it) => it.productId).filter(Boolean));
+  const currentSkuIds = new Set(Object.values(order.itemSkuIds ?? {}).filter(Boolean));
+
+  const seenSkuIds = new Set<string>();
+  const options: ExchangeSkuOption[] = [];
+
+  for (const product of siteProducts) {
+    const prodBackendId = product.backendId || product.id;
+    if (!productIds.has(prodBackendId) && !productIds.has(product.id)) continue;
+
+    for (const sku of product.skus ?? []) {
+      const skuId = (sku.skuId ?? "").trim();
+      if (!skuId || seenSkuIds.has(skuId)) continue;
+      if ((sku.stock ?? 0) <= 0) continue;
+      seenSkuIds.add(skuId);
+
+      const color = product.colors.find((c) => c.code === sku.colorCode);
+      const attrs = skuAttributesById?.[skuId];
+      const inferredAttrs =
+        attrs ??
+        (color && color.code !== "mac-dinh"
+          ? {
+              color: color.name,
+              ...(sku.size ? { size: sku.size } : {}),
+            }
+          : sku.size
+            ? { size: sku.size }
+            : undefined);
+      const variantLabel = formatVariantLabel({
+        attributes: inferredAttrs,
+        skuName: sku.skuCode,
+        fallback: sku.skuCode,
+      });
+      const isCurrentSku = currentSkuIds.has(skuId);
+      options.push({
+        skuId,
+        skuCode: sku.skuCode,
+        productId: prodBackendId,
+        productName: product.name,
+        label:
+          productIds.size > 1
+            ? `${product.name} · ${variantLabel}${isCurrentSku ? " (Phân loại đang mua)" : ""}`
+            : `${variantLabel}${isCurrentSku ? " (Phân loại đang mua)" : ""}`,
+        stock: sku.stock,
+        priceVnd: sku.price,
+        isCurrentSku,
+      });
+    }
+  }
+
+  // Prefer alternate variants of the same product first, then current SKU for defective replacement.
+  options.sort((a, b) => Number(a.isCurrentSku) - Number(b.isCurrentSku));
+  return options;
+}

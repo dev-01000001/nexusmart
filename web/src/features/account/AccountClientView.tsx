@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Bell,
   CheckCheck,
+  CheckCircle2,
   Eye,
   EyeOff,
   Heart,
@@ -69,17 +70,27 @@ import { getOrderStatusInfo } from "./orderMeta";
 import { AccountAddressForm } from "./AccountAddressForm";
 import { AccountSecuritySections } from "./AccountSecuritySections";
 import {
+  disableBrowserPushSubscription,
+  enableBrowserPushSubscription,
+  hasAnyPushPreferenceEnabled,
+  shouldShowPushColumn,
+  type PushConfigDTO,
+  type PushRegistrationLike,
+} from "./pushSubscription";
+import {
   EMAIL_CHANGED_LOGIN_HREF,
   PASSWORD_CHANGED_LOGIN_HREF,
   applyMarkReadLocally,
   buildMarkNotificationReadKeepaliveInit,
   calcPasswordStrength,
+  formatDateOfBirthDisplay,
   getNotificationCategoryLabel,
   mergeUpdatedAccountProfile,
   normalizeBuyerNotificationsResponse,
   parseOptionalHttpsAvatarUrl,
   partitionAccountVouchers,
   resolveProfileAvatarSubmission,
+  resolveProfileDateOfBirthSubmission,
   toStorefrontProvinceCode,
   validateChangePasswordForm,
   type AccountProfile,
@@ -301,6 +312,7 @@ function AccountClientInner({
   const [fullNameDraft, setFullNameDraft] = useState(initialProfile.fullName);
   const [phoneDraft, setPhoneDraft] = useState(initialProfile.phone);
   const [avatarUrlDraft, setAvatarUrlDraft] = useState(initialProfile.avatarUrl);
+  const [dateOfBirthDraft, setDateOfBirthDraft] = useState(initialProfile.dateOfBirth ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -337,6 +349,7 @@ function AccountClientInner({
     Partial<Record<ChangePasswordFieldKey, string>>
   >({});
   const [passwordFormError, setPasswordFormError] = useState<string | null>(null);
+  const [passwordFormSuccess, setPasswordFormSuccess] = useState<string | null>(null);
   const newPasswordStrength = useMemo(() => calcPasswordStrength(newPassword), [newPassword]);
 
   // Notification preferences state
@@ -358,6 +371,26 @@ function AccountClientInner({
   );
   const [savingNotifPrefs, setSavingNotifPrefs] = useState<boolean>(false);
   const [notifFeedback, setNotifFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pushConfig, setPushConfig] = useState<PushConfigDTO | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<PushConfigDTO>("/api/notifications/push/config", { retryOn401: false })
+      .then((res) => {
+        if (active) {
+          setPushConfig({
+            enabled: Boolean(res?.enabled),
+            vapid_public_key: typeof res?.vapid_public_key === "string" ? res.vapid_public_key : "",
+          });
+        }
+      })
+      .catch(() => {
+        // Keep Push column hidden when push config is unavailable or disabled.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Buyer notifications center state
   const [notifState, setNotifState] = useState<BuyerNotificationsState>(
@@ -610,11 +643,63 @@ function AccountClientInner({
     }
   };
 
+  const pushColumnVisible = shouldShowPushColumn(pushConfig);
+
   const handleSaveNotificationPrefs = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotifFeedback(null);
     setSavingNotifPrefs(true);
     try {
+      if (pushColumnVisible && pushConfig?.vapid_public_key) {
+        const wantsPush = hasAnyPushPreferenceEnabled(notifPrefs);
+        if (wantsPush) {
+          const browserSupported =
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            "serviceWorker" in navigator &&
+            "PushManager" in window;
+          if (!browserSupported) {
+            setNotifFeedback({
+              ok: false,
+              message: "Trình duyệt hiện tại không hỗ trợ thông báo đẩy.",
+            });
+            return;
+          }
+          const subRes = await enableBrowserPushSubscription({
+            vapidPublicKey: pushConfig.vapid_public_key,
+            userAgent: navigator.userAgent,
+            requestPermission: () => Notification.requestPermission(),
+            registerSw: async (swUrl) => {
+              const reg = await navigator.serviceWorker.register(swUrl, { scope: "/" });
+              return reg as unknown as PushRegistrationLike;
+            },
+            subscribeApi: async (payload) => {
+              await api("/api/notifications/push/subscriptions", {
+                method: "POST",
+                body: payload,
+              });
+            },
+          });
+          if (!subRes.ok) {
+            setNotifFeedback({ ok: false, message: subRes.message });
+            return;
+          }
+        } else if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+          await disableBrowserPushSubscription({
+            getRegistration: async (swUrl) => {
+              const reg = await navigator.serviceWorker.getRegistration(swUrl);
+              return (reg ?? null) as unknown as PushRegistrationLike | null;
+            },
+            unsubscribeApi: async (endpoint) => {
+              await api("/api/notifications/push/subscriptions", {
+                method: "DELETE",
+                body: { endpoint },
+              });
+            },
+          });
+        }
+      }
+
       const res = await api<{ preferences?: GatewayNotificationPreferences }>(
         "/api/notifications/preferences",
         {
@@ -747,6 +832,10 @@ function AccountClientInner({
     const cleanName = fullNameDraft.trim();
     const phoneCheck = parseOptionalVietnamesePhone(phoneDraft);
     const avatarDecision = resolveProfileAvatarSubmission(avatarUrlDraft, profile.avatarUrl);
+    const dobDecision = resolveProfileDateOfBirthSubmission(
+      dateOfBirthDraft,
+      profile.dateOfBirth ?? ""
+    );
 
     if (cleanName.length < 2) {
       setProfileError("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
@@ -760,17 +849,27 @@ function AccountClientInner({
       setProfileError(avatarDecision.error);
       return;
     }
+    if (!dobDecision.ok) {
+      setProfileError(dobDecision.error);
+      return;
+    }
     const cleanPhone = phoneCheck.phone;
-    const requestBody: { fullName: string; phone: string; avatarUrl?: string } = {
+    const requestBody: {
+      fullName: string;
+      phone: string;
+      avatarUrl?: string;
+      dateOfBirth?: string;
+    } = {
       fullName: cleanName,
       phone: cleanPhone,
       ...(avatarDecision.avatarUrl !== undefined ? { avatarUrl: avatarDecision.avatarUrl } : {}),
+      ...(dobDecision.dateOfBirth !== undefined ? { dateOfBirth: dobDecision.dateOfBirth } : {}),
     };
 
     setProfileError(null);
     setSavingProfile(true);
     try {
-      const res = await api<{ user: SessionUser }>("/api/auth/me", {
+      const res = await api<{ user: SessionUser & { dateOfBirth?: string } }>("/api/auth/me", {
         method: "PATCH",
         body: requestBody,
       });
@@ -781,6 +880,7 @@ function AccountClientInner({
       );
       setProfile(nextProfile);
       setAvatarUrlDraft(nextProfile.avatarUrl);
+      setDateOfBirthDraft(nextProfile.dateOfBirth ?? "");
       setUser(res.user);
       if (phoneChanged) {
         setOtpPhoneInput(nextProfile.phone);
@@ -834,10 +934,11 @@ function AccountClientInner({
 
     setPasswordFieldErrors({});
     setPasswordFormError(null);
+    setPasswordFormSuccess(null);
     setChangingPassword(true);
     let navigating = false;
     try {
-      await api<{ ok?: boolean; reauth_required?: boolean }>("/api/auth/password", {
+      const res = await api<{ ok?: boolean; reauth_required?: boolean }>("/api/auth/password", {
         method: "POST",
         body: {
           current_password: currentPassword,
@@ -847,9 +948,17 @@ function AccountClientInner({
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setUser(null);
-      navigating = true;
-      window.location.assign(PASSWORD_CHANGED_LOGIN_HREF);
+      if (res.reauth_required === false) {
+        const msg =
+          "Đã đổi mật khẩu. Phiên hiện tại được giữ nguyên và các thiết bị khác đã bị đăng xuất.";
+        setPasswordFormSuccess(msg);
+        showToast(msg);
+        router.refresh();
+      } else {
+        setUser(null);
+        navigating = true;
+        window.location.assign(PASSWORD_CHANGED_LOGIN_HREF);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "INVALID_CURRENT_PASSWORD") {
@@ -882,6 +991,9 @@ function AccountClientInner({
           wardCode: addr.wardCode,
           wardName: addr.wardName,
           streetAddress: addr.streetDetail,
+          ...(addr.legacyProvinceCode ? { legacy_province_code: addr.legacyProvinceCode } : {}),
+          ...(addr.legacyDistrictCode ? { legacy_district_code: addr.legacyDistrictCode } : {}),
+          ...(addr.legacyWardCode ? { legacy_ward_code: addr.legacyWardCode } : {}),
           isDefault: true,
         },
       });
@@ -1108,6 +1220,7 @@ function AccountClientInner({
                         setFullNameDraft(profile.fullName);
                         setPhoneDraft(profile.phone);
                         setAvatarUrlDraft(profile.avatarUrl);
+                        setDateOfBirthDraft(profile.dateOfBirth ?? "");
                         setProfileError(null);
                         setEditingProfile((v) => !v);
                       }}
@@ -1146,6 +1259,19 @@ function AccountClientInner({
                             placeholder="0912 486 305"
                             disabled={savingProfile}
                             className="h-10 bg-background"
+                          />
+                        </Field>
+                        <Field data-invalid={Boolean(profileError) || undefined}>
+                          <FieldLabel htmlFor="acc-profile-dob">Ngày sinh (tùy chọn)</FieldLabel>
+                          <Input
+                            id="acc-profile-dob"
+                            type="date"
+                            autoComplete="bday"
+                            aria-describedby={profileError ? "acc-profile-err" : undefined}
+                            value={dateOfBirthDraft}
+                            onChange={(e) => setDateOfBirthDraft(e.target.value)}
+                            disabled={savingProfile}
+                            className="h-10 bg-background tabular-nums"
                           />
                         </Field>
                         <Field
@@ -1254,6 +1380,12 @@ function AccountClientInner({
                               Chưa xác minh · Xác minh OTP
                             </a>
                           )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">Ngày sinh</dt>
+                        <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
+                          {formatDateOfBirthDisplay(profile.dateOfBirth) || "Chưa cập nhật"}
                         </dd>
                       </div>
                       <div>
@@ -1386,7 +1518,7 @@ function AccountClientInner({
             <AccountSettingsRow
               id="change-password"
               title="Đổi mật khẩu"
-              description="Cập nhật mật khẩu để bảo vệ tài khoản. Mọi phiên đăng nhập hiện có sẽ tự động đăng xuất sau khi đổi."
+              description="Cập nhật mật khẩu để bảo vệ tài khoản. Phiên đăng nhập hiện tại được giữ nguyên và các thiết bị khác sẽ tự động đăng xuất."
             >
               <Card className="border border-border shadow-none">
                 <CardContent>
@@ -1569,6 +1701,16 @@ function AccountClientInner({
                       </Field>
                     </FieldGroup>
 
+                    {passwordFormSuccess && (
+                      <Alert
+                        className="border-border bg-badge-success-bg text-badge-success-ink shadow-none"
+                        role="status"
+                      >
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                        <AlertDescription>{passwordFormSuccess}</AlertDescription>
+                      </Alert>
+                    )}
+
                     {passwordFormError && (
                       <Alert variant="destructive" className="shadow-none">
                         <AlertCircle className="size-4" aria-hidden="true" />
@@ -1626,18 +1768,21 @@ function AccountClientInner({
                             title: "Đơn hàng & vận chuyển",
                             inApp: "order_in_app",
                             email: "order_email",
+                            push: "order_push",
                             inAppLocked: true,
                           },
                           {
                             title: "Khuyến mãi & mã giảm giá",
                             inApp: "promotion_in_app",
                             email: "promotion_email",
+                            push: "promotion_push",
                             inAppLocked: false,
                           },
                           {
                             title: "Hệ thống & bảo mật",
                             inApp: "system_in_app",
                             email: "system_email",
+                            push: "system_push",
                             inAppLocked: true,
                           },
                         ] as const
@@ -1680,6 +1825,21 @@ function AccountClientInner({
                               />
                               <span>Email</span>
                             </label>
+                            {pushColumnVisible && (
+                              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
+                                <Checkbox
+                                  checked={notifPrefs[row.push]}
+                                  disabled={savingNotifPrefs}
+                                  onCheckedChange={(checked) =>
+                                    setNotifPrefs((prev) => ({
+                                      ...prev,
+                                      [row.push]: checked === true,
+                                    }))
+                                  }
+                                />
+                                <span>Thông báo đẩy</span>
+                              </label>
+                            )}
                           </div>
                         </div>
                       ))}

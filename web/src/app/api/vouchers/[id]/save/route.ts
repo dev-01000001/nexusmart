@@ -56,6 +56,21 @@ export const POST = apiRoute<RouteCtx>(
     } catch (err) {
       if (
         err instanceof GatewayError &&
+        (err.code === "VOUCHER_NEW_USER_ONLY" ||
+          err.detail.toUpperCase().includes("VOUCHER_NEW_USER_ONLY"))
+      ) {
+        return Response.json(
+          {
+            error: {
+              code: "VOUCHER_NEW_USER_ONLY",
+              message: "Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.",
+            },
+          },
+          { status: 409, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      if (
+        err instanceof GatewayError &&
         (err.kind === "conflict" || err.kind === "not_found" || err.kind === "rate_limited")
       ) {
         const mapped = mapVoucherError(err.code, err.detail);
