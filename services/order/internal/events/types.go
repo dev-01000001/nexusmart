@@ -149,6 +149,7 @@ type OrderReturnUpdatedPayload struct {
 	BuyerID              string `json:"buyer_id"`
 	ShopID               string `json:"shop_id"`
 	StorefrontShopID     string `json:"storefront_shop_id,omitempty"`
+	ReturnType           string `json:"return_type,omitempty"`
 	Status               string `json:"status"`
 	PreviousStatus       string `json:"previous_status"`
 	Reason               string `json:"reason"`

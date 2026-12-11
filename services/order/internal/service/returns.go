@@ -316,6 +316,7 @@ func (s *OrderService) RequestReturn(ctx context.Context, req *orderv1.RequestRe
 		BuyerID:            agg.Order.BuyerID,
 		ShopID:             agg.Order.ShopID,
 		StorefrontShopID:   agg.Order.StorefrontShopID,
+		ReturnType:         returnTypeStr,
 		Status:             statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_PENDING),
 		PreviousStatus:     "",
 		Reason:             reason,

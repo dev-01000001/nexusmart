@@ -2799,6 +2799,7 @@ type returnUpdatedPayload struct {
 	BuyerID              string `json:"buyer_id"`
 	ShopID               string `json:"shop_id"`
 	StorefrontShopID     string `json:"storefront_shop_id"`
+	ReturnType           string `json:"return_type"`
 	Status               string `json:"status"`
 	PreviousStatus       string `json:"previous_status"`
 	Reason               string `json:"reason"`
@@ -2911,6 +2912,7 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 
 func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buyerBody, buyerSubj, sellerTitle, sellerBody, sellerSubj string) {
 	st := normalizeReturnStatus(p.Status)
+	isExchange := normalizeReturnType(p.ReturnType) == "EXCHANGE"
 	approvalStatus := normalizeRefundApprovalStatus(p.RefundApprovalStatus)
 	isRefundRejected := strings.EqualFold(strings.TrimSpace(p.Reason), "refund_rejected") || approvalStatus == "REJECTED"
 	tracking := strings.TrimSpace(p.ReturnTrackingCode)
@@ -2919,59 +2921,127 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 
 	switch st {
 	case "PENDING":
-		buyerTitle = fmt.Sprintf("Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
-		buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s đã gửi đến cửa hàng và đang chờ phản hồi.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Đã gửi yêu cầu đổi hàng đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã gửi đến cửa hàng và đang chờ phản hồi.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đã gửi yêu cầu đổi hàng đơn hàng %s", code)
 
-		sellerTitle = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền mới cho đơn hàng %s", code)
-		sellerBody = fmt.Sprintf("Khách hàng đã gửi yêu cầu trả hàng/hoàn tiền cho đơn hàng %s. Vui lòng xem xét và phản hồi đúng hạn.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Yêu cầu trả hàng/hoàn tiền mới đơn hàng %s", code)
+			sellerTitle = fmt.Sprintf("Yêu cầu đổi hàng mới cho đơn hàng %s", code)
+			sellerBody = fmt.Sprintf("Khách hàng đã gửi yêu cầu đổi hàng cho đơn hàng %s. Vui lòng xem xét và phản hồi đúng hạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Yêu cầu đổi hàng mới đơn hàng %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s đã gửi đến cửa hàng và đang chờ phản hồi.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
+
+			sellerTitle = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền mới cho đơn hàng %s", code)
+			sellerBody = fmt.Sprintf("Khách hàng đã gửi yêu cầu trả hàng/hoàn tiền cho đơn hàng %s. Vui lòng xem xét và phản hồi đúng hạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Yêu cầu trả hàng/hoàn tiền mới đơn hàng %s", code)
+		}
 
 	case "AWAITING_SHIPMENT":
-		buyerTitle = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền đơn hàng %s đã được chấp nhận", code)
-		buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s đã được chấp nhận. Vui lòng gửi hàng trả về cửa hàng đúng hạn.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Chấp nhận trả hàng đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Yêu cầu đổi hàng đơn hàng %s đã được chấp nhận", code)
+			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã được chấp nhận. Vui lòng gửi hàng cần đổi về cửa hàng đúng hạn.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Chấp nhận đổi hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Đơn %s đang chờ khách hàng gửi hàng trả", code)
-		sellerBody = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã chuyển sang trạng thái chờ khách hàng gửi hàng trả về kho.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Chờ hàng trả về đơn %s", code)
+			sellerTitle = fmt.Sprintf("Đơn %s đang chờ khách hàng gửi hàng đổi", code)
+			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đã chuyển sang trạng thái chờ khách hàng gửi hàng về kho.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Chờ hàng đổi về đơn %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền đơn hàng %s đã được chấp nhận", code)
+			buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s đã được chấp nhận. Vui lòng gửi hàng trả về cửa hàng đúng hạn.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Chấp nhận trả hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Đơn %s đang chờ khách hàng gửi hàng trả", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã chuyển sang trạng thái chờ khách hàng gửi hàng trả về kho.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Chờ hàng trả về đơn %s", code)
+		}
 
 	case "IN_TRANSIT":
-		buyerTitle = fmt.Sprintf("Hàng trả đơn hàng %s đang chuyển về cửa hàng", code)
-		buyerBody = fmt.Sprintf("Kiện hàng trả của đơn hàng %s đang được vận chuyển về kho cửa hàng.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đang vận chuyển", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Hàng đổi đơn hàng %s đang chuyển về cửa hàng", code)
+			buyerBody = fmt.Sprintf("Kiện hàng đổi của đơn hàng %s đang được vận chuyển về kho cửa hàng.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Hàng đổi đơn %s đang vận chuyển", code)
 
-		sellerTitle = fmt.Sprintf("Hàng trả đơn %s đang trên đường về kho", code)
-		sellerBody = fmt.Sprintf("Kiện hàng trả của đơn %s đang trên đường về kho của bạn.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đang về kho", code)
+			sellerTitle = fmt.Sprintf("Hàng đổi đơn %s đang trên đường về kho", code)
+			sellerBody = fmt.Sprintf("Kiện hàng đổi của đơn %s đang trên đường về kho của bạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Hàng đổi đơn %s đang về kho", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Hàng trả đơn hàng %s đang chuyển về cửa hàng", code)
+			buyerBody = fmt.Sprintf("Kiện hàng trả của đơn hàng %s đang được vận chuyển về kho cửa hàng.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đang vận chuyển", code)
+
+			sellerTitle = fmt.Sprintf("Hàng trả đơn %s đang trên đường về kho", code)
+			sellerBody = fmt.Sprintf("Kiện hàng trả của đơn %s đang trên đường về kho của bạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đang về kho", code)
+		}
 
 	case "RECEIVED":
-		buyerTitle = fmt.Sprintf("Cửa hàng đã nhận hàng trả đơn hàng %s", code)
-		buyerBody = fmt.Sprintf("Kiện hàng trả của đơn hàng %s đã về kho cửa hàng và đang chờ kiểm tra để hoàn tiền.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Đã nhận hàng trả đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Cửa hàng đã nhận hàng đổi đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Kiện hàng đổi của đơn hàng %s đã về kho cửa hàng và đang chờ kiểm tra để đổi hàng.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đã nhận hàng đổi đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Hàng trả đơn %s đã về kho", code)
-		sellerBody = fmt.Sprintf("Kiện hàng trả của đơn %s đã về kho của bạn. Vui lòng kiểm tra và xác nhận đúng hạn.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đã về kho", code)
+			sellerTitle = fmt.Sprintf("Hàng đổi đơn %s đã về kho", code)
+			sellerBody = fmt.Sprintf("Kiện hàng đổi của đơn %s đã về kho của bạn. Vui lòng kiểm tra và xác nhận đổi hàng đúng hạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Hàng đổi đơn %s đã về kho", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Cửa hàng đã nhận hàng trả đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Kiện hàng trả của đơn hàng %s đã về kho cửa hàng và đang chờ kiểm tra để hoàn tiền.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đã nhận hàng trả đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Hàng trả đơn %s đã về kho", code)
+			sellerBody = fmt.Sprintf("Kiện hàng trả của đơn %s đã về kho của bạn. Vui lòng kiểm tra và xác nhận đúng hạn.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Hàng trả đơn %s đã về kho", code)
+		}
 
 	case "REJECTED":
-		buyerTitle = fmt.Sprintf("Cửa hàng từ chối yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
-		buyerBody = fmt.Sprintf("Cửa hàng đã từ chối yêu cầu trả hàng/hoàn tiền cho đơn hàng %s. Bạn có thể gửi khiếu nại nếu chưa đồng ý.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Từ chối trả hàng đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Cửa hàng từ chối yêu cầu đổi hàng đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Cửa hàng đã từ chối yêu cầu đổi hàng cho đơn hàng %s. Bạn có thể gửi khiếu nại nếu chưa đồng ý.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Từ chối đổi hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Đã từ chối yêu cầu trả hàng đơn %s", code)
-		sellerBody = fmt.Sprintf("Bạn đã từ chối yêu cầu trả hàng cho đơn %s.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+			sellerTitle = fmt.Sprintf("Đã từ chối yêu cầu đổi hàng đơn %s", code)
+			sellerBody = fmt.Sprintf("Bạn đã từ chối yêu cầu đổi hàng cho đơn %s.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật đổi hàng đơn %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Cửa hàng từ chối yêu cầu trả hàng/hoàn tiền đơn hàng %s", code)
+			buyerBody = fmt.Sprintf("Cửa hàng đã từ chối yêu cầu trả hàng/hoàn tiền cho đơn hàng %s. Bạn có thể gửi khiếu nại nếu chưa đồng ý.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Từ chối trả hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Đã từ chối yêu cầu trả hàng đơn %s", code)
+			sellerBody = fmt.Sprintf("Bạn đã từ chối yêu cầu trả hàng cho đơn %s.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+		}
 
 	case "ESCALATED":
 		if isRefundRejected {
-			buyerTitle = fmt.Sprintf("Khoản hoàn tiền đơn %s cần được xem xét lại", code)
-			buyerBody = fmt.Sprintf("Khoản hoàn tiền cho đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và liên hệ với bạn sớm nhất.", code)
-			buyerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đơn %s cần được xem xét lại", code)
+			if isExchange {
+				buyerTitle = fmt.Sprintf("Khoản hoàn tiền đổi hàng đơn %s cần được xem xét lại", code)
+				buyerBody = fmt.Sprintf("Khoản hoàn tiền cho yêu cầu đổi hàng đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và liên hệ với bạn sớm nhất.", code)
+				buyerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đổi hàng đơn %s cần được xem xét lại", code)
 
-			sellerTitle = fmt.Sprintf("Khoản hoàn tiền trả hàng đơn %s cần xem xét lại", code)
-			sellerBody = fmt.Sprintf("Khoản hoàn tiền cho đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và thông báo khi có kết quả.", code)
-			sellerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đơn %s cần xem xét lại", code)
+				sellerTitle = fmt.Sprintf("Khoản hoàn tiền đổi hàng đơn %s cần xem xét lại", code)
+				sellerBody = fmt.Sprintf("Khoản hoàn tiền cho yêu cầu đổi hàng đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và thông báo khi có kết quả.", code)
+				sellerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đổi hàng đơn %s cần xem xét lại", code)
+			} else {
+				buyerTitle = fmt.Sprintf("Khoản hoàn tiền đơn %s cần được xem xét lại", code)
+				buyerBody = fmt.Sprintf("Khoản hoàn tiền cho đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và liên hệ với bạn sớm nhất.", code)
+				buyerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đơn %s cần được xem xét lại", code)
+
+				sellerTitle = fmt.Sprintf("Khoản hoàn tiền trả hàng đơn %s cần xem xét lại", code)
+				sellerBody = fmt.Sprintf("Khoản hoàn tiền cho đơn hàng %s chưa thể xử lý tự động và cần kiểm tra thêm. Đội ngũ NexusMart sẽ xem xét và thông báo khi có kết quả.", code)
+				sellerSubj = fmt.Sprintf("NexusMart - Khoản hoàn tiền đơn %s cần xem xét lại", code)
+			}
+		} else if isExchange {
+			buyerTitle = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đang được khiếu nại", code)
+			buyerBody = fmt.Sprintf("Khiếu nại đổi hàng cho đơn %s đã được chuyển tới quản trị viên NexusMart xem xét phân xử.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Khiếu nại đổi hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Đơn %s có khiếu nại đổi hàng", code)
+			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã chuyển sang trạng thái khiếu nại để quản trị viên NexusMart phân xử.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Khiếu nại đổi hàng đơn %s", code)
 		} else {
 			buyerTitle = fmt.Sprintf("Yêu cầu trả hàng đơn %s đang được khiếu nại", code)
 			buyerBody = fmt.Sprintf("Khiếu nại trả hàng cho đơn %s đã được chuyển tới quản trị viên NexusMart xem xét phân xử.", code)
@@ -2983,15 +3053,63 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		}
 
 	case "EVIDENCE_REQUESTED":
-		buyerTitle = fmt.Sprintf("Yêu cầu bổ sung bằng chứng trả hàng đơn %s", code)
-		buyerBody = fmt.Sprintf("Quản trị viên yêu cầu bạn bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Yêu cầu bổ sung bằng chứng đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Yêu cầu bổ sung bằng chứng đổi hàng đơn %s", code)
+			buyerBody = fmt.Sprintf("Quản trị viên yêu cầu bạn bổ sung bằng chứng cho khiếu nại đổi hàng đơn %s.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Yêu cầu bổ sung bằng chứng đổi hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Khiếu nại đơn %s đang chờ bổ sung bằng chứng", code)
-		sellerBody = fmt.Sprintf("Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Cập nhật khiếu nại đơn %s", code)
+			sellerTitle = fmt.Sprintf("Khiếu nại đổi hàng đơn %s đang chờ bổ sung bằng chứng", code)
+			sellerBody = fmt.Sprintf("Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng cho khiếu nại đổi hàng đơn %s.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật khiếu nại đổi hàng đơn %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Yêu cầu bổ sung bằng chứng trả hàng đơn %s", code)
+			buyerBody = fmt.Sprintf("Quản trị viên yêu cầu bạn bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Yêu cầu bổ sung bằng chứng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Khiếu nại đơn %s đang chờ bổ sung bằng chứng", code)
+			sellerBody = fmt.Sprintf("Quản trị viên đã yêu cầu khách hàng bổ sung bằng chứng cho khiếu nại trả hàng đơn %s.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật khiếu nại đơn %s", code)
+		}
+
+	case "EXCHANGED":
+		buyerTitle = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đã được duyệt", code)
+		buyerBody = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đã được duyệt, đơn thay thế đã được tạo.", code)
+		buyerSubj = fmt.Sprintf("NexusMart - Đã duyệt đổi hàng đơn %s", code)
+
+		sellerTitle = fmt.Sprintf("Đã duyệt yêu cầu đổi hàng đơn %s", code)
+		sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã được duyệt, đơn thay thế đã được tạo.", code)
+		sellerSubj = fmt.Sprintf("NexusMart - Đã duyệt đổi hàng đơn %s", code)
 
 	case "REFUNDING":
+		if isExchange {
+			switch approvalStatus {
+			case "PENDING_APPROVAL":
+				buyerTitle = fmt.Sprintf("Đơn %s đang chờ phê duyệt hoàn tiền đổi hàng", code)
+				buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã được chuyển sang hoàn tiền; khoản hoàn tiền đang chờ phê duyệt.", code)
+				buyerSubj = fmt.Sprintf("NexusMart - Chờ phê duyệt hoàn tiền đổi hàng đơn %s", code)
+
+				sellerTitle = fmt.Sprintf("Đơn %s đang chờ phê duyệt hoàn tiền đổi hàng", code)
+				sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã được chuyển sang hoàn tiền; khoản hoàn tiền cho khách hàng đang chờ phê duyệt.", code)
+				sellerSubj = fmt.Sprintf("NexusMart - Chờ phê duyệt hoàn tiền đổi hàng đơn %s", code)
+			case "APPROVED":
+				buyerTitle = fmt.Sprintf("Đơn %s đang được hoàn tiền đổi hàng", code)
+				buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã được chuyển sang hoàn tiền. Hệ thống đang tiến hành hoàn tiền cho bạn.", code)
+				buyerSubj = fmt.Sprintf("NexusMart - Đang hoàn tiền đổi hàng đơn %s", code)
+
+				sellerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền đổi hàng", code)
+				sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đang được xử lý hoàn tiền cho khách hàng.", code)
+				sellerSubj = fmt.Sprintf("NexusMart - Đang hoàn tiền đổi hàng đơn %s", code)
+			default:
+				buyerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền đổi hàng", code)
+				buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã được chuyển sang hoàn tiền, khoản hoàn đang được xử lý.", code)
+				buyerSubj = fmt.Sprintf("NexusMart - Đang xử lý hoàn tiền đổi hàng đơn %s", code)
+
+				sellerTitle = fmt.Sprintf("Đơn %s đang xử lý hoàn tiền đổi hàng", code)
+				sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã được chuyển sang hoàn tiền, khoản hoàn đang được xử lý cho khách hàng.", code)
+				sellerSubj = fmt.Sprintf("NexusMart - Đang xử lý hoàn tiền đổi hàng đơn %s", code)
+			}
+			break
+		}
 		if p.RefundOnly {
 			switch approvalStatus {
 			case "PENDING_APPROVAL":
@@ -3049,6 +3167,16 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		}
 
 	case "REFUNDED":
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất hoàn tiền đổi hàng", code)
+			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã được hoàn tiền. Vui lòng kiểm tra thông tin tài khoản nhận hoàn tiền.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Hoàn tất hoàn tiền đổi hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất hoàn tiền đổi hàng", code)
+			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã hoàn tất hoàn tiền.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Hoàn tất hoàn tiền đổi hàng đơn %s", code)
+			break
+		}
 		if p.RefundOnly {
 			buyerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tiền", code)
 			buyerBody = fmt.Sprintf("Yêu cầu hoàn tiền không cần trả hàng cho đơn %s đã hoàn tất. Vui lòng kiểm tra thông tin tài khoản nhận hoàn tiền.", code)
@@ -3068,27 +3196,51 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		sellerSubj = fmt.Sprintf("NexusMart - Hoàn tất trả hàng đơn %s", code)
 
 	case "CLOSED":
-		buyerTitle = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã đóng", code)
-		buyerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã đóng và đơn hàng chuyển sang trạng thái hoàn tất.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu trả hàng đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đã đóng", code)
+			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã đóng và đơn hàng chuyển sang trạng thái hoàn tất.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu đổi hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã đóng", code)
-		sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã đóng và đơn hàng đã hoàn tất.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu trả hàng đơn %s", code)
+			sellerTitle = fmt.Sprintf("Yêu cầu đổi hàng đơn %s đã đóng", code)
+			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã đóng và đơn hàng đã hoàn tất.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu đổi hàng đơn %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã đóng", code)
+			buyerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã đóng và đơn hàng chuyển sang trạng thái hoàn tất.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu trả hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Yêu cầu trả hàng đơn %s đã đóng", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng cho đơn %s đã đóng và đơn hàng đã hoàn tất.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Đóng yêu cầu trả hàng đơn %s", code)
+		}
 
 	default:
-		buyerTitle = fmt.Sprintf("Cập nhật yêu cầu trả hàng đơn %s", code)
-		buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s có cập nhật mới.", code)
-		buyerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+		if isExchange {
+			buyerTitle = fmt.Sprintf("Cập nhật yêu cầu đổi hàng đơn %s", code)
+			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s có cập nhật mới.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Cập nhật đổi hàng đơn %s", code)
 
-		sellerTitle = fmt.Sprintf("Cập nhật yêu cầu trả hàng đơn %s", code)
-		sellerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s có cập nhật mới.", code)
-		sellerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+			sellerTitle = fmt.Sprintf("Cập nhật yêu cầu đổi hàng đơn %s", code)
+			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s có cập nhật mới.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật đổi hàng đơn %s", code)
+		} else {
+			buyerTitle = fmt.Sprintf("Cập nhật yêu cầu trả hàng đơn %s", code)
+			buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s có cập nhật mới.", code)
+			buyerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+
+			sellerTitle = fmt.Sprintf("Cập nhật yêu cầu trả hàng đơn %s", code)
+			sellerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s có cập nhật mới.", code)
+			sellerSubj = fmt.Sprintf("NexusMart - Cập nhật trả hàng đơn %s", code)
+		}
 	}
 
 	var details string
 	if tracking != "" {
-		details += fmt.Sprintf(" Mã vận đơn trả hàng: %s.", tracking)
+		if isExchange {
+			details += fmt.Sprintf(" Mã vận đơn đổi hàng: %s.", tracking)
+		} else {
+			details += fmt.Sprintf(" Mã vận đơn trả hàng: %s.", tracking)
+		}
 	}
 	if reason != "" && !(st == "ESCALATED" && isRefundRejected) {
 		details += fmt.Sprintf(" Lý do: %s.", strings.TrimSuffix(reason, "."))
@@ -3659,6 +3811,11 @@ func shopReviewDecisionLabel(decision string) string {
 func normalizeReturnStatus(raw string) string {
 	s := strings.ToUpper(strings.TrimSpace(raw))
 	return strings.TrimPrefix(s, "RETURN_STATUS_")
+}
+
+func normalizeReturnType(raw string) string {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	return strings.TrimPrefix(s, "RETURN_TYPE_")
 }
 
 func normalizeRefundApprovalStatus(raw string) string {

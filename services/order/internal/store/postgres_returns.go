@@ -31,6 +31,10 @@ func buildReturnUpdatedOutbox(
 		rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_REFUNDED)) &&
 		!rr.GoodsReceived &&
 		strings.TrimSpace(rr.ReturnTrackingCode) == ""
+	returnType := statemachine.ReturnTypeToString(statemachine.StringToReturnType(rr.ReturnType))
+	if rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED) {
+		returnType = statemachine.ReturnTypeToString(orderv1.ReturnType_RETURN_TYPE_EXCHANGE)
+	}
 	payloadBytes, err := json.Marshal(events.OrderReturnUpdatedPayload{
 		ReturnRequestID:      rr.ID,
 		OrderID:              rr.OrderID,
@@ -39,6 +43,7 @@ func buildReturnUpdatedOutbox(
 		BuyerID:              rr.BuyerID,
 		ShopID:               rr.ShopID,
 		StorefrontShopID:     storefrontShopID,
+		ReturnType:           returnType,
 		Status:               rr.Status,
 		PreviousStatus:       prevStatus,
 		Reason:               reason,
