@@ -165,12 +165,30 @@ function renderSearchProductCard(item: SearchResultItem, idx: number, isWide: bo
         )}
 
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 pt-0.5">
-          <Money
-            vnd={item.priceVnd}
-            maxVnd={item.maxPriceVnd}
-            compareAtVnd={hasDiscount ? item.originalPriceVnd : undefined}
-            size={isWide ? "lg" : "md"}
-          />
+          {item.priceFrom ? (
+            <span className="inline-flex flex-wrap items-baseline gap-1.5 tabular-nums">
+              <span
+                className={cn(
+                  "font-medium text-foreground",
+                  isWide ? "text-lg leading-7 font-semibold" : "text-sm leading-5"
+                )}
+              >
+                từ {formatVnd(item.priceVnd)}
+              </span>
+              {hasDiscount && item.originalPriceVnd ? (
+                <span className="text-xs text-muted-foreground line-through">
+                  {formatVnd(item.originalPriceVnd)}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <Money
+              vnd={item.priceVnd}
+              maxVnd={item.maxPriceVnd}
+              compareAtVnd={hasDiscount ? item.originalPriceVnd : undefined}
+              size={isWide ? "lg" : "md"}
+            />
+          )}
           {stockNotice && (
             <span
               className={cn(

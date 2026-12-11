@@ -43,9 +43,11 @@ import {
 } from "@/lib/site/types";
 import { classifyHost, isTenantSiteHost, normalizeHostHeader } from "@/lib/site/host";
 import {
+  applyActiveShopDiscountsToProducts,
   enrichProductsWithLiveFlashSale,
   selectRelatedSiteProducts,
 } from "@/features/site/homeDiscovery";
+import { annotateVouchersNewUserOnly } from "@/features/site/pdpVoucherHelpers";
 import {
   buildGatewayCatalogProductsQuery,
   type CatalogSortKey,
@@ -386,7 +388,7 @@ export async function loadShopSiteRenderData(
         tags: tags.length > 0 ? tags : undefined,
       };
 
-  const [catsRes, productsRes, vouchersRes, flashRes] = await Promise.allSettled([
+  const [catsRes, productsRes, vouchersRes, flashRes, shopDiscountsRes] = await Promise.allSettled([
     gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
       auth: "none",
       ...cacheOpts,
@@ -405,6 +407,11 @@ export async function loadShopSiteRenderData(
     gw<{ flash_sales?: GwFlashSale[] | null }>("/api/v1/flash-sales", {
       auth: "none",
       query: { include_upcoming: false },
+      ...cacheOpts,
+    }),
+    gw<{ discounts?: GatewayActiveShopDiscount[] | null }>("/api/v1/shop-discounts/active", {
+      auth: "none",
+      query: { shop_id: shop.id },
       ...cacheOpts,
     }),
   ]);
@@ -462,6 +469,14 @@ export async function loadShopSiteRenderData(
     }
   }
 
+  const activeShopDiscounts =
+    shopDiscountsRes.status === "fulfilled" && Array.isArray(shopDiscountsRes.value?.discounts)
+      ? shopDiscountsRes.value.discounts
+      : [];
+  if (activeShopDiscounts.length > 0) {
+    products = applyActiveShopDiscountsToProducts(products, activeShopDiscounts, shop.id);
+  }
+
   // Defense in depth: keep ONLY `SHOP`-scoped vouchers belonging to `shop.id`
   const rawShopVouchers =
     vouchersRes.status === "fulfilled"
@@ -472,8 +487,11 @@ export async function loadShopSiteRenderData(
             v.is_active !== false
         )
       : [];
-  const vouchers = mergeVouchers(rawShopVouchers, VOUCHERS, shopIdByBackend, shopIds).filter(
-    (v) => v.scope === "shop" && v.shopId === (shopProfile?.id ?? shop.id)
+  const vouchers = annotateVouchersNewUserOnly(
+    mergeVouchers(rawShopVouchers, VOUCHERS, shopIdByBackend, shopIds).filter(
+      (v) => v.scope === "shop" && v.shopId === (shopProfile?.id ?? shop.id)
+    ),
+    rawShopVouchers
   );
 
   // Keep categories with direct products plus their parent/ancestor branches for hierarchy browsing.
@@ -785,20 +803,27 @@ export async function loadShopCatalogPage(
     return { items: batch, total };
   })();
 
-  const [catsRes, productsRes, liveFlashRes, facetRes] = await Promise.allSettled([
-    gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
-      auth: "none",
-      revalidate: SITE_REVALIDATE_SECONDS,
-    }),
-    fetchProductsPromise,
-    loadShopLiveFlashSales(shop.id),
-    params.includeMeta
-      ? gw<SearchFacetProbeResponse>("/api/v1/search", {
-          auth: "none",
-          query: { shop_id: shop.id, page: 1, page_size: 1 },
-        })
-      : Promise.resolve(null),
-  ]);
+  const [catsRes, productsRes, liveFlashRes, facetRes, shopDiscountsRes] = await Promise.allSettled(
+    [
+      gw<{ categories?: GwCategory[] | null }>("/api/v1/categories", {
+        auth: "none",
+        revalidate: SITE_REVALIDATE_SECONDS,
+      }),
+      fetchProductsPromise,
+      loadShopLiveFlashSales(shop.id),
+      params.includeMeta
+        ? gw<SearchFacetProbeResponse>("/api/v1/search", {
+            auth: "none",
+            query: { shop_id: shop.id, page: 1, page_size: 1 },
+          })
+        : Promise.resolve(null),
+      gw<{ discounts?: GatewayActiveShopDiscount[] | null }>("/api/v1/shop-discounts/active", {
+        auth: "none",
+        query: { shop_id: shop.id },
+        revalidate: SITE_REVALIDATE_SECONDS,
+      }),
+    ]
+  );
 
   if (productsRes.status === "rejected") {
     throw productsRes.reason;
@@ -868,10 +893,18 @@ export async function loadShopCatalogPage(
     liveFlash.ok && liveFlash.sales.length > 0
       ? buildFlashSlots(liveFlash.sales, mergedProducts, nowMs)
       : [];
-  const enrichedProducts =
+  const flashEnrichedProducts =
     liveFlashSlots.length > 0
       ? enrichProductsWithLiveFlashSale(mergedProducts, liveFlashSlots, nowMs)
       : mergedProducts;
+  const activeShopDiscounts =
+    shopDiscountsRes.status === "fulfilled" && Array.isArray(shopDiscountsRes.value?.discounts)
+      ? shopDiscountsRes.value.discounts
+      : [];
+  const enrichedProducts =
+    activeShopDiscounts.length > 0
+      ? applyActiveShopDiscountsToProducts(flashEnrichedProducts, activeShopDiscounts, shop.id)
+      : flashEnrichedProducts;
 
   const items = enrichedProducts;
   const total = productsRes.value.total;

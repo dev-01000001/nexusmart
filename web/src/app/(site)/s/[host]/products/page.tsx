@@ -13,6 +13,7 @@ import {
   resolveCatalogPageSize,
 } from "@/features/site/catalog/catalogHelpers";
 import { SiteCatalogView } from "@/features/site/SiteCatalogView";
+import { annotateVouchersNewUserOnly } from "@/features/site/pdpVoucherHelpers";
 import {
   fetchPublishedSiteTemplateByHost,
   loadSiteContext,
@@ -128,12 +129,12 @@ export default async function SubdomainSiteProductsPage({ params, searchParams }
         v.shop_id === payload.shop.id &&
         v.is_active !== false
     );
-    vouchers = mergeVouchers(
-      rawVouchers,
-      VOUCHERS,
-      shopIdByBackend,
-      new Set([catalogShopKey])
-    ).filter((v) => v.scope === "shop" && v.shopId === catalogShopKey);
+    vouchers = annotateVouchersNewUserOnly(
+      mergeVouchers(rawVouchers, VOUCHERS, shopIdByBackend, new Set([catalogShopKey])).filter(
+        (v) => v.scope === "shop" && v.shopId === catalogShopKey
+      ),
+      rawVouchers
+    );
   }
 
   return (

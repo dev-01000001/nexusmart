@@ -39,6 +39,7 @@ import {
 } from "@/lib/a8-types";
 import {
   applyTopLevelAddressFeeQuoteB26,
+  buildPendingAddressSurchargeHref,
   canBuyerUpdateOrderAddressB26,
   classifyAddressUpdatePreviewB26,
   extractSurchargePaymentInfo,
@@ -161,6 +162,7 @@ import {
   needsVietQrPayment,
   normalizeEnumSuffix,
   parseSafeEvidenceUrl,
+  resolveBuyerReturnRefundSummary,
   resolveShippingInTransitGuidance,
   shouldShowSeparatePaymentBadge,
   validateBankAccountNumber,
@@ -1125,6 +1127,9 @@ function OrderDetailInner({
       const surcharge = extractSurchargePaymentInfo(res);
       if (surcharge) {
         setPendingSurcharge(surcharge);
+        setOrder((prev) =>
+          prev ? { ...prev, pendingAddressChangePaymentId: surcharge.paymentId } : prev
+        );
         setAddrPreview(null);
         setAddrPreviewForId("");
         setAcceptFeeIncrease(false);
@@ -1305,6 +1310,18 @@ function OrderDetailInner({
         : (returnStatusMeta?.description ?? "");
   const returnExtras = returnRequest as (GatewayReturnRequest & ReturnRequestB09Fields) | null;
   const returnRequestType = normalizeReturnType(returnExtras?.return_type);
+  const returnRefundSummary = returnRequest
+    ? resolveBuyerReturnRefundSummary(
+        {
+          status: returnRequest.status,
+          return_type: returnExtras?.return_type,
+          refund_amount_vnd: returnRequest.refund_amount_vnd,
+          return_fee_vnd: returnRequest.return_fee_vnd,
+          return_fee_bearer: returnRequest.return_fee_bearer,
+        },
+        refunds
+      )
+    : null;
   const replacementOrderId = (returnExtras?.replacement_order_id ?? "").trim();
   const buyerEvidenceKeys = Array.isArray(returnExtras?.evidence_keys)
     ? returnExtras.evidence_keys.filter(
@@ -1333,6 +1350,7 @@ function OrderDetailInner({
     status: order.backendStatus,
     shipment_job_status: order.shipmentJobStatus,
   });
+  const persistedSurchargeHref = !pendingSurcharge ? buildPendingAddressSurchargeHref(order) : null;
   const shippingGuidance = resolveShippingInTransitGuidance({
     orderStatus: order.backendStatus,
     canCancel: order.canCancel,
@@ -1810,27 +1828,53 @@ function OrderDetailInner({
               </div>
             )}
 
-            {returnRequest.refund_amount_vnd > 0 && (
-              <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
-                <span className="text-muted-foreground">
-                  {returnStatusNorm === "REFUNDED"
-                    ? "Đã hoàn tiền"
-                    : returnStatusNorm === "REFUNDING"
-                      ? "Số tiền đang hoàn"
-                      : "Số tiền hoàn dự kiến"}
-                </span>
-                <Money vnd={returnRequest.refund_amount_vnd} size="md" />
+            {returnRefundSummary?.buyerPaysReturnFee ? (
+              <div
+                data-buyer-return-fee-summary="true"
+                className="space-y-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm"
+              >
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Phí vận chuyển trả hàng (bạn chịu):{" "}
+                  <strong className="font-semibold text-destructive">
+                    -{formatVnd(returnRefundSummary.returnFeeVnd)}
+                  </strong>
+                </p>
+                {returnRefundSummary.netRefundAmountVnd !== null && (
+                  <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
+                    <span className="text-muted-foreground">
+                      {returnStatusNorm === "REFUNDED"
+                        ? "Số tiền hoàn thực nhận (đã hoàn)"
+                        : "Số tiền hoàn thực nhận"}
+                    </span>
+                    <Money vnd={returnRefundSummary.netRefundAmountVnd} size="md" />
+                  </div>
+                )}
               </div>
-            )}
+            ) : (
+              <>
+                {(returnRequest.refund_amount_vnd ?? 0) > 0 && (
+                  <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
+                    <span className="text-muted-foreground">
+                      {returnStatusNorm === "REFUNDED"
+                        ? "Đã hoàn tiền"
+                        : returnStatusNorm === "REFUNDING"
+                          ? "Số tiền đang hoàn"
+                          : "Số tiền hoàn dự kiến"}
+                    </span>
+                    <Money vnd={returnRequest.refund_amount_vnd} size="md" />
+                  </div>
+                )}
 
-            {(returnRequest.return_fee_vnd > 0 || returnRequest.return_fee_bearer) && (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Phí gửi hoàn:{" "}
-                <strong className="text-foreground">
-                  {formatVnd(returnRequest.return_fee_vnd)}
-                </strong>{" "}
-                ({getReturnFeeBearerLabel(returnRequest.return_fee_bearer)})
-              </p>
+                {((returnRequest.return_fee_vnd ?? 0) > 0 || returnRequest.return_fee_bearer) && (
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    Phí gửi hoàn:{" "}
+                    <strong className="text-foreground">
+                      {formatVnd(returnRequest.return_fee_vnd ?? 0)}
+                    </strong>{" "}
+                    ({getReturnFeeBearerLabel(returnRequest.return_fee_bearer)})
+                  </p>
+                )}
+              </>
             )}
 
             {returnTracking && (
@@ -2337,6 +2381,29 @@ function OrderDetailInner({
                 </Button>
               </div>
             )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Persisted pending address surcharge link (visible after reloading /orders/[id]) */}
+      {persistedSurchargeHref && (
+        <Alert
+          data-pending-address-surcharge-banner="true"
+          className="border-brand/40 bg-card shadow-none"
+          role="status"
+        >
+          <AlertCircle className="size-4 text-brand" aria-hidden="true" />
+          <AlertTitle>Đang chờ thanh toán phụ phí đổi địa chỉ</AlertTitle>
+          <AlertDescription className="space-y-2.5">
+            <p>
+              Địa chỉ giao hàng cũ vẫn được giữ nguyên cho tới khi bạn hoàn tất thanh toán khoản phụ
+              phí đổi địa chỉ.
+            </p>
+            <div>
+              <Button asChild size="sm" className="min-h-10 shadow-none sm:min-h-8">
+                <Link href={persistedSurchargeHref}>Mở trang thanh toán phụ phí</Link>
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
       )}

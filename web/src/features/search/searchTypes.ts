@@ -65,6 +65,8 @@ export interface SearchResultItem {
   priceVnd: number;
   maxPriceVnd?: number;
   originalPriceVnd?: number;
+  /** True when `priceVnd` represents the starting ("từ") price of a multi-variant discounted product. */
+  priceFrom?: boolean;
   status?: string;
   ratingAvgX100?: number;
   reviewCount?: number;
@@ -330,19 +332,44 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
   const categorySlug = cleanText(obj.category_slug ?? obj.categorySlug, 100);
   const categoryName = cleanText(obj.category_name ?? obj.categoryName, 120);
 
-  const rawPrice = Number(obj.min_price_vnd ?? obj.priceVnd ?? 0);
-  const priceVnd = Number.isFinite(rawPrice) && rawPrice > 0 ? Math.trunc(rawPrice) : 0;
+  const rawSkuCount = Number(obj.sku_count ?? obj.skuCount ?? NaN);
+  const skuCount =
+    Number.isFinite(rawSkuCount) && rawSkuCount >= 0 ? Math.trunc(rawSkuCount) : undefined;
 
-  const rawMaxPrice = Number(obj.max_price_vnd ?? obj.maxPriceVnd ?? 0);
-  const maxPriceVnd =
-    Number.isFinite(rawMaxPrice) && rawMaxPrice > priceVnd ? Math.trunc(rawMaxPrice) : undefined;
+  const rawEffective = parseNonNegativeInt(obj.effective_price_vnd ?? obj.effectivePriceVnd) ?? 0;
+  const rawMinPrice = parseNonNegativeInt(obj.min_price_vnd ?? obj.priceVnd) ?? 0;
+  const rawMaxPrice = parseNonNegativeInt(obj.max_price_vnd ?? obj.maxPriceVnd) ?? 0;
+  const rawOriginal = parseNonNegativeInt(obj.original_price_vnd ?? obj.originalPriceVnd) ?? 0;
 
-  const compareFloor = maxPriceVnd ?? priceVnd;
-  const rawOriginal = Number(obj.originalPriceVnd ?? 0);
-  const originalPriceVnd =
-    Number.isFinite(rawOriginal) && Math.trunc(rawOriginal) > compareFloor
-      ? Math.trunc(rawOriginal)
-      : undefined;
+  const hasActiveShopDiscount =
+    rawEffective > 0 &&
+    (rawMinPrice === 0 || rawEffective < rawMinPrice) &&
+    (rawOriginal > rawEffective || (rawMinPrice > 0 && rawEffective < rawMinPrice));
+
+  let priceVnd: number;
+  let maxPriceVnd: number | undefined;
+  let originalPriceVnd: number | undefined;
+  let priceFrom: boolean | undefined;
+
+  if (hasActiveShopDiscount) {
+    priceVnd = rawEffective;
+    const isMultiVariant =
+      (rawMinPrice > 0 && rawMaxPrice > rawMinPrice) || (skuCount !== undefined && skuCount > 1);
+    if (isMultiVariant) {
+      priceFrom = true;
+    }
+    const candidateOriginal =
+      rawOriginal > priceVnd ? rawOriginal : rawMinPrice > priceVnd ? rawMinPrice : 0;
+    originalPriceVnd = candidateOriginal > priceVnd ? candidateOriginal : undefined;
+  } else {
+    priceVnd = rawMinPrice;
+    maxPriceVnd = rawMaxPrice > priceVnd ? rawMaxPrice : undefined;
+    const compareFloor = maxPriceVnd ?? priceVnd;
+    originalPriceVnd = rawOriginal > compareFloor ? rawOriginal : undefined;
+    if (obj.priceFrom === true && maxPriceVnd === undefined) {
+      priceFrom = true;
+    }
+  }
 
   const imageCandidates: string[] = [];
   if (typeof obj.thumbnail_url === "string") imageCandidates.push(obj.thumbnail_url);
@@ -374,9 +401,6 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
           : true;
   const totalStock = Number.isFinite(rawStock) && rawStock >= 0 ? Math.trunc(rawStock) : 0;
 
-  const rawSkuCount = Number(obj.sku_count ?? obj.skuCount ?? NaN);
-  const skuCount =
-    Number.isFinite(rawSkuCount) && rawSkuCount >= 0 ? Math.trunc(rawSkuCount) : undefined;
   const skuIds = cleanStringList(obj.sku_ids ?? obj.skuIds, 128);
   const defaultSkuId = cleanText(obj.default_sku_id ?? obj.defaultSkuId, 128) || undefined;
   const colors = cleanStringList(obj.colors, 64);
@@ -404,6 +428,7 @@ function normalizeSearchItem(raw: unknown): SearchResultItem | null {
     priceVnd,
     ...(maxPriceVnd !== undefined ? { maxPriceVnd } : {}),
     ...(originalPriceVnd !== undefined ? { originalPriceVnd } : {}),
+    ...(priceFrom ? { priceFrom } : {}),
     ...(status ? { status } : {}),
     ...(ratingAvgX100 !== undefined ? { ratingAvgX100 } : {}),
     ...(reviewCount !== undefined ? { reviewCount } : {}),

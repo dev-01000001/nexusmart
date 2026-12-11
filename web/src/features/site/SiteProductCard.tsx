@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import {
   buildProductHref,
   resolveProductCardFlashDisplay,
+  resolveProductCardShopDiscountDisplay,
   type ProductFlashSalePreview,
   type ProductWithFlashPreview,
 } from "./homeDiscovery";
@@ -67,11 +68,25 @@ export function SiteProductCard({
   const flashDisplay = resolveProductCardFlashDisplay(rawFlashPreview);
   const flashPreview = flashDisplay ? rawFlashPreview : null;
 
+  const shopDiscountDisplay =
+    !flashDisplay && !product.isFlashSale
+      ? resolveProductCardShopDiscountDisplay(
+          (product as ProductWithFlashPreview).shopDiscountPreview
+        )
+      : null;
+
   const displayPrice = product.price;
   const maxDisplayPrice = resolveProductMaxPrice(product);
   const comparePrice = product.originalPrice;
   const hasDiscount = hasValidCompareAtPrice(displayPrice, comparePrice, maxDisplayPrice);
-  const discountLabel = hasDiscount ? formatDiscountPercent(comparePrice, displayPrice) : "";
+  const discountLabel = shopDiscountDisplay
+    ? formatDiscountPercent(
+        shopDiscountDisplay.badgeOriginalVnd,
+        shopDiscountDisplay.badgeDiscountedVnd
+      )
+    : hasDiscount
+      ? formatDiscountPercent(comparePrice, displayPrice)
+      : "";
 
   const totalStock = product.skus.reduce((sum, sku) => sum + Math.max(0, sku.stock), 0);
   const stockNotice = shopOnVacation
@@ -322,6 +337,27 @@ export function SiteProductCard({
                 {flashDisplay.primaryCompareAtVnd ? (
                   <span className="text-xs text-muted-foreground line-through">
                     {formatVnd(flashDisplay.primaryCompareAtVnd)}
+                  </span>
+                ) : null}
+              </span>
+            ) : shopDiscountDisplay?.primaryPrefix ? (
+              <span className="inline-flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                <span
+                  className={cn(
+                    "font-medium text-foreground",
+                    isDense
+                      ? "text-[13px] leading-[18px]"
+                      : isSingleWide
+                        ? "text-lg leading-7 font-semibold"
+                        : "text-sm leading-5"
+                  )}
+                >
+                  {shopDiscountDisplay.primaryPrefix}
+                  {formatVnd(shopDiscountDisplay.primaryPriceVnd)}
+                </span>
+                {shopDiscountDisplay.primaryCompareAtVnd ? (
+                  <span className="text-xs text-muted-foreground line-through">
+                    {formatVnd(shopDiscountDisplay.primaryCompareAtVnd)}
                   </span>
                 ) : null}
               </span>

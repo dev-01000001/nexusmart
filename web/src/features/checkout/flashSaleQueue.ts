@@ -212,3 +212,72 @@ export function clearFlashAdmissionToken(
     // Ignore storage errors
   }
 }
+
+export interface ResolvedAdmittedTokenResult {
+  kind: "admitted" | "waiting" | "ended" | "not_in_queue" | "missing_token";
+  token?: string;
+  expiresAt?: string | null;
+  status: FlashSaleQueueStatusDTO;
+}
+
+/**
+ * Resolves a Flash Sale queue response for `ADMITTED`:
+ * - Uses `initial.admission_token` directly when non-empty.
+ * - Otherwise reuses a non-expired cached token for the same `flashSaleId` from storage.
+ * - Otherwise calls `rejoinQueue()` (POST .../queue) once to obtain a fresh admission token.
+ * - Only returns `missing_token` if the retry still yields `ADMITTED` with an empty token.
+ */
+export async function resolveAdmittedQueueToken(input: {
+  flashSaleId: string;
+  initial: FlashSaleQueueStatusDTO;
+  rejoinQueue: () => Promise<FlashSaleQueueStatusDTO>;
+  storage?: StorageLike | null;
+  nowMs?: number;
+}): Promise<ResolvedAdmittedTokenResult> {
+  const mapNonAdmitted = (dto: FlashSaleQueueStatusDTO): ResolvedAdmittedTokenResult | null => {
+    if (dto.status === "WAITING") return { kind: "waiting", status: dto };
+    if (dto.status === "ENDED") return { kind: "ended", status: dto };
+    if (dto.status === "NOT_IN_QUEUE") return { kind: "not_in_queue", status: dto };
+    return null;
+  };
+
+  const nonAdmitted = mapNonAdmitted(input.initial);
+  if (nonAdmitted) return nonAdmitted;
+
+  const directToken = (input.initial.admission_token ?? "").trim();
+  if (directToken) {
+    return {
+      kind: "admitted",
+      token: directToken,
+      expiresAt: input.initial.admission_expires_at,
+      status: input.initial,
+    };
+  }
+
+  const cleanFlashSaleId = input.flashSaleId.trim();
+  const cached = readActiveFlashAdmissionToken(input.nowMs, input.storage);
+  if (cached && cached.flashSaleId === cleanFlashSaleId && cached.token) {
+    return {
+      kind: "admitted",
+      token: cached.token,
+      expiresAt: new Date(cached.expiresAtMs).toISOString(),
+      status: input.initial,
+    };
+  }
+
+  const retried = await input.rejoinQueue();
+  const retriedNonAdmitted = mapNonAdmitted(retried);
+  if (retriedNonAdmitted) return retriedNonAdmitted;
+
+  const retriedToken = (retried.admission_token ?? "").trim();
+  if (retriedToken) {
+    return {
+      kind: "admitted",
+      token: retriedToken,
+      expiresAt: retried.admission_expires_at,
+      status: retried,
+    };
+  }
+
+  return { kind: "missing_token", status: retried };
+}

@@ -343,7 +343,10 @@ const BUYER_API_PREFIXES = [
 
 /** Buyer commerce APIs: served only on a PUBLISHED site host, 404 on the root host. */
 export function isBuyerApiPath(pathname: string): boolean {
-  if (matchesPrefix(pathname, "/api/notifications/preferences")) {
+  if (
+    matchesPrefix(pathname, "/api/notifications/preferences") ||
+    matchesPrefix(pathname, "/api/notifications/push")
+  ) {
     return false;
   }
   return BUYER_API_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));

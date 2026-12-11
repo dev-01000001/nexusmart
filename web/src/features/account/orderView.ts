@@ -96,6 +96,7 @@ export interface GwOrder {
   payment_expires_at?: string;
   return_request_id?: string;
   return_status?: string;
+  pending_address_change_payment_id?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -136,6 +137,7 @@ export interface OrderView extends Omit<Order, "carrier" | "items"> {
   paymentMethodRaw: string;
   paymentStatusRaw: string;
   paymentExpiresAt?: string;
+  pendingAddressChangePaymentId?: string;
   shopProgramDiscount: number;
   shopFreeshipDiscount: number;
   hasFlashSaleItem: boolean;
@@ -553,6 +555,7 @@ export function mapGatewayOrder(
     paymentMethodRaw: (o.payment_method || "COD").toUpperCase(),
     paymentStatusRaw: (o.payment_status || "").toUpperCase(),
     paymentExpiresAt: o.payment_expires_at,
+    pendingAddressChangePaymentId: (o.pending_address_change_payment_id ?? "").trim() || undefined,
     paymentDueAt:
       backendStatus === "PENDING" && paymentStatus === "cho_thanh_toan"
         ? o.payment_expires_at

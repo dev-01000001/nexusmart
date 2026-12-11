@@ -23,6 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
+import {
+  NEW_USER_VOUCHER_BADGE_LABEL,
+  isNewUserOnlyVoucher,
+} from "@/features/site/pdpVoucherHelpers";
 
 export interface VoucherClientProps {
   brandName: string;
@@ -228,6 +232,15 @@ export function VoucherClient({ brandName, vouchers, loadError }: VoucherClientP
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {isNewUserOnlyVoucher(v) ? (
+                          <Badge
+                            variant="info"
+                            data-voucher-new-user-badge="true"
+                            className="rounded-sm font-medium"
+                          >
+                            {NEW_USER_VOUCHER_BADGE_LABEL}
+                          </Badge>
+                        ) : null}
                         <Badge variant="secondary" className="rounded-sm font-normal tabular-nums">
                           Đơn từ {formatVnd(v.minOrderValue)}
                         </Badge>

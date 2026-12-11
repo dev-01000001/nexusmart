@@ -30,6 +30,7 @@ import {
   type SiteDTO,
   type SitePublicShopDTO,
 } from "@/lib/site/types";
+import { annotateVouchersNewUserOnly } from "./pdpVoucherHelpers";
 import {
   fetchShopRatingSummaryWith,
   fetchShopResponseStatsWith,
@@ -417,12 +418,12 @@ export async function loadSiteVouchers(hostParam: string): Promise<{
     const shopIdByBackend = new Map<string, string>();
     const catalogShopId = bundle.shopProfile?.id ?? shopId;
     shopIdByBackend.set(shopId, catalogShopId);
-    const vouchers = mergeVouchers(
-      strictlyShop,
-      VOUCHERS,
-      shopIdByBackend,
-      new Set([catalogShopId])
-    ).filter((v) => v.scope === "shop" && v.shopId === catalogShopId);
+    const vouchers = annotateVouchersNewUserOnly(
+      mergeVouchers(strictlyShop, VOUCHERS, shopIdByBackend, new Set([catalogShopId])).filter(
+        (v) => v.scope === "shop" && v.shopId === catalogShopId
+      ),
+      strictlyShop
+    );
 
     return {
       brandName,

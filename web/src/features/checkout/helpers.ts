@@ -2266,12 +2266,95 @@ export function formatCodShippingFeeNote(input: CodShippingNoteInput): string | 
   return "Đã gồm phí thu hộ COD";
 }
 
+export interface PaymentOrderRefLike {
+  order_id?: string | null;
+  shop_allocations?: ReadonlyArray<{ order_id?: string | null }> | null;
+}
+
+/**
+ * Returns true when an order ID on a payment record is synthetic (contains `:`),
+ * such as `address-surcharge:<change_id>` or `reconciliation-topup:<item_id>`.
+ */
+export function isSyntheticPaymentOrderId(orderId: string | null | undefined): boolean {
+  const clean = (orderId ?? "").trim();
+  return clean.includes(":");
+}
+
+/**
+ * Returns true when a payment belongs to a synthetic order reference rather than
+ * a standard checkout order (e.g. address surcharge or reconciliation top-up).
+ */
+export function isSyntheticPayment(payment: PaymentOrderRefLike | null | undefined): boolean {
+  if (!payment) return false;
+  if (isSyntheticPaymentOrderId(payment.order_id)) return true;
+  return Boolean(payment.shop_allocations?.some((a) => isSyntheticPaymentOrderId(a.order_id)));
+}
+
+/**
+ * Resolves real (non-synthetic) order IDs associated with a payment, falling back
+ * to `fallbackOrderId` (such as `?order=`) when payment allocations only carry synthetic IDs.
+ */
+export function resolveRealPaymentOrderIds(
+  payment: PaymentOrderRefLike | null | undefined,
+  fallbackOrderId?: string | null
+): string[] {
+  const realAllocated = Array.from(
+    new Set(
+      (payment?.shop_allocations?.map((a) => (a.order_id ?? "").trim()) ?? []).filter(
+        (id) => Boolean(id) && !isSyntheticPaymentOrderId(id)
+      )
+    )
+  );
+  if (realAllocated.length > 0) return realAllocated;
+
+  const paymentOrderId = (payment?.order_id ?? "").trim();
+  if (paymentOrderId && !isSyntheticPaymentOrderId(paymentOrderId)) {
+    return [paymentOrderId];
+  }
+
+  const fallback = (fallbackOrderId ?? "").trim();
+  if (fallback && !isSyntheticPaymentOrderId(fallback)) {
+    return [fallback];
+  }
+  return [];
+}
+
+/**
+ * Resolves the single primary real order ID for payment navigation/redirects.
+ */
+export function resolvePrimaryPaymentOrderId(
+  payment: PaymentOrderRefLike | null | undefined,
+  fallbackOrderId?: string | null
+): string {
+  return resolveRealPaymentOrderIds(payment, fallbackOrderId)[0] ?? "";
+}
+
+/**
+ * Resolves the `/orders/<id>` link for a payment allocation, falling back to `fallbackOrderId`
+ * (or `/orders`) when the allocation carries a synthetic order ID.
+ */
+export function resolvePaymentOrderHref(
+  orderId: string | null | undefined,
+  fallbackOrderId?: string | null
+): string {
+  const clean = (orderId ?? "").trim();
+  if (clean && !isSyntheticPaymentOrderId(clean)) {
+    return `/orders/${encodeURIComponent(clean)}`;
+  }
+  const fallback = (fallbackOrderId ?? "").trim();
+  if (fallback && !isSyntheticPaymentOrderId(fallback)) {
+    return `/orders/${encodeURIComponent(fallback)}`;
+  }
+  return "/orders";
+}
+
 export const FLASH_SALE_COD_HINT =
   "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
 
 /**
  * Resolves available payment switch targets in `RetryPaymentBox`.
- * Removes COD and provides a concise guidance note when the order contains a Flash Sale item
+ * Removes COD for synthetic payments (address surcharge / reconciliation top-up) and
+ * provides a concise guidance note when the order contains a Flash Sale item
  * (or after a 409 `FLASH_SALE_COD_NOT_ALLOWED` rejection).
  */
 export function resolveRetryPaymentSwitchState(input: {
@@ -2279,10 +2362,12 @@ export function resolveRetryPaymentSwitchState(input: {
   enabledMethods: readonly GatewayPaymentMethod[];
   hasFlashSaleItem?: boolean;
   flashSaleCodRejected?: boolean;
+  isSyntheticPayment?: boolean;
 }): {
   switchableMethods: GatewayPaymentMethod[];
   codBlockedReason: string | null;
 } {
+  const codBlockedBySynthetic = Boolean(input.isSyntheticPayment);
   const codBlockedByFlashSale = Boolean(input.hasFlashSaleItem || input.flashSaleCodRejected);
   const allowedSet = new Set<GatewayPaymentMethod>(
     input.enabledMethods.length > 0 ? input.enabledMethods : ["VIETQR", "ZALOPAY", "COD"]
@@ -2290,12 +2375,13 @@ export function resolveRetryPaymentSwitchState(input: {
   const codEnabled = allowedSet.has("COD");
   const switchableMethods = (["VIETQR", "ZALOPAY", "COD"] as const).filter((m) => {
     if (m === input.currentMethod || !allowedSet.has(m)) return false;
-    if (m === "COD" && codBlockedByFlashSale) return false;
+    if (m === "COD" && (codBlockedBySynthetic || codBlockedByFlashSale)) return false;
     return true;
   });
   return {
     switchableMethods,
-    codBlockedReason: codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
+    codBlockedReason:
+      !codBlockedBySynthetic && codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
   };
 }
 

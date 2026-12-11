@@ -59,6 +59,7 @@ export interface GwVoucher {
   saved: boolean;
   eligible: boolean;
   ineligible_reason: string;
+  new_user_only?: boolean;
 }
 
 export interface GwCoinTransaction {

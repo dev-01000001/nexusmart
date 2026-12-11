@@ -119,3 +119,23 @@ export function extractSurchargePaymentInfo(
     expiresAt: typeof res?.surcharge_expires_at === "string" ? res.surcharge_expires_at.trim() : "",
   };
 }
+
+/**
+ * Builds the `/checkout/pending/<paymentId>?order=<orderId>` link for an existing
+ * pending address-change surcharge payment persisted on the order (survives page reload).
+ */
+export function buildPendingAddressSurchargeHref(
+  order:
+    | { id?: string | null; pendingAddressChangePaymentId?: string | null; backendStatus?: string }
+    | null
+    | undefined
+): string | null {
+  const orderId = (order?.id ?? "").trim();
+  const paymentId = (order?.pendingAddressChangePaymentId ?? "").trim();
+  if (!orderId || !paymentId) return null;
+  const status = (order?.backendStatus ?? "").trim().toUpperCase();
+  if (status === "CANCELLED" || status === "COMPLETED" || status === "RETURNED") {
+    return null;
+  }
+  return `/checkout/pending/${encodeURIComponent(paymentId)}?order=${encodeURIComponent(orderId)}`;
+}

@@ -30,7 +30,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
+  FLASH_SALE_ADMISSION_INVALID_MESSAGE,
   formatQueueRateLimitMessage,
+  resolveAdmittedQueueToken,
   saveFlashAdmissionToken,
   type FlashSaleQueueStatusDTO,
 } from "@/features/checkout/flashSaleQueue";
@@ -231,24 +233,39 @@ export function FlashSaleClient({
         setQueuePausedOnRateLimit(false);
         setQueueState(status);
 
-        if (status.status === "ADMITTED" && status.admission_token) {
-          await completeAdmittedPurchase(
-            target,
-            status.admission_token,
-            status.admission_expires_at
-          );
+        const resolved = await resolveAdmittedQueueToken({
+          flashSaleId: target.flashSaleId,
+          initial: status,
+          rejoinQueue: () =>
+            api<FlashSaleQueueStatusDTO>(
+              `/api/checkout/flash-sales/${encodeURIComponent(target.flashSaleId)}/queue`,
+              { method: "POST", retryOn401: false }
+            ),
+        });
+        setQueueState(resolved.status);
+
+        if (resolved.kind === "admitted" && resolved.token) {
+          await completeAdmittedPurchase(target, resolved.token, resolved.expiresAt ?? null);
           return;
         }
-        if (status.status === "ENDED" || status.status === "NOT_IN_QUEUE") {
+        if (resolved.kind === "ended" || resolved.kind === "not_in_queue") {
           setQueuePendingTarget(null);
           showToast(
-            status.status === "ENDED"
+            resolved.kind === "ended"
               ? "Khung giờ Flash Sale đã kết thúc."
               : "Lượt xếp hàng đã hết hạn. Vui lòng thử xếp hàng lại."
           );
           return;
         }
-        setQueueNextCheckSec(Math.max(1, Math.ceil((status.retry_after_ms || 2000) / 1000)));
+        if (resolved.kind === "missing_token") {
+          setQueuePendingTarget(null);
+          setQueueError(FLASH_SALE_ADMISSION_INVALID_MESSAGE);
+          showToast(FLASH_SALE_ADMISSION_INVALID_MESSAGE);
+          return;
+        }
+        setQueueNextCheckSec(
+          Math.max(1, Math.ceil((resolved.status.retry_after_ms || 2000) / 1000))
+        );
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           setQueuePendingTarget(null);
@@ -406,18 +423,30 @@ export function FlashSaleClient({
           `/api/checkout/flash-sales/${encodeURIComponent(activeSlot.id)}/queue`,
           { method: "POST", retryOn401: false }
         );
-        setQueueState(joined);
-        if (joined.status === "ADMITTED" && joined.admission_token) {
-          await completeAdmittedPurchase(
-            target,
-            joined.admission_token,
-            joined.admission_expires_at
+        const resolved = await resolveAdmittedQueueToken({
+          flashSaleId: activeSlot.id,
+          initial: joined,
+          rejoinQueue: () =>
+            api<FlashSaleQueueStatusDTO>(
+              `/api/checkout/flash-sales/${encodeURIComponent(activeSlot.id)}/queue`,
+              { method: "POST", retryOn401: false }
+            ),
+        });
+        setQueueState(resolved.status);
+        if (resolved.kind === "admitted" && resolved.token) {
+          await completeAdmittedPurchase(target, resolved.token, resolved.expiresAt ?? null);
+          return;
+        }
+        if (resolved.kind === "waiting") {
+          setQueuePendingTarget(target);
+          setQueueNextCheckSec(
+            Math.max(1, Math.ceil((resolved.status.retry_after_ms || 2000) / 1000))
           );
           return;
         }
-        if (joined.status === "WAITING") {
-          setQueuePendingTarget(target);
-          setQueueNextCheckSec(Math.max(1, Math.ceil((joined.retry_after_ms || 2000) / 1000)));
+        if (resolved.kind === "missing_token") {
+          setQueueError(FLASH_SALE_ADMISSION_INVALID_MESSAGE);
+          showToast(FLASH_SALE_ADMISSION_INVALID_MESSAGE);
           return;
         }
         showToast("Khung giờ Flash Sale hiện chưa mở hoặc đã kết thúc.");

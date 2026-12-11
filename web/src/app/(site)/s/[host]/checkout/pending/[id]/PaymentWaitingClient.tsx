@@ -15,7 +15,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { RetryPaymentBox } from "@/features/commerce/RetryPaymentBox";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
-import { computeShopAllocationPayableVnd, readCheckoutWarnings } from "@/features/checkout/helpers";
+import {
+  computeShopAllocationPayableVnd,
+  isSyntheticPayment,
+  readCheckoutWarnings,
+  resolvePaymentOrderHref,
+  resolvePrimaryPaymentOrderId,
+} from "@/features/checkout/helpers";
 import type { GwPayment } from "@/features/commerce/types";
 
 export interface PaymentWaitingClientProps {
@@ -60,13 +66,12 @@ export function PaymentWaitingClient({
     };
   }, []);
 
-  const primaryOrderId = useMemo(() => {
-    if (snapshot?.shop_allocations?.length && snapshot.shop_allocations[0]?.order_id) {
-      return snapshot.shop_allocations[0].order_id;
-    }
-    if (snapshot?.order_id) return snapshot.order_id;
-    return fallbackOrderId;
-  }, [snapshot, fallbackOrderId]);
+  const primaryOrderId = useMemo(
+    () => resolvePrimaryPaymentOrderId(snapshot, fallbackOrderId),
+    [snapshot, fallbackOrderId]
+  );
+
+  const syntheticPayment = useMemo(() => isSyntheticPayment(snapshot), [snapshot]);
 
   const orderDetailHref = primaryOrderId
     ? `/orders/${encodeURIComponent(primaryOrderId)}`
@@ -182,7 +187,9 @@ export function PaymentWaitingClient({
           <RetryPaymentBox
             paymentId={activePaymentId}
             initialPayment={snapshot}
+            fallbackOrderId={fallbackOrderId}
             hasFlashSaleItem={initialHasFlashSaleItem}
+            disableCodSwitch={syntheticPayment}
             hideWaitingPageLink
             onPaid={handlePaid}
             onPaymentReplaced={handlePaymentReplaced}
@@ -202,7 +209,7 @@ export function PaymentWaitingClient({
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="font-medium text-foreground">{brandName}</span>
                       <Button asChild variant="link" size="sm" className="h-auto px-0 text-brand">
-                        <Link href={`/orders/${encodeURIComponent(alloc.order_id)}`}>
+                        <Link href={resolvePaymentOrderHref(alloc.order_id, fallbackOrderId)}>
                           <span>Xem đơn hàng</span>
                           <ExternalLink className="size-3.5" aria-hidden="true" />
                         </Link>

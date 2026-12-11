@@ -1336,6 +1336,126 @@ export function getReturnFeeBearerLabel(rawBearer: string | undefined): string {
   }
 }
 
+export interface BuyerReturnRefundSummary {
+  /** True when `return_fee_vnd > 0` and `return_fee_bearer` resolves to `"BUYER"`. */
+  buyerPaysReturnFee: boolean;
+  /** Positive integer return shipping fee in VND (0 when absent or non-positive). */
+  returnFeeVnd: number;
+  /** Normalized bearer code (`"BUYER" | "SELLER" | "PLATFORM" | ""`). */
+  returnFeeBearer: string;
+  /**
+   * Net refund amount the buyer actually receives (integer VND), or `null` when no refund applies.
+   * Pre-REFUNDING subtracts `return_fee_vnd` when buyer bears the fee; in REFUNDING/REFUNDED
+   * trusts backend-net-adjusted `refund_amount_vnd` to avoid double deduction (UC-SHIP08).
+   */
+  netRefundAmountVnd: number | null;
+  /** True once the return has entered `REFUNDING` or `REFUNDED`. */
+  isNetFinalized: boolean;
+}
+
+export function resolveBuyerReturnRefundSummary(
+  returnRequest:
+    | {
+        status?: string | null;
+        return_type?: string | null;
+        refund_amount_vnd?: number | null;
+        return_fee_vnd?: number | null;
+        return_fee_bearer?: string | null;
+      }
+    | null
+    | undefined,
+  refunds?: ReadonlyArray<{ amount_vnd?: number | null; status?: string | null }> | null
+): BuyerReturnRefundSummary {
+  const rawFee = returnRequest?.return_fee_vnd;
+  const returnFeeVnd =
+    typeof rawFee === "number" && Number.isFinite(rawFee) && rawFee > 0 ? Math.trunc(rawFee) : 0;
+  const returnFeeBearer = normalizeEnumSuffix(
+    returnRequest?.return_fee_bearer ?? undefined,
+    "RETURN_FEE_BEARER_"
+  );
+  const buyerPaysReturnFee = returnFeeVnd > 0 && returnFeeBearer === "BUYER";
+
+  const statusNorm = normalizeEnumSuffix(returnRequest?.status ?? undefined, "RETURN_STATUS_");
+  const isNetFinalized = statusNorm === "REFUNDING" || statusNorm === "REFUNDED";
+
+  const returnType = (returnRequest?.return_type ?? "").trim().toUpperCase();
+  const isExchange = returnType === "EXCHANGE" || returnType === "RETURN_TYPE_EXCHANGE";
+
+  const rawRefund = returnRequest?.refund_amount_vnd;
+  const refundAmountVnd =
+    typeof rawRefund === "number" && Number.isFinite(rawRefund) && rawRefund > 0
+      ? Math.trunc(rawRefund)
+      : 0;
+
+  if (isExchange) {
+    return {
+      buyerPaysReturnFee,
+      returnFeeVnd,
+      returnFeeBearer,
+      netRefundAmountVnd: null,
+      isNetFinalized,
+    };
+  }
+
+  if (isNetFinalized) {
+    if (refundAmountVnd > 0) {
+      return {
+        buyerPaysReturnFee,
+        returnFeeVnd,
+        returnFeeBearer,
+        netRefundAmountVnd: refundAmountVnd,
+        isNetFinalized: true,
+      };
+    }
+    const activeRefund = (refunds ?? []).find((r) => {
+      const st = normalizeEnumSuffix(r?.status ?? undefined, "REFUND_STATUS_");
+      return (
+        st !== "FAILED" &&
+        st !== "REJECTED" &&
+        typeof r?.amount_vnd === "number" &&
+        r.amount_vnd > 0
+      );
+    });
+    if (activeRefund && typeof activeRefund.amount_vnd === "number") {
+      return {
+        buyerPaysReturnFee,
+        returnFeeVnd,
+        returnFeeBearer,
+        netRefundAmountVnd: Math.trunc(activeRefund.amount_vnd),
+        isNetFinalized: true,
+      };
+    }
+    return {
+      buyerPaysReturnFee,
+      returnFeeVnd,
+      returnFeeBearer,
+      netRefundAmountVnd: buyerPaysReturnFee ? 0 : null,
+      isNetFinalized: true,
+    };
+  }
+
+  if (refundAmountVnd > 0) {
+    const netRefundAmountVnd = buyerPaysReturnFee
+      ? Math.max(0, refundAmountVnd - returnFeeVnd)
+      : refundAmountVnd;
+    return {
+      buyerPaysReturnFee,
+      returnFeeVnd,
+      returnFeeBearer,
+      netRefundAmountVnd,
+      isNetFinalized: false,
+    };
+  }
+
+  return {
+    buyerPaysReturnFee,
+    returnFeeVnd,
+    returnFeeBearer,
+    netRefundAmountVnd: null,
+    isNetFinalized: false,
+  };
+}
+
 export function isWalletRefund(refund?: { provider_m_refund_id?: string | null } | null): boolean {
   return Boolean((refund?.provider_m_refund_id ?? "").trim());
 }

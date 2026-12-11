@@ -50,8 +50,37 @@ export interface ProductCardFlashDisplay {
   };
 }
 
+export interface ProductShopDiscountPreview {
+  /** Lowest discounted SKU selling price (integer VND). */
+  discountedPrice: number;
+  /** Pre-discount price (integer VND) of that exact SKU, strictly > `discountedPrice`. */
+  originalPrice: number;
+  /** True when the product spans multiple effective prices across SKUs (`"từ "` display). */
+  isRange: boolean;
+  /** Lowest effective selling price across all sellable SKUs (never exceeds `discountedPrice`). */
+  minCatalogPrice: number;
+  /** True when another non-discounted sellable SKU is cheaper than `discountedPrice`. */
+  hasCheaperNonDiscountedSku: boolean;
+}
+
+export interface ProductCardShopDiscountDisplay {
+  primaryPriceVnd: number;
+  primaryPrefix: "" | "từ ";
+  primaryCompareAtVnd?: number;
+  badgeDiscountedVnd: number;
+  badgeOriginalVnd: number;
+}
+
+export interface ActiveShopDiscountLike {
+  shop_id?: string | null;
+  sku_id?: string | null;
+  original_price_vnd?: number | null;
+  discounted_price_vnd?: number | null;
+}
+
 export type ProductWithFlashPreview = Product & {
   flashSalePreview?: ProductFlashSalePreview;
+  shopDiscountPreview?: ProductShopDiscountPreview;
 };
 
 export interface HomeLiveFlashCardItem {
@@ -451,6 +480,157 @@ export function buildLiveFlashPreviewMap(
 }
 
 /**
+ * Formats product card shop discount pricing (when not overlapping a live Flash Sale):
+ * - Single/uniform discounted price: `150.000₫` + strikethrough `200.000₫`.
+ * - Multi-variant where cheapest SKU is discounted: `từ 160.000₫` + strikethrough `200.000₫`.
+ * - Multi-variant with a cheaper regular SKU: `từ <minCatalogPrice>` without mismatched strikethrough.
+ */
+export function resolveProductCardShopDiscountDisplay(
+  preview: ProductShopDiscountPreview | null | undefined
+): ProductCardShopDiscountDisplay | null {
+  if (
+    !preview ||
+    preview.discountedPrice <= 0 ||
+    preview.originalPrice <= preview.discountedPrice
+  ) {
+    return null;
+  }
+  if (!preview.isRange) {
+    return {
+      primaryPriceVnd: preview.discountedPrice,
+      primaryPrefix: "",
+      primaryCompareAtVnd: preview.originalPrice,
+      badgeDiscountedVnd: preview.discountedPrice,
+      badgeOriginalVnd: preview.originalPrice,
+    };
+  }
+  if (preview.hasCheaperNonDiscountedSku) {
+    return {
+      primaryPriceVnd: preview.minCatalogPrice,
+      primaryPrefix: "từ ",
+      badgeDiscountedVnd: preview.discountedPrice,
+      badgeOriginalVnd: preview.originalPrice,
+    };
+  }
+  return {
+    primaryPriceVnd: preview.discountedPrice,
+    primaryPrefix: "từ ",
+    primaryCompareAtVnd: preview.originalPrice,
+    badgeDiscountedVnd: preview.discountedPrice,
+    badgeOriginalVnd: preview.originalPrice,
+  };
+}
+
+/**
+ * Overlays active shop discount program pricing onto products that do NOT overlap a live Flash Sale.
+ * Does not mutate `product.skus` so PDP/cart SKU base prices remain authentic.
+ */
+export function applyActiveShopDiscountsToProducts(
+  products: readonly Product[],
+  activeDiscounts: readonly ActiveShopDiscountLike[] | null | undefined,
+  shopId?: string
+): ProductWithFlashPreview[] {
+  if (!Array.isArray(activeDiscounts) || activeDiscounts.length === 0 || products.length === 0) {
+    return products.slice();
+  }
+  const requiredShop = (shopId ?? "").trim();
+  const discountBySkuId = new Map<string, { discountedPrice: number; originalPrice: number }>();
+  for (const d of activeDiscounts) {
+    const skuId = typeof d?.sku_id === "string" ? d.sku_id.trim() : "";
+    if (!skuId) continue;
+    const discShop = typeof d?.shop_id === "string" ? d.shop_id.trim() : "";
+    if (requiredShop && discShop !== requiredShop) continue;
+    const discountedPrice =
+      typeof d?.discounted_price_vnd === "number" && Number.isFinite(d.discounted_price_vnd)
+        ? Math.trunc(d.discounted_price_vnd)
+        : 0;
+    if (discountedPrice <= 0) continue;
+    const originalPrice =
+      typeof d?.original_price_vnd === "number" && Number.isFinite(d.original_price_vnd)
+        ? Math.trunc(d.original_price_vnd)
+        : 0;
+    const existing = discountBySkuId.get(skuId);
+    if (!existing || discountedPrice < existing.discountedPrice) {
+      discountBySkuId.set(skuId, { discountedPrice, originalPrice });
+    }
+  }
+  if (discountBySkuId.size === 0) {
+    return products.slice();
+  }
+
+  return products.map((product) => {
+    // Flash Sale strictly overrides shop discount programs on product cards.
+    if (product.isFlashSale || (product as ProductWithFlashPreview).flashSalePreview) {
+      return product;
+    }
+
+    const skus = product.skus ?? [];
+    if (skus.length === 0) return product;
+    const sellableSkus = skus.filter((s) => s.stock > 0);
+    const referenceSkus = sellableSkus.length > 0 ? sellableSkus : skus;
+
+    let bestOffer: { discountedPrice: number; originalPrice: number } | null = null;
+    let minEffective = Number.POSITIVE_INFINITY;
+    let maxEffective = 0;
+
+    for (const sku of referenceSkus) {
+      const regularPrice = sku.price > 0 ? Math.trunc(sku.price) : Math.trunc(product.price);
+      if (regularPrice <= 0) continue;
+      const skuId = (sku.skuId ?? "").trim();
+      const rawDisc = skuId ? discountBySkuId.get(skuId) : undefined;
+      if (rawDisc && rawDisc.discountedPrice > 0 && rawDisc.discountedPrice < regularPrice) {
+        const effPrice = rawDisc.discountedPrice;
+        const origPrice = rawDisc.originalPrice > effPrice ? rawDisc.originalPrice : regularPrice;
+        if (
+          !bestOffer ||
+          effPrice < bestOffer.discountedPrice ||
+          (effPrice === bestOffer.discountedPrice && origPrice > bestOffer.originalPrice)
+        ) {
+          bestOffer = { discountedPrice: effPrice, originalPrice: origPrice };
+        }
+        if (effPrice < minEffective) minEffective = effPrice;
+        if (effPrice > maxEffective) maxEffective = effPrice;
+      } else {
+        if (regularPrice < minEffective) minEffective = regularPrice;
+        if (regularPrice > maxEffective) maxEffective = regularPrice;
+      }
+    }
+
+    if (!bestOffer || !Number.isFinite(minEffective)) {
+      return product;
+    }
+
+    const isRange = maxEffective > minEffective;
+    const hasCheaperNonDiscountedSku = minEffective < bestOffer.discountedPrice;
+    const shopDiscountPreview: ProductShopDiscountPreview = {
+      discountedPrice: bestOffer.discountedPrice,
+      originalPrice: bestOffer.originalPrice,
+      isRange,
+      minCatalogPrice: minEffective,
+      hasCheaperNonDiscountedSku,
+    };
+
+    if (!isRange) {
+      return {
+        ...product,
+        price: bestOffer.discountedPrice,
+        maxPrice: bestOffer.discountedPrice,
+        originalPrice: bestOffer.originalPrice,
+        shopDiscountPreview,
+      };
+    }
+
+    return {
+      ...product,
+      price: minEffective,
+      maxPrice: maxEffective,
+      originalPrice: hasCheaperNonDiscountedSku ? undefined : bestOffer.originalPrice,
+      shopDiscountPreview,
+    };
+  });
+}
+
+/**
  * Enriches products with live Flash Sale pricing previews when `slots` is supplied.
  * Products with no active valid live flash SKU (ended, upcoming, sold-out, or regular price <= flash)
  * have `isFlashSale` cleared so cards never attach a "Flash Sale" badge to a regular-only price.
@@ -467,11 +647,13 @@ export function enrichProductsWithLiveFlashSale(
   return products.map((p) => {
     const preview = previewMap.get(p.id) ?? (p.backendId ? previewMap.get(p.backendId) : undefined);
     if (preview) {
-      return {
+      const next: ProductWithFlashPreview = {
         ...p,
         isFlashSale: true,
         flashSalePreview: preview,
       };
+      delete next.shopDiscountPreview;
+      return next;
     }
     if (!p.isFlashSale && !(p as ProductWithFlashPreview).flashSalePreview) {
       return p;

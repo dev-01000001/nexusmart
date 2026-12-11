@@ -71,10 +71,13 @@ import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
 import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
 import { resolvePdpOptionGroupSelection } from "./pdpOptionHelpers";
 import {
+  NEW_USER_VOUCHER_BADGE_LABEL,
   buildPdpVoucherLoginHref,
   extractExhaustedVoucherKeys,
+  extractNewUserOnlyVoucherKeys,
   extractSavedVoucherKeys,
   getPdpVoucherKey,
+  isNewUserOnlyVoucher,
   resolvePdpVoucherButtonState,
 } from "./pdpVoucherHelpers";
 import { useSitePathname } from "./SiteChrome";
@@ -155,6 +158,9 @@ export function SitePdpView({
   );
   const [exhaustedVoucherKeys, setExhaustedVoucherKeys] = useState<Set<string>>(() =>
     extractExhaustedVoucherKeys(shopVouchers)
+  );
+  const [newUserOnlyVoucherKeys, setNewUserOnlyVoucherKeys] = useState<Set<string>>(() =>
+    extractNewUserOnlyVoucherKeys(shopVouchers)
   );
   const [savingVoucherKey, setSavingVoucherKey] = useState<string | null>(null);
 
@@ -485,18 +491,27 @@ export function SitePdpView({
     if (!isAuthenticated) {
       setSavedVoucherKeys(extractSavedVoucherKeys(shopVouchers));
       setExhaustedVoucherKeys(extractExhaustedVoucherKeys(shopVouchers));
+      setNewUserOnlyVoucherKeys(extractNewUserOnlyVoucherKeys(shopVouchers));
       return;
     }
     let cancelled = false;
     api<{
-      vouchers?: Array<{ id?: string; code: string; saved?: boolean; remaining_quota?: number }>;
+      vouchers?: Array<{
+        id?: string;
+        code: string;
+        saved?: boolean;
+        remaining_quota?: number;
+        new_user_only?: boolean;
+      }>;
     }>("/api/vouchers", { retryOn401: false })
       .then((res) => {
         if (cancelled || !Array.isArray(res.vouchers)) return;
         const hydratedSaved = extractSavedVoucherKeys(res.vouchers);
         const hydratedExhausted = extractExhaustedVoucherKeys(res.vouchers);
+        const hydratedNewUser = extractNewUserOnlyVoucherKeys(res.vouchers);
         setSavedVoucherKeys((prev) => new Set([...prev, ...hydratedSaved]));
         setExhaustedVoucherKeys(hydratedExhausted);
+        setNewUserOnlyVoucherKeys((prev) => new Set([...prev, ...hydratedNewUser]));
       })
       .catch(() => {
         // Keep initial SSR voucher state on transient error
@@ -1516,7 +1531,18 @@ export function SitePdpView({
                   className="flex items-center justify-between gap-2.5 rounded-md border border-border/80 bg-muted/40 px-3 py-2"
                 >
                   <div className="min-w-0 text-xs leading-relaxed text-foreground">
-                    <strong className="font-semibold tracking-wide">{v.code}</strong>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <strong className="font-semibold tracking-wide">{v.code}</strong>
+                      {isNewUserOnlyVoucher(v, newUserOnlyVoucherKeys) && (
+                        <Badge
+                          variant="info"
+                          data-voucher-new-user-badge="true"
+                          className="rounded-sm px-1.5 py-0 text-[11px] font-medium"
+                        >
+                          {NEW_USER_VOUCHER_BADGE_LABEL}
+                        </Badge>
+                      )}
+                    </span>
                     {" · "}
                     <span className="text-muted-foreground">
                       {v.discountType === "percent"

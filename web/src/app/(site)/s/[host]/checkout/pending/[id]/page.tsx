@@ -8,6 +8,7 @@ import { belongsToStorefront } from "@/lib/server/storefront";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import type { GwPayment } from "@/features/commerce/types";
 import { orderHasFlashSaleItem, type GwOrder } from "@/features/account/orderView";
+import { isSyntheticPaymentOrderId } from "@/features/checkout/helpers";
 import { loadSiteContext } from "@/features/site/siteContext.server";
 import { PaymentWaitingClient } from "./PaymentWaitingClient";
 
@@ -69,7 +70,9 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
             ...(payment.shop_allocations?.map((a) => a.order_id) ?? []),
             payment.order_id,
             order ?? "",
-          ].filter((oid): oid is string => Boolean(oid && oid.trim()))
+          ].filter((oid): oid is string =>
+            Boolean(oid && oid.trim() && !isSyntheticPaymentOrderId(oid))
+          )
         )
       );
       if (candidateOrderIds.length > 0) {

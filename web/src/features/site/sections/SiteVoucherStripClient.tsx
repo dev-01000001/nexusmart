@@ -10,10 +10,13 @@ import { api } from "@/lib/api";
 import { formatInt, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  NEW_USER_VOUCHER_BADGE_LABEL,
   executeInlineVoucherSave,
   extractExhaustedVoucherKeys,
+  extractNewUserOnlyVoucherKeys,
   extractSavedVoucherKeys,
   getPdpVoucherKey,
+  isNewUserOnlyVoucher,
   resolvePdpVoucherButtonState,
   type PdpVoucherButtonState,
 } from "../pdpVoucherHelpers";
@@ -73,24 +76,36 @@ export function SiteVoucherStripClient({
   const [exhaustedVoucherKeys, setExhaustedVoucherKeys] = useState<Set<string>>(() =>
     extractExhaustedVoucherKeys(vouchers)
   );
+  const [newUserOnlyKeys, setNewUserOnlyKeys] = useState<Set<string>>(() =>
+    extractNewUserOnlyVoucherKeys(vouchers)
+  );
   const [savingVoucherKey, setSavingVoucherKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (previewMode || !isAuthenticated || vouchers.length === 0) {
       setSavedVoucherKeys(extractSavedVoucherKeys(vouchers));
       setExhaustedVoucherKeys(extractExhaustedVoucherKeys(vouchers));
+      setNewUserOnlyKeys(extractNewUserOnlyVoucherKeys(vouchers));
       return;
     }
     let cancelled = false;
     api<{
-      vouchers?: Array<{ id?: string; code: string; saved?: boolean; remaining_quota?: number }>;
+      vouchers?: Array<{
+        id?: string;
+        code: string;
+        saved?: boolean;
+        remaining_quota?: number;
+        new_user_only?: boolean;
+      }>;
     }>("/api/vouchers", { retryOn401: false })
       .then((res) => {
         if (cancelled || !Array.isArray(res.vouchers)) return;
         const hydratedSaved = extractSavedVoucherKeys(res.vouchers);
         const hydratedExhausted = extractExhaustedVoucherKeys(res.vouchers);
+        const hydratedNewUser = extractNewUserOnlyVoucherKeys(res.vouchers);
         setSavedVoucherKeys((prev) => new Set([...prev, ...hydratedSaved]));
         setExhaustedVoucherKeys(hydratedExhausted);
+        setNewUserOnlyKeys((prev) => new Set([...prev, ...hydratedNewUser]));
       })
       .catch(() => {
         // Keep initial SSR voucher state on transient error
@@ -167,14 +182,25 @@ export function SiteVoucherStripClient({
     );
   };
 
+  const renderNewUserBadge = (voucher: Voucher) =>
+    isNewUserOnlyVoucher(voucher, newUserOnlyKeys) ? (
+      <span
+        data-voucher-new-user-badge="true"
+        className="inline-flex shrink-0 items-center rounded-full bg-badge-info-bg px-2 py-0.5 text-[11px] font-medium text-badge-info-ink"
+      >
+        {NEW_USER_VOUCHER_BADGE_LABEL}
+      </span>
+    ) : null;
+
   if (vouchers.length === 1) {
     const voucher = vouchers[0];
     return (
       <article className="grid grid-cols-1 items-center gap-x-8 gap-y-3.5 rounded-lg border border-border bg-background p-[clamp(22px,3vw,36px)] text-foreground md:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <div className="flex items-center">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[clamp(28px,3.6vw,44px)] leading-[1.04] font-extrabold tracking-[0.02em] text-brand">
             {voucher.code}
           </span>
+          {renderNewUserBadge(voucher)}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-lg font-semibold text-foreground">{formatVoucherBenefit(voucher)}</h3>
@@ -205,7 +231,10 @@ export function SiteVoucherStripClient({
             className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3.5 text-card-foreground"
           >
             <div className="min-w-0">
-              <p className="text-lg font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-lg font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+                {renderNewUserBadge(voucher)}
+              </div>
               <p className="text-sm leading-[1.5] text-muted-foreground">
                 {formatVoucherBenefit(voucher)}
               </p>
@@ -230,7 +259,10 @@ export function SiteVoucherStripClient({
           key={voucher.id || voucher.code}
           className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background p-[clamp(20px,2.4vw,28px)] text-foreground"
         >
-          <p className="text-xl font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xl font-bold tracking-[0.02em] text-brand">{voucher.code}</p>
+            {renderNewUserBadge(voucher)}
+          </div>
           <h3 className="text-lg font-semibold text-foreground">{formatVoucherBenefit(voucher)}</h3>
           <p className="text-sm leading-[1.5] text-muted-foreground">
             {voucher.minOrderValue > 0

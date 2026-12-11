@@ -42,7 +42,9 @@ import {
   canRetryPayment,
   getSseReconnectDelayMs,
   isPaymentDeadlinePassed,
+  isSyntheticPayment,
   isTerminalPaymentStatus,
+  resolveRealPaymentOrderIds,
   resolveRetryPaymentSwitchState,
   resolveStableReferenceKey,
   shouldApplyPaymentFetchResult,
@@ -52,8 +54,12 @@ import type { GwPayment } from "./types";
 export interface RetryPaymentBoxProps {
   paymentId?: string;
   order?: Order & { paymentId?: string; hasFlashSaleItem?: boolean };
+  /** Fallback real order ID (e.g. `?order=`) when payment allocations use synthetic IDs. */
+  fallbackOrderId?: string;
   /** True when any order covered by this payment contains a Flash Sale item (blocks COD switch). */
   hasFlashSaleItem?: boolean;
+  /** Hide COD switch option (e.g. synthetic payments such as address surcharge / top-up). */
+  disableCodSwitch?: boolean;
   onPaid?: () => void;
   /** Optional server-fetched payment snapshot used by the dedicated waiting page. */
   initialPayment?: GatewayPayment | GwPayment | null;
@@ -112,7 +118,9 @@ function normalizeGatewayPayment(
 export function RetryPaymentBox({
   paymentId,
   order,
+  fallbackOrderId,
   hasFlashSaleItem = false,
+  disableCodSwitch = false,
   onPaid,
   initialPayment,
   onPaymentReplaced,
@@ -589,21 +597,8 @@ export function RetryPaymentBox({
   const statusView = getPaymentStatusView(payment.status, payment.method);
   const badgeTone = mapPaymentTone(statusView.tone);
   const transferRef = payment.provider_ref || payment.order_group_id || payment.payment_id;
-  const allocatedOrderIds = Array.from(
-    new Set(
-      (payment.shop_allocations?.map((a) => a.order_id) ?? []).filter((id): id is string =>
-        Boolean(id)
-      )
-    )
-  );
-  const orderIds =
-    allocatedOrderIds.length > 0
-      ? allocatedOrderIds
-      : payment.order_id
-        ? [payment.order_id]
-        : order?.id
-          ? [order.id]
-          : [];
+  const orderIds = resolveRealPaymentOrderIds(payment, fallbackOrderId || order?.id);
+  const syntheticPayment = Boolean(disableCodSwitch || isSyntheticPayment(payment));
   const primaryOrderHref =
     orderIds.length === 1 ? `/orders/${encodeURIComponent(orderIds[0])}` : "/orders";
   const canRetry = canRetryPayment(normalizedStatus, countdownExpired);
@@ -623,6 +618,7 @@ export function RetryPaymentBox({
     enabledMethods: enabledMethodCodes,
     hasFlashSaleItem: Boolean(hasFlashSaleItem || order?.hasFlashSaleItem),
     flashSaleCodRejected: retryFeedback?.code === "FLASH_SALE_COD_NOT_ALLOWED",
+    isSyntheticPayment: syntheticPayment,
   });
   const canRetryCurrentMethod = availableMethodSet.has(currentRetryMethod);
 
