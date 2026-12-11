@@ -128,6 +128,7 @@ type ShopStatusChangedInput struct {
 type Indexer struct {
 	store         *store.Store
 	batchRepo     productBatchRepo
+	reindexRepo   reindexBatchRepo
 	meili         meili.Engine
 	embedder      embedder.Embedder
 	productClient ProductIndexClient
@@ -138,6 +139,37 @@ type Indexer struct {
 	baseCtx    context.Context
 	baseCancel context.CancelFunc
 	wg         sync.WaitGroup
+}
+
+type shopReconcileTx interface {
+	UpsertShopMetadata(ctx context.Context, arg db.UpsertShopMetadataParams) error
+	UpsertSuspendedShop(ctx context.Context, shopID string) error
+}
+
+type reindexBatchRepo interface {
+	GetProductEmbeddingStatesBatch(ctx context.Context, productIDs []string) ([]db.GetProductEmbeddingStatesBatchRow, error)
+	WithTx(ctx context.Context, fn func(tx reindexBatchTx) error) error
+}
+
+type reindexBatchTx interface {
+	shopReconcileTx
+	UpsertProductFromReindex(ctx context.Context, arg db.UpsertProductFromReindexParams) (int64, error)
+	LockLiveProductForMeiliRefresh(ctx context.Context, productID string) (db.LockLiveProductForMeiliRefreshRow, error)
+	GetProductDiscountPricesBatch(ctx context.Context, productIDs []string) ([]db.GetProductDiscountPricesBatchRow, error)
+}
+
+type pgReindexBatchRepo struct {
+	store *store.Store
+}
+
+func (r *pgReindexBatchRepo) GetProductEmbeddingStatesBatch(ctx context.Context, productIDs []string) ([]db.GetProductEmbeddingStatesBatchRow, error) {
+	return r.store.Queries().GetProductEmbeddingStatesBatch(ctx, productIDs)
+}
+
+func (r *pgReindexBatchRepo) WithTx(ctx context.Context, fn func(tx reindexBatchTx) error) error {
+	return r.store.WithTx(ctx, func(q *db.Queries, _ pgx.Tx) error {
+		return fn(q)
+	})
 }
 
 // New constructs an Indexer. Call Stop() during graceful shutdown.
@@ -158,13 +190,18 @@ func New(
 		logger = slog.Default()
 	}
 	ctx, cancel := context.WithCancel(baseCtx)
-	var repo productBatchRepo
+	var (
+		repo        productBatchRepo
+		reindexRepo reindexBatchRepo
+	)
 	if st != nil {
 		repo = &pgProductBatchRepo{store: st}
+		reindexRepo = &pgReindexBatchRepo{store: st}
 	}
 	return &Indexer{
 		store:         st,
 		batchRepo:     repo,
+		reindexRepo:   reindexRepo,
 		meili:         meiliEngine,
 		embedder:      emb,
 		productClient: productClient,
@@ -965,7 +1002,7 @@ func (idx *Indexer) fetchAuthoritativeShop(ctx context.Context, shopID string) (
 	}, true
 }
 
-func (idx *Indexer) reconcileSuspendedShopTx(ctx context.Context, q *db.Queries, shopID string, authShop *db.UpsertShopMetadataParams) error {
+func (idx *Indexer) reconcileSuspendedShopTx(ctx context.Context, q shopReconcileTx, shopID string, authShop *db.UpsertShopMetadataParams) error {
 	if authShop != nil {
 		return q.UpsertShopMetadata(ctx, *authShop)
 	}
@@ -1380,7 +1417,7 @@ func (idx *Indexer) processReindexBatch(
 	// Deterministic ascending order matches PostgreSQL row-lock acquisition order across concurrent writers.
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ProductID < candidates[j].ProductID })
 
-	existingRows, err := idx.store.Queries().GetProductEmbeddingStatesBatch(ctx, candidateIDs)
+	existingRows, err := idx.reindexRepo.GetProductEmbeddingStatesBatch(ctx, candidateIDs)
 	if err != nil {
 		return 0, 0, fmt.Errorf("load existing embedding states: %w", err)
 	}
@@ -1390,19 +1427,20 @@ func (idx *Indexer) processReindexBatch(
 	}
 
 	type preparedItem struct {
-		input        ProductUpsertInput
-		nameFolded   string
-		textHash     string
-		ancestors    []string
-		inStock      bool
-		skuCodes     []string
-		skuIDs       []string
-		colors       []string
-		colorsFolded []string
-		colorCodes   []string
-		sizes        []string
-		sizesFolded  []string
-		embedIdx     int
+		input             ProductUpsertInput
+		nameFolded        string
+		textHash          string
+		ancestors         []string
+		inStock           bool
+		skuCodes          []string
+		skuIDs            []string
+		colors            []string
+		colorsFolded      []string
+		colorCodes        []string
+		sizes             []string
+		sizesFolded       []string
+		embedIdx          int
+		refreshFromPGOnly bool
 	}
 
 	prepared := make([]preparedItem, 0, len(candidates))
@@ -1412,14 +1450,28 @@ func (idx *Indexer) processReindexBatch(
 		textHash := ComputeTextHash(in)
 		existing, hasExisting := existingByID[in.ProductID]
 		// S4: Same timestamp rule as live events — resurrect a tombstone ONLY when incoming
-		// source_updated_at is strictly newer than the tombstone; skip stale snapshots.
+		// source_updated_at is strictly newer than the tombstone.
+		refreshFromPGOnly := false
 		if hasExisting {
 			if existing.Deleted && !in.UpdatedAt.After(existing.SourceUpdatedAt) {
 				continue
 			}
 			if !existing.Deleted && existing.SourceUpdatedAt.After(in.UpdatedAt) {
-				continue
+				// Live events such as CreateReview advance source_updated_at without mutating
+				// products.updated_at. Preserve newer PG fields instead of overwriting with an
+				// older snapshot, while still locking and rebuilding the Meilisearch document
+				// so derived fields (sort_price_vnd, shop discounts, metadata) always refresh.
+				refreshFromPGOnly = true
 			}
+		}
+
+		if refreshFromPGOnly {
+			prepared = append(prepared, preparedItem{
+				input:             in,
+				embedIdx:          -1,
+				refreshFromPGOnly: true,
+			})
+			continue
 		}
 
 		embedIdx := -1
@@ -1481,7 +1533,7 @@ func (idx *Indexer) processReindexBatch(
 
 	// S1/S4: Commit PG batch upserts and Meilisearch batch upsert together under PG row locks
 	// (acquired in ascending product_id order), so concurrent product.deleted cannot be resurrected.
-	if err := idx.store.WithTx(ctx, func(q *db.Queries, _ pgx.Tx) error {
+	if err := idx.reindexRepo.WithTx(ctx, func(q reindexBatchTx) error {
 		docsToPush := make([]meili.ProductDoc, 0, len(prepared))
 		reconciledShops := make(map[string]struct{})
 		for _, p := range prepared {
@@ -1492,6 +1544,19 @@ func (idx *Indexer) processReindexBatch(
 						return err
 					}
 				}
+			}
+
+			if p.refreshFromPGOnly {
+				row, lockErr := q.LockLiveProductForMeiliRefresh(ctx, p.input.ProductID)
+				if errors.Is(lockErr, pgx.ErrNoRows) {
+					continue
+				}
+				if lockErr != nil {
+					return fmt.Errorf("lock live product %s for meili refresh: %w", p.input.ProductID, lockErr)
+				}
+				indexedCount++
+				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
+				continue
 			}
 
 			var embPtr *pgvector.Vector
@@ -1534,6 +1599,18 @@ func (idx *Indexer) processReindexBatch(
 				return fmt.Errorf("upsert product %s from reindex: %w", p.input.ProductID, upErr)
 			}
 			if rows == 0 {
+				// A concurrent live event won the race before this TX. Refresh Meilisearch from the
+				// locked authoritative PG row only if the product is still live and public; a
+				// concurrent tombstone (deleted = TRUE) returns ErrNoRows and is never resurrected.
+				row, lockErr := q.LockLiveProductForMeiliRefresh(ctx, p.input.ProductID)
+				if errors.Is(lockErr, pgx.ErrNoRows) {
+					continue
+				}
+				if lockErr != nil {
+					return fmt.Errorf("lock raced live product %s for meili refresh: %w", p.input.ProductID, lockErr)
+				}
+				indexedCount++
+				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
 				continue
 			}
 
@@ -1772,4 +1849,18 @@ func meiliDocFromEmbeddingRow(
 	}
 	applyDiscountPricesToDoc(&doc, r.EffectivePriceVnd, r.OriginalPriceVnd)
 	return doc
+}
+
+func meiliDocFromReindexRefreshRow(
+	r db.LockLiveProductForMeiliRefreshRow,
+	catMap map[string]db.SearchCategory,
+	shopMap map[string]db.SearchShop,
+) meili.ProductDoc {
+	ancestors := r.CategoryAncestorIDs
+	if r.CategoryID != "" {
+		if _, ok := catMap[r.CategoryID]; ok {
+			ancestors = ComputeCategoryAncestors(r.CategoryID, catMap)
+		}
+	}
+	return meiliDocFromEmbeddingRow(db.ListProductsByCategoryBranchRow(r), ancestors, catMap, shopMap)
 }

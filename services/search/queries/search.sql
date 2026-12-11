@@ -489,6 +489,21 @@ WHERE product_id = ANY($1::text[])
 ORDER BY product_id ASC
 FOR SHARE;
 
+-- name: LockLiveProductForMeiliRefresh :one
+SELECT
+    product_id, shop_id, category_id, category_ancestor_ids,
+    name, name_folded, slug, description, thumbnail_url,
+    min_price_vnd, max_price_vnd, effective_price_vnd, original_price_vnd, status,
+    rating_avg_x100, review_count, in_stock,
+    sku_count, sku_codes, sku_attributes_text, sku_ids, default_sku_id,
+    colors, colors_folded, color_codes, sizes, sizes_folded,
+    deleted, text_hash, source_updated_at, updated_at
+FROM product_embeddings
+WHERE product_id = $1
+  AND deleted = FALSE
+  AND status IN ('APPROVED', 'OUT_OF_STOCK')
+FOR UPDATE;
+
 -- name: ListProductsByCategoryBranch :many
 SELECT
     product_id, shop_id, category_id, category_ancestor_ids,
