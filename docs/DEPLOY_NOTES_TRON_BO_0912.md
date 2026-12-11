@@ -95,26 +95,37 @@ kubectl -n nexusmart-production exec -i deploy/postgres -- \
 | `ASSISTANT_PROMPT_VERSION` | `assistant` | Không (ConfigMap) | Tuỳ chọn | `prompt_v1` |
 | `ASSISTANT_EVAL_HISTORY_PATH` | `assistant` | Không (ConfigMap) | Tuỳ chọn (file `evals/assistant/history.jsonl` đóng gói sẵn trong image) | `/app/evals/history.jsonl` |
 
+*(Ghi chú vòng 2 — các commit sau `0530df66` đến `274b6a51`, gồm A14/SHIP08/S18/A06/B16/SHIP01/AI11/AI13: **không phát sinh biến môi trường hoặc Secret mới**; giữ nguyên toàn bộ biến đã khai báo ở bảng trên.)*
+
 ---
 
 ## 3. Migration mới (tự chạy khi service khởi động)
 
 Mọi migration đều forward-only và tự động áp dụng khi service khởi động.
 
-**Trong `ac406bfd..HEAD` + working tree hiện tại:**
+**Trong `ac406bfd..HEAD` (đã gồm vòng 2 sau `0530df66`):**
 
 | Service | Số lượng | File migration |
 | --- | --- | --- |
 | `aiops` | 1 | `services/aiops/migrations/0001_init.sql` *(cần tạo `aiops_db` trước)* |
 | `order` | 3 | `0024_return_exchange_evidence_and_fee.sql`, `0025_address_change_surcharge_and_admin_filters.sql`, `0026_order_daily_rollups.sql` |
-| `payment` | 2 | `0022_payment_method_credentials.sql`, `0023_reconciliation_online_providers_and_surcharge.sql` |
-| `assistant` *(working tree)* | 1 | `services/assistant/migrations/000004_ai11_ai12_ai13.sql` |
-| `notification` *(working tree)* | 1 | `services/notification/migrations/000007_push_subscriptions.sql` |
-| `product` *(working tree)* | 1 | `services/product/migrations/000017_import_job_upsert.sql` |
-| `promotion` *(working tree)* | 1 | `services/promotion/internal/store/migrations/008_tron_bo_0912.sql` |
-| `search` *(working tree)* | 1 | `services/search/migrations/000007_shop_discount_prices.sql` |
+| `payment` | 4 | `0022_payment_method_credentials.sql`, `0023_reconciliation_online_providers_and_surcharge.sql`, `0024_return_shipping_fee_buyer_tracking.sql`, `0025_reconciliation_topup.sql` |
+| `assistant` | 1 | `services/assistant/migrations/000004_ai11_ai12_ai13.sql` |
+| `notification` | 1 | `services/notification/migrations/000007_push_subscriptions.sql` |
+| `product` | 1 | `services/product/migrations/000017_import_job_upsert.sql` |
+| `promotion` | 1 | `services/promotion/internal/store/migrations/008_tron_bo_0912.sql` |
+| `search` | 1 | `services/search/migrations/000007_shop_discount_prices.sql` |
 
-*(Ghi chú: đầu đợt `tron-bo-0912` từ `60f94945..ac406bfd` còn có 1 migration `chat`: `000004_s09_b21_quick_replies_blocks_stats.sql` và 3 migration `user`: `0018_shop_followers_and_vacation.sql`, `0019_user_dob_and_oauth.sql`, `0020_shop_violation_price_inflation.sql` — nếu môi trường đích nâng cấp thẳng từ `60f94945`, tổng là **15** file migration trên 10 service.)*
+*(Ghi chú: đầu đợt `tron-bo-0912` từ `60f94945..ac406bfd` còn có 1 migration `chat`: `000004_s09_b21_quick_replies_blocks_stats.sql` và 3 migration `user`: `0018_shop_followers_and_vacation.sql`, `0019_user_dob_and_oauth.sql`, `0020_shop_violation_price_inflation.sql` — nếu môi trường đích nâng cấp thẳng từ `60f94945`, tổng là **17** file migration trên 10 service.)*
+
+### 3.1 Chi tiết & rủi ro khóa bảng của 2 migration `payment_db` mới (commit `274b6a51`)
+Cả 2 migration đều forward-only và tự chạy khi `payment` khởi động qua `sqlx::migrate!`:
+- `services/payment/migrations/0024_return_shipping_fee_buyer_tracking.sql`: thêm cột `payment_shop_allocations.buyer_return_fee_vnd BIGINT NOT NULL DEFAULT 0 CHECK (buyer_return_fee_vnd >= 0)`.
+- `services/payment/migrations/0025_reconciliation_topup.sql`: mở rộng `CHECK` constraint `reconciliation_queue_resolution_status_check` (thêm trạng thái `awaiting_topup`), thêm 5 cột (`shortfall_vnd`, `topup_payment_id`, `topup_attempt`, `topup_requested_by`, `topup_requested_note`) và 2 index (`idx_reconciliation_queue_topup_payment_id`, `idx_reconciliation_queue_awaiting_topup_payment`).
+- **Rủi ro / thời gian khóa**: `ALTER TABLE ... ADD COLUMN ... DEFAULT 0` trên bảng lớn cần khóa ngắn ở mức bảng (kèm kiểm ràng buộc `CHECK`), và bước đổi `CHECK` constraint (`DROP CONSTRAINT` + `ADD CONSTRAINT`) cùng `CREATE INDEX` sẽ khóa bảng `reconciliation_queue` ngắn trong lúc `payment` khởi động. Nên triển khai `payment` ngoài khung giờ cao điểm đối soát.
+
+### 3.2 Tài khoản sổ cái mới cho kế toán & đối soát (không cần migration)
+- `seller_fee_receivable:<shop_id>` (loại `ASSET`, tự tạo khi phát sinh; commit `274b6a51`, `docs/contracts.md` §4.6): ghi nhận công nợ phí vận chuyển trả hàng do người bán chịu khi số dư `seller_pending:<shop_id>` và `seller_available:<shop_id>` không đủ, tránh âm số dư cửa hàng. Hệ thống tự động bù trừ khoản công nợ này ở kỳ quyết toán đơn hoàn tất (`order.completed`) tiếp theo. Bộ phận kế toán và Đối soát & sổ cái cần ghi nhận tài khoản này trong báo cáo sổ cái cuối kỳ.
 
 ---
 
@@ -125,12 +136,34 @@ Mọi thay đổi proto đợt này đều additive, tuy nhiên để tránh l�
 1. **Hạ tầng & Secret trước**:
    - Tạo `aiops_db`, khởi động lại `seaweedfs` với `-volume.max=30` (nếu dùng SeaweedFS trong Compose) trước khi bật upload KYC/bằng chứng riêng tư, đảm bảo bucket private `nexusmart-media-private` tồn tại (private ACL), chạy `./deploy/k8s/create-secrets.sh <ns>`, nạp Prometheus rule `rules/backup.yml`.
 2. **Backend consumer & gRPC server nền trước**:
-   - `user`, `product`, `shipping`, `notification`, `search`, `assistant` (đăng ký trước các RPC mới và NATS consumer cho sự kiện `shop_discount` / `assistant.handoff.*` / push / SMS).
-3. **Miền thanh toán & khuyến mãi**:
-   - `payment` (chạy migration `0022..0023`, mở RPC credentials/surcharge/reconciliation), `promotion` (chạy `008`, bắt đầu phát outbox `shop_discount` sau khi `search` đã sẵn sàng consume).
+   - `user`, `product`, `shipping`, `search`, `assistant` (đăng ký trước các RPC mới và NATS consumer cho sự kiện `shop_discount` / `assistant.handoff.*`).
+3. **Miền thanh toán & khuyến mãi (bắt buộc trước `order` và `gateway` cho A14/SHIP08)**:
+   - `payment` (chạy migration `0022..0025` gồm `0024` và `0025`, mở RPC `REQUEST_TOPUP`/credentials/surcharge/reconciliation và `RecordReturnShippingFee`), `promotion` (chạy `008`, bắt đầu phát outbox `shop_discount` sau khi `search` đã sẵn sàng consume).
+   - `notification`: triển khai **cùng lúc hoặc sau `payment`** (consumer mới cho `payment.reconciliation.resolved` gửi thông báo nạp bổ sung/hoàn tiền và ack sạch sự kiện thiếu trường, kèm consumer `assistant.handoff.*` / push / SMS).
 4. **Miền điều phối đơn & chat**:
-   - `order` (gọi RPC mới từ `user`, `promotion`, `payment`, `shipping`), `chat` (gọi RPC mới từ `promotion`, `order`, `assistant`).
+   - `order` (triển khai sau `payment` để gọi RPC mới từ `payment`, `user`, `promotion`, `shipping`), `chat` (gọi RPC mới từ `promotion`, `order`, `assistant`).
 5. **Tầng biên & giao diện**:
-   - `gateway` (mở các REST route mới và xác nhận bucket `S3_PRIVATE_BUCKET`) → `web` (BFF & UI tiêu thụ route mới).
+   - `gateway` (triển khai sau `payment`/`order`; mở các REST route mới và xác nhận bucket `S3_PRIVATE_BUCKET`) → `web` (BFF & UI tiêu thụ route mới).
 6. **Observability / AIOps**:
    - `aiops` (kết nối `aiops_db`, chạy `0001_init.sql`).
+
+---
+
+## 5. Thao tác bắt buộc sau khi triển khai (môi trường đã có dữ liệu)
+
+### 5.1 Reindex `search` một lần để điền bù trường giá (commit `85c45d38`, `8e630a8d`)
+Sau khi triển khai `search`, **bắt buộc** chạy reindex một lần trên môi trường đã có dữ liệu để điền bù các trường `sort_price_vnd`, `effective_price_vnd`, `original_price_vnd` trên chỉ mục tìm kiếm (dùng tài khoản quản trị có quyền `search.reindex`):
+
+```bash
+# 1. Tạo tác vụ reindex sản phẩm (không cần tính lại embedding)
+curl -fsS -X POST "${GATEWAY_URL}/api/v1/admin/search/reindex" \
+  -H "Authorization: Bearer ${ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"reindex_products": true, "reindex_embeddings": false}'
+
+# 2. Theo dõi trạng thái cho tới khi status == "COMPLETED"
+curl -fsS "${GATEWAY_URL}/api/v1/admin/search/reindex/${JOB_ID}" \
+  -H "Authorization: Bearer ${ADMIN_TOKEN}"
+```
+
+- **Triệu chứng nếu quên chạy**: sắp xếp sản phẩm theo giá trên trang tìm kiếm sai thứ tự đối với các sản phẩm cũ chưa được lập chỉ mục lại.
