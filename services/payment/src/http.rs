@@ -1573,6 +1573,7 @@ mod tests {
                     created_at: now,
                 },
             ],
+            awaiting_topup: None,
         };
         let base_evt = PaymentSseEvent {
             payment_id,

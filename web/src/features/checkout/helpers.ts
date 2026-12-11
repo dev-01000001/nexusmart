@@ -2268,7 +2268,23 @@ export function formatCodShippingFeeNote(input: CodShippingNoteInput): string | 
 
 export interface PaymentOrderRefLike {
   order_id?: string | null;
+  order_group_id?: string | null;
   shop_allocations?: ReadonlyArray<{ order_id?: string | null }> | null;
+}
+
+export type SyntheticPaymentKind = "topup" | "address_surcharge";
+
+/**
+ * Classifies a synthetic payment order reference prefix (`reconciliation-topup:` or `address-surcharge:`),
+ * returning `null` for standard checkout order IDs.
+ */
+export function getSyntheticPaymentOrderIdKind(
+  orderId: string | null | undefined
+): SyntheticPaymentKind | null {
+  const clean = (orderId ?? "").trim().toLowerCase();
+  if (clean.startsWith("reconciliation-topup:")) return "topup";
+  if (clean.startsWith("address-surcharge:")) return "address_surcharge";
+  return null;
 }
 
 /**
@@ -2281,12 +2297,32 @@ export function isSyntheticPaymentOrderId(orderId: string | null | undefined): b
 }
 
 /**
+ * Classifies a payment record's synthetic kind (`topup` or `address_surcharge`), or `null`
+ * for standard checkout payments.
+ */
+export function getSyntheticPaymentKind(
+  payment: PaymentOrderRefLike | null | undefined
+): SyntheticPaymentKind | null {
+  if (!payment) return null;
+  const fromOrder = getSyntheticPaymentOrderIdKind(payment.order_id);
+  if (fromOrder) return fromOrder;
+  const fromGroup = getSyntheticPaymentOrderIdKind(payment.order_group_id);
+  if (fromGroup) return fromGroup;
+  for (const alloc of payment.shop_allocations ?? []) {
+    const fromAlloc = getSyntheticPaymentOrderIdKind(alloc.order_id);
+    if (fromAlloc) return fromAlloc;
+  }
+  return null;
+}
+
+/**
  * Returns true when a payment belongs to a synthetic order reference rather than
  * a standard checkout order (e.g. address surcharge or reconciliation top-up).
  */
 export function isSyntheticPayment(payment: PaymentOrderRefLike | null | undefined): boolean {
   if (!payment) return false;
   if (isSyntheticPaymentOrderId(payment.order_id)) return true;
+  if (isSyntheticPaymentOrderId(payment.order_group_id)) return true;
   return Boolean(payment.shop_allocations?.some((a) => isSyntheticPaymentOrderId(a.order_id)));
 }
 
@@ -2351,11 +2387,19 @@ export function resolvePaymentOrderHref(
 export const FLASH_SALE_COD_HINT =
   "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
 
+export const TOPUP_EXPIRED_MESSAGE =
+  "Mã chuyển bù đã hết hạn. Bộ phận đối soát sẽ hoàn tiền hoặc gửi mã mới.";
+
+export const ADDRESS_SURCHARGE_EXPIRED_MESSAGE =
+  "Mã thanh toán phụ phí đã hết hạn. Vui lòng quay lại chi tiết đơn hàng để tạo lại yêu cầu đổi địa chỉ.";
+
 /**
- * Resolves available payment switch targets in `RetryPaymentBox`.
- * Removes COD for synthetic payments (address surcharge / reconciliation top-up) and
- * provides a concise guidance note when the order contains a Flash Sale item
- * (or after a 409 `FLASH_SALE_COD_NOT_ALLOWED` rejection).
+ * Resolves retry and payment-method switch controls in `RetryPaymentBox`.
+ * - Synthetic payments (`reconciliation-topup:`, `address-surcharge:`) and original payments
+ *   currently `awaiting_topup` NEVER expose retry or switch-method buttons (`canRetry = false`,
+ *   `switchableMethods = []`).
+ * - Standard checkout payments with Flash Sale items (or after 409 `FLASH_SALE_COD_NOT_ALLOWED`)
+ *   hide COD with concise guidance.
  */
 export function resolveRetryPaymentSwitchState(input: {
   currentMethod: GatewayPaymentMethod;
@@ -2363,11 +2407,19 @@ export function resolveRetryPaymentSwitchState(input: {
   hasFlashSaleItem?: boolean;
   flashSaleCodRejected?: boolean;
   isSyntheticPayment?: boolean;
+  isAwaitingTopup?: boolean;
 }): {
+  canRetry: boolean;
   switchableMethods: GatewayPaymentMethod[];
   codBlockedReason: string | null;
 } {
-  const codBlockedBySynthetic = Boolean(input.isSyntheticPayment);
+  if (input.isSyntheticPayment || input.isAwaitingTopup) {
+    return {
+      canRetry: false,
+      switchableMethods: [],
+      codBlockedReason: null,
+    };
+  }
   const codBlockedByFlashSale = Boolean(input.hasFlashSaleItem || input.flashSaleCodRejected);
   const allowedSet = new Set<GatewayPaymentMethod>(
     input.enabledMethods.length > 0 ? input.enabledMethods : ["VIETQR", "ZALOPAY", "COD"]
@@ -2375,13 +2427,161 @@ export function resolveRetryPaymentSwitchState(input: {
   const codEnabled = allowedSet.has("COD");
   const switchableMethods = (["VIETQR", "ZALOPAY", "COD"] as const).filter((m) => {
     if (m === input.currentMethod || !allowedSet.has(m)) return false;
-    if (m === "COD" && (codBlockedBySynthetic || codBlockedByFlashSale)) return false;
+    if (m === "COD" && codBlockedByFlashSale) return false;
     return true;
   });
   return {
+    canRetry: true,
     switchableMethods,
-    codBlockedReason:
-      !codBlockedBySynthetic && codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
+    codBlockedReason: codEnabled && codBlockedByFlashSale ? FLASH_SALE_COD_HINT : null,
+  };
+}
+
+export interface AwaitingTopupViewState {
+  topupPaymentId: string;
+  receivedVnd: number;
+  shortfallVnd: number;
+  topupHref: string;
+  summaryText: string;
+  ctaLabel: string;
+}
+
+export interface RetryPaymentBoxViewState {
+  syntheticPayment: boolean;
+  syntheticKind: SyntheticPaymentKind | null;
+  orderIds: string[];
+  primaryOrderId: string;
+  primaryOrderHref: string;
+  awaitingTopup: AwaitingTopupViewState | null;
+  isExpiredState: boolean;
+  showQrOrWallet: boolean;
+  canRetry: boolean;
+  switchableMethods: GatewayPaymentMethod[];
+  codBlockedReason: string | null;
+  showWaitingPageLink: boolean;
+  showReorderFromCart: boolean;
+  syntheticContextText: string | null;
+  expiredStatusNote: string | null;
+}
+
+/**
+ * Shared pure view-state resolver for `RetryPaymentBox` (used on both `/checkout/pending/[id]`
+ * and order detail) covering:
+ * - Synthetic payments (`reconciliation-topup:` and `address-surcharge:`): disables all retry and
+ *   switch-method buttons, surfaces order context + link back to order, and renders specific
+ *   expiry guidance instead of "Đặt lại từ giỏ hàng".
+ * - Original payments with active `awaiting_topup`: hides QR / ZaloPay / retry / switch controls
+ *   and renders received amount + primary top-up CTA pointing to `/checkout/pending/<topup_id>`.
+ */
+export function resolveRetryPaymentBoxViewState(input: {
+  payment:
+    | (PaymentOrderRefLike & {
+        status?: string | null;
+        method?: string | null;
+        awaiting_topup?: {
+          topup_payment_id?: string | null;
+          received_vnd?: number | null;
+          shortfall_vnd?: number | null;
+        } | null;
+      })
+    | null
+    | undefined;
+  fallbackOrderId?: string | null;
+  fallbackOrderCode?: string | null;
+  enabledMethods: readonly GatewayPaymentMethod[];
+  hasFlashSaleItem?: boolean;
+  flashSaleCodRejected?: boolean;
+  disableCodSwitch?: boolean;
+  countdownExpired?: boolean;
+  hideWaitingPageLink?: boolean;
+}): RetryPaymentBoxViewState {
+  const payment = input.payment ?? null;
+  const normalizedStatus = (payment?.status ?? "").trim().toUpperCase();
+  const normalizedMethod = (payment?.method ?? "VIETQR").trim().toUpperCase();
+  const isPending = normalizedStatus === "PENDING";
+  const currentMethod: GatewayPaymentMethod = normalizedMethod === "ZALOPAY" ? "ZALOPAY" : "VIETQR";
+
+  const orderIds = resolveRealPaymentOrderIds(payment, input.fallbackOrderId);
+  const primaryOrderId = orderIds[0] ?? "";
+  const primaryOrderHref =
+    orderIds.length === 1 ? `/orders/${encodeURIComponent(orderIds[0])}` : "/orders";
+
+  const syntheticKind = getSyntheticPaymentKind(payment);
+  const syntheticPayment = Boolean(input.disableCodSwitch || isSyntheticPayment(payment));
+
+  const rawTopup = payment?.awaiting_topup;
+  const topupPaymentId = (rawTopup?.topup_payment_id ?? "").trim();
+  const receivedVnd = Math.max(0, Math.trunc(Number(rawTopup?.received_vnd ?? 0) || 0));
+  const shortfallVnd = Math.max(0, Math.trunc(Number(rawTopup?.shortfall_vnd ?? 0) || 0));
+  const awaitingTopup: AwaitingTopupViewState | null =
+    isPending && !syntheticPayment && topupPaymentId && shortfallVnd > 0
+      ? {
+          topupPaymentId,
+          receivedVnd,
+          shortfallVnd,
+          topupHref: primaryOrderId
+            ? `/checkout/pending/${encodeURIComponent(topupPaymentId)}?order=${encodeURIComponent(primaryOrderId)}`
+            : `/checkout/pending/${encodeURIComponent(topupPaymentId)}`,
+          summaryText: `Đã nhận ${formatVnd(receivedVnd)} · Cần chuyển bù ${formatVnd(shortfallVnd)}`,
+          ctaLabel: `Chuyển bù ${formatVnd(shortfallVnd)}`,
+        }
+      : null;
+
+  const isExpiredState =
+    !awaitingTopup && (normalizedStatus === "EXPIRED" || Boolean(input.countdownExpired));
+
+  const switchState = resolveRetryPaymentSwitchState({
+    currentMethod,
+    enabledMethods: input.enabledMethods,
+    hasFlashSaleItem: input.hasFlashSaleItem,
+    flashSaleCodRejected: input.flashSaleCodRejected,
+    isSyntheticPayment: syntheticPayment,
+    isAwaitingTopup: Boolean(awaitingTopup),
+  });
+
+  const canRetry =
+    switchState.canRetry && canRetryPayment(normalizedStatus, Boolean(input.countdownExpired));
+
+  const showQrOrWallet = isPending && !awaitingTopup && !isExpiredState;
+
+  const cleanOrderCode = (input.fallbackOrderCode ?? "").trim();
+  const syntheticContextText =
+    syntheticKind === "topup"
+      ? cleanOrderCode
+        ? `Chuyển bù cho đơn ${cleanOrderCode}`
+        : primaryOrderId
+          ? `Chuyển bù cho đơn ${primaryOrderId}`
+          : "Chuyển bù cho đơn hàng"
+      : syntheticKind === "address_surcharge"
+        ? cleanOrderCode
+          ? `Phụ phí đổi địa chỉ cho đơn ${cleanOrderCode}`
+          : "Phụ phí vận chuyển khi đổi địa chỉ giao hàng"
+        : null;
+
+  const expiredStatusNote = isExpiredState
+    ? syntheticKind === "topup"
+      ? TOPUP_EXPIRED_MESSAGE
+      : syntheticKind === "address_surcharge"
+        ? ADDRESS_SURCHARGE_EXPIRED_MESSAGE
+        : null
+    : null;
+
+  return {
+    syntheticPayment,
+    syntheticKind,
+    orderIds,
+    primaryOrderId,
+    primaryOrderHref,
+    awaitingTopup,
+    isExpiredState,
+    showQrOrWallet,
+    canRetry,
+    switchableMethods: switchState.switchableMethods,
+    codBlockedReason: switchState.codBlockedReason,
+    showWaitingPageLink: !input.hideWaitingPageLink && isPending && !awaitingTopup,
+    showReorderFromCart: isExpiredState && !syntheticPayment,
+    syntheticContextText,
+    expiredStatusNote,
   };
 }
 

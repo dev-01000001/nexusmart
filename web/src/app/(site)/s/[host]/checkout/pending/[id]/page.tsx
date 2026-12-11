@@ -45,6 +45,7 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
 
   let initialPayment: GwPayment | null = null;
   let initialHasFlashSaleItem = false;
+  let fallbackOrderCode = "";
   let initialError: string | null = null;
 
   try {
@@ -62,29 +63,36 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
     }
     initialPayment = payment;
 
+    const candidateOrderIds = Array.from(
+      new Set(
+        [
+          ...(payment.shop_allocations?.map((a) => a.order_id) ?? []),
+          payment.order_id,
+          order ?? "",
+        ].filter((oid): oid is string =>
+          Boolean(oid && oid.trim() && !isSyntheticPaymentOrderId(oid))
+        )
+      )
+    );
     const payStatus = (payment.status ?? "").toUpperCase();
-    if (payStatus === "PENDING" || payStatus === "FAILED") {
-      const candidateOrderIds = Array.from(
-        new Set(
-          [
-            ...(payment.shop_allocations?.map((a) => a.order_id) ?? []),
-            payment.order_id,
-            order ?? "",
-          ].filter((oid): oid is string =>
-            Boolean(oid && oid.trim() && !isSyntheticPaymentOrderId(oid))
+    const needsOrderDetails =
+      payStatus === "PENDING" ||
+      payStatus === "FAILED" ||
+      isSyntheticPaymentOrderId(payment.order_id) ||
+      isSyntheticPaymentOrderId(payment.order_group_id);
+    if (needsOrderDetails && candidateOrderIds.length > 0) {
+      const orderResults = await Promise.all(
+        candidateOrderIds.map((oid) =>
+          gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`).catch(
+            () => null
           )
         )
       );
-      if (candidateOrderIds.length > 0) {
-        const orderResults = await Promise.all(
-          candidateOrderIds.map((oid) =>
-            gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`).catch(
-              () => null
-            )
-          )
-        );
-        initialHasFlashSaleItem = orderResults.some((r) => orderHasFlashSaleItem(r?.order));
-      }
+      initialHasFlashSaleItem = orderResults.some((r) => orderHasFlashSaleItem(r?.order));
+      fallbackOrderCode =
+        orderResults
+          .find((r) => Boolean(r?.order?.order_code?.trim()))
+          ?.order?.order_code?.trim() ?? "";
     }
   } catch (err) {
     if (err instanceof GatewayError) {
@@ -104,6 +112,7 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
       initialPayment={initialPayment}
       initialHasFlashSaleItem={initialHasFlashSaleItem}
       fallbackOrderId={order ?? ""}
+      fallbackOrderCode={fallbackOrderCode}
       initialError={initialError}
     />
   );

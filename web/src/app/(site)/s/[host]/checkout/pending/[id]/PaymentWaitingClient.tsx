@@ -17,6 +17,7 @@ import { RetryPaymentBox } from "@/features/commerce/RetryPaymentBox";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
 import {
   computeShopAllocationPayableVnd,
+  getSyntheticPaymentKind,
   isSyntheticPayment,
   readCheckoutWarnings,
   resolvePaymentOrderHref,
@@ -30,6 +31,7 @@ export interface PaymentWaitingClientProps {
   initialPayment: GwPayment | null;
   initialHasFlashSaleItem?: boolean;
   fallbackOrderId: string;
+  fallbackOrderCode?: string;
   initialError: string | null;
 }
 
@@ -39,6 +41,7 @@ export function PaymentWaitingClient({
   initialPayment,
   initialHasFlashSaleItem = false,
   fallbackOrderId,
+  fallbackOrderCode = "",
   initialError,
 }: PaymentWaitingClientProps) {
   const router = useRouter();
@@ -72,6 +75,19 @@ export function PaymentWaitingClient({
   );
 
   const syntheticPayment = useMemo(() => isSyntheticPayment(snapshot), [snapshot]);
+  const syntheticKind = useMemo(() => getSyntheticPaymentKind(snapshot), [snapshot]);
+  const awaitingTopup = useMemo(() => {
+    if (
+      !snapshot ||
+      syntheticPayment ||
+      (snapshot.status ?? "").toUpperCase() !== "PENDING" ||
+      !snapshot.awaiting_topup?.topup_payment_id ||
+      (snapshot.awaiting_topup.shortfall_vnd ?? 0) <= 0
+    ) {
+      return null;
+    }
+    return snapshot.awaiting_topup;
+  }, [snapshot, syntheticPayment]);
 
   const orderDetailHref = primaryOrderId
     ? `/orders/${encodeURIComponent(primaryOrderId)}`
@@ -79,10 +95,23 @@ export function PaymentWaitingClient({
 
   const isZaloPay = (snapshot?.method ?? "").toUpperCase() === "ZALOPAY";
   const isPaid = paidRedirecting || (snapshot?.status ?? "").toUpperCase() === "SUCCEEDED";
-  const pageTitle = isZaloPay ? "Thanh toán ZaloPay" : "Thanh toán VietQR";
-  const pageLead = isZaloPay
-    ? `Hoàn tất thanh toán qua ví ZaloPay trong thời hạn quy định tại ${brandName}`
-    : `Quét mã bằng ứng dụng ngân hàng tại ${brandName}`;
+  const cleanOrderCode = fallbackOrderCode.trim();
+  const pageTitle = awaitingTopup
+    ? "Chờ chuyển bù thanh toán"
+    : syntheticKind === "topup"
+      ? "Chuyển bù thanh toán VietQR"
+      : isZaloPay
+        ? "Thanh toán ZaloPay"
+        : "Thanh toán VietQR";
+  const pageLead = awaitingTopup
+    ? `Giao dịch đã nhận một phần tiền. Vui lòng chuyển bù phần còn thiếu tại ${brandName}`
+    : syntheticKind === "topup"
+      ? cleanOrderCode
+        ? `Chuyển bù cho đơn ${cleanOrderCode} tại ${brandName}`
+        : `Quét mã chuyển bù bằng ứng dụng ngân hàng tại ${brandName}`
+      : isZaloPay
+        ? `Hoàn tất thanh toán qua ví ZaloPay trong thời hạn quy định tại ${brandName}`
+        : `Quét mã bằng ứng dụng ngân hàng tại ${brandName}`;
 
   const handlePaid = useCallback(() => {
     void refreshCart();
@@ -175,10 +204,25 @@ export function PaymentWaitingClient({
             </Alert>
           )}
 
-          {snapshot && (
+          {snapshot && awaitingTopup && (
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
+              <span className="text-sm text-muted-foreground tabular-nums">
+                Đã nhận {formatVnd(awaitingTopup.received_vnd)} · Cần chuyển bù
+              </span>
+              <Money vnd={awaitingTopup.shortfall_vnd} size="lg" />
+            </div>
+          )}
+
+          {snapshot && !awaitingTopup && (
             <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3">
               <span className="text-sm text-muted-foreground">
-                {isPaid ? "Tổng đã thanh toán" : "Tổng cần thanh toán"}
+                {syntheticKind === "topup"
+                  ? isPaid
+                    ? "Số tiền đã chuyển bù"
+                    : "Số tiền cần chuyển bù"
+                  : isPaid
+                    ? "Tổng đã thanh toán"
+                    : "Tổng cần thanh toán"}
               </span>
               <Money vnd={snapshot.amount_vnd} size="lg" />
             </div>
@@ -188,10 +232,12 @@ export function PaymentWaitingClient({
             paymentId={activePaymentId}
             initialPayment={snapshot}
             fallbackOrderId={fallbackOrderId}
+            fallbackOrderCode={fallbackOrderCode}
             hasFlashSaleItem={initialHasFlashSaleItem}
             disableCodSwitch={syntheticPayment}
             hideWaitingPageLink
             onPaid={handlePaid}
+            onPaymentChange={setSnapshot}
             onPaymentReplaced={handlePaymentReplaced}
             onSwitchedToCod={handleSwitchedToCod}
           />

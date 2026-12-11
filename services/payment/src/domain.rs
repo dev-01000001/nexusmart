@@ -593,10 +593,19 @@ pub struct ShopAllocationRecord {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AwaitingTopupInfo {
+    pub topup_payment_id: Uuid,
+    pub received_vnd: i64,
+    pub shortfall_vnd: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PaymentWithAllocations {
     pub payment: PaymentRecord,
     pub allocations: Vec<ShopAllocationRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub awaiting_topup: Option<AwaitingTopupInfo>,
 }
 
 fn default_true() -> bool {
@@ -2699,6 +2708,16 @@ pub fn reconciliation_topup_idempotency_key(item_id: Uuid, attempt: i32) -> Stri
     } else {
         format!("{RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX}{item_id}:retry:{attempt}")
     }
+}
+
+/// Extracts the reconciliation queue item UUID from a synthetic top-up `order_id` or
+/// `idempotency_key` (`"reconciliation-topup:<item_id>"` or `"...:retry:<attempt>"`).
+pub fn parse_reconciliation_topup_item_id(order_ref: &str) -> Option<Uuid> {
+    let rest = order_ref
+        .trim()
+        .strip_prefix(RECONCILIATION_TOPUP_IDEMPOTENCY_PREFIX)?;
+    let uuid_part = rest.split(':').next().unwrap_or(rest);
+    Uuid::parse_str(uuid_part).ok()
 }
 
 /// Validates and computes the positive shortfall VND for `REQUEST_TOPUP` (UC-A14).
@@ -7228,5 +7247,26 @@ mod tests {
             now,
             chrono::Duration::zero()
         ));
+    }
+
+    #[test]
+    fn test_parse_reconciliation_topup_item_id() {
+        let id = Uuid::new_v4();
+        assert_eq!(
+            parse_reconciliation_topup_item_id(&format!("reconciliation-topup:{id}")),
+            Some(id)
+        );
+        assert_eq!(
+            parse_reconciliation_topup_item_id(&format!("reconciliation-topup:{id}:retry:2")),
+            Some(id)
+        );
+        assert_eq!(
+            parse_reconciliation_topup_item_id("address-surcharge:123"),
+            None
+        );
+        assert_eq!(
+            parse_reconciliation_topup_item_id("reconciliation-topup:not-a-uuid"),
+            None
+        );
     }
 }

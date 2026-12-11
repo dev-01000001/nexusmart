@@ -1894,97 +1894,119 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
         }
     };
 
-    let (amount_vnd, order_id, qr_url, qr_code, pay_url, provider_ref, shop_allocations) =
-        match scope {
-            Some(PaymentViewScope::Full) => {
-                let allocs = pwa
-                    .allocations
-                    .into_iter()
-                    .map(|a| ShopAllocation {
-                        order_id: a.order_id,
-                        order_code: a.order_code.unwrap_or_default(),
-                        shop_id: a.shop_id,
-                        subtotal_vnd: a.subtotal_vnd,
-                        commission_vnd: a.commission_vnd,
-                        shipping_fee_vnd: a.shipping_fee_vnd,
-                        platform_discount_vnd: a.platform_discount_vnd,
-                        sales_channel: normalize_alloc_channel(a.sales_channel),
-                        storefront_shop_id: a.storefront_shop_id,
-                    })
-                    .collect();
-                (
-                    p.amount_vnd,
-                    p.order_id,
-                    p.qr_url.unwrap_or_default(),
-                    p.qr_code.unwrap_or_default(),
-                    p.pay_url.unwrap_or_default(),
-                    full_provider_ref,
-                    allocs,
-                )
-            }
-            Some(PaymentViewScope::BuyerOwner) => {
-                let allocs = pwa
-                    .allocations
-                    .into_iter()
-                    .map(|a| ShopAllocation {
-                        order_id: a.order_id,
-                        order_code: a.order_code.unwrap_or_default(),
-                        shop_id: a.shop_id,
-                        subtotal_vnd: a.subtotal_vnd,
-                        commission_vnd: 0,
-                        shipping_fee_vnd: a.shipping_fee_vnd,
-                        platform_discount_vnd: a.platform_discount_vnd,
-                        sales_channel: normalize_alloc_channel(a.sales_channel),
-                        storefront_shop_id: a.storefront_shop_id,
-                    })
-                    .collect();
-                (
-                    p.amount_vnd,
-                    p.order_id,
-                    p.qr_url.unwrap_or_default(),
-                    p.qr_code.unwrap_or_default(),
-                    p.pay_url.unwrap_or_default(),
-                    full_provider_ref,
-                    allocs,
-                )
-            }
-            Some(PaymentViewScope::SellerAllocation { shop_id }) => {
-                let allocs = pwa
-                    .allocations
-                    .into_iter()
-                    .filter(|a| a.shop_id == shop_id)
-                    .map(|a| ShopAllocation {
-                        order_id: a.order_id,
-                        order_code: a.order_code.unwrap_or_default(),
-                        shop_id: a.shop_id,
-                        subtotal_vnd: a.subtotal_vnd,
-                        commission_vnd: a.commission_vnd,
-                        shipping_fee_vnd: a.shipping_fee_vnd,
-                        platform_discount_vnd: a.platform_discount_vnd,
-                        sales_channel: normalize_alloc_channel(a.sales_channel),
-                        storefront_shop_id: a.storefront_shop_id,
-                    })
-                    .collect();
-                (
-                    seller_amount.unwrap_or(0),
-                    seller_order_id.unwrap_or_default(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    allocs,
-                )
-            }
-            None => (
-                0,
+    let (
+        amount_vnd,
+        order_id,
+        qr_url,
+        qr_code,
+        pay_url,
+        provider_ref,
+        shop_allocations,
+        awaiting_topup,
+    ) = match scope {
+        Some(PaymentViewScope::Full) => {
+            let allocs = pwa
+                .allocations
+                .into_iter()
+                .map(|a| ShopAllocation {
+                    order_id: a.order_id,
+                    order_code: a.order_code.unwrap_or_default(),
+                    shop_id: a.shop_id,
+                    subtotal_vnd: a.subtotal_vnd,
+                    commission_vnd: a.commission_vnd,
+                    shipping_fee_vnd: a.shipping_fee_vnd,
+                    platform_discount_vnd: a.platform_discount_vnd,
+                    sales_channel: normalize_alloc_channel(a.sales_channel),
+                    storefront_shop_id: a.storefront_shop_id,
+                })
+                .collect();
+            (
+                p.amount_vnd,
+                p.order_id,
+                p.qr_url.unwrap_or_default(),
+                p.qr_code.unwrap_or_default(),
+                p.pay_url.unwrap_or_default(),
+                full_provider_ref,
+                allocs,
+                pwa.awaiting_topup,
+            )
+        }
+        Some(PaymentViewScope::BuyerOwner) => {
+            let allocs = pwa
+                .allocations
+                .into_iter()
+                .map(|a| ShopAllocation {
+                    order_id: a.order_id,
+                    order_code: a.order_code.unwrap_or_default(),
+                    shop_id: a.shop_id,
+                    subtotal_vnd: a.subtotal_vnd,
+                    commission_vnd: 0,
+                    shipping_fee_vnd: a.shipping_fee_vnd,
+                    platform_discount_vnd: a.platform_discount_vnd,
+                    sales_channel: normalize_alloc_channel(a.sales_channel),
+                    storefront_shop_id: a.storefront_shop_id,
+                })
+                .collect();
+            (
+                p.amount_vnd,
+                p.order_id,
+                p.qr_url.unwrap_or_default(),
+                p.qr_code.unwrap_or_default(),
+                p.pay_url.unwrap_or_default(),
+                full_provider_ref,
+                allocs,
+                pwa.awaiting_topup,
+            )
+        }
+        Some(PaymentViewScope::SellerAllocation { shop_id }) => {
+            let allocs = pwa
+                .allocations
+                .into_iter()
+                .filter(|a| a.shop_id == shop_id)
+                .map(|a| ShopAllocation {
+                    order_id: a.order_id,
+                    order_code: a.order_code.unwrap_or_default(),
+                    shop_id: a.shop_id,
+                    subtotal_vnd: a.subtotal_vnd,
+                    commission_vnd: a.commission_vnd,
+                    shipping_fee_vnd: a.shipping_fee_vnd,
+                    platform_discount_vnd: a.platform_discount_vnd,
+                    sales_channel: normalize_alloc_channel(a.sales_channel),
+                    storefront_shop_id: a.storefront_shop_id,
+                })
+                .collect();
+            (
+                seller_amount.unwrap_or(0),
+                seller_order_id.unwrap_or_default(),
                 String::new(),
                 String::new(),
                 String::new(),
                 String::new(),
-                String::new(),
-                Vec::new(),
-            ),
-        };
+                allocs,
+                None,
+            )
+        }
+        None => (
+            0,
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            Vec::new(),
+            None,
+        ),
+    };
+
+    let (awaiting_topup_payment_id, topup_received_vnd, topup_shortfall_vnd) = match awaiting_topup
+    {
+        Some(info) => (
+            info.topup_payment_id.to_string(),
+            info.received_vnd,
+            info.shortfall_vnd,
+        ),
+        None => (String::new(), 0, 0),
+    };
 
     Payment {
         payment_id: p.id.to_string(),
@@ -2005,6 +2027,9 @@ fn to_proto_payment_for_caller(pwa: PaymentWithAllocations, caller: &Caller) -> 
         pay_url,
         sales_channel: payment_channel,
         storefront_shop_id: p.storefront_shop_id,
+        awaiting_topup_payment_id,
+        topup_received_vnd,
+        topup_shortfall_vnd,
     }
 }
 
@@ -2109,6 +2134,9 @@ fn to_proto_topup_payment(p: crate::domain::PaymentRecord) -> Payment {
         expires_at: p.expires_at.map(chrono_to_proto),
         created_at: Some(chrono_to_proto(p.created_at)),
         updated_at: Some(chrono_to_proto(p.updated_at)),
+        awaiting_topup_payment_id: String::new(),
+        topup_received_vnd: 0,
+        topup_shortfall_vnd: 0,
     }
 }
 
@@ -2924,6 +2952,7 @@ mod tests {
                     buyer_return_fee_vnd: 0,
                     created_at: now,
                 }],
+                awaiting_topup: None,
             },
             &admin_caller,
         );
@@ -2979,6 +3008,7 @@ mod tests {
                     buyer_return_fee_vnd: 0,
                     created_at: now,
                 }],
+                awaiting_topup: None,
             },
             &admin_caller,
         );
@@ -3014,6 +3044,7 @@ mod tests {
                     updated_at: now,
                 },
                 allocations: vec![],
+                awaiting_topup: None,
             },
             &admin_caller,
         );
@@ -4023,6 +4054,7 @@ mod tests {
                     created_at: now,
                 },
             ],
+            awaiting_topup: None,
         };
 
         // 1. Admin, super_admin, and service tokens (role="admin" or role="service"): full view.
@@ -5422,5 +5454,104 @@ mod tests {
                 .code(),
             tonic::Code::InvalidArgument
         );
+    }
+
+    #[test]
+    fn test_r4_a14_proto_payment_awaiting_topup_projection_by_role() {
+        use crate::domain::{AwaitingTopupInfo, PaymentRecord, ShopAllocationRecord};
+
+        let now = Utc::now();
+        let orig_id = Uuid::new_v4();
+        let topup_id = Uuid::new_v4();
+        let make_pwa = |with_topup: bool| PaymentWithAllocations {
+            payment: PaymentRecord {
+                id: orig_id,
+                order_group_id: "grp-topup-proj".into(),
+                order_id: "ord-topup-proj".into(),
+                user_id: "buyer-topup".into(),
+                method: "VIETQR".into(),
+                provider: "vietqr_mock".into(),
+                amount_vnd: 213_000,
+                status: "pending".into(),
+                provider_tx_id: None,
+                provider_order_code: "NM-TOPUP-1".into(),
+                qr_code: Some("QR-ORIG".into()),
+                qr_url: Some("https://qr.example/orig".into()),
+                pay_url: None,
+                idempotency_key: Some("checkout:grp-topup-proj".into()),
+                expires_at: Some(now + chrono::Duration::minutes(15)),
+                paid_at: None,
+                trace_id: "tr-proj".into(),
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-topup".into(),
+                created_at: now,
+                updated_at: now,
+            },
+            allocations: vec![ShopAllocationRecord {
+                id: Uuid::new_v4(),
+                payment_id: orig_id,
+                order_id: "ord-topup-proj".into(),
+                shop_id: "shop-topup".into(),
+                subtotal_vnd: 193_000,
+                commission_vnd: 10_000,
+                shipping_fee_vnd: 20_000,
+                platform_discount_vnd: 0,
+                escrow_status: "awaiting_collection".into(),
+                settled_at: None,
+                released_at: None,
+                tracking_code: None,
+                carrier_code: None,
+                order_code: Some("NM-2026-TOPUP1".into()),
+                cod_reconciled_at: None,
+                cod_reconciliation_run_id: None,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-topup".into(),
+                buyer_return_fee_vnd: 0,
+                created_at: now,
+            }],
+            awaiting_topup: with_topup.then_some(AwaitingTopupInfo {
+                topup_payment_id: topup_id,
+                received_vnd: 200_000,
+                shortfall_vnd: 13_000,
+            }),
+        };
+
+        let buyer = Caller {
+            role: "buyer".into(),
+            user_id: "buyer-topup".into(),
+            ..Default::default()
+        };
+        let buyer_pb = to_proto_payment_for_caller(make_pwa(true), &buyer);
+        assert_eq!(buyer_pb.awaiting_topup_payment_id, topup_id.to_string());
+        assert_eq!(buyer_pb.topup_received_vnd, 200_000);
+        assert_eq!(buyer_pb.topup_shortfall_vnd, 13_000);
+
+        let admin = Caller {
+            role: "admin".into(),
+            user_id: "admin-1".into(),
+            ..Default::default()
+        };
+        let admin_pb = to_proto_payment_for_caller(make_pwa(true), &admin);
+        assert_eq!(admin_pb.awaiting_topup_payment_id, topup_id.to_string());
+        assert_eq!(admin_pb.topup_received_vnd, 200_000);
+        assert_eq!(admin_pb.topup_shortfall_vnd, 13_000);
+
+        // Seller must NOT see buyer's top-up payment metadata.
+        let seller = Caller {
+            role: "seller".into(),
+            user_id: "seller-user".into(),
+            shop_id: "shop-topup".into(),
+            ..Default::default()
+        };
+        let seller_pb = to_proto_payment_for_caller(make_pwa(true), &seller);
+        assert_eq!(seller_pb.awaiting_topup_payment_id, "");
+        assert_eq!(seller_pb.topup_received_vnd, 0);
+        assert_eq!(seller_pb.topup_shortfall_vnd, 0);
+
+        // When no awaiting_topup is present, fields stay empty/0.
+        let plain_pb = to_proto_payment_for_caller(make_pwa(false), &buyer);
+        assert_eq!(plain_pb.awaiting_topup_payment_id, "");
+        assert_eq!(plain_pb.topup_received_vnd, 0);
+        assert_eq!(plain_pb.topup_shortfall_vnd, 0);
     }
 }

@@ -54,6 +54,20 @@ type r2MoneyPaymentClient struct {
 	resolveResp    *paymentv1.ResolveReconciliationItemResponse
 	resolveErr     error
 	listQueueResp  *paymentv1.ListReconciliationQueueResponse
+	getPaymentResp *paymentv1.GetPaymentResponse
+	getPaymentErr  error
+}
+
+func (c *r2MoneyPaymentClient) GetPayment(_ context.Context, _ *paymentv1.GetPaymentRequest, _ ...grpc.CallOption) (*paymentv1.GetPaymentResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.getPaymentErr != nil {
+		return nil, c.getPaymentErr
+	}
+	if c.getPaymentResp != nil {
+		return c.getPaymentResp, nil
+	}
+	return nil, status.Error(codes.NotFound, "payment not found")
 }
 
 func (c *r2MoneyPaymentClient) ListReconciliationQueue(_ context.Context, _ *paymentv1.ListReconciliationQueueRequest, _ ...grpc.CallOption) (*paymentv1.ListReconciliationQueueResponse, error) {
@@ -319,6 +333,114 @@ func TestR2Money_SHIP08_And_A14_GatewayContracts(t *testing.T) {
 		recBuyer := do(http.MethodPost, "/api/v1/admin/reconciliation/queue/"+itemID+"/resolve", buyerTok, "idem-buyer", `{"action":"REQUEST_TOPUP"}`)
 		if recBuyer.Code != http.StatusForbidden {
 			t.Fatalf("buyer resolve code=%d, want 403", recBuyer.Code)
+		}
+	})
+
+	t.Run("A14_GetPayment_AwaitingTopupDTO_PresentOmittedAndSellerRedacted", func(t *testing.T) {
+		ownerID := uuid.NewString()
+		shopID := uuid.NewString()
+		ownerBuyerTok, _, _, _ := authMgr.SignAccessToken(ownerID, auth.RoleBuyer, "")
+		sellerTok, _, _, _ := authMgr.SignAccessToken(uuid.NewString(), auth.RoleSeller, shopID)
+
+		origPayID := uuid.NewString()
+		topupPayID := uuid.NewString()
+
+		// 1. With awaiting_topup populated on proto -> buyer & admin receive awaiting_topup object; seller omits it.
+		payc.mu.Lock()
+		payc.getPaymentErr = nil
+		payc.getPaymentResp = &paymentv1.GetPaymentResponse{
+			Payment: &paymentv1.Payment{
+				PaymentId:              origPayID,
+				OrderGroupId:           "grp-topup-dto",
+				OrderId:                "ord-topup-dto",
+				UserId:                 ownerID,
+				AmountVnd:              213000,
+				Method:                 paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
+				Status:                 paymentv1.PaymentStatus_PAYMENT_STATUS_PENDING,
+				QrUrl:                  "https://qr.example/orig",
+				QrCode:                 "QR-ORIG",
+				SalesChannel:           "STOREFRONT",
+				StorefrontShopId:       shopID,
+				AwaitingTopupPaymentId: topupPayID,
+				TopupReceivedVnd:       200000,
+				TopupShortfallVnd:      13000,
+				ShopAllocations: []*paymentv1.ShopAllocation{
+					{
+						OrderId:          "ord-topup-dto",
+						ShopId:           shopID,
+						SubtotalVnd:      193000,
+						CommissionVnd:    10000,
+						ShippingFeeVnd:   20000,
+						SalesChannel:     "STOREFRONT",
+						StorefrontShopId: shopID,
+					},
+				},
+			},
+		}
+		payc.mu.Unlock()
+
+		for _, tc := range []struct {
+			name string
+			tok  string
+		}{
+			{name: "buyer", tok: ownerBuyerTok},
+			{name: "admin", tok: adminTok},
+		} {
+			rec := do(http.MethodGet, "/api/v1/payments/"+origPayID, tc.tok, "", "")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s GET /payments/{id} code=%d body=%s", tc.name, rec.Code, rec.Body.String())
+			}
+			var out struct {
+				Payment struct {
+					PaymentID     string `json:"payment_id"`
+					AwaitingTopup *struct {
+						TopupPaymentID string `json:"topup_payment_id"`
+						ReceivedVND    int64  `json:"received_vnd"`
+						ShortfallVND   int64  `json:"shortfall_vnd"`
+					} `json:"awaiting_topup"`
+				} `json:"payment"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatalf("%s unmarshal payment: %v", tc.name, err)
+			}
+			if out.Payment.AwaitingTopup == nil ||
+				out.Payment.AwaitingTopup.TopupPaymentID != topupPayID ||
+				out.Payment.AwaitingTopup.ReceivedVND != 200000 ||
+				out.Payment.AwaitingTopup.ShortfallVND != 13000 {
+				t.Fatalf("%s unexpected awaiting_topup DTO: %+v", tc.name, out.Payment.AwaitingTopup)
+			}
+		}
+
+		// Seller caller MUST have awaiting_topup omitted from JSON.
+		recSeller := do(http.MethodGet, "/api/v1/payments/"+origPayID, sellerTok, "", "")
+		if recSeller.Code != http.StatusOK {
+			t.Fatalf("seller GET /payments/{id} code=%d body=%s", recSeller.Code, recSeller.Body.String())
+		}
+		var sellerRaw map[string]map[string]any
+		if err := json.Unmarshal(recSeller.Body.Bytes(), &sellerRaw); err != nil {
+			t.Fatalf("unmarshal seller payment raw: %v", err)
+		}
+		if _, exists := sellerRaw["payment"]["awaiting_topup"]; exists {
+			t.Fatalf("seller payment response must omit awaiting_topup, got %v", sellerRaw["payment"]["awaiting_topup"])
+		}
+
+		// 2. Without awaiting_topup on proto -> key MUST be omitted completely from JSON.
+		payc.mu.Lock()
+		payc.getPaymentResp.Payment.AwaitingTopupPaymentId = ""
+		payc.getPaymentResp.Payment.TopupReceivedVnd = 0
+		payc.getPaymentResp.Payment.TopupShortfallVnd = 0
+		payc.mu.Unlock()
+
+		recPlain := do(http.MethodGet, "/api/v1/payments/"+origPayID, ownerBuyerTok, "", "")
+		if recPlain.Code != http.StatusOK {
+			t.Fatalf("plain GET /payments/{id} code=%d body=%s", recPlain.Code, recPlain.Body.String())
+		}
+		var plainRaw map[string]map[string]any
+		if err := json.Unmarshal(recPlain.Body.Bytes(), &plainRaw); err != nil {
+			t.Fatalf("unmarshal plain payment raw: %v", err)
+		}
+		if _, exists := plainRaw["payment"]["awaiting_topup"]; exists {
+			t.Fatalf("payment without awaiting_topup must omit JSON key, got %v", plainRaw["payment"]["awaiting_topup"])
 		}
 	})
 }

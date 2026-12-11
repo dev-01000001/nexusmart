@@ -161,6 +161,12 @@ export interface GwShopAllocation {
   storefront_shop_id?: string;
 }
 
+export interface GwPaymentAwaitingTopup {
+  topup_payment_id: string;
+  received_vnd: number;
+  shortfall_vnd: number;
+}
+
 export interface GwPayment {
   payment_id: string;
   order_group_id: string;
@@ -178,6 +184,7 @@ export interface GwPayment {
   sales_channel?: string;
   storefront_shop_id?: string;
   shop_allocations: GwShopAllocation[];
+  awaiting_topup?: GwPaymentAwaitingTopup | null;
   expires_at?: string;
   created_at?: string;
   updated_at?: string;

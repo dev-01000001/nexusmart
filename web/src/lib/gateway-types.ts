@@ -763,6 +763,12 @@ export interface GatewayShopAllocation {
   platform_discount_vnd?: number;
 }
 
+export interface GatewayPaymentAwaitingTopup {
+  topup_payment_id: string;
+  received_vnd: number;
+  shortfall_vnd: number;
+}
+
 export interface GatewayPayment {
   payment_id: string;
   order_group_id: string;
@@ -777,6 +783,7 @@ export interface GatewayPayment {
   provider: string;
   provider_ref: string;
   shop_allocations: GatewayShopAllocation[];
+  awaiting_topup?: GatewayPaymentAwaitingTopup | null;
   expires_at?: string;
   created_at?: string;
   updated_at?: string;

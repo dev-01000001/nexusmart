@@ -39,13 +39,11 @@ import { SiteLoadingSkeleton } from "./ui/SiteLoadingSkeleton";
 import { formatCountdown, getPaymentStatusView } from "@/features/checkout/messages";
 import {
   type StableReferenceCache,
-  canRetryPayment,
   getSseReconnectDelayMs,
   isPaymentDeadlinePassed,
   isSyntheticPayment,
   isTerminalPaymentStatus,
-  resolveRealPaymentOrderIds,
-  resolveRetryPaymentSwitchState,
+  resolveRetryPaymentBoxViewState,
   resolveStableReferenceKey,
   shouldApplyPaymentFetchResult,
 } from "@/features/checkout/helpers";
@@ -56,11 +54,15 @@ export interface RetryPaymentBoxProps {
   order?: Order & { paymentId?: string; hasFlashSaleItem?: boolean };
   /** Fallback real order ID (e.g. `?order=`) when payment allocations use synthetic IDs. */
   fallbackOrderId?: string;
+  /** Human-readable order code (e.g. `NM-...`) for synthetic payment context banner. */
+  fallbackOrderCode?: string;
   /** True when any order covered by this payment contains a Flash Sale item (blocks COD switch). */
   hasFlashSaleItem?: boolean;
   /** Hide COD switch option (e.g. synthetic payments such as address surcharge / top-up). */
   disableCodSwitch?: boolean;
   onPaid?: () => void;
+  /** Optional callback invoked whenever a fresh payment snapshot is fetched. */
+  onPaymentChange?: (payment: GatewayPayment) => void;
   /** Optional server-fetched payment snapshot used by the dedicated waiting page. */
   initialPayment?: GatewayPayment | GwPayment | null;
   /** Optional callback invoked when retry generates a replacement payment ID. */
@@ -109,6 +111,14 @@ function normalizeGatewayPayment(
     provider: raw.provider ?? "",
     provider_ref: raw.provider_ref ?? "",
     shop_allocations: raw.shop_allocations ?? [],
+    awaiting_topup:
+      raw.awaiting_topup && raw.awaiting_topup.topup_payment_id
+        ? {
+            topup_payment_id: raw.awaiting_topup.topup_payment_id,
+            received_vnd: Number(raw.awaiting_topup.received_vnd) || 0,
+            shortfall_vnd: Number(raw.awaiting_topup.shortfall_vnd) || 0,
+          }
+        : undefined,
     expires_at: raw.expires_at,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
@@ -119,9 +129,11 @@ export function RetryPaymentBox({
   paymentId,
   order,
   fallbackOrderId,
+  fallbackOrderCode,
   hasFlashSaleItem = false,
   disableCodSwitch = false,
   onPaid,
+  onPaymentChange,
   initialPayment,
   onPaymentReplaced,
   onCompleted,
@@ -166,6 +178,8 @@ export function RetryPaymentBox({
   const retryIdempotencyCacheRef = useRef<StableReferenceCache | null>(null);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
+  const onPaymentChangeRef = useRef(onPaymentChange);
+  onPaymentChangeRef.current = onPaymentChange;
 
   useEffect(() => {
     const nextId = (normalizedInitial?.payment_id || paymentId || order?.paymentId || "").trim();
@@ -205,6 +219,7 @@ export function RetryPaymentBox({
   const applyPaymentUpdate = useCallback((next: GatewayPayment) => {
     setPayment(next);
     setLoadError(null);
+    onPaymentChangeRef.current?.(next);
     if (next.status.toUpperCase() === "SUCCEEDED" && !paidNotifiedRef.current) {
       paidNotifiedRef.current = true;
       onPaidRef.current?.();
@@ -290,7 +305,13 @@ export function RetryPaymentBox({
   const normalizedMethod = (payment?.method ?? "VIETQR").toUpperCase();
   const isZaloPay = normalizedMethod === "ZALOPAY";
   const isPending = normalizedStatus === "PENDING";
-  const tracksExpiry = isPending || normalizedStatus === "FAILED";
+  const hasActiveAwaitingTopup =
+    isPending &&
+    !Boolean(disableCodSwitch || isSyntheticPayment(payment)) &&
+    Boolean(
+      payment?.awaiting_topup?.topup_payment_id && (payment.awaiting_topup.shortfall_vnd ?? 0) > 0
+    );
+  const tracksExpiry = (isPending || normalizedStatus === "FAILED") && !hasActiveAwaitingTopup;
 
   // Countdown tick while PENDING or FAILED (so expired FAILED payments cannot be retried)
   useEffect(() => {
@@ -595,14 +616,7 @@ export function RetryPaymentBox({
   }
 
   const statusView = getPaymentStatusView(payment.status, payment.method);
-  const badgeTone = mapPaymentTone(statusView.tone);
   const transferRef = payment.provider_ref || payment.order_group_id || payment.payment_id;
-  const orderIds = resolveRealPaymentOrderIds(payment, fallbackOrderId || order?.id);
-  const syntheticPayment = Boolean(disableCodSwitch || isSyntheticPayment(payment));
-  const primaryOrderHref =
-    orderIds.length === 1 ? `/orders/${encodeURIComponent(orderIds[0])}` : "/orders";
-  const canRetry = canRetryPayment(normalizedStatus, countdownExpired);
-  const isExpiredState = normalizedStatus === "EXPIRED" || countdownExpired;
   const currentOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
   const validatedPayUrl = isZaloPay ? validateSafePayUrl(payment.pay_url, currentOrigin) : null;
 
@@ -613,14 +627,48 @@ export function RetryPaymentBox({
     enabledMethodCodes.length > 0 ? enabledMethodCodes : METHOD_ORDER
   );
   const currentRetryMethod: GatewayPaymentMethod = isZaloPay ? "ZALOPAY" : "VIETQR";
-  const { switchableMethods, codBlockedReason } = resolveRetryPaymentSwitchState({
-    currentMethod: currentRetryMethod,
+  const viewState = resolveRetryPaymentBoxViewState({
+    payment,
+    fallbackOrderId: fallbackOrderId || order?.id,
+    fallbackOrderCode: fallbackOrderCode || order?.orderCode,
     enabledMethods: enabledMethodCodes,
     hasFlashSaleItem: Boolean(hasFlashSaleItem || order?.hasFlashSaleItem),
     flashSaleCodRejected: retryFeedback?.code === "FLASH_SALE_COD_NOT_ALLOWED",
-    isSyntheticPayment: syntheticPayment,
+    disableCodSwitch,
+    countdownExpired,
+    hideWaitingPageLink,
   });
+  const {
+    syntheticPayment,
+    syntheticKind,
+    orderIds,
+    primaryOrderHref,
+    awaitingTopup,
+    isExpiredState,
+    showQrOrWallet,
+    canRetry,
+    switchableMethods,
+    codBlockedReason,
+    showWaitingPageLink,
+    showReorderFromCart,
+    syntheticContextText,
+    expiredStatusNote,
+  } = viewState;
   const canRetryCurrentMethod = availableMethodSet.has(currentRetryMethod);
+
+  const badgeTone: StatusTone = awaitingTopup ? "warning" : mapPaymentTone(statusView.tone);
+  const badgeLabel = awaitingTopup ? "Chờ chuyển bù" : statusView.label;
+  const resolvedDescription = awaitingTopup
+    ? null
+    : expiredStatusNote
+      ? expiredStatusNote
+      : syntheticKind === "topup" && normalizedStatus === "CANCELLED"
+        ? "Mã chuyển bù đã bị hủy. Vui lòng kiểm tra trạng thái đơn hàng."
+        : syntheticKind === "topup" && normalizedStatus === "FAILED"
+          ? "Thanh toán chuyển bù không thành công. Bộ phận đối soát sẽ hoàn tiền hoặc gửi mã mới."
+          : isExpiredState && isPending
+            ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt lại từ giỏ hàng."
+            : statusView.description;
 
   const waitingHref =
     orderIds.length === 1
@@ -649,7 +697,7 @@ export function RetryPaymentBox({
                   : Clock
             }
           >
-            {statusView.label}
+            {badgeLabel}
           </StatusBadge>
         </div>
 
@@ -668,9 +716,43 @@ export function RetryPaymentBox({
         )}
       </div>
 
-      <p className="text-sm leading-relaxed text-muted-foreground">{statusView.description}</p>
+      {syntheticContextText && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm">
+          <span className="font-medium text-foreground">{syntheticContextText}</span>
+          <Button asChild variant="link" size="sm" className="h-auto px-0 text-brand">
+            <Link href={primaryOrderHref}>
+              <span>Xem đơn hàng</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      )}
 
-      {isPending && isZaloPay && (
+      {resolvedDescription && (
+        <p className="text-sm leading-relaxed text-muted-foreground">{resolvedDescription}</p>
+      )}
+
+      {awaitingTopup && (
+        <div className="space-y-3 rounded-lg border border-badge-warning-ink/25 bg-badge-warning-bg/50 p-4">
+          <p className="text-sm font-semibold text-foreground tabular-nums">
+            {awaitingTopup.summaryText}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Hệ thống đã ghi nhận một phần tiền chuyển khoản cho giao dịch này. Vui lòng chuyển bù
+            đúng phần còn thiếu để hoàn tất đơn hàng.
+          </p>
+          <div className="pt-0.5">
+            <Button asChild className="min-h-10 shadow-none">
+              <Link href={awaitingTopup.topupHref}>
+                <span>{awaitingTopup.ctaLabel}</span>
+                <ExternalLink className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {showQrOrWallet && isZaloPay && (
         <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
           <p className="text-sm font-semibold text-foreground">Liên kết thanh toán ví ZaloPay</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -704,14 +786,12 @@ export function RetryPaymentBox({
             </Alert>
           )}
           <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
-            {countdownExpired
-              ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt đơn hàng mới từ giỏ hàng."
-              : "Đang tự động theo dõi trạng thái thanh toán từ ví ZaloPay..."}
+            Đang tự động theo dõi trạng thái thanh toán từ ví ZaloPay...
           </p>
         </div>
       )}
 
-      {isPending && !isZaloPay && (
+      {showQrOrWallet && !isZaloPay && (
         <div className="space-y-3">
           <VietQrPreview
             amount={payment.amount_vnd}
@@ -725,17 +805,11 @@ export function RetryPaymentBox({
             role="status"
             aria-live="polite"
           >
-            {!countdownExpired && (
-              <span
-                className="inline-block size-2 shrink-0 rounded-full bg-brand"
-                aria-hidden="true"
-              />
-            )}
-            <span>
-              {countdownExpired
-                ? "Hạn giữ đơn đã qua và đơn hàng sẽ tự động hủy. Vui lòng kiểm tra trạng thái đơn hoặc đặt đơn hàng mới từ giỏ hàng."
-                : "Đang tự động theo dõi trạng thái chuyển khoản từ ngân hàng..."}
-            </span>
+            <span
+              className="inline-block size-2 shrink-0 rounded-full bg-brand"
+              aria-hidden="true"
+            />
+            <span>Đang tự động theo dõi trạng thái chuyển khoản từ ngân hàng...</span>
           </p>
         </div>
       )}
@@ -862,17 +936,25 @@ export function RetryPaymentBox({
                 <span>{checkingStatus ? "Đang kiểm tra..." : "Kiểm tra trạng thái"}</span>
               </Button>
             )}
-            {!hideWaitingPageLink && isPending && (
+            {showWaitingPageLink && (
               <Button asChild className="min-h-10 shadow-none">
                 <Link href={waitingHref}>Mở trang chờ thanh toán</Link>
               </Button>
             )}
-            {isExpiredState && (
+            {showReorderFromCart && (
               <Button asChild className="min-h-10 shadow-none">
                 <Link href="/cart">Đặt lại từ giỏ hàng</Link>
               </Button>
             )}
-            {(isExpiredState || normalizedStatus === "CANCELLED") && (
+            {syntheticPayment &&
+              (isExpiredState ||
+                normalizedStatus === "CANCELLED" ||
+                normalizedStatus === "FAILED") && (
+                <Button asChild className="min-h-10 shadow-none">
+                  <Link href={primaryOrderHref}>Về chi tiết đơn hàng</Link>
+                </Button>
+              )}
+            {!syntheticPayment && (isExpiredState || normalizedStatus === "CANCELLED") && (
               <Button asChild variant="outline" className="min-h-10 shadow-none">
                 <Link href="/orders">Xem danh sách đơn hàng</Link>
               </Button>

@@ -1654,6 +1654,7 @@ mod tests {
                 buyer_return_fee_vnd: 0,
                 created_at: now,
             }],
+            awaiting_topup: None,
         };
 
         let buyer_owner = Caller {

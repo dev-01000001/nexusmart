@@ -91,6 +91,11 @@ message Payment {
   string pay_url = 16;
   string sales_channel = 17;
   string storefront_shop_id = 18;
+  // Active reconciliation top-up request linked to this pending payment (UC-A14).
+  // Empty / 0 when no awaiting_topup reconciliation item points to this payment.
+  string awaiting_topup_payment_id = 19;
+  int64 topup_received_vnd = 20;
+  int64 topup_shortfall_vnd = 21;
 }
 
 message Refund {

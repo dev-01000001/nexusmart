@@ -68,13 +68,14 @@ test("B26 synthetic order IDs (address-surcharge, reconciliation-topup) fall bac
     "/orders/ord-real-003"
   );
 
-  // COD switch must be hidden for synthetic payments without misleading Flash Sale hint
+  // Synthetic payments (address surcharge / reconciliation top-up) must hide ALL retry and switch controls
   const syntheticSwitch = checkoutHelpers.resolveRetryPaymentSwitchState({
     currentMethod: "VIETQR",
     enabledMethods: ["VIETQR", "ZALOPAY", "COD"],
     isSyntheticPayment: true,
   });
-  assert.deepEqual(syntheticSwitch.switchableMethods, ["ZALOPAY"]);
+  assert.equal(syntheticSwitch.canRetry, false);
+  assert.deepEqual(syntheticSwitch.switchableMethods, []);
   assert.equal(syntheticSwitch.codBlockedReason, null);
 });
 

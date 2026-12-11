@@ -40,6 +40,12 @@ type shopAllocationDTO struct {
 	StorefrontShopID    string `json:"storefront_shop_id"`
 }
 
+type awaitingTopupDTO struct {
+	TopupPaymentID string `json:"topup_payment_id"`
+	ReceivedVND    int64  `json:"received_vnd"`
+	ShortfallVND   int64  `json:"shortfall_vnd"`
+}
+
 type paymentDTO struct {
 	PaymentID        string               `json:"payment_id"`
 	OrderGroupID     string               `json:"order_group_id"`
@@ -56,6 +62,7 @@ type paymentDTO struct {
 	ShopAllocations  []*shopAllocationDTO `json:"shop_allocations"`
 	SalesChannel     string               `json:"sales_channel"`
 	StorefrontShopID string               `json:"storefront_shop_id"`
+	AwaitingTopup    *awaitingTopupDTO    `json:"awaiting_topup,omitempty"`
 	ExpiresAt        string               `json:"expires_at,omitempty"`
 	CreatedAt        string               `json:"created_at,omitempty"`
 	UpdatedAt        string               `json:"updated_at,omitempty"`
@@ -327,6 +334,14 @@ func mapPayment(p *paymentv1.Payment) *paymentDTO {
 			StorefrontShopID:    a.GetStorefrontShopId(),
 		})
 	}
+	var awaitingTopup *awaitingTopupDTO
+	if topupID := strings.TrimSpace(p.GetAwaitingTopupPaymentId()); topupID != "" {
+		awaitingTopup = &awaitingTopupDTO{
+			TopupPaymentID: topupID,
+			ReceivedVND:    p.GetTopupReceivedVnd(),
+			ShortfallVND:   p.GetTopupShortfallVnd(),
+		}
+	}
 	return &paymentDTO{
 		PaymentID:        p.GetPaymentId(),
 		OrderGroupID:     p.GetOrderGroupId(),
@@ -343,6 +358,7 @@ func mapPayment(p *paymentv1.Payment) *paymentDTO {
 		ShopAllocations:  allocs,
 		SalesChannel:     normalizeSalesChannelOutput(p.GetSalesChannel()),
 		StorefrontShopID: p.GetStorefrontShopId(),
+		AwaitingTopup:    awaitingTopup,
 		ExpiresAt:        httpx.FormatTimestamp(p.GetExpiresAt()),
 		CreatedAt:        httpx.FormatTimestamp(p.GetCreatedAt()),
 		UpdatedAt:        httpx.FormatTimestamp(p.GetUpdatedAt()),
@@ -380,6 +396,7 @@ func mapPaymentForCaller(ctx context.Context, p *paymentv1.Payment) *paymentDTO 
 		dto.QRCode = ""
 		dto.PayURL = ""
 		dto.ProviderRef = ""
+		dto.AwaitingTopup = nil
 		return dto
 	}
 	dto.ShopAllocations = []*shopAllocationDTO{}
@@ -387,6 +404,7 @@ func mapPaymentForCaller(ctx context.Context, p *paymentv1.Payment) *paymentDTO 
 	dto.QRCode = ""
 	dto.PayURL = ""
 	dto.ProviderRef = ""
+	dto.AwaitingTopup = nil
 	return dto
 }
 

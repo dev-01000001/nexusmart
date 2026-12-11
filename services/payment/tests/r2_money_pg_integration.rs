@@ -13,8 +13,8 @@ use uuid::Uuid;
 
 use nexusmart_payment::config::{AppEnv, Config, VietQrMode, ZaloPayConfig};
 use nexusmart_payment::domain::{
-    CreatePaymentInput, CreateRefundInput, DecideRefundApprovalInput, ListSellerLedgerFilter,
-    PaymentMethod, ReconciliationActionKind, RecordReturnShippingFeeInput,
+    AwaitingTopupInfo, CreatePaymentInput, CreateRefundInput, DecideRefundApprovalInput,
+    ListSellerLedgerFilter, PaymentMethod, ReconciliationActionKind, RecordReturnShippingFeeInput,
     ResolveReconciliationInput, ReturnFeeBearer, SettleRefundInput, ShopAllocationInput,
     SubmitRefundBankAccountInput,
 };
@@ -1675,6 +1675,370 @@ async fn pg_r2_e2e_b4_cod_return_all_4_orderings_escrow_zero() {
             "mode {mode}: refund_payable delta"
         );
     }
+
+    db.cleanup().await;
+}
+
+// =============================================================================
+// PG Test 11 (Run4 Bug 3): Full payment on original while awaiting_topup cancels
+// top-up payment, reverts item with accurate already-paid note, and queues any
+// late top-up transfer as `topup_order_already_paid` with zero extra ledger tx.
+// =============================================================================
+
+#[tokio::test]
+async fn pg_r4_a14_orig_paid_in_full_during_awaiting_topup_cancels_topup_and_distinguishes_late_transfer(
+) {
+    let Some(db) = TestDb::setup("pg_r4_a14_orig_fullpay").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    let grp_id = "grp-r4-fullpay";
+    let ord_id = "ord-r4-fullpay";
+    let shop_id = "shop-r4-fullpay";
+    let buyer_id = "buyer-r4-fullpay";
+
+    let orig = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 213_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_id, shop_id, 193_000, 10_000, 20_000),
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("checkout:{grp_id}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-r4-fp-create".into(),
+        })
+        .await
+        .unwrap();
+
+    // Initially GetPayment has awaiting_topup = None.
+    let fetched_before = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(fetched_before.awaiting_topup, None);
+
+    // 1. Underpayment webhook (200k < 213k) -> reconciliation_queue(amount_mismatch).
+    let tx_under = format!("TX-R4-UNDER-{}", Uuid::new_v4());
+    let wh_under = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_under,
+        "payment_id": orig.payment.id.to_string(),
+        "order_id": grp_id,
+        "amount_vnd": 200_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_under.clone()).unwrap(),
+        wh_under,
+        "vietqr_mock",
+        "tr-r4-fp-under",
+    )
+    .await
+    .unwrap();
+
+    let item_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM reconciliation_queue WHERE provider_tx_id = $1")
+            .bind(&tx_under)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+
+    // 2. Accountant triggers REQUEST_TOPUP -> creates 13k top-up payment, item = awaiting_topup.
+    let resolved = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id,
+            action: ReconciliationActionKind::RequestTopup,
+            payment_id: Some(orig.payment.id),
+            note: "Thiếu 13k".into(),
+            idempotency_key: "idem-r4-fp-req".into(),
+            trace_id: "tr-r4-fp-req".into(),
+            resolved_by: "acc-r4".into(),
+        })
+        .await
+        .unwrap();
+    let topup = resolved.topup_payment.expect("topup payment created");
+    assert_eq!(topup.amount_vnd, 13_000);
+    assert_eq!(topup.user_id, buyer_id);
+
+    // GetPayment on original payment MUST expose awaiting_topup with exact amounts.
+    let fetched_awaiting = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        fetched_awaiting.awaiting_topup,
+        Some(AwaitingTopupInfo {
+            topup_payment_id: topup.id,
+            received_vnd: 200_000,
+            shortfall_vnd: 13_000,
+        })
+    );
+
+    // 3. Buyer pays FULL 213k on the original payment via another transfer while awaiting_topup.
+    let tx_full = format!("TX-R4-FULL-{}", Uuid::new_v4());
+    let wh_full = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_full,
+        "payment_id": orig.payment.id.to_string(),
+        "order_id": grp_id,
+        "amount_vnd": 213_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let full_res = svc
+        .process_verified_webhook(
+            serde_json::from_value(wh_full.clone()).unwrap(),
+            wh_full,
+            "vietqr_mock",
+            "tr-r4-fp-full",
+        )
+        .await
+        .unwrap();
+    assert_eq!(full_res.status, "processed");
+
+    // Verify original succeeded, top-up automatically cancelled, original item reverted to pending
+    // with accurate already-paid note (NOT "đã hủy"), and GetPayment clears awaiting_topup.
+    let (orig_st, topup_st, item_st, item_topup_id, item_shortfall, item_notes): (
+        String,
+        String,
+        String,
+        Option<Uuid>,
+        i64,
+        Option<String>,
+    ) = sqlx::query_as(
+        r#"
+        SELECT po.status, pt.status, rq.resolution_status, rq.topup_payment_id, rq.shortfall_vnd, rq.notes
+        FROM payments po
+        JOIN payments pt ON pt.id = $2
+        JOIN reconciliation_queue rq ON rq.id = $3
+        WHERE po.id = $1
+        "#,
+    )
+    .bind(orig.payment.id)
+    .bind(topup.id)
+    .bind(item_id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(orig_st, "succeeded");
+    assert_eq!(
+        topup_st, "cancelled",
+        "pending top-up must be cancelled immediately when original payment succeeds"
+    );
+    assert_eq!(item_st, "pending");
+    assert_eq!(item_topup_id, None);
+    assert_eq!(item_shortfall, 0);
+    let notes_str = item_notes.unwrap_or_default();
+    assert!(
+        notes_str.contains("thanh toán đủ"),
+        "reverted item note must say original was paid in full, got: {notes_str}"
+    );
+    assert!(
+        !notes_str.contains("đã hủy"),
+        "reverted item note must NOT falsely say order was cancelled, got: {notes_str}"
+    );
+
+    let fetched_after = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(fetched_after.awaiting_topup, None);
+
+    // Escrow booked ONCE for 213k.
+    assert_eq!(acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await, 213_000);
+    assert_eq!(acct_bal(&svc, ACCOUNT_GATEWAY_CLEARING).await, 213_000);
+    let tx_count_before: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(tx_count_before, 1);
+
+    // 4. Late 13k top-up transfer arrives -> MUST queue as `topup_order_already_paid` (NOT
+    // `topup_order_cancelled`), with already-paid note and ZERO extra ledger postings.
+    let tx_late_topup = format!("TX-R4-LATE-TOPUP-{}", Uuid::new_v4());
+    let wh_late = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_late_topup,
+        "payment_id": topup.id.to_string(),
+        "order_id": format!("reconciliation-topup:{item_id}"),
+        "amount_vnd": 13_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let late_res = svc
+        .process_verified_webhook(
+            serde_json::from_value(wh_late.clone()).unwrap(),
+            wh_late,
+            "vietqr_mock",
+            "tr-r4-fp-late",
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        late_res.status,
+        "queued_for_reconciliation:topup_order_already_paid"
+    );
+
+    let (late_reason, late_status, late_amount, late_notes): (
+        String,
+        String,
+        i64,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT reason, resolution_status, actual_amount_vnd, notes FROM reconciliation_queue WHERE provider_tx_id = $1",
+    )
+    .bind(&tx_late_topup)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(late_reason, "topup_order_already_paid");
+    assert_eq!(late_status, "pending");
+    assert_eq!(late_amount, 13_000);
+    assert!(
+        late_notes
+            .as_deref()
+            .unwrap_or("")
+            .contains("thanh toán đủ"),
+        "late top-up queue note should explain original was paid in full, got: {late_notes:?}"
+    );
+
+    // Ledger still has exactly 1 balanced tx (213k escrow, 213k gateway_clearing).
+    assert_eq!(acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await, 213_000);
+    assert_eq!(acct_bal(&svc, ACCOUNT_GATEWAY_CLEARING).await, 213_000);
+    let tx_count_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_transactions")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(tx_count_after, 1);
+
+    db.cleanup().await;
+}
+
+// =============================================================================
+// PG Test 12 (Run4 Bug 2): GetPayment awaiting_topup lifecycle (populated while
+// awaiting_topup, cleared after top-up confirms original, and absent on top-up).
+// =============================================================================
+
+#[tokio::test]
+async fn pg_r4_a14_get_payment_populates_and_clears_awaiting_topup() {
+    let Some(db) = TestDb::setup("pg_r4_a14_getpay").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    let grp_id = "grp-r4-getpay";
+    let ord_id = "ord-r4-getpay";
+    let shop_id = "shop-r4-getpay";
+    let buyer_id = "buyer-r4-getpay";
+
+    let orig = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_id.into(),
+            order_id: grp_id.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 213_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_id, shop_id, 193_000, 10_000, 20_000),
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("checkout:{grp_id}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-r4-gp-create".into(),
+        })
+        .await
+        .unwrap();
+
+    // Underpay 200k -> REQUEST_TOPUP -> GetPayment(orig) populates awaiting_topup, GetPayment(topup) = None.
+    let tx_under = format!("TX-R4-GP-UNDER-{}", Uuid::new_v4());
+    let wh_under = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_under,
+        "payment_id": orig.payment.id.to_string(),
+        "order_id": grp_id,
+        "amount_vnd": 200_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_under.clone()).unwrap(),
+        wh_under,
+        "vietqr_mock",
+        "tr-r4-gp-under",
+    )
+    .await
+    .unwrap();
+    let item_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM reconciliation_queue WHERE provider_tx_id = $1")
+            .bind(&tx_under)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+
+    let resolved = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id,
+            action: ReconciliationActionKind::RequestTopup,
+            payment_id: Some(orig.payment.id),
+            note: String::new(),
+            idempotency_key: "idem-r4-gp-req".into(),
+            trace_id: "tr-r4-gp-req".into(),
+            resolved_by: "acc-r4".into(),
+        })
+        .await
+        .unwrap();
+    let topup = resolved.topup_payment.unwrap();
+
+    let orig_view = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        orig_view.awaiting_topup,
+        Some(AwaitingTopupInfo {
+            topup_payment_id: topup.id,
+            received_vnd: 200_000,
+            shortfall_vnd: 13_000,
+        })
+    );
+    let topup_view = svc.get_payment(Some(topup.id), None, None).await.unwrap();
+    assert_eq!(topup_view.awaiting_topup, None);
+
+    // Pay 13k top-up -> orig succeeds and awaiting_topup clears to None.
+    let tx_topup = format!("TX-R4-GP-TOPUP-{}", Uuid::new_v4());
+    let wh_topup = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": tx_topup,
+        "payment_id": topup.id.to_string(),
+        "order_id": format!("reconciliation-topup:{item_id}"),
+        "amount_vnd": 13_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_topup.clone()).unwrap(),
+        wh_topup,
+        "vietqr_mock",
+        "tr-r4-gp-pay",
+    )
+    .await
+    .unwrap();
+
+    let orig_done = svc
+        .get_payment(Some(orig.payment.id), None, None)
+        .await
+        .unwrap();
+    assert_eq!(orig_done.payment.status, "succeeded");
+    assert_eq!(orig_done.awaiting_topup, None);
 
     db.cleanup().await;
 }
