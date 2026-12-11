@@ -110,13 +110,17 @@ config:
   TRUST_PROXY_HEADERS: "false"
   APP_ORIGIN: ""
   SITE_ROOT_DOMAIN: "nexusmart.local"
+  GOOGLE_OAUTH_CLIENT_ID: ""
+  GOOGLE_OAUTH_AUTH_URL: ""
+  GOOGLE_OAUTH_REDIRECT_URI: ""
   REFRESH_TOKEN_TTL_SECONDS: "604800"
   LOG_LEVEL: "info"
 
 # Runtime secrets injected via pre-created Kubernetes Secret (never committed in Git).
+# Supplies optional METRICS_TOKEN when enabled via deploy/k8s/create-secrets.sh.
 secrets:
-  existingSecret: ""
-  optional: false
+  existingSecret: "nexusmart-web-secret"
+  optional: true
 
 extraEnv: []
 nodeSelector: {}

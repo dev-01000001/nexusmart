@@ -115,6 +115,11 @@ config:
   CF_ORIGIN_HOST: "origin.nexusmart.local"
   CF_CNAME_TARGET: "shops.nexusmart.local"
   CF_POLL_INTERVAL: "30s"
+  # Google OAuth 2.0 + OIDC (UC-B11); GOOGLE_OAUTH_CLIENT_SECRET comes from nexusmart-user-secret.
+  GOOGLE_OAUTH_CLIENT_ID: ""
+  GOOGLE_OAUTH_TOKEN_URL: ""
+  GOOGLE_OAUTH_JWKS_URL: ""
+  GOOGLE_OAUTH_ISSUER: ""
   OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
   OTEL_EXPORTER_OTLP_INSECURE: "true"
   LOG_LEVEL: "info"

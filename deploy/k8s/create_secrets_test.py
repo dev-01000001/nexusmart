@@ -37,6 +37,7 @@ BASE_PROD_ENV = {
     "ADMIN_BOOTSTRAP_PASSWORD": "ProdAdminStrongPassword_2026!",
     "BANK_ACCOUNT_KEY": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
     "PAYMENT_WEBHOOK_SECRET": "ProdPaymentWebhookSecret_2026_99",
+    "PAYMENT_CREDENTIALS_KEY": "cHJvZC1wYXltZW50LWNyZWRlbnRpYWxzLWtleS0zMmI=",
     "ZALOPAY_APP_ID": "2554001",
     "ZALOPAY_KEY1": "ProdZaloPayKey1_2026_realvalue",
     "ZALOPAY_KEY2": "ProdZaloPayKey2_2026_realvalue",

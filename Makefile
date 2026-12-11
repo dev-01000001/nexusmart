@@ -1,5 +1,5 @@
 SHELL := /usr/bin/env bash
-export PATH := $(HOME)/.local/bin:$(HOME)/go/bin:$(HOME)/.cargo/bin:$(PATH)
+export PATH := $(HOME)/.local/bin:/opt/homebrew/bin:$(HOME)/go/bin:$(HOME)/.cargo/bin:$(PATH)
 export PROTOC := $(HOME)/.local/bin/protoc
 
 GO_MODULES := pkg/common gen/go \

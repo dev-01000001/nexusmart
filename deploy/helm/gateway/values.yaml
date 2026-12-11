@@ -109,6 +109,7 @@ config:
   RATE_LIMIT_LOGIN_PER_MIN: "30"
   S3_ENDPOINT: "http://seaweedfs-s3:8333"
   S3_BUCKET: "nexusmart-media-public"
+  S3_PRIVATE_BUCKET: "nexusmart-media-private"
   S3_REGION: "us-east-1"
   # Before deploy, narrow TRUSTED_PROXIES to exact Traefik/edge gateway + web pod CIDRs and restrict gateway:8080 via NetworkPolicy.
   TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12"

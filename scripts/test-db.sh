@@ -171,9 +171,40 @@ run_rust_payment_tests() {
 	echo "    PASS services/payment (${payment_passed} Rust tests, 0 ignored)"
 }
 
+run_rust_aiops_tests() {
+	echo "==> [test-db] cargo test services/aiops"
+	local aiops_log="$TMP_DIR/aiops.log"
+	# --nocapture ensures eprintln!("skipping ...: TEST_AIOPS_DB_URL not set") is visible even on ok tests.
+	if ! (cd "$ROOT_DIR/services/aiops" && cargo test -- --nocapture) >"$aiops_log" 2>&1; then
+		cat "$aiops_log"
+		echo "ERROR: cargo test failed in services/aiops" >&2
+		exit 1
+	fi
+	if grep -Eq 'test result:.*; [1-9][0-9]* ignored;' "$aiops_log" \
+		|| grep -Eiq 'skipping.*TEST_AIOPS_DB_URL|TEST_AIOPS_DB_URL not set' "$aiops_log"; then
+		cat "$aiops_log"
+		echo "ERROR: Postgres test(s) were skipped/ignored in services/aiops" >&2
+		exit 1
+	fi
+	local aiops_passed
+	aiops_passed="$(awk '/test result: ok\./ { sum += $4 } END { print sum + 0 }' "$aiops_log")"
+	if [[ "$aiops_passed" -eq 0 ]]; then
+		cat "$aiops_log"
+		echo "ERROR: zero Rust tests passed in services/aiops" >&2
+		exit 1
+	fi
+	echo "    PASS services/aiops (${aiops_passed} Rust tests, 0 ignored)"
+}
+
 # Counter-proof entrypoint for the Rust SKIP gate (runs payment tests with caller's env; fails when TEST_PAYMENT_DB_URL is unset).
 if [[ "${1:-}" == "--run-payment-only" ]]; then
 	run_rust_payment_tests
+	exit 0
+fi
+
+# Counter-proof entrypoint for the AIOps Rust SKIP gate (runs aiops tests with caller's env; fails when TEST_AIOPS_DB_URL is unset).
+if [[ "${1:-}" == "--run-aiops-only" ]]; then
+	run_rust_aiops_tests
 	exit 0
 fi
 
@@ -224,7 +255,7 @@ if [[ "$ready" -ne 1 ]]; then
 	exit 1
 fi
 
-for db in order_db product_db promotion_db shipping_db user_db payment_db notification_db chat_db assistant_db; do
+for db in order_db product_db promotion_db shipping_db user_db payment_db notification_db chat_db assistant_db aiops_db; do
 	docker exec "$CONTAINER_NAME" psql -h 127.0.0.1 -U "$PG_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${db};" >/dev/null
 done
 
@@ -237,6 +268,7 @@ export TEST_PAYMENT_DB_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT
 export TEST_NOTIFICATION_DB_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/notification_db?sslmode=disable"
 export TEST_CHAT_DB_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/chat_db?sslmode=disable"
 export TEST_ASSISTANT_DB_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/assistant_db?sslmode=disable"
+export TEST_AIOPS_DB_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/aiops_db?sslmode=disable"
 
 REDIS_CONTAINER_NAME="nexusmart-testredis-$$"
 
@@ -356,4 +388,6 @@ fi
 start_nats "payment"
 run_rust_payment_tests
 stop_nats
+
+run_rust_aiops_tests
 echo "==> All Postgres, NATS, and Redis tests passed with 0 skips."

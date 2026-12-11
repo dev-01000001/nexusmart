@@ -1,0 +1,127 @@
+# Ghi chú triển khai — Đợt `tron-bo-0912`
+
+Tài liệu tóm tắt các thao tác tay bắt buộc, biến môi trường/Secret mới, danh sách migration tự chạy và thứ tự rollout an toàn khi nâng cấp môi trường **đã có volume dữ liệu** lên bản `tron-bo-0912`.
+
+---
+
+## 1. Thao tác tay trước khi deploy (môi trường đã có volume)
+
+### 1.1 Tạo cơ sở dữ liệu `aiops_db`
+`infra/postgres/init-dbs.sql` chỉ chạy tự động khi PostgreSQL khởi tạo volume trống lần đầu (`docker-entrypoint-initdb.d`). Trên môi trường đã có `postgres_data` (hoặc cluster Postgres/CNPG sẵn có), chạy lệnh idempotent sau trước khi khởi động `aiops`:
+
+**Docker Compose:**
+```bash
+docker compose exec -T postgres psql -U "${POSTGRES_USER:-nexusmart}" -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE DATABASE aiops_db'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aiops_db')\gexec
+SQL
+```
+*(Hoặc chạy lại toàn bộ script idempotent: `docker compose exec -T postgres psql -U "${POSTGRES_USER:-nexusmart}" -d postgres -v ON_ERROR_STOP=1 < infra/postgres/init-dbs.sql`.)*
+
+**Kubernetes / CNPG (nếu cluster đã bootstrap từ trước):**
+```bash
+kubectl -n nexusmart-production exec -i deploy/postgres -- \
+  psql -U "${POSTGRES_USER:-nexusmart}" -d postgres -v ON_ERROR_STOP=1 \
+  -c "SELECT 'CREATE DATABASE aiops_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aiops_db')\gexec"
+```
+
+### 1.2 Tạo bucket private `nexusmart-media-private` (KYC & bằng chứng khiếu nại)
+- **Compose / SeaweedFS cục bộ**: `gateway` tự chạy `EnsureBucket` (`HeadBucket` → `CreateBucket`) cho cả `S3_BUCKET` (`nexusmart-media-public`) lẫn `S3_PRIVATE_BUCKET` (`nexusmart-media-private`) khi khởi động (`services/gateway/cmd/gateway/main.go`). SeaweedFS chạy nội bộ (không publish cổng host, `-filer.exposeDirectoryData=false`, yêu cầu SigV4) nên bucket không có quyền public-read ẩn danh.
+- **Production (S3 / R2 / SeaweedFS IAM riêng)**: tạo sẵn bucket `nexusmart-media-private` với **Block Public Access / private ACL** (tuyệt đối KHÔNG gắn policy `public-read`, KHÔNG trỏ CDN công khai vào bucket này) và cấp quyền `s3:GetObject`, `s3:PutObject`, `s3:HeadObject`, `s3:HeadBucket` cho IAM user của `gateway`:
+  ```bash
+  aws --endpoint-url "${S3_ENDPOINT}" s3api create-bucket --bucket "${S3_PRIVATE_BUCKET:-nexusmart-media-private}"
+  # AWS S3: bật Block Public Access (R2/SeaweedFS mặc định private)
+  # aws s3api put-public-access-block --bucket nexusmart-media-private \
+  #   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  ```
+
+### 1.3 Cập nhật Kubernetes Secrets & Prometheus Rules
+1. Export đủ biến Secret production (đặc biệt **`PAYMENT_CREDENTIALS_KEY`** mới, sinh bằng `openssl rand -base64 32`) rồi chạy lại:
+   ```bash
+   ./deploy/k8s/create-secrets.sh nexusmart-production
+   ```
+   Script sẽ fail-closed nếu thiếu hoặc dùng khoá dev (`ZGV2LW9ubHkt...`) cho `PAYMENT_CREDENTIALS_KEY`, và cập nhật đồng thời `nexusmart-payment-secret`, `nexusmart-user-secret`, `nexusmart-notification-secret`, `nexusmart-web-secret`.
+2. Reload Prometheus để nạp 4 alert backup/CNPG trong nguồn duy nhất `deploy/observability/prometheus/rules/backup.yml` (`NexusMartPostgresBackupFailed`, `NexusMartPostgresBackupStale`, `NexusMartCnpgBackupStale`, `NexusMartCnpgWalArchivingFailing`).
+
+---
+
+## 2. Bảng biến môi trường & Secret mới
+
+| Biến | Service | Secret K8s? | Bắt buộc? | Mặc định |
+| --- | --- | --- | --- | --- |
+| `PROMOTION_GRPC_ADDR` | `chat` | Không (ConfigMap) | Có (bật thẻ voucher chat) | `promotion:50054` (code: `""`) |
+| `ORDER_GRPC_ADDR` | `chat` | Không (ConfigMap) | Có (bật chat tranh chấp/hoàn trả) | `order:50055` (code: `""`) |
+| `ASSISTANT_GRPC_ADDR` | `chat` | Không (ConfigMap) | Có (bật chat ticket CSKH) | `assistant:50061` (code: `""`) |
+| `CHAT_RESPONSE_STATS_CACHE_TTL` | `chat` | Không (ConfigMap) | Tuỳ chọn | `2m` (giới hạn `0..5m`) |
+| `ORDER_GRPC_ADDR` | `promotion` | Không (ConfigMap) | Có (kiểm tra khách mới/đơn hàng) | `order:50055` *(không thêm `depends_on: order`)* |
+| `USER_GRPC_ADDR` | `promotion` | Không (ConfigMap) | Có (kiểm tra shop) | `user:50051` |
+| `FLASH_SALE_ADMIT_PER_SECOND` | `promotion` | Không (ConfigMap) | Tuỳ chọn | `50` |
+| `FLASH_SALE_QUEUE_MAX_SIZE` | `promotion` | Không (ConfigMap) | Tuỳ chọn | `10000` |
+| `FLASH_SALE_ADMISSION_TTL_SECONDS` | `promotion` | Không (ConfigMap) | Tuỳ chọn | `120` (tối đa `120`) |
+| `SHOP_DISCOUNT_SWEEP_INTERVAL` | `promotion` | Không (ConfigMap) | Tuỳ chọn | `5s` |
+| `GOOGLE_OAUTH_CLIENT_ID` | `user`, `web` | Không (ConfigMap) | Tuỳ chọn (rỗng = tắt Google login) | `""` |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | `user` | **Có** (`nexusmart-user-secret`) | Tuỳ chọn (bắt buộc nếu bật OAuth) | `""` |
+| `GOOGLE_OAUTH_TOKEN_URL` | `user` | Không (ConfigMap) | Tuỳ chọn | `""` (code fallback `https://oauth2.googleapis.com/token`) |
+| `GOOGLE_OAUTH_JWKS_URL` | `user` | Không (ConfigMap) | Tuỳ chọn | `""` (code fallback `https://www.googleapis.com/oauth2/v3/certs`) |
+| `GOOGLE_OAUTH_ISSUER` | `user` | Không (ConfigMap) | Tuỳ chọn | `""` (code fallback `https://accounts.google.com`) |
+| `GOOGLE_OAUTH_AUTH_URL` | `web` | Không (ConfigMap) | Tuỳ chọn | `""` (code fallback `https://accounts.google.com/o/oauth2/v2/auth`) |
+| `GOOGLE_OAUTH_REDIRECT_URI` | `web` | Không (ConfigMap) | Tuỳ chọn | `""` (tự suy ra `${rootOrigin}/api/auth/google/callback`) |
+| `METRICS_TOKEN` | `web` | **Có** (`nexusmart-web-secret`) | Tuỳ chọn (rỗng = chỉ cho IP nội bộ scrape) | `""` |
+| `S3_PRIVATE_BUCKET` | `gateway` | Không (ConfigMap) | Tuỳ chọn (bucket phải tồn tại & private) | `nexusmart-media-private` |
+| `PAYMENT_CREDENTIALS_KEY` | `payment` | **Có** (`nexusmart-payment-secret`) | **Bắt buộc ở production** (32-byte base64, cấm khoá dev) | Dev compose: `ZGV2LW9ubHktcGF5bWVudC1jcmVkcy1rZXktMzJieXQ=`; code: `""` |
+| `RECONCILIATION_INTERVAL_SECS` | `payment` | Không (ConfigMap) | Tuỳ chọn | `900` (đổi từ `86400`) |
+| `RECONCILIATION_LOOKBACK_DAYS` | `payment` | Không (ConfigMap) | Tuỳ chọn | `7` (giới hạn `1..30`) |
+| `WEB_PUSH_VAPID_PUBLIC_KEY` | `notification` | Không (ConfigMap) | Tuỳ chọn (phải điền đủ cả 3 `WEB_PUSH_*` hoặc để trống cả 3) | `""` |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | `notification` | **Có** (`nexusmart-notification-secret`) | Tuỳ chọn (đi cùng 2 biến `WEB_PUSH_*` còn lại) | `""` |
+| `WEB_PUSH_SUBJECT` | `notification` | Không (ConfigMap) | Tuỳ chọn (`mailto:` hoặc `https://`) | `""` |
+| `SMS_MODE` | `notification` | Không (ConfigMap) | Tuỳ chọn (`mock` hoặc `http`) | `mock` |
+| `SMS_HTTP_URL` | `notification` | Không (ConfigMap) | Bắt buộc khi `SMS_MODE=http` | `""` |
+| `SMS_HTTP_METHOD` | `notification` | Không (ConfigMap) | Tuỳ chọn (`POST` hoặc `PUT`) | `POST` |
+| `SMS_HTTP_AUTH_HEADER` | `notification` | Không (ConfigMap) | Tuỳ chọn | `Authorization` |
+| `SMS_HTTP_AUTH_VALUE` | `notification` | **Có** (`nexusmart-notification-secret`) | Tuỳ chọn (khi gateway SMS yêu cầu auth) | `""` |
+| `SMS_HTTP_CONTENT_TYPE` | `notification` | Không (ConfigMap) | Tuỳ chọn | `application/json` |
+| `SMS_HTTP_BODY_TEMPLATE` | `notification` | Không (ConfigMap) | Tuỳ chọn | `""` (JSON mặc định của adapter) |
+| `SMS_BRANDNAME` | `notification` | Không (ConfigMap) | Tuỳ chọn | `NexusMart` |
+| `SMS_HTTP_TIMEOUT_SECONDS` | `notification` | Không (ConfigMap) | Tuỳ chọn | `5` |
+| `ASSISTANT_PROMPT_VERSION` | `assistant` | Không (ConfigMap) | Tuỳ chọn | `prompt_v1` |
+| `ASSISTANT_EVAL_HISTORY_PATH` | `assistant` | Không (ConfigMap) | Tuỳ chọn | `""` |
+
+---
+
+## 3. Migration mới (tự chạy khi service khởi động)
+
+Mọi migration đều forward-only và tự động áp dụng khi service khởi động.
+
+**Trong `ac406bfd..HEAD` + working tree hiện tại:**
+
+| Service | Số lượng | File migration |
+| --- | --- | --- |
+| `aiops` | 1 | `services/aiops/migrations/0001_init.sql` *(cần tạo `aiops_db` trước)* |
+| `order` | 3 | `0024_return_exchange_evidence_and_fee.sql`, `0025_address_change_surcharge_and_admin_filters.sql`, `0026_order_daily_rollups.sql` |
+| `payment` | 2 | `0022_payment_method_credentials.sql`, `0023_reconciliation_online_providers_and_surcharge.sql` |
+| `assistant` *(working tree)* | 1 | `services/assistant/migrations/000004_ai11_ai12_ai13.sql` |
+| `notification` *(working tree)* | 1 | `services/notification/migrations/000007_push_subscriptions.sql` |
+| `product` *(working tree)* | 1 | `services/product/migrations/000017_import_job_upsert.sql` |
+| `promotion` *(working tree)* | 1 | `services/promotion/internal/store/migrations/008_tron_bo_0912.sql` |
+| `search` *(working tree)* | 1 | `services/search/migrations/000007_shop_discount_prices.sql` |
+
+*(Ghi chú: đầu đợt `tron-bo-0912` từ `60f94945..ac406bfd` còn có 1 migration `chat`: `000004_s09_b21_quick_replies_blocks_stats.sql` và 3 migration `user`: `0018_shop_followers_and_vacation.sql`, `0019_user_dob_and_oauth.sql`, `0020_shop_violation_price_inflation.sql` — nếu môi trường đích nâng cấp thẳng từ `60f94945`, tổng là **15** file migration trên 10 service.)*
+
+---
+
+## 4. Thứ tự deploy an toàn (zero-downtime / tránh gọi RPC hoặc event chưa có)
+
+Mọi thay đổi proto đợt này đều additive, tuy nhiên để tránh lỗi `Unimplemented` tạm thời hoặc bỏ sót event NATS mới:
+
+1. **Hạ tầng & Secret trước**:
+   - Tạo `aiops_db`, đảm bảo bucket private `nexusmart-media-private` tồn tại (private ACL), chạy `./deploy/k8s/create-secrets.sh <ns>`, nạp Prometheus rule `rules/backup.yml`.
+2. **Backend consumer & gRPC server nền trước**:
+   - `user`, `product`, `shipping`, `notification`, `search`, `assistant` (đăng ký trước các RPC mới và NATS consumer cho sự kiện `shop_discount` / `assistant.handoff.*` / push / SMS).
+3. **Miền thanh toán & khuyến mãi**:
+   - `payment` (chạy migration `0022..0023`, mở RPC credentials/surcharge/reconciliation), `promotion` (chạy `008`, bắt đầu phát outbox `shop_discount` sau khi `search` đã sẵn sàng consume).
+4. **Miền điều phối đơn & chat**:
+   - `order` (gọi RPC mới từ `user`, `promotion`, `payment`, `shipping`), `chat` (gọi RPC mới từ `promotion`, `order`, `assistant`).
+5. **Tầng biên & giao diện**:
+   - `gateway` (mở các REST route mới và xác nhận bucket `S3_PRIVATE_BUCKET`) → `web` (BFF & UI tiêu thụ route mới).
+6. **Observability / AIOps**:
+   - `aiops` (kết nối `aiops_db`, chạy `0001_init.sql`).

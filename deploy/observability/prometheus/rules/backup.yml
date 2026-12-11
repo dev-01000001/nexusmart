@@ -16,3 +16,48 @@ groups:
             {{ $labels.namespace }} reported kube_job_status_failed > 0.
             Inspect pod logs and verify PostgreSQL, PVC, encryption key Secret,
             and S3 credentials.
+
+      - alert: NexusMartPostgresBackupStale
+        expr: >-
+          (time() - max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{cronjob="nexusmart-postgres-backup"})) > 86400
+        for: 15m
+        labels:
+          severity: critical
+          service: postgres-backup
+          component: backup
+        annotations:
+          summary: "PostgreSQL backup CronJob has no successful run in > 24h ({{ $labels.cronjob }})"
+          description: >-
+            Kubernetes CronJob {{ $labels.cronjob }} in namespace {{ $labels.namespace }}
+            has not completed a successful backup for more than 24 hours (86400s).
+            Verify CronJob status, PVC nexusmart-postgres-backups, and S3 connectivity.
+
+      - alert: NexusMartCnpgBackupStale
+        expr: >-
+          (time() - max by (namespace, cluster) (cnpg_collector_last_backup_timestamp{cluster="nexusmart-postgres"})) > 86400
+        for: 15m
+        labels:
+          severity: critical
+          service: postgres-backup
+          component: cnpg
+        annotations:
+          summary: "CloudNativePG base backup is older than 24h ({{ $labels.cluster }})"
+          description: >-
+            CloudNativePG cluster {{ $labels.cluster }} in namespace {{ $labels.namespace }}
+            has not recorded a completed base backup in over 24 hours (86400s).
+            Check ScheduledBackup nexusmart-postgres-daily and SeaweedFS/S3 barmanObjectStore.
+
+      - alert: NexusMartCnpgWalArchivingFailing
+        expr: >-
+          increase(cnpg_pg_stat_archiver_failed_count{cluster="nexusmart-postgres"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          service: postgres-backup
+          component: cnpg
+        annotations:
+          summary: "CloudNativePG continuous WAL archiving is failing ({{ $labels.cluster }})"
+          description: >-
+            CloudNativePG cluster {{ $labels.cluster }} in namespace {{ $labels.namespace }}
+            experienced WAL archive failures in the last 15 minutes, degrading PITR RPO.
+            Inspect CNPG operator/pod logs and S3 credentials Secret nexusmart-backup-s3.

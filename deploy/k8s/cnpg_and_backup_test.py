@@ -18,6 +18,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CNPG_DIR = REPO_ROOT / "deploy" / "k8s" / "cnpg"
 PVC_YAML = REPO_ROOT / "deploy" / "k8s" / "backup-pvc.yaml"
 CRONJOB_YAML = REPO_ROOT / "tools" / "backup" / "k8s-cronjob.yaml"
+BACKUP_RULES_YML = REPO_ROOT / "deploy" / "observability" / "prometheus" / "rules" / "backup.yml"
 PITR_DRILL_SH = REPO_ROOT / "tools" / "backup" / "pitr-drill.sh"
 CREATE_SECRETS_SH = REPO_ROOT / "deploy" / "k8s" / "create-secrets.sh"
 
@@ -43,6 +44,7 @@ PROD_ENV = {
     "ADMIN_BOOTSTRAP_PASSWORD": "ProdAdminStrongPassword_2026!",
     "BANK_ACCOUNT_KEY": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
     "PAYMENT_WEBHOOK_SECRET": "ProdPaymentWebhookSecret_2026_99",
+    "PAYMENT_CREDENTIALS_KEY": "cHJvZC1wYXltZW50LWNyZWRlbnRpYWxzLWtleS0zMmI=",
     "ZALOPAY_APP_ID": "2554001",
     "ZALOPAY_KEY1": "ProdZaloPayKey1_2026_realvalue",
     "ZALOPAY_KEY2": "ProdZaloPayKey2_2026_realvalue",
@@ -77,7 +79,11 @@ def _parse_env_file(raw: str) -> dict[str, str]:
 class TestOps09CnpgPitrAndBackupInfra(unittest.TestCase):
     def test_cnpg_manifests_configure_wal_pitr_aes256_all_dbs_and_zero_secrets(self) -> None:
         yaml_files = sorted(CNPG_DIR.glob("*.yaml")) + [PVC_YAML]
-        self.assertGreaterEqual(len(yaml_files), 5)
+        self.assertGreaterEqual(len(yaml_files), 4)
+        self.assertFalse(
+            (CNPG_DIR / "backup-alerts.yaml").exists(),
+            "backup alerts must live solely in deploy/observability/prometheus/rules/backup.yml",
+        )
         for yf in yaml_files:
             docs = [d for d in yaml.safe_load_all(yf.read_text(encoding="utf-8")) if d]
             self.assertTrue(docs, f"{yf} must contain valid YAML documents")
@@ -120,11 +126,12 @@ class TestOps09CnpgPitrAndBackupInfra(unittest.TestCase):
         self.assertEqual(sched["spec"]["cluster"]["name"], cluster["metadata"]["name"])
         self.assertEqual(sched["spec"]["method"], "barmanObjectStore")
 
-        alerts_doc = yaml.safe_load((CNPG_DIR / "backup-alerts.yaml").read_text(encoding="utf-8"))
+        alerts_doc = yaml.safe_load(BACKUP_RULES_YML.read_text(encoding="utf-8"))
         rules = [
             r for g in alerts_doc["groups"] for r in g["rules"] if "alert" in r
         ]
         by_name = {r["alert"]: r for r in rules}
+        self.assertIn("NexusMartPostgresBackupFailed", by_name)
         self.assertIn("NexusMartPostgresBackupStale", by_name)
         self.assertIn("86400", by_name["NexusMartPostgresBackupStale"]["expr"])
         self.assertIn("NexusMartCnpgBackupStale", by_name)

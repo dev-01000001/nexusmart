@@ -114,6 +114,18 @@ config:
   SITE_ROOT_DOMAIN: "nexusmart.local"
   SITE_URL_SCHEME: "https"
   SITE_URL_PORT: ""
+  # Web Push VAPID (UC-B23); WEB_PUSH_VAPID_PRIVATE_KEY comes from nexusmart-notification-secret.
+  WEB_PUSH_VAPID_PUBLIC_KEY: ""
+  WEB_PUSH_SUBJECT: ""
+  # SMS OTP delivery (UC-PAY02, ADR-0012); SMS_HTTP_AUTH_VALUE comes from nexusmart-notification-secret.
+  SMS_MODE: "mock"
+  SMS_HTTP_URL: ""
+  SMS_HTTP_METHOD: "POST"
+  SMS_HTTP_AUTH_HEADER: "Authorization"
+  SMS_HTTP_CONTENT_TYPE: "application/json"
+  SMS_HTTP_BODY_TEMPLATE: ""
+  SMS_BRANDNAME: "NexusMart"
+  SMS_HTTP_TIMEOUT_SECONDS: "5"
   OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
   OTEL_EXPORTER_OTLP_INSECURE: "true"
   LOG_LEVEL: "info"

@@ -181,6 +181,7 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var ADMIN_BOOTSTRAP_PASSWORD
   require_prod_var BANK_ACCOUNT_KEY "required by user service startup (32-byte base64)"
   require_prod_var PAYMENT_WEBHOOK_SECRET "required by payment Config::validate"
+  require_prod_var PAYMENT_CREDENTIALS_KEY "required by payment Config::validate for gateway credential encryption (32-byte base64)"
   require_prod_var ZALOPAY_APP_ID "required by payment Config::validate"
   require_prod_var ZALOPAY_KEY1 "required by payment Config::validate"
   require_prod_var ZALOPAY_KEY2 "required by payment Config::validate"
@@ -231,6 +232,7 @@ CHAT_WS_TICKET_SECRET="$(require_or_generate CHAT_WS_TICKET_SECRET)"
 ADMIN_BOOTSTRAP_PASSWORD="$(require_or_generate ADMIN_BOOTSTRAP_PASSWORD)"
 BANK_ACCOUNT_KEY="$(require_or_generate_base64_32 BANK_ACCOUNT_KEY)"
 PAYMENT_WEBHOOK_SECRET="$(require_or_generate PAYMENT_WEBHOOK_SECRET)"
+PAYMENT_CREDENTIALS_KEY="$(require_or_generate_base64_32 PAYMENT_CREDENTIALS_KEY)"
 SHIPPING_WEBHOOK_SECRET="$(require_or_generate SHIPPING_WEBHOOK_SECRET)"
 SHIPPING_CONFIG_KEY="$(require_or_generate_base64_32 SHIPPING_CONFIG_KEY)"
 MEILI_MASTER_KEY="$(require_or_generate MEILI_MASTER_KEY)"
@@ -264,6 +266,10 @@ else
 fi
 CF_API_TOKEN="$(optional_env CF_API_TOKEN)"
 CF_ZONE_ID="$(optional_env CF_ZONE_ID)"
+GOOGLE_OAUTH_CLIENT_SECRET="$(optional_env GOOGLE_OAUTH_CLIENT_SECRET)"
+WEB_PUSH_VAPID_PRIVATE_KEY="$(optional_env WEB_PUSH_VAPID_PRIVATE_KEY)"
+SMS_HTTP_AUTH_VALUE="$(optional_env SMS_HTTP_AUTH_VALUE)"
+METRICS_TOKEN="$(optional_env METRICS_TOKEN)"
 # Carrier tokens are enforced via require_prod_var above in nexusmart-production; optional/empty in staging mock mode.
 GHN_TOKEN="$(optional_env GHN_TOKEN)"
 GHTK_TOKEN="$(optional_env GHTK_TOKEN)"
@@ -332,7 +338,8 @@ apply_secret nexusmart-user-secret \
   "ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD}" \
   "BANK_ACCOUNT_KEY=${BANK_ACCOUNT_KEY}" \
   "CF_API_TOKEN=${CF_API_TOKEN}" \
-  "CF_ZONE_ID=${CF_ZONE_ID}"
+  "CF_ZONE_ID=${CF_ZONE_ID}" \
+  "GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET}"
 
 apply_secret nexusmart-product-secret \
   "DATABASE_URL=$(db_url product_db)" \
@@ -364,6 +371,7 @@ apply_secret nexusmart-payment-secret \
   "SERVICE_JWT_PRIVATE_KEY=${PAYMENT_SERVICE_JWT_PRIVATE_KEY}" \
   "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
   "PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET}" \
+  "PAYMENT_CREDENTIALS_KEY=${PAYMENT_CREDENTIALS_KEY}" \
   "ZALOPAY_APP_ID=${ZALOPAY_APP_ID}" \
   "ZALOPAY_KEY1=${ZALOPAY_KEY1}" \
   "ZALOPAY_KEY2=${ZALOPAY_KEY2}" \
@@ -388,7 +396,9 @@ apply_secret nexusmart-notification-secret \
   "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
   "SERVICE_JWT_PRIVATE_KEY=${NOTIFICATION_SERVICE_JWT_PRIVATE_KEY}" \
   "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
-  "SMTP_PASSWORD=${SMTP_PASSWORD}"
+  "SMTP_PASSWORD=${SMTP_PASSWORD}" \
+  "WEB_PUSH_VAPID_PRIVATE_KEY=${WEB_PUSH_VAPID_PRIVATE_KEY}" \
+  "SMS_HTTP_AUTH_VALUE=${SMS_HTTP_AUTH_VALUE}"
 
 apply_secret nexusmart-search-secret \
   "DATABASE_URL=$(db_url search_db)" \
@@ -422,6 +432,9 @@ apply_secret nexusmart-aiops-secret \
   "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}" \
   "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}"
 
+apply_secret nexusmart-web-secret \
+  "METRICS_TOKEN=${METRICS_TOKEN}"
+
 # PostgreSQL backup CronJob & CloudNativePG Secrets (UC-OPS09, ADR-0008).
 apply_secret nexusmart-postgres-credentials \
   "host=${POSTGRES_HOST}" \
@@ -446,4 +459,4 @@ apply_secret nexusmart-backup-s3 \
   "access_key_id=${BACKUP_S3_ACCESS_KEY}" \
   "secret_access_key=${BACKUP_S3_SECRET_KEY}"
 
-echo "==> Done: 13 per-service secrets + 4 backup secrets ready in ${NAMESPACE}"
+echo "==> Done: 14 per-service secrets + 4 backup secrets ready in ${NAMESPACE}"

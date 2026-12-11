@@ -51,5 +51,6 @@ config:
   TRUSTED_PROXIES: "10.244.0.0/16"
   S3_ENDPOINT: "https://s3.nexusmart.vn"
   S3_BUCKET: "nexusmart-media-public"
+  S3_PRIVATE_BUCKET: "nexusmart-media-private"
   S3_REGION: "us-east-1"
   LOG_LEVEL: "info"
