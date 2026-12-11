@@ -173,7 +173,7 @@ func meiliDocFromShopDiscountRow(
 	if nameFolded == "" {
 		nameFolded = textnorm.NormalizeSearchText(r.Name)
 	}
-	return meili.ProductDoc{
+	doc := meili.ProductDoc{
 		ID:                  r.ProductID,
 		ShopID:              r.ShopID,
 		ShopName:            sh.Name,
@@ -190,9 +190,6 @@ func meiliDocFromShopDiscountRow(
 		ThumbnailURL:        r.ThumbnailURL,
 		MinPriceVND:         r.MinPriceVND,
 		MaxPriceVND:         r.MaxPriceVND,
-		EffectivePriceVND:   r.EffectivePriceVnd,
-		OriginalPriceVND:    r.OriginalPriceVnd,
-		SortPriceVND:        meili.DisplayPriceVND(r.MinPriceVND, r.EffectivePriceVnd),
 		Status:              r.Status,
 		RatingAvgX100:       r.RatingAvgX100,
 		ReviewCount:         r.ReviewCount,
@@ -209,18 +206,22 @@ func meiliDocFromShopDiscountRow(
 		SizesFolded:         r.SizesFolded,
 		UpdatedAtUnix:       r.SourceUpdatedAt.UTC().Unix(),
 	}
+	applyDiscountPricesToDoc(&doc, r.EffectivePriceVnd, r.OriginalPriceVnd)
+	return doc
 }
 
 func applyDiscountPricesToDoc(doc *meili.ProductDoc, effectiveVND, originalVND int64) {
 	if doc == nil {
 		return
 	}
-	if effectiveVND <= 0 {
+	eff := meili.DisplayPriceVND(doc.MinPriceVND, effectiveVND)
+	orig := meili.EffectiveOriginalPriceVND(doc.MinPriceVND, effectiveVND, originalVND)
+	if effectiveVND <= 0 || (doc.MinPriceVND > 0 && effectiveVND >= doc.MinPriceVND) {
 		doc.EffectivePriceVND = 0
 		doc.OriginalPriceVND = 0
 	} else {
 		doc.EffectivePriceVND = effectiveVND
-		doc.OriginalPriceVND = originalVND
+		doc.OriginalPriceVND = orig
 	}
-	doc.SortPriceVND = meili.DisplayPriceVND(doc.MinPriceVND, doc.EffectivePriceVND)
+	doc.SortPriceVND = eff
 }

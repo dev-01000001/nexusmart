@@ -78,6 +78,7 @@ func (f *fakeMeiliEngine) UpsertProducts(_ context.Context, docs []meili.Product
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, d := range docs {
+		d.SortPriceVND = meili.DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
 		f.docs[d.ID] = d
 	}
 	return nil
@@ -157,10 +158,17 @@ func (f *fakeMeiliEngine) Search(_ context.Context, req meili.SearchQuery) (*mei
 		if excluded[d.ShopID] {
 			continue
 		}
-		if req.MinPriceVND > 0 && d.MaxPriceVND < req.MinPriceVND {
-			continue
+		effPrice := meili.DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
+		if req.MinPriceVND > 0 {
+			maxMatch := d.MaxPriceVND
+			if d.EffectivePriceVND > 0 && (d.MinPriceVND <= 0 || d.EffectivePriceVND < d.MinPriceVND) {
+				maxMatch = d.EffectivePriceVND
+			}
+			if maxMatch < req.MinPriceVND {
+				continue
+			}
 		}
-		if req.MaxPriceVND > 0 && d.MinPriceVND > req.MaxPriceVND {
+		if req.MaxPriceVND > 0 && effPrice > req.MaxPriceVND {
 			continue
 		}
 		if req.MinRatingX100 > 0 && d.RatingAvgX100 < req.MinRatingX100 {
@@ -190,9 +198,23 @@ func (f *fakeMeiliEngine) Search(_ context.Context, req meili.SearchQuery) (*mei
 
 	switch req.SortBy {
 	case "price_asc":
-		sort.Slice(matched, func(i, j int) bool { return matched[i].MinPriceVND < matched[j].MinPriceVND })
+		sort.Slice(matched, func(i, j int) bool {
+			pi := meili.DisplayPriceVND(matched[i].MinPriceVND, matched[i].EffectivePriceVND)
+			pj := meili.DisplayPriceVND(matched[j].MinPriceVND, matched[j].EffectivePriceVND)
+			if pi != pj {
+				return pi < pj
+			}
+			return matched[i].ID < matched[j].ID
+		})
 	case "price_desc":
-		sort.Slice(matched, func(i, j int) bool { return matched[i].MinPriceVND > matched[j].MinPriceVND })
+		sort.Slice(matched, func(i, j int) bool {
+			pi := meili.DisplayPriceVND(matched[i].MinPriceVND, matched[i].EffectivePriceVND)
+			pj := meili.DisplayPriceVND(matched[j].MinPriceVND, matched[j].EffectivePriceVND)
+			if pi != pj {
+				return pi > pj
+			}
+			return matched[i].ID < matched[j].ID
+		})
 	case "newest":
 		sort.Slice(matched, func(i, j int) bool { return matched[i].UpdatedAtUnix > matched[j].UpdatedAtUnix })
 	case "rating_desc":

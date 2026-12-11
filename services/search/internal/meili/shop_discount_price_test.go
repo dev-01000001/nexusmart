@@ -30,12 +30,25 @@ func TestBuildFilters_AndSort_UsesEffectivePriceVND(t *testing.T) {
 		t.Fatalf("missing effective max_price filter %q in %q", wantMax, joined)
 	}
 
-	// Verify DisplayPriceVND returns discounted price when active, min_price otherwise.
+	// Verify DisplayPriceVND returns discounted price only when strictly lower than min_price_vnd,
+	// otherwise min_price_vnd (matching buyer-visible price on multi-SKU cheaper-regular products).
 	if got := DisplayPriceVND(200000, 149000); got != 149000 {
 		t.Fatalf("DisplayPriceVND(200000, 149000) = %d, want 149000", got)
 	}
 	if got := DisplayPriceVND(200000, 0); got != 200000 {
 		t.Fatalf("DisplayPriceVND(200000, 0) = %d, want 200000", got)
+	}
+	if got := DisplayPriceVND(150000, 210000); got != 150000 {
+		t.Fatalf("DisplayPriceVND(150000, 210000) = %d, want 150000 (cheaper regular SKU wins)", got)
+	}
+	if got := EffectiveOriginalPriceVND(200000, 149000, 200000); got != 200000 {
+		t.Fatalf("EffectiveOriginalPriceVND(200000, 149000, 200000) = %d, want 200000", got)
+	}
+	if got := EffectiveOriginalPriceVND(150000, 210000, 280000); got != 0 {
+		t.Fatalf("EffectiveOriginalPriceVND(150000, 210000, 280000) = %d, want 0", got)
+	}
+	if got := EffectiveOriginalPriceVND(200000, 0, 200000); got != 0 {
+		t.Fatalf("EffectiveOriginalPriceVND(200000, 0, 200000) = %d, want 0", got)
 	}
 
 	// Verify Client configures effective_price_vnd/sort_price_vnd, populates sort_price_vnd on upsert,
@@ -106,6 +119,10 @@ func TestBuildFilters_AndSort_UsesEffectivePriceVND(t *testing.T) {
 	if err := cl.UpsertProducts(ctx, []ProductDoc{
 		{ID: "p-disc", MinPriceVND: 200000, MaxPriceVND: 200000, EffectivePriceVND: 149000, OriginalPriceVND: 200000, Status: "APPROVED", InStock: true},
 		{ID: "p-reg", MinPriceVND: 160000, MaxPriceVND: 160000, Status: "APPROVED", InStock: true},
+		// Stale SortPriceVND left over after discount ended must be overwritten with MinPriceVND.
+		{ID: "p-ended", MinPriceVND: 189000, MaxPriceVND: 189000, EffectivePriceVND: 0, OriginalPriceVND: 189000, SortPriceVND: 166320, Status: "APPROVED", InStock: true},
+		// Multi-SKU where only a pricier variant is discounted: cheaper regular SKU (150k) remains sort price.
+		{ID: "p-cheaper-reg", MinPriceVND: 150000, MaxPriceVND: 280000, EffectivePriceVND: 210000, OriginalPriceVND: 280000, Status: "APPROVED", InStock: true},
 	}, true); err != nil {
 		t.Fatalf("UpsertProducts: %v", err)
 	}
@@ -120,8 +137,12 @@ func TestBuildFilters_AndSort_UsesEffectivePriceVND(t *testing.T) {
 	if !hasFilterEff || !hasFilterSort || !hasSortPrice {
 		t.Fatalf("settings missing discount attributes: filterable=%v sortable=%v", capturedFilter, capturedSort)
 	}
-	if len(docsCopy) != 2 || docsCopy[0].SortPriceVND != 149000 || docsCopy[1].SortPriceVND != 160000 {
-		t.Fatalf("expected normalized sort_price_vnd [149000, 160000], got %+v", docsCopy)
+	if len(docsCopy) != 4 ||
+		docsCopy[0].SortPriceVND != 149000 ||
+		docsCopy[1].SortPriceVND != 160000 ||
+		docsCopy[2].SortPriceVND != 189000 || docsCopy[2].EffectivePriceVND != 0 || docsCopy[2].OriginalPriceVND != 0 ||
+		docsCopy[3].SortPriceVND != 150000 || docsCopy[3].EffectivePriceVND != 0 || docsCopy[3].OriginalPriceVND != 0 {
+		t.Fatalf("unexpected normalized docs: %+v", docsCopy)
 	}
 
 	resAsc, err := cl.Search(ctx, SearchQuery{Query: "ao", SortBy: "price_asc", Limit: 10})

@@ -1427,6 +1427,8 @@ func isDocPublic(statusStr string, inStock bool, shopID string, suspendedSet map
 }
 
 func meiliDocToProto(d meili.ProductDoc, score float64) *searchv1.SearchProductHit {
+	effPrice := meili.DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
+	origPrice := meili.EffectiveOriginalPriceVND(d.MinPriceVND, d.EffectivePriceVND, d.OriginalPriceVND)
 	return &searchv1.SearchProductHit{
 		Id:                 d.ID,
 		ShopId:             d.ShopID,
@@ -1440,8 +1442,8 @@ func meiliDocToProto(d meili.ProductDoc, score float64) *searchv1.SearchProductH
 		ThumbnailUrl:       d.ThumbnailURL,
 		MinPriceVnd:        d.MinPriceVND,
 		MaxPriceVnd:        d.MaxPriceVND,
-		EffectivePriceVnd:  d.EffectivePriceVND,
-		OriginalPriceVnd:   d.OriginalPriceVND,
+		EffectivePriceVnd:  effPrice,
+		OriginalPriceVnd:   origPrice,
 		Status:             d.Status,
 		RatingAvgX100:      d.RatingAvgX100,
 		ReviewCount:        d.ReviewCount,
@@ -1457,6 +1459,8 @@ func meiliDocToProto(d meili.ProductDoc, score float64) *searchv1.SearchProductH
 }
 
 func vectorHitToProto(h store.VectorHit, score float64) *searchv1.SearchProductHit {
+	effPrice := meili.DisplayPriceVND(h.MinPriceVND, h.EffectivePriceVND)
+	origPrice := meili.EffectiveOriginalPriceVND(h.MinPriceVND, h.EffectivePriceVND, h.OriginalPriceVND)
 	return &searchv1.SearchProductHit{
 		Id:                 h.ProductID,
 		ShopId:             h.ShopID,
@@ -1470,8 +1474,8 @@ func vectorHitToProto(h store.VectorHit, score float64) *searchv1.SearchProductH
 		ThumbnailUrl:       h.ThumbnailURL,
 		MinPriceVnd:        h.MinPriceVND,
 		MaxPriceVnd:        h.MaxPriceVND,
-		EffectivePriceVnd:  h.EffectivePriceVND,
-		OriginalPriceVnd:   h.OriginalPriceVND,
+		EffectivePriceVnd:  effPrice,
+		OriginalPriceVnd:   origPrice,
 		Status:             h.Status,
 		RatingAvgX100:      h.RatingAvgX100,
 		ReviewCount:        h.ReviewCount,

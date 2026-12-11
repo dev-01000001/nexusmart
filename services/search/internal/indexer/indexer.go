@@ -1737,7 +1737,7 @@ func meiliDocFromEmbeddingRow(
 	if nameFolded == "" {
 		nameFolded = textnorm.NormalizeSearchText(r.Name)
 	}
-	return meili.ProductDoc{
+	doc := meili.ProductDoc{
 		ID:                  r.ProductID,
 		ShopID:              r.ShopID,
 		ShopName:            sh.Name,
@@ -1754,9 +1754,6 @@ func meiliDocFromEmbeddingRow(
 		ThumbnailURL:        r.ThumbnailURL,
 		MinPriceVND:         r.MinPriceVND,
 		MaxPriceVND:         r.MaxPriceVND,
-		EffectivePriceVND:   r.EffectivePriceVnd,
-		OriginalPriceVND:    r.OriginalPriceVnd,
-		SortPriceVND:        meili.DisplayPriceVND(r.MinPriceVND, r.EffectivePriceVnd),
 		Status:              r.Status,
 		RatingAvgX100:       r.RatingAvgX100,
 		ReviewCount:         r.ReviewCount,
@@ -1773,4 +1770,6 @@ func meiliDocFromEmbeddingRow(
 		SizesFolded:         r.SizesFolded,
 		UpdatedAtUnix:       r.SourceUpdatedAt.UTC().Unix(),
 	}
+	applyDiscountPricesToDoc(&doc, r.EffectivePriceVnd, r.OriginalPriceVnd)
+	return doc
 }

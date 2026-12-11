@@ -111,11 +111,27 @@ describe("22. Wave 3b-3 B1 Search (site search, suggest & history BFF + isolatio
     assert.equal(hasObjectKeyDeep(gwSearch.data, "commission_rate_bps"), false);
     const items = gwSearch.data?.items ?? [];
     assert.ok(items.length > 0, "gateway search for 'ao thun' in shop A must return >= 1 hit");
+    const isProductFallback = gwSearch.data?.degraded_mode === "product_fallback";
+    const effectivePriceOf = (item) =>
+      isProductFallback && !(item.effective_price_vnd > 0)
+        ? item.min_price_vnd
+        : item.effective_price_vnd;
     for (let i = 0; i < items.length; i += 1) {
       assert.equal(items[i].shop_id, siteA.shopId);
       assert.equal(items[i].in_stock, true);
+      const curPrice = effectivePriceOf(items[i]);
+      if (!isProductFallback) {
+        assert.ok(
+          Number.isInteger(items[i].effective_price_vnd) && items[i].effective_price_vnd > 0,
+          `gateway search item ${items[i].id} must include positive effective_price_vnd, got ${items[i].effective_price_vnd}`
+        );
+      }
       if (i > 0) {
-        assert.ok(items[i].min_price_vnd >= items[i - 1].min_price_vnd, "gateway sort_by=price_asc must be monotonic");
+        const prevPrice = effectivePriceOf(items[i - 1]);
+        assert.ok(
+          curPrice >= prevPrice,
+          `gateway sort_by=price_asc must be monotonic by effective_price_vnd at index ${i}: ${prevPrice} > ${curPrice}`
+        );
       }
     }
     if (config.expectProductFallback) {

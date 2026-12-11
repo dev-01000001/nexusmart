@@ -572,25 +572,38 @@ func decodeSearchResponse(resp *meilisearch.SearchResponse) (*SearchResult, erro
 	}, nil
 }
 
-// DisplayPriceVND returns the effective selling price used for price filtering and sorting (UC-S18):
-// effective_price_vnd when an active shop discount applies (> 0), otherwise min_price_vnd.
+// DisplayPriceVND returns the buyer-facing effective selling price used for sorting and response
+// effective_price_vnd (UC-S18): the active discounted price when > 0 and strictly lower than
+// min_price_vnd (or when min_price_vnd <= 0), otherwise min_price_vnd.
 func DisplayPriceVND(minPriceVND, effectivePriceVND int64) int64 {
-	if effectivePriceVND > 0 {
+	if effectivePriceVND > 0 && (minPriceVND <= 0 || effectivePriceVND < minPriceVND) {
 		return effectivePriceVND
 	}
 	return minPriceVND
 }
 
+// EffectiveOriginalPriceVND returns the strikethrough original price in VND when an active
+// shop discount lowers the buyer-facing selling price below min_price_vnd (0 when undiscounted).
+func EffectiveOriginalPriceVND(minPriceVND, effectivePriceVND, originalPriceVND int64) int64 {
+	eff := DisplayPriceVND(minPriceVND, effectivePriceVND)
+	if effectivePriceVND > 0 && eff == effectivePriceVND && originalPriceVND > eff {
+		return originalPriceVND
+	}
+	return 0
+}
+
 func normalizeProductDocs(docs []ProductDoc) []ProductDoc {
 	out := make([]ProductDoc, len(docs))
 	for i, d := range docs {
-		if d.EffectivePriceVND <= 0 {
+		eff := DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
+		orig := EffectiveOriginalPriceVND(d.MinPriceVND, d.EffectivePriceVND, d.OriginalPriceVND)
+		if d.EffectivePriceVND <= 0 || (d.MinPriceVND > 0 && d.EffectivePriceVND >= d.MinPriceVND) {
 			d.EffectivePriceVND = 0
 			d.OriginalPriceVND = 0
+		} else {
+			d.OriginalPriceVND = orig
 		}
-		if d.SortPriceVND <= 0 {
-			d.SortPriceVND = DisplayPriceVND(d.MinPriceVND, d.EffectivePriceVND)
-		}
+		d.SortPriceVND = eff
 		out[i] = d
 	}
 	return out
