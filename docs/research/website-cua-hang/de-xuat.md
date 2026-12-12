@@ -67,6 +67,20 @@ Cột đề xuất trong kiem-ke-chu.md chỉ là bản nháp; chỗ nào trái 
 
 `features/account/AuthForms.tsx` do phiên 5 đang sửa chữ, phiên 4 không đụng.
 
+**Route BFF che mất câu báo lỗi mới.** Phiên 5 chuyển sang ngày 12/12, chi tiết ở `feat/r2-cau-chu:docs/research/cau-chu/de-xuat.md` §7.
+- **Bối cảnh:** phiên 5 đã thêm câu riêng trong `lib/server/error-map.ts` (nhánh `feat/r2-cau-chu`, chưa merge) cho CART_LIMIT_EXCEEDED, INVALID_PRICE, VOUCHER_NEW_USER_ONLY và FLASH_SALE_QUEUE_FULL. Các route của phiên 4 tự che lỗi trước khi lỗi tới error-map, nên người mua chưa thấy các câu này.
+- **Cần làm** (làm sau khi `feat/r2-cau-chu` merge, để test của error-map khớp):
+
+| Chỗ | Việc |
+|---|---|
+| `features/commerce/checkoutErrors.ts` `mapCartError` (dùng ở `api/cart/items/route.ts`, `api/cart/items/[skuId]/route.ts`) | Thêm CART_LIMIT_EXCEEDED, INVALID_PRICE, hoặc để lỗi rơi xuống `sanitizeGatewayError` |
+| `mapVoucherError` (dùng ở `api/checkout/route.ts`) | Thêm VOUCHER_NEW_USER_ONLY |
+| `api/checkout/flash-sales/[id]/queue/route.ts` | Tách FLASH_SALE_QUEUE_FULL ra trước khi gộp mọi lỗi 429 |
+| `(site)/s/[host]/register/page.tsx:56-57` | Khi `step=otp`: tiêu đề "Xác thực email", phụ đề "Nhập mã xác thực đã gửi tới email của bạn." |
+| `features/account/AccountClientView.tsx:1578` | "≥ 8" đổi thành "ít nhất 8 ký tự" |
+
+- **Không sửa:** phiên 5 đã đổi giá trị mong đợi ở `app/api/auth/me/route.test.mjs:156` và `app/api/auth/password/route.test.mjs:255`. Phiên 4 không sửa hai dòng này.
+
 ## 2. Cải tiến
 
 | # | Ưu tiên | Hạng mục | Shopify | Shopee / nền tảng khác | NexusMart hiện tại | Đề xuất | Công sức | Rủi ro hồi quy | Tiêu chí nghiệm thu |
