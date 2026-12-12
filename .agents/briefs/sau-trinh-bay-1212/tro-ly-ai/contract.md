@@ -296,3 +296,16 @@ Mỗi swarm ghi `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/report-<a|b|c>.md`:
 - việc chưa làm hoặc chỗ lệch hợp đồng, kèm lý do.
 
 Không sửa hợp đồng: thấy hợp đồng sai thì ghi vào báo cáo, làm phần còn lại.
+
+## 9. Phụ lục: glossary đã duyệt 12/12 (phiên 5, nhánh `feat/r2-cau-chu`)
+
+Áp cho mọi chữ người dùng thấy. Manager sẽ đối chiếu ở vòng review:
+- **"kích cỡ"**, không "size". Nhóm câu hỏi thường gặp hiện là "Bảng kích cỡ"; mã `size` trong API giữ nguyên.
+- **"tạm ngừng"**, không "tạm ngưng". Câu `SHOP_BUDGET_EXCEEDED`: "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng."
+- **Đặt dấu kiểu cũ**: hủy, xóa, khóa, hóa (không huỷ, xoá, khoá, hoá).
+- **Biến thể** trên giao diện người bán và quản trị (ví dụ bảng "sắp hết hàng"); **Phân loại** cho người mua (câu xác nhận thêm giỏ của trợ lý).
+- **Hoàn tất** cho trạng thái đơn ("đơn hoàn tất").
+- **Vui lòng** được dùng, **"Bạn vui lòng"** thì không. Câu báo lỗi = vấn đề + cách xử lý, không xin lỗi dài dòng.
+- Ngày giờ dạng **14:35, 12/12/2026**. Tiền dạng **199.000₫**.
+- Menu "Tin nhắn", nút "Nhắn tin cho cửa hàng", "hội thoại".
+- Ngoại lệ đã duyệt: chỉ **câu trả lời của trợ lý** ở mức "Thân thiện" được dùng "ạ"/"nhé" cuối câu, tối đa một lần mỗi câu trả lời. Chữ trên giao diện thì không.
