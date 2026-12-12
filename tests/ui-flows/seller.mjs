@@ -420,6 +420,83 @@ export async function buildSellerFlows({ browser, port }) {
       },
     },
     {
+      name: "seller:site-editor-leave-guard",
+      fn: async () => {
+        await gotoPage(page, `${origin}/seller/site?tab=customize`);
+        const taglineInput = page.getByLabel(/Khẩu hiệu ngắn/i);
+        await taglineInput.waitFor({ state: "visible", timeout: 15_000 });
+        const originalTagline = await taglineInput.inputValue();
+        const suffix = " (thử chưa lưu)";
+        const editedTagline =
+          originalTagline.length + suffix.length <= 160
+            ? `${originalTagline}${suffix}`
+            : `${originalTagline.slice(0, 160 - suffix.length)}${suffix}`;
+
+        const overviewLink = page
+          .getByRole("navigation", { name: "Điều hướng chính" })
+          .getByRole("link", { name: /^Tổng quan$/i })
+          .first();
+        const alertDialog = page.getByRole("alertdialog").first();
+
+        let restored = false;
+        try {
+          await taglineInput.fill(editedTagline);
+          await page.waitForTimeout(500);
+
+          await overviewLink.waitFor({ state: "visible", timeout: 10_000 });
+          await overviewLink.click();
+
+          await alertDialog.waitFor({ state: "visible", timeout: 8_000 });
+          await alertDialog
+            .getByRole("heading", { name: /Bạn có thay đổi chưa lưu/i })
+            .waitFor({ state: "visible", timeout: 5_000 });
+
+          await alertDialog.getByRole("button", { name: /^Ở lại$/i }).click();
+          await alertDialog.waitFor({ state: "hidden", timeout: 5_000 });
+
+          assert(
+            page.url().includes("/seller/site"),
+            `URL không còn chứa /seller/site sau khi bấm Ở lại: ${page.url()}`,
+          );
+          const taglineAfterStay = await taglineInput.inputValue();
+          assert(
+            taglineAfterStay === editedTagline,
+            `Khẩu hiệu ngắn sau khi bấm Ở lại là "${taglineAfterStay}", mong đợi "${editedTagline}"`,
+          );
+
+          await taglineInput.fill(originalTagline);
+          restored = true;
+          await page.waitForTimeout(500);
+
+          await overviewLink.click();
+          await page.waitForURL(
+            (url) =>
+              url.pathname.replace(/\/+$/, "") === "/seller" &&
+              !url.href.includes("/seller/site"),
+            { timeout: 15_000 },
+          );
+          assert(
+            !(await alertDialog.isVisible().catch(() => false)),
+            "Không có thay đổi nhưng hộp cảnh báo chưa lưu vẫn hiện",
+          );
+        } finally {
+          if (!restored) {
+            const stayBtn = alertDialog
+              .getByRole("button", { name: /^Ở lại$/i })
+              .first();
+            if (await stayBtn.isVisible().catch(() => false)) {
+              await stayBtn.click().catch(() => {});
+            }
+            if (await taglineInput.isVisible().catch(() => false)) {
+              await taglineInput.fill(originalTagline).catch(() => {});
+            }
+          }
+        }
+
+        return "hỏi khi chưa lưu, Ở lại giữ thay đổi, sạch thì không hỏi";
+      },
+    },
+    {
       name: "seller:profile",
       fn: async () => {
         await gotoPage(page, `${origin}/seller/profile`);

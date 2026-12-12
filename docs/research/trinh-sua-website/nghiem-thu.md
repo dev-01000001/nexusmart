@@ -28,12 +28,12 @@
 | Mã | Trước | Sau (đã thấy trên trình duyệt) |
 |---|---|---|
 | B1 | Xuất bản hoặc khôi phục không tới website, do cache fetch của Next | **Không thuộc phiên 1.** Đã chuyển phiên 6 (L-14). |
-| B2 | Rời trang hoặc tải lại là mất bản nháp chưa lưu, không có cảnh báo | Đổi màu rồi bấm "Tổng quan": hộp "Bạn có thay đổi chưa lưu" hiện, bấm "Ở lại" thì thay đổi còn nguyên. Có nút "Bỏ thay đổi" kèm xác nhận. Liên kết `?tab=` trong cùng trang không bị chặn và không mất thay đổi. Shop chưa có website mà chưa sửa gì thì không bị hỏi. Khi tải lại hay đóng tab, mã có gắn `beforeunload`. Phần này chưa thử trên trình duyệt, vì hộp hỏi do chính trình duyệt hiện. |
+| B2 | Rời trang hoặc tải lại là mất bản nháp chưa lưu, không có cảnh báo | Đổi màu rồi bấm "Tổng quan": hộp "Bạn có thay đổi chưa lưu" hiện, bấm "Ở lại" thì thay đổi còn nguyên. Có nút "Bỏ thay đổi" kèm xác nhận. Liên kết `?tab=` trong cùng trang không bị chặn và không mất thay đổi. Shop chưa có website mà chưa sửa gì thì không bị hỏi. `beforeunload` đã thử bằng Playwright ngày 13/12, sau một lần gõ thật vào ô "Khẩu hiệu ngắn": đóng tab hay tải lại khi chưa lưu thì trình duyệt hỏi; chọn ở lại thì trang và thay đổi còn nguyên, lệnh tải lại bị hủy. Chưa sửa gì thì đóng tab không bị hỏi. |
 | B3 | Đổi mẫu thay hết khối, màu, font mà không cảnh báo | Hộp xác nhận nêu rõ phần bị thay và phần giữ nguyên: tên cửa hàng, khẩu hiệu, logo, menu, phần tối ưu tìm kiếm. Áp "Lưới dày hiệu suất" rồi bấm "Hoàn tác đổi mẫu" (thông báo hiện 20 giây): bản nháp về lại "Thời trang tối giản", thứ tự khối như cũ. Đây là bản tối thiểu, chủ dự án chưa chọn bản đầy đủ. |
 | B4 | Xem trước dùng mã giảm giá mẫu `SHOP30K` và sản phẩm dự phòng | Xem trước hiện mã thật `DANANG30` và sản phẩm thật "Combo 3 Quần lót Brief Sợi tre 209.000đ". Shop chưa có sản phẩm thì hiện ghi chú, không bịa sản phẩm. |
 | B5 | Lỗi 404 của trang nội dung nói về "cấu hình website hoặc phiên bản" | Thông báo mới: "Không tìm thấy trang nội dung này. Có thể trang đã bị xóa; tải lại danh sách trang để xem bản mới nhất." (BFF trả 404 cho cả lệnh xuất bản lẫn lệnh xóa). |
 | B6 | Thêm mục menu khi đang dùng menu mặc định thì mất 4 mục mặc định | Tab Điều hướng hiện sẵn 4 mục. Chỉ mở tab thì vẫn "Đã đồng bộ". Thêm "Hàng mới" rồi xuất bản: website có đủ 5 mục. Đã khôi phục về v1 sau khi thử. |
-| W1 | Mục "Flash Sale" luôn hiện, bấm vào thì trang báo "chưa mở khung Flash Sale" | Cả 14 shop trên stack đều không có khung Flash Sale đang chạy hay sắp tới, và cả 14 đều đã ẩn mục này ở đầu trang, chân trang, menu điện thoại và hộp tìm kiếm. URL `/flash-sale` vẫn mở được (200). Chiều ngược lại (có khung thì hiện mục) kiểm bằng unit test: stack không có shop nào vừa có website vừa có khung Flash Sale. |
+| W1 | Mục "Flash Sale" luôn hiện, bấm vào thì trang báo "chưa mở khung Flash Sale" | Cả 14 shop trên stack đều không có khung Flash Sale đang chạy hay sắp tới, và cả 14 đều đã ẩn mục này ở đầu trang và chân trang (kiểm trên HTML). Menu điện thoại và hộp tìm kiếm chỉ hiện khi bấm, nên kiểm trên trình duyệt ở 390 px với 5 shop (`da-nang`, `bach-dang`, `gom-men-lam`, `sai-gon`, `tra-ca-phe-cao-nguyen`): cả 5 đều không có mục hay liên kết `/flash-sale`. URL `/flash-sale` vẫn mở được (200). Chiều ngược lại (có khung thì hiện mục) kiểm bằng unit test: stack không có shop nào vừa có website vừa có khung Flash Sale. |
 | W2 | Khối danh mục của `bach-dang` ghi "189.000₫" cho áo Xám đá, các khối khác ghi "-12% từ 166.320₫" | Khối danh mục và trang `/collections/cotton-220gsm-bach-dang` đều ghi "-12% từ 166.320₫". Nguyên nhân gốc: `loadPublicCollectionProductsBySlug` không áp giảm giá shop. |
 | W3 | Ở 390 px, thẻ chữ của hero kiểu atelier che gần hết ảnh (`w3-before-390-atelier.png`) | Ở 390 px, ảnh 4:3 nằm trên, thẻ chữ nằm dưới. Ở 768 và 1440 px vẫn giữ bố cục đè như cũ (`w3-after-{390,768,1440}-atelier.png`). |
 | U5-T1 | (Tìm ra khi nghiệm thu) Xóa khối, sửa thêm một thao tác, rồi bấm "Hoàn tác" trên thông báo xóa: thao tác sau bị hoàn tác nhầm, khối vẫn mất | Nay hiện thông báo "Không hoàn tác được vì bạn đã sửa thêm sau khi xóa khối…" và không đổi gì. Xóa rồi bấm "Hoàn tác" ngay thì khối về đúng chỗ và trạng thái về "Đã đồng bộ". |
@@ -44,7 +44,7 @@
 | Mã | Trước | Sau |
 |---|---|---|
 | U1 | Luôn mở tab Mẫu | Shop có website: mở tab "Tùy chỉnh", danh sách 6 khối hiện ngay khi tải (đã đo). Shop chưa có website: mở tab Mẫu. |
-| U2 | Không chọn được khối trên xem trước | Bấm khối "Giặt mềm enzyme…" trên xem trước: khối đó được chọn trong danh sách, cài đặt cuộn vào tầm nhìn, khối có viền. Mã chọn khối chỉ có trong xem trước. |
+| U2 | Không chọn được khối trên xem trước | Bấm khối "Giặt mềm enzyme…" trên xem trước: khối đó được chọn trong danh sách, cài đặt cuộn vào tầm nhìn, khối có viền. Mã chọn khối chỉ có trong xem trước: tải HTML trang chủ thật của `da-nang` bằng `curl` (143 KB), không có `data-nm-*` nào, không có `onSelectSection` hay `selectableSectionIds`. |
 | U4 | Hero hiện "Số cột", "Giới hạn mục", ID khối | Hero chỉ còn các ô: Biến thể, Bề mặt nền, Tiêu đề chính, Mô tả ngắn, Ảnh chủ đạo. ID khối nằm trong mục "Nâng cao", mặc định đóng. |
 | U5 | Không có hoàn tác | Có nút Hoàn tác/Làm lại, phím ⌘Z / ⌘⇧Z / Ctrl+Y (bỏ qua khi đang gõ trong ô nhập), tối đa 50 bước. Xóa khối hiện thông báo kèm nút "Hoàn tác". Hoàn tác hết thì trạng thái về "Đã đồng bộ". |
 | U6 | Chỉ có ↑/↓ | Kéo thả bằng chuột (đã thử: "Mua sắm an tâm" từ vị trí 6 lên vị trí 2). Menu "…" có Lên đầu, Xuống cuối, Thêm khối phía trên/dưới, Ẩn, Xóa. Vẫn giữ ↑/↓ cho người dùng bàn phím. |
@@ -70,7 +70,7 @@
 
 | Mã | Test |
 |---|---|
-| B2 | `siteEditorState.test.mjs`: dirty chuẩn hóa; shop chưa có website không bị chặn; liên kết cùng trang không bị chặn |
+| B2 | `siteEditorState.test.mjs`: dirty chuẩn hóa; shop chưa có website không bị chặn; liên kết cùng trang không bị chặn. Kịch bản trình duyệt `seller:site-editor-leave-guard` trong `tests/ui-flows/seller.mjs`: sửa ô rồi bấm "Tổng quan" thì hộp hiện; "Ở lại" giữ thay đổi; trả về như cũ thì bấm không bị hỏi. Không lưu gì. Chạy `node tests/ui-flows/run.mjs --port 43311 --area seller --only site-editor-leave-guard`: PASS. |
 | B3 | `siteEditorState.test.mjs`: body PUT của bản chụp, và kiểm rằng trình sửa chụp bản nháp trước khi áp mẫu |
 | B4 | `previewData.test.mjs`: không còn dữ liệu mẫu |
 | B5 | `siteError.test.mjs` |
