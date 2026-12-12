@@ -179,6 +179,7 @@ import {
   shouldIgnoreHistoryShortcutTarget,
 } from "./editorHistory";
 import { buildPreviewStorefrontDataset } from "./previewData";
+import { previewSelectableSections } from "./previewSectionSelect";
 import {
   adjacentSectionIdAfterDelete,
   insertSectionAt,
@@ -667,9 +668,13 @@ export function SellerSiteEditorClient({
     () => getPageSections(config, previewPage),
     [config, previewPage]
   );
+  const selectablePreviewSections = useMemo(
+    () => previewSelectableSections(previewPage, config.sections, previewPageSections),
+    [previewPage, config.sections, previewPageSections]
+  );
   const selectablePreviewSectionIds = useMemo(
-    () => previewPageSections.map((sec) => sec.id),
-    [previewPageSections]
+    () => selectablePreviewSections.map((entry) => entry.id),
+    [selectablePreviewSections]
   );
   const sectionAddLimitContext = useMemo(
     () => ({
@@ -699,16 +704,25 @@ export function SellerSiteEditorClient({
     return activePageSections[0];
   }, [activePageSections, selectedSectionId]);
 
+  const selectedPreviewSectionId = useMemo(() => {
+    if (!selectedSection) return null;
+    const isMatchedInPreview = selectablePreviewSections.some(
+      (entry) => entry.id === selectedSection.id && entry.page === sectionPageKey
+    );
+    return isMatchedInPreview ? selectedSection.id : null;
+  }, [selectedSection, selectablePreviewSections, sectionPageKey]);
+
   const handleSelectSectionFromPreview = useCallback(
     (sectionId: string) => {
-      if (previewPageSections.length > 0) {
-        setSectionPageKey(previewPage);
+      const target = selectablePreviewSections.find((entry) => entry.id === sectionId);
+      if (target) {
+        setSectionPageKey(target.page);
       }
       setSelectedSectionId(sectionId);
       setOpenAccordions((prev) => (prev.includes("sections") ? prev : [...prev, "sections"]));
       setScrollEditorNonce((n) => n + 1);
     },
-    [previewPage, previewPageSections.length]
+    [selectablePreviewSections]
   );
 
   const activePublishedVersionNumber = useMemo(() => {
@@ -2722,9 +2736,7 @@ export function SellerSiteEditorClient({
                   resetScrollKey={`${config.template_id}:${previewPage}:${previewDevice}`}
                   viewportHeight={600}
                   selectableSectionIds={selectablePreviewSectionIds}
-                  selectedSectionId={
-                    previewPage === sectionPageKey ? (selectedSection?.id ?? null) : null
-                  }
+                  selectedSectionId={selectedPreviewSectionId}
                   onSelectSection={handleSelectSectionFromPreview}
                 >
                   <SitePreviewContent

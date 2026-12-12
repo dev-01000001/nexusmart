@@ -1,5 +1,77 @@
-// Pure helpers for SitePreviewFrame section click-to-select (U2).
+// Pure helpers for SitePreviewFrame section click-to-select (U2, G2).
 // No React/DOM runtime dependencies so this module runs in client components and `node --test`.
+
+import type { TemplatePageKey } from "./siteEditorTypes";
+
+export interface PreviewSelectableSectionInput {
+  id: string;
+  type: string;
+  visible?: boolean;
+}
+
+export interface PreviewSelectableSection {
+  id: string;
+  page: TemplatePageKey;
+}
+
+function isNonEmptySectionId(id: unknown): id is string {
+  return typeof id === "string" && id.trim().length > 0;
+}
+
+/**
+ * Returns selectable preview sections in DOM order for `previewPage`.
+ * On `info`, visible home `text` sections rendered as `<article>` precede `info` sections,
+ * unless an `info` section has the same ID (in which case `info` takes precedence).
+ */
+export function previewSelectableSections(
+  previewPage: TemplatePageKey,
+  homeSections: readonly PreviewSelectableSectionInput[] | undefined | null,
+  pageSections: readonly PreviewSelectableSectionInput[] | undefined | null
+): PreviewSelectableSection[] {
+  const safePageSections = pageSections ?? [];
+  const result: PreviewSelectableSection[] = [];
+  const seen = new Set<string>();
+
+  if (previewPage === "info") {
+    const infoIds = new Set<string>();
+    for (const sec of safePageSections) {
+      if (isNonEmptySectionId(sec.id)) {
+        infoIds.add(sec.id);
+      }
+    }
+
+    for (const sec of homeSections ?? []) {
+      if (!(sec.visible && sec.type === "text")) continue;
+      if (!isNonEmptySectionId(sec.id) || infoIds.has(sec.id) || seen.has(sec.id)) continue;
+      seen.add(sec.id);
+      result.push({ id: sec.id, page: "home" });
+    }
+  }
+
+  for (const sec of safePageSections) {
+    if (!isNonEmptySectionId(sec.id) || seen.has(sec.id)) continue;
+    seen.add(sec.id);
+    result.push({ id: sec.id, page: previewPage });
+  }
+
+  return result;
+}
+
+/**
+ * Derives the set of home text section IDs that may receive an `id` attribute
+ * on `<article>` elements in the `info` page preview.
+ */
+export function previewInfoHomeArticleIds(
+  entries: readonly PreviewSelectableSection[]
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    if (entry.page === "home" && isNonEmptySectionId(entry.id)) {
+      ids.add(entry.id);
+    }
+  }
+  return ids;
+}
 
 /**
  * Walks an ordered list of ancestor element IDs (closest target first) and returns the first ID
