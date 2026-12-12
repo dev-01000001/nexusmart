@@ -450,6 +450,8 @@ func (p *AnthropicProvider) applyHeaders(req *http.Request, stream bool) {
 	req.Header.Set("anthropic-version", defaultAnthropicVersion)
 	if stream {
 		req.Header.Set("Accept", "text/event-stream")
+		// Disable transparent gzip compression so SSE chunks are flushed incrementally rather than buffered in gzip frames.
+		req.Header.Set("Accept-Encoding", "identity")
 	}
 }
 

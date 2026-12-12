@@ -687,3 +687,72 @@ func TestUsageAddIncludesCacheTokens(t *testing.T) {
 		t.Fatalf("unexpected accumulated Usage: %+v", total)
 	}
 }
+
+func TestAnthropicProvider_StreamAcceptEncodingIdentity(t *testing.T) {
+	t.Parallel()
+
+	var (
+		streamAcceptEncoding   string
+		streamAccept           string
+		completeAcceptEncoding string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var body struct {
+			Stream bool `json:"stream"`
+		}
+		_ = json.Unmarshal(raw, &body)
+		if body.Stream {
+			streamAcceptEncoding = r.Header.Get("Accept-Encoding")
+			streamAccept = r.Header.Get("Accept")
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":5}}}\n\n")
+			_, _ = io.WriteString(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}\n\n")
+			_, _ = io.WriteString(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":2}}\n\n")
+			_, _ = io.WriteString(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+			return
+		}
+		completeAcceptEncoding = r.Header.Get("Accept-Encoding")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":2}}`)
+	}))
+	defer srv.Close()
+
+	p, err := NewAnthropicProvider(AnthropicConfig{
+		BaseURL: srv.URL,
+		APIKey:  "k",
+		Model:   "claude-haiku-5-5",
+		Timeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("NewAnthropicProvider: %v", err)
+	}
+
+	// Verify header set directly before Transport runs: non-stream must not force Accept-Encoding.
+	rawReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/messages", nil)
+	p.applyHeaders(rawReq, false)
+	if got := rawReq.Header.Get("Accept-Encoding"); got != "" {
+		t.Fatalf("applyHeaders(stream=false) must not set Accept-Encoding, got %q", got)
+	}
+
+	if _, err := p.StreamChat(context.Background(), ChatRequest{
+		Messages: []Message{{Role: RoleUser, Content: "hi"}},
+	}, func(StreamEvent) error { return nil }); err != nil {
+		t.Fatalf("StreamChat: %v", err)
+	}
+	if streamAcceptEncoding != "identity" {
+		t.Errorf("StreamChat Accept-Encoding = %q, want %q", streamAcceptEncoding, "identity")
+	}
+	if streamAccept != "text/event-stream" {
+		t.Errorf("StreamChat Accept = %q, want %q", streamAccept, "text/event-stream")
+	}
+
+	if _, err := p.Complete(context.Background(), CompleteRequest{
+		Prompt: "hi",
+	}); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if completeAcceptEncoding == "identity" {
+		t.Errorf("Complete must not force Accept-Encoding: identity, got %q", completeAcceptEncoding)
+	}
+}
