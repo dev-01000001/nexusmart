@@ -324,7 +324,7 @@ export function SellerSiteEditorClient({
   const [domains, setDomains] = useState<SiteDomainDTO[]>(initialDomains);
   const [activeTab, setActiveTab] = useState<EditorTab>(resolvedInitialTab);
   const [openAccordions, setOpenAccordions] = useState<string[]>(() =>
-    initialCustomizeSection === "sections" ? ["sections"] : ["colors", "brand-font"]
+    initialCustomizeSection === "sections" ? ["sections"] : ["colors", "brand-font", "sections"]
   );
 
   useEffect(() => {
