@@ -738,9 +738,14 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 	t.Run("search_products grounded list", func(t *testing.T) {
 		payload := `{"ok":true,"data":{"products":[{"id":"prod-bd-01","shop_id":"shop-bach-dang","name":"Áo Thun Compact Đen","min_price_vnd":249000,"max_price_vnd":249000,"in_stock":true,"skus":[{"id":"sku-bd-01-m","name":"Đen - M","price_vnd":249000,"available_stock":12}]}]}}`
 		out := runTurn1("search_products", payload)
-		for _, want := range []string{"Áo Thun Compact Đen", "prod-bd-01", "249.000₫", "sku-bd-01-m"} {
+		for _, want := range []string{"Áo Thun Compact Đen", "249.000₫", "Đen - M"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("expected %q in %q", want, out)
+			}
+		}
+		for _, leaked := range []string{"prod-bd-01", "sku-bd-01-m", "tồn:", "mã SKU"} {
+			if strings.Contains(out, leaked) {
+				t.Errorf("L11: must not leak internal code/stock %q in %q", leaked, out)
 			}
 		}
 	})
@@ -761,13 +766,13 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 	})
 
 	t.Run("add_to_cart confirmation and success", func(t *testing.T) {
-		confirmOut := runTurn1("add_to_cart", `{"ok":true,"requires_confirmation":true,"data":{"sku_id":"sku-bd-01-m","quantity":2,"price_vnd":249000}}`)
-		if !strings.Contains(confirmOut, "xác nhận") || !strings.Contains(confirmOut, "sku-bd-01-m") {
-			t.Errorf("expected confirmation prompt, got %q", confirmOut)
+		confirmOut := runTurn1("add_to_cart", `{"ok":true,"requires_confirmation":true,"data":{"sku_id":"sku-bd-01-m","product_name":"Áo Thun Compact","variant_label":"Đen / M","quantity":2,"price_vnd":249000}}`)
+		if !strings.Contains(confirmOut, "xác nhận") || !strings.Contains(confirmOut, "Áo Thun Compact") || !strings.Contains(confirmOut, "Đen / M") || strings.Contains(confirmOut, "sku-bd-01-m") {
+			t.Errorf("expected clean confirmation prompt without SKU code, got %q", confirmOut)
 		}
-		okOut := runTurn1("add_to_cart", `{"ok":true,"data":{"sku_id":"sku-bd-01-m","quantity":2}}`)
-		if !strings.Contains(okOut, "/cart") || !strings.Contains(okOut, "không tự động thanh toán") {
-			t.Errorf("expected /cart link and no-auto-checkout note, got %q", okOut)
+		okOut := runTurn1("add_to_cart", `{"ok":true,"data":{"sku_id":"sku-bd-01-m","product_name":"Áo Thun Compact","variant_label":"Đen / M","quantity":2}}`)
+		if !strings.Contains(okOut, "/cart") || !strings.Contains(okOut, "không tự động thanh toán") || strings.Contains(okOut, "sku-bd-01-m") {
+			t.Errorf("expected /cart link and no-auto-checkout note without SKU code, got %q", okOut)
 		}
 	})
 
@@ -799,29 +804,25 @@ func TestMockProvider_Turn1GroundedRendering(t *testing.T) {
 		}
 	})
 
-	t.Run("handoff_to_agent renders ticket code without leaking raw UUID and localizes status", func(t *testing.T) {
-		out := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"chat-999","status":"handed_off","estimated_response":"trong 15 phút"}}`)
-		if !strings.Contains(out, "chat-999") || !strings.Contains(out, "Đã chuyển tiếp") || strings.Contains(out, "handed_off") {
-			t.Errorf("expected conversation id and localized status in %q", out)
+	t.Run("handoff_to_agent renders ticket code without leaking raw UUID or platform hours", func(t *testing.T) {
+		out := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"chat-999","status":"handed_off"}}`)
+		if !strings.Contains(out, "nhân viên cửa hàng") || !strings.Contains(out, "Tin nhắn") || strings.Contains(out, "08:00") || strings.Contains(out, "handed_off") {
+			t.Errorf("unexpected handoff text: %q", out)
 		}
-		outTicket := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","ticket_code":"#HT-23CA3676","conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected","estimated_response":"Ngoài giờ làm việc (08:00–22:00)."}}`)
-		if !strings.Contains(outTicket, "#HT-23CA3676") || !strings.Contains(outTicket, "mã yêu cầu:") || !strings.Contains(outTicket, "Đã kết nối") {
-			t.Errorf("expected #HT-23CA3676 ticket code and localized status in %q", outTicket)
+		outTicket := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","ticket_code":"#HT-23CA3676","conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected","estimated_response":""}}`)
+		if !strings.Contains(outTicket, "#HT-23CA3676") || !strings.Contains(outTicket, "nhân viên cửa hàng") || !strings.Contains(outTicket, "Tin nhắn") {
+			t.Errorf("expected #HT-23CA3676 and store staff message in %q", outTicket)
 		}
-		if strings.Contains(outTicket, "97e5ef7b") || strings.Contains(outTicket, "5ac8378c") || strings.Contains(outTicket, "..") {
-			t.Errorf("must not leak raw UUID or double period in %q", outTicket)
+		if strings.Contains(outTicket, "97e5ef7b") || strings.Contains(outTicket, "5ac8378c") || strings.Contains(outTicket, "08:00") || strings.Contains(outTicket, "..") {
+			t.Errorf("must not leak raw UUID, platform hours, or double period in %q", outTicket)
 		}
 		outUUIDTicketOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"ticket_id":"97e5ef7b-0f75-4da8-babf-624723ca3676","status":"queued_offline"}}`)
-		if strings.Contains(outUUIDTicketOnly, "97e5ef7b") || !strings.Contains(outUUIDTicketOnly, "Đã ghi nhận chờ phản hồi") {
-			t.Errorf("must not leak raw UUID ticket_id and must localize status in %q", outUUIDTicketOnly)
+		if strings.Contains(outUUIDTicketOnly, "97e5ef7b") || strings.Contains(outUUIDTicketOnly, "08:00") || !strings.Contains(outUUIDTicketOnly, "nhân viên cửa hàng") {
+			t.Errorf("must not leak raw UUID or platform hours in %q", outUUIDTicketOnly)
 		}
 		outUUIDConvOnly := runTurn1("handoff_to_agent", `{"ok":true,"data":{"conversation_id":"5ac8378c-16d9-4567-9902-89af6c884e4d","status":"connected"}}`)
 		if strings.Contains(outUUIDConvOnly, "5ac8378c") {
 			t.Errorf("must not leak raw UUID conversation_id in %q", outUUIDConvOnly)
-		}
-		outUnknown := runTurn1("handoff_to_agent", `{"ok":true,"data":{"status":"mystery_state"}}`)
-		if !strings.Contains(outUnknown, "Khác") || strings.Contains(outUnknown, "mystery_state") {
-			t.Errorf("expected unknown handoff status mapped to Khác, got %q", outUnknown)
 		}
 	})
 }

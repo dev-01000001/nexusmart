@@ -36,6 +36,14 @@ type AssistantBackend interface {
 	AdminUpsertPolicyDoc(ctx context.Context, actorID string, req service.AdminUpsertPolicyDocRequest) (*service.AdminUpsertPolicyDocResult, error)
 	AdminDeletePolicyDoc(ctx context.Context, slug string) (*service.AdminDeletePolicyDocResult, error)
 	AdminGetQualityStats(ctx context.Context, fromTime, toTime *time.Time) (*service.AdminGetQualityStatsResult, error)
+	GetAssistantProfile(ctx context.Context, cc tools.CallContext) (*service.AssistantProfileRecord, error)
+	UpdateAssistantProfile(ctx context.Context, cc tools.CallContext, in service.UpdateAssistantProfileInput) (*service.AssistantProfileRecord, error)
+	GetPublicAssistantProfile(ctx context.Context, shopID string) (*service.PublicAssistantProfileResult, error)
+	ListAssistantConversations(ctx context.Context, cc tools.CallContext, in service.ListShopConversationsInput) (*service.ListShopConversationsResult, error)
+	GetAssistantConversation(ctx context.Context, cc tools.CallContext, conversationID string) (*service.GetShopConversationResult, error)
+	UpdateShopHandoffTicket(ctx context.Context, cc tools.CallContext, ticketID, status string) (*service.HandoffTicketRecord, error)
+	AdminListShopAssistantUsage(ctx context.Context, days, page, pageSize int32) (*service.AdminListShopAssistantUsageResult, error)
+	AdminUpdateShopAssistantControls(ctx context.Context, shopID string, dailyCostLimitVND int64, knowledgeDisabled bool) (*service.AdminShopControlsResult, error)
 }
 
 // Server implements assistantv1.AssistantServiceServer.
@@ -90,8 +98,34 @@ func (s *Server) SellerReport(ctx context.Context, req *assistantv1.SellerReport
 	if err != nil {
 		return nil, mapError(err)
 	}
-	top := make([]*assistantv1.TopProductStat, 0, len(res.Metrics.TopProducts))
-	for _, tp := range res.Metrics.TopProducts {
+	lowStock := make([]*assistantv1.LowStockItem, 0, len(res.LowStock))
+	for _, it := range res.LowStock {
+		lowStock = append(lowStock, &assistantv1.LowStockItem{
+			ProductId:    it.ProductID,
+			ProductName:  it.ProductName,
+			VariantLabel: it.VariantLabel,
+			Available:    it.Available,
+		})
+	}
+	out := &assistantv1.SellerReportResponse{
+		ShopId:              res.ShopID,
+		Period:              res.Period,
+		Answer:              res.Answer,
+		Metrics:             toProtoSellerReportMetrics(res.Metrics),
+		Usage:               toProtoUsage(res.Usage),
+		Intent:              res.Intent,
+		LowStock:            lowStock,
+		PreviousPeriodLabel: res.PreviousPeriodLabel,
+	}
+	if res.PreviousMetrics != nil {
+		out.PreviousMetrics = toProtoSellerReportMetrics(*res.PreviousMetrics)
+	}
+	return out, nil
+}
+
+func toProtoSellerReportMetrics(m service.SellerReportMetrics) *assistantv1.SellerReportMetrics {
+	top := make([]*assistantv1.TopProductStat, 0, len(m.TopProducts))
+	for _, tp := range m.TopProducts {
 		top = append(top, &assistantv1.TopProductStat{
 			ProductId:   tp.ProductID,
 			ProductName: tp.ProductName,
@@ -99,22 +133,16 @@ func (s *Server) SellerReport(ctx context.Context, req *assistantv1.SellerReport
 			RevenueVnd:  tp.RevenueVND,
 		})
 	}
-	return &assistantv1.SellerReportResponse{
-		ShopId: res.ShopID,
-		Period: res.Period,
-		Answer: res.Answer,
-		Metrics: &assistantv1.SellerReportMetrics{
-			TotalOrders:         res.Metrics.TotalOrders,
-			CompletedOrders:     res.Metrics.CompletedOrders,
-			CancelledOrders:     res.Metrics.CancelledOrders,
-			CancelRatePct:       res.Metrics.CancelRatePct,
-			GrossRevenueVnd:     res.Metrics.GrossRevenueVND,
-			AvailableBalanceVnd: res.Metrics.AvailableBalanceVND,
-			PendingBalanceVnd:   res.Metrics.PendingBalanceVND,
-			TopProducts:         top,
-		},
-		Usage: toProtoUsage(res.Usage),
-	}, nil
+	return &assistantv1.SellerReportMetrics{
+		TotalOrders:         m.TotalOrders,
+		CompletedOrders:     m.CompletedOrders,
+		CancelledOrders:     m.CancelledOrders,
+		CancelRatePct:       m.CancelRatePct,
+		GrossRevenueVnd:     m.GrossRevenueVND,
+		AvailableBalanceVnd: m.AvailableBalanceVND,
+		PendingBalanceVnd:   m.PendingBalanceVND,
+		TopProducts:         top,
+	}
 }
 
 func (s *Server) DescribeProduct(ctx context.Context, req *assistantv1.DescribeProductRequest) (*assistantv1.DescribeProductResponse, error) {
@@ -502,7 +530,294 @@ func (s *Server) AdminGetQualityStats(ctx context.Context, req *assistantv1.Admi
 		HelpfulCount:          res.HelpfulCount,
 		OverallHelpfulRatePct: res.OverallHelpfulRatePct,
 		Buckets:               buckets,
+		PromptVersion:         res.PromptVersion,
+		Model:                 res.Model,
+		Effort:                res.Effort,
+		FallbackModel:         res.FallbackModel,
 	}, nil
+}
+
+func (s *Server) GetAssistantProfile(ctx context.Context, _ *assistantv1.GetAssistantProfileRequest) (*assistantv1.GetAssistantProfileResponse, error) {
+	cc, err := requireVerifiedSellerCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.GetAssistantProfile(ctx, cc)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.GetAssistantProfileResponse{
+		Profile: toProtoAssistantProfile(res),
+	}, nil
+}
+
+func (s *Server) UpdateAssistantProfile(ctx context.Context, req *assistantv1.UpdateAssistantProfileRequest) (*assistantv1.UpdateAssistantProfileResponse, error) {
+	cc, err := requireVerifiedSellerCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := req.GetProfile()
+	if p == nil {
+		return nil, status.Error(codes.InvalidArgument, "profile: Thiếu thông tin hồ sơ trợ lý.")
+	}
+	knowledge := make([]service.ShopKnowledgeItemRecord, 0, len(p.GetKnowledge()))
+	for _, k := range p.GetKnowledge() {
+		if k == nil {
+			continue
+		}
+		knowledge = append(knowledge, service.ShopKnowledgeItemRecord{
+			ID:       k.GetId(),
+			Category: k.GetCategory(),
+			Question: k.GetQuestion(),
+			Answer:   k.GetAnswer(),
+			Enabled:  k.GetEnabled(),
+		})
+	}
+	res, err := s.svc.UpdateAssistantProfile(ctx, cc, service.UpdateAssistantProfileInput{
+		Enabled:             p.GetEnabled(),
+		DisplayName:         p.GetDisplayName(),
+		Greeting:            p.GetGreeting(),
+		Tone:                protoToneToString(p.GetTone()),
+		StarterPrompts:      p.GetStarterPrompts(),
+		HandoffPresetTopics: p.GetHandoffPresetTopics(),
+		HandoffCustomTopics: p.GetHandoffCustomTopics(),
+		Knowledge:           knowledge,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.UpdateAssistantProfileResponse{
+		Profile: toProtoAssistantProfile(res),
+	}, nil
+}
+
+func (s *Server) GetPublicAssistantProfile(ctx context.Context, req *assistantv1.GetPublicAssistantProfileRequest) (*assistantv1.GetPublicAssistantProfileResponse, error) {
+	res, err := s.svc.GetPublicAssistantProfile(ctx, req.GetShopId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.GetPublicAssistantProfileResponse{
+		Enabled:        res.Enabled,
+		DisplayName:    res.DisplayName,
+		Greeting:       res.Greeting,
+		StarterPrompts: res.StarterPrompts,
+	}, nil
+}
+
+func (s *Server) ListAssistantConversations(ctx context.Context, req *assistantv1.ListAssistantConversationsRequest) (*assistantv1.ListAssistantConversationsResponse, error) {
+	cc, err := requireVerifiedSellerCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.ListAssistantConversations(ctx, cc, service.ListShopConversationsInput{
+		Filter:   req.GetFilter(),
+		Days:     req.GetDays(),
+		Page:     req.GetPage(),
+		PageSize: req.GetPageSize(),
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*assistantv1.AssistantConversationSummary, 0, len(res.Items))
+	for _, it := range res.Items {
+		items = append(items, toProtoConversationSummary(it))
+	}
+	return &assistantv1.ListAssistantConversationsResponse{
+		Items:    items,
+		Total:    res.Total,
+		Page:     res.Page,
+		PageSize: res.PageSize,
+		Stats: &assistantv1.AssistantShopStats{
+			Conversations:  res.Stats.Conversations,
+			HandedOff:      res.Stats.HandedOff,
+			HandoffRatePct: res.Stats.HandoffRatePct,
+			FeedbackTotal:  res.Stats.FeedbackTotal,
+			Helpful:        res.Stats.Helpful,
+			HelpfulRatePct: res.Stats.HelpfulRatePct,
+			Blocked:        res.Stats.Blocked,
+		},
+	}, nil
+}
+
+func (s *Server) GetAssistantConversation(ctx context.Context, req *assistantv1.GetAssistantConversationRequest) (*assistantv1.GetAssistantConversationResponse, error) {
+	cc, err := requireVerifiedSellerCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.svc.GetAssistantConversation(ctx, cc, req.GetConversationId())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	msgs := make([]*assistantv1.AssistantTranscriptMessage, 0, len(res.Messages))
+	for _, m := range res.Messages {
+		pm := &assistantv1.AssistantTranscriptMessage{
+			Id:       m.ID,
+			Role:     m.Role,
+			Content:  m.Content,
+			Feedback: m.Feedback,
+		}
+		if !m.CreatedAt.IsZero() {
+			pm.CreatedAt = timestamppb.New(m.CreatedAt)
+		}
+		msgs = append(msgs, pm)
+	}
+	return &assistantv1.GetAssistantConversationResponse{
+		Conversation: toProtoConversationSummary(res.Conversation),
+		Messages:     msgs,
+	}, nil
+}
+
+func (s *Server) UpdateShopHandoffTicket(ctx context.Context, req *assistantv1.UpdateShopHandoffTicketRequest) (*assistantv1.UpdateShopHandoffTicketResponse, error) {
+	cc, err := requireVerifiedSellerCallContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := s.svc.UpdateShopHandoffTicket(ctx, cc, req.GetTicketId(), req.GetStatus())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.UpdateShopHandoffTicketResponse{
+		Ticket: toProtoHandoffTicket(*updated),
+	}, nil
+}
+
+func (s *Server) AdminListShopAssistantUsage(ctx context.Context, req *assistantv1.AdminListShopAssistantUsageRequest) (*assistantv1.AdminListShopAssistantUsageResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapAssistantPoliciesRead) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to read shop assistant usage")
+	}
+	res, err := s.svc.AdminListShopAssistantUsage(ctx, req.GetDays(), req.GetPage(), req.GetPageSize())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	items := make([]*assistantv1.ShopAssistantUsage, 0, len(res.Items))
+	for _, it := range res.Items {
+		items = append(items, &assistantv1.ShopAssistantUsage{
+			ShopId:            it.ShopID,
+			ShopName:          it.ShopName,
+			Conversations:     it.Conversations,
+			Requests:          it.Requests,
+			CostVnd:           it.CostVND,
+			TodayCostVnd:      it.TodayCostVND,
+			DailyCostLimitVnd: it.DailyCostLimitVND,
+			DislikedRatePct:   it.DislikedRatePct,
+			Blocked:           it.Blocked,
+			KnowledgeItems:    it.KnowledgeItems,
+			KnowledgeDisabled: it.KnowledgeDisabled,
+		})
+	}
+	return &assistantv1.AdminListShopAssistantUsageResponse{
+		Items:                    items,
+		Total:                    res.Total,
+		Page:                     res.Page,
+		PageSize:                 res.PageSize,
+		DefaultDailyCostLimitVnd: res.DefaultDailyCostLimitVND,
+	}, nil
+}
+
+func (s *Server) AdminUpdateShopAssistantControls(ctx context.Context, req *assistantv1.AdminUpdateShopAssistantControlsRequest) (*assistantv1.AdminUpdateShopAssistantControlsResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	}
+	if !auth.HasCapability(claims, auth.CapAssistantPoliciesWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to update shop assistant controls")
+	}
+	res, err := s.svc.AdminUpdateShopAssistantControls(ctx, req.GetShopId(), req.GetDailyCostLimitVnd(), req.GetKnowledgeDisabled())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &assistantv1.AdminUpdateShopAssistantControlsResponse{
+		ShopId:            res.ShopID,
+		DailyCostLimitVnd: res.DailyCostLimitVND,
+		KnowledgeDisabled: res.KnowledgeDisabled,
+	}, nil
+}
+
+func requireVerifiedSellerCallContext(ctx context.Context) (tools.CallContext, error) {
+	cc, err := requireAuthCallContext(ctx)
+	if err != nil {
+		return tools.CallContext{}, err
+	}
+	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
+		return tools.CallContext{}, status.Error(codes.PermissionDenied, "Chỉ người bán đã xác thực cửa hàng mới có quyền truy cập.")
+	}
+	return cc, nil
+}
+
+func protoToneToString(t assistantv1.AssistantTone) string {
+	switch t {
+	case assistantv1.AssistantTone_ASSISTANT_TONE_FRIENDLY:
+		return "friendly"
+	case assistantv1.AssistantTone_ASSISTANT_TONE_FORMAL, assistantv1.AssistantTone_ASSISTANT_TONE_UNSPECIFIED:
+		return "formal"
+	default:
+		return "invalid"
+	}
+}
+
+func stringToProtoTone(s string) assistantv1.AssistantTone {
+	if strings.EqualFold(strings.TrimSpace(s), "friendly") {
+		return assistantv1.AssistantTone_ASSISTANT_TONE_FRIENDLY
+	}
+	return assistantv1.AssistantTone_ASSISTANT_TONE_FORMAL
+}
+
+func toProtoAssistantProfile(p *service.AssistantProfileRecord) *assistantv1.AssistantProfile {
+	if p == nil {
+		return &assistantv1.AssistantProfile{}
+	}
+	knowledge := make([]*assistantv1.ShopKnowledgeItem, 0, len(p.Knowledge))
+	for _, k := range p.Knowledge {
+		knowledge = append(knowledge, &assistantv1.ShopKnowledgeItem{
+			Id:       k.ID,
+			Category: k.Category,
+			Question: k.Question,
+			Answer:   k.Answer,
+			Enabled:  k.Enabled,
+		})
+	}
+	out := &assistantv1.AssistantProfile{
+		ShopId:                   p.ShopID,
+		Enabled:                  p.Enabled,
+		DisplayName:              p.DisplayName,
+		Greeting:                 p.Greeting,
+		Tone:                     stringToProtoTone(p.Tone),
+		StarterPrompts:           p.StarterPrompts,
+		HandoffPresetTopics:      p.HandoffPresetTopics,
+		HandoffCustomTopics:      p.HandoffCustomTopics,
+		Knowledge:                knowledge,
+		KnowledgeDisabledByAdmin: p.KnowledgeDisabledByAdmin,
+	}
+	if !p.UpdatedAt.IsZero() {
+		out.UpdatedAt = timestamppb.New(p.UpdatedAt)
+	}
+	return out
+}
+
+func toProtoConversationSummary(s service.ShopConversationSummaryRecord) *assistantv1.AssistantConversationSummary {
+	out := &assistantv1.AssistantConversationSummary{
+		Id:            s.ID,
+		CustomerLabel: s.CustomerLabel,
+		FirstQuestion: s.FirstQuestion,
+		MessageCount:  s.MessageCount,
+		HandedOff:     s.HandedOff,
+		TicketId:      s.TicketID,
+		TicketCode:    s.TicketCode,
+		TicketStatus:  s.TicketStatus,
+		Disliked:      s.Disliked,
+		Blocked:       s.Blocked,
+	}
+	if !s.StartedAt.IsZero() {
+		out.StartedAt = timestamppb.New(s.StartedAt)
+	}
+	if !s.LastMessageAt.IsZero() {
+		out.LastMessageAt = timestamppb.New(s.LastMessageAt)
+	}
+	return out
 }
 
 func protoOutcomeToString(o assistantv1.ReplySuggestionOutcome) string {
@@ -646,6 +961,7 @@ func toProtoPolicyDoc(d service.PolicyDocRecord) *assistantv1.PolicyDoc {
 		Title:        d.Title,
 		BodyMarkdown: d.BodyMarkdown,
 		UpdatedBy:    d.UpdatedBy,
+		Source:       d.Source,
 	}
 	if !d.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(d.CreatedAt)

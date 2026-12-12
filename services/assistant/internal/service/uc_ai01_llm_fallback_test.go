@@ -148,8 +148,8 @@ func TestUCAI01_LLMErrorFallsBackToKeywordProductSearch(t *testing.T) {
 			t.Fatalf("expected no product card tool_result when 0 hits, got %+v", results)
 		}
 		out := text.String()
-		if !strings.Contains(out, "Xin lỗi") || !strings.Contains(out, "/search") {
-			t.Fatalf("expected apology + /search suggestion, got %q", out)
+		if !strings.Contains(out, "Trợ lý AI hiện đang bận") || !strings.Contains(out, "/search") || strings.Contains(out, "Xin lỗi") {
+			t.Fatalf("expected clean busy message + /search suggestion without 'Xin lỗi', got %q", out)
 		}
 		if doneEv == nil || doneEv.Model != "keyword-fallback" || len(doneEv.Products) != 0 {
 			t.Fatalf("unexpected done event: %+v", doneEv)

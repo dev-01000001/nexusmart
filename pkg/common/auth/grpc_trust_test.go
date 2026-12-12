@@ -452,6 +452,13 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.assistant.v1.AssistantService/AdminUpsertPolicyDoc",
 		"/nexusmart.assistant.v1.AssistantService/AdminDeletePolicyDoc",
 		"/nexusmart.assistant.v1.AssistantService/AdminGetQualityStats",
+		"/nexusmart.assistant.v1.AssistantService/GetAssistantProfile",
+		"/nexusmart.assistant.v1.AssistantService/UpdateAssistantProfile",
+		"/nexusmart.assistant.v1.AssistantService/ListAssistantConversations",
+		"/nexusmart.assistant.v1.AssistantService/GetAssistantConversation",
+		"/nexusmart.assistant.v1.AssistantService/UpdateShopHandoffTicket",
+		"/nexusmart.assistant.v1.AssistantService/AdminListShopAssistantUsage",
+		"/nexusmart.assistant.v1.AssistantService/AdminUpdateShopAssistantControls",
 	}
 	expectedPublicRPCs := []string{
 		"/nexusmart.user.v1.UserService/Register",
@@ -495,6 +502,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.chat.v1.ChatService/ExchangeWSTicket",
 		"/nexusmart.chat.v1.ChatService/GetShopResponseStats",
 		"/nexusmart.assistant.v1.AssistantService/GetReviewSummary",
+		"/nexusmart.assistant.v1.AssistantService/GetPublicAssistantProfile",
 	}
 
 	if got, want := len(expectedServiceAllowlist)+len(userOnlyInternalRPCs), len(internalRPCs); got != want {
@@ -920,5 +928,40 @@ func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 		if err != nil || claims != nil {
 			t.Errorf("public site RPC %s: want anonymous nil claims, got claims=%+v err=%v", pubMethod, claims, err)
 		}
+	}
+}
+
+func TestAssistantR2RPCClassification(t *testing.T) {
+	ts := newEd25519TestSuite(t)
+	orderTok := ts.signService(t, "order-service")
+	assistantTok := ts.signService(t, "assistant-service")
+
+	userOnly := []string{
+		"/nexusmart.assistant.v1.AssistantService/GetAssistantProfile",
+		"/nexusmart.assistant.v1.AssistantService/UpdateAssistantProfile",
+		"/nexusmart.assistant.v1.AssistantService/ListAssistantConversations",
+		"/nexusmart.assistant.v1.AssistantService/GetAssistantConversation",
+		"/nexusmart.assistant.v1.AssistantService/UpdateShopHandoffTicket",
+		"/nexusmart.assistant.v1.AssistantService/AdminListShopAssistantUsage",
+		"/nexusmart.assistant.v1.AssistantService/AdminUpdateShopAssistantControls",
+	}
+	for _, m := range userOnly {
+		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m); status.Code(err) != codes.Unauthenticated {
+			t.Fatalf("anonymous %s: want Unauthenticated, got %v", m, err)
+		}
+		for _, svcTok := range []string{orderTok, assistantTok} {
+			if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, m, MDAuthorization, "Bearer "+svcTok); status.Code(err) != codes.PermissionDenied {
+				t.Fatalf("service token on %s: want PermissionDenied, got %v", m, err)
+			}
+		}
+	}
+
+	const pubProfile = "/nexusmart.assistant.v1.AssistantService/GetPublicAssistantProfile"
+	claims, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, pubProfile)
+	if err != nil || claims != nil {
+		t.Fatalf("anonymous %s: want nil claims and nil err, got claims=%+v err=%v", pubProfile, claims, err)
+	}
+	if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, pubProfile, MDAuthorization, "Bearer "+orderTok); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("service token on %s: want PermissionDenied, got %v", pubProfile, err)
 	}
 }

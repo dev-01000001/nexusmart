@@ -23,9 +23,10 @@ type Config struct {
 	NATSStream    string
 	NATSDLQStream string
 
-	UserJWTPublicJWKS string
-	ServicePublicJWKS string
-	AllowDevKeys      bool
+	UserJWTPublicJWKS    string
+	ServicePublicJWKS    string
+	ServiceJWTPrivateKey string
+	AllowDevKeys         bool
 
 	// Upstream service endpoints (trusted config only — never user-supplied).
 	GatewayURL      string
@@ -59,15 +60,12 @@ type Config struct {
 	DailyUserTokenLimit   int64
 	DailyCostLimitVND     int64
 	DailyCostHardLimitVND int64
+	ShopDailyCostLimitVND int64
 	CacheTTL              time.Duration
 	ReviewSummaryTTL      time.Duration
 	MinReviewsSummary     int
 	AbuseStrikeLimit      int
 	AbuseLockoutWindow    time.Duration
-
-	// Business hours (Asia/Ho_Chi_Minh, 24h) for handoff estimation.
-	BusinessHourStart int
-	BusinessHourEnd   int
 
 	// PoliciesDir overrides embedded policies if non-empty.
 	PoliciesDir          string
@@ -96,9 +94,10 @@ func Load() Config {
 		NATSStream:    env.EnvString("NATS_STREAM", "NEXUSMART"),
 		NATSDLQStream: env.EnvString("NATS_DLQ_STREAM", "NEXUSMART_DLQ"),
 
-		UserJWTPublicJWKS: env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
-		ServicePublicJWKS: env.EnvString("SERVICE_PUBLIC_JWKS", ""),
-		AllowDevKeys:      auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
+		UserJWTPublicJWKS:    env.EnvString("USER_JWT_PUBLIC_JWKS", ""),
+		ServicePublicJWKS:    env.EnvString("SERVICE_PUBLIC_JWKS", ""),
+		ServiceJWTPrivateKey: env.EnvString("SERVICE_JWT_PRIVATE_KEY", ""),
+		AllowDevKeys:         auth.ParseAllowDevKeys(env.EnvString("ALLOW_DEV_KEYS", "")),
 
 		GatewayURL:      strings.TrimRight(env.EnvString("GATEWAY_URL", "http://gateway:8080"), "/"),
 		SearchGRPCAddr:  env.EnvString("SEARCH_GRPC_ADDR", "search:50059"),
@@ -128,19 +127,17 @@ func Load() Config {
 		DailyUserTokenLimit:   int64(env.EnvInt("ASSISTANT_DAILY_USER_TOKEN_LIMIT", 50000)),
 		DailyCostLimitVND:     int64(env.EnvInt("ASSISTANT_DAILY_COST_LIMIT_VND", 500000)),
 		DailyCostHardLimitVND: int64(env.EnvInt("ASSISTANT_DAILY_COST_HARD_LIMIT_VND", 0)),
+		ShopDailyCostLimitVND: int64(env.EnvInt("ASSISTANT_SHOP_DAILY_COST_LIMIT_VND", 50000)),
 		CacheTTL:              env.EnvDuration("ASSISTANT_CACHE_TTL", 10*time.Minute),
 		ReviewSummaryTTL:      env.EnvDuration("ASSISTANT_REVIEW_SUMMARY_TTL", time.Hour),
 		MinReviewsSummary:     env.EnvInt("ASSISTANT_MIN_REVIEWS_SUMMARY", 10),
 		AbuseStrikeLimit:      env.EnvInt("ASSISTANT_ABUSE_STRIKE_LIMIT", 5),
 		AbuseLockoutWindow:    env.EnvDuration("ASSISTANT_ABUSE_LOCKOUT_WINDOW", 15*time.Minute),
 
-		BusinessHourStart: env.EnvInt("ASSISTANT_BUSINESS_HOUR_START", 8),
-		BusinessHourEnd:   env.EnvInt("ASSISTANT_BUSINESS_HOUR_END", 22),
-
 		PoliciesDir:          env.EnvString("ASSISTANT_POLICIES_DIR", ""),
 		PolicyReloadInterval: env.EnvDuration("ASSISTANT_POLICY_RELOAD_INTERVAL", 60*time.Second),
 
-		PromptVersion:   env.EnvString("ASSISTANT_PROMPT_VERSION", "prompt_v5"),
+		PromptVersion:   env.EnvString("ASSISTANT_PROMPT_VERSION", "prompt_v6"),
 		EvalHistoryPath: env.EnvString("ASSISTANT_EVAL_HISTORY_PATH", ""),
 
 		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),

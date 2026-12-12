@@ -129,7 +129,10 @@ func reportDateRangeForPeriod(period string, now time.Time) (normalized, fromDat
 	switch strings.ToLower(strings.TrimSpace(period)) {
 	case "today", "1d", "hom_nay":
 		return "today", toDate, toDate
-	case "30d", "month", "this_month", "thang":
+	case "this_month":
+		firstOfMonth := time.Date(todayVN.Year(), todayVN.Month(), 1, 0, 0, 0, 0, loc)
+		return "this_month", firstOfMonth.Format("2006-01-02"), toDate
+	case "30d", "month", "thang":
 		return "30d", todayVN.AddDate(0, 0, -29).Format("2006-01-02"), toDate
 	case "90d", "quarter", "this_quarter", "quy":
 		return "90d", todayVN.AddDate(0, 0, -89).Format("2006-01-02"), toDate

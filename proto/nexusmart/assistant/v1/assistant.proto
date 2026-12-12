@@ -58,12 +58,23 @@ message SellerReportMetrics {
   repeated TopProductStat top_products = 8;
 }
 
+message LowStockItem {
+  string product_id = 1;
+  string product_name = 2;
+  string variant_label = 3;
+  int32 available = 4;
+}
+
 message SellerReportResponse {
   string shop_id = 1;
   string period = 2;
   string answer = 3;
   SellerReportMetrics metrics = 4;
   UsageMetrics usage = 5;
+  string intent = 6;
+  repeated LowStockItem low_stock = 7;
+  SellerReportMetrics previous_metrics = 8;
+  string previous_period_label = 9;
 }
 
 message DescribeProductRequest {
@@ -266,6 +277,7 @@ message PolicyDoc {
   string updated_by = 4;
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp updated_at = 6;
+  string source = 7;
 }
 
 message AdminListPolicyDocsRequest {}
@@ -326,6 +338,171 @@ message AdminGetQualityStatsResponse {
   int64 helpful_count = 4;
   double overall_helpful_rate_pct = 5;
   repeated QualityStatsBucket buckets = 6;
+  string prompt_version = 7;
+  string model = 8;
+  string effort = 9;
+  string fallback_model = 10;
+}
+
+// --- Shop Assistant Profile, Knowledge, Conversations & Admin Controls ---
+
+enum AssistantTone {
+  ASSISTANT_TONE_UNSPECIFIED = 0;
+  ASSISTANT_TONE_FORMAL = 1;
+  ASSISTANT_TONE_FRIENDLY = 2;
+}
+
+message ShopKnowledgeItem {
+  string id = 1;
+  string category = 2;
+  string question = 3;
+  string answer = 4;
+  bool enabled = 5;
+}
+
+message AssistantProfile {
+  string shop_id = 1;
+  bool enabled = 2;
+  string display_name = 3;
+  string greeting = 4;
+  AssistantTone tone = 5;
+  repeated string starter_prompts = 6;
+  repeated string handoff_preset_topics = 7;
+  repeated string handoff_custom_topics = 8;
+  repeated ShopKnowledgeItem knowledge = 9;
+  bool knowledge_disabled_by_admin = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message GetAssistantProfileRequest {}
+
+message GetAssistantProfileResponse {
+  AssistantProfile profile = 1;
+}
+
+message UpdateAssistantProfileRequest {
+  AssistantProfile profile = 1;
+}
+
+message UpdateAssistantProfileResponse {
+  AssistantProfile profile = 1;
+}
+
+message GetPublicAssistantProfileRequest {
+  string shop_id = 1;
+}
+
+message GetPublicAssistantProfileResponse {
+  bool enabled = 1;
+  string display_name = 2;
+  string greeting = 3;
+  repeated string starter_prompts = 4;
+}
+
+message AssistantConversationSummary {
+  string id = 1;
+  string customer_label = 2;
+  string first_question = 3;
+  int32 message_count = 4;
+  bool handed_off = 5;
+  string ticket_id = 6;
+  string ticket_code = 7;
+  string ticket_status = 8;
+  bool disliked = 9;
+  bool blocked = 10;
+  google.protobuf.Timestamp started_at = 11;
+  google.protobuf.Timestamp last_message_at = 12;
+}
+
+message AssistantShopStats {
+  int64 conversations = 1;
+  int64 handed_off = 2;
+  double handoff_rate_pct = 3;
+  int64 feedback_total = 4;
+  int64 helpful = 5;
+  double helpful_rate_pct = 6;
+  int64 blocked = 7;
+}
+
+message ListAssistantConversationsRequest {
+  string filter = 1;
+  int32 days = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListAssistantConversationsResponse {
+  repeated AssistantConversationSummary items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  AssistantShopStats stats = 5;
+}
+
+message AssistantTranscriptMessage {
+  string id = 1;
+  string role = 2;
+  string content = 3;
+  string feedback = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message GetAssistantConversationRequest {
+  string conversation_id = 1;
+}
+
+message GetAssistantConversationResponse {
+  AssistantConversationSummary conversation = 1;
+  repeated AssistantTranscriptMessage messages = 2;
+}
+
+message UpdateShopHandoffTicketRequest {
+  string ticket_id = 1;
+  string status = 2;
+}
+
+message UpdateShopHandoffTicketResponse {
+  HandoffTicketItem ticket = 1;
+}
+
+message ShopAssistantUsage {
+  string shop_id = 1;
+  string shop_name = 2;
+  int64 conversations = 3;
+  int64 requests = 4;
+  int64 cost_vnd = 5;
+  int64 today_cost_vnd = 6;
+  int64 daily_cost_limit_vnd = 7;
+  double disliked_rate_pct = 8;
+  int64 blocked = 9;
+  int32 knowledge_items = 10;
+  bool knowledge_disabled = 11;
+}
+
+message AdminListShopAssistantUsageRequest {
+  int32 days = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message AdminListShopAssistantUsageResponse {
+  repeated ShopAssistantUsage items = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  int64 default_daily_cost_limit_vnd = 5;
+}
+
+message AdminUpdateShopAssistantControlsRequest {
+  string shop_id = 1;
+  int64 daily_cost_limit_vnd = 2;
+  bool knowledge_disabled = 3;
+}
+
+message AdminUpdateShopAssistantControlsResponse {
+  string shop_id = 1;
+  int64 daily_cost_limit_vnd = 2;
+  bool knowledge_disabled = 3;
 }
 
 service AssistantService {
@@ -347,4 +524,12 @@ service AssistantService {
   rpc AdminUpsertPolicyDoc(AdminUpsertPolicyDocRequest) returns (AdminUpsertPolicyDocResponse);
   rpc AdminDeletePolicyDoc(AdminDeletePolicyDocRequest) returns (AdminDeletePolicyDocResponse);
   rpc AdminGetQualityStats(AdminGetQualityStatsRequest) returns (AdminGetQualityStatsResponse);
+  rpc GetAssistantProfile(GetAssistantProfileRequest) returns (GetAssistantProfileResponse);
+  rpc UpdateAssistantProfile(UpdateAssistantProfileRequest) returns (UpdateAssistantProfileResponse);
+  rpc GetPublicAssistantProfile(GetPublicAssistantProfileRequest) returns (GetPublicAssistantProfileResponse);
+  rpc ListAssistantConversations(ListAssistantConversationsRequest) returns (ListAssistantConversationsResponse);
+  rpc GetAssistantConversation(GetAssistantConversationRequest) returns (GetAssistantConversationResponse);
+  rpc UpdateShopHandoffTicket(UpdateShopHandoffTicketRequest) returns (UpdateShopHandoffTicketResponse);
+  rpc AdminListShopAssistantUsage(AdminListShopAssistantUsageRequest) returns (AdminListShopAssistantUsageResponse);
+  rpc AdminUpdateShopAssistantControls(AdminUpdateShopAssistantControlsRequest) returns (AdminUpdateShopAssistantControlsResponse);
 }

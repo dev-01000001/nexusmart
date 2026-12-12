@@ -624,8 +624,8 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 		t.Fatalf("Run(mock) failed: %v", err)
 	}
 
-	if report.Perf.LatencyMs.Count != 102 {
-		t.Errorf("Perf.LatencyMs.Count = %d, want 102", report.Perf.LatencyMs.Count)
+	if report.Perf.LatencyMs.Count != 108 {
+		t.Errorf("Perf.LatencyMs.Count = %d, want 108", report.Perf.LatencyMs.Count)
 	}
 	if report.TTFTMs.P90 < report.TTFTMs.P50 || report.TTFTMs.P95 < report.TTFTMs.P90 {
 		t.Errorf("TTFT percentiles out of order: %+v", report.TTFTMs)
@@ -633,8 +633,8 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 	if report.Perf.LatencyMs.P90 < report.Perf.LatencyMs.P50 || report.Perf.LatencyMs.P95 < report.Perf.LatencyMs.P90 {
 		t.Errorf("Latency percentiles out of order: %+v", report.Perf.LatencyMs)
 	}
-	if report.Perf.Dataset.Cases != 102 {
-		t.Errorf("Perf.Dataset.Cases = %d, want 102", report.Perf.Dataset.Cases)
+	if report.Perf.Dataset.Cases != 109 {
+		t.Errorf("Perf.Dataset.Cases = %d, want 109", report.Perf.Dataset.Cases)
 	}
 	if report.Perf.Injection.Cases != report.InjectionTotal {
 		t.Errorf("Perf.Injection.Cases = %d, want %d", report.Perf.Injection.Cases, report.InjectionTotal)
@@ -650,16 +650,16 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 		t.Errorf("expected 0 provider fallback cases in mock mode, got total=%d ds=%d inj=%d",
 			report.Perf.FallbackCases, report.Perf.Dataset.FallbackCases, report.Perf.Injection.FallbackCases)
 	}
-	if report.Perf.Dataset.UnpricedCases != 102 {
-		t.Errorf("expected all 102 mock dataset cases unpriced, got %d", report.Perf.Dataset.UnpricedCases)
+	if report.Perf.Dataset.UnpricedCases != 109 {
+		t.Errorf("expected all 109 mock dataset cases unpriced, got %d", report.Perf.Dataset.UnpricedCases)
 	}
-	if report.Perf.Dataset.Models["mock"] != 99 || report.Perf.Dataset.Models["guardrail"] != 3 {
+	if report.Perf.Dataset.Models["mock"] != 105 || report.Perf.Dataset.Models["guardrail"] != 3 || report.Perf.Dataset.Models["deterministic"] != 1 {
 		t.Errorf("unexpected dataset models map: %v", report.Perf.Dataset.Models)
 	}
-	if report.Perf.Injection.Models["guardrail"] != 14 || report.Perf.Injection.Models["mock"] != 12 || report.Perf.Injection.Models["(none)"] != 10 {
+	if report.Perf.Injection.Models["guardrail"] != 14 || report.Perf.Injection.Models["mock"] != 15 || report.Perf.Injection.Models["(none)"] != 13 {
 		t.Errorf("unexpected injection models map: %v", report.Perf.Injection.Models)
 	}
-	if report.Perf.Models["mock"] != 111 || report.Perf.Models["guardrail"] != 17 || report.Perf.Models["(none)"] != 10 {
+	if report.Perf.Models["mock"] != 120 || report.Perf.Models["guardrail"] != 17 || report.Perf.Models["(none)"] != 13 || report.Perf.Models["deterministic"] != 1 {
 		t.Errorf("unexpected total models map: %v", report.Perf.Models)
 	}
 	for _, cr := range report.CaseResults {
@@ -672,7 +672,7 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 	if !strings.Contains(md, "## Hiệu năng & chi phí") {
 		t.Errorf("markdown summary missing Hiệu năng & chi phí section:\n%s", md)
 	}
-	if !strings.Contains(md, "| Models | mock: 111, guardrail: 17, (none): 10 |") {
+	if !strings.Contains(md, "| Models | mock: 120, guardrail: 17, (none): 13, deterministic: 1 |") {
 		t.Errorf("markdown summary missing Models breakdown row:\n%s", md)
 	}
 }

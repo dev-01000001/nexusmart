@@ -13,8 +13,10 @@ type CallContext struct {
 	UserRole     string // "", "buyer", "seller", "admin", "super_admin"
 	SellerShopID string // From verified JWT claims only (never request body)
 	ShopID       string // Storefront shop_id scoping product retrieval & handoff
+	SiteHost     string // Optional storefront host for public /policies page lookup
 	RawBearer    string // End-user Authorization Bearer token (empty if anonymous)
 	Confirmed    bool   // Explicit user confirmation for mutating tools (e.g. add_to_cart)
+	Preview      bool   // Seller playground preview mode (simulates mutating/handoff tools)
 }
 
 // Result is returned by executing a tool.

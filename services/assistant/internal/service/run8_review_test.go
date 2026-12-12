@@ -682,13 +682,13 @@ func TestRun8Item3_OwnershipBeforeToolsShopIDTrustAndBusinessErrors(t *testing.T
 	})
 }
 
-func TestRun8Item5_AfterHoursHealthyChatUsesQueuedOfflineStatus(t *testing.T) {
+func TestRun8Item5_AfterHoursHealthyChatUsesConnectedWithoutPlatformHours(t *testing.T) {
 	const (
 		shopID     = "shop-bach-dang"
 		chatConvID = "5ac8378c-16d9-4567-9902-89af6c884e4d"
 	)
 	vnLoc := time.FixedZone("ICT", 7*3600)
-	// 23:30 VN (outside 08:00-22:00 business hours), while chat service is healthy!
+	// 23:30 VN (L2: platform business hours removed; healthy chat is always connected without 08:00–22:00 copy).
 	afterHoursTime := time.Date(2026, 12, 2, 23, 30, 0, 0, vnLoc)
 
 	gw := &qaBuyer306FakeGW{chatConvID: chatConvID}
@@ -696,11 +696,9 @@ func TestRun8Item5_AfterHoursHealthyChatUsesQueuedOfflineStatus(t *testing.T) {
 	reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
 	cfg := config.Load()
 	cfg.CacheTTL = 0
-	cfg.BusinessHourStart = 8
-	cfg.BusinessHourEnd = 22
 	svc := New(Deps{
 		Config:    cfg,
-		LLM:       llm.NewMockProvider(380, 1900),
+		LLM:       llm.NewMockProvider(0, 0),
 		Guardrail: guardrail.New(),
 		Tools:     reg,
 		Store:     memStore,
@@ -739,24 +737,32 @@ func TestRun8Item5_AfterHoursHealthyChatUsesQueuedOfflineStatus(t *testing.T) {
 	if handoffRes == nil || !handoffRes.OK {
 		t.Fatalf("expected OK handoff tool_result, got %+v", handoffRes)
 	}
-	if statusVal, _ := handoffRes.Data["status"].(string); statusVal != "queued_offline" {
-		t.Errorf("after-hours healthy chat status = %q, want queued_offline (never connected)", statusVal)
+	if statusVal, _ := handoffRes.Data["status"].(string); statusVal != "connected" {
+		t.Errorf("L2: healthy chat status at 23:30 VN = %q, want connected", statusVal)
 	}
-	if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || within {
-		t.Errorf("after-hours within_business_hours = %v (ok=%v), want false", handoffRes.Data["within_business_hours"], ok)
+	if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || !within {
+		t.Errorf("L2: within_business_hours = %v (ok=%v), want true", handoffRes.Data["within_business_hours"], ok)
+	}
+	if est, _ := handoffRes.Data["estimated_response"].(string); est != "" {
+		t.Errorf("L2: estimated_response = %q, want empty", est)
 	}
 	if gotChatConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotChatConv != chatConvID {
-		t.Errorf("after-hours healthy chat should still keep chat_conversation_id=%q, got %q", chatConvID, gotChatConv)
+		t.Errorf("healthy chat should keep chat_conversation_id=%q, got %q", chatConvID, gotChatConv)
 	}
 	saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-night", shopID, afterHoursTime.Add(-time.Minute).UTC())
 	if err != nil || saved == nil {
-		t.Fatalf("expected saved after-hours ticket, got %+v err=%v", saved, err)
+		t.Fatalf("expected saved ticket, got %+v err=%v", saved, err)
 	}
-	if saved.Status != "queued_offline" {
-		t.Errorf("saved ticket status = %q, want queued_offline", saved.Status)
+	if saved.Status != "connected" {
+		t.Errorf("saved ticket status = %q, want connected", saved.Status)
 	}
 	reply := textBuilder.String()
-	if strings.Contains(reply, "Đã kết nối") || !strings.Contains(reply, "Đã ghi nhận chờ phản hồi") || !strings.Contains(reply, "Ngoài giờ làm việc") {
-		t.Errorf("after-hours reply inconsistent with after-hours status: %q", reply)
+	for _, forbidden := range []string{"08:00", "22:00", "giờ hỗ trợ", "Ngoài giờ làm việc"} {
+		if strings.Contains(reply, forbidden) {
+			t.Errorf("L2: reply must not mention platform hours %q: %q", forbidden, reply)
+		}
+	}
+	if !strings.Contains(reply, "nhân viên cửa hàng") || !strings.Contains(reply, "Tin nhắn") {
+		t.Errorf("L2: reply missing expected handoff copy: %q", reply)
 	}
 }

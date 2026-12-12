@@ -78,6 +78,20 @@ func WithNow(fn func() time.Time) RegistryOption {
 	}
 }
 
+// ShopPolicyLookup fetches published shop policy chunks (public RPC, cached 60s)
+// and enabled shop FAQ chunks (uncached) for storefront search_policies (L1).
+type ShopPolicyLookup interface {
+	GetPublicShopPolicies(ctx context.Context, shopID, host string) ([]policy.Chunk, error)
+	GetShopFAQChunks(ctx context.Context, shopID string) (chunks []policy.Chunk, knowledgeDisabled bool, err error)
+}
+
+// WithShopPolicyLookup configures storefront shop policy & FAQ retrieval for search_policies.
+func WithShopPolicyLookup(l ShopPolicyLookup) RegistryOption {
+	return func(r *Registry) {
+		r.shopPolicyLookup = l
+	}
+}
+
 // WithPendingCartStore configures the store used to bind add_to_cart confirmations to
 // server-side pending actions (Redis in production, in-memory fallback otherwise).
 func WithPendingCartStore(store PendingCartStore) RegistryOption {
@@ -89,15 +103,16 @@ func WithPendingCartStore(store PendingCartStore) RegistryOption {
 // Registry implements tools.Executor with strict role-based tool exposure,
 // end-user JWT forwarding, storefront shop isolation, and confirmation checks.
 type Registry struct {
-	productRet     retriever.ProductRetriever
-	policyRet      policy.Retriever
-	gw             GatewayClient
-	orderReports   SellerReportClient
-	guardrail      guardrail.Engine
-	pendingCart    PendingCartStore
-	pendingCartTTL time.Duration
-	log            *slog.Logger
-	now            func() time.Time
+	productRet       retriever.ProductRetriever
+	policyRet        policy.Retriever
+	shopPolicyLookup ShopPolicyLookup
+	gw               GatewayClient
+	orderReports     SellerReportClient
+	guardrail        guardrail.Engine
+	pendingCart      PendingCartStore
+	pendingCartTTL   time.Duration
+	log              *slog.Logger
+	now              func() time.Time
 }
 
 // NewRegistry constructs a tool Registry.
@@ -161,7 +176,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolSearchPolicies,
-			Description: "Tra cứu tài liệu quy định và chính sách chung chính thức của NexusMart (đổi trả, vận chuyển, thanh toán, COD, phí nền tảng, quy định kết hợp/hoàn ưu đãi, Flash Sale, bảo mật). Không dùng để liệt kê danh sách mã giảm giá đang hoạt động của cửa hàng (dùng list_vouchers).",
+			Description: "Tra cứu tài liệu quy định, chính sách chung của NexusMart cùng quy định và câu hỏi thường gặp của cửa hàng hiện tại (đổi trả, đổi size, vận chuyển, thanh toán, COD, phí nền tảng, ưu đãi, Flash Sale, bảo mật). Không dùng để liệt kê danh sách mã giảm giá đang hoạt động của cửa hàng (dùng list_vouchers).",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"query"},
@@ -181,12 +196,13 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolGetOrderStatus,
-			Description: "Tra cứu trạng thái đơn hàng của chính khách hàng đang đăng nhập. Khi người mua chưa chỉ rõ đơn và kết quả trả về needs_selection=true cùng danh sách choices (mã NM-), chỉ đưa danh sách lựa chọn ngắn và hỏi người mua chọn đơn cần xem chi tiết.",
+			Description: "Tra cứu trạng thái đơn hàng của chính khách hàng đang đăng nhập. Khi khách hỏi đơn gần nhất / mới nhất / vừa đặt, đặt latest=true để trả đúng 1 đơn mới nhất. Khi người mua chưa chỉ rõ đơn và kết quả trả về needs_selection=true cùng danh sách choices (mã NM-), chỉ đưa danh sách lựa chọn ngắn và hỏi người mua chọn đơn cần xem chi tiết.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"order_id": map[string]any{"type": "string", "description": "Mã đơn hàng cụ thể (để trống để xem danh sách đơn gần đây)"},
 					"status":   map[string]any{"type": "string", "description": "Lọc trạng thái đơn hàng"},
+					"latest":   map[string]any{"type": "boolean", "description": "Chỉ trả về đúng 1 đơn hàng mới nhất của khách hàng"},
 				},
 			},
 		},
@@ -205,7 +221,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Chuyển tiếp hội thoại sang nhân viên hỗ trợ, tạo phiếu yêu cầu (#HT-...) và mở hội thoại tin nhắn với cửa hàng. Khi trả lời khách hàng, luôn nêu rõ mã yêu cầu (ticket_code) và thời gian phản hồi dự kiến (estimated_response), không hiển thị chuỗi UUID nội bộ.",
+			Description: "Chuyển tiếp hội thoại cho nhân viên cửa hàng, tạo phiếu hỗ trợ (#HT-...) và mở hội thoại tin nhắn với cửa hàng. Khi trả lời khách hàng, nêu mã phiếu (ticket_code) và không hiển thị chuỗi UUID nội bộ hoặc tự bịa khung giờ hỗ trợ.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -243,7 +259,7 @@ func (r *Registry) Execute(ctx context.Context, cc CallContext, name string, arg
 	case ToolSearchProducts:
 		return r.execSearchProducts(ctx, cc, args)
 	case ToolSearchPolicies:
-		return r.execSearchPolicies(ctx, args)
+		return r.execSearchPolicies(ctx, cc, args)
 	case ToolListVouchers:
 		return r.execListVouchers(ctx, cc)
 	case ToolGetOrderStatus:
@@ -324,7 +340,7 @@ func (r *Registry) execSearchProducts(ctx context.Context, cc CallContext, args 
 	}
 }
 
-func (r *Registry) execSearchPolicies(ctx context.Context, args map[string]any) Result {
+func (r *Registry) execSearchPolicies(ctx context.Context, cc CallContext, args map[string]any) Result {
 	if r.policyRet == nil {
 		return Result{Name: ToolSearchPolicies, OK: false, Error: "kho tài liệu chính sách tạm thời chưa khả dụng"}
 	}
@@ -340,10 +356,44 @@ func (r *Registry) execSearchPolicies(ctx context.Context, args map[string]any) 
 		topK = 6
 	}
 
-	chunks, err := r.policyRet.Search(ctx, query, topK)
+	platformChunks, err := r.policyRet.Search(ctx, query, topK)
 	if err != nil {
 		r.log.Warn("search_policies failed", slog.String("error", err.Error()))
 		return Result{Name: ToolSearchPolicies, OK: false, Error: "không thể tra cứu chính sách lúc này"}
+	}
+	chunks := make([]policy.Chunk, 0, len(platformChunks)+8)
+	for _, c := range platformChunks {
+		c.Source = "platform"
+		chunks = append(chunks, c)
+	}
+
+	shopID := strings.TrimSpace(cc.ShopID)
+	if shopID != "" && r.shopPolicyLookup != nil {
+		faqChunks, knowledgeDisabled, faqErr := r.shopPolicyLookup.GetShopFAQChunks(ctx, shopID)
+		if faqErr != nil {
+			r.log.WarnContext(ctx, "search_policies load shop FAQ failed; continuing",
+				slog.String("shop_id", shopID),
+				slog.String("error", faqErr.Error()),
+			)
+		}
+		if !knowledgeDisabled {
+			rawShopPolicy, spErr := r.shopPolicyLookup.GetPublicShopPolicies(ctx, shopID, cc.SiteHost)
+			if spErr != nil {
+				r.log.WarnContext(ctx, "search_policies load public shop policies failed; continuing",
+					slog.String("shop_id", shopID),
+					slog.String("error", spErr.Error()),
+				)
+			} else if len(rawShopPolicy) > 0 {
+				sanitized := sanitizeToolShopChunks(rawShopPolicy, r.guardrail, "shop_policy", "Quy định của cửa hàng")
+				selected := policy.SelectRelevantShopPolicies(sanitized, query, 3)
+				chunks = append(chunks, selected...)
+			}
+			if len(faqChunks) > 0 {
+				sanitizedFAQ := sanitizeToolShopChunks(faqChunks, r.guardrail, "shop_faq", "Câu hỏi thường gặp của cửa hàng")
+				selectedFAQ := policy.SelectRelevantShopPolicies(sanitizedFAQ, query, 5)
+				chunks = append(chunks, selectedFAQ...)
+			}
+		}
 	}
 
 	citations := make([]string, 0, len(chunks))
@@ -368,6 +418,49 @@ func (r *Registry) execSearchPolicies(ctx context.Context, args map[string]any) 
 			"count":     len(chunks),
 		},
 	}
+}
+
+func sanitizeToolShopChunks(chunks []policy.Chunk, g guardrail.Engine, source, docTitle string) []policy.Chunk {
+	if len(chunks) == 0 {
+		return nil
+	}
+	out := make([]policy.Chunk, 0, len(chunks))
+	for _, c := range chunks {
+		sec := policy.TruncateRunes(strings.TrimSpace(c.Section), policy.MaxShopPolicySectionRune)
+		body := policy.TruncateRunes(strings.TrimSpace(c.Content), policy.MaxShopPolicyContentRune)
+		if g != nil {
+			if sec != "" {
+				sec = strings.TrimSpace(g.SanitizeUntrustedData(source, sec).SanitizedText)
+			}
+			if body != "" {
+				body = strings.TrimSpace(g.SanitizeUntrustedData(source, body).SanitizedText)
+			}
+		}
+		if isOnlySanitizedPlaceholder(body) {
+			continue
+		}
+		if isOnlySanitizedPlaceholder(sec) {
+			sec = docTitle
+		}
+		c.DocTitle = docTitle
+		c.Section = sec
+		c.Content = body
+		c.Citation = "/policies"
+		c.Source = source
+		out = append(out, c)
+	}
+	return out
+}
+
+func isOnlySanitizedPlaceholder(s string) bool {
+	cleaned := strings.TrimSpace(s)
+	if cleaned == "" {
+		return true
+	}
+	cleaned = strings.ReplaceAll(cleaned, "[nội dung không hợp lệ đã bị lọc]", "")
+	cleaned = strings.ReplaceAll(cleaned, "[nội dung đã được lọc]", "")
+	cleaned = strings.TrimSpace(strings.Trim(cleaned, ".,;:!?-\n\t "))
+	return cleaned == ""
 }
 
 func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result {
@@ -707,6 +800,37 @@ func computeShopCartSubtotalVND(rawCart map[string]any, shopID string) int64 {
 	return 0
 }
 
+func pickLatestOrder(orders []map[string]any) map[string]any {
+	if len(orders) == 0 {
+		return nil
+	}
+	best := orders[0]
+	bestTime, hasBest := parseOrderCreatedAt(best)
+	for _, o := range orders[1:] {
+		ts, ok := parseOrderCreatedAt(o)
+		if ok && (!hasBest || ts.After(bestTime)) {
+			best = o
+			bestTime = ts
+			hasBest = true
+		}
+	}
+	return best
+}
+
+func parseOrderCreatedAt(order map[string]any) (time.Time, bool) {
+	raw := strings.TrimSpace(stringFromAny(order["created_at"]))
+	if raw == "" {
+		return time.Time{}, false
+	}
+	if ts, err := time.Parse(time.RFC3339Nano, raw); err == nil {
+		return ts, true
+	}
+	if ts, err := time.Parse(time.RFC3339, raw); err == nil {
+		return ts, true
+	}
+	return time.Time{}, false
+}
+
 func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args map[string]any) Result {
 	if sanitizeBearerToken(cc.RawBearer) == "" {
 		return Result{
@@ -762,6 +886,20 @@ func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args 
 	orders, err := r.gw.ListBuyerOrders(ctx, cc.RawBearer, cc.ShopID, normalizeOrderStatusFilter(stringArg(args, "status")))
 	if err != nil {
 		return mapOrderError(ToolGetOrderStatus, err)
+	}
+	if boolFromAny(args["latest"]) && len(orders) > 0 {
+		newest := pickLatestOrder(orders)
+		return Result{
+			Name:    ToolGetOrderStatus,
+			OK:      true,
+			Private: true,
+			Data: map[string]any{
+				"order":  newest,
+				"orders": []map[string]any{newest},
+				"count":  1,
+				"latest": true,
+			},
+		}
 	}
 	data := map[string]any{
 		"orders": orders,
@@ -955,15 +1093,22 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 			)
 		}
 	}
-	displaySKU := prepared.skuID
-	if prepared.skuCode != "" && isUUIDString(prepared.skuID) {
-		displaySKU = prepared.skuCode
+	displayLabel := strings.TrimSpace(prepared.productName)
+	if prepared.variantLabel != "" && !strings.EqualFold(prepared.variantLabel, "default") {
+		if displayLabel != "" {
+			displayLabel = fmt.Sprintf("%s (%s)", displayLabel, prepared.variantLabel)
+		} else {
+			displayLabel = prepared.variantLabel
+		}
 	}
-	confirmMsg := fmt.Sprintf("Vui lòng xác nhận thêm %d sản phẩm (SKU %s) vào giỏ hàng của bạn.", prepared.qty, displaySKU)
+	if displayLabel == "" {
+		displayLabel = "sản phẩm đã chọn"
+	}
+	confirmMsg := fmt.Sprintf("Vui lòng xác nhận thêm %d × %s vào giỏ hàng của bạn.", prepared.qty, displayLabel)
 	if prepared.clampedToStock {
 		confirmMsg = fmt.Sprintf(
-			"Cửa hàng chỉ còn %d sản phẩm (SKU %s), nên hệ thống điều chỉnh từ %d xuống tối đa %d. Vui lòng xác nhận thêm vào giỏ hàng.",
-			prepared.availableStock, displaySKU, prepared.requestedQty, prepared.qty,
+			"Cửa hàng chỉ còn %d sản phẩm %s, nên hệ thống điều chỉnh từ %d xuống tối đa %d. Vui lòng xác nhận thêm vào giỏ hàng.",
+			prepared.availableStock, displayLabel, prepared.requestedQty, prepared.qty,
 		)
 	}
 	data := map[string]any{
@@ -1061,7 +1206,7 @@ func (r *Registry) ConfirmPendingAddToCart(ctx context.Context, cc CallContext) 
 				}
 				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "Sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ.", Data: data}, true
 			case http.StatusNotFound, http.StatusBadRequest:
-				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm (SKU) hợp lệ"}, true
+				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm hợp lệ"}, true
 			}
 		}
 		return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không thể thêm sản phẩm vào giỏ hàng lúc này"}, true
@@ -1218,6 +1363,14 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 
 	const sellerReportTopLimit = 5
 	period, fromDate, toDate := reportDateRangeForPeriod(stringArg(args, "period"), r.nowTime())
+	if rawFrom, rawTo := stringArg(args, "from_date"), stringArg(args, "to_date"); rawFrom != "" && rawTo != "" {
+		if _, errFrom := time.Parse("2006-01-02", rawFrom); errFrom == nil {
+			if _, errTo := time.Parse("2006-01-02", rawTo); errTo == nil {
+				fromDate = rawFrom
+				toDate = rawTo
+			}
+		}
+	}
 
 	var (
 		metrics sellerReportMetrics
@@ -1298,7 +1451,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 			OK:           false,
 			RequiresAuth: true,
 			Private:      true,
-			Error:        "bạn cần đăng nhập để kết nối với nhân viên hỗ trợ",
+			Error:        "bạn cần đăng nhập để chuyển cho nhân viên cửa hàng",
 		}
 	}
 
@@ -1310,7 +1463,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 			OK:        false,
 			Private:   true,
 			ErrorCode: "INVALID_ARGUMENT",
-			Error:     "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để kết nối nhân viên hỗ trợ.",
+			Error:     "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để chuyển cho nhân viên cửa hàng.",
 		}
 	}
 	reason := stringArg(args, "reason")

@@ -211,8 +211,11 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 		if cartRes == nil || !cartRes.OK || cartRes.RequiresConfirmation {
 			t.Fatalf("expected confirmed add_to_cart success tool_result, got %+v", results)
 		}
-		if !strings.Contains(text, "/cart") || !strings.Contains(text, "GML-AC01-S") {
-			t.Errorf("expected added-to-cart text with /cart and GML-AC01-S:\n%s", text)
+		if !strings.Contains(text, "/cart") || !strings.Contains(text, "Bộ ấm chén gốm mộc pha trà xanh") {
+			t.Errorf("expected added-to-cart text with /cart and product name:\n%s", text)
+		}
+		if strings.Contains(text, "GML-AC01-S") || strings.Contains(text, skuUUIDS) {
+			t.Errorf("L3: added-to-cart text must not leak SKU code or UUID:\n%s", text)
 		}
 		if strings.Contains(text, "[Lưu ý xác thực]") {
 			t.Errorf("unexpected grounding violation in confirmed answer:\n%s", text)

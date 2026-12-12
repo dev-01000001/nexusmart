@@ -70,6 +70,7 @@ type llmCompactPolicyChunk struct {
 	DocTitle string `json:"doc_title,omitempty"`
 	Section  string `json:"section,omitempty"`
 	Citation string `json:"citation,omitempty"`
+	Source   string `json:"source,omitempty"`
 	Content  string `json:"content"`
 }
 
@@ -239,6 +240,7 @@ func compactSearchPoliciesData(data map[string]any) map[string]any {
 			DocTitle: strings.TrimSpace(c.DocTitle),
 			Section:  strings.TrimSpace(c.Section),
 			Citation: strings.TrimSpace(c.Citation),
+			Source:   strings.TrimSpace(c.Source),
 			Content:  strings.TrimSpace(c.Content),
 		})
 	}
@@ -417,10 +419,16 @@ func toCompactChoiceSlice(raw any) []map[string]any {
 }
 
 func compactAddToCartData(data map[string]any) map[string]any {
-	out := make(map[string]any, 10)
+	out := make(map[string]any, 12)
+	isPreview, _ := data["preview"].(bool)
 	for _, key := range []string{"sku_id", "product_id", "product_name", "variant_label"} {
 		if s := stringVal(data[key]); s != "" {
 			out[key] = s
+		}
+	}
+	if isPreview {
+		if s := stringVal(data["message"]); s != "" {
+			out["message"] = s
 		}
 	}
 	for _, key := range []string{"quantity", "cart_quantity", "requested_quantity", "available_stock", "price_vnd"} {
@@ -428,7 +436,7 @@ func compactAddToCartData(data map[string]any) map[string]any {
 			out[key] = n
 		}
 	}
-	for _, key := range []string{"clamped_to_stock", "out_of_stock"} {
+	for _, key := range []string{"clamped_to_stock", "out_of_stock", "preview"} {
 		if b, ok := data[key].(bool); ok && b {
 			out[key] = true
 		}
@@ -505,15 +513,23 @@ func compactSellerReportData(data map[string]any) map[string]any {
 }
 
 func compactHandoffData(data map[string]any) map[string]any {
-	out := make(map[string]any, 5)
+	out := make(map[string]any, 6)
+	isPreview, _ := data["preview"].(bool)
 	for _, key := range []string{"ticket_code", "chat_conversation_id", "status", "estimated_response"} {
 		if s := stringVal(data[key]); s != "" {
 			out[key] = s
 		}
 	}
-	if v, exists := data["within_business_hours"]; exists {
-		if b, ok := v.(bool); ok {
-			out["within_business_hours"] = b
+	if isPreview {
+		if s := stringVal(data["message"]); s != "" {
+			out["message"] = s
+		}
+	}
+	for _, key := range []string{"within_business_hours", "preview"} {
+		if v, exists := data[key]; exists {
+			if b, ok := v.(bool); ok {
+				out[key] = b
+			}
 		}
 	}
 	return out

@@ -137,6 +137,67 @@ func (r *RAG) ReloadedAt() time.Time {
 	return r.reloadedAt
 }
 
+// BuiltinPolicyDocs loads the base embedded (or policiesDir) Markdown policy documents sorted by slug.
+func BuiltinPolicyDocs(policiesDir string) ([]PolicyDocument, error) {
+	var fsys fs.FS = policies.Files
+	dir := strings.TrimSpace(policiesDir)
+	if dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			return nil, fmt.Errorf("stat policies dir %q: %w", dir, err)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("policies path %q is not a directory", dir)
+		}
+		fsys = os.DirFS(dir)
+	}
+
+	entries, err := fs.ReadDir(fsys, ".")
+	if err != nil {
+		return nil, fmt.Errorf("read policy directory: %w", err)
+	}
+
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+
+	docs := make([]PolicyDocument, 0, len(names))
+	for _, name := range names {
+		raw, readErr := fs.ReadFile(fsys, name)
+		if readErr != nil {
+			return nil, fmt.Errorf("read policy file %s: %w", name, readErr)
+		}
+		slug := strings.ToLower(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)))
+		body := strings.TrimSpace(string(raw))
+		title := extractMarkdownTitle(body, slug)
+		docs = append(docs, PolicyDocument{
+			Slug:         slug,
+			Title:        title,
+			BodyMarkdown: body,
+		})
+	}
+	return docs, nil
+}
+
+func extractMarkdownTitle(markdown, fallback string) string {
+	for _, line := range strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "# ") && !strings.HasPrefix(trimmed, "## ") {
+			if t := strings.TrimSpace(strings.TrimPrefix(trimmed, "# ")); t != "" {
+				return t
+			}
+		}
+	}
+	return fallback
+}
+
 func (r *RAG) loadMergedSources(ctx context.Context) ([]mergedPolicySource, string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, "", err

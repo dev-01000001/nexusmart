@@ -105,10 +105,11 @@ func run() error {
 
 	// 2. Quota, cost cap, abuse lockout, and cache manager: Redis when REDIS_ADDR is set, in-memory otherwise.
 	quotaCfg := quota.Config{
-		DailyUserTokenLimit: cfg.DailyUserTokenLimit,
-		DailyCostLimitVND:   cfg.DailyCostLimitVND,
-		AbuseStrikeLimit:    cfg.AbuseStrikeLimit,
-		AbuseLockoutWindow:  cfg.AbuseLockoutWindow,
+		DailyUserTokenLimit:   cfg.DailyUserTokenLimit,
+		DailyCostLimitVND:     cfg.DailyCostLimitVND,
+		ShopDailyCostLimitVND: cfg.ShopDailyCostLimitVND,
+		AbuseStrikeLimit:      cfg.AbuseStrikeLimit,
+		AbuseLockoutWindow:    cfg.AbuseLockoutWindow,
 	}
 	quotaMgr, rdb, revocationChecker := initQuotaAndRevocation(ctx, cfg.RedisAddr, cfg.RedisPassword, quotaCfg, log)
 	if rdb != nil {
@@ -176,7 +177,11 @@ func run() error {
 		toolOpts = append(toolOpts, tools.WithOrderReportClient(orderReportClient))
 	}
 
-	var shopPolicyProvider service.ShopPolicyProvider
+	var (
+		shopPolicyProvider service.ShopPolicyProvider
+		publicShopPolicies service.PublicShopPolicyProvider
+		publicShops        service.PublicShopDirectory
+	)
 	if strings.TrimSpace(cfg.UserGRPCAddr) != "" {
 		spClient, spErr := service.NewGRPCShopPolicyProvider(cfg.UserGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
 		if spErr != nil {
@@ -185,6 +190,54 @@ func run() error {
 		}
 		defer func() { _ = spClient.Close() }()
 		shopPolicyProvider = spClient
+		publicShopPolicies = spClient
+		publicShops = spClient
+	}
+
+	toolOpts = append(toolOpts, tools.WithShopPolicyLookup(&service.StoreShopPolicyLookup{
+		Public: publicShopPolicies,
+		Store:  dataStore,
+	}))
+
+	var (
+		lowStockClient  service.LowStockProductClient
+		bannedKWChecker service.BannedKeywordChecker
+	)
+	if strings.TrimSpace(cfg.ProductGRPCAddr) != "" {
+		lsClient, lsErr := service.NewGRPCLowStockProductClient(cfg.ProductGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
+		if lsErr != nil {
+			log.Warn("failed to init product gRPC client for low-stock reports; low-stock report disabled", slog.String("error", lsErr.Error()))
+		} else {
+			defer func() { _ = lsClient.Close() }()
+			lowStockClient = lsClient
+		}
+
+		var svcSigner *auth.Manager
+		if strings.TrimSpace(cfg.ServiceJWTPrivateKey) != "" {
+			if sm, smErr := auth.NewServiceManager("assistant-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys); smErr != nil {
+				log.Warn("invalid SERVICE_JWT_PRIVATE_KEY; banned keyword filter disabled", slog.String("error", smErr.Error()))
+			} else {
+				svcSigner = sm
+			}
+		}
+		bkClient, bkErr := service.NewGRPCBannedKeywordClient(cfg.ProductGRPCAddr, cfg.ServiceName, svcSigner, log)
+		if bkErr != nil {
+			log.Warn("failed to init banned keyword client; banned keyword filter disabled", slog.String("error", bkErr.Error()))
+		} else {
+			defer func() { _ = bkClient.Close() }()
+			bannedKWChecker = bkClient
+		}
+	}
+
+	var chatReader service.ChatMessageReader
+	if strings.TrimSpace(cfg.ChatGRPCAddr) != "" {
+		crClient, crErr := service.NewGRPCChatMessageReader(cfg.ChatGRPCAddr, cfg.ServiceName, 2*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
+		if crErr != nil {
+			log.Warn("failed to init chat gRPC client for handoff ticket reconciliation", slog.String("error", crErr.Error()))
+		} else {
+			defer func() { _ = crClient.Close() }()
+			chatReader = crClient
+		}
 	}
 
 	toolReg := tools.NewRegistry(prodRet, polRet, gwClient, guard, log, toolOpts...)
@@ -195,20 +248,24 @@ func run() error {
 
 	outboxWakeCh := make(chan struct{}, 1)
 	svc := service.New(service.Deps{
-		Config:        cfg,
-		LLM:           primaryLLM,
-		FallbackLLM:   fallbackLLM,
-		Guardrail:     guard,
-		Tools:         toolReg,
-		Products:      prodRet,
-		Policies:      polRet,
-		ShopPolicies:  shopPolicyProvider,
-		Quota:         quotaMgr,
-		Store:         dataStore,
-		HandoffLocker: service.NewRedisHandoffLocker(rdb),
-		OutboxWakeCh:  outboxWakeCh,
-		Metrics:       assistantMetrics,
-		Logger:        log,
+		Config:           cfg,
+		LLM:              primaryLLM,
+		FallbackLLM:      fallbackLLM,
+		Guardrail:        guard,
+		Tools:            toolReg,
+		Products:         prodRet,
+		Policies:         polRet,
+		ShopPolicies:     shopPolicyProvider,
+		PublicShops:      publicShops,
+		LowStockProducts: lowStockClient,
+		ChatReader:       chatReader,
+		BannedKeywords:   bannedKWChecker,
+		Quota:            quotaMgr,
+		Store:            dataStore,
+		HandoffLocker:    service.NewRedisHandoffLocker(rdb),
+		OutboxWakeCh:     outboxWakeCh,
+		Metrics:          assistantMetrics,
+		Logger:           log,
 	})
 
 	// 4. Optional NATS JetStream consumer (reviews) and transactional outbox relay (assistant.handoff.*).
@@ -353,10 +410,10 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 	case "anthropic":
 		if strings.TrimSpace(cfg.AnthropicAPIKey) == "" {
 			log.Warn("LLM_MODE=anthropic requested without ANTHROPIC_API_KEY; falling back to mock provider")
-			primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+			primary := llm.NewMockProvider(0, 0)
 			var fallback llm.Provider
 			if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
-				fallback = llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+				fallback = llm.NewMockProvider(0, 0)
 			}
 			return primary, fallback, nil
 		}
@@ -391,10 +448,10 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 		}
 		return primary, fallback, nil
 	default:
-		primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+		primary := llm.NewMockProvider(0, 0)
 		var fallback llm.Provider
 		if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
-			fallback = llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
+			fallback = llm.NewMockProvider(0, 0)
 		}
 		return primary, fallback, nil
 	}

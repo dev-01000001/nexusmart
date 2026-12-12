@@ -318,15 +318,16 @@ func TestChainedRetrieverDropsCrossShopAndSanitizesInjection(t *testing.T) {
 }
 
 // TestAssistantNeverSignsServiceTokenOrCallsInternalHybridSearch enforces AGENTS.md:
-// AI assistant must run tools strictly with end-user JWTs and hold no service-token signing privilege.
+// AI assistant must run tools strictly with end-user JWTs and hold no service-token signing privilege,
+// with the sole audited exception of internal/service/banned_keywords.go which calls ONLY
+// ProductService/ListBannedKeywords for seller profile moderation (R2 §6).
 func TestAssistantNeverSignsServiceTokenOrCallsInternalHybridSearch(t *testing.T) {
 	t.Parallel()
 
-	// Guard against assistant signing internal service tokens or calling internal-only search RPCs.
-	forbidden := []string{
-		"SignService" + "Token",
-		"Hybrid" + "Search",
-	}
+	signTok := "SignService" + "Token"
+	hybridTok := "Hybrid" + "Search"
+	bannedKeywordsRel := filepath.ToSlash(filepath.Join("internal", "service", "banned_keywords.go"))
+
 	assistantRoot := filepath.Join("..", "..")
 	err := filepath.WalkDir(assistantRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -340,10 +341,29 @@ func TestAssistantNeverSignsServiceTokenOrCallsInternalHybridSearch(t *testing.T
 			return readErr
 		}
 		src := string(raw)
-		for _, tok := range forbidden {
-			if strings.Contains(src, tok) {
-				t.Errorf("assistant non-test file %s must not reference %q", path, tok)
+		rel, relErr := filepath.Rel(assistantRoot, path)
+		if relErr != nil {
+			return relErr
+		}
+		relSlash := filepath.ToSlash(rel)
+
+		if strings.Contains(src, hybridTok) {
+			t.Errorf("assistant non-test file %s must not reference %q", path, hybridTok)
+		}
+		if relSlash == bannedKeywordsRel {
+			// Audited exception: banned_keywords.go may only call ListBannedKeywords, never AI tools or other RPCs.
+			if !strings.Contains(src, "ListBannedKeywords") {
+				t.Errorf("%s must only exist for ProductService/ListBannedKeywords", path)
 			}
+			for _, disallowed := range []string{"internal/tools", "internal/retriever", "OrderService", "ChatService", "PaymentService", "UserService"} {
+				if strings.Contains(src, disallowed) {
+					t.Errorf("%s must not reference %q", path, disallowed)
+				}
+			}
+			return nil
+		}
+		if strings.Contains(src, signTok) {
+			t.Errorf("assistant non-test file %s must not reference %q", path, signTok)
 		}
 		return nil
 	})

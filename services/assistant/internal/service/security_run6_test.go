@@ -222,8 +222,11 @@ func TestRun6_StreamChatAddToCartSingleUseConfirmation(t *testing.T) {
 			t.Fatalf("tool_result.Data must include cart map for widget refreshCart(), got %+v", toolResults[0].Data)
 		}
 		replyText := tokens.String()
-		if !strings.Contains(replyText, "Đã thêm 2 ×") || !strings.Contains(replyText, "COTTON-M") || !strings.Contains(replyText, "/cart") {
+		if !strings.Contains(replyText, "Đã thêm 2 ×") || !strings.Contains(replyText, "Áo thun Cotton") || !strings.Contains(replyText, "phân loại M") || !strings.Contains(replyText, "/cart") {
 			t.Fatalf("unexpected deterministic Vietnamese reply: %q", replyText)
+		}
+		if strings.Contains(replyText, "COTTON-M") || strings.Contains(replyText, skuUUID) {
+			t.Fatalf("L3: reply must not leak SKU code or UUID: %q", replyText)
 		}
 		if doneEv == nil || doneEv.ConversationID != turn1ConvID {
 			t.Fatalf("expected done event preserving conversation_id=%q, got %+v", turn1ConvID, doneEv)

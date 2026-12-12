@@ -220,11 +220,11 @@ func TestTurn19Item1_SKUCodeRecognitionAndNoMatchGuard(t *testing.T) {
 		if !strings.Contains(text1, "chưa tìm thấy sản phẩm khớp") {
 			t.Errorf("expected not-found message, got:\n%s", text1)
 		}
-		if !strings.Contains(text1, "Lọ cắm hoa gốm men rạn xanh ngọc") || !strings.Contains(text1, "GML-LH01-X") {
-			t.Errorf("expected available shop suggestions with SKU code, got:\n%s", text1)
+		if !strings.Contains(text1, "Lọ cắm hoa gốm men rạn xanh ngọc") || !strings.Contains(text1, "390.000₫") {
+			t.Errorf("expected available shop suggestions with product name and price, got:\n%s", text1)
 		}
-		if strings.Contains(text1, "641e6ea6-25f9-4e3d-a445-589413332388") {
-			t.Errorf("suggestions must not leak raw SKU UUID:\n%s", text1)
+		if strings.Contains(text1, "641e6ea6-25f9-4e3d-a445-589413332388") || strings.Contains(text1, "GML-LH01-X") || strings.Contains(text1, "tồn:") {
+			t.Errorf("suggestions must not leak raw SKU UUID, SKU code, or stock count:\n%s", text1)
 		}
 	})
 }

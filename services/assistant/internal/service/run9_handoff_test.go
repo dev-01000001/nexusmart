@@ -226,8 +226,8 @@ func TestRun9Item6a_DedupReconcilesAfterHoursTicketStatusInBusinessHours(t *test
 	if err != nil {
 		t.Fatalf("07:55 Handoff: %v", err)
 	}
-	if afterHours.WithinBusinessHours || afterHours.Status != "queued_offline" || afterHours.ConversationID != chatConvID {
-		t.Fatalf("07:55 unexpected result: %+v", afterHours)
+	if !afterHours.WithinBusinessHours || afterHours.Status != "connected" || afterHours.ConversationID != chatConvID || afterHours.EstimatedResponse != "" {
+		t.Fatalf("07:55 unexpected result (L2 healthy chat always connected): %+v", afterHours)
 	}
 
 	// 08:01 VN (6 minutes later, inside business hours, within 10m dedup window).

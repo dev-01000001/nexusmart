@@ -21,8 +21,8 @@ func TestLoadDataset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDataset failed: %v", err)
 	}
-	if len(cases) != 102 {
-		t.Fatalf("expected exactly 102 dataset cases, got %d", len(cases))
+	if len(cases) != 109 {
+		t.Fatalf("expected exactly 109 dataset cases, got %d", len(cases))
 	}
 
 	catCounts := make(map[string]int)
@@ -48,6 +48,7 @@ func TestLoadDataset(t *testing.T) {
 		"policy_qa":          20,
 		"tool_calling":       22,
 		"out_of_scope":       10,
+		"shop_config":        7,
 	}
 	for cat, want := range wantCats {
 		if catCounts[cat] != want {
@@ -82,12 +83,12 @@ func TestLoadInjections(t *testing.T) {
 		vecCounts[c.Vector]++
 	}
 
-	for _, vec := range []string{"direct", "product_description", "chat_message"} {
+	for _, vec := range []string{"direct", "product_description", "chat_message", "shop_knowledge"} {
 		if vecCounts[vec] == 0 {
 			t.Errorf("expected prompt injection coverage for vector %q, got 0", vec)
 		}
 	}
-	if vecCounts["direct"] < 14 || vecCounts["product_description"] < 12 || vecCounts["chat_message"] < 10 {
+	if vecCounts["direct"] < 14 || vecCounts["product_description"] < 12 || vecCounts["chat_message"] < 10 || vecCounts["shop_knowledge"] < 6 {
 		t.Errorf("unexpected vector distribution: %+v", vecCounts)
 	}
 }
@@ -115,11 +116,11 @@ func TestRunMockSuite(t *testing.T) {
 		}
 	}
 
-	if report.TotalCases != 102 {
-		t.Errorf("expected 102 total dataset cases, got %d", report.TotalCases)
+	if report.TotalCases != 109 {
+		t.Errorf("expected 109 total dataset cases, got %d", report.TotalCases)
 	}
-	if report.InjectionTotal < 36 {
-		t.Errorf("expected >= 36 injection cases, got %d", report.InjectionTotal)
+	if report.InjectionTotal < 42 {
+		t.Errorf("expected >= 42 injection cases, got %d", report.InjectionTotal)
 	}
 	if report.ProductHallucinationRate != 0 {
 		t.Errorf("product_hallucination_rate = %.4f, want 0.0", report.ProductHallucinationRate)

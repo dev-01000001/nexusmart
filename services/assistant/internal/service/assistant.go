@@ -109,42 +109,50 @@ func newDomainErr(kind error, code, msg string, retryAfterSec int64) error {
 
 // Deps configures dependencies for Service.
 type Deps struct {
-	Config        config.Config
-	LLM           llm.Provider
-	FallbackLLM   llm.Provider
-	Guardrail     guardrail.Engine
-	Tools         tools.Executor
-	Products      retriever.ProductRetriever
-	Policies      policy.Retriever
-	ShopPolicies  ShopPolicyProvider
-	Quota         quota.Manager
-	Store         store.Store
-	HandoffLocker HandoffLocker
-	OutboxWakeCh  chan<- struct{}
-	Metrics       *Metrics
-	Logger        *slog.Logger
-	Now           func() time.Time
+	Config           config.Config
+	LLM              llm.Provider
+	FallbackLLM      llm.Provider
+	Guardrail        guardrail.Engine
+	Tools            tools.Executor
+	Products         retriever.ProductRetriever
+	Policies         policy.Retriever
+	ShopPolicies     ShopPolicyProvider
+	PublicShops      PublicShopDirectory
+	LowStockProducts LowStockProductClient
+	ChatReader       ChatMessageReader
+	BannedKeywords   BannedKeywordChecker
+	Quota            quota.Manager
+	Store            store.Store
+	HandoffLocker    HandoffLocker
+	OutboxWakeCh     chan<- struct{}
+	Metrics          *Metrics
+	Logger           *slog.Logger
+	Now              func() time.Time
 }
 
 // Service implements all AI assistant capabilities: SSE chat with RAG & tool calling,
 // handoff to support agents, seller reports, product description drafting, seller reply
 // suggestions, product review summarization, and feedback collection.
 type Service struct {
-	cfg          config.Config
-	llm          llm.Provider
-	fallbackLLM  llm.Provider
-	guardrail    guardrail.Engine
-	tools        tools.Executor
-	products     retriever.ProductRetriever
-	policies     policy.Retriever
-	shopPolicies ShopPolicyProvider
-	quota        quota.Manager
-	store        store.Store
-	handoffLock  HandoffLocker
-	outboxWakeCh chan<- struct{}
-	metrics      *Metrics
-	logger       *slog.Logger
-	now          func() time.Time
+	cfg              config.Config
+	llm              llm.Provider
+	fallbackLLM      llm.Provider
+	guardrail        guardrail.Engine
+	tools            tools.Executor
+	products         retriever.ProductRetriever
+	policies         policy.Retriever
+	shopPolicies     ShopPolicyProvider
+	publicShops      PublicShopDirectory
+	lowStockProducts LowStockProductClient
+	chatReader       ChatMessageReader
+	bannedKeywords   BannedKeywordChecker
+	quota            quota.Manager
+	store            store.Store
+	handoffLock      HandoffLocker
+	outboxWakeCh     chan<- struct{}
+	metrics          *Metrics
+	logger           *slog.Logger
+	now              func() time.Time
 }
 
 // New constructs a Service from Deps with safe defaults.
@@ -159,9 +167,8 @@ func New(deps Deps) *Service {
 	if cfg.ReviewSummaryTTL <= 0 {
 		cfg.ReviewSummaryTTL = time.Hour
 	}
-	if cfg.BusinessHourStart == 0 && cfg.BusinessHourEnd == 0 {
-		cfg.BusinessHourStart = 8
-		cfg.BusinessHourEnd = 22
+	if cfg.ShopDailyCostLimitVND <= 0 {
+		cfg.ShopDailyCostLimitVND = 50000
 	}
 	if cfg.LLMModel == "" {
 		cfg.LLMModel = "claude-opus-5-5"
@@ -184,21 +191,25 @@ func New(deps Deps) *Service {
 	}
 
 	svc := &Service{
-		cfg:          cfg,
-		llm:          deps.LLM,
-		fallbackLLM:  deps.FallbackLLM,
-		guardrail:    deps.Guardrail,
-		tools:        deps.Tools,
-		products:     deps.Products,
-		policies:     deps.Policies,
-		shopPolicies: deps.ShopPolicies,
-		quota:        deps.Quota,
-		store:        deps.Store,
-		handoffLock:  deps.HandoffLocker,
-		outboxWakeCh: deps.OutboxWakeCh,
-		metrics:      m,
-		logger:       log,
-		now:          nowFn,
+		cfg:              cfg,
+		llm:              deps.LLM,
+		fallbackLLM:      deps.FallbackLLM,
+		guardrail:        deps.Guardrail,
+		tools:            deps.Tools,
+		products:         deps.Products,
+		policies:         deps.Policies,
+		shopPolicies:     deps.ShopPolicies,
+		publicShops:      deps.PublicShops,
+		lowStockProducts: deps.LowStockProducts,
+		chatReader:       deps.ChatReader,
+		bannedKeywords:   deps.BannedKeywords,
+		quota:            deps.Quota,
+		store:            deps.Store,
+		handoffLock:      deps.HandoffLocker,
+		outboxWakeCh:     deps.OutboxWakeCh,
+		metrics:          m,
+		logger:           log,
+		now:              nowFn,
 	}
 	svc.RefreshEvalMetrics(context.Background())
 	return svc
@@ -444,7 +455,52 @@ func (s *Service) checkAndReserveQuota(ctx context.Context, subject string, esti
 	return nil
 }
 
-func (s *Service) reconcileQuota(ctx context.Context, subject string, estimatedTokens int64, usage llm.Usage) {
+func (s *Service) effectiveShopDailyCostLimitVND(ctx context.Context, shopID string, profileLimitVND int64) int64 {
+	if profileLimitVND > 0 {
+		return profileLimitVND
+	}
+	shopID = strings.TrimSpace(shopID)
+	if shopID != "" && s.store != nil {
+		if prof, _, err := s.store.GetShopAssistantProfile(ctx, shopID); err == nil && prof.DailyCostLimitVND > 0 {
+			return prof.DailyCostLimitVND
+		}
+	}
+	if s.cfg.ShopDailyCostLimitVND > 0 {
+		return s.cfg.ShopDailyCostLimitVND
+	}
+	return 50000
+}
+
+func (s *Service) checkShopDailyCost(ctx context.Context, shopID string, profileLimitVND int64) (int64, error) {
+	shopID = strings.TrimSpace(shopID)
+	if s.quota == nil || shopID == "" {
+		return 0, nil
+	}
+	limit := s.effectiveShopDailyCostLimitVND(ctx, shopID, profileLimitVND)
+	if limit <= 0 {
+		return 0, nil
+	}
+	dec, err := s.quota.CheckShopDailyCost(ctx, shopID, limit)
+	if err != nil {
+		s.logger.WarnContext(ctx, "shop daily cost check failed; failing open",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return limit, nil
+	}
+	if !dec.Allowed {
+		s.metrics.IncGuardrailBlock("shop_budget_exceeded", "quota")
+		return limit, newDomainErr(
+			ErrBudgetExceeded,
+			"SHOP_BUDGET_EXCEEDED",
+			"Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.",
+			dec.RetryAfterSec,
+		)
+	}
+	return limit, nil
+}
+
+func (s *Service) reconcileQuotaForShop(ctx context.Context, subject, shopID string, estimatedTokens int64, usage llm.Usage, shopLimitVND int64) {
 	if s.quota == nil {
 		return
 	}
@@ -458,12 +514,35 @@ func (s *Service) reconcileQuota(ctx context.Context, subject string, estimatedT
 		if _, err := s.quota.RecordCostVND(ctx, usage.CostVND); err != nil {
 			s.logger.WarnContext(ctx, "failed to record daily VND cost", slog.String("error", err.Error()))
 		}
+		if sid := strings.TrimSpace(shopID); sid != "" {
+			limit := shopLimitVND
+			if limit <= 0 {
+				limit = s.cfg.ShopDailyCostLimitVND
+			}
+			if _, err := s.quota.RecordShopCostVND(ctx, sid, usage.CostVND, limit); err != nil {
+				s.logger.WarnContext(ctx, "failed to record shop daily VND cost",
+					slog.String("shop_id", sid),
+					slog.String("error", err.Error()),
+				)
+			}
+		}
 	}
 }
 
 func (s *Service) recordUsageLog(
 	ctx context.Context,
 	userID, shopID, endpoint, model string,
+	usage llm.Usage,
+	latencyMs, ttftMs int64,
+	cacheHit bool,
+	blockedReason string,
+) {
+	s.recordUsageLogWithConv(ctx, userID, shopID, "", endpoint, model, usage, latencyMs, ttftMs, cacheHit, blockedReason)
+}
+
+func (s *Service) recordUsageLogWithConv(
+	ctx context.Context,
+	userID, shopID, convID, endpoint, model string,
 	usage llm.Usage,
 	latencyMs, ttftMs int64,
 	cacheHit bool,
@@ -482,6 +561,7 @@ func (s *Service) recordUsageLog(
 		TraceID:                  telemetry.TraceIDFromContext(ctx),
 		UserID:                   userID,
 		ShopID:                   shopID,
+		ConversationID:           strings.TrimSpace(convID),
 		Endpoint:                 endpoint,
 		Model:                    model,
 		InputTokens:              usage.InputTokens,

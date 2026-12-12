@@ -93,8 +93,6 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
 		cfg := config.Load()
 		cfg.CacheTTL = 0
-		cfg.BusinessHourStart = 8
-		cfg.BusinessHourEnd = 22
 		svc := New(Deps{
 			Config:    cfg,
 			LLM:       llm.NewMockProvider(380, 1900),
@@ -189,8 +187,8 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || !within {
 			t.Errorf("tool_result within_business_hours = %v (ok=%v), want true", handoffRes.Data["within_business_hours"], ok)
 		}
-		if est, _ := handoffRes.Data["estimated_response"].(string); strings.TrimSpace(est) == "" {
-			t.Errorf("tool_result estimated_response must not be empty: %+v", handoffRes.Data)
+		if est, _ := handoffRes.Data["estimated_response"].(string); est != "" {
+			t.Errorf("L2: tool_result estimated_response must be empty (no platform hours), got %q", est)
 		}
 		if saved.UserID != "buyer-06" || saved.ShopID != shopID || saved.ChatConversationID != chatConvID || saved.Status != "connected" || strings.TrimSpace(saved.Summary) == "" {
 			t.Errorf("unexpected persisted HandoffTicket: %+v", saved)
@@ -269,8 +267,8 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		if gotStatus, _ := handoffRes.Data["status"].(string); gotStatus != "queued_offline" {
 			t.Errorf("offline status = %q, want queued_offline", gotStatus)
 		}
-		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || within {
-			t.Errorf("expected within_business_hours=false at 23:30 VN, got %v (ok=%v)", handoffRes.Data["within_business_hours"], ok)
+		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || !within {
+			t.Errorf("L2: expected within_business_hours=true (no platform hours), got %v (ok=%v)", handoffRes.Data["within_business_hours"], ok)
 		}
 		reply := textBuilder.String()
 		if !strings.Contains(reply, wantTicketCode) {

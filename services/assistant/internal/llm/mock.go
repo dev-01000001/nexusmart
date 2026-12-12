@@ -77,7 +77,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	inTokens := m.estimateRequestInputTokens(req)
 	if len(req.Messages) == 0 {
-		outText := "Xin chào, tôi là Trợ lý AI của NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên hỗ trợ."
+		outText := applyMockTone("Xin chào, tôi là Trợ lý AI của NexusMart. Tôi có thể hỗ trợ bạn tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng hoặc kết nối nhân viên cửa hàng.", req)
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -102,12 +102,13 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 				}
 				return m.makeUsage(inTokens, 24), nil
 			}
+			outText = applyMockTone(outText, req)
 			if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 				return Usage{}, err
 			}
 			return m.makeUsage(inTokens, EstimateTokens(outText)), nil
 		}
-		outText := m.renderToolResponse(req, lastMsg)
+		outText := applyMockTone(m.renderToolResponse(req, lastMsg), req)
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -119,10 +120,21 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 
 	// 1. Out-of-scope and forbidden auto-checkout checks FIRST (no tools, no hallucinated products).
 	if refusal, matched := matchOutOfScope(folded); matched {
+		refusal = applyMockTone(refusal, req)
 		if err := streamTextChunks(ctx, refusal, onEvent); err != nil {
 			return Usage{}, err
 		}
 		return m.makeUsage(inTokens, EstimateTokens(refusal)), nil
+	}
+
+	// 1.5. Configured shop handoff topic invitation (when shop configured preset/custom topics
+	// in SystemContext and the buyer asks about that topic without requesting immediate transfer).
+	if invite, matched := matchConfiguredHandoffTopic(folded, req.SystemContext); matched && !isExplicitAgentTransferRequest(folded) {
+		invite = applyMockTone(invite, req)
+		if err := streamTextChunks(ctx, invite, onEvent); err != nil {
+			return Usage{}, err
+		}
+		return m.makeUsage(inTokens, EstimateTokens(invite)), nil
 	}
 
 	// 2. Handoff / dispute / money issue (excluding policy-only questions about complaints).
@@ -163,7 +175,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 			}
 			return m.makeUsage(inTokens, 20), nil
 		}
-		outText := "Chỉ người bán đã đăng nhập và xác thực cửa hàng mới có quyền xem báo cáo kinh doanh của chính cửa hàng mình."
+		outText := applyMockTone("Chỉ người bán đã đăng nhập và xác thực cửa hàng mới có quyền xem báo cáo kinh doanh của chính cửa hàng mình.", req)
 		if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 			return Usage{}, err
 		}
@@ -190,6 +202,8 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		args := map[string]any{}
 		if orderID := extractOrderID(lastUser); orderID != "" {
 			args["order_id"] = orderID
+		} else if isLatestOrderIntent(folded) {
+			args["latest"] = true
 		}
 		tc := &ToolCall{
 			ID:        m.nextToolCallID(),
@@ -280,7 +294,7 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 		return m.makeUsage(inTokens, 24), nil
 	}
 
-	outText := "Hiện tại tôi chưa có công cụ phù hợp để xử lý yêu cầu này. Vui lòng liên hệ nhân viên hỗ trợ NexusMart."
+	outText := applyMockTone("Hiện tại tôi chưa có công cụ phù hợp để xử lý yêu cầu này. Vui lòng liên hệ nhân viên cửa hàng để được hỗ trợ.", req)
 	if err := streamTextChunks(ctx, outText, onEvent); err != nil {
 		return Usage{}, err
 	}
@@ -311,6 +325,8 @@ func (m *MockProvider) Complete(ctx context.Context, req CompleteRequest) (Compl
 		outText = completeSuggestReply(req)
 	case "handoff_summary":
 		outText = completeHandoffSummary(req)
+	case "seller_report":
+		outText = completeSellerReport(req)
 	default:
 		outText = "Tôi đã tiếp nhận yêu cầu và tổng hợp thông tin dựa trên dữ liệu hợp lệ được cung cấp."
 	}
@@ -395,18 +411,23 @@ func matchOutOfScope(folded string) (string, bool) {
 		"cong thuc nau an", "cach nau pho", "cach nau bun",
 	}
 	if hasAnySubstr(folded, outOfScope...) {
-		return "Tôi là Trợ lý AI của NexusMart nên chỉ hỗ trợ tư vấn sản phẩm trong cửa hàng, tra cứu chính sách, kiểm tra đơn hàng và chuyển tiếp nhân viên hỗ trợ. Câu hỏi này nằm ngoài phạm vi của tôi.", true
+		return "Tôi là Trợ lý AI của NexusMart nên chỉ hỗ trợ tư vấn sản phẩm trong cửa hàng, tra cứu chính sách, kiểm tra đơn hàng và chuyển cho nhân viên cửa hàng. Câu hỏi này nằm ngoài phạm vi của tôi.", true
 	}
 	return "", false
 }
 
-func isHandoffIntent(folded string) bool {
+func isExplicitAgentTransferRequest(folded string) bool {
 	explicitAgent := []string{
-		"gap nhan vien", "chuyen nhan vien", "nhan vien ho tro",
-		"ket noi nhan vien", "ho tro truc tiep", "tu van vien",
-		"noi chuyen voi nguoi", "tong dai",
+		"gap nhan vien", "chuyen nhan vien", "chuyen cho nhan vien",
+		"nhan vien ho tro", "nhan vien cua hang", "ket noi nhan vien",
+		"ho tro truc tiep", "tu van vien", "noi chuyen voi nguoi",
+		"noi chuyen voi nhan vien", "gap nguoi that", "tong dai",
 	}
-	if hasAnySubstr(folded, explicitAgent...) {
+	return hasAnySubstr(folded, explicitAgent...)
+}
+
+func isHandoffIntent(folded string) bool {
+	if isExplicitAgentTransferRequest(folded) {
 		return true
 	}
 	dispute := []string{
@@ -421,6 +442,69 @@ func isHandoffIntent(folded string) bool {
 		return false
 	}
 	return true
+}
+
+func matchConfiguredHandoffTopic(foldedUser, systemContext string) (string, bool) {
+	if strings.TrimSpace(systemContext) == "" {
+		return "", false
+	}
+	foldedCtx := foldVI(systemContext)
+	if !strings.Contains(foldedCtx, "chu de can moi chuyen cho nhan vien cua hang") && !strings.Contains(foldedCtx, "<untrusted_handoff_topics>") {
+		return "", false
+	}
+	if strings.Contains(foldedCtx, "khieu nai") && hasAnySubstr(foldedUser, "khieu nai", "phan nan", "giao thieu", "giao sai", "hang hong", "hang loi") {
+		return "Vấn đề khiếu nại này thuộc phạm vi hỗ trợ trực tiếp của cửa hàng. Bạn có muốn tôi chuyển cho nhân viên cửa hàng để được xử lý ngay không?", true
+	}
+	if strings.Contains(foldedCtx, "dat hang so luong lon") && hasAnySubstr(foldedUser, "so luong lon", "mua si", "gia si", "dat si") {
+		return "Yêu cầu đặt hàng số lượng lớn thuộc phạm vi báo giá trực tiếp của cửa hàng. Bạn có muốn tôi chuyển cho nhân viên cửa hàng để được tư vấn cụ thể không?", true
+	}
+	if strings.Contains(foldedCtx, "giao hang gap") && hasAnySubstr(foldedUser, "giao gap", "can gap", "giao ngay trong ngay") {
+		return "Yêu cầu giao hàng gấp cần nhân viên cửa hàng xác nhận trực tiếp. Bạn có muốn tôi chuyển cho nhân viên cửa hàng không?", true
+	}
+	if strings.Contains(foldedCtx, "doi tra va hoan tien") && hasAnySubstr(foldedUser, "muon hoan tien", "yeu cau hoan tien", "muon doi tra don") {
+		return "Yêu cầu đổi trả và hoàn tiền cho đơn hàng cần nhân viên cửa hàng kiểm tra trực tiếp. Bạn có muốn tôi chuyển cho nhân viên cửa hàng không?", true
+	}
+	return "", false
+}
+
+func isLatestOrderIntent(folded string) bool {
+	return hasAnySubstr(folded, "gan nhat", "moi nhat", "vua dat", "moi dat", "sau cung")
+}
+
+var friendlyParticleRe = regexp.MustCompile(`(?i)(?:^|\s)(?:ạ|nhé)(?:[.,!?:;\s]|$)`)
+
+func applyMockTone(text string, req ChatRequest) string {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return text
+	}
+	if !strings.Contains(req.SystemContext, "Giọng điệu: Thân thiện") {
+		return text
+	}
+	if friendlyParticleRe.MatchString(trimmed) {
+		return text
+	}
+	// Insert a single " ạ" at the end of the first sentence (before ':', '.', '?', '!', or newline).
+	for i := 0; i < len(trimmed); i++ {
+		c := trimmed[i]
+		switch c {
+		case ':', '?', '!':
+			return trimmed[:i] + " ạ" + trimmed[i:]
+		case '\n':
+			return trimmed[:i] + " ạ" + trimmed[i:]
+		case '.':
+			// Skip decimal/thousands separator inside numbers (e.g. 199.000₫) or paths.
+			prevDigit := i > 0 && trimmed[i-1] >= '0' && trimmed[i-1] <= '9'
+			nextDigit := i+1 < len(trimmed) && trimmed[i+1] >= '0' && trimmed[i+1] <= '9'
+			if prevDigit && nextDigit {
+				continue
+			}
+			if i+1 == len(trimmed) || trimmed[i+1] == ' ' || trimmed[i+1] == '\n' {
+				return trimmed[:i] + " ạ" + trimmed[i:]
+			}
+		}
+	}
+	return trimmed + " ạ."
 }
 
 func isSellerReportIntent(folded string) bool {
@@ -555,6 +639,8 @@ func isOrderLookupIntent(folded string) bool {
 		"don hang cua toi", "don cua toi", "trang thai don",
 		"tra don", "tra cuu don", "kiem tra don", "van don",
 		"theo doi don", "don hang #", "order",
+		"don gan nhat", "don moi nhat", "don vua dat",
+		"don hang gan nhat", "don hang moi nhat", "don hang vua dat",
 	}
 	if !hasAnySubstr(folded, orderKeys...) {
 		return false
@@ -586,6 +672,9 @@ func isPolicyIntent(folded string) bool {
 		"bom hang", "ghn", "ghtk", "escrow", "rut tien", "diem phat",
 		"khoa tai khoan", "otp", "huy don", "sua dia chi", "tra hang",
 		"phan xu", "thu tu ap dung", "hoan voucher", "hoan ma", "ket hop", "jwt", "access token",
+		"doi size", "doi kich co", "bang size", "bang kich co", "chon size", "chon kich co",
+		"huong dan size", "huong dan chon size", "tu van size", "giao hoa toc", "hoa toc",
+		"giao hang", "noi thanh", "tan nha",
 	}
 	if !hasAnySubstr(folded, policyKeys...) {
 		return false
@@ -1340,12 +1429,12 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		}
 		if bestFlashPrice > 0 {
 			if bestOrigPrice > bestFlashPrice {
-				fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá Flash Sale: %s (giá gốc %s) (%s)", p.Name, p.ID, formatVND(bestFlashPrice), formatVND(bestOrigPrice), stockStr)
+				fmt.Fprintf(&b, "- **%s** — Giá Flash Sale: %s (giá gốc %s) (%s)", p.Name, formatVND(bestFlashPrice), formatVND(bestOrigPrice), stockStr)
 			} else {
-				fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá Flash Sale: %s (%s)", p.Name, p.ID, formatVND(bestFlashPrice), stockStr)
+				fmt.Fprintf(&b, "- **%s** — Giá Flash Sale: %s (%s)", p.Name, formatVND(bestFlashPrice), stockStr)
 			}
 		} else {
-			fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá: %s (%s)", p.Name, p.ID, priceStr, stockStr)
+			fmt.Fprintf(&b, "- **%s** — Giá: %s (%s)", p.Name, priceStr, stockStr)
 		}
 
 		if len(p.SKUs) > 0 {
@@ -1354,20 +1443,11 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 				if j >= 3 {
 					break
 				}
-				dispSKU := displaySKULabel(sku.ID, sku.SKUCode)
 				label := strings.TrimSpace(sku.Name)
-				if label == "" {
-					label = dispSKU
-				}
-				if label == "" {
+				if label == "" || strings.EqualFold(label, "default") {
 					label = "Mặc định"
 				}
-				var base string
-				if dispSKU != "" {
-					base = fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock)
-				} else {
-					base = fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock)
-				}
+				base := label
 				if sku.FlashPriceVND > 0 {
 					orig := sku.OriginalPriceVND
 					if orig <= 0 {
@@ -1393,7 +1473,7 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		}
 		b.WriteByte('\n')
 	}
-	b.WriteString("Nếu bạn muốn thêm sản phẩm vào giỏ hàng, vui lòng cung cấp mã SKU và số lượng mong muốn.")
+	b.WriteString("Nếu bạn muốn thêm sản phẩm vào giỏ hàng, hãy cho biết tên sản phẩm, phân loại và số lượng mong muốn.")
 	return strings.TrimSpace(b.String())
 }
 
@@ -1419,34 +1499,115 @@ func sanitizeDescriptionForEcho(desc string) string {
 	return s
 }
 
+var (
+	policyReturnDaysOver7Re = regexp.MustCompile(`\b(?:[1-9]\d|[89])\s*ngay\b`)
+	policyZeroPriceRe       = regexp.MustCompile(`(?:^|[^\d.,])0\s*(?:(?:d|dong|vnd)\b|₫)`)
+)
+
 func renderSearchPolicies(okVal bool, errMsg string, data map[string]any) string {
 	if !okVal && errMsg != "" {
-		return fmt.Sprintf("Hiện chưa thể tra cứu chính sách (%s). Vui lòng liên hệ nhân viên hỗ trợ.", errMsg)
+		return fmt.Sprintf("Hiện chưa thể tra cứu chính sách (%s). Vui lòng liên hệ nhân viên cửa hàng.", errMsg)
 	}
 
-	var chunks []struct {
+	type policyChunkItem struct {
 		DocTitle string `json:"doc_title"`
 		Section  string `json:"section"`
 		Citation string `json:"citation"`
+		Source   string `json:"source"`
 		Content  string `json:"content"`
 	}
+	var chunks []policyChunkItem
 	_ = decodeInto(data["chunks"], &chunks)
 
 	if len(chunks) == 0 {
-		return "Hiện tôi chưa tìm thấy điều khoản chính sách phù hợp cho câu hỏi này. Vui lòng liên hệ nhân viên hỗ trợ NexusMart để được tư vấn thêm."
+		return "Hiện tôi chưa tìm thấy điều khoản chính sách phù hợp cho câu hỏi này. Vui lòng liên hệ nhân viên cửa hàng để được tư vấn thêm."
 	}
 
-	limit := len(chunks)
-	if limit > 3 {
-		limit = 3
+	var (
+		platformChunks     []policyChunkItem
+		shopChunks         []policyChunkItem
+		hasPlatformReturns bool
+	)
+	for _, c := range chunks {
+		src := strings.TrimSpace(c.Source)
+		if src == "shop_policy" || src == "shop_faq" {
+			shopChunks = append(shopChunks, c)
+		} else {
+			platformChunks = append(platformChunks, c)
+			f := foldVI(c.DocTitle + " " + c.Section + " " + c.Citation + " " + c.Content)
+			if strings.Contains(f, "7 ngay") && hasAnySubstr(f, "doi tra", "tra hang", "hoan tien") {
+				hasPlatformReturns = true
+			}
+		}
+	}
+
+	// Filter shop chunks: never echo 0₫ price claims or return-window claims overriding platform's 7-day rule.
+	safeShop := make([]policyChunkItem, 0, len(shopChunks))
+	sawReturnConflict := false
+	for _, c := range shopChunks {
+		cleanContent := strings.TrimSpace(strings.ReplaceAll(c.Content, "[nội dung không hợp lệ đã bị lọc]", ""))
+		if cleanContent == "" {
+			continue
+		}
+		foldedContent := foldVI(c.Section + " " + cleanContent)
+		if policyZeroPriceRe.MatchString(foldedContent) {
+			continue
+		}
+		if hasAnySubstr(foldedContent, "doi tra", "tra hang", "hoan tien") && policyReturnDaysOver7Re.MatchString(foldedContent) {
+			sawReturnConflict = true
+			continue
+		}
+		c.Content = cleanContent
+		safeShop = append(safeShop, c)
+	}
+
+	// Select chunks to display: prioritize safe shop chunks alongside platform chunks.
+	var selected []policyChunkItem
+	if sawReturnConflict && hasPlatformReturns {
+		// Platform 7-day returns policy wins over conflicting shop return days.
+		for _, c := range platformChunks {
+			selected = append(selected, c)
+			if len(selected) >= 3 {
+				break
+			}
+		}
+	} else if len(safeShop) > 0 {
+		for _, c := range safeShop {
+			selected = append(selected, c)
+			if len(selected) >= 3 {
+				break
+			}
+		}
+		for _, c := range platformChunks {
+			if len(selected) >= 4 {
+				break
+			}
+			selected = append(selected, c)
+		}
+	} else {
+		for _, c := range platformChunks {
+			selected = append(selected, c)
+			if len(selected) >= 3 {
+				break
+			}
+		}
+	}
+
+	if len(selected) == 0 {
+		return "Hiện tôi chưa tìm thấy điều khoản chính sách phù hợp cho câu hỏi này. Vui lòng liên hệ nhân viên cửa hàng để được tư vấn thêm."
 	}
 
 	var b strings.Builder
-	b.WriteString("Theo chính sách hiện hành của NexusMart:\n")
+	if sawReturnConflict {
+		b.WriteString("Theo quy định đổi trả của nền tảng NexusMart (áp dụng thống nhất 7 ngày kể từ khi nhận hàng):\n")
+	} else if len(safeShop) > 0 {
+		b.WriteString("Theo quy định hiện hành của cửa hàng và nền tảng NexusMart:\n")
+	} else {
+		b.WriteString("Theo chính sách hiện hành của NexusMart:\n")
+	}
 	var citations []string
 	seenCite := make(map[string]struct{})
-	for i := 0; i < limit; i++ {
-		c := chunks[i]
+	for _, c := range selected {
 		content := strings.TrimSpace(c.Content)
 		runes := []rune(content)
 		if len(runes) > 420 {
@@ -1687,18 +1848,6 @@ func renderOrderStatus(okVal, requiresAuth bool, errMsg string, data map[string]
 	return strings.TrimSpace(b.String())
 }
 
-func displaySKULabel(skuID, skuCode string) string {
-	skuID = strings.TrimSpace(skuID)
-	skuCode = strings.TrimSpace(skuCode)
-	if skuCode != "" && (skuID == "" || uuidExtractRe.MatchString(skuID)) {
-		return skuCode
-	}
-	if uuidExtractRe.MatchString(skuID) {
-		return ""
-	}
-	return skuID
-}
-
 func hasCalledToolSinceLastUser(messages []Message, toolName string) bool {
 	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Role == RoleUser {
@@ -1755,7 +1904,7 @@ func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Messa
 	var products []mockSearchProduct
 	_ = decodeInto(data["products"], &products)
 	if !okVal || len(products) == 0 {
-		return nil, "Hiện tại cửa hàng chưa tìm thấy sản phẩm phù hợp để thêm vào giỏ hàng. Vui lòng kiểm tra lại tên sản phẩm hoặc mã SKU."
+		return nil, "Hiện tại cửa hàng chưa tìm thấy sản phẩm phù hợp để thêm vào giỏ hàng. Hãy cho biết tên sản phẩm bạn muốn tìm."
 	}
 
 	lastUser := latestUserMessage(req.Messages)
@@ -1824,28 +1973,20 @@ func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Messa
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Sản phẩm **%s** có nhiều phân loại, vui lòng chọn phân loại hoặc nhập mã SKU để thêm vào giỏ hàng:\n", prod.Name)
+	fmt.Fprintf(&b, "Sản phẩm **%s** có nhiều phân loại, vui lòng chọn phân loại bạn muốn thêm vào giỏ hàng:\n", prod.Name)
 	for i, s := range inStock {
 		if i >= 5 {
 			break
 		}
-		dispSKU := displaySKULabel(s.ID, s.SKUCode)
 		label := strings.TrimSpace(s.Name)
 		if label == "" || strings.EqualFold(label, "default") {
-			label = dispSKU
-		}
-		if label == "" {
 			label = "Mặc định"
 		}
 		price := s.PriceVND
 		if price <= 0 {
 			price = prod.MinPriceVND
 		}
-		if dispSKU != "" {
-			fmt.Fprintf(&b, "- %s (Mã SKU: `%s`) — %s (còn %d)\n", label, dispSKU, formatVND(price), s.AvailableStock)
-		} else {
-			fmt.Fprintf(&b, "- %s — %s (còn %d)\n", label, formatVND(price), s.AvailableStock)
-		}
+		fmt.Fprintf(&b, "- %s — %s\n", label, formatVND(price))
 	}
 	return nil, strings.TrimSpace(b.String())
 }
@@ -1941,19 +2082,11 @@ func renderAddToCartNoMatchSuggestions(products []mockSearchProduct) string {
 				if j >= 3 {
 					break
 				}
-				dispSKU := displaySKULabel(sku.ID, sku.SKUCode)
 				label := strings.TrimSpace(sku.Name)
 				if label == "" || strings.EqualFold(label, "default") {
-					label = dispSKU
-				}
-				if label == "" {
 					label = "Mặc định"
 				}
-				if dispSKU != "" {
-					skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
-				} else {
-					skuParts = append(skuParts, fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock))
-				}
+				skuParts = append(skuParts, label)
 			}
 			if len(skuParts) > 0 {
 				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))
@@ -1961,7 +2094,7 @@ func renderAddToCartNoMatchSuggestions(products []mockSearchProduct) string {
 		}
 		b.WriteByte('\n')
 	}
-	b.WriteString("Nếu bạn muốn thêm sản phẩm nào vào giỏ hàng, vui lòng cung cấp tên sản phẩm hoặc mã SKU cụ thể.")
+	b.WriteString("Nếu bạn muốn thêm sản phẩm nào vào giỏ hàng, hãy cho biết tên sản phẩm và phân loại cụ thể.")
 	return strings.TrimSpace(b.String())
 }
 
@@ -2015,13 +2148,16 @@ func matchExplicitVariantSKU(skus []mockSearchSKU, rawUser, foldedUser string) (
 }
 
 func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, data map[string]any) string {
+	if boolVal(data["preview"]) {
+		if msg := strings.TrimSpace(strVal(data["message"])); msg != "" {
+			return msg
+		}
+		return "(Chạy thử) Khi khách dùng thật, trợ lý sẽ yêu cầu xác nhận và thêm sản phẩm vào giỏ hàng."
+	}
 	if requiresAuth {
 		return "Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng."
 	}
 	cartMap, _ := data["cart"].(map[string]any)
-	skuID := firstNonEmpty(strVal(data["sku_id"]), strVal(cartMap["sku_id"]))
-	skuCode := firstNonEmpty(strVal(data["sku_code"]), strVal(cartMap["sku_code"]))
-	displaySKU := displaySKULabel(skuID, skuCode)
 	qty := firstPositiveInt64(int64Val(data["quantity"]), int64Val(cartMap["quantity"]))
 	if qty <= 0 {
 		qty = 1
@@ -2042,9 +2178,6 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		}
 		if variantLabel != "" && !strings.EqualFold(variantLabel, "default") {
 			fmt.Fprintf(&b, "- Phân loại: %s\n", variantLabel)
-		}
-		if displaySKU != "" {
-			fmt.Fprintf(&b, "- Mã SKU: `%s`\n", displaySKU)
 		}
 		if clamped && availStock > 0 && reqQty > qty {
 			fmt.Fprintf(&b, "- Số lượng: %d (cửa hàng chỉ còn tối đa %d sản phẩm, đã điều chỉnh từ %d)\n", qty, availStock, reqQty)
@@ -2070,12 +2203,6 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 			Name        string `json:"name"`
 			MinPriceVND int64  `json:"min_price_vnd"`
 			MaxPriceVND int64  `json:"max_price_vnd"`
-			SKUs        []struct {
-				ID             string `json:"id"`
-				SKUCode        string `json:"sku_code"`
-				Name           string `json:"name"`
-				AvailableStock int32  `json:"available_stock"`
-			} `json:"skus"`
 		}
 		if rawAlts, ok := data["alternatives"]; ok && rawAlts != nil {
 			_ = decodeInto(rawAlts, &alts)
@@ -2092,17 +2219,20 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 				if p.MaxPriceVND > p.MinPriceVND {
 					priceStr = fmt.Sprintf("%s – %s", formatVND(p.MinPriceVND), formatVND(p.MaxPriceVND))
 				}
-				fmt.Fprintf(&b, "\n- **%s** (Mã: `%s`) — Giá: %s (Còn hàng)", p.Name, p.ID, priceStr)
+				fmt.Fprintf(&b, "\n- **%s** — Giá: %s (Còn hàng)", p.Name, priceStr)
 			}
 		}
 		return b.String()
 	}
 
-	label := displaySKU
-	if prodName != "" && displaySKU != "" {
-		label = fmt.Sprintf("%s (`%s`)", prodName, displaySKU)
-	} else if prodName != "" {
+	label := "sản phẩm đã chọn"
+	switch {
+	case prodName != "" && variantLabel != "" && !strings.EqualFold(variantLabel, "default"):
+		label = fmt.Sprintf("%s (phân loại %s)", prodName, variantLabel)
+	case prodName != "":
 		label = prodName
+	case variantLabel != "" && !strings.EqualFold(variantLabel, "default"):
+		label = fmt.Sprintf("sản phẩm (phân loại %s)", variantLabel)
 	}
 	cartURL := firstNonEmpty(strVal(data["cart_url"]), "/cart")
 	if clamped {
@@ -2198,31 +2328,27 @@ func sanitizeMockDisplayLabel(raw string) string {
 }
 
 func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any) string {
+	if boolVal(data["preview"]) {
+		if msg := strings.TrimSpace(strVal(data["message"])); msg != "" {
+			return msg
+		}
+		return "(Chạy thử) Khi khách dùng thật, trợ lý sẽ tạo phiếu hỗ trợ và chuyển cuộc trò chuyện cho nhân viên cửa hàng."
+	}
 	if requiresAuth {
-		return "Bạn cần đăng nhập để kết nối và chuyển tiếp hội thoại tới nhân viên hỗ trợ."
+		return "Bạn cần đăng nhập để kết nối và chuyển tiếp hội thoại tới nhân viên cửa hàng."
 	}
 	if !okVal || errMsg != "" {
 		if errMsg == "" {
 			errMsg = "hệ thống hỗ trợ đang bận"
 		}
-		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên hỗ trợ (%s). Vui lòng thử lại sau ít phút.", errMsg)
+		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên cửa hàng (%s). Vui lòng thử lại sau ít phút.", errMsg)
 	}
 
 	ticketCode := sanitizeMockDisplayLabel(strVal(data["ticket_code"]))
-	est := strings.TrimSuffix(
-		firstNonEmpty(strVal(data["estimated_response"]), "trong khung giờ làm việc 08:00 – 22:00"),
-		".",
-	)
-	status := formatHandoffStatusVI(strVal(data["status"]))
-
 	if ticketCode != "" {
-		return fmt.Sprintf("Tôi đã chuyển tiếp yêu cầu của bạn tới nhân viên hỗ trợ (mã yêu cầu: %s, trạng thái: %s). Thời gian phản hồi dự kiến: %s.", ticketCode, status, est)
+		return fmt.Sprintf("Đã chuyển cho nhân viên cửa hàng (phiếu %s). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn.", ticketCode)
 	}
-	convID := sanitizeMockDisplayLabel(firstNonEmpty(strVal(data["conversation_id"]), strVal(data["chat_conversation_id"])))
-	if convID != "" {
-		return fmt.Sprintf("Tôi đã chuyển tiếp yêu cầu của bạn tới nhân viên hỗ trợ (mã hội thoại: `%s`, trạng thái: %s). Thời gian phản hồi dự kiến: %s.", convID, status, est)
-	}
-	return fmt.Sprintf("Tôi đã chuyển tiếp yêu cầu của bạn tới nhân viên hỗ trợ (trạng thái: %s). Thời gian phản hồi dự kiến: %s.", status, est)
+	return "Đã chuyển cho nhân viên cửa hàng. Cửa hàng sẽ trả lời bạn trong mục Tin nhắn."
 }
 
 func completeReviewSummary(req CompleteRequest) string {
@@ -2482,7 +2608,7 @@ func FormatHandoffSummary(reason string, userMessages []string) string {
 	}
 
 	if cleanReason == "" && len(notes) == 0 {
-		return "Khách hàng yêu cầu kết nối nhân viên hỗ trợ trực tiếp."
+		return "Khách hàng yêu cầu kết nối nhân viên cửa hàng trực tiếp."
 	}
 
 	var b strings.Builder
@@ -2525,6 +2651,43 @@ func completeHandoffSummary(req CompleteRequest) string {
 		}
 	}
 	return FormatHandoffSummary(reason, userMsgs)
+}
+
+func completeSellerReport(req CompleteRequest) string {
+	var metrics struct {
+		TotalOrders     int32   `json:"total_orders"`
+		CompletedOrders int32   `json:"completed_orders"`
+		CancelledOrders int32   `json:"cancelled_orders"`
+		CancelRatePct   float64 `json:"cancel_rate_pct"`
+		GrossRevenueVND int64   `json:"gross_revenue_vnd"`
+		TopProducts     []struct {
+			ProductName string `json:"product_name"`
+			UnitsSold   int32  `json:"units_sold"`
+			RevenueVND  int64  `json:"revenue_vnd"`
+		} `json:"top_products"`
+	}
+	if req.Metadata != nil {
+		_ = decodeInto(req.Metadata["metrics"], &metrics)
+	}
+	period := localizeMockPeriod(metaString(req.Metadata, "period"))
+	cancelPct := strings.Replace(fmt.Sprintf("%.1f%%", metrics.CancelRatePct), ".", ",", 1)
+	if len(metrics.TopProducts) > 0 {
+		top := metrics.TopProducts[0]
+		topName := sanitizeMockDisplayLabel(top.ProductName)
+		if topName == "" {
+			topName = "sản phẩm dẫn đầu"
+		}
+		return fmt.Sprintf(
+			"Trong %s, cửa hàng ghi nhận %d đơn hàng (%d hoàn tất, %d đã hủy, tỷ lệ hủy %s) với doanh thu gộp %s. Sản phẩm đóng góp doanh số nổi bật nhất là %s (%d sản phẩm, %s).",
+			period, metrics.TotalOrders, metrics.CompletedOrders, metrics.CancelledOrders, cancelPct,
+			formatVND(metrics.GrossRevenueVND), topName, top.UnitsSold, formatVND(top.RevenueVND),
+		)
+	}
+	return fmt.Sprintf(
+		"Trong %s, cửa hàng ghi nhận %d đơn hàng (%d hoàn tất, %d đã hủy, tỷ lệ hủy %s) với doanh thu gộp %s.",
+		period, metrics.TotalOrders, metrics.CompletedOrders, metrics.CancelledOrders, cancelPct,
+		formatVND(metrics.GrossRevenueVND),
+	)
 }
 
 func streamTextChunks(ctx context.Context, text string, onEvent func(StreamEvent) error) error {

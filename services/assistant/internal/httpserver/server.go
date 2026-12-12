@@ -169,6 +169,19 @@ func handleChatSSE(svc ChatStreamer, jwtMgr *auth.Manager, revoker auth.TokenRev
 			}
 			cc.ShopID = rawShopID
 		}
+		if host := strings.TrimSpace(req.Host); host != "" {
+			cc.SiteHost = host
+		}
+		if req.Preview {
+			if !strings.EqualFold(cc.UserRole, "seller") ||
+				strings.TrimSpace(cc.SellerShopID) == "" ||
+				strings.TrimSpace(cc.ShopID) == "" ||
+				strings.TrimSpace(cc.ShopID) != strings.TrimSpace(cc.SellerShopID) {
+				writeError(w, r, http.StatusForbidden, "PREVIEW_FORBIDDEN", "Chỉ chủ cửa hàng mới có quyền chạy thử Trợ lý AI của cửa hàng mình.", 0)
+				return
+			}
+			cc.Preview = true
+		}
 
 		// Clear write deadline so long-lived SSE streams are not terminated prematurely.
 		rc := http.NewResponseController(w) //nolint:bodyclose // wraps ResponseWriter, not an *http.Response body

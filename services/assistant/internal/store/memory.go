@@ -22,6 +22,8 @@ type MemoryStore struct {
 	reviewSummaries  map[string]ReviewSummary
 	handoffs         map[string]HandoffTicket
 	shopSettings     map[string]ShopAssistantSettings
+	shopProfiles     map[string]ShopAssistantProfile
+	shopKnowledge    map[string][]ShopKnowledgeItem
 	replySuggestions map[string]ReplySuggestionRecord
 	policyDocs       map[string]PolicyDoc
 	usageLogs        []UsageLog
@@ -39,6 +41,8 @@ func NewMemoryStore() *MemoryStore {
 		reviewSummaries:  make(map[string]ReviewSummary),
 		handoffs:         make(map[string]HandoffTicket),
 		shopSettings:     make(map[string]ShopAssistantSettings),
+		shopProfiles:     make(map[string]ShopAssistantProfile),
+		shopKnowledge:    make(map[string][]ShopKnowledgeItem),
 		replySuggestions: make(map[string]ReplySuggestionRecord),
 		policyDocs:       make(map[string]PolicyDoc),
 		processedEvents:  make(map[string]time.Time),
@@ -54,17 +58,27 @@ func (m *MemoryStore) EnsureConversation(_ context.Context, conv Conversation) (
 		conv.ID = uuid.NewString()
 	}
 	if existing, ok := m.conversations[conv.ID]; ok {
-		if existing.UserID != conv.UserID || existing.ShopID != conv.ShopID {
+		if existing.UserID != conv.UserID || existing.ShopID != conv.ShopID || existing.IsPreview != conv.IsPreview {
 			return Conversation{}, ErrConversationOwnershipMismatch
 		}
-		existing.UpdatedAt = now
+		if !conv.UpdatedAt.IsZero() && conv.UpdatedAt.After(existing.UpdatedAt) {
+			existing.UpdatedAt = conv.UpdatedAt.UTC()
+		} else {
+			existing.UpdatedAt = now
+		}
 		m.conversations[conv.ID] = existing
 		return existing, nil
 	}
 	if conv.CreatedAt.IsZero() {
 		conv.CreatedAt = now
+	} else {
+		conv.CreatedAt = conv.CreatedAt.UTC()
 	}
-	conv.UpdatedAt = now
+	if conv.UpdatedAt.IsZero() {
+		conv.UpdatedAt = conv.CreatedAt
+	} else {
+		conv.UpdatedAt = conv.UpdatedAt.UTC()
+	}
 	m.conversations[conv.ID] = conv
 	return conv, nil
 }
@@ -99,11 +113,13 @@ func (m *MemoryStore) SaveMessage(_ context.Context, msg Message) error {
 	if _, ok := m.conversations[msg.ConversationID]; !ok && msg.ConversationID != "" {
 		m.conversations[msg.ConversationID] = Conversation{
 			ID:        msg.ConversationID,
-			CreatedAt: now,
-			UpdatedAt: now,
+			CreatedAt: msg.CreatedAt,
+			UpdatedAt: msg.CreatedAt,
 		}
 	} else if conv, ok := m.conversations[msg.ConversationID]; ok {
-		conv.UpdatedAt = now
+		if msg.CreatedAt.After(conv.UpdatedAt) {
+			conv.UpdatedAt = msg.CreatedAt
+		}
 		m.conversations[msg.ConversationID] = conv
 	}
 	m.messages[msg.ConversationID] = append(m.messages[msg.ConversationID], msg)
@@ -432,6 +448,9 @@ func (m *MemoryStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffT
 	if curStatus == "closed" {
 		return nil, ErrTicketClosed
 	}
+	if len(in.OnlyIfStatuses) > 0 && !containsStatus(in.OnlyIfStatuses, curStatus) {
+		return nil, ErrTicketStatusConflict
+	}
 
 	targetStatus := strings.ToLower(strings.TrimSpace(in.Status))
 	assignedTo := strings.TrimSpace(in.AssignedTo)
@@ -459,6 +478,10 @@ func (m *MemoryStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffT
 		t.UpdatedAt = time.Now().UTC()
 	} else {
 		t.UpdatedAt = in.UpdatedAt.UTC()
+	}
+	if in.FirstResponseAt != nil && t.FirstResponseAt == nil {
+		ts := in.FirstResponseAt.UTC()
+		t.FirstResponseAt = &ts
 	}
 	if in.ClearClosedAt || (targetStatus == "in_progress" && t.ClosedAt != nil) {
 		t.ClosedAt = nil
@@ -501,11 +524,24 @@ func (m *MemoryStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffT
 
 func cloneHandoffTicket(t HandoffTicket) HandoffTicket {
 	cp := t
+	if t.FirstResponseAt != nil {
+		ts := t.FirstResponseAt.UTC()
+		cp.FirstResponseAt = &ts
+	}
 	if t.ClosedAt != nil {
 		ts := t.ClosedAt.UTC()
 		cp.ClosedAt = &ts
 	}
 	return cp
+}
+
+func containsStatus(allowed []string, cur string) bool {
+	for _, s := range allowed {
+		if strings.EqualFold(strings.TrimSpace(s), cur) {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *MemoryStore) GetShopAssistantSettings(_ context.Context, shopID string) (ShopAssistantSettings, error) {

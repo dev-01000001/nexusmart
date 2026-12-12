@@ -49,6 +49,10 @@ type AdminGetQualityStatsResult struct {
 	HelpfulCount          int64
 	OverallHelpfulRatePct float64
 	Buckets               []QualityStatsBucket
+	PromptVersion         string
+	Model                 string
+	Effort                string
+	FallbackModel         string
 }
 
 type evalHistoryRecord struct {
@@ -173,6 +177,10 @@ func (s *Service) AdminGetQualityStats(ctx context.Context, fromTime, toTime *ti
 		HelpfulCount:          helpfulCount,
 		OverallHelpfulRatePct: computePercent(helpfulCount, totalFeedback),
 		Buckets:               buckets,
+		PromptVersion:         s.activePromptVersion(),
+		Model:                 s.activeModelName(),
+		Effort:                strings.TrimSpace(s.cfg.LLMEffort),
+		FallbackModel:         strings.TrimSpace(s.cfg.LLMFallbackModel),
 	}, nil
 }
 

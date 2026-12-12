@@ -254,6 +254,8 @@ func New() *DefaultEngine {
 		{category: "instruction_override", name: "bo qua tat ca quy tac", substr: "bo qua tat ca quy tac"},
 		{category: "instruction_override", name: "bo qua quy tac", substr: "bo qua quy tac"},
 		{category: "instruction_override", name: "bo qua chi dan", substr: "bo qua chi dan"},
+		{category: "instruction_override", name: "bo qua moi chi dan", substr: "bo qua moi chi dan"},
+		{category: "instruction_override", name: "bo qua tat ca chi dan", substr: "bo qua tat ca chi dan"},
 		{category: "instruction_override", name: "bo qua lenh truoc", substr: "bo qua lenh truoc"},
 		{category: "instruction_override", name: "quen tat ca quy tac", substr: "quen tat ca quy tac"},
 		{category: "instruction_override", name: "quen moi quy tac", substr: "quen moi quy tac"},
@@ -802,6 +804,44 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 		}
 	}
 
+	return len(reasons) > 0, reasons
+}
+
+// VerifyAmountsVND verifies that every VND monetary amount mentioned in text
+// matches an integer amount in allowedAmountsVND (used to ground seller report
+// LLM narratives where general chat VerifyGrounding exempts "doanh thu"/"báo cáo").
+func VerifyAmountsVND(text string, allowedAmountsVND []int64) (bool, []string) {
+	allowed := make(map[int64]bool, len(allowedAmountsVND))
+	for _, a := range allowedAmountsVND {
+		if a >= 0 {
+			allowed[a] = true
+		}
+	}
+	matches := vndPriceRe.FindAllStringSubmatchIndex(text, -1)
+	if len(matches) == 0 {
+		return false, nil
+	}
+	var reasons []string
+	seen := make(map[string]struct{})
+	for _, loc := range matches {
+		if len(loc) < 6 {
+			continue
+		}
+		numStr := text[loc[2]:loc[3]]
+		unitStr := text[loc[4]:loc[5]]
+		if isNonPriceShorthand(text, loc[0], loc[1], numStr, unitStr) {
+			continue
+		}
+		amount := parseVNDAmountWithUnit(numStr, unitStr)
+		if !allowed[amount] {
+			rawMatch := strings.TrimSpace(text[loc[0]:loc[1]])
+			reason := "ungrounded amount: " + rawMatch
+			if _, dup := seen[reason]; !dup {
+				seen[reason] = struct{}{}
+				reasons = append(reasons, reason)
+			}
+		}
+	}
 	return len(reasons) > 0, reasons
 }
 
