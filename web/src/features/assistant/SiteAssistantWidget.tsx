@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { filterDisplayCitations, renderAssistantMarkdown } from "./assistantMarkdown";
 import {
   extractToolCardData,
+  filterDisplayProductCards,
   formatAssistantVoucherCondition,
   formatAssistantVoucherEligibility,
   getToolActivityLabel,
@@ -968,9 +969,9 @@ export function SiteAssistantWidget({
           role="dialog"
           aria-label={`Trợ lý mua sắm ${brandName}`}
           className={cn(
-            "pointer-events-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-t-xl border-t border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
-            "sm:h-140 sm:max-h-full sm:w-96 sm:rounded-xl sm:border",
-            !embedded && "max-sm:fixed max-sm:inset-x-0 max-sm:top-16 max-sm:bottom-0 max-sm:z-50"
+            "pointer-events-auto flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-contain bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
+            "sm:h-140 sm:max-h-full sm:w-96 sm:rounded-xl sm:border sm:border-border",
+            !embedded && "max-sm:fixed max-sm:inset-0 max-sm:z-50"
           )}
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 pr-2 pl-3.5">
@@ -1016,7 +1017,7 @@ export function SiteAssistantWidget({
           <div
             ref={scrollRef}
             onScroll={handleTranscriptScroll}
-            className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-background px-3.5 py-3.5"
             aria-live="polite"
           >
             {messages.length === 0 ? (
@@ -1049,6 +1050,10 @@ export function SiteAssistantWidget({
                 const visibleCitations =
                   msg.role === "assistant"
                     ? filterDisplayCitations(msg.citations, msg.content)
+                    : [];
+                const visibleProducts =
+                  msg.role === "assistant"
+                    ? filterDisplayProductCards(msg.products, msg.content, Boolean(msg.streaming))
                     : [];
                 return (
                   <div
@@ -1153,9 +1158,9 @@ export function SiteAssistantWidget({
                         </div>
                       )}
 
-                      {msg.products && msg.products.length > 0 && (
+                      {visibleProducts.length > 0 && (
                         <div className="space-y-2">
-                          {msg.products.map((prod) => {
+                          {visibleProducts.map((prod) => {
                             const safeImg = sanitizeSafeUrl(prod.image);
                             return (
                               <Link

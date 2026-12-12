@@ -32,5 +32,5 @@ type Engine interface {
 	CheckUserInput(text string) CheckResult
 	SanitizeUntrustedData(source, text string) CheckResult
 	FilterOutput(text string) (clean string, redacted bool)
-	VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct, knownAmounts ...int64) (hallucinated bool, reasons []string)
+	VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct, extras GroundingExtras) (hallucinated bool, reasons []string)
 }

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -461,7 +462,7 @@ func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result 
 		}
 
 		eligible := boolFromAny(raw["eligible"])
-		ineligibleReason := strings.TrimSpace(stringFromAny(raw["ineligible_reason"]))
+		rawIneligibleReason := strings.TrimSpace(stringFromAny(raw["ineligible_reason"]))
 
 		var (
 			shortfallVND         int64
@@ -476,6 +477,7 @@ func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result 
 				estimatedDiscountVND = computeEstimatedVoucherDiscountVND(discountType, valueVND, discountPct, maxDiscountVND, cartSubtotalVND)
 			}
 		}
+		ineligibleReason := localizeVoucherIneligibleReason(rawIneligibleReason, eligible, minOrderVND, shortfallVND)
 
 		items = append(items, VoucherItem{
 			ID:                   strings.TrimSpace(stringFromAny(raw["id"])),
@@ -535,6 +537,95 @@ func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result 
 		Private: hasCartSubtotal,
 		Data:    data,
 	}
+}
+
+var minimumOrderAmountRe = regexp.MustCompile(`^minimum order\s+(\d+)\b`)
+
+// localizeVoucherIneligibleReason converts raw English/code reasons returned by promotion
+// into concise buyer-facing Vietnamese strings conforming to the NexusMart glossary.
+// It never leaks raw English strings or internal error codes.
+func localizeVoucherIneligibleReason(raw string, eligible bool, minOrderVND, shortfallVND int64) string {
+	if eligible {
+		return ""
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	lower := strings.ToLower(trimmed)
+	upper := strings.ToUpper(trimmed)
+	switch {
+	case lower == "voucher has been deleted":
+		return "Mã giảm giá đã bị xóa."
+	case lower == "voucher is paused":
+		return "Mã giảm giá đang tạm ngưng."
+	case lower == "voucher is inactive":
+		return "Mã giảm giá hiện không còn hiệu lực."
+	case lower == "voucher has not started yet":
+		return "Mã chưa đến thời gian áp dụng."
+	case lower == "voucher has expired":
+		return "Mã giảm giá đã hết hạn sử dụng."
+	case lower == "voucher is out of quota":
+		return "Mã giảm giá đã hết lượt sử dụng."
+	case lower == "voucher budget exhausted":
+		return "Mã giảm giá đã hết ngân sách khuyến mãi."
+	case lower == "per-user usage limit reached":
+		return "Bạn đã dùng hết lượt áp dụng mã này."
+	case strings.HasPrefix(upper, "VOUCHER_NEW_USER_ONLY"):
+		return "Mã chỉ áp dụng cho khách hàng mua lần đầu tại cửa hàng."
+	case strings.HasPrefix(upper, "ORDER_HISTORY_CHECK_UNAVAILABLE"):
+		return "Không thể xác minh lịch sử đơn hàng lúc này. Vui lòng thử lại sau."
+	case strings.HasPrefix(lower, "minimum order"):
+		if shortfallVND > 0 {
+			return ""
+		}
+		minVND := minOrderVND
+		if minVND <= 0 {
+			if m := minimumOrderAmountRe.FindStringSubmatch(lower); len(m) == 2 {
+				if parsed, err := strconv.ParseInt(m[1], 10, 64); err == nil && parsed > 0 {
+					minVND = parsed
+				}
+			}
+		}
+		if minVND > 0 {
+			return fmt.Sprintf("Áp dụng cho đơn từ %s", formatVND(minVND))
+		}
+		return "Mã giảm giá chưa đủ điều kiện áp dụng."
+	default:
+		return "Mã giảm giá chưa đủ điều kiện áp dụng."
+	}
+}
+
+func formatVND(amount int64) string {
+	neg := amount < 0
+	if neg {
+		amount = -amount
+	}
+	raw := strconv.FormatInt(amount, 10)
+	n := len(raw)
+	if n <= 3 {
+		if neg {
+			return "-" + raw + "₫"
+		}
+		return raw + "₫"
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	rem := n % 3
+	if rem > 0 {
+		b.WriteString(raw[:rem])
+		b.WriteByte('.')
+	}
+	for i := rem; i < n; i += 3 {
+		if i > rem {
+			b.WriteByte('.')
+		}
+		b.WriteString(raw[i : i+3])
+	}
+	b.WriteString("₫")
+	return b.String()
 }
 
 func computeEstimatedVoucherDiscountVND(discountType string, valueVND int64, discountPct int32, maxDiscountVND, subtotalVND int64) int64 {

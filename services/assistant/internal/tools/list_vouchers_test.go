@@ -340,3 +340,182 @@ func TestHTTPGatewayClient_ListShopVouchersAndGetCart(t *testing.T) {
 		t.Fatalf("expected unwrapped cart user_id=u-1, got %+v", cart)
 	}
 }
+
+func TestListVouchers_LocalizesIneligibleReason(t *testing.T) {
+	t.Parallel()
+
+	const shopID = "shop-nha-co-be"
+
+	cases := []struct {
+		name            string
+		eligible        bool
+		rawReason       string
+		minOrderVND     int64
+		cartSubtotalVND int64
+		wantReason      string
+		wantShortfall   int64
+	}{
+		{
+			name:       "deleted",
+			rawReason:  "voucher has been deleted",
+			wantReason: "Mã giảm giá đã bị xóa.",
+		},
+		{
+			name:       "paused",
+			rawReason:  "voucher is paused",
+			wantReason: "Mã giảm giá đang tạm ngưng.",
+		},
+		{
+			name:       "inactive",
+			rawReason:  "voucher is inactive",
+			wantReason: "Mã giảm giá hiện không còn hiệu lực.",
+		},
+		{
+			name:       "not started yet",
+			rawReason:  "voucher has not started yet",
+			wantReason: "Mã chưa đến thời gian áp dụng.",
+		},
+		{
+			name:       "expired",
+			rawReason:  "voucher has expired",
+			wantReason: "Mã giảm giá đã hết hạn sử dụng.",
+		},
+		{
+			name:       "out of quota",
+			rawReason:  "voucher is out of quota",
+			wantReason: "Mã giảm giá đã hết lượt sử dụng.",
+		},
+		{
+			name:       "budget exhausted",
+			rawReason:  "voucher budget exhausted",
+			wantReason: "Mã giảm giá đã hết ngân sách khuyến mãi.",
+		},
+		{
+			name:       "per-user limit reached",
+			rawReason:  "per-user usage limit reached",
+			wantReason: "Bạn đã dùng hết lượt áp dụng mã này.",
+		},
+		{
+			name:       "new user only code",
+			rawReason:  "VOUCHER_NEW_USER_ONLY",
+			wantReason: "Mã chỉ áp dụng cho khách hàng mua lần đầu tại cửa hàng.",
+		},
+		{
+			name:       "new user only with detail message",
+			rawReason:  "VOUCHER_NEW_USER_ONLY: Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.",
+			wantReason: "Mã chỉ áp dụng cho khách hàng mua lần đầu tại cửa hàng.",
+		},
+		{
+			name:       "order history check unavailable code",
+			rawReason:  "ORDER_HISTORY_CHECK_UNAVAILABLE",
+			wantReason: "Không thể xác minh lịch sử đơn hàng lúc này. Vui lòng thử lại sau.",
+		},
+		{
+			name:       "order history check unavailable with detail message",
+			rawReason:  "ORDER_HISTORY_CHECK_UNAVAILABLE: Không thể xác minh lịch sử đơn hàng. Vui lòng thử lại sau.",
+			wantReason: "Không thể xác minh lịch sử đơn hàng lúc này. Vui lòng thử lại sau.",
+		},
+		{
+			name:            "minimum order with shortfall leaves ineligible_reason empty",
+			rawReason:       "minimum order 250000 VND not met (shortfall 50000 VND)",
+			minOrderVND:     250000,
+			cartSubtotalVND: 200000,
+			wantReason:      "",
+			wantShortfall:   50000,
+		},
+		{
+			name:        "minimum order without shortfall formats min_order_vnd",
+			rawReason:   "minimum order 250000 VND not met (shortfall 50000 VND)",
+			minOrderVND: 250000,
+			wantReason:  "Áp dụng cho đơn từ 250.000₫",
+		},
+		{
+			name:       "minimum order without shortfall parses amount from reason when min_order_vnd is zero",
+			rawReason:  "minimum order 300000 VND not met (shortfall 100000 VND)",
+			wantReason: "Áp dụng cho đơn từ 300.000₫",
+		},
+		{
+			name:       "minimum order without amount falls back to generic Vietnamese message",
+			rawReason:  "minimum order not met",
+			wantReason: "Mã giảm giá chưa đủ điều kiện áp dụng.",
+		},
+		{
+			name:       "unknown English string falls back and never leaks English",
+			rawReason:  "voucher requires vip membership",
+			wantReason: "Mã giảm giá chưa đủ điều kiện áp dụng.",
+		},
+		{
+			name:       "unknown internal error code falls back",
+			rawReason:  "CATEGORY_MISMATCH",
+			wantReason: "Mã giảm giá chưa đủ điều kiện áp dụng.",
+		},
+		{
+			name:       "eligible voucher clears stale ineligible_reason",
+			eligible:   true,
+			rawReason:  "voucher is paused",
+			wantReason: "",
+		},
+		{
+			name:       "empty raw reason stays empty",
+			rawReason:  "",
+			wantReason: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			gw := &mockGateway{
+				vouchersResp: []map[string]any{
+					{
+						"id":                "v-1",
+						"code":              "TEST10",
+						"name":              "Giảm 10%",
+						"scope":             "SHOP",
+						"shop_id":           shopID,
+						"is_active":         true,
+						"eligible":          tc.eligible,
+						"ineligible_reason": tc.rawReason,
+						"discount_type":     "PERCENT",
+						"discount_percent":  int32(10),
+						"min_order_vnd":     tc.minOrderVND,
+					},
+				},
+			}
+			cc := tools.CallContext{ShopID: shopID}
+			if tc.cartSubtotalVND > 0 {
+				gw.cartResp = map[string]any{
+					"user_id": "buyer-1",
+					"shop_groups": []map[string]any{
+						{
+							"shop_id": shopID,
+							"items": []map[string]any{
+								{"sku_id": "sku-1", "shop_id": shopID, "price_vnd": tc.cartSubtotalVND, "quantity": int32(1), "unavailable": false},
+							},
+						},
+					},
+				}
+				cc.UserID = "buyer-1"
+				cc.UserRole = "buyer"
+				cc.RawBearer = "Bearer buyer-jwt"
+			}
+
+			reg := tools.NewRegistry(nil, nil, gw, testGuardrail{}, nil)
+			res := reg.Execute(context.Background(), cc, tools.ToolListVouchers, nil)
+			if !res.OK {
+				t.Fatalf("expected OK=true, got %+v", res)
+			}
+			items := res.Data["vouchers"].([]tools.VoucherItem)
+			if len(items) != 1 {
+				t.Fatalf("expected 1 voucher, got %d", len(items))
+			}
+			if items[0].IneligibleReason != tc.wantReason {
+				t.Errorf("IneligibleReason = %q, want %q", items[0].IneligibleReason, tc.wantReason)
+			}
+			if items[0].ShortfallVND != tc.wantShortfall {
+				t.Errorf("ShortfallVND = %d, want %d", items[0].ShortfallVND, tc.wantShortfall)
+			}
+		})
+	}
+}

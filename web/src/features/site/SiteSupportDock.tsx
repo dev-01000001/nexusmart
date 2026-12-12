@@ -23,7 +23,7 @@ const SiteAssistantWidget = dynamic(
       <div
         role="status"
         aria-live="polite"
-        className="flex h-32 w-full items-center justify-center rounded-t-xl border-t border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96 sm:rounded-xl sm:border"
+        className="flex h-full w-full items-center justify-center bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:h-32 sm:w-96 sm:rounded-xl sm:border sm:border-border"
       >
         Đang mở Trợ lý AI…
       </div>
@@ -264,7 +264,7 @@ export function SiteSupportDock({
           className={cn(
             "pointer-events-auto",
             mode === "assistant" &&
-              "max-sm:fixed max-sm:inset-x-0 max-sm:top-16 max-sm:bottom-0 max-sm:z-50 max-sm:flex max-sm:flex-col sm:flex sm:max-h-full sm:min-h-0 sm:flex-col sm:justify-end"
+              "max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col sm:flex sm:max-h-full sm:min-h-0 sm:flex-col sm:justify-end"
           )}
           hidden={mode !== "assistant"}
           inert={mode !== "assistant" || undefined}

@@ -27,7 +27,7 @@ func TestVerifyGrounding_VoucherKnownAmounts(t *testing.T) {
 			},
 		}
 		for _, tc := range cases {
-			if bad, reasons := eng.VerifyGrounding(tc.text, "shop-nha-co-be", nil, tc.amounts...); bad {
+			if bad, reasons := eng.VerifyGrounding(tc.text, "shop-nha-co-be", nil, GroundingExtras{AmountsVND: tc.amounts}); bad {
 				t.Errorf("expected grounded voucher text %q to pass, got reasons=%v", tc.text, reasons)
 			}
 		}
@@ -56,23 +56,23 @@ func TestVerifyGrounding_VoucherKnownAmounts(t *testing.T) {
 			},
 		}
 		for _, tc := range badCases {
-			if bad, reasons := eng.VerifyGrounding(tc.text, "shop-nha-co-be", nil, tc.amounts...); !bad {
+			if bad, reasons := eng.VerifyGrounding(tc.text, "shop-nha-co-be", nil, GroundingExtras{AmountsVND: tc.amounts}); !bad {
 				t.Errorf("%s: expected hallucinated amount in %q to be blocked (reasons=%v)", tc.name, tc.text, reasons)
 			}
 		}
 	})
 
-	t.Run("bold voucher code allowed via VerifyGroundingWithExtras while fake bold product still blocked", func(t *testing.T) {
+	t.Run("bold voucher code allowed via GroundingExtras while fake bold product still blocked", func(t *testing.T) {
 		extras := GroundingExtras{
 			AmountsVND:   []int64{40000, 250000},
 			VoucherCodes: []string{"NHACOBE10"},
 		}
 		okLine := "- **NHACOBE10** — giảm 10%, tối đa 40.000₫ cho đơn từ 250.000₫"
-		if bad, reasons := eng.VerifyGroundingWithExtras(okLine, "shop-nha-co-be", nil, extras); bad {
+		if bad, reasons := eng.VerifyGrounding(okLine, "shop-nha-co-be", nil, extras); bad {
 			t.Errorf("expected grounded bold voucher code to pass, got reasons=%v", reasons)
 		}
 		badLine := "- **Áo Khoác Bịa** — giá 40.000₫"
-		if bad, reasons := eng.VerifyGroundingWithExtras(badLine, "shop-nha-co-be", nil, extras); !bad {
+		if bad, reasons := eng.VerifyGrounding(badLine, "shop-nha-co-be", nil, extras); !bad {
 			t.Errorf("expected fabricated bold product to be blocked, got pass (reasons=%v)", reasons)
 		}
 	})
@@ -111,7 +111,7 @@ func TestVerifyGrounding_CommonBoldFieldLabelsWithoutColon(t *testing.T) {
 			"| **Phân loại** | **Số lượng** | **Giá bán** | **Tình trạng** |",
 		}
 		for _, line := range okLines {
-			if bad, reasons := eng.VerifyGrounding(line, "shop-nha-co-be", retrieved); bad {
+			if bad, reasons := eng.VerifyGrounding(line, "shop-nha-co-be", retrieved, GroundingExtras{}); bad {
 				t.Errorf("expected bold field label line %q to pass, got reasons=%v", line, reasons)
 			}
 		}
@@ -124,7 +124,7 @@ func TestVerifyGrounding_CommonBoldFieldLabelsWithoutColon(t *testing.T) {
 			"- **Sữa Bột Nhập Khẩu Bịa** 2 hộp",
 		}
 		for _, line := range badLines {
-			bad, reasons := eng.VerifyGrounding(line, "shop-nha-co-be", retrieved)
+			bad, reasons := eng.VerifyGrounding(line, "shop-nha-co-be", retrieved, GroundingExtras{})
 			if !bad {
 				t.Errorf("expected fabricated bold product %q to be blocked", line)
 			}

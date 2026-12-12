@@ -44,7 +44,7 @@ func (testGuardrail) SanitizeUntrustedData(_, text string) guardrail.CheckResult
 }
 
 func (testGuardrail) FilterOutput(text string) (string, bool) { return text, false }
-func (testGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct, ...int64) (bool, []string) {
+func (testGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct, guardrail.GroundingExtras) (bool, []string) {
 	return false, nil
 }
 

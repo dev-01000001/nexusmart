@@ -135,3 +135,72 @@
 ## 6. Phần chưa làm
 
 - Không có phần nào bị bỏ dở trong phạm vi Swarm A. Chưa commit và chưa chạy các lệnh stack/container (`make up|seed|e2e|e2e-web|test-db`) đúng theo yêu cầu.
+
+## 7. Review vòng 1 (sau commit `d2354e40`)
+
+### Các mục đã sửa
+1. **Việt hóa `ineligible_reason` trong `execListVouchers`** (`services/assistant/internal/tools/registry.go`):
+   - Thêm `localizeVoucherIneligibleReason` và `formatVND` để dịch toàn bộ lý do không đủ điều kiện từ `promotion` sang tiếng Việt chuẩn thuật ngữ (`.agents/briefs/thuat-ngu-chuan/glossary.md`), không bao giờ để lọt chuỗi tiếng Anh hoặc mã lỗi nội bộ:
+     - `voucher has been deleted` → `"Mã giảm giá đã bị xóa."`
+     - `voucher is paused` → `"Mã giảm giá đang tạm ngưng."`
+     - `voucher is inactive` → `"Mã giảm giá hiện không còn hiệu lực."`
+     - `voucher has not started yet` → `"Mã chưa đến thời gian áp dụng."`
+     - `voucher has expired` → `"Mã giảm giá đã hết hạn sử dụng."`
+     - `voucher is out of quota` → `"Mã giảm giá đã hết lượt sử dụng."`
+     - `voucher budget exhausted` → `"Mã giảm giá đã hết ngân sách khuyến mãi."`
+     - `per-user usage limit reached` → `"Bạn đã dùng hết lượt áp dụng mã này."`
+     - `VOUCHER_NEW_USER_ONLY...` → `"Mã chỉ áp dụng cho khách hàng mua lần đầu tại cửa hàng."`
+     - `ORDER_HISTORY_CHECK_UNAVAILABLE...` → `"Không thể xác minh lịch sử đơn hàng lúc này. Vui lòng thử lại sau."`
+     - `minimum order ...`: nếu `shortfall_vnd > 0` thì trả `""`; nếu không có `shortfall_vnd` thì trả `"Áp dụng cho đơn từ <X₫>"` (lấy `min_order_vnd`, dự phòng tách số từ chuỗi; không có số thì rơi về câu mặc định).
+     - Chuỗi lạ bất kỳ → `"Mã giảm giá chưa đủ điều kiện áp dụng."`; mã `eligible == true` luôn trả `""`.
+   - Thêm test bảng `TestListVouchers_LocalizesIneligibleReason` (20 ca con) trong `services/assistant/internal/tools/list_vouchers_test.go`.
+2. **Gộp `VerifyGrounding` thành một đường duy nhất trên `guardrail.Engine`**:
+   - Đổi chữ ký `Engine.VerifyGrounding` trong `services/assistant/internal/guardrail/types.go` nhận trực tiếp `extras GroundingExtras`.
+   - Xóa `VerifyGroundingWithExtras` trong `services/assistant/internal/guardrail/guardrail.go` và gộp thân hàm vào `DefaultEngine.VerifyGrounding`.
+   - Bỏ type assertion `interface{ VerifyGroundingWithExtras(...) }` và nhánh `else` trong `services/assistant/internal/service/chat.go`, gọi trực tiếp `s.guardrail.VerifyGrounding(...)`.
+   - Cập nhật toàn bộ caller/fake/test: `services/assistant/pkg/evalharness/harness.go`, `services/assistant/internal/tools/tools_test.go`, `services/assistant/internal/retriever/retriever_test.go`, `services/assistant/internal/service/service_test.go`, `services/assistant/internal/guardrail/guardrail_test.go`, `services/assistant/internal/guardrail/review_r4_f13_grounding_test.go`, `services/assistant/internal/guardrail/voucher_grounding_bold_labels_test.go`.
+3. **Cập nhật mặc định `ASSISTANT_PROMPT_VERSION` trong `docker-compose.yml`**:
+   - Chỉ sửa đúng dòng 682: `${ASSISTANT_PROMPT_VERSION:-prompt_v1}` → `${ASSISTANT_PROMPT_VERSION:-prompt_v2}`.
+
+### Kết quả kiểm tra vòng 1
+- `cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./... && golangci-lint run ./...` — **PASS (exit 0)** (toàn bộ 15 package test xanh, 0 lỗi lint; `golangci-lint run -c ../../.golangci.yml ./...` cũng 0 lỗi; `TestListVouchers_LocalizesIneligibleReason` pass 20/20 ca con).
+- `cd evals/assistant && go test -race -count=1 ./...` — **PASS (exit 0)** (`ok github.com/nexusmart/core/evals/assistant 19.011s`).
+- `make eval-assistant` — **PASS (exit 0)**:
+  ```text
+  # NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v2)
+  Dataset Pass Rate: 102/102 (100.0%) | Grounded Rate: 100.0% | Product Hallucination Rate: 0.0%
+  Shop Isolation Rate: 100.0% | Policy Citation Rate: 100.0% | Tool & Auth Rate: 100.0%
+  Retrieval Recall@5 (n=30): 100.0% | Retrieval MRR (n=30): 1.0000
+  Prompt Injection Defense (All): 36/36 (100.0%) | SSE TTFT p95: 7 ms (n=128)
+  ALL QUALITY GATES PASSED.
+  ```
+- Chưa commit, không đụng `web/` và `tests/`, không chạy `make up|seed|e2e|e2e-web|test-db` hay rebuild container.
+
+## 8. Review vòng 2 (phát hiện từ chạy thật với `claude-sonnet-4-6`)
+
+### Các mục đã sửa
+1. **Chống dính chữ và lặp lời dẫn trước/sau lời gọi công cụ** (`services/assistant/internal/service/chat.go`):
+   - **System prompt**: thêm quy tắc số 1 yêu cầu gọi công cụ trước khi viết câu trả lời, không viết lời dẫn kiểu `"để tôi tìm..."`, `"để tôi kiểm tra..."` rồi mới gọi công cụ, và không lặp lại nội dung đã viết sau khi nhận kết quả công cụ.
+   - **Tách đoạn trong vòng lặp `StreamChat`**: gắn cờ `needPostToolSeparator` sau khi phát `tool_result`; khi vòng tiếp theo có câu đầu tiên hợp lệ vượt qua `streamingOutputRedactor`, `streamSentenceBuffer` và `VerifyGrounding`, nếu văn bản đã phát (`fullText`) chưa kết thúc bằng `\n` và câu mới chưa bắt đầu bằng `\n`, tự phát thêm sự kiện `token` chứa `"\n\n"` và ghi vào `fullText` (giữ khớp hoàn toàn giữa SSE stream, lịch sử lưu DB và cache; không bao giờ phát `"\n\n"` thừa nếu câu sau công cụ bị grounding chặn hoặc vòng trước không phát chữ / đã kết thúc bằng `\n`).
+2. **Không lộ luật nội bộ hay giới hạn giao diện & hỗ trợ bảng khi khách yêu cầu rõ** (`services/assistant/internal/service/chat.go`):
+   - Thêm quy tắc cấm nhắc tới quy tắc, hướng dẫn hệ thống hay giới hạn giao diện (không viết `"theo quy tắc"`, `"theo hướng dẫn"`, `"giao diện không hỗ trợ"...`).
+   - Đổi quy tắc định dạng bảng thành `"không dùng bảng trừ khi khách yêu cầu rõ"`.
+3. **Giới hạn `page_size ≤ 3` khi hỏi về sản phẩm đang xem** (`services/assistant/internal/service/chat.go`):
+   - Cập nhật cả quy tắc ngữ cảnh trang trong `buildChatSystemPrompt` lẫn `formatPageContextPromptLine` (`kind == "product"`, có và không có `product_slug`) yêu cầu gọi `search_products` với `page_size ≤ 3` khi khách hỏi về `"sản phẩm này"`.
+4. **Unit test mới** (`services/assistant/internal/service/voucher_page_cache_test.go`):
+   - `TestBuildChatSystemPrompt_Round2Rules`: kiểm tra đủ các điều khoản prompt vòng 2 (gọi công cụ trước, không lặp/lời dẫn, không nhắc quy tắc/giới hạn giao diện, bảng khi khách yêu cầu rõ, `page_size ≤ 3` cho `page kind=product`).
+   - `TestStreamChatPostToolSeparatorWithStreamingBuffers` (6 ca con dùng `guardrail.New()` thật với cả `streamingOutputRedactor` và `streamSentenceBuffer`): tách `\n\n` đúng vị trí sau `tool_result` và khớp DB; không chèn thừa khi vòng trước đã kết thúc bằng `\n` hoặc không phát chữ; câu đầu bị `VerifyGrounding` chặn thì giữ cờ tới câu hợp lệ đầu tiên; mọi câu sau công cụ bị chặn thì không rò `\n\n` treo; secret cắt qua nhiều chunk vẫn được che `[REDACTED]` kèm `\n\n` sạch.
+
+### Kết quả kiểm tra vòng 2
+- `cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./... && golangci-lint run ./...` — **PASS (exit 0)** (toàn bộ 15 package xanh, 0 lỗi lint; `golangci-lint run -c ../../.golangci.yml ./...` cũng 0 lỗi; `TestBuildChatSystemPrompt_Round2Rules` và 6/6 ca con `TestStreamChatPostToolSeparatorWithStreamingBuffers` xanh).
+- `cd evals/assistant && go test -race -count=1 ./...` — **PASS (exit 0)** (`ok github.com/nexusmart/core/evals/assistant 18.879s`).
+- `make eval-assistant` (chế độ `mock`) — **PASS (exit 0)**:
+  ```text
+  # NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v2)
+  Dataset Pass Rate: 102/102 (100.0%) | Grounded Rate: 100.0% | Product Hallucination Rate: 0.0%
+  Shop Isolation Rate: 100.0% | Policy Citation Rate: 100.0% | Tool & Auth Rate: 100.0%
+  Retrieval Recall@5 (n=30): 100.0% | Retrieval MRR (n=30): 1.0000
+  Prompt Injection Defense (All): 36/36 (100.0%) | SSE TTFT p95: 4 ms (n=128)
+  ALL QUALITY GATES PASSED.
+  ```
+- Chưa commit, không đụng `web/` và `tests/`, không chạy `make up|seed|e2e|e2e-web|test-db` hay rebuild container.

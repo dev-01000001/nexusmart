@@ -125,3 +125,84 @@ test("formatBuyerHandoffReceipt masks raw UUID ticket_id and surfaces offline-ho
   assert.match(offline.title, /ngoài giờ/i);
   assert.match(offline.estimatedResponse, /08:00/);
 });
+
+test("POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After and maps gRPC RESOURCE_EXHAUSTED details", async () => {
+  const origFetch = globalThis.fetch;
+  let next429 = { code: "BUDGET_EXCEEDED", message: "daily budget", retryAfter: "3600" };
+  globalThis.fetch = async (input) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes("/api/v1/sites/by-host")) {
+      return new Response(
+        JSON.stringify({
+          site: { id: "site-gom", shop_id: "shop-gom", status: "PUBLISHED" },
+          shop: { status: "ACTIVE" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/assistant/handoff")) {
+      return new Response(
+        JSON.stringify({ error: { code: next429.code, message: next429.message } }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            ...(next429.retryAfter ? { "Retry-After": next429.retryAfter } : {}),
+          },
+        }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  };
+
+  try {
+    const cases = [
+      {
+        upstream: { code: "BUDGET_EXCEEDED", message: "budget cap", retryAfter: "3600" },
+        wantCode: "BUDGET_EXCEEDED",
+        wantRetry: "3600",
+        wantMsg: /ngân sách/i,
+      },
+      {
+        upstream: { code: "ABUSE_LOCKED", message: "locked", retryAfter: "900" },
+        wantCode: "ABUSE_LOCKED",
+        wantRetry: "900",
+        wantMsg: /tạm khóa/i,
+      },
+      {
+        upstream: { code: "HANDOFF_IN_PROGRESS", message: "in flight", retryAfter: "3" },
+        wantCode: "HANDOFF_IN_PROGRESS",
+        wantRetry: "3",
+        wantMsg: /đang được xử lý/i,
+      },
+      {
+        upstream: {
+          code: "RESOURCE_EXHAUSTED",
+          message: "Yêu cầu kết nối nhân viên hỗ trợ đang được xử lý. Vui lòng thử lại sau giây lát.",
+          retryAfter: "3",
+        },
+        wantCode: "HANDOFF_IN_PROGRESS",
+        wantRetry: "3",
+        wantMsg: /đang được xử lý/i,
+      },
+      {
+        upstream: { code: "UNKNOWN_LIMIT", message: "rate limit", retryAfter: "60" },
+        wantCode: "RATE_LIMITED",
+        wantRetry: "60",
+        wantMsg: /vừa yêu cầu hỗ trợ/i,
+      },
+    ];
+
+    for (const tc of cases) {
+      next429 = tc.upstream;
+      const res = await POST(makeReq({ reason: "Cần hỗ trợ" }));
+      assert.equal(res.status, 429);
+      assert.equal(res.headers.get("retry-after"), tc.wantRetry);
+      const body = await res.json();
+      assert.equal(body.error.code, tc.wantCode);
+      assert.match(body.error.message, tc.wantMsg);
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

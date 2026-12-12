@@ -6,6 +6,9 @@ import {
   parseAssistantChatRequest,
   type AssistantPageContext,
 } from "@/features/assistant/buyerChatRequest";
+import { mapAssistantUpstreamError } from "../_rateLimit";
+
+const CHAT_RATE_LIMITED_MESSAGE = "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau ít phút.";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +43,16 @@ export const POST = apiRoute(
       upstreamBody.page = parsed.page;
     }
 
-    const upstream = await gwRaw("/api/v1/assistant/chat", {
-      method: "POST",
-      body: upstreamBody,
-      signal: req.signal,
-    });
+    let upstream: Response;
+    try {
+      upstream = await gwRaw("/api/v1/assistant/chat", {
+        method: "POST",
+        body: upstreamBody,
+        signal: req.signal,
+      });
+    } catch (err) {
+      mapAssistantUpstreamError(err, CHAT_RATE_LIMITED_MESSAGE);
+    }
 
     if (!upstream.body) {
       throw new GatewayError("unavailable");
@@ -65,7 +73,7 @@ export const POST = apiRoute(
       INVALID_MESSAGES: "Vui lòng nhập nội dung câu hỏi hợp lệ (tối đa 2.000 ký tự).",
       INVALID_CONFIRMED: "Trạng thái xác nhận không hợp lệ.",
       INVALID_CONVERSATION_ID: "Mã hội thoại không hợp lệ.",
-      rate_limited: "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau ít phút.",
+      rate_limited: CHAT_RATE_LIMITED_MESSAGE,
       unavailable:
         "Trợ lý AI đang tạm gián đoạn. Bạn có thể nhắn trực tiếp cho nhân viên cửa hàng.",
     },

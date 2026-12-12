@@ -32,6 +32,7 @@ import {
 } from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
+  filterDisplayProductCards,
   formatAssistantVoucherCondition,
   formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
@@ -39,6 +40,7 @@ import {
   normalizeDescribeProduct,
   normalizeReviewSummary,
   normalizeSellerReport,
+  resolveAssistantRateLimitCode,
   sanitizeAssistantError,
   shouldDisplayReviewSummary,
   shouldRefreshCartAfterToolResult,
@@ -1967,7 +1969,7 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
           max_discount_vnd: 40000,
           min_order_vnd: 250000,
           starts_at: "2026-12-01T00:00:00Z",
-          ends_at: "2026-12-31T16:59:59Z",
+          ends_at: "2027-12-02T10:00:00Z",
           remaining_quota: 120,
           saved: false,
           eligible: false,
@@ -2043,18 +2045,18 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
   assert.equal(formatVoucherHeadline(extracted.vouchers[0]), "Giảm 10% (tối đa 40.000₫)");
   assert.equal(formatVoucherHeadline(extracted.vouchers[1]), "Giảm 25.000₫");
 
-  // H3 condition line: "Đơn từ X · HSD dd/mm"
+  // Voucher condition line includes full year: "Đơn từ X · HSD dd/mm/yyyy" (Review round 1 #2)
   assert.equal(
     formatAssistantVoucherCondition(extracted.vouchers[0]),
-    "Đơn từ 250.000₫ · HSD 31/12"
+    "Đơn từ 250.000₫ · HSD 02/12/2027"
   );
   assert.equal(
     formatAssistantVoucherCondition(extracted.vouchers[1]),
-    "Đơn từ 150.000₫ · HSD 25/12"
+    "Đơn từ 150.000₫ · HSD 25/12/2026"
   );
   assert.equal(formatAssistantVoucherCondition(extracted.vouchers[2]), "Áp dụng toàn cửa hàng");
 
-  // H3 eligibility status line
+  // Eligibility line shows shortfall hint or raw server Vietnamese ineligible_reason verbatim (Review round 1 #3)
   assert.equal(
     formatAssistantVoucherEligibility(extracted.vouchers[0]),
     "Mua thêm 50.000₫ để dùng"
@@ -2063,6 +2065,10 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
   assert.equal(
     formatAssistantVoucherEligibility(extracted.vouchers[2]),
     "Bạn đã dùng hết lượt áp dụng mã này."
+  );
+  assert.equal(
+    formatAssistantVoucherEligibility({ shortfall_vnd: 0, ineligible_reason: "Chỉ áp dụng cho khách mới." }),
+    "Chỉ áp dụng cho khách mới."
   );
 
   // Failed list_vouchers tool_result produces no voucher cards
@@ -2274,17 +2280,22 @@ test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and l
   assert.equal(/<Textarea[\s\S]*?disabled=\{streaming\}/.test(widgetSrc), false);
   assert.ok(widgetSrc.includes('aria-label="Dừng trả lời"'));
 
-  // Mobile sheet & design tokens (item 7)
-  assert.ok(widgetSrc.includes("rounded-t-xl"));
+  // Mobile fullscreen sheet & design tokens (item 7 + Review round 1 #5)
+  assert.ok(widgetSrc.includes("max-sm:inset-0"));
+  assert.ok(widgetSrc.includes("overscroll-contain"));
+  assert.ok(widgetSrc.includes("sm:rounded-xl"));
+  assert.equal(widgetSrc.includes("max-sm:top-16"), false);
   assert.equal(widgetSrc.includes("rounded-none"), false);
   assert.equal(/text-\[/.test(widgetSrc), false);
   assert.equal(/rounded-\[/.test(widgetSrc), false);
+  assert.ok(dockSrc.includes("max-sm:inset-0"));
+  assert.equal(dockSrc.includes("max-sm:top-16"), false);
   assert.ok(dockSrc.includes('mode === "assistant" && "max-sm:hidden"'));
   assert.ok(dockSrc.includes('from "@/features/assistant/pageContext"'));
   assert.equal(dockSrc.includes("assistantTypes"), false);
   assert.ok(dockSrc.includes("page={assistantPage}"));
 
-  // Message bubbles, waiting dots, icon-only feedback, inline citations, voucher cards, auto-scroll (items 2, 8, 11)
+  // Message bubbles, waiting dots, icon-only feedback, inline citations, product filtering, voucher cards, auto-scroll
   assert.ok(widgetSrc.includes("bg-muted text-foreground"));
   assert.ok(widgetSrc.includes("Trợ lý đang trả lời"));
   assert.ok(widgetSrc.includes("motion-safe:animate-pulse"));
@@ -2292,6 +2303,7 @@ test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and l
   assert.ok(widgetSrc.includes('aria-label="Câu trả lời chưa đúng"'));
   assert.ok(widgetSrc.includes("Cảm ơn phản hồi của bạn."));
   assert.ok(widgetSrc.includes("filterDisplayCitations"));
+  assert.ok(widgetSrc.includes("filterDisplayProductCards"));
   assert.ok(widgetSrc.includes("formatVoucherHeadline"));
   assert.ok(widgetSrc.includes("/api/vouchers/validate"));
   assert.ok(widgetSrc.includes("setSelectedVoucher"));
@@ -2300,4 +2312,95 @@ test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and l
   assert.ok(widgetSrc.includes("Đang áp dụng"));
   assert.ok(widgetSrc.includes("Bỏ chọn"));
   assert.ok(widgetSrc.includes("isNearTranscriptBottom"));
+});
+
+test("Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError distinguish BUDGET_EXCEEDED, QUOTA_EXCEEDED, ABUSE_LOCKED, HANDOFF_IN_PROGRESS, and RATE_LIMITED", () => {
+  assert.equal(resolveAssistantRateLimitCode("BUDGET_EXCEEDED"), "BUDGET_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("QUOTA_EXCEEDED"), "QUOTA_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("USER_QUOTA_EXCEEDED"), "USER_QUOTA_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("TOKEN_QUOTA_EXCEEDED"), "TOKEN_QUOTA_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("DAILY_QUOTA_EXCEEDED"), "DAILY_QUOTA_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("ABUSE_LOCKED"), "ABUSE_LOCKED");
+  assert.equal(resolveAssistantRateLimitCode("HANDOFF_IN_PROGRESS"), "HANDOFF_IN_PROGRESS");
+  assert.equal(resolveAssistantRateLimitCode("RATE_LIMITED"), "RATE_LIMITED");
+  assert.equal(resolveAssistantRateLimitCode("INTERNAL_UNKNOWN_429"), "RATE_LIMITED");
+  assert.equal(
+    resolveAssistantRateLimitCode("RESOURCE_EXHAUSTED", "daily cost budget exceeded"),
+    "BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RATE_LIMITED",
+      "Bạn đã đạt hạn mức sử dụng Trợ lý AI trong ngày. Vui lòng thử lại sau."
+    ),
+    "QUOTA_EXCEEDED"
+  );
+
+  const budgetMsg = sanitizeAssistantError("BUDGET_EXCEEDED");
+  const quotaMsg = sanitizeAssistantError("QUOTA_EXCEEDED");
+  const abuseMsg = sanitizeAssistantError("ABUSE_LOCKED");
+  const handoffMsg = sanitizeAssistantError("HANDOFF_IN_PROGRESS");
+  const rateMsg = sanitizeAssistantError("RATE_LIMITED");
+
+  // All 5 messages are distinct, Vietnamese, and accurately describe their cause
+  const uniqueMsgs = new Set([budgetMsg, quotaMsg, abuseMsg, handoffMsg, rateMsg]);
+  assert.equal(uniqueMsgs.size, 5);
+  assert.match(budgetMsg, /ngân sách/i);
+  assert.match(quotaMsg, /hạn mức/i);
+  assert.equal(sanitizeAssistantError("USER_QUOTA_EXCEEDED"), quotaMsg);
+  assert.equal(sanitizeAssistantError("TOKEN_QUOTA_EXCEEDED"), quotaMsg);
+  assert.match(abuseMsg, /tạm khóa/i);
+  assert.match(handoffMsg, /đang được xử lý/i);
+  assert.match(rateMsg, /hơi nhanh/i);
+});
+
+test("Review round 1 #4: filterDisplayProductCards hides cards while streaming, filters to mentioned cards accent-insensitively, and falls back to all when none mentioned", () => {
+  const cards = [
+    { id: "p1", slug: "bo-but-chi-mau-go-24-sac", name: "Bộ Bút Chì Màu Gỗ 24 Sắc", priceVnd: 120000, href: "/products/bo-but-chi-mau-go-24-sac" },
+    { id: "p2", slug: "xep-hinh-go-50-chi-tiet", name: "Xếp Hình Gỗ 50 Chi Tiết", priceVnd: 240000, href: "/products/xep-hinh-go-50-chi-tiet" },
+    { id: "p3", slug: "binh-nuoc-ong-hut", name: "Bình Nước Ống Hút", priceVnd: 185000, href: "/products/binh-nuoc-ong-hut" },
+    { id: "p4", slug: "khan-sua-organic", name: "Khăn Sữa Organic", priceVnd: 95000, href: "/products/khan-sua-organic" },
+    { id: "p5", slug: "yem-an-dam-silicone", name: "Yếm Ăn Dặm Silicone", priceVnd: 89000, href: "/products/yem-an-dam-silicone" },
+    { id: "p6", slug: "ao", name: "Áo", priceVnd: 150000, href: "/products/ao" },
+  ];
+
+  // 1. While streaming -> never display product cards (prevents UI jump)
+  assert.deepEqual(
+    filterDisplayProductCards(cards, "**Bộ Bút Chì Màu Gỗ 24 Sắc** hiện đang còn hàng.", true),
+    []
+  );
+
+  // 2. Finished streaming, 1 product mentioned (accent-folded & lowercase) -> only that 1 card
+  const singleMention = filterDisplayProductCards(
+    cards,
+    "Sản phẩm bo but chi mau go 24 sac hiện còn sẵn hàng tại cửa hàng.",
+    false
+  );
+  assert.deepEqual(
+    singleMention.map((p) => p.id),
+    ["p1"]
+  );
+
+  // 3. Finished streaming, 2 products mentioned with markdown bold -> only those 2 in original order
+  const multiMention = filterDisplayProductCards(
+    cards,
+    "- **Yếm ăn dặm silicone** giá 89.000₫\n- **Xếp hình gỗ 50 chi tiết** giá 240.000₫",
+    false
+  );
+  assert.deepEqual(
+    multiMention.map((p) => p.id),
+    ["p2", "p5"]
+  );
+
+  // 4. Short name "Áo" does NOT false-match inside "Báo cáo" -> none mentioned -> falls back to all 6
+  const noMention = filterDisplayProductCards(
+    cards,
+    "Báo cáo tồn kho cho thấy cửa hàng hiện có nhiều sản phẩm còn hàng.",
+    false
+  );
+  assert.equal(noMention.length, 6);
+
+  // 5. Empty content after stream -> falls back to all 6
+  assert.equal(filterDisplayProductCards(cards, "", false).length, 6);
+  assert.deepEqual(filterDisplayProductCards([], "Bộ Bút Chì Màu Gỗ 24 Sắc", false), []);
 });

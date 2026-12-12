@@ -418,3 +418,97 @@ test("buildBuyerAssistantChatPayload attaches sanitized H1 page context and omit
     false
   );
 });
+
+test("POST /api/assistant/chat preserves allowlisted 429 codes + Retry-After and normalizes unknown 429 codes to RATE_LIMITED", async () => {
+  const origFetch = globalThis.fetch;
+  cookieJar.clear();
+  cookieJar.set("nm_at", "buyer-jwt");
+
+  let next429 = { code: "BUDGET_EXCEEDED", message: "daily budget", retryAfter: "3600" };
+  globalThis.fetch = async (url) => {
+    const pathname = new URL(String(url)).pathname;
+    if (pathname === "/api/v1/sites/by-host") {
+      return new Response(
+        JSON.stringify({
+          site: { id: "site-gom-1", shop_id: "shop-gom-1", status: "PUBLISHED" },
+          shop: { status: "ACTIVE" },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }
+    if (pathname === "/api/v1/assistant/chat") {
+      const headers = { "content-type": "application/json" };
+      if (next429.retryAfter) headers["retry-after"] = next429.retryAfter;
+      return new Response(
+        JSON.stringify({ error: { code: next429.code, message: next429.message } }),
+        { status: 429, headers }
+      );
+    }
+    throw new Error(`Unexpected upstream URL: ${url}`);
+  };
+
+  try {
+    const cases = [
+      {
+        upstream: { code: "BUDGET_EXCEEDED", message: "daily cost budget exceeded", retryAfter: "3600" },
+        wantCode: "BUDGET_EXCEEDED",
+        wantRetry: "3600",
+        wantMsg: /ngân sách/i,
+      },
+      {
+        upstream: { code: "QUOTA_EXCEEDED", message: "user quota exceeded", retryAfter: "7200" },
+        wantCode: "QUOTA_EXCEEDED",
+        wantRetry: "7200",
+        wantMsg: /hạn mức/i,
+      },
+      {
+        upstream: { code: "USER_QUOTA_EXCEEDED", message: "token quota", retryAfter: "1800" },
+        wantCode: "USER_QUOTA_EXCEEDED",
+        wantRetry: "1800",
+        wantMsg: /hạn mức/i,
+      },
+      {
+        upstream: { code: "ABUSE_LOCKED", message: "policy violation lock", retryAfter: "900" },
+        wantCode: "ABUSE_LOCKED",
+        wantRetry: "900",
+        wantMsg: /tạm khóa/i,
+      },
+      {
+        upstream: {
+          code: "RATE_LIMITED",
+          message: "Bạn đã đạt hạn mức sử dụng Trợ lý AI trong ngày. Vui lòng thử lại sau.",
+          retryAfter: "43200",
+        },
+        wantCode: "QUOTA_EXCEEDED",
+        wantRetry: "43200",
+        wantMsg: /hạn mức/i,
+      },
+      {
+        upstream: { code: "RATE_LIMITED", message: "too many requests", retryAfter: "60" },
+        wantCode: "RATE_LIMITED",
+        wantRetry: "60",
+        wantMsg: /quá nhanh/i,
+      },
+      {
+        upstream: { code: "SECRET_INTERNAL_LIMIT", message: "redis bucket", retryAfter: "30" },
+        wantCode: "RATE_LIMITED",
+        wantRetry: "30",
+        wantMsg: /quá nhanh/i,
+      },
+    ];
+
+    for (const tc of cases) {
+      next429 = tc.upstream;
+      const res = await POST(
+        makeSiteChatReq({ messages: [{ role: "user", content: "Xin chào" }] })
+      );
+      assert.equal(res.status, 429);
+      assert.equal(res.headers.get("retry-after"), tc.wantRetry);
+      const body = await res.json();
+      assert.equal(body.error.code, tc.wantCode, `upstream=${tc.upstream.code}`);
+      assert.match(body.error.message, tc.wantMsg, `upstream=${tc.upstream.code}`);
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

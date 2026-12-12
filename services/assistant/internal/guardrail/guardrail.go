@@ -633,16 +633,9 @@ func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 }
 
 // VerifyGrounding checks whether product/SKU IDs, prices, or product names in text are
-// grounded in the retrieved product set (and optional known VND amounts) scoped to allowedShopID.
-func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct, knownAmounts ...int64) (bool, []string) {
-	return e.VerifyGroundingWithExtras(text, allowedShopID, retrieved, GroundingExtras{
-		AmountsVND: knownAmounts,
-	})
-}
-
-// VerifyGroundingWithExtras verifies grounding against retrieved products plus non-product
-// tool facts (known VND amounts and voucher codes from list_vouchers).
-func (e *DefaultEngine) VerifyGroundingWithExtras(text string, allowedShopID string, retrieved []GroundedProduct, extras GroundingExtras) (bool, []string) {
+// grounded in the retrieved product set plus non-product tool facts (known VND amounts
+// and voucher codes from list_vouchers) scoped to allowedShopID.
+func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct, extras GroundingExtras) (bool, []string) {
 	byID := make(map[string]GroundedProduct, len(retrieved))
 	prodStems := make(map[string]GroundedProduct, len(retrieved))
 	knownPrices := make(map[int64]bool)

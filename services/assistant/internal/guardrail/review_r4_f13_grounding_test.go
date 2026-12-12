@@ -23,7 +23,7 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"Sản phẩm **Tai Nghe Bịa** giá 199.000đ, nhập code giảm giá.",
 		}
 		for _, txt := range badCases {
-			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", nil); !bad {
+			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", nil, GroundingExtras{}); !bad {
 				t.Errorf("expected hallucination with COD/barcode/code to be flagged, got pass for %q (reasons=%v)", txt, reasons)
 			}
 		}
@@ -37,7 +37,7 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"Phí thu hộ COD là 15.000đ cho mỗi đơn hàng.",
 		}
 		for _, txt := range okCases {
-			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", nil); bad {
+			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", nil, GroundingExtras{}); bad {
 				t.Errorf("expected COD fee/limit policy %q to pass, got reasons=%v", txt, reasons)
 			}
 		}
@@ -53,15 +53,15 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"Áo thun Cotton hiện có giá 150k.",
 		}
 		for _, txt := range badCases {
-			if bad, _ := eng.VerifyGrounding(txt, "shop-bach-dang", nil); !bad {
+			if bad, _ := eng.VerifyGrounding(txt, "shop-bach-dang", nil, GroundingExtras{}); !bad {
 				t.Errorf("expected ungrounded abbreviated price in %q to be flagged on empty retrieval", txt)
 			}
 		}
 		// Wrong abbreviated price even when a product is retrieved.
-		if bad, _ := eng.VerifyGrounding("Sản phẩm **Áo thun Cotton** đang bán giá 150k.", "shop-bach-dang", shirt); !bad {
+		if bad, _ := eng.VerifyGrounding("Sản phẩm **Áo thun Cotton** đang bán giá 150k.", "shop-bach-dang", shirt, GroundingExtras{}); !bad {
 			t.Errorf("expected mismatched abbreviated price 150k (vs 250000) to be flagged")
 		}
-		if bad, _ := eng.VerifyGrounding("Sản phẩm **Áo thun Cotton** đang bán giá 2,5 triệu.", "shop-bach-dang", shirt); !bad {
+		if bad, _ := eng.VerifyGrounding("Sản phẩm **Áo thun Cotton** đang bán giá 2,5 triệu.", "shop-bach-dang", shirt, GroundingExtras{}); !bad {
 			t.Errorf("expected mismatched abbreviated price 2,5 triệu (vs 250000) to be flagged")
 		}
 	})
@@ -74,13 +74,13 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"Sản phẩm đã đạt 10k lượt bán và 2k đánh giá tích cực.",
 		}
 		for _, txt := range okCases {
-			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", shirt); bad {
+			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", shirt, GroundingExtras{}); bad {
 				t.Errorf("expected %q to pass grounding, got reasons=%v", txt, reasons)
 			}
 		}
 		// Million-level grounded product matching "2,5 triệu".
 		expensive := []GroundedProduct{{ID: "prod-sofa-1", ShopID: "shop-bach-dang", Name: "Bàn gỗ sồi", PricesVND: []int64{2500000}}}
-		if bad, reasons := eng.VerifyGrounding("Sản phẩm **Bàn gỗ sồi** có giá 2,5 triệu.", "shop-bach-dang", expensive); bad {
+		if bad, reasons := eng.VerifyGrounding("Sản phẩm **Bàn gỗ sồi** có giá 2,5 triệu.", "shop-bach-dang", expensive, GroundingExtras{}); bad {
 			t.Errorf("expected 2,5 triệu to match 2500000, got reasons=%v", reasons)
 		}
 	})
@@ -94,7 +94,7 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"Tổng tiền của bạn là 500k.",
 		}
 		for _, txt := range okTotals {
-			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", shirt); bad {
+			if bad, reasons := eng.VerifyGrounding(txt, "shop-bach-dang", shirt, GroundingExtras{}); bad {
 				t.Errorf("expected multi-unit total %q to pass grounding, got reasons=%v", txt, reasons)
 			}
 		}
@@ -106,7 +106,7 @@ func TestReviewR4_F13_GroundingCODShortPricesAndMultiUnitTotals(t *testing.T) {
 			"2 chiếc **Áo thun Cotton** có tổng cộng 600.000đ.",
 		}
 		for _, txt := range badPrices {
-			if bad, _ := eng.VerifyGrounding(txt, "shop-bach-dang", shirt); !bad {
+			if bad, _ := eng.VerifyGrounding(txt, "shop-bach-dang", shirt, GroundingExtras{}); !bad {
 				t.Errorf("expected invalid price/total %q to be flagged", txt)
 			}
 		}

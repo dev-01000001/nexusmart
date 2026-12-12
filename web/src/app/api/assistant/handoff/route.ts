@@ -7,6 +7,10 @@ import {
   validateAssistantMessages,
   type AssistantChatInputMessage,
 } from "@/features/assistant/assistantTypes";
+import { mapAssistantUpstreamError } from "../_rateLimit";
+
+const HANDOFF_RATE_LIMITED_MESSAGE =
+  "Bạn vừa yêu cầu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại.";
 
 export const dynamic = "force-dynamic";
 
@@ -48,15 +52,20 @@ export const POST = apiRoute(
       typeof body.conversation_id === "string" ? body.conversation_id.trim().slice(0, 120) : "";
 
     // Always inject shop_id from the resolved request site host.
-    const data = await gw<UpstreamHandoffResponse>("/api/v1/assistant/handoff", {
-      method: "POST",
-      body: {
-        shop_id: site.shopId,
-        messages,
-        reason,
-        ...(conversationId ? { conversation_id: conversationId } : {}),
-      },
-    });
+    let data: UpstreamHandoffResponse;
+    try {
+      data = await gw<UpstreamHandoffResponse>("/api/v1/assistant/handoff", {
+        method: "POST",
+        body: {
+          shop_id: site.shopId,
+          messages,
+          reason,
+          ...(conversationId ? { conversation_id: conversationId } : {}),
+        },
+      });
+    } catch (err) {
+      mapAssistantUpstreamError(err, HANDOFF_RATE_LIMITED_MESSAGE);
+    }
 
     return Response.json(
       {
@@ -73,7 +82,7 @@ export const POST = apiRoute(
   {
     messages: {
       unauthenticated: "Vui lòng đăng nhập để kết nối trò chuyện với nhân viên cửa hàng.",
-      rate_limited: "Bạn vừa yêu cầu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại.",
+      rate_limited: HANDOFF_RATE_LIMITED_MESSAGE,
       unavailable:
         "Không thể chuyển tiếp sang nhân viên. Bạn có thể mở khung trò chuyện ở góc dưới để nhắn trực tiếp.",
     },

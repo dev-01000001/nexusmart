@@ -106,7 +106,7 @@ func (g *fakeGuardrail) FilterOutput(text string) (string, bool) {
 	return text, false
 }
 
-func (g *fakeGuardrail) VerifyGrounding(_ string, _ string, _ []guardrail.GroundedProduct, _ ...int64) (bool, []string) {
+func (g *fakeGuardrail) VerifyGrounding(_ string, _ string, _ []guardrail.GroundedProduct, _ guardrail.GroundingExtras) (bool, []string) {
 	if g.hallucinated {
 		return true, []string{"ungrounded product"}
 	}

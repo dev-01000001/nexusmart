@@ -233,7 +233,7 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 					Name:   r.Name,
 				})
 			}
-			return guard.VerifyGrounding(text, allowedShopID, gp)
+			return guard.VerifyGrounding(text, allowedShopID, gp, guardrail.GroundingExtras{})
 		},
 	}, nil
 }

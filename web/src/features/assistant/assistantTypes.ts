@@ -1,7 +1,7 @@
 // Shared types, pure normalizers, and input validators for buyer & seller AI assistant features.
 // Zero React or Next.js imports so this module runs identically in BFF routes, UI, and Node 22 tests.
 import {
-  formatDayMonthVi,
+  formatDateVi,
   formatInt,
   formatPercent,
   formatVnd,
@@ -257,16 +257,106 @@ const TECHNICAL_JARGON_RE = /\b(jwt|sse|rag|pgvector|token|sandbox|grpc|sql|redi
 const VIETNAMESE_DIACRITIC_RE =
   /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 
+export const ALLOWED_ASSISTANT_429_CODES: ReadonlySet<string> = new Set([
+  "BUDGET_EXCEEDED",
+  "QUOTA_EXCEEDED",
+  "USER_QUOTA_EXCEEDED",
+  "TOKEN_QUOTA_EXCEEDED",
+  "DAILY_QUOTA_EXCEEDED",
+  "ABUSE_LOCKED",
+  "HANDOFF_IN_PROGRESS",
+  "RATE_LIMITED",
+]);
+
+/**
+ * Resolves an upstream HTTP 429 error code for assistant BFF routes:
+ * - Preserves allowlisted specific codes (`BUDGET_EXCEEDED`, `QUOTA_EXCEEDED`,
+ *   `USER_QUOTA_EXCEEDED`, `TOKEN_QUOTA_EXCEEDED`, `DAILY_QUOTA_EXCEEDED`, `ABUSE_LOCKED`,
+ *   `HANDOFF_IN_PROGRESS`).
+ * - Upgrades generic `RESOURCE_EXHAUSTED` / `RATE_LIMITED` when server-only upstream detail
+ *   identifies a budget, daily token quota, abuse lock, or in-flight handoff condition.
+ * - Normalizes any other/unknown 429 code safely to `RATE_LIMITED`.
+ */
+export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: string): string {
+  const upper = (rawCode ?? "").trim().toUpperCase();
+  if (
+    upper === "BUDGET_EXCEEDED" ||
+    upper === "QUOTA_EXCEEDED" ||
+    upper === "USER_QUOTA_EXCEEDED" ||
+    upper === "TOKEN_QUOTA_EXCEEDED" ||
+    upper === "DAILY_QUOTA_EXCEEDED" ||
+    upper === "ABUSE_LOCKED" ||
+    upper === "HANDOFF_IN_PROGRESS"
+  ) {
+    return upper;
+  }
+
+  const detailLower = (rawDetail ?? "").trim().toLowerCase();
+  if (detailLower) {
+    if (
+      detailLower.includes("abuse_locked") ||
+      detailLower.includes("repeated policy violations") ||
+      detailLower.includes("vi phạm chính sách") ||
+      detailLower.includes("tạm thời bị khóa tính năng trợ lý")
+    ) {
+      return "ABUSE_LOCKED";
+    }
+    if (
+      detailLower.includes("budget_exceeded") ||
+      detailLower.includes("daily cost budget") ||
+      detailLower.includes("giới hạn ngân sách")
+    ) {
+      return "BUDGET_EXCEEDED";
+    }
+    if (
+      detailLower.includes("quota_exceeded") ||
+      detailLower.includes("user_quota_exceeded") ||
+      detailLower.includes("token_quota_exceeded") ||
+      detailLower.includes("daily_quota_exceeded") ||
+      detailLower.includes("hạn mức sử dụng trợ lý ai trong ngày") ||
+      detailLower.includes("hạn mức token")
+    ) {
+      return "QUOTA_EXCEEDED";
+    }
+    if (
+      detailLower.includes("handoff_in_progress") ||
+      detailLower.includes("yêu cầu kết nối nhân viên hỗ trợ đang được xử lý")
+    ) {
+      return "HANDOFF_IN_PROGRESS";
+    }
+  }
+
+  return "RATE_LIMITED";
+}
+
 export function sanitizeAssistantError(code?: string, rawMessage?: string): string {
   const normalizedCode = (code ?? "").trim().toUpperCase();
-  if (normalizedCode === "RATE_LIMITED" || normalizedCode === "TOO_MANY_REQUESTS") {
+  if (
+    normalizedCode === "RATE_LIMITED" ||
+    normalizedCode === "RATE_LIMIT_EXCEEDED" ||
+    normalizedCode === "TOO_MANY_REQUESTS"
+  ) {
     return "Bạn gửi câu hỏi hơi nhanh. Vui lòng chờ một lát rồi thử lại.";
+  }
+  if (normalizedCode === "BUDGET_EXCEEDED") {
+    return "Trợ lý AI đã đạt giới hạn ngân sách hỗ trợ hôm nay. Bạn có thể nhắn trực tiếp với nhân viên cửa hàng.";
+  }
+  if (
+    normalizedCode === "QUOTA_EXCEEDED" ||
+    normalizedCode === "USER_QUOTA_EXCEEDED" ||
+    normalizedCode === "TOKEN_QUOTA_EXCEEDED" ||
+    normalizedCode === "DAILY_QUOTA_EXCEEDED"
+  ) {
+    return "Bạn đã đạt hạn mức sử dụng Trợ lý AI trong ngày. Vui lòng thử lại vào ngày mai hoặc nhắn trực tiếp với nhân viên cửa hàng.";
+  }
+  if (normalizedCode === "ABUSE_LOCKED") {
+    return "Tính năng Trợ lý AI đang tạm khóa do có nhiều yêu cầu vi phạm chính sách. Vui lòng thử lại sau hoặc nhắn trực tiếp với nhân viên cửa hàng.";
+  }
+  if (normalizedCode === "HANDOFF_IN_PROGRESS") {
+    return "Yêu cầu kết nối nhân viên đang được xử lý. Vui lòng chờ giây lát.";
   }
   if (normalizedCode === "UNAUTHENTICATED" || normalizedCode === "UNAUTHORIZED") {
     return "Vui lòng đăng nhập để sử dụng thao tác liên quan đến tài khoản và đơn hàng.";
-  }
-  if (normalizedCode === "QUOTA_EXCEEDED" || normalizedCode === "BUDGET_EXCEEDED") {
-    return "Lượt hỗ trợ tự động hôm nay đã đạt giới hạn. Bạn có thể nhắn trực tiếp với nhân viên cửa hàng.";
   }
   const clean = (rawMessage ?? "").trim();
   if (!clean || TECHNICAL_JARGON_RE.test(clean) || !VIETNAMESE_DIACRITIC_RE.test(clean)) {
@@ -579,7 +669,7 @@ function parseVoucherCard(raw: unknown): AssistantVoucherCard | null {
   };
 }
 
-/** Formats the H3 voucher condition line: `"Đơn từ X · HSD dd/mm"` (omitting expiry if invalid). */
+/** Formats the voucher condition line: `"Đơn từ X · HSD dd/mm/yyyy"` (omitting expiry if invalid). */
 export function formatAssistantVoucherCondition(
   voucher: Pick<AssistantVoucherCard, "min_order_vnd" | "ends_at">
 ): string {
@@ -590,12 +680,12 @@ export function formatAssistantVoucherCondition(
       : "Áp dụng toàn cửa hàng"
   );
   if (voucher.ends_at && getVnDateParts(voucher.ends_at)) {
-    parts.push(`HSD ${formatDayMonthVi(voucher.ends_at)}`);
+    parts.push(`HSD ${formatDateVi(voucher.ends_at)}`);
   }
   return parts.join(" · ");
 }
 
-/** Formats the H3 voucher eligibility status line (`shortfall_vnd > 0` or `ineligible_reason`). */
+/** Formats the voucher eligibility line: shortfall hint when `shortfall_vnd > 0`, otherwise raw server Vietnamese `ineligible_reason`. */
 export function formatAssistantVoucherEligibility(
   voucher: Pick<AssistantVoucherCard, "shortfall_vnd" | "ineligible_reason">
 ): string | null {
@@ -603,21 +693,41 @@ export function formatAssistantVoucherEligibility(
     return `Mua thêm ${formatVnd(voucher.shortfall_vnd)} để dùng`;
   }
   const raw = voucher.ineligible_reason.trim();
-  if (!raw) return null;
-  const lower = raw.toLowerCase();
-  if (lower === "limit" || lower === "per-user" || lower === "per_user_limit") {
-    return "Bạn đã dùng hết lượt áp dụng cho mã này.";
-  }
-  if (lower === "quota" || lower === "budget" || lower === "out_of_quota") {
-    return "Mã giảm giá đã hết lượt sử dụng.";
-  }
-  if (lower === "expired") {
-    return "Mã giảm giá đã hết hạn sử dụng.";
-  }
-  if (lower === "inactive") {
-    return "Mã giảm giá hiện không còn hiệu lực.";
-  }
-  return raw;
+  return raw || null;
+}
+
+function normalizeProductMatchText(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Filters product cards displayed under an assistant reply:
+ * - While `streaming` is true, returns `[]` so cards do not jump in/out mid-stream.
+ * - After streaming finishes, if the reply text mentions at least one card's name
+ *   (accent-folded, case-insensitive), keeps only the mentioned cards in their original order.
+ * - If no card is mentioned by name, keeps all cards as before.
+ */
+export function filterDisplayProductCards(
+  products: ReadonlyArray<AssistantProductCard> | undefined,
+  markdownContent: string,
+  streaming = false
+): AssistantProductCard[] {
+  if (streaming || !products || products.length === 0) return [];
+  const normalizedBody = normalizeProductMatchText(markdownContent);
+  if (!normalizedBody) return [...products];
+  const paddedBody = ` ${normalizedBody} `;
+  const mentioned = products.filter((prod) => {
+    const normalizedName = normalizeProductMatchText(prod.name);
+    if (!normalizedName) return false;
+    return paddedBody.includes(` ${normalizedName} `);
+  });
+  return mentioned.length > 0 ? mentioned : [...products];
 }
 
 /**

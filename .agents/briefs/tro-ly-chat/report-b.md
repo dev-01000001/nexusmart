@@ -63,3 +63,42 @@ Trong `tests/e2e-web/06_search_chat_assistant.test.mjs`:
 - **Chưa chạy kiểm thử trình duyệt / E2E trên stack thật** (`make up|seed|e2e|e2e-web|test-db`) theo đúng phân quyền H5 (manager chạy sau khi gộp swarm A + B và rebuild container). Tool `list_vouchers` đã kiểm bằng unit test với dữ liệu giả đúng shape H2.
 - **Lưu ý về `hideOnTransactionalPage` trong `web/src/features/site/SiteSupportDock.tsx`**: Hiện giữ nguyên hành vi cũ (`if (hideOnTransactionalPage && mode === "closed") return null;` tại `/cart` và `/checkout`), nghĩa là dock chỉ hiển thị trên `/cart` và `/checkout` nếu khách đã mở sẵn trước khi điều hướng tới hai trang đó. Nếu manager muốn khách mở mới Trợ lý AI ngay từ trang `/cart` (để dùng gợi ý mở đầu `"Mã giảm giá đang có"` khi chưa mở dock trước đó), cần quyết định bỏ hoặc thu hẹp điều kiện `hideOnTransactionalPage` kèm kiểm tra không che nút thanh toán dính đáy trên mobile 390 px.
 - **Ngoài phạm vi H5**: Không có file nào ngoài phạm vi bị sửa; kiểm tra grep các chuỗi UI đã bỏ (`Gợi ý theo dữ liệu cửa hàng`, `Đang trả lời...`, `Gặp nhân viên cửa hàng`, `Đã gửi phản hồi.`, `Đang soạn trả lời...`) không thấy test nào khác trong `tests/` hoặc `web/src/` phụ thuộc vào các chuỗi này.
+
+---
+
+## 6. Sửa theo Review vòng 1 (trên nền commit `d2354e40`, chưa commit)
+
+### Thay đổi đã làm
+
+1. **Giữ nguyên mã 429 theo allowlist + `Retry-After`**:
+   - Thêm `ALLOWED_ASSISTANT_429_CODES` (`BUDGET_EXCEEDED`, `QUOTA_EXCEEDED`, `USER_QUOTA_EXCEEDED`, `TOKEN_QUOTA_EXCEEDED`, `DAILY_QUOTA_EXCEEDED`, `ABUSE_LOCKED`, `HANDOFF_IN_PROGRESS`, `RATE_LIMITED`) và `resolveAssistantRateLimitCode` trong `web/src/features/assistant/assistantTypes.ts` (kèm nâng cấp `RESOURCE_EXHAUSTED` từ gRPC hoặc `RATE_LIMITED` mang detail hạn mức ngày sang mã cụ thể tương ứng; mã lạ ngoài danh sách hạ về `RATE_LIMITED`).
+   - Cập nhật `sanitizeAssistantError` trả thông báo tiếng Việt riêng biệt, chính xác cho từng mã (`BUDGET_EXCEEDED` → giới hạn ngân sách, `QUOTA_EXCEEDED`/`USER_QUOTA_EXCEEDED`/`TOKEN_QUOTA_EXCEEDED`/`DAILY_QUOTA_EXCEEDED` → hạn mức trong ngày, `ABUSE_LOCKED` → tạm khóa do vi phạm chính sách, `HANDOFF_IN_PROGRESS` → yêu cầu kết nối đang xử lý, `RATE_LIMITED` → gửi câu hỏi hơi nhanh).
+   - Thêm helper dùng chung `web/src/app/api/assistant/_rateLimit.ts` (`mapAssistantUpstreamError`) và nối vào cả 3 route BFF `web/src/app/api/assistant/chat/route.ts`, `web/src/app/api/assistant/handoff/route.ts`, `web/src/app/api/assistant/feedback/route.ts` (giữ `code` cho phép, thông báo riêng, kèm header `Retry-After`).
+2. **Thẻ mã giảm giá hiển thị đủ năm**: `formatAssistantVoucherCondition` dùng `formatDateVi` → `"Đơn từ X · HSD dd/mm/yyyy"` (ví dụ `HSD 02/12/2027`).
+3. **Bỏ nhánh map token chết ở `formatAssistantVoucherEligibility`**: chỉ giữ `"Mua thêm X để dùng"` khi `shortfall_vnd > 0`, còn lại hiển thị nguyên chuỗi tiếng Việt `ineligible_reason` từ server.
+4. **Lọc thẻ sản phẩm theo nội dung trả lời**: thêm hàm thuần `filterDisplayProductCards(products, content, streaming)` trong `web/src/features/assistant/assistantTypes.ts` và gắn vào `SiteAssistantWidget.tsx` — ẩn thẻ sản phẩm trong lúc đang stream để tránh nhảy layout; sau khi stream xong, nếu nội dung nhắc tên (so khớp không dấu, không phân biệt hoa thường, theo ranh giới từ) ít nhất 1 thẻ thì chỉ hiển thị các thẻ được nhắc theo thứ tự gốc, ngược lại hiển thị tất cả như cũ.
+5. **Mobile `< 640 px` toàn màn hình & chặn cuộn nền**: đổi sheet trợ lý trong `SiteSupportDock.tsx` và `SiteAssistantWidget.tsx` từ `max-sm:top-16` sang `max-sm:inset-0` (phủ trọn dải thông báo + header site), bỏ `rounded-t-xl` trên mobile để kín mép (desktop giữ `sm:rounded-xl sm:border`, không dùng `rounded-none`), thêm `overscroll-contain` cho khung trợ lý và vùng cuộn tin nhắn.
+
+### Test mới vòng 1
+
+- `web/src/app/api/assistant/chat/route.test.mjs`: `POST /api/assistant/chat preserves allowlisted 429 codes + Retry-After and normalizes unknown 429 codes to RATE_LIMITED`
+- `web/src/app/api/assistant/handoff/route.test.mjs`: `POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After and maps gRPC RESOURCE_EXHAUSTED details`
+- `web/src/app/api/assistant/feedback/route.test.mjs`: `POST /api/assistant/feedback preserves allowlisted 429 codes + Retry-After and normalizes unknown 429 codes`
+- `web/src/features/assistant/assistant.test.mjs`:
+  - `Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError distinguish BUDGET_EXCEEDED, QUOTA_EXCEEDED, ABUSE_LOCKED, HANDOFF_IN_PROGRESS, and RATE_LIMITED`
+  - `Review round 1 #4: filterDisplayProductCards hides cards while streaming, filters to mentioned cards accent-insensitively, and falls back to all when none mentioned`
+  - Cập nhật test `H2/H3` (kiểm `HSD 02/12/2027` + `ineligible_reason` nguyên bản) và test bất biến tĩnh (`max-sm:inset-0`, `overscroll-contain`, `filterDisplayProductCards`).
+
+### Kết quả kiểm tra vòng 1
+
+- `cd web && npm run lint`: pass (exit 0)
+- `cd web && npm run format:check`: pass (exit 0, `All matched files use Prettier code style!`)
+- `cd web && npm run test:unit`: pass (`tests 1201`, `suites 55`, `pass 1201`, `fail 0`, `duration_ms 9751.9`)
+- `cd web && npm run check:data`: pass (`ALL 12 DATA INTEGRITY CHECKS PASSED.`)
+- `cd web && NEXT_DIST_DIR=.next-trolychat lockf /tmp/nm-next-build.lock npm run build`: pass (`Compiled successfully in 19.7s`, `Generating static pages (108/108)`). Đã hoàn nguyên `web/tsconfig.json`, `web/next-env.d.ts` và xóa `web/.next-trolychat`.
+- **First Load JS vòng 1**:
+  - `/s/[host]`: **273 kB** (≤ 296 kB — đạt)
+  - `/s/[host]/products/[slug]`: **279 kB** (≤ 296 kB — đạt)
+  - Shared by all: **103 kB**
+- Token check (`web/src/features/assistant/*.{ts,tsx}`, `web/src/features/site/SiteSupportDock.tsx`): tất cả 6 chỉ số đều = **0**.
+
