@@ -914,11 +914,12 @@ func (h *chatHandler) handleSellerListConversations(w http.ResponseWriter, r *ht
 	}
 	h.enrichSellerConversationBuyerNames(r.Context(), shopID, items)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"items":        items,
-		"total":        resp.GetTotal(),
-		"total_unread": resp.GetTotalUnread(),
-		"page":         page,
-		"page_size":    pageSize,
+		"items":                items,
+		"total":                resp.GetTotal(),
+		"total_unread":         resp.GetTotalUnread(),
+		"unread_conversations": resp.GetUnreadConversations(),
+		"page":                 page,
+		"page_size":            pageSize,
 	})
 }
 

@@ -1,6 +1,7 @@
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
+import { extractUnreadConversationsCount } from "@/features/seller/sellerChatHelpers";
 import { parseGatewayConversationsResponse } from "@/features/chat/chatTypes";
 
 export const GET = apiRoute(async (req) => {
@@ -21,6 +22,12 @@ export const GET = apiRoute(async (req) => {
   const payload = parseGatewayConversationsResponse(res, session.user.shopId, {
     allowEmptyShopId: true,
   });
+  const unreadConversations = extractUnreadConversationsCount(res);
 
-  return Response.json(payload, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(
+    unreadConversations !== undefined
+      ? { ...payload, unread_conversations: unreadConversations }
+      : payload,
+    { headers: { "Cache-Control": "no-store" } }
+  );
 });
