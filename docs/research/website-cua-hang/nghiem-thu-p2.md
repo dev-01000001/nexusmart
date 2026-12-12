@@ -22,6 +22,9 @@ Phiên 4, bước 5, đợt 2. Nhánh `feat/r2-website-cua-hang-p2`, commit sử
 
 ## 2. Trước và sau
 
+Cột "Sau" đi trên bản build ngay trước lần sửa cuối của E. Lần sửa đó chỉ bỏ dòng xám cạnh ô số lượng. Bản `11279c1a` chưa được đi lại, xem mục 8.
+
+
 | Lỗi | Trước (`:43000`) | Sau (`:43901`) |
 |---|---|---|
 | L6 | Đơn hoàn tiền: có link "Xem phiếu vận đơn", 1 chuỗi "Ctrl+P". Đơn chờ gửi trả: 2 chuỗi "Ctrl+P" (phiếu chiều đi và phiếu hoàn hàng). | 0 "Ctrl+P", không còn phiếu chiều đi. Đơn chờ gửi trả có nút "In / Lưu PDF" mở `/api/shipping/labels/<mã>?order_id=…` ở tab mới, HTTP 200. Đạt ở 390 và 1440. |
@@ -67,14 +70,14 @@ Ghi chú về số đo L12:
 
 - `npx eslint` và `npx prettier --check` trên 14 file đã đổi: sạch.
 - `npx tsc --noEmit -p .`: 0 lỗi.
-- `npm run test:unit`: 1265/1265 pass.
+- `npm run test:unit`: 1265/1265 pass, chạy lại trên `11279c1a`.
 - `NEXT_DIST_DIR=.next-p2 npm run build`: rc 0.
 - Gate đầy đủ (`make lint`, `make test`, up, testdb, e2e, e2eweb): **chưa chạy**. Sẽ chạy trên commit merge sau khi main có nhánh phiên 6 và phiên 5. Theo luật điều phối, testdb phải bằng 0.
 
 ## 6. Bảo mật và kiến trúc
 
 - Chỉ sửa `web/`. Diff của `services/`, `pkg/`, `proto/`, `gen/` trống. Không thêm package, không đổi API.
-- `security-review` (tại chỗ): không có phát hiện HIGH hay MEDIUM.
+- `security-review` (tại chỗ, rà lại trên diff cuối `027281c9..11279c1a`): không có phát hiện HIGH hay MEDIUM.
   - Link phiếu hoàn hàng vẫn đi qua BFF cùng origin, `rel="noopener noreferrer"`.
   - Không dùng `dangerouslySetInnerHTML`.
   - Số tài khoản chỉ hiện bản đã che. Ô số tài khoản để trống khi sửa.
