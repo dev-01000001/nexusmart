@@ -5,7 +5,7 @@
 - **Gate của bản chụp** (`snap-gate.sh 7d005f2c g-r4`): up=0, testdb=2, e2e=2, e2eweb=0. Hai mục đỏ có từ trước phiên này, chuyển phiên 6.
 - **Công cụ:** Playwright 1.64 headless chạy bằng script riêng (MCP Playwright đang bị phiên khác giữ). Khung 1440×900 và 390×844, `locale vi-VN`. Mailpit API `127.0.0.1:48025` để đọc email. `psql` trong `nexusmart-audit-postgres-1` và NATS `:48222/jsz` để đối chiếu backend.
 - **Ảnh:** `.runs/cau-chu/shots/` (git-ignore). Chữ trên từng trang: `.runs/cau-chu/text/`.
-- **Dữ liệu đã tạo trên stack audit:** người mua thử `cauchu-212736@nexusmart.test` (đã xác thực email và số điện thoại; mật khẩu nằm trong script nháp, không ghi ở đây); đơn COD `NM-20261212-B2CA4F0A` 224.500₫, đã hủy với lý do "Không còn nhu cầu mua". Giỏ của `buyer@nexusmart.local` (tài khoản dùng chung) có thêm 1 "Áo thun Cotton Compact 220gsm Trắng / S" do tôi bấm "Mua ngay". Sau đó phiên khác đã đổi giỏ này (SKU đó giờ số lượng 2, giỏ còn 3 dòng) nên tôi **không** tự bớt, để khỏi làm hỏng dữ liệu của phiên khác.
+- **Dữ liệu đã tạo trên stack audit:** người mua thử `cauchu-212736@nexusmart.test` (đã xác thực email và số điện thoại; mật khẩu nằm trong script nháp, không ghi ở đây); đơn COD `NM-20261212-B2CA4F0A` 224.500₫, đã hủy với lý do "Không còn nhu cầu mua". Giỏ của `buyer@nexusmart.local` (tài khoản dùng chung): tôi bấm "Mua ngay" làm "Áo thun Cotton Compact 220gsm Trắng / S" tăng từ 1 lên 2. Đã trả về 1 lúc 12/12 khoảng 22:10, giỏ còn 3 dòng như trước.
 
 ## 1. Trang nền tảng và xác thực (host gốc)
 
@@ -38,6 +38,7 @@
 | Đặt VietQR rồi thanh toán | **3 email**: Đã đặt, Đã thanh toán, Xác nhận | 1 | |
 | VietQR hết hạn | 2 email: "Hết hạn thanh toán" và "Hủy đơn hàng", cả hai có nút "Mua lại" | 1 | Một sự việc mà gửi hai thư |
 | Hủy đơn | "NexusMart - Hủy đơn hàng X" | "NexusMart - Đơn hàng X đã hủy", thân thư "…của cửa hàng đã hủy" | Đúng người nhận |
+| Giao xong đơn COD | 2 thư: "Đơn hàng X đã giao thành công" và "Đã thu tiền đơn hàng X (473.500₫)" | – | Một sự việc mà gửi hai thư (`mailpit-tra-hang-trung.png`) |
 | Trả hàng (cả luồng) | khoảng 8 email | khoảng 6 email | **Trùng y hệt**: "Chấp nhận trả hàng đơn X" ×2 (người mua) và "Chờ hàng trả về đơn X" ×2 (người bán), cách nhau ~40 ms. Vẫn tái hiện lúc 14:34:55Z |
 | Đăng ký ở website cửa hàng | Email OTP "Cảm ơn bạn đã đăng ký tài khoản tại **NexusMart**" | – | Khách đăng ký ở Xưởng Dệt Bạch Đằng mà thư lại nói NexusMart |
 
@@ -59,7 +60,7 @@ Mức độ: **P0** sai sự thật hoặc mất thông báo, **P1** báo sai ng
 
 | # | Tái hiện | Mong đợi | Thực tế | Nghi ở | Mức | Kiểm bằng | Phiên |
 |---|---|---|---|---|---|---|---|
-| L1 | Người bán đồng ý trả hàng, hệ thống tạo phiếu vận đơn trả hàng | Mỗi bên 1 email | Người mua nhận "Chấp nhận trả hàng đơn X" ×2, người bán nhận "Chờ hàng trả về đơn X" ×2 | Order phát `order.return_updated` lần hai với `AWAITING_SHIPMENT→AWAITING_SHIPMENT` khi tạo phiếu (outbox 14:34:55.820 và .868). Notification coi cả hai là "đã chấp nhận" (`notification.go:2954,2958`) | P1 | Chạy thật + Mailpit + outbox | 5 (cùng file mẫu) |
+| L1 | Người bán đồng ý trả hàng, hệ thống tự tạo phiếu vận đơn trả hàng | Mỗi bên 1 thư, thư người mua có mã vận đơn | Người mua nhận "Chấp nhận trả hàng đơn X" ×2: thư sau giống thư trước, chỉ thêm "Mã vận đơn trả hàng: MOCK-…" và "Lý do: Đã tạo phiếu vận đơn trả hàng.". Người bán nhận "Chờ hàng trả về đơn X" ×2 | Order phát `order.return_updated` lần hai với `AWAITING_SHIPMENT→AWAITING_SHIPMENT` khi tạo phiếu (`services/order/internal/store/postgres_returns.go:677`; outbox 14:34:55.820 và .868). Notification coi cả hai là "đã chấp nhận" (`notification.go:2948-2958`) | P1 | Chạy thật + Mailpit + outbox | 6 (order) / 5 (notification) |
 | L2 | Đặt COD / VietQR | 1 email xác nhận đơn | COD: 2 email cùng giây; VietQR: 3; hết hạn thanh toán: 2 | `notification.go:1543` (`order.created`) và `:1603` (`order.confirmed`) đều gửi email người mua | P1 | Chạy thật + Mailpit | 5 |
 | L3 | Đăng ký ở website cửa hàng | Thư mang tên cửa hàng, thông báo trong ứng dụng mất đi sau khi đã xác thực | Thư OTP: "Cảm ơn bạn đã đăng ký tài khoản tại NexusMart" (`mailer.go:134`). Thông báo trong ứng dụng "Chào mừng đến với NexusMart… Vui lòng kiểm tra email để nhập mã xác thực OTP" vẫn còn sau khi xác thực, liên kết tới `/register` (`notification.go:858-859`) | Mẫu email/thông báo | P1 | Chạy thật | 5 |
 | L4 | Yêu cầu mã OTP đổi email quá giới hạn (429, "too many email otp requests", `services/user/internal/service/sessions_email.go:359`) | "Bạn đã yêu cầu mã quá nhiều lần…" | Câu về **OTP tài khoản ngân hàng** | `error-map.ts:483-488` khớp chữ "otp" rồi trả câu ngân hàng, đè lên câu riêng của route `api/users/me/email/otp` | P1 | Đọc code, chưa chạy | chưa có chủ (`lib/server`) |
