@@ -17,7 +17,7 @@
 
 | # | Tiêu chí | Kết quả |
 |---|---|---|
-| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Chờ tàu r2-t1.** Từ 13/12 phiên điều phối gom phiên 1–5 vào một gate và một lần deploy (mục "Tàu" trong `COMMON.md`), phiên 1 không tự chạy snap-gate nữa. Đã chạy trong worktree: `make lint` = 0 và `make test` = 0 (13/12 khoảng 00:55, trước đợt G). Web đợt G: `eslint`, `prettier --check`, `tsc` = 0 trên các file đã sửa; unit trình sửa và trình kiểm cấu hình 130/130; `next build` = 0 (commit `77fa67e3`). Khi phiên điều phối gọi: merge `release/r2-t1`, chạy lại lint, unit và build rồi ghi kết quả vào đây. |
+| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Đạt, qua tàu r2-t1.** Phiên điều phối gom phiên 1–5 vào một gate. Bản tàu `f1b7e1f8` chứa bản merge `7a22255f` của phiên 1. Kết quả: `testdb` đạt cả 11 service, `e2e` 0 lỗi, `e2e-web` 97/97, `make lint` và `make test` 0. Bài Go của v-31 nằm trong `make test`. Trên `7a22255f`, phiên 1 chạy thêm phần web: `lint`, `format:check`, `tsc`, `check:data`, `w2a-web` (14/14) và `next build` đều 0; unit 1439/1439. Tàu lên prod lúc 02:51 ngày 13/12, healthy. |
 | 2 | Đi trình duyệt ở 390 và 1440 px | **Đạt.** Chi tiết ở mục 2 và 3. |
 | 3 | `security-review` | **Đạt, rà tay** (skill tạo subagent Claude, bị cấm). Kết quả ở mục 5. |
 | 4 | Kiểm kiến trúc | **Đạt.** Kết quả ở mục 6. |
@@ -123,8 +123,8 @@
 
 ## 7. Chưa đạt hoặc còn giới hạn
 
-1. **Snap-gate chưa chạy** (mục 1). Phải có `testdb = 0` trên đúng sha xin push, nên phải chờ bản sửa chat của phiên 6 vào main.
-2. **U9** đã làm, 5 lần bấm. Lối tắt từ trang nội dung đi qua trình sửa website (mục chưa lưu), không ghi thẳng vào bản nháp, để không ghi đè bản nháp đang sửa dở. Vì vậy vẫn cần bấm Xuất bản website, chưa đạt "0 bấm thêm" như `de-xuat.md` mục 3.4 mơ ước. Trình sửa menu vẫn liệt kê mục mặc định "Flash Sale"; website ẩn mục này khi shop không có khung Flash Sale (W1), nhưng trình sửa chưa ghi chú điều đó.
+1. **Gate:** đã đạt qua tàu r2-t1 và lên prod ngày 13/12 (mục 1).
+2. **U9** đã làm, 5 lần bấm. Lối tắt từ trang nội dung đi qua trình sửa website (mục chưa lưu), không ghi thẳng vào bản nháp, để không ghi đè bản nháp đang sửa dở. Vì vậy vẫn cần bấm Xuất bản website, chưa đạt "0 bấm thêm" như `de-xuat.md` mục 3.4 mơ ước. Đã kiểm trọn trên bản tàu `f1b7e1f8` (mục 8). Trình sửa menu vẫn liệt kê mục mặc định "Flash Sale"; website ẩn mục này khi shop không có khung Flash Sale (W1), nhưng trình sửa chưa ghi chú điều đó.
 3. **Nút Back của trình duyệt** không bị B2 chặn. Mới chặn được tải lại, đóng tab, và bấm liên kết trong trang. Phiên điều phối chấp nhận đây là giới hạn đã biết (13/12).
 4. **B6:** xóa hết các mục menu thì website quay về menu mặc định. Đây là quy ước có sẵn: menu rỗng nghĩa là dùng mặc định.
 5. **U2, trang Thông tin:** các thẻ `<article>` ở `SitePreviewContent.tsx:235-248` là khối chữ của **trang chủ** hiện lại trên trang Thông tin, không phải khối của trang Thông tin. Thêm `id` sẽ trùng với khối trang chủ, và phải đổi cả logic chọn khối giữa hai trang. Theo quyết định của phiên điều phối, việc này để P2. Khối riêng của trang Thông tin vẫn chọn được, vì `SiteRenderer` đã gắn `id`.
@@ -137,13 +137,31 @@
     - **Trước khi bật `CF_MODE=live` trên prod, phải kiểm danh sách bản ghi DNS của zone.** Bản ghi đã có sẵn mà không phải CNAME trỏ về origin sẽ bị coi là xung đột (`SUBDOMAIN_TAKEN`).
 11. **Quyết định của phiên điều phối (13/12), không phải chủ dự án trực tiếp:**
     - Đã làm trong vòng này (brief `g-u9-va-sua-nho.md`): U9, vùng chọn sau khi xóa, câu chữ trình kiểm cấu hình. `id` cho trang Thông tin để P2 (mục 5).
-    - Câu còn dùng "bạn" hoặc "bấm" có từ trước nhánh này (`SellerSiteDomainsSection.tsx`, `SellerSitePagesListClient.tsx`, `previewData.ts`, `SitePreviewContent.tsx`, hộp khôi phục phiên bản, `siteError.ts:48`): chưa sửa, đã báo phiên 5.
+    - Câu còn dùng "bạn" hoặc "Bạn có chắc…" trong trình sửa website: phiên 5 chốt câu thay thế, đã sửa ở tàu 2. Gồm tên miền riêng, trang nội dung, menu, khôi phục phiên bản, đổi mẫu, ảnh ngoài thư viện, và tên dự phòng "Tên cửa hàng".
     - U19 (công tắc trợ lý AI): chờ công tắc của phiên 2 vào main.
     - B3 bản đầy đủ và U3 (bố cục 3 cột): không làm trong vòng này. Đã ghi vào `de-xuat.md` mục 7, "Việc sau khi phát hành".
 
-## 8. Dữ liệu đã đổi trên stack audit
+## 8. Đi trình duyệt trên bản tàu r2-t1
+
+Ngày 13/12, sau khi gate tàu xanh. Thử trên stack audit (`:43000`, chạy `f1b7e1f8`), shop `da-nang`, vì phiên 4 đang dùng `bach-dang`. Kết quả: **đạt**.
+
+| Bước | Kết quả |
+|---|---|
+| Trước khi thử | Đầu trang 1440 px có 3 mục: Sản phẩm, Mã giảm giá, Giới thiệu. Flash Sale bị ẩn (W1). Menu điện thoại 390 px có thêm "Chính sách". |
+| Tạo trang "Thử menu U9" rồi xuất bản trang | Tạo: 201. Xuất bản: 200. Nút "Thêm vào menu đầu trang" có hiện. |
+| Bấm "Thêm vào menu đầu trang" | Trình sửa mở tab Điều hướng, có thông báo "Đã thêm … Chọn Xuất bản để cập nhật website". URL đã bỏ `add_page`. Menu = 4 mục mặc định cộng mục mới. |
+| Xuất bản website (v4) | 200. Khoảng 10 giây sau, đầu trang 1440 px và menu điện thoại 390 px đều có "Thử menu U9", trỏ `/pages/thu-menu-u9`, mở đúng trang. Không tràn ngang ở 390 px. **U9 và B1 đạt.** |
+| Khôi phục v1 | 200. Khoảng 10 giây sau, website về đúng như lúc trước khi thử, ở cả hai khổ. |
+| Xóa trang thử | 200. Sau khoảng 1,6 giây, `/pages/thu-menu-u9` trả 404 "Trang này không tồn tại". **Phần xóa trang của B1 đạt.** |
+| Console và mạng | 0 lỗi ngoài ý muốn, 0 response 5xx. Ba lỗi được ghi đều có lý do: hai lần 401 ở `/api/auth/login` do thử nhầm email người bán, một lần 404 có chủ ý sau khi xóa trang. |
+
+- **Ảnh:** `.runs/trinh-sua-website/shots/t1-*.png` ở cây chính.
+- **Phát hiện:** khi menu đầu trang đã tùy chỉnh, menu điện thoại mất mục "Chính sách". Đã sửa ở tàu 2: hàm `withPoliciesLink` trong `siteNav.ts` thêm lại mục này nếu menu tùy chỉnh chưa có liên kết `/policies`. Có test trong `siteNav.test.mjs`.
+
+## 9. Dữ liệu đã đổi trên stack audit
 
 - **Shop `da-nang`:** đã xuất bản v3 có thêm mục "Hàng mới", rồi khôi phục về v1. Website hiện đúng như trước khi thử. Danh sách phiên bản giờ có thêm v3.
 - **Bản nháp của `da-nang`:** áp mẫu "Lưới dày hiệu suất" rồi hoàn tác, bản nháp về lại như cũ.
 - **Shop `bach-dang`** (tài khoản người bán thử `seller@nexusmart.local`): thử U9 và xóa khối, rồi bấm Hủy ở hộp xuất bản và "Bỏ thay đổi". Không xuất bản, danh sách phiên bản vẫn chỉ có v1.
+- **Shop `da-nang`, lượt thử trên bản tàu (mục 8):** tạo trang thử, xuất bản v4, khôi phục v1, rồi xóa trang thử. Danh sách phiên bản có thêm v4 (lưu trữ). Website đang chạy v1 và không còn trang nội dung.
 - Các lần thử khác đều bấm "Bỏ thay đổi", không lưu gì.

@@ -65,7 +65,8 @@ registerHooks({
   },
 });
 
-const { SITE_NAV_ITEMS, withoutFlashSaleLinks } = await import("./siteNav.ts");
+const { POLICIES_NAV_ITEM, SITE_NAV_ITEMS, withoutFlashSaleLinks, withPoliciesLink } =
+  await import("./siteNav.ts");
 const { loadShopHasFlashSale } = await import("./siteFlashNav.server.ts");
 
 const SHOP_ID = "shop-da-nang-w1";
@@ -101,6 +102,46 @@ test("W1 withoutFlashSaleLinks strips internal /flash-sale variants while preser
     filteredDefaults.map((item) => item.href),
     ["/products", "/vouchers", "/about"]
   );
+});
+
+test("H2 withPoliciesLink appends Policies item when custom list has no internal /policies link", () => {
+  const custom = [
+    { id: "c1", label: "Sản phẩm", href: "/products" },
+    { id: "c2", label: "Chính sách mở rộng", href: "/policies-extra" },
+    { id: "c3", label: "Liên kết ngoài", href: "https://example.com/policies", external: true },
+  ];
+
+  const result = withPoliciesLink(custom);
+  assert.equal(result.length, 4);
+  assert.deepEqual(result.slice(0, 3), custom);
+  assert.deepEqual(result[3], POLICIES_NAV_ITEM);
+  assert.equal(result[3].href, "/policies");
+  assert.equal(result[3].label, "Chính sách");
+});
+
+test("H2 withPoliciesLink returns original list when internal /policies link already exists", () => {
+  const variants = [
+    "/policies",
+    "/policies/",
+    "/policies?x=1",
+    "/policies#shipping",
+    "/policies/?x=1#a",
+  ];
+
+  for (const href of variants) {
+    const custom = [
+      { id: "c1", label: "Sản phẩm", href: "/products" },
+      { id: "c2", label: "Chính sách cửa hàng", href },
+    ];
+    const result = withPoliciesLink(custom);
+    assert.equal(result, custom, `should preserve list unchanged for ${href}`);
+    assert.equal(result.length, 2);
+  }
+});
+
+test("H2 withPoliciesLink returns a single Policies item for an empty list", () => {
+  const result = withPoliciesLink([]);
+  assert.deepEqual(result, [POLICIES_NAV_ITEM]);
 });
 
 test("W1 loadShopHasFlashSale returns false when there are no flash sales", async (t) => {

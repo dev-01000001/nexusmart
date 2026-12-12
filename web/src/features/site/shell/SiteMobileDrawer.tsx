@@ -5,17 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { DEFAULT_NAV_ITEMS, withoutFlashSaleLinks, type ResolvedSiteNavItem } from "../siteNav";
+import {
+  DEFAULT_NAV_ITEMS,
+  POLICIES_NAV_ITEM,
+  withoutFlashSaleLinks,
+  withPoliciesLink,
+  type ResolvedSiteNavItem,
+} from "../siteNav";
 
 const DEFAULT_MOBILE_NAV_ITEMS: ReadonlyArray<ResolvedSiteNavItem> = [
   ...DEFAULT_NAV_ITEMS,
-  {
-    id: "policies",
-    label: "Chính sách",
-    href: "/policies",
-    external: false,
-    openInNewTab: false,
-  },
+  POLICIES_NAV_ITEM,
 ];
 
 export interface SiteMobileDrawerProps {
@@ -53,7 +53,7 @@ export function SiteMobileDrawer({
     : [];
   const resolvedItems: ReadonlyArray<ResolvedSiteNavItem> =
     filteredCustomItems.length > 0
-      ? filteredCustomItems
+      ? withPoliciesLink(filteredCustomItems)
       : hasFlashSale
         ? DEFAULT_MOBILE_NAV_ITEMS
         : withoutFlashSaleLinks(DEFAULT_MOBILE_NAV_ITEMS);

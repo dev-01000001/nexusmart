@@ -45,7 +45,8 @@ export function resolveSiteErrorMessage(
     return {
       status: 400,
       code: "UNSAFE_IMAGE_URL",
-      message: "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.",
+      message:
+        "Ảnh phải thuộc thư viện ảnh của cửa hàng. Vui lòng chọn ảnh trong thư viện hoặc tải ảnh lên.",
     };
   }
   if (

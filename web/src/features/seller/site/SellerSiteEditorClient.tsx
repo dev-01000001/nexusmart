@@ -1417,8 +1417,8 @@ export function SellerSiteEditorClient({
           <AlertTitle>Quản trị viên NexusMart đã tạm khóa website cửa hàng</AlertTitle>
           <AlertDescription>
             {site?.suspended_reason ? `Lý do: ${site.suspended_reason}. ` : ""}
-            Bạn vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi xuất
-            bản lại.
+            Cửa hàng vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi
+            xuất bản lại.
           </AlertDescription>
         </Alert>
       )}
@@ -3063,7 +3063,7 @@ export function SellerSiteEditorClient({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Bạn có chắc muốn khôi phục về phiên bản v{rollbackTarget.version_number}?
+                  Khôi phục về phiên bản v{rollbackTarget.version_number}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   Website cửa hàng sẽ khôi phục về cấu hình phiên bản{" "}
