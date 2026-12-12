@@ -9,8 +9,11 @@ import {
   SELLER_CANCEL_REASON_MAX_LENGTH,
   SELLER_CANCEL_REASON_OPTIONS,
   SELLER_CANCEL_REASON_OTHER,
+  adjustStatusCountsOnTransition,
   aggregateSellerOrderTabCounts,
+  applyShippedOrderInPlace,
   buildBulkConfirmDialogCopy,
+  buildOrdersViewKey,
   buildSellerCancelReason,
   buildSellerOrdersApiQuery,
   buildSellerOrdersUrl,
@@ -21,7 +24,9 @@ import {
   formatOrderFilterButtonLabel,
   getBulkConfirmButtonState,
   mapStatusParamToFilter,
+  mergeOrdersWithPinned,
   readOrderQueryParam,
+  resolveShippedOrderRecord,
   selectConfirmableOrders,
   validateSellerCancelReason,
 } from "./sellerOrdersUi.ts";
@@ -504,4 +509,85 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   assert.ok(returnsSrc.includes("In vận đơn trả hàng"));
   assert.ok(returnsSrc.includes("Yêu cầu gửi hàng về"));
   assert.equal(returnsSrc.includes("Yêu cầu trả hàng về"), false);
+
+  // Vòng sửa 6: non-queued ship updates in place & pins row instead of dropping it on CONFIRMED tab
+  assert.ok(ordersSrc.includes("applyShippedOrderInPlace("));
+  assert.ok(ordersSrc.includes("mergeOrdersWithPinned("));
+  assert.ok(ordersSrc.includes("adjustStatusCountsOnTransition("));
+});
+
+// ============================================================================
+// Vòng sửa 6: Post-ship in-place update & temporary pinning (4-click fulfillment)
+// ============================================================================
+
+test("Vòng sửa 6: shipping a CONFIRMED order keeps row in place with PREPARING + tracking_code across silent reloads and drops pin on tab change", () => {
+  const order1 = { id: "ord-1", status: "CONFIRMED", tracking_code: "" };
+  const order2 = { id: "ord-2", status: "CONFIRMED", tracking_code: "" };
+  const initialOrders = [order1, order2];
+
+  const confirmedViewKey = buildOrdersViewKey({ page: 1, filter: "CONFIRMED" });
+  const preparingViewKey = buildOrdersViewKey({ page: 1, filter: "PREPARING" });
+  assert.notEqual(confirmedViewKey, preparingViewKey);
+
+  // 1. POST /ship succeeds (non-queued) -> update in place + pin
+  const updatedOrder1 = resolveShippedOrderRecord(order1, {
+    order: { id: "ord-1", status: "PREPARING", tracking_code: "MOCK-20261212-001" },
+    tracking_code: "MOCK-20261212-001",
+  });
+  const applied = applyShippedOrderInPlace(initialOrders, {}, updatedOrder1);
+  assert.equal(applied.orders.length, 2);
+  assert.equal(applied.orders[0].id, "ord-1");
+  assert.equal(applied.orders[0].status, "PREPARING");
+  assert.equal(applied.orders[0].tracking_code, "MOCK-20261212-001");
+  assert.equal(
+    canPrintShippingLabel(applied.orders[0].status, applied.orders[0].tracking_code),
+    true
+  );
+
+  // 2. Silent poll refetches CONFIRMED tab (server no longer returns ord-1) -> pin keeps ord-1 at index 0
+  const afterSilentPoll = mergeOrdersWithPinned([order2], applied.pinnedById);
+  assert.deepEqual(
+    afterSilentPoll.map((o) => ({ id: o.id, status: o.status, tracking_code: o.tracking_code })),
+    [
+      { id: "ord-1", status: "PREPARING", tracking_code: "MOCK-20261212-001" },
+      { id: "ord-2", status: "CONFIRMED", tracking_code: "" },
+    ]
+  );
+
+  // 3. Stale pre-ship snapshot from an in-flight silent poll cannot revert ord-1 back to CONFIRMED
+  const afterStalePoll = mergeOrdersWithPinned([order1, order2], applied.pinnedById);
+  assert.equal(afterStalePoll[0].status, "PREPARING");
+  assert.equal(afterStalePoll[0].tracking_code, "MOCK-20261212-001");
+
+  // 4. Seller switches tab (or page/filter/search) -> pins are cleared so ord-1 is no longer pinned
+  const afterTabChange = mergeOrdersWithPinned([order2], {});
+  assert.deepEqual(
+    afterTabChange.map((o) => o.id),
+    ["ord-2"]
+  );
+
+  // 5. Tab status_counts adjust CONFIRMED -1 and PREPARING +1 without refetching list
+  const countsAfterShip = adjustStatusCountsOnTransition(
+    [
+      { status: "CONFIRMED", count: 5 },
+      { status: "PREPARING", count: 2 },
+    ],
+    "CONFIRMED",
+    "PREPARING"
+  );
+  assert.deepEqual(countsAfterShip, [
+    { status: "CONFIRMED", count: 4 },
+    { status: "PREPARING", count: 3 },
+  ]);
+
+  // Adds PREPARING row if shop had 0 PREPARING orders previously
+  const countsWhenPreparingMissing = adjustStatusCountsOnTransition(
+    [{ status: "CONFIRMED", count: 1 }],
+    "CONFIRMED",
+    "PREPARING"
+  );
+  assert.deepEqual(countsWhenPreparingMissing, [
+    { status: "CONFIRMED", count: 0 },
+    { status: "PREPARING", count: 1 },
+  ]);
 });

@@ -41,4 +41,9 @@ test("preserves existing allowed error statuses and maps unexpected 5xx to 503 U
   assert.equal(err500.status, 503);
   assert.equal(err500.code, "UNAVAILABLE");
   assert.match(err500.message, /thử lại sau/);
+
+  const nonStringCode = mapSellerMediaUpstreamError(409, Object);
+  assert.equal(nonStringCode.status, 409);
+  assert.equal(nonStringCode.code, "CONFLICT");
+  assert.equal(nonStringCode.message, MEDIA_CONFLICT_MESSAGE);
 });

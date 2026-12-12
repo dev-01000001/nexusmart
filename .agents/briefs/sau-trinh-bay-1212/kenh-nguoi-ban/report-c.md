@@ -263,3 +263,41 @@ ZERO_TSC_ERRORS_IN_SWARM_C
 - `npm run test:unit`: **1274/1275 đạt, 0 lỗi thuộc Swarm C** (toàn bộ `ProductFormView.variants.test.mjs`, `SellerProductsHelpers.test.mjs`, `sellerTronBoHelpers.test.mjs`, `sellerDedupe.test.mjs`, `collectionUtils.test.mjs`, `upstreamError.test.mjs`, `mediaUploadUtils.test.mjs` và toàn bộ các test khác của Kênh Người Bán đều đạt 100%; 1 lỗi duy nhất nằm ngoài phạm vi ở `src/features/assistant/assistant.test.mjs:954` do giới hạn thời gian thực `< 500ms` vượt ngưỡng dưới tải CPU song song).
 - Không chạy `build` theo yêu cầu vòng review.
 - **Dọn nhỏ (ponytail-review):** gom biểu thức `checkedState` lặp lại ở `IndexTableSelectAllHead` và `IndexTableSelectAllCheckbox` về hàm nội bộ `resolvePageCheckedState` trong `web/src/components/app/IndexTable.tsx` (không đổi API công khai/hành vi); `npm run lint && npm run format:check && npm run test:unit` xanh toàn bộ (`1275/1275` đạt, `0` lỗi).
+
+---
+
+## 9. Vòng sửa 7 – prototype key
+
+### 9.1. Sửa lỗi gốc trên `/seller/products?sort=constructor` & `?sort=__proto__`
+- **`web/src/features/seller/SellerProductsHelpers.ts`:**
+  - Đổi `SELLER_PRODUCT_SORT_ALIASES` từ object literal thường sang `ReadonlyMap<string, SellerProductSortBy>` (tra bằng `.get(clean)`).
+  - Đổi `parseSellerProductsSortParam(raw: unknown)` và `normalizeSellerProductsSortBy(raw: unknown)` kiểm tra `typeof raw !== "string"` trước khi chuẩn hóa; các khóa prototype (`constructor`, `__proto__`, `toString`, `hasOwnProperty`, `valueOf`, `prototype`) trả `undefined` (và fallback `"newest"` ở `normalizeSellerProductsSortBy`), giúp Server Component `/seller/products` không còn truyền function/prototype sang Client Component và BFF `GET /api/seller/products?sort_by=constructor` không chuyển tiếp chuỗi rác lên gateway.
+  - Đổi `buildSellerProductsListContextKey` nhận `sortBy?: unknown` và kiểm tra `typeof input.sortBy === "string"` trước khi gọi `.trim()`.
+  - Cập nhật `buildSellerProductsUrlSearch` lọc `state.sort` qua `parseSellerProductsSortParam` (và kiểm `typeof state.q === "string"`): giá trị không thuộc allowlist (như `"constructor"`, `"__proto__"`) không bao giờ được ghi lên URL và bị xóa khỏi query nếu đã tồn tại.
+  - Cập nhật `normalizeSellerProductFilterParam(raw: unknown)` kiểm tra `typeof raw !== "string"`.
+
+### 9.2. Rà soát các bảng tra cứu khác trong file của Swarm C
+- **`web/src/features/seller/SellerProductsHelpers.ts`:**
+  - Đổi toàn bộ bảng tra cứu nội bộ còn lại (`STOCK_HISTORY_CHANGE_ALIASES`, `EXTRA_STOCK_HISTORY_CHANGE_META`, `EXTRA_STOCK_HISTORY_REASONS`, `IMPORT_ERROR_COLUMN_LABELS`) sang `ReadonlyMap`.
+  - Bọc kiểm tra `Object.hasOwn(...)` trước khi tra `STOCK_HISTORY_CHANGE_META` và `IMPORT_ROW_STATUS_META` (nhập từ `web/src/lib/a8-types.ts`, ngoài phạm vi Swarm C), đồng thời kiểm tra `typeof base === "string"` ở `formatStockHistoryReason` để chặn khả năng `STOCK_HISTORY_TECHNICAL_REASONS` bên `a8-types.ts` trả về thuộc tính trên `Object.prototype` khi gặp `"constructor"`/`"__proto__"`.
+  - Bổ sung kiểm tra `typeof ... === "string"` ở `normalizeStockHistoryChangeType`, `getImportModeLabel`, `translateProductImportRowErrorExtended`, `getImportRowStatusMeta`, `formatCsvImportRowErrorDetail`.
+- **`web/src/features/seller/ProductFormView.variants.ts`:** đã rà soát toàn bộ — chỉ dùng `Map` (`optionMap`, `byKey`, `existingBySig`, `legacyColorMetaByDisplay`, `byLabel`) và `Set` (`INTERNAL_DESCRIBE_ATTR_KEYS`, `seenNames`, `seen`, `usedCodes`), không có bảng tra cứu object literal theo chuỗi từ URL/người dùng.
+- **`web/src/features/seller/collections/collectionUtils.ts`:** đã rà soát toàn bộ — đã dùng `Set` (`ALLOWED_COLLECTION_SORT_BY_QUERY`), `Array.includes` (`ALLOWED_COLLECTION_SORT_ORDERS`) và `Map` (`byId`, `childrenMap`); bổ sung kiểm tra `typeof raw !== "string"` ở `normalizeCollectionSortByQuery`, `safeDecodeSlugParam`, `clampPositiveIntParam`.
+- **`web/src/app/api/seller/media/upstreamError.ts`:** đã rà soát toàn bộ — đã dùng `Set` (`PASSTHROUGH_STATUSES`) và so sánh `===` tường minh; bổ sung kiểm tra `typeof upstreamCode === "string"` ở `mapSellerMediaUpstreamError`.
+- *Ghi chú ngoài phạm vi (không sửa):* `web/src/lib/a8-types.ts` còn có bảng object literal (`STOCK_HISTORY_CHANGE_META`, `STOCK_HISTORY_TECHNICAL_REASONS`, `IMPORT_ROW_STATUS_META`); lớp bọc trong `SellerProductsHelpers.ts` đã che chắn an toàn cho các luồng thuộc Swarm C.
+
+### 9.3. Unit test tái hiện & kết quả kiểm (`web/`, không chạy build)
+- Thêm test `Security round 7: prototype keys and non-strings never pass sort allowlist or crash lookup helpers` trong `web/src/features/seller/SellerProductsHelpers.test.mjs` phủ:
+  - `parseSellerProductsSortParam("constructor")`, `("__proto__")`, `("toString")`, `("hasOwnProperty")`, `("valueOf")`, `("prototype")` và giá trị không phải chuỗi (`null`, `undefined`, `123`, `{}`, `[]`, `Object`, `Object.prototype`) đều trả `undefined`.
+  - `normalizeSellerProductsSortBy("constructor") === "newest"` (và các khóa prototype khác).
+  - `buildSellerProductsUrlSearch` với `sort: "constructor"` / `"__proto__"` không ghi `sort` lên URL và xóa `sort` rác nếu đã có.
+  - `buildSellerProductsRequestQuery` với `sortBy: "constructor"` không gửi `sort_by`.
+  - `buildSellerProductsListContextKey` với `sortBy` không phải chuỗi (`Object`, `42`) không ném lỗi `.trim`.
+  - Các helper tra cứu khác (`getStockHistoryChangeMeta`, `formatStockHistoryReason`, `getImportRowStatusMeta`, `formatCsvImportRowErrorDetail`) an toàn trước các khóa prototype.
+- Bổ sung kiểm tra khóa prototype / không phải chuỗi tương ứng trong `web/src/features/seller/collections/collectionUtils.test.mjs` và `web/src/app/api/seller/media/upstreamError.test.mjs`.
+- Kết quả kiểm trong `web/`:
+  - `npm run lint`: **0 lỗi, 0 cảnh báo** (`exit 0`).
+  - `npm run format:check`: **All matched files use Prettier code style!** (`exit 0`).
+  - `npm run test:unit`: **1276/1276 đạt, 0 lỗi** (`exit 0`).
+  - `npx tsc --noEmit`: **0 lỗi** (`exit 0`).
+  - Không chạy `build` theo yêu cầu.

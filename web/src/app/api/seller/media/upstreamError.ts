@@ -20,10 +20,10 @@ export interface MappedMediaUpstreamError {
  */
 export function mapSellerMediaUpstreamError(
   upstreamStatus: number,
-  upstreamCode?: string | null
+  upstreamCode?: unknown
 ): MappedMediaUpstreamError {
   const status = PASSTHROUGH_STATUSES.has(upstreamStatus) ? upstreamStatus : 503;
-  const cleanUpstreamCode = (upstreamCode ?? "").trim();
+  const cleanUpstreamCode = typeof upstreamCode === "string" ? upstreamCode.trim() : "";
   const code =
     status === 503
       ? "UNAVAILABLE"

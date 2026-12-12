@@ -117,8 +117,11 @@ import {
 import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
 import {
   SELLER_ORDERS_FILTER_DESKTOP_MEDIA_QUERY,
+  adjustStatusCountsOnTransition,
   aggregateSellerOrderTabCounts,
+  applyShippedOrderInPlace,
   buildBulkConfirmDialogCopy,
+  buildOrdersViewKey,
   buildSellerOrdersApiQuery,
   buildSellerOrdersUrl,
   canPrintShippingLabel,
@@ -128,8 +131,11 @@ import {
   formatOrderFilterButtonLabel,
   getBulkConfirmButtonState,
   mapStatusParamToFilter,
+  mergeOrdersWithPinned,
   readOrderQueryParam,
+  resolveShippedOrderRecord,
   selectConfirmableOrders,
+  type PinnedShippedOrder,
   type SellerOrderTabKey,
 } from "./sellerOrdersUi";
 import { useSellerContext } from "./SellerShell";
@@ -238,6 +244,28 @@ export function SellerOrdersClient({
   const lastUrlQueryRef = useRef(urlQueryParam);
   const lastUrlStatusRef = useRef<SellerOrderTabKey>(initialFilter);
   const lastUrlChannelRef = useRef<SalesChannelFilter>(urlChannelParam);
+  const currentViewKey = useMemo(
+    () =>
+      buildOrdersViewKey({
+        page,
+        filter,
+        carrierCode: carrierFilter,
+        paymentMethod: paymentFilter,
+        salesChannel: channelFilter,
+        keyword: debouncedQuery,
+        dueBeforeDate,
+      }),
+    [page, filter, carrierFilter, paymentFilter, channelFilter, debouncedQuery, dueBeforeDate]
+  );
+  const pinnedShippedRef = useRef<Record<string, PinnedShippedOrder<GwSellerOrder>>>({});
+  const pinnedViewKeyRef = useRef(currentViewKey);
+
+  useEffect(() => {
+    if (pinnedViewKeyRef.current !== currentViewKey) {
+      pinnedShippedRef.current = {};
+      pinnedViewKeyRef.current = currentViewKey;
+    }
+  }, [currentViewKey]);
 
   const syncUrlParams = useCallback(
     (updates: { q?: string; status?: SellerOrderTabKey; salesChannel?: string }) => {
@@ -336,9 +364,18 @@ export function SellerOrdersClient({
         if (Array.isArray(res?.status_counts)) {
           setStatusCounts(res.status_counts);
         }
+        const activePinned =
+          opts?.silent && pinnedViewKeyRef.current === currentViewKey
+            ? pinnedShippedRef.current
+            : null;
+        if (!activePinned) {
+          pinnedShippedRef.current = {};
+          pinnedViewKeyRef.current = currentViewKey;
+        }
+        const mergedItems = activePinned ? mergeOrdersWithPinned(items, activePinned) : items;
         const clampedPage = resolveClampedPageOnEmpty(
           page,
-          items.length,
+          mergedItems.length,
           resolvedTotal,
           SELLER_ORDERS_PAGE_SIZE
         );
@@ -347,11 +384,11 @@ export function SellerOrdersClient({
           setPage(clampedPage);
           return;
         }
-        setOrders(items);
+        setOrders(mergedItems);
         setTotal(resolvedTotal);
         setSelectedMetaById((prev) => {
           const next = { ...prev };
-          for (const ord of items) {
+          for (const ord of mergedItems) {
             if (ord.id in next) {
               next[ord.id] = {
                 order_code: ord.order_code,
@@ -366,7 +403,7 @@ export function SellerOrdersClient({
         setBatchTrackedById((prev) => {
           let changed = false;
           const next = { ...prev };
-          for (const ord of items) {
+          for (const ord of mergedItems) {
             if (ord.id in next) {
               next[ord.id] = {
                 tracking_code: ord.tracking_code ?? "",
@@ -389,7 +426,16 @@ export function SellerOrdersClient({
         }
       }
     },
-    [page, filter, carrierFilter, paymentFilter, channelFilter, debouncedQuery, dueBeforeDate]
+    [
+      page,
+      filter,
+      carrierFilter,
+      paymentFilter,
+      channelFilter,
+      debouncedQuery,
+      dueBeforeDate,
+      currentViewKey,
+    ]
   );
 
   useEffect(() => {
@@ -691,16 +737,54 @@ export function SellerOrdersClient({
         },
       });
       setShippingOrderId(null);
-      await loadOrders();
-      router.refresh();
       if (res.queued) {
+        await loadOrders();
+        router.refresh();
         showToast(
           `Đơn ${order.order_code} đang chờ tạo vận đơn với đơn vị vận chuyển. Có thể chọn Thử tạo lại ngay.`
         );
       } else {
+        // Cancel any in-flight list fetch so a pre-ship response cannot drop this row.
+        loadSeqRef.current += 1;
+        const updatedOrder = resolveShippedOrderRecord(order, res);
+        const basePinned =
+          pinnedViewKeyRef.current === currentViewKey ? pinnedShippedRef.current : {};
+        const applied = applyShippedOrderInPlace(orders, basePinned, updatedOrder);
+        pinnedViewKeyRef.current = currentViewKey;
+        pinnedShippedRef.current = applied.pinnedById;
+        setOrders(applied.orders);
+        setStatusCounts((prev) =>
+          adjustStatusCountsOnTransition(prev, order.status, updatedOrder.status)
+        );
+        setSelectedMetaById((prev) =>
+          order.id in prev
+            ? {
+                ...prev,
+                [order.id]: {
+                  order_code: updatedOrder.order_code,
+                  tracking_code: updatedOrder.tracking_code ?? "",
+                  status: updatedOrder.status,
+                  shipment_job_status: updatedOrder.shipment_job_status,
+                },
+              }
+            : prev
+        );
+        setBatchTrackedById((prev) =>
+          order.id in prev
+            ? {
+                ...prev,
+                [order.id]: {
+                  tracking_code: updatedOrder.tracking_code ?? "",
+                  status: updatedOrder.status,
+                  shipment_job_status: updatedOrder.shipment_job_status ?? "",
+                },
+              }
+            : prev
+        );
+        router.refresh();
         showToast(
-          res.tracking_code
-            ? `Đã tạo vận đơn ${res.tracking_code} cho đơn ${order.order_code}.`
+          updatedOrder.tracking_code
+            ? `Đã tạo vận đơn ${updatedOrder.tracking_code} cho đơn ${order.order_code}.`
             : `Đã tạo vận đơn cho đơn ${order.order_code}.`
         );
       }

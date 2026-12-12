@@ -452,3 +452,180 @@ export function buildSellerOrdersUrl(
   const qs = params.toString();
   return qs ? `${pathname}?${qs}` : pathname;
 }
+
+// ============================================================================
+// In-place post-ship update & temporary pinning (4-click order fulfillment)
+// ============================================================================
+
+export interface ShippedOrderLike {
+  id: string;
+  status: string;
+  tracking_code?: string;
+  label_url?: string;
+  shipment_job_status?: string;
+}
+
+export interface PinnedShippedOrder<T extends ShippedOrderLike> {
+  order: T;
+  index: number;
+}
+
+export function buildOrdersViewKey(input: {
+  page: number;
+  filter: SellerOrderTabKey;
+  carrierCode?: string;
+  paymentMethod?: string;
+  salesChannel?: string;
+  keyword?: string;
+  dueBeforeDate?: string;
+}): string {
+  return JSON.stringify([
+    Math.max(1, Math.trunc(input.page || 1)),
+    input.filter,
+    (input.carrierCode ?? "").trim(),
+    (input.paymentMethod ?? "").trim().toUpperCase(),
+    (input.salesChannel ?? "").trim().toUpperCase(),
+    (input.keyword ?? "").trim(),
+    (input.dueBeforeDate ?? "").trim(),
+  ]);
+}
+
+/**
+ * Merges a non-queued POST /api/seller/orders/{id}/ship response onto the existing row
+ * so status (`PREPARING`) and `tracking_code` update immediately in place.
+ */
+export function resolveShippedOrderRecord<T extends ShippedOrderLike>(
+  previous: T,
+  response: {
+    order?: T | null;
+    tracking_code?: string;
+    label_url?: string;
+  }
+): T {
+  const base = response.order ? { ...previous, ...response.order } : { ...previous };
+  const trackingCode = (
+    response.order?.tracking_code ||
+    response.tracking_code ||
+    base.tracking_code ||
+    ""
+  ).trim();
+  const labelUrl = response.order?.label_url || response.label_url || base.label_url;
+  const prevStatus = (previous.status ?? "").trim().toUpperCase();
+  const status =
+    response.order?.status || (prevStatus === "CONFIRMED" ? "PREPARING" : previous.status);
+  return {
+    ...base,
+    status,
+    tracking_code: trackingCode,
+    ...(labelUrl ? { label_url: labelUrl } : {}),
+    shipment_job_status: response.order?.shipment_job_status ?? "",
+  };
+}
+
+/**
+ * Updates the shipped order in place inside `orders` and pins it so background/silent reloads
+ * keep the row visible (with its "In vận đơn" action) until the seller changes tab/page/filter/search.
+ */
+export function applyShippedOrderInPlace<T extends ShippedOrderLike>(
+  orders: readonly T[],
+  pinnedById: Readonly<Record<string, PinnedShippedOrder<T>>>,
+  updatedOrder: T
+): {
+  orders: T[];
+  pinnedById: Record<string, PinnedShippedOrder<T>>;
+} {
+  const existingIndex = orders.findIndex((o) => o.id === updatedOrder.id);
+  const nextOrders =
+    existingIndex >= 0
+      ? orders.map((o, idx) => (idx === existingIndex ? updatedOrder : o))
+      : [updatedOrder, ...orders];
+  const pinIndex = existingIndex >= 0 ? existingIndex : (pinnedById[updatedOrder.id]?.index ?? 0);
+  return {
+    orders: nextOrders,
+    pinnedById: {
+      ...pinnedById,
+      [updatedOrder.id]: { order: updatedOrder, index: pinIndex },
+    },
+  };
+}
+
+/**
+ * Re-applies temporarily pinned shipped orders during silent reloads/polling while the seller
+ * stays on the same tab/page/filter/search. Clears naturally when `pinnedById` is empty.
+ */
+export function mergeOrdersWithPinned<T extends ShippedOrderLike>(
+  fetchedOrders: readonly T[],
+  pinnedById: Readonly<Record<string, PinnedShippedOrder<T>>>
+): T[] {
+  const pinnedEntries = Object.values(pinnedById);
+  if (pinnedEntries.length === 0) {
+    return [...fetchedOrders];
+  }
+
+  const fetchedIds = new Set<string>();
+  const result = fetchedOrders.map((ord) => {
+    fetchedIds.add(ord.id);
+    const pin = pinnedById[ord.id];
+    if (!pin) return ord;
+    // Guard against a stale pre-ship snapshot overwriting the newly shipped order.
+    const fetchedStatus = (ord.status ?? "").trim().toUpperCase();
+    const fetchedHasTracking = Boolean((ord.tracking_code ?? "").trim());
+    if (fetchedStatus === "CONFIRMED" && !fetchedHasTracking) {
+      return pin.order;
+    }
+    return ord;
+  });
+
+  const missingPins = pinnedEntries
+    .filter((entry) => !fetchedIds.has(entry.order.id))
+    .sort((a, b) => a.index - b.index);
+
+  for (const entry of missingPins) {
+    const targetIndex = Math.max(0, Math.min(result.length, entry.index));
+    result.splice(targetIndex, 0, entry.order);
+  }
+  return result;
+}
+
+/**
+ * Adjusts cached tab `status_counts` locally when an order transitions status in place
+ * (e.g. CONFIRMED -> PREPARING after creating a shipment without refetching the filtered list).
+ */
+export function adjustStatusCountsOnTransition(
+  statusCounts: readonly SellerOrderStatusCount[],
+  fromStatus: string | null | undefined,
+  toStatus: string | null | undefined
+): SellerOrderStatusCount[] {
+  const from = (fromStatus ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^ORDER_STATUS_/, "");
+  const to = (toStatus ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^ORDER_STATUS_/, "");
+  if (!from || !to || from === to) {
+    return [...statusCounts];
+  }
+
+  let sawTo = false;
+  const next = statusCounts.map((row) => {
+    const st = (row.status ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/^ORDER_STATUS_/, "");
+    if (st === from) {
+      return { ...row, count: Math.max(0, Math.trunc(row.count) - 1) };
+    }
+    if (st === to) {
+      sawTo = true;
+      return { ...row, count: Math.max(0, Math.trunc(row.count)) + 1 };
+    }
+    return row;
+  });
+
+  if (!sawTo) {
+    next.push({ status: to, count: 1 });
+  }
+  return next;
+}

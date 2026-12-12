@@ -22,10 +22,10 @@ export function buildSellerProductsListContextKey(input: {
   filter: SellerProductFilterKey | string;
   categoryId: string;
   keyword: string;
-  sortBy?: string;
+  sortBy?: unknown;
 }): string {
   const base = `${Math.max(1, Math.trunc(input.page || 1))}|${input.filter}|${input.categoryId}|${input.keyword}`;
-  const sort = (input.sortBy ?? "").trim();
+  const sort = typeof input.sortBy === "string" ? input.sortBy.trim() : "";
   return sort ? `${base}|${sort}` : base;
 }
 
@@ -56,43 +56,45 @@ export const SELLER_PRODUCT_SORT_OPTIONS: ReadonlyArray<{
   { value: "oldest", label: "Cũ nhất" },
 ];
 
-const SELLER_PRODUCT_SORT_ALIASES: Readonly<Record<string, SellerProductSortBy>> = {
-  newest: "newest",
-  oldest: "oldest",
-  created_at_asc: "oldest",
-  price_asc: "price_asc",
-  "price-asc": "price_asc",
-  price_desc: "price_desc",
-  "price-desc": "price_desc",
-  name_asc: "name_asc",
-  "name-asc": "name_asc",
-  rating_desc: "rating_desc",
-  "rating-desc": "rating_desc",
-};
+const SELLER_PRODUCT_SORT_ALIASES: ReadonlyMap<string, SellerProductSortBy> = new Map<
+  string,
+  SellerProductSortBy
+>([
+  ["newest", "newest"],
+  ["oldest", "oldest"],
+  ["created_at_asc", "oldest"],
+  ["price_asc", "price_asc"],
+  ["price-asc", "price_asc"],
+  ["price_desc", "price_desc"],
+  ["price-desc", "price_desc"],
+  ["name_asc", "name_asc"],
+  ["name-asc", "name_asc"],
+  ["rating_desc", "rating_desc"],
+  ["rating-desc", "rating_desc"],
+]);
 
 /**
  * Strict allowlist parser for `sort` / `sort_by` query params (BFF & UI).
- * Returns `undefined` when empty or unrecognized so invalid values are never forwarded upstream.
+ * Returns `undefined` when empty, non-string, or unrecognized so prototype keys and invalid values
+ * are never forwarded upstream.
  */
-export function parseSellerProductsSortParam(
-  raw: string | null | undefined
-): SellerProductSortBy | undefined {
-  const clean = (raw ?? "").trim().toLowerCase();
+export function parseSellerProductsSortParam(raw: unknown): SellerProductSortBy | undefined {
+  if (typeof raw !== "string") return undefined;
+  const clean = raw.trim().toLowerCase();
   if (!clean) return undefined;
-  return SELLER_PRODUCT_SORT_ALIASES[clean];
+  return SELLER_PRODUCT_SORT_ALIASES.get(clean);
 }
 
-export function normalizeSellerProductsSortBy(raw: string | null | undefined): SellerProductSortBy {
+export function normalizeSellerProductsSortBy(raw: unknown): SellerProductSortBy {
   return parseSellerProductsSortParam(raw) ?? "newest";
 }
 
 /**
  * Normalizes `?filter=` query values for `/seller/products`, including `low_stock` (contract §3).
  */
-export function normalizeSellerProductFilterParam(
-  raw: string | null | undefined
-): SellerProductFilterKey {
-  const clean = (raw ?? "").trim();
+export function normalizeSellerProductFilterParam(raw: unknown): SellerProductFilterKey {
+  if (typeof raw !== "string") return "all";
+  const clean = raw.trim();
   const lower = clean.toLowerCase();
   if (
     lower === "low" ||
@@ -147,20 +149,21 @@ export function buildSellerProductsUrlSearch(
   currentSearch: string,
   state: {
     q: string;
-    sort: SellerProductSortBy;
+    sort: SellerProductSortBy | string | null | undefined;
     filter: SellerProductFilterKey;
   }
 ): string {
   const params = new URLSearchParams(currentSearch);
-  const cleanQ = state.q.trim();
+  const cleanQ = typeof state.q === "string" ? state.q.trim() : "";
   if (cleanQ) {
     params.set("q", cleanQ);
   } else {
     params.delete("q");
   }
 
-  if (state.sort && state.sort !== "newest") {
-    params.set("sort", state.sort);
+  const canonicalSort = parseSellerProductsSortParam(state.sort);
+  if (canonicalSort && canonicalSort !== "newest") {
+    params.set("sort", canonicalSort);
   } else {
     params.delete("sort");
   }
@@ -315,41 +318,45 @@ export interface StockHistoryChangeMeta {
   tone: StockHistoryMetaTone;
 }
 
-const STOCK_HISTORY_CHANGE_ALIASES: Readonly<Record<string, string>> = {
-  ORDER_RESERVE: "RESERVE",
-  STOCK_RESERVE: "RESERVE",
-  ORDER_RELEASE: "RELEASE",
-  CANCEL_RELEASE: "RELEASE",
-  STOCK_RELEASE: "RELEASE",
-  ORDER_CONFIRM: "CONFIRM",
-  STOCK_CONFIRM: "CONFIRM",
-  RETURN_RESTOCK: "RESTOCK",
-  ORDER_RESTOCK: "RESTOCK",
-  MANUAL_ADJUST: "MANUAL_UPDATE",
-  MANUAL: "MANUAL_UPDATE",
-  ADJUST: "MANUAL_UPDATE",
-};
+const STOCK_HISTORY_CHANGE_ALIASES: ReadonlyMap<string, string> = new Map<string, string>([
+  ["ORDER_RESERVE", "RESERVE"],
+  ["STOCK_RESERVE", "RESERVE"],
+  ["ORDER_RELEASE", "RELEASE"],
+  ["CANCEL_RELEASE", "RELEASE"],
+  ["STOCK_RELEASE", "RELEASE"],
+  ["ORDER_CONFIRM", "CONFIRM"],
+  ["STOCK_CONFIRM", "CONFIRM"],
+  ["RETURN_RESTOCK", "RESTOCK"],
+  ["ORDER_RESTOCK", "RESTOCK"],
+  ["MANUAL_ADJUST", "MANUAL_UPDATE"],
+  ["MANUAL", "MANUAL_UPDATE"],
+  ["ADJUST", "MANUAL_UPDATE"],
+]);
 
-const EXTRA_STOCK_HISTORY_CHANGE_META: Readonly<Record<string, StockHistoryChangeMeta>> = {
-  IMPORT_CREATE: { label: "Nhập từ tệp CSV", tone: "pos" },
-  CSV_IMPORT: { label: "Nhập từ tệp CSV", tone: "pos" },
-  INITIAL_STOCK: { label: "Khởi tạo tồn kho", tone: "neutral" },
-  CREATE_SKU: { label: "Khởi tạo tồn kho", tone: "neutral" },
-};
+const EXTRA_STOCK_HISTORY_CHANGE_META: ReadonlyMap<string, StockHistoryChangeMeta> = new Map<
+  string,
+  StockHistoryChangeMeta
+>([
+  ["IMPORT_CREATE", { label: "Nhập từ tệp CSV", tone: "pos" }],
+  ["CSV_IMPORT", { label: "Nhập từ tệp CSV", tone: "pos" }],
+  ["INITIAL_STOCK", { label: "Khởi tạo tồn kho", tone: "neutral" }],
+  ["CREATE_SKU", { label: "Khởi tạo tồn kho", tone: "neutral" }],
+]);
 
-const EXTRA_STOCK_HISTORY_REASONS: Readonly<Record<string, string>> = {
-  IMPORT_CREATE: "Khởi tạo tồn kho từ nhập hàng loạt CSV",
-  CSV_IMPORT: "Khởi tạo tồn kho từ nhập hàng loạt CSV",
-  INITIAL_STOCK: "Khởi tạo tồn kho biến thể",
-  CREATE_SKU: "Khởi tạo tồn kho biến thể",
-};
+const EXTRA_STOCK_HISTORY_REASONS: ReadonlyMap<string, string> = new Map<string, string>([
+  ["IMPORT_CREATE", "Khởi tạo tồn kho từ nhập hàng loạt CSV"],
+  ["CSV_IMPORT", "Khởi tạo tồn kho từ nhập hàng loạt CSV"],
+  ["INITIAL_STOCK", "Khởi tạo tồn kho biến thể"],
+  ["CREATE_SKU", "Khởi tạo tồn kho biến thể"],
+]);
 
-function normalizeStockHistoryChangeType(raw: string | null | undefined): string {
-  const upper = (raw ?? "")
+function normalizeStockHistoryChangeType(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const upper = raw
     .trim()
     .toUpperCase()
     .replace(/^STOCK_CHANGE_TYPE_/, "");
-  return STOCK_HISTORY_CHANGE_ALIASES[upper] ?? upper;
+  return STOCK_HISTORY_CHANGE_ALIASES.get(upper) ?? upper;
 }
 
 /**
@@ -357,15 +364,14 @@ function normalizeStockHistoryChangeType(raw: string | null | undefined): string
  * `RETURN_RESTOCK`, `MANUAL_ADJUST`) into a Vietnamese badge label and tone without
  * ever leaking raw enum codes into the UI (UC-S03).
  */
-export function getStockHistoryChangeMeta(
-  changeType: string | null | undefined
-): StockHistoryChangeMeta {
+export function getStockHistoryChangeMeta(changeType: unknown): StockHistoryChangeMeta {
   const canonical = normalizeStockHistoryChangeType(changeType);
-  if (canonical && STOCK_HISTORY_CHANGE_META[canonical]) {
+  if (canonical && Object.hasOwn(STOCK_HISTORY_CHANGE_META, canonical)) {
     return STOCK_HISTORY_CHANGE_META[canonical];
   }
-  if (canonical && EXTRA_STOCK_HISTORY_CHANGE_META[canonical]) {
-    return EXTRA_STOCK_HISTORY_CHANGE_META[canonical];
+  const extraMeta = canonical ? EXTRA_STOCK_HISTORY_CHANGE_META.get(canonical) : undefined;
+  if (extraMeta) {
+    return extraMeta;
   }
   return { label: "Biến động khác", tone: "neutral" };
 }
@@ -374,24 +380,31 @@ export function getStockHistoryChangeMeta(
  * Translates stock history reason strings (including raw enum codes such as `ORDER_RESERVE`)
  * into Vietnamese using the shared `formatStockHistoryReason` helper (UC-S03).
  */
-export function formatStockHistoryReason(
-  changeType?: string | null,
-  rawReason?: string | null
-): string {
+export function formatStockHistoryReason(changeType?: unknown, rawReason?: unknown): string {
   const canonicalType = normalizeStockHistoryChangeType(changeType);
-  const cleanReason = (rawReason ?? "").trim();
+  const cleanReason = typeof rawReason === "string" ? rawReason.trim() : "";
   const canonicalReasonCode = cleanReason ? normalizeStockHistoryChangeType(cleanReason) : "";
 
-  if (canonicalReasonCode && EXTRA_STOCK_HISTORY_REASONS[canonicalReasonCode]) {
-    return EXTRA_STOCK_HISTORY_REASONS[canonicalReasonCode];
+  const extraReasonForCode = canonicalReasonCode
+    ? EXTRA_STOCK_HISTORY_REASONS.get(canonicalReasonCode)
+    : undefined;
+  if (extraReasonForCode) {
+    return extraReasonForCode;
   }
-  if (canonicalReasonCode && STOCK_HISTORY_CHANGE_META[canonicalReasonCode]) {
+  if (canonicalReasonCode && Object.hasOwn(STOCK_HISTORY_CHANGE_META, canonicalReasonCode)) {
     return formatBaseStockHistoryReason(canonicalReasonCode, "");
   }
-  if (canonicalType && EXTRA_STOCK_HISTORY_REASONS[canonicalType] && !cleanReason) {
-    return EXTRA_STOCK_HISTORY_REASONS[canonicalType];
+  const extraReasonForType =
+    canonicalType && !cleanReason ? EXTRA_STOCK_HISTORY_REASONS.get(canonicalType) : undefined;
+  if (extraReasonForType) {
+    return extraReasonForType;
   }
-  return formatBaseStockHistoryReason(canonicalType, cleanReason);
+  const base = formatBaseStockHistoryReason(canonicalType, cleanReason);
+  if (typeof base === "string") {
+    return base;
+  }
+  const fallback = formatBaseStockHistoryReason(canonicalType, "");
+  return typeof fallback === "string" ? fallback : "Cập nhật tồn kho hệ thống";
 }
 
 export type ProductImportMode = "CREATE" | "UPSERT";
@@ -425,23 +438,26 @@ export function validateProductImportMode(
   };
 }
 
-export function getImportModeLabel(mode?: string | null): string {
-  return (mode ?? "").trim().toUpperCase() === "UPSERT" ? "Cập nhật theo mã SKU" : "Thêm mới";
+export function getImportModeLabel(mode?: unknown): string {
+  return typeof mode === "string" && mode.trim().toUpperCase() === "UPSERT"
+    ? "Cập nhật theo mã SKU"
+    : "Thêm mới";
 }
 
 export function translateProductImportRowErrorExtended(
-  errorCode?: string | null,
-  rawMessage?: string | null
+  errorCode?: unknown,
+  rawMessage?: unknown
 ): string {
-  const cleanCode = (errorCode ?? "").trim().toUpperCase();
-  const upperMsg = (rawMessage ?? "").trim().toUpperCase();
+  const cleanCode = typeof errorCode === "string" ? errorCode.trim().toUpperCase() : "";
+  const cleanMessage = typeof rawMessage === "string" ? rawMessage : "";
+  const upperMsg = cleanMessage.trim().toUpperCase();
   if (cleanCode === "STOCK_BELOW_RESERVED" || upperMsg.includes("STOCK_BELOW_RESERVED")) {
     return "Tồn kho mới không được nhỏ hơn số lượng đang được giữ cho đơn hàng.";
   }
   if (cleanCode === "INVALID_IMPORT_MODE" || upperMsg.includes("INVALID_IMPORT_MODE")) {
     return "Chế độ nhập tệp không hợp lệ.";
   }
-  return translateProductImportRowError(cleanCode, rawMessage);
+  return translateProductImportRowError(cleanCode, cleanMessage);
 }
 
 export function translateProductImportErrorExtended(err: unknown, fallback: string): string {
@@ -462,34 +478,36 @@ export function translateProductImportErrorExtended(err: unknown, fallback: stri
 /**
  * Safe wrapper over `IMPORT_ROW_STATUS_META` so unknown row statuses never leak raw enums.
  */
-export function getImportRowStatusMeta(status: string | null | undefined): StockHistoryChangeMeta {
-  const key = (status ?? "").trim().toUpperCase();
+export function getImportRowStatusMeta(status: unknown): StockHistoryChangeMeta {
+  const key = typeof status === "string" ? status.trim().toUpperCase() : "";
   if (key === "UPDATED") {
     return { label: "Đã cập nhật", tone: "pos" };
   }
-  return IMPORT_ROW_STATUS_META[key] ?? { label: "Không xác định", tone: "neutral" };
+  return key && Object.hasOwn(IMPORT_ROW_STATUS_META, key)
+    ? IMPORT_ROW_STATUS_META[key]
+    : { label: "Không xác định", tone: "neutral" };
 }
 
-const IMPORT_ERROR_COLUMN_LABELS: Readonly<Record<string, string>> = {
-  INVALID_PRODUCT_NAME: "Tên sản phẩm",
-  INVALID_PRODUCT_TEXT: "Mô tả / ảnh sản phẩm",
-  INVALID_SKU_CODE: "Mã SKU",
-  DUPLICATE_SKU_IN_FILE: "Mã SKU",
-  DUPLICATE_SKU_IN_SHOP: "Mã SKU",
-  INVALID_SKU_TEXT: "Biến thể SKU",
-  INVALID_CATEGORY: "Danh mục",
-  CATEGORY_NOT_FOUND: "Danh mục",
-  PROHIBITED_CATEGORY: "Danh mục",
-  INVALID_PRICE: "Giá bán",
-  INVALID_STOCK: "Tồn kho",
-  STOCK_BELOW_RESERVED: "Tồn kho",
-  INVALID_WEIGHT: "Khối lượng",
-  INVALID_SLUG: "Đường dẫn",
-  DUPLICATE_SLUG: "Đường dẫn",
-  INVALID_ATTRIBUTES: "Thuộc tính",
-  BANNED_CONTENT: "Nội dung sản phẩm",
-  SHOP_SUSPENDED: "Trạng thái cửa hàng",
-};
+const IMPORT_ERROR_COLUMN_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
+  ["INVALID_PRODUCT_NAME", "Tên sản phẩm"],
+  ["INVALID_PRODUCT_TEXT", "Mô tả / ảnh sản phẩm"],
+  ["INVALID_SKU_CODE", "Mã SKU"],
+  ["DUPLICATE_SKU_IN_FILE", "Mã SKU"],
+  ["DUPLICATE_SKU_IN_SHOP", "Mã SKU"],
+  ["INVALID_SKU_TEXT", "Biến thể SKU"],
+  ["INVALID_CATEGORY", "Danh mục"],
+  ["CATEGORY_NOT_FOUND", "Danh mục"],
+  ["PROHIBITED_CATEGORY", "Danh mục"],
+  ["INVALID_PRICE", "Giá bán"],
+  ["INVALID_STOCK", "Tồn kho"],
+  ["STOCK_BELOW_RESERVED", "Tồn kho"],
+  ["INVALID_WEIGHT", "Khối lượng"],
+  ["INVALID_SLUG", "Đường dẫn"],
+  ["DUPLICATE_SLUG", "Đường dẫn"],
+  ["INVALID_ATTRIBUTES", "Thuộc tính"],
+  ["BANNED_CONTENT", "Nội dung sản phẩm"],
+  ["SHOP_SUSPENDED", "Trạng thái cửa hàng"],
+]);
 
 const IMPORT_MESSAGE_COLUMN_PATTERNS: ReadonlyArray<{ re: RegExp; column: string }> = [
   { re: /\bproduct_name\b/i, column: "Tên sản phẩm" },
@@ -526,10 +544,10 @@ export function formatCsvImportRowErrorDetail(row: {
       : 0;
   const rowLabel = rowNum > 0 ? `Dòng ${rowNum}` : "Dòng dữ liệu";
 
-  const cleanCode = (row.error_code ?? "").trim().toUpperCase();
-  const rawMsg = (row.error_message ?? "").trim();
+  const cleanCode = typeof row.error_code === "string" ? row.error_code.trim().toUpperCase() : "";
+  const rawMsg = typeof row.error_message === "string" ? row.error_message.trim() : "";
 
-  let columnLabel = cleanCode ? (IMPORT_ERROR_COLUMN_LABELS[cleanCode] ?? "") : "";
+  let columnLabel = cleanCode ? (IMPORT_ERROR_COLUMN_LABELS.get(cleanCode) ?? "") : "";
   if (!columnLabel && rawMsg) {
     for (const pattern of IMPORT_MESSAGE_COLUMN_PATTERNS) {
       if (pattern.re.test(rawMsg)) {

@@ -359,5 +359,35 @@ test at src/features/assistant/assistant.test.mjs:954:1
 - `npm run format:check` → **thoát 0** (`All matched files use Prettier code style!`).
 - `npm run test:unit` → **thoát 0**, xanh **1274/1274** (0 lỗi trên toàn cây `web/`).
 
+---
+
+## 11. Vòng sửa 6 – số click việc 1
+
+### Việc đã làm
+- **`web/src/features/seller/sellerOrdersUi.ts`:** thêm bộ hàm thuần cho luồng giữ dòng sau khi tạo vận đơn (giảm số click "xử lý một đơn mới đến khi in vận đơn" từ 5 về 4):
+  - `buildOrdersViewKey`: tạo khóa phiên xem theo `(page, filter, carrierCode, paymentMethod, salesChannel, keyword, dueBeforeDate)`.
+  - `resolveShippedOrderRecord`: gộp phản hồi `POST /api/seller/orders/{id}/ship` (không queued) vào bản ghi đơn hiện tại (`status: "PREPARING"`, `tracking_code`, `label_url`, `shipment_job_status`).
+  - `applyShippedOrderInPlace`: cập nhật dòng đơn tại chỗ trong danh sách và ghim tạm bản ghi cùng chỉ số vị trí.
+  - `mergeOrdersWithPinned`: giữ các dòng đã ghim qua các lượt polling/tải lại im lặng (`silent: true`) trong cùng phiên xem (kể cả chặn snapshot `CONFIRMED` cũ chưa có `tracking_code` ghi đè ngược dòng vừa tạo vận đơn).
+  - `adjustStatusCountsOnTransition`: cập nhật bộ đếm tab tại chỗ khi đơn chuyển trạng thái (`CONFIRMED` −1, `PREPARING` +1) mà không cần tải lại toàn bộ danh sách làm rơi dòng.
+- **`web/src/features/seller/SellerOrdersClient.tsx`:**
+  - `handleShipOrder`: khi `POST /ship` thành công và `!res.queued`, tăng `loadSeqRef` để hủy mọi request danh sách cũ đang bay, cập nhật dòng tại chỗ bằng `resolveShippedOrderRecord` + `applyShippedOrderInPlace`, ghim vào `pinnedShippedRef` gắn với `currentViewKey`, cập nhật `statusCounts` tại chỗ qua `adjustStatusCountsOnTransition`, đồng bộ `selectedMetaById`/`batchTrackedById`, giữ nguyên dòng trên màn hình để nút `"In vận đơn"` hiện ngay lập tức ở cả dạng bảng (1440 px), dạng thẻ (390 px) và ngăn kéo xem nhanh `SellerOrderQuickDrawer`. Nhánh `res.queued` giữ nguyên hành vi cũ (`loadOrders()`, `router.refresh()`, toast chờ tạo).
+  - `loadOrders` & `useEffect(currentViewKey)`: tự động xóa tập ghim tạm khi người bán đổi tab, đổi trang, đổi bộ lọc hoặc từ khóa tìm kiếm; với lượt tải im lặng (`opts?.silent`) trong cùng phiên xem thì trộn kết quả qua `mergeOrdersWithPinned` để không làm rơi dòng vừa tạo vận đơn (và tính `resolveClampedPageOnEmpty` theo danh sách đã trộn).
+- **`web/src/features/seller/sellerOrdersUi.test.mjs`:**
+  - Bổ sung test `"Vòng sửa 6: shipping a CONFIRMED order keeps row in place with PREPARING + tracking_code across silent reloads and drops pin on tab change"` tái hiện đầy đủ: danh sách tab `CONFIRMED` → tạo vận đơn thành công → dòng vẫn ở nguyên vị trí với `status: "PREPARING"`, `tracking_code` và `canPrintShippingLabel(...) === true` → polling im lặng không làm rơi dòng (kể cả gặp snapshot `CONFIRMED` cũ) → đổi tab làm khác `buildOrdersViewKey`, xóa ghim và bỏ dòng khỏi danh sách mới; kèm kiểm tra `adjustStatusCountsOnTransition` và nối dây trong `SellerOrdersClient.tsx`.
+
+### File đã sửa ở vòng 6
+- `web/src/features/seller/sellerOrdersUi.ts`
+- `web/src/features/seller/SellerOrdersClient.tsx`
+- `web/src/features/seller/sellerOrdersUi.test.mjs`
+
+### Kết quả lệnh kiểm (không build)
+- `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/sellerOrdersUi.test.mjs` → **14/14 xanh**.
+- `npx tsc --noEmit -p .` lọc theo `SellerOrdersClient.tsx` & `sellerOrdersUi.ts` → **0 lỗi** (`TSC_CLEAN_ORDERS`).
+- `npm run lint` → **thoát 0** (0 lỗi/cảnh báo).
+- `npm run format:check` → **thoát 0** (`All matched files use Prettier code style!`).
+- `npm run test:unit` → **thoát 0**, xanh **1275/1275** (0 lỗi trên toàn cây `web/`).
+
+
 
 

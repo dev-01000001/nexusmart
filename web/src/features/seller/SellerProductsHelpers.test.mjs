@@ -478,7 +478,10 @@ test("C9: partitionProductsForBulkVisibility filters eligible APPROVED/OUT_OF_ST
 
   // Toast messages follow giong-van.md §7
   assert.equal(formatBulkVisibilityResultToast("hide", 3, 0), "Đã ẩn 3 sản phẩm.");
-  assert.equal(formatBulkVisibilityResultToast("show", 2, 1), "Đã hiện 2 sản phẩm, 1 sản phẩm lỗi.");
+  assert.equal(
+    formatBulkVisibilityResultToast("show", 2, 1),
+    "Đã hiện 2 sản phẩm, 1 sản phẩm lỗi."
+  );
   assert.equal(
     formatBulkVisibilityResultToast("hide", 0, 2),
     "Không thể ẩn 2 sản phẩm. Vui lòng thử lại."
@@ -487,7 +490,10 @@ test("C9: partitionProductsForBulkVisibility filters eligible APPROVED/OUT_OF_ST
 
 test("Review 3: SellerProductsClient reflects filters via window.history.replaceState (no RSC typing race) and IndexTable enforces required rows + unified count label", () => {
   const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-  const clientSrc = readFileSync(resolve(webSrc, "features/seller/SellerProductsClient.tsx"), "utf8");
+  const clientSrc = readFileSync(
+    resolve(webSrc, "features/seller/SellerProductsClient.tsx"),
+    "utf8"
+  );
   assert.ok(clientSrc.includes('window.history.replaceState(null, "", nextUrl)'));
   assert.equal(clientSrc.includes("router.replace("), false);
 
@@ -496,4 +502,104 @@ test("Review 3: SellerProductsClient reflects filters via window.history.replace
   assert.equal(indexTableSrc.includes("rows?: readonly T[];"), false);
   assert.ok(indexTableSrc.includes("Đã chọn {selectionCount} mục"));
   assert.equal(indexTableSrc.includes("useMemo"), false);
+});
+
+test("Security round 7: prototype keys and non-strings never pass sort allowlist or crash lookup helpers", () => {
+  const protoKeys = [
+    "constructor",
+    "__proto__",
+    "toString",
+    "hasOwnProperty",
+    "valueOf",
+    "prototype",
+  ];
+  for (const key of protoKeys) {
+    assert.equal(parseSellerProductsSortParam(key), undefined, `sort param must reject ${key}`);
+    assert.equal(
+      normalizeSellerProductsSortBy(key),
+      "newest",
+      `normalizeSellerProductsSortBy must fall back to newest for ${key}`
+    );
+  }
+
+  // Non-string inputs must safely return undefined / default without throwing
+  for (const bad of [null, undefined, 123, {}, [], Object, Object.prototype]) {
+    assert.equal(parseSellerProductsSortParam(bad), undefined);
+    assert.equal(normalizeSellerProductsSortBy(bad), "newest");
+    assert.equal(normalizeSellerProductFilterParam(bad), "all");
+  }
+
+  // buildSellerProductsUrlSearch must never write prototype/invalid sort onto URL and strips existing invalid sort
+  assert.equal(
+    buildSellerProductsUrlSearch("", {
+      q: "",
+      sort: "constructor",
+      filter: "all",
+    }),
+    ""
+  );
+  assert.equal(
+    buildSellerProductsUrlSearch("sort=constructor&q=ao", {
+      q: "ao",
+      sort: "constructor",
+      filter: "all",
+    }),
+    "q=ao"
+  );
+  assert.equal(
+    buildSellerProductsUrlSearch("sort=price_asc", {
+      q: "",
+      sort: "__proto__",
+      filter: "all",
+    }),
+    ""
+  );
+
+  // buildSellerProductsRequestQuery must never forward prototype sort_by to BFF/gateway
+  const reqProto = new URLSearchParams(
+    buildSellerProductsRequestQuery({
+      page: 1,
+      filter: "all",
+      sortBy: "constructor",
+    })
+  );
+  assert.equal(reqProto.get("sort_by"), null);
+
+  // buildSellerProductsListContextKey must not call .trim on non-string sortBy
+  assert.equal(
+    buildSellerProductsListContextKey({
+      page: 1,
+      filter: "all",
+      categoryId: "all",
+      keyword: "",
+      sortBy: Object,
+    }),
+    "1|all|all|"
+  );
+  assert.equal(
+    buildSellerProductsListContextKey({
+      page: 1,
+      filter: "all",
+      categoryId: "all",
+      keyword: "",
+      sortBy: 42,
+    }),
+    "1|all|all|"
+  );
+
+  // Other lookup helpers in SellerProductsHelpers.ts must reject prototype keys safely
+  for (const key of protoKeys) {
+    assert.deepEqual(getStockHistoryChangeMeta(key), { label: "Biến động khác", tone: "neutral" });
+    assert.equal(typeof formatStockHistoryReason("MANUAL_UPDATE", key), "string");
+    assert.equal(formatStockHistoryReason("MANUAL_UPDATE", key), "Cập nhật tồn kho thủ công");
+    assert.equal(formatStockHistoryReason(key, key), "Cập nhật tồn kho hệ thống");
+    assert.deepEqual(getImportRowStatusMeta(key), { label: "Không xác định", tone: "neutral" });
+    const errDetail = formatCsvImportRowErrorDetail({
+      row_number: 2,
+      error_code: key,
+      error_message: key,
+    });
+    assert.equal(errDetail.columnLabel, "Dữ liệu dòng");
+    assert.equal(typeof errDetail.reason, "string");
+  }
 });
