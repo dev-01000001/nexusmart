@@ -13,7 +13,7 @@ NexusMart lấy ý tưởng từ Shopify, nên **Shopify là chuẩn tham chiế
    ```bash
    ./scripts/agy.sh --agent ux-researcher --output-format json -p "Nền tảng: Shopify. Khu: <khu>. Câu hỏi: <...>"
    ```
-   Lưu từng báo cáo vào `docs/research/<khu>/<nen-tang>.md`. Manager tự mở thêm các trang công khai quan trọng nhất bằng Playwright (demo theme, help center) để kiểm chéo những điểm sẽ dùng làm căn cứ.
+   Lưu từng báo cáo vào `docs/research/<khu>/<nen-tang>.md`. Manager tự mở thêm các trang công khai quan trọng nhất bằng Playwright hoặc WebSearch (demo theme, help center) để kiểm chéo những điểm sẽ dùng làm căn cứ. Agent `web-fetch` cũng là subagent Claude nên không được dùng.
    - Màn hình phải đăng nhập (Shopify admin, theme editor của Shopify, Shopee Kênh Người Bán) chỉ được xem khi chủ dự án đã đăng nhập sẵn trong Chrome và nói rõ là được dùng. Khi đó dùng Claude in Chrome, chỉ xem: không lưu, không đổi, không tạo gì.
    - Nếu không được xem, dựa vào tài liệu công khai và ghi rõ "chưa thấy tận mắt". Không bịa giao diện.
 3. **Bảng khoảng cách** `docs/research/<khu>/de-xuat.md`. Mỗi hạng mục một dòng: Shopify làm thế nào · Shopee/nền tảng khác làm thế nào · NexusMart hiện tại (file:dòng, ảnh) · đề xuất · công sức S/M/L · tiêu chí nghiệm thu đo được (ví dụ: "đổi ảnh banner trang chủ ≤ 3 click", "xem trước trên di động 1 click"). Xếp ưu tiên P0/P1/P2. Ghi rõ những gì không làm và lý do (ngoài phạm vi đặc tả, hoặc không hợp với người bán nhỏ ở Việt Nam). Cuối file có mục **"Đề xuất cho phần dùng chung"** cho các file mà phiên mình không sở hữu.
@@ -24,7 +24,9 @@ NexusMart lấy ý tưởng từ Shopify, nên **Shopify là chuẩn tham chiế
 
 - Ngay từ bước 1, mỗi phiên làm trong worktree riêng: `git worktree add ../nexusmart-<khu> -b feat/r2-<khu> main`, rồi `cd` vào đó. agy cũng chạy trong worktree này. Báo cáo nghiên cứu commit lên nhánh của phiên. Trước bước 5 thì chạy `npm ci` trong `web/`.
 - Commit `wip(r2-<khu>):` định kỳ và push lên nhánh của mình. Không merge vào `main` và không deploy prod khi chưa hỏi chủ dự án. Không đụng dữ liệu demo trên prod.
-- Stack audit là tài nguyên dùng chung. Trước khi rebuild, seed, chạy e2e hay nạp nhánh của mình lên stack, phải giữ khoá: `mkdir ~/.nexusmart-audit.lock && echo <khu> > ~/.nexusmart-audit.lock/owner`. Nếu `mkdir` báo lỗi thì phiên khác đang dùng stack, phải chờ. Xong việc thì `rm -r ~/.nexusmart-audit.lock`. Gate chạy trên bản chụp commit: `.runs/dem-0812/snap-gate.sh <commit> <tag> [up testdb e2e e2eweb]`.
+- Worktree không có các file bị gitignore (`.env`, `.runs/`, `tools/seed/.cache/`). Vì vậy **không chạy `make up|seed|e2e|e2e-web|test-db` trong worktree**. Muốn nạp nhánh lên stack audit thì chạy theo commit: `/Users/Apple/Document/nexusmart/.runs/dem-0812/snap-gate.sh <commit> <tag> [up testdb e2e e2eweb]`. Script này dùng `git archive` từ repo chính (worktree dùng chung kho object, nên đọc được commit của nhánh) và chép `.env` cùng ảnh seed sang. Lint, unit test và build thì chạy trong worktree như bình thường.
+- Stack audit là tài nguyên dùng chung. Trước khi chạy snap-gate hoặc seed, phải giữ khoá: `mkdir ~/.nexusmart-audit.lock && echo <khu> > ~/.nexusmart-audit.lock/owner`. Nếu `mkdir` báo lỗi thì phiên khác đang dùng stack, phải chờ. Nếu thấy phiên giữ khoá đã dừng hẳn thì hỏi chủ dự án, không chờ mãi và không tự xoá khoá. Xong việc thì `rm -r ~/.nexusmart-audit.lock`.
+- Nếu Playwright báo profile trình duyệt đang bị dùng thì đợi phiên khác chạy xong bước 1 rồi chạy tiếp.
 
 ## Sở hữu file ở bước 5
 
@@ -45,7 +47,11 @@ Bước 1–4 chỉ ghi vào `docs/research/<khu>/` và `.runs/<khu>/`, nên cá
 
 ## Câu chữ
 
-- Mỗi phiên sửa chữ trong file mình sở hữu, theo `glossary.md` và hướng dẫn giọng văn `docs/research/cau-chu/giong-van.md` do phiên 5 viết (chưa có thì chỉ theo `glossary.md`). Chạy skill `dslop` khi review.
+- Mỗi phiên sửa chữ trong file mình sở hữu, theo `glossary.md` và hướng dẫn giọng văn `docs/research/cau-chu/giong-van.md` do phiên 5 viết (chưa có thì chỉ theo `glossary.md`). Khi review, chạy skill `dslop` nếu máy có. Máy này hiện chưa cài nó, cũng chưa cài `design-taste-frontend` và các skill OWASP ghi trong `CLAUDE.md`. Thiếu skill nào thì rà tay theo `giong-van.md`, còn bảo mật thì dùng `security-review` và `security-audit`.
+
+## Hợp đồng UI
+
+Mặc định giữ `.agents/briefs/ui-unify/contract.md`. Nếu nghiên cứu cho thấy phải nới hợp đồng thì mới làm tốt được (ví dụ cần bảng màu kiểu color schemes của Shopify cho trình sửa website), đưa thành câu hỏi cho chủ dự án ở bước 4. Không tự nới.
 - Cần thuật ngữ mới thì ghi đề xuất vào `de-xuat.md`. Chỉ phiên 5 chốt thuật ngữ vào `glossary.md`.
 
 ## Nguồn tham chiếu gợi ý

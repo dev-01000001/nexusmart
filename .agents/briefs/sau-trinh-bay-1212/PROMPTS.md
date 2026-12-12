@@ -51,7 +51,7 @@ Câu hỏi phải trả lời trong de-xuat.md:
 - Đếm số click của 6 việc thường làm, trước và sau khi sửa.
 
 Ràng buộc:
-- Giữ hợp đồng UI ở .agents/briefs/ui-unify/contract.md: theme chỉ khác màu nhấn, font, sáng/tối.
+- Hợp đồng UI ở .agents/briefs/ui-unify/contract.md (theme chỉ khác màu nhấn, font, sáng/tối) mặc định giữ nguyên. Nếu cần nới thì hỏi tôi ở bước 4, không tự nới.
 - Xem trước phải dùng chung bộ render với site thật.
 - Site đã lưu vẫn phải mở được: đổi schema thì viết migration forward-only theo skill add-migration. Đổi API thì sửa proto trước, rồi cập nhật docs/contracts.md.
 ```
@@ -98,7 +98,7 @@ Ràng buộc bắt buộc:
 - Không cấu hình nào được cho tool thêm quyền: tool vẫn chạy bằng JWT của người dùng.
 - Thứ tự sửa: proto, rồi make proto, rồi docs/contracts.md, rồi migration assistant 000006_ (theo skill add-rpc và add-migration).
 - make eval-assistant phải xanh (100 ca + 36 ca injection). Thêm ca kiểm tra cho cấu hình mới, ví dụ người bán chèn lệnh vào câu hỏi thường gặp.
-- Chạy security-review và các skill bảo mật trong CLAUDE.md trước khi nghiệm thu. Đọc skill claude-api trước khi sửa phần gọi model.
+- Chạy security-review và security-audit trước khi nghiệm thu. Đọc skill claude-api trước khi sửa phần gọi model.
 - Không sửa .env của prod.
 ```
 
@@ -147,7 +147,7 @@ de-xuat.md phải có:
 - Những chỗ ở 390 px không dùng được.
 
 Ràng buộc:
-- Giữ hợp đồng UI ở .agents/briefs/ui-unify/contract.md.
+- Hợp đồng UI mặc định giữ nguyên. Nếu cần nới thì hỏi tôi ở bước 4.
 - Dữ liệu người bán lọc theo shop_id lấy từ claims.
 - Tiền là int64 VND.
 - Không bỏ tính năng đang có mà chưa hỏi tôi.
@@ -189,7 +189,7 @@ de-xuat.md phải có:
 Ràng buộc:
 - Không còn sàn chung; BFF không bao giờ gửi MARKETPLACE.
 - Giá hiển thị theo web/src/features/site/cardPricing.ts (đã tính flash sale).
-- Giữ hợp đồng UI.
+- Hợp đồng UI mặc định giữ nguyên. Nếu cần nới thì hỏi tôi ở bước 4.
 - Không đụng dữ liệu demo trên prod (đơn COD, hội thoại chat).
 ```
 
@@ -225,7 +225,7 @@ Sản phẩm:
 - rg không còn thuật ngữ đã bị loại.
 - 0 chữ tiếng Anh lọt ra UI, trừ tên riêng.
 - Mọi câu báo lỗi đều nói rõ chuyện gì xảy ra và người dùng làm gì tiếp.
-- Chạy skill dslop trên phần đã sửa.
+- Chạy skill dslop trên phần đã sửa nếu máy có. Không có thì rà tay theo giong-van.md.
 ```
 
 ---
