@@ -282,7 +282,8 @@ Cần component UI mới trong `components/ui` thì không tự thêm: dùng com
 - **B và C** (trong `web/`):
   - `npm run lint && npm run format:check && npm run test:unit && npm run check:data`
   - `NEXT_DIST_DIR=.next-r2<b|c> npm run build`
-  - Build xong thì hoàn nguyên `web/tsconfig.json` nếu build sửa file này: `git checkout web/tsconfig.json`.
+  - **Không** tự hoàn nguyên `web/tsconfig.json`. Hai swarm web build cùng lúc trên một cây `web/`, manager sẽ hoàn nguyên một lần trước khi commit.
+  - B và C dùng chung một cây `web/`. Nếu lint, format hay lỗi kiểu chỉ nằm ở file **không thuộc** phần mình (ví dụ B đang chờ prop `mode` của C), thì ghi file:dòng vào báo cáo, **không sửa**. Lỗi ở file của mình thì phải sạch.
 - **Không** chạy `make up|seed|e2e|e2e-web|test-db`, không đụng Docker. Manager chạy gate trên stack.
 
 ## 8. Báo cáo

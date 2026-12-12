@@ -29,7 +29,15 @@ Backend đang được swarm A viết song song, nên bám đúng REST ở `cont
   - nhãn "Chạy thử" cạnh tiêu đề;
   - không gọi API feedback;
   - không lưu lịch sử vào storage chung với widget thật, vì người bán cũng có thể là khách trên cùng trình duyệt.
-- `web/src/app/api/assistant/chat/route.ts`: chuyển tiếp `preview` (chỉ khi là boolean `true`).
+- **`web/src/app/api/assistant/chat/route.ts`**: route này đang lấy `shop_id` theo host của website cửa hàng (dòng ~24–34). Khung chạy thử lại nằm ở `/seller/assistant` trên **host gốc**, nên cần một nhánh riêng khi body có `preview: true`:
+  - **không** tìm shop theo host;
+  - bắt buộc phiên người bán bằng helper có sẵn trong `web/src/features/seller/sellerServer.ts` (như các route `/api/seller/*`);
+  - `shop_id` lấy từ phiên người bán, **không** lấy từ body;
+  - gửi kèm `preview: true` và JWT của người bán (cookie, như `gwRaw` đang làm);
+  - không có phiên người bán thì trả 403.
+  - Nhánh thường (không có `preview`) giữ nguyên.
+  - **Unit test:** body `preview: true` kèm `shop_id` giả thì vẫn dùng shop của phiên người bán; không có phiên thì 403.
+- **Chữ do người bán viết** (`display_name`, `greeting`, `starter_prompts`) luôn hiện dạng **chữ thường**: không qua `assistantMarkdown.ts`, không `dangerouslySetInnerHTML`, không tự nhận link.
 - `buyerChatRequest.ts`: thêm trường `preview` nếu request được dựng ở đây.
 
 ## 2. `web/src/features/site/SiteSupportDock.tsx`

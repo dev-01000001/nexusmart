@@ -91,12 +91,17 @@ Mỗi lỗi có ít nhất một test tái hiện (test đỏ trên code cũ, xa
   - Có tin `sender_role = seller` (hoặc `support`), `is_auto_reply = false`, tạo sau `created_at` của phiếu, thì chuyển phiếu sang `in_progress` và ghi `first_response_at`.
   - Chạy tối đa 4 lời gọi song song, mỗi lời gọi timeout 2 giây. Lỗi thì bỏ qua, không làm hỏng danh sách.
 - Đổi trạng thái đi qua đúng đường store hiện có (`postgres.go:522-602`), để event `assistant.handoff.*` vẫn phát qua outbox như cũ.
+- **Chống đua:** việc đối chiếu chỉ đổi trạng thái bằng một cập nhật có điều kiện (`… WHERE id = $1 AND status IN ('open','connected','queued_offline')`) hoặc khoá dòng trong transaction. Hai request danh sách chạy cùng lúc không được phát event hai lần.
+- **Không đặt `assigned_to`** khi đối chiếu hay khi người bán đổi trạng thái.
+  - Event `assistant.handoff.assigned` chỉ phát khi `assigned_to` đổi, và consumer `notification` (`notification.go:1458`) coi `assigned_to` rỗng là payload hỏng, đẩy vào DLQ.
+  - `resolved` phát `assistant.handoff.closed` qua đường có sẵn, consumer đã xử lý (`notification.go:1476`). Không thêm loại event mới.
 - `UpdateShopHandoffTicket`: người bán chỉ đặt được `in_progress` hoặc `resolved`, chỉ với phiếu của cửa hàng mình. Phiếu của cửa hàng khác trả `PermissionDenied`.
 - **Test:**
   - fake chat trả một tin người bán thật, thì phiếu thành `in_progress`;
   - chỉ có tin tự động, thì phiếu không đổi;
   - người bán cửa hàng khác bị từ chối;
-  - gọi lại lần hai không đổi gì và không phát event lần hai.
+  - gọi lại lần hai không đổi gì và không phát event lần hai;
+  - hai goroutine đối chiếu cùng lúc chỉ tạo đúng một dòng outbox (memory store, và postgres khi có DB).
 
 **L7: chi phí giả.**
 - `cmd/server/main.go:356-397`: mock khởi tạo `llm.NewMockProvider(0, 0)`.
@@ -152,6 +157,11 @@ Cửa hàng chưa có dòng hồ sơ thì coi là mặc định: bật, tên "Tr
 `UpdateAssistantProfile` ghi đè cả hồ sơ và danh sách kiến thức trong **một transaction**. Kiểm theo thứ tự, gặp lỗi đầu tiên thì dừng và trả `InvalidArgument` có đường dẫn trường (xem `contract.md` §4):
 1. Giới hạn số lượng và độ dài (rune), trim khoảng trắng, bỏ câu gợi ý hay chủ đề trùng nhau. `category` và `handoff_preset_topics` chỉ nhận giá trị trong tập cho phép.
 2. Tên trợ lý không chứa (sau `textnorm`) các cụm "nexusmart", "quan tri", "admin", "nhan vien", "he thong", "chinh thuc", "ho tro san". Lý do: "Tên trợ lý không được giống tên sàn hay nhân viên."
+2b. **Không có đường dẫn** trong tên, lời chào, câu gợi ý, chủ đề và câu hỏi thường gặp. Vì chữ này hiện trong khung có nhãn AI, chèn link là đường lừa đảo.
+   - Từ chối khi có `http://`, `https://` hoặc `www.`.
+   - Từ chối link markdown `[..](..)`.
+   - Từ chối chuỗi dạng tên miền `\b[a-z0-9-]+\.(com|vn|net|org|io|me|ly|link|shop|store|xyz|info|top)\b`, sau khi chuẩn hoá chữ thường.
+   - Lý do: "Không chèn đường dẫn. Khách xem chính sách ở trang Chính sách của website."
 3. `guardrail.CheckUserInput` trên từng chuỗi. Bị chặn thì lý do: "Nội dung có câu ra lệnh cho trợ lý. Hãy viết thành thông tin cho khách."
 4. Bộ lọc từ cấm (§6): khớp quy tắc `BLOCK` thì từ chối, lý do nêu từ bị cấm như cách product đang báo.
 
@@ -271,3 +281,5 @@ Mock phải đủ để 12 ca chạy được ở chế độ mock. Cập nhật
 ## Lệnh kiểm
 
 Như `contract.md` §7 phần A. Báo cáo vào `report-a.md`.
+
+**Cập nhật `report-a.md` sau mỗi mục** (§0, từng lỗi ở §1, §2…§10): đã xong gì, test nào, còn gì. Manager theo dõi tiến độ qua file này. Nếu phiên bị ngắt thì làm tiếp từ mục chưa xong.
