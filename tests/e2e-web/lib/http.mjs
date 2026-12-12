@@ -1,6 +1,7 @@
 import http from "node:http";
 import https from "node:https";
 import { randomBytes } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { config, originOf } from "./config.mjs";
 
 const hostnameOf = (host) => String(host).toLowerCase().replace(/:\d+$/, "");
@@ -172,11 +173,45 @@ export class Browser {
   }
 }
 
+function waitForDrain(req, signal) {
+  if (signal.aborted || req.destroyed || req.writableEnded) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      req.off("drain", onDrain);
+      req.off("error", onError);
+      req.off("close", onClose);
+      signal.removeEventListener("abort", onAbort);
+    };
+    const onDrain = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = (err) => {
+      cleanup();
+      reject(err);
+    };
+    const onClose = () => {
+      cleanup();
+      resolve();
+    };
+    const onAbort = () => {
+      cleanup();
+      resolve();
+    };
+    req.once("drain", onDrain);
+    req.once("error", onError);
+    req.once("close", onClose);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 /** Raw request with a verbatim `Host` header (undici `fetch` overwrites `Host`). */
 export function rawRequest(
   host,
   path,
-  { method = "GET", headers = {}, body, rawBody, contentType, chunked = false, timeoutMs } = {}
+  { method = "GET", headers = {}, body, rawBody, contentType, chunked = false, paceMs, timeoutMs } = {}
 ) {
   const target = new URL(path, config.webURL);
   const lib = target.protocol === "https:" ? https : http;
@@ -206,7 +241,24 @@ export function rawRequest(
     else reqHeaders["transfer-encoding"] = "chunked";
   }
 
+  const usePacing = typeof paceMs === "number" && Number.isFinite(paceMs) && paceMs > 0;
+
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const ac = usePacing ? new AbortController() : null;
+    const settleResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      if (ac) ac.abort();
+      resolve(val);
+    };
+    const settleReject = (err) => {
+      if (settled) return;
+      settled = true;
+      if (ac) ac.abort();
+      reject(err);
+    };
+
     const req = lib.request(
       {
         protocol: target.protocol,
@@ -230,7 +282,7 @@ export function rawRequest(
             data = undefined;
           }
           const setCookie = res.headers["set-cookie"] ?? [];
-          resolve({
+          settleResolve({
             status: res.statusCode ?? 0,
             headers: res.headers,
             location: res.headers.location ?? "",
@@ -239,11 +291,42 @@ export function rawRequest(
             text,
             data,
           });
+          if (usePacing && !req.writableEnded && !req.destroyed) {
+            req.destroy();
+          }
         });
       }
     );
     req.on("timeout", () => req.destroy(new Error(`${method} ${host}${path} timed out`)));
-    req.on("error", reject);
+    req.on("error", settleReject);
+
+    if (payload !== undefined && usePacing) {
+      const chunkSize = 64 * 1024;
+      (async () => {
+        try {
+          for (let off = 0; off < payload.byteLength; off += chunkSize) {
+            if (ac.signal.aborted || req.destroyed || req.writableEnded) return;
+            const nextOff = Math.min(payload.byteLength, off + chunkSize);
+            const slice = payload.subarray(off, nextOff);
+            if (!req.write(slice)) {
+              await waitForDrain(req, ac.signal);
+            }
+            if (nextOff < payload.byteLength && !ac.signal.aborted && !req.destroyed) {
+              await delay(paceMs, undefined, { signal: ac.signal });
+            }
+          }
+          if (!ac.signal.aborted && !req.destroyed && !req.writableEnded) {
+            req.end();
+          }
+        } catch (err) {
+          if (ac.signal.aborted) return;
+          if (!req.destroyed) req.destroy(err);
+          settleReject(err);
+        }
+      })();
+      return;
+    }
+
     if (payload !== undefined) {
       if (chunked) {
         const chunkSize = 64 * 1024;
@@ -299,6 +382,7 @@ export class HostClient {
         rawBody: opts.rawBody,
         contentType: opts.contentType,
         chunked: opts.chunked,
+        paceMs: opts.paceMs,
         timeoutMs: opts.timeoutMs,
       });
 

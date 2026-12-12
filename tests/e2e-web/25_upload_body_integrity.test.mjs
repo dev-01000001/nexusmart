@@ -14,6 +14,12 @@ const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 const UPLOAD_TIMEOUT_MS = 30_000;
+// Paced at 64 KiB every 15 ms (~54 slices ≈ 0.8 s) to simulate real network / Cloudflare
+// upload latency. Over the Docker bridge network an unpaced 3.5 MB body arrives completely
+// before Node middleware finishes its upstream checks, masking the Next 15.5 unawaited
+// `requestData.body.finalize()` race that corrupts/drops leading chunks when bytes are still
+// streaming in as the route handler begins reading `req.body`.
+const UPLOAD_PACE_MS = 15;
 
 function makePngChunk(type, data) {
   const typeBuf = Buffer.from(type, "ascii");
@@ -131,6 +137,7 @@ describe("25. Large upload body integrity through Node middleware (Next 15.5 fin
         const res = await root.request("POST", "/api/seller/kyc-documents", {
           rawBody: largePng,
           contentType: "image/png",
+          paceMs: UPLOAD_PACE_MS,
           timeoutMs: UPLOAD_TIMEOUT_MS,
         });
         assertValidKycPngUploadResponse(
@@ -154,6 +161,7 @@ describe("25. Large upload body integrity through Node middleware (Next 15.5 fin
         rawBody: largePng,
         contentType: "image/png",
         chunked: true,
+        paceMs: UPLOAD_PACE_MS,
         timeoutMs: UPLOAD_TIMEOUT_MS,
       });
       assertValidKycPngUploadResponse(
