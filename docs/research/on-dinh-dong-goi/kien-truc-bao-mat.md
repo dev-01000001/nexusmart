@@ -103,7 +103,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 | 4. Downstream không kiểm thu hồi `jti` | **Vẫn mở** (v-06, v-15, v-21) |
 | 5. Cổng ops, DB và NATS mở ra host | Đã đóng. Compose bind `127.0.0.1`, prod không mở cổng nào. Nhưng NATS vẫn không xác thực bên trong mạng (mục 1.10) |
 
-### 2.4 Trạng thái sửa nhóm A (bước 5, cập nhật 12/12 23:20)
+### 2.4 Trạng thái sửa (bước 5, cập nhật 13/12 00:50)
 
 - v-01: `edfc19d5` (gateway) và commit kế tiếp (product, BFF, UI quản trị). Tạo danh mục bỏ trống phí giờ nhận mặc định 500 bps (trước là 0); không bài e2e hay seed nào dựa vào số 0.
 - v-11: `eadaf8f6`. Entry bare của `CHAT_IMAGE_ALLOWED_HOSTS` chỉ nhận cổng 80/443; compose thêm `SITE_ROOT_DOMAIN:WEB_PORT` để ảnh chat chạy trên dev và audit. Prod dùng cổng 443.
@@ -111,3 +111,13 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 - v-22: `3d190c47`.
 - v-26: `edfc19d5` (promotion, gateway). Bỏ phần lọc lặp ở BFF `web/src/app/api/seller/flash-sales/route.ts` vì file thuộc phiên 3 và service với gateway đã lọc.
 - v-32: cùng commit với phần còn lại của v-01.
+- Gate `a3600fbd` (13/12 00:14) xanh hết (test-db 11/11, e2e 476 PASS, e2e-web 97/97). Bản này chứa v-01, v-11, v-17, v-22, v-26, v-32 và D11.
+- v-13, v-36: `de054d96`, chờ gate kế tiếp.
+  - `/readyz` của mọi service Go dùng `metrics.NewOpsHandler` không còn trả lỗi thô, lỗi chỉ ghi vào log.
+  - `/api/metrics`: khi đã đặt `METRICS_TOKEN` thì bắt buộc bearer, không còn rơi xuống nhánh kiểm IP.
+  - **Phạm vi prod, theo cấu hình tunnel trên host:** chỉ `api.nexusmartai.store/api/v1/chat/ws` đi thẳng vào gateway, mọi đường khác vào web. File cấu hình trong container không đọc được (thiếu quyền), nên đây là suy luận. Nếu đúng thì `/metrics` và `/readyz` của gateway không ra internet. v-36 trên prod đã bị chặn sẵn vì request qua Cloudflare luôn có `cf-connecting-ip`. Prod không đặt `METRICS_TOKEN`, nên hành vi trên prod không đổi.
+  - `services/assistant` tự định nghĩa `/readyz` và còn trả `err.Error()`. Đã báo phiên 2, phiên 2 đang sửa.
+  - Nếu sau này đặt `METRICS_TOKEN`: Prometheus (`deploy/observability/prometheus/prometheus.yml`) và pod annotation của Helm chưa gửi bearer, phải thêm khi bật.
+- Nhóm B, v-07, v-14, v-16: agy đọc nguồn và xác nhận cả ba (`.runs/on-dinh-dong-goi/agy/t17-groupb-internal-rpc-report.md`). Mọi nơi gọi hợp lệ của 4 RPC đều ở `services/order`, nên siết được về chỉ nhận token `order-service`, giống D3 (`ReservePromotion`).
+  - Đợt 1, đang làm: v-07 (`ReserveStock`) và v-16 (`CreateShipment`). Không bài e2e nào vỡ.
+  - Đợt 2, chưa làm: v-14 (`CreatePayment`, `CancelPayment`). Chạm Rust payment, quy tắc `idempotency_key` của token service, khoảng 42 chỗ trong `tests/e2e/13_payment_money_test.go` và `20_payment_ops_test.go`, và bài D11(iii) ở `36_order_w3a_test.go`. Bài này đang dựa vào việc `order` chuyển tiếp JWT người mua, nên cần dựng fixture bằng DB.
