@@ -146,16 +146,16 @@ Chỉ đọc, không đổi dữ liệu.
 
 ## 6. Số lần bấm cho 6 việc thường gặp (hiện tại, 1440 px)
 
-Đếm từ `/seller/site` (mở vào tab Mẫu), gồm "Lưu nháp", "Xuất bản" và xác nhận. Không đếm thao tác cuộn và chọn file.
+Đếm từ `/seller/site` (mở vào tab Mẫu), gồm "Xuất bản" và xác nhận. **Không tính "Lưu nháp"**, vì "Xuất bản" tự lưu bản nháp chưa lưu trước khi xuất bản (`SellerSiteEditorClient.tsx:612-619`). Không đếm thao tác cuộn và chọn file.
 
 | # | Việc | Số lần bấm | Ghi chú |
 |---|---|---|---|
-| 1 | Đổi logo | khoảng 6 | Kèm hộp chọn file |
-| 2 | Đổi banner trang chủ | khoảng 7 | Phải mở "Khối & thành phần" và cuộn khoảng 2.500 px. Dễ sửa nhầm "Ảnh bìa mặc định" |
-| 3 | Đổi màu nhấn và font | khoảng 7 | |
-| 4 | Thêm 1 khối, ẩn 1 khối, đưa khối mới lên đầu | khoảng 15 | 6 lần bấm ↑ |
-| 5 | Thêm mục menu tới trang nội dung | khoảng 11 | Phải bấm "Khởi tạo từ mặc định" trước, nếu không sẽ mất menu mặc định. Thêm khoảng 6 nếu phải tạo trang |
-| 6 | Xem trên điện thoại, xuất bản, khôi phục | khoảng 7 | Website không đổi theo (B1) |
+| 1 | Đổi logo | khoảng 5 | Kèm hộp chọn file |
+| 2 | Đổi banner trang chủ | khoảng 6 | Phải mở "Khối & thành phần" và cuộn khoảng 2.500 px. Dễ sửa nhầm "Ảnh bìa mặc định" |
+| 3 | Đổi màu nhấn và font | khoảng 6 | |
+| 4 | Thêm 1 khối, ẩn 1 khối, đưa khối mới lên đầu | khoảng 14 | 6 lần bấm ↑ |
+| 5 | Thêm mục menu tới trang nội dung | khoảng 10 | Phải bấm "Khởi tạo từ mặc định" trước, nếu không sẽ mất menu mặc định. Thêm khoảng 6 nếu phải tạo trang |
+| 6 | Xem trên điện thoại, xuất bản, khôi phục | khoảng 7 | Xem trước, 390, Xuất bản, xác nhận, Phiên bản, Khôi phục, xác nhận. Website không đổi theo (B1) |
 
 ## 7. Lỗi
 
@@ -195,7 +195,12 @@ Chỉ đọc, không đổi dữ liệu.
     - gate chạy xong khoảng 07:49Z trên tiến trình web cũ;
     - tiến trình web tôi thử đã chạy từ 08:13Z, đi qua giấc ngủ của Mac, đồng hồ đơn điệu chậm khoảng 5 giờ.
 
-    Giả thuyết mạnh nhất: cả hai đường làm mới (theo thời gian và theo tag) đều hỏng vì đồng hồ lệch. Chưa chứng minh.
+    - Đồng hồ lệch **giải thích được** vì sao nhánh tự làm mới sau 30 giây không chạy.
+    - Đồng hồ lệch **không giải thích được** vì sao vô hiệu hóa theo tag không có tác dụng: nhánh này so `tagsManifest` với `lastModified` của mục cache, và cả hai đều lấy `Date.now()`, tức đồng hồ thật (`next/dist/server/lib/incremental-cache/tags-manifest.external.js:24-27`, `file-system-cache.js:84`, `:385`). Đồng hồ đơn điệu lệch không chạm tới phép so này.
+    - Điều kiện `.has()` cũng không khớp với bài 04.
+
+    Nguyên nhân của nhánh theo tag vì thế **vẫn chưa rõ**.
+  - Bản tái hiện sống duy nhất là tiến trình `nexusmart-audit-web-1` hiện tại. `make e2e-web` hay snap-gate dựng lại web sẽ xóa nó. Muốn bắt nguyên nhân thì phải ghi lại trước lần dựng lại tiếp theo: số mục fetch-cache, `tagsManifest`, uptime so với giờ thật.
   - Không đọc thêm vì không được khởi động lại hay sửa container web dùng chung.
   - Bước 5 phải tái hiện trước khi sửa, theo `superpowers:systematic-debugging`: chạy lại chuỗi của bài 04 trên một tiến trình web đã chạy lâu, có lệch đồng hồ.
 - **Phạm vi:**
