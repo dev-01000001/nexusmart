@@ -11,15 +11,20 @@ import {
   MAX_DESCRIBE_ATTR_VALUE_LEN,
   MAX_VARIANT_OPTIONS,
   MIN_DESCRIBE_PRODUCT_NAME_LEN,
+  applyAiDescriptionPanelEvent,
   buildDescribeProductAttributes,
   buildSkuPayloadName,
   createEmptyDefaultSkuRow,
   evaluateDescribeProductReadiness,
   extractOptionsFromSkus,
+  filterProductCategories,
   generateVariantCombinations,
+  normalizeCategorySearchText,
   parseOptionValuesInput,
+  resolveInitialProductCategoryId,
   stripInternalDescribeAttributes,
   toEditableFormState,
+  validateProductCategorySelection,
 } from "./ProductFormView.variants.ts";
 
 const WEB_SRC = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -344,4 +349,111 @@ test("UC-AI06: evaluateDescribeProductReadiness matches backend DescribeProduct 
     "utf8"
   );
   assert.ok(routeSrc.includes("INSUFFICIENT_PRODUCT_INPUT"));
+});
+
+test("L3: create mode starts with empty category_id, edit mode preserves existing, and validation blocks empty/prohibited", () => {
+  assert.equal(resolveInitialProductCategoryId("create", "cat-garbage-e2e"), "");
+  assert.equal(resolveInitialProductCategoryId("create", undefined), "");
+  assert.equal(resolveInitialProductCategoryId("edit", "cat-ao-thun"), "cat-ao-thun");
+  assert.equal(resolveInitialProductCategoryId("edit", ""), "");
+
+  const categories = [
+    { id: "cat-1", name: "Áo thun", is_prohibited: false },
+    { id: "cat-banned", name: "Hàng cấm", is_prohibited: true },
+  ];
+
+  // Empty category on new form is invalid
+  const emptyCheck = validateProductCategorySelection("", categories);
+  assert.equal(emptyCheck.valid, false);
+  if (!emptyCheck.valid) {
+    assert.ok(emptyCheck.message.includes("Vui lòng chọn"));
+  }
+
+  const whitespaceCheck = validateProductCategorySelection("   ", categories);
+  assert.equal(whitespaceCheck.valid, false);
+
+  // Prohibited category is rejected
+  const bannedCheck = validateProductCategorySelection("cat-banned", categories);
+  assert.equal(bannedCheck.valid, false);
+  if (!bannedCheck.valid) {
+    assert.ok(bannedCheck.message.includes("cấm"));
+  }
+
+  // Allowed category passes
+  assert.deepEqual(validateProductCategorySelection("cat-1", categories), { valid: true });
+});
+
+test("L3: filterProductCategories searches accent-insensitively including đ/Đ and ranks exact matches first", () => {
+  assert.equal(normalizeCategorySearchText("  Áo Thun  Đẹp "), "ao thun dep");
+
+  const categories = [
+    { id: "c-e2e", name: "ZZZ Ngành e2e rác", slug: "zzz-e2e" },
+    { id: "c-home", name: "Đồ gia dụng nhà bếp", slug: "do-gia-dung" },
+    { id: "c-combo", name: "Bộ quần áo thun mặc nhà", slug: "bo-quan-ao-thun" },
+    { id: "c-tee-long", name: "Áo thun dài tay", slug: "ao-thun-dai-tay" },
+    { id: "c-tee", name: "Áo thun", slug: "ao-thun" },
+    { id: "c-banned", name: "Áo thun cấm bán", slug: "ao-thun-cam", is_prohibited: true },
+  ];
+
+  // Empty query returns all categories in original order
+  assert.equal(filterProductCategories(categories, "").length, categories.length);
+  assert.equal(filterProductCategories(categories, "   ")[0].id, "c-e2e");
+
+  // Typing "ao thun" (no accents) finds "Áo thun" first, followed by prefix & substring matches
+  const teeMatches = filterProductCategories(categories, "ao thun");
+  assert.deepEqual(
+    teeMatches.map((c) => c.id),
+    ["c-tee", "c-tee-long", "c-banned", "c-combo"]
+  );
+
+  // Handles đ/Đ without diacritics
+  const homeMatches = filterProductCategories(categories, "do gia dung");
+  assert.deepEqual(
+    homeMatches.map((c) => c.id),
+    ["c-home"]
+  );
+
+  // Scattered tokens still match
+  const tokenMatches = filterProductCategories(categories, "bep dung");
+  assert.deepEqual(
+    tokenMatches.map((c) => c.id),
+    ["c-home"]
+  );
+
+  // Unmatched query returns empty list
+  assert.deepEqual(filterProductCategories(categories, "khong ton tai xyz"), []);
+});
+
+test("L14: applyAiDescriptionPanelEvent clears stale draft immediately when AI request returns an error", () => {
+  const initial = { draft: null, error: null };
+  const generated = applyAiDescriptionPanelEvent(initial, {
+    type: "success",
+    draft: { titleSuggestion: "Áo thun cotton", description: "Mô tả hợp lệ", highlights: ["Thoáng mát"] },
+  });
+  assert.ok(generated.draft !== null);
+  assert.equal(generated.error, null);
+
+  // Subsequent 400 error (e.g. banned keyword in updated product name) hides stale draft and shows server reason
+  const failed = applyAiDescriptionPanelEvent(generated, {
+    type: "error",
+    message: "Tên sản phẩm chứa từ khóa bị chặn.",
+  });
+  assert.equal(failed.draft, null);
+  assert.equal(failed.error, "Tên sản phẩm chứa từ khóa bị chặn.");
+});
+
+test("L3 a11y: ProductFormView category combobox wires combobox label, cmdk listbox/options, and 390px viewport cap", () => {
+  const formSrc = readFileSync(resolve(WEB_SRC, "features/seller/ProductFormView.tsx"), "utf8");
+  assert.ok(formSrc.includes('<FieldLabel id="prod-category-label" htmlFor="prod-category">'));
+  assert.ok(formSrc.includes('role="combobox"'));
+  assert.ok(formSrc.includes('aria-labelledby="prod-category-label"'));
+  assert.equal(
+    formSrc.includes('aria-controls="prod-category-listbox"'),
+    false,
+    "must not hardcode aria-controls overwritten by cmdk listId"
+  );
+  assert.ok(formSrc.includes('label="Tìm danh mục"'));
+  assert.ok(formSrc.includes('<CommandList label="Danh mục"'));
+  assert.ok(formSrc.includes('maxWidth: "calc(100vw - 2rem)"'));
+  assert.ok(formSrc.includes("collisionPadding={16}"));
 });

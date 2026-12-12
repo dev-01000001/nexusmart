@@ -668,3 +668,102 @@ describe("Wave 2 ConfigV2 navigation & seo parity with Go validator", () => {
     assert.equal(resolveCollectionSectionHref("", "", loaded), "/products");
   });
 });
+
+describe("G4: seller-facing validator messages avoid internal technical jargon", () => {
+  const FORBIDDEN_JARGON_RE =
+    /\b(schema|pdp|props|settings|CTA|theme|HTML|CSS|IP|JSON|byte|slug)\b|layout\.slots|on\*=|\bdata:/i;
+
+  it("produces jargon-free messages across parser, schema, color, navigation, and XSS errors while keeping codes", () => {
+    const cases = [
+      {
+        label: "syntax unclosed string",
+        input: '{"a": "unterminated',
+        expectedCode: "JSON_SYNTAX",
+      },
+      { label: "syntax bad number", input: '{"a": 1.}', expectedCode: "JSON_SYNTAX" },
+      { label: "syntax trailing token", input: "{} extra", expectedCode: "TRAILING_TOKEN" },
+      {
+        label: "max depth",
+        input: '{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":1}}}}}}}}}',
+        expectedCode: "MAX_DEPTH_EXCEEDED",
+      },
+      {
+        label: "duplicate key",
+        input: '{"a":1,"a":2}',
+        expectedCode: "DUPLICATE_KEY",
+      },
+      {
+        label: "oversized config",
+        input: `{"a":"${"x".repeat(MAX_CONFIG_BYTES + 16)}"}`,
+        expectedCode: "CONFIG_TOO_LARGE",
+      },
+      {
+        label: "missing v2 root blocks + bad color + unknown field",
+        input: JSON.stringify({
+          schema_version: 2,
+          template_id: "minimal-fashion",
+          unknown_key: 1,
+          theme: { bg_color: "red" },
+          navigation: "bad",
+          seo: "bad",
+        }),
+        expectedCode: "UNKNOWN_FIELD",
+      },
+      {
+        label: "missing pages.pdp + bad section props/settings/blocks + missing cta href",
+        input: JSON.stringify({
+          ...cloneBaseTemplate(),
+          layout: { ...cloneBaseTemplate().layout, slots: "bad" },
+          pages: { ...cloneBaseTemplate().pages, pdp: null },
+          sections: [
+            {
+              id: "s1",
+              type: "text",
+              visible: true,
+              settings: "bad",
+              props: "bad",
+              blocks: [{ id: "b1", type: "cta", props: { label: "Mua", href: "" } }],
+            },
+          ],
+          navigation: {
+            header: [{ id: "n1", label: "Trang", kind: "page", target: "INVALID SLUG!" }],
+            footer_columns: ["bad"],
+          },
+        }),
+        expectedCode: "REQUIRED",
+      },
+      {
+        label: "XSS/CSS/HTML payloads",
+        input: JSON.stringify({
+          ...cloneBaseTemplate(),
+          theme: {
+            ...cloneBaseTemplate().theme,
+            tagline: "onerror=alert(1)",
+            brand_name: "expression(1)",
+          },
+        }),
+        expectedCode: "XSS_REJECTED",
+      },
+    ];
+
+    for (const tc of cases) {
+      const res = validateSiteTemplateJson(tc.input);
+      assert.equal(res.ok, false, `${tc.label} should fail`);
+      assert.ok(
+        res.issues.some((i) => i.code === tc.expectedCode),
+        `${tc.label}: expected code ${tc.expectedCode}, got ${JSON.stringify(res.issues)}`
+      );
+      for (const issue of res.issues) {
+        assert.equal(
+          FORBIDDEN_JARGON_RE.test(issue.message),
+          false,
+          `${tc.label} (${issue.path}/${issue.code}): unexpected jargon in "${issue.message}"`
+        );
+      }
+    }
+
+    const extIpErr = validateExternalNavUrlStrict("https://127.0.0.1/test");
+    assert.ok(extIpErr);
+    assert.equal(FORBIDDEN_JARGON_RE.test(extIpErr), false, `unexpected jargon in "${extIpErr}"`);
+  });
+});

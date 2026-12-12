@@ -26,7 +26,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_IDS: "Vui lòng chọn ít nhất một đơn hàng hợp lệ để tổng hợp danh sách nhặt hàng.",
+      INVALID_IDS: "Vui lòng chọn ít nhất một đơn hàng hợp lệ để tổng hợp danh sách soạn hàng.",
       TOO_MANY_IDS: "Chỉ hỗ trợ tổng hợp tối đa 50 đơn hàng mỗi lần.",
     },
   }

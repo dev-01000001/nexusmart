@@ -506,7 +506,7 @@ export function CollectionFormClient({
         <EmptyState
           icon={Layers}
           title="Bộ sưu tập không tồn tại"
-          description="Bộ sưu tập đã bị xóa hoặc không thuộc cửa hàng của bạn."
+          description="Bộ sưu tập đã bị xóa hoặc không thuộc cửa hàng."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products/collections">Quay lại danh sách bộ sưu tập</Link>
@@ -645,7 +645,7 @@ export function CollectionFormClient({
 
                 <Field data-invalid={Boolean(fieldErrors.slug)}>
                   <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="collection-slug">Đường dẫn (slug)</FieldLabel>
+                    <FieldLabel htmlFor="collection-slug">Đường dẫn</FieldLabel>
                     <Button
                       type="button"
                       variant="ghost"
@@ -694,7 +694,7 @@ export function CollectionFormClient({
                     id="collection-description"
                     rows={4}
                     maxLength={MAX_COLLECTION_DESCRIPTION_LEN}
-                    placeholder="Giới thiệu ngắn về nhóm sản phẩm trong bộ sưu tập..."
+                    placeholder="Giới thiệu ngắn về các sản phẩm trong bộ sưu tập..."
                     value={values.description}
                     aria-invalid={Boolean(fieldErrors.description)}
                     onChange={(e) => {
@@ -1079,7 +1079,7 @@ export function CollectionFormClient({
                           Còn hàng
                         </Label>
                         <p className="text-xs text-muted-foreground">
-                          Chỉ bao gồm sản phẩm đang bán có ít nhất một phân loại còn tồn kho khả
+                          Chỉ bao gồm sản phẩm đang bán có ít nhất một biến thể còn tồn kho khả
                           dụng.
                         </p>
                       </div>
@@ -1272,7 +1272,7 @@ export function CollectionFormClient({
                         <div>
                           <CardTitle>Sản phẩm khớp điều kiện hiện tại</CardTitle>
                           <CardDescription>
-                            Danh sách cập nhật tự động sau khi bạn lưu thay đổi điều kiện.
+                            Danh sách cập nhật tự động sau khi lưu thay đổi điều kiện.
                           </CardDescription>
                         </div>
                         <Badge variant="neutral" className="tabular-nums">
@@ -1506,7 +1506,9 @@ export function CollectionFormClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa bộ sưu tập?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Xóa bộ sưu tập &ldquo;{savedCollection?.title}&rdquo;?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Bộ sưu tập &ldquo;{savedCollection?.title}&rdquo; sẽ bị xóa vĩnh viễn. Các sản phẩm
               bên trong không bị xóa khỏi cửa hàng.

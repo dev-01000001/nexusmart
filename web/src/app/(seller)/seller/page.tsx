@@ -107,7 +107,7 @@ export default async function SellerOverviewPage({
     bankAccountRes,
     domainsRes,
   ] = await Promise.all([
-    loadSellerOrders(100),
+    loadSellerOrders(100, 1, true),
     loadSellerProducts(100),
     loadSellerBalance(),
     loadSellerReport(defaultFrom, defaultTo, 10),
@@ -123,6 +123,8 @@ export default async function SellerOverviewPage({
     <SellerSuspense>
       <SellerOverviewClient
         initialOrders={ordersRes.data?.items ?? []}
+        initialOrderStatusCounts={ordersRes.data?.status_counts ?? null}
+        ordersTotal={ordersRes.data?.total}
         initialProducts={productsRes.data?.items ?? []}
         productsTotal={productsTotal}
         productsError={productsRes.error}

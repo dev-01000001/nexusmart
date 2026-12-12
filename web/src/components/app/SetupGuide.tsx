@@ -25,29 +25,47 @@ export interface SetupGuideProps {
   title: string;
   steps: SetupGuideStep[];
   storageKey: string;
+  defaultCollapsed?: boolean;
   className?: string;
 }
 
-export function SetupGuide({ title, steps, storageKey, className }: SetupGuideProps) {
+export function resolveSetupGuideOpen(
+  saved: string | null | undefined,
+  defaultCollapsed = false
+): boolean {
+  if (saved === "collapsed") return false;
+  if (saved === "expanded") return true;
+  return !defaultCollapsed;
+}
+
+export function SetupGuide({
+  title,
+  steps,
+  storageKey,
+  defaultCollapsed = false,
+  className,
+}: SetupGuideProps) {
   const summary = React.useMemo(() => setupProgress(steps), [steps]);
   const defaultOpenStepId = React.useMemo(() => {
     const firstPending = steps.find((s) => s.status !== "done");
     return firstPending?.id ?? null;
   }, [steps]);
 
-  const [guideOpen, setGuideOpen] = React.useState(true);
+  const [guideOpen, setGuideOpen] = React.useState(!defaultCollapsed);
   const [openStepId, setOpenStepId] = React.useState<string | null>(defaultOpenStepId);
 
   React.useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey) {
+      setGuideOpen(!defaultCollapsed);
+      return;
+    }
     try {
       const saved = window.localStorage.getItem(storageKey);
-      if (saved === "collapsed") setGuideOpen(false);
-      else if (saved === "expanded") setGuideOpen(true);
+      setGuideOpen(resolveSetupGuideOpen(saved, defaultCollapsed));
     } catch {
-      // Ignore storage read errors
+      setGuideOpen(!defaultCollapsed);
     }
-  }, [storageKey]);
+  }, [storageKey, defaultCollapsed]);
 
   const handleGuideOpenChange = React.useCallback(
     (nextOpen: boolean) => {

@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { SingleMediaUploadButton } from "@/components/app/MediaUploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,6 +46,7 @@ import {
   validateImageUrlStrict,
   validateSafeHrefStrict,
 } from "./siteEditorUtils";
+import { getSectionEditorFields, hasVisibleLayoutSettings } from "./sectionEditorFields";
 
 export interface SectionEditorPanelProps {
   section: SiteSectionV2 | null;
@@ -83,9 +85,16 @@ export function SectionEditorPanel({
   }
 
   const meta = SECTION_V2_TYPE_META[section.type];
+  const fieldCfg = getSectionEditorFields(section.type);
   const allowedVariants = SECTION_VARIANTS_BY_TYPE[section.type] ?? [""];
   const settings: SectionSettings = section.settings ?? {};
   const blocks: SiteSectionBlock[] = section.blocks ?? [];
+  const compactGridCount = [
+    fieldCfg.padding,
+    fieldCfg.align,
+    fieldCfg.columns,
+    fieldCfg.maxItems,
+  ].filter(Boolean).length;
 
   const updateSettings = (patch: Partial<SectionSettings>) => {
     onChange({
@@ -654,7 +663,6 @@ export function SectionEditorPanel({
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-foreground">{meta.label}</h3>
-          <p className="text-xs text-muted-foreground">{section.id}</p>
         </div>
         <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
           <Switch
@@ -668,182 +676,213 @@ export function SectionEditorPanel({
       </div>
 
       {/* Section Variant & Layout Settings */}
-      <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3">
-        <div className="text-xs font-semibold text-foreground">Biến thể &amp; bố cục khối</div>
-        <div className="space-y-2.5">
-          <Field className="gap-1">
-            <FieldLabel htmlFor="sec-variant" className="text-xs font-medium">
-              Biến thể
-            </FieldLabel>
-            <Select
-              value={section.variant || DEFAULT_SELECT_VALUE}
-              onValueChange={(v) =>
-                onChange({ ...section, variant: v === DEFAULT_SELECT_VALUE ? "" : v })
-              }
-            >
-              <SelectTrigger id="sec-variant" size="sm" className="w-full min-w-0 bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {allowedVariants.map((v) => (
-                  <SelectItem key={v || "default"} value={v || DEFAULT_SELECT_VALUE}>
-                    {SECTION_VARIANT_LABELS[v] ?? v}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+      {hasVisibleLayoutSettings(fieldCfg) ? (
+        <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3">
+          <div className="text-xs font-semibold text-foreground">Biến thể &amp; bố cục khối</div>
+          <div className="space-y-2.5">
+            {fieldCfg.variant ? (
+              <Field className="gap-1">
+                <FieldLabel htmlFor="sec-variant" className="text-xs font-medium">
+                  Biến thể
+                </FieldLabel>
+                <Select
+                  value={section.variant || DEFAULT_SELECT_VALUE}
+                  onValueChange={(v) =>
+                    onChange({ ...section, variant: v === DEFAULT_SELECT_VALUE ? "" : v })
+                  }
+                >
+                  <SelectTrigger id="sec-variant" size="sm" className="w-full min-w-0 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allowedVariants.map((v) => (
+                      <SelectItem key={v || "default"} value={v || DEFAULT_SELECT_VALUE}>
+                        {SECTION_VARIANT_LABELS[v] ?? v}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
 
-          <Field className="gap-1">
-            <FieldLabel htmlFor="sec-surface" className="text-xs font-medium">
-              Bề mặt nền
-            </FieldLabel>
-            <Select
-              value={settings.surface || DEFAULT_SELECT_VALUE}
-              onValueChange={(v) =>
-                updateSettings({
-                  surface: (v === DEFAULT_SELECT_VALUE ? "" : v) as SectionSettings["surface"],
-                })
-              }
-            >
-              <SelectTrigger id="sec-surface" size="sm" className="w-full min-w-0 bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SECTION_SURFACE_OPTIONS.map((opt) => (
-                  <SelectItem
-                    key={opt.value || "default"}
-                    value={opt.value || DEFAULT_SELECT_VALUE}
-                  >
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+            {fieldCfg.surface ? (
+              <Field className="gap-1">
+                <FieldLabel htmlFor="sec-surface" className="text-xs font-medium">
+                  Bề mặt nền
+                </FieldLabel>
+                <Select
+                  value={settings.surface || DEFAULT_SELECT_VALUE}
+                  onValueChange={(v) =>
+                    updateSettings({
+                      surface: (v === DEFAULT_SELECT_VALUE ? "" : v) as SectionSettings["surface"],
+                    })
+                  }
+                >
+                  <SelectTrigger id="sec-surface" size="sm" className="w-full min-w-0 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SECTION_SURFACE_OPTIONS.map((opt) => (
+                      <SelectItem
+                        key={opt.value || "default"}
+                        value={opt.value || DEFAULT_SELECT_VALUE}
+                      >
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field className="min-w-0 gap-1">
-              <FieldLabel htmlFor="sec-padding" className="text-xs font-medium">
-                Khoảng đệm dọc
-              </FieldLabel>
-              <Select
-                value={settings.padding || DEFAULT_SELECT_VALUE}
-                onValueChange={(v) =>
-                  updateSettings({
-                    padding: (v === DEFAULT_SELECT_VALUE ? "" : v) as SectionSettings["padding"],
-                  })
-                }
+            {compactGridCount > 0 ? (
+              <div
+                className={cn(
+                  "grid gap-2.5",
+                  compactGridCount === 1 ? "grid-cols-1" : "grid-cols-2"
+                )}
               >
-                <SelectTrigger id="sec-padding" size="sm" className="w-full min-w-0 bg-card">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SECTION_PADDING_OPTIONS.map((opt) => (
-                    <SelectItem
-                      key={opt.value || "default"}
-                      value={opt.value || DEFAULT_SELECT_VALUE}
+                {fieldCfg.padding ? (
+                  <Field className="min-w-0 gap-1">
+                    <FieldLabel htmlFor="sec-padding" className="text-xs font-medium">
+                      Khoảng đệm dọc
+                    </FieldLabel>
+                    <Select
+                      value={settings.padding || DEFAULT_SELECT_VALUE}
+                      onValueChange={(v) =>
+                        updateSettings({
+                          padding: (v === DEFAULT_SELECT_VALUE
+                            ? ""
+                            : v) as SectionSettings["padding"],
+                        })
+                      }
                     >
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                      <SelectTrigger id="sec-padding" size="sm" className="w-full min-w-0 bg-card">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SECTION_PADDING_OPTIONS.map((opt) => (
+                          <SelectItem
+                            key={opt.value || "default"}
+                            value={opt.value || DEFAULT_SELECT_VALUE}
+                          >
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                ) : null}
 
-            <Field className="min-w-0 gap-1">
-              <FieldLabel htmlFor="sec-align" className="text-xs font-medium">
-                Căn lề tiêu đề
-              </FieldLabel>
-              <Select
-                value={settings.align || DEFAULT_SELECT_VALUE}
-                onValueChange={(v) =>
-                  updateSettings({
-                    align: (v === DEFAULT_SELECT_VALUE ? "" : v) as "" | "left" | "center",
-                  })
-                }
-              >
-                <SelectTrigger id="sec-align" size="sm" className="w-full min-w-0 bg-card">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DEFAULT_SELECT_VALUE}>Theo mặc định</SelectItem>
-                  <SelectItem value="left">Căn trái</SelectItem>
-                  <SelectItem value="center">Căn giữa</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+                {fieldCfg.align ? (
+                  <Field className="min-w-0 gap-1">
+                    <FieldLabel htmlFor="sec-align" className="text-xs font-medium">
+                      Căn lề tiêu đề
+                    </FieldLabel>
+                    <Select
+                      value={settings.align || DEFAULT_SELECT_VALUE}
+                      onValueChange={(v) =>
+                        updateSettings({
+                          align: (v === DEFAULT_SELECT_VALUE ? "" : v) as "" | "left" | "center",
+                        })
+                      }
+                    >
+                      <SelectTrigger id="sec-align" size="sm" className="w-full min-w-0 bg-card">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={DEFAULT_SELECT_VALUE}>Theo mặc định</SelectItem>
+                        <SelectItem value="left">Căn trái</SelectItem>
+                        <SelectItem value="center">Căn giữa</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                ) : null}
 
-            <Field className="min-w-0 gap-1">
-              <FieldLabel htmlFor="sec-columns" className="text-xs font-medium">
-                Số cột (0–5)
-              </FieldLabel>
-              <Input
-                id="sec-columns"
-                type="number"
-                min={0}
-                max={5}
-                value={settings.columns ?? 0}
-                onChange={(e) =>
-                  updateSettings({
-                    columns: Math.max(0, Math.min(5, Math.trunc(Number(e.target.value) || 0))),
-                  })
-                }
-                className="h-8 bg-card text-sm tabular-nums"
-              />
-            </Field>
+                {fieldCfg.columns ? (
+                  <Field className="min-w-0 gap-1">
+                    <FieldLabel htmlFor="sec-columns" className="text-xs font-medium">
+                      Số cột (0–5)
+                    </FieldLabel>
+                    <Input
+                      id="sec-columns"
+                      type="number"
+                      min={0}
+                      max={5}
+                      value={settings.columns ?? 0}
+                      onChange={(e) =>
+                        updateSettings({
+                          columns: Math.max(
+                            0,
+                            Math.min(5, Math.trunc(Number(e.target.value) || 0))
+                          ),
+                        })
+                      }
+                      className="h-8 bg-card text-sm tabular-nums"
+                    />
+                  </Field>
+                ) : null}
 
-            <Field className="min-w-0 gap-1">
-              <FieldLabel htmlFor="sec-max-items" className="text-xs font-medium">
-                Giới hạn mục (0–24)
-              </FieldLabel>
-              <Input
-                id="sec-max-items"
-                type="number"
-                min={0}
-                max={24}
-                value={settings.max_items ?? 0}
-                onChange={(e) =>
-                  updateSettings({
-                    max_items: Math.max(0, Math.min(24, Math.trunc(Number(e.target.value) || 0))),
-                  })
-                }
-                className="h-8 bg-card text-sm tabular-nums"
-              />
-            </Field>
+                {fieldCfg.maxItems ? (
+                  <Field className="min-w-0 gap-1">
+                    <FieldLabel htmlFor="sec-max-items" className="text-xs font-medium">
+                      Giới hạn mục (0–24)
+                    </FieldLabel>
+                    <Input
+                      id="sec-max-items"
+                      type="number"
+                      min={0}
+                      max={24}
+                      value={settings.max_items ?? 0}
+                      onChange={(e) =>
+                        updateSettings({
+                          max_items: Math.max(
+                            0,
+                            Math.min(24, Math.trunc(Number(e.target.value) || 0))
+                          ),
+                        })
+                      }
+                      className="h-8 bg-card text-sm tabular-nums"
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Section-specific props */}
       <div className="space-y-3">
         {section.type === "hero" && (
           <>
-            <Field className="gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <FieldLabel htmlFor="sec-hero-kicker" className="text-xs font-medium">
-                  Nhãn ngắn phía trên tiêu đề (tùy chọn)
-                </FieldLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {(section.props.eyebrow ?? "").length}/60
-                </span>
-              </div>
-              <Input
-                id="sec-hero-kicker"
-                type="text"
-                value={section.props.eyebrow ?? ""}
-                maxLength={60}
-                onChange={(e) =>
-                  onChange({
-                    ...section,
-                    props: { ...section.props, eyebrow: e.target.value },
-                  })
-                }
-                placeholder="Ví dụ: Xưởng dệt Hải Phòng"
-                className="h-8 bg-card text-sm"
-              />
-              {renderUnsafeWarning(section.props.eyebrow)}
-            </Field>
+            {!fieldCfg.hiddenProps?.includes("eyebrow") ? (
+              <Field className="gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="sec-hero-kicker" className="text-xs font-medium">
+                    Nhãn ngắn phía trên tiêu đề (tùy chọn)
+                  </FieldLabel>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {(section.props.eyebrow ?? "").length}/60
+                  </span>
+                </div>
+                <Input
+                  id="sec-hero-kicker"
+                  type="text"
+                  value={section.props.eyebrow ?? ""}
+                  maxLength={60}
+                  onChange={(e) =>
+                    onChange({
+                      ...section,
+                      props: { ...section.props, eyebrow: e.target.value },
+                    })
+                  }
+                  placeholder="Ví dụ: Xưởng dệt Hải Phòng"
+                  className="h-8 bg-card text-sm"
+                />
+                {renderUnsafeWarning(section.props.eyebrow)}
+              </Field>
+            ) : null}
 
             <Field className="gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -1820,102 +1859,135 @@ export function SectionEditorPanel({
         )}
       </div>
 
+      {fieldCfg.blocks ? (
+        <>
+          <Separator />
+
+          {/* Full Block Editor (9 typed block types, max 12 blocks per section) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-semibold text-foreground">
+                Thành phần con ({blocks.length}/{MAX_BLOCKS_PER_SECTION})
+              </h4>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Select
+                value={newBlockType}
+                onValueChange={(v) => setNewBlockType(v as SiteBlockType)}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="min-w-0 flex-1 bg-card"
+                  aria-label="Chọn loại thành phần cần thêm"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BLOCK_TYPE_ORDER.map((bt) => (
+                    <SelectItem key={bt} value={bt}>
+                      {BLOCK_TYPE_META[bt].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={blocks.length >= MAX_BLOCKS_PER_SECTION}
+                onClick={handleAddBlock}
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Thêm thành phần</span>
+              </Button>
+            </div>
+
+            {blocks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-muted/35 p-3 text-xs text-muted-foreground">
+                Khối này chưa có thành phần con nào. Chọn loại thành phần ở trên để bổ sung chi
+                tiết.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {blocks.map((blk, idx) => (
+                  <div
+                    key={blk.id}
+                    className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Badge variant="info">{BLOCK_TYPE_META[blk.type].label}</Badge>
+                        <span className="truncate text-xs text-muted-foreground tabular-nums">
+                          #{idx + 1}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-xs"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveBlock(idx, -1)}
+                          aria-label={`Di chuyển thành phần #${idx + 1} lên trên`}
+                        >
+                          <ArrowUp className="size-3" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-xs"
+                          disabled={idx === blocks.length - 1}
+                          onClick={() => handleMoveBlock(idx, 1)}
+                          aria-label={`Di chuyển thành phần #${idx + 1} xuống dưới`}
+                        >
+                          <ArrowDown className="size-3" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteBlock(blk.id)}
+                          aria-label={`Xóa thành phần #${idx + 1}`}
+                        >
+                          <Trash2 className="size-3" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                    {renderBlockFields(blk, idx)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+
       <Separator />
 
-      {/* Full Block Editor (9 typed block types, max 12 blocks per section) */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold text-foreground">
-            Thành phần con ({blocks.length}/{MAX_BLOCKS_PER_SECTION})
-          </h4>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Select value={newBlockType} onValueChange={(v) => setNewBlockType(v as SiteBlockType)}>
-            <SelectTrigger
-              size="sm"
-              className="min-w-0 flex-1 bg-card"
-              aria-label="Chọn loại thành phần cần thêm"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BLOCK_TYPE_ORDER.map((bt) => (
-                <SelectItem key={bt} value={bt}>
-                  {BLOCK_TYPE_META[bt].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <Collapsible key={section.id} defaultOpen={false}>
+        <CollapsibleTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            disabled={blocks.length >= MAX_BLOCKS_PER_SECTION}
-            onClick={handleAddBlock}
+            className="group flex w-full items-center justify-between px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>Thêm thành phần</span>
+            <span>Nâng cao</span>
+            <ChevronDown
+              className="size-4 transition-transform duration-150 group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
           </Button>
-        </div>
-
-        {blocks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-muted/35 p-3 text-xs text-muted-foreground">
-            Khối này chưa có thành phần con nào. Chọn loại thành phần ở trên để bổ sung chi tiết.
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-2">
+          <div className="rounded-xl border border-border bg-muted/40 p-3">
+            <div className="text-xs font-medium text-muted-foreground">ID khối</div>
+            <p className="mt-1 font-mono text-xs text-foreground">{section.id}</p>
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {blocks.map((blk, idx) => (
-              <div
-                key={blk.id}
-                className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Badge variant="info">{BLOCK_TYPE_META[blk.type].label}</Badge>
-                    <span className="truncate text-xs text-muted-foreground tabular-nums">
-                      #{idx + 1}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-xs"
-                      disabled={idx === 0}
-                      onClick={() => handleMoveBlock(idx, -1)}
-                      aria-label={`Di chuyển thành phần #${idx + 1} lên trên`}
-                    >
-                      <ArrowUp className="size-3" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-xs"
-                      disabled={idx === blocks.length - 1}
-                      onClick={() => handleMoveBlock(idx, 1)}
-                      aria-label={`Di chuyển thành phần #${idx + 1} xuống dưới`}
-                    >
-                      <ArrowDown className="size-3" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => handleDeleteBlock(blk.id)}
-                      aria-label={`Xóa thành phần #${idx + 1}`}
-                    >
-                      <Trash2 className="size-3" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-                {renderBlockFields(blk, idx)}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

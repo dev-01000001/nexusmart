@@ -1,7 +1,7 @@
 // Pure validation and view helpers for Seller Payouts (/seller/finance).
 // Zero I/O, zero DOM — safe for client components, route handlers, and Node unit tests.
 
-import { formatVnd } from "../../lib/format.ts";
+import { formatInt, formatVnd } from "../../lib/format.ts";
 import { computeSellerOrderDeductions, type GwSellerOrder } from "./sellerApiTypes.ts";
 
 export type SellerPayoutStatusTone = "attention" | "success" | "critical" | "neutral";
@@ -217,4 +217,117 @@ export function summarizeSellerSettledDeductions(orders: readonly SettledDeducti
     deductionsVnd += computeSellerOrderDeductions(order as GwSellerOrder);
   }
   return { orderCount, deductionsVnd };
+}
+
+export const SELLER_TOTAL_EARNED_DEFAULT_HINT = "Tổng tiền từ các đơn hoàn tất đã ghi sổ";
+
+/**
+ * Extracts exact shop-wide `COMPLETED` order count from gateway `status_counts`.
+ * Returns `null` when `status_counts` is absent or empty so callers can distinguish
+ * a missing status breakdown from an explicit zero count.
+ */
+export function extractCompletedOrderCount(
+  statusCounts: ReadonlyArray<{ status?: string | null; count?: number | null }> | null | undefined
+): number | null {
+  if (!Array.isArray(statusCounts) || statusCounts.length === 0) {
+    return null;
+  }
+  let completed = 0;
+  for (const row of statusCounts) {
+    const status = (row?.status ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/^ORDER_STATUS_/, "");
+    if (status === "COMPLETED") {
+      const count =
+        typeof row?.count === "number" && Number.isFinite(row.count)
+          ? Math.max(0, Math.trunc(row.count))
+          : 0;
+      completed += count;
+    }
+  }
+  return completed;
+}
+
+export interface SellerTotalEarnedHintInput {
+  orders: readonly SettledDeductionOrder[];
+  /** Exact shop-wide COMPLETED count from `status_counts`, or `null`/`undefined` when unavailable. */
+  completedTotal?: number | null;
+  /** Total orders across all statuses (`ordersRes.data.total`), used when `completedTotal` is absent. */
+  ordersTotal?: number | null;
+}
+
+export type SellerTotalEarnedHint =
+  | {
+      kind: "deductions";
+      orderCount: number;
+      deductionsVnd: number;
+      text: string;
+    }
+  | {
+      kind: "count_only";
+      orderCount: number;
+      text: string;
+    }
+  | {
+      kind: "default";
+      text: string;
+    };
+
+/**
+ * Resolves the hint line under "Tổng thu tích lũy" on `/seller/finance` (L-20):
+ * - When exact `completedTotal` is known and all completed orders are present in `orders`,
+ *   keeps the exact deduction summary `"Chiết khấu & phí (N đơn hoàn tất): <VND>"`.
+ * - When `completedTotal` exceeds the loaded sample (truncated 100-order window), omits the
+ *   misleading sample fee sum and displays only the true count `"{completedTotal} đơn hoàn tất"`.
+ * - When `status_counts` is unavailable (`completedTotal == null`), preserves previous behavior
+ *   only if the sample is complete (`ordersTotal <= orders.length`); otherwise falls back to the
+ *   neutral default hint without claiming a partial count.
+ */
+export function resolveSellerTotalEarnedHint(
+  input: SellerTotalEarnedHintInput
+): SellerTotalEarnedHint {
+  const sample = summarizeSellerSettledDeductions(input.orders);
+  const hasExactCompleted =
+    typeof input.completedTotal === "number" &&
+    Number.isFinite(input.completedTotal) &&
+    input.completedTotal >= 0;
+
+  if (hasExactCompleted) {
+    const exactCompleted = Math.trunc(input.completedTotal!);
+    if (exactCompleted === 0) {
+      return { kind: "default", text: SELLER_TOTAL_EARNED_DEFAULT_HINT };
+    }
+    if (sample.orderCount === exactCompleted) {
+      return {
+        kind: "deductions",
+        orderCount: sample.orderCount,
+        deductionsVnd: sample.deductionsVnd,
+        text: `Chiết khấu & phí (${formatInt(sample.orderCount)} đơn hoàn tất): ${formatVnd(sample.deductionsVnd)}`,
+      };
+    }
+    return {
+      kind: "count_only",
+      orderCount: exactCompleted,
+      text: `${formatInt(exactCompleted)} đơn hoàn tất`,
+    };
+  }
+
+  const hasKnownOrdersTotal =
+    typeof input.ordersTotal === "number" &&
+    Number.isFinite(input.ordersTotal) &&
+    input.ordersTotal >= 0;
+  const isTruncatedSample =
+    hasKnownOrdersTotal && Math.trunc(input.ordersTotal!) > input.orders.length;
+
+  if (isTruncatedSample || sample.orderCount === 0) {
+    return { kind: "default", text: SELLER_TOTAL_EARNED_DEFAULT_HINT };
+  }
+
+  return {
+    kind: "deductions",
+    orderCount: sample.orderCount,
+    deductionsVnd: sample.deductionsVnd,
+    text: `Chiết khấu & phí (${formatInt(sample.orderCount)} đơn hoàn tất): ${formatVnd(sample.deductionsVnd)}`,
+  };
 }

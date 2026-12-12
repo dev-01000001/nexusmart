@@ -325,11 +325,11 @@ export function validateSitePageDraftClient(
   }
   addErr(
     "meta_title",
-    validateTextField(input.meta_title, 0, MAX_PAGE_META_TITLE_RUNES, false, "Tiêu đề SEO")
+    validateTextField(input.meta_title, 0, MAX_PAGE_META_TITLE_RUNES, false, "Tiêu đề tìm kiếm")
   );
   addErr(
     "meta_description",
-    validateTextField(input.meta_description, 0, MAX_PAGE_META_DESC_RUNES, false, "Mô tả SEO")
+    validateTextField(input.meta_description, 0, MAX_PAGE_META_DESC_RUNES, false, "Mô tả tìm kiếm")
   );
   const ogErr = validateImageUrlStrict(input.og_image_url, false);
   if (ogErr) {

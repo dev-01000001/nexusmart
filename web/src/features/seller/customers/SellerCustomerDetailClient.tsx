@@ -227,10 +227,10 @@ export function SellerCustomerDetailClient({
       }
       setTagInput("");
       router.refresh();
-      showToast("Đã lưu ghi chú và tag khách hàng.");
+      showToast("Đã lưu ghi chú và nhãn khách hàng.");
     } catch (err) {
       setSaveError(
-        getErrorMessage(err, "Không thể lưu ghi chú và tag khách hàng. Vui lòng thử lại.")
+        getErrorMessage(err, "Không thể lưu ghi chú và nhãn khách hàng. Vui lòng thử lại.")
       );
     } finally {
       setSaving(false);
@@ -272,7 +272,7 @@ export function SellerCustomerDetailClient({
         <EmptyState
           icon={UserX}
           title="Không tìm thấy khách hàng này tại cửa hàng"
-          description="Khách hàng chưa từng phát sinh đơn hàng tại cửa hàng của bạn hoặc đường dẫn không hợp lệ."
+          description="Khách hàng chưa từng phát sinh đơn hàng tại cửa hàng hoặc đường dẫn không hợp lệ."
           action={
             <Button variant="outline" size="sm" asChild>
               <Link href="/seller/customers">Quay lại danh sách khách hàng</Link>
@@ -310,7 +310,7 @@ export function SellerCustomerDetailClient({
       <SaveBar
         visible={isDirty}
         saving={saving}
-        message="Thay đổi ghi chú và tag chưa lưu"
+        message="Thay đổi ghi chú và nhãn chưa lưu"
         onDiscard={handleDiscard}
         onSave={() => void handleSave()}
       />
@@ -577,9 +577,9 @@ export function SellerCustomerDetailClient({
             </Card>
 
             {/* Note & Tags Card (saved via SaveBar) */}
-            <Card aria-label="Ghi chú và tag khách hàng">
+            <Card aria-label="Ghi chú và nhãn khách hàng">
               <CardHeader>
-                <CardTitle>Ghi chú &amp; tag</CardTitle>
+                <CardTitle>Ghi chú và nhãn</CardTitle>
                 {customer.note_updated_at ? (
                   <CardDescription className="tabular-nums">
                     Cập nhật lúc {formatDateTimeVi(customer.note_updated_at)}
@@ -619,7 +619,7 @@ export function SellerCustomerDetailClient({
                 <Separator />
 
                 <Field data-invalid={Boolean(tagError)}>
-                  <FieldLabel htmlFor="customer-tag-input">Tag</FieldLabel>
+                  <FieldLabel htmlFor="customer-tag-input">Nhãn</FieldLabel>
                   <div className="flex items-center gap-2">
                     <Input
                       id="customer-tag-input"
@@ -636,7 +636,7 @@ export function SellerCustomerDetailClient({
                           handleAddTagsFromInput();
                         }
                       }}
-                      placeholder="Nhập tag (ví dụ: vip) rồi chọn Thêm"
+                      placeholder="Nhập nhãn (ví dụ: vip) rồi chọn Thêm"
                       aria-invalid={Boolean(tagError)}
                       className="h-9 flex-1 text-sm"
                     />
@@ -652,7 +652,7 @@ export function SellerCustomerDetailClient({
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                     <span>
-                      Tối đa {CUSTOMER_MAX_TAGS} tag, mỗi tag 1–{CUSTOMER_TAG_MAX_RUNES} ký tự.
+                      Tối đa {CUSTOMER_MAX_TAGS} nhãn, mỗi nhãn 1–{CUSTOMER_TAG_MAX_RUNES} ký tự.
                     </span>
                     <span>
                       {formatInt(tagsDraft.length)} / {CUSTOMER_MAX_TAGS}
@@ -661,7 +661,7 @@ export function SellerCustomerDetailClient({
                   {tagError ? <FieldError>{tagError}</FieldError> : null}
 
                   {tagsDraft.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Danh sách tag đã gắn">
+                    <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Danh sách nhãn đã gắn">
                       {tagsDraft.map((tag) => (
                         <Badge
                           key={tag}
@@ -672,7 +672,7 @@ export function SellerCustomerDetailClient({
                           <button
                             type="button"
                             onClick={() => handleRemoveTag(tag)}
-                            aria-label={`Xóa tag ${tag}`}
+                            aria-label={`Xóa nhãn ${tag}`}
                             className="inline-flex size-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                           >
                             <X className="size-3" aria-hidden="true" />
@@ -681,7 +681,7 @@ export function SellerCustomerDetailClient({
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Chưa gắn tag nào.</p>
+                    <p className="text-xs text-muted-foreground">Chưa gắn nhãn nào.</p>
                   )}
                 </Field>
 

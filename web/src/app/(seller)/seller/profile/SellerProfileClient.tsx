@@ -751,8 +751,8 @@ function SellerProfileContent({
       />
 
       <PageHeader
-        title="Hồ sơ cửa hàng"
-        subtitle="Quản lý thông tin cửa hàng, cài đặt vận chuyển, kho lấy hàng và trả lời tự động."
+        title="Cài đặt cửa hàng"
+        subtitle="Quản lý thông tin cửa hàng, cài đặt vận chuyển, kho lấy hàng và lời chào tự động."
         primaryAction={
           <Button variant="outline" size="sm" asChild>
             <Link href="/seller/site">
@@ -1701,10 +1701,10 @@ function SellerProfileContent({
             >
               <div className="space-y-2">
                 <h2 id="autoreply-heading" className="text-sm font-semibold text-foreground">
-                  Trả lời tự động khi ngoại tuyến
+                  Lời chào tự động
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Gửi lời chào ngay khi khách hàng mở hội thoại ngoài giờ trực.
+                  Gửi cho khách hàng khi bắt đầu một hội thoại mới.
                 </p>
                 <Button
                   type="button"
@@ -1734,16 +1734,16 @@ function SellerProfileContent({
                     <div className="flex min-h-11 items-center justify-between gap-4">
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-foreground">
-                          Bật trả lời tự động
+                          Bật lời chào tự động
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          Gửi lời chào ngay khi khách hàng mở hội thoại ngoài giờ trực.
+                          Gửi cho khách hàng khi bắt đầu một hội thoại mới.
                         </div>
                       </div>
                       <Switch
                         checked={autoReplyEnabled}
                         onCheckedChange={setAutoReplyEnabled}
-                        aria-label="Bật hoặc tắt trả lời tự động khi ngoại tuyến"
+                        aria-label="Bật hoặc tắt lời chào tự động"
                       />
                     </div>
 
@@ -1760,7 +1760,7 @@ function SellerProfileContent({
                           if (autoReplyError) setAutoReplyError("");
                         }}
                         maxLength={500}
-                        placeholder="Nhập lời chào khi ngoại tuyến và giờ làm việc..."
+                        placeholder="Nhập lời chào khi khách hàng mở hội thoại mới..."
                         aria-invalid={Boolean(autoReplyError)}
                       />
                     </Field>

@@ -5,6 +5,7 @@ import { buildSiteNotFoundMetadata } from "@/lib/site/seo";
 import { SiteShell } from "@/features/site/SiteShell";
 import { SiteToaster } from "@/features/site/shell/SiteToaster";
 import { loadSiteContext } from "@/features/site/siteContext.server";
+import { loadShopHasFlashSale } from "@/features/site/siteFlashNav.server";
 import "@/styles/ui.css";
 
 interface SiteHostLayoutProps {
@@ -34,6 +35,8 @@ export default async function SiteHostLayout({ children, params }: SiteHostLayou
   const ctx = await loadSiteContext(host);
   if (!ctx) notFound();
 
+  const hasFlashSale = await loadShopHasFlashSale(ctx.payload.site.shop_id);
+
   return (
     <SiteShell
       config={ctx.templateConfig}
@@ -41,6 +44,7 @@ export default async function SiteHostLayout({ children, params }: SiteHostLayou
       shopId={ctx.payload.site.shop_id}
       platformOrigin={ctx.platformOrigin}
       vacation={ctx.vacation}
+      hasFlashSale={hasFlashSale}
       toaster={<SiteToaster />}
     >
       {children}

@@ -261,7 +261,7 @@ describe("Wave 2-A web — BFF routes, pages & UI contract invariants", () => {
     assert.match(listClient, /EmptyState/);
     assert.match(listClient, /ErrorState/);
     assert.match(listClient, /Money/);
-    assert.match(listClient, /Lọc theo tag/);
+    assert.match(listClient, /Lọc theo nhãn/);
     assert.match(listClient, /Chi tiêu tối thiểu/);
     assert.match(listClient, /Số đơn tối thiểu/);
     assert.match(listClient, /Sắp xếp khách hàng/);

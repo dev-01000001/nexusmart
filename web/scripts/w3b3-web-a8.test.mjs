@@ -593,7 +593,7 @@ describe("Wave 3b-3 web-a8 — 4. S04 & UC-S15 /seller/orders (G4–G5, G8)", ()
     );
     assert.ok(src.includes("Tạo vận đơn hàng loạt"));
     assert.ok(src.includes("In danh sách soạn hàng"));
-    assert.ok(src.includes("In nhãn gộp PDF"));
+    assert.ok(src.includes("In vận đơn gộp PDF"));
   });
 });
 

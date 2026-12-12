@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
+  ExternalLink,
   Printer,
   RefreshCw,
   Search,
@@ -24,6 +25,16 @@ import {
   type IndexTableTab,
   type StatusTone,
 } from "@/components/app";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,16 +78,12 @@ import {
   BATCH_POLL_MAX_TICKS,
   MAX_BATCH_SHIP_ORDERS,
   SELLER_ORDERS_PAGE_SIZE,
-  aggregateSellerOrderStatusCounts,
-  buildSellerOrdersQuery,
-  collectBatchTrackingCodes,
   resolveClampedPageOnEmpty,
   selectOffPageOrdersToPoll,
   toggleBatchSelection,
   translateBatchShipReasonCode,
   type BatchShipOrdersResponse,
   type PickingListResponse,
-  type SellerOrderFilterKey,
   type SellerOrderStatusCount,
   type TrackedBatchOrderState,
 } from "@/lib/a8-types";
@@ -108,6 +115,30 @@ import {
   type GwSellerOrder,
 } from "./sellerApiTypes";
 import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
+import {
+  SELLER_ORDERS_FILTER_DESKTOP_MEDIA_QUERY,
+  adjustStatusCountsOnTransition,
+  aggregateSellerOrderTabCounts,
+  applyShippedOrderInPlace,
+  buildBulkConfirmDialogCopy,
+  buildOrdersViewKey,
+  buildSellerOrdersApiQuery,
+  buildSellerOrdersUrl,
+  canPrintShippingLabel,
+  collectPrintableBatchTrackingCodes,
+  countActiveOrderFilters,
+  formatBulkConfirmToast,
+  formatOrderFilterButtonLabel,
+  getBulkConfirmButtonState,
+  mapStatusParamToFilter,
+  mergeOrdersWithPinned,
+  readOrderQueryParam,
+  resolveShippedOrderRecord,
+  selectConfirmableOrders,
+  shouldHideStaleOrders,
+  type PinnedShippedOrder,
+  type SellerOrderTabKey,
+} from "./sellerOrdersUi";
 import { useSellerContext } from "./SellerShell";
 
 interface SelectedOrderMeta {
@@ -137,17 +168,18 @@ function buildPaginationWindow(current: number, totalPages: number): number[] {
   return Array.from(pages).sort((a, b) => a - b);
 }
 
-function mapStatusParamToFilter(rawStatus: string | null): SellerOrderFilterKey {
-  if (rawStatus === "CONFIRMED" || rawStatus === "cho_xac_nhan") return "CONFIRMED";
-  if (rawStatus === "PREPARING" || rawStatus === "dang_chuan_bi") return "PREPARING";
-  if (rawStatus === "SHIPPING" || rawStatus === "dang_giao") return "SHIPPING";
-  if (rawStatus === "DONE" || rawStatus === "DELIVERED" || rawStatus === "COMPLETED") return "DONE";
-  if (rawStatus === "OTHER" || rawStatus === "CANCELLED" || rawStatus === "tra_huy") return "OTHER";
-  return "all";
-}
-
 const CHANNEL_ALL_VALUE = "__ALL__";
 const CARRIER_KEEP_VALUE = "__KEEP__";
+
+const INITIAL_SSR_ORDERS_VIEW_KEY = buildOrdersViewKey({
+  page: 1,
+  filter: "all",
+  carrierCode: "all",
+  paymentMethod: "all",
+  salesChannel: "",
+  keyword: "",
+  dueBeforeDate: "",
+});
 
 const CHANNEL_FILTER_OPTIONS: ReadonlyArray<{ value: SalesChannelFilter; label: string }> = [
   { value: "", label: "Mọi kênh bán" },
@@ -165,8 +197,10 @@ export function SellerOrdersClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const uiState = parseUiState(searchParams.get("state"));
-  const initialFilter = mapStatusParamToFilter(searchParams.get("status"));
-  const initialChannel: SalesChannelFilter =
+  const urlStatusParam = searchParams.get("status");
+  const urlQueryParam = readOrderQueryParam(searchParams.get("q"));
+  const initialFilter = mapStatusParamToFilter(urlStatusParam);
+  const urlChannelParam: SalesChannelFilter =
     parseSalesChannelFilter(searchParams.get("sales_channel")) ?? "";
 
   const { showToast } = useSellerContext();
@@ -179,17 +213,18 @@ export function SellerOrdersClient({
 
   // Server-side filters & pagination
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState<SellerOrderFilterKey>(initialFilter);
-  const [queryInput, setQueryInput] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [filter, setFilter] = useState<SellerOrderTabKey>(initialFilter);
+  const [queryInput, setQueryInput] = useState(urlQueryParam);
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQueryParam);
   const [carrierFilter, setCarrierFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState<"all" | "COD" | "VIETQR" | "ZALOPAY">("all");
-  const [channelFilter, setChannelFilter] = useState<SalesChannelFilter>(initialChannel);
+  const [channelFilter, setChannelFilter] = useState<SalesChannelFilter>(urlChannelParam);
   const [dueBeforeDate, setDueBeforeDate] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [confirmBatchBusy, setConfirmBatchBusy] = useState(false);
+  const [confirmBatchOpen, setConfirmBatchOpen] = useState(false);
 
   // Quick slide-over drawer + inline single-order ship form
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
@@ -216,14 +251,99 @@ export function SellerOrdersClient({
   const pollCountRef = useRef(0);
   const offPagePollCursorRef = useRef(0);
   const didSkipInitialFetchRef = useRef(false);
+  const tableWrapRef = useRef<HTMLDivElement | null>(null);
+  const lastUrlQueryRef = useRef(urlQueryParam);
+  const lastUrlStatusRef = useRef<SellerOrderTabKey>(initialFilter);
+  const lastUrlChannelRef = useRef<SalesChannelFilter>(urlChannelParam);
+  const currentViewKey = useMemo(
+    () =>
+      buildOrdersViewKey({
+        page,
+        filter,
+        carrierCode: carrierFilter,
+        paymentMethod: paymentFilter,
+        salesChannel: channelFilter,
+        keyword: debouncedQuery,
+        dueBeforeDate,
+      }),
+    [page, filter, carrierFilter, paymentFilter, channelFilter, debouncedQuery, dueBeforeDate]
+  );
+  const [shownViewKey, setShownViewKey] = useState<string>(INITIAL_SSR_ORDERS_VIEW_KEY);
+  const pinnedShippedRef = useRef<Record<string, PinnedShippedOrder<GwSellerOrder>>>({});
+  const pinnedViewKeyRef = useRef(currentViewKey);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(queryInput.trim());
+    if (pinnedViewKeyRef.current !== currentViewKey) {
+      pinnedShippedRef.current = {};
+      pinnedViewKeyRef.current = currentViewKey;
+    }
+  }, [currentViewKey]);
+
+  const syncUrlParams = useCallback(
+    (updates: { q?: string; status?: SellerOrderTabKey; salesChannel?: string }) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildSellerOrdersUrl("/seller/orders", window.location.search, updates);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    if (window.matchMedia(SELLER_ORDERS_FILTER_DESKTOP_MEDIA_QUERY).matches) {
+      setFiltersOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (urlQueryParam !== lastUrlQueryRef.current) {
+      lastUrlQueryRef.current = urlQueryParam;
+      setQueryInput(urlQueryParam);
+      setDebouncedQuery(urlQueryParam);
       setPage(1);
+    }
+  }, [urlQueryParam]);
+
+  useEffect(() => {
+    const nextFilter = mapStatusParamToFilter(urlStatusParam);
+    if (nextFilter !== lastUrlStatusRef.current) {
+      lastUrlStatusRef.current = nextFilter;
+      setFilter(nextFilter);
+      setPage(1);
+    }
+  }, [urlStatusParam]);
+
+  useEffect(() => {
+    if (urlChannelParam !== lastUrlChannelRef.current) {
+      lastUrlChannelRef.current = urlChannelParam;
+      setChannelFilter(urlChannelParam);
+      setPage(1);
+    }
+  }, [urlChannelParam]);
+
+  useEffect(() => {
+    const root = tableWrapRef.current;
+    if (!root) return;
+    const activeTabEl = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    activeTabEl?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [filter]);
+
+  useEffect(() => {
+    const trimmed = queryInput.trim();
+    if (trimmed === debouncedQuery) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+      setPage(1);
+      if (trimmed !== lastUrlQueryRef.current) {
+        lastUrlQueryRef.current = trimmed;
+        syncUrlParams({ q: trimmed });
+      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [queryInput]);
+  }, [queryInput, debouncedQuery, syncUrlParams]);
 
   const loadOrders = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -233,25 +353,22 @@ export function SellerOrdersClient({
         setErrorMsg(null);
       }
       try {
-        const baseQs = buildSellerOrdersQuery({
+        const qs = buildSellerOrdersApiQuery({
           page,
           pageSize: SELLER_ORDERS_PAGE_SIZE,
           filter,
           carrierCode: carrierFilter,
           paymentMethod: paymentFilter,
+          salesChannel: channelFilter,
           keyword: debouncedQuery,
           dueBeforeDate,
           includeStatusCounts: true,
         });
-        const params = new URLSearchParams(baseQs);
-        if (channelFilter) {
-          params.set("sales_channel", channelFilter);
-        }
         const res = await api<{
           items?: GwSellerOrder[];
           total?: number;
           status_counts?: SellerOrderStatusCount[];
-        }>(`/api/seller/orders?${params.toString()}`);
+        }>(`/api/seller/orders?${qs}`);
 
         if (loadSeqRef.current !== seq) return;
         const items = Array.isArray(res?.items) ? res.items : [];
@@ -259,9 +376,18 @@ export function SellerOrdersClient({
         if (Array.isArray(res?.status_counts)) {
           setStatusCounts(res.status_counts);
         }
+        const activePinned =
+          opts?.silent && pinnedViewKeyRef.current === currentViewKey
+            ? pinnedShippedRef.current
+            : null;
+        if (!activePinned) {
+          pinnedShippedRef.current = {};
+          pinnedViewKeyRef.current = currentViewKey;
+        }
+        const mergedItems = activePinned ? mergeOrdersWithPinned(items, activePinned) : items;
         const clampedPage = resolveClampedPageOnEmpty(
           page,
-          items.length,
+          mergedItems.length,
           resolvedTotal,
           SELLER_ORDERS_PAGE_SIZE
         );
@@ -270,11 +396,12 @@ export function SellerOrdersClient({
           setPage(clampedPage);
           return;
         }
-        setOrders(items);
+        setOrders(mergedItems);
+        setShownViewKey(currentViewKey);
         setTotal(resolvedTotal);
         setSelectedMetaById((prev) => {
           const next = { ...prev };
-          for (const ord of items) {
+          for (const ord of mergedItems) {
             if (ord.id in next) {
               next[ord.id] = {
                 order_code: ord.order_code,
@@ -289,7 +416,7 @@ export function SellerOrdersClient({
         setBatchTrackedById((prev) => {
           let changed = false;
           const next = { ...prev };
-          for (const ord of items) {
+          for (const ord of mergedItems) {
             if (ord.id in next) {
               next[ord.id] = {
                 tracking_code: ord.tracking_code ?? "",
@@ -312,7 +439,16 @@ export function SellerOrdersClient({
         }
       }
     },
-    [page, filter, carrierFilter, paymentFilter, channelFilter, debouncedQuery, dueBeforeDate]
+    [
+      page,
+      filter,
+      carrierFilter,
+      paymentFilter,
+      channelFilter,
+      debouncedQuery,
+      dueBeforeDate,
+      currentViewKey,
+    ]
   );
 
   useEffect(() => {
@@ -447,7 +583,7 @@ export function SellerOrdersClient({
   }, [uiState, hasQueuedShipmentJob, pollBatchProgress, pollTickVersion]);
 
   const counts = useMemo(
-    () => aggregateSellerOrderStatusCounts(statusCounts, total),
+    () => aggregateSellerOrderTabCounts(statusCounts, total),
     [statusCounts, total]
   );
 
@@ -466,10 +602,11 @@ export function SellerOrdersClient({
       const tracked = batchTrackedById[id];
       const cached = selectedMetaById[id];
       return {
+        status: live?.status || tracked?.status || cached?.status || "",
         tracking_code: live?.tracking_code || tracked?.tracking_code || cached?.tracking_code || "",
       };
     });
-    return collectBatchTrackingCodes(entries, MAX_BATCH_SHIP_ORDERS);
+    return collectPrintableBatchTrackingCodes(entries, MAX_BATCH_SHIP_ORDERS);
   }, [selectedOrderIds, ordersById, batchTrackedById, selectedMetaById]);
 
   const handleToggleSelectOrder = (order: GwSellerOrder) => {
@@ -613,16 +750,54 @@ export function SellerOrdersClient({
         },
       });
       setShippingOrderId(null);
-      await loadOrders();
-      router.refresh();
       if (res.queued) {
+        await loadOrders();
+        router.refresh();
         showToast(
-          `Đơn ${order.order_code} đang chờ tạo vận đơn với đơn vị vận chuyển — bạn có thể chọn Thử tạo lại ngay.`
+          `Đơn ${order.order_code} đang chờ tạo vận đơn với đơn vị vận chuyển. Có thể chọn Thử tạo lại ngay.`
         );
       } else {
+        // Cancel any in-flight list fetch so a pre-ship response cannot drop this row.
+        loadSeqRef.current += 1;
+        const updatedOrder = resolveShippedOrderRecord(order, res);
+        const basePinned =
+          pinnedViewKeyRef.current === currentViewKey ? pinnedShippedRef.current : {};
+        const applied = applyShippedOrderInPlace(orders, basePinned, updatedOrder);
+        pinnedViewKeyRef.current = currentViewKey;
+        pinnedShippedRef.current = applied.pinnedById;
+        setOrders(applied.orders);
+        setStatusCounts((prev) =>
+          adjustStatusCountsOnTransition(prev, order.status, updatedOrder.status)
+        );
+        setSelectedMetaById((prev) =>
+          order.id in prev
+            ? {
+                ...prev,
+                [order.id]: {
+                  order_code: updatedOrder.order_code,
+                  tracking_code: updatedOrder.tracking_code ?? "",
+                  status: updatedOrder.status,
+                  shipment_job_status: updatedOrder.shipment_job_status,
+                },
+              }
+            : prev
+        );
+        setBatchTrackedById((prev) =>
+          order.id in prev
+            ? {
+                ...prev,
+                [order.id]: {
+                  tracking_code: updatedOrder.tracking_code ?? "",
+                  status: updatedOrder.status,
+                  shipment_job_status: updatedOrder.shipment_job_status ?? "",
+                },
+              }
+            : prev
+        );
+        router.refresh();
         showToast(
-          res.tracking_code
-            ? `Đã tạo vận đơn ${res.tracking_code} cho đơn ${order.order_code}.`
+          updatedOrder.tracking_code
+            ? `Đã tạo vận đơn ${updatedOrder.tracking_code} cho đơn ${order.order_code}.`
             : `Đã tạo vận đơn cho đơn ${order.order_code}.`
         );
       }
@@ -634,10 +809,11 @@ export function SellerOrdersClient({
   };
 
   const handleConfirmPagePending = async () => {
-    const pending = orders.filter((o) => canSellerConfirmOrder(o.status, o.shipment_job_status));
+    const pending = selectConfirmableOrders(orders);
     if (pending.length === 0 || confirmBatchBusy) return;
     setConfirmBatchBusy(true);
-    let okCount = 0;
+    let succeededCount = 0;
+    const failedOrderCodes: string[] = [];
     try {
       for (const order of pending) {
         try {
@@ -645,16 +821,18 @@ export function SellerOrdersClient({
             `/api/seller/orders/${encodeURIComponent(order.id)}/confirm`,
             { method: "POST" }
           );
-          okCount += 1;
+          succeededCount += 1;
         } catch {
-          // Continue confirming remaining orders
+          failedOrderCodes.push(order.order_code || order.id.slice(0, 8));
         }
       }
-      await loadOrders();
-      router.refresh();
-      showToast(
-        `Đã chuyển ${formatInt(okCount)}/${formatInt(pending.length)} đơn sang Đang chuẩn bị.`
-      );
+      showToast(formatBulkConfirmToast({ succeededCount, failedOrderCodes }));
+      try {
+        await loadOrders();
+        router.refresh();
+      } catch {
+        // Reload error is handled inside loadOrders(); keep confirm result toast visible.
+      }
     } finally {
       setConfirmBatchBusy(false);
     }
@@ -719,7 +897,7 @@ export function SellerOrdersClient({
   const handleBatchLabelsPdf = async () => {
     if (pdfBusy) return;
     if (selectedTrackingCodes.length === 0) {
-      showToast("Các đơn đã chọn chưa có mã vận đơn.");
+      showToast("Các đơn đã chọn chưa có vận đơn đủ điều kiện in.");
       return;
     }
     setPdfBusy(true);
@@ -737,26 +915,30 @@ export function SellerOrdersClient({
       const url = URL.createObjectURL(pdfBlob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `nhan-van-don-gop-${selectedTrackingCodes.length}.pdf`;
+      anchor.download = `phieu-van-don-gop-${selectedTrackingCodes.length}.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      showToast(`Đã tải nhãn gộp PDF cho ${formatInt(selectedTrackingCodes.length)} vận đơn.`);
+      showToast(
+        `Đã tải phiếu vận đơn gộp PDF cho ${formatInt(selectedTrackingCodes.length)} vận đơn.`
+      );
     } catch (err) {
-      showToast(getErrorMessage(err, "Không thể tải nhãn vận đơn gộp PDF. Vui lòng thử lại."));
+      showToast(getErrorMessage(err, "Không thể tải phiếu vận đơn gộp PDF. Vui lòng thử lại."));
     } finally {
       setPdfBusy(false);
     }
   };
 
-  const hasActiveFilters =
-    filter !== "all" ||
-    Boolean(queryInput.trim()) ||
-    carrierFilter !== "all" ||
-    paymentFilter !== "all" ||
-    channelFilter !== "" ||
-    Boolean(dueBeforeDate);
+  const activeFilterCount = countActiveOrderFilters({
+    keyword: queryInput,
+    carrierCode: carrierFilter,
+    paymentMethod: paymentFilter,
+    salesChannel: channelFilter,
+    dueBeforeDate,
+  });
+
+  const hasActiveFilters = filter !== "all" || activeFilterCount > 0;
 
   const handleResetFilters = () => {
     setFilter("all");
@@ -767,6 +949,14 @@ export function SellerOrdersClient({
     setChannelFilter("");
     setDueBeforeDate("");
     setPage(1);
+    lastUrlQueryRef.current = "";
+    lastUrlStatusRef.current = "all";
+    lastUrlChannelRef.current = "";
+    syncUrlParams({
+      q: "",
+      status: "all",
+      salesChannel: "",
+    });
   };
 
   const orderTabs: IndexTableTab[] = [
@@ -775,17 +965,26 @@ export function SellerOrdersClient({
     { key: "PREPARING", label: GATEWAY_ORDER_STATUS_LABELS.PREPARING, count: counts.PREPARING },
     { key: "SHIPPING", label: GATEWAY_ORDER_STATUS_LABELS.SHIPPING, count: counts.SHIPPING },
     { key: "DONE", label: "Đã giao / Hoàn tất", count: counts.DONE },
-    { key: "OTHER", label: "Chờ thanh toán / Hủy / Trả", count: counts.OTHER },
+    { key: "PENDING_PAYMENT", label: "Chờ thanh toán", count: counts.PENDING_PAYMENT },
+    { key: "CANCELLED", label: "Đã hủy", count: counts.CANCELLED },
+    { key: "RETURNS", label: "Trả hàng/Hoàn tiền", count: counts.RETURNS },
   ];
 
-  const pageConfirmedCount = orders.filter((o) =>
-    canSellerConfirmOrder(o.status, o.shipment_job_status)
-  ).length;
+  const confirmablePageOrders = useMemo(() => selectConfirmableOrders(orders), [orders]);
+  const bulkConfirmBtn = getBulkConfirmButtonState(orders, confirmBatchBusy);
+  const bulkConfirmDialogCopy = buildBulkConfirmDialogCopy(confirmablePageOrders.length, "page");
   const pageButtons = buildPaginationWindow(page, totalPages);
   const drawerOrder = useMemo(
     () => (drawerOrderId ? (orders.find((o) => o.id === drawerOrderId) ?? null) : null),
     [orders, drawerOrderId]
   );
+
+  const hideStaleOrders = shouldHideStaleOrders({
+    loading,
+    shownViewKey,
+    currentViewKey,
+  });
+  const showEmptyLoadingSkeleton = !uiState && loading && orders.length === 0 && !hideStaleOrders;
 
   return (
     <div className="space-y-4">
@@ -804,25 +1003,25 @@ export function SellerOrdersClient({
           </Button>
         }
         primaryAction={
-          pageConfirmedCount > 0 ? (
+          bulkConfirmBtn.visible && !uiState ? (
             <Button
               type="button"
               size="sm"
-              disabled={confirmBatchBusy}
-              onClick={() => void handleConfirmPagePending()}
+              disabled={bulkConfirmBtn.disabled || loading}
+              onClick={() => {
+                if (confirmablePageOrders.length > 0) {
+                  setConfirmBatchOpen(true);
+                }
+              }}
             >
               <Check className="size-4" aria-hidden="true" />
-              <span>
-                {confirmBatchBusy
-                  ? "Đang cập nhật..."
-                  : `Chuẩn bị hàng (${formatInt(pageConfirmedCount)})`}
-              </span>
+              <span>{bulkConfirmBtn.label}</span>
             </Button>
           ) : null
         }
       />
 
-      {uiState === "loading" || (!uiState && loading && orders.length === 0) ? (
+      {uiState === "loading" || showEmptyLoadingSkeleton ? (
         <Card role="status" aria-label="Đang tải danh sách đơn hàng...">
           <CardContent className="space-y-3 py-5">
             <Skeleton className="h-8 w-full" />
@@ -854,7 +1053,7 @@ export function SellerOrdersClient({
         />
       ) : null}
 
-      {!uiState && !(loading && orders.length === 0) && !errorMsg ? (
+      {!uiState && !showEmptyLoadingSkeleton && !errorMsg ? (
         <>
           {/* Batch Ship Result Card */}
           {batchShipResult ? (
@@ -967,756 +1166,897 @@ export function SellerOrdersClient({
             </Card>
           ) : null}
 
-          <IndexTable
-            tabs={orderTabs}
-            activeTab={filter}
-            onTabChange={(nextKey) => {
-              setFilter(nextKey as SellerOrderFilterKey);
-              setPage(1);
-            }}
-            toolbar={
-              <div className="flex items-center gap-2">
-                <span className="hidden text-xs text-muted-foreground tabular-nums sm:inline">
-                  {loading
-                    ? "Đang tải..."
-                    : `Hiển thị ${formatInt(startIndex)}–${formatInt(endIndex)} / ${formatInt(total)}`}
-                </span>
-                <Button
-                  type="button"
-                  variant={filtersOpen ? "secondary" : "outline"}
-                  size="icon-sm"
-                  aria-label="Ẩn hoặc hiện bộ lọc đơn hàng"
-                  aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((v) => !v)}
-                >
-                  <SlidersHorizontal className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
-            }
-            selection={
-              selectedOrderIds.length > 0
-                ? {
-                    count: selectedOrderIds.length,
-                    onClear: handleClearSelection,
-                    actions: (
-                      <>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          ({formatInt(selectedTrackingCodes.length)}/{MAX_BATCH_SHIP_ORDERS} đã có
-                          vận đơn)
-                        </span>
-                        <Select
-                          value={batchCarrierCode || CARRIER_KEEP_VALUE}
-                          onValueChange={(val) => {
-                            const nextCarrier = val === CARRIER_KEEP_VALUE ? "" : val;
-                            setBatchCarrierCode(nextCarrier);
-                            const opt = CARRIER_OPTIONS.find((c) => c.carrierCode === nextCarrier);
-                            setBatchServiceCode(opt?.services[0]?.serviceCode ?? "");
-                          }}
-                        >
-                          <SelectTrigger
-                            aria-label="Đơn vị vận chuyển hàng loạt"
-                            className="h-8 w-auto min-w-40 bg-card text-xs"
+          <div ref={tableWrapRef} className="min-w-0">
+            <IndexTable
+              tabs={orderTabs}
+              activeTab={filter}
+              onTabChange={(nextKey) => {
+                const nextFilter = nextKey as SellerOrderTabKey;
+                setFilter(nextFilter);
+                setPage(1);
+                if (nextFilter !== lastUrlStatusRef.current) {
+                  lastUrlStatusRef.current = nextFilter;
+                  syncUrlParams({ status: nextFilter });
+                }
+              }}
+              toolbar={
+                <div className="flex w-full items-center justify-between gap-2 md:w-auto">
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {loading
+                      ? "Đang tải..."
+                      : `Hiển thị ${formatInt(startIndex)}–${formatInt(endIndex)} / ${formatInt(total)}`}
+                  </span>
+                  <Button
+                    type="button"
+                    variant={filtersOpen ? "secondary" : "outline"}
+                    size="sm"
+                    aria-expanded={filtersOpen}
+                    aria-controls="seller-orders-filters"
+                    onClick={() => setFiltersOpen((v) => !v)}
+                  >
+                    <SlidersHorizontal className="size-4" aria-hidden="true" />
+                    <span>{formatOrderFilterButtonLabel(activeFilterCount)}</span>
+                  </Button>
+                </div>
+              }
+              selection={
+                selectedOrderIds.length > 0
+                  ? {
+                      count: selectedOrderIds.length,
+                      onClear: handleClearSelection,
+                      actions: (
+                        <>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            ({formatInt(selectedTrackingCodes.length)}/
+                            {formatInt(selectedOrderIds.length)} đơn in được vận đơn)
+                          </span>
+                          <Select
+                            value={batchCarrierCode || CARRIER_KEEP_VALUE}
+                            onValueChange={(val) => {
+                              const nextCarrier = val === CARRIER_KEEP_VALUE ? "" : val;
+                              setBatchCarrierCode(nextCarrier);
+                              const opt = CARRIER_OPTIONS.find(
+                                (c) => c.carrierCode === nextCarrier
+                              );
+                              setBatchServiceCode(opt?.services[0]?.serviceCode ?? "");
+                            }}
                           >
-                            <SelectValue>
-                              {batchCarrierCode
-                                ? (CARRIER_OPTIONS.find((c) => c.carrierCode === batchCarrierCode)
-                                    ?.carrierLabel ?? batchCarrierCode)
-                                : "Giữ đơn vị vận chuyển theo từng đơn"}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value={CARRIER_KEEP_VALUE}>
-                              Giữ đơn vị vận chuyển theo từng đơn
-                            </SelectItem>
-                            {CARRIER_OPTIONS.map((c) => (
-                              <SelectItem key={c.carrierCode} value={c.carrierCode}>
-                                {c.carrierLabel}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        {activeBatchCarrier ? (
-                          <Select value={batchServiceCode} onValueChange={setBatchServiceCode}>
                             <SelectTrigger
-                              aria-label="Gói dịch vụ vận chuyển hàng loạt"
-                              className="h-8 w-auto min-w-36 bg-card text-xs"
+                              aria-label="Đơn vị vận chuyển hàng loạt"
+                              className="h-8 w-auto min-w-40 bg-card text-xs"
                             >
                               <SelectValue>
-                                {activeBatchCarrier.services.find(
-                                  (s) => s.serviceCode === batchServiceCode
-                                )?.serviceLabel ?? batchServiceCode}
+                                {batchCarrierCode
+                                  ? (CARRIER_OPTIONS.find((c) => c.carrierCode === batchCarrierCode)
+                                      ?.carrierLabel ?? batchCarrierCode)
+                                  : "Giữ đơn vị vận chuyển theo từng đơn"}
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              {activeBatchCarrier.services.map((s) => (
-                                <SelectItem key={s.serviceCode} value={s.serviceCode}>
-                                  {s.serviceLabel}
+                              <SelectItem value={CARRIER_KEEP_VALUE}>
+                                Giữ đơn vị vận chuyển theo từng đơn
+                              </SelectItem>
+                              {CARRIER_OPTIONS.map((c) => (
+                                <SelectItem key={c.carrierCode} value={c.carrierCode}>
+                                  {c.carrierLabel}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                        ) : null}
-                        <Button
-                          type="button"
-                          size="xs"
-                          disabled={batchShipBusy}
-                          onClick={() => void handleBatchShip()}
-                        >
-                          <Truck className="size-3.5" aria-hidden="true" />
-                          <span>
-                            {batchShipBusy ? "Đang tạo vận đơn..." : "Tạo vận đơn hàng loạt"}
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          disabled={pickingBusy}
-                          onClick={() => void handleLoadPickingList()}
-                        >
-                          {pickingBusy ? "Đang tổng hợp..." : "In danh sách soạn hàng"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          disabled={pdfBusy || selectedTrackingCodes.length === 0}
-                          onClick={() => void handleBatchLabelsPdf()}
-                        >
-                          <Printer className="size-3.5" aria-hidden="true" />
-                          <span>
-                            {pdfBusy
-                              ? "Đang xuất PDF..."
-                              : `In nhãn gộp PDF (${formatInt(selectedTrackingCodes.length)})`}
-                          </span>
-                        </Button>
-                      </>
-                    ),
-                  }
-                : undefined
-            }
-            footer={
-              orders.length > 0 ? (
-                <>
-                  <span className="tabular-nums">
-                    Trang {formatInt(page)} / {formatInt(totalPages)} · Tổng {formatInt(total)} đơn
-                  </span>
-                  <div
-                    className="flex flex-wrap items-center gap-1.5"
-                    aria-label="Phân trang đơn hàng"
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={page <= 1 || loading}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      Trang trước
-                    </Button>
-                    {pageButtons.map((pNum, idx) => {
-                      const prevNum = pageButtons[idx - 1];
-                      const showGap = prevNum != null && pNum - prevNum > 1;
-                      return (
-                        <React.Fragment key={pNum}>
-                          {showGap ? <span className="px-1 text-muted-foreground">…</span> : null}
+                          {activeBatchCarrier ? (
+                            <Select value={batchServiceCode} onValueChange={setBatchServiceCode}>
+                              <SelectTrigger
+                                aria-label="Gói dịch vụ vận chuyển hàng loạt"
+                                className="h-8 w-auto min-w-36 bg-card text-xs"
+                              >
+                                <SelectValue>
+                                  {activeBatchCarrier.services.find(
+                                    (s) => s.serviceCode === batchServiceCode
+                                  )?.serviceLabel ?? batchServiceCode}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {activeBatchCarrier.services.map((s) => (
+                                  <SelectItem key={s.serviceCode} value={s.serviceCode}>
+                                    {s.serviceLabel}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : null}
                           <Button
                             type="button"
                             size="xs"
-                            variant={pNum === page ? "default" : "outline"}
-                            aria-current={pNum === page ? "page" : undefined}
-                            disabled={loading}
-                            onClick={() => setPage(pNum)}
-                            className="min-w-7 tabular-nums"
+                            disabled={batchShipBusy}
+                            onClick={() => void handleBatchShip()}
                           >
-                            {formatInt(pNum)}
+                            <Truck className="size-3.5" aria-hidden="true" />
+                            <span>
+                              {batchShipBusy ? "Đang tạo vận đơn..." : "Tạo vận đơn hàng loạt"}
+                            </span>
                           </Button>
-                        </React.Fragment>
-                      );
-                    })}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={page >= totalPages || loading}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={pickingBusy}
+                            onClick={() => void handleLoadPickingList()}
+                          >
+                            {pickingBusy ? "Đang tổng hợp..." : "In danh sách soạn hàng"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={pdfBusy || selectedTrackingCodes.length === 0}
+                            onClick={() => void handleBatchLabelsPdf()}
+                          >
+                            <Printer className="size-3.5" aria-hidden="true" />
+                            <span>
+                              {pdfBusy
+                                ? "Đang xuất PDF..."
+                                : `In vận đơn gộp PDF (${formatInt(selectedTrackingCodes.length)})`}
+                            </span>
+                          </Button>
+                        </>
+                      ),
+                    }
+                  : undefined
+              }
+              footer={
+                orders.length > 0 ? (
+                  <>
+                    <span className="tabular-nums">
+                      Trang {formatInt(page)} / {formatInt(totalPages)} · Tổng {formatInt(total)}{" "}
+                      đơn
+                    </span>
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      aria-label="Phân trang đơn hàng"
                     >
-                      Trang sau
-                    </Button>
-                  </div>
-                </>
-              ) : null
-            }
-          >
-            {/* Search & Filters Bar */}
-            {filtersOpen ? (
-              <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-2.5 md:px-4">
-                <div className="relative min-w-52 flex-1 sm:max-w-xs">
-                  <Search
-                    className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    type="search"
-                    value={queryInput}
-                    onChange={(e) => setQueryInput(e.target.value)}
-                    placeholder="Tìm mã đơn, tên khách hàng, mã vận đơn..."
-                    aria-label="Tìm kiếm đơn hàng"
-                    className="h-8 bg-card pl-8 text-sm"
-                  />
-                </div>
-
-                <Select
-                  value={carrierFilter}
-                  onValueChange={(val) => {
-                    setCarrierFilter(val);
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Lọc theo đơn vị vận chuyển"
-                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-40"
-                  >
-                    <SelectValue>
-                      {carrierFilter === "all"
-                        ? "Mọi đơn vị vận chuyển"
-                        : (CARRIER_OPTIONS.find((c) => c.carrierCode === carrierFilter)
-                            ?.carrierLabel ?? carrierFilter)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Mọi đơn vị vận chuyển</SelectItem>
-                    {CARRIER_OPTIONS.map((c) => (
-                      <SelectItem key={c.carrierCode} value={c.carrierCode}>
-                        {c.carrierLabel}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={paymentFilter}
-                  onValueChange={(val) => {
-                    setPaymentFilter(val as "all" | "COD" | "VIETQR" | "ZALOPAY");
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Lọc theo phương thức thanh toán"
-                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-44"
-                  >
-                    <SelectValue>
-                      {paymentFilter === "all"
-                        ? "Mọi phương thức thanh toán"
-                        : paymentFilter === "COD"
-                          ? GATEWAY_PAYMENT_METHOD_LABELS.COD
-                          : paymentFilter === "VIETQR"
-                            ? GATEWAY_PAYMENT_METHOD_LABELS.VIETQR
-                            : GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Mọi phương thức thanh toán</SelectItem>
-                    <SelectItem value="COD">{GATEWAY_PAYMENT_METHOD_LABELS.COD}</SelectItem>
-                    <SelectItem value="VIETQR">{GATEWAY_PAYMENT_METHOD_LABELS.VIETQR}</SelectItem>
-                    <SelectItem value="ZALOPAY">{GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={channelFilter || CHANNEL_ALL_VALUE}
-                  onValueChange={(val) => {
-                    setChannelFilter((val === CHANNEL_ALL_VALUE ? "" : val) as SalesChannelFilter);
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Lọc theo kênh bán"
-                    className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-36"
-                  >
-                    <SelectValue>
-                      {CHANNEL_FILTER_OPTIONS.find(
-                        (opt) =>
-                          (opt.value || CHANNEL_ALL_VALUE) === (channelFilter || CHANNEL_ALL_VALUE)
-                      )?.label ?? "Mọi kênh bán"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CHANNEL_FILTER_OPTIONS.map((opt) => (
-                      <SelectItem
-                        key={opt.value || CHANNEL_ALL_VALUE}
-                        value={opt.value || CHANNEL_ALL_VALUE}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={page <= 1 || loading}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <label className="inline-flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:w-auto">
-                  <span className="shrink-0">Hạn giao trước:</span>
-                  <Input
-                    type="date"
-                    value={dueBeforeDate}
-                    onChange={(e) => {
-                      setDueBeforeDate(e.target.value);
-                      setPage(1);
-                    }}
-                    aria-label="Lọc theo hạn giao trước ngày"
-                    className="h-8 flex-1 bg-card text-sm tabular-nums sm:w-auto"
-                  />
-                </label>
-
-                {hasActiveFilters ? (
-                  <Button type="button" variant="ghost" size="xs" onClick={handleResetFilters}>
-                    <X className="size-3.5" aria-hidden="true" />
-                    <span>Xóa bộ lọc</span>
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-
-            {orders.length === 0 ? (
-              <div className="px-6 py-12 text-center">
-                <p className="text-sm text-muted-foreground">
-                  {counts.all === 0
-                    ? "Cửa hàng chưa phát sinh đơn hàng nào."
-                    : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
-                </p>
-                {hasActiveFilters ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-3"
-                    onClick={handleResetFilters}
-                  >
-                    Xóa bộ lọc
-                  </Button>
-                ) : null}
-              </div>
-            ) : (
-              <>
-                {/* Desktop Table */}
-                <div className="hidden md:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-10">
-                          <Checkbox
-                            checked={allPageSelected}
-                            onCheckedChange={() => handleToggleSelectPage()}
-                            aria-label="Chọn tất cả đơn hàng trên trang này"
-                          />
-                        </TableHead>
-                        <TableHead>Đơn hàng</TableHead>
-                        <TableHead>Người nhận</TableHead>
-                        <TableHead>Sản phẩm &amp; vận chuyển</TableHead>
-                        <TableHead className="text-right">Thực nhận</TableHead>
-                        <TableHead>Trạng thái</TableHead>
-                        <TableHead className="sticky right-0 z-10 border-l border-border bg-card text-right">
-                          Thao tác
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {orders.map((o) => {
-                        const meta = getSellerOrderStatusMeta(
-                          o.status,
-                          o.shipment_job_status,
-                          o.tracking_code
-                        );
-                        const tone = resolveSellerOrderTone(
-                          o.status,
-                          o.shipment_job_status,
-                          o.tracking_code
-                        );
-                        const netVnd = computeSellerNetReceivable(o);
-                        const isBusy = busyOrderId === o.id;
-                        const canConfirm = canSellerConfirmOrder(o.status, o.shipment_job_status);
-                        const jobStatus = (o.shipment_job_status ?? "").trim().toUpperCase();
-                        const isQueuedOrFailed =
-                          !o.tracking_code && (jobStatus === "QUEUED" || jobStatus === "FAILED");
-                        const canShip = canSellerShipOrder(o.status, o.tracking_code);
-                        const showShipDrawer = shippingOrderId === o.id;
-                        const isSelected = selectedSet.has(o.id);
-                        const firstPid = o.items?.[0]?.product_id;
-                        const thumb = firstPid ? productImages[firstPid] : undefined;
-                        const channel = normalizeSalesChannel(o.sales_channel);
-                        const channelBadge = getSalesChannelMeta(channel);
-                        const labelHref = buildShippingLabelHref(o.tracking_code);
-                        const subText = `${formatPaymentMethodVi(o.payment_method)}${
-                          o.carrier_code ? ` · ${formatCarrierLabel(o.carrier_code)}` : ""
-                        }${o.tracking_code ? ` · ${o.tracking_code}` : ""}`;
-
+                        Trang trước
+                      </Button>
+                      {pageButtons.map((pNum, idx) => {
+                        const prevNum = pageButtons[idx - 1];
+                        const showGap = prevNum != null && pNum - prevNum > 1;
                         return (
-                          <React.Fragment key={o.id}>
-                            <TableRow
-                              data-state={isSelected ? "selected" : undefined}
-                              className="group cursor-pointer"
-                              onClick={() => setDrawerOrderId(o.id)}
+                          <React.Fragment key={pNum}>
+                            {showGap ? <span className="px-1 text-muted-foreground">…</span> : null}
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant={pNum === page ? "default" : "outline"}
+                              aria-current={pNum === page ? "page" : undefined}
+                              disabled={loading}
+                              onClick={() => setPage(pNum)}
+                              className="min-w-7 tabular-nums"
                             >
-                              <TableCell onClick={(e) => e.stopPropagation()}>
-                                <Checkbox
-                                  checked={isSelected}
-                                  onCheckedChange={() => handleToggleSelectOrder(o)}
-                                  aria-label={`Chọn đơn ${o.order_code}`}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex items-center gap-2.5">
-                                  {thumb ? (
-                                    <img
-                                      src={thumb}
-                                      alt=""
-                                      className="hidden size-9 shrink-0 rounded-md border border-border bg-muted object-cover xl:block"
-                                    />
-                                  ) : null}
-                                  <div className="min-w-0">
-                                    <button
-                                      type="button"
-                                      className="block font-semibold text-foreground hover:text-brand hover:underline"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setDrawerOrderId(o.id);
-                                      }}
-                                    >
-                                      {o.order_code}
-                                    </button>
-                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                                      {o.created_at ? (
-                                        <span>{formatDateTimeVi(o.created_at)}</span>
-                                      ) : null}
-                                      <Badge
-                                        variant={channel === "STOREFRONT" ? "info" : "secondary"}
-                                        className="rounded-md px-1.5 py-0 text-xs"
-                                      >
-                                        {channelBadge.shortLabel}
-                                      </Badge>
-                                    </div>
-                                  </div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="max-w-32">
-                                <div className="truncate font-medium text-foreground">
-                                  {o.shipping_address?.recipient_name || "Khách hàng"}
-                                </div>
-                                <div className="truncate text-xs text-muted-foreground">
-                                  {o.shipping_address?.province_name || "—"}
-                                </div>
-                              </TableCell>
-                              <TableCell className="max-w-52 xl:max-w-60">
-                                <div
-                                  className="truncate text-foreground"
-                                  title={summarizeOrderItems(o.items)}
-                                >
-                                  {summarizeOrderItems(o.items)}
-                                </div>
-                                <div
-                                  className="truncate text-xs text-muted-foreground"
-                                  title={subText}
-                                >
-                                  {subText}
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums">
-                                <Money vnd={netVnd} />
-                                <div className="text-xs text-muted-foreground">
-                                  Tiền hàng: {formatVnd(o.subtotal_vnd)}
-                                </div>
-                              </TableCell>
-                              <TableCell className="pr-4 whitespace-nowrap">
-                                <StatusBadge tone={tone}>{meta.label}</StatusBadge>
-                              </TableCell>
-                              <TableCell
-                                className="sticky right-0 z-10 border-l border-border bg-card text-right group-hover:bg-accent/65"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                  {canConfirm ? (
-                                    <Button
-                                      type="button"
-                                      variant={canShip ? "outline" : "default"}
-                                      size="xs"
-                                      disabled={isBusy}
-                                      onClick={() => void handleConfirmOrder(o)}
-                                    >
-                                      {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
-                                    </Button>
-                                  ) : null}
-                                  {canShip ? (
-                                    <Button
-                                      type="button"
-                                      size="xs"
-                                      variant={showShipDrawer ? "secondary" : "default"}
-                                      disabled={isBusy}
-                                      onClick={() => handleToggleShipDrawer(o)}
-                                    >
-                                      {showShipDrawer
-                                        ? "Đóng"
-                                        : isQueuedOrFailed
-                                          ? "Thử tạo lại ngay"
-                                          : "Tạo vận đơn"}
-                                    </Button>
-                                  ) : null}
-                                  {labelHref ? (
-                                    <Button variant="outline" size="xs" asChild>
-                                      <a
-                                        href={labelHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title="Mở nhãn vận đơn trong thẻ mới — dùng Ctrl+P để in"
-                                      >
-                                        In nhãn
-                                      </a>
-                                    </Button>
-                                  ) : null}
-                                  <Button variant="outline" size="xs" asChild>
-                                    <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                            {showShipDrawer ? (
-                              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                <TableCell colSpan={7} className="py-3">
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <span className="text-sm text-muted-foreground">
-                                      Tạo vận đơn cho đơn{" "}
-                                      <strong className="text-foreground">{o.order_code}</strong>
-                                    </span>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <Select
-                                        value={carrierCode}
-                                        onValueChange={handleCarrierChange}
-                                      >
-                                        <SelectTrigger
-                                          aria-label="Chọn đơn vị vận chuyển"
-                                          className="h-8 w-auto min-w-40 bg-card text-xs"
-                                        >
-                                          <SelectValue>
-                                            {activeCarrierOption.carrierLabel}
-                                          </SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          {carrierOptions.map((c) => (
-                                            <SelectItem key={c.carrierCode} value={c.carrierCode}>
-                                              {c.carrierLabel}
-                                            </SelectItem>
-                                          ))}
-                                        </SelectContent>
-                                      </Select>
-                                      <Select value={serviceCode} onValueChange={setServiceCode}>
-                                        <SelectTrigger
-                                          aria-label="Chọn gói dịch vụ vận chuyển"
-                                          className="h-8 w-auto min-w-40 bg-card text-xs"
-                                        >
-                                          <SelectValue>
-                                            {activeCarrierOption.services.find(
-                                              (s) => s.serviceCode === serviceCode
-                                            )?.serviceLabel ?? serviceCode}
-                                          </SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          {activeCarrierOption.services.map((s) => (
-                                            <SelectItem key={s.serviceCode} value={s.serviceCode}>
-                                              {s.serviceLabel}
-                                            </SelectItem>
-                                          ))}
-                                        </SelectContent>
-                                      </Select>
-                                      <Button
-                                        type="button"
-                                        size="xs"
-                                        disabled={isBusy}
-                                        onClick={() => void handleShipOrder(o)}
-                                      >
-                                        {isBusy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            ) : null}
+                              {formatInt(pNum)}
+                            </Button>
                           </React.Fragment>
                         );
                       })}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                {/* Mobile Card List (< 768px) */}
-                <div className="md:hidden">
-                  <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
-                    <Checkbox
-                      id="mobile-select-all-orders"
-                      checked={allPageSelected}
-                      onCheckedChange={() => handleToggleSelectPage()}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={page >= totalPages || loading}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Trang sau
+                      </Button>
+                    </div>
+                  </>
+                ) : null
+              }
+            >
+              {/* Search & Filters Bar */}
+              {filtersOpen ? (
+                <div
+                  id="seller-orders-filters"
+                  className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-3 py-2.5 md:px-4"
+                >
+                  <div className="relative min-w-52 flex-1 sm:max-w-xs">
+                    <Search
+                      className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground"
+                      aria-hidden="true"
                     />
-                    <label
-                      htmlFor="mobile-select-all-orders"
-                      className="cursor-pointer text-sm font-medium text-foreground"
-                    >
-                      Chọn tất cả trang này ({formatInt(orders.length)})
-                    </label>
+                    <Input
+                      type="search"
+                      value={queryInput}
+                      onChange={(e) => setQueryInput(e.target.value)}
+                      placeholder="Tìm mã đơn, tên khách hàng, mã vận đơn..."
+                      aria-label="Tìm kiếm đơn hàng"
+                      className="h-8 bg-card pl-8 text-sm"
+                    />
                   </div>
 
-                  {orders.map((o) => {
-                    const meta = getSellerOrderStatusMeta(
-                      o.status,
-                      o.shipment_job_status,
-                      o.tracking_code
-                    );
-                    const tone = resolveSellerOrderTone(
-                      o.status,
-                      o.shipment_job_status,
-                      o.tracking_code
-                    );
-                    const isBusy = busyOrderId === o.id;
-                    const canConfirm = canSellerConfirmOrder(o.status, o.shipment_job_status);
-                    const jobStatus = (o.shipment_job_status ?? "").trim().toUpperCase();
-                    const isQueuedOrFailed =
-                      !o.tracking_code && (jobStatus === "QUEUED" || jobStatus === "FAILED");
-                    const canShip = canSellerShipOrder(o.status, o.tracking_code);
-                    const showShipDrawer = shippingOrderId === o.id;
-                    const isSelected = selectedSet.has(o.id);
-                    const labelHref = buildShippingLabelHref(o.tracking_code);
-                    const recipientMeta = formatSellerMobileCardMeta([
-                      o.shipping_address?.recipient_name || "Khách hàng",
-                      o.shipping_address?.province_name,
-                    ]);
+                  <Select
+                    value={carrierFilter}
+                    onValueChange={(val) => {
+                      setCarrierFilter(val);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Lọc theo đơn vị vận chuyển"
+                      className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-40"
+                    >
+                      <SelectValue>
+                        {carrierFilter === "all"
+                          ? "Mọi đơn vị vận chuyển"
+                          : (CARRIER_OPTIONS.find((c) => c.carrierCode === carrierFilter)
+                              ?.carrierLabel ?? carrierFilter)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Mọi đơn vị vận chuyển</SelectItem>
+                      {CARRIER_OPTIONS.map((c) => (
+                        <SelectItem key={c.carrierCode} value={c.carrierCode}>
+                          {c.carrierLabel}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-                    return (
-                      <div key={o.id} className="border-b border-border last:border-b-0">
-                        <div className="flex min-h-14 items-start gap-3 px-4 pt-3 pb-2 transition-colors hover:bg-accent/55">
-                          <div
-                            className="shrink-0 pt-0.5"
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                          >
-                            <Checkbox
-                              checked={isSelected}
-                              onCheckedChange={() => handleToggleSelectOrder(o)}
-                              aria-label={`Chọn đơn ${o.order_code}`}
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setDrawerOrderId(o.id)}
-                            className="min-w-0 flex-1 space-y-1 text-left"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                              <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
-                                {o.order_code}
-                              </span>
-                              <StatusBadge tone={tone}>{meta.label}</StatusBadge>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                              <span>Thực nhận:</span>
-                              <Money vnd={computeSellerNetReceivable(o)} size="sm" />
-                            </div>
-                            {recipientMeta ? (
-                              <div className="text-xs text-muted-foreground">{recipientMeta}</div>
-                            ) : null}
-                          </button>
+                  <Select
+                    value={paymentFilter}
+                    onValueChange={(val) => {
+                      setPaymentFilter(val as "all" | "COD" | "VIETQR" | "ZALOPAY");
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Lọc theo phương thức thanh toán"
+                      className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-44"
+                    >
+                      <SelectValue>
+                        {paymentFilter === "all"
+                          ? "Mọi phương thức thanh toán"
+                          : paymentFilter === "COD"
+                            ? GATEWAY_PAYMENT_METHOD_LABELS.COD
+                            : paymentFilter === "VIETQR"
+                              ? GATEWAY_PAYMENT_METHOD_LABELS.VIETQR
+                              : GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Mọi phương thức thanh toán</SelectItem>
+                      <SelectItem value="COD">{GATEWAY_PAYMENT_METHOD_LABELS.COD}</SelectItem>
+                      <SelectItem value="VIETQR">{GATEWAY_PAYMENT_METHOD_LABELS.VIETQR}</SelectItem>
+                      <SelectItem value="ZALOPAY">
+                        {GATEWAY_PAYMENT_METHOD_LABELS.ZALOPAY}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={channelFilter || CHANNEL_ALL_VALUE}
+                    onValueChange={(val) => {
+                      const nextChannel = (
+                        val === CHANNEL_ALL_VALUE ? "" : val
+                      ) as SalesChannelFilter;
+                      setChannelFilter(nextChannel);
+                      setPage(1);
+                      if (nextChannel !== lastUrlChannelRef.current) {
+                        lastUrlChannelRef.current = nextChannel;
+                        syncUrlParams({ salesChannel: nextChannel });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Lọc theo kênh bán"
+                      className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-36"
+                    >
+                      <SelectValue>
+                        {CHANNEL_FILTER_OPTIONS.find(
+                          (opt) =>
+                            (opt.value || CHANNEL_ALL_VALUE) ===
+                            (channelFilter || CHANNEL_ALL_VALUE)
+                        )?.label ?? "Mọi kênh bán"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CHANNEL_FILTER_OPTIONS.map((opt) => (
+                        <SelectItem
+                          key={opt.value || CHANNEL_ALL_VALUE}
+                          value={opt.value || CHANNEL_ALL_VALUE}
+                        >
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <label className="inline-flex w-full items-center gap-1.5 text-xs text-muted-foreground sm:w-auto">
+                    <span className="shrink-0">Hạn giao trước:</span>
+                    <Input
+                      type="date"
+                      value={dueBeforeDate}
+                      onChange={(e) => {
+                        setDueBeforeDate(e.target.value);
+                        setPage(1);
+                      }}
+                      aria-label="Lọc theo hạn giao trước ngày"
+                      className="h-8 flex-1 bg-card text-sm tabular-nums sm:w-auto"
+                    />
+                  </label>
+
+                  {hasActiveFilters ? (
+                    <Button type="button" variant="ghost" size="xs" onClick={handleResetFilters}>
+                      <X className="size-3.5" aria-hidden="true" />
+                      <span>Xóa bộ lọc</span>
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {filter === "RETURNS" ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2.5 text-sm md:px-4">
+                  <span className="text-muted-foreground">
+                    Xử lý phản hồi, nhận hàng trả và khiếu nại tại mục Trả hàng/Hoàn tiền.
+                  </span>
+                  <Link
+                    href="/seller/returns"
+                    className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
+                  >
+                    <span>Xem yêu cầu trả hàng/hoàn tiền</span>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              ) : null}
+
+              {hideStaleOrders ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-busy="true"
+                  aria-label="Đang tải danh sách đơn hàng..."
+                  className="min-w-0"
+                >
+                  <span className="sr-only">Đang tải danh sách đơn hàng...</span>
+                  {/* Desktop Table Skeleton */}
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-10" />
+                          <TableHead>Đơn hàng</TableHead>
+                          <TableHead>Người nhận</TableHead>
+                          <TableHead>Sản phẩm &amp; vận chuyển</TableHead>
+                          <TableHead className="text-right">Thực nhận</TableHead>
+                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="text-right">Thao tác</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell>
+                              <Skeleton className="size-4 rounded" />
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-3 w-24" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-24" />
+                                <Skeleton className="h-3 w-16" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-44" />
+                                <Skeleton className="h-3 w-32" />
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="ml-auto space-y-1.5">
+                                <Skeleton className="ml-auto h-4 w-20" />
+                                <Skeleton className="ml-auto h-3 w-24" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Skeleton className="h-5 w-24 rounded-full" />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Skeleton className="ml-auto h-7 w-20 rounded-md" />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile Card List Skeleton (< 768px) */}
+                  <div className="divide-y divide-border md:hidden">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div key={idx} className="space-y-2.5 px-4 py-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Skeleton className="h-4 w-36" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
                         </div>
-                        <div className="space-y-2 px-4 pb-3 pl-11">
-                          <p className="line-clamp-2 text-xs text-muted-foreground">
-                            {summarizeOrderItems(o.items)}
-                            {o.tracking_code ? ` · ${o.tracking_code}` : ""}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {canConfirm ? (
-                              <Button
-                                type="button"
-                                variant={canShip ? "outline" : "default"}
-                                size="xs"
-                                className="min-h-10"
-                                disabled={isBusy}
-                                onClick={() => void handleConfirmOrder(o)}
-                              >
-                                {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
-                              </Button>
-                            ) : null}
-                            {canShip ? (
-                              <Button
-                                type="button"
-                                size="xs"
-                                className="min-h-10"
-                                variant={showShipDrawer ? "secondary" : "default"}
-                                disabled={isBusy}
-                                onClick={() => handleToggleShipDrawer(o)}
-                              >
-                                {showShipDrawer
-                                  ? "Đóng"
-                                  : isQueuedOrFailed
-                                    ? "Thử tạo lại ngay"
-                                    : "Tạo vận đơn"}
-                              </Button>
-                            ) : null}
-                            {labelHref ? (
-                              <Button variant="outline" size="xs" className="min-h-10" asChild>
-                                <a href={labelHref} target="_blank" rel="noopener noreferrer">
-                                  In nhãn
-                                </a>
-                              </Button>
-                            ) : null}
-                            <Button variant="outline" size="xs" className="min-h-10" asChild>
-                              <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
-                            </Button>
-                          </div>
-
-                          {showShipDrawer ? (
-                            <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">
-                              <Select value={carrierCode} onValueChange={handleCarrierChange}>
-                                <SelectTrigger className="w-full bg-card">
-                                  <SelectValue>{activeCarrierOption.carrierLabel}</SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {carrierOptions.map((c) => (
-                                    <SelectItem key={c.carrierCode} value={c.carrierCode}>
-                                      {c.carrierLabel}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <Select value={serviceCode} onValueChange={setServiceCode}>
-                                <SelectTrigger className="w-full bg-card">
-                                  <SelectValue>
-                                    {activeCarrierOption.services.find(
-                                      (s) => s.serviceCode === serviceCode
-                                    )?.serviceLabel ?? serviceCode}
-                                  </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {activeCarrierOption.services.map((s) => (
-                                    <SelectItem key={s.serviceCode} value={s.serviceCode}>
-                                      {s.serviceLabel}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="min-h-10 w-full"
-                                disabled={isBusy}
-                                onClick={() => void handleShipOrder(o)}
-                              >
-                                {isBusy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
-                              </Button>
-                            </div>
-                          ) : null}
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-3.5 w-full max-w-64" />
+                        <div className="flex items-center gap-2 pt-1">
+                          <Skeleton className="h-9 w-28 rounded-md" />
+                          <Skeleton className="h-9 w-20 rounded-md" />
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </>
-            )}
-          </IndexTable>
+              ) : orders.length === 0 ? (
+                <div className="px-6 py-12 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    {counts.all === 0
+                      ? "Cửa hàng chưa phát sinh đơn hàng nào."
+                      : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
+                  </p>
+                  {hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={handleResetFilters}
+                    >
+                      Xóa bộ lọc
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-10">
+                            <Checkbox
+                              checked={allPageSelected}
+                              onCheckedChange={() => handleToggleSelectPage()}
+                              aria-label="Chọn tất cả đơn hàng trên trang này"
+                            />
+                          </TableHead>
+                          <TableHead>Đơn hàng</TableHead>
+                          <TableHead>Người nhận</TableHead>
+                          <TableHead>Sản phẩm &amp; vận chuyển</TableHead>
+                          <TableHead className="text-right">Thực nhận</TableHead>
+                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="sticky right-0 z-10 border-l border-border bg-card text-right">
+                            Thao tác
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {orders.map((o) => {
+                          const meta = getSellerOrderStatusMeta(
+                            o.status,
+                            o.shipment_job_status,
+                            o.tracking_code
+                          );
+                          const tone = resolveSellerOrderTone(
+                            o.status,
+                            o.shipment_job_status,
+                            o.tracking_code
+                          );
+                          const netVnd = computeSellerNetReceivable(o);
+                          const isBusy = busyOrderId === o.id;
+                          const canConfirm = canSellerConfirmOrder(o.status, o.shipment_job_status);
+                          const jobStatus = (o.shipment_job_status ?? "").trim().toUpperCase();
+                          const isQueuedOrFailed =
+                            !o.tracking_code && (jobStatus === "QUEUED" || jobStatus === "FAILED");
+                          const canShip = canSellerShipOrder(o.status, o.tracking_code);
+                          const showShipDrawer = shippingOrderId === o.id;
+                          const isSelected = selectedSet.has(o.id);
+                          const firstPid = o.items?.[0]?.product_id;
+                          const thumb = firstPid ? productImages[firstPid] : undefined;
+                          const channel = normalizeSalesChannel(o.sales_channel);
+                          const channelBadge = getSalesChannelMeta(channel);
+                          const labelHref = canPrintShippingLabel(o.status, o.tracking_code)
+                            ? buildShippingLabelHref(o.tracking_code)
+                            : null;
+                          const subText = `${formatPaymentMethodVi(o.payment_method)}${
+                            o.carrier_code ? ` · ${formatCarrierLabel(o.carrier_code)}` : ""
+                          }${o.tracking_code ? ` · ${o.tracking_code}` : ""}`;
+
+                          return (
+                            <React.Fragment key={o.id}>
+                              <TableRow
+                                data-state={isSelected ? "selected" : undefined}
+                                className="group cursor-pointer"
+                                onClick={() => setDrawerOrderId(o.id)}
+                              >
+                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                  <Checkbox
+                                    checked={isSelected}
+                                    onCheckedChange={() => handleToggleSelectOrder(o)}
+                                    aria-label={`Chọn đơn ${o.order_code}`}
+                                  />
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2.5">
+                                    {thumb ? (
+                                      <img
+                                        src={thumb}
+                                        alt=""
+                                        className="hidden size-9 shrink-0 rounded-md border border-border bg-muted object-cover xl:block"
+                                      />
+                                    ) : null}
+                                    <div className="min-w-0">
+                                      <button
+                                        type="button"
+                                        className="block font-semibold text-foreground hover:text-brand hover:underline"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setDrawerOrderId(o.id);
+                                        }}
+                                      >
+                                        {o.order_code}
+                                      </button>
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                                        {o.created_at ? (
+                                          <span>{formatDateTimeVi(o.created_at)}</span>
+                                        ) : null}
+                                        <Badge
+                                          variant={channel === "STOREFRONT" ? "info" : "secondary"}
+                                          className="rounded-md px-1.5 py-0 text-xs"
+                                        >
+                                          {channelBadge.shortLabel}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="max-w-32">
+                                  <div className="truncate font-medium text-foreground">
+                                    {o.shipping_address?.recipient_name || "Khách hàng"}
+                                  </div>
+                                  <div className="truncate text-xs text-muted-foreground">
+                                    {o.shipping_address?.province_name || "—"}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="max-w-52 xl:max-w-60">
+                                  <div
+                                    className="truncate text-foreground"
+                                    title={summarizeOrderItems(o.items)}
+                                  >
+                                    {summarizeOrderItems(o.items)}
+                                  </div>
+                                  <div
+                                    className="truncate text-xs text-muted-foreground"
+                                    title={subText}
+                                  >
+                                    {subText}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                  <Money vnd={netVnd} />
+                                  <div className="text-xs text-muted-foreground">
+                                    Tiền hàng: {formatVnd(o.subtotal_vnd)}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="pr-4 whitespace-nowrap">
+                                  <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                                </TableCell>
+                                <TableCell
+                                  className="sticky right-0 z-10 border-l border-border bg-card text-right group-hover:bg-accent/65"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    {canConfirm ? (
+                                      <Button
+                                        type="button"
+                                        variant={canShip ? "outline" : "default"}
+                                        size="xs"
+                                        disabled={isBusy}
+                                        onClick={() => void handleConfirmOrder(o)}
+                                      >
+                                        {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
+                                      </Button>
+                                    ) : null}
+                                    {canShip ? (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant={showShipDrawer ? "secondary" : "default"}
+                                        disabled={isBusy}
+                                        onClick={() => handleToggleShipDrawer(o)}
+                                      >
+                                        {showShipDrawer
+                                          ? "Đóng"
+                                          : isQueuedOrFailed
+                                            ? "Thử tạo lại ngay"
+                                            : "Tạo vận đơn"}
+                                      </Button>
+                                    ) : null}
+                                    {labelHref ? (
+                                      <Button variant="outline" size="xs" asChild>
+                                        <a
+                                          href={labelHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          title="Mở phiếu vận đơn trong thẻ mới"
+                                        >
+                                          In vận đơn
+                                        </a>
+                                      </Button>
+                                    ) : null}
+                                    <Button variant="outline" size="xs" asChild>
+                                      <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                              {showShipDrawer ? (
+                                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                  <TableCell colSpan={7} className="py-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                      <span className="text-sm text-muted-foreground">
+                                        Tạo vận đơn cho đơn{" "}
+                                        <strong className="text-foreground">{o.order_code}</strong>
+                                      </span>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <Select
+                                          value={carrierCode}
+                                          onValueChange={handleCarrierChange}
+                                        >
+                                          <SelectTrigger
+                                            aria-label="Chọn đơn vị vận chuyển"
+                                            className="h-8 w-auto min-w-40 bg-card text-xs"
+                                          >
+                                            <SelectValue>
+                                              {activeCarrierOption.carrierLabel}
+                                            </SelectValue>
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            {carrierOptions.map((c) => (
+                                              <SelectItem key={c.carrierCode} value={c.carrierCode}>
+                                                {c.carrierLabel}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                        <Select value={serviceCode} onValueChange={setServiceCode}>
+                                          <SelectTrigger
+                                            aria-label="Chọn gói dịch vụ vận chuyển"
+                                            className="h-8 w-auto min-w-40 bg-card text-xs"
+                                          >
+                                            <SelectValue>
+                                              {activeCarrierOption.services.find(
+                                                (s) => s.serviceCode === serviceCode
+                                              )?.serviceLabel ?? serviceCode}
+                                            </SelectValue>
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            {activeCarrierOption.services.map((s) => (
+                                              <SelectItem key={s.serviceCode} value={s.serviceCode}>
+                                                {s.serviceLabel}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                        <Button
+                                          type="button"
+                                          size="xs"
+                                          disabled={isBusy}
+                                          onClick={() => void handleShipOrder(o)}
+                                        >
+                                          {isBusy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              ) : null}
+                            </React.Fragment>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile Card List (< 768px) */}
+                  <div className="md:hidden">
+                    <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+                      <Checkbox
+                        id="mobile-select-all-orders"
+                        checked={allPageSelected}
+                        onCheckedChange={() => handleToggleSelectPage()}
+                      />
+                      <label
+                        htmlFor="mobile-select-all-orders"
+                        className="cursor-pointer text-sm font-medium text-foreground"
+                      >
+                        Chọn tất cả trang này ({formatInt(orders.length)})
+                      </label>
+                    </div>
+
+                    {orders.map((o) => {
+                      const meta = getSellerOrderStatusMeta(
+                        o.status,
+                        o.shipment_job_status,
+                        o.tracking_code
+                      );
+                      const tone = resolveSellerOrderTone(
+                        o.status,
+                        o.shipment_job_status,
+                        o.tracking_code
+                      );
+                      const isBusy = busyOrderId === o.id;
+                      const canConfirm = canSellerConfirmOrder(o.status, o.shipment_job_status);
+                      const jobStatus = (o.shipment_job_status ?? "").trim().toUpperCase();
+                      const isQueuedOrFailed =
+                        !o.tracking_code && (jobStatus === "QUEUED" || jobStatus === "FAILED");
+                      const canShip = canSellerShipOrder(o.status, o.tracking_code);
+                      const showShipDrawer = shippingOrderId === o.id;
+                      const isSelected = selectedSet.has(o.id);
+                      const labelHref = canPrintShippingLabel(o.status, o.tracking_code)
+                        ? buildShippingLabelHref(o.tracking_code)
+                        : null;
+                      const recipientMeta = formatSellerMobileCardMeta([
+                        o.shipping_address?.recipient_name || "Khách hàng",
+                        o.shipping_address?.province_name,
+                      ]);
+
+                      return (
+                        <div key={o.id} className="border-b border-border last:border-b-0">
+                          <div className="flex min-h-14 items-start gap-3 px-4 pt-3 pb-2 transition-colors hover:bg-accent/55">
+                            <div
+                              className="shrink-0 pt-0.5"
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
+                              <Checkbox
+                                checked={isSelected}
+                                onCheckedChange={() => handleToggleSelectOrder(o)}
+                                aria-label={`Chọn đơn ${o.order_code}`}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setDrawerOrderId(o.id)}
+                              className="min-w-0 flex-1 space-y-1 text-left"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                                  {o.order_code}
+                                </span>
+                                <StatusBadge tone={tone}>{meta.label}</StatusBadge>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                                <span>Thực nhận:</span>
+                                <Money vnd={computeSellerNetReceivable(o)} size="sm" />
+                              </div>
+                              {recipientMeta ? (
+                                <div className="text-xs text-muted-foreground">{recipientMeta}</div>
+                              ) : null}
+                            </button>
+                          </div>
+                          <div className="space-y-2 px-4 pb-3 pl-11">
+                            <p className="line-clamp-2 text-xs text-muted-foreground">
+                              {summarizeOrderItems(o.items)}
+                              {o.tracking_code ? ` · ${o.tracking_code}` : ""}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {canConfirm ? (
+                                <Button
+                                  type="button"
+                                  variant={canShip ? "outline" : "default"}
+                                  size="xs"
+                                  className="min-h-10"
+                                  disabled={isBusy}
+                                  onClick={() => void handleConfirmOrder(o)}
+                                >
+                                  {isBusy ? "Đang cập nhật..." : "Chuẩn bị hàng"}
+                                </Button>
+                              ) : null}
+                              {canShip ? (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  className="min-h-10"
+                                  variant={showShipDrawer ? "secondary" : "default"}
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleShipDrawer(o)}
+                                >
+                                  {showShipDrawer
+                                    ? "Đóng"
+                                    : isQueuedOrFailed
+                                      ? "Thử tạo lại ngay"
+                                      : "Tạo vận đơn"}
+                                </Button>
+                              ) : null}
+                              {labelHref ? (
+                                <Button variant="outline" size="xs" className="min-h-10" asChild>
+                                  <a href={labelHref} target="_blank" rel="noopener noreferrer">
+                                    In vận đơn
+                                  </a>
+                                </Button>
+                              ) : null}
+                              <Button variant="outline" size="xs" className="min-h-10" asChild>
+                                <Link href={`/seller/orders/${o.id}`}>Chi tiết</Link>
+                              </Button>
+                            </div>
+
+                            {showShipDrawer ? (
+                              <div className="space-y-2 rounded-lg border border-border bg-muted/50 p-3">
+                                <Select value={carrierCode} onValueChange={handleCarrierChange}>
+                                  <SelectTrigger className="w-full bg-card">
+                                    <SelectValue>{activeCarrierOption.carrierLabel}</SelectValue>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {carrierOptions.map((c) => (
+                                      <SelectItem key={c.carrierCode} value={c.carrierCode}>
+                                        {c.carrierLabel}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <Select value={serviceCode} onValueChange={setServiceCode}>
+                                  <SelectTrigger className="w-full bg-card">
+                                    <SelectValue>
+                                      {activeCarrierOption.services.find(
+                                        (s) => s.serviceCode === serviceCode
+                                      )?.serviceLabel ?? serviceCode}
+                                    </SelectValue>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {activeCarrierOption.services.map((s) => (
+                                      <SelectItem key={s.serviceCode} value={s.serviceCode}>
+                                        {s.serviceLabel}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="min-h-10 w-full"
+                                  disabled={isBusy}
+                                  onClick={() => void handleShipOrder(o)}
+                                >
+                                  {isBusy ? "Đang tạo..." : "Xác nhận tạo vận đơn"}
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </IndexTable>
+          </div>
         </>
       ) : null}
+
+      <AlertDialog open={confirmBatchOpen} onOpenChange={setConfirmBatchOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{bulkConfirmDialogCopy.title}</AlertDialogTitle>
+            <AlertDialogDescription>{bulkConfirmDialogCopy.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{bulkConfirmDialogCopy.cancelLabel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirmPagePending()}>
+              {bulkConfirmDialogCopy.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <SellerOrderQuickDrawer
         order={drawerOrder}

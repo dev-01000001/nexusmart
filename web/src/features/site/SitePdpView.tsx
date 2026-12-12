@@ -60,7 +60,11 @@ import { cn } from "@/lib/utils";
 import { dispatchOpenSiteChat } from "@/features/chat/chatEvents";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
-import { selectOnlyBuyNowSku } from "@/features/commerce/cartSelection";
+import {
+  computeFullCartSummary,
+  executeBuyNowCartMutation,
+  selectOnlyBuyNowSku,
+} from "@/features/commerce/cartSelection";
 import {
   getPdpSkuKey,
   isOptionValueOnFlashSale,
@@ -70,7 +74,19 @@ import {
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
 import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
-import { resolvePdpOptionGroupSelection } from "./pdpOptionHelpers";
+import {
+  resolveMissingPdpOptionPrompt,
+  resolvePdpOptionGroupSelection,
+  resolvePdpStockMetricDisplay,
+  selectPdpOptionValue,
+  type PdpClearedOptionNotice,
+} from "./pdpOptionHelpers";
+import {
+  buildPdpPurchaseIntentLoginHref,
+  hasPdpPurchaseIntentParam,
+  parsePdpPurchaseIntent,
+  stripPdpPurchaseIntentFromUrl,
+} from "./pdpPurchaseIntent";
 import {
   NEW_USER_VOUCHER_BADGE_LABEL,
   buildPdpVoucherLoginHref,
@@ -150,11 +166,15 @@ export function SitePdpView({
 }: SitePdpViewProps) {
   const router = useRouter();
   const pathname = useSitePathname();
-  const { isAuthenticated } = useSession();
+  const { isAuthenticated, loading: sessionLoading } = useSession();
   const {
     cart,
+    cartLoading,
+    refreshCart,
     addToCart,
+    updateCartItemQty,
     setCartSelection,
+    restoreFlashSaleSku,
     recordProductView,
     toggleWishlist,
     isWishlisted,
@@ -294,6 +314,7 @@ export function SitePdpView({
   const [selectedSkuKey, setSelectedSkuKey] = useState<string>(() =>
     getPdpSkuKey(initialSkuMeta?.sku)
   );
+  const [optionNotice, setOptionNotice] = useState<PdpClearedOptionNotice | null>(null);
   const [activeImage, setActiveImage] = useState<string>(initialImageForSku);
   const [qty, setQty] = useState<number>(1);
   const [busyAction, setBusyAction] = useState<"add" | "buy" | null>(null);
@@ -301,22 +322,48 @@ export function SitePdpView({
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerSummary, setDrawerSummary] = useState<{
     variantLabel: string;
-    subtotalVnd: number;
+    addedSubtotalVnd: number;
+    cartSubtotalVnd: number;
+    cartItemCount: number;
+    imageSrc: string;
   } | null>(null);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
+  const [intentReady, setIntentReady] = useState(false);
+  const handledIntentKeyRef = useRef<string | null>(null);
+  const skipNextNavResetRef = useRef<string | null>(null);
+  const actionInFlightRef = useRef(false);
 
   const navSelectionKey = `${product.id}|${initialSkuId ?? ""}|${initialColor ?? ""}|${initialSize ?? ""}`;
   const prevNavSelectionKeyRef = useRef(navSelectionKey);
   useEffect(() => {
     if (prevNavSelectionKeyRef.current === navSelectionKey) return;
     prevNavSelectionKeyRef.current = navSelectionKey;
+    if (
+      skipNextNavResetRef.current === product.id &&
+      !initialSkuId &&
+      !initialColor &&
+      !initialSize
+    ) {
+      skipNextNavResetRef.current = null;
+      return;
+    }
+    skipNextNavResetRef.current = null;
     setSelectedSkuKey(getPdpSkuKey(initialSkuMeta?.sku));
     setSelectedOptions(initialSkuMeta?.optionMap ?? {});
+    setOptionNotice(null);
     setActiveImage(initialImageForSku);
     setQty(1);
     setDrawerSummary(null);
     setAddedNotice(null);
-  }, [navSelectionKey, initialSkuMeta, initialImageForSku]);
+  }, [
+    navSelectionKey,
+    product.id,
+    initialSkuId,
+    initialColor,
+    initialSize,
+    initialSkuMeta,
+    initialImageForSku,
+  ]);
 
   const activeFlashOptions = useMemo(
     () => listActivePdpFlashOptions(skuMetaList, liveFlashItem),
@@ -337,32 +384,55 @@ export function SitePdpView({
 
   const selectedSku = selectedSkuMeta?.sku;
   const effectiveSelectedOptions = selectedSkuMeta?.optionMap ?? selectedOptions;
+  const missingOptionPrompt = useMemo(
+    () =>
+      selectedSkuMeta
+        ? null
+        : resolveMissingPdpOptionPrompt({
+            optionGroups,
+            skuMetaList,
+            selectedOptions: effectiveSelectedOptions,
+          }),
+    [selectedSkuMeta, optionGroups, skuMetaList, effectiveSelectedOptions]
+  );
+  const isIncompleteSelection = !selectedSkuMeta && Boolean(missingOptionPrompt);
+  const stockMetricText = resolvePdpStockMetricDisplay(selectedSku);
+
+  const resolvePromoForSku = useCallback(
+    (meta: (typeof skuMetaList)[number] | undefined) => {
+      const id = meta?.sku.skuId || "";
+      const stock = Math.max(0, meta?.sku.stock ?? 0);
+      const price = meta?.sku.price ?? product.price;
+      const flashDetail = getFlashSaleSkuDetail(liveFlashItem, id);
+      const flashQuota = flashDetail
+        ? resolveDisplayFlashQuota({
+            remainingQuota: flashDetail.remainingQuota,
+            totalQuota: flashDetail.totalQuota,
+            skuStock: stock,
+          })
+        : null;
+      const shopDiscount = id ? (activeShopDiscountBySkuId[id] ?? null) : null;
+      const promo = resolveSkuEffectivePromotion({
+        regularPriceVnd: price,
+        liveFlash: flashDetail
+          ? {
+              flashSaleItemId: flashDetail.id,
+              flashPriceVnd: flashDetail.flashPrice,
+              remainingSlots: flashQuota?.remainingSlots ?? 0,
+              perUserLimit: flashDetail.limitPerBuyer,
+            }
+          : null,
+        activeShopDiscount: shopDiscount,
+      });
+      return { flashDetail, flashQuota, promo };
+    },
+    [product.price, liveFlashItem, activeShopDiscountBySkuId]
+  );
 
   const maxStock = Math.max(0, selectedSku?.stock ?? 0);
   const clampedQty = maxStock > 0 ? Math.min(qty, maxStock) : 1;
   const skuId = selectedSku?.skuId || "";
-  const skuFlashDetail = getFlashSaleSkuDetail(liveFlashItem, skuId);
-  const pdpFlashQuota = skuFlashDetail
-    ? resolveDisplayFlashQuota({
-        remainingQuota: skuFlashDetail.remainingQuota,
-        totalQuota: skuFlashDetail.totalQuota,
-        skuStock: maxStock,
-      })
-    : null;
-  const skuPrice = selectedSku?.price ?? product.price;
-  const activeShopDiscount = skuId ? (activeShopDiscountBySkuId[skuId] ?? null) : null;
-  const effectivePromo = resolveSkuEffectivePromotion({
-    regularPriceVnd: skuPrice,
-    liveFlash: skuFlashDetail
-      ? {
-          flashSaleItemId: skuFlashDetail.id,
-          flashPriceVnd: skuFlashDetail.flashPrice,
-          remainingSlots: pdpFlashQuota?.remainingSlots ?? 0,
-          perUserLimit: skuFlashDetail.limitPerBuyer,
-        }
-      : null,
-    activeShopDiscount,
-  });
+  const { flashQuota: pdpFlashQuota, promo: effectivePromo } = resolvePromoForSku(selectedSkuMeta);
   const flashSaleItemId =
     effectivePromo.kind === "flash" ? effectivePromo.flashSaleItemId : undefined;
   const displayPrice = effectivePromo.effectiveUnitPriceVnd;
@@ -567,6 +637,7 @@ export function SitePdpView({
   ) => {
     setSelectedSkuKey(getPdpSkuKey(meta.sku));
     setSelectedOptions(meta.optionMap);
+    setOptionNotice(null);
     const nextImg = sanitizeSafeImageUrl(meta.image || opts?.fallbackImage);
     if (nextImg && (!opts?.onlyOnColorChange || meta.sku.colorCode !== selectedSku?.colorCode)) {
       setActiveImage(nextImg);
@@ -577,23 +648,22 @@ export function SitePdpView({
   };
 
   const handleSelectOption = (groupKey: string, value: string, valueImage?: string) => {
-    const candidate = { ...effectiveSelectedOptions, [groupKey]: value };
-    const exact =
-      skuMetaList.find(
-        (m) => m.sku.stock > 0 && optionGroups.every((g) => m.optionMap[g.key] === candidate[g.key])
-      ) ??
-      skuMetaList.find((m) => optionGroups.every((g) => m.optionMap[g.key] === candidate[g.key]));
-    const fallback =
-      exact ??
-      skuMetaList.find((m) => m.sku.stock > 0 && m.optionMap[groupKey] === value) ??
-      skuMetaList.find((m) => m.optionMap[groupKey] === value);
-    if (fallback) {
-      selectSkuMeta(fallback, { fallbackImage: valueImage });
+    const next = selectPdpOptionValue({
+      groupKey,
+      value,
+      valueImage,
+      optionGroups,
+      skuMetaList,
+      currentOptions: effectiveSelectedOptions,
+    });
+    if (next.selectedSkuMeta) {
+      selectSkuMeta(next.selectedSkuMeta, { fallbackImage: next.image || valueImage });
       return;
     }
     setSelectedSkuKey("");
-    setSelectedOptions(candidate);
-    const nextImg = sanitizeSafeImageUrl(valueImage);
+    setSelectedOptions(next.selectedOptions);
+    setOptionNotice(next.notice);
+    const nextImg = sanitizeSafeImageUrl(next.image || valueImage);
     if (nextImg) {
       setActiveImage(nextImg);
     }
@@ -615,7 +685,28 @@ export function SitePdpView({
 
   const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
 
-  const handleCartAction = async (mode: "add" | "buy") => {
+  interface CartActionTarget {
+    skuId: string;
+    maxStock: number;
+    qty: number;
+    displayPrice: number;
+    flashSaleItemId?: string;
+    variantLabel: string;
+    imageSrc: string;
+  }
+
+  const redirectToLoginForIntent = (mode: "add" | "buy", target: CartActionTarget) => {
+    router.push(
+      buildPdpPurchaseIntentLoginHref({
+        pathname,
+        intent: mode,
+        skuId: target.skuId,
+        qty: target.qty,
+      })
+    );
+  };
+
+  const handleCartAction = async (mode: "add" | "buy", override?: CartActionTarget) => {
     if (isShopOnVacation) {
       showToast(shopVacation?.message || "Cửa hàng đang tạm nghỉ, hiện chưa nhận đơn hàng mới.");
       return;
@@ -628,25 +719,64 @@ export function SitePdpView({
       );
       return;
     }
-    if (!skuId || maxStock <= 0 || busyAction) return;
+    const target: CartActionTarget = override ?? {
+      skuId,
+      maxStock,
+      qty: clampedQty,
+      displayPrice,
+      flashSaleItemId,
+      variantLabel: selectedVariantLabel,
+      imageSrc: activeImage,
+    };
+    if (!target.skuId || target.maxStock <= 0 || busyAction || actionInFlightRef.current) return;
+    if (!isAuthenticated) {
+      showToast("Đăng nhập để mua, món bạn chọn sẽ được giữ.");
+      redirectToLoginForIntent(mode, target);
+      return;
+    }
+
+    actionInFlightRef.current = true;
     setBusyAction(mode);
     setAddedNotice(null);
     try {
-      const res = await addToCart({
-        skuId,
-        quantity: clampedQty,
-        flashSaleItemId,
-        productName: product.shortName || product.name,
-        size: selectedVariantLabel || undefined,
-        silentSuccessToast: mode === "add",
-      });
+      const addTargetToCart = (quantity: number, silentSuccessToast: boolean) =>
+        addToCart({
+          skuId: target.skuId,
+          quantity,
+          flashSaleItemId: target.flashSaleItemId,
+          productName: product.shortName || product.name,
+          size: target.variantLabel || undefined,
+          silentSuccessToast,
+        });
+
+      const latestCart = mode === "buy" ? ((await refreshCart()) ?? cart) : cart;
+      const res =
+        mode === "buy"
+          ? await executeBuyNowCartMutation({
+              cart: latestCart,
+              skuId: target.skuId,
+              quantity: target.qty,
+              flashSaleItemId: target.flashSaleItemId,
+              addToCart: (q) => addTargetToCart(q, true),
+              updateCartItemQty,
+              restoreFlashSaleSku,
+            })
+          : await addTargetToCart(target.qty, true);
       if (res.unauthenticated) {
-        router.push(`/login?next=${encodeURIComponent(pathname || "/products")}`);
+        redirectToLoginForIntent(mode, target);
         return;
       }
       if (res.ok) {
         if (mode === "buy") {
-          const selRes = await selectOnlyBuyNowSku(res.cart ?? cart, skuId, setCartSelection);
+          const selRes = await selectOnlyBuyNowSku(
+            res.cart ?? latestCart,
+            target.skuId,
+            setCartSelection
+          );
+          if (selRes.unauthenticated) {
+            redirectToLoginForIntent("buy", target);
+            return;
+          }
           if (!selRes.ok) {
             const errMsg =
               selRes.message || "Không thể cập nhật giỏ hàng để mua ngay. Vui lòng thử lại.";
@@ -659,25 +789,126 @@ export function SitePdpView({
           router.push("/checkout");
           return;
         }
-        const actualAdded = res.addedQuantity ?? clampedQty;
+        const actualAdded = ("addedQuantity" in res ? res.addedQuantity : undefined) ?? target.qty;
         setAddedNotice(res.message || "Đã thêm vào giỏ hàng.");
         if (actualAdded <= 0) {
           setDrawerOpen(false);
           return;
         }
+        const addedSubtotalVnd = target.displayPrice * actualAdded;
+        const cartAfterAdd = res.cart ?? cart;
+        const fullCart = computeFullCartSummary(cartAfterAdd);
         setDrawerSummary({
-          variantLabel: [selectedVariantLabel, `Số lượng: ${actualAdded}`]
+          variantLabel: [target.variantLabel, `Số lượng: ${actualAdded}`]
             .filter(Boolean)
             .join(" · "),
-          subtotalVnd: displayPrice * actualAdded,
+          addedSubtotalVnd,
+          cartSubtotalVnd: fullCart.itemCount > 0 ? fullCart.subtotalVnd : addedSubtotalVnd,
+          cartItemCount: fullCart.itemCount > 0 ? fullCart.itemCount : actualAdded,
+          imageSrc: target.imageSrc,
         });
         setDrawerMounted(true);
         setDrawerOpen(true);
       }
     } finally {
+      actionInFlightRef.current = false;
       setBusyAction(null);
     }
   };
+
+  const handleCartActionRef = useRef(handleCartAction);
+  handleCartActionRef.current = handleCartAction;
+
+  // Yield one tick so parent StoreProvider's mount effect starts initial refreshCart() first.
+  useEffect(() => {
+    if (previewMode) return;
+    const timer = window.setTimeout(() => setIntentReady(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [previewMode]);
+
+  // Resume a guest's PDP purchase intent exactly once after sign-in / registration + OTP.
+  useEffect(() => {
+    if (previewMode || !intentReady || sessionLoading || !isAuthenticated) return;
+    if (typeof window === "undefined") return;
+    const rawSearch = window.location.search;
+    if (!hasPdpPurchaseIntentParam(rawSearch)) return;
+
+    const parsed = parsePdpPurchaseIntent({
+      searchParams: rawSearch,
+      skus: product.skus,
+    });
+    const cleanedHref = stripPdpPurchaseIntentFromUrl(pathname, rawSearch);
+
+    if (!parsed) {
+      const invalidKey = `${product.id}|${rawSearch}`;
+      if (handledIntentKeyRef.current === invalidKey) return;
+      handledIntentKeyRef.current = invalidKey;
+      window.history.replaceState(null, "", cleanedHref);
+      router.replace(cleanedHref, { scroll: false });
+      return;
+    }
+
+    if (cartLoading) return;
+
+    const intentKey = `${product.id}|${rawSearch}`;
+    if (handledIntentKeyRef.current === intentKey) return;
+
+    const targetMeta = skuMetaList.find((m) => (m.sku.skuId ?? "").trim() === parsed.skuId);
+    if (!targetMeta) {
+      handledIntentKeyRef.current = intentKey;
+      window.history.replaceState(null, "", cleanedHref);
+      router.replace(cleanedHref, { scroll: false });
+      return;
+    }
+
+    handledIntentKeyRef.current = intentKey;
+    if (initialSkuId) {
+      skipNextNavResetRef.current = product.id;
+    }
+
+    const targetImage = sanitizeSafeImageUrl(targetMeta.image) || gallery[0];
+    const targetVariantLabel = formatVariantLabel({
+      attributes: targetMeta.attributes,
+      fallback: skuMetaList.length > 1 ? targetMeta.sku.skuCode : "",
+    });
+    const { promo: targetPromo } = resolvePromoForSku(targetMeta);
+    const liveTargetFlashId =
+      targetPromo.kind === "flash" ? targetPromo.flashSaleItemId : undefined;
+
+    setSelectedSkuKey(getPdpSkuKey(targetMeta.sku));
+    setSelectedOptions(targetMeta.optionMap);
+    if (targetMeta.image) {
+      setActiveImage(targetMeta.image);
+    }
+    setQty(parsed.qty);
+
+    window.history.replaceState(null, "", cleanedHref);
+    router.replace(cleanedHref, { scroll: false });
+
+    void handleCartActionRef.current(parsed.intent, {
+      skuId: parsed.skuId,
+      maxStock: Math.max(0, targetMeta.sku.stock),
+      qty: parsed.qty,
+      displayPrice: targetPromo.effectiveUnitPriceVnd,
+      flashSaleItemId: liveTargetFlashId,
+      variantLabel: targetVariantLabel,
+      imageSrc: targetImage,
+    });
+  }, [
+    previewMode,
+    intentReady,
+    sessionLoading,
+    isAuthenticated,
+    cartLoading,
+    product.id,
+    product.skus,
+    pathname,
+    initialSkuId,
+    skuMetaList,
+    gallery,
+    resolvePromoForSku,
+    router,
+  ]);
 
   // Crossfade stage ensures switching colors smoothly transitions without flash
   const crossfadeGallery = useMemo(() => {
@@ -1314,30 +1545,40 @@ export function SitePdpView({
         )}
       </div>
 
-      {layout === "sport-telemetry" && (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {product.gsm > 0 && (
-            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-              <span className="text-xs text-muted-foreground">Định lượng</span>
-              <span className="text-base font-semibold text-foreground tabular-nums">
-                {`${product.gsm}gsm`}
-              </span>
-            </div>
-          )}
-          {product.fit?.trim() && (
-            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-              <span className="text-xs text-muted-foreground">Phom dáng</span>
-              <span className="text-base font-semibold text-foreground">{product.fit}</span>
-            </div>
-          )}
-          <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-            <span className="text-xs text-muted-foreground">Sẵn kho</span>
-            <span className="text-base font-semibold text-foreground tabular-nums">
-              {formatInt(maxStock)}
-            </span>
+      {layout === "sport-telemetry" &&
+        (product.gsm > 0 || Boolean(product.fit?.trim()) || stockMetricText !== null) && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {product.gsm > 0 && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Định lượng</span>
+                <span className="text-base font-semibold text-foreground tabular-nums">
+                  {`${product.gsm}gsm`}
+                </span>
+              </div>
+            )}
+            {product.fit?.trim() && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Phom dáng</span>
+                <span className="text-base font-semibold text-foreground">{product.fit}</span>
+              </div>
+            )}
+            {stockMetricText !== null && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Sẵn kho</span>
+                <span
+                  className={cn(
+                    "text-base font-semibold",
+                    stockMetricText === "Hết hàng"
+                      ? "text-destructive"
+                      : "text-foreground tabular-nums"
+                  )}
+                >
+                  {stockMetricText}
+                </span>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
       {/* CRITICAL E2E INVARIANT: option label span ("<Label>: <value>") and ToggleGroup buttons share the same parent container */}
       {optionGroups.length === 0 && skuMetaList.length > 1 && (
@@ -1469,6 +1710,15 @@ export function SitePdpView({
                 );
               })}
             </ToggleGroup>
+            {optionNotice?.groupKey === group.key && (
+              <p
+                role="status"
+                data-slot="pdp-option-notice"
+                className="text-sm font-medium text-destructive"
+              >
+                {optionNotice.message}
+              </p>
+            )}
           </div>
         );
       })}
@@ -1499,16 +1749,18 @@ export function SitePdpView({
             <Plus className="size-4" aria-hidden="true" />
           </Button>
         </div>
-        <span
-          className={cn(
-            "text-sm font-medium tabular-nums",
-            maxStock > 0 ? "text-muted-foreground" : "text-destructive"
-          )}
-        >
-          {maxStock > 0
-            ? `Còn ${formatInt(maxStock)} sản phẩm sẵn giao`
-            : "Phân loại này tạm hết hàng"}
-        </span>
+        {!isIncompleteSelection && (
+          <span
+            className={cn(
+              "text-sm font-medium tabular-nums",
+              maxStock > 0 ? "text-muted-foreground" : "text-destructive"
+            )}
+          >
+            {maxStock > 0
+              ? `Còn ${formatInt(maxStock)} sản phẩm sẵn giao`
+              : "Phân loại này tạm hết hàng"}
+          </span>
+        )}
       </div>
 
       {showVouchers && validShopVouchers.length > 0 && (
@@ -1610,6 +1862,10 @@ export function SitePdpView({
               Tạm ngưng nhận đơn
             </Button>
           </div>
+        ) : isIncompleteSelection && missingOptionPrompt ? (
+          <Button type="button" size="lg" className="min-h-11 w-full font-semibold" disabled>
+            {missingOptionPrompt}
+          </Button>
         ) : maxStock > 0 && (skuId || previewMode) ? (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Button
@@ -1696,7 +1952,11 @@ export function SitePdpView({
           ? "grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6"
           : "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6";
 
-  const mobileVariantLabel = selectedVariantLabel;
+  const partialVariantLabel = optionGroups
+    .filter((g) => Boolean(effectiveSelectedOptions[g.key]))
+    .map((g) => `${g.label}: ${effectiveSelectedOptions[g.key]}`)
+    .join(" · ");
+  const mobileVariantLabel = selectedVariantLabel || partialVariantLabel;
   const drawerVariantLabel = [selectedVariantLabel, `Số lượng: ${clampedQty}`]
     .filter(Boolean)
     .join(" · ");
@@ -1867,23 +2127,25 @@ export function SitePdpView({
                   variant="outline"
                   size="icon"
                   className="size-11"
-                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  disabled={isIncompleteSelection || maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("add")}
-                  aria-label="Thêm vào giỏ hàng"
+                  aria-label={missingOptionPrompt ?? "Thêm vào giỏ hàng"}
                 >
                   <ShoppingBag className="size-4" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
                   className="min-h-11 px-5 text-base font-semibold"
-                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  disabled={isIncompleteSelection || maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("buy")}
                 >
-                  {maxStock <= 0
-                    ? "Hết hàng"
-                    : busyAction === "buy"
-                      ? "Đang chuyển..."
-                      : "Mua ngay"}
+                  {isIncompleteSelection && missingOptionPrompt
+                    ? missingOptionPrompt
+                    : maxStock <= 0
+                      ? "Hết hàng"
+                      : busyAction === "buy"
+                        ? "Đang chuyển..."
+                        : "Mua ngay"}
                 </Button>
               </>
             )}
@@ -1898,9 +2160,11 @@ export function SitePdpView({
           onOpenChange={setDrawerOpen}
           brandName={brandName}
           productName={product.name}
-          imageSrc={activeImage}
+          imageSrc={drawerSummary?.imageSrc ?? activeImage}
           variantLabel={drawerSummary?.variantLabel ?? drawerVariantLabel}
-          subtotalVnd={drawerSummary?.subtotalVnd ?? displayPrice * clampedQty}
+          addedSubtotalVnd={drawerSummary?.addedSubtotalVnd ?? displayPrice * clampedQty}
+          cartSubtotalVnd={drawerSummary?.cartSubtotalVnd ?? displayPrice * clampedQty}
+          cartItemCount={drawerSummary?.cartItemCount ?? clampedQty}
           addedNotice={addedNotice}
         />
       )}

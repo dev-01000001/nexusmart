@@ -19,6 +19,33 @@ export const BUYER_RETURN_REASONS: readonly string[] = [
   "Lý do khác",
 ];
 
+/**
+ * Initial selected reason when opening the buyer return request form.
+ * Kept empty so the buyer explicitly selects a reason before advancing (L5).
+ */
+export const INITIAL_BUYER_RETURN_REASON = "";
+
+/** Helper prompt shown on step 1 until the buyer chooses a return reason (L5). */
+export const SELECT_RETURN_REASON_HINT = "Chọn lý do trả hàng";
+
+export function isBuyerReturnReasonSelected(reason: string | null | undefined): boolean {
+  return (reason ?? "").trim().length > 0;
+}
+
+/**
+ * Gates the return wizard's "Tiếp theo" button.
+ * On step 1, advancing stays locked until a return reason is selected (L5).
+ */
+export function canAdvanceReturnWizardStep(input: {
+  step: 1 | 2 | 3;
+  reason: string | null | undefined;
+}): boolean {
+  if (input.step === 1) {
+    return isBuyerReturnReasonSelected(input.reason);
+  }
+  return input.step === 2;
+}
+
 export type ReturnRequestType = "REFUND" | "EXCHANGE";
 
 export interface BuyerReturnCopy {

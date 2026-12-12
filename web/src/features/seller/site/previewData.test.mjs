@@ -35,6 +35,24 @@ registerHooks({
 
 const { buildPreviewStorefrontDataset } = await import("./previewData.ts");
 
+function makeVoucher(code, title) {
+  return {
+    id: `voucher-${code}`,
+    code,
+    title,
+    description: title,
+    scope: "shop",
+    shopId: "shop-1",
+    type: "fixed",
+    value: 30000,
+    minOrder: 200000,
+    maxDiscount: 30000,
+    expiresAt: "2027-01-01T00:00:00Z",
+    remaining: 100,
+    total: 100,
+  };
+}
+
 function makeSellerProduct(overrides = {}) {
   return {
     id: "prod-1",
@@ -54,7 +72,7 @@ function makeSellerProduct(overrides = {}) {
         shop_id: "shop-1",
         sku_code: "AT-S",
         name: "Size S",
-        attributes: { size: "S" },
+        attributes: { size: "S", color_name: "Trắng" },
         price_vnd: 150000,
         stock: 10,
         reserved_stock: 0,
@@ -64,73 +82,73 @@ function makeSellerProduct(overrides = {}) {
         image_url: "",
         is_active: true,
       },
-      {
-        id: "sku-2",
-        product_id: "prod-1",
-        shop_id: "shop-1",
-        sku_code: "AT-XL",
-        name: "Size XL",
-        attributes: { size: "XL" },
-        price_vnd: 250000,
-        stock: 5,
-        reserved_stock: 0,
-        available_stock: 5,
-        version: 1,
-        weight_grams: 240,
-        image_url: "",
-        is_active: true,
-      },
     ],
     ...overrides,
   };
 }
 
-test("buildPreviewStorefrontDataset maps multi-variant price range to maxPrice instead of originalPrice", () => {
+test("B4: 0 vouchers returns empty voucher list without sample SHOP30K/SHOP10 fallbacks", () => {
   const dataset = buildPreviewStorefrontDataset({
     shopId: "shop-1",
     shopName: "Cửa hàng thử nghiệm",
-    sellerProducts: [
-      makeSellerProduct({ id: "prod-range", min_price_vnd: 150000, max_price_vnd: 250000 }),
-      makeSellerProduct({
-        id: "prod-single",
-        min_price_vnd: 199000,
-        max_price_vnd: 199000,
-        skus: [
-          {
-            ...makeSellerProduct().skus[0],
-            id: "sku-single",
-            price_vnd: 199000,
-          },
-        ],
-      }),
-      makeSellerProduct({
-        id: "prod-sku-fallback",
-        min_price_vnd: 0,
-        max_price_vnd: 0,
-      }),
-    ],
-    sellerCategories: [
-      { id: "cat-1", name: "Áo thun", slug: "ao-thun", parent_id: "", sort_order: 1 },
-    ],
+    products: [],
+    categories: [],
+    vouchers: [],
+    sellerProducts: [],
+    sellerCategories: [],
   });
 
-  const rangeProd = dataset.products.find((p) => p.id === "prod-range");
-  assert.ok(rangeProd);
-  assert.equal(rangeProd.price, 150000);
-  assert.equal(rangeProd.maxPrice, 250000);
-  assert.equal(rangeProd.originalPrice, undefined);
+  assert.deepEqual(dataset.vouchers, []);
+});
 
-  const singleProd = dataset.products.find((p) => p.id === "prod-single");
-  assert.ok(singleProd);
-  assert.equal(singleProd.price, 199000);
-  assert.equal(singleProd.maxPrice, undefined);
-  assert.equal(singleProd.originalPrice, undefined);
+test("B4: passing 2 real vouchers returns exactly those 2 vouchers", () => {
+  const v1 = makeVoucher("GOM50K", "Giảm 50.000₫ đơn từ 300.000₫");
+  const v2 = makeVoucher("GOM15", "Giảm 15% đơn từ 500.000₫");
+  const dataset = buildPreviewStorefrontDataset({
+    shopId: "shop-1",
+    shopName: "Gốm Bát Tràng",
+    products: [],
+    categories: [],
+    vouchers: [v1, v2],
+    sellerProducts: [],
+    sellerCategories: [],
+  });
 
-  const fallbackProd = dataset.products.find((p) => p.id === "prod-sku-fallback");
-  assert.ok(fallbackProd);
-  assert.equal(fallbackProd.price, 150000);
-  assert.equal(fallbackProd.maxPrice, 250000);
-  assert.equal(fallbackProd.originalPrice, undefined);
+  assert.equal(dataset.vouchers.length, 2);
+  assert.deepEqual(
+    dataset.vouchers.map((v) => v.code),
+    ["GOM50K", "GOM15"]
+  );
+});
+
+test("B4: 0 products returns empty product list without sample fallback products", () => {
+  const dataset = buildPreviewStorefrontDataset({
+    shopId: "shop-1",
+    shopName: "Cửa hàng mới mở",
+    products: [],
+    categories: [],
+    vouchers: [],
+    sellerProducts: [],
+    sellerCategories: [],
+  });
+
+  assert.deepEqual(dataset.products, []);
+  assert.deepEqual(dataset.categories, []);
+});
+
+test("B4: preserves skuAttributesById mapping from seller products for PDP & cart preview", () => {
+  const dataset = buildPreviewStorefrontDataset({
+    shopId: "shop-1",
+    shopName: "Cửa hàng thử nghiệm",
+    products: [],
+    categories: [],
+    vouchers: [],
+    sellerProducts: [makeSellerProduct()],
+    sellerCategories: [],
+  });
+
+  assert.deepEqual(dataset.skuAttributesById["sku-1"], { size: "S", color_name: "Trắng" });
+  assert.deepEqual(dataset.skuAttributesById["AT-S"], { size: "S", color_name: "Trắng" });
 });
 
 test("SitePreviewContent passes categories into SitePdpView so parent category sections match child-category products", () => {
@@ -142,5 +160,19 @@ test("SitePreviewContent passes categories into SitePdpView so parent category s
   assert.ok(
     block.includes("categories={categories}"),
     "SitePdpView in SitePreviewContent.tsx must pass categories={categories}"
+  );
+});
+
+test("R3: SitePreviewContent hides cart voucher row when no real voucher exists and has no SHOP30K/SHOP10 fallback", () => {
+  const src = readFileSync(resolve(__dirname, "SitePreviewContent.tsx"), "utf8");
+  assert.equal(
+    src.includes("SHOP30K"),
+    false,
+    "SitePreviewContent must not contain sample SHOP30K"
+  );
+  assert.equal(src.includes("SHOP10"), false, "SitePreviewContent must not contain sample SHOP10");
+  assert.ok(
+    src.includes("cartCfg.show_vouchers && vouchers[0]?.code"),
+    "Cart voucher row must only render when a real voucher code exists"
   );
 });

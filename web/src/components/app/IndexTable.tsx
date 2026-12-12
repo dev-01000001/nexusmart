@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TableCell, TableHead } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 export interface IndexTableTab {
@@ -13,24 +15,62 @@ export interface IndexTableTab {
   href?: string;
 }
 
-export interface IndexTableSelection {
+/** Legacy selection bar contract (kept for backwards compatibility with existing callers). */
+export interface IndexTableLegacySelection {
   count: number;
   actions: React.ReactNode;
   onClear: () => void;
 }
 
-export interface IndexTableProps {
+/** Controlled multi-row selection contract (C9). */
+export interface IndexTableRowSelection<T = unknown> {
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
+  getRowId: (row: T) => string;
+  rows: readonly T[];
+  bulkActions?: React.ReactNode;
+}
+
+export type IndexTableSelection<T = unknown> =
+  IndexTableLegacySelection | IndexTableRowSelection<T>;
+
+function isRowSelection<T>(
+  selection: IndexTableSelection<T> | undefined
+): selection is IndexTableRowSelection<T> {
+  return Boolean(selection && "selectedIds" in selection && Array.isArray(selection.selectedIds));
+}
+
+export interface IndexTableSelectionContextValue {
+  selectedIds: readonly string[];
+  pageRowIds: readonly string[];
+  allPageSelected: boolean;
+  somePageSelected: boolean;
+  isRowSelected: (id: string) => boolean;
+  toggleRow: (id: string, checked?: boolean) => void;
+  toggleAllOnPage: (checked?: boolean) => void;
+  clearSelection: () => void;
+}
+
+const IndexTableSelectionContext = React.createContext<IndexTableSelectionContextValue | null>(
+  null
+);
+
+export function useIndexTableSelection(): IndexTableSelectionContextValue | null {
+  return React.useContext(IndexTableSelectionContext);
+}
+
+export interface IndexTableProps<T = unknown> {
   tabs?: IndexTableTab[];
   activeTab?: string;
   onTabChange?: (key: string) => void;
   toolbar?: React.ReactNode;
-  selection?: IndexTableSelection;
+  selection?: IndexTableSelection<T>;
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }
 
-export function IndexTable({
+export function IndexTable<T = unknown>({
   tabs,
   activeTab,
   onTabChange,
@@ -39,30 +79,80 @@ export function IndexTable({
   footer,
   children,
   className,
-}: IndexTableProps) {
-  const hasSelection = Boolean(selection && selection.count > 0);
+}: IndexTableProps<T>) {
+  const rowSel = isRowSelection(selection) ? selection : null;
+  const legacySel = selection && !rowSel ? (selection as IndexTableLegacySelection) : null;
+
+  const selectionCount = rowSel ? rowSel.selectedIds.length : (legacySel?.count ?? 0);
+  const hasSelection = selectionCount > 0;
   const showHeader = hasSelection || Boolean(tabs && tabs.length > 0) || Boolean(toolbar);
 
-  return (
+  let selectionContextValue: IndexTableSelectionContextValue | null = null;
+  if (rowSel) {
+    const selectedSet = new Set(rowSel.selectedIds);
+    const pageRowIds = rowSel.rows.map((row) => rowSel.getRowId(row));
+    const selectedOnPageCount = pageRowIds.reduce(
+      (acc, id) => (selectedSet.has(id) ? acc + 1 : acc),
+      0
+    );
+    const allPageSelected = pageRowIds.length > 0 && selectedOnPageCount === pageRowIds.length;
+    const somePageSelected = selectedOnPageCount > 0 && !allPageSelected;
+
+    selectionContextValue = {
+      selectedIds: rowSel.selectedIds,
+      pageRowIds,
+      allPageSelected,
+      somePageSelected,
+      isRowSelected: (id: string) => selectedSet.has(id),
+      toggleRow: (id: string, checked?: boolean) => {
+        const shouldSelect = checked !== undefined ? checked : !selectedSet.has(id);
+        if (shouldSelect) {
+          if (selectedSet.has(id)) return;
+          rowSel.onChange([...rowSel.selectedIds, id]);
+        } else {
+          if (!selectedSet.has(id)) return;
+          rowSel.onChange(rowSel.selectedIds.filter((item) => item !== id));
+        }
+      },
+      toggleAllOnPage: (checked?: boolean) => {
+        const shouldSelectAll = checked !== undefined ? checked : !allPageSelected;
+        if (shouldSelectAll) {
+          const next = [...rowSel.selectedIds];
+          for (const id of pageRowIds) {
+            if (!selectedSet.has(id)) next.push(id);
+          }
+          rowSel.onChange(next);
+        } else {
+          const pageSet = new Set(pageRowIds);
+          rowSel.onChange(rowSel.selectedIds.filter((id) => !pageSet.has(id)));
+        }
+      },
+      clearSelection: () => rowSel.onChange([]),
+    };
+  }
+
+  const content = (
     <div className={cn("overflow-hidden rounded-xl bg-card shadow-card", className)}>
       {showHeader ? (
         <div className="flex flex-col items-stretch gap-2 border-b border-border px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4">
-          {hasSelection && selection ? (
+          {hasSelection && (rowSel || legacySel) ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground tabular-nums">
-                <span>Đã chọn {selection.count} mục</span>
+                <span>Đã chọn {selectionCount} mục</span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={selection.onClear}
+                  onClick={rowSel ? () => rowSel.onChange([]) : legacySel?.onClear}
                   className="text-muted-foreground hover:text-foreground"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                   <span>Bỏ chọn</span>
                 </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-2">{selection.actions}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                {rowSel ? rowSel.bulkActions : legacySel?.actions}
+              </div>
             </div>
           ) : (
             <>
@@ -140,6 +230,127 @@ export function IndexTable({
       ) : null}
     </div>
   );
+
+  if (!selectionContextValue) {
+    return content;
+  }
+
+  return (
+    <IndexTableSelectionContext.Provider value={selectionContextValue}>
+      {content}
+    </IndexTableSelectionContext.Provider>
+  );
+}
+
+function resolvePageCheckedState(
+  ctx: Pick<IndexTableSelectionContextValue, "allPageSelected" | "somePageSelected">
+): boolean | "indeterminate" {
+  return ctx.allPageSelected ? true : ctx.somePageSelected ? "indeterminate" : false;
+}
+
+export function IndexTableSelectAllHead({
+  label = "Chọn tất cả trên trang",
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  const ctx = useIndexTableSelection();
+  if (!ctx) return null;
+
+  return (
+    <TableHead className={cn("w-10 px-3", className)}>
+      <Checkbox
+        checked={resolvePageCheckedState(ctx)}
+        disabled={ctx.pageRowIds.length === 0}
+        aria-label={label}
+        className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
+        onCheckedChange={(value) => ctx.toggleAllOnPage(value === true)}
+      />
+    </TableHead>
+  );
+}
+
+export function IndexTableSelectRowCell({
+  rowId,
+  label,
+  className,
+}: {
+  rowId: string;
+  label: string;
+  className?: string;
+}) {
+  const ctx = useIndexTableSelection();
+  if (!ctx) return null;
+
+  return (
+    <TableCell
+      className={cn("w-10 px-3", className)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <Checkbox
+        checked={ctx.isRowSelected(rowId)}
+        aria-label={label}
+        onCheckedChange={(value) => ctx.toggleRow(rowId, value === true)}
+      />
+    </TableCell>
+  );
+}
+
+export function IndexTableSelectAllCheckbox({
+  label = "Chọn tất cả trên trang",
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
+  const ctx = useIndexTableSelection();
+  if (!ctx || ctx.pageRowIds.length === 0) return null;
+
+  return (
+    <label
+      className={cn(
+        "inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground select-none",
+        className
+      )}
+    >
+      <Checkbox
+        checked={resolvePageCheckedState(ctx)}
+        aria-label={label}
+        className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
+        onCheckedChange={(value) => ctx.toggleAllOnPage(value === true)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function IndexTableSelectCheckbox({
+  rowId,
+  label,
+  className,
+}: {
+  rowId: string;
+  label: string;
+  className?: string;
+}) {
+  const ctx = useIndexTableSelection();
+  if (!ctx) return null;
+
+  return (
+    <div
+      className={cn("-m-2 flex min-h-10 min-w-10 shrink-0 items-center justify-center", className)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <Checkbox
+        checked={ctx.isRowSelected(rowId)}
+        aria-label={label}
+        onCheckedChange={(value) => ctx.toggleRow(rowId, value === true)}
+      />
+    </div>
+  );
 }
 
 export interface IndexRowCardProps {
@@ -150,6 +361,8 @@ export interface IndexRowCardProps {
   badge?: React.ReactNode;
   meta?: React.ReactNode;
   leading?: React.ReactNode;
+  rowId?: string;
+  selectionLabel?: string;
   className?: string;
 }
 
@@ -161,8 +374,16 @@ export function IndexRowCard({
   badge,
   meta,
   leading,
+  rowId,
+  selectionLabel,
   className,
 }: IndexRowCardProps) {
+  const selectionCtx = useIndexTableSelection();
+  const resolvedLeading =
+    leading ??
+    (selectionCtx && rowId ? (
+      <IndexTableSelectCheckbox rowId={rowId} label={selectionLabel ?? `Chọn mục ${rowId}`} />
+    ) : null);
   const body = (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       {media ? <div className="shrink-0">{media}</div> : null}
@@ -188,13 +409,13 @@ export function IndexRowCard({
         className
       )}
     >
-      {leading ? (
+      {resolvedLeading ? (
         <div
           className="shrink-0 pt-0.5"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          {leading}
+          {resolvedLeading}
         </div>
       ) : null}
 
