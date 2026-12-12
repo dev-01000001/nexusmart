@@ -336,7 +336,7 @@ export function TemplateGalleryTab({
                     </p>
                     <p>
                       <strong className="font-medium text-foreground">Giữ nguyên:</strong> tên cửa
-                      hàng, khẩu hiệu, logo, menu và SEO.
+                      hàng, khẩu hiệu, logo, menu và phần tối ưu tìm kiếm.
                     </p>
                     <p>
                       Website đang hiển thị không đổi cho tới khi bạn xuất bản. Ngay sau khi áp

@@ -133,7 +133,7 @@ export function resolveSiteErrorMessage(
       status: 400,
       code: "SSRF_REJECTED",
       message:
-        "Đường dẫn ảnh trỏ tới địa chỉ mạng nội bộ không được phép sử dụng. Vui lòng tải ảnh trực tiếp lên thư viện cửa hàng hoặc dùng liên kết ảnh công khai (https://).",
+        "Đường dẫn ảnh trỏ tới địa chỉ mạng nội bộ nên không dùng được. Vui lòng bấm Tải ảnh lên để tải ảnh từ máy, hoặc dùng liên kết ảnh công khai bắt đầu bằng https://.",
     };
   }
   if (

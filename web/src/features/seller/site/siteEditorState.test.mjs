@@ -8,6 +8,7 @@ import { createDefaultTemplateConfig } from "./siteEditorUtils.ts";
 import {
   buildSaveDraftRequestBody,
   createDraftSnapshot,
+  hasUnsavedEditorEdits,
   isDraftDirty,
   resolveDefaultPreviewDevice,
   resolveNavigationInterceptTarget,
@@ -22,6 +23,56 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 test("B2: isDraftDirty returns true when no saved snapshot exists (new site)", () => {
   const cfg = createDefaultTemplateConfig("Xưởng Gốm Bát Tràng");
   assert.equal(isDraftDirty(null, { subdomain: "gom-bat-trang", config: cfg }), true);
+});
+
+test("R1: hasUnsavedEditorEdits does not block new site with no edits, blocks once a field is edited", () => {
+  const initialCfg = createDefaultTemplateConfig("Xưởng Gốm Mới", "Gốm sứ thủ công");
+  const initialSnapshot = createDraftSnapshot("gom-moi", initialCfg);
+
+  // New shop (savedSnapshot === null), untouched -> should NOT block navigation or beforeunload
+  assert.equal(
+    hasUnsavedEditorEdits(null, initialSnapshot, { subdomain: "gom-moi", config: initialCfg }),
+    false
+  );
+
+  // New shop edits accent color -> SHOULD block
+  const editedCfg = {
+    ...initialCfg,
+    theme: { ...initialCfg.theme, accent_color: "#1E5C45" },
+  };
+  assert.equal(
+    hasUnsavedEditorEdits(null, initialSnapshot, { subdomain: "gom-moi", config: editedCfg }),
+    true
+  );
+
+  // Reverting back to initial snapshot -> does NOT block
+  assert.equal(
+    hasUnsavedEditorEdits(null, initialSnapshot, {
+      subdomain: "gom-moi",
+      config: {
+        ...editedCfg,
+        theme: { ...editedCfg.theme, accent_color: initialCfg.theme.accent_color },
+      },
+    }),
+    false
+  );
+
+  // Existing site (savedSnapshot !== null) compares against savedSnapshot
+  const savedSnapshot = createDraftSnapshot("gom-moi", editedCfg);
+  assert.equal(
+    hasUnsavedEditorEdits(savedSnapshot, initialSnapshot, {
+      subdomain: "gom-moi",
+      config: editedCfg,
+    }),
+    false
+  );
+  assert.equal(
+    hasUnsavedEditorEdits(savedSnapshot, initialSnapshot, {
+      subdomain: "gom-moi",
+      config: initialCfg,
+    }),
+    true
+  );
 });
 
 test("B2: isDraftDirty returns false when identical, true on single-field change, false when reverted", () => {

@@ -13,7 +13,7 @@ import type { SiteTemplateConfig, TemplatePageKey } from "@/features/site/templa
 import { PreviewToolbar } from "./PreviewToolbar";
 import { SitePreviewContent } from "./SitePreviewContent";
 import { SitePreviewFrame, type DevicePreviewWidth } from "./SitePreviewFrame";
-import { previewDefaultDeviceForWidth } from "./previewSectionSelect";
+import { resolveDefaultPreviewDevice } from "./siteEditorState";
 import { formatSiteTemplateDisplayName } from "./siteEditorUtils";
 
 export interface SiteDraftPreviewClientProps {
@@ -46,7 +46,7 @@ export function SiteDraftPreviewClient({
 
   useEffect(() => {
     if (userSelectedDeviceRef.current) return;
-    const initial = previewDefaultDeviceForWidth(window.innerWidth);
+    const initial = resolveDefaultPreviewDevice(window.innerWidth);
     if (initial !== "1440") {
       setDevice(initial);
     }

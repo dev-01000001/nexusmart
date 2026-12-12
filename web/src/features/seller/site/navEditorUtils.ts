@@ -2,11 +2,30 @@
 // No React/Next.js imports so this module runs in client components and `node --test`.
 
 import type { SiteNavigationLink } from "../../../lib/site/types.ts";
+import type { SiteHeaderStyle } from "../../site/templateTypes.ts";
 import {
   MAX_NAV_HEADER_LINKS,
   createDefaultHeaderNavigation,
   createDefaultNavigationLink,
 } from "./siteEditorUtils.ts";
+
+export const DEFAULT_HEADER_NAV_NOTE =
+  "Website đang dùng menu mặc định. Bạn sửa, thêm hay xóa mục nào thì menu này thành menu riêng của cửa hàng.";
+
+export const ANCHOR_MINIMAL_HEADER_NAV_NOTE =
+  "Kiểu đầu trang Điều hướng neo một trang tự tạo liên kết tới các khối trên trang chủ (khi có từ 2 khối hỗ trợ trở lên) lúc xem trên máy tính, còn trên điện thoại hiện 4 mục dưới đây. Bạn sửa, thêm hay xóa mục nào thì cả hai nơi sẽ dùng menu riêng này.";
+
+/**
+ * Returns the helper notice shown above the default header links when `navigation.header` is empty.
+ * For `anchor-minimal`, reflects `SiteShell.tsx:368-422` (desktop renders section anchors when at
+ * least 2 eligible homepage sections exist, while mobile drawer still shows the 4 default items).
+ */
+export function navDefaultHeaderNote(headerStyle?: SiteHeaderStyle): string {
+  if (headerStyle === "anchor-minimal") {
+    return ANCHOR_MINIMAL_HEADER_NAV_NOTE;
+  }
+  return DEFAULT_HEADER_NAV_NOTE;
+}
 
 /**
  * Returns true when the site has no customized header links yet (so the storefront displays the

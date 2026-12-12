@@ -4,11 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import {
-  previewDefaultDeviceForWidth,
-  previewFindSelectableId,
-  previewSelectionCss,
-} from "./previewSectionSelect.ts";
+import { previewFindSelectableId, previewSelectionCss } from "./previewSectionSelect.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -57,16 +53,4 @@ test("U2: SitePreviewFrame implements the 3 optional props contract and <style d
   assert.ok(src.includes("iframeCss.escape("));
   assert.ok(src.includes("previewFindSelectableId("));
   assert.ok(src.includes("previewSelectionCss("));
-});
-
-test("U10: previewDefaultDeviceForWidth defaults to 390 below 768px and 1440 at >= 768px", () => {
-  assert.equal(previewDefaultDeviceForWidth(390), "390");
-  assert.equal(previewDefaultDeviceForWidth(767), "390");
-  assert.equal(previewDefaultDeviceForWidth(768), "1440");
-  assert.equal(previewDefaultDeviceForWidth(1440), "1440");
-
-  const src = readFileSync(resolve(__dirname, "SiteDraftPreviewClient.tsx"), "utf8");
-  assert.ok(src.includes("useEffect"));
-  assert.ok(src.includes("window.innerWidth"));
-  assert.ok(src.includes("previewDefaultDeviceForWidth"));
 });

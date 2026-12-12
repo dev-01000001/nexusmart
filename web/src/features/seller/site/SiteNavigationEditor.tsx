@@ -41,6 +41,7 @@ import type {
   SiteNavigationLinkKind,
 } from "@/lib/site/types";
 import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
+import type { SiteHeaderStyle } from "@/features/site/templateTypes";
 import {
   BUILTIN_NAV_OPTIONS,
   MAX_NAV_COLUMN_TITLE_RUNES,
@@ -57,6 +58,7 @@ import {
 } from "./siteEditorUtils";
 import {
   navAddHeaderLink,
+  navDefaultHeaderNote,
   navDeleteHeaderLink,
   navEditableHeader,
   navIsUsingDefaultHeader,
@@ -74,6 +76,7 @@ export interface SiteNavigationEditorProps {
   sitePages: GatewaySitePage[];
   collections: GatewayCollection[];
   products: GwSellerProduct[];
+  headerStyle?: SiteHeaderStyle;
   disabled?: boolean;
 }
 
@@ -592,6 +595,7 @@ export function SiteNavigationEditor({
   sitePages,
   collections,
   products,
+  headerStyle,
   disabled = false,
 }: SiteNavigationEditorProps) {
   const [confirmResetHeader, setConfirmResetHeader] = useState(false);
@@ -657,8 +661,7 @@ export function SiteNavigationEditor({
         <CardContent className="space-y-3">
           {isUsingDefaultHeader ? (
             <p className="rounded-xl border border-dashed border-border bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-              Website đang dùng menu mặc định. Bạn sửa, thêm hay xóa mục nào thì menu này thành menu
-              riêng của cửa hàng.
+              {navDefaultHeaderNote(headerStyle)}
             </p>
           ) : null}
 

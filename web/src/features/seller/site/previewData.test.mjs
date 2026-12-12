@@ -165,7 +165,11 @@ test("SitePreviewContent passes categories into SitePdpView so parent category s
 
 test("R3: SitePreviewContent hides cart voucher row when no real voucher exists and has no SHOP30K/SHOP10 fallback", () => {
   const src = readFileSync(resolve(__dirname, "SitePreviewContent.tsx"), "utf8");
-  assert.equal(src.includes("SHOP30K"), false, "SitePreviewContent must not contain sample SHOP30K");
+  assert.equal(
+    src.includes("SHOP30K"),
+    false,
+    "SitePreviewContent must not contain sample SHOP30K"
+  );
   assert.equal(src.includes("SHOP10"), false, "SitePreviewContent must not contain sample SHOP10");
   assert.ok(
     src.includes("cartCfg.show_vouchers && vouchers[0]?.code"),

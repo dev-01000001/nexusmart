@@ -1,4 +1,4 @@
-// Pure helpers for SitePreviewFrame section click-to-select (U2) and default mobile width (U10).
+// Pure helpers for SitePreviewFrame section click-to-select (U2).
 // No React/DOM runtime dependencies so this module runs in client components and `node --test`.
 
 /**
@@ -65,12 +65,4 @@ export function previewSelectionCss(
   }
 
   return rules.join("\n");
-}
-
-/**
- * Resolves the initial preview device width on mount: mobile viewports (< 768px) default to 390px
- * so the storefront preview stays legible; wider viewports keep 1440px.
- */
-export function previewDefaultDeviceForWidth(viewportWidth: number): "1440" | "390" {
-  return viewportWidth < 768 ? "390" : "1440";
 }

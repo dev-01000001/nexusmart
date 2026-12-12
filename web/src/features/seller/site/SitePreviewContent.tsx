@@ -133,11 +133,11 @@ export function SitePreviewContent({
 
           <aside className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 text-card-foreground">
             <div className="text-base font-semibold text-foreground">Tóm tắt đơn hàng</div>
-            {cartCfg.show_vouchers && (
+            {cartCfg.show_vouchers && vouchers[0]?.code && (
               <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-2.5 py-2 text-sm">
                 <span className="text-muted-foreground">Mã giảm giá cửa hàng</span>
                 <span className="font-semibold text-foreground tabular-nums">
-                  {vouchers[0]?.code || "SHOP30K"}
+                  {vouchers[0].code}
                 </span>
               </div>
             )}

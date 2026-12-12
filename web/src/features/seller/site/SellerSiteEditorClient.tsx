@@ -1,22 +1,27 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowDown,
+  ArrowDownToLine,
   ArrowUp,
+  ArrowUpToLine,
   Code2,
   ExternalLink,
   Eye,
   EyeOff,
+  GripVertical,
   History,
   MoreHorizontal,
   Plus,
+  Redo2,
   RotateCcw,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -61,6 +66,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -84,6 +90,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
 import { api, ApiError } from "@/lib/api";
@@ -140,7 +147,6 @@ import {
   PDP_LAYOUT_OPTIONS,
   QUICK_MEDIA_ASSETS,
   SECTION_V2_TYPE_META,
-  SECTION_V2_TYPE_ORDER,
   SECTION_VARIANT_LABELS,
   TEMPLATE_PAGE_TABS,
   THEME_PRESETS,
@@ -163,10 +169,26 @@ import {
   validateSubdomainClient,
   validateTemplateDraftClient,
 } from "./siteEditorUtils";
+import { AddSectionPicker } from "./AddSectionPicker";
+import {
+  canRedoHistory,
+  canUndoHistory,
+  createEditorHistory,
+  editorHistoryReducer,
+  resolveHistoryShortcutAction,
+  shouldIgnoreHistoryShortcutTarget,
+} from "./editorHistory";
 import { buildPreviewStorefrontDataset } from "./previewData";
+import {
+  insertSectionAt,
+  moveSection,
+  resolveDefaultInsertIndex,
+  resolveDropTargetIndex,
+} from "./sectionListOps";
 import {
   buildSaveDraftRequestBody,
   createDraftSnapshot,
+  hasUnsavedEditorEdits,
   isDraftDirty,
   resolveDefaultPreviewDevice,
   resolveNavigationInterceptTarget,
@@ -313,27 +335,58 @@ export function SellerSiteEditorClient({
     setActiveTab(resolvedInitialTab);
   }, [resolvedInitialTab]);
 
-  const [subdomain, setSubdomain] = useState<string>(
-    initialSite?.subdomain || suggestSubdomainForShop(activeShop)
-  );
-  const [config, setConfig] = useState<SiteTemplateConfig>(() => {
-    if (initialSite?.draft_config) return initialSite.draft_config;
-    return createDefaultTemplateConfig(activeShop?.name ?? "", activeShop?.description ?? "");
-  });
-  const [savedDraft, setSavedDraft] = useState<DraftSnapshot | null>(() => {
-    if (!initialSite) return null;
-    const initSub = initialSite.subdomain || suggestSubdomainForShop(activeShop);
+  const [initialBaseline] = useState<{ subdomain: string; config: SiteTemplateConfig }>(() => {
+    const initSub = initialSite?.subdomain || suggestSubdomainForShop(activeShop);
     const initCfg =
-      initialSite.draft_config ??
+      initialSite?.draft_config ??
       createDefaultTemplateConfig(activeShop?.name ?? "", activeShop?.description ?? "");
-    return createDraftSnapshot(initSub, initCfg);
+    return { subdomain: initSub, config: initCfg };
   });
+  const [initialDraft] = useState<DraftSnapshot>(() =>
+    createDraftSnapshot(initialBaseline.subdomain, initialBaseline.config)
+  );
+  const [subdomain, setSubdomain] = useState<string>(() => initialBaseline.subdomain);
+  const [configHistory, dispatchHistory] = useReducer(
+    editorHistoryReducer<SiteTemplateConfig>,
+    initialBaseline.config,
+    createEditorHistory
+  );
+  const config = configHistory.present;
+  const canUndo = canUndoHistory(configHistory);
+  const canRedo = canRedoHistory(configHistory);
+
+  const pushConfig = useCallback(
+    (
+      next: SiteTemplateConfig | ((prev: SiteTemplateConfig) => SiteTemplateConfig),
+      coalesceKey?: string
+    ) => {
+      dispatchHistory({ type: "push", next, coalesceKey, now: Date.now() });
+    },
+    []
+  );
+  const resetConfigHistory = useCallback((present: SiteTemplateConfig) => {
+    dispatchHistory({ type: "reset", present });
+  }, []);
+  const replaceConfigPresent = useCallback((present: SiteTemplateConfig) => {
+    dispatchHistory({ type: "replacePresent", present });
+  }, []);
+
+  const [savedDraft, setSavedDraft] = useState<DraftSnapshot | null>(() =>
+    initialSite ? createDraftSnapshot(initialBaseline.subdomain, initialBaseline.config) : null
+  );
 
   const [sectionPageKey, setSectionPageKey] = useState<TemplatePageKey>("home");
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     () => initialSite?.draft_config?.sections[0]?.id ?? "hero-main"
   );
-  const [newSectionType, setNewSectionType] = useState<SiteSectionV2Type>("banner");
+  const [addSectionInsertIndex, setAddSectionInsertIndex] = useState<number | null>(null);
+  const [draggingSectionIdx, setDraggingSectionIdx] = useState<number | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<{
+    index: number;
+    position: "before" | "after";
+  } | null>(null);
+  const sectionEditorContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollEditorNonce, setScrollEditorNonce] = useState<number>(0);
 
   // Shared live preview state for Customize split workspace
   const [previewPage, setPreviewPage] = useState<TemplatePageKey>("home");
@@ -354,9 +407,23 @@ export function SellerSiteEditorClient({
     }
   }, []);
 
+  // U2 & U7: Scroll section editor panel into view after accordion opens or new section is inserted
+  useEffect(() => {
+    if (scrollEditorNonce === 0) return;
+    const rafId = window.requestAnimationFrame(() => {
+      sectionEditorContainerRef.current?.scrollIntoView({ block: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [scrollEditorNonce]);
+
   const dirty = useMemo(
     () => isDraftDirty(savedDraft, { subdomain, config }),
     [savedDraft, subdomain, config]
+  );
+  // R1: Only warn/guard when edits were actually made relative to savedDraft (or initialDraft for new sites)
+  const hasUnsavedEdits = useMemo(
+    () => hasUnsavedEditorEdits(savedDraft, initialDraft, { subdomain, config }),
+    [savedDraft, initialDraft, subdomain, config]
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState<boolean>(false);
@@ -364,6 +431,7 @@ export function SellerSiteEditorClient({
   const [undoingTemplate, setUndoingTemplate] = useState<boolean>(false);
   const undoingTemplateRef = useRef<boolean>(false);
   const applyUndoToastIdRef = useRef<string | number | null>(null);
+  const deleteSectionToastIdRef = useRef<string | number | null>(null);
   const [publishing, setPublishing] = useState<boolean>(false);
   const [publishOpen, setPublishOpen] = useState<boolean>(false);
   const [publishNote, setPublishNote] = useState<string>("");
@@ -379,12 +447,78 @@ export function SellerSiteEditorClient({
         toast.dismiss(applyUndoToastIdRef.current);
         applyUndoToastIdRef.current = null;
       }
+      if (deleteSectionToastIdRef.current !== null) {
+        toast.dismiss(deleteSectionToastIdRef.current);
+        deleteSectionToastIdRef.current = null;
+      }
     };
   }, []);
 
-  // B2: Browser reload/close guard when there are unsaved changes
+  const handleUndo = useCallback(() => {
+    dispatchHistory({ type: "undo" });
+    setFormError(null);
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    dispatchHistory({ type: "redo" });
+    setFormError(null);
+  }, []);
+
+  const hasOpenLocalDialog =
+    publishOpen ||
+    rollbackTarget !== null ||
+    discardOpen ||
+    pendingNavigationHref !== null ||
+    addSectionInsertIndex !== null;
+
+  // U5: Keyboard shortcuts for undo/redo (ignored in inputs/textareas/selects/contenteditable & dialogs)
   useEffect(() => {
-    if (!dirty) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const action = resolveHistoryShortcutAction({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        isComposing: event.isComposing,
+      });
+      if (!action) return;
+      if (hasOpenLocalDialog) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+
+      const activeEl =
+        (event.target instanceof HTMLElement ? event.target : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (
+        activeEl &&
+        shouldIgnoreHistoryShortcutTarget({
+          tagName: activeEl.tagName,
+          isContentEditable:
+            activeEl.isContentEditable ||
+            Boolean(activeEl.closest("[contenteditable]:not([contenteditable='false'])")),
+        })
+      ) {
+        return;
+      }
+
+      if (action === "undo" && canUndo) {
+        event.preventDefault();
+        handleUndo();
+      } else if (action === "redo" && canRedo) {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [hasOpenLocalDialog, canUndo, canRedo, handleUndo, handleRedo]);
+
+  // B2 + R1: Browser reload/close guard only when seller actually made unsaved edits
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
@@ -393,18 +527,18 @@ export function SellerSiteEditorClient({
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [dirty]);
+  }, [hasUnsavedEdits]);
 
-  // B2: In-page link navigation guard (capture phase) when there are unsaved changes
+  // B2 + R1 + R2: In-page link navigation guard (capture phase) when there are unsaved edits
   useEffect(() => {
-    if (!dirty) return;
+    if (!hasUnsavedEdits) return;
     const handleDocumentClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const anchor = target.closest("a[href]");
       if (!(anchor instanceof HTMLAnchorElement)) return;
       const nextHref = resolveNavigationInterceptTarget({
-        dirty,
+        dirty: hasUnsavedEdits,
         href: anchor.getAttribute("href"),
         currentOrigin: window.location.origin,
         currentHref: window.location.href,
@@ -426,7 +560,7 @@ export function SellerSiteEditorClient({
     return () => {
       document.removeEventListener("click", handleDocumentClick, true);
     };
-  }, [dirty]);
+  }, [hasUnsavedEdits]);
 
   const contrastChecks = useMemo(() => checkThemeContrast(config.theme), [config.theme]);
   const allContrastPass = contrastChecks.every((c) => c.passes);
@@ -486,6 +620,33 @@ export function SellerSiteEditorClient({
   );
   const totalSectionsCount = useMemo(() => countAllSections(config), [config]);
 
+  const previewPageSections = useMemo(
+    () => getPageSections(config, previewPage),
+    [config, previewPage]
+  );
+  const selectablePreviewSectionIds = useMemo(
+    () => previewPageSections.map((sec) => sec.id),
+    [previewPageSections]
+  );
+  const sectionAddLimitContext = useMemo(
+    () => ({
+      pageSectionCount: activePageSections.length,
+      pageMaxSections: activePageMeta.maxSections,
+      pageLabel: activePageMeta.label,
+      totalSectionCount: totalSectionsCount,
+      maxTotalSections: MAX_TOTAL_SECTIONS,
+    }),
+    [
+      activePageSections.length,
+      activePageMeta.maxSections,
+      activePageMeta.label,
+      totalSectionsCount,
+    ]
+  );
+  const canAddMoreSectionsOnPage =
+    activePageSections.length < activePageMeta.maxSections &&
+    totalSectionsCount < MAX_TOTAL_SECTIONS;
+
   const selectedSection = useMemo(() => {
     if (activePageSections.length === 0) return null;
     if (selectedSectionId) {
@@ -494,6 +655,18 @@ export function SellerSiteEditorClient({
     }
     return activePageSections[0];
   }, [activePageSections, selectedSectionId]);
+
+  const handleSelectSectionFromPreview = useCallback(
+    (sectionId: string) => {
+      if (previewPageSections.length > 0) {
+        setSectionPageKey(previewPage);
+      }
+      setSelectedSectionId(sectionId);
+      setOpenAccordions((prev) => (prev.includes("sections") ? prev : [...prev, "sections"]));
+      setScrollEditorNonce((n) => n + 1);
+    },
+    [previewPage, previewPageSections.length]
+  );
 
   const activePublishedVersionNumber = useMemo(() => {
     if (site?.published_version_number) return site.published_version_number;
@@ -508,23 +681,31 @@ export function SellerSiteEditorClient({
   );
 
   const updateTheme = (patch: Partial<SiteThemeV2>) => {
-    setConfig((prev) => ({
-      ...prev,
-      theme: { ...prev.theme, ...patch },
-    }));
+    const key = `theme:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        theme: { ...prev.theme, ...patch },
+      }),
+      key
+    );
     setFormError(null);
   };
 
   const updateLayout = (patch: Partial<SiteLayoutConfig>) => {
-    setConfig((prev) => ({
-      ...prev,
-      layout: { ...prev.layout, ...patch },
-    }));
+    const key = `layout:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        layout: { ...prev.layout, ...patch },
+      }),
+      key
+    );
     setFormError(null);
   };
 
   const updateSlots = (patch: Partial<SiteLayoutConfig["slots"]>) => {
-    setConfig((prev) => ({
+    pushConfig((prev) => ({
       ...prev,
       layout: {
         ...prev.layout,
@@ -535,45 +716,66 @@ export function SellerSiteEditorClient({
   };
 
   const updateCatalogPage = (patch: Partial<CatalogPageConfig>) => {
-    setConfig((prev) => ({
-      ...prev,
-      pages: { ...prev.pages, catalog: { ...prev.pages.catalog, ...patch } },
-    }));
-    setFormError(null);
-  };
-
-  const updatePdpPage = (patch: Partial<PdpPageConfig>) => {
-    setConfig((prev) => ({
-      ...prev,
-      pages: { ...prev.pages, pdp: { ...prev.pages.pdp, ...patch } },
-    }));
-    setFormError(null);
-  };
-
-  const updateCartPage = (patch: Partial<CartPageConfig>) => {
-    setConfig((prev) => ({
-      ...prev,
-      pages: { ...prev.pages, cart: { ...prev.pages.cart, ...patch } },
-    }));
-    setFormError(null);
-  };
-
-  const updateInfoPage = (patch: Partial<InfoPageConfig>) => {
-    setConfig((prev) => ({
-      ...prev,
-      pages: { ...prev.pages, info: { ...prev.pages.info, ...patch } },
-    }));
-    setFormError(null);
-  };
-
-  const updateActivePageSections = (updater: (prev: SiteSectionV2[]) => SiteSectionV2[]) => {
-    setConfig((prev) =>
-      setPageSections(prev, sectionPageKey, updater(getPageSections(prev, sectionPageKey)))
+    const key = `page:catalog:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        pages: { ...prev.pages, catalog: { ...prev.pages.catalog, ...patch } },
+      }),
+      key
     );
     setFormError(null);
   };
 
-  const handleAddSection = () => {
+  const updatePdpPage = (patch: Partial<PdpPageConfig>) => {
+    const key = `page:pdp:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        pages: { ...prev.pages, pdp: { ...prev.pages.pdp, ...patch } },
+      }),
+      key
+    );
+    setFormError(null);
+  };
+
+  const updateCartPage = (patch: Partial<CartPageConfig>) => {
+    const key = `page:cart:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        pages: { ...prev.pages, cart: { ...prev.pages.cart, ...patch } },
+      }),
+      key
+    );
+    setFormError(null);
+  };
+
+  const updateInfoPage = (patch: Partial<InfoPageConfig>) => {
+    const key = `page:info:${Object.keys(patch).sort().join(",")}`;
+    pushConfig(
+      (prev) => ({
+        ...prev,
+        pages: { ...prev.pages, info: { ...prev.pages.info, ...patch } },
+      }),
+      key
+    );
+    setFormError(null);
+  };
+
+  const updateActivePageSections = (
+    updater: (prev: SiteSectionV2[]) => SiteSectionV2[],
+    coalesceKey?: string
+  ) => {
+    pushConfig(
+      (prev) =>
+        setPageSections(prev, sectionPageKey, updater(getPageSections(prev, sectionPageKey))),
+      coalesceKey
+    );
+    setFormError(null);
+  };
+
+  const handleInsertSectionAt = (type: SiteSectionV2Type, index: number) => {
     if (activePageSections.length >= activePageMeta.maxSections) {
       setFormError(
         `${activePageMeta.label} hỗ trợ tối đa ${activePageMeta.maxSections} khối nội dung.`
@@ -584,32 +786,55 @@ export function SellerSiteEditorClient({
       setFormError(`Toàn bộ website hỗ trợ tối đa ${MAX_TOTAL_SECTIONS} khối nội dung.`);
       return;
     }
-    const created = createSectionV2Template(newSectionType, activePageSections.length);
-    updateActivePageSections((prev) => [...prev, created]);
+    const created = createSectionV2Template(type, activePageSections.length);
+    const boundedIndex = Math.max(0, Math.min(index, activePageSections.length));
+    updateActivePageSections((prev) => insertSectionAt(prev, boundedIndex, created));
     setSelectedSectionId(created.id);
-    showToast(
-      `Đã thêm khối "${SECTION_V2_TYPE_META[newSectionType].label}" vào ${activePageMeta.label}.`
-    );
+    setOpenAccordions((prev) => (prev.includes("sections") ? prev : [...prev, "sections"]));
+    setScrollEditorNonce((n) => n + 1);
+    showToast(`Đã thêm khối "${SECTION_V2_TYPE_META[type].label}" vào ${activePageMeta.label}.`);
+  };
+
+  const handleMoveSectionTo = (from: number, to: number) => {
+    if (from === to || from < 0 || from >= activePageSections.length) return;
+    if (to < 0 || to >= activePageSections.length) return;
+    updateActivePageSections((prev) => moveSection(prev, from, to));
   };
 
   const handleMoveSection = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= activePageSections.length) return;
-    updateActivePageSections((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(target, 0, moved);
-      return copy;
-    });
+    handleMoveSectionTo(index, index + delta);
+  };
+
+  const handleToggleSectionVisibility = (id: string) => {
+    updateActivePageSections((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, visible: !item.visible } : item))
+    );
   };
 
   const handleDeleteSection = (id: string) => {
+    const targetSec = activePageSections.find((s) => s.id === id);
+    if (!targetSec) return;
+    const label = getSectionHeadingPreview(targetSec);
     updateActivePageSections((prev) => {
       const next = prev.filter((s) => s.id !== id);
       if (selectedSectionId === id) {
         setSelectedSectionId(next[0]?.id ?? null);
       }
       return next;
+    });
+    if (deleteSectionToastIdRef.current !== null) {
+      toast.dismiss(deleteSectionToastIdRef.current);
+    }
+    deleteSectionToastIdRef.current = toast(`Đã xóa khối ${label}.`, {
+      duration: 8_000,
+      action: {
+        label: "Hoàn tác",
+        onClick: () => {
+          dispatchHistory({ type: "undo" });
+          setSelectedSectionId(id);
+          setFormError(null);
+        },
+      },
     });
   };
 
@@ -629,7 +854,7 @@ export function SellerSiteEditorClient({
       if (res.site) {
         setSite(res.site);
       }
-      setConfig(restoredCfg);
+      resetConfigHistory(restoredCfg);
       setSubdomain(restoredSub);
       setSectionPageKey("home");
       setPreviewPage("home");
@@ -683,7 +908,7 @@ export function SellerSiteEditorClient({
             ...(config.seo ? { seo: config.seo } : {}),
           } as SiteTemplateConfig);
         const appliedSub = res.site.subdomain || cleanSub;
-        setConfig(appliedCfg);
+        resetConfigHistory(appliedCfg);
         setSubdomain(appliedSub);
         setSectionPageKey("home");
         setPreviewPage("home");
@@ -743,7 +968,7 @@ export function SellerSiteEditorClient({
       if (res.site) {
         setSite(res.site);
         if (res.site.draft_config) {
-          setConfig(res.site.draft_config);
+          replaceConfigPresent(res.site.draft_config);
         }
         setSubdomain(persistedSub);
       }
@@ -769,13 +994,10 @@ export function SellerSiteEditorClient({
   };
 
   const handleConfirmDiscard = () => {
-    if (!savedDraft) {
-      setDiscardOpen(false);
-      return;
-    }
-    const restoredCfg = buildCleanTemplateConfigPayload(savedDraft.config);
-    setConfig(restoredCfg);
-    setSubdomain(savedDraft.subdomain);
+    const baseline = savedDraft ?? initialDraft;
+    const restoredCfg = buildCleanTemplateConfigPayload(baseline.config);
+    resetConfigHistory(restoredCfg);
+    setSubdomain(baseline.subdomain);
     setFormError(null);
     const nextSecs = getPageSections(restoredCfg, sectionPageKey);
     if (!nextSecs.some((s) => s.id === selectedSectionId)) {
@@ -789,16 +1011,6 @@ export function SellerSiteEditorClient({
     const targetHref = pendingNavigationHref;
     setPendingNavigationHref(null);
     if (!targetHref) return;
-    try {
-      const targetUrl = new URL(targetHref, window.location.origin);
-      if (targetUrl.pathname === window.location.pathname && savedDraft) {
-        setConfig(buildCleanTemplateConfigPayload(savedDraft.config));
-        setSubdomain(savedDraft.subdomain);
-        setFormError(null);
-      }
-    } catch {
-      // Ignore URL parse error and proceed with navigation
-    }
     router.push(targetHref);
   };
 
@@ -862,7 +1074,7 @@ export function SellerSiteEditorClient({
         const restoredSub = res.site.subdomain || subdomain;
         const restoredCfg = res.site.draft_config ?? config;
         if (res.site.draft_config) {
-          setConfig(res.site.draft_config);
+          resetConfigHistory(res.site.draft_config);
           setSectionPageKey("home");
           setPreviewPage("home");
           setSelectedSectionId(res.site.draft_config.sections[0]?.id ?? null);
@@ -1008,6 +1220,60 @@ export function SellerSiteEditorClient({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <TooltipProvider delayDuration={200}>
+            <div className="inline-flex items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Hoàn tác (⌘Z / Ctrl+Z)"
+                      disabled={
+                        !canUndo ||
+                        savingDraft ||
+                        publishing ||
+                        Boolean(applyingTemplateId) ||
+                        undoingTemplate
+                      }
+                      onClick={handleUndo}
+                      className="size-10 rounded-full md:size-8"
+                    >
+                      <Undo2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Hoàn tác (⌘Z / Ctrl+Z)</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Làm lại (⌘⇧Z / Ctrl+Y)"
+                      disabled={
+                        !canRedo ||
+                        savingDraft ||
+                        publishing ||
+                        Boolean(applyingTemplateId) ||
+                        undoingTemplate
+                      }
+                      onClick={handleRedo}
+                      className="size-10 rounded-full md:size-8"
+                    >
+                      <Redo2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Làm lại (⌘⇧Z / Ctrl+Y)</TooltipContent>
+              </Tooltip>
+            </div>
+          </TooltipProvider>
+
           {site ? (
             <Button variant="ghost" size="sm" asChild className="min-h-10 md:min-h-8">
               <Link href="/seller/site/preview">Xem trước</Link>
@@ -1024,7 +1290,7 @@ export function SellerSiteEditorClient({
             </Button>
           )}
 
-          {dirty && savedDraft ? (
+          {hasUnsavedEdits ? (
             <Button
               type="button"
               variant="ghost"
@@ -2111,38 +2377,24 @@ export function SellerSiteEditorClient({
                         })}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <Select
-                          value={newSectionType}
-                          onValueChange={(v) => setNewSectionType(v as SiteSectionV2Type)}
-                        >
-                          <SelectTrigger
-                            size="sm"
-                            className="min-w-0 flex-1 bg-card"
-                            aria-label="Chọn loại khối nội dung muốn thêm"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {SECTION_V2_TYPE_ORDER.map((t) => (
-                              <SelectItem key={t} value={t}>
-                                {SECTION_V2_TYPE_META[t].label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                      <div>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={
-                            activePageSections.length >= activePageMeta.maxSections ||
-                            totalSectionsCount >= MAX_TOTAL_SECTIONS
+                          disabled={!canAddMoreSectionsOnPage}
+                          onClick={() =>
+                            setAddSectionInsertIndex(
+                              resolveDefaultInsertIndex(
+                                activePageSections,
+                                selectedSection?.id ?? selectedSectionId
+                              )
+                            )
                           }
-                          onClick={handleAddSection}
+                          className="min-h-10 w-full md:min-h-8"
                         >
-                          <Plus className="size-3.5" aria-hidden="true" />
-                          <span>Thêm</span>
+                          <Plus className="size-4" aria-hidden="true" />
+                          <span>Thêm khối</span>
                         </Button>
                       </div>
 
@@ -2158,105 +2410,227 @@ export function SellerSiteEditorClient({
                             const variantLabel = sec.variant
                               ? (SECTION_VARIANT_LABELS[sec.variant] ?? sec.variant)
                               : "";
+                            const secHeading = getSectionHeadingPreview(sec);
+                            const showDropBefore =
+                              dropIndicator?.index === idx &&
+                              dropIndicator.position === "before" &&
+                              draggingSectionIdx !== null &&
+                              draggingSectionIdx !== idx;
+                            const showDropAfter =
+                              dropIndicator?.index === idx &&
+                              dropIndicator.position === "after" &&
+                              draggingSectionIdx !== null &&
+                              draggingSectionIdx !== idx;
                             return (
                               <div
                                 key={sec.id}
-                                className={cn(
-                                  "space-y-2 rounded-lg border p-2.5 transition-colors",
-                                  isSelected
-                                    ? "border-brand bg-badge-info-bg/35"
-                                    : "border-border bg-muted/35 hover:border-input"
-                                )}
+                                className="space-y-1"
+                                onDragOver={(e) => {
+                                  if (draggingSectionIdx === null) return;
+                                  e.preventDefault();
+                                  e.dataTransfer.dropEffect = "move";
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const pos: "before" | "after" =
+                                    e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+                                  setDropIndicator((prev) =>
+                                    prev?.index === idx && prev.position === pos
+                                      ? prev
+                                      : { index: idx, position: pos }
+                                  );
+                                }}
+                                onDragLeave={(e) => {
+                                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                    setDropIndicator((prev) => (prev?.index === idx ? null : prev));
+                                  }
+                                }}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  if (draggingSectionIdx !== null && dropIndicator) {
+                                    const targetIdx = resolveDropTargetIndex(
+                                      draggingSectionIdx,
+                                      dropIndicator.index,
+                                      dropIndicator.position,
+                                      activePageSections.length
+                                    );
+                                    handleMoveSectionTo(draggingSectionIdx, targetIdx);
+                                  }
+                                  setDraggingSectionIdx(null);
+                                  setDropIndicator(null);
+                                }}
                               >
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedSectionId(sec.id)}
-                                  className="block w-full min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                {showDropBefore ? (
+                                  <div
+                                    aria-hidden="true"
+                                    className="h-0.5 w-full rounded-full bg-brand"
+                                  />
+                                ) : null}
+                                <div
+                                  className={cn(
+                                    "space-y-2 rounded-lg border p-2.5 transition-colors",
+                                    isSelected
+                                      ? "border-brand bg-badge-info-bg/35"
+                                      : "border-border bg-muted/35 hover:border-input",
+                                    draggingSectionIdx === idx ? "opacity-50" : ""
+                                  )}
                                 >
-                                  <span className="block truncate text-sm font-semibold text-foreground">
-                                    {getSectionHeadingPreview(sec)}
-                                  </span>
-                                  <span className="block truncate text-xs text-muted-foreground">
-                                    {SECTION_V2_TYPE_META[sec.type].label}
-                                    {variantLabel ? ` · ${variantLabel}` : ""}
-                                    {blockCount > 0 ? ` · ${blockCount} thành phần` : ""} ·{" "}
-                                    {sec.visible ? "Hiện" : "Ẩn"}
-                                  </span>
-                                </button>
-
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1">
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="icon-xs"
-                                      disabled={idx === 0}
-                                      onClick={() => handleMoveSection(idx, -1)}
-                                      aria-label="Di chuyển khối lên trên"
-                                    >
-                                      <ArrowUp className="size-3" aria-hidden="true" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="icon-xs"
-                                      disabled={idx === activePageSections.length - 1}
-                                      onClick={() => handleMoveSection(idx, 1)}
-                                      aria-label="Di chuyển khối xuống dưới"
-                                    >
-                                      <ArrowDown className="size-3" aria-hidden="true" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="xs"
-                                      onClick={() =>
-                                        updateActivePageSections((prev) =>
-                                          prev.map((item) =>
-                                            item.id === sec.id
-                                              ? { ...item, visible: !item.visible }
-                                              : item
-                                          )
-                                        )
-                                      }
-                                    >
-                                      {sec.visible ? (
-                                        <EyeOff className="size-3" aria-hidden="true" />
-                                      ) : (
-                                        <Eye className="size-3" aria-hidden="true" />
+                                  <div className="flex items-start gap-1.5">
+                                    <div
+                                      draggable={activePageSections.length > 1}
+                                      onDragStart={(e) => {
+                                        setDraggingSectionIdx(idx);
+                                        e.dataTransfer.effectAllowed = "move";
+                                        e.dataTransfer.setData("text/plain", sec.id);
+                                      }}
+                                      onDragEnd={() => {
+                                        setDraggingSectionIdx(null);
+                                        setDropIndicator(null);
+                                      }}
+                                      title="Kéo để sắp xếp khối"
+                                      aria-label={`Kéo để sắp xếp khối ${secHeading}`}
+                                      className={cn(
+                                        "mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground select-none",
+                                        activePageSections.length > 1
+                                          ? "cursor-grab hover:bg-secondary hover:text-foreground active:cursor-grabbing"
+                                          : "cursor-default opacity-40"
                                       )}
-                                      <span>{sec.visible ? "Ẩn" : "Hiện"}</span>
-                                    </Button>
+                                    >
+                                      <GripVertical className="size-4" aria-hidden="true" />
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedSectionId(sec.id)}
+                                      className="block min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      <span className="block truncate text-sm font-semibold text-foreground">
+                                        {secHeading}
+                                      </span>
+                                      <span className="block truncate text-xs text-muted-foreground">
+                                        {SECTION_V2_TYPE_META[sec.type].label}
+                                        {variantLabel ? ` · ${variantLabel}` : ""}
+                                        {blockCount > 0 ? ` · ${blockCount} thành phần` : ""} ·{" "}
+                                        {sec.visible ? "Hiện" : "Ẩn"}
+                                      </span>
+                                    </button>
                                   </div>
 
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="xs"
-                                    className="text-destructive hover:text-destructive"
-                                    onClick={() => handleDeleteSection(sec.id)}
-                                  >
-                                    <Trash2 className="size-3" aria-hidden="true" />
-                                    <span>Xóa</span>
-                                  </Button>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon-xs"
+                                        disabled={idx === 0}
+                                        onClick={() => handleMoveSection(idx, -1)}
+                                        aria-label="Di chuyển khối lên trên"
+                                      >
+                                        <ArrowUp className="size-3" aria-hidden="true" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon-xs"
+                                        disabled={idx === activePageSections.length - 1}
+                                        onClick={() => handleMoveSection(idx, 1)}
+                                        aria-label="Di chuyển khối xuống dưới"
+                                      >
+                                        <ArrowDown className="size-3" aria-hidden="true" />
+                                      </Button>
+                                    </div>
+
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="icon"
+                                          aria-label={`Thao tác khối ${secHeading}`}
+                                          className="size-10 rounded-full md:size-7"
+                                        >
+                                          <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="w-52">
+                                        <DropdownMenuItem
+                                          disabled={idx === 0}
+                                          onSelect={() => handleMoveSectionTo(idx, 0)}
+                                        >
+                                          <ArrowUpToLine className="size-4" aria-hidden="true" />
+                                          <span>Lên đầu</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          disabled={idx === activePageSections.length - 1}
+                                          onSelect={() =>
+                                            handleMoveSectionTo(idx, activePageSections.length - 1)
+                                          }
+                                        >
+                                          <ArrowDownToLine className="size-4" aria-hidden="true" />
+                                          <span>Xuống cuối</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          disabled={!canAddMoreSectionsOnPage}
+                                          onSelect={() => setAddSectionInsertIndex(idx)}
+                                        >
+                                          <ArrowUp className="size-4" aria-hidden="true" />
+                                          <span>Thêm khối phía trên</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          disabled={!canAddMoreSectionsOnPage}
+                                          onSelect={() => setAddSectionInsertIndex(idx + 1)}
+                                        >
+                                          <ArrowDown className="size-4" aria-hidden="true" />
+                                          <span>Thêm khối phía dưới</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onSelect={() => handleToggleSectionVisibility(sec.id)}
+                                        >
+                                          {sec.visible ? (
+                                            <EyeOff className="size-4" aria-hidden="true" />
+                                          ) : (
+                                            <Eye className="size-4" aria-hidden="true" />
+                                          )}
+                                          <span>{sec.visible ? "Ẩn khối" : "Hiện khối"}</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          variant="destructive"
+                                          onSelect={() => handleDeleteSection(sec.id)}
+                                        >
+                                          <Trash2 className="size-4" aria-hidden="true" />
+                                          <span>Xóa khối</span>
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 </div>
+                                {showDropAfter ? (
+                                  <div
+                                    aria-hidden="true"
+                                    className="h-0.5 w-full rounded-full bg-brand"
+                                  />
+                                ) : null}
                               </div>
                             );
                           })}
                         </div>
                       )}
 
-                      <SectionEditorPanel
-                        section={selectedSection}
-                        products={products}
-                        categories={categories}
-                        collections={collections}
-                        onChange={(updated) =>
-                          updateActivePageSections((prev) =>
-                            prev.map((item) => (item.id === updated.id ? updated : item))
-                          )
-                        }
-                      />
+                      <div ref={sectionEditorContainerRef}>
+                        <SectionEditorPanel
+                          section={selectedSection}
+                          products={products}
+                          categories={categories}
+                          collections={collections}
+                          onChange={(updated) =>
+                            updateActivePageSections(
+                              (prev) =>
+                                prev.map((item) => (item.id === updated.id ? updated : item)),
+                              `section:${updated.id}`
+                            )
+                          }
+                        />
+                      </div>
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>
@@ -2294,6 +2668,11 @@ export function SellerSiteEditorClient({
                   showChromeBar={true}
                   resetScrollKey={`${config.template_id}:${previewPage}:${previewDevice}`}
                   viewportHeight={600}
+                  selectableSectionIds={selectablePreviewSectionIds}
+                  selectedSectionId={
+                    previewPage === sectionPageKey ? (selectedSection?.id ?? null) : null
+                  }
+                  onSelectSection={handleSelectSectionFromPreview}
                 >
                   <SitePreviewContent
                     config={config}
@@ -2318,12 +2697,13 @@ export function SellerSiteEditorClient({
             <SiteNavigationEditor
               navigation={config.navigation}
               onChange={(nextNav) => {
-                setConfig((prev) => ({ ...prev, navigation: nextNav }));
+                pushConfig((prev) => ({ ...prev, navigation: nextNav }), "navigation");
                 setFormError(null);
               }}
               sitePages={sitePages}
               collections={collections}
               products={products}
+              headerStyle={config.layout.header_style}
               disabled={savingDraft || publishing}
             />
 
@@ -2373,7 +2753,7 @@ export function SellerSiteEditorClient({
             tagline={config.theme.tagline || activeShop?.description || ""}
             hostDisplay={activeHostDisplay}
             onChange={(nextSeo) => {
-              setConfig((prev) => ({ ...prev, seo: nextSeo }));
+              pushConfig((prev) => ({ ...prev, seo: nextSeo }), "seo");
               setFormError(null);
             }}
             disabled={savingDraft || publishing}
@@ -2388,7 +2768,7 @@ export function SellerSiteEditorClient({
             previewDataset={previewDataset}
             platformOrigin={platformOrigin}
             onValidConfigChange={(next) => {
-              setConfig(next);
+              pushConfig(next, "code");
               setFormError(null);
             }}
             onNotify={(msg) => showToast(msg)}
@@ -2692,13 +3072,15 @@ export function SellerSiteEditorClient({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Discard Unsaved Changes Confirmation AlertDialog (B2) */}
+      {/* Discard Unsaved Changes Confirmation AlertDialog (B2 + R1) */}
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Bỏ các thay đổi chưa lưu?</AlertDialogTitle>
             <AlertDialogDescription>
-              Các chỉnh sửa từ lần lưu nháp gần nhất sẽ bị hủy và đưa về bản đã lưu.
+              {savedDraft
+                ? "Các chỉnh sửa từ lần lưu nháp gần nhất sẽ bị hủy và đưa về bản đã lưu."
+                : "Các chỉnh sửa sẽ bị hủy và đưa về trạng thái ban đầu khi mở trang."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2709,6 +3091,21 @@ export function SellerSiteEditorClient({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Visual Section Picker Dialog (U7) */}
+      <AddSectionPicker
+        open={addSectionInsertIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setAddSectionInsertIndex(null);
+        }}
+        limitContext={sectionAddLimitContext}
+        onSelectType={(type) => {
+          const targetIndex =
+            addSectionInsertIndex ??
+            resolveDefaultInsertIndex(activePageSections, selectedSection?.id ?? selectedSectionId);
+          handleInsertSectionAt(type, targetIndex);
+        }}
+      />
     </div>
   );
 }

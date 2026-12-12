@@ -5,7 +5,10 @@ import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  ANCHOR_MINIMAL_HEADER_NAV_NOTE,
+  DEFAULT_HEADER_NAV_NOTE,
   navAddHeaderLink,
+  navDefaultHeaderNote,
   navDeleteHeaderLink,
   navEditableHeader,
   navIsUsingDefaultHeader,
@@ -125,13 +128,35 @@ test("B6: empty-target error is hidden until blurred/touched, while format error
   assert.equal(navVisibleTargetError(null, "/products", true), null);
 });
 
-test("B6: SiteNavigationEditor wires default-preserving helpers, removes legacy init button, and guards reset with AlertDialog", () => {
+test("B6: navDefaultHeaderNote returns standard notice by default and anchor-specific notice for anchor-minimal", () => {
+  assert.equal(navDefaultHeaderNote(), DEFAULT_HEADER_NAV_NOTE);
+  assert.equal(navDefaultHeaderNote(undefined), DEFAULT_HEADER_NAV_NOTE);
+  assert.equal(navDefaultHeaderNote("minimal-split"), DEFAULT_HEADER_NAV_NOTE);
+  assert.equal(navDefaultHeaderNote("centered-masthead"), DEFAULT_HEADER_NAV_NOTE);
+
+  const anchorNote = navDefaultHeaderNote("anchor-minimal");
+  assert.equal(anchorNote, ANCHOR_MINIMAL_HEADER_NAV_NOTE);
+  assert.ok(anchorNote.includes("Điều hướng neo một trang"));
+  assert.ok(anchorNote.includes("từ 2 khối"));
+  assert.ok(anchorNote.includes("điện thoại"));
+  assert.notEqual(anchorNote, DEFAULT_HEADER_NAV_NOTE);
+});
+
+test("B6: SiteNavigationEditor wires default-preserving helpers, headerStyle prop, removes legacy init button, and guards reset with AlertDialog", () => {
   const src = readFileSync(resolve(__dirname, "SiteNavigationEditor.tsx"), "utf8");
+  assert.ok(
+    src.includes("headerStyle?: SiteHeaderStyle;"),
+    "must accept optional headerStyle prop"
+  );
   assert.ok(
     src.includes("navEditableHeader("),
     "must derive editable header via navEditableHeader"
   );
   assert.ok(src.includes("navAddHeaderLink("), "must append via navAddHeaderLink");
+  assert.ok(
+    src.includes("navDefaultHeaderNote(headerStyle)"),
+    "must render empty-header notice via navDefaultHeaderNote(headerStyle)"
+  );
   assert.ok(
     src.includes("navVisibleTargetError("),
     "must gate empty target error via navVisibleTargetError"
@@ -140,13 +165,6 @@ test("B6: SiteNavigationEditor wires default-preserving helpers, removes legacy 
     src.includes("Khởi tạo từ mặc định"),
     false,
     "must remove 'Khởi tạo từ mặc định' button"
-  );
-  const normalized = src.replace(/\s+/g, " ");
-  assert.ok(
-    normalized.includes(
-      "Website đang dùng menu mặc định. Bạn sửa, thêm hay xóa mục nào thì menu này thành menu riêng của cửa hàng."
-    ),
-    "must display default-menu notice"
   );
   assert.ok(src.includes("<AlertDialog"), "must confirm reset to default menu with AlertDialog");
 });

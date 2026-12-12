@@ -115,6 +115,19 @@ export function isDraftDirty(savedSnapshot: DraftSnapshot | null, current: Draft
   return serializeDraftSnapshot(savedSnapshot) !== serializeDraftSnapshot(current);
 }
 
+/**
+ * Returns true only when the seller has actually edited the draft relative to the saved baseline
+ * (or the initial mount snapshot when the shop does not have a website yet).
+ * Used to guard beforeunload, in-page navigation, and the "Bỏ thay đổi" action (R1).
+ */
+export function hasUnsavedEditorEdits(
+  savedSnapshot: DraftSnapshot | null,
+  initialSnapshot: DraftSnapshot,
+  current: DraftSnapshot
+): boolean {
+  return isDraftDirty(savedSnapshot ?? initialSnapshot, current);
+}
+
 export interface NavigationInterceptInput {
   dirty: boolean;
   href: string | null | undefined;
@@ -164,8 +177,8 @@ export function resolveNavigationInterceptTarget(input: NavigationInterceptInput
   if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") return null;
   if (nextUrl.origin !== currentUrl.origin) return null;
 
-  // Same pathname + same query (including in-page #hash jumps) does not leave the current page.
-  if (nextUrl.pathname === currentUrl.pathname && nextUrl.search === currentUrl.search) {
+  // Same pathname (regardless of query or #hash) stays in the mounted editor without losing state (R2).
+  if (nextUrl.pathname === currentUrl.pathname) {
     return null;
   }
 

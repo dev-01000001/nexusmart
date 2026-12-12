@@ -2813,13 +2813,16 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         ) {
           await existingColSec.click();
         } else {
-          const addTypeSelect = page.getByRole("combobox", {
-            name: "Chọn loại khối nội dung muốn thêm",
-            exact: true,
-          });
-          await radixSelect(page, addTypeSelect, /Bộ sưu tập \/ danh mục/i);
           await page
-            .getByRole("button", { name: /^Thêm$/ })
+            .getByRole("button", { name: "Thêm khối", exact: true })
+            .first()
+            .click();
+          const pickerDialog = page
+            .getByRole("dialog", { name: "Chọn khối muốn thêm" })
+            .first();
+          await pickerDialog.waitFor({ state: "visible", timeout: 10_000 });
+          await pickerDialog
+            .getByRole("button", { name: /Bộ sưu tập \/ danh mục/i })
             .first()
             .click();
         }
