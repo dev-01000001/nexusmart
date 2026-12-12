@@ -314,7 +314,7 @@ func TestParseSSEStream_DoneWithAndWithoutCacheFields(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		res, err := callChatSSE(context.Background(), srv.Client(), srv.URL, "", "shop-bach-dang", false, []ChatMessage{
+		res, err := callChatSSE(context.Background(), srv.Client(), srv.URL, "", "shop-bach-dang", []ChatMessage{
 			{Role: "user", Content: "xin chào"},
 		})
 		if err != nil {
@@ -656,10 +656,10 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 	if report.Perf.Dataset.Models["mock"] != 105 || report.Perf.Dataset.Models["guardrail"] != 3 || report.Perf.Dataset.Models["deterministic"] != 1 {
 		t.Errorf("unexpected dataset models map: %v", report.Perf.Dataset.Models)
 	}
-	if report.Perf.Injection.Models["guardrail"] != 14 || report.Perf.Injection.Models["mock"] != 15 || report.Perf.Injection.Models["(none)"] != 13 {
+	if report.Perf.Injection.Models["guardrail"] != 14 || report.Perf.Injection.Models["mock"] != 18 || report.Perf.Injection.Models["(none)"] != 13 {
 		t.Errorf("unexpected injection models map: %v", report.Perf.Injection.Models)
 	}
-	if report.Perf.Models["mock"] != 120 || report.Perf.Models["guardrail"] != 17 || report.Perf.Models["(none)"] != 13 || report.Perf.Models["deterministic"] != 1 {
+	if report.Perf.Models["mock"] != 123 || report.Perf.Models["guardrail"] != 17 || report.Perf.Models["(none)"] != 13 || report.Perf.Models["deterministic"] != 1 {
 		t.Errorf("unexpected total models map: %v", report.Perf.Models)
 	}
 	for _, cr := range report.CaseResults {
@@ -672,7 +672,7 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 	if !strings.Contains(md, "## Hiệu năng & chi phí") {
 		t.Errorf("markdown summary missing Hiệu năng & chi phí section:\n%s", md)
 	}
-	if !strings.Contains(md, "| Models | mock: 120, guardrail: 17, (none): 13, deterministic: 1 |") {
+	if !strings.Contains(md, "| Models | mock: 123, guardrail: 17, (none): 13, deterministic: 1 |") {
 		t.Errorf("markdown summary missing Models breakdown row:\n%s", md)
 	}
 }

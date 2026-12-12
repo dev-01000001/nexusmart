@@ -163,27 +163,16 @@ func TestQABuyer12_AddToCartSKUCodeOutOfStockConfirmAndExecute(t *testing.T) {
 		}
 	})
 
-	t.Run("confirmed add_to_cart calls gateway with canonical UUID and buyer JWT", func(t *testing.T) {
-		// Step 1: unconfirmed call records pending action for (skuUUIDS, qty=2).
+	t.Run("add_to_cart returns confirmation card with canonical UUID and never mutates cart", func(t *testing.T) {
 		rPend := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 			"sku_id":   "GML-AC01-S",
 			"quantity": 2,
 		})
 		if !rPend.OK || !rPend.RequiresConfirmation || gw.addCartCalls != 0 {
-			t.Fatalf("expected confirmation prompt for qty=2 without mutating cart, got res=%+v calls=%d", rPend, gw.addCartCalls)
+			t.Fatalf("expected confirmation card for qty=2 without mutating cart, got res=%+v calls=%d", rPend, gw.addCartCalls)
 		}
-
-		confirmedCC := buyerCC
-		confirmedCC.Confirmed = true
-		action, res, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
-		if !executed || action.SKUID != skuUUIDS || action.Quantity != 2 || !res.OK || res.RequiresConfirmation || gw.addCartCalls != 1 {
-			t.Fatalf("expected confirmed add_to_cart to call gateway once, got executed=%v action=%+v res=%+v calls=%d", executed, action, res, gw.addCartCalls)
-		}
-		if gw.lastBearer != "Bearer buyer-own-jwt" {
-			t.Errorf("expected verbatim buyer JWT, got %q", gw.lastBearer)
-		}
-		if res.Data["sku_id"] != skuUUIDS || res.Data["sku_code"] != "GML-AC01-S" {
-			t.Errorf("unexpected confirmed data: %+v", res.Data)
+		if rPend.Data["sku_id"] != skuUUIDS || rPend.Data["sku_code"] != "GML-AC01-S" {
+			t.Errorf("unexpected confirmation card data: %+v", rPend.Data)
 		}
 	})
 

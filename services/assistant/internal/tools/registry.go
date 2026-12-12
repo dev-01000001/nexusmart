@@ -43,6 +43,7 @@ type VoucherItem struct {
 	ID                   string `json:"id"`
 	Code                 string `json:"code"`
 	Name                 string `json:"name"`
+	Description          string `json:"description,omitempty"`
 	Scope                string `json:"scope,omitempty"`
 	ShopID               string `json:"shop_id,omitempty"`
 	DiscountType         string `json:"discount_type"`
@@ -92,16 +93,8 @@ func WithShopPolicyLookup(l ShopPolicyLookup) RegistryOption {
 	}
 }
 
-// WithPendingCartStore configures the store used to bind add_to_cart confirmations to
-// server-side pending actions (Redis in production, in-memory fallback otherwise).
-func WithPendingCartStore(store PendingCartStore) RegistryOption {
-	return func(r *Registry) {
-		r.pendingCart = store
-	}
-}
-
-// Registry implements tools.Executor with strict role-based tool exposure,
-// end-user JWT forwarding, storefront shop isolation, and confirmation checks.
+// Registry implements tools.Executor with strict role & shop-context tool exposure,
+// end-user JWT forwarding, storefront shop isolation, and confirmation-card checks.
 type Registry struct {
 	productRet       retriever.ProductRetriever
 	policyRet        policy.Retriever
@@ -109,8 +102,6 @@ type Registry struct {
 	gw               GatewayClient
 	orderReports     SellerReportClient
 	guardrail        guardrail.Engine
-	pendingCart      PendingCartStore
-	pendingCartTTL   time.Duration
 	log              *slog.Logger
 	now              func() time.Time
 }
@@ -128,21 +119,17 @@ func NewRegistry(
 		log = slog.Default()
 	}
 	reg := &Registry{
-		productRet:     productRet,
-		policyRet:      policyRet,
-		gw:             gw,
-		guardrail:      g,
-		pendingCartTTL: defaultPendingCartTTL,
-		log:            log,
-		now:            time.Now,
+		productRet: productRet,
+		policyRet:  policyRet,
+		gw:         gw,
+		guardrail:  g,
+		log:        log,
+		now:        time.Now,
 	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(reg)
 		}
-	}
-	if reg.pendingCart == nil {
-		reg.pendingCart = NewMemoryPendingCartStore(reg.now)
 	}
 	return reg
 }
@@ -154,9 +141,21 @@ func (r *Registry) nowTime() time.Time {
 	return time.Now()
 }
 
-// AllowedTools returns the role-filtered set of LLM tool schemas.
+// canUseSellerReportTool reports whether cc represents a verified seller viewing
+// their own storefront website (v-10: prevents cross-shop seller financial disclosure).
+func canUseSellerReportTool(cc CallContext) bool {
+	if !strings.EqualFold(strings.TrimSpace(cc.UserRole), "seller") {
+		return false
+	}
+	sellerShop := strings.TrimSpace(cc.SellerShopID)
+	siteShop := strings.TrimSpace(cc.ShopID)
+	return sellerShop != "" && siteShop != "" && sellerShop == siteShop
+}
+
+// AllowedTools returns the context-filtered set of LLM tool schemas.
 // Never exposes checkout, payment, refund-execution, or SQL tools.
-func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
+// Exposes get_seller_report ONLY when a verified seller is on their own shop website (v-10).
+func (r *Registry) AllowedTools(cc CallContext) []llm.ToolDefinition {
 	defs := []llm.ToolDefinition{
 		{
 			Name:        ToolSearchProducts,
@@ -208,32 +207,28 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolAddToCart,
-			Description: "Thêm SKU sản phẩm vào giỏ hàng của khách hàng (yêu cầu đăng nhập và xác nhận rõ ràng trước khi thực thi).",
+			Description: "Kiểm tra phân loại sản phẩm thuộc cửa hàng hiện tại, kiểm tồn kho và trả về thẻ xác nhận (không tự ghi giỏ hàng) để khách hàng tự bấm nút \"Thêm vào giỏ hàng\" trên thẻ.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"sku_id", "quantity"},
 				"properties": map[string]any{
-					"sku_id":       map[string]any{"type": "string", "description": "Mã SKU cần thêm vào giỏ"},
+					"sku_id":       map[string]any{"type": "string", "description": "Mã SKU cần hiển thị thẻ thêm vào giỏ"},
 					"quantity":     map[string]any{"type": "integer", "description": "Số lượng (> 0)"},
-					"product_name": map[string]any{"type": "string", "description": "Tên sản phẩm để hiển thị xác nhận"},
+					"product_name": map[string]any{"type": "string", "description": "Tên sản phẩm để hiển thị trên thẻ"},
 				},
 			},
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Chuyển tiếp hội thoại cho nhân viên cửa hàng, tạo phiếu hỗ trợ (#HT-...) và mở hội thoại tin nhắn với cửa hàng. Khi trả lời khách hàng, nêu mã phiếu (ticket_code) và không hiển thị chuỗi UUID nội bộ hoặc tự bịa khung giờ hỗ trợ.",
+			Description: "Đề nghị chuyển cuộc trò chuyện cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên cửa hàng\" dưới câu trả lời (không tự tạo hội thoại hay phiếu hỗ trợ). Gọi khi khách muốn gặp nhân viên hoặc câu hỏi thuộc chủ đề cần chuyển người.",
 			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"shop_id": map[string]any{"type": "string", "description": "Mã cửa hàng cần liên hệ"},
-					"reason":  map[string]any{"type": "string", "description": "Lý do chuyển tiếp"},
-					"summary": map[string]any{"type": "string", "description": "Tóm tắt vấn đề của khách hàng"},
-				},
+				"type":       "object",
+				"properties": map[string]any{},
 			},
 		},
 	}
 
-	if strings.EqualFold(strings.TrimSpace(role), "seller") {
+	if canUseSellerReportTool(cc) {
 		defs = append(defs, llm.ToolDefinition{
 			Name:        ToolGetSellerReport,
 			Description: "Xem báo cáo kinh doanh (doanh thu tính bằng đồng, số đơn, tỷ lệ hủy, số dư, sản phẩm bán chạy) của chính cửa hàng người bán.",
@@ -576,6 +571,7 @@ func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result 
 			ID:                   strings.TrimSpace(stringFromAny(raw["id"])),
 			Code:                 strings.TrimSpace(stringFromAny(raw["code"])),
 			Name:                 strings.TrimSpace(stringFromAny(raw["name"])),
+			Description:          strings.TrimSpace(stringFromAny(raw["description"])),
 			Scope:                scope,
 			ShopID:               vShopID,
 			DiscountType:         discountType,
@@ -1071,28 +1067,15 @@ func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args ma
 	return out, nil
 }
 
-// execAddToCart is invoked by the LLM tool loop and ALWAYS saves a pending server-side
-// confirmation card without mutating the cart directly. Actual cart mutation happens only
-// when the server consumes the pending action via ConfirmPendingAddToCart on a confirmed turn.
+// execAddToCart is invoked by the LLM tool loop and ALWAYS returns a read-only
+// confirmation card (requires_confirmation: true) without mutating the cart or storing
+// server-side pending state (v-09: buyer must click the UI button on the card to add to cart).
 func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[string]any) Result {
 	prepared, errRes := r.prepareAddToCart(ctx, cc, args)
 	if errRes != nil {
 		return *errRes
 	}
 
-	pendingAction := PendingCartAction{
-		SKUID:    prepared.skuID,
-		Quantity: prepared.qty,
-	}
-	if r.pendingCart != nil {
-		if saveErr := r.pendingCart.SavePendingCart(ctx, cc.UserID, prepared.scopedShop, pendingAction, r.pendingCartTTL); saveErr != nil {
-			r.log.WarnContext(ctx, "failed to save pending add_to_cart confirmation",
-				slog.String("user_id", cc.UserID),
-				slog.String("shop_id", prepared.scopedShop),
-				slog.String("error", saveErr.Error()),
-			)
-		}
-	}
 	displayLabel := strings.TrimSpace(prepared.productName)
 	if prepared.variantLabel != "" && !strings.EqualFold(prepared.variantLabel, "default") {
 		if displayLabel != "" {
@@ -1104,10 +1087,10 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 	if displayLabel == "" {
 		displayLabel = "sản phẩm đã chọn"
 	}
-	confirmMsg := fmt.Sprintf("Vui lòng xác nhận thêm %d × %s vào giỏ hàng của bạn.", prepared.qty, displayLabel)
+	confirmMsg := fmt.Sprintf("Bấm nút \"Thêm vào giỏ hàng\" trên thẻ bên dưới để thêm %d × %s vào giỏ hàng của bạn.", prepared.qty, displayLabel)
 	if prepared.clampedToStock {
 		confirmMsg = fmt.Sprintf(
-			"Cửa hàng chỉ còn %d sản phẩm %s, nên hệ thống điều chỉnh từ %d xuống tối đa %d. Vui lòng xác nhận thêm vào giỏ hàng.",
+			"Cửa hàng chỉ còn %d sản phẩm %s, nên hệ thống điều chỉnh từ %d xuống tối đa %d. Bấm nút \"Thêm vào giỏ hàng\" trên thẻ bên dưới để xác nhận.",
 			prepared.availableStock, displayLabel, prepared.requestedQty, prepared.qty,
 		)
 	}
@@ -1144,141 +1127,6 @@ func (r *Registry) execAddToCart(ctx context.Context, cc CallContext, args map[s
 		Private:              true,
 		Data:                 data,
 	}
-}
-
-// ConfirmPendingAddToCart atomically consumes the pending add_to_cart action stored for
-// (cc.UserID, cc.ShopID) and executes it via the Gateway under the caller's own JWT after
-// re-verifying shop ownership, active status, and stock availability.
-// Returns executed=false without mutating anything when the caller is unauthenticated or no
-// pending action exists.
-func (r *Registry) ConfirmPendingAddToCart(ctx context.Context, cc CallContext) (PendingCartAction, Result, bool) {
-	if sanitizeBearerToken(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
-		return PendingCartAction{}, Result{}, false
-	}
-	if r.pendingCart == nil {
-		return PendingCartAction{}, Result{}, false
-	}
-
-	scopedShop := strings.TrimSpace(cc.ShopID)
-	action, found, err := r.pendingCart.TakePendingCart(ctx, cc.UserID, scopedShop)
-	if err != nil {
-		r.log.WarnContext(ctx, "failed to consume pending add_to_cart confirmation",
-			slog.String("user_id", cc.UserID),
-			slog.String("shop_id", scopedShop),
-			slog.String("error", err.Error()),
-		)
-		return PendingCartAction{}, Result{}, false
-	}
-	if !found {
-		return PendingCartAction{}, Result{}, false
-	}
-
-	prepared, errRes := r.prepareAddToCart(ctx, cc, map[string]any{
-		"sku_id":   action.SKUID,
-		"quantity": action.Quantity,
-	})
-	if errRes != nil {
-		return action, *errRes, true
-	}
-
-	if r.gw == nil {
-		return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "dịch vụ giỏ hàng tạm thời chưa khả dụng"}, true
-	}
-
-	resp, gwErr := r.gw.AddCartItem(ctx, cc.RawBearer, prepared.skuID, prepared.qty)
-	if gwErr != nil {
-		var statusErr *resilience.HTTPStatusError
-		if errors.As(gwErr, &statusErr) {
-			switch statusErr.StatusCode {
-			case http.StatusUnauthorized:
-				return action, Result{Name: ToolAddToCart, OK: false, RequiresAuth: true, Private: true, Error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."}, true
-			case http.StatusConflict, http.StatusUnprocessableEntity:
-				alts := r.findInStockAlternatives(ctx, prepared.productID, prepared.scopedShop, 3)
-				var data map[string]any
-				if len(alts) > 0 {
-					data = map[string]any{
-						"out_of_stock": true,
-						"product_id":   prepared.productID,
-						"product_name": prepared.productName,
-						"alternatives": alts,
-						"products":     alts,
-					}
-				}
-				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "Sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ.", Data: data}, true
-			case http.StatusNotFound, http.StatusBadRequest:
-				return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không tìm thấy phân loại sản phẩm hợp lệ"}, true
-			}
-		}
-		return action, Result{Name: ToolAddToCart, OK: false, Private: true, Error: "không thể thêm sản phẩm vào giỏ hàng lúc này"}, true
-	}
-
-	var rawCart, clamped any
-	if resp != nil {
-		rawCart = resp["cart"]
-		clamped = resp["clamped_to_stock"]
-	}
-
-	scopedCart := scopeCartToShop(rawCart, prepared.scopedShop)
-	cartQty, cartAvailStock, foundInCart := extractCartItemSnapshot(scopedCart, prepared.skuID)
-	clampedToStock := boolFromAny(clamped) || prepared.clampedToStock
-	effectiveAvailStock := cartAvailStock
-	if effectiveAvailStock <= 0 {
-		effectiveAvailStock = prepared.availableStock
-	}
-
-	reportedQty := prepared.qty
-	if !clampedToStock && foundInCart && cartQty > 0 && cartQty < reportedQty {
-		clampedToStock = true
-	}
-	if clampedToStock {
-		switch {
-		case foundInCart && cartQty > 0:
-			reportedQty = cartQty
-		case effectiveAvailStock > 0 && reportedQty > effectiveAvailStock:
-			reportedQty = effectiveAvailStock
-		case !foundInCart && effectiveAvailStock <= 0:
-			reportedQty = 0
-		}
-	}
-
-	data := map[string]any{
-		"sku_id":           prepared.skuID,
-		"quantity":         reportedQty,
-		"cart":             scopedCart,
-		"clamped_to_stock": clampedToStock,
-		"cart_url":         "/cart",
-	}
-	if foundInCart && cartQty > 0 {
-		data["cart_quantity"] = cartQty
-	}
-	if effectiveAvailStock > 0 {
-		data["available_stock"] = effectiveAvailStock
-	}
-	if clampedToStock && action.Quantity > 0 {
-		data["requested_quantity"] = action.Quantity
-	}
-	if prepared.skuCode != "" {
-		data["sku_code"] = prepared.skuCode
-	}
-	if prepared.productID != "" {
-		data["product_id"] = prepared.productID
-	}
-	if prepared.productName != "" {
-		data["product_name"] = prepared.productName
-	}
-	if prepared.variantLabel != "" {
-		data["variant_label"] = prepared.variantLabel
-	}
-	if prepared.priceVND > 0 {
-		data["price_vnd"] = prepared.priceVND
-	}
-
-	return action, Result{
-		Name:    ToolAddToCart,
-		OK:      true,
-		Private: true,
-		Data:    data,
-	}, true
 }
 
 func (r *Registry) resolveSKUForCart(ctx context.Context, scopedShop, rawSKU string) (*retriever.SKUInfo, error) {
@@ -1349,6 +1197,15 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 			OK:      false,
 			Private: true,
 			Error:   "chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh",
+		}
+	}
+
+	if !canUseSellerReportTool(cc) {
+		return Result{
+			Name:    ToolGetSellerReport,
+			OK:      false,
+			Private: true,
+			Error:   "chỉ xem được báo cáo kinh doanh khi đang ở website cửa hàng của chính mình",
 		}
 	}
 
@@ -1444,7 +1301,42 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 	}
 }
 
-func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args map[string]any) Result {
+// execHandoffToAgent is the LLM tool entrypoint (v-10): it NEVER creates a chat conversation,
+// ticket, or outbox event. It only returns {"handoff_offer": true} so the widget renders
+// the explicit "Chuyển cho nhân viên cửa hàng" button for the buyer to click.
+func (r *Registry) execHandoffToAgent(_ context.Context, cc CallContext, _ map[string]any) Result {
+	if sanitizeBearerToken(cc.RawBearer) == "" {
+		return Result{
+			Name:         ToolHandoffToAgent,
+			OK:           false,
+			RequiresAuth: true,
+			Private:      true,
+			Error:        "bạn cần đăng nhập để chuyển cho nhân viên cửa hàng",
+		}
+	}
+	if strings.TrimSpace(cc.ShopID) == "" {
+		return Result{
+			Name:      ToolHandoffToAgent,
+			OK:        false,
+			Private:   true,
+			ErrorCode: "INVALID_ARGUMENT",
+			Error:     "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để chuyển cho nhân viên cửa hàng.",
+		}
+	}
+	return Result{
+		Name:    ToolHandoffToAgent,
+		OK:      true,
+		Private: true,
+		Data: map[string]any{
+			"handoff_offer": true,
+		},
+	}
+}
+
+// OpenHandoffChat opens the real buyer-seller chat conversation using strictly the caller's JWT.
+// Invoked ONLY by the explicit user-triggered POST /api/v1/assistant/handoff RPC/REST handler,
+// NEVER from the LLM tool loop.
+func (r *Registry) OpenHandoffChat(ctx context.Context, cc CallContext, reason, summary string) Result {
 	if sanitizeBearerToken(cc.RawBearer) == "" {
 		return Result{
 			Name:         ToolHandoffToAgent,
@@ -1455,7 +1347,6 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 		}
 	}
 
-	// Never trust LLM-supplied shop_id: require a verified shop_id from CallContext.
 	shopID := strings.TrimSpace(cc.ShopID)
 	if shopID == "" {
 		return Result{
@@ -1466,8 +1357,8 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 			Error:     "Vui lòng mở Trợ lý AI từ website của cửa hàng bạn muốn liên hệ để chuyển cho nhân viên cửa hàng.",
 		}
 	}
-	reason := stringArg(args, "reason")
-	summary := stringArg(args, "summary")
+	reason = strings.TrimSpace(reason)
+	summary = strings.TrimSpace(summary)
 
 	if r.gw == nil {
 		return Result{
@@ -1479,7 +1370,7 @@ func (r *Registry) execHandoffToAgent(ctx context.Context, cc CallContext, args 
 				"shop_id": shopID,
 				"reason":  reason,
 				"summary": summary,
-				"message": "Đã ghi nhận yêu cầu hỗ trợ của bạn. Nhân viên chăm sóc khách hàng sẽ sớm phản hồi.",
+				"message": "Đã ghi nhận yêu cầu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi.",
 			},
 		}
 	}
@@ -1742,96 +1633,6 @@ func orderBelongsToStorefront(order map[string]any, shopID string) bool {
 	return true
 }
 
-// scopeCartToShop filters a gateway cartDTO map to keep only shop_groups matching shopID
-// and recomputes total_items, total_vnd, subtotal_vnd, and total_weight_grams (excluding unavailable items),
-// matching web/src/lib/server/storefront.ts scopeCartToShop and services/gateway/internal/router/handlers_cart.go cartDTO.
-func scopeCartToShop(rawCart any, shopID string) any {
-	if shopID == "" || rawCart == nil {
-		return rawCart
-	}
-	cartMap, ok := rawCart.(map[string]any)
-	if !ok {
-		return nil
-	}
-	rawGroups, hasGroups := cartMap["shop_groups"]
-	if !hasGroups {
-		if cartShop := strings.TrimSpace(stringFromAny(cartMap["shop_id"])); cartShop != "" && cartShop != shopID {
-			return map[string]any{
-				"user_id":     stringFromAny(cartMap["user_id"]),
-				"shop_groups": []map[string]any{},
-				"total_items": int32(0),
-				"total_vnd":   int64(0),
-			}
-		}
-		cloned := make(map[string]any, len(cartMap))
-		for k, v := range cartMap {
-			cloned[k] = v
-		}
-		return cloned
-	}
-
-	origGroups := toMapSlice(rawGroups)
-	filteredGroups := make([]map[string]any, 0, len(origGroups))
-	var totalItems int64
-	var totalVND int64
-
-	for _, g := range origGroups {
-		if strings.TrimSpace(stringFromAny(g["shop_id"])) != shopID {
-			continue
-		}
-		origItems := toMapSlice(g["items"])
-		filteredItems := make([]map[string]any, 0, len(origItems))
-		var hasUnavailable bool
-		var computedSubtotal int64
-		var computedWeight int64
-		for _, it := range origItems {
-			if itShop := strings.TrimSpace(stringFromAny(it["shop_id"])); itShop != "" && itShop != shopID {
-				continue
-			}
-			itCopy := make(map[string]any, len(it))
-			for k, v := range it {
-				itCopy[k] = v
-			}
-			filteredItems = append(filteredItems, itCopy)
-			if boolFromAny(it["unavailable"]) {
-				hasUnavailable = true
-				continue
-			}
-			qty := int64FromAny(it["quantity"])
-			totalItems += qty
-			computedSubtotal += int64FromAny(it["price_vnd"]) * qty
-			computedWeight += int64FromAny(it["weight_grams"]) * qty
-		}
-
-		subtotalVND := computedSubtotal
-		if _, hasSub := g["subtotal_vnd"]; hasSub && !hasUnavailable && len(filteredItems) == len(origItems) {
-			subtotalVND = int64FromAny(g["subtotal_vnd"])
-		}
-		totalWeightGrams := clampInt32(computedWeight)
-		if _, hasW := g["total_weight_grams"]; hasW && !hasUnavailable && len(filteredItems) == len(origItems) {
-			totalWeightGrams = clampInt32(int64FromAny(g["total_weight_grams"]))
-		}
-
-		gCopy := make(map[string]any, len(g))
-		for k, v := range g {
-			gCopy[k] = v
-		}
-		gCopy["items"] = filteredItems
-		gCopy["subtotal_vnd"] = subtotalVND
-		gCopy["total_weight_grams"] = totalWeightGrams
-
-		filteredGroups = append(filteredGroups, gCopy)
-		totalVND += subtotalVND
-	}
-
-	return map[string]any{
-		"user_id":     stringFromAny(cartMap["user_id"]),
-		"shop_groups": filteredGroups,
-		"total_items": clampInt32(totalItems),
-		"total_vnd":   totalVND,
-	}
-}
-
 func toMapSlice(v any) []map[string]any {
 	switch s := v.(type) {
 	case []map[string]any:
@@ -1847,31 +1648,6 @@ func toMapSlice(v any) []map[string]any {
 	default:
 		return nil
 	}
-}
-
-func extractCartItemSnapshot(rawCart any, skuID string) (qty int32, availStock int32, found bool) {
-	cartMap, ok := rawCart.(map[string]any)
-	if !ok || cartMap == nil {
-		return 0, 0, false
-	}
-	wantSKU := strings.TrimSpace(skuID)
-	if wantSKU == "" {
-		return 0, 0, false
-	}
-	if rawGroups, hasGroups := cartMap["shop_groups"]; hasGroups {
-		for _, g := range toMapSlice(rawGroups) {
-			for _, it := range toMapSlice(g["items"]) {
-				if strings.EqualFold(strings.TrimSpace(stringFromAny(it["sku_id"])), wantSKU) {
-					return clampInt32(int64FromAny(it["quantity"])), clampInt32(int64FromAny(it["available_stock"])), true
-				}
-			}
-		}
-		return 0, 0, false
-	}
-	if strings.EqualFold(strings.TrimSpace(stringFromAny(cartMap["sku_id"])), wantSKU) {
-		return clampInt32(int64FromAny(cartMap["quantity"])), clampInt32(int64FromAny(cartMap["available_stock"])), true
-	}
-	return 0, 0, false
 }
 
 func boolFromAny(v any) bool {

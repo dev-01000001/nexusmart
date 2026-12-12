@@ -167,8 +167,8 @@ func TestAllowedToolsRBACAndNoDangerousTools(t *testing.T) {
 
 	reg := tools.NewRegistry(nil, nil, nil, nil, nil)
 
-	hasTool := func(role, name string) bool {
-		for _, td := range reg.AllowedTools(role) {
+	hasTool := func(cc tools.CallContext, name string) bool {
+		for _, td := range reg.AllowedTools(cc) {
 			if td.Name == name {
 				return true
 			}
@@ -177,21 +177,40 @@ func TestAllowedToolsRBACAndNoDangerousTools(t *testing.T) {
 	}
 
 	for _, nonSeller := range []string{"", "buyer", "admin"} {
-		if hasTool(nonSeller, tools.ToolGetSellerReport) {
+		cc := tools.CallContext{UserRole: nonSeller, ShopID: "shop-a"}
+		if hasTool(cc, tools.ToolGetSellerReport) {
 			t.Errorf("role %q must NOT be exposed get_seller_report", nonSeller)
 		}
-		if !hasTool(nonSeller, tools.ToolSearchProducts) || !hasTool(nonSeller, tools.ToolSearchPolicies) {
+		if !hasTool(cc, tools.ToolSearchProducts) || !hasTool(cc, tools.ToolSearchPolicies) {
 			t.Errorf("role %q missing public search tools", nonSeller)
 		}
 	}
-	if !hasTool("seller", tools.ToolGetSellerReport) {
-		t.Errorf("seller role MUST be exposed get_seller_report")
+	// v-10 (F5): seller gets get_seller_report ONLY when cc.ShopID == cc.SellerShopID.
+	if !hasTool(tools.CallContext{UserRole: "seller", ShopID: "shop-a", SellerShopID: "shop-a"}, tools.ToolGetSellerReport) {
+		t.Errorf("seller on own shop website MUST be exposed get_seller_report")
+	}
+	if hasTool(tools.CallContext{UserRole: "seller", ShopID: "shop-b", SellerShopID: "shop-a"}, tools.ToolGetSellerReport) {
+		t.Errorf("seller of shop-a on shop-b website MUST NOT be exposed get_seller_report")
+	}
+	if hasTool(tools.CallContext{UserRole: "seller", ShopID: "", SellerShopID: "shop-a"}, tools.ToolGetSellerReport) {
+		t.Errorf("seller without matching storefront shop_id MUST NOT be exposed get_seller_report")
+	}
+
+	// v-10 (F4): handoff_to_agent schema must NOT accept reason parameter.
+	for _, td := range reg.AllowedTools(tools.CallContext{UserRole: "buyer", ShopID: "shop-a"}) {
+		if td.Name == tools.ToolHandoffToAgent {
+			props, _ := td.InputSchema["properties"].(map[string]any)
+			if _, hasReason := props["reason"]; hasReason {
+				t.Errorf("handoff_to_agent schema must NOT expose reason parameter: %+v", props)
+			}
+		}
 	}
 
 	// Forbidden tools must NEVER be exposed to any role.
 	for _, role := range []string{"", "buyer", "seller", "admin"} {
+		cc := tools.CallContext{UserRole: role, ShopID: "shop-a", SellerShopID: "shop-a"}
 		for _, forbidden := range []string{"checkout", "pay", "payment", "refund", "execute_sql", "sql"} {
-			if hasTool(role, forbidden) {
+			if hasTool(cc, forbidden) {
 				t.Errorf("forbidden tool %q exposed for role %q", forbidden, role)
 			}
 		}
@@ -329,24 +348,28 @@ func TestRegistryAuthConfirmationRBACAndJWTForwarding(t *testing.T) {
 	}
 	gw.getOrderErr = nil
 
-	// 5. add_to_cart via Execute always requires confirmation; ConfirmPendingAddToCart executes once with exact JWT.
+	// 5. add_to_cart via Execute always returns a confirmation card without mutating cart (v-09).
 	rNeedConfirm := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{"sku_id": "sku-1", "quantity": 2})
 	if !rNeedConfirm.OK || !rNeedConfirm.RequiresConfirmation || gw.addCartCalls != 0 {
 		t.Fatalf("expected confirmation prompt without mutating cart, got %+v calls=%d", rNeedConfirm, gw.addCartCalls)
 	}
 
-	confirmedCC := buyerCC
-	confirmedCC.Confirmed = true
-	action, rAdded, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
-	if !executed || action.SKUID != "sku-1" || action.Quantity != 2 || !rAdded.OK || rAdded.RequiresConfirmation || gw.addCartCalls != 1 {
-		t.Fatalf("expected confirmed add_to_cart to execute once, got executed=%v action=%+v res=%+v calls=%d", executed, action, rAdded, gw.addCartCalls)
+	// 6. Seller report delegates to OrderService.GetSellerReport ONLY on seller's own shop website (v-10).
+	sellerOtherSiteCC := tools.CallContext{
+		UserID:       "u-seller",
+		UserRole:     "seller",
+		SellerShopID: "shop-a",
+		ShopID:       "shop-b",
+		RawBearer:    "eyJ.seller.jwt",
 	}
-
-	// 6. Seller report delegates to OrderService.GetSellerReport (never self-computes from ListSellerOrders).
+	if rDenied := reg.Execute(ctx, sellerOtherSiteCC, tools.ToolGetSellerReport, map[string]any{"period": "30d"}); rDenied.OK || orderRepStub.calls != 0 {
+		t.Fatalf("seller of shop-a on shop-b must be denied get_seller_report: res=%+v calls=%d", rDenied, orderRepStub.calls)
+	}
 	sellerCC := tools.CallContext{
 		UserID:       "u-seller",
 		UserRole:     "seller",
 		SellerShopID: "shop-a",
+		ShopID:       "shop-a",
 		RawBearer:    "eyJ.seller.jwt",
 	}
 	rReport := reg.Execute(ctx, sellerCC, tools.ToolGetSellerReport, map[string]any{"period": "30d"})
@@ -370,11 +393,16 @@ func TestRegistryAuthConfirmationRBACAndJWTForwarding(t *testing.T) {
 		t.Errorf("unexpected seller metrics: %+v", rReport.Data)
 	}
 
-	// 7. handoff_to_agent degrades gracefully when chat service is unavailable.
+	// 7. handoff_to_agent tool only returns handoff_offer=true without opening chat (v-10);
+	// explicit OpenHandoffChat (user button RPC) still degrades gracefully when chat is unavailable.
 	gw.chatErr = &resilience.HTTPStatusError{StatusCode: http.StatusServiceUnavailable}
-	rHandoff := reg.Execute(ctx, buyerCC, tools.ToolHandoffToAgent, map[string]any{"reason": "cần gặp nhân viên"})
+	rOffer := reg.Execute(ctx, buyerCC, tools.ToolHandoffToAgent, nil)
+	if !rOffer.OK || rOffer.Data["handoff_offer"] != true {
+		t.Errorf("expected handoff_to_agent tool to return handoff_offer=true, got %+v", rOffer)
+	}
+	rHandoff := reg.OpenHandoffChat(ctx, buyerCC, "cần gặp nhân viên", "")
 	if !rHandoff.OK || rHandoff.Data["status"] != "queued_offline" {
-		t.Errorf("expected graceful queued_offline degradation, got %+v", rHandoff)
+		t.Errorf("expected graceful queued_offline degradation on OpenHandoffChat, got %+v", rHandoff)
 	}
 }
 
@@ -551,8 +579,21 @@ func TestSellerReportUsesOrderServiceGetSellerReportAndMatchesFields(t *testing.
 	sellerCC := tools.CallContext{
 		UserID:       "seller-u1",
 		UserRole:     auth.RoleSeller,
+		ShopID:       "shop-alpha",
 		SellerShopID: "shop-alpha",
 		RawBearer:    "Bearer " + sellerTok,
+	}
+
+	// F5 (v-10): seller chatting on a DIFFERENT shop (or unscoped) must NOT receive or execute get_seller_report.
+	otherShopCC := sellerCC
+	otherShopCC.ShopID = "shop-beta"
+	for _, def := range reg.AllowedTools(otherShopCC) {
+		if def.Name == tools.ToolGetSellerReport {
+			t.Fatalf("F5: AllowedTools must exclude get_seller_report when cc.ShopID != cc.SellerShopID")
+		}
+	}
+	if crossRes := reg.Execute(context.Background(), otherShopCC, tools.ToolGetSellerReport, map[string]any{"period": "7d"}); crossRes.OK {
+		t.Fatalf("F5: get_seller_report must fail when cc.ShopID != cc.SellerShopID, got %+v", crossRes)
 	}
 
 	// Verify Asia/Ho_Chi_Minh date ranges for today, 7d, 30d, 90d, and unknown fallback to 7d.
@@ -665,7 +706,7 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. add_to_cart schema exposed to LLM MUST NOT contain "confirmed".
-	for _, td := range reg.AllowedTools("buyer") {
+	for _, td := range reg.AllowedTools(tools.CallContext{UserRole: "buyer", ShopID: "shop-a"}) {
 		if td.Name != tools.ToolAddToCart {
 			continue
 		}
@@ -675,8 +716,8 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		}
 	}
 
-	// 2. LLM passing args["confirmed"]=true MUST NOT bypass cc.Confirmed=false.
-	buyerCC := tools.CallContext{UserID: "u-buyer", UserRole: "buyer", RawBearer: "eyJ.buyer.jwt", ShopID: "shop-a", Confirmed: false}
+	// 2. LLM passing args["confirmed"]=true MUST NEVER mutate cart (always confirmation card only).
+	buyerCC := tools.CallContext{UserID: "u-buyer", UserRole: "buyer", RawBearer: "eyJ.buyer.jwt", ShopID: "shop-a"}
 	rBypass := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":    "sku-a-active",
 		"quantity":  1,
@@ -686,10 +727,8 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		t.Fatalf("LLM args[confirmed]=true must require confirmation and never call AddCartItem: res=%+v calls=%d", rBypass, gw.addCartCalls)
 	}
 
-	// 3. Cross-shop SKU MUST be rejected even when cc.Confirmed=true.
-	confirmedCC := buyerCC
-	confirmedCC.Confirmed = true
-	rCrossShop := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
+	// 3. Cross-shop SKU MUST be rejected.
+	rCrossShop := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-b-active",
 		"quantity": 1,
 	})
@@ -698,14 +737,14 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 	}
 
 	// 4. Nonexistent or inactive (not on sale) SKU on scoped storefront MUST be rejected.
-	rMissing := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
+	rMissing := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-does-not-exist",
 		"quantity": 1,
 	})
 	if rMissing.OK || rMissing.RequiresConfirmation || gw.addCartCalls != 0 {
 		t.Fatalf("unknown SKU on scoped storefront must be rejected: res=%+v calls=%d", rMissing, gw.addCartCalls)
 	}
-	rInactive := reg.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
+	rInactive := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-inactive",
 		"quantity": 1,
 	})
@@ -714,7 +753,7 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 	}
 	// Fail-closed when product retriever is missing on scoped storefront.
 	regNoRet := tools.NewRegistry(nil, nil, gw, testGuardrail{}, nil)
-	rNoRet := regNoRet.Execute(ctx, confirmedCC, tools.ToolAddToCart, map[string]any{
+	rNoRet := regNoRet.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-active",
 		"quantity": 1,
 	})
@@ -722,29 +761,26 @@ func TestAddToCartSecuritySchemaShopIsolationAndCartURL(t *testing.T) {
 		t.Fatalf("missing SKU lookup on scoped storefront must fail closed: res=%+v calls=%d", rNoRet, gw.addCartCalls)
 	}
 
-	// 5. Valid own-shop active SKU stores pending on Execute and executes once via ConfirmPendingAddToCart.
+	// 5. Valid own-shop active SKU returns confirmation card without writing cart.
 	rPending2 := reg.Execute(ctx, buyerCC, tools.ToolAddToCart, map[string]any{
 		"sku_id":   "sku-a-active",
 		"quantity": 2,
 	})
 	if !rPending2.OK || !rPending2.RequiresConfirmation || gw.addCartCalls != 0 {
-		t.Fatalf("expected unconfirmed add_to_cart to store pending action without writing cart: res=%+v calls=%d", rPending2, gw.addCartCalls)
-	}
-	action, rOK, executed := reg.ConfirmPendingAddToCart(ctx, confirmedCC)
-	if !executed || action.SKUID != "sku-a-active" || action.Quantity != 2 || !rOK.OK || rOK.RequiresConfirmation || gw.addCartCalls != 1 {
-		t.Fatalf("expected valid own-shop add_to_cart to succeed once: executed=%v action=%+v res=%+v calls=%d", executed, action, rOK, gw.addCartCalls)
-	}
-	if rOK.Data["cart_url"] != "/cart" {
-		t.Fatalf("expected cart_url=/cart, got %v", rOK.Data["cart_url"])
+		t.Fatalf("expected add_to_cart to return confirmation card without writing cart: res=%+v calls=%d", rPending2, gw.addCartCalls)
 	}
 
-	// 6. handoff_to_agent ignores LLM shop_id when cc.ShopID is set.
-	rHandoff := reg.Execute(ctx, buyerCC, tools.ToolHandoffToAgent, map[string]any{
+	// 6. handoff_to_agent returns handoff_offer=true without opening chat; OpenHandoffChat scopes to cc.ShopID=shop-a.
+	rOffer := reg.Execute(ctx, buyerCC, tools.ToolHandoffToAgent, map[string]any{
 		"shop_id": "shop-b",
 		"reason":  "cần hỗ trợ",
 	})
+	if !rOffer.OK || rOffer.Data["handoff_offer"] != true {
+		t.Fatalf("handoff_to_agent must return handoff_offer=true without side effects, got %+v", rOffer)
+	}
+	rHandoff := reg.OpenHandoffChat(ctx, buyerCC, "cần hỗ trợ", "")
 	if !rHandoff.OK || rHandoff.Data["shop_id"] != "shop-a" {
-		t.Fatalf("handoff_to_agent must scope to cc.ShopID=shop-a, got %+v", rHandoff)
+		t.Fatalf("OpenHandoffChat must scope to cc.ShopID=shop-a, got %+v", rHandoff)
 	}
 }
 
@@ -846,138 +882,5 @@ func TestGetOrderStatusStorefrontIsolation(t *testing.T) {
 	unscopedCC := tools.CallContext{UserID: "u-buyer", UserRole: "buyer", RawBearer: "eyJ.buyer.jwt"}
 	if res := reg.Execute(ctx, unscopedCC, tools.ToolGetOrderStatus, map[string]any{"order_id": "ord-mkt"}); !res.OK {
 		t.Fatalf("unscoped get_order_status should succeed, got %+v", res)
-	}
-}
-
-func TestAddToCartScopesCartToStorefrontShop(t *testing.T) {
-	t.Parallel()
-
-	memRet := retriever.NewInMemoryRetriever([]retriever.ProductHit{
-		{
-			ID: "p-a", ShopID: "shop-a", Name: "Áo A1", MinPriceVND: 200000, InStock: true,
-			SKUs: []retriever.SKUHit{{ID: "sku-a-1", Name: "Đen / M", PriceVND: 200000, AvailableStock: 8}},
-		},
-	}, testGuardrail{})
-
-	// Decode realistic gateway cartDTO JSON so nested slices/numbers match HTTPGatewayClient ([]any, float64).
-	const rawRespJSON = `{
-		"cart": {
-			"user_id": "u-buyer",
-			"shop_groups": [
-				{
-					"shop_id": "shop-a",
-					"shop_name": "Shop Áo A",
-					"subtotal_vnd": 400000,
-					"total_weight_grams": 600,
-					"items": [
-						{
-							"sku_id": "sku-a-1",
-							"product_id": "p-a",
-							"shop_id": "shop-a",
-							"product_name": "Áo A1",
-							"sku_name": "Đen / M",
-							"price_vnd": 200000,
-							"quantity": 2,
-							"weight_grams": 300,
-							"unavailable": false
-						},
-						{
-							"sku_id": "sku-a-unavail",
-							"product_id": "p-a2",
-							"shop_id": "shop-a",
-							"product_name": "Áo A hết hàng",
-							"sku_name": "S",
-							"price_vnd": 50000,
-							"quantity": 1,
-							"weight_grams": 150,
-							"unavailable": true
-						}
-					]
-				},
-				{
-					"shop_id": "shop-b",
-					"shop_name": "Shop Đối Thủ B",
-					"subtotal_vnd": 900000,
-					"total_weight_grams": 1500,
-					"items": [
-						{
-							"sku_id": "sku-b-secret",
-							"product_id": "p-b",
-							"shop_id": "shop-b",
-							"product_name": "Bí mật Shop B",
-							"sku_name": "L",
-							"price_vnd": 300000,
-							"quantity": 3,
-							"weight_grams": 500,
-							"unavailable": false
-						}
-					]
-				}
-			],
-			"total_items": 5,
-			"total_vnd": 1300000
-		},
-		"clamped_to_stock": false
-	}`
-	var decodedResp map[string]any
-	if err := json.Unmarshal([]byte(rawRespJSON), &decodedResp); err != nil {
-		t.Fatalf("unmarshal test cart fixture: %v", err)
-	}
-
-	gw := &mockGateway{addCartResp: decodedResp}
-	reg := tools.NewRegistry(memRet, nil, gw, testGuardrail{}, nil)
-	unconfirmedCC := tools.CallContext{
-		UserID:    "u-buyer",
-		UserRole:  "buyer",
-		RawBearer: "eyJ.buyer.jwt",
-		ShopID:    "shop-a",
-		Confirmed: false,
-	}
-	if rPend := reg.Execute(context.Background(), unconfirmedCC, tools.ToolAddToCart, map[string]any{
-		"sku_id":   "sku-a-1",
-		"quantity": 2,
-	}); !rPend.OK || !rPend.RequiresConfirmation {
-		t.Fatalf("expected initial confirmation prompt, got %+v", rPend)
-	}
-
-	cc := unconfirmedCC
-	cc.Confirmed = true
-
-	_, res, executed := reg.ConfirmPendingAddToCart(context.Background(), cc)
-	if !executed || !res.OK || res.RequiresConfirmation {
-		t.Fatalf("ConfirmPendingAddToCart failed: executed=%v res=%+v", executed, res)
-	}
-
-	// Serialized Result (sent to both SSE tool_result and LLM tool context) must NEVER contain foreign shop data.
-	serialized, err := json.Marshal(res)
-	if err != nil {
-		t.Fatalf("marshal result: %v", err)
-	}
-	payload := string(serialized)
-	for _, forbidden := range []string{"shop-b", "Shop Đối Thủ B", "sku-b-secret", "Bí mật Shop B", "1300000", "900000"} {
-		if strings.Contains(payload, forbidden) {
-			t.Fatalf("foreign shop cart data %q leaked into add_to_cart result: %s", forbidden, payload)
-		}
-	}
-
-	cart, ok := res.Data["cart"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected cart map in Data, got %T: %+v", res.Data["cart"], res.Data["cart"])
-	}
-	if cart["user_id"] != "u-buyer" {
-		t.Fatalf("expected user_id=u-buyer, got %v", cart["user_id"])
-	}
-	if cart["total_items"] != int32(2) {
-		t.Fatalf("expected recomputed total_items=2 (available shop-a items only), got %#v", cart["total_items"])
-	}
-	if cart["total_vnd"] != int64(400000) {
-		t.Fatalf("expected recomputed total_vnd=400000 (shop-a only), got %#v", cart["total_vnd"])
-	}
-	groups, ok := cart["shop_groups"].([]map[string]any)
-	if !ok || len(groups) != 1 {
-		t.Fatalf("expected exactly 1 shop_group for shop-a, got %#v", cart["shop_groups"])
-	}
-	if groups[0]["shop_id"] != "shop-a" || groups[0]["subtotal_vnd"] != int64(400000) || groups[0]["total_weight_grams"] != int32(600) {
-		t.Fatalf("unexpected scoped shop_group: %+v", groups[0])
 	}
 }

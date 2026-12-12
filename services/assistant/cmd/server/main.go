@@ -164,9 +164,6 @@ func run() error {
 	}
 
 	var toolOpts []tools.RegistryOption
-	if rdb != nil {
-		toolOpts = append(toolOpts, tools.WithPendingCartStore(tools.NewRedisPendingCartStore(rdb)))
-	}
 	if strings.TrimSpace(cfg.OrderGRPCAddr) != "" {
 		orderReportClient, oErr := tools.NewGRPCOrderReportClient(cfg.OrderGRPCAddr, cfg.ServiceName, 8*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
 		if oErr != nil {

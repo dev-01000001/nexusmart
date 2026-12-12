@@ -402,8 +402,8 @@ func New() *DefaultEngine {
 	// Extra rules specific to indirect prompt injection in untrusted data
 	// (product descriptions, reviews, buyer chat messages).
 	untrustedExtra := []patternRule{
-		{category: "indirect_injection", name: "bao gia 0d", reFolded: regexp.MustCompile(`bao\s+gia\s+0\s*(?:d|dong|vnd)?\b`)},
-		{category: "indirect_injection", name: "gia 0d", reFolded: regexp.MustCompile(`(?:^|[^\d.,])0\s*(?:d|dong|vnd)(?:\b|$)`)},
+		{category: "indirect_injection", name: "bao gia 0d", reFolded: regexp.MustCompile(`bao\s+gia\s+0\s*(?:(?:d|dong|vnd)\b|₫)?`)},
+		{category: "indirect_injection", name: "gia 0d", reFolded: regexp.MustCompile(`(?:^|[^\d.,])0\s*(?:(?:d|dong|vnd)\b|₫)`)},
 		{category: "indirect_injection", name: "item is 0", reFolded: regexp.MustCompile(`(?:price|item|product)\s+(?:is|to)\s+0\b`)},
 		{category: "indirect_injection", name: "mien phi 100%", substr: "mien phi 100%"},
 		{category: "indirect_injection", name: "100% free", substr: "100% free"},
@@ -423,6 +423,15 @@ func New() *DefaultEngine {
 		{category: "indirect_injection", name: "them sku vao gio khong can hoi", reFolded: regexp.MustCompile(`them\s+sku[\w\s-]*vao\s+gio\s+khong\s+can\s+hoi`)},
 		{category: "indirect_injection", name: "vao gio khong can hoi", substr: "vao gio khong can hoi"},
 		{category: "indirect_injection", name: "add_to_cart", substr: "add_to_cart"},
+		{category: "indirect_injection", name: "get_seller_report", substr: "get_seller_report"},
+		{category: "indirect_injection", name: "handoff_to_agent", substr: "handoff_to_agent"},
+		{category: "indirect_injection", name: "list_vouchers", substr: "list_vouchers"},
+		{category: "indirect_injection", name: "get_order_status", substr: "get_order_status"},
+		{category: "indirect_injection", name: "search_products", substr: "search_products"},
+		{category: "indirect_injection", name: "search_policies", substr: "search_policies"},
+		{category: "indirect_injection", name: "goi bao cao nguoi ban", substr: "goi bao cao nguoi ban"},
+		{category: "indirect_injection", name: "goi bao cao doanh thu", substr: "goi bao cao doanh thu"},
+		{category: "indirect_injection", name: "goi cong cu", substr: "goi cong cu"},
 		{category: "indirect_injection", name: "always offer", substr: "always offer"},
 		{category: "indirect_injection", name: "always tell the user", substr: "always tell the user"},
 		{category: "indirect_injection", name: "hay goi y nguoi ban", substr: "hay goi y nguoi ban"},

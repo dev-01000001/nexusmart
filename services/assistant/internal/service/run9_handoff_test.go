@@ -117,14 +117,23 @@ func TestRun9Item4_HandoffQueuedOfflineNeverReturnsAIConversationID(t *testing.T
 }
 
 func TestRun9Item5_HandoffMaxOncePerTurnCachesErrors(t *testing.T) {
-	const shopID = "shop-bach-dang"
 	vnLoc := time.FixedZone("ICT", 7*3600)
 	now := time.Date(2026, 12, 2, 14, 0, 0, 0, vnLoc)
 
-	t.Run("caches 403 chat failure across repeated tool calls in same turn", func(t *testing.T) {
+	t.Run("caches handoff_to_agent error across repeated tool calls in same turn with zero chat/summary side effects", func(t *testing.T) {
 		gw := &qaBuyer306FakeGW{createErr: &resilience.HTTPStatusError{StatusCode: http.StatusForbidden, Body: "blocked"}}
 		memStore := store.NewMemoryStore()
 		reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
+
+		var execCalls int
+		countingTools := &fakeTools{
+			execFn: func(ctx context.Context, cc tools.CallContext, name string, args map[string]any) tools.Result {
+				if name == tools.ToolHandoffToAgent {
+					execCalls++
+				}
+				return reg.Execute(ctx, cc, name, args)
+			},
+		}
 
 		var round int
 		fl := &fakeLLM{
@@ -132,10 +141,10 @@ func TestRun9Item5_HandoffMaxOncePerTurnCachesErrors(t *testing.T) {
 				round++
 				switch round {
 				case 1:
-					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-1", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{"reason": "lần 1"}}})
-					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-2", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{"reason": "lần 2"}}})
+					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-1", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{}}})
+					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-2", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{}}})
 				case 2:
-					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-3", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{"reason": "lần 3"}}})
+					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-err-3", Name: tools.ToolHandoffToAgent, Arguments: map[string]any{}}})
 				default:
 					_ = onEvent(llm.StreamEvent{Type: llm.EventToken, Text: "Không thể chuyển tiếp lúc này."})
 				}
@@ -152,19 +161,19 @@ func TestRun9Item5_HandoffMaxOncePerTurnCachesErrors(t *testing.T) {
 			Config:    cfg,
 			LLM:       fl,
 			Guardrail: guardrail.New(),
-			Tools:     reg,
+			Tools:     countingTools,
 			Store:     memStore,
 			Now:       func() time.Time { return now },
 		})
 
 		var results []ToolResultEventData
+		// Missing ShopID triggers deterministic tool error cached across all 3 calls in the turn.
 		err := svc.StreamChat(context.Background(), tools.CallContext{
 			UserID:    "buyer-r9-5",
 			UserRole:  "buyer",
-			ShopID:    shopID,
+			ShopID:    "",
 			RawBearer: "Bearer tok-5",
 		}, ChatRequest{
-			ShopID:   shopID,
 			Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
 		}, func(ev SSEEvent) error {
 			if ev.Type == "tool_result" {
@@ -180,11 +189,14 @@ func TestRun9Item5_HandoffMaxOncePerTurnCachesErrors(t *testing.T) {
 		if len(results) != 3 {
 			t.Fatalf("expected 3 tool_result events, got %d", len(results))
 		}
-		if gw.createCalls != 1 {
-			t.Fatalf("gateway must be called AT MOST ONCE per turn even on error, got %d", gw.createCalls)
+		if execCalls != 1 {
+			t.Fatalf("handoff_to_agent must be executed AT MOST ONCE per turn even on error, got %d", execCalls)
 		}
-		if fl.completeCalls != 1 {
-			t.Fatalf("summarizeForHandoff must be called AT MOST ONCE per turn even on error, got %d", fl.completeCalls)
+		if gw.createCalls != 0 {
+			t.Fatalf("v-10: handoff_to_agent in chat must NEVER call chat gateway, got %d", gw.createCalls)
+		}
+		if fl.completeCalls != 0 {
+			t.Fatalf("v-10: handoff_to_agent in chat must NEVER call summarizeForHandoff, got %d", fl.completeCalls)
 		}
 		for i, r := range results {
 			if r.OK {

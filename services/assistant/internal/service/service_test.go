@@ -117,7 +117,7 @@ type fakeTools struct {
 	execFn func(ctx context.Context, cc tools.CallContext, name string, args map[string]any) tools.Result
 }
 
-func (t *fakeTools) AllowedTools(role string) []llm.ToolDefinition {
+func (t *fakeTools) AllowedTools(cc tools.CallContext) []llm.ToolDefinition {
 	defs := []llm.ToolDefinition{
 		{Name: "search_products"},
 		{Name: "search_policies"},
@@ -126,7 +126,10 @@ func (t *fakeTools) AllowedTools(role string) []llm.ToolDefinition {
 		{Name: "add_to_cart"},
 		{Name: "handoff_to_agent"},
 	}
-	if strings.EqualFold(role, "seller") {
+	if strings.EqualFold(cc.UserRole, "seller") &&
+		strings.TrimSpace(cc.SellerShopID) != "" &&
+		strings.TrimSpace(cc.ShopID) != "" &&
+		strings.TrimSpace(cc.ShopID) == strings.TrimSpace(cc.SellerShopID) {
 		defs = append(defs, llm.ToolDefinition{Name: "get_seller_report"})
 	}
 	return defs

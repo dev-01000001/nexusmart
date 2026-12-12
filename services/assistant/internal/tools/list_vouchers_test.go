@@ -21,7 +21,7 @@ func TestAllowedToolsExposesListVouchersToBuyerRoles(t *testing.T) {
 	reg := tools.NewRegistry(nil, nil, nil, nil, nil)
 	for _, role := range []string{"", "buyer", "seller", "admin"} {
 		found := false
-		for _, td := range reg.AllowedTools(role) {
+		for _, td := range reg.AllowedTools(tools.CallContext{UserRole: role, ShopID: "shop-a", SellerShopID: "shop-a"}) {
 			if td.Name == tools.ToolListVouchers {
 				found = true
 				if td.InputSchema["type"] != "object" {

@@ -5,10 +5,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
+
+var defaultCompactGuardrail guardrail.Engine = guardrail.New()
+
+func sanitizeCompactSellerText(g guardrail.Engine, source, raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if g == nil {
+		g = defaultCompactGuardrail
+	}
+	san := g.SanitizeUntrustedData(source, trimmed)
+	return strings.TrimSpace(san.SanitizedText)
+}
 
 var vietnamLocation = loadVietnamLocation()
 
@@ -77,6 +92,7 @@ type llmCompactPolicyChunk struct {
 type llmCompactVoucher struct {
 	Code                 string `json:"code"`
 	Name                 string `json:"name,omitempty"`
+	Description          string `json:"description,omitempty"`
 	DiscountType         string `json:"discount_type,omitempty"`
 	ValueVND             int64  `json:"value_vnd,omitempty"`
 	DiscountPercent      int32  `json:"discount_percent,omitempty"`
@@ -92,9 +108,17 @@ type llmCompactVoucher struct {
 }
 
 // compactToolResultForLLM strips UI-only, duplicate, and empty/null fields from res
-// strictly for the RoleTool message sent to the LLM. SSE tool_result events sent to
-// the web widget and grounding metadata extraction continue to use the full res.
+// and sanitizes all seller-authored free text strictly for the RoleTool message sent to
+// the LLM. SSE tool_result events sent to the web widget and grounding metadata extraction
+// continue to use the full res unchanged.
 func compactToolResultForLLM(res tools.Result) []byte {
+	return compactToolResultForLLMWithGuardrail(res, defaultCompactGuardrail)
+}
+
+func compactToolResultForLLMWithGuardrail(res tools.Result, g guardrail.Engine) []byte {
+	if g == nil {
+		g = defaultCompactGuardrail
+	}
 	out := llmCompactToolResult{
 		OK:                   res.OK,
 		RequiresAuth:         res.RequiresAuth,
@@ -105,17 +129,17 @@ func compactToolResultForLLM(res tools.Result) []byte {
 		var compactData map[string]any
 		switch res.Name {
 		case tools.ToolSearchProducts:
-			compactData = compactSearchProductsData(res.Data)
+			compactData = compactSearchProductsData(res.Data, g)
 		case tools.ToolSearchPolicies:
-			compactData = compactSearchPoliciesData(res.Data)
+			compactData = compactSearchPoliciesData(res.Data, g)
 		case tools.ToolListVouchers:
-			compactData = compactListVouchersData(res.Data)
+			compactData = compactListVouchersData(res.Data, g)
 		case tools.ToolGetOrderStatus:
-			compactData = compactGetOrderStatusData(res.Data)
+			compactData = compactGetOrderStatusData(res.Data, g)
 		case tools.ToolAddToCart:
-			compactData = compactAddToCartData(res.Data)
+			compactData = compactAddToCartData(res.Data, g)
 		case tools.ToolGetSellerReport:
-			compactData = compactSellerReportData(res.Data)
+			compactData = compactSellerReportData(res.Data, g)
 		case tools.ToolHandoffToAgent:
 			compactData = compactHandoffData(res.Data)
 		default:
@@ -133,9 +157,9 @@ func compactToolResultForLLM(res tools.Result) []byte {
 	return raw
 }
 
-func compactSearchProductsData(data map[string]any) map[string]any {
+func compactSearchProductsData(data map[string]any, g guardrail.Engine) map[string]any {
 	out := make(map[string]any, 2)
-	products := compactProductsForLLM(data["products"])
+	products := compactProductsForLLM(data["products"], g)
 	out["products"] = products
 	if total := int64FromAny(data["total"]); total > int64(len(products)) {
 		out["total"] = total
@@ -143,7 +167,7 @@ func compactSearchProductsData(data map[string]any) map[string]any {
 	return out
 }
 
-func compactProductsForLLM(raw any) []llmCompactProduct {
+func compactProductsForLLM(raw any, g guardrail.Engine) []llmCompactProduct {
 	if raw == nil {
 		return []llmCompactProduct{}
 	}
@@ -168,8 +192,10 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 			if len(s.Attributes) > 0 {
 				attrs = make(map[string]string, len(s.Attributes))
 				for k, v := range s.Attributes {
-					if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
-						attrs[k] = v
+					cleanK := sanitizeCompactSellerText(g, "variant_attribute", k)
+					cleanV := sanitizeCompactSellerText(g, "variant_attribute", v)
+					if cleanK != "" && cleanV != "" {
+						attrs[cleanK] = cleanV
 					}
 				}
 				if len(attrs) == 0 {
@@ -186,7 +212,7 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 			}
 			skus = append(skus, llmCompactSKU{
 				ID:               strings.TrimSpace(s.ID),
-				Name:             strings.TrimSpace(s.Name),
+				Name:             sanitizeCompactSellerText(g, "variant_label", s.Name),
 				PriceVND:         s.PriceVND,
 				FlashPriceVND:    flashPrice,
 				OriginalPriceVND: origPrice,
@@ -208,9 +234,9 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 		}
 		out = append(out, llmCompactProduct{
 			ID:                   strings.TrimSpace(h.ID),
-			Name:                 strings.TrimSpace(h.Name),
-			Category:             strings.TrimSpace(h.Category),
-			Description:          strings.TrimSpace(h.Description),
+			Name:                 sanitizeCompactSellerText(g, "product_name", h.Name),
+			Category:             sanitizeCompactSellerText(g, "product_category", h.Category),
+			Description:          sanitizeCompactSellerText(g, "product_description", h.Description),
 			MinPriceVND:          h.MinPriceVND,
 			MaxPriceVND:          maxPrice,
 			FlashSaleEndsAtLocal: formatFlashSaleEndsAtLocal(h.FlashSaleEndsAt),
@@ -222,7 +248,7 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 	return out
 }
 
-func compactSearchPoliciesData(data map[string]any) map[string]any {
+func compactSearchPoliciesData(data map[string]any, g guardrail.Engine) map[string]any {
 	var chunks []policy.Chunk
 	if raw := data["chunks"]; raw != nil {
 		switch typed := raw.(type) {
@@ -236,12 +262,19 @@ func compactSearchPoliciesData(data map[string]any) map[string]any {
 	}
 	compactChunks := make([]llmCompactPolicyChunk, 0, len(chunks))
 	for _, c := range chunks {
+		src := strings.TrimSpace(c.Source)
+		sec := strings.TrimSpace(c.Section)
+		body := strings.TrimSpace(c.Content)
+		if src == "shop_policy" || src == "shop_faq" {
+			sec = sanitizeCompactSellerText(g, src, sec)
+			body = sanitizeCompactSellerText(g, src, body)
+		}
 		compactChunks = append(compactChunks, llmCompactPolicyChunk{
 			DocTitle: strings.TrimSpace(c.DocTitle),
-			Section:  strings.TrimSpace(c.Section),
+			Section:  sec,
 			Citation: strings.TrimSpace(c.Citation),
-			Source:   strings.TrimSpace(c.Source),
-			Content:  strings.TrimSpace(c.Content),
+			Source:   src,
+			Content:  body,
 		})
 	}
 	return map[string]any{
@@ -249,7 +282,7 @@ func compactSearchPoliciesData(data map[string]any) map[string]any {
 	}
 }
 
-func compactListVouchersData(data map[string]any) map[string]any {
+func compactListVouchersData(data map[string]any, g guardrail.Engine) map[string]any {
 	var items []tools.VoucherItem
 	if raw := data["vouchers"]; raw != nil {
 		switch typed := raw.(type) {
@@ -270,10 +303,14 @@ func compactListVouchersData(data map[string]any) map[string]any {
 		name := strings.TrimSpace(v.Name)
 		if strings.EqualFold(name, strings.TrimSpace(v.Code)) {
 			name = ""
+		} else if name != "" {
+			name = sanitizeCompactSellerText(g, "voucher_name", name)
 		}
+		desc := sanitizeCompactSellerText(g, "voucher_description", v.Description)
 		compact = append(compact, llmCompactVoucher{
 			Code:                 strings.TrimSpace(v.Code),
 			Name:                 name,
+			Description:          desc,
 			DiscountType:         strings.TrimSpace(v.DiscountType),
 			ValueVND:             v.ValueVND,
 			DiscountPercent:      v.DiscountPercent,
@@ -297,7 +334,7 @@ func compactListVouchersData(data map[string]any) map[string]any {
 	return out
 }
 
-func compactGetOrderStatusData(data map[string]any) map[string]any {
+func compactGetOrderStatusData(data map[string]any, g guardrail.Engine) map[string]any {
 	if needsSel, _ := data["needs_selection"].(bool); needsSel {
 		out := map[string]any{
 			"needs_selection": true,
@@ -313,26 +350,26 @@ func compactGetOrderStatusData(data map[string]any) map[string]any {
 
 	if orderMap := toStringMap(data["order"]); len(orderMap) > 0 {
 		return map[string]any{
-			"order": compactOrderMap(orderMap),
+			"order": compactOrderMap(orderMap, g),
 		}
 	}
 
 	orders := toStringMapSlice(data["orders"])
 	if len(orders) == 1 {
 		return map[string]any{
-			"order": compactOrderMap(orders[0]),
+			"order": compactOrderMap(orders[0], g),
 		}
 	}
 	compactOrders := make([]map[string]any, 0, len(orders))
 	for _, o := range orders {
-		compactOrders = append(compactOrders, compactOrderMap(o))
+		compactOrders = append(compactOrders, compactOrderMap(o, g))
 	}
 	return map[string]any{
 		"orders": compactOrders,
 	}
 }
 
-func compactOrderMap(raw map[string]any) map[string]any {
+func compactOrderMap(raw map[string]any, g guardrail.Engine) map[string]any {
 	out := make(map[string]any, 12)
 	if code := firstNonEmptyString(raw, "order_code", "orderCode", "order_number", "order_id", "id"); code != "" {
 		out["order_code"] = code
@@ -349,7 +386,12 @@ func compactOrderMap(raw map[string]any) map[string]any {
 		"cancel_reason",
 	} {
 		if s := stringVal(raw[key]); s != "" {
-			out[key] = s
+			if key == "cancel_reason" {
+				s = sanitizeCompactSellerText(g, "order_cancel_reason", s)
+			}
+			if s != "" {
+				out[key] = s
+			}
 		}
 	}
 	if total := firstPositiveInt64FromMap(raw, "total_payable_vnd", "totalPayableVnd", "total_vnd", "total_amount_vnd", "grand_total_vnd"); total > 0 {
@@ -368,10 +410,14 @@ func compactOrderMap(raw map[string]any) map[string]any {
 		for _, it := range rawItems {
 			ci := make(map[string]any, 6)
 			if name := firstNonEmptyString(it, "product_name", "name", "title"); name != "" {
-				ci["product_name"] = name
+				if clean := sanitizeCompactSellerText(g, "order_product_name", name); clean != "" {
+					ci["product_name"] = clean
+				}
 			}
 			if variant := firstNonEmptyString(it, "variant_label", "sku_name", "variant"); variant != "" {
-				ci["variant_label"] = variant
+				if clean := sanitizeCompactSellerText(g, "order_variant_label", variant); clean != "" {
+					ci["variant_label"] = clean
+				}
 			}
 			if qty := int64FromAny(it["quantity"]); qty > 0 {
 				ci["quantity"] = qty
@@ -418,12 +464,17 @@ func toCompactChoiceSlice(raw any) []map[string]any {
 	return out
 }
 
-func compactAddToCartData(data map[string]any) map[string]any {
+func compactAddToCartData(data map[string]any, g guardrail.Engine) map[string]any {
 	out := make(map[string]any, 12)
 	isPreview, _ := data["preview"].(bool)
 	for _, key := range []string{"sku_id", "product_id", "product_name", "variant_label"} {
 		if s := stringVal(data[key]); s != "" {
-			out[key] = s
+			if key == "product_name" || key == "variant_label" {
+				s = sanitizeCompactSellerText(g, key, s)
+			}
+			if s != "" {
+				out[key] = s
+			}
 		}
 	}
 	if isPreview {
@@ -442,7 +493,7 @@ func compactAddToCartData(data map[string]any) map[string]any {
 		}
 	}
 	if alts := data["alternatives"]; alts != nil {
-		compactAlts := compactProductsForLLM(alts)
+		compactAlts := compactProductsForLLM(alts, g)
 		if len(compactAlts) > 0 {
 			out["alternatives"] = compactAlts
 		}
@@ -450,7 +501,7 @@ func compactAddToCartData(data map[string]any) map[string]any {
 	return out
 }
 
-func compactSellerReportData(data map[string]any) map[string]any {
+func compactSellerReportData(data map[string]any, g guardrail.Engine) map[string]any {
 	src := data
 	if nested := toStringMap(data["metrics"]); len(nested) > 0 {
 		src = nested
@@ -462,9 +513,13 @@ func compactSellerReportData(data map[string]any) map[string]any {
 		out["period"] = period
 	}
 	if shopName := firstNonEmptyString(data, "shop_name"); shopName != "" {
-		out["shop_name"] = shopName
+		if clean := sanitizeCompactSellerText(g, "shop_name", shopName); clean != "" {
+			out["shop_name"] = clean
+		}
 	} else if shopName := firstNonEmptyString(src, "shop_name"); shopName != "" {
-		out["shop_name"] = shopName
+		if clean := sanitizeCompactSellerText(g, "shop_name", shopName); clean != "" {
+			out["shop_name"] = clean
+		}
 	}
 	for _, key := range []string{
 		"total_orders",
@@ -493,7 +548,9 @@ func compactSellerReportData(data map[string]any) map[string]any {
 				entry["product_id"] = id
 			}
 			if name := stringVal(it["product_name"]); name != "" {
-				entry["product_name"] = name
+				if clean := sanitizeCompactSellerText(g, "product_name", name); clean != "" {
+					entry["product_name"] = clean
+				}
 			}
 			if units := int64FromAny(it["units_sold"]); units > 0 {
 				entry["units_sold"] = units
@@ -525,7 +582,7 @@ func compactHandoffData(data map[string]any) map[string]any {
 			out["message"] = s
 		}
 	}
-	for _, key := range []string{"within_business_hours", "preview"} {
+	for _, key := range []string{"handoff_offer", "within_business_hours", "preview"} {
 		if v, exists := data[key]; exists {
 			if b, ok := v.(bool); ok {
 				out[key] = b

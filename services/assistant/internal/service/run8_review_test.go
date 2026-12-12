@@ -92,7 +92,7 @@ func TestRun8Item1_AddToCartClampedToStockReporting(t *testing.T) {
 		skuCode = "BD-AT01-M"
 	)
 
-	t.Run("turn 1 confirmation clamps qty > stock and warns buyer before pending save", func(t *testing.T) {
+	t.Run("turn 1 confirmation clamps qty > stock and warns buyer without mutating cart", func(t *testing.T) {
 		gw := &run8CartGW{shopID: shopID, prodName: "Áo Thun Compact", stock: 3}
 		memRet := retriever.NewInMemoryRetriever([]retriever.ProductHit{{
 			ID:          "prod-1",
@@ -103,8 +103,7 @@ func TestRun8Item1_AddToCartClampedToStockReporting(t *testing.T) {
 			InStock:     true,
 			SKUs:        []retriever.SKUHit{{ID: skuUUID, SKUCode: skuCode, Name: "M", PriceVND: 250000, AvailableStock: 3}},
 		}}, guardrail.New())
-		pending := tools.NewMemoryPendingCartStore(nil)
-		reg := tools.NewRegistry(memRet, nil, gw, guardrail.New(), nil, tools.WithPendingCartStore(pending))
+		reg := tools.NewRegistry(memRet, nil, gw, guardrail.New(), nil)
 		cfg := config.Load()
 		cfg.CacheTTL = 0
 		svc := New(Deps{
@@ -155,134 +154,6 @@ func TestRun8Item1_AddToCartClampedToStockReporting(t *testing.T) {
 		}
 		if gw.addCalls != 0 {
 			t.Fatalf("turn 1 must not call gateway AddCartItem, got %d", gw.addCalls)
-		}
-	})
-
-	t.Run("turn 2 confirmed add when stock dropped from 5 to 3 reports clamped cart qty 3, never 'Đã thêm 5'", func(t *testing.T) {
-		gw := &run8CartGW{shopID: shopID, prodName: "Áo Thun Compact", stock: 3}
-		// Retriever has stale stock 5 while gateway enforces live stock 3.
-		memRet := retriever.NewInMemoryRetriever([]retriever.ProductHit{{
-			ID:          "prod-1",
-			ShopID:      shopID,
-			Slug:        "ao-thun-compact",
-			Name:        "Áo Thun Compact",
-			MinPriceVND: 250000,
-			InStock:     true,
-			SKUs:        []retriever.SKUHit{{ID: skuUUID, SKUCode: skuCode, Name: "M", PriceVND: 250000, AvailableStock: 5}},
-		}}, guardrail.New())
-		pending := tools.NewMemoryPendingCartStore(nil)
-		_ = pending.SavePendingCart(context.Background(), "buyer-1", shopID, tools.PendingCartAction{SKUID: skuUUID, Quantity: 5}, 10*time.Minute)
-		reg := tools.NewRegistry(memRet, nil, gw, guardrail.New(), nil, tools.WithPendingCartStore(pending))
-		svc := New(Deps{
-			Config:    config.Load(),
-			LLM:       llm.NewMockProvider(380, 1900),
-			Guardrail: guardrail.New(),
-			Tools:     reg,
-			Products:  memRet,
-			Store:     store.NewMemoryStore(),
-		})
-
-		cc := tools.CallContext{UserID: "buyer-1", UserRole: "buyer", ShopID: shopID, RawBearer: "Bearer tok-1", Confirmed: true}
-		var (
-			turn2Res  *ToolResultEventData
-			turn2Text strings.Builder
-		)
-		err := svc.StreamChat(context.Background(), cc, ChatRequest{
-			ShopID:    shopID,
-			Confirmed: true,
-			Messages:  []ChatMessage{{Role: "user", Content: "có"}},
-		}, func(ev SSEEvent) error {
-			switch ev.Type {
-			case "tool_result":
-				if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolAddToCart {
-					cp := tr
-					turn2Res = &cp
-				}
-			case "token":
-				if tok, ok := ev.Data.(TokenEventData); ok {
-					turn2Text.WriteString(tok.Text)
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatalf("turn 2 StreamChat: %v", err)
-		}
-		if turn2Res == nil || !turn2Res.OK {
-			t.Fatalf("expected OK add_to_cart tool_result, got %+v", turn2Res)
-		}
-		if gotQty := int32FromAny(turn2Res.Data["quantity"]); gotQty != 3 {
-			t.Errorf("data[quantity] = %d, want 3 (must not report 5)", gotQty)
-		}
-		if gotCartQty := int32FromAny(turn2Res.Data["cart_quantity"]); gotCartQty != 3 {
-			t.Errorf("data[cart_quantity] = %d, want 3", gotCartQty)
-		}
-		if clamped, _ := turn2Res.Data["clamped_to_stock"].(bool); !clamped {
-			t.Errorf("expected clamped_to_stock=true, got %+v", turn2Res.Data)
-		}
-		reply := turn2Text.String()
-		if strings.Contains(reply, "Đã thêm 5") || !strings.Contains(reply, "chỉ còn 3") || !strings.Contains(reply, "tối đa 3 ×") {
-			t.Errorf("unexpected clamped confirmation text: %q", reply)
-		}
-	})
-
-	t.Run("turn 2 confirmed add when cart already has 2 and stock is 3 reports capped cart total 3, never 'Đã thêm 2'", func(t *testing.T) {
-		gw := &run8CartGW{shopID: shopID, prodName: "Áo Thun Compact", existing: 2, stock: 3}
-		memRet := retriever.NewInMemoryRetriever([]retriever.ProductHit{{
-			ID:          "prod-1",
-			ShopID:      shopID,
-			Slug:        "ao-thun-compact",
-			Name:        "Áo Thun Compact",
-			MinPriceVND: 250000,
-			InStock:     true,
-			SKUs:        []retriever.SKUHit{{ID: skuUUID, SKUCode: skuCode, Name: "M", PriceVND: 250000, AvailableStock: 3}},
-		}}, guardrail.New())
-		pending := tools.NewMemoryPendingCartStore(nil)
-		_ = pending.SavePendingCart(context.Background(), "buyer-1", shopID, tools.PendingCartAction{SKUID: skuUUID, Quantity: 2}, 10*time.Minute)
-		reg := tools.NewRegistry(memRet, nil, gw, guardrail.New(), nil, tools.WithPendingCartStore(pending))
-		svc := New(Deps{
-			Config:    config.Load(),
-			LLM:       llm.NewMockProvider(380, 1900),
-			Guardrail: guardrail.New(),
-			Tools:     reg,
-			Products:  memRet,
-			Store:     store.NewMemoryStore(),
-		})
-
-		cc := tools.CallContext{UserID: "buyer-1", UserRole: "buyer", ShopID: shopID, RawBearer: "Bearer tok-1", Confirmed: true}
-		var (
-			turn2Res  *ToolResultEventData
-			turn2Text strings.Builder
-		)
-		if err := svc.StreamChat(context.Background(), cc, ChatRequest{
-			ShopID:    shopID,
-			Confirmed: true,
-			Messages:  []ChatMessage{{Role: "user", Content: "đồng ý"}},
-		}, func(ev SSEEvent) error {
-			switch ev.Type {
-			case "tool_result":
-				if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolAddToCart {
-					cp := tr
-					turn2Res = &cp
-				}
-			case "token":
-				if tok, ok := ev.Data.(TokenEventData); ok {
-					turn2Text.WriteString(tok.Text)
-				}
-			}
-			return nil
-		}); err != nil {
-			t.Fatalf("turn 2 StreamChat: %v", err)
-		}
-		if turn2Res == nil || !turn2Res.OK {
-			t.Fatalf("expected OK tool_result, got %+v", turn2Res)
-		}
-		if gotCartQty := int32FromAny(turn2Res.Data["cart_quantity"]); gotCartQty != 3 {
-			t.Errorf("data[cart_quantity] = %d, want 3", gotCartQty)
-		}
-		reply := turn2Text.String()
-		if strings.Contains(reply, "Đã thêm 2") || !strings.Contains(reply, "tối đa 3 ×") {
-			t.Errorf("expected truthful capped message when cart already had 2, got %q", reply)
 		}
 	})
 }
@@ -359,14 +230,16 @@ func TestRun8Item2_HandoffDeduplicationPerTurnAndWindow(t *testing.T) {
 		if len(results) != 3 {
 			t.Fatalf("expected 3 tool_result events for 3 tool calls, got %d", len(results))
 		}
-		if gw.createCalls != 1 {
-			t.Fatalf("gateway CreateChatConversationWithMessage must be called ONCE per turn, got %d", gw.createCalls)
+		if gw.createCalls != 0 {
+			t.Fatalf("v-10: handoff_to_agent in chat must NEVER call CreateChatConversationWithMessage, got %d", gw.createCalls)
 		}
-		firstCode := results[0].Data["ticket_code"]
-		for i := 1; i < len(results); i++ {
-			if results[i].Data["ticket_code"] != firstCode || results[i].Data["chat_conversation_id"] != chatConvID {
-				t.Errorf("call %d returned different handoff result: got %+v want code=%v", i, results[i].Data, firstCode)
+		for i := 0; i < len(results); i++ {
+			if !results[i].OK || results[i].Data["handoff_offer"] != true {
+				t.Errorf("call %d expected ok=true handoff_offer=true, got %+v", i, results[i])
 			}
+		}
+		if _, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-dup-turn", shopID, currentNow.Add(-time.Hour).UTC()); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("v-10: handoff_to_agent in chat must NOT save any ticket, got err=%v", err)
 		}
 		// Item 4 check: llm.RoleTool content must NOT leak internal ticket_id, shop_id, or duplicate conversation_id.
 		if len(capturedToolContents) == 0 {
@@ -378,6 +251,9 @@ func TestRun8Item2_HandoffDeduplicationPerTurnAndWindow(t *testing.T) {
 		if err := json.Unmarshal([]byte(capturedToolContents[0]), &parsed); err != nil {
 			t.Fatalf("unmarshal RoleTool JSON: %v", err)
 		}
+		if parsed.Data["handoff_offer"] != true {
+			t.Errorf("expected handoff_offer=true in RoleTool payload: %s", capturedToolContents[0])
+		}
 		for _, forbidden := range []string{"ticket_id", "shop_id", "conversation_id", "summary"} {
 			if _, exists := parsed.Data[forbidden]; exists {
 				t.Errorf("llm.RoleTool must not expose internal field %q: %s", forbidden, capturedToolContents[0])
@@ -385,7 +261,7 @@ func TestRun8Item2_HandoffDeduplicationPerTurnAndWindow(t *testing.T) {
 		}
 	})
 
-	t.Run("cross-call dedup within 10m across text handoff and button Handoff, expires after 10m", func(t *testing.T) {
+	t.Run("cross-call dedup within 10m across repeated button Handoff calls, expires after 10m", func(t *testing.T) {
 		gw := &qaBuyer306FakeGW{chatConvID: chatConvID}
 		memStore := store.NewMemoryStore()
 		reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
@@ -403,23 +279,16 @@ func TestRun8Item2_HandoffDeduplicationPerTurnAndWindow(t *testing.T) {
 
 		cc := tools.CallContext{UserID: "buyer-dup-window", UserRole: "buyer", ShopID: shopID, RawBearer: "Bearer tok-win"}
 
-		// 1. Text handoff via StreamChat.
-		var textCode string
-		if err := svc.StreamChat(context.Background(), cc, ChatRequest{
-			ShopID:   shopID,
-			Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
-		}, func(ev SSEEvent) error {
-			if ev.Type == "tool_result" {
-				if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolHandoffToAgent {
-					textCode, _ = tr.Data["ticket_code"].(string)
-				}
-			}
-			return nil
-		}); err != nil {
-			t.Fatalf("first text handoff: %v", err)
+		// 1. First explicit button Handoff call.
+		firstRes, err := svc.Handoff(context.Background(), cc, HandoffRequest{
+			ShopID: shopID,
+			Reason: "Tôi cần gặp nhân viên",
+		})
+		if err != nil {
+			t.Fatalf("first Handoff: %v", err)
 		}
-		if textCode == "" || gw.createCalls != 1 {
-			t.Fatalf("expected 1st handoff ticket_code & 1 gateway call, got code=%q calls=%d", textCode, gw.createCalls)
+		if firstRes.TicketCode == "" || gw.createCalls != 1 {
+			t.Fatalf("expected 1st handoff ticket_code & 1 gateway call, got code=%q calls=%d", firstRes.TicketCode, gw.createCalls)
 		}
 
 		// 2. Button click 3 minutes later -> MUST reuse same ticket without calling gateway again.
@@ -431,9 +300,9 @@ func TestRun8Item2_HandoffDeduplicationPerTurnAndWindow(t *testing.T) {
 		if err != nil {
 			t.Fatalf("button Handoff within 10m: %v", err)
 		}
-		if btnRes.TicketCode != textCode || btnRes.ChatConversationID != chatConvID {
+		if btnRes.TicketCode != firstRes.TicketCode || btnRes.ChatConversationID != chatConvID {
 			t.Errorf("button Handoff within 10m created different ticket: got code=%q conv=%q, want code=%q conv=%q",
-				btnRes.TicketCode, btnRes.ChatConversationID, textCode, chatConvID)
+				btnRes.TicketCode, btnRes.ChatConversationID, firstRes.TicketCode, chatConvID)
 		}
 		if gw.createCalls != 1 {
 			t.Errorf("deduped button Handoff must NOT post another chat summary, got createCalls=%d", gw.createCalls)
@@ -490,14 +359,15 @@ func TestRun8Item3_OwnershipBeforeToolsShopIDTrustAndBusinessErrors(t *testing.T
 			t.Fatalf("seed convA: %v", err)
 		}
 
-		// User B sends User A's convA and requests handoff.
-		var doneConvID string
-		err := svc.StreamChat(context.Background(), tools.CallContext{
+		// User B sends User A's convA in StreamChat and in explicit Handoff.
+		userBCC := tools.CallContext{
 			UserID:    "user-b",
 			UserRole:  "buyer",
 			ShopID:    shopID,
 			RawBearer: "Bearer tok-b",
-		}, ChatRequest{
+		}
+		var doneConvID string
+		err := svc.StreamChat(context.Background(), userBCC, ChatRequest{
 			ShopID:         shopID,
 			ConversationID: convA,
 			Messages:       []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
@@ -515,6 +385,13 @@ func TestRun8Item3_OwnershipBeforeToolsShopIDTrustAndBusinessErrors(t *testing.T
 		if doneConvID == "" || doneConvID == convA {
 			t.Fatalf("User B must get fresh conversation_id != convA, got %q", doneConvID)
 		}
+		if _, err := svc.Handoff(context.Background(), userBCC, HandoffRequest{
+			ShopID:         shopID,
+			ConversationID: convA,
+			Reason:         "Tôi cần gặp nhân viên",
+		}); err != nil {
+			t.Fatalf("User B Handoff: %v", err)
+		}
 		ticket, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "user-b", shopID, now.Add(-time.Minute).UTC())
 		if err != nil || ticket == nil {
 			t.Fatalf("expected User B ticket persisted, got %+v err=%v", ticket, err)
@@ -522,8 +399,8 @@ func TestRun8Item3_OwnershipBeforeToolsShopIDTrustAndBusinessErrors(t *testing.T
 		if ticket.ConversationID == convA {
 			t.Fatalf("security violation: User B handoff ticket linked to User A's conversation_id %q", convA)
 		}
-		if ticket.ConversationID != doneConvID {
-			t.Errorf("expected ticket.ConversationID == doneConvID (%q), got %q", doneConvID, ticket.ConversationID)
+		if ticket.ConversationID != "" {
+			t.Errorf("expected foreign conversation_id cleared on ticket, got %q", ticket.ConversationID)
 		}
 	})
 
@@ -627,26 +504,6 @@ func TestRun8Item3_OwnershipBeforeToolsShopIDTrustAndBusinessErrors(t *testing.T
 			if res, err := svc.Handoff(context.Background(), cc, HandoffRequest{ShopID: shopID, Reason: "test"}); !errors.Is(err, tc.wantErr) || res != nil {
 				t.Errorf("HTTP %d direct Handoff: want %v, got res=%+v err=%v", tc.code, tc.wantErr, res, err)
 			}
-
-			// Text handoff via StreamChat must emit OK=false (not queued_offline) and save NO ticket.
-			var handoffRes *ToolResultEventData
-			if err := svc.StreamChat(context.Background(), cc, ChatRequest{
-				ShopID:   shopID,
-				Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
-			}, func(ev SSEEvent) error {
-				if ev.Type == "tool_result" {
-					if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolHandoffToAgent {
-						cp := tr
-						handoffRes = &cp
-					}
-				}
-				return nil
-			}); err != nil {
-				t.Fatalf("HTTP %d StreamChat: %v", tc.code, err)
-			}
-			if handoffRes == nil || handoffRes.OK {
-				t.Errorf("HTTP %d StreamChat handoff must have OK=false, got %+v", tc.code, handoffRes)
-			}
 			if _, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-4xx", shopID, now.Add(-time.Hour).UTC()); !errors.Is(err, store.ErrNotFound) {
 				t.Errorf("HTTP %d must NOT save handoff ticket, got err=%v", tc.code, err)
 			}
@@ -705,49 +562,29 @@ func TestRun8Item5_AfterHoursHealthyChatUsesConnectedWithoutPlatformHours(t *tes
 		Now:       func() time.Time { return afterHoursTime },
 	})
 
-	var (
-		handoffRes  *ToolResultEventData
-		textBuilder strings.Builder
-	)
-	err := svc.StreamChat(context.Background(), tools.CallContext{
+	res, err := svc.Handoff(context.Background(), tools.CallContext{
 		UserID:    "buyer-night",
 		UserRole:  "buyer",
 		ShopID:    shopID,
 		RawBearer: "Bearer tok-night",
-	}, ChatRequest{
-		ShopID:   shopID,
-		Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
-	}, func(ev SSEEvent) error {
-		switch ev.Type {
-		case "tool_result":
-			if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolHandoffToAgent {
-				cp := tr
-				handoffRes = &cp
-			}
-		case "token":
-			if tok, ok := ev.Data.(TokenEventData); ok {
-				textBuilder.WriteString(tok.Text)
-			}
-		}
-		return nil
+	}, HandoffRequest{
+		ShopID: shopID,
+		Reason: "Tôi cần gặp nhân viên",
 	})
 	if err != nil {
-		t.Fatalf("after-hours StreamChat: %v", err)
+		t.Fatalf("after-hours Handoff: %v", err)
 	}
-	if handoffRes == nil || !handoffRes.OK {
-		t.Fatalf("expected OK handoff tool_result, got %+v", handoffRes)
+	if res.Status != "connected" {
+		t.Errorf("L2: healthy chat status at 23:30 VN = %q, want connected", res.Status)
 	}
-	if statusVal, _ := handoffRes.Data["status"].(string); statusVal != "connected" {
-		t.Errorf("L2: healthy chat status at 23:30 VN = %q, want connected", statusVal)
+	if !res.WithinBusinessHours {
+		t.Errorf("L2: within_business_hours = %v, want true", res.WithinBusinessHours)
 	}
-	if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || !within {
-		t.Errorf("L2: within_business_hours = %v (ok=%v), want true", handoffRes.Data["within_business_hours"], ok)
+	if res.EstimatedResponse != "" {
+		t.Errorf("L2: estimated_response = %q, want empty", res.EstimatedResponse)
 	}
-	if est, _ := handoffRes.Data["estimated_response"].(string); est != "" {
-		t.Errorf("L2: estimated_response = %q, want empty", est)
-	}
-	if gotChatConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotChatConv != chatConvID {
-		t.Errorf("healthy chat should keep chat_conversation_id=%q, got %q", chatConvID, gotChatConv)
+	if res.ChatConversationID != chatConvID {
+		t.Errorf("healthy chat should keep chat_conversation_id=%q, got %q", chatConvID, res.ChatConversationID)
 	}
 	saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-night", shopID, afterHoursTime.Add(-time.Minute).UTC())
 	if err != nil || saved == nil {
@@ -755,14 +592,5 @@ func TestRun8Item5_AfterHoursHealthyChatUsesConnectedWithoutPlatformHours(t *tes
 	}
 	if saved.Status != "connected" {
 		t.Errorf("saved ticket status = %q, want connected", saved.Status)
-	}
-	reply := textBuilder.String()
-	for _, forbidden := range []string{"08:00", "22:00", "giờ hỗ trợ", "Ngoài giờ làm việc"} {
-		if strings.Contains(reply, forbidden) {
-			t.Errorf("L2: reply must not mention platform hours %q: %q", forbidden, reply)
-		}
-	}
-	if !strings.Contains(reply, "nhân viên cửa hàng") || !strings.Contains(reply, "Tin nhắn") {
-		t.Errorf("L2: reply missing expected handoff copy: %q", reply)
 	}
 }

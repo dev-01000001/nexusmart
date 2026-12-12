@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -18,7 +17,6 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/quota"
-	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 	"google.golang.org/grpc"
@@ -181,36 +179,36 @@ func TestL2_HandoffAt2330VNConnectedWithoutPlatformHours(t *testing.T) {
 	vnLoc := time.FixedZone("ICT", 7*3600)
 	nightTime := time.Date(2026, 12, 12, 23, 30, 0, 0, vnLoc)
 
-	ft := &fakeTools{
-		execFn: func(_ context.Context, _ tools.CallContext, name string, _ map[string]any) tools.Result {
-			return tools.Result{
-				Name: name,
-				OK:   true,
-				Data: map[string]any{
-					"chat_conversation_id": "chat-night-1",
-					"status":               "connected",
-				},
-			}
-		},
-	}
+	gw := &qaBuyer306FakeGW{chatConvID: "chat-night-1"}
+	reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
 	svc := New(Deps{
 		Config:    config.Load(),
 		LLM:       llm.NewMockProvider(0, 0),
 		Guardrail: guardrail.New(),
-		Tools:     ft,
+		Tools:     reg,
 		Store:     st,
 		Now:       func() time.Time { return nightTime },
 	})
 
 	cc := tools.CallContext{UserID: "buyer-l2", UserRole: "buyer", ShopID: "shop-bd", RawBearer: "Bearer buyer-jwt"}
-	var reply strings.Builder
+
+	// 1. StreamChat handoff_to_agent returns handoff_offer without platform hours or side effects (F4/v-10).
+	var (
+		reply       strings.Builder
+		handoffData map[string]any
+	)
 	err := svc.StreamChat(ctx, cc, ChatRequest{
 		ShopID:   "shop-bd",
 		Messages: []ChatMessage{{Role: "user", Content: "Cho tôi nói chuyện với nhân viên cửa hàng"}},
 	}, func(ev SSEEvent) error {
-		if ev.Type == "token" {
+		switch ev.Type {
+		case "token":
 			if d, ok := ev.Data.(TokenEventData); ok {
 				reply.WriteString(d.Text)
+			}
+		case "tool_result":
+			if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolHandoffToAgent {
+				handoffData = tr.Data
 			}
 		}
 		return nil
@@ -218,93 +216,36 @@ func TestL2_HandoffAt2330VNConnectedWithoutPlatformHours(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StreamChat handoff: %v", err)
 	}
+	if offer, _ := handoffData["handoff_offer"].(bool); !offer {
+		t.Fatalf("expected handoff_offer=true in SSE tool_result, got %+v", handoffData)
+	}
+	out := reply.String()
+	for _, forbidden := range []string{"08:00", "22:00", "giờ hỗ trợ"} {
+		if strings.Contains(out, forbidden) {
+			t.Fatalf("L2: handoff offer reply must not mention %q: %q", forbidden, out)
+		}
+	}
+	if !strings.Contains(out, "Chuyển cho nhân viên cửa hàng") {
+		t.Fatalf("L2/F4: unexpected handoff offer reply copy: %q", out)
+	}
 
+	// 2. Explicit button-driven Service.Handoff at 23:30 VN connects directly without platform hours.
+	res, err := svc.Handoff(ctx, cc, HandoffRequest{
+		ShopID: "shop-bd",
+		Reason: "Cần gặp nhân viên cửa hàng lúc 23:30",
+	})
+	if err != nil {
+		t.Fatalf("Service.Handoff at 23:30 VN: %v", err)
+	}
+	if res.Status != "connected" || !res.WithinBusinessHours || res.EstimatedResponse != "" {
+		t.Fatalf("L2: Service.Handoff at 23:30 VN = %+v, want connected without platform hours", res)
+	}
 	tickets, _, err := st.ListHandoffTickets(ctx, store.ListHandoffTicketsFilter{ShopID: "shop-bd", Page: 1, PageSize: 10})
 	if err != nil || len(tickets) != 1 {
 		t.Fatalf("expected 1 handoff ticket, got %+v err=%v", tickets, err)
 	}
 	if tickets[0].Status != "connected" {
 		t.Fatalf("L2: ticket status at 23:30 VN = %q, want connected", tickets[0].Status)
-	}
-	out := reply.String()
-	for _, forbidden := range []string{"08:00", "22:00", "giờ hỗ trợ"} {
-		if strings.Contains(out, forbidden) {
-			t.Fatalf("L2: handoff reply must not mention %q: %q", forbidden, out)
-		}
-	}
-	if !strings.Contains(out, "Đã chuyển cho nhân viên cửa hàng") || !strings.Contains(out, "Tin nhắn") {
-		t.Fatalf("L2: unexpected handoff reply copy: %q", out)
-	}
-}
-
-func TestL3_FormatConfirmedAddToCartTextNeverLeaksSKUOrUUID(t *testing.T) {
-	skuUUID := "641e6ea6-25f9-4e3d-a445-589413332388"
-	skuCodeRe := regexp.MustCompile(`\b(?:BD-[A-Z0-9-]+|sku-[a-z0-9-]+)\b`)
-	uuidRe := regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
-
-	branches := []struct {
-		name   string
-		action tools.PendingCartAction
-		res    tools.Result
-	}{
-		{
-			name:   "normal success with variant_label",
-			action: tools.PendingCartAction{SKUID: skuUUID, Quantity: 1},
-			res: tools.Result{
-				OK: true,
-				Data: map[string]any{
-					"sku_id":        skuUUID,
-					"sku_code":      "BD-AT01-TRANG-M",
-					"product_name":  "Áo thun Cotton Compact",
-					"variant_label": "Trắng / M",
-					"quantity":      int32(1),
-				},
-			},
-		},
-		{
-			name:   "clamped to stock",
-			action: tools.PendingCartAction{SKUID: skuUUID, Quantity: 5},
-			res: tools.Result{
-				OK: true,
-				Data: map[string]any{
-					"sku_id":           skuUUID,
-					"sku_code":         "BD-AT01-TRANG-M",
-					"product_name":     "Áo thun Cotton Compact",
-					"variant_label":    "Trắng / M",
-					"quantity":         int32(3),
-					"cart_quantity":    int32(3),
-					"available_stock":  int32(3),
-					"clamped_to_stock": true,
-				},
-			},
-		},
-		{
-			name:   "out of stock with alternatives",
-			action: tools.PendingCartAction{SKUID: skuUUID, Quantity: 1},
-			res: tools.Result{
-				OK:    false,
-				Error: "Sản phẩm tạm hết hàng.",
-				Data: map[string]any{
-					"alternatives": []retriever.ProductHit{
-						{ID: "prod-alt-1", Name: "Áo Polo Pique", MinPriceVND: 299000},
-					},
-				},
-			},
-		},
-		{
-			name:   "requires auth",
-			action: tools.PendingCartAction{SKUID: skuUUID, Quantity: 1},
-			res:    tools.Result{OK: false, RequiresAuth: true},
-		},
-	}
-
-	for _, tc := range branches {
-		t.Run(tc.name, func(t *testing.T) {
-			out := formatConfirmedAddToCartText(tc.action, tc.res)
-			if skuCodeRe.MatchString(out) || uuidRe.MatchString(out) || strings.Contains(out, "(Mã:") {
-				t.Fatalf("L3 violation in %s: leaked SKU/UUID/Mã in %q", tc.name, out)
-			}
-		})
 	}
 }
 

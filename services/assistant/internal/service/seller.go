@@ -73,6 +73,7 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh.", 0)
 	}
+	cc.ShopID = strings.TrimSpace(cc.SellerShopID)
 
 	rawPeriod := strings.ToLower(strings.TrimSpace(period))
 	question = strings.TrimSpace(question)

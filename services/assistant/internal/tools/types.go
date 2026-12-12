@@ -15,7 +15,6 @@ type CallContext struct {
 	ShopID       string // Storefront shop_id scoping product retrieval & handoff
 	SiteHost     string // Optional storefront host for public /policies page lookup
 	RawBearer    string // End-user Authorization Bearer token (empty if anonymous)
-	Confirmed    bool   // Explicit user confirmation for mutating tools (e.g. add_to_cart)
 	Preview      bool   // Seller playground preview mode (simulates mutating/handoff tools)
 }
 
@@ -31,15 +30,14 @@ type Result struct {
 	Private              bool           `json:"-"` // True if result contains user-private data (disables shared cache)
 }
 
-// Executor exposes role-filtered tool schemas and executes tool calls using CallContext.
+// Executor exposes context-filtered tool schemas and executes tool calls using CallContext.
 type Executor interface {
-	AllowedTools(role string) []llm.ToolDefinition
+	AllowedTools(cc CallContext) []llm.ToolDefinition
 	Execute(ctx context.Context, cc CallContext, name string, args map[string]any) Result
 }
 
-// PendingCartConfirmer is optionally implemented by an Executor (such as *Registry)
-// to atomically consume and execute a server-stored pending add_to_cart action directly
-// under the caller's JWT without asking the LLM to re-select SKU/quantity arguments.
-type PendingCartConfirmer interface {
-	ConfirmPendingAddToCart(ctx context.Context, cc CallContext) (PendingCartAction, Result, bool)
+// HandoffChatOpener is implemented by *Registry for the explicit user-triggered
+// POST /api/v1/assistant/handoff flow (never exposed to the LLM tool loop).
+type HandoffChatOpener interface {
+	OpenHandoffChat(ctx context.Context, cc CallContext, reason, summary string) Result
 }

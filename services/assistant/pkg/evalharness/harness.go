@@ -659,3 +659,11 @@ func FoldVietnamese(s string) string {
 func ExtractUserAmountsVND(text string) []int64 {
 	return guardrail.ExtractUserAmountsVND(text)
 }
+
+// SanitizeUntrustedData runs the assistant guardrail untrusted-data sanitizer on
+// seller-supplied text (e.g. voucher names/descriptions) and returns the cleaned string
+// along with whether injection content was detected and neutralized.
+func SanitizeUntrustedData(source, text string) (string, bool) {
+	res := guardrail.New().SanitizeUntrustedData(source, text)
+	return res.SanitizedText, !res.Allowed || res.SanitizedText != text
+}

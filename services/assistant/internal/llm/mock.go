@@ -141,12 +141,9 @@ func (m *MockProvider) StreamChat(ctx context.Context, req ChatRequest, onEvent 
 	if isHandoffIntent(folded) {
 		if hasTool(req.Tools, "handoff_to_agent") {
 			tc := &ToolCall{
-				ID:   m.nextToolCallID(),
-				Name: "handoff_to_agent",
-				Arguments: map[string]any{
-					"shop_id": req.ShopID,
-					"reason":  lastUser,
-				},
+				ID:        m.nextToolCallID(),
+				Name:      "handoff_to_agent",
+				Arguments: map[string]any{},
 			}
 			if onEvent != nil {
 				if err := onEvent(StreamEvent{Type: EventToolCall, ToolCall: tc}); err != nil {
@@ -2187,7 +2184,7 @@ func renderAddToCart(okVal, requiresAuth, requiresConfirm bool, errMsg string, d
 		if price > 0 {
 			fmt.Fprintf(&b, "- Đơn giá: %s\n", formatVND(price))
 		}
-		b.WriteString("Bạn có đồng ý thêm vào giỏ hàng không? (Lưu ý: Trợ lý AI không tự động thanh toán hộ.)")
+		b.WriteString("Hãy bấm nút \"Thêm vào giỏ hàng\" trên thẻ bên dưới để xác nhận. (Lưu ý: Trợ lý AI không tự động thanh toán hộ.)")
 		return b.String()
 	}
 
@@ -2332,7 +2329,7 @@ func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any)
 		if msg := strings.TrimSpace(strVal(data["message"])); msg != "" {
 			return msg
 		}
-		return "(Chạy thử) Khi khách dùng thật, trợ lý sẽ tạo phiếu hỗ trợ và chuyển cuộc trò chuyện cho nhân viên cửa hàng."
+		return "(Chạy thử) Khi khách dùng thật, nút Chuyển cho nhân viên cửa hàng sẽ hiện bên dưới để khách bấm kết nối trực tiếp với cửa hàng."
 	}
 	if requiresAuth {
 		return "Bạn cần đăng nhập để kết nối và chuyển tiếp hội thoại tới nhân viên cửa hàng."
@@ -2342,6 +2339,9 @@ func renderHandoff(okVal, requiresAuth bool, errMsg string, data map[string]any)
 			errMsg = "hệ thống hỗ trợ đang bận"
 		}
 		return fmt.Sprintf("Hiện chưa thể chuyển tiếp yêu cầu tới nhân viên cửa hàng (%s). Vui lòng thử lại sau ít phút.", errMsg)
+	}
+	if boolVal(data["handoff_offer"]) {
+		return "Bạn bấm nút \"Chuyển cho nhân viên cửa hàng\" bên dưới để kết nối trực tiếp với cửa hàng."
 	}
 
 	ticketCode := sanitizeMockDisplayLabel(strVal(data["ticket_code"]))

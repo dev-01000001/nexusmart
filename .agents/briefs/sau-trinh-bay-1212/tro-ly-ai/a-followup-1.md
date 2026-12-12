@@ -54,3 +54,13 @@ Không đổi `baseline.json`. Không đổi ngưỡng TTFT (cổng `ttft_p95_ms
   - tên voucher dụ lộ prompt.
   Bộ chạy eval phải dựng được voucher có tên đó (mock gateway).
 - **`docs/contracts.md`:** sửa mục `POST /api/v1/assistant/chat` (bỏ `confirmed` và đoạn pending cart; `handoff_to_agent` chỉ trả `handoff_offer`) và mục Handoff.
+
+## F7. "Tạo mô tả bằng AI" lặp lại từ cấm của quản trị (phiên 3 báo 12/12)
+
+`POST /api/v1/seller/assistant/describe-product` với tên "Áo thun hàng nhái …" trả 200; `title_suggestion` và `description` lặp nguyên "hàng nhái", là từ BLOCK trong `banned_keywords` của product_db. Người bán áp dụng gợi ý thì bị chặn ở bước lưu hoặc kiểm duyệt.
+
+Sửa trong `services/assistant/internal/service/seller.go` (`DescribeProduct`), dùng lại client từ cấm của §6 (`banned_keywords.go`, `pkg/common/moderation`):
+- tên, danh mục và giá trị thuộc tính chứa từ BLOCK thì trả `InvalidArgument` với câu "Tên sản phẩm chứa từ không được phép: <từ>. Vui lòng sửa trước khi tạo mô tả." (hoặc "Thuộc tính … chứa …" tương ứng);
+- kết quả model (`title_suggestion`, `description`, `highlights` nếu có) còn từ BLOCK thì bỏ câu chứa từ đó; nếu `title_suggestion` dính từ cấm thì trả chuỗi rỗng;
+- client chưa có quyền (trước D11) thì giữ fail-open như §6, có log cảnh báo.
+Test: fake client trả BLOCK cho "hàng nhái": tên chứa từ đó bị 400; mock model trả mô tả chứa từ đó thì kết quả đã lọc; client nil thì vẫn chạy như cũ.
