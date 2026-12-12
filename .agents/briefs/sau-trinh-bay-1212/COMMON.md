@@ -105,3 +105,18 @@ Mặc định giữ `.agents/briefs/ui-unify/contract.md`. Nếu nghiên cứu c
 - Shopee: `banhang.shopee.vn/edu` (Kênh Người Bán: trang trí shop, chat và trả lời tự động, sản phẩm, đơn hàng), `shopee.vn` (luồng người mua), `help.shopee.vn`, và tài khoản người bán trong Chrome (chỉ xem).
 - Việt Nam: `help.sapo.vn`, `support.haravan.com` hoặc trang hướng dẫn của Haravan, trang tính năng chatbot AI của Sapo và Haravan nếu có.
 - UX chung: Baymard Institute (trang sản phẩm, giỏ hàng, thanh toán, di động), Nielsen Norman Group.
+
+## Mã nguồn công khai của Shopify (`shopify.github.io`, `github.com/Shopify`)
+
+Đọc trên GitHub bằng `gh api` hoặc trình duyệt. Không chép repo vào NexusMart. Giấy phép khác nhau theo từng repo:
+
+| Repo | Giấy phép | Được làm gì |
+|---|---|---|
+| `Shopify/dawn`, `Shopify/horizon` | Chỉ công khai mã nguồn; chỉ được dùng để làm theme cho Shopify | **Chỉ đọc để học**: schema của section và block (`sections/*.liquid`, phần `{% schema %}`), các kiểu cài đặt, `config/settings_schema.json` (color schemes, chữ), cách chia template JSON. Không chép code, chữ hay hình. |
+| `Shopify/polaris-react-archive` | Đã lưu trữ; giấy phép cấm dùng cho app độc lập trông giống Shopify admin | Không dùng code và icon. Chỉ học mẫu tương tác từ hướng dẫn công khai của Polaris. |
+| `Shopify/product-taxonomy` | MIT | Có bản tiếng Việt (`dist/vi`): cây danh mục, thuộc tính, giá trị thuộc tính, **lý do trả hàng**. Dùng được dữ liệu, giữ ghi chú MIT. Hợp với phiên 3 (form sản phẩm, lý do trả hàng) và phiên 5 (thuật ngữ). |
+| `Shopify/hydrogen` | MIT | Học logic chọn biến thể, giỏ hàng cập nhật lạc quan (optimistic), SEO cho storefront. Phiên 4 tham khảo. |
+| `Shopify/theme-tools` | MIT | Danh sách đầy đủ các kiểu cài đặt mà theme editor hỗ trợ (`image_picker`, `color_scheme`, `collection`...). Phiên 1 tham khảo. |
+| `Shopify/toxiproxy` | MIT | Công cụ giả lỗi mạng giữa các service. `tools/chaos` đã dùng `tc netem`. Chỉ đề xuất thêm toxiproxy khi phiên 6 thấy netem không đủ, và phải qua `evaluate-oss` cùng ADR (luật 11 trong `AGENTS.md`). |
+
+Không dùng: `liquid` (NexusMart dùng JSON và React), `draggable` (đã lưu trữ), các thư viện Ruby và React Native.
