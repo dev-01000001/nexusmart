@@ -764,6 +764,8 @@ function fromContent(
       : content.ratingAvgX100;
   return {
     ...content,
+    // Flash sale state must come only from live slots, never from static content.
+    isFlashSale: false,
     backendId: p.id,
     shopId,
     categorySlug,
