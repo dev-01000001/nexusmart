@@ -17,7 +17,7 @@
 
 | # | Tiêu chí | Kết quả |
 |---|---|---|
-| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Đạt, qua tàu r2-t1.** Phiên điều phối gom phiên 1–5 vào một gate. Bản tàu `f1b7e1f8` chứa bản merge `7a22255f` của phiên 1. Kết quả: `testdb` đạt cả 11 service, `e2e` 0 lỗi, `e2e-web` 97/97, `make lint` và `make test` 0. Bài Go của v-31 nằm trong `make test`. Trên `7a22255f`, phiên 1 chạy thêm phần web: `lint`, `format:check`, `tsc`, `check:data`, `w2a-web` (14/14) và `next build` đều 0; unit 1439/1439. Tàu lên prod lúc 02:51 ngày 13/12, healthy. |
+| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Đạt, qua tàu r2-t1 và r2-t2.** Phiên điều phối gom phiên 1–5 vào một gate. Bản tàu `f1b7e1f8` chứa bản merge `7a22255f` của phiên 1. Kết quả: `testdb` đạt cả 11 service, `e2e` 0 lỗi, `e2e-web` 97/97, `make lint` và `make test` 0. Bài Go của v-31 nằm trong `make test`. Trên `7a22255f`, phiên 1 chạy thêm phần web: `lint`, `format:check`, `tsc`, `check:data`, `w2a-web` (14/14) và `next build` đều 0; unit 1439/1439. Tàu r2-t1 lên prod lúc 02:51 ngày 13/12, healthy. Tàu r2-t2: gate xanh trên `3ec51fce` và đã lên prod (push `main` lúc 04:09 ngày 13/12). |
 | 2 | Đi trình duyệt ở 390 và 1440 px | **Đạt.** Chi tiết ở mục 2 và 3. |
 | 3 | `security-review` | **Đạt, rà tay** (skill tạo subagent Claude, bị cấm). Kết quả ở mục 5. |
 | 4 | Kiểm kiến trúc | **Đạt.** Kết quả ở mục 6. |
@@ -158,10 +158,27 @@ Ngày 13/12, sau khi gate tàu xanh. Thử trên stack audit (`:43000`, chạy `
 - **Ảnh:** `.runs/trinh-sua-website/shots/t1-*.png` ở cây chính.
 - **Phát hiện:** khi menu đầu trang đã tùy chỉnh, menu điện thoại mất mục "Chính sách". Đã sửa ở tàu 2: hàm `withPoliciesLink` trong `siteNav.ts` thêm lại mục này nếu menu tùy chỉnh chưa có liên kết `/policies`. Có test trong `siteNav.test.mjs`.
 
-## 9. Dữ liệu đã đổi trên stack audit
+## 9. Đi trình duyệt trên bản tàu r2-t2
+
+Ngày 13/12, trên stack audit (`:43000`, chạy `3ec51fce`), shop `da-nang`. Kết quả: **đạt**.
+
+| Bước | Kết quả |
+|---|---|
+| Trước khi thử | Menu điện thoại 390 px có Sản phẩm, Mã giảm giá, Giới thiệu, Chính sách, Đăng nhập, Tạo tài khoản, Tra cứu đơn hàng. |
+| Tab Điều hướng, 1440 px | Câu ghi chú menu mặc định là câu mới, không còn "bạn". Hộp "Dùng lại menu mặc định?" dùng câu mới; đã chọn Hủy. Thêm mục "Thử menu tàu 2" (`/products`) không hiện lỗi. |
+| Xuất bản (v5) | 200. Khoảng 12 giây sau, đầu trang 1440 px có Sản phẩm, Mã giảm giá, Giới thiệu, Thử menu tàu 2; Flash Sale vẫn ẩn. Menu điện thoại 390 px có các mục đó cộng **Chính sách**, rồi các mục tài khoản; không tràn ngang (`scrollWidth` 390). Chọn "Chính sách" mở `/policies`. **H2 đạt.** |
+| Câu chữ, 1440 px | Không còn chữ "bạn" ở cả 6 tab của trình sửa. Hộp đổi mẫu: "Áp dụng mẫu Thời trang tối giản?", hai nút Hủy và "Áp dụng mẫu này"; đã chọn Hủy. Hộp khôi phục: "Khôi phục về phiên bản v1?", hai nút Hủy và "Khôi phục". |
+| Khôi phục v1 | 200. Website trở về như lúc trước khi thử, ở 1440 px (3 mục) và 390 px (có Chính sách, không tràn ngang). DB: bản đang chạy là v1, bản nháp không còn mục thử, chỉ v5 (lưu trữ) còn mục đó. |
+| Console và mạng | 0 lỗi của sản phẩm, 0 response 5xx. Hai lần 404 là do gõ nhầm host `da-nang.shop.localhost`. |
+
+- **Ảnh:** `.runs/trinh-sua-website/shots/t2-*.png` ở cây chính.
+- **Ghi chú:** `t2-rollback-dialog-1440.png` chụp lúc hộp còn đang hiện dần nên chữ mờ; tiêu đề và nút của hộp đó đã đọc lại từ DOM.
+
+## 10. Dữ liệu đã đổi trên stack audit
 
 - **Shop `da-nang`:** đã xuất bản v3 có thêm mục "Hàng mới", rồi khôi phục về v1. Website hiện đúng như trước khi thử. Danh sách phiên bản giờ có thêm v3.
 - **Bản nháp của `da-nang`:** áp mẫu "Lưới dày hiệu suất" rồi hoàn tác, bản nháp về lại như cũ.
 - **Shop `bach-dang`** (tài khoản người bán thử `seller@nexusmart.local`): thử U9 và xóa khối, rồi bấm Hủy ở hộp xuất bản và "Bỏ thay đổi". Không xuất bản, danh sách phiên bản vẫn chỉ có v1.
 - **Shop `da-nang`, lượt thử trên bản tàu (mục 8):** tạo trang thử, xuất bản v4, khôi phục v1, rồi xóa trang thử. Danh sách phiên bản có thêm v4 (lưu trữ). Website đang chạy v1 và không còn trang nội dung.
+- **Shop `da-nang`, lượt thử trên bản tàu r2-t2 (mục 9):** có thêm v5 (lưu trữ), bản đang chạy là v1.
 - Các lần thử khác đều bấm "Bỏ thay đổi", không lưu gì.

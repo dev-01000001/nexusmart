@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { SiteCatalogView, SitePdpView, SiteRenderer, SiteShell } from "@/features/site";
 import { sanitizeSafeImageUrl } from "@/features/site/templateValidator";
 import type { SiteTemplateConfig, TemplatePageKey } from "@/features/site/templateTypes";
+import { previewInfoHomeArticleIds, previewSelectableSections } from "./previewSectionSelect";
 import { CART_LAYOUT_OPTIONS, INFO_LAYOUT_OPTIONS } from "./siteEditorUtils";
 
 export interface SitePreviewContentProps {
@@ -179,6 +180,9 @@ export function SitePreviewContent({
     const bannerImg =
       sanitizeSafeImageUrl(config.theme.banner_url) || "/banners/vietnam-workshop.jpg";
     const textSections = config.sections.filter((s) => s.visible && s.type === "text");
+    const homeArticleIds = previewInfoHomeArticleIds(
+      previewSelectableSections("info", config.sections, infoCfg.sections)
+    );
     const showcase = products.slice(0, 4);
 
     return (
@@ -236,6 +240,7 @@ export function SitePreviewContent({
                   sec.type === "text" ? (
                     <article
                       key={sec.id}
+                      id={homeArticleIds.has(sec.id) ? sec.id : undefined}
                       className="rounded-xl border border-border bg-card p-4 text-card-foreground"
                     >
                       <h3 className="mb-1.5 text-base font-semibold text-foreground">

@@ -72,6 +72,7 @@ const {
   filterShopLiveFlashSales,
   loadPublicSiteProduct,
   loadShopLiveFlashSales,
+  loadShopSiteRenderData,
   resolvePdpLiveFlashItem,
   resolveSiteFromRequest,
 } = await import("./sites.ts");
@@ -620,5 +621,146 @@ test("robots.ts and sitemap.ts return safe content on transient error and never 
     globalThis.fetch = origFetch;
     console.log = origLog;
     console.error = origErr;
+  }
+});
+
+test("loadShopSiteRenderData includes off-top-500 flash product in flashSlots without adding it to bundle.products", async () => {
+  const origFetch = globalThis.fetch;
+  const shopId = "shop-flash-501";
+  const futureStart = new Date(Date.now() - 60_000).toISOString();
+  const futureEnd = new Date(Date.now() + 3_600_000).toISOString();
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({
+        categories: [
+          { id: "cat-1", name: "Áo thun", slug: "ao-thun" },
+          { id: "cat-custom", name: "Gia dụng", slug: "gia-dung" },
+        ],
+      });
+    }
+    if (url.pathname === "/api/v1/products" && url.searchParams.get("sku_ids")) {
+      assert.equal(url.searchParams.get("shop_id"), shopId);
+      assert.equal(url.searchParams.get("sku_ids"), "sku-flash-501");
+      return jsonRes({
+        items: [
+          {
+            id: "prod-flash-501",
+            shop_id: shopId,
+            category_id: "cat-custom",
+            name: "Nồi áp suất ngoài 500",
+            slug: "noi-ap-suat-ngoai-500",
+            images: ["/media/noi-501.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-flash-501",
+                sku_code: "F-501",
+                price_vnd: 890000,
+                available_stock: 9,
+                is_active: true,
+              },
+            ],
+          },
+          {
+            id: "prod-foreign-999",
+            shop_id: "shop-other",
+            category_id: "cat-custom",
+            name: "Sản phẩm shop khác",
+            slug: "san-pham-shop-khac",
+            images: ["/media/other.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-flash-501",
+                sku_code: "OTHER-1",
+                price_vnd: 100000,
+                available_stock: 5,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 2,
+      });
+    }
+    if (url.pathname === "/api/v1/products") {
+      // Initial bundle fetch returns only top-500 products (does NOT include prod-flash-501)
+      return jsonRes({
+        items: [
+          {
+            id: "prod-top-1",
+            shop_id: shopId,
+            category_id: "cat-1",
+            name: "Áo thun trong 500",
+            slug: "ao-thun-trong-500",
+            images: ["/media/top-1.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-top-1",
+                sku_code: "TOP-1",
+                price_vnd: 199000,
+                available_stock: 10,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 1,
+      });
+    }
+    if (url.pathname === "/api/v1/vouchers") return jsonRes({ vouchers: [] });
+    if (url.pathname === "/api/v1/shop-discounts/active") return jsonRes({ discounts: [] });
+    if (url.pathname === "/api/v1/flash-sales") {
+      return jsonRes({
+        flash_sales: [
+          {
+            id: "fs-501",
+            name: "Flash 501",
+            starts_at: futureStart,
+            ends_at: futureEnd,
+            status: "ACTIVE",
+            items: [
+              {
+                id: "fsi-501",
+                shop_id: shopId,
+                sku_id: "sku-flash-501",
+                flash_price_vnd: 690000,
+                original_price_vnd: 890000,
+                total_slots: 20,
+                remaining_slots: 7,
+                per_user_limit: 2,
+                status: "APPROVED",
+              },
+            ],
+          },
+        ],
+      });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  try {
+    const data = await loadShopSiteRenderData(
+      { id: shopId, name: "Kho Đại Lý", description: "", status: "ACTIVE" },
+      { siteId: "site-501", siteHost: "kho.nexusmart.localhost" }
+    );
+    assert.equal(data.flashSlots.length, 1);
+    assert.equal(data.flashSlots[0].items.length, 1);
+    assert.equal(data.flashSlots[0].items[0].productId, "prod-flash-501");
+    assert.equal(data.flashSlots[0].items[0].flashPrice, 690000);
+    assert.equal(
+      data.products.some((p) => p.id === "prod-flash-501" || p.backendId === "prod-flash-501"),
+      false,
+      "off-top-500 flash product must NOT enter bundle.products"
+    );
+    assert.deepEqual(
+      data.products.map((p) => p.id),
+      ["prod-top-1"]
+    );
+  } finally {
+    globalThis.fetch = origFetch;
   }
 });

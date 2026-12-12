@@ -1,4 +1,4 @@
-import { loadCatalogLookups } from "@/lib/catalog";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
@@ -34,7 +34,7 @@ export const GET = apiRoute<Params>(
     assertBuyerOrderOwnership(raw, session);
 
     const [catalog, returnRequest] = await Promise.all([
-      loadCatalogLookups(),
+      loadOrderCatalogLookups([raw], site.shopId),
       orderNeedsReturnContext(raw)
         ? fetchOrderReturnRequest(raw.id).catch(() => null)
         : Promise.resolve(null),
