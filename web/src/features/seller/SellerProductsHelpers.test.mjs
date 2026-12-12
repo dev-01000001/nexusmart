@@ -20,6 +20,7 @@ import {
   parseSellerProductsSortParam,
   partitionProductsForBulkVisibility,
   shouldApplyStockUpdateToList,
+  shouldHideStaleProducts,
   updateStockDraftForSavedSku,
   validateProductImportMode,
 } from "./SellerProductsHelpers.ts";
@@ -602,4 +603,95 @@ test("Security round 7: prototype keys and non-strings never pass sort allowlist
     assert.equal(errDetail.columnLabel, "Dữ liệu dòng");
     assert.equal(typeof errDetail.reason, "string");
   }
+});
+
+test("shouldHideStaleProducts hides stale rows on view change while loading, keeps rows on same-view reload or idle", () => {
+  const approvedKey = buildSellerProductsRequestQuery({
+    page: 1,
+    pageSize: 20,
+    filter: "APPROVED",
+    categoryId: "all",
+    keyword: "",
+    sortBy: "newest",
+  });
+  const hiddenKey = buildSellerProductsRequestQuery({
+    page: 1,
+    pageSize: 20,
+    filter: "HIDDEN",
+    categoryId: "all",
+    keyword: "",
+    sortBy: "newest",
+  });
+  const page2Key = buildSellerProductsRequestQuery({
+    page: 2,
+    pageSize: 20,
+    filter: "APPROVED",
+    categoryId: "all",
+    keyword: "",
+    sortBy: "newest",
+  });
+  const sortedKey = buildSellerProductsRequestQuery({
+    page: 1,
+    pageSize: 20,
+    filter: "APPROVED",
+    categoryId: "all",
+    keyword: "",
+    sortBy: "price_asc",
+  });
+  const searchedKey = buildSellerProductsRequestQuery({
+    page: 1,
+    pageSize: 20,
+    filter: "APPROVED",
+    categoryId: "all",
+    keyword: "áo thun",
+    sortBy: "newest",
+  });
+  const categoryKey = buildSellerProductsRequestQuery({
+    page: 1,
+    pageSize: 20,
+    filter: "APPROVED",
+    categoryId: "cat-1",
+    keyword: "",
+    sortBy: "newest",
+  });
+
+  // 1. Changing view key while loading -> hide stale rows
+  for (const nextKey of [hiddenKey, page2Key, sortedKey, searchedKey, categoryKey]) {
+    assert.equal(
+      shouldHideStaleProducts({
+        loading: true,
+        shownViewKey: approvedKey,
+        currentViewKey: nextKey,
+      }),
+      true
+    );
+  }
+
+  // 2. Same view key while loading (e.g. clicking Refresh) -> keep current rows
+  assert.equal(
+    shouldHideStaleProducts({
+      loading: true,
+      shownViewKey: approvedKey,
+      currentViewKey: approvedKey,
+    }),
+    false
+  );
+
+  // 3. Not loading (idle or silent load) -> keep current rows regardless of key
+  assert.equal(
+    shouldHideStaleProducts({
+      loading: false,
+      shownViewKey: approvedKey,
+      currentViewKey: approvedKey,
+    }),
+    false
+  );
+  assert.equal(
+    shouldHideStaleProducts({
+      loading: false,
+      shownViewKey: approvedKey,
+      currentViewKey: hiddenKey,
+    }),
+    false
+  );
 });

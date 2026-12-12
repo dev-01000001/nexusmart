@@ -135,6 +135,7 @@ import {
   readOrderQueryParam,
   resolveShippedOrderRecord,
   selectConfirmableOrders,
+  shouldHideStaleOrders,
   type PinnedShippedOrder,
   type SellerOrderTabKey,
 } from "./sellerOrdersUi";
@@ -169,6 +170,16 @@ function buildPaginationWindow(current: number, totalPages: number): number[] {
 
 const CHANNEL_ALL_VALUE = "__ALL__";
 const CARRIER_KEEP_VALUE = "__KEEP__";
+
+const INITIAL_SSR_ORDERS_VIEW_KEY = buildOrdersViewKey({
+  page: 1,
+  filter: "all",
+  carrierCode: "all",
+  paymentMethod: "all",
+  salesChannel: "",
+  keyword: "",
+  dueBeforeDate: "",
+});
 
 const CHANNEL_FILTER_OPTIONS: ReadonlyArray<{ value: SalesChannelFilter; label: string }> = [
   { value: "", label: "Mọi kênh bán" },
@@ -257,6 +268,7 @@ export function SellerOrdersClient({
       }),
     [page, filter, carrierFilter, paymentFilter, channelFilter, debouncedQuery, dueBeforeDate]
   );
+  const [shownViewKey, setShownViewKey] = useState<string>(INITIAL_SSR_ORDERS_VIEW_KEY);
   const pinnedShippedRef = useRef<Record<string, PinnedShippedOrder<GwSellerOrder>>>({});
   const pinnedViewKeyRef = useRef(currentViewKey);
 
@@ -422,6 +434,7 @@ export function SellerOrdersClient({
         }
       } finally {
         if (loadSeqRef.current === seq && !opts?.silent) {
+          setShownViewKey(currentViewKey);
           setLoading(false);
         }
       }
@@ -966,6 +979,13 @@ export function SellerOrdersClient({
     [orders, drawerOrderId]
   );
 
+  const hideStaleOrders = shouldHideStaleOrders({
+    loading,
+    shownViewKey,
+    currentViewKey,
+  });
+  const showEmptyLoadingSkeleton = !uiState && loading && orders.length === 0 && !hideStaleOrders;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -1001,7 +1021,7 @@ export function SellerOrdersClient({
         }
       />
 
-      {uiState === "loading" || (!uiState && loading && orders.length === 0) ? (
+      {uiState === "loading" || showEmptyLoadingSkeleton ? (
         <Card role="status" aria-label="Đang tải danh sách đơn hàng...">
           <CardContent className="space-y-3 py-5">
             <Skeleton className="h-8 w-full" />
@@ -1033,7 +1053,7 @@ export function SellerOrdersClient({
         />
       ) : null}
 
-      {!uiState && !(loading && orders.length === 0) && !errorMsg ? (
+      {!uiState && !showEmptyLoadingSkeleton && !errorMsg ? (
         <>
           {/* Batch Ship Result Card */}
           {batchShipResult ? (
@@ -1493,7 +1513,90 @@ export function SellerOrdersClient({
                 </div>
               ) : null}
 
-              {orders.length === 0 ? (
+              {hideStaleOrders ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-busy="true"
+                  aria-label="Đang tải danh sách đơn hàng..."
+                  className="min-w-0"
+                >
+                  <span className="sr-only">Đang tải danh sách đơn hàng...</span>
+                  {/* Desktop Table Skeleton */}
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-10" />
+                          <TableHead>Đơn hàng</TableHead>
+                          <TableHead>Người nhận</TableHead>
+                          <TableHead>Sản phẩm &amp; vận chuyển</TableHead>
+                          <TableHead className="text-right">Thực nhận</TableHead>
+                          <TableHead>Trạng thái</TableHead>
+                          <TableHead className="text-right">Thao tác</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell>
+                              <Skeleton className="size-4 rounded" />
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-3 w-24" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-24" />
+                                <Skeleton className="h-3 w-16" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-4 w-44" />
+                                <Skeleton className="h-3 w-32" />
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="ml-auto space-y-1.5">
+                                <Skeleton className="ml-auto h-4 w-20" />
+                                <Skeleton className="ml-auto h-3 w-24" />
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Skeleton className="h-5 w-24 rounded-full" />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Skeleton className="ml-auto h-7 w-20 rounded-md" />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile Card List Skeleton (< 768px) */}
+                  <div className="divide-y divide-border md:hidden">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div key={idx} className="space-y-2.5 px-4 py-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Skeleton className="h-4 w-36" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                        </div>
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-3.5 w-full max-w-64" />
+                        <div className="flex items-center gap-2 pt-1">
+                          <Skeleton className="h-9 w-28 rounded-md" />
+                          <Skeleton className="h-9 w-20 rounded-md" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : orders.length === 0 ? (
                 <div className="px-6 py-12 text-center">
                   <p className="text-sm text-muted-foreground">
                     {counts.all === 0

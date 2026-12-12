@@ -261,6 +261,18 @@ export function shouldApplyStockUpdateToList(input: {
 }
 
 /**
+ * Returns true when a non-silent load is running for a different view key than the rows
+ * currently displayed, so stale rows from the previous tab/page/sort/filter/search are hidden.
+ */
+export function shouldHideStaleProducts(input: {
+  loading: boolean;
+  shownViewKey: string;
+  currentViewKey: string;
+}): boolean {
+  return input.loading && input.shownViewKey !== input.currentViewKey;
+}
+
+/**
  * Updates only the saved SKU's stock draft, preserving unsaved draft edits on sibling SKUs.
  */
 export function updateStockDraftForSavedSku(

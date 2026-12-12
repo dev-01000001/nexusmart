@@ -131,6 +131,7 @@ import {
   normalizeSellerProductsSortBy,
   partitionProductsForBulkVisibility,
   shouldApplyStockUpdateToList,
+  shouldHideStaleProducts,
   translateProductImportErrorExtended,
   translateProductImportRowErrorExtended,
   updateStockDraftForSavedSku,
@@ -316,6 +317,21 @@ export function SellerProductsClient({
     hasSsrMatchedInitialParams ||
       (initialFilter === "all" && initialQuery === "" && initialSort === "newest")
   );
+  const currentViewKey = useMemo(
+    () =>
+      buildSellerProductsRequestQuery({
+        page,
+        pageSize: SELLER_PRODUCTS_PAGE_SIZE,
+        filter,
+        categoryId: categoryFilter,
+        keyword: debouncedQuery,
+        sortBy,
+      }),
+    [page, filter, categoryFilter, debouncedQuery, sortBy]
+  );
+  const [shownViewKey, setShownViewKey] = useState<string>(() =>
+    skippedInitialProductsFetchRef.current ? currentViewKey : ""
+  );
   const lastSyncedSearchRef = useRef(currentSearchString);
   const isFirstUrlSyncRef = useRef(true);
   const listContextKey = buildSellerProductsListContextKey({
@@ -407,17 +423,10 @@ export function SellerProductsClient({
   const loadProducts = useCallback(
     async (opts?: { silent?: boolean }): Promise<boolean> => {
       const seq = ++productsLoadSeqRef.current;
+      const qs = currentViewKey;
       if (!opts?.silent) setLoading(true);
       setErrorMsg(null);
       try {
-        const qs = buildSellerProductsRequestQuery({
-          page,
-          pageSize: SELLER_PRODUCTS_PAGE_SIZE,
-          filter,
-          categoryId: categoryFilter,
-          keyword: debouncedQuery,
-          sortBy,
-        });
         const prodRes = await api<{ items?: GwSellerProduct[]; total?: number }>(
           `/api/seller/products?${qs}`
         );
@@ -464,11 +473,12 @@ export function SellerProductsClient({
         return false;
       } finally {
         if (!opts?.silent && seq === productsLoadSeqRef.current) {
+          setShownViewKey(qs);
           setLoading(false);
         }
       }
     },
-    [page, filter, categoryFilter, debouncedQuery, sortBy]
+    [currentViewKey, page, filter, categoryFilter, debouncedQuery]
   );
 
   useEffect(() => {
@@ -615,9 +625,21 @@ export function SellerProductsClient({
     [categories]
   );
 
+  const hideStaleProducts = shouldHideStaleProducts({
+    loading,
+    shownViewKey,
+    currentViewKey,
+  });
+  const showEmptyLoadingSkeleton =
+    !uiState && loading && products.length === 0 && !hideStaleProducts;
+  const visibleProducts = useMemo(
+    () => (hideStaleProducts ? [] : products),
+    [hideStaleProducts, products]
+  );
+
   const lowStockRows = useMemo(() => {
     const rows: Array<{ product: GwSellerProduct; sku: GwSellerSku }> = [];
-    for (const product of products) {
+    for (const product of visibleProducts) {
       for (const sku of product.skus ?? []) {
         if (sku.is_active && sku.available_stock <= 5) {
           rows.push({ product, sku });
@@ -625,7 +647,7 @@ export function SellerProductsClient({
       }
     }
     return rows.sort((a, b) => a.sku.available_stock - b.sku.available_stock).slice(0, 8);
-  }, [products]);
+  }, [visibleProducts]);
 
   const drawerProduct = useMemo(
     () => (drawerProductId ? (products.find((p) => p.id === drawerProductId) ?? null) : null),
@@ -807,12 +829,12 @@ export function SellerProductsClient({
   };
 
   const bulkHidePartition = useMemo(
-    () => partitionProductsForBulkVisibility(products, selectedProductIds, "hide"),
-    [products, selectedProductIds]
+    () => partitionProductsForBulkVisibility(visibleProducts, selectedProductIds, "hide"),
+    [visibleProducts, selectedProductIds]
   );
   const bulkShowPartition = useMemo(
-    () => partitionProductsForBulkVisibility(products, selectedProductIds, "show"),
-    [products, selectedProductIds]
+    () => partitionProductsForBulkVisibility(visibleProducts, selectedProductIds, "show"),
+    [visibleProducts, selectedProductIds]
   );
   const activeBulkPartition =
     bulkConfirmAction === "hide"
@@ -1095,7 +1117,7 @@ export function SellerProductsClient({
         </Alert>
       )}
 
-      {(uiState === "loading" || (!uiState && loading && products.length === 0)) && (
+      {(uiState === "loading" || showEmptyLoadingSkeleton) && (
         <Card role="status" aria-label="Đang tải sản phẩm...">
           <CardContent className="space-y-3 py-6">
             <Skeleton className="h-6 w-48" />
@@ -1127,7 +1149,7 @@ export function SellerProductsClient({
         />
       )}
 
-      {!uiState && !(loading && products.length === 0) && !errorMsg && (
+      {!uiState && !showEmptyLoadingSkeleton && !errorMsg && (
         <>
           <div className="flex flex-col gap-4">
             <div className="order-2 md:order-1">
@@ -1159,7 +1181,7 @@ export function SellerProductsClient({
                   selectedIds: selectedProductIds,
                   onChange: setSelectedProductIds,
                   getRowId: (row: GwSellerProduct) => row.id,
-                  rows: products,
+                  rows: visibleProducts,
                   bulkActions: (
                     <>
                       <Button
@@ -1355,7 +1377,19 @@ export function SellerProductsClient({
                   </div>
                 )}
 
-                {products.length === 0 ? (
+                {hideStaleProducts ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Đang tải sản phẩm..."
+                    className="space-y-3 p-4"
+                  >
+                    <p className="text-sm text-muted-foreground">Đang tải…</p>
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-11 w-full" />
+                    ))}
+                  </div>
+                ) : visibleProducts.length === 0 ? (
                   <div className="p-4">
                     <EmptyState
                       icon={Package}
@@ -1415,7 +1449,7 @@ export function SellerProductsClient({
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {products.map((p) => {
+                          {visibleProducts.map((p) => {
                             const allSkus = p.skus ?? [];
                             const availStock = allSkus.reduce(
                               (sum, s) => sum + Math.max(0, s.available_stock),
@@ -1641,7 +1675,7 @@ export function SellerProductsClient({
                       <div className="flex items-center justify-between bg-muted/20 px-4 py-1">
                         <IndexTableSelectAllCheckbox label="Chọn tất cả trên trang" />
                       </div>
-                      {products.map((p) => {
+                      {visibleProducts.map((p) => {
                         const allSkus = p.skus ?? [];
                         const availStock = allSkus.reduce(
                           (sum, s) => sum + Math.max(0, s.available_stock),

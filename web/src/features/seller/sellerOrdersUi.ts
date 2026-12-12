@@ -491,6 +491,19 @@ export function buildOrdersViewKey(input: {
 }
 
 /**
+ * Returns true when a non-silent fetch is in flight for a different view (tab/page/filter/search)
+ * than the rows currently held in state, so stale rows are hidden behind a loading skeleton
+ * while keeping same-view refreshes visible.
+ */
+export function shouldHideStaleOrders(input: {
+  loading: boolean;
+  shownViewKey: string;
+  currentViewKey: string;
+}): boolean {
+  return Boolean(input.loading && input.shownViewKey !== input.currentViewKey);
+}
+
+/**
  * Merges a non-queued POST /api/seller/orders/{id}/ship response onto the existing row
  * so status (`PREPARING`) and `tracking_code` update immediately in place.
  */

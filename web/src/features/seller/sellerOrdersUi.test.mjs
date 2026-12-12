@@ -28,6 +28,7 @@ import {
   readOrderQueryParam,
   resolveShippedOrderRecord,
   selectConfirmableOrders,
+  shouldHideStaleOrders,
   validateSellerCancelReason,
 } from "./sellerOrdersUi.ts";
 
@@ -514,6 +515,17 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   assert.ok(ordersSrc.includes("applyShippedOrderInPlace("));
   assert.ok(ordersSrc.includes("mergeOrdersWithPinned("));
   assert.ok(ordersSrc.includes("adjustStatusCountsOnTransition("));
+
+  // Stale-rows guard during view-switch fetches keeps IndexTable mounted and renders inline status skeleton
+  assert.ok(ordersSrc.includes("shouldHideStaleOrders({"));
+  assert.ok(ordersSrc.includes("setShownViewKey(currentViewKey)"));
+  assert.ok(ordersSrc.includes("{hideStaleOrders ? ("));
+  const hideIdx = ordersSrc.indexOf("{hideStaleOrders ? (");
+  const hideSlice = ordersSrc.slice(hideIdx, hideIdx + 500);
+  assert.ok(
+    hideSlice.includes('role="status"'),
+    "stale-order loading placeholder must expose role=status"
+  );
 });
 
 // ============================================================================
@@ -590,4 +602,82 @@ test("Vòng sửa 6: shipping a CONFIRMED order keeps row in place with PREPARIN
     { status: "CONFIRMED", count: 0 },
     { status: "PREPARING", count: 1 },
   ]);
+});
+
+test("shouldHideStaleOrders hides stale rows only while loading a different view key", () => {
+  const confirmedPage1 = buildOrdersViewKey({ page: 1, filter: "CONFIRMED" });
+  const cancelledPage1 = buildOrdersViewKey({ page: 1, filter: "CANCELLED" });
+  const confirmedPage2 = buildOrdersViewKey({ page: 2, filter: "CONFIRMED" });
+  const confirmedCarrier = buildOrdersViewKey({
+    page: 1,
+    filter: "CONFIRMED",
+    carrierCode: "ghn",
+  });
+  const confirmedKeyword = buildOrdersViewKey({
+    page: 1,
+    filter: "CONFIRMED",
+    keyword: "NM-20261212",
+  });
+
+  // 1. Different view key while loading -> hide stale rows (tab, page, filter, keyword)
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: true,
+      shownViewKey: confirmedPage1,
+      currentViewKey: cancelledPage1,
+    }),
+    true
+  );
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: true,
+      shownViewKey: confirmedPage1,
+      currentViewKey: confirmedPage2,
+    }),
+    true
+  );
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: true,
+      shownViewKey: confirmedPage1,
+      currentViewKey: confirmedCarrier,
+    }),
+    true
+  );
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: true,
+      shownViewKey: confirmedPage1,
+      currentViewKey: confirmedKeyword,
+    }),
+    true
+  );
+
+  // 2. Same view key while loading (Refresh / same-view reload) -> keep rows visible
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: true,
+      shownViewKey: confirmedPage1,
+      currentViewKey: confirmedPage1,
+    }),
+    false
+  );
+
+  // 3. Not loading -> keep rows visible regardless of keys
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: false,
+      shownViewKey: confirmedPage1,
+      currentViewKey: confirmedPage1,
+    }),
+    false
+  );
+  assert.equal(
+    shouldHideStaleOrders({
+      loading: false,
+      shownViewKey: confirmedPage1,
+      currentViewKey: cancelledPage1,
+    }),
+    false
+  );
 });
