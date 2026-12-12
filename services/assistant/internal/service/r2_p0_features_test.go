@@ -640,7 +640,7 @@ func TestR2ProfileValidationBannedKeywordsAndPublicProfile(t *testing.T) {
 		t.Fatalf("GetPublicAssistantProfile with knowledge_disabled must hide seller text: %+v err=%v", pub2, err)
 	}
 
-	// §6: GRPCBannedKeywordClient fails open and warns ONCE on nil signer or PermissionDenied.
+	// A-4: GRPCBannedKeywordClient fails closed and logs at Error level on PermissionDenied.
 	warnH := &countingWarnHandler{}
 	bkDenied := NewGRPCBannedKeywordClientWithClient(
 		&fakeProductBannedRPC{err: status.Error(codes.PermissionDenied, "not allowlisted yet")},
@@ -648,12 +648,12 @@ func TestR2ProfileValidationBannedKeywordsAndPublicProfile(t *testing.T) {
 		slog.New(warnH),
 	)
 	for i := 0; i < 3; i++ {
-		if blocked, _, bErr := bkDenied.CheckBlocked(ctx, "nội dung bình thường"); blocked || bErr != nil {
-			t.Fatalf("PermissionDenied must fail open, got blocked=%v err=%v", blocked, bErr)
+		if blocked, _, bErr := bkDenied.CheckBlocked(ctx, "nội dung bình thường"); blocked || !errors.Is(bErr, ErrBannedKeywordCheckUnavailable) {
+			t.Fatalf("PermissionDenied must fail closed with ErrBannedKeywordCheckUnavailable, got blocked=%v err=%v", blocked, bErr)
 		}
 	}
-	if warnH.warns != 1 {
-		t.Fatalf("§6: PermissionDenied must log warning exactly once, got %d", warnH.warns)
+	if warnH.warns != 3 {
+		t.Fatalf("A-4: PermissionDenied must log error on every failed check, got %d", warnH.warns)
 	}
 }
 

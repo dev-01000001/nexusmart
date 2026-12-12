@@ -18,9 +18,13 @@ import (
 
 type f7FakeBannedChecker struct {
 	blockedTerm string
+	err         error
 }
 
 func (f *f7FakeBannedChecker) CheckBlocked(_ context.Context, text string) (bool, []string, error) {
+	if f.err != nil {
+		return false, nil, f.err
+	}
 	if strings.Contains(strings.ToLower(text), strings.ToLower(f.blockedTerm)) {
 		return true, []string{f.blockedTerm}, nil
 	}
@@ -80,4 +84,33 @@ func TestFollowup2_F7_GRPCDescribeProductAndSellerReportErrorPrefixes(t *testing
 			t.Fatalf("SellerReport guardrail message = %q, want prefix %q", st.Message(), "GUARDRAIL_BLOCKED: ")
 		}
 	})
+}
+
+func TestFollowup4_GRPCUpdateAssistantProfileModerationUnavailable(t *testing.T) {
+	svc := service.New(service.Deps{
+		Config:         config.Load(),
+		LLM:            llm.NewMockProvider(0, 0),
+		Guardrail:      guardrail.New(),
+		BannedKeywords: &f7FakeBannedChecker{err: service.ErrBannedKeywordCheckUnavailable},
+		Store:          store.NewMemoryStore(),
+	})
+	srv := New(svc)
+	sellerCtx := ctxWithAuth("seller-a4", auth.RoleSeller, "shop-a4", "Bearer seller-jwt")
+
+	_, err := srv.UpdateAssistantProfile(sellerCtx, &assistantv1.UpdateAssistantProfileRequest{
+		Profile: &assistantv1.AssistantProfile{
+			Enabled:     true,
+			DisplayName: "Trợ lý cửa hàng",
+			Greeting:    "Chào bạn đến cửa hàng.",
+			Tone:        assistantv1.AssistantTone_ASSISTANT_TONE_FORMAL,
+		},
+	})
+	st, ok := status.FromError(err)
+	if !ok || st.Code() != codes.Unavailable {
+		t.Fatalf("UpdateAssistantProfile gRPC error = %v, want codes.Unavailable", err)
+	}
+	wantMsg := "MODERATION_UNAVAILABLE: Chưa kiểm tra được nội dung. Vui lòng thử lại sau."
+	if st.Message() != wantMsg {
+		t.Fatalf("UpdateAssistantProfile gRPC message = %q, want %q", st.Message(), wantMsg)
+	}
 }

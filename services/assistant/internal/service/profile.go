@@ -12,6 +12,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/textnorm"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -273,10 +274,24 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		}
 	}
 
-	// Step 4: Banned keywords moderation filter (fail-open with warn-once when unavailable).
+	// Step 4: Banned keywords moderation filter (fail-closed: reject save when unavailable).
 	if s.bannedKeywords != nil {
 		for _, f := range fields {
-			blocked, terms, _ := s.bannedKeywords.CheckBlocked(ctx, f.val)
+			blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, f.val)
+			if err != nil {
+				s.logger.ErrorContext(ctx, "shop assistant profile save rejected: banned keyword check unavailable",
+					slog.String("shop_id", cc.SellerShopID),
+					slog.String("field", f.path),
+					slog.String("grpc_code", status.Code(err).String()),
+					slog.String("error", err.Error()),
+				)
+				return nil, newDomainErr(
+					ErrUnavailable,
+					"MODERATION_UNAVAILABLE",
+					"Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+					0,
+				)
+			}
 			if blocked {
 				s.metrics.IncGuardrailBlock("banned_keyword", "shop_profile")
 				s.logger.WarnContext(ctx, "blocked shop assistant profile save matching banned keywords",

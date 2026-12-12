@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -218,12 +219,13 @@ func TestFollowup2_F7_DescribeProductBannedKeywords(t *testing.T) {
 		}
 	})
 
-	t.Run("fails open with warning when ListBannedKeywords returns PermissionDenied (before D11)", func(t *testing.T) {
-		warnH := &countingWarnHandler{}
+	t.Run("skips filter and logs ERROR with grpc_code when ListBannedKeywords returns PermissionDenied", func(t *testing.T) {
+		var logBuf bytes.Buffer
+		errLogger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 		deniedClient := NewGRPCBannedKeywordClientWithClient(
 			&fakeProductBannedRPC{err: status.Error(codes.PermissionDenied, "service not allowlisted")},
 			fakeTokenSigner{},
-			slog.New(warnH),
+			errLogger,
 		)
 		fl := &fakeLLM{
 			name: "clean-describe-llm",
@@ -240,7 +242,7 @@ func TestFollowup2_F7_DescribeProductBannedKeywords(t *testing.T) {
 			BannedKeywords: deniedClient,
 			Quota:          newFakeQuota(),
 			Store:          store.NewMemoryStore(),
-			Logger:         slog.New(warnH),
+			Logger:         errLogger,
 		})
 
 		res, err := svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
@@ -248,16 +250,17 @@ func TestFollowup2_F7_DescribeProductBannedKeywords(t *testing.T) {
 			Category: "Áo thun",
 		})
 		if err != nil {
-			t.Fatalf("PermissionDenied banned keyword client must fail open, got err=%v", err)
+			t.Fatalf("DescribeProduct must still succeed when banned keyword check fails, got err=%v", err)
 		}
 		if res == nil || res.Description == "" {
-			t.Fatalf("expected normal description when failing open, got %+v", res)
+			t.Fatalf("expected normal description when skipping filter on error, got %+v", res)
 		}
-		warnH.mu.Lock()
-		warns := warnH.warns
-		warnH.mu.Unlock()
-		if warns == 0 {
-			t.Fatalf("expected warning logged when banned keyword client has PermissionDenied")
+		logs := logBuf.String()
+		if !strings.Contains(logs, `"level":"ERROR"`) {
+			t.Fatalf("expected ERROR log when DescribeProduct banned keyword check fails, got: %s", logs)
+		}
+		if !strings.Contains(logs, `"grpc_code":"PermissionDenied"`) {
+			t.Fatalf("expected grpc_code=PermissionDenied in DescribeProduct ERROR log, got: %s", logs)
 		}
 	})
 

@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   ASSISTANT_PROFILE_LIMITS,
+  MODERATION_UNAVAILABLE_MESSAGE,
   WORK_HOURS_TIMEZONE,
   createDefaultAssistantProfile,
   createDefaultWorkHours,
@@ -18,12 +19,14 @@ import {
   normalizeAssistantProfile,
   parseProfileFieldError,
   profileToFormState,
+  resolveAssistantProfileSaveError,
   validateAssistantProfileInput,
   validateProfileFormClient,
   validateWorkHoursClient,
   validateWorkHoursInput,
 } from "./assistantHelpers.ts";
 import { normalizeSellerAssistantReport } from "./assistantReportHelpers.ts";
+import { ApiError, getErrorMessage } from "../../../lib/api.ts";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -416,6 +419,46 @@ describe("normalizeSellerAssistantReport (new intent, low_stock, compare fields)
         available: 3,
       },
     ]);
+  });
+});
+
+describe("resolveAssistantProfileSaveError (K4 503 MODERATION_UNAVAILABLE)", () => {
+  it("surfaces exact MODERATION_UNAVAILABLE message instead of generic fallback while leaving draft form intact", () => {
+    const errFromBff = new ApiError(
+      503,
+      "MODERATION_UNAVAILABLE",
+      "Chưa kiểm tra được nội dung. Vui lòng thử lại sau."
+    );
+    assert.equal(
+      getErrorMessage(errFromBff, "Không thể lưu cài đặt Trợ lý AI. Vui lòng thử lại."),
+      MODERATION_UNAVAILABLE_MESSAGE
+    );
+    assert.deepEqual(resolveAssistantProfileSaveError(errFromBff), {
+      field: null,
+      fieldReason: "",
+      formError: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+    });
+
+    // Even if an ApiError carries code MODERATION_UNAVAILABLE with an unexpected message,
+    // resolveAssistantProfileSaveError still returns the exact fixed Vietnamese message.
+    const errRaw = new ApiError(503, "MODERATION_UNAVAILABLE", "MODERATION_UNAVAILABLE: upstream");
+    assert.deepEqual(resolveAssistantProfileSaveError(errRaw), {
+      field: null,
+      fieldReason: "",
+      formError: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+    });
+
+    // 400 field error still maps to field highlighting.
+    const fieldErr = new ApiError(
+      400,
+      "INVALID_ARGUMENT",
+      "greeting: Nội dung chứa từ khóa bị cấm: hàng nhái."
+    );
+    assert.deepEqual(resolveAssistantProfileSaveError(fieldErr), {
+      field: "greeting",
+      fieldReason: "Nội dung chứa từ khóa bị cấm: hàng nhái.",
+      formError: "",
+    });
   });
 });
 

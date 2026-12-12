@@ -264,6 +264,8 @@ func mapDomainError(err error) (statusCode int, code, message string, retryAfter
 		return http.StatusNotFound, code, err.Error(), 0
 	case errors.Is(err, service.ErrFailedPrecondition):
 		return http.StatusConflict, code, err.Error(), 0
+	case errors.Is(err, service.ErrUnavailable):
+		return http.StatusServiceUnavailable, code, err.Error(), 0
 	case errors.Is(err, service.ErrRateLimited), errors.Is(err, service.ErrBudgetExceeded), errors.Is(err, service.ErrAbuseLocked):
 		if retryAfterSec <= 0 {
 			retryAfterSec = 60

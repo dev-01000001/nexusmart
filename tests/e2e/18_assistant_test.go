@@ -589,3 +589,142 @@ func TestE2E_Assistant_SSERAGToolsHandoffSellerAndGuardrails(t *testing.T) {
 		}
 	})
 }
+
+type e2eAssistantProfileKnowledgeDTO struct {
+	ID       string `json:"id"`
+	Category string `json:"category"`
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+	Enabled  bool   `json:"enabled"`
+}
+
+type e2eAssistantProfileDTO struct {
+	Enabled             bool                              `json:"enabled"`
+	DisplayName         string                            `json:"display_name"`
+	Greeting            string                            `json:"greeting"`
+	Tone                string                            `json:"tone"`
+	StarterPrompts      []string                          `json:"starter_prompts"`
+	HandoffPresetTopics []string                          `json:"handoff_preset_topics"`
+	HandoffCustomTopics []string                          `json:"handoff_custom_topics"`
+	Knowledge           []e2eAssistantProfileKnowledgeDTO `json:"knowledge"`
+}
+
+type e2eAssistantProfileResponse struct {
+	Profile e2eAssistantProfileDTO `json:"profile"`
+}
+
+func TestE2E_Assistant_ProfileBannedKeywordsModeration(t *testing.T) {
+	env := getEnv()
+	registerRateLimitResetCleanup(t, env)
+
+	adminTok := env.adminLogin(t)
+	_, seller1, _ := env.ensureBaseMarketplace(t)
+
+	// Capture seller1's original assistant profile and restore it in cleanup.
+	origResp := env.mustDoJSON(t, http.MethodGet, "/api/v1/seller/assistant/profile", seller1.AccessToken, nil, nil, http.StatusOK)
+	var origOut e2eAssistantProfileResponse
+	if err := DecodeJSON(origResp, &origOut); err != nil {
+		t.Fatalf("decode initial assistant profile: %v (body=%s)", err, string(origResp.Body))
+	}
+	origProfile := origOut.Profile
+	if strings.TrimSpace(origProfile.Tone) == "" {
+		origProfile.Tone = "formal"
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		restoreResp, err := env.client.DoJSON(ctx, http.MethodPut, "/api/v1/seller/assistant/profile", seller1.AccessToken, nil, origProfile)
+		if err != nil {
+			t.Errorf("cleanup restore seller assistant profile: %v", err)
+			return
+		}
+		if restoreResp.StatusCode != http.StatusOK {
+			t.Errorf("cleanup restore seller assistant profile returned HTTP %d: %s", restoreResp.StatusCode, string(restoreResp.Body))
+		}
+	})
+
+	// 1. Admin creates a unique BLOCK banned keyword (auto-deleted via t.Cleanup in LIFO order before profile restore).
+	tag := w3b41AlphaTag(env)
+	blockTerm := "hangcamai " + tag
+	w3b41CreateBannedKeyword(t, env, adminTok, blockTerm, "e2e-assistant", "BLOCK")
+
+	cleanProfile := e2eAssistantProfileDTO{
+		Enabled:        true,
+		DisplayName:    "Trợ lý cửa hàng",
+		Greeting:       "Chào bạn đến cửa hàng, mình hỗ trợ tư vấn sản phẩm.",
+		Tone:           "formal",
+		StarterPrompts: []string{"Bảng kích cỡ"},
+		Knowledge: []e2eAssistantProfileKnowledgeDTO{
+			{
+				Category: "shipping",
+				Question: "Thời gian giao hàng bao lâu?",
+				Answer:   "Đơn hàng được giao trong 2 đến 4 ngày làm việc.",
+				Enabled:  true,
+			},
+		},
+	}
+
+	// 2. Seller saves a clean assistant profile: MUST return 200 (proves fail-closed moderation key & allowlist work).
+	env.mustDoJSON(t, http.MethodPut, "/api/v1/seller/assistant/profile", seller1.AccessToken, nil, cleanProfile, http.StatusOK)
+
+	// 3. Seller attempts to save profile containing the BLOCK keyword in greeting, then in knowledge[0].answer:
+	//    must return 400 with field path and reason containing the banned term (retrying every 5s up to 75s if cache is warm).
+	assertRejected := func(t *testing.T, fieldPath string, badProfile e2eAssistantProfileDTO) {
+		t.Helper()
+		deadline := time.Now().Add(75 * time.Second)
+		for attempt := 1; ; attempt++ {
+			reqCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			resp, err := env.client.DoJSON(reqCtx, http.MethodPut, "/api/v1/seller/assistant/profile", seller1.AccessToken, nil, badProfile)
+			cancel()
+			if err != nil {
+				t.Fatalf("PUT profile (%s) attempt %d error: %v", fieldPath, attempt, err)
+			}
+
+			if resp.StatusCode == http.StatusBadRequest {
+				var envErr w3b41ErrorEnvelope
+				if err := DecodeJSON(resp, &envErr); err != nil {
+					t.Fatalf("decode 400 error (%s): %v (body=%s)", fieldPath, err, string(resp.Body))
+				}
+				if !strings.HasPrefix(envErr.Error.Message, fieldPath+": ") {
+					t.Fatalf("PUT profile (%s) 400 message missing field prefix %q: %q", fieldPath, fieldPath+": ", envErr.Error.Message)
+				}
+				if !strings.Contains(strings.ToLower(envErr.Error.Message), strings.ToLower(blockTerm)) {
+					t.Fatalf("PUT profile (%s) 400 message missing banned term %q: %q", fieldPath, blockTerm, envErr.Error.Message)
+				}
+				return
+			}
+
+			if resp.StatusCode == http.StatusOK {
+				// Restore clean profile immediately after an accidental warm-cache save.
+				restoreCtx, restoreCancel := context.WithTimeout(context.Background(), 20*time.Second)
+				restoreResp, restoreErr := env.client.DoJSON(restoreCtx, http.MethodPut, "/api/v1/seller/assistant/profile", seller1.AccessToken, nil, cleanProfile)
+				restoreCancel()
+				if restoreErr != nil || restoreResp.StatusCode != http.StatusOK {
+					t.Fatalf("restore clean profile after warm-cache save (%s): err=%v resp=%+v", fieldPath, restoreErr, restoreResp)
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("PUT profile (%s) kept returning 200 past 75s cache window (term=%q)", fieldPath, blockTerm)
+				}
+				time.Sleep(5 * time.Second)
+				continue
+			}
+
+			t.Fatalf("PUT profile (%s) unexpected HTTP %d (want 400): %s", fieldPath, resp.StatusCode, string(resp.Body))
+		}
+	}
+
+	badGreeting := cleanProfile
+	badGreeting.Greeting = "Chào bạn, cửa hàng giới thiệu " + blockTerm + " mới về."
+	assertRejected(t, "greeting", badGreeting)
+
+	badKnowledge := cleanProfile
+	badKnowledge.Knowledge = []e2eAssistantProfileKnowledgeDTO{
+		{
+			Category: "other",
+			Question: "Cửa hàng có ưu đãi gì không?",
+			Answer:   "Liên hệ để nhận " + blockTerm + " ngay hôm nay.",
+			Enabled:  true,
+		},
+	}
+	assertRejected(t, "knowledge[0].answer", badKnowledge)
+}

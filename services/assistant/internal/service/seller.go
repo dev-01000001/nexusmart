@@ -20,6 +20,7 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
+	"google.golang.org/grpc/status"
 )
 
 // TopProductStat represents a single top-selling product in a seller business report.
@@ -946,7 +947,8 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 }
 
 // checkDescribeProductBannedKeywordsInput validates seller-supplied name, category, and attributes
-// against admin BLOCK banned keywords (F7). Fails open with a warning when the checker errors.
+// against admin BLOCK banned keywords (F7). Skips when the checker errors (suggestions only;
+// product service enforces banned keywords on save) and logs at Error level.
 func (s *Service) checkDescribeProductBannedKeywordsInput(
 	ctx context.Context,
 	shopID, name, category string,
@@ -962,11 +964,15 @@ func (s *Service) checkDescribeProductBannedKeywordsInput(
 		}
 		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, val)
 		if err != nil {
-			s.logger.WarnContext(ctx, "describe product banned keyword check failed; failing open",
+			attrs := []any{
 				slog.String("shop_id", shopID),
 				slog.String("field", field),
 				slog.String("error", err.Error()),
-			)
+			}
+			if st, ok := status.FromError(err); ok {
+				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
+			}
+			s.logger.ErrorContext(ctx, "describe product banned keyword check failed; skipping filter", attrs...)
 			return nil
 		}
 		if !blocked {
@@ -1004,7 +1010,7 @@ func (s *Service) checkDescribeProductBannedKeywordsInput(
 
 // filterDescribeProductBannedKeywords strips admin BLOCK banned keywords from generated
 // DescribeProduct fields (F7): clears title_suggestion if blocked and drops offending sentences
-// from description and highlights. Fails open with a warning if the checker returns an error.
+// from description and highlights. Skips when the checker errors and logs at Error level.
 func (s *Service) filterDescribeProductBannedKeywords(ctx context.Context, shopID string, res *DescribeProductResult) bool {
 	if s.bannedKeywords == nil || res == nil {
 		return false
@@ -1016,11 +1022,15 @@ func (s *Service) filterDescribeProductBannedKeywords(ctx context.Context, shopI
 		}
 		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, text)
 		if err != nil {
-			s.logger.WarnContext(ctx, "describe product output banned keyword check failed; failing open",
+			attrs := []any{
 				slog.String("shop_id", shopID),
 				slog.String("field", field),
 				slog.String("error", err.Error()),
-			)
+			}
+			if st, ok := status.FromError(err); ok {
+				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
+			}
+			s.logger.ErrorContext(ctx, "describe product output banned keyword check failed; skipping filter", attrs...)
 			return false, nil
 		}
 		return blocked, terms

@@ -800,6 +800,32 @@ export function parseProfileFieldError(rawMessage: string): ParsedFieldError {
   return { field: candidateField, reason };
 }
 
+export const MODERATION_UNAVAILABLE_MESSAGE = "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.";
+
+export function resolveAssistantProfileSaveError(
+  err: { status?: number; code?: string; message?: string } | null | undefined,
+  fallback = "Không thể lưu cài đặt Trợ lý AI. Vui lòng thử lại."
+): { field: string | null; fieldReason: string; formError: string } {
+  if (err && err.status === 400 && typeof err.message === "string") {
+    const parsed = parseProfileFieldError(err.message);
+    if (parsed.field) {
+      return { field: parsed.field, fieldReason: parsed.reason, formError: "" };
+    }
+    return {
+      field: null,
+      fieldReason: "",
+      formError: parsed.reason || "Thông tin cài đặt chưa hợp lệ. Vui lòng kiểm tra lại.",
+    };
+  }
+  if (err && err.code === "MODERATION_UNAVAILABLE") {
+    return { field: null, fieldReason: "", formError: MODERATION_UNAVAILABLE_MESSAGE };
+  }
+  if (err && typeof err.message === "string" && err.message.trim()) {
+    return { field: null, fieldReason: "", formError: err.message };
+  }
+  return { field: null, fieldReason: "", formError: fallback };
+}
+
 /**
  * Validates that a 400 InvalidArgument detail string from gateway matches the contracted
  * `"<allowed_field>: <safe_vietnamese_reason>"` format before exposing it through the BFF.

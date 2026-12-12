@@ -196,34 +196,19 @@ func run() error {
 		Store:  dataStore,
 	}))
 
-	var (
-		lowStockClient  service.LowStockProductClient
-		bannedKWChecker service.BannedKeywordChecker
-	)
-	if strings.TrimSpace(cfg.ProductGRPCAddr) != "" {
-		lsClient, lsErr := service.NewGRPCLowStockProductClient(cfg.ProductGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
-		if lsErr != nil {
-			log.Warn("failed to init product gRPC client for low-stock reports; low-stock report disabled", slog.String("error", lsErr.Error()))
-		} else {
-			defer func() { _ = lsClient.Close() }()
-			lowStockClient = lsClient
-		}
+	svcMgr, bkClient, err := initBannedKeywordModeration(cfg, log)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = bkClient.Close() }()
 
-		var svcSigner *auth.Manager
-		if strings.TrimSpace(cfg.ServiceJWTPrivateKey) != "" {
-			if sm, smErr := auth.NewServiceManager("assistant-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys); smErr != nil {
-				log.Warn("invalid SERVICE_JWT_PRIVATE_KEY; banned keyword filter disabled", slog.String("error", smErr.Error()))
-			} else {
-				svcSigner = sm
-			}
-		}
-		bkClient, bkErr := service.NewGRPCBannedKeywordClient(cfg.ProductGRPCAddr, cfg.ServiceName, svcSigner, log)
-		if bkErr != nil {
-			log.Warn("failed to init banned keyword client; banned keyword filter disabled", slog.String("error", bkErr.Error()))
-		} else {
-			defer func() { _ = bkClient.Close() }()
-			bannedKWChecker = bkClient
-		}
+	var lowStockClient service.LowStockProductClient
+	lsClient, lsErr := service.NewGRPCLowStockProductClient(cfg.ProductGRPCAddr, cfg.ServiceName, 5*time.Second, resilience.NewCircuitBreaker(5, 15*time.Second))
+	if lsErr != nil {
+		log.Warn("failed to init product gRPC client for low-stock reports; low-stock report disabled", slog.String("error", lsErr.Error()))
+	} else {
+		defer func() { _ = lsClient.Close() }()
+		lowStockClient = lsClient
 	}
 
 	var chatReader service.ChatMessageReader
@@ -256,7 +241,7 @@ func run() error {
 		PublicShops:      publicShops,
 		LowStockProducts: lowStockClient,
 		ChatReader:       chatReader,
-		BannedKeywords:   bannedKWChecker,
+		BannedKeywords:   bkClient,
 		Quota:            quotaMgr,
 		Store:            dataStore,
 		HandoffLocker:    service.NewRedisHandoffLocker(rdb),
@@ -306,15 +291,10 @@ func run() error {
 		}
 	}
 
-	// 5. JWT managers (end-user JWT verified for all buyer/seller calls; service token verifier only, never signs).
+	// 5. JWT managers (end-user JWT verified for all buyer/seller calls; svcMgr verifies peer tokens and signs strictly for ProductService/ListBannedKeywords).
 	jwtMgr, err := auth.NewUserVerifier(cfg.UserJWTPublicJWKS, cfg.AllowDevKeys)
 	if err != nil {
 		log.Error("failed to init user JWT verifier", slog.String("error", err.Error()))
-		return err
-	}
-	svcMgr, err := auth.NewServiceVerifier(cfg.ServicePublicJWKS, cfg.AllowDevKeys)
-	if err != nil {
-		log.Error("failed to init service JWT verifier", slog.String("error", err.Error()))
 		return err
 	}
 	if err := auth.CheckDisjointKids(jwtMgr, svcMgr); err != nil {
@@ -592,6 +572,30 @@ func waitForRedis(ctx context.Context, rdb *redis.Client, log *slog.Logger) erro
 		}
 	}
 	return lastErr
+}
+
+func initBannedKeywordModeration(cfg config.Config, log *slog.Logger) (*auth.Manager, *service.GRPCBannedKeywordClient, error) {
+	if strings.TrimSpace(cfg.ProductGRPCAddr) == "" {
+		err := errors.New("PRODUCT_GRPC_ADDR is required for banned keyword moderation")
+		log.Error("missing PRODUCT_GRPC_ADDR", slog.String("error", err.Error()))
+		return nil, nil, err
+	}
+	if strings.TrimSpace(cfg.ServiceJWTPrivateKey) == "" {
+		err := errors.New("SERVICE_JWT_PRIVATE_KEY is required for assistant-service")
+		log.Error("missing SERVICE_JWT_PRIVATE_KEY", slog.String("error", err.Error()))
+		return nil, nil, err
+	}
+	svcMgr, err := auth.NewServiceManager("assistant-service", cfg.ServiceJWTPrivateKey, cfg.ServicePublicJWKS, auth.ServiceTokenTTL, cfg.AllowDevKeys)
+	if err != nil {
+		log.Error("failed to init assistant-service JWT manager", slog.String("error", err.Error()))
+		return nil, nil, err
+	}
+	bkClient, err := service.NewGRPCBannedKeywordClient(cfg.ProductGRPCAddr, cfg.ServiceName, svcMgr, log)
+	if err != nil {
+		log.Error("failed to init banned keyword client", slog.String("error", err.Error()))
+		return nil, nil, err
+	}
+	return svcMgr, bkClient, nil
 }
 
 func connectNATS(ctx context.Context, rawURL, primaryStream, dlqStream string, log *slog.Logger) (*nats.Conn, nats.JetStreamContext, error) {

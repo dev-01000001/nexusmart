@@ -3,6 +3,7 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
 import {
+  MODERATION_UNAVAILABLE_MESSAGE,
   extractSafeProfileFieldError,
   normalizeAssistantProfile,
   validateAssistantProfileInput,
@@ -52,6 +53,16 @@ export const PUT = apiRoute(
           });
         }
       }
+      if (
+        err instanceof GatewayError &&
+        (err.code === "MODERATION_UNAVAILABLE" ||
+          err.detail.toUpperCase().includes("MODERATION_UNAVAILABLE"))
+      ) {
+        throw new GatewayError("unavailable", "MODERATION_UNAVAILABLE", "", err.traceId, {
+          safeMessage: MODERATION_UNAVAILABLE_MESSAGE,
+          safeMessageSpecific: true,
+        });
+      }
       throw err;
     }
 
@@ -60,6 +71,7 @@ export const PUT = apiRoute(
   },
   {
     messages: {
+      MODERATION_UNAVAILABLE: MODERATION_UNAVAILABLE_MESSAGE,
       unavailable: "Không thể lưu cài đặt Trợ lý AI lúc này. Vui lòng thử lại sau.",
     },
   }

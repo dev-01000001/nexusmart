@@ -869,7 +869,7 @@ func grpcErrorMessage(err error) string {
 	var de *service.DomainError
 	if errors.As(err, &de) && de.Code != "" {
 		switch de.Code {
-		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE", "GUARDRAIL_BLOCKED", "BANNED_CONTENT":
+		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE", "GUARDRAIL_BLOCKED", "BANNED_CONTENT", "MODERATION_UNAVAILABLE":
 			if de.Message != "" {
 				return de.Code + ": " + de.Message
 			}
@@ -894,6 +894,8 @@ func mapError(err error) error {
 		return status.Error(codes.NotFound, msg)
 	case errors.Is(err, service.ErrFailedPrecondition):
 		return status.Error(codes.FailedPrecondition, msg)
+	case errors.Is(err, service.ErrUnavailable):
+		return status.Error(codes.Unavailable, msg)
 	default:
 		return status.Error(codes.Internal, "internal assistant error")
 	}

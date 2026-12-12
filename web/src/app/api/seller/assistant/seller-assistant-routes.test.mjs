@@ -267,6 +267,96 @@ describe("GET & PUT /api/seller/assistant/profile", () => {
       restore();
     }
   });
+
+  it("PUT maps 503 MODERATION_UNAVAILABLE to the exact seller message while masking generic 503", async () => {
+    let mode = "moderation_prefixed";
+    const restore = stubSellerUpstream((url, init) => {
+      assert.equal(url.pathname, "/api/v1/seller/assistant/profile");
+      assert.equal(init.method, "PUT");
+      if (mode === "moderation_prefixed") {
+        return jsonResponse(
+          {
+            error: {
+              code: "MODERATION_UNAVAILABLE",
+              message: "MODERATION_UNAVAILABLE: Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+            },
+          },
+          503
+        );
+      }
+      if (mode === "moderation_code_only") {
+        return jsonResponse(
+          {
+            error: {
+              code: "MODERATION_UNAVAILABLE",
+              message: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+            },
+          },
+          503
+        );
+      }
+      return jsonResponse(
+        {
+          error: {
+            code: "UNAVAILABLE",
+            message: "dial tcp 10.0.0.9:50052: connect: connection refused",
+          },
+        },
+        503
+      );
+    });
+
+    const body = {
+      enabled: true,
+      display_name: "Trợ lý cửa hàng",
+      greeting: "Chào bạn đến cửa hàng.",
+      tone: "formal",
+      starter_prompts: [],
+      handoff_preset_topics: [],
+      handoff_custom_topics: [],
+      knowledge: [],
+    };
+
+    try {
+      const resPrefixed = await profileRoute.PUT(
+        makeReq("/api/seller/assistant/profile", { method: "PUT", body })
+      );
+      assert.equal(resPrefixed.status, 503);
+      assert.deepEqual(await resPrefixed.json(), {
+        error: {
+          code: "MODERATION_UNAVAILABLE",
+          message: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+        },
+      });
+
+      mode = "moderation_code_only";
+      const resCodeOnly = await profileRoute.PUT(
+        makeReq("/api/seller/assistant/profile", { method: "PUT", body })
+      );
+      assert.equal(resCodeOnly.status, 503);
+      assert.deepEqual(await resCodeOnly.json(), {
+        error: {
+          code: "MODERATION_UNAVAILABLE",
+          message: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau.",
+        },
+      });
+
+      mode = "generic_503";
+      const resGeneric = await profileRoute.PUT(
+        makeReq("/api/seller/assistant/profile", { method: "PUT", body })
+      );
+      assert.equal(resGeneric.status, 503);
+      const genericBody = await resGeneric.json();
+      assert.equal(genericBody.error.code, "UNAVAILABLE");
+      assert.equal(
+        genericBody.error.message,
+        "Không thể lưu cài đặt Trợ lý AI lúc này. Vui lòng thử lại sau."
+      );
+      assert.equal(JSON.stringify(genericBody).includes("10.0.0.9"), false);
+    } finally {
+      restore();
+    }
+  });
 });
 
 describe("GET & PUT /api/seller/assistant/work-hours", () => {

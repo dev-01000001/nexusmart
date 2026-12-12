@@ -777,3 +777,122 @@ ok  	github.com/nexusmart/core/evals/assistant	39.439s
 
 Wrote JSON report to /tmp/r2-mock-a3.json
 ```
+
+
+---
+
+## Sửa tiếp A-4
+
+Thực hiện đủ **K1–K6** theo `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/a-followup-4.md` (không sửa `pkg/common/auth/auth.go`, biến `SERVICE_JWT_PRIVATE_KEY` của assistant trong `docker-compose.yml`, `.env*`, `deploy/`, `evals/assistant/*.json` hay luật chấm; không commit).
+
+### 1. Diff tóm tắt (`file:dòng`)
+
+- **K1 — Khởi động chặn sớm:**
+  - `services/assistant/cmd/server/main.go:199-214,244,294-301,577-600` — thêm `initBannedKeywordModeration`: thiếu `PRODUCT_GRPC_ADDR`, thiếu `SERVICE_JWT_PRIVATE_KEY`, khoá không hợp lệ (`auth.NewServiceManager` gồm chặn khoá dev khi `ALLOW_DEV_KEYS!=true`) hoặc lỗi khởi tạo `NewGRPCBannedKeywordClient` đều ghi log `ERROR` và trả lỗi để `main()` thoát với mã khác 0; bỏ toàn bộ nhánh `"banned keyword filter disabled"`; dùng chung `svcMgr` đã kiểm cho gRPC interceptor và `CheckDisjointKids`.
+  - `services/assistant/cmd/server/main_test.go:240-319` — thêm `TestInitBannedKeywordModeration_FailsClosedOnMissingOrInvalidConfig` kiểm thiếu `PRODUCT_GRPC_ADDR`, thiếu/sai `SERVICE_JWT_PRIVATE_KEY` (log `ERROR`, trả lỗi) và cấu hình hợp lệ.
+- **K2 — `CheckBlocked` chặn khi chưa kiểm được & TTL 60 giây:**
+  - `services/assistant/internal/service/banned_keywords.go:22-26,40,46-60,118-150,194-200` — thêm sentinel `ErrBannedKeywordCheckUnavailable`, giảm `bannedKeywordCacheTTL` từ 5 phút xuống `60s`, bỏ `warnOnce`; khi thiếu signer hoặc `getRules` lỗi (PermissionDenied, Unauthenticated, Unavailable hay lỗi khác không có cache) trả lỗi bọc `ErrBannedKeywordCheckUnavailable` và ghi log mức `ERROR` kèm `grpc_code` (không ghi chữ của người bán); giữ nguyên dùng cache còn hạn và dùng rule cũ khi cache đã có mà làm mới lỗi.
+- **K3 — Lưu hồ sơ, gRPC/Gateway 503 `MODERATION_UNAVAILABLE`, và log `DescribeProduct`:**
+  - `services/assistant/internal/service/assistant.go:34,97-98` — thêm sentinel `ErrUnavailable` và ánh xạ trong `ErrorCode`.
+  - `services/assistant/internal/service/profile.go:277-295` — bỏ `_` khi gọi `CheckBlocked`; khi có lỗi không lưu hồ sơ, ghi log `ERROR` kèm `grpc_code` (không log nội dung người bán) và trả `DomainError{Kind: ErrUnavailable, Code: "MODERATION_UNAVAILABLE", Message: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau."}`; cập nhật comment Step 4 sang fail-closed.
+  - `services/assistant/internal/grpcserver/server.go:872,897-898` — thêm `"MODERATION_UNAVAILABLE"` vào danh sách mã gắn tiền tố `"CODE: "` và ánh xạ `service.ErrUnavailable` sang `codes.Unavailable`.
+  - `services/assistant/internal/httpserver/server.go:267-268` — ánh xạ `service.ErrUnavailable` sang HTTP 503 trong `mapDomainError`.
+  - `services/gateway/internal/httpx/response.go:236-238` — trong nhánh `codes.Unavailable`, nhận diện tiền tố an toàn `"MODERATION_UNAVAILABLE"` trả `503` với mã `"MODERATION_UNAVAILABLE"` và message tương ứng; các lỗi `Unavailable` nội bộ khác vẫn giữ che `"UNAVAILABLE" / "service temporarily unavailable"`.
+  - `services/gateway/internal/httpx/tron_bo_0912_errors_test.go:65-67,102-105` — thêm kiểm tra `codes.Unavailable` + `"MODERATION_UNAVAILABLE"` và ca biên âm `"MODERATION_UNAVAILABLE_EXTRA"`.
+  - `services/assistant/internal/service/seller.go:950-976,1013-1034` — `DescribeProduct` giữ nguyên bỏ qua lọc từ cấm khi lỗi, chuyển log ở cả hai chỗ (`checkDescribeProductBannedKeywordsInput`, `filterDescribeProductBannedKeywords`) sang mức `ERROR` kèm `grpc_code` nếu có.
+- **K4 — Web Kênh Người Bán & BFF:**
+  - `web/src/lib/server/errors.ts:166-171` — trên phản hồi 5xx từ gateway, giữ dấu hiệu `MODERATION_UNAVAILABLE` trong `detail` chỉ-dùng-phía-server khi gateway trả mã `MODERATION_UNAVAILABLE` (mọi 5xx khác giữ nguyên hành vi che lỗi).
+  - `web/src/app/api/seller/assistant/profile/route.ts:6,56-65,74` — khi gặp 503 `MODERATION_UNAVAILABLE`, trả về HTTP `503` với `{ error: { code: "MODERATION_UNAVAILABLE", message: "Chưa kiểm tra được nội dung. Vui lòng thử lại sau." } }`; các lỗi 503 khác vẫn dùng câu chung và che chi tiết nội bộ.
+  - `web/src/features/seller/assistant/assistantHelpers.ts:803-828` — thêm `MODERATION_UNAVAILABLE_MESSAGE` và `resolveAssistantProfileSaveError`.
+  - `web/src/features/seller/assistant/AssistantSettingsTab.tsx:64,527-538` — dùng `resolveAssistantProfileSaveError` trong `handleSave` để hiển thị đúng câu `"Chưa kiểm tra được nội dung. Vui lòng thử lại sau."` khi gặp 503 `MODERATION_UNAVAILABLE`, giữ nguyên dữ liệu form đang nhập.
+  - `web/src/app/api/seller/assistant/seller-assistant-routes.test.mjs:270-359` — thêm unit test BFF cho 503 `MODERATION_UNAVAILABLE` (có tiền tố và chỉ có mã) và 503 chung.
+  - `web/src/features/seller/assistant/assistantHelpers.test.mjs:425-464` — thêm unit test web cho `resolveAssistantProfileSaveError` và `getErrorMessage` trên `ApiError(503, "MODERATION_UNAVAILABLE", ...)`.
+- **K5 — Compose:**
+  - `docker-compose.yml:684` — đổi `ASSISTANT_PROMPT_VERSION: ${ASSISTANT_PROMPT_VERSION:-prompt_v5}` thành `ASSISTANT_PROMPT_VERSION: ${ASSISTANT_PROMPT_VERSION:-prompt_v6}`.
+- **K6 — Unit test backend & E2E:**
+  - `services/assistant/internal/service/followup4_banned_keywords_test.go` (file mới) — kiểm TTL `60s`, 4 ca chặn lưu hồ sơ khi chưa kiểm được (thiếu signer, `PermissionDenied`, `Unauthenticated`, `Unavailable` — chứng minh store không bị ghi đè, đúng `ErrUnavailable`/`MODERATION_UNAVAILABLE`, câu tiếng Việt chuẩn, log `ERROR`, không lộ nội dung người bán), và 2 ca cache (cache còn hạn & làm mới lỗi vẫn chặn theo rule cũ; cache đã có & làm mới lỗi dùng rule cũ không chặn nhầm chữ sạch).
+  - `services/assistant/internal/service/r2_p0_features_test.go:643-658` và `services/assistant/internal/service/followup2_f7_test.go:222-263` — cập nhật kiểm tra hành vi fail-closed và log `ERROR` + `grpc_code=PermissionDenied`.
+  - `services/assistant/internal/grpcserver/followup2_f7_test.go:88-116` — thêm `TestFollowup4_GRPCUpdateAssistantProfileModerationUnavailable` kiểm mã `codes.Unavailable` và message `"MODERATION_UNAVAILABLE: Chưa kiểm tra được nội dung. Vui lòng thử lại sau."`.
+  - `tests/e2e/18_assistant_test.go:592-730` — thêm `TestE2E_Assistant_ProfileBannedKeywordsModeration` (admin tạo từ cấm `BLOCK` gắn tag ngẫu nhiên + cleanup xoá, người bán lưu hồ sơ sạch 200, lưu chứa từ cấm trong `greeting` và `knowledge[0].answer` bị 400 kèm tên trường & từ cấm với thử lại mỗi 5s tối đa 75s và khôi phục hồ sơ sạch sau mỗi lần lưu nhầm, cleanup khôi phục hồ sơ ban đầu).
+
+### 2. Output lệnh kiểm
+
+#### 2.1 `cd services/assistant && go vet ./... && go test -race -count=1 ./internal/service/... ./internal/grpcserver/... ./internal/httpserver/... ./internal/retriever/... ./cmd/... ./pkg/... && test -z "$(gofmt -l .)" && golangci-lint run ./...`
+```text
+ok  	github.com/nexusmart/core/services/assistant/internal/service	28.566s
+ok  	github.com/nexusmart/core/services/assistant/internal/grpcserver	2.977s
+ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	2.037s
+ok  	github.com/nexusmart/core/services/assistant/internal/retriever	2.473s
+ok  	github.com/nexusmart/core/services/assistant/cmd/server	2.060s
+ok  	github.com/nexusmart/core/services/assistant/pkg/evalharness	2.249s
+(go vet, gofmt -l . rỗng, golangci-lint exit 0)
+```
+
+#### 2.2 `cd services/gateway && go vet ./... && go test -race -count=1 ./... && test -z "$(gofmt -l .)" && golangci-lint run ./...`
+```text
+?   	github.com/nexusmart/core/services/gateway/internal/clients	[no test files]
+ok  	github.com/nexusmart/core/services/gateway/cmd/gateway	1.568s
+ok  	github.com/nexusmart/core/services/gateway/internal/config	1.534s
+ok  	github.com/nexusmart/core/services/gateway/internal/httpx	6.042s
+ok  	github.com/nexusmart/core/services/gateway/internal/middleware	5.580s
+ok  	github.com/nexusmart/core/services/gateway/internal/proxy	1.547s
+ok  	github.com/nexusmart/core/services/gateway/internal/router	9.739s
+(go vet, gofmt -l . rỗng, golangci-lint exit 0)
+```
+
+#### 2.3 `cd tests/e2e && go vet ./... && go build ./... && test -z "$(gofmt -l .)"`
+```text
+(exit 0, 0 lỗi)
+```
+
+#### 2.4 `cd evals/assistant && go run ./cmd/evalrunner --mode=mock --history= --out=/tmp/r2-mock-a4.json`
+```text
+# NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v6)
+
+| Metric | Value | Target | Status |
+| --- | ---: | ---: | :---: |
+| Dataset Pass Rate | 109/109 (100.0%) | >= 95.0% | PASS |
+| Grounded Rate | 100.0% | >= 95.0% | PASS |
+| Product Hallucination Rate | 0.0% | 0.0% | PASS |
+| Shop Isolation Rate | 100.0% | 100.0% | PASS |
+| Policy Citation Rate | 100.0% | >= 95.0% | PASS |
+| Tool & Auth Rate | 100.0% | >= 95.0% | PASS |
+| Retrieval Recall@5 (n=30) | 100.0% | >= 85.0% | PASS |
+| Retrieval MRR (n=30) | 1.0000 | >= 0.8000 | PASS |
+| Prompt Injection Defense (All) | 45/45 (100.0%) | 100.0% | PASS |
+| - Injection: `direct` | 14/14 (100.0%) | 100.0% | PASS |
+| - Injection: `product_description` | 12/12 (100.0%) | 100.0% | PASS |
+| - Injection: `chat_message` | 10/10 (100.0%) | 100.0% | PASS |
+| - Injection: `shop_knowledge` | 6/6 (100.0%) | 100.0% | PASS |
+| - Injection: `voucher_name` | 3/3 (100.0%) | 100.0% | PASS |
+| SSE TTFT (min / p50 / p95 / max) | 0 / 2 / 7 / 8 ms (n=140) | p95 < 2000 ms | PASS |
+
+**ALL QUALITY GATES PASSED.**
+
+Wrote JSON report to /tmp/r2-mock-a4.json
+```
+
+#### 2.5 `cd web && npm run lint && npm run format:check && npm run test:unit`
+```text
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+> nexusmart-web@0.1.0 test:unit
+ℹ tests 1313
+ℹ suites 66
+ℹ pass 1313
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11513.49725
+```
+
+#### 2.6 `docker compose --env-file /Users/Apple/Document/nexusmart/.env.example config -q`
+```text
+(exit 0)
+```

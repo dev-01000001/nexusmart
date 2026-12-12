@@ -3,7 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -232,4 +236,84 @@ func TestBuildLLMProviders_FallbackPricingAndEffortValidation(t *testing.T) {
 	if _, hasOC := lastPayload["output_config"]; hasOC {
 		t.Errorf("invalid LLM_EFFORT must be ignored (no output_config), got %v", lastPayload["output_config"])
 	}
+}
+
+func TestInitBannedKeywordModeration_FailsClosedOnMissingOrInvalidConfig(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("generate ed25519 key: %v", err)
+	}
+	seedB64 := base64.RawURLEncoding.EncodeToString(priv.Seed())
+	pubB64 := base64.RawURLEncoding.EncodeToString(pub)
+	validJWKS := fmt.Sprintf(`{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"assistant-service","x":%q}]}`, pubB64)
+
+	t.Run("missing PRODUCT_GRPC_ADDR returns error and logs ERROR", func(t *testing.T) {
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		cfg := config.Config{
+			ServiceName:          "assistant",
+			ProductGRPCAddr:      "",
+			ServiceJWTPrivateKey: seedB64,
+			ServicePublicJWKS:    validJWKS,
+		}
+		if _, _, err := initBannedKeywordModeration(cfg, log); err == nil {
+			t.Fatalf("expected error when PRODUCT_GRPC_ADDR is missing")
+		}
+		if !strings.Contains(buf.String(), `"level":"ERROR"`) {
+			t.Fatalf("expected ERROR log, got %s", buf.String())
+		}
+	})
+
+	t.Run("missing SERVICE_JWT_PRIVATE_KEY returns error and logs ERROR", func(t *testing.T) {
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		cfg := config.Config{
+			ServiceName:          "assistant",
+			ProductGRPCAddr:      "127.0.0.1:50052",
+			ServiceJWTPrivateKey: "",
+			ServicePublicJWKS:    validJWKS,
+		}
+		if _, _, err := initBannedKeywordModeration(cfg, log); err == nil {
+			t.Fatalf("expected error when SERVICE_JWT_PRIVATE_KEY is missing")
+		}
+		if !strings.Contains(buf.String(), `"level":"ERROR"`) {
+			t.Fatalf("expected ERROR log, got %s", buf.String())
+		}
+	})
+
+	t.Run("invalid SERVICE_JWT_PRIVATE_KEY returns error and logs ERROR", func(t *testing.T) {
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		cfg := config.Config{
+			ServiceName:          "assistant",
+			ProductGRPCAddr:      "127.0.0.1:50052",
+			ServiceJWTPrivateKey: "not-a-valid-seed",
+			ServicePublicJWKS:    validJWKS,
+		}
+		if _, _, err := initBannedKeywordModeration(cfg, log); err == nil {
+			t.Fatalf("expected error when SERVICE_JWT_PRIVATE_KEY is invalid")
+		}
+		if !strings.Contains(buf.String(), `"level":"ERROR"`) {
+			t.Fatalf("expected ERROR log, got %s", buf.String())
+		}
+	})
+
+	t.Run("valid key and PRODUCT_GRPC_ADDR initializes signer and client", func(t *testing.T) {
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		cfg := config.Config{
+			ServiceName:          "assistant",
+			ProductGRPCAddr:      "127.0.0.1:50052",
+			ServiceJWTPrivateKey: seedB64,
+			ServicePublicJWKS:    validJWKS,
+		}
+		svcMgr, bkClient, err := initBannedKeywordModeration(cfg, log)
+		if err != nil {
+			t.Fatalf("initBannedKeywordModeration valid: %v", err)
+		}
+		defer func() { _ = bkClient.Close() }()
+		if svcMgr == nil || bkClient == nil {
+			t.Fatalf("expected non-nil svcMgr and bkClient")
+		}
+	})
 }

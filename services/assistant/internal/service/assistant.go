@@ -31,6 +31,7 @@ var (
 	ErrAbuseLocked        = errors.New("temporarily locked due to repeated policy violations")
 	ErrNotFound           = errors.New("not found")
 	ErrFailedPrecondition = errors.New("failed precondition")
+	ErrUnavailable        = errors.New("service unavailable")
 )
 
 // DomainError carries structured error metadata including optional RetryAfterSec.
@@ -93,6 +94,8 @@ func ErrorCode(err error) string {
 		return "NOT_FOUND"
 	case errors.Is(err, ErrFailedPrecondition):
 		return "FAILED_PRECONDITION"
+	case errors.Is(err, ErrUnavailable):
+		return "UNAVAILABLE"
 	default:
 		return "INTERNAL_ERROR"
 	}

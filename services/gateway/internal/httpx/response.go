@@ -233,6 +233,9 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.DeadlineExceeded:
 		return http.StatusGatewayTimeout, "DEADLINE_EXCEEDED", "upstream service timed out"
 	case codes.Unavailable:
+		if code := extractDomainCode(msg, "MODERATION_UNAVAILABLE"); code != "" {
+			return http.StatusServiceUnavailable, code, msg
+		}
 		return http.StatusServiceUnavailable, "UNAVAILABLE", "service temporarily unavailable"
 	case codes.Unimplemented:
 		if code := extractDomainCode(msg, "UNSUPPORTED"); code != "" {

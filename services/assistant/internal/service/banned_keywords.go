@@ -15,10 +15,14 @@ import (
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/assistant/internal/resilience"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 )
+
+// ErrBannedKeywordCheckUnavailable is returned when banned keyword moderation cannot
+// verify text (missing service token signer, denied/unauthenticated RPC, or upstream error
+// without cached rules).
+var ErrBannedKeywordCheckUnavailable = errors.New("banned keyword check unavailable")
 
 // BannedKeywordChecker checks seller-authored text against platform BLOCK banned keywords (§6).
 type BannedKeywordChecker interface {
@@ -33,16 +37,16 @@ type ServiceTokenSigner interface {
 
 const (
 	assistantInternalServiceName = "assistant-service"
-	bannedKeywordCacheTTL        = 5 * time.Minute
+	bannedKeywordCacheTTL        = 60 * time.Second
 	bannedKeywordRetryCooldown   = 15 * time.Second
 	bannedKeywordPageSize        = int32(100)
 	bannedKeywordMaxPages        = 50
 )
 
 // GRPCBannedKeywordClient fetches active banned keywords from ProductService.ListBannedKeywords
-// using an assistant-service internal token (when configured and allowlisted), caching compiled
-// moderation rules in memory. When SERVICE_JWT_PRIVATE_KEY is unset or ProductService returns
-// PermissionDenied/Unauthenticated, it skips fail-open and logs a warning once (§6).
+// using an assistant-service internal token and caches compiled moderation rules in memory for 60s.
+// When SERVICE_JWT_PRIVATE_KEY is unset or fetching rules fails without cached rules, CheckBlocked
+// fails closed with ErrBannedKeywordCheckUnavailable and logs at Error level.
 type GRPCBannedKeywordClient struct {
 	conn          *grpc.ClientConn
 	client        productv1.ProductServiceClient
@@ -54,7 +58,6 @@ type GRPCBannedKeywordClient struct {
 	retryCooldown time.Duration
 	nowFn         func() time.Time
 
-	warnOnce       sync.Once
 	refreshMu      sync.Mutex
 	cacheMu        sync.RWMutex
 	cachedRules    []moderation.CompiledRule
@@ -112,35 +115,28 @@ func (c *GRPCBannedKeywordClient) Close() error {
 }
 
 // CheckBlocked checks text against active BLOCK banned keywords.
-// If service token signing is unconfigured or ListBannedKeywords returns PermissionDenied,
-// it logs a warning once and returns (false, nil, nil) so profile saving is not blocked (§6).
+// It fails closed with ErrBannedKeywordCheckUnavailable (logging at Error level with grpc_code,
+// never logging seller text) when no signer is configured or ListBannedKeywords fails without a
+// warm cache. Cached rules remain active while fresh and are reused if a background refresh fails.
 func (c *GRPCBannedKeywordClient) CheckBlocked(ctx context.Context, text string) (bool, []string, error) {
-	if c == nil || c.client == nil || strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(text) == "" {
 		return false, nil, nil
 	}
+	if c == nil || c.client == nil {
+		return false, nil, fmt.Errorf("%w: product service client not configured", ErrBannedKeywordCheckUnavailable)
+	}
 	if c.signer == nil {
-		c.warnOnce.Do(func() {
-			c.log.WarnContext(ctx, "banned keyword check skipped: SERVICE_JWT_PRIVATE_KEY not configured for assistant-service")
-		})
-		return false, nil, nil
+		c.log.ErrorContext(ctx, "banned keyword check unavailable: SERVICE_JWT_PRIVATE_KEY not configured for assistant-service")
+		return false, nil, fmt.Errorf("%w: service token signer not configured", ErrBannedKeywordCheckUnavailable)
 	}
 	rules, err := c.getRules(ctx)
 	if err != nil {
 		code := status.Code(err)
-		if code == codes.PermissionDenied || code == codes.Unauthenticated {
-			c.warnOnce.Do(func() {
-				c.log.WarnContext(ctx, "banned keyword check skipped: ProductService/ListBannedKeywords denied for assistant-service",
-					slog.String("grpc_code", code.String()),
-				)
-			})
-			return false, nil, nil
-		}
-		c.warnOnce.Do(func() {
-			c.log.WarnContext(ctx, "banned keyword check unavailable; failing open",
-				slog.String("error", err.Error()),
-			)
-		})
-		return false, nil, nil
+		c.log.ErrorContext(ctx, "banned keyword check unavailable: ProductService/ListBannedKeywords failed",
+			slog.String("grpc_code", code.String()),
+			slog.String("error", err.Error()),
+		)
+		return false, nil, fmt.Errorf("%w: %w", ErrBannedKeywordCheckUnavailable, err)
 	}
 	res := moderation.MatchCompiled(rules, text)
 	if res.Blocked {
@@ -195,6 +191,10 @@ func (c *GRPCBannedKeywordClient) getRules(ctx context.Context) ([]moderation.Co
 		}
 		c.cacheMu.Unlock()
 		if hasStale {
+			c.log.ErrorContext(ctx, "banned keyword cache refresh failed; using stale rules",
+				slog.String("grpc_code", status.Code(err).String()),
+				slog.String("error", err.Error()),
+			)
 			return staleRules, nil
 		}
 		return nil, err

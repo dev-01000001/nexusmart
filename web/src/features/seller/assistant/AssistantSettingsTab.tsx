@@ -59,9 +59,9 @@ import {
   isWorkHoursDirty,
   normalizeAssistantProfile,
   normalizeWorkHoursConfig,
-  parseProfileFieldError,
   profileToFormState,
   profileToUpdatePayload,
+  resolveAssistantProfileSaveError,
   validateProfileFormClient,
   validateWorkHoursClient,
   type AssistantProfile,
@@ -524,13 +524,13 @@ export function AssistantSettingsTab({
 
       showToast("Đã lưu cài đặt Trợ lý AI.");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        const parsed = parseProfileFieldError(err.message);
-        if (parsed.field) {
-          setFieldErrors({ [parsed.field]: parsed.reason });
-          requestAnimationFrame(() => focusFieldByPath(parsed.field!));
+      if (err instanceof ApiError) {
+        const resolved = resolveAssistantProfileSaveError(err);
+        if (resolved.field) {
+          setFieldErrors({ [resolved.field]: resolved.fieldReason });
+          requestAnimationFrame(() => focusFieldByPath(resolved.field!));
         } else {
-          setFormError(parsed.reason || "Thông tin cài đặt chưa hợp lệ. Vui lòng kiểm tra lại.");
+          setFormError(resolved.formError);
         }
       } else {
         setFormError(getErrorMessage(err, "Không thể lưu cài đặt Trợ lý AI. Vui lòng thử lại."));
