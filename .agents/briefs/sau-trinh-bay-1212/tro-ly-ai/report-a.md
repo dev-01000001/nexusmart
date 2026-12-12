@@ -508,3 +508,52 @@ ok  	github.com/nexusmart/core/evals/assistant	48.284s
 
 **ALL QUALITY GATES PASSED.**
 ```
+
+---
+
+## Sửa tiếp 3
+
+### 1. Thay đổi đã làm
+
+- Chạy `gofmt -w pkg/common/auth/auth.go` để căn lề lại các cột trong map `publicRPCs` (chỉ thay đổi khoảng trắng sau khi thêm `GetPublicAssistantProfile`, không đổi nội dung logic).
+- Chạy `make lint` ở gốc worktree tới hết: **xanh toàn repo (exit 0)**, không có lỗi nào cả trong lẫn ngoài phần sở hữu của swarm A.
+- Chạy lại `cd pkg/common && go test -race -count=1 ./auth/...`: **xanh**.
+
+### 2. File đã sửa
+
+- `pkg/common/auth/auth.go` (chỉ định dạng `gofmt`).
+- `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/report-a.md`.
+
+### 3. Output kiểm tra
+
+#### 3.1 `make lint` (tóm tắt các bước & phần cuối output)
+```text
+buf lint
+==> gofmt & golangci-lint pkg/common
+==> gofmt & golangci-lint gen/go
+==> gofmt & golangci-lint services/gateway
+==> gofmt & golangci-lint services/user
+==> gofmt & golangci-lint services/product
+==> gofmt & golangci-lint services/cart
+==> gofmt & golangci-lint services/promotion
+==> gofmt & golangci-lint services/order
+==> gofmt & golangci-lint services/shipping
+==> gofmt & golangci-lint services/notification
+==> gofmt & golangci-lint services/search
+==> gofmt & golangci-lint services/chat
+==> gofmt & golangci-lint services/assistant
+==> gofmt & golangci-lint tools/catalog-gen
+==> gofmt & golangci-lint evals/assistant
+==> rustfmt & clippy services/payment
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 02s
+==> rustfmt & clippy services/aiops
+    Checking nexusmart-aiops v0.1.0 (/Users/Apple/Document/nexusmart-tro-ly-ai/services/aiops)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 44.68s
+(exit 0)
+```
+
+#### 3.2 `cd pkg/common && go test -race -count=1 ./auth/...`
+```text
+ok  	github.com/nexusmart/core/pkg/common/auth	5.288s
+ok  	github.com/nexusmart/core/pkg/common/auth/authtest	2.340s
+```
