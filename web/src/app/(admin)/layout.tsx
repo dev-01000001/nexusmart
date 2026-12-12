@@ -7,17 +7,21 @@ import { ADMIN_STAFF_ROLES, roleHasCapability } from "@/lib/admin-rbac";
 import type { GatewayAdminApprovalsResponse, GatewayLedgerSummary } from "@/lib/gateway-types";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
-import { requireRole, type Session } from "@/lib/server/session";
+import { requireRole, resolveProtectedLayoutMetadata, type Session } from "@/lib/server/session";
 import { AdminShell } from "@/features/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+const ADMIN_LAYOUT_METADATA: Metadata = {
   title: {
-    default: "Quản trị · NexusMart",
+    default: "Quản trị",
     template: "%s · Quản trị · NexusMart",
   },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return resolveProtectedLayoutMetadata(ADMIN_STAFF_ROLES, ADMIN_LAYOUT_METADATA);
+}
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   let session: Session;

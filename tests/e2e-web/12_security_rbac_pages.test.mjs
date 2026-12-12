@@ -20,7 +20,9 @@ import {
   cancelOrderBestEffort,
   checkout,
   createShippingAddress,
+  demoCredentials,
   fillCart,
+  loginOn,
   newIdempotencyKey,
   pickSku,
   quoteShipping,
@@ -31,6 +33,9 @@ import {
 const SITE_A_HOST = siteHost(SEEDED.bachDang.sub);
 const SITE_B_HOST = siteHost(SEEDED.saiGon.sub);
 const bare = (host) => host.replace(/:\d+$/, "");
+const ROOT_NOT_FOUND_TITLE_TAG = "<title>Không tìm thấy trang · NexusMart</title>";
+const SELLER_OVERVIEW_TITLE_TAG = "<title>Tổng quan · Kênh Người Bán · NexusMart</title>";
+const ADMIN_OVERVIEW_TITLE_TAG = "<title>Tổng quan · Quản trị · NexusMart</title>";
 
 describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/dedup & logout invalidation", () => {
   let siteA;
@@ -167,8 +172,9 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
     expectStatus(await anonA.page(`/products/${SEEDED.bachDang.productSlug}`), 200, "site valid PDP");
     assert.equal((await anonA.page("/products/khong-ton-tai-e2e-404")).status, 404, "site unknown PDP must be 404");
 
-    // Removed shared-marketplace pages on root host return 404.
+    // Removed shared-marketplace & nonexistent pages on root host return 404 with root 404 tab title.
     for (const removed of [
+      "/khong-ton-tai-e2e-404",
       "/danh-muc",
       "/products",
       "/flash-sale",
@@ -180,7 +186,88 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
       "/checkout",
     ]) {
       const r = await anonRoot.page(removed);
-      assert.equal(r.status, 404, `removed marketplace page ${ROOT_HOST}${removed} must return 404, got ${r.status}`);
+      assert.equal(r.status, 404, `root 404 page ${ROOT_HOST}${removed} must return 404, got ${r.status}`);
+      assert.ok(
+        r.text.includes(ROOT_NOT_FOUND_TITLE_TAG),
+        `root 404 page ${ROOT_HOST}${removed} must have ${ROOT_NOT_FOUND_TITLE_TAG}`
+      );
+    }
+
+    // Role RBAC 404 tab titles vs authorized titles on root host.
+    const adminRoot = new Browser("sec-rbac-admin").at(ROOT_HOST);
+    const sellerRoot = new Browser("sec-rbac-seller").at(ROOT_HOST);
+    const buyerRoot = new Browser("sec-rbac-buyer").at(ROOT_HOST);
+
+    try {
+      await loginOn(adminRoot, demoCredentials.admin.email, demoCredentials.admin.password, "sec-rbac-admin");
+      await loginOn(sellerRoot, demoCredentials.seller.email, demoCredentials.seller.password, "sec-rbac-seller");
+      await registerBuyer(buyerRoot, "sec-rbac-buyer");
+
+      // Case 2: admin opening /seller & /seller/products -> 404 + root 404 title (no seller title leak).
+      for (const path of ["/seller", "/seller/products"]) {
+        const r = await adminRoot.page(path);
+        assert.equal(r.status, 404, `admin GET ${ROOT_HOST}${path} must return 404, got ${r.status}`);
+        assert.ok(
+          r.text.includes(ROOT_NOT_FOUND_TITLE_TAG),
+          `admin GET ${ROOT_HOST}${path} must include ${ROOT_NOT_FOUND_TITLE_TAG}`
+        );
+        assert.equal(
+          r.text.includes("Tổng quan · Kênh Người Bán · NexusMart"),
+          false,
+          `admin GET ${ROOT_HOST}${path} must not leak seller overview title`
+        );
+        assert.equal(
+          r.text.includes("Sản phẩm · Kênh Người Bán · NexusMart"),
+          false,
+          `admin GET ${ROOT_HOST}${path} must not leak seller products title`
+        );
+      }
+
+      // Case 3: seller & buyer opening /admin & /admin/shops -> 404 + root 404 title (no admin title leak).
+      for (const [roleLabel, client] of [
+        ["seller", sellerRoot],
+        ["buyer", buyerRoot],
+      ]) {
+        for (const path of ["/admin", "/admin/shops"]) {
+          const r = await client.page(path);
+          assert.equal(r.status, 404, `${roleLabel} GET ${ROOT_HOST}${path} must return 404, got ${r.status}`);
+          assert.ok(
+            r.text.includes(ROOT_NOT_FOUND_TITLE_TAG),
+            `${roleLabel} GET ${ROOT_HOST}${path} must include ${ROOT_NOT_FOUND_TITLE_TAG}`
+          );
+          assert.equal(
+            r.text.includes("Tổng quan · Quản trị · NexusMart"),
+            false,
+            `${roleLabel} GET ${ROOT_HOST}${path} must not leak admin overview title`
+          );
+          assert.equal(
+            r.text.includes("Duyệt cửa hàng · Quản trị · NexusMart"),
+            false,
+            `${roleLabel} GET ${ROOT_HOST}${path} must not leak admin shops title`
+          );
+        }
+      }
+
+      // Authorized users keep the existing seller/admin tab titles.
+      const sellerOk = await sellerRoot.page("/seller");
+      expectStatus(sellerOk, 200, "seller GET /seller");
+      assert.ok(
+        sellerOk.text.includes(SELLER_OVERVIEW_TITLE_TAG),
+        `seller GET /seller must keep ${SELLER_OVERVIEW_TITLE_TAG}`
+      );
+
+      const adminOk = await adminRoot.page("/admin");
+      expectStatus(adminOk, 200, "admin GET /admin");
+      assert.ok(
+        adminOk.text.includes(ADMIN_OVERVIEW_TITLE_TAG),
+        `admin GET /admin must keep ${ADMIN_OVERVIEW_TITLE_TAG}`
+      );
+    } finally {
+      await Promise.allSettled([
+        adminRoot.post("/api/auth/logout", {}),
+        sellerRoot.post("/api/auth/logout", {}),
+        buyerRoot.post("/api/auth/logout", {}),
+      ]);
     }
   });
 

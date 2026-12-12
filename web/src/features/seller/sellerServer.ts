@@ -16,8 +16,8 @@ import {
   assertRole,
   requireRole,
   requireSession,
+  SELLER_PORTAL_ROLES,
   SELLER_ROLES,
-  type Role,
   type Session,
 } from "@/lib/server/session";
 import {
@@ -47,8 +47,6 @@ export interface LoadResult<T> {
   data: T | null;
   error: string | null;
 }
-
-const SELLER_PORTAL_ROLES: readonly Role[] = ["seller", "buyer"];
 
 /** Validates a path resource ID (UUID or safe gateway ID) in BFF routes. */
 export function assertValidId(raw: string | undefined, code = "INVALID_ID"): string {

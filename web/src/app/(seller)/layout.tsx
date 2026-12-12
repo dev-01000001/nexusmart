@@ -6,7 +6,12 @@ import { UiScope } from "@/components/ui/ui-scope";
 import { getSiteRootDomain } from "@/lib/server/config";
 import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
-import { isCurrentAccessTokenStale, type Session } from "@/lib/server/session";
+import {
+  isCurrentAccessTokenStale,
+  resolveProtectedLayoutMetadata,
+  SELLER_PORTAL_ROLES,
+  type Session,
+} from "@/lib/server/session";
 import { SellerShell } from "@/features/seller/SellerShell";
 import { SellerSessionSync } from "@/features/seller/shell/SellerSessionSync";
 import {
@@ -19,12 +24,16 @@ import { summarizeSellerSite } from "@/features/seller/site/siteSummary";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+const SELLER_LAYOUT_METADATA: Metadata = {
   title: {
-    default: "Kênh Người Bán · NexusMart",
+    default: "Kênh Người Bán",
     template: "%s · Kênh Người Bán · NexusMart",
   },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return resolveProtectedLayoutMetadata(SELLER_PORTAL_ROLES, SELLER_LAYOUT_METADATA);
+}
 
 export default async function SellerLayout({ children }: { children: React.ReactNode }) {
   let session: Session;

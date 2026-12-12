@@ -1,6 +1,7 @@
 // Session helpers. Identity and role always come from the backend (/users/me), never from the
 // client or from decoding the JWT locally.
 import { cache } from "react";
+import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ADMIN_STAFF_ROLES, type AdminCapability, roleHasCapability } from "../admin-rbac";
@@ -18,6 +19,7 @@ export type Role =
 
 export const ADMIN_ROLES: readonly Role[] = [...ADMIN_STAFF_ROLES];
 export const SELLER_ROLES: readonly Role[] = ["seller"];
+export const SELLER_PORTAL_ROLES: readonly Role[] = ["seller", "buyer"];
 
 export interface SessionUser {
   id: string;
@@ -124,6 +126,52 @@ export async function requireCapability(capability: AdminCapability): Promise<Se
   const s = await requireSession();
   if (!roleHasCapability(s.user.role, capability)) notFound();
   return s;
+}
+
+export const ROOT_NOT_FOUND_TITLE_SEGMENT = "Không tìm thấy trang";
+export const ROOT_NOT_FOUND_TITLE = `${ROOT_NOT_FOUND_TITLE_SEGMENT} · NexusMart`;
+
+/** Metadata for the root `not-found.tsx` boundary. */
+export const ROOT_NOT_FOUND_METADATA: Metadata = {
+  title: {
+    absolute: ROOT_NOT_FOUND_TITLE,
+  },
+};
+
+/**
+ * Layout metadata returned when a route-group role guard triggers `notFound()`.
+ * Using a `template` without `%s` ensures every child page's static string `title`
+ * (e.g. `title: "Tổng quan"`, `"Sản phẩm"`, `"Duyệt cửa hàng"`) resolves to the exact
+ * root 404 title in both the SSR `<head>` and the hydrated RSC Flight payload.
+ */
+export const ROOT_NOT_FOUND_LAYOUT_METADATA: Metadata = {
+  title: {
+    default: ROOT_NOT_FOUND_TITLE_SEGMENT,
+    template: ROOT_NOT_FOUND_TITLE,
+  },
+};
+
+/**
+ * Resolves layout metadata for a role-protected route group (`(seller)` / `(admin)`).
+ * Reuses the per-request `cache()`-memoised `getSession()` call (zero extra `/users/me` hits):
+ * - Authenticated user outside `allowedRoles` -> `ROOT_NOT_FOUND_LAYOUT_METADATA`.
+ * - Allowed role, unauthenticated (redirects to `/login`), or transient `GatewayError`
+ *   (layout renders `ErrorState` with HTTP 200) -> `allowedMetadata`.
+ */
+export async function resolveProtectedLayoutMetadata(
+  allowedRoles: readonly Role[],
+  allowedMetadata: Metadata
+): Promise<Metadata> {
+  let session: Session | null;
+  try {
+    session = await getSession();
+  } catch {
+    return allowedMetadata;
+  }
+  if (session && !allowedRoles.includes(session.user.role)) {
+    return ROOT_NOT_FOUND_LAYOUT_METADATA;
+  }
+  return allowedMetadata;
 }
 
 const getRequestRefreshGuard = cache(() => ({ attempted: false }));
