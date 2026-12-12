@@ -6,38 +6,6 @@ export interface NavMatchItem {
   children?: ReadonlyArray<{ href: string }>;
 }
 
-export interface NavBadgeItem {
-  badge?: number;
-  children?: ReadonlyArray<{ badge?: number }>;
-}
-
-/**
- * Computes the badge displayed on a parent sidebar item.
- * When collapsed (`!active`), positive child badges fold into the parent badge so nested pending
- * work remains visible; when expanded (`active`), child rows show their own badges.
- */
-export function resolveNavItemDisplayBadge(
-  item: NavBadgeItem,
-  active: boolean
-): number | undefined {
-  const ownBadge =
-    typeof item.badge === "number" && Number.isFinite(item.badge) && item.badge > 0
-      ? Math.trunc(item.badge)
-      : 0;
-  if (active) {
-    return ownBadge > 0 ? ownBadge : undefined;
-  }
-  const childSum = (item.children ?? []).reduce((sum, child) => {
-    const count =
-      typeof child.badge === "number" && Number.isFinite(child.badge) && child.badge > 0
-        ? Math.trunc(child.badge)
-        : 0;
-    return sum + count;
-  }, 0);
-  const total = ownBadge + childSum;
-  return total > 0 ? total : undefined;
-}
-
 export interface ActiveNavResult {
   activeHref: string | null;
   activeChildHref: string | null;

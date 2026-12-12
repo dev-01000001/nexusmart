@@ -899,19 +899,21 @@ export function SellerOrdersClient({
           </Button>
         }
         primaryAction={
-          <Button
-            type="button"
-            size="sm"
-            disabled={bulkConfirmBtn.disabled || loading || Boolean(uiState)}
-            onClick={() => {
-              if (confirmablePageOrders.length > 0) {
-                setConfirmBatchOpen(true);
-              }
-            }}
-          >
-            <Check className="size-4" aria-hidden="true" />
-            <span>{bulkConfirmBtn.label}</span>
-          </Button>
+          bulkConfirmBtn.visible && !uiState ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={bulkConfirmBtn.disabled || loading}
+              onClick={() => {
+                if (confirmablePageOrders.length > 0) {
+                  setConfirmBatchOpen(true);
+                }
+              }}
+            >
+              <Check className="size-4" aria-hidden="true" />
+              <span>{bulkConfirmBtn.label}</span>
+            </Button>
+          ) : null
         }
       />
 

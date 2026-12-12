@@ -32,6 +32,7 @@ export function selectConfirmableOrders<T extends ConfirmableOrderCandidate>(
 
 export interface BulkConfirmButtonState {
   count: number;
+  visible: boolean;
   label: string;
   disabled: boolean;
 }
@@ -43,6 +44,7 @@ export function getBulkConfirmButtonState(
   const count = selectConfirmableOrders(orders).length;
   return {
     count,
+    visible: count > 0,
     label: busy ? "Đang cập nhật..." : `Chuẩn bị ${formatInt(count)} đơn`,
     disabled: busy || count === 0,
   };
@@ -330,25 +332,6 @@ export function aggregateSellerOrderTabCounts(
     }
   }
   return out;
-}
-
-export function findUnmappedOrderStatuses(
-  statusCounts: readonly SellerOrderStatusCount[] | null | undefined
-): string[] {
-  if (!Array.isArray(statusCounts)) return [];
-  const unmapped: string[] = [];
-  for (const row of statusCounts) {
-    const count = Math.max(0, Math.trunc(row?.count ?? 0));
-    if (count <= 0) continue;
-    const st = (row?.status ?? "")
-      .trim()
-      .toUpperCase()
-      .replace(/^ORDER_STATUS_/, "");
-    if (!st || !KNOWN_STATUS_TAB_MAP[st]) {
-      unmapped.push(st || "(empty)");
-    }
-  }
-  return unmapped;
 }
 
 // ============================================================================

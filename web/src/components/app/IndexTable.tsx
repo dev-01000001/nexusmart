@@ -242,6 +242,12 @@ export function IndexTable<T = unknown>({
   );
 }
 
+function resolvePageCheckedState(
+  ctx: Pick<IndexTableSelectionContextValue, "allPageSelected" | "somePageSelected">
+): boolean | "indeterminate" {
+  return ctx.allPageSelected ? true : ctx.somePageSelected ? "indeterminate" : false;
+}
+
 export function IndexTableSelectAllHead({
   label = "Chọn tất cả trên trang",
   className,
@@ -252,16 +258,10 @@ export function IndexTableSelectAllHead({
   const ctx = useIndexTableSelection();
   if (!ctx) return null;
 
-  const checkedState: boolean | "indeterminate" = ctx.allPageSelected
-    ? true
-    : ctx.somePageSelected
-      ? "indeterminate"
-      : false;
-
   return (
     <TableHead className={cn("w-10 px-3", className)}>
       <Checkbox
-        checked={checkedState}
+        checked={resolvePageCheckedState(ctx)}
         disabled={ctx.pageRowIds.length === 0}
         aria-label={label}
         className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
@@ -308,12 +308,6 @@ export function IndexTableSelectAllCheckbox({
   const ctx = useIndexTableSelection();
   if (!ctx || ctx.pageRowIds.length === 0) return null;
 
-  const checkedState: boolean | "indeterminate" = ctx.allPageSelected
-    ? true
-    : ctx.somePageSelected
-      ? "indeterminate"
-      : false;
-
   return (
     <label
       className={cn(
@@ -322,7 +316,7 @@ export function IndexTableSelectAllCheckbox({
       )}
     >
       <Checkbox
-        checked={checkedState}
+        checked={resolvePageCheckedState(ctx)}
         aria-label={label}
         className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
         onCheckedChange={(value) => ctx.toggleAllOnPage(value === true)}

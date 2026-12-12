@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UiScope } from "@/components/ui/ui-scope";
 import { cn } from "@/lib/utils";
-import { resolveActiveNav, resolveNavItemDisplayBadge } from "./navMatch";
+import { resolveActiveNav } from "./navMatch";
 
 export interface AppNavItem {
   href: string;
@@ -347,7 +347,6 @@ function AppShellInner({
                       {group.items.map((item) => {
                         const Icon = item.icon;
                         const active = item.href === activeHref;
-                        const displayBadge = resolveNavItemDisplayBadge(item, active);
 
                         return (
                           <SidebarMenuItem key={item.href}>
@@ -395,12 +394,12 @@ function AppShellInner({
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                                  {typeof displayBadge === "number" && displayBadge > 0 ? (
+                                  {typeof item.badge === "number" && item.badge > 0 ? (
                                     <Badge
                                       variant="neutral"
                                       className="ml-auto px-1.5 py-0 text-xs tabular-nums group-data-[collapsible=icon]:hidden"
                                     >
-                                      {displayBadge}
+                                      {item.badge}
                                     </Badge>
                                   ) : null}
                                 </Link>

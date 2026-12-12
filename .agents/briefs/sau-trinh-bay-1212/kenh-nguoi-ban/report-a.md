@@ -343,6 +343,21 @@ test at src/features/assistant/assistant.test.mjs:954:1
 - `npx tsc --noEmit -p .` lọc theo `SellerOrdersClient.tsx` & `sellerOrdersUi.ts` → **0 lỗi** (`TSC_CLEAN_ORDERS`).
 - Toàn bộ 8 file test thuộc Swarm A (`sellerOrdersUi`, `sellerHelpers`, `sellerReturnExchangeHelpers`, `sellerReturns`, `SellerFinancePayoutHelpers`, `b09-returns-evidence.route`, `w2a-web`, `w3b3-web-a8`): **100/100 xanh (0 lỗi)**.
 - `npm run test:unit` toàn cây `web/`: **1274/1275 xanh** — **0 lỗi thuộc Swarm A** (1 lỗi duy nhất là `src/features/assistant/assistant.test.mjs:954` thuộc phiên 2 bị vượt ngưỡng thời gian 500 ms khi chạy tải CPU song song; cùng test này đã xanh ở lượt chạy trước khi máy ít tải).
+- **Ponytail-review:** xóa `findUnmappedOrderStatuses` (hàm chỉ test gọi) trong `sellerOrdersUi.ts` cùng assertions tương ứng trong `sellerOrdersUi.test.mjs`; `npm run lint && npm run format:check && npm run test:unit` xanh **1275/1275**.
+
+---
+
+## 10. Vòng sửa 5 – trình duyệt
+
+### Việc đã làm
+- **`web/src/features/seller/sellerOrdersUi.ts` (`getBulkConfirmButtonState`):** bổ sung thuộc tính `visible: count > 0` vào `BulkConfirmButtonState`.
+- **`web/src/features/seller/SellerOrdersClient.tsx`:** chỉ render nút chính `"Chuẩn bị {n} đơn"` ở `PageHeader` khi `bulkConfirmBtn.visible && !uiState` (trả `null` khi số đơn `CONFIRMED` đủ điều kiện trên trang = 0, không render nút `"Chuẩn bị 0 đơn"` bị khóa chiếm chỗ đầu trang ở 390 px). Khi `count > 0` giữ nguyên nút và hộp thoại `AlertDialog` xác nhận như cũ.
+- **`web/src/features/seller/sellerOrdersUi.test.mjs`:** cập nhật test `getBulkConfirmButtonState` kiểm chứng `visible: false` khi rỗng/không có đơn đủ điều kiện, `visible: true` khi `count > 0` (gồm cả trạng thái `busy = true`), và kiểm nối dây `bulkConfirmBtn.visible` trong `SellerOrdersClient.tsx`.
+
+### Kết quả lệnh kiểm (không build)
+- `npm run lint` → **thoát 0** (0 lỗi/cảnh báo).
+- `npm run format:check` → **thoát 0** (`All matched files use Prettier code style!`).
+- `npm run test:unit` → **thoát 0**, xanh **1274/1274** (0 lỗi trên toàn cây `web/`).
 
 
 

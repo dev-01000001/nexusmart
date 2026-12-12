@@ -17,7 +17,6 @@ import {
   canPrintShippingLabel,
   collectPrintableBatchTrackingCodes,
   countActiveOrderFilters,
-  findUnmappedOrderStatuses,
   formatBulkConfirmToast,
   formatOrderFilterButtonLabel,
   getBulkConfirmButtonState,
@@ -53,9 +52,10 @@ test("L2: selectConfirmableOrders only includes CONFIRMED orders without active 
   );
 });
 
-test("L2: getBulkConfirmButtonState locks button on empty page or when no CONFIRMED orders exist", () => {
+test("L2: getBulkConfirmButtonState hides and locks button on empty page or when no CONFIRMED orders exist", () => {
   assert.deepEqual(getBulkConfirmButtonState([]), {
     count: 0,
+    visible: false,
     label: "Chuẩn bị 0 đơn",
     disabled: true,
   });
@@ -68,6 +68,7 @@ test("L2: getBulkConfirmButtonState locks button on empty page or when no CONFIR
     ]),
     {
       count: 0,
+      visible: false,
       label: "Chuẩn bị 0 đơn",
       disabled: true,
     }
@@ -81,6 +82,7 @@ test("L2: getBulkConfirmButtonState locks button on empty page or when no CONFIR
     ]),
     {
       count: 2,
+      visible: true,
       label: "Chuẩn bị 2 đơn",
       disabled: false,
     }
@@ -88,6 +90,7 @@ test("L2: getBulkConfirmButtonState locks button on empty page or when no CONFIR
 
   assert.deepEqual(getBulkConfirmButtonState([{ status: "CONFIRMED" }], true), {
     count: 1,
+    visible: true,
     label: "Đang cập nhật...",
     disabled: true,
   });
@@ -339,12 +342,6 @@ test("C3: aggregateSellerOrderTabCounts partitions all 9 proto OrderStatus value
     counts.CANCELLED +
     counts.RETURNS;
   assert.equal(tabSum, counts.all);
-  assert.deepEqual(findUnmappedOrderStatuses(statusCounts), []);
-
-  // Detects unknown status if backend ever adds one
-  assert.deepEqual(findUnmappedOrderStatuses([{ status: "FUTURE_STATUS", count: 2 }]), [
-    "FUTURE_STATUS",
-  ]);
 });
 
 // ============================================================================
@@ -448,6 +445,7 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   assert.ok(ordersSrc.includes("<AlertDialog open={confirmBatchOpen}"));
   assert.ok(ordersSrc.includes("selectConfirmableOrders(orders)"));
   assert.ok(ordersSrc.includes("getBulkConfirmButtonState(orders, confirmBatchBusy)"));
+  assert.ok(ordersSrc.includes("bulkConfirmBtn.visible"));
   assert.ok(ordersSrc.includes("formatBulkConfirmToast("));
   const confirmStart = ordersSrc.indexOf("const handleConfirmPagePending");
   const confirmEnd = ordersSrc.indexOf("const handleBatchShip", confirmStart);

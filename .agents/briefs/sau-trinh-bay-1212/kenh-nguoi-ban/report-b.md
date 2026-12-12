@@ -296,4 +296,37 @@ All matched files use Prettier code style!
 (Exit 0)
 ```
 
+## Vòng sửa 4 – trình duyệt
+
+Theo phát hiện trên trình duyệt thật (Bạch Đằng, 1440 px):
+- Bỏ cộng dồn badge mục con `"Trả hàng/Hoàn tiền"` vào badge mục cha `"Đơn hàng"` khi nhóm đóng, để badge sidebar khớp tổng hai thẻ `"Đơn mới cần xử lý"` + `"Đang chuẩn bị"` ở Tổng quan và thanh tab đáy di động (78 = 76 + 2, đúng tiêu chí L1).
+- `web/src/components/app/AppShell.tsx`: dùng trực tiếp `item.badge` ở dòng mục cha (như trên `main`), vẫn giữ prop tuỳ chọn `badge?: number` ở `children` và hiển thị badge mục con khi nhóm mở. Không đổi hành vi admin.
+- `web/src/components/app/navMatch.ts` và `web/src/components/app/navMatch.test.mjs`: xóa `NavBadgeItem`, `resolveNavItemDisplayBadge` và unit test không còn dùng.
+
+### File sửa ở vòng sửa 4
+- `web/src/components/app/AppShell.tsx`
+- `web/src/components/app/navMatch.ts`
+- `web/src/components/app/navMatch.test.mjs`
+
+### Output lệnh kiểm (vòng sửa 4)
+```text
+$ cd web && npm run lint && npm run format:check && npm run test:unit
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+> nexusmart-web@0.1.0 test:unit
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test "src/**/*.test.mjs" "scripts/**/*.test.mjs"
+ℹ tests 1274
+ℹ suites 57
+ℹ pass 1274
+ℹ fail 0
+ℹ duration_ms 13964.360792
+(Exit 0)
+```
+
+
 
