@@ -13,6 +13,7 @@
   - 3 đơn COD: `NM-20261212-ECD4FF3D` (hoàn tất), `NM-20261212-D74C825A` (trả hàng, đang hoàn tiền), `NM-20261212-499EE3C3` (người bán huỷ).
   - Sản phẩm "Áo thun R2 kiểm thử luồng đăng bán" (đã duyệt).
   - Mã giảm giá `R2TEST20`.
+  - Khung flash sale "R2 kiểm thử Flash Sale 22h" (đã kết thúc sớm), suất của SKU `NM-7340-DEN-M`, đơn Flash Sale `NM-20261212-B8C18167` (VietQR, CONFIRMED), và đơn đặt nhầm `NM-20261212-81ED6A62` (đã huỷ).
 - **Ảnh:**
   - `.runs/kenh-nguoi-ban/shots/baseline/` (ảnh toàn trang).
   - `shots/fold_*-390.png` (màn hình đầu tiên ở 390 px); ảnh ghép `shots/m1.png`, `m2.png`, `m3.png`.
@@ -37,12 +38,14 @@ Tất cả 36 lượt đều đạt: HTTP 200, 0 lỗi console hoặc lỗi tran
 | Người bán huỷ đơn (390 px) | Chi tiết → "Hủy đơn hàng" → nhập lý do → "Xác nhận hủy đơn" | CANCELLED, tồn 16 → 17, payment `cancelled`, `order.cancelled` đã phát, email gửi cho cả người mua và người bán. | Đạt |
 | Đăng sản phẩm → kiểm duyệt → lên website | Thêm sản phẩm có 2 tuỳ chọn × 2 giá trị, ảnh, giá và tồn đồng loạt. Quản trị: "Kiểm duyệt" → "Duyệt đăng bán". | PENDING → APPROVED. Outbox `product.created/reviewed/upserted/updated` đã phát. Trang sản phẩm trên site trả 200; có trong danh sách sản phẩm và trong `/api/v1/search`. Email "đã được phê duyệt" gửi người bán. | Đạt, nhưng có lỗi L3 |
 | Tạo mã giảm giá | Khuyến mãi → "Tạo mã giảm giá" → nhập mã, mức giảm, đơn tối thiểu → "Tạo" | `vouchers` ACTIVE, `redis_synced_version = redis_sync_version`, hiện ở `/vouchers` trên site. | Đạt |
-| Flash sale | Tab Flash Sale | Trên stack không có khung giờ nào đang chạy hoặc sắp chạy. Flash sale seed của shop mẫu chạy ngày 02/12. Không đi được luồng đăng ký suất. | Bị chặn vì dữ liệu (L11), có lỗi L4 |
+| Flash sale (đi bổ sung lúc 21:54–22:05) | Quản trị mở khung "R2 kiểm thử Flash Sale 22h" (2 click). Shop Sài Gòn đăng ký SKU `NM-7340-DEN-M`, giá 149.000 (−25%), 3 suất, 1 suất/khách (10 click, 3 click trong đó để đặt con trỏ). Quản trị "Duyệt suất" (1 click). Đến giờ, người mua "Mua ngay" → trang thanh toán chỉ cho VietQR/ZaloPay (COD bị khoá, có ghi lý do) → đặt đơn → webhook VietQR có ký. Mua lần hai bị chặn. Quản trị "Kết thúc sớm". | `promotion`: `remaining_slots` 3 → 2; Redis `promo:flash:<item>:remaining` 3 → 2; bộ đếm theo khách = 1. `order`: `NM-20261212-B8C18167` CONFIRMED, dòng hàng `effective_unit_price_vnd` 149.000, có `flash_sale_item_id`; outbox `order.created/confirmed` đã phát. `product`: tồn 10 → 9, `reserved` về 0. `payment`: `succeeded`; bút toán `payment_vietqr` cân (167.000 nợ = 167.000 có). Lần mua thứ hai: trang thanh toán báo vượt giới hạn mỗi tài khoản và chỉ cho mua giá thường. Kết thúc sớm: key Redis bị xoá, `stock_released_at` có giá trị, toast "giải phóng 1 suất". Mailpit: người bán nhận "Đơn hàng mới"; người mua nhận 3 email ("Đã đặt", "Đã thanh toán", "Xác nhận đơn hàng", cùng gốc với L10). DLQ vẫn 300. | Đạt. Có lỗi L4. |
 | Tài chính so với sổ cái | `/seller/finance` (Sài Gòn) | "Chờ đối soát" 883.200 khớp bút toán tạm giữ. "Khả dụng" 559.250 = 382.550 + 176.700. "Tổng thu" 1.442.450 khớp. Chiết khấu và phí 161.550 khớp, sau khi tính cả mã giảm giá của đơn cũ. | Đạt |
 | Sửa tồn 1 SKU | Sản phẩm → "Sửa tồn kho" (mở dòng) → sửa số → "Lưu" | (chỉ xem đến bước mở dòng) | Đạt |
 | ⌘K | Gõ mã đơn `NM-20261212-ECD4FF3D` | "Không tìm thấy kết quả phù hợp": ⌘K chỉ tìm trong mục menu, không tìm dữ liệu | Thiếu so với Shopify |
 
 DLQ: stream `NEXUSMART_DLQ` giữ nguyên 300 tin trước và sau khi đi luồng. Toàn bộ 300 tin là do e2e cố tình bơm event hỏng lúc 15:05. Luồng thật không sinh DLQ mới.
+
+Sự cố trong lúc đi: script người mua chạy lúc 21:59:28, trước giờ mở khung, nên đặt nhầm đơn giá thường `NM-20261212-81ED6A62` (199.000, COD). Đơn này đã được người bán huỷ bằng UI; tồn quay về 10. Script mua sau đó có chốt chặn: chỉ đặt đơn khi trang thanh toán có giảm giá Flash Sale.
 
 Chưa đi:
 - Đăng ký cửa hàng mới → quản trị duyệt → onboarding. Cần OTP và quản trị, đề nghị đưa vào ma trận của phiên 6.
@@ -54,11 +57,12 @@ Chưa đi:
 | Việc hằng ngày | Đường đi hiện tại | Số click |
 |---|---|---|
 | 1. Xử lý một đơn mới đến khi in nhãn | Tổng quan → "Chuẩn bị hàng (n)" → thẻ đơn "Tạo vận đơn" → "Xác nhận tạo vận đơn" → "In nhãn" | **4** (đi qua trang chi tiết: 5) |
-| 2. Đăng sản phẩm có 2 tuỳ chọn × 2 giá trị | Menu → Thêm sản phẩm → tên, mô tả, ảnh mẫu, + Màu sắc, giá trị, + Kích cỡ, giá trị, giá đồng loạt, Áp dụng, tồn đồng loạt, Đặt, mở Ngành hàng, chọn → Đăng bán | **16** (đo được 15, trong đó 7 click là để đặt con trỏ vào ô). Mất 9 giây với script; người thật lâu hơn nhiều vì phải tìm ngành hàng trong 580 mục. |
+| 2. Đăng sản phẩm có 2 tuỳ chọn × 2 giá trị | Menu → Thêm sản phẩm → tên, mô tả, ảnh mẫu, + Màu sắc, giá trị, + Kích cỡ, giá trị, giá đồng loạt, Áp dụng, tồn đồng loạt, Đặt, mở Ngành hàng, chọn → Đăng bán | **16** (1 click mở form từ menu + 15 click trong form; 7 trong 15 click đó chỉ để đặt con trỏ vào ô). Mất 9 giây với script; người thật lâu hơn nhiều vì phải tìm ngành hàng trong 580 mục. |
 | 3. Sửa tồn 1 SKU | Sản phẩm → "Sửa tồn kho" → ô số → "Lưu" | **4** |
 | 4. Tạo mã giảm giá | Khuyến mãi → Tạo mã giảm giá → mã, mức giảm, đơn tối thiểu → Tạo | **6** |
 | 5. Xử lý yêu cầu trả hàng | Thẻ "Yêu cầu trả hàng" ở Tổng quan → "Chi tiết" → "Yêu cầu trả hàng về" (sau khi hàng về: "Chi tiết" → "Xác nhận đã nhận đúng hàng") | **3** (+2) |
 | (thêm) Huỷ đơn | Chi tiết → "Hủy đơn hàng" → nhập lý do → "Xác nhận hủy đơn" | 3 |
+| (thêm) Đăng ký SKU vào Flash Sale | Khuyến mãi → tab Flash Sale → "Đăng ký Flash Sale" → khung giờ → SKU → giá, suất, giới hạn → "Đăng ký suất" | 10 (3 để đặt con trỏ) |
 
 So sánh sơ bộ (số liệu của nền tảng khác lấy từ báo cáo agy, phần lớn là `inferred`):
 - Shopify: xử lý một đơn khoảng 4–6 click, tạo mã giảm giá 6–10, tạo sản phẩm 7–9 bước.
@@ -114,13 +118,14 @@ Mức độ:
 - **P0**: hỏng luồng hoặc sai tiền.
 - **P1**: số liệu sai hoặc dễ thao tác sai.
 - **P2**: hiển thị, khó hiểu.
+- **P3**: rác log, người dùng không thấy.
 
 | # | Mức | Tái hiện | Mong đợi | Thực tế | File:dòng nghi ngờ | Phiên |
 |---|---|---|---|---|---|---|
 | L1 | P1 | Đăng nhập `seller@` → `/seller` | Thẻ "Đơn mới cần xử lý", "Đang chuẩn bị" và nút "Chuẩn bị hàng (n)" khớp số đơn thật và khớp badge ở menu | "Đơn mới" 19, "Đang chuẩn bị" 0, trong khi DB có 76 CONFIRMED và 2 PREPARING; menu ghi 78. Nguyên nhân: Tổng quan chỉ đếm trong 100 đơn gần nhất, không dùng `status_counts`. | `web/src/features/seller/SellerOverviewClient.tsx:287-288`, `web/src/app/(seller)/seller/page.tsx:110` (`loadSellerOrders(100)`) | 3 |
 | L2 | P1 | `/seller/orders` → nút chính "Chuẩn bị hàng (n)" | Cùng nhãn thì cùng hành vi. Thao tác hàng loạt phải có xác nhận và ghi rõ phạm vi. | Ở Tổng quan, nút này là liên kết. Ở trang Đơn hàng, cùng nhãn nhưng 1 click chuyển **toàn bộ** đơn "Đã xác nhận" trên trang hiện tại sang "Đang chuẩn bị" (vòng lặp N lệnh POST, không hỏi lại). n là số đơn trên trang (1 ở tab Tất cả, 20 ở tab Đã xác nhận), khác số ở Tổng quan. | `SellerOrdersClient.tsx:636-660`, `:781-821` | 3 |
 | L3 | P1 | `/seller/products/new` | Ngành hàng để trống, bắt người bán chọn. Shopify để "Chọn"; Shopee bắt chọn từ cây danh mục. | Tự chọn ngành hàng đầu tiên trong danh sách (trên stack là "W2B SoftDel Cat tree…", hoa hồng 5%). Người bán dễ đăng sai ngành và bị tính sai hoa hồng. Danh sách 580 mục không có ô tìm. | `web/src/features/seller/ProductFormView.tsx:206-210`, `:1883-1915` | 3 |
-| L4 | P1 | Shop Sài Gòn → Khuyến mãi → tab Flash Sale | Mỗi SKU hiện đúng tên và giờ của khung giờ, và đúng trạng thái (đã kết thúc) | Hiện "Khung giờ #7abd4395", trạng thái mặc định "sắp diễn ra", "Đã duyệt · Còn 24 suất", trong khi khung giờ đã kết thúc 02/12. Nguyên nhân: trang chỉ tải 50 khung giờ gần nhất (toàn của e2e), không tải khung giờ mà SKU của shop đang tham gia. | `SellerPromotionsClient.tsx:279-283`, `web/src/features/seller/sellerServer.ts:411-417` | 3 |
+| L4 | P1 | Shop Sài Gòn → Khuyến mãi → tab Flash Sale | Mỗi SKU hiện đúng tên và giờ của khung giờ, và đúng trạng thái (đã kết thúc) | Hiện "Khung giờ #7abd4395", trạng thái mặc định "sắp diễn ra", "Đã duyệt · Còn 24 suất", trong khi khung giờ đã kết thúc 02/12. Khung R2 tạo trong 50 khung gần nhất thì hiện đúng tên và trạng thái, nhưng sau khi kết thúc dòng SKU vẫn ghi "Còn 2 suất · Đã duyệt" dù suất đã được giải phóng. Danh sách tab khung giờ còn liệt kê các khung e2e không có SKU nào của shop. Nguyên nhân: trang chỉ tải 50 khung giờ gần nhất (toàn của e2e), không tải khung giờ mà SKU của shop đang tham gia. | `SellerPromotionsClient.tsx:279-283`, `web/src/features/seller/sellerServer.ts:411-417` | 3 |
 | L5 | P2 | Mọi trang `/seller/*` và `/admin/*` ở 390 px | Huy hiệu "Người bán" và icon tìm kiếm không chồng nhau | Icon tìm kiếm đè lên chữ "Người bán" | `web/src/components/app/AppShell.tsx:190-235` | 3 (dùng chung) |
 | L6 | P2 | `/seller/orders`, đơn "Đã hủy" có mã vận đơn | Không hiện "In nhãn" cho đơn đã huỷ | Vẫn hiện nút "In nhãn" | `SellerOrdersClient.tsx:1347`, `:1583` (`buildShippingLabelHref` không xét trạng thái) | 3 |
 | L7 | P2 | `/seller/chat` | Hiện tên khách như ở đơn hàng (Shopee hiện tên tài khoản) | "Khách hàng #f970dc". Proto chat không có `buyer_name`, nên UI tự ghép từ ID. | `web/src/features/chat/chatTypes.ts:243-245`, `proto/nexusmart/chat/v1` | 6 (backend chat) + 3 |
