@@ -483,16 +483,19 @@ func (r *recordingMailer) Send(_ context.Context, msg mailer.Message) error {
 }
 
 type stubUserResolver struct {
-	mu           sync.Mutex
-	emails       map[string]string
-	shopOwners   map[string]string
-	shopNames    map[string]string
-	shopErr      error
-	userErr      error
-	getShopCalls int
-	getUserCalls int
-	txChecker    *atomic.Bool
-	calledInTx   bool
+	mu                sync.Mutex
+	emails            map[string]string
+	shopOwners        map[string]string
+	shopNames         map[string]string
+	staffByCapability map[string][]string
+	shopErr           error
+	userErr           error
+	staffErr          error
+	getShopCalls      int
+	getUserCalls      int
+	listStaffCalls    []string
+	txChecker         *atomic.Bool
+	calledInTx        bool
 }
 
 func (s *stubUserResolver) GetUserContact(_ context.Context, userID string) (string, string, error) {
@@ -519,6 +522,22 @@ func (s *stubUserResolver) GetShopOwner(_ context.Context, shopID string) (strin
 		return "", "", s.shopErr
 	}
 	return s.shopOwners[shopID], s.shopNames[shopID], nil
+}
+
+func (s *stubUserResolver) ListStaffByCapability(_ context.Context, capability string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listStaffCalls = append(s.listStaffCalls, capability)
+	if s.txChecker != nil && s.txChecker.Load() {
+		s.calledInTx = true
+	}
+	if s.staffErr != nil {
+		return nil, s.staffErr
+	}
+	ids := s.staffByCapability[capability]
+	out := make([]string, len(ids))
+	copy(out, ids)
+	return out, nil
 }
 
 func TestIdempotentEventDeduplicationAndOTP(t *testing.T) {

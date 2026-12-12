@@ -930,3 +930,11 @@ SET email = $2,
     updated_at = $3
 WHERE id = $1
 RETURNING *;
+
+-- name: ListActiveUserIDsByRoles :many
+SELECT id
+FROM users
+WHERE status = 'ACTIVE'
+  AND role = ANY(sqlc.arg(roles)::text[])
+ORDER BY id ASC
+LIMIT sqlc.arg(max_rows)::int;

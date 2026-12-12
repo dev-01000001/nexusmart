@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/notification/internal/mailer"
 	"github.com/nexusmart/core/services/notification/internal/push"
 	"github.com/nexusmart/core/services/notification/internal/sms"
@@ -338,6 +339,59 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 				if fromRemote {
 					resolvedShops = append(resolvedShops, owner)
 				}
+			}
+		}
+	}
+
+	// Resolve internal staff recipients for capability-targeted broadcasts strictly OUTSIDE Postgres tx.
+	// Transient UserService failures never block buyer/seller delivery: buyer/seller notifications still
+	// commit and dispatch first, then processed_events is cleared so NATS retries staff delivery idempotently.
+	var staffLookupErr error
+	if len(plan.staffBroadcasts) > 0 && s.userResolver != nil {
+		excludedUsers := make(map[string]bool, len(plan.deliveries))
+		for i := range plan.deliveries {
+			if uid := strings.TrimSpace(plan.deliveries[i].userID); uid != "" {
+				excludedUsers[uid] = true
+			}
+		}
+		for _, sb := range plan.staffBroadcasts {
+			capName := strings.TrimSpace(sb.capability)
+			if capName == "" {
+				continue
+			}
+			staffIDs, sErr := s.userResolver.ListStaffByCapability(ctx, capName)
+			if sErr != nil {
+				s.logger.WarnContext(ctx, "failed to list staff by capability in UserService",
+					slog.String("event_id", env.EventID),
+					slog.String("event_type", eventType),
+					slog.String("capability", capName),
+					slog.String("error", sErr.Error()),
+				)
+				if !isPermanentLookupError(sErr) && staffLookupErr == nil {
+					staffLookupErr = fmt.Errorf("list staff by capability %s: %w", capName, sErr)
+				}
+				continue
+			}
+			seenStaff := make(map[string]bool, len(staffIDs))
+			for _, rawID := range staffIDs {
+				staffID := strings.TrimSpace(rawID)
+				if staffID == "" || excludedUsers[staffID] || seenStaff[staffID] {
+					continue
+				}
+				seenStaff[staffID] = true
+				plan.deliveries = append(plan.deliveries, recipientDelivery{
+					role:     "staff",
+					userID:   staffID,
+					category: store.CategorySystem,
+					inApp: &store.Notification{
+						Category:  store.CategorySystem,
+						Title:     sb.title,
+						Body:      sb.body,
+						Link:      sb.link,
+						DedupKey:  sb.dedupPrefix + ":" + staffID,
+						CreatedAt: sb.createdAt,
+					},
+				})
 			}
 		}
 	}
@@ -719,6 +773,19 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 		}
 	}
 
+	if staffLookupErr != nil {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		delErr := s.repo.DeleteProcessedEvent(cleanupCtx, env.EventID)
+		cleanupCancel()
+		if delErr != nil {
+			s.logger.WarnContext(ctx, "failed to clear processed_event after staff lookup error",
+				slog.String("event_id", env.EventID),
+				slog.String("error", delErr.Error()),
+			)
+		}
+		return false, staffLookupErr
+	}
+
 	return false, nil
 }
 
@@ -904,6 +971,15 @@ type recipientDelivery struct {
 	siteConversationID   string
 }
 
+type staffBroadcast struct {
+	capability  string
+	title       string
+	body        string
+	link        string
+	dedupPrefix string
+	createdAt   time.Time
+}
+
 type eventPlan struct {
 	lookupOrderID      string
 	lookupOrderGroupID string
@@ -912,6 +988,7 @@ type eventPlan struct {
 	cacheOrder         *store.OrderParticipant
 	cacheShop          *store.ShopOwner
 	deliveries         []recipientDelivery
+	staffBroadcasts    []staffBroadcast
 }
 
 func (s *NotificationService) buildNotificationPlan(eventType string, env Envelope) (*eventPlan, error) {
@@ -1507,6 +1584,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		}
 
 		var deliveries []recipientDelivery
+		var staffBroadcasts []staffBroadcast
 		switch eventType {
 		case "assistant.handoff.created":
 			buyerBody := fmt.Sprintf("Yêu cầu hỗ trợ %s của bạn đã được tiếp nhận. Nhân viên hỗ trợ sẽ sớm phản hồi.", ticketCode)
@@ -1518,30 +1596,46 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				buyerBody,
 				"buyer",
 			))
-			if assignedTo != "" && assignedTo != buyerID {
-				deliveries = append(deliveries, makeStaffDelivery(
-					assignedTo,
-					fmt.Sprintf("Phiếu hỗ trợ mới %s được phân công cho bạn", ticketCode),
-					fmt.Sprintf("Phiếu hỗ trợ %s vừa được tạo và phân công cho bạn xử lý.", ticketCode),
-					"staff",
-				))
-			} else if shopID != "" {
-				sellerLink := "/seller/chat"
-				if chatConvID != "" {
-					sellerLink = "/seller/chat?conversation_id=" + url.QueryEscape(chatConvID)
+			if assignedTo != "" {
+				if assignedTo != buyerID {
+					deliveries = append(deliveries, makeStaffDelivery(
+						assignedTo,
+						fmt.Sprintf("Phiếu hỗ trợ mới %s được phân công cho bạn", ticketCode),
+						fmt.Sprintf("Phiếu hỗ trợ %s vừa được tạo và phân công cho bạn xử lý.", ticketCode),
+						"staff",
+					))
 				}
-				deliveries = append(deliveries, recipientDelivery{
-					role:     "seller",
-					shopID:   shopID,
-					category: store.CategorySystem,
-					inApp: &store.Notification{
-						Category:  store.CategorySystem,
-						Title:     fmt.Sprintf("Khách hàng tạo phiếu hỗ trợ %s", ticketCode),
-						Body:      fmt.Sprintf("Khách hàng vừa chuyển tiếp yêu cầu hỗ trợ %s từ Trợ lý AI.", ticketCode),
-						Link:      sellerLink,
-						DedupKey:  "handoff:" + env.EventID + ":seller",
-						CreatedAt: now,
-					},
+			} else {
+				if shopID != "" {
+					sellerLink := "/seller/chat"
+					if chatConvID != "" {
+						sellerLink = "/seller/chat?conversation_id=" + url.QueryEscape(chatConvID)
+					}
+					deliveries = append(deliveries, recipientDelivery{
+						role:     "seller",
+						shopID:   shopID,
+						category: store.CategorySystem,
+						inApp: &store.Notification{
+							Category:  store.CategorySystem,
+							Title:     fmt.Sprintf("Khách hàng tạo phiếu hỗ trợ %s", ticketCode),
+							Body:      fmt.Sprintf("Khách hàng vừa chuyển tiếp yêu cầu hỗ trợ %s từ Trợ lý AI.", ticketCode),
+							Link:      sellerLink,
+							DedupKey:  "handoff:" + env.EventID + ":seller",
+							CreatedAt: now,
+						},
+					})
+				}
+				staffBody := fmt.Sprintf("Phiếu hỗ trợ %s vừa được tạo và chưa có nhân viên tiếp nhận. Vui lòng kiểm tra và tiếp nhận xử lý.", ticketCode)
+				if ticketStatus == "queued_offline" {
+					staffBody = fmt.Sprintf("Phiếu hỗ trợ %s được tạo ngoài giờ làm việc và chưa có nhân viên tiếp nhận. Vui lòng kiểm tra khi hoạt động trở lại.", ticketCode)
+				}
+				staffBroadcasts = append(staffBroadcasts, staffBroadcast{
+					capability:  auth.CapSupportTicketsWrite,
+					title:       fmt.Sprintf("Phiếu hỗ trợ mới %s chưa có người tiếp nhận", ticketCode),
+					body:        staffBody,
+					link:        staffLink,
+					dedupPrefix: "handoff:" + env.EventID + ":staff",
+					createdAt:   now,
 				})
 			}
 
@@ -1583,7 +1677,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 			}
 		}
 
-		return &eventPlan{deliveries: deliveries}, nil
+		return &eventPlan{deliveries: deliveries, staffBroadcasts: staffBroadcasts}, nil
 
 	case "promotion.voucher_expiring":
 		var p struct {
@@ -2139,7 +2233,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		}, nil
 
 	case "order.return_updated":
-		return buildReturnUpdatedPlan(env.Payload, now)
+		return buildReturnUpdatedPlan(env.EventID, env.Payload, now)
 
 	case "payment.succeeded":
 		var p struct {
@@ -2986,11 +3080,12 @@ type returnUpdatedPayload struct {
 	PaymentMethod        string `json:"payment_method"`
 }
 
-func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, error) {
+func buildReturnUpdatedPlan(eventID string, raw json.RawMessage, now time.Time) (*eventPlan, error) {
 	var p returnUpdatedPayload
 	if err := json.Unmarshal(raw, &p); err != nil || strings.TrimSpace(p.OrderID) == "" {
 		return nil, fmt.Errorf("%w: invalid order.return_updated payload", ErrMalformedPayload)
 	}
+	p.ReturnRequestID = strings.TrimSpace(p.ReturnRequestID)
 	p.OrderID = strings.TrimSpace(p.OrderID)
 	p.BuyerID = strings.TrimSpace(p.BuyerID)
 	p.ShopID = strings.TrimSpace(p.ShopID)
@@ -3112,7 +3207,28 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 		}
 	}
 
+	buildStaffBroadcasts := func(orderCode string) []staffBroadcast {
+		if st != "ESCALATED" {
+			return nil
+		}
+		code := orderLabel(orderCode, p.OrderID)
+		staffTitle, staffBody := formatReturnStaffEscalated(p, code)
+		link := "/admin/disputes"
+		if p.ReturnRequestID != "" {
+			link = "/admin/disputes?selected=" + url.QueryEscape(p.ReturnRequestID)
+		}
+		return []staffBroadcast{{
+			capability:  auth.CapReturnsResolve,
+			title:       staffTitle,
+			body:        staffBody,
+			link:        link,
+			dedupPrefix: "return:escalated:" + eventID + ":staff",
+			createdAt:   now,
+		}}
+	}
+
 	plan.deliveries = buildDeliveries(p.OrderCode)
+	plan.staffBroadcasts = buildStaffBroadcasts(p.OrderCode)
 	if p.BuyerID == "" || p.ShopID == "" || p.OrderCode == "" || p.StorefrontShopID == "" {
 		plan.lookupOrderID = p.OrderID
 		plan.applyParticipant = func(part store.OrderParticipant, found bool) {
@@ -3132,9 +3248,45 @@ func buildReturnUpdatedPlan(raw json.RawMessage, now time.Time) (*eventPlan, err
 				p.StorefrontShopID = part.StorefrontShopID
 			}
 			plan.deliveries = buildDeliveries(p.OrderCode)
+			plan.staffBroadcasts = buildStaffBroadcasts(p.OrderCode)
 		}
 	}
 	return plan, nil
+}
+
+func formatReturnStaffEscalated(p returnUpdatedPayload, code string) (title, body string) {
+	isExchange := normalizeReturnType(p.ReturnType) == "EXCHANGE"
+	approvalStatus := normalizeRefundApprovalStatus(p.RefundApprovalStatus)
+	isRefundRejected := strings.EqualFold(strings.TrimSpace(p.Reason), "refund_rejected") || approvalStatus == "REJECTED"
+	reqID := strings.TrimSpace(p.ReturnRequestID)
+
+	if isExchange {
+		title = "Khiếu nại đổi hàng cần xử lý"
+	} else {
+		title = "Khiếu nại trả hàng cần xử lý"
+	}
+
+	switch {
+	case isRefundRejected:
+		if reqID != "" {
+			body = fmt.Sprintf("Khoản hoàn tiền của yêu cầu %s (đơn hàng %s) bị từ chối phê duyệt và đã chuyển về trạng thái khiếu nại để xem xét lại.", reqID, code)
+		} else {
+			body = fmt.Sprintf("Khoản hoàn tiền của đơn hàng %s bị từ chối phê duyệt và đã chuyển về trạng thái khiếu nại để xem xét lại.", code)
+		}
+	case isExchange:
+		if reqID != "" {
+			body = fmt.Sprintf("Yêu cầu đổi hàng %s của đơn hàng %s đã chuyển sang trạng thái khiếu nại và cần quản trị viên xem xét.", reqID, code)
+		} else {
+			body = fmt.Sprintf("Yêu cầu đổi hàng của đơn hàng %s đã chuyển sang trạng thái khiếu nại và cần quản trị viên xem xét.", code)
+		}
+	default:
+		if reqID != "" {
+			body = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền %s của đơn hàng %s đã chuyển sang trạng thái khiếu nại và cần quản trị viên xem xét.", reqID, code)
+		} else {
+			body = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền của đơn hàng %s đã chuyển sang trạng thái khiếu nại và cần quản trị viên xem xét.", code)
+		}
+	}
+	return title, body
 }
 
 func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buyerBody, buyerSubj, sellerTitle, sellerBody, sellerSubj string) {

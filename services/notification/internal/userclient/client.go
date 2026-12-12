@@ -15,10 +15,11 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// Resolver looks up user contact information (email + display name) and shop owner via UserService.
+// Resolver looks up user contact information (email + display name), shop owner, and staff by capability via UserService.
 type Resolver interface {
 	GetUserContact(ctx context.Context, userID string) (email string, fullName string, err error)
 	GetShopOwner(ctx context.Context, shopID string) (ownerUserID string, shopName string, err error)
+	ListStaffByCapability(ctx context.Context, capability string) ([]string, error)
 }
 
 // Client wraps a gRPC UserService client with timeout and OTel propagation.
@@ -111,6 +112,42 @@ func (c *Client) GetShopOwner(ctx context.Context, shopID string) (string, strin
 		return "", "", nil
 	}
 	return strings.TrimSpace(resp.GetShop().GetOwnerUserId()), strings.TrimSpace(resp.GetShop().GetName()), nil
+}
+
+// ListStaffByCapability calls UserService.ListStaffByCapability with an internal service token
+// to list active internal staff user IDs holding the given capability.
+func (c *Client) ListStaffByCapability(ctx context.Context, capability string) ([]string, error) {
+	capability = strings.TrimSpace(capability)
+	if c == nil || c.client == nil || capability == "" {
+		return nil, nil
+	}
+	if c.svc == nil {
+		return nil, fmt.Errorf("service token manager not initialized")
+	}
+	tok, err := c.svc.SignServiceToken(serviceTokenName)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(auth.InjectOutgoingGRPC(ctx, tok), c.timeout)
+	defer cancel()
+
+	resp, err := c.client.ListStaffByCapability(callCtx, &userv1.ListStaffByCapabilityRequest{
+		Capability: capability,
+	})
+	if err != nil {
+		return nil, err
+	}
+	rawIDs := resp.GetUserIds()
+	if len(rawIDs) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, len(rawIDs))
+	for _, id := range rawIDs {
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out, nil
 }
 
 // SiteResolver resolves the platform subdomain of a shop's PUBLISHED site.

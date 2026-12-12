@@ -25,6 +25,10 @@ func (f *chatTestUserResolver) GetShopOwner(_ context.Context, shopID string) (s
 	return "", "", nil
 }
 
+func (f *chatTestUserResolver) ListStaffByCapability(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
+}
+
 type chatTestSiteResolver struct {
 	subdomains map[string]string
 }

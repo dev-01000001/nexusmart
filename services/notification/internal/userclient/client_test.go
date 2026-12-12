@@ -19,10 +19,13 @@ import (
 type fakeUserServer struct {
 	userv1.UnimplementedUserServiceServer
 	shopErr              error
+	staffErr             error
 	shop                 *userv1.Shop
 	user                 *userv1.User
 	site                 *userv1.Site
+	staffByCap           map[string][]string
 	getShopInternalCalls int
+	listStaffCalls       int
 }
 
 func (f *fakeUserServer) GetShopInternal(ctx context.Context, req *userv1.GetShopInternalRequest) (*userv1.GetShopInternalResponse, error) {
@@ -54,6 +57,22 @@ func (f *fakeUserServer) GetSiteByShop(_ context.Context, req *userv1.GetSiteByS
 	return nil, status.Error(codes.NotFound, "site not found")
 }
 
+func (f *fakeUserServer) ListStaffByCapability(ctx context.Context, req *userv1.ListStaffByCapabilityRequest) (*userv1.ListStaffByCapabilityResponse, error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok || claims.Service != serviceTokenName || claims.Role != auth.ServiceRole {
+		return nil, status.Error(codes.PermissionDenied, "expected notification-service internal token")
+	}
+	f.listStaffCalls++
+	if f.staffErr != nil {
+		return nil, f.staffErr
+	}
+	ids, ok := f.staffByCap[req.GetCapability()]
+	if !ok {
+		return nil, status.Error(codes.InvalidArgument, "unknown capability")
+	}
+	return &userv1.ListStaffByCapabilityResponse{UserIds: ids}, nil
+}
+
 func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 	userMgr, err := authtest.NewManager("test-user-secret", time.Minute)
 	if err != nil {
@@ -79,6 +98,10 @@ func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 			Subdomain:   "bach-dang",
 			PrimaryHost: "bach-dang.nexusmart.vn",
 			Status:      userv1.SiteStatus_SITE_STATUS_PUBLISHED,
+		},
+		staffByCap: map[string][]string{
+			auth.CapReturnsResolve:      {"staff-admin-1", " staff-cskh-2 ", ""},
+			auth.CapSupportTicketsWrite: {"staff-cskh-2"},
 		},
 	}
 
@@ -128,13 +151,29 @@ func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 		t.Fatalf("GetSiteSubdomain with auth interceptor: sub=%q err=%v", sub, err)
 	}
 
-	// 4. Transient error from UserService.GetShopInternal must propagate.
+	// 3b. ListStaffByCapability must call UserService.ListStaffByCapability WITH a notification-service token.
+	staffIDs, err := client.ListStaffByCapability(context.Background(), auth.CapReturnsResolve)
+	if err != nil {
+		t.Fatalf("ListStaffByCapability failed: %v", err)
+	}
+	if len(staffIDs) != 2 || staffIDs[0] != "staff-admin-1" || staffIDs[1] != "staff-cskh-2" {
+		t.Fatalf("unexpected ListStaffByCapability result: %v", staffIDs)
+	}
+	if fake.listStaffCalls != 1 {
+		t.Fatalf("expected 1 ListStaffByCapability call, got %d", fake.listStaffCalls)
+	}
+
+	// 4. Transient error from UserService.GetShopInternal and ListStaffByCapability must propagate.
 	fake.shopErr = status.Error(codes.Unavailable, "user service temporarily unavailable")
 	if _, _, err := client.GetShopOwner(context.Background(), "shop-42"); status.Code(err) != codes.Unavailable {
 		t.Fatalf("expected Unavailable error from GetShopOwner, got %v", err)
 	}
+	fake.staffErr = status.Error(codes.Unavailable, "user service temporarily unavailable")
+	if _, err := client.ListStaffByCapability(context.Background(), auth.CapReturnsResolve); status.Code(err) != codes.Unavailable {
+		t.Fatalf("expected Unavailable error from ListStaffByCapability, got %v", err)
+	}
 
-	// 5. Client without service token manager fails closed instead of calling GetShopInternal anonymously.
+	// 5. Client without service token manager fails closed instead of calling GetShopInternal/ListStaffByCapability anonymously.
 	noSvcClient, err := New(lis.Addr().String(), "notification-test", nil)
 	if err != nil {
 		t.Fatalf("New client(nil svc): %v", err)
@@ -142,6 +181,9 @@ func TestClientGetShopOwnerAndGetUserContactWithAuthInterceptor(t *testing.T) {
 	defer func() { _ = noSvcClient.Close() }()
 	if _, _, err := noSvcClient.GetShopOwner(context.Background(), "shop-42"); err == nil {
 		t.Fatalf("expected error when service token manager is nil")
+	}
+	if _, err := noSvcClient.ListStaffByCapability(context.Background(), auth.CapReturnsResolve); err == nil {
+		t.Fatalf("expected error from ListStaffByCapability when service token manager is nil")
 	}
 }
 

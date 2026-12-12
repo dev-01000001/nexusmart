@@ -226,6 +226,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service", "promotion-service"},
 		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
 		"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
+		"/nexusmart.user.v1.UserService/ListStaffByCapability":       {"notification-service"},
 		"/nexusmart.product.v1.ProductService/ReserveStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ReleaseStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ConfirmStock":          {"order-service"},

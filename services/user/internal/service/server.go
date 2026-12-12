@@ -1373,6 +1373,40 @@ func (s *Server) AdminListUsers(ctx context.Context, req *userv1.AdminListUsersR
 	}, nil
 }
 
+const maxListStaffByCapabilityLimit int32 = 200
+
+// ListStaffByCapability returns active staff user IDs whose role grants the requested capability.
+// Strictly restricted to notification-service internal tokens (enforced by both interceptor allowlist and handler).
+func (s *Server) ListStaffByCapability(ctx context.Context, req *userv1.ListStaffByCapabilityRequest) (*userv1.ListStaffByCapabilityResponse, error) {
+	claims, err := requireAuthClaims(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if claims.Service != "notification-service" {
+		return nil, status.Error(codes.PermissionDenied, "only notification-service token is allowed")
+	}
+
+	capability := strings.TrimSpace(req.GetCapability())
+	if capability == "" {
+		return nil, status.Error(codes.InvalidArgument, "capability is required")
+	}
+	roles := auth.CapabilityRoles(capability)
+	if len(roles) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "unknown capability")
+	}
+
+	userIDs, err := s.store.ListActiveUserIDsByRoles(ctx, db.ListActiveUserIDsByRolesParams{
+		Roles:   roles,
+		MaxRows: maxListStaffByCapabilityLimit,
+	})
+	if err != nil {
+		return nil, status.Error(codes.Internal, "failed to list staff by capability")
+	}
+	return &userv1.ListStaffByCapabilityResponse{
+		UserIds: userIDs,
+	}, nil
+}
+
 func (s *Server) AdminUpdateUserStatus(ctx context.Context, req *userv1.AdminUpdateUserStatusRequest) (*userv1.AdminUpdateUserStatusResponse, error) {
 	claims, err := s.requireCapability(ctx, auth.CapUsersStatusWrite)
 	if err != nil {
