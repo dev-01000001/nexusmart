@@ -20,7 +20,8 @@ use crate::domain::{
     compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
     decide_reconciliation_match_action, decide_return_allocation_action,
     decide_zalopay_cancel_final_state, decide_zalopay_expiry_query_error,
-    decide_zalopay_watchdog_deferral, decide_zalopay_window_exhausted, find_cod_carrier_mismatch,
+    decide_zalopay_watchdog_deferral, decide_zalopay_window_exhausted,
+    effective_buyer_return_fee_escrow_cap, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
     has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
     is_address_surcharge_idempotency_key, is_online_method, is_payment_already_cancelled_terminal,
@@ -6128,12 +6129,14 @@ impl PaymentService {
     ///   settlements) for any shortfall so `seller_pending` and `seller_available` never go
     ///   negative / Credit `shipping_fee_payable`.
     /// - `BUYER`: Debit `escrow_liability` up to the sub-order's remaining unrefunded escrow
-    ///   (NEVER `refund_payable`, because the buyer's refund amount was already reduced by
-    ///   `min(remaining, return_fee_vnd)` in `order`) and `platform_promo_expense` for any
-    ///   unrecoverable overflow when `fee_vnd` exceeds remaining escrow (or post-settlement
-    ///   seller/commission/shipping clawback if `order.completed` settled escrow first on a
-    ///   partial return) / Credit `shipping_fee_payable`. Also increments
-    ///   `payment_shop_allocations.buyer_return_fee_vnd` and closes fully consumed escrow.
+    ///   capped further by `buyer_withheld_vnd` when provided (NEVER `refund_payable`, because
+    ///   the buyer's refund amount was already reduced by `min(gross_refund_target, return_fee_vnd)`
+    ///   in `order`) and `platform_promo_expense` for any unrecoverable overflow when `fee_vnd`
+    ///   exceeds `min(remaining_cap, buyer_withheld_vnd)` (or post-settlement seller/commission/
+    ///   shipping clawback capped by the same effective cap if `order.completed` settled escrow
+    ///   first on a partial return) / Credit `shipping_fee_payable`. Also increments
+    ///   `payment_shop_allocations.buyer_return_fee_vnd` by the actual escrow/clawback amount and
+    ///   closes fully consumed escrow.
     /// - `PLATFORM`: Debit `platform_promo_expense` / Credit `shipping_fee_payable`.
     pub async fn record_return_shipping_fee(
         &self,
@@ -6226,6 +6229,10 @@ impl PaymentService {
                         let already_consumed =
                             suborder_refunded.saturating_add(alloc.buyer_return_fee_vnd.max(0));
                         let remaining_cap = alloc_payable.saturating_sub(already_consumed).max(0);
+                        let effective_cap = effective_buyer_return_fee_escrow_cap(
+                            remaining_cap,
+                            input.buyer_withheld_vnd,
+                        );
 
                         match alloc.escrow_status.as_str() {
                             "held" => {
@@ -6234,6 +6241,7 @@ impl PaymentService {
                                     order_id,
                                     input.fee_vnd,
                                     remaining_cap,
+                                    input.buyer_withheld_vnd,
                                     channel,
                                 )?;
                                 buyer_alloc_update = Some((
@@ -6246,7 +6254,7 @@ impl PaymentService {
                                 d
                             }
                             "pending_release" | "released" => {
-                                let clawback_vnd = input.fee_vnd.min(remaining_cap);
+                                let clawback_vnd = input.fee_vnd.min(effective_cap);
                                 let overflow_vnd = input.fee_vnd - clawback_vnd;
                                 if clawback_vnd > 0 {
                                     let (pending_bal, available_bal, _) =
@@ -6294,6 +6302,7 @@ impl PaymentService {
                                         order_id,
                                         input.fee_vnd,
                                         0,
+                                        None,
                                         channel,
                                     )?;
                                     d
@@ -6307,6 +6316,7 @@ impl PaymentService {
                                     order_id,
                                     input.fee_vnd,
                                     0,
+                                    None,
                                     channel,
                                 )?;
                                 d
@@ -6324,6 +6334,7 @@ impl PaymentService {
                             order_id,
                             input.fee_vnd,
                             0,
+                            None,
                             channel,
                         )?;
                         d
@@ -6335,6 +6346,7 @@ impl PaymentService {
                         order_id,
                         input.fee_vnd,
                         0,
+                        None,
                         ChannelAttribution::marketplace(),
                     )?;
                     d
@@ -6347,6 +6359,7 @@ impl PaymentService {
                     order_id,
                     input.fee_vnd,
                     0,
+                    None,
                     ChannelAttribution::marketplace(),
                 )?;
                 d
@@ -6449,6 +6462,7 @@ impl PaymentService {
                     order_id = order_id,
                     shop_id = shop_id,
                     fee_vnd = input.fee_vnd,
+                    buyer_withheld_vnd = ?input.buyer_withheld_vnd,
                     bearer = input.bearer.as_str(),
                     ledger_transaction_id = %tx_id,
                     "return shipping fee recorded to ledger"

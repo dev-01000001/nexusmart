@@ -2275,13 +2275,37 @@ func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr d
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 
+	var buyerWithheldPtr *int64
+	if effectiveBearer == paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER {
+		if rr.BuyerFeeWithheldVND != nil {
+			w := min(maxInt64(0, *rr.BuyerFeeWithheldVND), rr.ReturnFeeVND)
+			buyerWithheldPtr = &w
+		} else {
+			var ord db.Order
+			var ordItems []db.OrderItem
+			if rr.RefundAmountVND == 0 {
+				ordAgg, oErr := s.store.GetOrderWithDetails(compCtx, rr.OrderID)
+				if oErr != nil {
+					s.logger.WarnContext(ctx, "GetOrderWithDetails failed before RecordReturnShippingFee; watchdog will retry",
+						"return_request_id", rr.ID, "order_id", rr.OrderID, "error", oErr)
+					return false
+				}
+				ord = ordAgg.Order
+				ordItems = ordAgg.Items
+			}
+			w := store.ResolveBuyerReturnFeeWithheldVND(ord, ordItems, rr)
+			buyerWithheldPtr = &w
+		}
+	}
+
 	err := clients.RetryIdempotent(compCtx, 3, func(callCtx context.Context) error {
 		_, callErr := s.clients.Payment.RecordReturnShippingFee(callCtx, &paymentv1.RecordReturnShippingFeeRequest{
-			ReturnId: rr.ID,
-			OrderId:  rr.OrderID,
-			ShopId:   rr.ShopID,
-			FeeVnd:   rr.ReturnFeeVND,
-			Bearer:   effectiveBearer,
+			ReturnId:         rr.ID,
+			OrderId:          rr.OrderID,
+			ShopId:           rr.ShopID,
+			FeeVnd:           rr.ReturnFeeVND,
+			Bearer:           effectiveBearer,
+			BuyerWithheldVnd: buyerWithheldPtr,
 		})
 		return callErr
 	})

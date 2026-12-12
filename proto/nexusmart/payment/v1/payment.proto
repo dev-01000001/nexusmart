@@ -666,6 +666,11 @@ message RecordReturnShippingFeeRequest {
   string shop_id = 3;
   int64 fee_vnd = 4;
   ReturnFeeBearer bearer = 5;
+  // Amount withheld from the buyer's refund for this return; when present with
+  // bearer BUYER, payment debits escrow (or post-settlement clawback) at most
+  // this much and books the rest to platform_promo_expense. Absent preserves
+  // previous behaviour (capped only by remaining sub-order escrow).
+  optional int64 buyer_withheld_vnd = 6;
 }
 
 message RecordReturnShippingFeeResponse {

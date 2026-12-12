@@ -922,16 +922,17 @@ pub fn build_return_shipping_fee_tx(
     Ok(draft)
 }
 
-/// Buyer-borne return shipping fee ledger posting against held escrow (UC-SHIP08):
-/// Debits `escrow_liability` up to `escrow_available_vnd` (the portion withheld from the buyer's
-/// refund) and debits `platform_promo_expense` for any unrecoverable overflow when `fee_vnd`
-/// exceeds available order escrow, crediting `shipping_fee_payable` for the full carrier fee.
-/// NEVER debits `refund_payable`.
+/// Buyer-borne return shipping fee ledger posting against held escrow (UC-SHIP08 / L-30):
+/// Debits `escrow_liability` up to `min(escrow_available_vnd, buyer_withheld_vnd)` when
+/// `buyer_withheld_vnd` is present (or `escrow_available_vnd` when absent) and debits
+/// `platform_promo_expense` for any unrecoverable overflow, crediting `shipping_fee_payable`
+/// for the full carrier fee. NEVER debits `refund_payable`.
 pub fn build_buyer_return_shipping_fee_tx(
     return_id: &str,
     order_id: &str,
     fee_vnd: i64,
     escrow_available_vnd: i64,
+    buyer_withheld_vnd: Option<i64>,
     channel: ChannelAttribution,
 ) -> Result<(LedgerTransactionDraft, i64)> {
     let rid = return_id.trim();
@@ -949,7 +950,18 @@ pub fn build_buyer_return_shipping_fee_tx(
             "fee_vnd must be a positive integer VND".to_string(),
         ));
     }
-    let from_escrow = escrow_available_vnd.max(0).min(fee_vnd);
+    if let Some(withheld) = buyer_withheld_vnd {
+        if withheld < 0 {
+            return Err(PaymentError::Validation(
+                "buyer_withheld_vnd must be a non-negative integer VND".to_string(),
+            ));
+        }
+    }
+    let effective_cap = crate::domain::effective_buyer_return_fee_escrow_cap(
+        escrow_available_vnd,
+        buyer_withheld_vnd,
+    );
+    let from_escrow = effective_cap.min(fee_vnd);
     let overflow = fee_vnd - from_escrow;
 
     let mut lines = Vec::with_capacity(3);

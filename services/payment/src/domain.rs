@@ -1184,6 +1184,7 @@ pub struct RecordReturnShippingFeeInput {
     pub shop_id: String,
     pub fee_vnd: i64,
     pub bearer: ReturnFeeBearer,
+    pub buyer_withheld_vnd: Option<i64>,
     pub trace_id: String,
 }
 
@@ -1191,6 +1192,22 @@ pub struct RecordReturnShippingFeeInput {
 pub struct RecordReturnShippingFeeOutput {
     pub ledger_transaction_id: Uuid,
     pub already_recorded: bool,
+}
+
+/// Computes the effective sub-order escrow / post-settlement clawback cap for a `BUYER`-borne
+/// return shipping fee (UC-SHIP08 / L-30):
+/// - When `buyer_withheld_vnd` is `Some(withheld)`, caps at `min(remaining_cap, withheld.max(0))`
+///   so a buyer-borne return fee on a partial return never eats into kept-item seller proceeds.
+/// - When `buyer_withheld_vnd` is `None`, preserves legacy behavior (`remaining_cap.max(0)`).
+pub fn effective_buyer_return_fee_escrow_cap(
+    remaining_cap_vnd: i64,
+    buyer_withheld_vnd: Option<i64>,
+) -> i64 {
+    let base_cap = remaining_cap_vnd.max(0);
+    match buyer_withheld_vnd {
+        Some(withheld) => base_cap.min(withheld.max(0)),
+        None => base_cap,
+    }
 }
 
 /// Validates `RecordReturnShippingFeeInput` (UC-SHIP08).
@@ -1222,6 +1239,13 @@ pub fn validate_record_return_shipping_fee(input: &RecordReturnShippingFeeInput)
         return Err(PaymentError::Validation(
             "fee_vnd must be a positive integer VND".to_string(),
         ));
+    }
+    if let Some(withheld) = input.buyer_withheld_vnd {
+        if withheld < 0 {
+            return Err(PaymentError::Validation(
+                "buyer_withheld_vnd must be a non-negative integer VND".to_string(),
+            ));
+        }
     }
     Ok(())
 }

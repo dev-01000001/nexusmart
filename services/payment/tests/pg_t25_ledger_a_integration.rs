@@ -392,6 +392,7 @@ async fn pg_t25_esc01_approval_and_return_fee_clawback_respect_escrow_status() {
         shop_id: shop_id.clone(),
         fee_vnd: 30_000,
         bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: None,
         trace_id: "tr-esc01-buyer-fee".to_string(),
     })
     .await
@@ -412,6 +413,7 @@ async fn pg_t25_esc01_approval_and_return_fee_clawback_respect_escrow_status() {
         shop_id: shop_id.clone(),
         fee_vnd: 35_000,
         bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
         trace_id: "tr-esc01-seller-fee".to_string(),
     })
     .await
@@ -496,6 +498,7 @@ async fn pg_t25_pay01_payout_nets_seller_fee_receivable() {
         shop_id: shop_id.clone(),
         fee_vnd: 35_000,
         bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
         trace_id: "tr-pay01-fee".to_string(),
     })
     .await
