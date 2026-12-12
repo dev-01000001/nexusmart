@@ -54,6 +54,8 @@ type flashSaleItemDTO struct {
 	TotalSlots       int32  `json:"total_slots"`
 	RemainingSlots   int32  `json:"remaining_slots"`
 	PerUserLimit     int32  `json:"per_user_limit"`
+	UserUsedCount    *int32 `json:"user_used_count,omitempty"`
+	UserRemaining    *int32 `json:"user_remaining,omitempty"`
 	Status           string `json:"status"`
 	RejectionReason  string `json:"rejection_reason"`
 	CreatedAt        string `json:"created_at,omitempty"`
@@ -195,6 +197,16 @@ func mapFlashSaleItem(it *promotionv1.FlashSaleItem) *flashSaleItemDTO {
 	if it == nil {
 		return nil
 	}
+	var userUsedCount *int32
+	if it.UserUsedCount != nil {
+		v := it.GetUserUsedCount()
+		userUsedCount = &v
+	}
+	var userRemaining *int32
+	if it.UserRemaining != nil {
+		v := it.GetUserRemaining()
+		userRemaining = &v
+	}
 	return &flashSaleItemDTO{
 		ID:               it.GetId(),
 		FlashSaleID:      it.GetFlashSaleId(),
@@ -205,6 +217,8 @@ func mapFlashSaleItem(it *promotionv1.FlashSaleItem) *flashSaleItemDTO {
 		TotalSlots:       it.GetTotalSlots(),
 		RemainingSlots:   it.GetRemainingSlots(),
 		PerUserLimit:     it.GetPerUserLimit(),
+		UserUsedCount:    userUsedCount,
+		UserRemaining:    userRemaining,
 		Status:           flashSaleItemStatusString(it.GetStatus()),
 		RejectionReason:  it.GetRejectionReason(),
 		CreatedAt:        httpx.FormatTimestamp(it.GetCreatedAt()),
@@ -1149,6 +1163,20 @@ func (h *handler) handleAdminFlashSaleReport(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *handler) handleListAllFlashSales(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return
+	}
+	var sellerShopID string
+	if strings.HasPrefix(r.URL.Path, "/api/v1/seller/") || (!auth.HasCapability(claims, auth.CapFlashSalesRead) && strings.EqualFold(claims.Role, auth.RoleSeller)) {
+		sellerShopID = strings.TrimSpace(claims.ShopID)
+		if sellerShopID == "" {
+			httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "seller account has no shop_id")
+			return
+		}
+	}
+
 	page, pageSize, err := httpx.ParsePagination(r)
 	if err != nil {
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
@@ -1173,7 +1201,17 @@ func (h *handler) handleListAllFlashSales(w http.ResponseWriter, r *http.Request
 	}
 	items := make([]*flashSaleDTO, 0, len(resp.GetFlashSales()))
 	for _, fs := range resp.GetFlashSales() {
-		items = append(items, mapFlashSale(fs))
+		dto := mapFlashSale(fs)
+		if sellerShopID != "" && dto != nil {
+			own := make([]*flashSaleItemDTO, 0, len(dto.Items))
+			for _, it := range dto.Items {
+				if it != nil && it.ShopID == sellerShopID {
+					own = append(own, it)
+				}
+			}
+			dto.Items = own
+		}
+		items = append(items, dto)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"items":     items,

@@ -77,7 +77,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "thanh-toan",
     question: "Doanh thu COD và VietQR được đối soát như thế nào?",
     answer:
-      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán theo đơn vị VND và đối soát minh bạch trên sổ cái. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
+      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán và đối soát trên sổ cái. Giao dịch VietQR tự động cập nhật trạng thái xác nhận.",
   },
   {
     id: "buyer-payment",
@@ -91,7 +91,7 @@ const HELP_FAQS: readonly HelpFaq[] = [
     topic: "mua-hang",
     question: "Tôi muốn tìm sản phẩm và đặt mua thì vào đâu?",
     answer:
-      "Chọn thương hiệu trong Danh sách cửa hàng trên trang chủ để mở trực tiếp website cửa hàng đó. Mọi danh mục, giỏ hàng và thanh toán nằm trên website của cửa hàng.",
+      "Chọn thương hiệu trong danh sách cửa hàng trên trang chủ để mở trực tiếp website cửa hàng đó. Mọi danh mục, giỏ hàng và thanh toán nằm trên website của cửa hàng.",
   },
   {
     id: "buyer-orders",

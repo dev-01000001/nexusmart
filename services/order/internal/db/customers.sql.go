@@ -18,11 +18,13 @@ WITH agg AS (
                FILTER (WHERE status NOT IN ('PENDING', 'CANCELLED', 'RETURNED')), 0)::bigint AS total_spent_vnd
     FROM orders
     WHERE orders.shop_id = $1::text
+      AND (COALESCE(cardinality($7::text[]), 0) = 0 OR orders.buyer_id = ANY($7::text[]))
     GROUP BY buyer_id
 ), latest AS (
     SELECT DISTINCT ON (buyer_id) buyer_id, shipping_address_json
     FROM orders
     WHERE orders.shop_id = $1::text
+      AND (COALESCE(cardinality($7::text[]), 0) = 0 OR orders.buyer_id = ANY($7::text[]))
     ORDER BY buyer_id, created_at DESC, id DESC
 )
 SELECT COUNT(*)::bigint
@@ -43,12 +45,13 @@ WHERE (
 `
 
 type CountShopCustomersParams struct {
-	ShopID         string `json:"shop_id"`
-	KeywordPattern string `json:"keyword_pattern"`
-	PhoneLast4     string `json:"phone_last4"`
-	Tag            string `json:"tag"`
-	MinSpentVnd    int64  `json:"min_spent_vnd"`
-	MinOrders      int32  `json:"min_orders"`
+	ShopID         string   `json:"shop_id"`
+	KeywordPattern string   `json:"keyword_pattern"`
+	PhoneLast4     string   `json:"phone_last4"`
+	Tag            string   `json:"tag"`
+	MinSpentVnd    int64    `json:"min_spent_vnd"`
+	MinOrders      int32    `json:"min_orders"`
+	BuyerIds       []string `json:"buyer_ids"`
 }
 
 func (q *Queries) CountShopCustomers(ctx context.Context, arg CountShopCustomersParams) (int64, error) {
@@ -59,6 +62,7 @@ func (q *Queries) CountShopCustomers(ctx context.Context, arg CountShopCustomers
 		arg.Tag,
 		arg.MinSpentVnd,
 		arg.MinOrders,
+		arg.BuyerIds,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -255,6 +259,7 @@ WITH agg AS (
            MAX(created_at)::timestamptz AS last_order_at
     FROM orders
     WHERE orders.shop_id = $1::text
+      AND (COALESCE(cardinality($10::text[]), 0) = 0 OR orders.buyer_id = ANY($10::text[]))
     GROUP BY buyer_id
 ), latest AS (
     SELECT DISTINCT ON (buyer_id) buyer_id,
@@ -264,6 +269,7 @@ WITH agg AS (
            shipping_address_json
     FROM orders
     WHERE orders.shop_id = $1::text
+      AND (COALESCE(cardinality($10::text[]), 0) = 0 OR orders.buyer_id = ANY($10::text[]))
     ORDER BY buyer_id, created_at DESC, id DESC
 )
 SELECT agg.buyer_id,
@@ -305,15 +311,16 @@ LIMIT $9::int OFFSET $8::bigint
 `
 
 type ListShopCustomersParams struct {
-	ShopID         string `json:"shop_id"`
-	KeywordPattern string `json:"keyword_pattern"`
-	PhoneLast4     string `json:"phone_last4"`
-	Tag            string `json:"tag"`
-	MinSpentVnd    int64  `json:"min_spent_vnd"`
-	MinOrders      int32  `json:"min_orders"`
-	SortBy         string `json:"sort_by"`
-	PageOffset     int64  `json:"page_offset"`
-	PageLimit      int32  `json:"page_limit"`
+	ShopID         string   `json:"shop_id"`
+	KeywordPattern string   `json:"keyword_pattern"`
+	PhoneLast4     string   `json:"phone_last4"`
+	Tag            string   `json:"tag"`
+	MinSpentVnd    int64    `json:"min_spent_vnd"`
+	MinOrders      int32    `json:"min_orders"`
+	SortBy         string   `json:"sort_by"`
+	PageOffset     int64    `json:"page_offset"`
+	PageLimit      int32    `json:"page_limit"`
+	BuyerIds       []string `json:"buyer_ids"`
 }
 
 type ListShopCustomersRow struct {
@@ -348,6 +355,7 @@ func (q *Queries) ListShopCustomers(ctx context.Context, arg ListShopCustomersPa
 		arg.SortBy,
 		arg.PageOffset,
 		arg.PageLimit,
+		arg.BuyerIds,
 	)
 	if err != nil {
 		return nil, err

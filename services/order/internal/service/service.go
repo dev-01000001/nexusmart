@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/pkg/common/telemetry"
 	"github.com/nexusmart/core/services/order/internal/clients"
@@ -193,6 +194,28 @@ func canViewOrder(caller callerIdentity, ord db.Order) bool {
 		return true
 	}
 	return false
+}
+
+// canViewUnmaskedRecipientPhoneInList reports whether caller is the direct buyer owner or
+// owning shop seller of the order. Staff holding orders.read (super_admin, admin, cskh,
+// accountant, ops) receive masked recipient phones on bulk order listings per UC-A14.
+func canViewUnmaskedRecipientPhoneInList(caller callerIdentity, ord db.Order) bool {
+	if caller.UserID != "" && caller.UserID == ord.BuyerID {
+		return true
+	}
+	if caller.Role == auth.RoleSeller && caller.ShopID != "" && caller.ShopID == ord.ShopID {
+		return true
+	}
+	return false
+}
+
+func maskOrderRecipientPhone(ordProto *orderv1.Order) {
+	if ordProto == nil || ordProto.GetShippingAddress() == nil {
+		return
+	}
+	if strings.TrimSpace(ordProto.ShippingAddress.RecipientPhone) != "" {
+		ordProto.ShippingAddress.RecipientPhone = logger.MaskPhone(ordProto.ShippingAddress.RecipientPhone)
+	}
 }
 
 func canCancelOrder(caller callerIdentity, ord db.Order) bool {

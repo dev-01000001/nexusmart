@@ -16,6 +16,8 @@ interface PlatformRegisterPageProps {
     role?: string | string[];
     name?: string | string[];
     ten?: string | string[];
+    step?: string | string[];
+    email?: string | string[];
   }>;
 }
 
@@ -31,18 +33,25 @@ export default async function PlatformRegisterPage({ searchParams }: PlatformReg
           role?: string | string[];
           name?: string | string[];
           ten?: string | string[];
+          step?: string | string[];
+          email?: string | string[];
         }>({}),
     directoryContext(),
   ]);
   const roleParam = firstParam(params.role).toLowerCase();
   const isSellerIntent = roleParam !== "buyer";
   const suggestedShopName = (firstParam(params.name) || firstParam(params.ten)).slice(0, 64);
+  const initialStep =
+    firstParam(params.step).toLowerCase() === "otp" && Boolean(firstParam(params.email))
+      ? "otp"
+      : "register";
 
   return (
     <PlatformRegisterFrame
       initialRole={isSellerIntent ? "seller" : "buyer"}
       suggestedShopName={suggestedShopName}
       rootDomain={ctx.rootDomain}
+      initialStep={initialStep}
     />
   );
 }

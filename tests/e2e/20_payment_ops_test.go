@@ -932,6 +932,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := payW2MintServiceToken("order-service")
 	grpcClient := payW2DialGRPC(t, env)
 
 	t.Run("1_CODReturnRequested_All4Orderings", func(t *testing.T) {
@@ -944,7 +945,6 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 		for _, mode := range orderings {
 			t.Run(mode, func(t *testing.T) {
 				buyerID := "payw2-codret-buyer-" + uuid.NewString()
-				buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 				grpID := "payw2-codret-grp-" + uuid.NewString()
 				ordID := "payw2-codret-ord-" + uuid.NewString()
 				shopID := "payw2-codret-shop-" + uuid.NewString()
@@ -982,7 +982,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 				_, _, escBeforeBal := findPBAccount(beforeSum, "escrow_liability")
 				_, _, rpBeforeBal := findPBAccount(beforeSum, "refund_payable")
 
-				pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+				pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 					OrderGroupId: grpID,
 					OrderId:      grpID,
 					UserId:       buyerID,
@@ -997,14 +997,13 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 							ShippingFeeVnd: 20000,
 						},
 					},
-					IdempotencyKey: "payw2-codret-pay-" + uuid.NewString(),
+					IdempotencyKey: "checkout:" + grpID,
 				})
 				if err != nil {
 					t.Fatalf("CreatePayment COD failed: %v", err)
 				}
 				payID := pResp.GetPayment().GetPaymentId()
 				rfKey := "order-return-refund:" + ordID
-				orderSvcTok := payW2MintServiceToken("order-service")
 
 				callRefund := func() error {
 					_, rErr := grpcClient.CreateRefund(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreateRefundRequest{
@@ -1144,31 +1143,30 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 
 	t.Run("2_ReconciliationQueue_NoDuplicateAndLateWebhookConflict409", func(t *testing.T) {
 		buyerID := "payw2-nodup-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpDup := "payw2-nodup-grp-" + uuid.NewString()
 		grpLate := "payw2-lateq-grp-" + uuid.NewString()
 		const payAmt int64 = 150000
 
-		pDupResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pDupResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grpDup,
 			OrderId:         grpDup,
 			UserId:          buyerID,
 			AmountVnd:       payAmt,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grpDup, ShopId: "shop-nodup", SubtotalVnd: payAmt}},
-			IdempotencyKey:  "payw2-nodup-p-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + grpDup,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment pDup: %v", err)
 		}
-		pLateResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pLateResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grpLate,
 			OrderId:         grpLate,
 			UserId:          buyerID,
 			AmountVnd:       payAmt,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grpLate, ShopId: "shop-nodup", SubtotalVnd: payAmt}},
-			IdempotencyKey:  "payw2-lateq-p-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + grpLate,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment pLate: %v", err)
@@ -1245,13 +1243,12 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 
 	t.Run("3_Reconciliation_CrossMidnightLookup", func(t *testing.T) {
 		buyerID := "payw2-midnight-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payw2-midnight-grp-" + uuid.NewString()
 		ordID := "payw2-midnight-ord-" + uuid.NewString()
 		shopID := "payw2-midnight-shop-" + uuid.NewString()
 		const payAmt int64 = 175000
 
-		pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1260,7 +1257,7 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 			ShopAllocations: []*paymentv1.ShopAllocation{
 				{OrderId: ordID, ShopId: shopID, SubtotalVnd: payAmt},
 			},
-			IdempotencyKey: "payw2-midnight-pay-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment VietQR failed: %v", err)
@@ -1319,26 +1316,26 @@ func TestE2E_PaymentOps_ReviewFixes(t *testing.T) {
 		grp2 := "payw2-idem-grp2-" + uuid.NewString()
 		const payAmt int64 = 160000
 
-		p1Resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		p1Resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grp1,
 			OrderId:         grp1,
 			UserId:          buyerID,
 			AmountVnd:       payAmt,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grp1, ShopId: "shop-idem", SubtotalVnd: payAmt}},
-			IdempotencyKey:  "payw2-idem-p1-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + grp1,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment p1: %v", err)
 		}
-		p2Resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		p2Resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grp2,
 			OrderId:         grp2,
 			UserId:          buyerID,
 			AmountVnd:       payAmt,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grp2, ShopId: "shop-idem", SubtotalVnd: payAmt}},
-			IdempotencyKey:  "payw2-idem-p2-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + grp2,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment p2: %v", err)
@@ -1434,26 +1431,26 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := payW2MintServiceToken("order-service")
 	grpcClient := payW2DialGRPC(t, env)
 	vnLoc := time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
 
 	t.Run("P0_1_And_P2_2_ResolvedQueueItemsMatchedNeverDoubleAccounted", func(t *testing.T) {
 		buyerID := "payw2-r2-p01-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpOver := "payw2-r2-over-grp-" + uuid.NewString()
 		grpUnder := "payw2-r2-under-grp-" + uuid.NewString()
 		grpOrphan := "payw2-r2-orphan-grp-" + uuid.NewString()
 		const payAmt int64 = 200000
 
 		createVietQR := func(grp string) string {
-			resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+			resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId:    grp,
 				OrderId:         grp,
 				UserId:          buyerID,
 				AmountVnd:       payAmt,
 				Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 				ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grp, ShopId: "shop-r2-p01", SubtotalVnd: payAmt}},
-				IdempotencyKey:  "payw2-r2-p01-" + grp,
+				IdempotencyKey:  "checkout:" + grp,
 			})
 			if err != nil {
 				t.Fatalf("CreatePayment %s: %v", grp, err)
@@ -1562,20 +1559,19 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P1_3_PaidAtUsesOccurredAtAcrossMidnight_NoFalseMissingProvider", func(t *testing.T) {
 		buyerID := "payw2-r2-p13-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpWebhook := "payw2-r2-p13-wh-" + uuid.NewString()
 		grpAssign := "payw2-r2-p13-as-" + uuid.NewString()
 		const payAmt int64 = 185000
 
 		createP := func(grp string) string {
-			r, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+			r, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId:    grp,
 				OrderId:         grp,
 				UserId:          buyerID,
 				AmountVnd:       payAmt,
 				Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 				ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grp, ShopId: "shop-r2-p13", SubtotalVnd: payAmt}},
-				IdempotencyKey:  "payw2-r2-p13-" + grp,
+				IdempotencyKey:  "checkout:" + grp,
 			})
 			if err != nil {
 				t.Fatalf("CreatePayment %s: %v", grp, err)
@@ -1670,19 +1666,18 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P1_4_ReleaseEscrowRejectsHeldAndAwaitingCollectionWith409", func(t *testing.T) {
 		buyerID := "payw2-r2-p14-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		shopID := "payw2-r2-p14-shop-" + uuid.NewString()
 
 		// 1. VietQR in `held` (not completed yet) -> ReleaseEscrow MUST return AlreadyExists (409)
 		ordHeld := "payw2-r2-p14-held-" + uuid.NewString()
-		pHeldResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pHeldResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    ordHeld,
 			OrderId:         ordHeld,
 			UserId:          buyerID,
 			AmountVnd:       100000,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: ordHeld, ShopId: shopID, SubtotalVnd: 100000, CommissionVnd: 5000}},
-			IdempotencyKey:  "payw2-r2-p14-held-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + ordHeld,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment held: %v", err)
@@ -1699,14 +1694,14 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 		// 2. COD in `awaiting_collection` -> ReleaseEscrow MUST return AlreadyExists (409) and NOT collect COD
 		ordCod := "payw2-r2-p14-cod-" + uuid.NewString()
-		pCodResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pCodResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    ordCod,
 			OrderId:         ordCod,
 			UserId:          buyerID,
 			AmountVnd:       120000,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_COD,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: ordCod, ShopId: shopID, SubtotalVnd: 120000, CommissionVnd: 6000}},
-			IdempotencyKey:  "payw2-r2-p14-cod-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + ordCod,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment cod: %v", err)
@@ -1777,19 +1772,18 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_4_PostSettlementClawbackDoesNotReleaseNewerOrderHoldEarly", func(t *testing.T) {
 		buyerID := "payw2-r2-p24-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		shopID := "payw2-r2-p24-shop-" + uuid.NewString()
 
 		createAndComplete := func(tag string, subtotal, commission int64) (string, string) {
 			ordID := "payw2-r2-p24-" + tag + "-" + uuid.NewString()
-			pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+			pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId:    ordID,
 				OrderId:         ordID,
 				UserId:          buyerID,
 				AmountVnd:       subtotal,
 				Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 				ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: ordID, ShopId: shopID, SubtotalVnd: subtotal, CommissionVnd: commission}},
-				IdempotencyKey:  "payw2-r2-p24-" + ordID,
+				IdempotencyKey:  "checkout:" + ordID,
 			})
 			if err != nil {
 				t.Fatalf("CreatePayment %s: %v", tag, err)
@@ -1873,16 +1867,15 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_5_SettleRefundDifferentIdempotencyKeyReturns409", func(t *testing.T) {
 		buyerID := "payw2-r2-p25-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		ordID := "payw2-r2-p25-ord-" + uuid.NewString()
-		pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pResp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    ordID,
 			OrderId:         ordID,
 			UserId:          buyerID,
 			AmountVnd:       110000,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: ordID, ShopId: "shop-r2-p25", SubtotalVnd: 110000}},
-			IdempotencyKey:  "payw2-r2-p25-pay-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + ordID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment: %v", err)
@@ -1921,17 +1914,16 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_6_LegacyCODWithoutAllocations_OrderReturned", func(t *testing.T) {
 		buyerID := "payw2-r2-p26-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// Case A: SHIPPING (failed delivery) on legacy COD (no shop_allocations) -> CANCELLED
 		ordFail := "payw2-r2-p26-fail-" + uuid.NewString()
-		pFail, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pFail, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   ordFail,
 			OrderId:        ordFail,
 			UserId:         buyerID,
 			AmountVnd:      140000,
 			Method:         paymentv1.PaymentMethod_PAYMENT_METHOD_COD,
-			IdempotencyKey: "payw2-r2-p26-fail-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + ordFail,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment legacy COD fail: %v", err)
@@ -1958,13 +1950,13 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 		// Case B: RETURN_REQUESTED on legacy COD (no shop_allocations) -> collects COD (SUCCEEDED) and CreateRefund succeeds
 		ordRet := "payw2-r2-p26-ret-" + uuid.NewString()
-		pRet, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		pRet, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   ordRet,
 			OrderId:        ordRet,
 			UserId:         buyerID,
 			AmountVnd:      145000,
 			Method:         paymentv1.PaymentMethod_PAYMENT_METHOD_COD,
-			IdempotencyKey: "payw2-r2-p26-ret-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + ordRet,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment legacy COD ret: %v", err)
@@ -2035,6 +2027,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := payW2MintServiceToken("order-service")
 	grpcClient := payW2DialGRPC(t, env)
 	vnLoc := time.FixedZone("Asia/Ho_Chi_Minh", 7*3600)
 
@@ -2043,7 +2036,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 		buyerID := "payw2-r3-" + tag + "-buyer-" + uuid.NewString()
 		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payw2-r3-" + tag + "-grp-" + uuid.NewString()
-		resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		resp, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    grpID,
 			OrderId:         grpID,
 			UserId:          buyerID,
@@ -2051,7 +2044,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: []*paymentv1.ShopAllocation{{OrderId: grpID, ShopId: "shop-r3-" + tag, SubtotalVnd: amt}},
 			ExpiresAt:       expiresAt,
-			IdempotencyKey:  "payw2-r3-" + tag + "-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment %s: %v", tag, err)
@@ -2261,7 +2254,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 		if err != nil || whFail.StatusCode != http.StatusOK {
 			t.Fatalf("mark failed webhook: err=%v status=%v", err, whFail.StatusCode)
 		}
-		canFailResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, adminTok), &paymentv1.CancelPaymentRequest{
+		canFailResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId: pFail.GetPaymentId(),
 			Reason:    "idempotent cancel on failed",
 		})
@@ -2270,8 +2263,8 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 		}
 
 		// Superseded payment -> CancelPayment returns OK (preserve original deadline per payment p4 Item K).
-		pSup1, grpSup, supBuyerTok := createVietQR(t, "can-sup", 120000, nil)
-		if _, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, supBuyerTok), &paymentv1.CreatePaymentRequest{
+		pSup1, grpSup, _ := createVietQR(t, "can-sup", 120000, nil)
+		if _, err := grpcClient.CreatePayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:      grpSup,
 			OrderId:           grpSup,
 			UserId:            pSup1.GetUserId(),
@@ -2280,11 +2273,11 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 			ShopAllocations:   []*paymentv1.ShopAllocation{{OrderId: grpSup, ShopId: "shop-r3-can-sup", SubtotalVnd: 120000}},
 			ExpiresAt:         pSup1.GetExpiresAt(),
 			SupersedePrevious: true,
-			IdempotencyKey:    "payw2-r3-can-sup2-" + uuid.NewString(),
+			IdempotencyKey:    "retry:" + grpSup + ":sup2",
 		}); err != nil {
 			t.Fatalf("CreatePayment supersede: %v", err)
 		}
-		canSupResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, adminTok), &paymentv1.CancelPaymentRequest{
+		canSupResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId: pSup1.GetPaymentId(),
 			Reason:    "idempotent cancel on superseded",
 		})
@@ -2295,7 +2288,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 		// Succeeded payment -> CancelPayment returns 409 (codes.AlreadyExists).
 		pSucc, grpSucc, _ := createVietQR(t, "can-succ", 125000, nil)
 		payW2SendVietQRWebhook(t, env, pSucc.GetPaymentId(), grpSucc, "PAYW2-R3-CANSUCC-"+uuid.NewString(), 125000)
-		if _, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, adminTok), &paymentv1.CancelPaymentRequest{
+		if _, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId: pSucc.GetPaymentId(),
 			Reason:    "cannot cancel succeeded",
 		}); status.Code(err) != codes.AlreadyExists {
@@ -2310,7 +2303,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 			}
 			return g.GetPayment().GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_EXPIRED, g.GetPayment().GetStatus().String()
 		})
-		canExpResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, adminTok), &paymentv1.CancelPaymentRequest{
+		canExpResp, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId: pExp.GetPaymentId(),
 			Reason:    "idempotent cancel on expired",
 		})
@@ -2365,7 +2358,7 @@ func TestE2E_PaymentOps_Review3EdgeCases(t *testing.T) {
 		if qBBefore.ResolutionStatus != "pending" {
 			t.Fatalf("Path B expected initial pending queue item, got %+v", qBBefore)
 		}
-		if _, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, adminTok), &paymentv1.CancelPaymentRequest{
+		if _, err := grpcClient.CancelPayment(payW2AuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId: pB.GetPaymentId(),
 			Reason:    "cancel before reconcile late-refund auto-close",
 		}); err != nil {

@@ -5333,16 +5333,7 @@ impl PaymentService {
             )));
         }
 
-        let has_bank_account = refund
-            .bank_account_number
-            .as_deref()
-            .is_some_and(|s| !s.trim().is_empty());
-        if !has_bank_account && note.is_empty() {
-            return Err(PaymentError::Conflict(
-                "buyer receiving bank account or manual transfer note is required before settling refund"
-                    .to_string(),
-            ));
-        }
+        validate_settle_refund_bank_or_note(refund.bank_account_number.as_deref(), note)?;
 
         let effective_settlement_note = format_settlement_note_with_masked_account(
             note,
@@ -9859,6 +9850,7 @@ impl PaymentService {
         let mut amount_mismatch_count = 0_i32;
         let mut auto_healed_count = 0_i32;
         let mut items = Vec::new();
+        let mut fast_path_matched: Vec<FastPathMatchedItem> = Vec::new();
 
         for (ptx, local_opt) in ordered_txs {
             if let Some(local) = local_opt {
@@ -9868,6 +9860,28 @@ impl PaymentService {
             } else if channel_filter.is_some() {
                 // Provider-only transactions have no local channel; report only on unfiltered runs.
                 continue;
+            }
+
+            // Fast path (L-02): settled local payment already exact-matched on `provider_tx_id`
+            // and `amount_vnd` needs no per-item lock/transaction and writes no ledger entries;
+            // defer its `matched` row to the single batch commit at the end of the run.
+            if let Some(local) = local_opt {
+                if is_fast_path_reconciliation_match(local, ptx) {
+                    let local_ch = ChannelAttribution::from_db(
+                        &local.sales_channel,
+                        &local.storefront_shop_id,
+                    );
+                    matched_payment_ids.insert(local.id);
+                    matched_count += 1;
+                    fast_path_matched.push(FastPathMatchedItem {
+                        payment_id: local.id,
+                        provider_tx_id: ptx.provider_tx_id.clone(),
+                        amount_vnd: local.amount_vnd,
+                        sales_channel: local_ch.sales_channel.as_str().to_string(),
+                        storefront_shop_id: local_ch.storefront_shop_id,
+                    });
+                    continue;
+                }
             }
 
             let mut tx = self.pool.begin().await?;
@@ -10241,6 +10255,11 @@ impl PaymentService {
         }
 
         let mut tx = self.pool.begin().await?;
+        if !fast_path_matched.is_empty() {
+            let fast_items =
+                insert_fast_path_matched_items_tx(&mut tx, run_id, &fast_path_matched).await?;
+            items.extend(fast_items);
+        }
         for local in &local_paid_payments {
             if !reconciliation_channel_matches(&local.sales_channel, channel_filter) {
                 continue;
@@ -14642,6 +14661,101 @@ async fn insert_reconciliation_item_ext(
     Ok(rec)
 }
 
+fn validate_settle_refund_bank_or_note(
+    bank_account_number: Option<&str>,
+    note: &str,
+) -> Result<()> {
+    let has_bank_account = bank_account_number.is_some_and(|s| !s.trim().is_empty());
+    if !has_bank_account && note.trim().is_empty() {
+        return Err(PaymentError::FailedPrecondition(
+            "buyer receiving bank account or manual transfer note is required before settling refund"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+const FAST_PATH_MATCHED_INSERT_CHUNK_SIZE: usize = 500;
+
+struct FastPathMatchedItem {
+    payment_id: Uuid,
+    provider_tx_id: String,
+    amount_vnd: i64,
+    sales_channel: String,
+    storefront_shop_id: String,
+}
+
+/// Returns true when a provider transaction and its preloaded local payment are already
+/// irreversibly settled and exact-matched (`succeeded`/`refunded`, identical non-empty
+/// `provider_tx_id`, identical `amount_vnd`). Such pairs never write to the ledger or queue
+/// and can skip per-item DB locks/transactions in favor of a single batch insert at the end.
+fn is_fast_path_reconciliation_match(local: &PaymentRecord, ptx: &ProviderTransaction) -> bool {
+    matches!(local.status.as_str(), "succeeded" | "refunded")
+        && !ptx.provider_tx_id.trim().is_empty()
+        && local.provider_tx_id.as_deref() == Some(ptx.provider_tx_id.as_str())
+        && local.amount_vnd == ptx.amount_vnd
+}
+
+async fn insert_fast_path_matched_items_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    run_id: Uuid,
+    matched: &[FastPathMatchedItem],
+) -> Result<Vec<ReconciliationItemRecord>> {
+    let mut out = Vec::with_capacity(matched.len());
+    for chunk in matched.chunks(FAST_PATH_MATCHED_INSERT_CHUNK_SIZE) {
+        let payment_ids: Vec<Uuid> = chunk.iter().map(|m| m.payment_id).collect();
+        let provider_tx_ids: Vec<&str> = chunk.iter().map(|m| m.provider_tx_id.as_str()).collect();
+        let amounts: Vec<i64> = chunk.iter().map(|m| m.amount_vnd).collect();
+        let sales_channels: Vec<&str> = chunk.iter().map(|m| m.sales_channel.as_str()).collect();
+        let storefront_shop_ids: Vec<&str> = chunk
+            .iter()
+            .map(|m| m.storefront_shop_id.as_str())
+            .collect();
+
+        let rows = sqlx::query_as::<_, ReconciliationItemRecord>(
+            r#"
+            INSERT INTO reconciliation_items (
+                run_id, classification, payment_id, provider_tx_id,
+                local_amount_vnd, provider_amount_vnd, details,
+                tracking_code, order_id, line_number,
+                sales_channel, storefront_shop_id
+            )
+            SELECT
+                $1,
+                'matched',
+                u.payment_id,
+                u.provider_tx_id,
+                u.amount_vnd,
+                u.amount_vnd,
+                'Khớp giao dịch',
+                '',
+                '',
+                0,
+                u.sales_channel,
+                u.storefront_shop_id
+            FROM UNNEST(
+                $2::uuid[],
+                $3::text[],
+                $4::bigint[],
+                $5::text[],
+                $6::text[]
+            ) AS u(payment_id, provider_tx_id, amount_vnd, sales_channel, storefront_shop_id)
+            RETURNING *
+            "#,
+        )
+        .bind(run_id)
+        .bind(&payment_ids)
+        .bind(&provider_tx_ids)
+        .bind(&amounts)
+        .bind(&sales_channels)
+        .bind(&storefront_shop_ids)
+        .fetch_all(&mut **tx)
+        .await?;
+        out.extend(rows);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod qa_order4_payload_tests {
     use super::*;
@@ -14983,5 +15097,123 @@ mod qa_order4_payload_tests {
                 "zalopay_expiry_query_incomplete_paid"
             )
         );
+    }
+}
+
+#[cfg(test)]
+mod t3_payment_unit_tests {
+    use super::*;
+
+    fn make_local_payment(
+        status: &str,
+        provider_tx_id: Option<&str>,
+        amount_vnd: i64,
+    ) -> PaymentRecord {
+        let now = Utc::now();
+        PaymentRecord {
+            id: Uuid::new_v4(),
+            order_group_id: "grp-l02".to_string(),
+            order_id: "ord-l02".to_string(),
+            user_id: "buyer-l02".to_string(),
+            method: "VIETQR".to_string(),
+            provider: "mock".to_string(),
+            amount_vnd,
+            status: status.to_string(),
+            provider_tx_id: provider_tx_id.map(str::to_string),
+            provider_order_code: "NM-L02-001".to_string(),
+            qr_code: None,
+            qr_url: None,
+            pay_url: None,
+            idempotency_key: None,
+            expires_at: None,
+            paid_at: Some(now),
+            trace_id: "tr-l02".to_string(),
+            sales_channel: "STOREFRONT".to_string(),
+            storefront_shop_id: "shop-l02".to_string(),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    fn make_provider_tx(provider_tx_id: &str, amount_vnd: i64) -> ProviderTransaction {
+        ProviderTransaction {
+            provider_tx_id: provider_tx_id.to_string(),
+            provider_order_code: "NM-L02-001".to_string(),
+            amount_vnd,
+            status: "succeeded".to_string(),
+            occurred_at: Utc::now(),
+        }
+    }
+
+    #[test]
+    fn l02_fast_path_reconciliation_match_classifier() {
+        let ptx = make_provider_tx("TX-100", 250_000);
+
+        // Exact-matched settled payments (succeeded / refunded) must take the fast path.
+        assert!(is_fast_path_reconciliation_match(
+            &make_local_payment("succeeded", Some("TX-100"), 250_000),
+            &ptx
+        ));
+        assert!(is_fast_path_reconciliation_match(
+            &make_local_payment("refunded", Some("TX-100"), 250_000),
+            &ptx
+        ));
+
+        // Non-settled statuses must fall through to the locked slow path.
+        for status in ["pending", "cancelled", "expired", "failed", "superseded"] {
+            assert!(
+                !is_fast_path_reconciliation_match(
+                    &make_local_payment(status, Some("TX-100"), 250_000),
+                    &ptx
+                ),
+                "status '{status}' must not take fast path"
+            );
+        }
+
+        // Different or missing provider_tx_id must not take fast path (duplicate transfer / P2-6).
+        assert!(!is_fast_path_reconciliation_match(
+            &make_local_payment("succeeded", Some("TX-OTHER"), 250_000),
+            &ptx
+        ));
+        assert!(!is_fast_path_reconciliation_match(
+            &make_local_payment("succeeded", None, 250_000),
+            &ptx
+        ));
+        assert!(!is_fast_path_reconciliation_match(
+            &make_local_payment("succeeded", Some("   "), 250_000),
+            &make_provider_tx("   ", 250_000)
+        ));
+
+        // Amount mismatch must not take fast path.
+        assert!(!is_fast_path_reconciliation_match(
+            &make_local_payment("succeeded", Some("TX-100"), 240_000),
+            &ptx
+        ));
+    }
+
+    #[test]
+    fn l06_settle_refund_missing_bank_account_returns_failed_precondition() {
+        let err = validate_settle_refund_bank_or_note(None, "").unwrap_err();
+        assert!(
+            matches!(err, PaymentError::FailedPrecondition(_)),
+            "expected FailedPrecondition, got {err:?}"
+        );
+        assert_eq!(err.error_code(), "FAILED_PRECONDITION");
+        assert_eq!(
+            err.to_tonic_status().code(),
+            tonic::Code::FailedPrecondition
+        );
+
+        // Blank bank account + whitespace-only note must also fail precondition.
+        let err_ws = validate_settle_refund_bank_or_note(Some("   "), "   ").unwrap_err();
+        assert!(matches!(err_ws, PaymentError::FailedPrecondition(_)));
+        assert_eq!(
+            err_ws.to_tonic_status().code(),
+            tonic::Code::FailedPrecondition
+        );
+
+        // Providing either a manual transfer note or a bank account satisfies the precondition.
+        assert!(validate_settle_refund_bank_or_note(None, "Chuyển khoản thủ công qua VCB").is_ok());
+        assert!(validate_settle_refund_bank_or_note(Some("0123456789"), "").is_ok());
     }
 }

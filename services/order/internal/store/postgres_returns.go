@@ -545,22 +545,24 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		return nil, err
 	}
 
-	outboxReason := strings.TrimSpace(params.OutboxReason)
-	if outboxReason == "" {
-		if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-			params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED &&
-			strings.EqualFold(updatedRR.RefundApprovalStatus, "REJECTED") {
-			outboxReason = "refund_rejected"
-		} else {
-			outboxReason = eventNote
+	if !params.SkipOutbox {
+		outboxReason := strings.TrimSpace(params.OutboxReason)
+		if outboxReason == "" {
+			if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+				params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED &&
+				strings.EqualFold(updatedRR.RefundApprovalStatus, "REJECTED") {
+				outboxReason = "refund_rejected"
+			} else {
+				outboxReason = eventNote
+			}
 		}
-	}
-	ob, err := buildReturnUpdatedOutbox(updatedRR, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, outboxReason, params.ActorRole, params.TraceID, params.Traceparent)
-	if err != nil {
-		return nil, err
-	}
-	if err := q.InsertOutboxEvent(ctx, ob); err != nil {
-		return nil, err
+		ob, err := buildReturnUpdatedOutbox(updatedRR, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, outboxReason, params.ActorRole, params.TraceID, params.Traceparent)
+		if err != nil {
+			return nil, err
+		}
+		if err := q.InsertOutboxEvent(ctx, ob); err != nil {
+			return nil, err
+		}
 	}
 
 	evs, err := q.ListReturnEventsByRequestID(ctx, rr.ID)
@@ -655,6 +657,11 @@ func (s *PostgresStore) SaveReturnShipmentInfo(ctx context.Context, params SaveR
 		return nil, false, err
 	}
 
+	evs, err := q.ListReturnEventsByRequestID(ctx, rr.ID)
+	if err != nil {
+		return nil, false, err
+	}
+
 	updated := false
 	if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT &&
 		strings.TrimSpace(rr.ReturnTrackingCode) == "" {
@@ -673,8 +680,11 @@ func (s *PostgresStore) SaveReturnShipmentInfo(ctx context.Context, params SaveR
 			return nil, false, err
 		}
 		updated = true
-		// P2-3: emit order.return_updated once return tracking code is persisted so notification delivers it to buyer.
-		ob, obErr := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, rr.Status, "Đã tạo phiếu vận đơn trả hàng.", "system", params.TraceID, params.Traceparent)
+		// L-21 + P2-3: Emit the single AWAITING_SHIPMENT order.return_updated event once the
+		// return tracking code is persisted, preserving the originating transition metadata
+		// (e.g. PENDING/ESCALATED -> AWAITING_SHIPMENT) rather than self-transitioning.
+		prevStatus, reason, actorRole := resolveAwaitingShipmentOutboxMeta(evs)
+		ob, obErr := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatus, reason, actorRole, params.TraceID, params.Traceparent)
 		if obErr != nil {
 			return nil, false, obErr
 		}
@@ -683,14 +693,33 @@ func (s *PostgresStore) SaveReturnShipmentInfo(ctx context.Context, params SaveR
 		}
 	}
 
-	evs, err := q.ListReturnEventsByRequestID(ctx, rr.ID)
-	if err != nil {
-		return nil, false, err
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err
 	}
 	return &ReturnAggregate{Request: rr, Events: evs}, updated, nil
+}
+
+// resolveAwaitingShipmentOutboxMeta extracts the originating transition metadata (previous status,
+// note, actor role) for the latest entry into AWAITING_SHIPMENT so SaveReturnShipmentInfo emits
+// a single non-self-transition order.return_updated event carrying the tracking code.
+func resolveAwaitingShipmentOutboxMeta(evs []db.ReturnEvent) (prevStatus, reason, actorRole string) {
+	awaitingStr := statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT)
+	reason = "Đã tạo phiếu vận đơn trả hàng."
+	actorRole = "system"
+	for i := len(evs) - 1; i >= 0; i-- {
+		ev := evs[i]
+		if ev.ToStatus == awaitingStr && ev.FromStatus != awaitingStr {
+			prevStatus = ev.FromStatus
+			if note := strings.TrimSpace(ev.Note); note != "" {
+				reason = note
+			}
+			if role := strings.TrimSpace(ev.ActorRole); role != "" {
+				actorRole = role
+			}
+			return prevStatus, reason, actorRole
+		}
+	}
+	return prevStatus, reason, actorRole
 }
 
 func (s *PostgresStore) UpdateReturnSideEffectProgress(ctx context.Context, returnRequestID string, refundDone, promoReleased, restockDone bool, refundAmountVND *int64) (*db.ReturnRequest, error) {

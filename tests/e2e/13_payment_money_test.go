@@ -545,6 +545,7 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := MintServiceToken("order-service")
 	payClient := payFixDialGRPC(t, env)
 
 	// 1. R1 + R3 supersede + late webhook via gRPC + signed webhook.
@@ -553,7 +554,6 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		orderID := "payfix-ord-" + uuid.NewString()
 		shopID := "payfix-shop-" + uuid.NewString()
 		buyerID := "payfix-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// G=229,000, D=30,000 (platform voucher), C=11,450, Ship=26,000 => P=225,000, seller net=217,550.
 		allocs := []*paymentv1.ShopAllocation{
@@ -568,28 +568,28 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		}
 
 		// Reject mismatched amount_vnd (forgetting to subtract D).
-		_, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		_, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    groupID,
 			OrderId:         groupID,
 			UserId:          buyerID,
 			AmountVnd:       255000, // wrong: ignores platform_discount_vnd 30,000
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: allocs,
-			IdempotencyKey:  "payfix-bad-sum-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + groupID,
 		})
 		if status.Code(err) != codes.InvalidArgument {
 			t.Fatalf("R1: expected InvalidArgument for allocation sum mismatch, got err=%v", err)
 		}
 
 		// Create P1 (valid P = 225,000).
-		p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:    groupID,
 			OrderId:         groupID,
 			UserId:          buyerID,
 			AmountVnd:       225000,
 			Method:          paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations: allocs,
-			IdempotencyKey:  "payfix-p1-" + uuid.NewString(),
+			IdempotencyKey:  "checkout:" + groupID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment P1 failed: %v", err)
@@ -600,14 +600,14 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		}
 
 		// Supersede P1 with P2 (preserving original deadline per payment p4 Item K).
-		p2Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		p2Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:      groupID,
 			OrderId:           groupID,
 			UserId:            buyerID,
 			AmountVnd:         225000,
 			Method:            paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations:   allocs,
-			IdempotencyKey:    "payfix-p2-" + uuid.NewString(),
+			IdempotencyKey:    "retry:" + groupID + ":p2",
 			ExpiresAt:         p1.GetExpiresAt(),
 			SupersedePrevious: true,
 		})
@@ -632,14 +632,14 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		}
 
 		// R3: CreatePayment with supersede_previous MUST fail when group already has succeeded payment.
-		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:      groupID,
 			OrderId:           groupID,
 			UserId:            buyerID,
 			AmountVnd:         225000,
 			Method:            paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
 			ShopAllocations:   allocs,
-			IdempotencyKey:    "payfix-p3-" + uuid.NewString(),
+			IdempotencyKey:    "retry:" + groupID + ":p3",
 			ExpiresAt:         p1.GetExpiresAt(),
 			SupersedePrevious: true,
 		})
@@ -734,10 +734,9 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 		orderID := "payfix-zero-ord-" + uuid.NewString()
 		shopID := "payfix-zero-shop-" + uuid.NewString()
 		buyerID := "payfix-zero-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// R=200,000, C=10,000 (seller net 190,000), Ship=20,000, D=220,000 => P=0.
-		resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: groupID,
 			OrderId:      groupID,
 			UserId:       buyerID,
@@ -753,7 +752,7 @@ func TestE2E_PaymentMoney_R1_And_LatePayment(t *testing.T) {
 					PlatformDiscountVnd: 220000,
 				},
 			},
-			IdempotencyKey: "payfix-zero-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + groupID,
 		})
 		if err != nil {
 			t.Fatalf("0 VND CreatePayment failed: %v", err)
@@ -925,6 +924,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := MintServiceToken("order-service")
 	payClient := payFixDialGRPC(t, env)
 
 	t.Run("P0_1_COD_ReleaseEscrowBeforeDeliveredEvent", func(t *testing.T) {
@@ -932,10 +932,9 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		orderID := "payfix-r2-cod-ord-" + uuid.NewString()
 		shopID := "payfix-r2-cod-shop-" + uuid.NewString()
 		buyerID := "payfix-r2-cod-buyer-" + uuid.NewString()
-		buyerTok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 
 		// Create pending COD payment (R=200k, C=10k, Ship=25k, D=0 => P=225k, seller net=190k).
-		createResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, buyerTok), &paymentv1.CreatePaymentRequest{
+		createResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: groupID,
 			OrderId:      groupID,
 			UserId:       buyerID,
@@ -950,7 +949,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 					ShippingFeeVnd: 25000,
 				},
 			},
-			IdempotencyKey: "payfix-r2-cod-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + groupID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment COD failed: %v", err)
@@ -1009,15 +1008,12 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 	})
 
 	t.Run("P0_2_CreatePaymentIdempotencyCrossUserAndParamMismatch", func(t *testing.T) {
-		sharedKey := "payfix-r2-idem-" + uuid.NewString()
 		buyerA := "payfix-r2-buyerA-" + uuid.NewString()
 		buyerB := "payfix-r2-buyerB-" + uuid.NewString()
-		tokA := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerA, "buyer")
-		tokB := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerB, "buyer")
 		grpA := "payfix-r2-grpA-" + uuid.NewString()
-		grpB := "payfix-r2-grpB-" + uuid.NewString()
+		sharedKey := "checkout:" + grpA
 
-		pA, err := payClient.CreatePayment(payFixAuthCtx(ctx, tokA), &paymentv1.CreatePaymentRequest{
+		pA, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   grpA,
 			OrderId:        grpA,
 			UserId:         buyerA,
@@ -1030,7 +1026,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		}
 
 		// Same user + identical params -> idempotent replay returns same payment ID
-		pAReplay, err := payClient.CreatePayment(payFixAuthCtx(ctx, tokA), &paymentv1.CreatePaymentRequest{
+		pAReplay, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   grpA,
 			OrderId:        grpA,
 			UserId:         buyerA,
@@ -1045,10 +1041,10 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 			t.Fatalf("expected same payment_id on identical replay")
 		}
 
-		// Buyer B reusing Buyer A's idempotency_key -> MUST be rejected with Conflict/AlreadyExists
-		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, tokB), &paymentv1.CreatePaymentRequest{
-			OrderGroupId:   grpB,
-			OrderId:        grpB,
+		// Cross-user reuse of Buyer A's idempotency_key -> MUST be rejected with Conflict/AlreadyExists
+		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
+			OrderGroupId:   grpA,
+			OrderId:        grpA,
 			UserId:         buyerB,
 			AmountVnd:      150000,
 			Method:         paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
@@ -1059,7 +1055,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		}
 
 		// Buyer A reusing same key with different amount_vnd -> MUST be rejected
-		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, tokA), &paymentv1.CreatePaymentRequest{
+		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   grpA,
 			OrderId:        grpA,
 			UserId:         buyerA,
@@ -1074,21 +1070,20 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_7_SupersedePreviousRejectsCancelledGroup", func(t *testing.T) {
 		buyerID := "payfix-r2-p27-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p27-grp-" + uuid.NewString()
 
-		p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:   grpID,
 			OrderId:        grpID,
 			UserId:         buyerID,
 			AmountVnd:      120000,
 			Method:         paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
-			IdempotencyKey: "payfix-r2-p27-1-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment P1 failed: %v", err)
 		}
-		_, err = payClient.CancelPayment(payFixAuthCtx(ctx, tok), &paymentv1.CancelPaymentRequest{
+		_, err = payClient.CancelPayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CancelPaymentRequest{
 			PaymentId:    p1Resp.GetPayment().GetPaymentId(),
 			OrderGroupId: grpID,
 			Reason:       "buyer cancelled",
@@ -1098,13 +1093,13 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 		}
 
 		// Attempting CreatePayment(supersede_previous=true) on cancelled group MUST fail with Conflict
-		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		_, err = payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId:      grpID,
 			OrderId:           grpID,
 			UserId:            buyerID,
 			AmountVnd:         120000,
 			Method:            paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
-			IdempotencyKey:    "payfix-r2-p27-2-" + uuid.NewString(),
+			IdempotencyKey:    "retry:" + grpID + ":p2",
 			ExpiresAt:         p1Resp.GetPayment().GetExpiresAt(),
 			SupersedePrevious: true,
 		})
@@ -1115,12 +1110,11 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_8_CreateRefundIdempotencyMismatchRejected", func(t *testing.T) {
 		buyerID := "payfix-r2-p28-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p28-grp-" + uuid.NewString()
 		ord1 := "payfix-r2-p28-ord1-" + uuid.NewString()
 		ord2 := "payfix-r2-p28-ord2-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1130,7 +1124,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 				{OrderId: ord1, ShopId: "shop-p28-1", SubtotalVnd: 100000, CommissionVnd: 5000},
 				{OrderId: ord2, ShopId: "shop-p28-2", SubtotalVnd: 200000, CommissionVnd: 10000},
 			},
-			IdempotencyKey: "payfix-r2-p28-pay-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment failed: %v", err)
@@ -1190,12 +1184,11 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P0_3_PendingMultiShopVietQR_CancelSuborderThenRacingWebhook", func(t *testing.T) {
 		buyerID := "payfix-r2-p03-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p03-grp-" + uuid.NewString()
 		ord1 := "payfix-r2-p03-ord1-" + uuid.NewString()
 		ord2 := "payfix-r2-p03-ord2-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1205,7 +1198,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 				{OrderId: ord1, ShopId: "shop-p03-1", SubtotalVnd: 200000, CommissionVnd: 10000},
 				{OrderId: ord2, ShopId: "shop-p03-2", SubtotalVnd: 300000, CommissionVnd: 15000},
 			},
-			IdempotencyKey: "payfix-r2-p03-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment 2-shop VietQR failed: %v", err)
@@ -1266,27 +1259,26 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 	t.Run("P1_5_ConcurrentWebhooksAndSupersedeNoDeadlock", func(t *testing.T) {
 		for iter := 0; iter < 5; iter++ {
 			buyerID := "payfix-r2-p15-buyer-" + uuid.NewString()
-			tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 			grpID := "payfix-r2-p15-grp-" + uuid.NewString()
 
-			p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+			p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId:   grpID,
 				OrderId:        grpID,
 				UserId:         buyerID,
 				AmountVnd:      180000,
 				Method:         paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
-				IdempotencyKey: "payfix-r2-p15-1-" + uuid.NewString(),
+				IdempotencyKey: "checkout:" + grpID,
 			})
 			if err != nil {
 				t.Fatalf("iter %d CreatePayment P1 failed: %v", iter, err)
 			}
-			p2Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+			p2Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId:      grpID,
 				OrderId:           grpID,
 				UserId:            buyerID,
 				AmountVnd:         180000,
 				Method:            paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
-				IdempotencyKey:    "payfix-r2-p15-2-" + uuid.NewString(),
+				IdempotencyKey:    "retry:" + grpID + ":p2",
 				ExpiresAt:         p1Resp.GetPayment().GetExpiresAt(),
 				SupersedePrevious: true,
 			})
@@ -1335,13 +1327,13 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 			}()
 			go func() {
 				defer wg.Done()
-				_, cErr := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+				_, cErr := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 					OrderGroupId:      grpID,
 					OrderId:           grpID,
 					UserId:            buyerID,
 					AmountVnd:         180000,
 					Method:            paymentv1.PaymentMethod_PAYMENT_METHOD_VIETQR,
-					IdempotencyKey:    "payfix-r2-p15-3-" + uuid.NewString(),
+					IdempotencyKey:    "retry:" + grpID + ":p3",
 					ExpiresAt:         p1Resp.GetPayment().GetExpiresAt(),
 					SupersedePrevious: true,
 				})
@@ -1362,12 +1354,11 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_6_ZeroPayableOrder_FailedDeliveryReturnCancelsAllocation", func(t *testing.T) {
 		buyerID := "payfix-r2-p26-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p26-grp-" + uuid.NewString()
 		ordID := "payfix-r2-p26-ord-" + uuid.NewString()
 		shopID := "payfix-r2-p26-shop-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1383,7 +1374,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 					PlatformDiscountVnd: 220000,
 				},
 			},
-			IdempotencyKey: "payfix-r2-p26-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment 0 VND failed: %v", err)
@@ -1446,12 +1437,11 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 
 	t.Run("P2_9_FullRefundInPendingReleaseMarksPaymentRefunded", func(t *testing.T) {
 		buyerID := "payfix-r2-p29-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r2-p29-grp-" + uuid.NewString()
 		ordID := "payfix-r2-p29-ord-" + uuid.NewString()
 		shopID := "payfix-r2-p29-shop-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1465,7 +1455,7 @@ func TestE2E_PaymentMoney_Round2_ReviewB(t *testing.T) {
 					CommissionVnd: 0,
 				},
 			},
-			IdempotencyKey: "payfix-r2-p29-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment failed: %v", err)
@@ -1539,16 +1529,16 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 	env := getEnv()
 	ctx := env.ctx(t)
 	adminTok := env.adminLogin(t)
+	orderSvcTok := MintServiceToken("order-service")
 	payClient := payFixDialGRPC(t, env)
 
 	t.Run("P1_2_COD_OrderCompletedWithoutDeliveredAutoCollectsAndSettles", func(t *testing.T) {
 		buyerID := "payfix-r3-p12-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p12-grp-" + uuid.NewString()
 		ordID := "payfix-r3-p12-ord-" + uuid.NewString()
 		shopID := "payfix-r3-p12-shop-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1563,7 +1553,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 					ShippingFeeVnd: 25000,
 				},
 			},
-			IdempotencyKey: "payfix-r3-p12-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment COD failed: %v", err)
@@ -1606,11 +1596,10 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 	t.Run("P1_3_ConcurrentCancelAndSupersedeNeverLeavesPendingP2", func(t *testing.T) {
 		for iter := 0; iter < 5; iter++ {
 			buyerID := "payfix-r3-p13-buyer-" + uuid.NewString()
-			tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 			grpID := "payfix-r3-p13-grp-" + uuid.NewString()
 			ordID := "payfix-r3-p13-ord-" + uuid.NewString()
 
-			p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+			p1Resp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 				OrderGroupId: grpID,
 				OrderId:      grpID,
 				UserId:       buyerID,
@@ -1619,7 +1608,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 				ShopAllocations: []*paymentv1.ShopAllocation{
 					{OrderId: ordID, ShopId: "shop-p13", SubtotalVnd: 150000, CommissionVnd: 7500},
 				},
-				IdempotencyKey: "payfix-r3-p13-1-" + uuid.NewString(),
+				IdempotencyKey: "checkout:" + grpID,
 			})
 			if err != nil {
 				t.Fatalf("iter %d CreatePayment P1 failed: %v", iter, err)
@@ -1630,7 +1619,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
-				resp, sErr := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+				resp, sErr := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 					OrderGroupId: grpID,
 					OrderId:      grpID,
 					UserId:       buyerID,
@@ -1639,7 +1628,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 					ShopAllocations: []*paymentv1.ShopAllocation{
 						{OrderId: ordID, ShopId: "shop-p13", SubtotalVnd: 150000, CommissionVnd: 7500},
 					},
-					IdempotencyKey:    "payfix-r3-p13-2-" + uuid.NewString(),
+					IdempotencyKey:    "retry:" + grpID + ":p2",
 					ExpiresAt:         p1Resp.GetPayment().GetExpiresAt(),
 					SupersedePrevious: true,
 				})
@@ -1686,12 +1675,11 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 			for i := 0; i < 2; i++ {
 				buyerID := fmt.Sprintf("payfix-r3-p24-b-%d-%d-%s", round, i, uuid.NewString())
 				buyerIDs[i] = buyerID
-				tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 				grpID := fmt.Sprintf("payfix-r3-p24-g-%d-%d-%s", round, i, uuid.NewString())
 				ordID := fmt.Sprintf("payfix-r3-p24-o-%d-%d-%s", round, i, uuid.NewString())
 				ordIDs[i] = ordID
 
-				pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+				pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 					OrderGroupId: grpID,
 					OrderId:      grpID,
 					UserId:       buyerID,
@@ -1700,7 +1688,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 					ShopAllocations: []*paymentv1.ShopAllocation{
 						{OrderId: ordID, ShopId: shopID, SubtotalVnd: 100000, CommissionVnd: 5000},
 					},
-					IdempotencyKey: "payfix-r3-p24-pay-" + uuid.NewString(),
+					IdempotencyKey: "checkout:" + grpID,
 				})
 				if err != nil {
 					t.Fatalf("round %d/%d CreatePayment failed: %v", round, i, err)
@@ -1812,13 +1800,12 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P2_7_COD_MultiShopSharedOrderIdCollectsFullAmount", func(t *testing.T) {
 		buyerID := "payfix-r3-p27-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p27-grp-" + uuid.NewString()
 		shop1 := "payfix-r3-p27-shop1-" + uuid.NewString()
 		shop2 := "payfix-r3-p27-shop2-" + uuid.NewString()
 
 		// Both allocations intentionally leave OrderId empty so both default to payment.order_id (`grpID`).
-		_, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		_, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1828,7 +1815,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 				{ShopId: shop1, SubtotalVnd: 100000, CommissionVnd: 5000},
 				{ShopId: shop2, SubtotalVnd: 200000, CommissionVnd: 10000},
 			},
-			IdempotencyKey: "payfix-r3-p27-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment shared-order-id COD failed: %v", err)
@@ -1890,11 +1877,10 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P3_8_CreateRefundReplayWithOrderGroupIdOnSingleShopPayment", func(t *testing.T) {
 		buyerID := "payfix-r3-p38-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p38-grp-" + uuid.NewString()
 		ordID := "payfix-r3-p38-ord-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1903,7 +1889,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 			ShopAllocations: []*paymentv1.ShopAllocation{
 				{OrderId: ordID, ShopId: "shop-p38", SubtotalVnd: 100000, CommissionVnd: 5000},
 			},
-			IdempotencyKey: "payfix-r3-p38-pay-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment failed: %v", err)
@@ -1955,12 +1941,11 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 
 	t.Run("P3_9_MultiShopVietQR_RefundPaidSuborderThenZeroSuborderReturnMarksRefunded", func(t *testing.T) {
 		buyerID := "payfix-r3-p39-buyer-" + uuid.NewString()
-		tok := MintAccessToken(env.cfg.UserJWTPrivateKey, buyerID, "buyer")
 		grpID := "payfix-r3-p39-grp-" + uuid.NewString()
 		ordPaid := "payfix-r3-p39-paid-" + uuid.NewString()
 		ordZero := "payfix-r3-p39-zero-" + uuid.NewString()
 
-		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, tok), &paymentv1.CreatePaymentRequest{
+		pResp, err := payClient.CreatePayment(payFixAuthCtx(ctx, orderSvcTok), &paymentv1.CreatePaymentRequest{
 			OrderGroupId: grpID,
 			OrderId:      grpID,
 			UserId:       buyerID,
@@ -1970,7 +1955,7 @@ func TestE2E_PaymentMoney_Round3_Review2P(t *testing.T) {
 				{OrderId: ordPaid, ShopId: "shop-p39-1", SubtotalVnd: 200000, CommissionVnd: 10000},
 				{OrderId: ordZero, ShopId: "shop-p39-2", SubtotalVnd: 100000, CommissionVnd: 5000, PlatformDiscountVnd: 100000},
 			},
-			IdempotencyKey: "payfix-r3-p39-pay-" + uuid.NewString(),
+			IdempotencyKey: "checkout:" + grpID,
 		})
 		if err != nil {
 			t.Fatalf("CreatePayment failed: %v", err)

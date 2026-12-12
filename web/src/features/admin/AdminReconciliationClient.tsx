@@ -209,6 +209,160 @@ function ledgerUrlFor(channel: SalesChannelFilter): string {
     : "/api/admin/ledger";
 }
 
+export function hasRefundReceivingBankAccount(
+  refund: Pick<GatewayRefund, "bank_account_number" | "bank_account_masked"> | null | undefined
+): boolean {
+  if (!refund) return false;
+  return Boolean(
+    (refund.bank_account_number ?? "").trim() || (refund.bank_account_masked ?? "").trim()
+  );
+}
+
+export function formatRefundReceivingBankAccount(
+  refund:
+    | Pick<
+        GatewayRefund,
+        "bank_code" | "bank_account_number" | "bank_account_masked" | "bank_account_name"
+      >
+    | null
+    | undefined
+): string | null {
+  if (!refund) return null;
+  const accountNumber =
+    (refund.bank_account_number ?? "").trim() || (refund.bank_account_masked ?? "").trim();
+  const bankCode = (refund.bank_code ?? "").trim();
+  const accountName = (refund.bank_account_name ?? "").trim();
+  if (!accountNumber && !bankCode) return null;
+  const base = [bankCode, accountNumber].filter(Boolean).join(" · ");
+  return accountName ? `${base} (${accountName})` : base;
+}
+
+export function getRefundSettleNoteFieldConfig(
+  refund: Pick<GatewayRefund, "bank_account_number" | "bank_account_masked"> | null | undefined
+): { required: boolean; label: string; placeholder: string } {
+  const required = !hasRefundReceivingBankAccount(refund);
+  if (required) {
+    return {
+      required: true,
+      label: "Ghi chú chuyển khoản thủ công",
+      placeholder: "Ghi rõ thông tin tài khoản hoặc phương thức đã chuyển hoàn cho khách hàng...",
+    };
+  }
+  return {
+    required: false,
+    label: "Ghi chú kế toán (tùy chọn)",
+    placeholder: "Đã đối chiếu sao kê chuyển khoản hoàn tiền...",
+  };
+}
+
+export function validateAdminRefundSettleForm(
+  input: { provider_refund_id: string; note: string },
+  refund: Pick<GatewayRefund, "bank_account_number" | "bank_account_masked"> | null | undefined
+): ReturnType<typeof validateSettleRefundInput> {
+  const base = validateSettleRefundInput(input);
+  if (!base.ok) return base;
+  if (!hasRefundReceivingBankAccount(refund) && !base.value.note) {
+    return {
+      ok: false,
+      code: "SETTLE_NOTE_REQUIRED",
+      message:
+        "Khách hàng chưa khai báo tài khoản ngân hàng nhận hoàn tiền. Vui lòng nhập ghi chú chuyển khoản thủ công.",
+    };
+  }
+  return base;
+}
+
+export interface RefundSettleFormProps {
+  refund: GatewayRefund;
+  settleRefId: string;
+  settleNote: string;
+  refundBusy: boolean;
+  refundFormError: string | null;
+  onChangeSettleRefId: (value: string) => void;
+  onChangeSettleNote: (value: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
+}
+
+export function RefundSettleForm({
+  refund,
+  settleRefId,
+  settleNote,
+  refundBusy,
+  refundFormError,
+  onChangeSettleRefId,
+  onChangeSettleNote,
+  onSubmit,
+}: RefundSettleFormProps) {
+  const hasBankAccount = hasRefundReceivingBankAccount(refund);
+  const bankAccountDisplay = formatRefundReceivingBankAccount(refund);
+  const noteConfig = getRefundSettleNoteFieldConfig(refund);
+
+  return (
+    <form
+      className="space-y-4 rounded-xl border border-border bg-card p-4"
+      onSubmit={onSubmit}
+      noValidate
+    >
+      <h3 className="text-sm font-semibold text-foreground">Xác nhận tất toán chuyển khoản</h3>
+      {hasBankAccount && bankAccountDisplay ? (
+        <div className="rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs">
+          <div className="font-medium text-muted-foreground">
+            Tài khoản ngân hàng nhận hoàn tiền của khách hàng
+          </div>
+          <div className="mt-1 font-medium text-foreground tabular-nums">{bankAccountDisplay}</div>
+        </div>
+      ) : (
+        <p className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          Khách hàng chưa khai báo tài khoản ngân hàng nhận hoàn tiền. Vui lòng nhập ghi chú chuyển
+          khoản thủ công trước khi xác nhận.
+        </p>
+      )}
+      <FieldGroup className="gap-3">
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="rf-settle-id">Mã giao dịch chuyển khoản ngân hàng</FieldLabel>
+          <Input
+            id="rf-settle-id"
+            type="text"
+            value={settleRefId}
+            disabled={refundBusy}
+            onChange={(e) => onChangeSettleRefId(e.target.value)}
+            placeholder="Ví dụ: FT2611250019283"
+            className="bg-card"
+          />
+        </Field>
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="rf-settle-note">
+            {noteConfig.label}
+            {noteConfig.required ? (
+              <>
+                {" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </>
+            ) : null}
+          </FieldLabel>
+          <Input
+            id="rf-settle-note"
+            type="text"
+            required={noteConfig.required}
+            aria-required={noteConfig.required || undefined}
+            value={settleNote}
+            disabled={refundBusy}
+            onChange={(e) => onChangeSettleNote(e.target.value)}
+            placeholder={noteConfig.placeholder}
+            className="bg-card"
+          />
+        </Field>
+        <FieldError>{refundFormError}</FieldError>
+      </FieldGroup>
+      <Button type="submit" size="sm" disabled={refundBusy}>
+        {refundBusy ? "Đang xác nhận..." : "Xác nhận đã chuyển khoản"}
+      </Button>
+    </form>
+  );
+}
+
 type DrawerTarget =
   | { kind: "account"; account: GwAccountBalance }
   | { kind: "recon"; item: GwReconciliationItem; runId: string }
@@ -1046,10 +1200,13 @@ function ReconciliationContent({
   const handleSettleRefund = async (e: React.FormEvent, refund: GatewayRefund) => {
     e.preventDefault();
     if (refundBusy || !canSettleRefund) return;
-    const validated = validateSettleRefundInput({
-      provider_refund_id: settleRefId,
-      note: settleNote,
-    });
+    const validated = validateAdminRefundSettleForm(
+      {
+        provider_refund_id: settleRefId,
+        note: settleNote,
+      },
+      refund
+    );
     if (!validated.ok) {
       setRefundFormError(validated.message);
       return;
@@ -3927,17 +4084,17 @@ function ReconciliationContent({
                       <DetailItem label="Người phê duyệt">
                         {formatApprovalActorDisplay(drawerTarget.refund.approved_by)}
                       </DetailItem>
-                      {drawerTarget.refund.bank_code ? (
-                        <DetailItem label="Tài khoản nhận hoàn tiền" wide>
-                          {drawerTarget.refund.bank_code} ·{" "}
-                          {drawerTarget.refund.bank_account_number ||
-                            drawerTarget.refund.bank_account_masked ||
-                            EMPTY_DASH}
-                          {drawerTarget.refund.bank_account_name
-                            ? ` (${drawerTarget.refund.bank_account_name})`
-                            : ""}
-                        </DetailItem>
-                      ) : null}
+                      <DetailItem label="Tài khoản nhận hoàn tiền" wide>
+                        {formatRefundReceivingBankAccount(drawerTarget.refund) ? (
+                          <span className="tabular-nums">
+                            {formatRefundReceivingBankAccount(drawerTarget.refund)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Khách hàng chưa khai báo tài khoản ngân hàng
+                          </span>
+                        )}
+                      </DetailItem>
                       {drawerTarget.refund.provider_refund_id ? (
                         <DetailItem label="Mã chuyển khoản tất toán" numeric>
                           {drawerTarget.refund.provider_refund_id}
@@ -4031,52 +4188,22 @@ function ReconciliationContent({
                     ) : null}
 
                     {isAdminRefundManuallySettleable(drawerTarget.refund) && canSettleRefund ? (
-                      <form
-                        className="space-y-4 rounded-xl border border-border bg-card p-4"
+                      <RefundSettleForm
+                        refund={drawerTarget.refund}
+                        settleRefId={settleRefId}
+                        settleNote={settleNote}
+                        refundBusy={refundBusy}
+                        refundFormError={refundFormError}
+                        onChangeSettleRefId={(value) => {
+                          setSettleRefId(value);
+                          setRefundFormError(null);
+                        }}
+                        onChangeSettleNote={(value) => {
+                          setSettleNote(value);
+                          setRefundFormError(null);
+                        }}
                         onSubmit={(e) => void handleSettleRefund(e, drawerTarget.refund)}
-                        noValidate
-                      >
-                        <h3 className="text-sm font-semibold text-foreground">
-                          Xác nhận tất toán chuyển khoản
-                        </h3>
-                        <FieldGroup className="gap-3">
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor="rf-settle-id">
-                              Mã giao dịch chuyển khoản ngân hàng
-                            </FieldLabel>
-                            <Input
-                              id="rf-settle-id"
-                              type="text"
-                              value={settleRefId}
-                              disabled={refundBusy}
-                              onChange={(e) => {
-                                setSettleRefId(e.target.value);
-                                setRefundFormError(null);
-                              }}
-                              placeholder="Ví dụ: FT2611250019283"
-                              className="bg-card"
-                            />
-                          </Field>
-                          <Field className="gap-1.5">
-                            <FieldLabel htmlFor="rf-settle-note">
-                              Ghi chú kế toán (tùy chọn)
-                            </FieldLabel>
-                            <Input
-                              id="rf-settle-note"
-                              type="text"
-                              value={settleNote}
-                              disabled={refundBusy}
-                              onChange={(e) => setSettleNote(e.target.value)}
-                              placeholder="Đã đối chiếu sao kê chuyển khoản hoàn tiền..."
-                              className="bg-card"
-                            />
-                          </Field>
-                          <FieldError>{refundFormError}</FieldError>
-                        </FieldGroup>
-                        <Button type="submit" size="sm" disabled={refundBusy}>
-                          {refundBusy ? "Đang xác nhận..." : "Xác nhận đã chuyển khoản"}
-                        </Button>
-                      </form>
+                      />
                     ) : null}
                   </>
                 ) : null}

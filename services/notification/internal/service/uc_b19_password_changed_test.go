@@ -39,7 +39,7 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 	}
 
 	const wantTitle = "Mật khẩu tài khoản NexusMart đã được thay đổi"
-	const wantWarning = "Nếu không phải bạn, hãy đặt lại mật khẩu ngay"
+	const wantWarning = "Nếu không phải bạn thực hiện, vui lòng đặt lại mật khẩu ngay"
 	const wantLink = "https://shop.nexusmart.vn/forgot-password"
 
 	t.Run("via change sends 1 email + 1 in-app, resolves email via UserService, and deduplicates duplicate event_id", func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 		if msg.Subject != wantTitle {
 			t.Errorf("email Subject = %q, want %q", msg.Subject, wantTitle)
 		}
-		for _, want := range []string{"02/12/2026 08:30 (GMT+7)", wantWarning, wantLink} {
+		for _, want := range []string{"08:30, 02/12/2026", wantWarning, wantLink} {
 			if !strings.Contains(msg.Body, want) {
 				t.Errorf("email Body missing %q; got:\n%s", want, msg.Body)
 			}
@@ -105,7 +105,7 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 		if n.Title != wantTitle {
 			t.Errorf("in-app Title = %q, want %q", n.Title, wantTitle)
 		}
-		for _, want := range []string{"02/12/2026 08:30 (GMT+7)", wantWarning} {
+		for _, want := range []string{"08:30, 02/12/2026", wantWarning} {
 			if !strings.Contains(n.Body, want) {
 				t.Errorf("in-app Body missing %q; got: %q", want, n.Body)
 			}
@@ -150,13 +150,13 @@ func TestUCB19_PasswordChanged_EmailInAppAndIdempotency(t *testing.T) {
 		if msg.To != "reset-sec@nexusmart.local" || msg.Subject != wantTitle {
 			t.Fatalf("unexpected reset email header: to=%q subj=%q", msg.To, msg.Subject)
 		}
-		for _, want := range []string{"03/12/2026 00:45 (GMT+7)", wantWarning, wantLink} {
+		for _, want := range []string{"00:45, 03/12/2026", wantWarning, wantLink} {
 			if !strings.Contains(msg.Body, want) {
 				t.Errorf("reset email Body missing %q; got:\n%s", want, msg.Body)
 			}
 		}
 		notifs, _, total, _ := svc.ListNotifications(context.Background(), "u-pw-2", store.CategorySystem, false, 1, 20)
-		if total != 1 || len(notifs) != 1 || !strings.Contains(notifs[0].Body, "03/12/2026 00:45 (GMT+7)") || !strings.Contains(notifs[0].Body, wantWarning) {
+		if total != 1 || len(notifs) != 1 || !strings.Contains(notifs[0].Body, "00:45, 03/12/2026") || !strings.Contains(notifs[0].Body, wantWarning) {
 			t.Fatalf("unexpected reset in-app notifications: %+v", notifs)
 		}
 		for _, forbidden := range []string{"http://", "https://", wantLink} {

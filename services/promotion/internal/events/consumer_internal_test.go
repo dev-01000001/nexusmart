@@ -462,6 +462,72 @@ func TestOrderCompletedConsumer_E1_SingleSinkFallbackAndPubAck(t *testing.T) {
 	})
 }
 
+// waitForDLQSinks polls until both the DB DLQ stub and the NATS DLQ publisher
+// (whose subjects slice is appended only after PubAck succeeds) record at least one entry.
+func waitForDLQSinks(dlqDB *stubDLQDBStore, dlqPub *stubDLQPub, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		dlqDB.mu.Lock()
+		dbCount := len(dlqDB.records)
+		dlqDB.mu.Unlock()
+		dlqPub.mu.Lock()
+		natsCount := len(dlqPub.subjects)
+		dlqPub.mu.Unlock()
+		if dbCount >= 1 && natsCount >= 1 {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+func TestWaitForDLQSinks_WaitsForSlowNATSPublishAfterDBWrite(t *testing.T) {
+	dlqDB := &stubDLQDBStore{}
+	natsPublishStarted := make(chan struct{}, 1)
+	dlqPub := &stubDLQPub{
+		fn: func(_ context.Context, _ string, _ []byte, _ map[string]string) error {
+			select {
+			case natsPublishStarted <- struct{}{}:
+			default:
+			}
+			time.Sleep(80 * time.Millisecond)
+			return nil
+		},
+	}
+	st := &stubInternalStore{
+		Store: store.NewMemoryStore(),
+		fn: func(_ context.Context, _, _, _, _ string, _ int64) (bool, error) {
+			return false, errors.New("persistent handler failure")
+		},
+	}
+	c := NewOrderCompletedConsumer(st, nil, "NEXUSMART", logger.New("promo-dlq-wait-test", logger.WithWriter(io.Discard)))
+	c.SetDeadLetterStore(dlqDB)
+	c.SetDLQPublisher(dlqPub)
+
+	raw := makeInternalOrderCompletedBytes(t, "evt-dlq-race", "ord-dlq-race", "buyer-1", 100)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = c.processMessage(context.Background(), raw, nil, JetStreamMaxDeliver)
+	}()
+
+	// Wait until DB write finished and NATS publish is in flight (exact race window from L-04).
+	<-natsPublishStarted
+	waitForDLQSinks(dlqDB, dlqPub, 2*time.Second)
+
+	dlqDB.mu.Lock()
+	dbCount := len(dlqDB.records)
+	dlqDB.mu.Unlock()
+	dlqPub.mu.Lock()
+	natsCount := len(dlqPub.subjects)
+	dlqPub.mu.Unlock()
+
+	<-done
+
+	if dbCount != 1 || natsCount != 1 {
+		t.Fatalf("L-04: waitForDLQSinks returned before both DLQ sinks completed: db=%d nats=%d", dbCount, natsCount)
+	}
+}
+
 func TestOrderCompletedConsumer_E1_RealNATS_MaxDeliverHeadroomAllowsDLQRetry(t *testing.T) {
 	env := setupInternalTestNATS(t)
 	natsURL := env.url
@@ -528,16 +594,7 @@ func TestOrderCompletedConsumer_E1_RealNATS_MaxDeliverHeadroomAllowsDLQRetry(t *
 		t.Fatalf("publish: %v", err)
 	}
 
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		dlqDB.mu.Lock()
-		n := len(dlqDB.records)
-		dlqDB.mu.Unlock()
-		if n >= 1 {
-			break
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
+	waitForDLQSinks(dlqDB, dlqPub, 5*time.Second)
 
 	dlqDB.mu.Lock()
 	dbRecs := append([]DeadLetterRecord(nil), dlqDB.records...)

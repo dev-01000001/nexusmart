@@ -112,22 +112,6 @@ impl CallerAuth {
         require_payment_read_access(&self.caller, pwa).map_err(|e| e.to_tonic_status())
     }
 
-    /// Payment lifecycle ownership guard for non-§4.11 RPCs (`CreatePayment`, `CancelPayment`):
-    /// strictly allows owner, verified service token (`order-service`), or `admin`/`super_admin`
-    /// (denies narrower staff roles `cskh`/`accountant`/`ops`/`moderator` on another user's payment) — p4 Item L.
-    #[allow(clippy::result_large_err)]
-    fn require_payment_owner(&self, owner_user_id: &str, op: &str) -> Result<(), Status> {
-        if self.caller.is_service
-            || self.caller.is_admin_role()
-            || (!self.caller.user_id.is_empty() && owner_user_id.trim() == self.caller.user_id)
-        {
-            return Ok(());
-        }
-        Err(Status::permission_denied(format!(
-            "forbidden: {op} denied for another user's payment"
-        )))
-    }
-
     #[allow(clippy::result_large_err)]
     fn require_seller_shop_access(&self, target_shop_id: &str) -> Result<(), Status> {
         if self.has_capability(CAP_LEDGER_READ) {
@@ -240,10 +224,14 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
         let result = async {
             let caller = caller?;
-            caller.require_payment_owner(&req.user_id, "CreatePayment")?;
-            if caller.caller.is_service {
-                validate_service_create_payment(&req)?;
+            // T17 v-14: Strictly service-token-only for `order-service`; reject all end-user JWTs
+            // (including owning buyer and admin/super_admin) and any other service identity with PermissionDenied.
+            if !caller.caller.is_service || caller.caller.service != "order-service" {
+                return Err(Status::permission_denied(
+                    "forbidden: CreatePayment is restricted to order-service",
+                ));
             }
+            validate_service_create_payment(&req)?;
 
             let method =
                 match PaymentMethod::try_from(req.method).unwrap_or(PaymentMethod::Unspecified) {
@@ -284,22 +272,20 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 Some(req.idempotency_key)
             };
 
-            if !caller.caller.is_service {
-                validate_address_surcharge_create_payment(
-                    idempotency_key.as_deref(),
-                    method,
-                    req.amount_vnd,
-                    req.supersede_previous,
-                )
-                .map_err(|e| e.to_tonic_status())?;
-                validate_address_pending_supersede_create_payment(
-                    idempotency_key.as_deref(),
-                    method,
-                    req.amount_vnd,
-                    req.supersede_previous,
-                )
-                .map_err(|e| e.to_tonic_status())?;
-            }
+            validate_address_surcharge_create_payment(
+                idempotency_key.as_deref(),
+                method,
+                req.amount_vnd,
+                req.supersede_previous,
+            )
+            .map_err(|e| e.to_tonic_status())?;
+            validate_address_pending_supersede_create_payment(
+                idempotency_key.as_deref(),
+                method,
+                req.amount_vnd,
+                req.supersede_previous,
+            )
+            .map_err(|e| e.to_tonic_status())?;
 
             let created = self
                 .service
@@ -377,18 +363,16 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
         let result = async {
             let caller = caller?;
+            // T17 v-14: Strictly service-token-only for `order-service`; reject all end-user JWTs
+            // (including owning buyer and admin/super_admin) and any other service identity with PermissionDenied.
+            if !caller.caller.is_service || caller.caller.service != "order-service" {
+                return Err(Status::permission_denied(
+                    "forbidden: CancelPayment is restricted to order-service",
+                ));
+            }
             let payment_id = parse_optional_uuid(&req.payment_id, "payment_id")
                 .map_err(|e| e.to_tonic_status())?;
             let order_group_id = non_empty(&req.order_group_id);
-
-            if !caller.caller.is_service && !caller.caller.is_admin_role() {
-                let existing = self
-                    .service
-                    .get_payment(payment_id, order_group_id, None)
-                    .await
-                    .map_err(|e| e.to_tonic_status())?;
-                caller.require_payment_owner(&existing.payment.user_id, "CancelPayment")?;
-            }
 
             let cancelled = self
                 .service
@@ -1663,19 +1647,17 @@ fn start_rpc_span<T>(method: &str, request: &Request<T>) -> (tracing::Span, Stri
     (span, trace_id)
 }
 
-/// Additional invariants enforced when `CreatePayment` is called with an internal service token
-/// (used exclusively by `order` watchdog forward recovery):
-/// - `supersede_previous = true` is forbidden (`PermissionDenied`; retry-payment is buyer-only);
-/// - `user_id` must be non-empty (`InvalidArgument`);
-/// - `order_group_id` and `idempotency_key` are required with exact format
-///   `idempotency_key == "checkout:" + order_group_id` (`InvalidArgument`).
+/// Option A invariants enforced on every `CreatePayment` call from `order-service`:
+/// - `user_id`, `order_group_id`, and `idempotency_key` must be non-empty and trimmed (`InvalidArgument`);
+/// - When `supersede_previous == true`:
+///   - `checkout:` prefix is forbidden (`PermissionDenied`);
+///   - `idempotency_key` must match `retry:<order_group_id>:<non-empty>` or
+///     `address-pending-supersede:<non-empty>` (`InvalidArgument`);
+/// - When `supersede_previous == false`:
+///   - `idempotency_key` must match `checkout:<order_group_id>` or
+///     `address-surcharge:<non-empty>` with `order_group_id == idempotency_key` (`InvalidArgument`).
 #[allow(clippy::result_large_err)]
 fn validate_service_create_payment(req: &CreatePaymentRequest) -> Result<(), Status> {
-    if req.supersede_previous {
-        return Err(Status::permission_denied(
-            "forbidden: service identity cannot supersede an existing payment",
-        ));
-    }
     if req.user_id.trim().is_empty() {
         return Err(Status::invalid_argument("user_id is required"));
     }
@@ -1685,10 +1667,42 @@ fn validate_service_create_payment(req: &CreatePaymentRequest) -> Result<(), Sta
             "order_group_id is required for service CreatePayment",
         ));
     }
-    let expected_key = format!("checkout:{order_group_id}");
-    if req.idempotency_key.is_empty() || req.idempotency_key != expected_key {
+    let key = req.idempotency_key.trim();
+    if key.is_empty() || key != req.idempotency_key {
         return Err(Status::invalid_argument(
-            "service CreatePayment requires idempotency_key == \"checkout:<order_group_id>\"",
+            "idempotency_key is required for service CreatePayment",
+        ));
+    }
+    if req.supersede_previous {
+        if key.to_ascii_lowercase().starts_with("checkout:") {
+            return Err(Status::permission_denied(
+                "forbidden: checkout idempotency_key cannot supersede an existing payment",
+            ));
+        }
+        let retry_prefix = format!("retry:{order_group_id}:");
+        let is_valid_retry = key
+            .strip_prefix(&retry_prefix)
+            .is_some_and(|suffix| !suffix.trim().is_empty());
+        let is_valid_pending_addr = key
+            .strip_prefix("address-pending-supersede:")
+            .is_some_and(|suffix| !suffix.trim().is_empty());
+        if !is_valid_retry && !is_valid_pending_addr {
+            return Err(Status::invalid_argument(
+                "supersede CreatePayment requires idempotency_key == \"retry:<order_group_id>:<attempt>\" or \"address-pending-supersede:<change_id>\"",
+            ));
+        }
+        return Ok(());
+    }
+
+    let expected_checkout = format!("checkout:{order_group_id}");
+    let is_valid_checkout = key == expected_checkout;
+    let is_valid_surcharge = key
+        .strip_prefix("address-surcharge:")
+        .is_some_and(|suffix| !suffix.trim().is_empty())
+        && order_group_id == key;
+    if !is_valid_checkout && !is_valid_surcharge {
+        return Err(Status::invalid_argument(
+            "CreatePayment requires idempotency_key == \"checkout:<order_group_id>\" or \"address-surcharge:<change_id>\" (with matching order_group_id)",
         ));
     }
     Ok(())
@@ -2339,24 +2353,19 @@ mod tests {
         let (server, metrics) = test_grpc_server();
 
         let err = server
-            .create_payment(with_auth(
-                CreatePaymentRequest {
-                    order_group_id: "grp-1".into(),
-                    order_id: "ord-1".into(),
-                    user_id: "u-1".into(),
-                    amount_vnd: 100_000,
-                    method: PaymentMethod::Unspecified as i32,
-                    shop_allocations: vec![],
-                    expires_at: None,
-                    idempotency_key: String::new(),
-                    supersede_previous: false,
-                    sales_channel: String::new(),
-                    storefront_shop_id: String::new(),
-                },
-                "admin",
-                "admin-1",
-                "",
-            ))
+            .create_payment(with_service_auth(CreatePaymentRequest {
+                order_group_id: "grp-1".into(),
+                order_id: "ord-1".into(),
+                user_id: "u-1".into(),
+                amount_vnd: 100_000,
+                method: PaymentMethod::Unspecified as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "checkout:grp-1".into(),
+                supersede_previous: false,
+                sales_channel: String::new(),
+                storefront_shop_id: String::new(),
+            }))
             .await
             .unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
@@ -2787,82 +2796,67 @@ mod tests {
 
         // Unknown sales_channel -> InvalidArgument
         let err = server
-            .create_payment(with_auth(
-                CreatePaymentRequest {
-                    order_group_id: "grp-1".into(),
-                    order_id: "ord-1".into(),
-                    user_id: "u-1".into(),
-                    amount_vnd: 100_000,
-                    method: PaymentMethod::Cod as i32,
-                    shop_allocations: vec![],
-                    expires_at: None,
-                    idempotency_key: String::new(),
-                    supersede_previous: false,
-                    sales_channel: "DIRECT".into(),
-                    storefront_shop_id: String::new(),
-                },
-                "buyer",
-                "u-1",
-                "",
-            ))
+            .create_payment(with_service_auth(CreatePaymentRequest {
+                order_group_id: "grp-1".into(),
+                order_id: "ord-1".into(),
+                user_id: "u-1".into(),
+                amount_vnd: 100_000,
+                method: PaymentMethod::Cod as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "checkout:grp-1".into(),
+                supersede_previous: false,
+                sales_channel: "DIRECT".into(),
+                storefront_shop_id: String::new(),
+            }))
             .await
             .unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
 
         // STOREFRONT without storefront_shop_id -> InvalidArgument
         let err = server
-            .create_payment(with_auth(
-                CreatePaymentRequest {
-                    order_group_id: "grp-1".into(),
-                    order_id: "ord-1".into(),
-                    user_id: "u-1".into(),
-                    amount_vnd: 100_000,
-                    method: PaymentMethod::Cod as i32,
-                    shop_allocations: vec![],
-                    expires_at: None,
-                    idempotency_key: String::new(),
-                    supersede_previous: false,
-                    sales_channel: "STOREFRONT".into(),
-                    storefront_shop_id: String::new(),
-                },
-                "buyer",
-                "u-1",
-                "",
-            ))
+            .create_payment(with_service_auth(CreatePaymentRequest {
+                order_group_id: "grp-1".into(),
+                order_id: "ord-1".into(),
+                user_id: "u-1".into(),
+                amount_vnd: 100_000,
+                method: PaymentMethod::Cod as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "checkout:grp-1".into(),
+                supersede_previous: false,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: String::new(),
+            }))
             .await
             .unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
 
         // STOREFRONT with cross-shop allocation -> InvalidArgument
         let err = server
-            .create_payment(with_auth(
-                CreatePaymentRequest {
-                    order_group_id: "grp-1".into(),
-                    order_id: "ord-1".into(),
-                    user_id: "u-1".into(),
-                    amount_vnd: 100_000,
-                    method: PaymentMethod::Cod as i32,
-                    shop_allocations: vec![ShopAllocation {
-                        order_id: "sub-1".into(),
-                        order_code: String::new(),
-                        shop_id: "shop-B".into(),
-                        subtotal_vnd: 80_000,
-                        commission_vnd: 4_000,
-                        shipping_fee_vnd: 20_000,
-                        platform_discount_vnd: 0,
-                        sales_channel: "STOREFRONT".into(),
-                        storefront_shop_id: "shop-A".into(),
-                    }],
-                    expires_at: None,
-                    idempotency_key: String::new(),
-                    supersede_previous: false,
+            .create_payment(with_service_auth(CreatePaymentRequest {
+                order_group_id: "grp-1".into(),
+                order_id: "ord-1".into(),
+                user_id: "u-1".into(),
+                amount_vnd: 100_000,
+                method: PaymentMethod::Cod as i32,
+                shop_allocations: vec![ShopAllocation {
+                    order_id: "sub-1".into(),
+                    order_code: String::new(),
+                    shop_id: "shop-B".into(),
+                    subtotal_vnd: 80_000,
+                    commission_vnd: 4_000,
+                    shipping_fee_vnd: 20_000,
+                    platform_discount_vnd: 0,
                     sales_channel: "STOREFRONT".into(),
                     storefront_shop_id: "shop-A".into(),
-                },
-                "buyer",
-                "u-1",
-                "",
-            ))
+                }],
+                expires_at: None,
+                idempotency_key: "checkout:grp-1".into(),
+                supersede_previous: false,
+                sales_channel: "STOREFRONT".into(),
+                storefront_shop_id: "shop-A".into(),
+            }))
             .await
             .unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
@@ -3238,24 +3232,19 @@ mod tests {
 
         // CreatePayment with PAYMENT_METHOD_ZALOPAY rejects negative VND amount before DB (R1 allows 0 VND fully subsidized)
         let err = server
-            .create_payment(with_auth(
-                CreatePaymentRequest {
-                    order_group_id: "grp-zp".into(),
-                    order_id: "ord-zp".into(),
-                    user_id: "u-1".into(),
-                    amount_vnd: -1,
-                    method: PaymentMethod::Zalopay as i32,
-                    shop_allocations: vec![],
-                    expires_at: None,
-                    idempotency_key: String::new(),
-                    supersede_previous: false,
-                    sales_channel: String::new(),
-                    storefront_shop_id: String::new(),
-                },
-                "buyer",
-                "u-1",
-                "",
-            ))
+            .create_payment(with_service_auth(CreatePaymentRequest {
+                order_group_id: "grp-zp".into(),
+                order_id: "ord-zp".into(),
+                user_id: "u-1".into(),
+                amount_vnd: -1,
+                method: PaymentMethod::Zalopay as i32,
+                shop_allocations: vec![],
+                expires_at: None,
+                idempotency_key: "checkout:grp-zp".into(),
+                supersede_previous: false,
+                sales_channel: String::new(),
+                storefront_shop_id: String::new(),
+            }))
             .await
             .unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
@@ -4224,14 +4213,18 @@ mod tests {
             );
         }
 
-        // Rule 1: missing or mismatched idempotency_key -> InvalidArgument
+        // Rule 1: missing or mismatched non-supersede idempotency_key -> InvalidArgument
         for bad_key in [
             "",
             "   ",
             "retry:grp-123",
+            "retry:grp-123:k1",
             "checkout:grp-other",
             " checkout:grp-123 ",
             "checkout:",
+            "address-surcharge:",
+            "address-surcharge:chg-1", // order_group_id != idempotency_key
+            "address-pending-supersede:chg-1",
         ] {
             let mut req = base();
             req.idempotency_key = bad_key.into();
@@ -4243,8 +4236,16 @@ mod tests {
             );
         }
 
-        // Rule 2: supersede_previous = true -> PermissionDenied (even with valid or mismatched key)
-        for key in ["checkout:grp-123", "retry-grp-123", ""] {
+        // Option A valid non-supersede surcharge shape: order_group_id == idempotency_key
+        {
+            let mut req = base();
+            req.order_group_id = "address-surcharge:chg-1".into();
+            req.idempotency_key = "address-surcharge:chg-1".into();
+            assert!(validate_service_create_payment(&req).is_ok());
+        }
+
+        // Rule 2: supersede_previous = true with checkout: prefix -> PermissionDenied
+        for key in ["checkout:grp-123", "CHECKOUT:grp-123", "checkout:other"] {
             let mut req = base();
             req.idempotency_key = key.into();
             req.supersede_previous = true;
@@ -4252,7 +4253,41 @@ mod tests {
             assert_eq!(
                 err.code(),
                 tonic::Code::PermissionDenied,
-                "supersede key={key:?}"
+                "supersede checkout key={key:?}"
+            );
+        }
+
+        // Option A valid supersede shapes: retry:<group>:<non-empty> and address-pending-supersede:<non-empty>
+        for key in [
+            "retry:grp-123:attempt-1",
+            "address-pending-supersede:chg-99",
+        ] {
+            let mut req = base();
+            req.idempotency_key = key.into();
+            req.supersede_previous = true;
+            assert!(
+                validate_service_create_payment(&req).is_ok(),
+                "valid supersede key={key:?}"
+            );
+        }
+
+        // Malformed supersede keys -> InvalidArgument
+        for bad_sup_key in [
+            "",
+            "retry-grp-123",
+            "retry:grp-123:",
+            "retry:grp-other:k1",
+            "address-pending-supersede:",
+            "address-surcharge:chg-1",
+        ] {
+            let mut req = base();
+            req.idempotency_key = bad_sup_key.into();
+            req.supersede_previous = true;
+            let err = validate_service_create_payment(&req).unwrap_err();
+            assert_eq!(
+                err.code(),
+                tonic::Code::InvalidArgument,
+                "bad supersede key={bad_sup_key:?}"
             );
         }
 
@@ -4384,18 +4419,16 @@ mod tests {
             );
         }
 
-        // End-user buyer JWT behavior unchanged: buyer can still retry with supersede_previous=true
-        // and custom retry idempotency_key (reaches lazy DB, not blocked by service-only rules).
+        // T17 v-14: End-user buyer JWT is rejected with PermissionDenied on CreatePayment
+        // (even for own user_id with retry/supersede); only order-service may invoke CreatePayment.
         let mut buyer_retry = valid_req();
-        buyer_retry.idempotency_key = "retry-pay-1".into();
+        buyer_retry.idempotency_key = "retry:grp-rec-1:pay-1".into();
         buyer_retry.supersede_previous = true;
         let err = server
             .create_payment(with_auth(buyer_retry, "buyer", "buyer-owner-1", ""))
             .await
             .unwrap_err();
-        assert_ne!(err.code(), tonic::Code::Unauthenticated);
-        assert_ne!(err.code(), tonic::Code::PermissionDenied);
-        assert_ne!(err.code(), tonic::Code::InvalidArgument);
+        assert_eq!(err.code(), tonic::Code::PermissionDenied);
     }
 
     #[tokio::test]
@@ -5036,8 +5069,8 @@ mod tests {
     async fn test_p4_item_l_and_e_owner_rbac_and_reserved_idempotency_prefixes() {
         let (server, _) = test_grpc_server();
 
-        // Item L: cskh, accountant, ops, moderator MUST NOT pass `require_payment_owner` for another user.
-        for role in ["cskh", "accountant", "ops", "moderator"] {
+        // Item L + T17 v-14: end-user roles (including buyer/admin and narrow staff roles) MUST be denied CreatePayment.
+        for role in ["buyer", "admin", "cskh", "accountant", "ops", "moderator"] {
             let err = server
                 .create_payment(with_auth(
                     CreatePaymentRequest {

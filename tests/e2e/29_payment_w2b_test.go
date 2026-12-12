@@ -886,4 +886,32 @@ func TestPaymentW2bGetPaymentRolePrivacyGRPCAndREST(t *testing.T) {
 	}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("service token ReleaseEscrow must remain denied: want PermissionDenied, got %v", err)
 	}
+
+	// 4. T17 v-14: CreatePayment and CancelPayment are strictly order-service-only;
+	// end-user JWTs (both owning buyer and admin) MUST receive PermissionDenied.
+	for _, tc := range []struct {
+		label string
+		tok   string
+	}{
+		{label: "buyer", tok: buyer.AccessToken},
+		{label: "admin", tok: adminTok},
+	} {
+		if _, err := grpcClient.CreatePayment(payW2bAuthCtx(ctx, tc.tok), &paymentv1.CreatePaymentRequest{
+			OrderGroupId:    co.CheckoutGroupID,
+			UserId:          buyer.UserID,
+			AmountVnd:       pAdmin.GetAmountVnd(),
+			Method:          pAdmin.GetMethod(),
+			IdempotencyKey:  "checkout:" + co.CheckoutGroupID,
+			ShopAllocations: pAdmin.GetShopAllocations(),
+		}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("T17 v-14: %s JWT CreatePayment must return PermissionDenied, got %v", tc.label, err)
+		}
+		if _, err := grpcClient.CancelPayment(payW2bAuthCtx(ctx, tc.tok), &paymentv1.CancelPaymentRequest{
+			PaymentId:    co.PaymentID,
+			OrderGroupId: co.CheckoutGroupID,
+			Reason:       "direct user cancel attempt",
+		}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("T17 v-14: %s JWT CancelPayment must return PermissionDenied, got %v", tc.label, err)
+		}
+	}
 }

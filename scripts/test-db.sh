@@ -153,20 +153,20 @@ run_rust_payment_tests() {
 	if ! (cd "$ROOT_DIR/services/payment" && cargo test -- --nocapture) >"$payment_log" 2>&1; then
 		cat "$payment_log"
 		echo "ERROR: cargo test failed in services/payment" >&2
-		exit 1
+		return 1
 	fi
 	if grep -Eq 'test result:.*; [1-9][0-9]* ignored;' "$payment_log" \
 		|| grep -Eiq 'skipping.*TEST_PAYMENT_DB_URL|TEST_PAYMENT_DB_URL not set' "$payment_log"; then
 		cat "$payment_log"
 		echo "ERROR: Postgres test(s) were skipped/ignored in services/payment" >&2
-		exit 1
+		return 1
 	fi
 	local payment_passed
 	payment_passed="$(awk '/test result: ok\./ { sum += $4 } END { print sum + 0 }' "$payment_log")"
 	if [[ "$payment_passed" -eq 0 ]]; then
 		cat "$payment_log"
 		echo "ERROR: zero Rust tests passed in services/payment" >&2
-		exit 1
+		return 1
 	fi
 	echo "    PASS services/payment (${payment_passed} Rust tests, 0 ignored)"
 }
@@ -178,34 +178,38 @@ run_rust_aiops_tests() {
 	if ! (cd "$ROOT_DIR/services/aiops" && cargo test -- --nocapture) >"$aiops_log" 2>&1; then
 		cat "$aiops_log"
 		echo "ERROR: cargo test failed in services/aiops" >&2
-		exit 1
+		return 1
 	fi
 	if grep -Eq 'test result:.*; [1-9][0-9]* ignored;' "$aiops_log" \
 		|| grep -Eiq 'skipping.*TEST_AIOPS_DB_URL|TEST_AIOPS_DB_URL not set' "$aiops_log"; then
 		cat "$aiops_log"
 		echo "ERROR: Postgres test(s) were skipped/ignored in services/aiops" >&2
-		exit 1
+		return 1
 	fi
 	local aiops_passed
 	aiops_passed="$(awk '/test result: ok\./ { sum += $4 } END { print sum + 0 }' "$aiops_log")"
 	if [[ "$aiops_passed" -eq 0 ]]; then
 		cat "$aiops_log"
 		echo "ERROR: zero Rust tests passed in services/aiops" >&2
-		exit 1
+		return 1
 	fi
 	echo "    PASS services/aiops (${aiops_passed} Rust tests, 0 ignored)"
 }
 
 # Counter-proof entrypoint for the Rust SKIP gate (runs payment tests with caller's env; fails when TEST_PAYMENT_DB_URL is unset).
 if [[ "${1:-}" == "--run-payment-only" ]]; then
-	run_rust_payment_tests
-	exit 0
+	if run_rust_payment_tests; then
+		exit 0
+	fi
+	exit 1
 fi
 
 # Counter-proof entrypoint for the AIOps Rust SKIP gate (runs aiops tests with caller's env; fails when TEST_AIOPS_DB_URL is unset).
 if [[ "${1:-}" == "--run-aiops-only" ]]; then
-	run_rust_aiops_tests
-	exit 0
+	if run_rust_aiops_tests; then
+		exit 0
+	fi
+	exit 1
 fi
 
 if [[ "${1:-}" == "--run" && "$#" -lt 2 ]]; then
@@ -344,21 +348,21 @@ run_go_pg_tests() {
 
 	if [[ "${#pkgs[@]}" -eq 0 ]]; then
 		echo "ERROR: no Go integration test packages found in services/$svc" >&2
-		exit 1
+		return 1
 	fi
 
 	echo "==> [test-db] go test services/$svc (${pkgs[*]})"
 	if ! (cd "$svc_dir" && go test -v -race -count=1 -p 1 "${pkgs[@]}") >"$log_file" 2>&1; then
 		cat "$log_file"
 		echo "ERROR: integration tests failed in services/$svc" >&2
-		exit 1
+		return 1
 	fi
 
 	if grep -qE '^[[:space:]]*--- SKIP:' "$log_file"; then
 		cat "$log_file"
 		echo "ERROR: integration test(s) were SKIPPED in services/$svc:" >&2
 		grep -E '^[[:space:]]*--- SKIP:' "$log_file" >&2
-		exit 1
+		return 1
 	fi
 
 	local pass_count
@@ -366,28 +370,56 @@ run_go_pg_tests() {
 	if [[ "$pass_count" -eq 0 ]]; then
 		cat "$log_file"
 		echo "ERROR: zero tests passed in services/$svc" >&2
-		exit 1
+		return 1
 	fi
 	echo "    PASS services/$svc (${pass_count} test cases/subtests, 0 skipped)"
 }
 
+PASSED_SERVICES=()
+FAILED_SERVICES=()
+
 for svc in order product promotion shipping user notification chat assistant; do
 	start_nats "$svc"
-	run_go_pg_tests "$svc"
+	if run_go_pg_tests "$svc"; then
+		PASSED_SERVICES+=("$svc")
+	else
+		FAILED_SERVICES+=("$svc")
+	fi
 	stop_nats
 done
 
 if [[ -d "$ROOT_DIR/services/search/migrations" ]]; then
 	start_search_pg
 	start_nats "search"
-	run_go_pg_tests "search"
+	if run_go_pg_tests "search"; then
+		PASSED_SERVICES+=("search")
+	else
+		FAILED_SERVICES+=("search")
+	fi
 	stop_nats
 	stop_search_pg
 fi
 
 start_nats "payment"
-run_rust_payment_tests
+if run_rust_payment_tests; then
+	PASSED_SERVICES+=("payment")
+else
+	FAILED_SERVICES+=("payment")
+fi
 stop_nats
 
-run_rust_aiops_tests
+if run_rust_aiops_tests; then
+	PASSED_SERVICES+=("aiops")
+else
+	FAILED_SERVICES+=("aiops")
+fi
+
+echo "==> [test-db] Summary: ${#PASSED_SERVICES[@]} passed, ${#FAILED_SERVICES[@]} failed"
+if [[ "${#PASSED_SERVICES[@]}" -gt 0 ]]; then
+	echo "    PASS (${#PASSED_SERVICES[@]}): ${PASSED_SERVICES[*]}"
+fi
+if [[ "${#FAILED_SERVICES[@]}" -gt 0 ]]; then
+	echo "    FAIL (${#FAILED_SERVICES[@]}): ${FAILED_SERVICES[*]}" >&2
+	exit 1
+fi
 echo "==> All Postgres, NATS, and Redis tests passed with 0 skips."

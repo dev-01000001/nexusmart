@@ -2,16 +2,19 @@ package indexer
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"sort"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	"github.com/nexusmart/core/services/search/internal/db"
 	"github.com/nexusmart/core/services/search/internal/meili"
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -53,6 +56,7 @@ type memReindexBatchRepo struct {
 	mu           sync.Mutex
 	products     map[string]memReindexRow
 	beforeTxHook func(products map[string]memReindexRow)
+	lockCalls    int
 }
 
 func newMemReindexBatchRepo() *memReindexBatchRepo {
@@ -90,7 +94,11 @@ func (r *memReindexBatchRepo) WithTx(_ context.Context, fn func(tx reindexBatchT
 	for k, v := range r.products {
 		draft[k] = v
 	}
-	if err := fn(&memReindexBatchTx{products: draft}); err != nil {
+	tx := &memReindexBatchTx{
+		products:  draft,
+		lockCalls: &r.lockCalls,
+	}
+	if err := fn(tx); err != nil {
 		return err
 	}
 	r.products = draft
@@ -98,7 +106,8 @@ func (r *memReindexBatchRepo) WithTx(_ context.Context, fn func(tx reindexBatchT
 }
 
 type memReindexBatchTx struct {
-	products map[string]memReindexRow
+	products  map[string]memReindexRow
+	lockCalls *int
 }
 
 func (tx *memReindexBatchTx) UpsertShopMetadata(context.Context, db.UpsertShopMetadataParams) error {
@@ -197,44 +206,57 @@ func (tx *memReindexBatchTx) UpsertProductFromReindex(_ context.Context, arg db.
 	return 1, nil
 }
 
-func (tx *memReindexBatchTx) LockLiveProductForMeiliRefresh(_ context.Context, productID string) (db.LockLiveProductForMeiliRefreshRow, error) {
-	p, ok := tx.products[productID]
-	if !ok || p.deleted || (p.status != "APPROVED" && p.status != "OUT_OF_STOCK") {
-		return db.LockLiveProductForMeiliRefreshRow{}, pgx.ErrNoRows
+func (tx *memReindexBatchTx) LockLiveProductsForMeiliRefresh(_ context.Context, productIDs []string) ([]db.LockLiveProductsForMeiliRefreshRow, error) {
+	if tx.lockCalls != nil {
+		*tx.lockCalls++
 	}
-	return db.LockLiveProductForMeiliRefreshRow{
-		ProductID:           p.productID,
-		ShopID:              p.shopID,
-		CategoryID:          p.categoryID,
-		CategoryAncestorIDs: p.categoryAncestorIDs,
-		Name:                p.name,
-		NameFolded:          p.nameFolded,
-		Slug:                p.slug,
-		Description:         p.description,
-		ThumbnailURL:        p.thumbnailURL,
-		MinPriceVND:         p.minPriceVND,
-		MaxPriceVND:         p.maxPriceVND,
-		EffectivePriceVnd:   p.effectivePriceVND,
-		OriginalPriceVnd:    p.originalPriceVND,
-		Status:              p.status,
-		RatingAvgX100:       p.ratingAvgX100,
-		ReviewCount:         p.reviewCount,
-		InStock:             p.inStock,
-		SKUCount:            p.skuCount,
-		SKUCodes:            p.skuCodes,
-		SKUAttributesText:   p.skuAttributesText,
-		SKUIDs:              p.skuIDs,
-		DefaultSKUID:        p.defaultSKUID,
-		Colors:              p.colors,
-		ColorsFolded:        p.colorsFolded,
-		ColorCodes:          p.colorCodes,
-		Sizes:               p.sizes,
-		SizesFolded:         p.sizesFolded,
-		Deleted:             p.deleted,
-		TextHash:            p.textHash,
-		SourceUpdatedAt:     p.sourceUpdatedAt,
-		UpdatedAt:           p.sourceUpdatedAt,
-	}, nil
+	seen := make(map[string]struct{}, len(productIDs))
+	rows := make([]db.LockLiveProductsForMeiliRefreshRow, 0, len(productIDs))
+	for _, productID := range productIDs {
+		if _, dup := seen[productID]; dup {
+			continue
+		}
+		seen[productID] = struct{}{}
+		p, ok := tx.products[productID]
+		if !ok || p.deleted || (p.status != "APPROVED" && p.status != "OUT_OF_STOCK") {
+			continue
+		}
+		rows = append(rows, db.LockLiveProductsForMeiliRefreshRow{
+			ProductID:           p.productID,
+			ShopID:              p.shopID,
+			CategoryID:          p.categoryID,
+			CategoryAncestorIDs: p.categoryAncestorIDs,
+			Name:                p.name,
+			NameFolded:          p.nameFolded,
+			Slug:                p.slug,
+			Description:         p.description,
+			ThumbnailURL:        p.thumbnailURL,
+			MinPriceVND:         p.minPriceVND,
+			MaxPriceVND:         p.maxPriceVND,
+			EffectivePriceVnd:   p.effectivePriceVND,
+			OriginalPriceVnd:    p.originalPriceVND,
+			Status:              p.status,
+			RatingAvgX100:       p.ratingAvgX100,
+			ReviewCount:         p.reviewCount,
+			InStock:             p.inStock,
+			SKUCount:            p.skuCount,
+			SKUCodes:            p.skuCodes,
+			SKUAttributesText:   p.skuAttributesText,
+			SKUIDs:              p.skuIDs,
+			DefaultSKUID:        p.defaultSKUID,
+			Colors:              p.colors,
+			ColorsFolded:        p.colorsFolded,
+			ColorCodes:          p.colorCodes,
+			Sizes:               p.sizes,
+			SizesFolded:         p.sizesFolded,
+			Deleted:             p.deleted,
+			TextHash:            p.textHash,
+			SourceUpdatedAt:     p.sourceUpdatedAt,
+			UpdatedAt:           p.sourceUpdatedAt,
+		})
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ProductID < rows[j].ProductID })
+	return rows, nil
 }
 
 func (tx *memReindexBatchTx) GetProductDiscountPricesBatch(_ context.Context, productIDs []string) ([]db.GetProductDiscountPricesBatchRow, error) {
@@ -575,5 +597,319 @@ func TestProcessReindexBatch_ConcurrentLiveEventAndDeleteRace(t *testing.T) {
 	}
 	if _, exists := meiliStub.docs["prod-race-deleted"]; exists {
 		t.Fatalf("S4 race violation: prod-race-deleted pushed to Meilisearch")
+	}
+}
+
+type stubReindexProductClient struct {
+	items []*productv1.IndexableProduct
+}
+
+func (c *stubReindexProductClient) ListCategories(context.Context, *productv1.ListCategoriesRequest, ...grpc.CallOption) (*productv1.ListCategoriesResponse, error) {
+	return &productv1.ListCategoriesResponse{}, nil
+}
+
+func (c *stubReindexProductClient) ListProductsForIndex(_ context.Context, in *productv1.ListProductsForIndexRequest, _ ...grpc.CallOption) (*productv1.ListProductsForIndexResponse, error) {
+	afterID := in.GetAfterId()
+	pageSize := int(in.GetPageSize())
+	if pageSize <= 0 {
+		pageSize = defaultReindexBatchSize
+	}
+
+	page := make([]*productv1.IndexableProduct, 0, pageSize)
+	for _, it := range c.items {
+		if afterID != "" && it.GetId() <= afterID {
+			continue
+		}
+		page = append(page, it)
+		if len(page) == pageSize {
+			break
+		}
+	}
+
+	var nextCursor string
+	hasMore := false
+	if len(page) > 0 {
+		nextCursor = page[len(page)-1].GetId()
+		for _, it := range c.items {
+			if it.GetId() > nextCursor {
+				hasMore = true
+				break
+			}
+		}
+	}
+	return &productv1.ListProductsForIndexResponse{
+		Items:      page,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
+	}, nil
+}
+
+type countingReindexMeili struct {
+	*stubBatchMeili
+	upsertCalls int
+	upsertSizes []int
+	failUpsert  error
+}
+
+func newCountingReindexMeili() *countingReindexMeili {
+	return &countingReindexMeili{stubBatchMeili: newStubBatchMeili()}
+}
+
+func (m *countingReindexMeili) UpsertProducts(ctx context.Context, docs []meili.ProductDoc, wait bool) error {
+	m.mu.Lock()
+	m.upsertCalls++
+	m.upsertSizes = append(m.upsertSizes, len(docs))
+	err := m.failUpsert
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return m.stubBatchMeili.UpsertProducts(ctx, docs, wait)
+}
+
+func TestProcessReindexBatch_2000ProductsBatchLockAndBatchSize(t *testing.T) {
+	ctx := context.Background()
+	const totalProducts = 2000
+
+	tProduct := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	tReview := tProduct.Add(5 * time.Minute)
+
+	repo := newMemReindexBatchRepo()
+	meiliStub := newCountingReindexMeili()
+	allItems := make([]*productv1.IndexableProduct, 0, totalProducts)
+
+	for i := 1; i <= totalProducts; i++ {
+		id := fmt.Sprintf("prod-%04d", i)
+		price := int64(150000 + (i%50)*1000)
+		effPrice := int64(0)
+		origPrice := int64(0)
+		if i%10 == 0 {
+			effPrice = price - 20000
+			origPrice = price
+		}
+
+		repo.products[id] = memReindexRow{
+			productID:           id,
+			shopID:              "shop-1",
+			categoryID:          "cat-1",
+			categoryAncestorIDs: []string{"cat-1"},
+			name:                fmt.Sprintf("Áo thun live %04d", i),
+			nameFolded:          fmt.Sprintf("ao thun live %04d", i),
+			slug:                fmt.Sprintf("ao-thun-%04d", i),
+			minPriceVND:         price,
+			maxPriceVND:         price,
+			effectivePriceVND:   effPrice,
+			originalPriceVND:    origPrice,
+			status:              "APPROVED",
+			ratingAvgX100:       490,
+			reviewCount:         4,
+			inStock:             true,
+			skuCount:            1,
+			skuCodes:            []string{fmt.Sprintf("SKU-%04d", i)},
+			skuIDs:              []string{fmt.Sprintf("sku-%04d", i)},
+			defaultSKUID:        fmt.Sprintf("sku-%04d", i),
+			deleted:             false,
+			textHash:            "hash-live",
+			hasEmbedding:        true,
+			sourceUpdatedAt:     tReview,
+		}
+		// Pre-populate legacy Meilisearch doc missing sort_price_vnd.
+		meiliStub.docs[id] = meili.ProductDoc{
+			ID:           id,
+			ShopID:       "shop-1",
+			Name:         fmt.Sprintf("Áo thun live %04d", i),
+			MinPriceVND:  price,
+			MaxPriceVND:  price,
+			SortPriceVND: 0,
+			Status:       "APPROVED",
+			InStock:      true,
+		}
+		allItems = append(allItems, &productv1.IndexableProduct{
+			Id: id, ShopId: "shop-1", CategoryId: "cat-1",
+			Name: fmt.Sprintf("Snapshot cũ %04d", i), Slug: fmt.Sprintf("ao-thun-%04d", i),
+			MinPriceVnd: price, MaxPriceVnd: price,
+			Status:        productv1.ProductStatus_PRODUCT_STATUS_APPROVED,
+			RatingAvgX100: 400, ReviewCount: 1, TotalStock: 10,
+			UpdatedAt: timestamppb.New(tProduct),
+		})
+	}
+
+	prodClient := &stubReindexProductClient{items: allItems}
+	idx := New(ctx, nil, meiliStub, nil, prodClient, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	defer idx.Stop()
+	idx.reindexRepo = repo
+
+	catMap := map[string]db.SearchCategory{
+		"cat-1": {CategoryID: "cat-1", Name: "Áo nam", Slug: "ao-nam"},
+	}
+	shopMap := map[string]db.SearchShop{
+		"shop-1": {ShopID: "shop-1", Name: "Nexus Store", Slug: "nexus-store", Status: "ACTIVE"},
+	}
+
+	var totalIndexed int64
+	afterID := ""
+	for {
+		resp, err := prodClient.ListProductsForIndex(ctx, &productv1.ListProductsForIndexRequest{
+			AfterId:  afterID,
+			PageSize: defaultReindexBatchSize,
+		})
+		if err != nil {
+			t.Fatalf("ListProductsForIndex: %v", err)
+		}
+		indexed, _, err := idx.processReindexBatch(ctx, resp.GetItems(), ReindexOptions{
+			ReindexProducts:   true,
+			ReindexEmbeddings: false,
+			BatchSize:         defaultReindexBatchSize,
+		}, catMap, shopMap)
+		if err != nil {
+			t.Fatalf("processReindexBatch: %v", err)
+		}
+		totalIndexed += indexed
+		if !resp.GetHasMore() {
+			break
+		}
+		afterID = resp.GetNextCursor()
+	}
+
+	if totalIndexed != totalProducts {
+		t.Fatalf("totalIndexed = %d, want %d", totalIndexed, totalProducts)
+	}
+	if defaultReindexBatchSize != 500 || defaultReindexBatchSize > maxReindexBatchSize {
+		t.Errorf("defaultReindexBatchSize = %d (max=%d), want 500", defaultReindexBatchSize, maxReindexBatchSize)
+	}
+	if repo.lockCalls != 4 {
+		t.Errorf("PG lock calls = %d, want 4 (1 batch lock per 500-product batch)", repo.lockCalls)
+	}
+	if meiliStub.upsertCalls != 4 {
+		t.Errorf("Meilisearch UpsertProducts calls = %d, want 4 (batch sizes=%v)", meiliStub.upsertCalls, meiliStub.upsertSizes)
+	}
+	t.Logf("2000 products reindexed: batch_size=%d pg_lock_calls=%d meili_upsert_calls=%d batch_sizes=%v",
+		defaultReindexBatchSize, repo.lockCalls, meiliStub.upsertCalls, meiliStub.upsertSizes)
+
+	// Verify refreshed Meilisearch documents preserved newer live PG fields and discount sort_price_vnd.
+	if len(meiliStub.docs) != totalProducts {
+		t.Fatalf("meili doc count = %d, want %d", len(meiliStub.docs), totalProducts)
+	}
+	doc1 := meiliStub.docs["prod-0001"]
+	if doc1.Name != "Áo thun live 0001" || doc1.ReviewCount != 4 || doc1.SortPriceVND != 151000 {
+		t.Fatalf("prod-0001 unexpected refreshed doc: %+v", doc1)
+	}
+	doc10 := meiliStub.docs["prod-0010"]
+	if doc10.EffectivePriceVND != 140000 || doc10.OriginalPriceVND != 160000 || doc10.SortPriceVND != 140000 {
+		t.Fatalf("prod-0010 unexpected discounted doc: %+v", doc10)
+	}
+}
+
+func TestProcessReindexBatch_MixedBatchAndS1S4Invariants(t *testing.T) {
+	ctx := context.Background()
+	t1 := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	t2 := t1.Add(10 * time.Minute)
+
+	repo := newMemReindexBatchRepo()
+	// Interleaved by product_id:
+	// - p-01: refreshFromPGOnly (live, reviewed at t2 > t1)
+	// - p-02: normal upsert (source_updated_at == t1)
+	// - p-03: refreshFromPGOnly that gets tombstoned concurrently before WithTx (S4: must NOT resurrect!)
+	// - p-04: pre-existing S4 tombstone at t2 (filtered before WithTx, must NOT resurrect!)
+	// - p-05: normal upsert (brand new row)
+	// - p-06: refreshFromPGOnly with active shop discount
+	repo.products["p-01"] = memReindexRow{
+		productID: "p-01", shopID: "shop-1", categoryID: "cat-1",
+		name: "Live Reviewed 01", nameFolded: "live reviewed 01", slug: "p-01",
+		minPriceVND: 180000, maxPriceVND: 180000, status: "APPROVED",
+		ratingAvgX100: 500, reviewCount: 7, inStock: true, sourceUpdatedAt: t2,
+	}
+	repo.products["p-02"] = memReindexRow{
+		productID: "p-02", shopID: "shop-1", categoryID: "cat-1",
+		name: "Old Name 02", nameFolded: "old name 02", slug: "p-02",
+		minPriceVND: 190000, maxPriceVND: 190000, status: "APPROVED",
+		inStock: true, sourceUpdatedAt: t1,
+	}
+	repo.products["p-03"] = memReindexRow{
+		productID: "p-03", shopID: "shop-1", categoryID: "cat-1",
+		name: "About To Be Tombstoned 03", nameFolded: "about to be tombstoned 03", slug: "p-03",
+		minPriceVND: 150000, maxPriceVND: 150000, status: "APPROVED",
+		inStock: true, sourceUpdatedAt: t2,
+	}
+	repo.products["p-04"] = memReindexRow{
+		productID: "p-04", shopID: "shop-1", deleted: true, sourceUpdatedAt: t2,
+	}
+	repo.products["p-06"] = memReindexRow{
+		productID: "p-06", shopID: "shop-1", categoryID: "cat-1",
+		name: "Discounted Live 06", nameFolded: "discounted live 06", slug: "p-06",
+		minPriceVND: 250000, maxPriceVND: 250000, effectivePriceVND: 199000, originalPriceVND: 250000,
+		status: "APPROVED", inStock: true, sourceUpdatedAt: t2,
+	}
+
+	items := []*productv1.IndexableProduct{
+		{Id: "p-01", ShopId: "shop-1", CategoryId: "cat-1", Name: "Stale 01", Slug: "p-01", MinPriceVnd: 180000, MaxPriceVnd: 180000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+		{Id: "p-02", ShopId: "shop-1", CategoryId: "cat-1", Name: "Updated 02", Slug: "p-02", MinPriceVnd: 195000, MaxPriceVnd: 195000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+		{Id: "p-03", ShopId: "shop-1", CategoryId: "cat-1", Name: "Stale 03", Slug: "p-03", MinPriceVnd: 150000, MaxPriceVnd: 150000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+		{Id: "p-04", ShopId: "shop-1", CategoryId: "cat-1", Name: "Stale Tomb 04", Slug: "p-04", MinPriceVnd: 120000, MaxPriceVnd: 120000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+		{Id: "p-05", ShopId: "shop-1", CategoryId: "cat-1", Name: "Brand New 05", Slug: "p-05", MinPriceVnd: 210000, MaxPriceVnd: 210000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+		{Id: "p-06", ShopId: "shop-1", CategoryId: "cat-1", Name: "Stale 06", Slug: "p-06", MinPriceVnd: 250000, MaxPriceVnd: 250000, Status: productv1.ProductStatus_PRODUCT_STATUS_APPROVED, TotalStock: 5, UpdatedAt: timestamppb.New(t1)},
+	}
+
+	// S1: Meilisearch failure inside WithTx MUST roll back PG mutations cleanly.
+	meiliStub := newCountingReindexMeili()
+	meiliStub.failUpsert = errors.New("meili temporarily unavailable")
+	idx := New(ctx, nil, meiliStub, nil, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	defer idx.Stop()
+	idx.reindexRepo = repo
+
+	if _, _, err := idx.processReindexBatch(ctx, items, ReindexOptions{ReindexProducts: true}, nil, nil); err == nil {
+		t.Fatalf("S1: expected error when Meilisearch batch upsert fails")
+	}
+	if _, inserted := repo.products["p-05"]; inserted {
+		t.Fatalf("S1 violation: brand-new p-05 persisted in PG despite Meilisearch failure")
+	}
+	if repo.products["p-02"].name != "Old Name 02" {
+		t.Fatalf("S1 violation: p-02 mutated in PG despite Meilisearch failure: %+v", repo.products["p-02"])
+	}
+
+	// Retry after Meilisearch recovers, with p-03 concurrently tombstoned between state load and WithTx:
+	// 1 batch lock call, 4 live docs pushed, both pre-existing (p-04) and mid-batch (p-03) tombstones preserved.
+	repo.lockCalls = 0
+	repo.beforeTxHook = func(products map[string]memReindexRow) {
+		p3 := products["p-03"]
+		p3.deleted = true
+		p3.sourceUpdatedAt = t2.Add(time.Minute)
+		products["p-03"] = p3
+	}
+	meiliStub.failUpsert = nil
+	meiliStub.upsertCalls = 0
+
+	indexed, _, err := idx.processReindexBatch(ctx, items, ReindexOptions{ReindexProducts: true}, nil, nil)
+	if err != nil {
+		t.Fatalf("processReindexBatch retry failed: %v", err)
+	}
+	if indexed != 4 {
+		t.Fatalf("indexed = %d, want 4 (p-01, p-02, p-05, p-06)", indexed)
+	}
+	if repo.lockCalls != 1 {
+		t.Errorf("mixed batch PG lock calls = %d, want 1", repo.lockCalls)
+	}
+	if meiliStub.upsertCalls != 1 {
+		t.Errorf("mixed batch Meilisearch upsert calls = %d, want 1", meiliStub.upsertCalls)
+	}
+	if meiliStub.docs["p-01"].Name != "Live Reviewed 01" || meiliStub.docs["p-01"].ReviewCount != 7 {
+		t.Fatalf("p-01 not refreshed from live PG: %+v", meiliStub.docs["p-01"])
+	}
+	if meiliStub.docs["p-02"].Name != "Updated 02" || repo.products["p-02"].name != "Updated 02" {
+		t.Fatalf("p-02 not upserted: meili=%+v pg=%+v", meiliStub.docs["p-02"], repo.products["p-02"])
+	}
+	if meiliStub.docs["p-05"].Name != "Brand New 05" || repo.products["p-05"].name != "Brand New 05" {
+		t.Fatalf("p-05 not inserted: meili=%+v pg=%+v", meiliStub.docs["p-05"], repo.products["p-05"])
+	}
+	if meiliStub.docs["p-06"].SortPriceVND != 199000 || meiliStub.docs["p-06"].EffectivePriceVND != 199000 {
+		t.Fatalf("p-06 discount price not preserved: %+v", meiliStub.docs["p-06"])
+	}
+	for _, tombID := range []string{"p-03", "p-04"} {
+		if !repo.products[tombID].deleted {
+			t.Fatalf("S4 violation: tombstone %s resurrected in PG", tombID)
+		}
+		if _, exists := meiliStub.docs[tombID]; exists {
+			t.Fatalf("S4 violation: tombstone %s pushed to Meilisearch", tombID)
+		}
 	}
 }

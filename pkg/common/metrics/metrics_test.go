@@ -1,8 +1,11 @@
 package metrics
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -123,5 +126,51 @@ func TestHTTPMiddlewareSupportsSSEFlush(t *testing.T) {
 	r.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/v1/payments/p1/events", nil))
 	if !rr.Flushed {
 		t.Fatalf("expected ResponseRecorder to be flushed")
+	}
+}
+
+func TestReadyzRedactsErrorBodyAndLogsDetail(t *testing.T) {
+	var logBuf bytes.Buffer
+	prevLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() {
+		slog.SetDefault(prevLogger)
+	})
+
+	reg := prometheus.NewRegistry()
+	readyErr := errors.New("dial tcp dummy-secret-host:6379: connect: connection refused")
+	ops := NewOpsHandler("gateway", func(context.Context) error { return readyErr }, reg)
+
+	rr := httptest.NewRecorder()
+	ops.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("/readyz status = %d, want 503", rr.Code)
+	}
+	rawBody := rr.Body.String()
+	if strings.Contains(rawBody, "dummy-secret-host:6379") {
+		t.Fatalf("/readyz body leaked internal error detail: %s", rawBody)
+	}
+
+	var payload map[string]string
+	if err := json.Unmarshal(rr.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode /readyz JSON: %v (body=%s)", err, rawBody)
+	}
+	if payload["status"] != "not_ready" {
+		t.Fatalf("payload[status] = %q, want %q", payload["status"], "not_ready")
+	}
+	if payload["service"] != "gateway" {
+		t.Fatalf("payload[service] = %q, want %q", payload["service"], "gateway")
+	}
+	if _, hasErr := payload["error"]; hasErr {
+		t.Fatalf("/readyz JSON must not expose error key, got: %v", payload)
+	}
+
+	logged := logBuf.String()
+	if !strings.Contains(logged, "dummy-secret-host:6379") {
+		t.Fatalf("expected /readyz failure log to include detailed error, got: %q", logged)
+	}
+	if !strings.Contains(logged, `"service":"gateway"`) {
+		t.Fatalf("expected /readyz failure log to include service name, got: %q", logged)
 	}
 }

@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	defaultReindexBatchSize = 200
+	defaultReindexBatchSize = 500
 	maxReindexBatchSize     = 500
 	sweepBatchSize          = 200
 	maxSnippetRunes         = 240
@@ -154,7 +154,7 @@ type reindexBatchRepo interface {
 type reindexBatchTx interface {
 	shopReconcileTx
 	UpsertProductFromReindex(ctx context.Context, arg db.UpsertProductFromReindexParams) (int64, error)
-	LockLiveProductForMeiliRefresh(ctx context.Context, productID string) (db.LockLiveProductForMeiliRefreshRow, error)
+	LockLiveProductsForMeiliRefresh(ctx context.Context, productIDs []string) ([]db.LockLiveProductsForMeiliRefreshRow, error)
 	GetProductDiscountPricesBatch(ctx context.Context, productIDs []string) ([]db.GetProductDiscountPricesBatchRow, error)
 }
 
@@ -1534,27 +1534,74 @@ func (idx *Indexer) processReindexBatch(
 	// S1/S4: Commit PG batch upserts and Meilisearch batch upsert together under PG row locks
 	// (acquired in ascending product_id order), so concurrent product.deleted cannot be resurrected.
 	if err := idx.reindexRepo.WithTx(ctx, func(q reindexBatchTx) error {
-		docsToPush := make([]meili.ProductDoc, 0, len(prepared))
-		reconciledShops := make(map[string]struct{})
+		var (
+			batchIndexed  int64
+			batchEmbedded int64
+		)
+
+		// Reconcile suspended shops in deterministic ascending order before locking product_embeddings.
+		suspendedShops := make([]string, 0)
+		seenSuspShop := make(map[string]struct{})
 		for _, p := range prepared {
 			if p.input.ShopSuspended && p.input.ShopID != "" {
-				if _, done := reconciledShops[p.input.ShopID]; !done {
-					reconciledShops[p.input.ShopID] = struct{}{}
-					if err := idx.reconcileSuspendedShopTx(ctx, q, p.input.ShopID, authSuspendedShops[p.input.ShopID]); err != nil {
-						return err
-					}
+				if _, done := seenSuspShop[p.input.ShopID]; !done {
+					seenSuspShop[p.input.ShopID] = struct{}{}
+					suspendedShops = append(suspendedShops, p.input.ShopID)
 				}
 			}
+		}
+		sort.Strings(suspendedShops)
+		for _, sid := range suspendedShops {
+			if err := idx.reconcileSuspendedShopTx(ctx, q, sid, authSuspendedShops[sid]); err != nil {
+				return err
+			}
+		}
 
+		// When any item in the batch uses the PG-only refresh path, lock all live rows in the batch
+		// in one ORDER BY product_id ASC FOR UPDATE query before any UpsertProductFromReindex runs.
+		// This replaces N per-row lock queries with 1 PG round-trip per batch while keeping row
+		// lock acquisition strictly ascending (deadlock-free with concurrent live event writers).
+		hasRefreshOnly := false
+		for _, p := range prepared {
 			if p.refreshFromPGOnly {
-				row, lockErr := q.LockLiveProductForMeiliRefresh(ctx, p.input.ProductID)
-				if errors.Is(lockErr, pgx.ErrNoRows) {
+				hasRefreshOnly = true
+				break
+			}
+		}
+		var lockedByID map[string]db.LockLiveProductsForMeiliRefreshRow
+		if hasRefreshOnly {
+			lockIDs := make([]string, len(prepared))
+			for i, p := range prepared {
+				lockIDs[i] = p.input.ProductID
+			}
+			lockedRows, lockErr := q.LockLiveProductsForMeiliRefresh(ctx, lockIDs)
+			if lockErr != nil {
+				return fmt.Errorf("lock live products batch for meili refresh: %w", lockErr)
+			}
+			lockedByID = make(map[string]db.LockLiveProductsForMeiliRefreshRow, len(lockedRows))
+			for _, row := range lockedRows {
+				lockedByID[row.ProductID] = row
+			}
+		}
+
+		docsToPush := make([]meili.ProductDoc, 0, len(prepared))
+		upsertedDocIdx := make([]int, 0, len(prepared))
+		for _, p := range prepared {
+			if p.refreshFromPGOnly {
+				row, ok := lockedByID[p.input.ProductID]
+				if !ok {
+					// Concurrently deleted/tombstoned or non-public: never resurrect (S4).
 					continue
 				}
-				if lockErr != nil {
-					return fmt.Errorf("lock live product %s for meili refresh: %w", p.input.ProductID, lockErr)
-				}
-				indexedCount++
+				batchIndexed++
+				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
+				continue
+			}
+
+			// If the batch pre-lock already observed a newer live row (a concurrent live event won
+			// before this TX), refresh Meilisearch from the locked authoritative PG row directly.
+			if row, ok := lockedByID[p.input.ProductID]; ok && row.SourceUpdatedAt.After(p.input.UpdatedAt) {
+				batchIndexed++
 				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
 				continue
 			}
@@ -1601,23 +1648,24 @@ func (idx *Indexer) processReindexBatch(
 			if rows == 0 {
 				// A concurrent live event won the race before this TX. Refresh Meilisearch from the
 				// locked authoritative PG row only if the product is still live and public; a
-				// concurrent tombstone (deleted = TRUE) returns ErrNoRows and is never resurrected.
-				row, lockErr := q.LockLiveProductForMeiliRefresh(ctx, p.input.ProductID)
-				if errors.Is(lockErr, pgx.ErrNoRows) {
-					continue
-				}
+				// concurrent tombstone (deleted = TRUE) returns 0 rows and is never resurrected.
+				racedRows, lockErr := q.LockLiveProductsForMeiliRefresh(ctx, []string{p.input.ProductID})
 				if lockErr != nil {
 					return fmt.Errorf("lock raced live product %s for meili refresh: %w", p.input.ProductID, lockErr)
 				}
-				indexedCount++
-				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
+				if len(racedRows) == 0 {
+					continue
+				}
+				batchIndexed++
+				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(racedRows[0], catMap, shopMap))
 				continue
 			}
 
-			indexedCount++
+			batchIndexed++
 			if embPtr != nil {
-				embeddedCount++
+				batchEmbedded++
 			}
+			upsertedDocIdx = append(upsertedDocIdx, len(docsToPush))
 			docsToPush = append(docsToPush, buildMeiliDoc(
 				p.input, p.nameFolded, p.ancestors, p.inStock, p.skuCodes, p.skuIDs,
 				p.colors, p.colorsFolded, p.colorCodes, p.sizes, p.sizesFolded, catMap, shopMap,
@@ -1625,19 +1673,22 @@ func (idx *Indexer) processReindexBatch(
 		}
 
 		if idx.meili != nil && len(docsToPush) > 0 {
-			// Preserve authoritative active shop discount prices locked in product_embeddings (UC-S18).
-			pushedIDs := make([]string, 0, len(docsToPush))
-			for _, d := range docsToPush {
-				pushedIDs = append(pushedIDs, d.ID)
-			}
-			if prices, pErr := q.GetProductDiscountPricesBatch(ctx, pushedIDs); pErr == nil && len(prices) > 0 {
-				byPID := make(map[string]db.GetProductDiscountPricesBatchRow, len(prices))
-				for _, pr := range prices {
-					byPID[pr.ProductID] = pr
+			// Preserve authoritative active shop discount prices locked in product_embeddings (UC-S18)
+			// for docs built from snapshots; refreshed rows already carry locked PG discount prices.
+			if len(upsertedDocIdx) > 0 {
+				pushedIDs := make([]string, len(upsertedDocIdx))
+				for i, docIdx := range upsertedDocIdx {
+					pushedIDs[i] = docsToPush[docIdx].ID
 				}
-				for i := range docsToPush {
-					if pr, ok := byPID[docsToPush[i].ID]; ok {
-						applyDiscountPricesToDoc(&docsToPush[i], pr.EffectivePriceVnd, pr.OriginalPriceVnd)
+				if prices, pErr := q.GetProductDiscountPricesBatch(ctx, pushedIDs); pErr == nil && len(prices) > 0 {
+					byPID := make(map[string]db.GetProductDiscountPricesBatchRow, len(prices))
+					for _, pr := range prices {
+						byPID[pr.ProductID] = pr
+					}
+					for _, docIdx := range upsertedDocIdx {
+						if pr, ok := byPID[docsToPush[docIdx].ID]; ok {
+							applyDiscountPricesToDoc(&docsToPush[docIdx], pr.EffectivePriceVnd, pr.OriginalPriceVnd)
+						}
 					}
 				}
 			}
@@ -1646,6 +1697,9 @@ func (idx *Indexer) processReindexBatch(
 				return fmt.Errorf("meilisearch reindex batch upsert: %w", err)
 			}
 		}
+
+		indexedCount = batchIndexed
+		embeddedCount = batchEmbedded
 		return nil
 	}); err != nil {
 		return 0, 0, err
@@ -1852,7 +1906,7 @@ func meiliDocFromEmbeddingRow(
 }
 
 func meiliDocFromReindexRefreshRow(
-	r db.LockLiveProductForMeiliRefreshRow,
+	r db.LockLiveProductsForMeiliRefreshRow,
 	catMap map[string]db.SearchCategory,
 	shopMap map[string]db.SearchShop,
 ) meili.ProductDoc {

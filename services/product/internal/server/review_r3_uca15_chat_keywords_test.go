@@ -67,3 +67,43 @@ func TestReviewR3_UCA15_ListBannedKeywordsAllowsChatServiceOnly(t *testing.T) {
 		t.Fatalf("anonymous ListBannedKeywords = %v, want Unauthenticated", err)
 	}
 }
+
+func TestD11_ListBannedKeywordsAllowsChatAndAssistantServicesOnly(t *testing.T) {
+	st := store.NewMemoryStore()
+	srv := New(st, nil)
+
+	modCtx := ctxWithRole("mod-d11", auth.RoleModerator, "")
+	if _, err := srv.CreateBannedKeyword(modCtx, &productv1.CreateBannedKeywordRequest{
+		Term:     "hàng cấm d11",
+		Category: "COUNTERFEIT",
+		Action:   productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_BLOCK,
+	}); err != nil {
+		t.Fatalf("CreateBannedKeyword: %v", err)
+	}
+
+	svcCtx := func(svcName string) context.Context {
+		return auth.WithClaims(context.Background(), &auth.Claims{
+			Role:    auth.ServiceRole,
+			Service: svcName,
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject: svcName,
+			},
+		})
+	}
+
+	for _, allowed := range []string{"chat-service", "assistant-service"} {
+		resp, err := srv.ListBannedKeywords(svcCtx(allowed), &productv1.ListBannedKeywordsRequest{})
+		if err != nil {
+			t.Fatalf("D11: %s ListBannedKeywords must succeed, got %v", allowed, err)
+		}
+		if resp.GetTotal() != 1 || len(resp.GetKeywords()) != 1 || resp.GetKeywords()[0].GetTerm() != "hàng cấm d11" {
+			t.Fatalf("D11: unexpected banned keywords response for %s: %+v", allowed, resp)
+		}
+	}
+
+	for _, denied := range []string{"order-service", "search-service", "payment-service", "notification-service", "user-service"} {
+		if _, err := srv.ListBannedKeywords(svcCtx(denied), &productv1.ListBannedKeywordsRequest{}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("D11: %s ListBannedKeywords = %v, want PermissionDenied", denied, err)
+		}
+	}
+}

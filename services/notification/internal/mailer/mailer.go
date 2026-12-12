@@ -22,9 +22,10 @@ const defaultSMTPTimeout = 10 * time.Second
 
 // Message represents an outbound plain-text email.
 type Message struct {
-	To      string
-	Subject string
-	Body    string
+	To       string
+	FromName string
+	Subject  string
+	Body     string
 }
 
 // Sender transmits email messages (implemented by SMTPMailer for Mailpit or real SMTP providers).
@@ -85,7 +86,8 @@ func NewSMTPMailer(host string, port int, from, username, password string) (*SMT
 
 // FormatMessage builds a clean RFC 5322 UTF-8 message suitable for Mailpit or real SMTP relays.
 func FormatMessage(from string, msg Message, now time.Time) []byte {
-	fromHeader, fromDomain := formatFromAndDomain(from)
+	fromAddr, fromHeader, fromDomain := formatFromParts(from)
+	fromHeader = formatFromHeaderWithName(fromAddr, fromHeader, msg.FromName)
 	return formatMessage(fromHeader, fromDomain, msg, now)
 }
 
@@ -125,18 +127,29 @@ var vietnamZone = time.FixedZone("GMT+7", 7*3600)
 
 // FormatOTPEmail formats a Vietnamese verification OTP email without leaking the OTP code in the Subject.
 func FormatOTPEmail(to, fullName, otp, expiresAt string) Message {
+	return FormatOTPEmailForSite(to, fullName, otp, expiresAt, "")
+}
+
+// FormatOTPEmailForSite formats a Vietnamese verification OTP email using siteName when available,
+// or a neutral registration line when siteName is empty.
+func FormatOTPEmailForSite(to, fullName, otp, expiresAt, siteName string) Message {
 	name := strings.TrimSpace(fullName)
 	if name == "" {
 		name = "bạn"
 	}
+	site := sanitizeHeader(siteName)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
-	b.WriteString("Cảm ơn bạn đã đăng ký tài khoản tại NexusMart.\n")
+	if site != "" {
+		fmt.Fprintf(&b, "Cảm ơn bạn đã đăng ký tài khoản tại %s.\n", site)
+	} else {
+		b.WriteString("Cảm ơn bạn đã đăng ký tài khoản.\n")
+	}
 	fmt.Fprintf(&b, "Mã xác thực OTP của bạn là: %s\n", strings.TrimSpace(otp))
 	if exp := formatOTPExpiry(expiresAt); exp != "" {
 		fmt.Fprintf(&b, "Mã có hiệu lực đến: %s\n", exp)
 	}
-	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không yêu cầu tạo tài khoản NexusMart, vui lòng bỏ qua email này.\n")
+	b.WriteString("\nVui lòng không chia sẻ mã này cho bất kỳ ai. Nếu bạn không yêu cầu tạo tài khoản, vui lòng bỏ qua email này.\n")
 
 	return Message{
 		To:      to,
@@ -153,7 +166,7 @@ func FormatPasswordResetEmail(to, fullName, resetLink, expiresAt string) Message
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Xin chào %s,\n\n", name)
-	b.WriteString("Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản NexusMart của bạn.\n")
+	b.WriteString("Hệ thống đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản NexusMart của bạn.\n")
 	fmt.Fprintf(&b, "Vui lòng truy cập liên kết sau để đặt lại mật khẩu:\n%s\n", strings.TrimSpace(resetLink))
 	if exp := formatOTPExpiry(expiresAt); exp != "" {
 		fmt.Fprintf(&b, "\nLiên kết có hiệu lực đến: %s\n", exp)
@@ -186,7 +199,7 @@ func FormatPasswordChangedEmail(to, fullName, changedAt, via, resetLink string) 
 		fmt.Fprintf(&b, "Mật khẩu tài khoản NexusMart của bạn vừa %s.\n", action)
 	}
 	b.WriteString("Toàn bộ phiên đăng nhập trước đó đã được đăng xuất để bảo vệ tài khoản của bạn.\n\n")
-	b.WriteString("Nếu không phải bạn, hãy đặt lại mật khẩu ngay")
+	b.WriteString("Nếu không phải bạn thực hiện, vui lòng đặt lại mật khẩu ngay")
 	if link := strings.TrimSpace(resetLink); link != "" {
 		fmt.Fprintf(&b, " tại liên kết sau:\n%s\n", link)
 	} else {
@@ -307,7 +320,7 @@ func formatOTPExpiry(raw string) string {
 		return ""
 	}
 	if parsed, err := time.Parse(time.RFC3339, trimmed); err == nil {
-		return parsed.In(vietnamZone).Format("02/01/2006 15:04 (GMT+7)")
+		return parsed.In(vietnamZone).Format("15:04, 02/01/2006")
 	}
 	return trimmed
 }
@@ -395,7 +408,8 @@ func (m *SMTPMailer) Send(ctx context.Context, msg Message) error {
 	if err != nil {
 		return sanitizeSendError("smtp DATA", err, m.password, to, rcptAddr, msg.Subject)
 	}
-	raw := formatMessage(m.fromHeader, m.fromDomain, msg, time.Now().UTC())
+	fromHeader := formatFromHeaderWithName(m.fromAddr, m.fromHeader, msg.FromName)
+	raw := formatMessage(fromHeader, m.fromDomain, msg, time.Now().UTC())
 	if _, err := wc.Write(raw); err != nil {
 		_ = wc.Close()
 		return sanitizeSendError("smtp write body", err, m.password, to, rcptAddr, msg.Subject)
@@ -451,21 +465,34 @@ func parseFromAddress(raw string) (addr, header, domain string, err error) {
 	return parsed.Address, header, domain, nil
 }
 
-func formatFromAndDomain(from string) (string, string) {
+func formatFromParts(from string) (addrStr, header, domain string) {
 	cleanFrom := sanitizeHeader(from)
 	addr, err := mail.ParseAddress(cleanFrom)
 	if err != nil {
-		return cleanFrom, "nexusmart.local"
+		return cleanFrom, cleanFrom, "nexusmart.local"
 	}
-	header := addr.Address
+	header = addr.Address
 	if addr.Name != "" {
 		header = addr.String()
 	}
-	domain := extractEmailDomain(addr.Address)
+	domain = extractEmailDomain(addr.Address)
 	if domain == "" {
 		domain = "nexusmart.local"
 	}
-	return header, domain
+	return addr.Address, header, domain
+}
+
+func formatFromHeaderWithName(fromAddr, defaultHeader, fromName string) string {
+	cleanName := sanitizeHeader(fromName)
+	cleanAddr := sanitizeHeader(fromAddr)
+	if cleanName == "" || cleanAddr == "" {
+		return defaultHeader
+	}
+	formatted := (&mail.Address{Name: cleanName, Address: cleanAddr}).String()
+	if formatted == "" {
+		return defaultHeader
+	}
+	return formatted
 }
 
 func extractEmailDomain(addr string) string {

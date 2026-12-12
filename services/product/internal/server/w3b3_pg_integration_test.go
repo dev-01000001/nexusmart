@@ -102,7 +102,7 @@ func TestPGStore_W3B3_A8_And_B1_RealPG(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("UpdateStock: %v", err)
 		}
-		if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+		if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 			OrderId: runPrefix + "-ord-1", Items: []*productv1.StockReservationItem{{SkuId: sku.GetId(), Quantity: 4}},
 		}); err != nil {
 			t.Fatalf("ReserveStock: %v", err)
@@ -605,7 +605,7 @@ func TestPGStore_W3B3_A8_And_B1_RealPG(t *testing.T) {
 		pRes5 := mkProd(p12SellerA, leafCatID, "PG P12 Res5 "+runPrefix, []*productv1.SKUInput{
 			{SkuCode: runPrefix + "-RES-5", Name: "L", PriceVnd: 110000, Stock: 10},
 		}, true)
-		if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+		if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 			OrderId: runPrefix + "-p12-ord-res5",
 			Items:   []*productv1.StockReservationItem{{SkuId: pRes5.GetSkus()[0].GetId(), Quantity: 5}},
 		}); err != nil {
@@ -614,7 +614,7 @@ func TestPGStore_W3B3_A8_And_B1_RealPG(t *testing.T) {
 		pRes6 := mkProd(p12SellerA, leafCatID, "PG P12 Res6 "+runPrefix, []*productv1.SKUInput{
 			{SkuCode: runPrefix + "-RES-6", Name: "L", PriceVnd: 110000, Stock: 10},
 		}, true)
-		if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+		if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 			OrderId: runPrefix + "-p12-ord-res4",
 			Items:   []*productv1.StockReservationItem{{SkuId: pRes6.GetSkus()[0].GetId(), Quantity: 4}},
 		}); err != nil {

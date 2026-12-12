@@ -2985,3 +2985,344 @@ test("apiRequest 401 token refresh: two concurrent 401 calls share a single in-f
   assert.equal(session.token, "at-fresh-shared");
   assert.equal(session.refreshToken, "rt-fresh-shared");
 });
+
+test("L-23: CATALOG_SHOP_SPEC description is normal store copy without test jargon and follows glossary", async () => {
+  const mod = await import(`./seed.mjs?l23=${Date.now()}`);
+  assert.ok(mod.CATALOG_SHOP_SPEC, "CATALOG_SHOP_SPEC must be exported");
+  assert.equal(mod.CATALOG_SHOP_SPEC.name, "Kho Đại Lý NexusMart");
+  assert.equal(mod.CATALOG_SHOP_SPEC.slug, "kho-dai-ly-nexusmart");
+  const desc = String(mod.CATALOG_SHOP_SPEC.description || "");
+  assert.ok(desc.length >= 30, `expected meaningful store description, got: ${desc}`);
+  assert.doesNotMatch(
+    desc,
+    /kiểm thử|\btest\b|gian hàng|\bsàn\b|\bshop\b/i,
+    `L-23: public shop description must not contain test jargon or non-glossary terms: ${desc}`
+  );
+  assert.match(desc, /cửa hàng/i, `L-23: description should use glossary term "cửa hàng": ${desc}`);
+});
+
+test("L-09: seedFlashSales creates relative-time live & upcoming demo windows, is idempotent on re-run, and refreshes expired windows", async () => {
+  const mod = await import(`./seed.mjs?l09-flash=${Date.now()}`);
+  assert.equal(typeof mod.seedFlashSales, "function", "seedFlashSales must be exported");
+  assert.equal(
+    typeof mod.formatFlashSaleWindowName,
+    "function",
+    "formatFlashSaleWindowName must be exported"
+  );
+
+  // Sample slots mirroring FLASH_SALE_SLOTS structure (1 ended + 1 live + 2 upcoming).
+  const sampleSlots = [
+    { id: "slot-ended", status: "ended", items: [{ id: "fe-1", productId: "prod-a", flashPrice: 120000, totalQuota: 20, limitPerBuyer: 2 }] },
+    {
+      id: "slot-live",
+      status: "live",
+      items: [
+        { id: "fl-1", productId: "prod-a", flashPrice: 149000, totalQuota: 30, limitPerBuyer: 2 },
+        { id: "fl-2", productId: "prod-b", flashPrice: 249000, totalQuota: 25, limitPerBuyer: 2 },
+      ],
+    },
+    {
+      id: "slot-up-1",
+      status: "upcoming",
+      items: [{ id: "fu-1", productId: "prod-c", flashPrice: 299000, totalQuota: 20, limitPerBuyer: 1 }],
+    },
+    {
+      id: "slot-up-2",
+      status: "upcoming",
+      items: [{ id: "fu-2", productId: "prod-b", flashPrice: 239000, totalQuota: 20, limitPerBuyer: 2 }],
+    },
+  ];
+
+  const productByStaticId = new Map([
+    [
+      "prod-a",
+      {
+        id: "bp-a",
+        shop_id: "shop-1",
+        skus: [{ id: "sku-a1", price_vnd: 200000, min_price_30d_vnd: 200000, available_stock: 50, is_active: true }],
+      },
+    ],
+    [
+      "prod-b",
+      {
+        id: "bp-b",
+        shop_id: "shop-2",
+        skus: [{ id: "sku-b1", price_vnd: 320000, min_price_30d_vnd: 320000, available_stock: 40, is_active: true }],
+      },
+    ],
+    [
+      "prod-c",
+      {
+        id: "bp-c",
+        shop_id: "shop-1",
+        skus: [{ id: "sku-c1", price_vnd: 390000, min_price_30d_vnd: 390000, available_stock: 35, is_active: true }],
+      },
+    ],
+  ]);
+
+  const sellerByBackendShopId = new Map([
+    ["shop-1", { token: "tok-seller-1" }],
+    ["shop-2", { token: "tok-seller-2" }],
+  ]);
+
+  // Simulate DB with an old expired 02/12 window + a restricted unrelated active window.
+  const store = {
+    nextFsId: 1,
+    nextItemId: 1,
+    flashSales: [
+      {
+        id: "fs-old-0212",
+        name: "Flash Sale 09:00–21:00",
+        starts_at: "2026-12-02T02:00:00.000Z",
+        ends_at: "2026-12-02T14:00:00.000Z",
+        status: "ENDED",
+        min_discount_percent: 0,
+        category_ids: [],
+      },
+      {
+        id: "fs-restricted",
+        name: "Flash Sale Điện tử 50%",
+        starts_at: "2026-12-12T00:00:00.000Z",
+        ends_at: "2026-12-20T00:00:00.000Z",
+        status: "ACTIVE",
+        min_discount_percent: 50,
+        category_ids: ["cat-electronics"],
+      },
+    ],
+    itemsByFlashSaleId: new Map(),
+  };
+
+  let currentNowMs = Date.parse("2026-12-12T04:30:00.000Z"); // 11:30 VN
+  const fakeApi = async (method, path, opts = {}) => {
+    if (method === "GET" && path === "/api/v1/flash-sales?include_upcoming=true") {
+      // Mirrors promotion ListFlashSales: status <> 'ENDED' AND ends_at > now.
+      const visible = store.flashSales.filter(
+        (fs) => fs.status !== "ENDED" && Date.parse(fs.ends_at) > currentNowMs
+      );
+      return { status: 200, data: { flash_sales: visible } };
+    }
+    if (method === "POST" && path === "/api/v1/admin/flash-sales") {
+      const id = `fs-new-${store.nextFsId++}`;
+      const fs = {
+        id,
+        name: opts.body.name,
+        starts_at: opts.body.starts_at,
+        ends_at: opts.body.ends_at,
+        status: Date.parse(opts.body.starts_at) <= currentNowMs ? "ACTIVE" : "UPCOMING",
+        min_discount_percent: 0,
+        category_ids: [],
+      };
+      store.flashSales.push(fs);
+      store.itemsByFlashSaleId.set(id, []);
+      return { status: 201, data: { flash_sale: fs } };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/admin/flash-sale-items?")) {
+      const parsed = new URL(path, "http://mock.local");
+      const fsId = parsed.searchParams.get("flash_sale_id");
+      return { status: 200, data: { items: store.itemsByFlashSaleId.get(fsId) || [] } };
+    }
+    const regMatch = path.match(/^\/api\/v1\/seller\/flash-sales\/([^/]+)\/items$/);
+    if (method === "POST" && regMatch) {
+      const fsId = decodeURIComponent(regMatch[1]);
+      const item = {
+        id: `fsi-${store.nextItemId++}`,
+        flash_sale_id: fsId,
+        sku_id: opts.body.sku_id,
+        flash_price_vnd: opts.body.flash_price_vnd,
+        total_slots: opts.body.total_slots,
+        per_user_limit: opts.body.per_user_limit,
+        status: "PENDING",
+      };
+      const list = store.itemsByFlashSaleId.get(fsId) || [];
+      list.push(item);
+      store.itemsByFlashSaleId.set(fsId, list);
+      return { status: 201, data: { item } };
+    }
+    const approveMatch = path.match(/^\/api\/v1\/admin\/flash-sale-items\/([^/]+)\/approve$/);
+    if (method === "POST" && approveMatch) {
+      const itemId = decodeURIComponent(approveMatch[1]);
+      for (const items of store.itemsByFlashSaleId.values()) {
+        const found = items.find((it) => it.id === itemId);
+        if (found) found.status = "APPROVED";
+      }
+      return { status: 200, data: { ok: true } };
+    }
+    throw new Error(`unexpected fakeApi call: ${method} ${path}`);
+  };
+
+  // Run 1: must create 1 live + 2 upcoming windows relative to currentNowMs (ignoring ended 02/12 & restricted).
+  const run1 = await mod.seedFlashSales({
+    adminToken: "admin-tok",
+    flashSaleSlots: sampleSlots,
+    productByStaticId,
+    sellerByBackendShopId,
+    nowMs: currentNowMs,
+    apiFn: fakeApi,
+  });
+
+  assert.deepEqual(run1.flashSales, { created: 3, existing: 0 });
+  assert.deepEqual(run1.flashSaleItems, { created: 4, existing: 0 });
+  assert.deepEqual([...run1.liveFlashSkuIds].sort(), ["sku-a1", "sku-b1"]);
+
+  const createdWindows = store.flashSales.filter((fs) => fs.id.startsWith("fs-new-"));
+  assert.equal(createdWindows.length, 3);
+
+  const [liveWin, upWin1, upWin2] = createdWindows;
+  const liveStart = Date.parse(liveWin.starts_at);
+  const liveEnd = Date.parse(liveWin.ends_at);
+  const up1Start = Date.parse(upWin1.starts_at);
+  const up1End = Date.parse(upWin1.ends_at);
+  const up2Start = Date.parse(upWin2.starts_at);
+  const up2End = Date.parse(upWin2.ends_at);
+
+  // Live window must be active at seed time AND remain active for multi-day demos (>= 7 days, target 30 days).
+  assert.ok(liveStart <= currentNowMs && currentNowMs < liveEnd, "live window must span nowMs");
+  const liveHorizonHours = (liveEnd - currentNowMs) / (60 * 60 * 1000);
+  assert.ok(
+    liveHorizonHours >= 7 * 24,
+    `L-09: live window must stay open for multi-day demos (>= 168h), got ${liveHorizonHours}h`
+  );
+
+  // Upcoming windows must start strictly in the future and never overlap each other or the live window.
+  assert.ok(up1Start > currentNowMs && up1Start >= liveEnd && up1End > up1Start);
+  assert.ok(up2Start > currentNowMs && up2Start >= up1End && up2End > up2Start);
+
+  // Cross-day window name must include dates (never ambiguous "HH:mm–HH:mm").
+  assert.match(liveWin.name, /^Flash Sale \d{2}:\d{2} \d{2}\/\d{2}–\d{2}:\d{2} \d{2}\/\d{2}$/);
+  assert.equal(
+    mod.formatFlashSaleWindowName(
+      Date.parse("2026-12-12T02:00:00.000Z"),
+      Date.parse("2026-12-12T14:00:00.000Z")
+    ),
+    "Flash Sale 09:00–21:00"
+  );
+
+  // Run 2 (10 days later — still within the 30-day live window): must be 100% idempotent, 0 new windows or items.
+  currentNowMs += 10 * 24 * 60 * 60 * 1000;
+  const run2 = await mod.seedFlashSales({
+    adminToken: "admin-tok",
+    flashSaleSlots: sampleSlots,
+    productByStaticId,
+    sellerByBackendShopId,
+    nowMs: currentNowMs,
+    apiFn: fakeApi,
+  });
+  assert.deepEqual(run2.flashSales, { created: 0, existing: 3 });
+  assert.deepEqual(run2.flashSaleItems, { created: 0, existing: 4 });
+  assert.equal(
+    store.flashSales.filter((fs) => fs.id.startsWith("fs-new-")).length,
+    3,
+    "re-running seed must not create duplicate flash sale windows"
+  );
+  assert.deepEqual([...run2.liveFlashSkuIds].sort(), ["sku-a1", "sku-b1"]);
+});
+
+test("L-09: Flash Sales remain strictly in hoat-dong layer (dev only, forbidden in prod profile)", async () => {
+  const { validateSeedConfig } = await import(`./seed.mjs?l09-layer=${Date.now()}`);
+
+  // Per tools/seed/README.md: prod forbids hoat-dong (where Flash Sales live).
+  assert.throws(
+    () =>
+      validateSeedConfig({
+        rawProfile: "prod",
+        rawLayers: "nen,trung-bay,hoat-dong",
+        passwordsFile: "/tmp/demo-passwords.json",
+        env: { ADMIN_BOOTSTRAP_EMAIL: "admin@prod.example", ADMIN_BOOTSTRAP_PASSWORD: "StrongProdPassword!2026" },
+      }),
+    /forbids layer "hoat-dong"/
+  );
+
+  // Valid prod config (nen,trung-bay) must succeed and exclude hoat-dong.
+  const prodCfg = validateSeedConfig({
+    rawProfile: "prod",
+    rawLayers: "nen,trung-bay",
+    passwordsFile: "/tmp/demo-passwords.json",
+    env: { ADMIN_BOOTSTRAP_EMAIL: "admin@prod.example", ADMIN_BOOTSTRAP_PASSWORD: "StrongProdPassword!2026" },
+  });
+  assert.equal(prodCfg.profile, "prod");
+  assert.equal(prodCfg.layers.has("hoat-dong"), false);
+
+  // Verify seed.mjs only imports flash-sale.ts and invokes seedFlashSales inside the hoat-dong layer block.
+  const src = readFileSync(new URL("./seed.mjs", import.meta.url), "utf8");
+  const hoatDongIdx = src.indexOf('if (layers.has("hoat-dong")) {');
+  assert.ok(hoatDongIdx > 0, 'seed.mjs must gate activity layer behind if (layers.has("hoat-dong"))');
+  const beforeHoatDong = src.slice(0, hoatDongIdx);
+  const afterHoatDong = src.slice(hoatDongIdx);
+
+  assert.equal(
+    beforeHoatDong.includes("data/flash-sale.ts"),
+    false,
+    "trung-bay / prod path must never import data/flash-sale.ts"
+  );
+  assert.ok(
+    afterHoatDong.includes("data/flash-sale.ts") && afterHoatDong.includes("await seedFlashSales("),
+    "hoat-dong layer must lazy-import data/flash-sale.ts and call seedFlashSales"
+  );
+});
+
+test("L-09: seedFlashSales creates fresh live window without overlapping an existing upcoming window", async () => {
+  const { seedFlashSales } = await import(`./seed.mjs?l09-overlap=${Date.now()}`);
+  assert.equal(typeof seedFlashSales, "function", "seedFlashSales must be exported");
+
+  const nowMs = Date.parse("2026-12-12T04:30:00.000Z"); // 11:30 VN
+  const existingUpcomingStart = Date.parse("2026-12-15T04:00:00.000Z"); // +3 days
+  const existingUpcomingEnd = Date.parse("2026-12-22T04:00:00.000Z");
+  const created = [];
+
+  const fakeApi = async (method, path, opts = {}) => {
+    if (method === "GET" && path === "/api/v1/flash-sales?include_upcoming=true") {
+      return {
+        status: 200,
+        data: {
+          flash_sales: [
+            {
+              id: "fs-up-existing",
+              name: "Flash Sale 11:00 15/12–11:00 22/12",
+              starts_at: new Date(existingUpcomingStart).toISOString(),
+              ends_at: new Date(existingUpcomingEnd).toISOString(),
+              status: "UPCOMING",
+              min_discount_percent: 0,
+              category_ids: [],
+            },
+          ],
+        },
+      };
+    }
+    if (method === "POST" && path === "/api/v1/admin/flash-sales") {
+      const fs = {
+        id: `fs-created-${created.length + 1}`,
+        ...opts.body,
+        status: "ACTIVE",
+        min_discount_percent: 0,
+        category_ids: [],
+      };
+      created.push(fs);
+      return { status: 201, data: { flash_sale: fs } };
+    }
+    if (method === "GET" && path.startsWith("/api/v1/admin/flash-sale-items?")) {
+      return { status: 200, data: { items: [] } };
+    }
+    throw new Error(`unexpected call: ${method} ${path}`);
+  };
+
+  const res = await seedFlashSales({
+    adminToken: "admin-tok",
+    flashSaleSlots: [
+      { id: "slot-live", status: "live", items: [] },
+      { id: "slot-up-1", status: "upcoming", items: [] },
+    ],
+    productByStaticId: new Map(),
+    sellerByBackendShopId: new Map(),
+    nowMs,
+    apiFn: fakeApi,
+  });
+
+  assert.deepEqual(res.flashSales, { created: 1, existing: 1 });
+  assert.equal(created.length, 1);
+  assert.ok(Date.parse(created[0].starts_at) <= nowMs && nowMs < Date.parse(created[0].ends_at));
+  assert.equal(
+    Date.parse(created[0].ends_at),
+    existingUpcomingStart,
+    "new live window must stop at existing upcoming window start to avoid SKU overlap"
+  );
+});

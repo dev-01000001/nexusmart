@@ -583,7 +583,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 		if err != nil || relResp.GetReleased() || relResp.GetAlreadyReleased() {
 			t.Fatalf("early ReleaseStock (1st tombstone): want Released=false AlreadyReleased=false, got resp=%+v err=%v", relResp, err)
 		}
-		if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+		if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 			OrderId: earlyOrder,
 			Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 4}},
 		}); status.Code(err) != codes.FailedPrecondition {
@@ -610,7 +610,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				<-start
-				_, _ = srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+				_, _ = srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 					OrderId: raceOrd,
 					Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 3}},
 				})
@@ -784,7 +784,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 			runPrefix + "-s-del",
 			runPrefix + "-s-inact",
 		}
-		p1, err := srv.ListProducts(adminCtx, &productv1.ListProductsRequest{
+		p1, err := srv.ListProducts(ctx, &productv1.ListProductsRequest{
 			SkuIds:   querySKUs,
 			SortBy:   "price_asc",
 			Page:     1,
@@ -806,6 +806,18 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 		})
 		if err != nil || p2.GetTotal() != 3 || len(p2.GetProducts()) != 1 || p2.GetProducts()[0].GetId() != runPrefix+"-p-3" {
 			t.Fatalf("ListProducts(sku_ids) page 2: want total=3 [p-3], got total=%d products=%+v err=%v", p2.GetTotal(), p2.GetProducts(), err)
+		}
+
+		// Admin with products.read receives non-public (p-pend) and INACTIVE SKU (s-inact -> p-5) too, still excluding soft-deleted p-del.
+		adminAll, err := srv.ListProducts(adminCtx, &productv1.ListProductsRequest{
+			SkuIds:   querySKUs,
+			SortBy:   "price_asc",
+			Page:     1,
+			PageSize: 10,
+		})
+		if err != nil || adminAll.GetTotal() != 5 || len(adminAll.GetProducts()) != 5 {
+			t.Fatalf("admin ListProducts(sku_ids): want total=5 (p-1,p-2,p-3,p-5,p-pend), got total=%d len=%d err=%v",
+				adminAll.GetTotal(), len(adminAll.GetProducts()), err)
 		}
 
 		// Verify EXPLAIN plan uses index scans on skus & products (no Seq Scan on products).
