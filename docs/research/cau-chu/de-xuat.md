@@ -117,6 +117,7 @@ Phát sinh ở bước 5 (12/12): `error-map.ts` đã có câu riêng cho các m
 | `web/src/features/account/AccountClientView.tsx:1578` | "≥ 8" → "ít nhất 8 ký tự" | 4 |
 | `web/src/lib/server/proxy-security.ts` | Câu báo tệp quá 2 MB theo mẫu "Tệp vượt quá dung lượng cho phép (tối đa 2 MB). Vui lòng chọn tệp nhỏ hơn." | Chưa có chủ |
 | `services/payment/src/error.rs` | Tiền tố mã lỗi để `error-map` nhận đúng mã | 6 |
+| `web/src/lib/server/error-map.ts` (nhánh `GUARDRAIL_BLOCKED` nhận diện theo câu) | **P2, làm tiếp:** khi `main` đã có cả nhánh phiên 5 và bản sửa của phiên 2 (thêm `GUARDRAIL_BLOCKED` vào danh sách tiền tố ở `services/assistant/internal/grpcserver/server.go`), bỏ nhánh nhận diện theo câu tiếng Việt, chỉ giữ nhận diện theo mã. Lý do: nếu sau này ai đổi câu ở `seller.go`, map sẽ hỏng mà không ai hay | 5 |
 
 ## 8. Câu hỏi cho chủ dự án
 

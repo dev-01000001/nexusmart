@@ -113,6 +113,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "INVALID_CURRENT_PASSWORD",
   "BUYER_BLOCKED_BY_SHOP",
   "EXCHANGE_PRICE_HIGHER",
+  "GUARDRAIL_BLOCKED",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -228,6 +229,32 @@ function resolveSpecificVietnameseMessage(
   rawCodeLower = ""
 ): string | null {
   const lower = rawMessage.toLowerCase();
+
+  // Seller AI assistant guardrail blocks (services/assistant/internal/service/seller.go)
+  const isGuardrailCode = code === "GUARDRAIL_BLOCKED" || /^guardrail_blocked\b/.test(lower.trim());
+  const isGuardrailText = status === 400 || code === "INVALID_ARGUMENT";
+  if (isGuardrailCode || isGuardrailText) {
+    if (lower.includes("vượt ngoài phạm vi báo cáo")) {
+      return "Câu hỏi nằm ngoài phạm vi báo cáo của cửa hàng. Vui lòng hỏi về doanh thu, đơn hàng hoặc sản phẩm của cửa hàng.";
+    }
+    if (lower.includes("chứa nội dung không hợp lệ")) {
+      if (lower.includes("tên sản phẩm")) {
+        return "Tên sản phẩm có nội dung không được phép. Vui lòng sửa tên rồi thử lại.";
+      }
+      if (lower.includes("danh mục")) {
+        return "Danh mục có nội dung không được phép. Vui lòng chọn danh mục khác rồi thử lại.";
+      }
+      if (lower.includes("tên thuộc tính")) {
+        return "Tên thuộc tính có nội dung không được phép. Vui lòng sửa lại rồi thử lại.";
+      }
+      if (lower.includes("giá trị thuộc tính")) {
+        return "Giá trị thuộc tính có nội dung không được phép. Vui lòng sửa lại rồi thử lại.";
+      }
+    }
+    if (isGuardrailCode) {
+      return "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.";
+    }
+  }
 
   // Auth, lock reason, password reset & OTP domain mappings (services/user)
   if (code === "INVALID_CURRENT_PASSWORD") {

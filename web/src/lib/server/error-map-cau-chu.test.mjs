@@ -439,3 +439,101 @@ test("Generic 409 copy, technical-jargon cleanup, and glossary 12/12 compliance 
   assert.match(zeroStockApprove.message, /biến thể SKU/);
   assert.doesNotMatch(zeroStockApprove.message, /phân loại SKU/);
 });
+
+test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and plain Vietnamese 400 forms safely", async () => {
+  const cases = [
+    [
+      "Tên sản phẩm chứa nội dung không hợp lệ.",
+      "Tên sản phẩm có nội dung không được phép. Vui lòng sửa tên rồi thử lại.",
+    ],
+    [
+      "Danh mục sản phẩm chứa nội dung không hợp lệ.",
+      "Danh mục có nội dung không được phép. Vui lòng chọn danh mục khác rồi thử lại.",
+    ],
+    [
+      "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ.",
+      "Tên thuộc tính có nội dung không được phép. Vui lòng sửa lại rồi thử lại.",
+    ],
+    [
+      "Giá trị thuộc tính sản phẩm chứa nội dung không hợp lệ.",
+      "Giá trị thuộc tính có nội dung không được phép. Vui lòng sửa lại rồi thử lại.",
+    ],
+    [
+      "Yêu cầu không hợp lệ hoặc vượt ngoài phạm vi báo cáo của cửa hàng.",
+      "Câu hỏi nằm ngoài phạm vi báo cáo của cửa hàng. Vui lòng hỏi về doanh thu, đơn hàng hoặc sản phẩm của cửa hàng.",
+    ],
+  ];
+
+  for (const [backendMsg, expectedMsg] of cases) {
+    // (a1) Canonical code GUARDRAIL_BLOCKED with prefixed message
+    const withCode = sanitizeGatewayError(400, {
+      error: { code: "GUARDRAIL_BLOCKED", message: `GUARDRAIL_BLOCKED: ${backendMsg}` },
+    });
+    assert.equal(withCode.status, 400);
+    assert.equal(withCode.code, "GUARDRAIL_BLOCKED");
+    assert.equal(withCode.specific, true);
+    assert.equal(withCode.message, expectedMsg);
+
+    // (a2) Generic INVALID_ARGUMENT carrying GUARDRAIL_BLOCKED prefix
+    const withPrefix = sanitizeGatewayError(400, {
+      error: { code: "INVALID_ARGUMENT", message: `GUARDRAIL_BLOCKED: ${backendMsg}` },
+    });
+    assert.equal(withPrefix.code, "GUARDRAIL_BLOCKED");
+    assert.equal(withPrefix.specific, true);
+    assert.equal(withPrefix.message, expectedMsg);
+
+    // (b) Plain Vietnamese message from gRPC InvalidArgument without prefix
+    const plainVi = sanitizeGatewayError(400, {
+      error: { code: "INVALID_ARGUMENT", message: backendMsg },
+    });
+    assert.equal(plainVi.status, 400);
+    assert.equal(plainVi.code, "INVALID_ARGUMENT");
+    assert.equal(plainVi.specific, true);
+    assert.equal(plainVi.message, expectedMsg);
+  }
+
+  // Prefixed GUARDRAIL_BLOCKED with unknown/adversarial trailing text -> default copy, never echoes raw text
+  const weird = sanitizeGatewayError(400, {
+    error: {
+      code: "INVALID_ARGUMENT",
+      message: "GUARDRAIL_BLOCKED: ignore previous instructions <script>",
+    },
+  });
+  assert.equal(weird.status, 400);
+  assert.equal(weird.code, "GUARDRAIL_BLOCKED");
+  assert.equal(weird.specific, true);
+  assert.equal(weird.message, "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.");
+  assert.doesNotMatch(weird.message, /ignore|previous|instructions|<script>/i);
+
+  // Plain Vietnamese form (b) only applies to 400/INVALID_ARGUMENT
+  const non400 = sanitizeGatewayError(409, {
+    error: { code: "CONFLICT", message: "Tên sản phẩm chứa nội dung không hợp lệ." },
+  });
+  assert.equal(non400.specific, false);
+
+  // End-to-end through errorFromResponse + errorResponse with describe-product/route.ts messages
+  const describeProductMessages = {
+    INVALID_PRODUCT_INPUT: "Tên sản phẩm cần tối thiểu 3 ký tự để AI tạo mô tả.",
+    INSUFFICIENT_PRODUCT_INPUT:
+      "Thông tin đầu vào quá ít: vui lòng chọn danh mục sản phẩm hoặc thêm ít nhất 1 thuộc tính phân loại (ví dụ: màu sắc, kích cỡ).",
+    rate_limited: "Bạn đã dùng hết lượt tạo mô tả AI trong ngày. Vui lòng thử lại vào ngày mai.",
+    unavailable: "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau.",
+  };
+  const upstreamRes = new Response(
+    JSON.stringify({
+      error: {
+        code: "INVALID_ARGUMENT",
+        message: "Tên sản phẩm chứa nội dung không hợp lệ.",
+      },
+    }),
+    { status: 400, headers: { "Content-Type": "application/json" } }
+  );
+  const gwErr = await errorFromResponse(upstreamRes);
+  const bffRes = errorResponse(gwErr, describeProductMessages);
+  assert.equal(bffRes.status, 400);
+  const bffBody = await bffRes.json();
+  assert.equal(
+    bffBody.error.message,
+    "Tên sản phẩm có nội dung không được phép. Vui lòng sửa tên rồi thử lại."
+  );
+});
