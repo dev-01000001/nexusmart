@@ -170,8 +170,9 @@ function normalizePublicSiteResponse(
 }
 
 /**
- * Anonymous, tagged fetch of a PUBLISHED site by normalized host.
- * Tagged with `site-host:<host>` so publish/rollback/suspend revalidate it immediately.
+ * Anonymous, uncached fetch of a PUBLISHED site by normalized host.
+ * Bypasses Next.js fetch cache (`cache: "no-store"`) and deduplicates within a single render via
+ * React `cache()` so publish, rollback, and suspend take effect immediately.
  */
 export const fetchPublishedSiteByHost = cache(
   async (rawHost: string): Promise<PublicSitePayload | null> => {
@@ -182,8 +183,7 @@ export const fetchPublishedSiteByHost = cache(
       const data = await gw<RawPublicSiteResponse>("/api/v1/sites/by-host", {
         auth: "none",
         query: { host: hostname },
-        revalidate: SITE_REVALIDATE_SECONDS,
-        tags: [`site-host:${hostname}`],
+        cache: "no-store",
       });
       return normalizePublicSiteResponse(data);
     } catch (err) {
@@ -242,8 +242,7 @@ export async function fetchPublishedSiteByShop(
         `/api/v1/sites/by-shop/${encodeURIComponent(cleanShopId)}`,
         {
           auth: "none",
-          revalidate: SITE_REVALIDATE_SECONDS,
-          tags: [`site-shop:${cleanShopId}`],
+          cache: "no-store",
         }
       );
     }

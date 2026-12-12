@@ -7,6 +7,7 @@ import {
   type RawSiteDomain,
   type SiteDomainDTO,
 } from "@/lib/site/domains";
+import { normalizeHostHeader } from "@/lib/site/host";
 import { GatewayError, SAFE_MESSAGES, errorResponse, logServer } from "./errors";
 import { gw } from "./gateway";
 import { publishedSiteHostCache } from "./siteLookup";
@@ -49,14 +50,16 @@ export function revalidateDomainCaches(opts: {
   const shopId = opts.shopId?.trim() || "";
   const hosts = new Set<string>();
   for (const raw of opts.hosts ?? []) {
-    const clean = raw?.trim().toLowerCase();
+    const trimmed = raw?.trim() || "";
+    if (!trimmed) continue;
+    const clean = normalizeHostHeader(trimmed).hostname || trimmed.toLowerCase();
     if (clean) hosts.add(clean);
   }
 
   for (const h of hosts) {
     publishedSiteHostCache.delete(h);
   }
-  if (opts.clearHostCache) {
+  if (opts.clearHostCache || (shopId && hosts.size === 0)) {
     publishedSiteHostCache.clear();
   }
 

@@ -146,8 +146,7 @@ export const fetchPublishedSiteTemplateByHost = cache(
       const data = await gw<RawPublicSiteResponse>("/api/v1/sites/by-host", {
         auth: "none",
         query: { host: hostname },
-        revalidate: SITE_REVALIDATE_SECONDS,
-        tags: [`site-host:${hostname}`],
+        cache: "no-store",
       });
       return normalizePublishedSiteTemplate(data);
     } catch (err) {

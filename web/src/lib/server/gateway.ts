@@ -47,6 +47,10 @@ export interface GwOptions {
    */
   revalidate?: number | false;
   tags?: string[];
+  /**
+   * Explicit `"no-store"` bypasses Next.js fetch cache regardless of `revalidate` or `tags`.
+   */
+  cache?: "no-store";
 }
 
 /**
@@ -55,7 +59,7 @@ export interface GwOptions {
  */
 export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
   const method = opts.method ?? "GET";
-  const cacheable = opts.revalidate !== undefined;
+  const cacheable = opts.cache !== "no-store" && opts.revalidate !== undefined;
   const reqHeaders: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) reqHeaders["Content-Type"] = "application/json";
   if (opts.idempotencyKey) reqHeaders["Idempotency-Key"] = opts.idempotencyKey;
