@@ -54,5 +54,5 @@
 
 - **Nhãn flash sale.** Shopee chỉ gắn nhãn khi có khung giờ thật, và báo giờ bắt đầu nếu đợt chưa diễn ra. NexusMart đang gắn nhãn từ cờ tĩnh (lỗi L1).
 - **Đơn mua.** Shopee chia tab theo trạng thái và có ô tìm đơn. Người mua Việt Nam đã quen cách này.
-- **Trả hàng sau khi đã nhận.** Shopee cho trả trong 15 ngày kể từ khi nhận, kể cả khi đã xác nhận "Đã nhận hàng". NexusMart theo UC-B17: xác nhận đã nhận là hết quyền trả. Đây là quyết định nghiệp vụ của chủ dự án, không phải lỗi.
+- **Trả hàng sau khi đã nhận.** Shopee ghi cho trả trong 15 ngày kể từ khi nhận hàng. Việc vẫn trả được sau khi đã bấm "Đã nhận hàng" chỉ có ở nguồn bên thứ ba, chưa xác nhận. NexusMart theo UC-B17: xác nhận đã nhận là hết quyền trả. Đây là quyết định nghiệp vụ của chủ dự án, không phải lỗi.
 - **Phân loại.** Shopee không chọn sẵn size. Baymard cũng khuyên như vậy.

@@ -21,7 +21,7 @@
 | Shopify báo "shipping calculated at checkout" thay vì cho thấy phí ship trong giỏ | **Đúng.** | `locales/en.default.json` của Horizon |
 | Baymard: "chi phí phát sinh quá cao" là lý do bỏ giỏ số 1 | **Đúng, nhưng con số khác nhau theo năm.** Trang hiện tại ghi ~40%. Trang cũ ghi 48%. Báo cáo agy ghi "~40%". | [baymard.com/blog/cart-abandonment-rate](https://baymard.com/blog/cart-abandonment-rate) |
 | Baymard: bắt tạo tài khoản khiến khoảng 18–24% bỏ giỏ | **Đúng.** Trang hiện tại ghi 18%. | Như trên |
-| Shopee: bấm "Đã nhận hàng" là hết quyền trả hàng | **Sai với chính sách hiện tại.** Trang sản phẩm ghi "15-Day Change Of Mind", tính từ ngày nhận hàng. | [shopee-tanmat-04]; [viettelstore.vn](https://viettelstore.vn/tin-tuc/cach-hoan-tien-tren-shopee-khi-da-nhan-hang-chi-tiet-tu-a-z-cho-nguoi-mua) |
+| Shopee: bấm "Đã nhận hàng" là hết quyền trả hàng | **Có thể không còn đúng.** Trang sản phẩm ghi "15-Day Change Of Mind", tính từ khi nhận hàng. Câu "vẫn trả được sau khi đã bấm Đã nhận hàng" chỉ có ở nguồn bên thứ ba. Trên help.shopee.vn chưa thấy văn bản chính thức. | [shopee-tanmat-04]; [viettelstore.vn](https://viettelstore.vn/tin-tuc/cach-hoan-tien-tren-shopee-khi-da-nhan-hang-chi-tiet-tu-a-z-cho-nguoi-mua) |
 | Shopee chỉ gắn nhãn flash sale khi có khung giờ, và báo giờ bắt đầu | **Đúng.** Thấy "FLASH SALE Starts at 22:00, 12 Dec". | [shopee-tanmat-02] |
 | Shopee: bộ lọc ở cột trái, sắp xếp có "Bán chạy", đơn mua chia tab theo trạng thái | **Đúng.** | [shopee-tanmat-01], [shopee-tanmat-05] |
 | Haravan/Sapo: phí GHN/GHTK tính thời gian thực, có ngày giao, VietQR động | **Chưa kiểm tận mắt.** Chỉ có trong báo cáo agy. | `haravan-sapo.md` |
@@ -30,7 +30,7 @@
 
 | # | Ưu tiên | Lỗi | Chỗ sửa | Công sức | Rủi ro hồi quy | Tiêu chí nghiệm thu |
 |---|---|---|---|---|---|---|
-| L1 | **P0** | Thẻ sản phẩm hiện nhãn "Flash Sale một số phân loại" khi không có đợt flash sale. Trên prod sẽ lộ sau 00:00 ngày 13/12. | `lib/server/sites.ts:431-436`, `:921-926`, `lib/catalog-map.ts:1465`: luôn tính lại cờ từ khung giờ thật, bỏ chép cờ tĩnh. **Không** xoá dữ liệu `data/products.ts`. | S | Thấp. Chú ý trang flash sale và thẻ trong đợt đang chạy. | Unit test: không có khung giờ → 0 thẻ mang nhãn; có khung → chỉ sản phẩm trong khung mang nhãn. Playwright trên `bach-dang` khi không có đợt: 0 chuỗi "Flash Sale" trên trang chủ, trang tìm 0 kết quả, gợi ý ở giỏ và ở trang đơn. |
+| L1 | **P0** | Thẻ sản phẩm hiện nhãn "Flash Sale một số phân loại" khi không có đợt flash sale. Cờ tĩnh này còn **chặn giá giảm của shop** trên thẻ (`features/site/cardPricing.ts:32`, `homeDiscovery.ts:563`). Prod: dự đoán theo code, chưa thấy tận mắt. 22:00 ngày 12/12 (giờ VN), `bach-dang.nexusmartai.store` có hai sản phẩm mang cờ tĩnh (`ao-thun-cotton-compact-trang`, `combo-3-quan-lot-boxer-modal`) đang hiện nhãn đúng theo đợt 12.12. Sau 00:00 ngày 13/12, theo code, nhãn chuyển sang nhãn sai. | Gốc ở `lib/server/sites.ts:431-436`, `:921-926` và `lib/catalog-map.ts:1465`: luôn tính lại cờ từ khung giờ thật, bỏ chép cờ tĩnh. **Hai file này không thuộc danh sách file của phiên 4** (xem câu hỏi 1). Nếu chỉ được sửa file của mình thì phải chặn ở 4 nơi đọc cờ (`SiteProductCard.tsx:73,125`, `SiteSearchResults.tsx:142`, `cardPricing.ts:32`, `homeDiscovery.ts:563`). Cách này chỉ chữa triệu chứng, và mọi nơi khác đọc `isFlashSale` vẫn thấy cờ cũ. **Không** xoá dữ liệu `data/products.ts`. | S | Thấp. Chú ý trang flash sale và thẻ trong đợt đang chạy. | Unit test: không có khung giờ → 0 thẻ mang nhãn và giá giảm của shop vẫn hiện; có khung → chỉ sản phẩm trong khung mang nhãn. Playwright trên `bach-dang` khi không có đợt: 0 chuỗi "Flash Sale" trên trang chủ, trang tìm 0 kết quả, gợi ý ở giỏ và ở trang đơn. |
 | L2 | P1 | Trang thanh toán hiện dòng hàng của giỏ ở client nhưng đặt đơn bằng giỏ trên server | `checkout/CheckoutClient.tsx:1500`, `:719`, `:1144`: vẽ dòng hàng từ cùng giỏ server dùng để tính tiền. Khi giỏ đổi thì báo "Giỏ hàng vừa thay đổi" và tải lại trước khi cho đặt. | M | Trung bình: chạm mua ngay (chỉ chọn món đang mua) và flash sale. | Test hai tab: tab B thêm món, tab A bấm "Đặt hàng" → thấy thông báo và danh sách mới, không đặt ngay. Dòng hàng cộng lại đúng bằng "Tạm tính". |
 | L3 | P1 | Ngăn "Đã thêm vào giỏ" ghi "Tạm tính" nhưng chỉ là tiền món vừa thêm | `SitePdpView.tsx:672`, `catalog/CartConfirmSheet.tsx:87`: hiện tạm tính và số món của **cả giỏ**, lấy từ giỏ trả về sau khi thêm | S | Thấp | Giỏ có 4 món, thêm món thứ 5 → ngăn hiện tổng bằng tổng ở `/cart`. |
 | L4 | P1 | Khách bấm mua, đăng nhập xong thì mất món đã chọn | `SitePdpView.tsx:643-645`: đưa SKU, số lượng và kiểu (thêm giỏ hay mua ngay) vào `next`. Sau khi đăng nhập hoặc đăng ký thì làm tiếp. Chỉ nhận đường dẫn nội bộ. | M | Trung bình: chạm chuyển hướng sau đăng nhập. Phải giữ chặn open redirect. | Khách 390 px bấm "Mua ngay" → đăng ký → OTP → thẳng tới `/checkout` với đúng SKU và số lượng, không bấm lại. Khách 1440 px bấm "Thêm vào giỏ" → đăng nhập → giỏ có đúng món, ngăn giỏ mở. |
@@ -49,7 +49,7 @@ L11 (menu "Flash Sale" khi không có đợt) thuộc `SiteChrome` của phiên 
 | # | Ưu tiên | Hạng mục | Shopify | Shopee / nền tảng khác | NexusMart hiện tại | Đề xuất | Công sức | Rủi ro hồi quy | Tiêu chí nghiệm thu |
 |---|---|---|---|---|---|---|---|---|---|
 | C1 | P1 | Xác minh số điện thoại cho COD ngay trong trang thanh toán | Không bắt xác minh, số điện thoại tuỳ chọn [shopify-tanmat-01] | Haravan/Sapo bắt nhập số điện thoại, không OTP (báo cáo agy) | Bắt rời trang sang `/account#verify-phone`. Số trong địa chỉ không điền sẵn. Mã gửi qua email. `CheckoutClient.tsx:1850`, `:2506-2523` [w390-18-checkout-cod] | Chọn COD mà chưa xác minh → mở hộp thoại OTP **ngay tại trang thanh toán**, điền sẵn số của địa chỉ giao. Vẫn giữ UC-PAY02. | M | Trung bình: chạm BFF xác minh số điện thoại của người mua | Người mua mới đặt được đơn COD **mà không rời `/checkout`**. Phần COD chỉ thêm ≤ 3 thao tác (gửi mã, nhập mã, xác nhận). |
-| C2 | P1 | Phí ship và ngày giao không phải đoán | Chỉ ghi "tính ở bước thanh toán" | Trang sản phẩm Shopee hiện phí theo địa chỉ tài khoản. Haravan/Sapo tính phí GHN/GHTK và ngày giao (báo cáo agy). | Trang sản phẩm có ước tính nhưng phải mở accordion và chọn tỉnh, phường (+4 click). Giỏ không có dòng phí ship. Hạn giao ghi "x–y ngày". | Người mua có địa chỉ mặc định: trang sản phẩm và giỏ **tự hiện** phí và ngày nhận dự kiến (ví dụ "Nhận 15–17/12"). Khách hoặc người chưa có địa chỉ: một dòng "Phí ship từ …₫, tính chính xác ở bước thanh toán". | M | Thấp–trung bình: thêm một lần gọi ước tính phí, cần cache | Người mua có địa chỉ thấy phí và ngày ở trang sản phẩm **0 click**. Giỏ có dòng "Phí vận chuyển dự kiến". Hạn giao hiện ngày cụ thể. |
+| C2 | P1 | Phí ship và ngày giao không phải đoán | Chỉ ghi "tính ở bước thanh toán" | Trang sản phẩm Shopee có dòng "Shipping" theo địa chỉ tài khoản. Với tài khoản đã xem, dòng này hiện "Unserviceable Area", **chưa thấy số tiền**. Haravan/Sapo tính phí GHN/GHTK và ngày giao: chỉ có trong báo cáo agy, chưa kiểm. Căn cứ chắc chắn duy nhất là Baymard: chi phí phát sinh là lý do bỏ giỏ số 1. | Trang sản phẩm có ước tính nhưng phải mở accordion và chọn tỉnh, phường (+4 click). Giỏ không có dòng phí ship. Hạn giao ghi "x–y ngày". | Người mua có địa chỉ mặc định: trang sản phẩm và giỏ **tự hiện** phí và ngày nhận dự kiến (ví dụ "Nhận 15–17/12"). Khách hoặc người chưa có địa chỉ: một dòng "Phí ship từ …₫, tính chính xác ở bước thanh toán". | M | Thấp–trung bình: thêm một lần gọi ước tính phí, cần cache | Người mua có địa chỉ thấy phí và ngày ở trang sản phẩm **0 click**. Giỏ có dòng "Phí vận chuyển dự kiến". Hạn giao hiện ngày cụ thể. |
 | C3 | P2 | Bộ lọc và sắp xếp danh sách | Dawn/Horizon có lọc theo còn hàng, giá, loại và tuỳ chọn phân loại (báo cáo agy) | Shopee: bộ lọc cột trái; sắp xếp Liên quan, Mới nhất, **Bán chạy**, Giá [shopee-tanmat-01] | Bộ lọc luôn trong sheet. Có danh mục, giá, đánh giá, từ khoá. Không có size, màu, còn hàng, Bán chạy. `features/site/catalog/CatalogFilterControls.tsx` [w1440-09-filter-sheet] | Thêm "Còn hàng" và "Bán chạy" trước (gateway đã có số đã bán và tồn). Lọc size/màu cần API product (phiên 6). | M (+ backend) | Trung bình: query catalog dùng chung với tìm kiếm | Ở 390 px, lọc "Còn hàng" và sắp "Bán chạy" ≤ 3 thao tác. URL giữ bộ lọc khi quay lại. |
 | C4 | P2 | Trang chờ VietQR | Không áp dụng | Haravan/Sapo: VietQR động (báo cáo agy) | Có chuỗi EMV thô và nút sao chép. Không có tên chủ tài khoản. Không có nút lưu ảnh QR. `commerce/VietQrPreview.tsx:286` [w390-08-vietqr-pending] | Hiện ngân hàng, tên chủ tài khoản, số tiền, nội dung chuyển khoản, nút **"Lưu ảnh QR"** trên di động. Chuỗi EMV ẩn sau "Chi tiết". | S | Thấp | 390 px: thấy tên chủ tài khoản. Nút lưu ảnh tải về PNG. Không còn chuỗi EMV ở lớp hiển thị đầu. |
 | C5 | P2 | Nhãn và giới hạn flash sale dễ hiểu | — | Shopee báo giờ bắt đầu ngay dưới giá [shopee-tanmat-02] | Prod: "tối đa 3 sản phẩm/đơn" và "Tối đa 2 suất/sản phẩm" đặt cạnh nhau [prod-w390-flash-sale] | Gộp làm một câu: "Mỗi sản phẩm tối đa 2 suất, mỗi đơn tối đa 3 sản phẩm flash sale". Đợt sắp diễn ra thì báo giờ bắt đầu ở trang sản phẩm. | S | Thấp | Một câu giới hạn duy nhất. Trang sản phẩm có đợt sắp tới hiện "Bắt đầu hh:mm dd/mm". |
@@ -61,14 +61,16 @@ L11 (menu "Flash Sale" khi không có đợt) thuộc `SiteChrome` của phiên 
 
 "Bước" là một lần bấm hoặc chọn, không tính gõ chữ. Bước 1 là bấm thẻ sản phẩm ở trang chủ, giống cách đếm trong `hien-trang.md` §3.
 
-| Kịch bản | Màn | Hiện tại | Sau khi làm | Nhờ |
-|---|---|---|---|---|
-| Người mua cũ, có địa chỉ, thêm giỏ rồi thanh toán VietQR | 1440 | 4 | 4 | Giữ nguyên |
-| Người mua cũ, "Mua ngay", VietQR | 390 và 1440 | khoảng 3 | khoảng 3 | Giữ nguyên |
-| Người mua cũ, chọn size và số lượng, COD và mã giảm giá | 390 | 9 | 9 | Giữ nguyên. Lời nhắc COD còn một (L8). |
-| Khách → đăng nhập → COD và mã giảm giá | 1440 | 7, phải thêm giỏ và chọn phân loại lại | 6, không chọn lại | L4 |
-| Người mua mới → đăng ký → VietQR | 390 | 11 | 10 | L4 (đăng ký xong vào thẳng trang thanh toán) |
-| Người mua mới → đăng ký → COD | 390 | khoảng 15, rời trang thanh toán một lần | khoảng 13, không rời trang | L4 và C1 |
+| Kịch bản | 390 hiện tại | 390 sau | 1440 hiện tại | 1440 sau | Nhờ |
+|---|---|---|---|---|---|
+| Người mua cũ, có địa chỉ, thêm giỏ rồi thanh toán VietQR | chưa đo | — | 4 | 4 | Giữ nguyên |
+| Người mua cũ, "Mua ngay", VietQR | chưa đo | — | khoảng 3 | khoảng 3 | Giữ nguyên |
+| Người mua cũ, chọn size và số lượng, qua trang giỏ, COD và mã giảm giá | 9 | 9 | chưa đo | — | Giữ nguyên. Lời nhắc COD còn một (L8). |
+| Khách → đăng nhập → COD và mã giảm giá | chưa đo | — | 7, phải thêm giỏ và chọn phân loại lại | 6, không chọn lại | L4 |
+| Người mua mới → đăng ký → VietQR | 11 | 10 | chưa đo | — | L4 (đăng ký xong vào thẳng trang thanh toán) |
+| Người mua mới → đăng ký → COD | khoảng 15, rời trang thanh toán một lần | khoảng 13, không rời trang | chưa đo | — | L4 và C1 |
+
+Ở bước 5 sẽ đo đủ các ô "chưa đo" trước và sau khi sửa.
 
 ## 4. Trạng thái trống, lỗi, đang tải còn thiếu hướng dẫn
 
@@ -114,8 +116,8 @@ Những chỗ đã tốt, giữ nguyên: giỏ trống, đơn hàng trống, wis
 | 1 | `features/site/SiteContentBlocks.tsx` | Giá trong khối danh mục ở trang chủ dùng cùng `cardPricing.ts` như thẻ ở trang `/products` (K3). Kiểm lại sau khi nạp `ece3af9c`. | K3 |
 | 1 | Hero trên di động | Thẻ chữ của hero che ảnh ở 390 px | [w390-01-home] |
 | 1 + hợp đồng UI | Cấu hình template | 4 template (one-page-launch, editorial, minimal-fashion, luxury-maison) chỉ có 1–2 thẻ một hàng ở 1440 px. Đề nghị tối thiểu 3 thẻ (Shopify mặc định 4). Chờ chủ dự án quyết. | `hien-trang.md` §6 |
-| 2 hoặc 6 | Lời chào tự động trong chat | Gửi hai lần trong một phút (K2). Kiểm lại sau khi nạp `b84650e2`. | K2 |
-| 3 | `components/ui` | Nhãn trợ năng tiếng Anh: listbox "Suggestions". Ô tải file mặc định "Choose File" nên có nút tiếng Việt. | `hien-trang.md` §5 |
+| 6 | Service chat | Lời chào tự động gửi hai lần trong một phút (K2). Nội dung lời chào là cấu hình của shop (`greeting_message`), do backend gửi chứ không phải client `features/chat`. Kiểm lại sau khi nạp `b84650e2`. | K2 |
+| 3 hoặc 4 | Nhãn trợ năng | Listbox "Suggestions" không có trong `web/src`, có thể là mặc định của thư viện, cần tìm nguồn ở bước 5. Ô tải file mặc định "Choose File" nên có nút tiếng Việt. | `hien-trang.md` §5 |
 | 5 | Mẫu email và thông báo | Email đơn hàng và thông báo chào mừng ghi tên **cửa hàng**, không ghi "NexusMart". Đơn VietQR nhận 3 email trong 20 giây: gộp "Đã đặt" và "Đã thanh toán". | `hien-trang.md` §4 |
 | 6 | API product/search | Lọc theo size, màu, còn hàng; sắp theo bán chạy (C3). Thứ hạng "ao thun xam" (K4). | C3, K4 |
 | 6 | Wishlist | API lưu wishlist theo tài khoản (UC-B13). Phiên 4 sẽ nối UI. | UC-B13 |
@@ -125,7 +127,9 @@ Những chỗ đã tốt, giữ nguyên: giỏ trống, đơn hàng trống, wis
 
 ## 8. Câu hỏi cho chủ dự án
 
-1. **Nạp main lên stack audit?** Nạp bằng snap-gate, có giữ khoá. Mục đích là kiểm lại K1–K4 và L9 trước bước 5. Việc này làm gián đoạn các phiên đang đi luồng trên stack.
+0. **L1 trước nửa đêm 12/12?** Đợt Flash Sale 12.12 trên prod kết thúc 00:00 ngày 13/12. Push main thì auto-deploy mất khoảng 17 phút. Có duyệt riêng L1 (công sức S) để agy sửa và đưa lên prod trước giờ đó không? Nếu không duyệt, nhãn sai sẽ hiện trên prod từ 00:00 tới khi làm bước 5. Sau 00:00 có thể xem prod (chỉ xem) để xác nhận.
+1. **Ai sửa file gốc của L1?** Cho phiên 4 sửa `lib/server/sites.ts` và `lib/catalog-map.ts`, hai file chưa thuộc phiên nào? Hay phiên 4 chỉ chặn ở 4 nơi đọc cờ trong file của mình (chữa triệu chứng)?
+2. **Nạp main lên stack audit?** Nạp bằng snap-gate, có giữ khoá. Mục đích là kiểm lại K1–K4 và L9 trước bước 5. Việc này làm gián đoạn các phiên đang đi luồng trên stack.
 2. **COD:** đồng ý cho xác minh số điện thoại ngay trong trang thanh toán không (C1)? Mã vẫn gửi qua email vì chưa có nhà cung cấp SMS.
 3. **Đăng nhập:** giữ đúng đặc tả, bắt đăng nhập và chỉ giữ món đang mua (L4)? Hay muốn cân nhắc cho mua không cần tài khoản như Shopify mặc định?
 4. **Bố cục danh sách:** đổi 4 template đang có 1–2 thẻ một hàng lên tối thiểu 3 không? Việc này chạm cấu hình template của phiên 1.

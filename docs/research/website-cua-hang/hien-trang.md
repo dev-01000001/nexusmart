@@ -218,8 +218,11 @@ Trạng thái trên main:
   - `catalog-map.ts:1465` chép `isFlashSale` từ dữ liệu tĩnh `web/src/data/products.ts`. Có 7 sản phẩm ghi cứng `isFlashSale: true` ở các dòng 589, 960, 1195, 1515, 1829, 2044, 2237.
   - `markFlashProducts` (`catalog-map.ts:1128-1133`) chỉ xoá cờ này khi có khung flash sale (`lib/server/sites.ts:431-436`). Đường thứ hai ở `sites.ts:921-926` có cùng điều kiện.
   - Nhãn được vẽ ở `features/site/SiteProductCard.tsx:125-127` và `features/search/SiteSearchResults.tsx:142-146`.
-- **Hệ quả.** Quảng cáo khuyến mãi không có thật. Trên prod, đợt "Flash Sale 12.12" kết thúc lúc 00:00 ngày 13/12. Sau giờ đó, thẻ ở trang chủ prod sẽ hiện nhãn sai như trên stack audit.
-- **Hướng sửa.** Luôn tính lại cờ từ khung giờ thật: gọi `markFlashProducts` cả khi danh sách khung rỗng, hoặc bỏ chép cờ tĩnh ở dòng 1465. Chỉ cần sửa một chỗ dùng chung.
+- **Hệ quả.**
+  - Quảng cáo khuyến mãi không có thật.
+  - Cờ cũ còn **chặn giá giảm của shop** trên thẻ (`features/site/cardPricing.ts:32`, `homeDiscovery.ts:563`).
+  - Trên prod, đợt "Flash Sale 12.12" kết thúc lúc 00:00 ngày 13/12. Lúc 22:00 ngày 12/12, `bach-dang.nexusmartai.store` có hai sản phẩm mang cờ tĩnh, đang hiện nhãn đúng theo đợt đang chạy (xem bằng GET, không đăng nhập). Theo code, sau 00:00 hai thẻ này sẽ hiện nhãn sai. Điều này mới là dự đoán, chưa thấy tận mắt.
+- **Hướng sửa.** Luôn tính lại cờ từ khung giờ thật: gọi `markFlashProducts` cả khi danh sách khung rỗng, hoặc bỏ chép cờ tĩnh ở dòng 1465. Chỉ cần sửa một chỗ dùng chung. Hai file này không thuộc danh sách file của phiên 4, cần chủ dự án giao (`de-xuat.md` câu hỏi 1).
 
 ### L2 (P1, còn trên main theo code; hiện tượng cần kiểm lại): dòng hàng hiển thị và đơn đặt có thể khác nhau
 
