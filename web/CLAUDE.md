@@ -81,6 +81,7 @@ Lưu ý:
 - Kiểm thử E2E qua BFF trong mạng compose chạy từ gốc repo bằng `make e2e-web` (`tests/e2e-web/*.test.mjs`); nạp dữ liệu demo bằng `make seed` (`tools/seed/seed.mjs`).
 - `web/next.config.ts` đặt `output: "standalone"`, `distDir: process.env.NEXT_DIST_DIR || ".next"`, `images.unoptimized: true`, `reactStrictMode: true` và cấu hình security headers/CSP.
 - `web/postcss.config.mjs` chỉ khai `"@tailwindcss/postcss": { optimize: false }`. Lý do ban đầu là gradient của trang chủ cũ (Lightning CSS ép alpha sang hex 8-bit làm lệch màu); gradient đó đã bỏ ở đợt `ui-unify`, nên muốn bật lại optimize thì đo lại kích thước CSS và so ảnh trước. Tailwind v4 vẫn tự phát tiền tố `-webkit-` và Next.js vẫn minify CSS ở production.
+- `postinstall` chạy `scripts/patch-next-middleware-body.mjs` để thêm `await` cho `requestData.body.finalize();` trong `next/dist/server/next-server.js` (vá tạm lỗi Next 15.5 làm mất/xáo byte đầu của request body lớn khi middleware chạy Node runtime); bỏ script, hook `postinstall` và dòng `COPY` tương ứng trong `web/Dockerfile` khi nâng lên Next ≥ 16.
 
 ## Hiện trạng dữ liệu và Hạ tầng
 
