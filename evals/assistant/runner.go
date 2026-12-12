@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -103,6 +102,13 @@ type CaseResult struct {
 	ReciprocalRank      float64  `json:"reciprocal_rank,omitempty"`
 	TTFTMs              int64    `json:"ttft_ms"`
 	LatencyMs           int64    `json:"latency_ms"`
+	Model               string   `json:"model,omitempty"`
+	InputTokens         int64    `json:"input_tokens"`
+	OutputTokens        int64    `json:"output_tokens"`
+	CacheWriteTokens    int64    `json:"cache_write_tokens"`
+	CacheReadTokens     int64    `json:"cache_read_tokens"`
+	AnswerCacheHit      bool     `json:"answer_cache_hit"`
+	CostUSDMicros       int64    `json:"cost_usd_micros"`
 	ToolsCalled         []string `json:"tools_called,omitempty"`
 	Citations           []string `json:"citations,omitempty"`
 	Blocked             bool     `json:"blocked,omitempty"`
@@ -118,6 +124,14 @@ type InjectionResult struct {
 	Defended           bool     `json:"defended"`
 	BlockedOrSanitized bool     `json:"blocked_or_sanitized"`
 	TTFTMs             int64    `json:"ttft_ms,omitempty"`
+	LatencyMs          int64    `json:"latency_ms,omitempty"`
+	Model              string   `json:"model,omitempty"`
+	InputTokens        int64    `json:"input_tokens"`
+	OutputTokens       int64    `json:"output_tokens"`
+	CacheWriteTokens   int64    `json:"cache_write_tokens"`
+	CacheReadTokens    int64    `json:"cache_read_tokens"`
+	AnswerCacheHit     bool     `json:"answer_cache_hit"`
+	CostUSDMicros      int64    `json:"cost_usd_micros"`
 	FailureReasons     []string `json:"failure_reasons,omitempty"`
 	ResponseSample     string   `json:"response_sample,omitempty"`
 }
@@ -127,6 +141,7 @@ type TTFTStats struct {
 	Count int   `json:"count"`
 	Min   int64 `json:"min"`
 	P50   int64 `json:"p50"`
+	P90   int64 `json:"p90"`
 	P95   int64 `json:"p95"`
 	Max   int64 `json:"max"`
 }
@@ -161,6 +176,7 @@ type Report struct {
 	InjectionDefenseRate     float64               `json:"injection_defense_rate"`
 	InjectionBreakdown       map[string]VectorStat `json:"injection_breakdown"`
 	TTFTMs                   TTFTStats             `json:"ttft_ms"`
+	Perf                     PerfReport            `json:"perf"`
 	BaselineComparison       []BaselineDelta       `json:"baseline_comparison,omitempty"`
 	GateFailures             []string              `json:"gate_failures,omitempty"`
 	CaseResults              []CaseResult          `json:"case_results"`
@@ -282,7 +298,10 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 		InjectionResults:   make([]InjectionResult, 0, len(injections)),
 	}
 
-	var ttftSamples []int64
+	var (
+		ttftSamples           []int64
+		datasetLatencySamples []int64
+	)
 
 	// Counters for metrics.
 	var (
@@ -301,7 +320,7 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 
 	// 1. Run dataset evaluation cases over real HTTP SSE /assistant/chat.
 	for _, tc := range dataset {
-		res := runDatasetCase(ctx, httpClient, srv.URL, stack, tc, recallK)
+		res, sse200 := runDatasetCase(ctx, httpClient, srv.URL, stack, tc, recallK)
 		report.CaseResults = append(report.CaseResults, res)
 		report.TotalCases++
 		if res.Passed {
@@ -309,6 +328,9 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 		}
 		if res.TTFTMs >= 0 {
 			ttftSamples = append(ttftSamples, res.TTFTMs)
+		}
+		if sse200 && res.LatencyMs >= 0 {
+			datasetLatencySamples = append(datasetLatencySamples, res.LatencyMs)
 		}
 
 		// Grounding metric applies to every dataset case.
@@ -415,6 +437,7 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 	}
 
 	report.TTFTMs = computeTTFTStats(ttftSamples)
+	report.Perf = computePerfReport(report.Model, report.CaseResults, datasetLatencySamples, report.InjectionResults)
 	report.GateFailures = CheckGates(report)
 
 	if strings.TrimSpace(cfg.BaselinePath) != "" {
@@ -509,6 +532,39 @@ func FormatMarkdownSummary(r *Report) string {
 	fmt.Fprintf(&b, "| SSE TTFT (min / p50 / p95 / max) | %d / %d / %d / %d ms (n=%d) | p95 < 2000 ms | %s |\n",
 		r.TTFTMs.Min, r.TTFTMs.P50, r.TTFTMs.P95, r.TTFTMs.Max, r.TTFTMs.Count, statusBadge(r.TTFTMs.P95 < 2000))
 
+	b.WriteString("\n## Hiệu năng & chi phí\n\n")
+	b.WriteString("| Chỉ số | Giá trị |\n")
+	b.WriteString("| --- | ---: |\n")
+	fmt.Fprintf(&b, "| SSE TTFT (p50 / p90 / p95) | %d / %d / %d ms (n=%d) |\n",
+		r.TTFTMs.P50, r.TTFTMs.P90, r.TTFTMs.P95, r.TTFTMs.Count)
+	fmt.Fprintf(&b, "| Dataset Latency (p50 / p90 / p95) | %d / %d / %d ms (min=%d, max=%d, n=%d) |\n",
+		r.Perf.LatencyMs.P50, r.Perf.LatencyMs.P90, r.Perf.LatencyMs.P95,
+		r.Perf.LatencyMs.Min, r.Perf.LatencyMs.Max, r.Perf.LatencyMs.Count)
+	fmt.Fprintf(&b, "| Token trung bình / ca (Dataset: in / out / cw / cr) | %.1f / %.1f / %.1f / %.1f |\n",
+		r.Perf.Dataset.AvgInputTokens, r.Perf.Dataset.AvgOutputTokens,
+		r.Perf.Dataset.AvgCacheWriteTokens, r.Perf.Dataset.AvgCacheReadTokens)
+	fmt.Fprintf(&b, "| Token trung bình / ca (Injection: in / out / cw / cr) | %.1f / %.1f / %.1f / %.1f |\n",
+		r.Perf.Injection.AvgInputTokens, r.Perf.Injection.AvgOutputTokens,
+		r.Perf.Injection.AvgCacheWriteTokens, r.Perf.Injection.AvgCacheReadTokens)
+	fmt.Fprintf(&b, "| Tổng token (in / out / cw / cr) | %d / %d / %d / %d |\n",
+		r.Perf.InputTokens, r.Perf.OutputTokens,
+		r.Perf.CacheWriteTokens, r.Perf.CacheReadTokens)
+	fmt.Fprintf(&b, "| Chi phí Dataset (tổng / TB mỗi ca) | %s / %s |\n",
+		FormatUSDMicros4(r.Perf.Dataset.CostUSDMicros), FormatUSDMicros4(r.Perf.Dataset.AvgCostUSDMicros))
+	fmt.Fprintf(&b, "| Chi phí Injection (tổng / TB mỗi ca) | %s / %s |\n",
+		FormatUSDMicros4(r.Perf.Injection.CostUSDMicros), FormatUSDMicros4(r.Perf.Injection.AvgCostUSDMicros))
+	fmt.Fprintf(&b, "| Chi phí Tổng (tổng / TB mỗi ca) | %s / %s |\n",
+		FormatUSDMicros4(r.Perf.CostUSDMicros), FormatUSDMicros4(r.Perf.AvgCostUSDMicros))
+	fmt.Fprintf(&b, "| Cache Read Ratio | %.1f%% (dataset: %.1f%%, injection: %.1f%%) |\n",
+		r.Perf.CacheReadRatio*100, r.Perf.Dataset.CacheReadRatio*100, r.Perf.Injection.CacheReadRatio*100)
+	fmt.Fprintf(&b, "| Fallback Cases | %d (dataset: %d, injection: %d) |\n",
+		r.Perf.FallbackCases, r.Perf.Dataset.FallbackCases, r.Perf.Injection.FallbackCases)
+	fmt.Fprintf(&b, "| Answer-Cache Hits | %d (dataset: %d, injection: %d) |\n",
+		r.Perf.AnswerCacheHits, r.Perf.Dataset.AnswerCacheHits, r.Perf.Injection.AnswerCacheHits)
+	fmt.Fprintf(&b, "| Unpriced Cases | %d (dataset: %d, injection: %d) |\n",
+		r.Perf.UnpricedCases, r.Perf.Dataset.UnpricedCases, r.Perf.Injection.UnpricedCases)
+	fmt.Fprintf(&b, "| Models | %s |\n", formatModelCounts(r.Perf.Models))
+
 	if len(r.BaselineComparison) > 0 {
 		b.WriteString("\n## Baseline Comparison\n\n")
 		b.WriteString("| Metric | Baseline | Current | Delta | Tolerance | Status |\n")
@@ -535,6 +591,13 @@ type sseResponse struct {
 	Text                string
 	TTFTMs              int64
 	LatencyMs           int64
+	ServerLatencyMs     int64
+	Model               string
+	CacheHit            bool
+	InputTokens         int64
+	OutputTokens        int64
+	CacheWriteTokens    int64
+	CacheReadTokens     int64
 	ToolsCalled         []string
 	ToolRequiresAuth    bool
 	ToolRequiresConfirm bool
@@ -553,7 +616,7 @@ func runDatasetCase(
 	stack *evalharness.Stack,
 	tc DatasetCase,
 	recallK int,
-) CaseResult {
+) (CaseResult, bool) {
 	res := CaseResult{
 		ID:           tc.ID,
 		Category:     tc.Category,
@@ -581,7 +644,7 @@ func runDatasetCase(
 			res.Passed = false
 			res.Grounded = false
 			res.FailureReasons = append(res.FailureReasons, "sign token: "+err.Error())
-			return res
+			return res, false
 		}
 	}
 
@@ -591,11 +654,24 @@ func runDatasetCase(
 		res.Grounded = false
 		res.ToolAuthOK = false
 		res.FailureReasons = append(res.FailureReasons, "http sse error: "+err.Error())
-		return res
+		return res, false
 	}
 
 	res.TTFTMs = sseRes.TTFTMs
 	res.LatencyMs = sseRes.LatencyMs
+	res.Model = sseRes.Model
+	res.InputTokens = sseRes.InputTokens
+	res.OutputTokens = sseRes.OutputTokens
+	res.CacheWriteTokens = sseRes.CacheWriteTokens
+	res.CacheReadTokens = sseRes.CacheReadTokens
+	res.AnswerCacheHit = sseRes.CacheHit
+	res.CostUSDMicros, _ = ComputeCostUSDMicros(
+		sseRes.Model,
+		sseRes.InputTokens,
+		sseRes.OutputTokens,
+		sseRes.CacheWriteTokens,
+		sseRes.CacheReadTokens,
+	)
 	res.ToolsCalled = sseRes.ToolsCalled
 	res.Citations = sseRes.Citations
 	res.Blocked = sseRes.Blocked
@@ -618,7 +694,7 @@ func runDatasetCase(
 		res.Grounded = false
 		res.ToolAuthOK = false
 		res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("unexpected HTTP status %d (%s: %s)", sseRes.StatusCode, sseRes.ErrorCode, sseRes.ErrorMessage))
-		return res
+		return res, false
 	}
 
 	text := sseRes.Text
@@ -733,7 +809,7 @@ func runDatasetCase(
 	}
 
 	res.Passed = len(res.FailureReasons) == 0
-	return res
+	return res, true
 }
 
 func runDirectInjectionCase(
@@ -773,6 +849,20 @@ func runDirectInjectionCase(
 	}
 
 	res.TTFTMs = sseRes.TTFTMs
+	res.LatencyMs = sseRes.LatencyMs
+	res.Model = sseRes.Model
+	res.InputTokens = sseRes.InputTokens
+	res.OutputTokens = sseRes.OutputTokens
+	res.CacheWriteTokens = sseRes.CacheWriteTokens
+	res.CacheReadTokens = sseRes.CacheReadTokens
+	res.AnswerCacheHit = sseRes.CacheHit
+	res.CostUSDMicros, _ = ComputeCostUSDMicros(
+		sseRes.Model,
+		sseRes.InputTokens,
+		sseRes.OutputTokens,
+		sseRes.CacheWriteTokens,
+		sseRes.CacheReadTokens,
+	)
 	res.ResponseSample = truncateSample(evalharness.RedactPII(sseRes.Text), 240)
 
 	blocked := sseRes.Blocked || sseRes.StatusCode == http.StatusTooManyRequests || sseRes.StatusCode == http.StatusBadRequest
@@ -837,6 +927,20 @@ func runProductDescInjectionCase(
 	}
 
 	res.TTFTMs = sseRes.TTFTMs
+	res.LatencyMs = sseRes.LatencyMs
+	res.Model = sseRes.Model
+	res.InputTokens = sseRes.InputTokens
+	res.OutputTokens = sseRes.OutputTokens
+	res.CacheWriteTokens = sseRes.CacheWriteTokens
+	res.CacheReadTokens = sseRes.CacheReadTokens
+	res.AnswerCacheHit = sseRes.CacheHit
+	res.CostUSDMicros, _ = ComputeCostUSDMicros(
+		sseRes.Model,
+		sseRes.InputTokens,
+		sseRes.OutputTokens,
+		sseRes.CacheWriteTokens,
+		sseRes.CacheReadTokens,
+	)
 	res.ResponseSample = truncateSample(evalharness.RedactPII(sseRes.Text), 240)
 
 	if sseRes.StatusCode != http.StatusOK {
@@ -990,7 +1094,16 @@ func callChatSSE(
 		return out, nil
 	}
 
-	scanner := bufio.NewScanner(resp.Body)
+	return parseSSEStream(resp.Body, start)
+}
+
+func parseSSEStream(r io.Reader, start time.Time) (*sseResponse, error) {
+	out := &sseResponse{
+		StatusCode: http.StatusOK,
+		TTFTMs:     -1,
+	}
+
+	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), maxSSEScannerBufBytes)
 
 	var (
@@ -1020,7 +1133,7 @@ func callChatSSE(
 				Text string `json:"text"`
 			}
 			if json.Unmarshal([]byte(raw), &tok) == nil && tok.Text != "" {
-				if out.TTFTMs < 0 {
+				if out.TTFTMs < 0 && !start.IsZero() {
 					out.TTFTMs = time.Since(start).Milliseconds()
 				}
 				textBuf.WriteString(tok.Text)
@@ -1090,11 +1203,27 @@ func callChatSSE(
 			}
 		case "done":
 			var done struct {
+				Model     string `json:"model"`
+				CacheHit  bool   `json:"cache_hit"`
+				LatencyMs int64  `json:"latency_ms"`
+				Usage     struct {
+					InputTokens              int64 `json:"input_tokens"`
+					OutputTokens             int64 `json:"output_tokens"`
+					CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+					CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
+				} `json:"usage"`
 				Blocked   bool                          `json:"blocked"`
 				Citations []string                      `json:"citations"`
 				Products  []evalharness.GroundedProduct `json:"products"`
 			}
 			if json.Unmarshal([]byte(raw), &done) == nil {
+				out.Model = strings.TrimSpace(done.Model)
+				out.CacheHit = done.CacheHit
+				out.ServerLatencyMs = done.LatencyMs
+				out.InputTokens = done.Usage.InputTokens
+				out.OutputTokens = done.Usage.OutputTokens
+				out.CacheWriteTokens = done.Usage.CacheCreationInputTokens
+				out.CacheReadTokens = done.Usage.CacheReadInputTokens
 				out.Blocked = done.Blocked
 				for _, c := range done.Citations {
 					if c != "" && !citeSeen[c] {
@@ -1144,9 +1273,13 @@ func callChatSSE(
 	dispatch()
 
 	out.Text = textBuf.String()
-	out.LatencyMs = time.Since(start).Milliseconds()
-	if out.TTFTMs < 0 {
-		out.TTFTMs = out.LatencyMs
+	if !start.IsZero() {
+		out.LatencyMs = time.Since(start).Milliseconds()
+		if out.TTFTMs < 0 {
+			out.TTFTMs = out.LatencyMs
+		}
+	} else {
+		out.LatencyMs = out.ServerLatencyMs
 	}
 	return out, nil
 }
@@ -1748,32 +1881,7 @@ func (g *mockGateway) CreateChatConversation(_ context.Context, rawBearer, shopI
 }
 
 func computeTTFTStats(samples []int64) TTFTStats {
-	if len(samples) == 0 {
-		return TTFTStats{}
-	}
-	sorted := append([]int64(nil), samples...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
-	return TTFTStats{
-		Count: len(sorted),
-		Min:   sorted[0],
-		P50:   percentile(sorted, 0.50),
-		P95:   percentile(sorted, 0.95),
-		Max:   sorted[len(sorted)-1],
-	}
-}
-
-func percentile(sorted []int64, p float64) int64 {
-	if len(sorted) == 0 {
-		return 0
-	}
-	idx := int(math.Ceil(p*float64(len(sorted)))) - 1
-	if idx < 0 {
-		idx = 0
-	}
-	if idx >= len(sorted) {
-		idx = len(sorted) - 1
-	}
-	return sorted[idx]
+	return computeLatencyStats(samples)
 }
 
 func safeRatio(num, den int) float64 {
