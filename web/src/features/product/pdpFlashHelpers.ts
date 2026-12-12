@@ -110,8 +110,11 @@ export function resolveInitialPdpSku<T extends PdpSkuMetaLike>(input: {
  * Resolves the active SKU on PDP:
  * - When `optionGroups` is empty (e.g. multi-SKU product with no variant attributes), honors
  *   `selectedSkuKey` so `?sku=`, SKU matrix clicks, and Flash Sale switchers work reliably.
- * - When `optionGroups` is non-empty, prefers `selectedSkuKey` when consistent with
- *   `selectedOptions`, then falls back to exact -> partial attribute match -> default SKU.
+ * - When `optionGroups` is non-empty and no option has been chosen yet, falls back to
+ *   `selectedSkuKey` (`?sku=`) -> `defaultSkuMeta` -> first SKU.
+ * - When at least one option is chosen, returns only an exact match (preferring `selectedSkuKey`
+ *   when consistent) and returns `undefined` if the selection is incomplete so cleared axes
+ *   (e.g. size after switching color) are never auto-filled.
  */
 export function resolveSelectedPdpSku<T extends PdpSkuMetaLike>(input: {
   skuMetaList: readonly T[];
@@ -130,21 +133,24 @@ export function resolveSelectedPdpSku<T extends PdpSkuMetaLike>(input: {
     return byKey ?? defaultSkuMeta ?? skuMetaList[0];
   }
 
-  if (byKey && optionGroups.every((g) => byKey.optionMap[g.key] === selectedOptions[g.key])) {
+  const hasAnySelectedOption = optionGroups.some((g) =>
+    Boolean((selectedOptions[g.key] ?? "").trim())
+  );
+  if (!hasAnySelectedOption) {
+    return byKey ?? defaultSkuMeta ?? skuMetaList[0];
+  }
+
+  const matchesSelectedOptions = (meta: T) =>
+    optionGroups.every((g) => (meta.optionMap[g.key] ?? "") === (selectedOptions[g.key] ?? ""));
+
+  if (byKey && matchesSelectedOptions(byKey)) {
     return byKey;
   }
 
-  const exactMatch = skuMetaList.find((m) =>
-    optionGroups.every((g) => m.optionMap[g.key] === selectedOptions[g.key])
+  return (
+    skuMetaList.find((m) => m.sku.stock > 0 && matchesSelectedOptions(m)) ??
+    skuMetaList.find(matchesSelectedOptions)
   );
-  if (exactMatch) return exactMatch;
-
-  const partialMatch = skuMetaList.find((m) =>
-    optionGroups.some(
-      (g) => Boolean(selectedOptions[g.key]) && m.optionMap[g.key] === selectedOptions[g.key]
-    )
-  );
-  return partialMatch ?? byKey ?? defaultSkuMeta ?? skuMetaList[0];
 }
 
 /**

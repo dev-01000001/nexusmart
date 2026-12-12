@@ -2701,11 +2701,6 @@ export function CheckoutClient({
                             {!allowed && reason && (
                               <span className="text-xs font-medium text-destructive">{reason}</span>
                             )}
-                            {blockCode === "PHONE_NOT_VERIFIED" && (
-                              <span className="text-xs text-muted-foreground">
-                                Cần xác minh số điện thoại trước khi đặt hàng COD.
-                              </span>
-                            )}
                           </span>
                         </label>
                       );

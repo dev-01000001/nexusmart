@@ -74,7 +74,13 @@ import {
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
 import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
-import { resolvePdpOptionGroupSelection } from "./pdpOptionHelpers";
+import {
+  resolveMissingPdpOptionPrompt,
+  resolvePdpOptionGroupSelection,
+  resolvePdpStockMetricDisplay,
+  selectPdpOptionValue,
+  type PdpClearedOptionNotice,
+} from "./pdpOptionHelpers";
 import {
   buildPdpPurchaseIntentLoginHref,
   hasPdpPurchaseIntentParam,
@@ -308,6 +314,7 @@ export function SitePdpView({
   const [selectedSkuKey, setSelectedSkuKey] = useState<string>(() =>
     getPdpSkuKey(initialSkuMeta?.sku)
   );
+  const [optionNotice, setOptionNotice] = useState<PdpClearedOptionNotice | null>(null);
   const [activeImage, setActiveImage] = useState<string>(initialImageForSku);
   const [qty, setQty] = useState<number>(1);
   const [busyAction, setBusyAction] = useState<"add" | "buy" | null>(null);
@@ -343,6 +350,7 @@ export function SitePdpView({
     skipNextNavResetRef.current = null;
     setSelectedSkuKey(getPdpSkuKey(initialSkuMeta?.sku));
     setSelectedOptions(initialSkuMeta?.optionMap ?? {});
+    setOptionNotice(null);
     setActiveImage(initialImageForSku);
     setQty(1);
     setDrawerSummary(null);
@@ -376,6 +384,19 @@ export function SitePdpView({
 
   const selectedSku = selectedSkuMeta?.sku;
   const effectiveSelectedOptions = selectedSkuMeta?.optionMap ?? selectedOptions;
+  const missingOptionPrompt = useMemo(
+    () =>
+      selectedSkuMeta
+        ? null
+        : resolveMissingPdpOptionPrompt({
+            optionGroups,
+            skuMetaList,
+            selectedOptions: effectiveSelectedOptions,
+          }),
+    [selectedSkuMeta, optionGroups, skuMetaList, effectiveSelectedOptions]
+  );
+  const isIncompleteSelection = !selectedSkuMeta && Boolean(missingOptionPrompt);
+  const stockMetricText = resolvePdpStockMetricDisplay(selectedSku);
 
   const resolvePromoForSku = useCallback(
     (meta: (typeof skuMetaList)[number] | undefined) => {
@@ -616,6 +637,7 @@ export function SitePdpView({
   ) => {
     setSelectedSkuKey(getPdpSkuKey(meta.sku));
     setSelectedOptions(meta.optionMap);
+    setOptionNotice(null);
     const nextImg = sanitizeSafeImageUrl(meta.image || opts?.fallbackImage);
     if (nextImg && (!opts?.onlyOnColorChange || meta.sku.colorCode !== selectedSku?.colorCode)) {
       setActiveImage(nextImg);
@@ -626,23 +648,22 @@ export function SitePdpView({
   };
 
   const handleSelectOption = (groupKey: string, value: string, valueImage?: string) => {
-    const candidate = { ...effectiveSelectedOptions, [groupKey]: value };
-    const exact =
-      skuMetaList.find(
-        (m) => m.sku.stock > 0 && optionGroups.every((g) => m.optionMap[g.key] === candidate[g.key])
-      ) ??
-      skuMetaList.find((m) => optionGroups.every((g) => m.optionMap[g.key] === candidate[g.key]));
-    const fallback =
-      exact ??
-      skuMetaList.find((m) => m.sku.stock > 0 && m.optionMap[groupKey] === value) ??
-      skuMetaList.find((m) => m.optionMap[groupKey] === value);
-    if (fallback) {
-      selectSkuMeta(fallback, { fallbackImage: valueImage });
+    const next = selectPdpOptionValue({
+      groupKey,
+      value,
+      valueImage,
+      optionGroups,
+      skuMetaList,
+      currentOptions: effectiveSelectedOptions,
+    });
+    if (next.selectedSkuMeta) {
+      selectSkuMeta(next.selectedSkuMeta, { fallbackImage: next.image || valueImage });
       return;
     }
     setSelectedSkuKey("");
-    setSelectedOptions(candidate);
-    const nextImg = sanitizeSafeImageUrl(valueImage);
+    setSelectedOptions(next.selectedOptions);
+    setOptionNotice(next.notice);
+    const nextImg = sanitizeSafeImageUrl(next.image || valueImage);
     if (nextImg) {
       setActiveImage(nextImg);
     }
@@ -1524,30 +1545,40 @@ export function SitePdpView({
         )}
       </div>
 
-      {layout === "sport-telemetry" && (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {product.gsm > 0 && (
-            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-              <span className="text-xs text-muted-foreground">Định lượng</span>
-              <span className="text-base font-semibold text-foreground tabular-nums">
-                {`${product.gsm}gsm`}
-              </span>
-            </div>
-          )}
-          {product.fit?.trim() && (
-            <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-              <span className="text-xs text-muted-foreground">Phom dáng</span>
-              <span className="text-base font-semibold text-foreground">{product.fit}</span>
-            </div>
-          )}
-          <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
-            <span className="text-xs text-muted-foreground">Sẵn kho</span>
-            <span className="text-base font-semibold text-foreground tabular-nums">
-              {formatInt(maxStock)}
-            </span>
+      {layout === "sport-telemetry" &&
+        (product.gsm > 0 || Boolean(product.fit?.trim()) || stockMetricText !== null) && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {product.gsm > 0 && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Định lượng</span>
+                <span className="text-base font-semibold text-foreground tabular-nums">
+                  {`${product.gsm}gsm`}
+                </span>
+              </div>
+            )}
+            {product.fit?.trim() && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Phom dáng</span>
+                <span className="text-base font-semibold text-foreground">{product.fit}</span>
+              </div>
+            )}
+            {stockMetricText !== null && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background px-3.5 py-3">
+                <span className="text-xs text-muted-foreground">Sẵn kho</span>
+                <span
+                  className={cn(
+                    "text-base font-semibold",
+                    stockMetricText === "Hết hàng"
+                      ? "text-destructive"
+                      : "text-foreground tabular-nums"
+                  )}
+                >
+                  {stockMetricText}
+                </span>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
       {/* CRITICAL E2E INVARIANT: option label span ("<Label>: <value>") and ToggleGroup buttons share the same parent container */}
       {optionGroups.length === 0 && skuMetaList.length > 1 && (
@@ -1679,6 +1710,15 @@ export function SitePdpView({
                 );
               })}
             </ToggleGroup>
+            {optionNotice?.groupKey === group.key && (
+              <p
+                role="status"
+                data-slot="pdp-option-notice"
+                className="text-sm font-medium text-destructive"
+              >
+                {optionNotice.message}
+              </p>
+            )}
           </div>
         );
       })}
@@ -1709,16 +1749,18 @@ export function SitePdpView({
             <Plus className="size-4" aria-hidden="true" />
           </Button>
         </div>
-        <span
-          className={cn(
-            "text-sm font-medium tabular-nums",
-            maxStock > 0 ? "text-muted-foreground" : "text-destructive"
-          )}
-        >
-          {maxStock > 0
-            ? `Còn ${formatInt(maxStock)} sản phẩm sẵn giao`
-            : "Phân loại này tạm hết hàng"}
-        </span>
+        {!isIncompleteSelection && (
+          <span
+            className={cn(
+              "text-sm font-medium tabular-nums",
+              maxStock > 0 ? "text-muted-foreground" : "text-destructive"
+            )}
+          >
+            {maxStock > 0
+              ? `Còn ${formatInt(maxStock)} sản phẩm sẵn giao`
+              : "Phân loại này tạm hết hàng"}
+          </span>
+        )}
       </div>
 
       {showVouchers && validShopVouchers.length > 0 && (
@@ -1820,6 +1862,10 @@ export function SitePdpView({
               Tạm ngưng nhận đơn
             </Button>
           </div>
+        ) : isIncompleteSelection && missingOptionPrompt ? (
+          <Button type="button" size="lg" className="min-h-11 w-full font-semibold" disabled>
+            {missingOptionPrompt}
+          </Button>
         ) : maxStock > 0 && (skuId || previewMode) ? (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Button
@@ -1906,7 +1952,11 @@ export function SitePdpView({
           ? "grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6"
           : "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6";
 
-  const mobileVariantLabel = selectedVariantLabel;
+  const partialVariantLabel = optionGroups
+    .filter((g) => Boolean(effectiveSelectedOptions[g.key]))
+    .map((g) => `${g.label}: ${effectiveSelectedOptions[g.key]}`)
+    .join(" · ");
+  const mobileVariantLabel = selectedVariantLabel || partialVariantLabel;
   const drawerVariantLabel = [selectedVariantLabel, `Số lượng: ${clampedQty}`]
     .filter(Boolean)
     .join(" · ");
@@ -2077,23 +2127,25 @@ export function SitePdpView({
                   variant="outline"
                   size="icon"
                   className="size-11"
-                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  disabled={isIncompleteSelection || maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("add")}
-                  aria-label="Thêm vào giỏ hàng"
+                  aria-label={missingOptionPrompt ?? "Thêm vào giỏ hàng"}
                 >
                   <ShoppingBag className="size-4" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
                   className="min-h-11 px-5 text-base font-semibold"
-                  disabled={maxStock <= 0 || !skuId || busyAction !== null}
+                  disabled={isIncompleteSelection || maxStock <= 0 || !skuId || busyAction !== null}
                   onClick={() => void handleCartAction("buy")}
                 >
-                  {maxStock <= 0
-                    ? "Hết hàng"
-                    : busyAction === "buy"
-                      ? "Đang chuyển..."
-                      : "Mua ngay"}
+                  {isIncompleteSelection && missingOptionPrompt
+                    ? missingOptionPrompt
+                    : maxStock <= 0
+                      ? "Hết hàng"
+                      : busyAction === "buy"
+                        ? "Đang chuyển..."
+                        : "Mua ngay"}
                 </Button>
               </>
             )}

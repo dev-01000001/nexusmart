@@ -13,6 +13,7 @@ import {
   MessageCircle,
   PackageSearch,
   Plus,
+  Printer,
   Star,
 } from "lucide-react";
 import type { Product } from "@/data/products";
@@ -159,6 +160,12 @@ import {
   type UploadedEvidenceItem,
 } from "./orderReturnExchangeB09";
 import { buildReturnConfirmationSummary } from "./returnRequestSummary";
+import {
+  createRefundBankEditDraft,
+  resolveRefundBankAccountMode,
+  resolveRefundBankName,
+  type RefundBankDraft,
+} from "./refundBankAccountView";
 import {
   VN_BANK_OPTIONS,
   buildShippingLabelHref,
@@ -315,7 +322,6 @@ function OrderDetailInner({
   initialOrder,
   suggestedProducts,
   initialShipment = null,
-  initialShipmentEvents = [],
   initialReturnShipment = null,
   initialReturnRequest = null,
   initialRefunds = [],
@@ -332,8 +338,6 @@ function OrderDetailInner({
 
   const [order, setOrder] = useState<OrderView | null>(initialOrder);
   const [shipment, setShipment] = useState<GatewayShipment | null>(initialShipment);
-  const [shipmentEvents, setShipmentEvents] =
-    useState<GatewayShipmentEvent[]>(initialShipmentEvents);
   const [returnShipment, setReturnShipment] = useState<GatewayShipment | null>(
     initialReturnShipment
   );
@@ -348,7 +352,6 @@ function OrderDetailInner({
   const prevOrderIdRef = useRef(orderId);
   const prevInitialOrderRef = useRef(initialOrder);
   const prevInitialShipmentRef = useRef(initialShipment);
-  const prevInitialShipmentEventsRef = useRef(initialShipmentEvents);
   const prevInitialReturnShipmentRef = useRef(initialReturnShipment);
   const prevInitialReturnRequestRef = useRef(initialReturnRequest);
   const prevInitialRefundsRef = useRef(initialRefunds);
@@ -389,17 +392,13 @@ function OrderDetailInner({
         setAwaitingTopupPaymentId(null);
         setConfirmReceivedOpen(false);
         setReturnReason(INITIAL_BUYER_RETURN_REASON);
+        setBankFormByRefund({});
+        setBankFeedbackByRefund({});
       }
     }
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
       prevInitialShipmentRef.current = initialShipment;
       setShipment((prev) => (orderChanged ? initialShipment : (initialShipment ?? prev)));
-    }
-    if (orderChanged || prevInitialShipmentEventsRef.current !== initialShipmentEvents) {
-      prevInitialShipmentEventsRef.current = initialShipmentEvents;
-      setShipmentEvents((prev) =>
-        orderChanged || initialShipmentEvents.length > 0 ? initialShipmentEvents : prev
-      );
     }
     if (orderChanged || prevInitialReturnShipmentRef.current !== initialReturnShipment) {
       prevInitialReturnShipmentRef.current = initialReturnShipment;
@@ -436,7 +435,6 @@ function OrderDetailInner({
     orderId,
     initialOrder,
     initialShipment,
-    initialShipmentEvents,
     initialReturnShipment,
     initialReturnRequest,
     initialRefunds,
@@ -503,10 +501,8 @@ function OrderDetailInner({
     message: string;
   } | null>(null);
 
-  // Refunds bank account submission (keyed by refund_id)
-  const [bankFormByRefund, setBankFormByRefund] = useState<
-    Record<string, { bankCode: string; accountNumber: string; accountName: string }>
-  >({});
+  // Refunds bank account submission (keyed by refund_id; presence of a draft marks edit mode)
+  const [bankFormByRefund, setBankFormByRefund] = useState<Record<string, RefundBankDraft>>({});
   const [submittingBankRefundId, setSubmittingBankRefundId] = useState<string | null>(null);
   const [bankFeedbackByRefund, setBankFeedbackByRefund] = useState<
     Record<string, { ok: boolean; message: string }>
@@ -918,14 +914,39 @@ function OrderDetailInner({
     }
   };
 
-  const handleSubmitRefundBankAccount = async (e: React.FormEvent, refundId: string) => {
+  const handleStartEditRefundBankAccount = (rf: GatewayRefund) => {
+    setBankFormByRefund((prev) => ({
+      ...prev,
+      [rf.refund_id]: createRefundBankEditDraft(rf, order?.buyerName),
+    }));
+    setBankFeedbackByRefund((prev) => {
+      if (!prev[rf.refund_id]) return prev;
+      const next = { ...prev };
+      delete next[rf.refund_id];
+      return next;
+    });
+  };
+
+  const handleCancelEditRefundBankAccount = (refundId: string) => {
+    setBankFormByRefund((prev) => {
+      if (!prev[refundId]) return prev;
+      const next = { ...prev };
+      delete next[refundId];
+      return next;
+    });
+    setBankFeedbackByRefund((prev) => {
+      if (!prev[refundId]) return prev;
+      const next = { ...prev };
+      delete next[refundId];
+      return next;
+    });
+  };
+
+  const handleSubmitRefundBankAccount = async (e: React.FormEvent, rf: GatewayRefund) => {
     e.preventDefault();
+    const refundId = rf.refund_id;
     if (!order || submittingBankRefundId) return;
-    const draft = bankFormByRefund[refundId] ?? {
-      bankCode: VN_BANK_OPTIONS[0].code,
-      accountNumber: "",
-      accountName: "",
-    };
+    const draft = bankFormByRefund[refundId] ?? createRefundBankEditDraft(rf, order.buyerName);
     const cleanNum = draft.accountNumber.replace(/\s+/g, "").trim();
     const cleanName = draft.accountName.trim();
     if (!validateBankAccountNumber(cleanNum)) {
@@ -968,7 +989,7 @@ function OrderDetailInner({
       const nextRefunds = await resolveListMutation(
         res.refund,
         refunds,
-        (rf) => rf.refund_id === refundId,
+        (item) => item.refund_id === refundId,
         async () => {
           const fallback = await api<{ items?: GatewayRefund[]; refunds?: GatewayRefund[] }>(
             `/api/orders/${encodeURIComponent(order.id)}/refunds`
@@ -977,10 +998,18 @@ function OrderDetailInner({
         }
       );
       setRefunds(nextRefunds);
-      setBankFeedbackByRefund((prev) => ({
-        ...prev,
-        [refundId]: { ok: true, message: "Đã lưu tài khoản ngân hàng nhận hoàn tiền." },
-      }));
+      setBankFormByRefund((prev) => {
+        if (!prev[refundId]) return prev;
+        const next = { ...prev };
+        delete next[refundId];
+        return next;
+      });
+      setBankFeedbackByRefund((prev) => {
+        if (!prev[refundId]) return prev;
+        const next = { ...prev };
+        delete next[refundId];
+        return next;
+      });
       showToast("Đã lưu thông tin tài khoản hoàn tiền.");
       router.refresh();
     } catch (err) {
@@ -1318,10 +1347,6 @@ function OrderDetailInner({
       ? 12
       : Math.round((currentStepIdx / (orderSteps.length - 1)) * 100);
 
-  const forwardLabelHref = buildShippingLabelHref(
-    shipment?.tracking_code || order.trackingCode,
-    order.id
-  );
   const returnTracking = returnRequest?.return_tracking_code || returnShipment?.tracking_code || "";
   const returnLabelHref = buildShippingLabelHref(returnTracking, order.id);
   const returnStatusMeta = returnRequest ? getReturnStatusInfo(returnRequest.status) : null;
@@ -1418,13 +1443,6 @@ function OrderDetailInner({
       title: ev.title,
       description: ev.note || undefined,
     }));
-
-  const shipmentTimelineItems: TimelineItem[] = shipmentEvents.slice(0, 6).map((ev) => ({
-    id: ev.id,
-    at: ev.occurred_at ? formatDateTimeVi(ev.occurred_at) : "",
-    title: getShipmentStatusInfo(ev.status).label,
-    description: ev.description || undefined,
-  }));
 
   const hasPrimaryHeaderAction = Boolean(
     (showOnlinePaymentBox && order.paymentId) || order.canConfirmReceived
@@ -1602,32 +1620,13 @@ function OrderDetailInner({
             </CardAction>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <p className="text-foreground">
-                Đơn vị vận chuyển: <strong>{formatCarrierLabel(shipment.carrier_code)}</strong> · Mã
-                vận đơn:{" "}
-                <strong className="font-mono tabular-nums">
-                  {shipment.tracking_code || "Đang cập nhật"}
-                </strong>
-              </p>
-              {forwardLabelHref && (
-                <a
-                  href={forwardLabelHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"
-                >
-                  <span>Xem phiếu vận đơn (Ctrl+P để in)</span>
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-
-            {shipmentTimelineItems.length > 0 && (
-              <div className="pt-1">
-                <Timeline items={shipmentTimelineItems} />
-              </div>
-            )}
+            <p className="text-sm text-foreground">
+              Đơn vị vận chuyển: <strong>{formatCarrierLabel(shipment.carrier_code)}</strong> · Mã
+              vận đơn:{" "}
+              <strong className="font-mono tabular-nums">
+                {shipment.tracking_code || "Đang cập nhật"}
+              </strong>
+            </p>
 
             {canRedeliver && (
               <form
@@ -1912,22 +1911,20 @@ function OrderDetailInner({
             )}
 
             {returnTracking && (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                Vận đơn hoàn trả: <strong className="text-foreground">{returnTracking}</strong>{" "}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Vận đơn hoàn trả:{" "}
+                  <strong className="font-mono text-foreground">{returnTracking}</strong>
+                </p>
                 {returnLabelHref && (
-                  <>
-                    ·{" "}
-                    <a
-                      href={returnLabelHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-brand hover:underline"
-                    >
-                      Xem phiếu hoàn hàng (Ctrl+P để in)
+                  <Button asChild variant="outline" size="sm" className="min-h-10 sm:min-h-8">
+                    <a href={returnLabelHref} target="_blank" rel="noopener noreferrer">
+                      <Printer className="size-3.5" aria-hidden="true" />
+                      <span>In / Lưu PDF</span>
                     </a>
-                  </>
+                  </Button>
                 )}
-              </p>
+              </div>
             )}
 
             {returnRequest.seller_response && (
@@ -2061,11 +2058,16 @@ function OrderDetailInner({
               const rfInfo = getRefundStatusInfo(rf.status, rf);
               const needsBank = canSubmitBuyerRefundBankAccount(rf);
               const walletRefund = isWalletRefund(rf);
-              const draft = bankFormByRefund[rf.refund_id] ?? {
-                bankCode: rf.bank_code || VN_BANK_OPTIONS[0].code,
-                accountNumber: "",
-                accountName: rf.bank_account_name || order.buyerName || "",
-              };
+              const hasAccount = Boolean(
+                (rf.bank_code ?? "").trim() && (rf.bank_account_masked ?? "").trim()
+              );
+              const editing = Object.prototype.hasOwnProperty.call(bankFormByRefund, rf.refund_id);
+              const bankMode = resolveRefundBankAccountMode({ needsBank, hasAccount, editing });
+              const bankName = hasAccount ? resolveRefundBankName(rf.bank_code) : "";
+              const maskedAccount = hasAccount ? (rf.bank_account_masked ?? "").trim() : "";
+              const accountName = (rf.bank_account_name ?? "").trim();
+              const draft =
+                bankFormByRefund[rf.refund_id] ?? createRefundBankEditDraft(rf, order.buyerName);
               const fb = bankFeedbackByRefund[rf.refund_id];
 
               return (
@@ -2087,23 +2089,70 @@ function OrderDetailInner({
                       Khoản hoàn đang được xử lý tự động về ví ZaloPay gốc.
                     </p>
                   )}
-                  {rf.bank_code && rf.bank_account_masked && (
-                    <p className="text-xs text-muted-foreground">
-                      Tài khoản nhận hoàn:{" "}
-                      <strong className="text-foreground">{rf.bank_code}</strong> ·{" "}
-                      <span className="tabular-nums">{rf.bank_account_masked}</span>{" "}
-                      {rf.bank_account_name ? `(${rf.bank_account_name})` : ""}
+
+                  {bankMode === "readonly" && (
+                    <p data-refund-bank-view="readonly" className="text-xs text-muted-foreground">
+                      Tài khoản nhận hoàn: <strong className="text-foreground">{bankName}</strong> ·{" "}
+                      <span className="font-mono tabular-nums">{maskedAccount}</span>
+                      {accountName ? ` (${accountName})` : ""}
                     </p>
                   )}
 
-                  {needsBank && (
+                  {bankMode === "received" && (
+                    <div
+                      data-refund-bank-view="received"
+                      className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Check
+                          className="mt-0.5 size-4 shrink-0 text-badge-success-ink"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm text-foreground">
+                            Đã nhận thông tin: <strong>{bankName}</strong>{" "}
+                            <span className="font-mono tabular-nums">{maskedAccount}</span>
+                          </p>
+                          {accountName && (
+                            <p className="text-xs text-muted-foreground">
+                              Chủ tài khoản: {accountName}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleStartEditRefundBankAccount(rf)}
+                        className="min-h-10 sm:min-h-8"
+                      >
+                        Sửa
+                      </Button>
+                    </div>
+                  )}
+
+                  {bankMode === "form" && (
                     <form
-                      onSubmit={(e) => void handleSubmitRefundBankAccount(e, rf.refund_id)}
+                      data-refund-bank-view="form"
+                      onSubmit={(e) => void handleSubmitRefundBankAccount(e, rf)}
                       className="space-y-3 border-t border-border pt-3"
                     >
-                      <p className="text-xs font-semibold text-foreground">
-                        Cung cấp tài khoản ngân hàng nhận hoàn tiền
-                      </p>
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold text-foreground">
+                          {hasAccount
+                            ? "Cập nhật tài khoản ngân hàng nhận hoàn tiền"
+                            : "Cung cấp tài khoản ngân hàng nhận hoàn tiền"}
+                        </p>
+                        {hasAccount && (
+                          <p className="text-xs text-muted-foreground">
+                            Tài khoản hiện tại:{" "}
+                            <strong className="text-foreground">{bankName}</strong>{" "}
+                            <span className="font-mono tabular-nums">{maskedAccount}</span>. Vui
+                            lòng nhập lại số tài khoản để cập nhật.
+                          </p>
+                        )}
+                      </div>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field>
                           <FieldLabel htmlFor={`refund-bank-${rf.refund_id}`}>Ngân hàng</FieldLabel>
@@ -2180,16 +2229,30 @@ function OrderDetailInner({
                           <AlertDescription>{fb.message}</AlertDescription>
                         </Alert>
                       )}
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={submittingBankRefundId === rf.refund_id}
-                        className="min-h-10 sm:min-h-8"
-                      >
-                        {submittingBankRefundId === rf.refund_id
-                          ? "Đang lưu..."
-                          : "Lưu tài khoản nhận hoàn tiền"}
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={submittingBankRefundId === rf.refund_id}
+                          className="min-h-10 sm:min-h-8"
+                        >
+                          {submittingBankRefundId === rf.refund_id
+                            ? "Đang lưu..."
+                            : "Lưu tài khoản nhận hoàn tiền"}
+                        </Button>
+                        {hasAccount && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={submittingBankRefundId === rf.refund_id}
+                            onClick={() => handleCancelEditRefundBankAccount(rf.refund_id)}
+                            className="min-h-10 sm:min-h-8"
+                          >
+                            Hủy
+                          </Button>
+                        )}
+                      </div>
                     </form>
                   )}
                 </article>

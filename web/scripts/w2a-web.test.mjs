@@ -718,6 +718,9 @@ describe("Wave 2a web features — unit tests", () => {
           `${rel} must include new-tab print instruction`
         );
         assert.ok(src.includes("In nhãn vận đơn"), `${rel} must include print label action`);
+      } else if (rel === "features/account/OrderDetailClientView.tsx") {
+        assert.ok(src.includes("In / Lưu PDF"), `${rel} must include In / Lưu PDF action`);
+        assert.equal(src.includes("Ctrl+P"), false, `${rel} must not include Ctrl+P`);
       } else {
         assert.ok(src.includes("Ctrl+P"), `${rel} must include Ctrl+P print instruction`);
       }

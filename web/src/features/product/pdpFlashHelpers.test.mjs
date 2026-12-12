@@ -294,3 +294,67 @@ test("run8 #2: resolveSelectedPdpSku preserves selected SKU by id when optionGro
     ["sku-plain-2"]
   );
 });
+
+test("L9: resolveSelectedPdpSku keeps incomplete selection unselected while preserving default SKU and ?sku=", () => {
+  const optionGroups = [{ key: "color" }, { key: "size" }];
+  const defaultSkuMeta = SAMPLE_SKUS[0]; // Trắng tinh / S
+
+  // 1. Selected color only (size cleared after out-of-stock switch) must NOT auto-fill a size SKU
+  const incomplete = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: { color: "Xám đá" },
+    selectedSkuKey: "",
+    defaultSkuMeta,
+  });
+  assert.equal(incomplete, undefined);
+
+  // Even if a stale selectedSkuKey is still present, partial options must not snap back to it
+  const incompleteWithStaleKey = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: { color: "Xám đá" },
+    selectedSkuKey: "sku-w-m",
+    defaultSkuMeta,
+  });
+  assert.equal(incompleteWithStaleKey, undefined);
+
+  // 2. Opening page with no options selected yet falls back to defaultSkuMeta
+  const initialDefault = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: {},
+    selectedSkuKey: "",
+    defaultSkuMeta,
+  });
+  assert.equal(initialDefault?.sku.skuId, "sku-w-s");
+
+  // 3. Deep link ?sku= works both with matching options and when selectedOptions is empty
+  const fromParamWithOptions = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: { color: "Xám đá", size: "M" },
+    selectedSkuKey: "sku-g-m",
+    defaultSkuMeta,
+  });
+  assert.equal(fromParamWithOptions?.sku.skuId, "sku-g-m");
+
+  const fromParamEmptyOptions = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: {},
+    selectedSkuKey: "sku-g-l",
+    defaultSkuMeta,
+  });
+  assert.equal(fromParamEmptyOptions?.sku.skuId, "sku-g-l");
+
+  // 4. Deep link to an out-of-stock SKU with matching options stays selected
+  const outOfStockExact = resolveSelectedPdpSku({
+    skuMetaList: SAMPLE_SKUS,
+    optionGroups,
+    selectedOptions: { color: "Xám đá", size: "L" },
+    selectedSkuKey: "sku-g-l",
+    defaultSkuMeta,
+  });
+  assert.equal(outOfStockExact?.sku.skuId, "sku-g-l");
+});

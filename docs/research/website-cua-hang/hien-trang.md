@@ -298,7 +298,7 @@ Xem §5.
 |---|---|---|
 | K1 | "Đã nhận được hàng" chuyển COMPLETED ngay, không hỏi lại | **Đã sửa trên main.** Hộp thoại ở `features/account/orderConfirmReceived.ts` báo rằng sau khi xác nhận thì không yêu cầu trả hàng được nữa, khớp UC-B17. |
 | K2 | Lời chào tự động trong chat gửi hai lần trong một phút | Cần kiểm lại. Có thể đã sửa ở `b84650e2`. |
-| K3 | Trang chủ: cùng sản phẩm Xám đá, khối này hiện "từ 166.320₫", khối danh mục hiện "189.000₫" | Cần kiểm lại. `ece3af9c` đã đổi cách tính giá thẻ. Khối thuộc `SiteContentBlocks` (phiên 1). |
+| K3 | Trang chủ: cùng sản phẩm Xám đá, khối này hiện "từ 166.320₫", khối danh mục hiện "189.000₫" | **Tái hiện được, phiên 1 đang sửa (W2, nhánh `feat/r2-trinh-sua-website`).** Lỗi ở khối collection (split), không ở `SiteContentBlocks`: `loadPublicCollectionProductsBySlug` (`lib/server/collections.ts:291`) không áp `applyActiveShopDiscountsToProducts`. |
 | K4 | Tìm "ao thun xam" xếp áo Trắng trước áo Xám đá. Gợi ý trống vì 429. | Cần kiểm lại khi không có phiên khác chạy cùng. Thuộc service search (phiên 6). |
 
 ### Không thuộc phiên 4, đã chuyển sang `de-xuat.md`
