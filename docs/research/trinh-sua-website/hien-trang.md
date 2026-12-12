@@ -201,6 +201,11 @@ Chỉ đọc, không đổi dữ liệu.
 
     Nguyên nhân của nhánh theo tag vì thế **vẫn chưa rõ**.
   - Bản tái hiện sống duy nhất là tiến trình `nexusmart-audit-web-1` hiện tại. `make e2e-web` hay snap-gate dựng lại web sẽ xóa nó. Muốn bắt nguyên nhân thì phải ghi lại trước lần dựng lại tiếp theo: số mục fetch-cache, `tagsManifest`, uptime so với giờ thật.
+  - **Phiên 6 đã ghi lại** trước khi có ai dựng lại web, chỉ đọc, ở `/Users/Apple/Document/nexusmart/.runs/on-dinh-dong-goi/b1-evidence/`:
+    - đồng hồ máy ảo chậm khoảng 3,8 giờ, còn `Date.now()` khớp giờ thật;
+    - chỉ có một tiến trình `next-server`, nên loại được khả năng nhiều worker giữ manifest riêng;
+    - 92 mục fetch-cache. Mục by-host của da-nang ghi lần cuối lúc 14:21:25Z, tag `site-host:da-nang.nexusmart.localhost`;
+    - `tagsManifest` chỉ nằm trong bộ nhớ, không có trên đĩa.
   - Không đọc thêm vì không được khởi động lại hay sửa container web dùng chung.
   - Bước 5 phải tái hiện trước khi sửa, theo `superpowers:systematic-debugging`: chạy lại chuỗi của bài 04 trên một tiến trình web đã chạy lâu, có lệch đồng hồ.
 - **Phạm vi:**
