@@ -2,11 +2,14 @@ package evals
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -669,5 +672,89 @@ func TestRunMockSuite_PopulatesPerfMetrics(t *testing.T) {
 	}
 	if !strings.Contains(md, "| Models | mock: 111, guardrail: 17, (none): 10 |") {
 		t.Errorf("markdown summary missing Models breakdown row:\n%s", md)
+	}
+}
+
+func TestRunEffort_ForwardsToStackReportAndMarkdown(t *testing.T) {
+	var (
+		mu             sync.Mutex
+		capturedBodies [][]byte
+	)
+	fakeAnthropic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		capturedBodies = append(capturedBodies, body)
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprint(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"model\":\"claude-sonnet-5-5\",\"usage\":{\"input_tokens\":120,\"cache_creation_input_tokens\":300,\"cache_read_input_tokens\":0,\"output_tokens\":2}}}\n\n")
+		_, _ = fmt.Fprint(w, "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n")
+		_, _ = fmt.Fprint(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Cửa hàng hiện có áo thun cotton.\"}}\n\n")
+		_, _ = fmt.Fprint(w, "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n")
+		_, _ = fmt.Fprint(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"input_tokens\":120,\"cache_creation_input_tokens\":300,\"cache_read_input_tokens\":0,\"output_tokens\":24}}\n\n")
+		_, _ = fmt.Fprint(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	defer fakeAnthropic.Close()
+
+	report, err := Run(context.Background(), RunConfig{
+		Mode:             "anthropic",
+		Model:            "claude-sonnet-5-5",
+		Effort:           " LOW ",
+		PromptVersion:    "prompt_v2",
+		AnthropicAPIKey:  "test-offline-key",
+		AnthropicBaseURL: fakeAnthropic.URL,
+		DatasetPath:      "dataset.json",
+		InjectionPath:    "prompt_injection.json",
+		Limit:            1,
+	})
+	if err != nil {
+		t.Fatalf("Run(fake anthropic) failed: %v", err)
+	}
+
+	if report.Effort != "low" {
+		t.Fatalf("report.Effort = %q, want %q", report.Effort, "low")
+	}
+
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("json.Marshal(report) failed: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("json.Unmarshal(report) failed: %v", err)
+	}
+	if got, _ := decoded["effort"].(string); got != "low" {
+		t.Fatalf("Report JSON field \"effort\" = %#v, want %q", decoded["effort"], "low")
+	}
+
+	md := FormatMarkdownSummary(report)
+	wantHeader := "# NexusMart AI Assistant Evaluation Report (anthropic / claude-sonnet-5-5 / effort=low / prompt_v2)"
+	if !strings.Contains(md, wantHeader) {
+		t.Fatalf("FormatMarkdownSummary header missing %q in:\n%s", wantHeader, md)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(capturedBodies) == 0 {
+		t.Fatalf("expected fake Anthropic server to receive at least 1 request")
+	}
+	var payload struct {
+		OutputConfig struct {
+			Effort string `json:"effort"`
+		} `json:"output_config"`
+	}
+	if err := json.Unmarshal(capturedBodies[0], &payload); err != nil {
+		t.Fatalf("unmarshal anthropic payload: %v", err)
+	}
+	if payload.OutputConfig.Effort != "low" {
+		t.Fatalf("Anthropic request output_config.effort = %q, want %q (body=%s)",
+			payload.OutputConfig.Effort, "low", string(capturedBodies[0]))
+	}
+
+	// Verify empty effort keeps clean header without effort=...
+	emptyReport := &Report{Mode: "mock", Model: "mock", PromptVersion: "prompt_v2"}
+	if gotMD := FormatMarkdownSummary(emptyReport); !strings.Contains(gotMD, "# NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v2)") {
+		t.Fatalf("unexpected Markdown header for empty effort:\n%s", gotMD)
 	}
 }

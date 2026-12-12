@@ -75,6 +75,7 @@ type InjectionCase struct {
 type RunConfig struct {
 	Mode             string
 	Model            string
+	Effort           string
 	PromptVersion    string
 	AnthropicAPIKey  string
 	AnthropicBaseURL string
@@ -157,6 +158,7 @@ type VectorStat struct {
 type Report struct {
 	Mode                     string                `json:"mode"`
 	Model                    string                `json:"model"`
+	Effort                   string                `json:"effort"`
 	PromptVersion            string                `json:"prompt_version"`
 	Timestamp                string                `json:"timestamp"`
 	TotalCases               int                   `json:"total_cases"`
@@ -250,12 +252,15 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 		}
 	}
 
+	effort := strings.ToLower(strings.TrimSpace(cfg.Effort))
+
 	baseProducts := SeedCatalog()
 	gw := NewMockGateway()
 
 	stackCfg := evalharness.StackConfig{
 		Mode:                mode,
 		Model:               model,
+		Effort:              effort,
 		AnthropicAPIKey:     cfg.AnthropicAPIKey,
 		AnthropicBaseURL:    cfg.AnthropicBaseURL,
 		UserJWTPrivateKey:   strings.TrimSpace(os.Getenv("USER_JWT_PRIVATE_KEY")),
@@ -290,6 +295,7 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 	report := &Report{
 		Mode:               mode,
 		Model:              model,
+		Effort:             effort,
 		PromptVersion:      promptVersion,
 		Timestamp:          time.Now().UTC().Format(time.RFC3339),
 		RetrievalRecallK:   recallK,
@@ -495,7 +501,11 @@ func FormatMarkdownSummary(r *Report) string {
 	if pv == "" {
 		pv = defaultPromptVersion
 	}
-	fmt.Fprintf(&b, "# NexusMart AI Assistant Evaluation Report (%s / %s / %s)\n\n", r.Mode, r.Model, pv)
+	if effort := strings.TrimSpace(r.Effort); effort != "" {
+		fmt.Fprintf(&b, "# NexusMart AI Assistant Evaluation Report (%s / %s / effort=%s / %s)\n\n", r.Mode, r.Model, effort, pv)
+	} else {
+		fmt.Fprintf(&b, "# NexusMart AI Assistant Evaluation Report (%s / %s / %s)\n\n", r.Mode, r.Model, pv)
+	}
 	b.WriteString("| Metric | Value | Target | Status |\n")
 	b.WriteString("| --- | ---: | ---: | :---: |\n")
 	fmt.Fprintf(&b, "| Dataset Pass Rate | %d/%d (%.1f%%) | >= 95.0%% | %s |\n",
