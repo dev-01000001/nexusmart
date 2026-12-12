@@ -20,7 +20,7 @@ Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng lu�
   5. Lỗi đã sửa thì có test tái hiện.
 - **Merge:** muốn merge vào `main` thì nhánh phải xanh gate và chủ dự án đồng ý. Sau mỗi lần merge, phiên 6 chạy lại gate trên `main`. Khi phiên 6 chốt bản phát hành thì chỉ nhận sửa lỗi, không nhận thay đổi giao diện mới.
 
-## Điều phối (từ 13/12/2026 01:05)
+## Điều phối (từ 13/12/2026 01:05; tàu từ 01:50)
 
 Chủ dự án giao phiên Claude Code tên **"UI/UX trang bán hàng"** điều phối cả 6 phiên và duyệt thay mình, không cần hỏi lại chủ dự án. Mọi chỗ trong tài liệu này ghi "chờ chủ dự án duyệt" hay "hỏi chủ dự án" nay đều hiểu là gửi `SendMessage` tới phiên đó.
 
@@ -31,14 +31,24 @@ Chủ dự án giao phiên Claude Code tên **"UI/UX trang bán hàng"** điều
   - đổi `.env` hoặc dữ liệu prod;
   - mọi việc khó đảo ngược;
   - **push `main`**.
-- **Push `main` là deploy prod.** Trước khi push, gửi phiên điều phối:
-  - sha muốn push (phải là fast-forward của `origin/main` hiện tại);
-  - đường dẫn file `rc` của gate đầy đủ chạy trên đúng sha đó (up, testdb, e2e, e2eweb, cùng lint và test);
-  - tóm tắt kết quả đi trình duyệt ở 390 px và 1440 px;
-  - migration mới, nếu có;
-  - biến `.env` prod cần thêm, nếu có.
+- **Push `main` là deploy prod.** Từ 13/12/2026 01:50, các phiên 1–5 không tự gate để xin push nữa mà lên **"tàu"** do phiên điều phối lái. Phiên 6 (`on-dinh-dong-goi`) đi riêng một deploy trước, vì nó là nền của mọi phiên (bản sửa chat, tổng kết test-db) và mang thay đổi backend rủi ro nhất.
 
-  Chỉ push khi phiên điều phối trả lời "được push". Sau khi push, theo dõi `~/nexusmart-prod/auto-deploy.log` trên `dev@100.93.43.5` (chỉ đọc) đến khi deploy healthy hoặc tự quay về bản cũ, rồi báo lại kết quả. Mỗi lúc chỉ một deploy: phiên sau chỉ push khi deploy trước đã healthy.
+### Tàu (gom nhiều phiên vào một lần gate, một lần deploy)
+
+- **Ref tàu:** `release/r2-t1` trên origin, bắt đầu từ `3753a56f` (ứng viên của phiên 6). Ref này không bao giờ tự deploy; chỉ `main` deploy.
+- **Khoá stack:** khi phiên 6 nhả `~/.nexusmart-audit.lock`, **chỉ phiên điều phối được lấy khoá**. Không phiên nào khác tự chạy `snap-gate.sh`, kể cả gate thử.
+- **Thứ tự nhập tàu:** 5 → 4 → 3 → 1 → 2. Phiên sẵn sàng và ít rủi ro đi trước; phiên 2 (migration `000006`, proto) đi cuối.
+- **Cách nhập tàu, từng phiên một, khi phiên điều phối gọi tên:**
+  1. Trong worktree của mình: `git fetch origin && git merge origin/release/r2-t1` vào nhánh của mình. Xung đột trong code sản phẩm thì giao agy giải; phiên điều phối không giải xung đột hộ.
+  2. Chạy lint, unit và build cho phần mình chạm: `go vet`/`go test` của service đã sửa; với `web/` là `npm run lint`, `npm run test:unit`, và `npm run build` với `NEXT_DIST_DIR` riêng (hoàn nguyên `web/tsconfig.json` trước khi commit).
+  3. Push nhánh, rồi gửi phiên điều phối: sha (phải chứa `origin/release/r2-t1` hiện tại), kết quả bước 2, migration hay biến `.env` prod mới nếu có.
+  4. Phiên điều phối fast-forward `release/r2-t1` tới sha đó rồi gọi phiên kế tiếp.
+- **Hạn chót:** phiên chưa nhập tàu khi phiên 6 nhả khoá thì đi tàu 2. Tàu không chờ ai.
+- **Gate:** phiên điều phối chạy một lần trên đầu tàu: `snap-gate.sh` đủ `up testdb e2e e2eweb` (testdb phải bằng 0, không chấp nhận "đỏ chỉ ở chat"), cùng `make lint`, `make test` và lint/unit/build của `web/`.
+- **Đi trình duyệt:** sau bước `up`, stack audit chạy đúng bản tàu. Phiên điều phối chia lượt; mỗi phiên tự đi luồng của mình ở 390 px và 1440 px trong lượt được giao, một phiên một lúc, rồi báo lại kết quả.
+- **Khi gate đỏ:** test hỏng chỉ ra phiên chủ. Phiên đó sửa trên nhánh của mình rồi nhập tàu lại, sau đó phiên điều phối chạy lại gate đầy đủ; chạy lại vài test thì không đủ để deploy. Sửa quá khoảng 45 phút thì phiên đó bị đưa xuống tàu 2 (đặt lại tàu về sha trước khi phiên đó nhập) và gate lại.
+- **Push:** chỉ phiên điều phối push tàu lên `main`, và chỉ sau khi deploy của phiên 6 đã healthy. Sau deploy, phiên điều phối đi thử prod ở chế độ chỉ xem: một trang cửa hàng, các trang danh sách của Kênh Người Bán, mở khung trợ lý AI (không chat).
+- **Phiên muốn hỏi chủ dự án:** hỏi trước khi nhập tàu, không chờ tới lúc push. Không chặn tàu vì việc này.
 
 ## Năm bước của mỗi phiên
 
