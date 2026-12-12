@@ -1,6 +1,9 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/SellerProductsHelpers.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   SELLER_PRODUCT_SORT_OPTIONS,
   applyStockUpdateToProducts,
@@ -480,4 +483,17 @@ test("C9: partitionProductsForBulkVisibility filters eligible APPROVED/OUT_OF_ST
     formatBulkVisibilityResultToast("hide", 0, 2),
     "Không thể ẩn 2 sản phẩm. Vui lòng thử lại."
   );
+});
+
+test("Review 3: SellerProductsClient reflects filters via window.history.replaceState (no RSC typing race) and IndexTable enforces required rows + unified count label", () => {
+  const webSrc = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+  const clientSrc = readFileSync(resolve(webSrc, "features/seller/SellerProductsClient.tsx"), "utf8");
+  assert.ok(clientSrc.includes('window.history.replaceState(null, "", nextUrl)'));
+  assert.equal(clientSrc.includes("router.replace("), false);
+
+  const indexTableSrc = readFileSync(resolve(webSrc, "components/app/IndexTable.tsx"), "utf8");
+  assert.ok(indexTableSrc.includes("rows: readonly T[];"));
+  assert.equal(indexTableSrc.includes("rows?: readonly T[];"), false);
+  assert.ok(indexTableSrc.includes("Đã chọn {selectionCount} mục"));
+  assert.equal(indexTableSrc.includes("useMemo"), false);
 });

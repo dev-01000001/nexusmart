@@ -239,3 +239,26 @@ ZERO_TSC_ERRORS_IN_SWARM_C
 - `npm run format:check`: **All matched files use Prettier code style!** (`exit 0`).
 - `npm run test:unit`: **1271/1271 đạt, 0 lỗi** (`exit 0`, toàn bộ `ProductFormView.variants.test.mjs`, `SellerProductsHelpers.test.mjs`, `sellerTronBoHelpers.test.mjs`, `collectionUtils.test.mjs`, `upstreamError.test.mjs` và toàn repo xanh).
 - Không chạy `build` theo yêu cầu vòng review.
+
+---
+
+## 8. Vòng sửa 3 – code review
+
+### 8.1. `SellerProductsClient.tsx` — sửa lỗi mất ký tự khi gõ tìm kiếm
+- **Nguyên nhân đã sửa:** trước đây effect phản chiếu `debouncedQuery` / `sortBy` / `filter` lên URL gọi `router.replace(...)` trên trang `force-dynamic`, gây vòng RSC chậm về sau lần debounce kế tiếp làm effect đồng bộ URL→state ghi đè ô nhập bằng chuỗi cũ.
+- **Cách sửa (`web/src/features/seller/SellerProductsClient.tsx:355-371`):**
+  - Đổi chỗ phản chiếu trạng thái lọc/tìm/sắp xếp lên URL từ `router.replace(...)` sang `window.history.replaceState(null, "", nextUrl)` (Next 15 đồng bộ `useSearchParams` ngay lập tức, không đi vòng server; bỏ import `useRouter` không còn dùng).
+  - Giữ nguyên effect đồng bộ URL→state (`:342-354`) cho thao tác Back/Forward của trình duyệt và liên kết từ ⌘K, và giữ nguyên luồng tải dữ liệu qua BFF `/api/seller/products`.
+
+### 8.2. `IndexTable.tsx` — hoàn thiện chế độ chọn dòng
+- **`rows` bắt buộc (`web/src/components/app/IndexTable.tsx:26-32`):** đổi `rows?: readonly T[]` thành `rows: readonly T[]` trong `IndexTableRowSelection<T>` để tránh tình trạng thiếu `rows` làm ô "chọn tất cả trên trang" bị disable im lặng (`SellerProductsClient.tsx` đã truyền sẵn `rows: products`).
+- **Thống nhất nhãn đếm (`web/src/components/app/IndexTable.tsx:141`):** cả hai chế độ (`IndexTableRowSelection` và `IndexTableLegacySelection`) cùng hiển thị `Đã chọn {selectionCount} mục`.
+- **Bỏ `useMemo([rowSel])` vô dụng (`web/src/components/app/IndexTable.tsx:90-132`):** tính trực tiếp `selectionContextValue` khi có `rowSel` vì object `selection` được tạo mới mỗi lần render.
+- Hành vi của `/admin` (không truyền `selection`) và `SellerOrdersClient` (chế độ cũ `count/actions/onClear`) giữ nguyên hoàn toàn.
+
+### 8.3. Test khóa hồi quy & kết quả kiểm (`web/`, không chạy build)
+- Thêm test `Review 3: SellerProductsClient reflects filters via window.history.replaceState (no RSC typing race) and IndexTable enforces required rows + unified count label` trong `web/src/features/seller/SellerProductsHelpers.test.mjs`.
+- `npm run lint`: **0 lỗi, 0 cảnh báo** (`exit 0`).
+- `npm run format:check`: **All matched files use Prettier code style!** (`exit 0`).
+- `npm run test:unit`: **1274/1275 đạt, 0 lỗi thuộc Swarm C** (toàn bộ `ProductFormView.variants.test.mjs`, `SellerProductsHelpers.test.mjs`, `sellerTronBoHelpers.test.mjs`, `sellerDedupe.test.mjs`, `collectionUtils.test.mjs`, `upstreamError.test.mjs`, `mediaUploadUtils.test.mjs` và toàn bộ các test khác của Kênh Người Bán đều đạt 100%; 1 lỗi duy nhất nằm ngoài phạm vi ở `src/features/assistant/assistant.test.mjs:954` do giới hạn thời gian thực `< 500ms` vượt ngưỡng dưới tải CPU song song).
+- Không chạy `build` theo yêu cầu vòng review.

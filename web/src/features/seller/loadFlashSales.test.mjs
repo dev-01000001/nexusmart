@@ -1,5 +1,5 @@
-// Unit tests for L4 loadFlashSales() pagination & merge behavior in sellerServer.ts.
-// Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test "src/app/(seller)/seller/promotions/loadFlashSales.test.mjs"
+// Unit tests for L4 loadFlashSales() pagination, merge, and ENDED error logging in sellerServer.ts.
+// Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/loadFlashSales.test.mjs
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const WEB_SRC = resolve(__dirname, "../../../..");
+const WEB_SRC = resolve(__dirname, "../..");
 
 function resolveTsFile(basePath) {
   for (const candidate of [
@@ -72,7 +72,7 @@ registerHooks({
   },
 });
 
-const { loadFlashSales } = await import("../../../../features/seller/sellerServer.ts");
+const { loadFlashSales } = await import("./sellerServer.ts");
 
 function jsonRes(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -155,10 +155,15 @@ test("L4: loadFlashSales paginates all ACTIVE and UPCOMING pages (capped at 10) 
   }
 });
 
-test("L4: loadFlashSales enforces 10-page safety cap and survives ENDED failure", async () => {
+test("L4: loadFlashSales enforces 10-page safety cap, survives ENDED failure, and logs ENDED error via logServer", async () => {
   const origFetch = globalThis.fetch;
+  const origLog = console.log;
   const calls = [];
+  const loggedLines = [];
   try {
+    console.log = (...args) => {
+      loggedLines.push(args.map((a) => String(a)).join(" "));
+    };
     globalThis.fetch = async (rawUrl) => {
       const url = new URL(String(rawUrl));
       const status = url.searchParams.get("status");
@@ -190,7 +195,24 @@ test("L4: loadFlashSales enforces 10-page safety cap and survives ENDED failure"
       10,
       "must not exceed 10 pages safety cap"
     );
+
+    const parsedLogs = loggedLines
+      .map((line) => {
+        try {
+          return JSON.parse(line);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    const endedWarn = parsedLogs.find(
+      (entry) => entry.msg === "seller_flash_sales_ended_load_failed"
+    );
+    assert.ok(endedWarn, "ENDED failure must be logged via logServer");
+    assert.equal(endedWarn.level, "warn");
+    assert.equal(endedWarn.kind, "unavailable");
   } finally {
     globalThis.fetch = origFetch;
+    console.log = origLog;
   }
 });

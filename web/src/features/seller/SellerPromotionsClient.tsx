@@ -75,7 +75,7 @@ import {
   VOUCHER_FILTER_TAB_OPTIONS,
   type FlashWindowStatus,
   type VoucherFilterStatus,
-} from "@/app/(seller)/seller/promotions/promotionsHelpers";
+} from "./promotionsHelpers";
 import { useSellerContext } from "./SellerShell";
 import { PromotionsDiscountProgramsTab } from "./PromotionsDiscountProgramsTab";
 import type {
@@ -193,28 +193,50 @@ export function SellerPromotionsClient({
   const [voucherActionBusyId, setVoucherActionBusyId] = useState<string | null>(null);
   const [confirmDeleteVoucher, setConfirmDeleteVoucher] = useState<GwSellerVoucher | null>(null);
   const [drawerVoucherId, setDrawerVoucherId] = useState<string | null>(null);
-  const [voucherStatusFilter, setVoucherStatusFilter] = useState<VoucherFilterStatus>(() =>
-    parseVoucherFilterStatus(searchParams.get("voucher_status"))
-  );
-  const [voucherQuery, setVoucherQuery] = useState<string>(
-    () => searchParams.get("voucher_q") ?? ""
+  const urlVoucherStatus = parseVoucherFilterStatus(searchParams.get("voucher_status"));
+  const urlVoucherQuery = searchParams.get("voucher_q") ?? "";
+  const [voucherStatusFilter, setVoucherStatusFilter] =
+    useState<VoucherFilterStatus>(urlVoucherStatus);
+  const [voucherQuery, setVoucherQuery] = useState<string>(urlVoucherQuery);
+
+  const prevUrlFilterRef = useRef({ status: urlVoucherStatus, query: urlVoucherQuery });
+  const lastWrittenUrlFilterRef = useRef<{ status: VoucherFilterStatus; query: string } | null>(
+    null
   );
 
-  const searchParamsStr = searchParams.toString();
-  const searchParamsStrRef = useRef(searchParamsStr);
-  searchParamsStrRef.current = searchParamsStr;
+  useEffect(() => {
+    const prev = prevUrlFilterRef.current;
+    if (prev.status === urlVoucherStatus && prev.query === urlVoucherQuery) {
+      return;
+    }
+    prevUrlFilterRef.current = { status: urlVoucherStatus, query: urlVoucherQuery };
+    const lastWritten = lastWrittenUrlFilterRef.current;
+    if (
+      lastWritten &&
+      lastWritten.status === urlVoucherStatus &&
+      lastWritten.query === urlVoucherQuery
+    ) {
+      lastWrittenUrlFilterRef.current = null;
+      return;
+    }
+    lastWrittenUrlFilterRef.current = null;
+    setVoucherStatusFilter(urlVoucherStatus);
+    setVoucherQuery(urlVoucherQuery);
+  }, [urlVoucherStatus, urlVoucherQuery]);
 
   const replaceVoucherFilterUrl = useCallback(
     (nextStatus: VoucherFilterStatus, nextQuery: string) => {
-      const current = searchParamsStrRef.current;
+      if (typeof window === "undefined") return;
+      const current = window.location.search.replace(/^\?/, "");
       const nextQs = buildVoucherFilterSearchParams(current, {
         status: nextStatus,
         query: nextQuery,
       });
       if (nextQs === current) return;
-      router.replace(nextQs ? `${pathname}?${nextQs}` : pathname, { scroll: false });
+      lastWrittenUrlFilterRef.current = { status: nextStatus, query: nextQuery.trim() };
+      window.history.replaceState(null, "", nextQs ? `${pathname}?${nextQs}` : pathname);
     },
-    [pathname, router]
+    [pathname]
   );
 
   const isFirstVoucherQuerySyncRef = useRef(true);

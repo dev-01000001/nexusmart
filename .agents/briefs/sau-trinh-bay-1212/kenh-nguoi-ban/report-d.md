@@ -227,3 +227,39 @@ test at src/features/seller/sellerTronBoHelpers.test.mjs:249:1
 ```
 - **0 lỗi thuộc Swarm D** ở cả `lint`, `format:check` và `test:unit`. Lỗi duy nhất còn lại (`src/features/seller/sellerTronBoHelpers.test.mjs:266`) thuộc phạm vi thay đổi của Swarm C.
 - Hai mục 1 và 2 ở §5 bên trên (`w2-customers.test.mjs:264` và `profile/page.tsx:16`) đã xử lý xong ở vòng sửa này.
+
+## Vòng sửa 3 – code review
+
+### 1. Việc đã sửa
+1. **`web/src/features/seller/SellerPromotionsClient.tsx`** (`replaceVoucherFilterUrl` và đồng bộ URL↔state):
+   - Thay `router.replace(...)` trong `replaceVoucherFilterUrl` bằng `window.history.replaceState(null, "", nextUrl)` (đọc trực tiếp `window.location.search` để giữ nguyên các tham số query khác) — Next 15 đồng bộ `useSearchParams()` ngay, không kích hoạt vòng render server `force-dynamic`, tránh hoàn toàn lỗi ghi đè mất ký tự khi gõ liên tục.
+   - Bổ sung effect đồng bộ URL→state (theo `voucher_status` và `voucher_q` từ `useSearchParams()`) có `lastWrittenUrlFilterRef` để bỏ qua echo từ chính lần `replaceState` vừa ghi, đồng thời đồng bộ đầy đủ khi dùng nút Back/Forward của trình duyệt hoặc điều hướng từ ⌘K. Dữ liệu vẫn tải qua BFF `/api` như cũ.
+2. **Dời `promotionsHelpers.ts` và các file test khỏi thư mục route sang `features/seller/`**:
+   - Dời `web/src/app/(seller)/seller/promotions/promotionsHelpers.ts` → `web/src/features/seller/promotionsHelpers.ts` (đổi type import sang `./sellerApiTypes`).
+   - Dời `web/src/app/(seller)/seller/promotions/promotionsHelpers.test.mjs` → `web/src/features/seller/promotionsHelpers.test.mjs`.
+   - Dời `web/src/app/(seller)/seller/promotions/loadFlashSales.test.mjs` → `web/src/features/seller/loadFlashSales.test.mjs`.
+   - Xóa 3 file cũ trong `web/src/app/(seller)/seller/promotions/` và cập nhật import trong `web/src/features/seller/sellerServer.ts` và `web/src/features/seller/SellerPromotionsClient.tsx` sang `./promotionsHelpers`. Không còn phụ thuộc ngược từ `features/` sang `app/`.
+3. **`web/src/features/seller/sellerServer.ts`** (`loadFlashSales`):
+   - Khi nhánh tải `ENDED` bị lỗi, ghi log JSON mức `warn` qua `logServer("warn", "seller_flash_sales_ended_load_failed", { kind, code, trace_id })` từ `@/lib/server/errors` thay vì nuốt lỗi im lặng; không thêm UI mới.
+   - Bổ sung kiểm tra `logServer` trong `web/src/features/seller/loadFlashSales.test.mjs` xác nhận sự kiện `seller_flash_sales_ended_load_failed` được ghi ở mức `warn` khi `ENDED` trả 503.
+
+### 2. Output lệnh kiểm (chạy trong `web/`, không chạy build)
+```text
+$ npm run lint && npm run format:check && npm run test:unit
+> eslint .
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test "src/**/*.test.mjs" "scripts/**/*.test.mjs"
+ℹ tests 1275
+ℹ suites 57
+ℹ pass 1275
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21124.000208
+(exit code 0)
+
+$ npx tsc --noEmit -p .
+TSC_EXIT=0
+```

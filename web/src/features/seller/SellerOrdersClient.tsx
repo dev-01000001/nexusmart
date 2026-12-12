@@ -183,7 +183,7 @@ export function SellerOrdersClient({
   const urlStatusParam = searchParams.get("status");
   const urlQueryParam = readOrderQueryParam(searchParams.get("q"));
   const initialFilter = mapStatusParamToFilter(urlStatusParam);
-  const initialChannel: SalesChannelFilter =
+  const urlChannelParam: SalesChannelFilter =
     parseSalesChannelFilter(searchParams.get("sales_channel")) ?? "";
 
   const { showToast } = useSellerContext();
@@ -201,7 +201,7 @@ export function SellerOrdersClient({
   const [debouncedQuery, setDebouncedQuery] = useState(urlQueryParam);
   const [carrierFilter, setCarrierFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState<"all" | "COD" | "VIETQR" | "ZALOPAY">("all");
-  const [channelFilter, setChannelFilter] = useState<SalesChannelFilter>(initialChannel);
+  const [channelFilter, setChannelFilter] = useState<SalesChannelFilter>(urlChannelParam);
   const [dueBeforeDate, setDueBeforeDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -237,6 +237,19 @@ export function SellerOrdersClient({
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
   const lastUrlQueryRef = useRef(urlQueryParam);
   const lastUrlStatusRef = useRef<SellerOrderTabKey>(initialFilter);
+  const lastUrlChannelRef = useRef<SalesChannelFilter>(urlChannelParam);
+
+  const syncUrlParams = useCallback(
+    (updates: { q?: string; status?: SellerOrderTabKey; salesChannel?: string }) => {
+      if (typeof window === "undefined") return;
+      const nextUrl = buildSellerOrdersUrl("/seller/orders", window.location.search, updates);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -264,6 +277,14 @@ export function SellerOrdersClient({
   }, [urlStatusParam]);
 
   useEffect(() => {
+    if (urlChannelParam !== lastUrlChannelRef.current) {
+      lastUrlChannelRef.current = urlChannelParam;
+      setChannelFilter(urlChannelParam);
+      setPage(1);
+    }
+  }, [urlChannelParam]);
+
+  useEffect(() => {
     const root = tableWrapRef.current;
     if (!root) return;
     const activeTabEl = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
@@ -278,14 +299,11 @@ export function SellerOrdersClient({
       setPage(1);
       if (trimmed !== lastUrlQueryRef.current) {
         lastUrlQueryRef.current = trimmed;
-        const nextUrl = buildSellerOrdersUrl("/seller/orders", searchParams.toString(), {
-          q: trimmed,
-        });
-        router.replace(nextUrl, { scroll: false });
+        syncUrlParams({ q: trimmed });
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [queryInput, debouncedQuery, router, searchParams]);
+  }, [queryInput, debouncedQuery, syncUrlParams]);
 
   const loadOrders = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -711,9 +729,13 @@ export function SellerOrdersClient({
           failedOrderCodes.push(order.order_code || order.id.slice(0, 8));
         }
       }
-      await loadOrders();
-      router.refresh();
       showToast(formatBulkConfirmToast({ succeededCount, failedOrderCodes }));
+      try {
+        await loadOrders();
+        router.refresh();
+      } catch {
+        // Reload error is handled inside loadOrders(); keep confirm result toast visible.
+      }
     } finally {
       setConfirmBatchBusy(false);
     }
@@ -832,12 +854,12 @@ export function SellerOrdersClient({
     setPage(1);
     lastUrlQueryRef.current = "";
     lastUrlStatusRef.current = "all";
-    const nextUrl = buildSellerOrdersUrl("/seller/orders", searchParams.toString(), {
+    lastUrlChannelRef.current = "";
+    syncUrlParams({
       q: "",
       status: "all",
       salesChannel: "",
     });
-    router.replace(nextUrl, { scroll: false });
   };
 
   const orderTabs: IndexTableTab[] = [
@@ -1048,10 +1070,7 @@ export function SellerOrdersClient({
                 setPage(1);
                 if (nextFilter !== lastUrlStatusRef.current) {
                   lastUrlStatusRef.current = nextFilter;
-                  const nextUrl = buildSellerOrdersUrl("/seller/orders", searchParams.toString(), {
-                    status: nextFilter,
-                  });
-                  router.replace(nextUrl, { scroll: false });
+                  syncUrlParams({ status: nextFilter });
                 }
               }}
               toolbar={
@@ -1315,10 +1334,15 @@ export function SellerOrdersClient({
                   <Select
                     value={channelFilter || CHANNEL_ALL_VALUE}
                     onValueChange={(val) => {
-                      setChannelFilter(
-                        (val === CHANNEL_ALL_VALUE ? "" : val) as SalesChannelFilter
-                      );
+                      const nextChannel = (
+                        val === CHANNEL_ALL_VALUE ? "" : val
+                      ) as SalesChannelFilter;
+                      setChannelFilter(nextChannel);
                       setPage(1);
+                      if (nextChannel !== lastUrlChannelRef.current) {
+                        lastUrlChannelRef.current = nextChannel;
+                        syncUrlParams({ salesChannel: nextChannel });
+                      }
                     }}
                   >
                     <SelectTrigger

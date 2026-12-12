@@ -27,8 +27,8 @@ export interface IndexTableRowSelection<T = unknown> {
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   getRowId: (row: T) => string;
+  rows: readonly T[];
   bulkActions?: React.ReactNode;
-  rows?: readonly T[];
 }
 
 export type IndexTableSelection<T = unknown> =
@@ -87,10 +87,10 @@ export function IndexTable<T = unknown>({
   const hasSelection = selectionCount > 0;
   const showHeader = hasSelection || Boolean(tabs && tabs.length > 0) || Boolean(toolbar);
 
-  const selectionContextValue = React.useMemo<IndexTableSelectionContextValue | null>(() => {
-    if (!rowSel) return null;
+  let selectionContextValue: IndexTableSelectionContextValue | null = null;
+  if (rowSel) {
     const selectedSet = new Set(rowSel.selectedIds);
-    const pageRowIds = (rowSel.rows ?? []).map((row) => rowSel.getRowId(row));
+    const pageRowIds = rowSel.rows.map((row) => rowSel.getRowId(row));
     const selectedOnPageCount = pageRowIds.reduce(
       (acc, id) => (selectedSet.has(id) ? acc + 1 : acc),
       0
@@ -98,7 +98,7 @@ export function IndexTable<T = unknown>({
     const allPageSelected = pageRowIds.length > 0 && selectedOnPageCount === pageRowIds.length;
     const somePageSelected = selectedOnPageCount > 0 && !allPageSelected;
 
-    return {
+    selectionContextValue = {
       selectedIds: rowSel.selectedIds,
       pageRowIds,
       allPageSelected,
@@ -129,7 +129,7 @@ export function IndexTable<T = unknown>({
       },
       clearSelection: () => rowSel.onChange([]),
     };
-  }, [rowSel]);
+  }
 
   const content = (
     <div className={cn("overflow-hidden rounded-xl bg-card shadow-card", className)}>
@@ -138,9 +138,7 @@ export function IndexTable<T = unknown>({
           {hasSelection && (rowSel || legacySel) ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground tabular-nums">
-                <span>
-                  {rowSel ? `Đã chọn ${selectionCount}` : `Đã chọn ${selectionCount} mục`}
-                </span>
+                <span>Đã chọn {selectionCount} mục</span>
                 <Button
                   type="button"
                   variant="ghost"

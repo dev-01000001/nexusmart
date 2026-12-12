@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -222,7 +222,6 @@ export function SellerProductsClient({
   categories,
   loadError,
 }: SellerProductsClientProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentSearchString = searchParams.toString();
@@ -354,7 +353,8 @@ export function SellerProductsClient({
     setPage(1);
   }, [currentSearchString, searchParams]);
 
-  // Persist q, sort, and filter onto the URL via router.replace (C5, C6).
+  // Reflect q, sort, and filter onto the URL synchronously via History API so force-dynamic RSC
+  // round-trips cannot race with typing in the search input (C5, C6).
   useEffect(() => {
     if (isFirstUrlSyncRef.current) {
       isFirstUrlSyncRef.current = false;
@@ -367,8 +367,9 @@ export function SellerProductsClient({
     });
     if (nextSearch === lastSyncedSearchRef.current) return;
     lastSyncedSearchRef.current = nextSearch;
-    router.replace(nextSearch ? `${pathname}?${nextSearch}` : pathname, { scroll: false });
-  }, [debouncedQuery, sortBy, filter, pathname, router]);
+    const nextUrl = nextSearch ? `${pathname}?${nextSearch}` : pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, [debouncedQuery, sortBy, filter, pathname]);
 
   // Clear row selection whenever page, filter, search, category, or sort changes (C9).
   useEffect(() => {

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { resolveSellerPendingOrdersCount } from "../../../lib/a8-types.ts";
 import {
   applyOverviewOrderStatusTransition,
+  normalizeOverviewOrderStatus,
   resolveOverviewOrdersCta,
   resolveSellerOverviewOrderCounts,
   shouldCollapseSetupGuideByDefault,
@@ -88,6 +89,55 @@ test("L1: applyOverviewOrderStatusTransition updates counts cleanly on quick act
   assert.equal(applyOverviewOrderStatusTransition(null, "CONFIRMED", "PREPARING"), null);
 });
 
+test("L1: ORDER_STATUS_ prefixed statuses are normalized in counts and transitions", () => {
+  assert.equal(normalizeOverviewOrderStatus("ORDER_STATUS_CONFIRMED"), "CONFIRMED");
+  assert.equal(normalizeOverviewOrderStatus("  order_status_preparing  "), "PREPARING");
+
+  const countsFromPrefixedStatusCounts = resolveSellerOverviewOrderCounts(
+    [{ status: "ORDER_STATUS_DELIVERED" }],
+    [
+      { status: "ORDER_STATUS_CONFIRMED", count: 14 },
+      { status: "ORDER_STATUS_PREPARING", count: 6 },
+      { status: "ORDER_STATUS_DELIVERED", count: 30 },
+    ],
+    50
+  );
+  assert.deepEqual(countsFromPrefixedStatusCounts, {
+    confirmed: 14,
+    preparing: 6,
+    pendingTotal: 20,
+    total: 50,
+  });
+
+  const countsFromPrefixedOrders = resolveSellerOverviewOrderCounts(
+    [
+      { status: "ORDER_STATUS_CONFIRMED" },
+      { status: "ORDER_STATUS_CONFIRMED" },
+      { status: "ORDER_STATUS_PREPARING" },
+    ],
+    null
+  );
+  assert.deepEqual(countsFromPrefixedOrders, {
+    confirmed: 2,
+    preparing: 1,
+    pendingTotal: 3,
+    total: 3,
+  });
+
+  const transitioned = applyOverviewOrderStatusTransition(
+    [
+      { status: "ORDER_STATUS_CONFIRMED", count: 14 },
+      { status: "ORDER_STATUS_PREPARING", count: 6 },
+    ],
+    "ORDER_STATUS_CONFIRMED",
+    "ORDER_STATUS_PREPARING"
+  );
+  assert.deepEqual(transitioned, [
+    { status: "CONFIRMED", count: 13 },
+    { status: "PREPARING", count: 7 },
+  ]);
+});
+
 test("L1/L2: resolveOverviewOrdersCta renders navigation CTA without batch-confirm wording", () => {
   assert.deepEqual(resolveOverviewOrdersCta(76), {
     label: "Xem 76 đơn cần xử lý",
@@ -132,14 +182,20 @@ test("L1 & C1: SellerOverviewPage requests status_counts and SellerOverviewClien
     "Overview page must pass initialOrderStatusCounts to SellerOverviewClient"
   );
 
-  // Order check: PageHeader -> Hôm nay cần làm gì? -> SetupGuide -> SellerSiteStatus
+  // Order check: PageHeader -> Hôm nay cần làm gì? -> SetupGuide -> SellerSiteStatus -> loading/error/empty
   const pageHeaderIdx = clientSrc.indexOf("<PageHeader");
   const todayIdx = clientSrc.indexOf("Hôm nay cần làm gì?");
   const setupIdx = clientSrc.indexOf('title="Hướng dẫn thiết lập"');
   const siteStatusIdx = clientSrc.indexOf("<SellerSiteStatus");
+  const loadingStateIdx = clientSrc.indexOf('uiState === "loading"');
+  const errorStateIdx = clientSrc.indexOf('uiState === "error"');
   assert.ok(pageHeaderIdx > 0 && todayIdx > pageHeaderIdx, "Today queue follows PageHeader");
   assert.ok(setupIdx > todayIdx, "SetupGuide appears after Today queue");
   assert.ok(siteStatusIdx > setupIdx, "SellerSiteStatus appears after SetupGuide");
+  assert.ok(
+    loadingStateIdx > siteStatusIdx && errorStateIdx > siteStatusIdx,
+    "SellerSiteStatus renders outside loading/error/empty state branches"
+  );
 
   // SetupGuide uses native optional defaultCollapsed prop (Overview never mutates localStorage directly)
   assert.equal(

@@ -53,6 +53,7 @@ import { useSellerContext } from "./SellerShell";
 import { SellerSiteStatus } from "./SellerSiteStatus";
 import {
   applyOverviewOrderStatusTransition,
+  normalizeOverviewOrderStatus,
   resolveOverviewOrdersCta,
   resolveSellerOverviewOrderCounts,
   shouldCollapseSetupGuideByDefault,
@@ -366,8 +367,8 @@ export function SellerOverviewClient({
     return [...orders]
       .sort(
         (a, b) =>
-          (PRIORITY_STATUS_RANK[a.status.toUpperCase()] ?? 9) -
-          (PRIORITY_STATUS_RANK[b.status.toUpperCase()] ?? 9)
+          (PRIORITY_STATUS_RANK[normalizeOverviewOrderStatus(a.status)] ?? 9) -
+          (PRIORITY_STATUS_RANK[normalizeOverviewOrderStatus(b.status)] ?? 9)
       )
       .slice(0, 6);
   }, [orders]);
@@ -575,6 +576,92 @@ export function SellerOverviewClient({
         }
       />
 
+      {!uiState && !loadError ? (
+        /* 1. Today's Action Queue */
+        <section aria-labelledby="today-queue-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-queue-heading" className="text-sm font-semibold text-foreground">
+              Hôm nay cần làm gì?
+            </h2>
+            <Link
+              href="/seller/finance"
+              className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
+            >
+              <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
+              <span>Khả dụng</span>
+              {initialBalance ? (
+                <>
+                  <strong className="font-semibold text-foreground tabular-nums">
+                    {formatVnd(availableVnd)}
+                  </strong>
+                  {pendingVnd > 0 ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      (Tạm giữ {formatVnd(pendingVnd)})
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {balanceError ? "Đang chờ đồng bộ" : "0₫"}
+                </span>
+              )}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+            {todayTasks.map((task, idx) => (
+              <Link
+                key={task.key}
+                href={task.href}
+                className={cn(
+                  "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  task.urgent && "ring-1 ring-brand/25",
+                  idx === todayTasks.length - 1 && "col-span-2 md:col-span-1"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "text-sm font-medium",
+                      task.urgent ? "text-foreground" : "text-muted-foreground"
+                    )}
+                  >
+                    {task.label}
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                    aria-hidden="true"
+                  />
+                </div>
+                <strong
+                  className={cn(
+                    "text-2xl leading-8 font-semibold tracking-tight tabular-nums",
+                    task.urgent
+                      ? "text-brand"
+                      : task.count === 0
+                        ? "font-medium text-muted-foreground"
+                        : "text-foreground"
+                  )}
+                >
+                  {formatInt(task.count)}
+                </strong>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {showSetupGuide ? (
+        <SetupGuide
+          title="Hướng dẫn thiết lập"
+          steps={setupSteps}
+          storageKey={SETUP_GUIDE_STORAGE_KEY}
+          defaultCollapsed={collapseSetupByDefault}
+        />
+      ) : null}
+
+      <SellerSiteStatus />
+
       {uiState === "loading" ? (
         <Card role="status" aria-label="Đang tải tổng quan...">
           <CardContent className="space-y-3 py-5">
@@ -612,90 +699,6 @@ export function SellerOverviewClient({
 
       {!uiState && !loadError ? (
         <>
-          {/* 1. Today's Action Queue */}
-          <section aria-labelledby="today-queue-heading" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="today-queue-heading" className="text-sm font-semibold text-foreground">
-                Hôm nay cần làm gì?
-              </h2>
-              <Link
-                href="/seller/finance"
-                className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
-              >
-                <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
-                <span>Khả dụng</span>
-                {initialBalance ? (
-                  <>
-                    <strong className="font-semibold text-foreground tabular-nums">
-                      {formatVnd(availableVnd)}
-                    </strong>
-                    {pendingVnd > 0 ? (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        (Tạm giữ {formatVnd(pendingVnd)})
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    {balanceError ? "Đang chờ đồng bộ" : "0₫"}
-                  </span>
-                )}
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-              {todayTasks.map((task, idx) => (
-                <Link
-                  key={task.key}
-                  href={task.href}
-                  className={cn(
-                    "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    task.urgent && "ring-1 ring-brand/25",
-                    idx === todayTasks.length - 1 && "col-span-2 md:col-span-1"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "text-sm font-medium",
-                        task.urgent ? "text-foreground" : "text-muted-foreground"
-                      )}
-                    >
-                      {task.label}
-                    </span>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <strong
-                    className={cn(
-                      "text-2xl leading-8 font-semibold tracking-tight tabular-nums",
-                      task.urgent
-                        ? "text-brand"
-                        : task.count === 0
-                          ? "font-medium text-muted-foreground"
-                          : "text-foreground"
-                    )}
-                  >
-                    {formatInt(task.count)}
-                  </strong>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          {showSetupGuide ? (
-            <SetupGuide
-              title="Hướng dẫn thiết lập"
-              steps={setupSteps}
-              storageKey={SETUP_GUIDE_STORAGE_KEY}
-              defaultCollapsed={collapseSetupByDefault}
-            />
-          ) : null}
-
-          <SellerSiteStatus />
-
           {/* 2. Date-Range Report Filter Bar + CSV Export */}
           <Card className="py-0" aria-label="Bộ lọc kỳ báo cáo cửa hàng">
             <CardContent className="space-y-2 py-3.5">

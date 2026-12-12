@@ -204,12 +204,13 @@ export function mapStatusParamToFilter(rawStatus: string | null | undefined): Se
   if (upper === "SHIPPING" || lower === "dang_giao") return "SHIPPING";
   if (upper === "DONE" || upper === "DELIVERED" || upper === "COMPLETED") return "DONE";
   if (upper === "PENDING_PAYMENT" || upper === "PENDING") return "PENDING_PAYMENT";
-  if (upper === "CANCELLED" || upper === "CANCELED" || upper === "OTHER" || lower === "tra_huy") {
+  if (upper === "CANCELLED" || upper === "CANCELED" || lower === "tra_huy") {
     return "CANCELLED";
   }
   if (upper === "RETURNS" || upper === "RETURN_REQUESTED" || upper === "RETURNED") {
     return "RETURNS";
   }
+  if (upper === "OTHER") return "all";
   return "all";
 }
 

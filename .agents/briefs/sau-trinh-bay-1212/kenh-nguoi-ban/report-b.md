@@ -258,3 +258,42 @@ All matched files use Prettier code style!
 (Exit 0)
 ```
 
+## Vòng sửa 3 – code review
+
+1. **`web/src/features/seller/SellerOverviewClient.tsx`**:
+   - Đưa `<SellerSiteStatus />` (và `<SetupGuide />`) ra khỏi nhánh `!uiState && !loadError`, đặt ngay sau khối "Hôm nay cần làm gì?" và trước các nhánh `uiState === "loading"` / `uiState === "error" || loadError` / `uiState === "empty"`.
+   - Ở trạng thái bình thường, thứ tự hiển thị vẫn giữ đúng `PageHeader` → "Hôm nay cần làm gì?" → `SetupGuide` → `SellerSiteStatus` → báo cáo & đơn gần đây; đồng thời khi tải/lỗi/trống, `<SellerSiteStatus />` vẫn luôn render để không mất cảnh báo website (tạm khóa / bản nháp / chưa thiết lập).
+   - Chuẩn hóa trạng thái đơn trong sắp xếp `recentOrders` qua `normalizeOverviewOrderStatus`.
+2. **`web/src/features/seller/shell/sellerOverviewCounts.ts`**:
+   - Thêm hàm `normalizeOverviewOrderStatus(status)` bỏ tiền tố `^ORDER_STATUS_` sau `trim().toUpperCase()` (cùng quy ước `.replace(/^ORDER_STATUS_/, "")` đang dùng tại `types.ts:213`, `sellerOrdersUi.ts:110`, `sellerApiTypes.ts:908`).
+   - Áp dụng trong cả `resolveSellerOverviewOrderCounts` (cho cả `status_counts` lẫn mảng `orders` fallback) và `applyOverviewOrderStatusTransition` (cho cả `fromStatus`, `toStatus` và từng dòng `row.status`).
+3. **`web/src/features/seller/shell/sellerOverviewCounts.test.mjs`**:
+   - Bổ sung test `L1: ORDER_STATUS_ prefixed statuses are normalized in counts and transitions` kiểm tra `"ORDER_STATUS_CONFIRMED"` và `"ORDER_STATUS_PREPARING"` ở cả `status_counts`, mảng `orders` và `applyOverviewOrderStatusTransition`.
+   - Bổ sung kiểm tra `<SellerSiteStatus />` đứng trước các nhánh `uiState === "loading"` / `uiState === "error"` trong `SellerOverviewClient.tsx`.
+
+### File sửa ở vòng sửa 3
+- `web/src/features/seller/SellerOverviewClient.tsx`
+- `web/src/features/seller/shell/sellerOverviewCounts.ts`
+- `web/src/features/seller/shell/sellerOverviewCounts.test.mjs`
+
+### Output lệnh kiểm (vòng sửa 3)
+```text
+$ cd web && npm run lint && npm run format:check && npm run test:unit
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+> nexusmart-web@0.1.0 test:unit
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test "src/**/*.test.mjs" "scripts/**/*.test.mjs"
+ℹ tests 1275
+ℹ suites 57
+ℹ pass 1275
+ℹ fail 0
+ℹ duration_ms 28181.879959
+(Exit 0)
+```
+
+

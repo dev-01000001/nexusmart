@@ -17,6 +17,13 @@ function normalizeNonNegInt(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
 }
 
+export function normalizeOverviewOrderStatus(status: string | null | undefined): string {
+  return (status ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^ORDER_STATUS_/, "");
+}
+
 /**
  * Resolves Overview "Đơn mới cần xử lý" (`CONFIRMED`), "Đang chuẩn bị" (`PREPARING`),
  * pending sum, and total orders using server `status_counts` whenever available.
@@ -36,7 +43,7 @@ export function resolveSellerOverviewOrderCounts(
 
     for (const row of statusCounts) {
       const count = normalizeNonNegInt(row?.count);
-      const status = (row?.status ?? "").trim().toUpperCase();
+      const status = normalizeOverviewOrderStatus(row?.status);
       sumAll += count;
       if (status === "CONFIRMED") {
         confirmed += count;
@@ -56,7 +63,7 @@ export function resolveSellerOverviewOrderCounts(
   let confirmed = 0;
   let preparing = 0;
   for (const order of orders) {
-    const status = (order?.status ?? "").trim().toUpperCase();
+    const status = normalizeOverviewOrderStatus(order?.status);
     if (status === "CONFIRMED") confirmed += 1;
     else if (status === "PREPARING") preparing += 1;
   }
@@ -81,17 +88,17 @@ export function applyOverviewOrderStatusTransition(
   if (!Array.isArray(statusCounts) || statusCounts.length === 0) {
     return null;
   }
-  const from = (fromStatus ?? "").trim().toUpperCase();
-  const to = (toStatus ?? "").trim().toUpperCase();
+  const from = normalizeOverviewOrderStatus(fromStatus);
+  const to = normalizeOverviewOrderStatus(toStatus);
   if (!from || !to || from === to) {
     return statusCounts.map((row) => ({
-      status: (row?.status ?? "").trim().toUpperCase(),
+      status: normalizeOverviewOrderStatus(row?.status),
       count: normalizeNonNegInt(row?.count),
     }));
   }
 
   const next = statusCounts.map((row) => ({
-    status: (row?.status ?? "").trim().toUpperCase(),
+    status: normalizeOverviewOrderStatus(row?.status),
     count: normalizeNonNegInt(row?.count),
   }));
 

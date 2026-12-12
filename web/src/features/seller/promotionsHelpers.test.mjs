@@ -1,5 +1,5 @@
 // Unit tests for Seller Promotions helpers (L4 Flash Sale & C7 Voucher filters).
-// Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test "src/app/(seller)/seller/promotions/promotionsHelpers.test.mjs"
+// Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/seller/promotionsHelpers.test.mjs
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {

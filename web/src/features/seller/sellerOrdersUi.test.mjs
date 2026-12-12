@@ -252,11 +252,12 @@ test("C3: mapStatusParamToFilter supports all current, legacy, and new URL statu
   assert.equal(mapStatusParamToFilter("RETURN_REQUESTED"), "RETURNS");
   assert.equal(mapStatusParamToFilter("RETURNED"), "RETURNS");
 
-  // Legacy values from contract.md §3
+  // Legacy values
   assert.equal(mapStatusParamToFilter("cho_xac_nhan"), "CONFIRMED");
   assert.equal(mapStatusParamToFilter("dang_chuan_bi"), "PREPARING");
   assert.equal(mapStatusParamToFilter("dang_giao"), "SHIPPING");
-  assert.equal(mapStatusParamToFilter("OTHER"), "CANCELLED");
+  assert.equal(mapStatusParamToFilter("OTHER"), "all");
+  assert.equal(mapStatusParamToFilter("other"), "all");
   assert.equal(mapStatusParamToFilter("tra_huy"), "CANCELLED");
 
   // Unknown / empty falls back to all
@@ -443,11 +444,19 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   const drawerSrc = readFileSync(resolve(dir, "SellerOrderQuickDrawer.tsx"), "utf8");
   const returnsSrc = readFileSync(resolve(dir, "SellerReturnsClient.tsx"), "utf8");
 
-  // L2: AlertDialog confirmation wired before bulk confirm
+  // L2: AlertDialog confirmation wired before bulk confirm, and toast fires before reload
   assert.ok(ordersSrc.includes("<AlertDialog open={confirmBatchOpen}"));
   assert.ok(ordersSrc.includes("selectConfirmableOrders(orders)"));
   assert.ok(ordersSrc.includes("getBulkConfirmButtonState(orders, confirmBatchBusy)"));
   assert.ok(ordersSrc.includes("formatBulkConfirmToast("));
+  const confirmStart = ordersSrc.indexOf("const handleConfirmPagePending");
+  const confirmEnd = ordersSrc.indexOf("const handleBatchShip", confirmStart);
+  const confirmBody = ordersSrc.slice(confirmStart, confirmEnd);
+  assert.ok(
+    confirmBody.indexOf("showToast(formatBulkConfirmToast(") <
+      confirmBody.indexOf("await loadOrders()"),
+    "handleConfirmPagePending must show confirm result toast before reloading orders"
+  );
 
   // L6: canPrintShippingLabel applied across table, mobile cards, batch PDF, detail, quick drawer
   assert.ok(ordersSrc.includes("canPrintShippingLabel(o.status, o.tracking_code)"));
@@ -473,9 +482,16 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   assert.ok(detailSrc.includes("validateSellerCancelReason(cancelChoice, cancelNote)"));
   assert.ok(detailSrc.includes("disabled={busy || !cancelChoice}"));
 
-  // C6: ?q= read & router.replace
+  // C6 & URL sync: ?q= / ?sales_channel= read, replaceState without server round-trip
   assert.ok(ordersSrc.includes('searchParams.get("q")'));
-  assert.ok(ordersSrc.includes("router.replace(nextUrl, { scroll: false })"));
+  assert.ok(ordersSrc.includes('searchParams.get("sales_channel")'));
+  assert.ok(ordersSrc.includes("urlChannelParam !== lastUrlChannelRef.current"));
+  assert.ok(ordersSrc.includes('window.history.replaceState(null, "", nextUrl)'));
+  assert.equal(
+    ordersSrc.includes("router.replace("),
+    false,
+    "SellerOrdersClient must use window.history.replaceState instead of router.replace for filter/search URL reflection"
+  );
 
   // Copy rules: no "In nhãn", no "Ctrl+P", no "Yêu cầu trả hàng về"
   for (const [name, src] of [

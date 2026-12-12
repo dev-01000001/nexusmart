@@ -316,4 +316,33 @@ test at src/features/assistant/assistant.test.mjs:954:1
 ```
 - Kiểm tra kiểu trên 3 file tài chính (`npx tsc --noEmit -p .`): **0 lỗi**.
 
+---
+
+## 9. Vòng sửa 3 – code review
+
+### Việc đã làm (4 mục)
+1. **Phản chiếu URL không đi vòng server (`window.history.replaceState`):**
+   - Trong `web/src/features/seller/SellerOrdersClient.tsx`, thêm `syncUrlParams` gọi `window.history.replaceState(null, "", nextUrl)` (đọc `window.location.search` mới nhất để tránh lệch state đồng bộ) thay cho `router.replace` ở cả 3 vị trí chỉ phản chiếu bộ lọc/tìm kiếm lên URL: debounce ô tìm (`q`), chuyển tab trạng thái (`status`), xóa bộ lọc (`handleResetFilters`), và đồng bộ khi đổi `channelFilter` (`sales_channel`).
+   - Giữ nguyên các `useEffect` đồng bộ chiều URL → state cho nút Back/Forward và điều hướng từ `⌘K`; dữ liệu vẫn tải qua BFF `/api/seller/orders` như cũ, không còn race ghi đè ô nhập do RSC `force-dynamic` về trễ.
+2. **Thứ tự toast ở `handleConfirmPagePending`:**
+   - Gọi `showToast(formatBulkConfirmToast({ succeededCount, failedOrderCodes }))` **trước** bước tải lại, và bọc `await loadOrders(); router.refresh();` trong `try/catch` riêng để lỗi tải lại không bao giờ nuốt mất toast kết quả.
+3. **Đồng bộ chiều URL → `channelFilter` cho `sales_channel`:**
+   - Thêm `urlChannelParam` + `lastUrlChannelRef` và `useEffect` đồng bộ `sales_channel` từ `searchParams` vào `channelFilter` (kèm đặt lại `page = 1`), tương tự `q` và `status`; đồng thời phản chiếu `salesChannel` lên URL khi đổi bộ lọc kênh bán hoặc xóa bộ lọc.
+4. **Alias `?status=OTHER`:**
+   - Trong `web/src/features/seller/sellerOrdersUi.ts`, đổi `mapStatusParamToFilter("OTHER")` (không phân biệt hoa/thường) từ `"CANCELLED"` sang `"all"` vì tab `OTHER` cũ gộp cả 3 nhóm (Chờ thanh toán, Đã hủy, Trả hàng/Hoàn tiền). Giữ `"tra_huy"` / `"CANCELLED"` → `"CANCELLED"`.
+   - Cập nhật unit test trong `web/src/features/seller/sellerOrdersUi.test.mjs` cho `mapStatusParamToFilter("OTHER") === "all"`, thứ tự `showToast` trước `await loadOrders()`, đồng bộ `sales_channel` và khẳng định dùng `window.history.replaceState` (không còn `router.replace`).
+
+### File đã sửa ở vòng 3
+- `web/src/features/seller/SellerOrdersClient.tsx`
+- `web/src/features/seller/sellerOrdersUi.ts`
+- `web/src/features/seller/sellerOrdersUi.test.mjs`
+
+### Kết quả lệnh kiểm (không build)
+- `npm run lint` → **thoát 0** (0 lỗi/cảnh báo).
+- `npm run format:check` → **thoát 0** (`All matched files use Prettier code style!`).
+- `npx tsc --noEmit -p .` lọc theo `SellerOrdersClient.tsx` & `sellerOrdersUi.ts` → **0 lỗi** (`TSC_CLEAN_ORDERS`).
+- Toàn bộ 8 file test thuộc Swarm A (`sellerOrdersUi`, `sellerHelpers`, `sellerReturnExchangeHelpers`, `sellerReturns`, `SellerFinancePayoutHelpers`, `b09-returns-evidence.route`, `w2a-web`, `w3b3-web-a8`): **100/100 xanh (0 lỗi)**.
+- `npm run test:unit` toàn cây `web/`: **1274/1275 xanh** — **0 lỗi thuộc Swarm A** (1 lỗi duy nhất là `src/features/assistant/assistant.test.mjs:954` thuộc phiên 2 bị vượt ngưỡng thời gian 500 ms khi chạy tải CPU song song; cùng test này đã xanh ở lượt chạy trước khi máy ít tải).
+
+
 

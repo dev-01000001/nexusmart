@@ -10,7 +10,7 @@ import {
   type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "@/lib/a8-types";
-import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
+import { GatewayError, SAFE_MESSAGES, logServer } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import {
   assertRole,
@@ -38,7 +38,7 @@ import {
   type GwShopShippingSettings,
   type SellerShipmentPayload,
 } from "./sellerApiTypes";
-import { mergeFlashSaleWindows } from "@/app/(seller)/seller/promotions/promotionsHelpers";
+import { mergeFlashSaleWindows } from "./promotionsHelpers";
 import { normalizeShopViolationsPage, type ShopViolationsPage } from "./sellerKycHelpers";
 import type { SellerAddress } from "./sellerReturns";
 import type { GwSellerShellResponse } from "./sellerShellData";
@@ -458,10 +458,21 @@ export async function loadFlashSales(): Promise<LoadResult<GwFlashSale[]>> {
     if (upcomingRes.status === "rejected") {
       throw upcomingRes.reason;
     }
+    let endedWindows: GwFlashSale[] = [];
+    if (endedRes.status === "fulfilled") {
+      endedWindows = endedRes.value;
+    } else {
+      const err = endedRes.reason;
+      logServer("warn", "seller_flash_sales_ended_load_failed", {
+        kind: err instanceof GatewayError ? err.kind : "unknown",
+        code: err instanceof GatewayError ? err.code : "",
+        trace_id: err instanceof GatewayError ? err.traceId : "",
+      });
+    }
     const merged = mergeFlashSaleWindows([
       ...activeRes.value,
       ...upcomingRes.value,
-      ...(endedRes.status === "fulfilled" ? endedRes.value : []),
+      ...endedWindows,
     ]);
     return { data: merged, error: null };
   } catch {

@@ -8,7 +8,7 @@ import type {
   GwSellerProduct,
   GwSellerSku,
   GwSellerVoucher,
-} from "@/features/seller/sellerApiTypes";
+} from "./sellerApiTypes";
 
 export type FlashWindowStatus = "live" | "upcoming" | "ended";
 
