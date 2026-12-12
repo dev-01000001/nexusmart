@@ -309,3 +309,59 @@ All matched files use Prettier code style!
 ### 4. Ghi chú (Sửa tiếp 2)
 
 - Không chạy build lại, không commit, không hoàn nguyên `web/tsconfig.json`.
+
+
+---
+
+## Sửa tiếp 3
+
+### 1. Thay đổi đã làm
+
+- `web/src/features/assistant/assistant.test.mjs`:
+  - Thêm hai helper đo độ phức tạp tăng trưởng:
+    - `measureMinCpuMs(fn, runs = 5, safetyLimitMs = 5_000)`: đo `min` của 5 lần chạy bằng `process.cpuUsage()` (`user + system`, tính theo ms) thay vì wall-clock `performance.now()` để tránh OS scheduler preemption khi máy tải nặng làm méo tỉ số (thực nghiệm dưới tải nặng cho thấy wall-clock `min` của 5 lượt trên `repeated bold token` vẫn có thể bị vọt tới `11.3x–19.0x`, trong khi `process.cpuUsage()` ổn định quanh `4.05x`). Có dừng sớm nếu `best >= safetyLimitMs`.
+    - `measureScalingRatio(buildInput, fn, { baseN = 5_000, maxN = 20_000, minBaseMs = 2, runs = 5, safetyLimitMs = 5_000 })`: warm-up 3 lượt nhỏ trước khi đo, dựng sẵn `inputN` và `input4N` ngoài vùng đo, tự nhân đôi `n` khi `t(n) < 2 ms` (tới `maxN`) và tính `ratio = t(4n) / Math.max(t(n), 1)`.
+  - Đổi tên và sửa test ReDoS thành `"renderAssistantMarkdown scales linearly (t(4n)/t(n) < 10) on adversarial ReDoS inputs"`:
+    - Bỏ ngưỡng tuyệt đối `500 ms`; giữ lưới an toàn rộng `5_000 ms` (`5 s`) cho `t(n)` và `t(4n)`.
+    - Với toàn bộ 10 ca đối kháng × `streaming ∈ {true, false}`, kiểm `ratio < 10` (mọi ca tuyến tính đều có `4n >= 20_000` ký tự; 9 ca nhanh đo được `t(20_000) = 0.05–0.43 ms`, `t(80_000) = 0.13–1.66 ms`, `ratio = 0.13–1.66`; ca nặng nhất `repeated bold token` đo được `ratio = 0.83–4.05`).
+  - Giữ lại test tự kiểm gọn `"measureScalingRatio catches quadratic O(n^2) growth (ratio > 10)"` chạy hàm bậc hai `quadraticWork` (vòng lặp lồng trên chuỗi) qua đúng `measureScalingRatio` để chứng minh helper vẫn bắt được tăng trưởng $O(n^2)$.
+  - Format `src/features/assistant/assistant.test.mjs` bằng Prettier để `npx prettier --check` xanh hoàn toàn.
+
+### 2. Số đo chứng minh helper bắt được bậc hai
+
+Chạy hàm `quadraticWork` (vòng lặp lồng tính XOR ký tự trên chuỗi) qua đúng `measureScalingRatio((size) => "a".repeat(size), quadraticWork, { baseN: 500, maxN: 8_000 })`:
+
+- Lần đo 1: `n = 2000` (tự tăng từ 500 → 1000 → 2000 vì `t(n) < 2 ms`), `t(2000) = 3.311 ms`, `t(8000) = 56.017 ms`, `ratio = 16.92` (`> 10`).
+- Lần đo 2: `n = 2000`, `t(2000) = 3.784 ms`, `t(8000) = 67.868 ms`, `ratio = 17.94` (`> 10`).
+
+### 3. File đã sửa (Sửa tiếp 3)
+
+- `web/src/features/assistant/assistant.test.mjs`
+
+### 4. Output lệnh kiểm (Sửa tiếp 3)
+
+Chỉ chạy test của riêng file này (3 lần liên tiếp đều xanh), cùng `eslint` và `prettier --check`:
+
+```text
+$ cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/features/assistant/assistant.test.mjs
+✔ measureScalingRatio catches quadratic O(n^2) growth (ratio > 10) (1378.875459ms)
+✔ renderAssistantMarkdown scales linearly (t(4n)/t(n) < 10) on adversarial ReDoS inputs (1484.936625ms)
+...
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ duration_ms 3829.324958
+(Chạy lặp thêm 2 lần: 42/42 pass 3483ms và 42/42 pass 3813ms)
+
+$ cd web && npx eslint src/features/assistant/assistant.test.mjs
+(exit code 0, không lỗi / cảnh báo)
+
+$ cd web && npx prettier --check src/features/assistant/assistant.test.mjs
+Checking formatting...
+All matched files use Prettier code style!
+```
+
+### 5. Ghi chú (Sửa tiếp 3)
+
+- Không chạy toàn bộ `npm run test:unit`, không build, không commit.

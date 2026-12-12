@@ -963,29 +963,111 @@ test("renderAssistantMarkdown allows only real site internal links, preserves UU
   assert.match(invalidPolicyHtml, /Đường dẫn lạ hoặc Trang lạ\./);
 });
 
-test("renderAssistantMarkdown runs in linear time (< 500ms) on 20,000-char adversarial ReDoS inputs", () => {
-  const n = 20_000;
+/**
+ * Measures the minimum synchronous CPU time (in ms) over `runs` invocations using
+ * `process.cpuUsage()` so OS scheduler preemption under heavy host load does not
+ * distort complexity-scaling checks. Stops early if every run so far exceeds `safetyLimitMs`.
+ */
+function measureMinCpuMs(fn, runs = 5, safetyLimitMs = 5_000) {
+  let best = Infinity;
+  for (let i = 0; i < runs; i++) {
+    const start = process.cpuUsage();
+    fn();
+    const diff = process.cpuUsage(start);
+    const ms = (diff.user + diff.system) / 1000;
+    if (ms < best) best = ms;
+    if (best >= safetyLimitMs) break;
+  }
+  return best;
+}
+
+/**
+ * Measures O(n) vs O(n^2) scaling by comparing min-of-runs CPU time at `n` and `4n`.
+ * Linear algorithms scale by ~4x; quadratic algorithms scale by ~16x.
+ * Guards against tiny denominators by doubling `n` while `t(n) < minBaseMs` (up to `maxN`)
+ * and flooring the denominator with `Math.max(tN, 1)`.
+ */
+function measureScalingRatio(
+  buildInput,
+  fn,
+  { baseN = 5_000, maxN = 20_000, minBaseMs = 2, runs = 5, safetyLimitMs = 5_000 } = {}
+) {
+  const warmInput = buildInput(Math.min(baseN, 2_000));
+  for (let i = 0; i < 3; i++) fn(warmInput);
+
+  let n = baseN;
+  let inputN = buildInput(n);
+  let tN = measureMinCpuMs(() => fn(inputN), runs, safetyLimitMs);
+  while (tN < minBaseMs && n * 2 <= maxN) {
+    n *= 2;
+    inputN = buildInput(n);
+    tN = measureMinCpuMs(() => fn(inputN), runs, safetyLimitMs);
+  }
+
+  if (tN >= safetyLimitMs) {
+    return { n, tN, t4N: tN, ratio: Infinity };
+  }
+
+  const input4N = buildInput(n * 4);
+  const t4N = measureMinCpuMs(() => fn(input4N), runs, safetyLimitMs);
+  const ratio = t4N / Math.max(tN, 1);
+  return { n, tN, t4N, ratio };
+}
+
+test("measureScalingRatio catches quadratic O(n^2) growth (ratio > 10)", () => {
+  let sink = 0;
+  const quadraticWork = (s) => {
+    let acc = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ci = s.charCodeAt(i);
+      for (let j = i; j < s.length; j++) {
+        acc = (acc + (ci ^ s.charCodeAt(j))) | 0;
+      }
+    }
+    sink = (sink + acc) | 0;
+    return acc;
+  };
+
+  const { n, tN, t4N, ratio } = measureScalingRatio((size) => "a".repeat(size), quadraticWork, {
+    baseN: 500,
+    maxN: 8_000,
+  });
+  assert.equal(typeof sink, "number");
+  assert.ok(
+    ratio > 10,
+    `Expected quadratic helper self-test to report ratio > 10, got t(${n})=${tN.toFixed(2)}ms, t(${n * 4})=${t4N.toFixed(2)}ms, ratio=${ratio.toFixed(2)}`
+  );
+});
+
+test("renderAssistantMarkdown scales linearly (t(4n)/t(n) < 10) on adversarial ReDoS inputs", () => {
   const cases = [
-    ["unclosed link", `[x](${"a".repeat(n)}`],
-    ["unclosed bold", `**${"a".repeat(n)}`],
-    ["unclosed backtick", `\`${"a".repeat(n)}`],
-    ["open brackets", "[".repeat(n)],
-    ["open paren spaces", `(${" ".repeat(n)}`],
-    ["partial id label", `(mã: ${"a".repeat(n)}`],
-    ["partial id spaces", `(mã: ${" ".repeat(n)}z`],
-    ["repeated bullet star", "* ".repeat(n / 2)],
-    ["repeated trailing stars", `${"*".repeat(n)}a`],
-    ["repeated bold token", "**a".repeat(Math.ceil(n / 3)).slice(0, n)],
+    ["unclosed link", (n) => `[x](${"a".repeat(n)}`],
+    ["unclosed bold", (n) => `**${"a".repeat(n)}`],
+    ["unclosed backtick", (n) => `\`${"a".repeat(n)}`],
+    ["open brackets", (n) => "[".repeat(n)],
+    ["open paren spaces", (n) => `(${" ".repeat(n)}`],
+    ["partial id label", (n) => `(mã: ${"a".repeat(n)}`],
+    ["partial id spaces", (n) => `(mã: ${" ".repeat(n)}z`],
+    ["repeated bullet star", (n) => "* ".repeat(Math.floor(n / 2))],
+    ["repeated trailing stars", (n) => `${"*".repeat(n)}a`],
+    ["repeated bold token", (n) => "**a".repeat(Math.ceil(n / 3)).slice(0, n)],
   ];
 
-  for (const [name, sample] of cases) {
+  const safetyLimitMs = 5_000;
+  for (const [name, buildSample] of cases) {
     for (const streaming of [true, false]) {
-      const t0 = performance.now();
-      renderAssistantMarkdown(sample, { stripUuids: true, streaming });
-      const elapsedMs = performance.now() - t0;
+      const { n, tN, t4N, ratio } = measureScalingRatio(
+        buildSample,
+        (sample) => renderAssistantMarkdown(sample, { stripUuids: true, streaming }),
+        { safetyLimitMs }
+      );
       assert.ok(
-        elapsedMs < 500,
-        `ReDoS check failed for "${name}" (streaming=${streaming}): ${elapsedMs.toFixed(1)}ms`
+        tN < safetyLimitMs && t4N < safetyLimitMs,
+        `ReDoS safety limit exceeded for "${name}" (streaming=${streaming}): t(${n})=${tN.toFixed(1)}ms, t(${n * 4})=${t4N.toFixed(1)}ms`
+      );
+      assert.ok(
+        ratio < 10,
+        `Super-linear scaling detected for "${name}" (streaming=${streaming}): t(${n})=${tN.toFixed(2)}ms, t(${n * 4})=${t4N.toFixed(2)}ms, ratio=${ratio.toFixed(2)}`
       );
     }
   }
@@ -1171,7 +1253,11 @@ test("v-10: handoff_to_agent tool_result only surfaces handoff_offer button, tri
     false
   );
   assert.equal(
-    isHandoffOfferToolResult({ name: "handoff_to_agent", ok: true, data: { handoff_offer: false } }),
+    isHandoffOfferToolResult({
+      name: "handoff_to_agent",
+      ok: true,
+      data: { handoff_offer: false },
+    }),
     false
   );
 
@@ -1815,10 +1901,9 @@ test("H1: deriveAssistantPageContext maps all storefront paths accurately and sa
   assert.deepEqual(sanitizeAssistantPageContext("cart"), { kind: "other" });
   assert.deepEqual(sanitizeAssistantPageContext([]), { kind: "other" });
   assert.deepEqual(sanitizeAssistantPageContext({ kind: "unknown" }), { kind: "other" });
-  assert.deepEqual(
-    sanitizeAssistantPageContext({ kind: "cart", product_slug: "valid-slug" }),
-    { kind: "cart" }
-  );
+  assert.deepEqual(sanitizeAssistantPageContext({ kind: "cart", product_slug: "valid-slug" }), {
+    kind: "cart",
+  });
   assert.deepEqual(
     sanitizeAssistantPageContext({ kind: "product", product_slug: "valid-slug-24" }),
     { kind: "product", product_slug: "valid-slug-24" }
@@ -1867,17 +1952,17 @@ test("Brief items 3 & 9: starter prompts and handoff reasons vary cleanly by pag
 
   assert.match(getHandoffReasonForPage({ kind: "cart" }), /giỏ hàng/i);
   assert.match(getHandoffReasonForPage({ kind: "checkout" }), /thanh toán/i);
-  assert.match(getHandoffReasonForPage({ kind: "product", product_slug: "bo-but-chi" }), /sản phẩm/i);
+  assert.match(
+    getHandoffReasonForPage({ kind: "product", product_slug: "bo-but-chi" }),
+    /sản phẩm/i
+  );
   assert.match(getHandoffReasonForPage({ kind: "orders" }), /đơn hàng/i);
   assert.match(getHandoffReasonForPage({ kind: "account" }), /tài khoản/i);
   assert.match(getHandoffReasonForPage({ kind: "home" }), /nhân viên/i);
 });
 
 test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), works with formatVoucherHeadline, and formats condition & eligibility", () => {
-  assert.equal(
-    getToolActivityLabel("list_vouchers"),
-    "Đang kiểm tra mã giảm giá của cửa hàng..."
-  );
+  assert.equal(getToolActivityLabel("list_vouchers"), "Đang kiểm tra mã giảm giá của cửa hàng...");
 
   // Mock H2 list_vouchers response with 5 vouchers -> capped at 4 in exact server order
   const extracted = extractToolCardData({
@@ -1996,7 +2081,10 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
     "Bạn đã dùng hết lượt áp dụng mã này."
   );
   assert.equal(
-    formatAssistantVoucherEligibility({ shortfall_vnd: 0, ineligible_reason: "Chỉ áp dụng cho khách mới." }),
+    formatAssistantVoucherEligibility({
+      shortfall_vnd: 0,
+      ineligible_reason: "Chỉ áp dụng cho khách mới.",
+    }),
     "Chỉ áp dụng cho khách mới."
   );
 
@@ -2028,14 +2116,14 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
   assert.equal(headingHtml.includes("###"), false);
   assert.equal(headingHtml.includes("6b57d22d"), false);
   assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Tiêu đề 1<\/p>/);
-  assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Chính sách áp dụng mã giảm giá<\/p>/);
+  assert.match(
+    headingHtml,
+    /<p class="[^"]*font-semibold[^"]*">🔗 Chính sách áp dụng mã giảm giá<\/p>/
+  );
   assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Ghi chú nhỏ<\/p>/);
 
   // Streaming partial heading suppresses raw ### flicker
-  assert.equal(
-    renderToStaticMarkup(renderAssistantMarkdown("### ", { streaming: true })),
-    ""
-  );
+  assert.equal(renderToStaticMarkup(renderAssistantMarkdown("### ", { streaming: true })), "");
 
   // 2. Horizontal rules ---, ***, ___
   const hrHtml = renderToStaticMarkup(
@@ -2055,7 +2143,10 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
       ].join("\n")
     )
   );
-  assert.match(bqHtml, /<blockquote class="[^"]*border-l-2[^"]*pl-3[^"]*text-muted-foreground[^"]*">/);
+  assert.match(
+    bqHtml,
+    /<blockquote class="[^"]*border-l-2[^"]*pl-3[^"]*text-muted-foreground[^"]*">/
+  );
   assert.match(bqHtml, /<strong>Lưu ý:<\/strong> Không áp dụng đồng thời nhiều mã giảm giá\./);
   assert.match(bqHtml, /<a href="\/policies#info-policies">Chính sách<\/a>/);
   assert.match(bqHtml, /hoặc Link xấu\.<\/blockquote>/);
@@ -2064,7 +2155,9 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
 
   // 4. Ordered lists
   const olHtml = renderToStaticMarkup(
-    renderAssistantMarkdown(["1. Chọn sản phẩm vào giỏ", "2. Nhấn **Áp dụng** trên thẻ mã"].join("\n"))
+    renderAssistantMarkdown(
+      ["1. Chọn sản phẩm vào giỏ", "2. Nhấn **Áp dụng** trên thẻ mã"].join("\n")
+    )
   );
   assert.match(
     olHtml,
@@ -2087,13 +2180,28 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
   const excerptHtml = renderToStaticMarkup(
     renderAssistantMarkdown(contractExcerpt, { stripUuids: true })
   );
-  assert.match(excerptHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Phương thức hỗ trợ tại Nhà Có Bé<\/p>/);
+  assert.match(
+    excerptHtml,
+    /<p class="[^"]*font-semibold[^"]*">🔗 Phương thức hỗ trợ tại Nhà Có Bé<\/p>/
+  );
   assert.match(excerptHtml, /<hr\b/);
-  assert.match(excerptHtml, /<div class="[^"]*overflow-x-auto[^"]*"><table class="[^"]*text-xs[^"]*">/);
-  assert.match(excerptHtml, /<thead><tr><th[^>]*><strong>Phương thức thanh toán<\/strong><\/th><th[^>]*>COD<\/th><\/tr><\/thead>/);
-  assert.match(excerptHtml, /<tbody><tr><td[^>]*>VietQR<\/td><td[^>]*>Chuyển khoản qua mã QR<\/td><\/tr>/);
+  assert.match(
+    excerptHtml,
+    /<div class="[^"]*overflow-x-auto[^"]*"><table class="[^"]*text-xs[^"]*">/
+  );
+  assert.match(
+    excerptHtml,
+    /<thead><tr><th[^>]*><strong>Phương thức thanh toán<\/strong><\/th><th[^>]*>COD<\/th><\/tr><\/thead>/
+  );
+  assert.match(
+    excerptHtml,
+    /<tbody><tr><td[^>]*>VietQR<\/td><td[^>]*>Chuyển khoản qua mã QR<\/td><\/tr>/
+  );
   assert.match(excerptHtml, /<a href="\/policies#info-policies">Xem chính sách<\/a>/);
-  assert.match(excerptHtml, /<blockquote[^>]*><strong>Lưu ý:<\/strong> Đơn hàng COD thanh toán khi nhận hàng\.<\/blockquote>/);
+  assert.match(
+    excerptHtml,
+    /<blockquote[^>]*><strong>Lưu ý:<\/strong> Đơn hàng COD thanh toán khi nhận hàng\.<\/blockquote>/
+  );
   assert.equal(excerptHtml.includes("|---|"), false);
   assert.equal(excerptHtml.includes("###"), false);
   assert.equal(excerptHtml.includes("6b57d22d"), false);
@@ -2133,8 +2241,7 @@ test("Brief item 8d: filterDisplayCitations sanitizes links, deduplicates, and d
   ]);
 
   // Body already links to /policies/returns#... (rewritten to /policies#info-policies) -> citations with same href dropped -> empty!
-  const bodyWithPolicyLink =
-    "Xem chi tiết tại [Chính sách đổi trả](/policies/returns#dieu-kien).";
+  const bodyWithPolicyLink = "Xem chi tiết tại [Chính sách đổi trả](/policies/returns#dieu-kien).";
   assert.deepEqual(
     [...extractAssistantMarkdownLinkHrefs(bodyWithPolicyLink)],
     ["/policies#info-policies"]
@@ -2159,7 +2266,9 @@ test("Brief items 4 & 11: prepareAssistantRetryTurn avoids duplicate user messag
       id: "a1",
       role: "assistant",
       content: "Bạn xác nhận thêm vào giỏ?",
-      pendingCartActions: [{ id: "c1", skuId: "sku-1", productName: "Ấm trà", quantity: 1, status: "pending" }],
+      pendingCartActions: [
+        { id: "c1", skuId: "sku-1", productName: "Ấm trà", quantity: 1, status: "pending" },
+      ],
     },
     { id: "u2", role: "user", content: "Đồng ý" },
     { id: "a2", role: "assistant", content: "", error: "Không thể kết nối" },
@@ -2176,13 +2285,28 @@ test("Brief items 4 & 11: prepareAssistantRetryTurn avoids duplicate user messag
   );
 
   assert.equal(prepareAssistantRetryTurn(conv, "missing-id"), null);
-  assert.equal(prepareAssistantRetryTurn([{ id: "a0", role: "assistant", content: "", error: "err" }], "a0"), null);
+  assert.equal(
+    prepareAssistantRetryTurn([{ id: "a0", role: "assistant", content: "", error: "err" }], "a0"),
+    null
+  );
 
   // Auto-scroll threshold: <= 80px sticks to bottom, > 80px does not yank user
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }), true);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 520, clientHeight: 400 }), true);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 519, clientHeight: 400 }), false);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }), true);
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }),
+    true
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 520, clientHeight: 400 }),
+    true
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 519, clientHeight: 400 }),
+    false
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }),
+    true
+  );
 });
 
 test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and logic invariants", () => {
@@ -2284,11 +2408,41 @@ test("Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError 
 
 test("Review round 1 #4: filterDisplayProductCards hides cards while streaming, filters to mentioned cards accent-insensitively, and falls back to all when none mentioned", () => {
   const cards = [
-    { id: "p1", slug: "bo-but-chi-mau-go-24-sac", name: "Bộ Bút Chì Màu Gỗ 24 Sắc", priceVnd: 120000, href: "/products/bo-but-chi-mau-go-24-sac" },
-    { id: "p2", slug: "xep-hinh-go-50-chi-tiet", name: "Xếp Hình Gỗ 50 Chi Tiết", priceVnd: 240000, href: "/products/xep-hinh-go-50-chi-tiet" },
-    { id: "p3", slug: "binh-nuoc-ong-hut", name: "Bình Nước Ống Hút", priceVnd: 185000, href: "/products/binh-nuoc-ong-hut" },
-    { id: "p4", slug: "khan-sua-organic", name: "Khăn Sữa Organic", priceVnd: 95000, href: "/products/khan-sua-organic" },
-    { id: "p5", slug: "yem-an-dam-silicone", name: "Yếm Ăn Dặm Silicone", priceVnd: 89000, href: "/products/yem-an-dam-silicone" },
+    {
+      id: "p1",
+      slug: "bo-but-chi-mau-go-24-sac",
+      name: "Bộ Bút Chì Màu Gỗ 24 Sắc",
+      priceVnd: 120000,
+      href: "/products/bo-but-chi-mau-go-24-sac",
+    },
+    {
+      id: "p2",
+      slug: "xep-hinh-go-50-chi-tiet",
+      name: "Xếp Hình Gỗ 50 Chi Tiết",
+      priceVnd: 240000,
+      href: "/products/xep-hinh-go-50-chi-tiet",
+    },
+    {
+      id: "p3",
+      slug: "binh-nuoc-ong-hut",
+      name: "Bình Nước Ống Hút",
+      priceVnd: 185000,
+      href: "/products/binh-nuoc-ong-hut",
+    },
+    {
+      id: "p4",
+      slug: "khan-sua-organic",
+      name: "Khăn Sữa Organic",
+      priceVnd: 95000,
+      href: "/products/khan-sua-organic",
+    },
+    {
+      id: "p5",
+      slug: "yem-an-dam-silicone",
+      name: "Yếm Ăn Dặm Silicone",
+      priceVnd: 89000,
+      href: "/products/yem-an-dam-silicone",
+    },
     { id: "p6", slug: "ao", name: "Áo", priceVnd: 150000, href: "/products/ao" },
   ];
 
@@ -2382,7 +2536,10 @@ test("Review round 2: shouldShowSupportLauncher hides dock only when closed on /
   assert.ok(dockSrc.includes("isAboveMobileStickyBar(pathname)"));
   assert.ok(dockSrc.includes('data-above-sticky={aboveStickyBar ? "true" : undefined}'));
   assert.ok(dockSrc.includes('isCartPage && "md:bottom-22 lg:bottom-5"'));
-  assert.match(uiCss, /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/);
+  assert.match(
+    uiCss,
+    /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/
+  );
 });
 
 test("Review round 3: filterDisplayProductCards narrows unmentioned PDP replies to current product_slug while preserving mentioned-name and non-PDP branches", () => {
@@ -2854,7 +3011,9 @@ test("R2 Swarm C: preview mode payload, public profile deduplication, dock chann
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
 
-  assert.ok(widgetSrc.includes("Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời."));
+  assert.ok(
+    widgetSrc.includes("Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời.")
+  );
   assert.ok(widgetSrc.includes("Chạy thử"));
   assert.ok(widgetSrc.includes("Nhắn tin cho cửa hàng"));
   assert.ok(widgetSrc.includes("min-h-120"));
