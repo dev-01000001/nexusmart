@@ -166,7 +166,7 @@ Thanh tab ở đáy màn hình (Shopify app có, theo agy) **chưa thấy tận 
 | R2 | 6 | Ma trận luồng | Thêm luồng đăng ký cửa hàng → quản trị duyệt → onboarding. | Phiên 3 chưa đi được vì cần OTP và quản trị. |
 | T1 | 5 | `glossary.md` | Chốt danh sách lý do huỷ đơn (C4) và tên mục menu mới (mục 5). | Chữ mới trên UI. |
 | P2a | 2 | — | Phiên 3 nhận D4 (L14) và D5. Với D5: khi phiên 2 có ô giờ làm việc ở `/seller/assistant` thì phiên 3 đổi tiêu đề "Trả lời tự động khi ngoại tuyến" trong `SellerProfileClient.tsx` cho đúng hành vi. Phiên 3 không sửa `/seller/ai-reports/**` (D8). | Phối hợp theo tin nhắn của phiên 2. |
-| P2b | 2 | `app/(seller)/seller/engagement` | Chỉ hiện nút "Tóm tắt AI" khi sản phẩm đã có đánh giá, và dùng nút phụ thay vì nút chính. | Phần AI thuộc phiên 2. |
+| P2b | 3 (phiên 2 làm phần backend nếu cần) | `app/(seller)/seller/engagement/SellerInteractionClient.tsx` | Phiên 3 chỉ hiện nút "Tóm tắt AI" khi sản phẩm đã có đánh giá và đổi thành nút phụ (P2, gộp vào C10). Nếu cần backend báo "chưa có đánh giá" thì phiên 2 làm. | Nút nằm trong file phiên 3 sở hữu; phiên 2 đã xác nhận. |
 
 ## 9. Câu hỏi cho chủ dự án
 
