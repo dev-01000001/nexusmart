@@ -2,7 +2,10 @@ import { GatewayError } from "@/lib/server/errors";
 import { gwRaw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { requireRequestSite } from "@/lib/server/sites";
-import { parseAssistantChatRequest } from "@/features/assistant/buyerChatRequest";
+import {
+  parseAssistantChatRequest,
+  type AssistantPageContext,
+} from "@/features/assistant/buyerChatRequest";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +25,7 @@ export const POST = apiRoute(
       shop_id: string;
       confirmed?: boolean;
       conversation_id?: string;
+      page?: AssistantPageContext;
     } = {
       messages: parsed.messages,
       shop_id: site.shopId,
@@ -31,6 +35,9 @@ export const POST = apiRoute(
     }
     if (parsed.conversationId) {
       upstreamBody.conversation_id = parsed.conversationId;
+    }
+    if (parsed.page) {
+      upstreamBody.page = parsed.page;
     }
 
     const upstream = await gwRaw("/api/v1/assistant/chat", {

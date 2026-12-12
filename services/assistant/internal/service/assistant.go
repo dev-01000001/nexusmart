@@ -167,7 +167,7 @@ func New(deps Deps) *Service {
 		cfg.LLMModel = "claude-opus-5-5"
 	}
 	if strings.TrimSpace(cfg.PromptVersion) == "" {
-		cfg.PromptVersion = "prompt_v1"
+		cfg.PromptVersion = promptVersion
 	}
 
 	nowFn := deps.Now
@@ -247,7 +247,7 @@ func (s *Service) activePromptVersion() string {
 			return v
 		}
 	}
-	return "prompt_v1"
+	return promptVersion
 }
 
 func (s *Service) activeModelName() string {
@@ -258,6 +258,24 @@ func (s *Service) activeModelName() string {
 		if m := strings.TrimSpace(s.cfg.LLMModel); m != "" {
 			return m
 		}
+	}
+	return "unknown"
+}
+
+func (s *Service) primaryModelCacheID() string {
+	if s == nil {
+		return "unknown"
+	}
+	providerName := ""
+	if s.llm != nil {
+		providerName = strings.TrimSpace(s.llm.Name())
+	}
+	model := strings.TrimSpace(s.activeModelName())
+	if providerName != "" && providerName != model {
+		return providerName + ":" + model
+	}
+	if model != "" {
+		return model
 	}
 	return "unknown"
 }

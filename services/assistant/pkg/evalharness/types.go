@@ -43,6 +43,8 @@ type MockGateway interface {
 	ListBuyerOrders(ctx context.Context, rawBearer, storefrontShopID, status string) ([]map[string]any, error)
 	GetOrder(ctx context.Context, rawBearer, orderID string) (map[string]any, error)
 	AddCartItem(ctx context.Context, rawBearer, skuID string, qty int32) (map[string]any, error)
+	GetCart(ctx context.Context, rawBearer, shopID string) (map[string]any, error)
+	ListShopVouchers(ctx context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error)
 	ListSellerOrders(ctx context.Context, rawBearer string) ([]map[string]any, error)
 	GetSellerBalance(ctx context.Context, rawBearer string) (map[string]any, error)
 	ListSellerProducts(ctx context.Context, rawBearer string) ([]map[string]any, error)

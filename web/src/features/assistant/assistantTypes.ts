@@ -1,23 +1,25 @@
 // Shared types, pure normalizers, and input validators for buyer & seller AI assistant features.
 // Zero React or Next.js imports so this module runs identically in BFF routes, UI, and Node 22 tests.
-import { formatInt, formatPercent, formatVnd, resolveProductMaxPrice } from "../../lib/format.ts";
+import {
+  formatDayMonthVi,
+  formatInt,
+  formatPercent,
+  formatVnd,
+  getVnDateParts,
+  resolveProductMaxPrice,
+} from "../../lib/format.ts";
 import { normalizeLegacyRelativeUrl } from "../../lib/legacyPaths.ts";
 import { sanitizeSafeUrl } from "../../lib/site/theme.ts";
+import type { GwVoucher } from "../commerce/types.ts";
+import type { AssistantPageContext } from "./pageContext.ts";
 import type { AssistantSseEvent } from "./sseParser.ts";
 
 // ---- Public component prop contracts (aligned with docs/reports/g-web.md) ----
 
-export interface SiteAssistantProductContext {
-  id: string;
-  slug?: string;
-  name: string;
-  priceVnd?: number;
-}
-
 export interface SiteAssistantWidgetProps {
   shopId: string;
   brandName: string;
-  productContext?: SiteAssistantProductContext;
+  page?: AssistantPageContext;
   defaultOpen?: boolean;
   offsetBottomPx?: number;
   className?: string;
@@ -83,6 +85,11 @@ export interface AssistantCitation {
   href: string;
 }
 
+export interface AssistantVoucherCard extends GwVoucher {
+  shortfall_vnd: number;
+  estimated_discount_vnd: number;
+}
+
 export interface AssistantMessage {
   id: string;
   role: "user" | "assistant";
@@ -92,6 +99,7 @@ export interface AssistantMessage {
   serverMessageId?: string;
   conversationId?: string;
   products?: AssistantProductCard[];
+  vouchers?: AssistantVoucherCard[];
   pendingCartActions?: AssistantPendingCartAction[];
   orders?: AssistantOrderCard[];
   citations?: AssistantCitation[];
@@ -104,6 +112,7 @@ export interface AssistantMessage {
 
 export interface ExtractedToolCardData {
   products: AssistantProductCard[];
+  vouchers: AssistantVoucherCard[];
   pendingCartActions: AssistantPendingCartAction[];
   orders: AssistantOrderCard[];
   citations: AssistantCitation[];
@@ -230,6 +239,7 @@ export function getAssistantOrderStatusLabel(status: string): string {
 
 export function getToolActivityLabel(toolName: string): string {
   const name = toolName.trim().toLowerCase();
+  if (name.includes("voucher")) return "Đang kiểm tra mã giảm giá của cửa hàng...";
   if (name.includes("cart")) return "Đang chuẩn bị thông tin thêm vào giỏ hàng...";
   if (name.includes("order") || name.includes("track")) {
     return "Đang tra cứu thông tin đơn hàng của bạn...";
@@ -532,13 +542,92 @@ function parseCitation(raw: unknown): AssistantCitation | null {
   };
 }
 
+function parseVoucherCard(raw: unknown): AssistantVoucherCard | null {
+  if (!isRecord(raw)) return null;
+  const code = asString(raw.code);
+  if (!code) return null;
+  const id = asString(raw.id) || code;
+  const name = asString(raw.name) || code;
+  const rawDiscountType = asString(raw.discount_type).toUpperCase();
+  const discountType = rawDiscountType === "PERCENT" ? "PERCENT" : rawDiscountType || "FIXED";
+
+  return {
+    id,
+    code,
+    name,
+    scope: asString(raw.scope) || "SHOP",
+    shop_id: asString(raw.shop_id),
+    discount_type: discountType,
+    value_vnd: Math.max(0, asInt(raw.value_vnd) ?? 0),
+    discount_percent: Math.max(0, asInt(raw.discount_percent) ?? 0),
+    max_discount_vnd: Math.max(0, asInt(raw.max_discount_vnd) ?? 0),
+    min_order_vnd: Math.max(0, asInt(raw.min_order_vnd) ?? 0),
+    quota: Math.max(0, asInt(raw.quota) ?? 0),
+    used_count: Math.max(0, asInt(raw.used_count) ?? 0),
+    remaining_quota: Math.max(0, asInt(raw.remaining_quota) ?? 0),
+    per_user_limit: Math.max(0, asInt(raw.per_user_limit) ?? 0),
+    budget_vnd: Math.max(0, asInt(raw.budget_vnd) ?? 0),
+    used_budget_vnd: Math.max(0, asInt(raw.used_budget_vnd) ?? 0),
+    starts_at: asString(raw.starts_at) || undefined,
+    ends_at: asString(raw.ends_at) || undefined,
+    is_active: typeof raw.is_active === "boolean" ? raw.is_active : true,
+    saved: Boolean(raw.saved),
+    eligible: typeof raw.eligible === "boolean" ? raw.eligible : true,
+    ineligible_reason: asString(raw.ineligible_reason),
+    shortfall_vnd: Math.max(0, asInt(raw.shortfall_vnd) ?? 0),
+    estimated_discount_vnd: Math.max(0, asInt(raw.estimated_discount_vnd) ?? 0),
+  };
+}
+
+/** Formats the H3 voucher condition line: `"Đơn từ X · HSD dd/mm"` (omitting expiry if invalid). */
+export function formatAssistantVoucherCondition(
+  voucher: Pick<AssistantVoucherCard, "min_order_vnd" | "ends_at">
+): string {
+  const parts: string[] = [];
+  parts.push(
+    voucher.min_order_vnd > 0
+      ? `Đơn từ ${formatVnd(voucher.min_order_vnd)}`
+      : "Áp dụng toàn cửa hàng"
+  );
+  if (voucher.ends_at && getVnDateParts(voucher.ends_at)) {
+    parts.push(`HSD ${formatDayMonthVi(voucher.ends_at)}`);
+  }
+  return parts.join(" · ");
+}
+
+/** Formats the H3 voucher eligibility status line (`shortfall_vnd > 0` or `ineligible_reason`). */
+export function formatAssistantVoucherEligibility(
+  voucher: Pick<AssistantVoucherCard, "shortfall_vnd" | "ineligible_reason">
+): string | null {
+  if (voucher.shortfall_vnd > 0) {
+    return `Mua thêm ${formatVnd(voucher.shortfall_vnd)} để dùng`;
+  }
+  const raw = voucher.ineligible_reason.trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower === "limit" || lower === "per-user" || lower === "per_user_limit") {
+    return "Bạn đã dùng hết lượt áp dụng cho mã này.";
+  }
+  if (lower === "quota" || lower === "budget" || lower === "out_of_quota") {
+    return "Mã giảm giá đã hết lượt sử dụng.";
+  }
+  if (lower === "expired") {
+    return "Mã giảm giá đã hết hạn sử dụng.";
+  }
+  if (lower === "inactive") {
+    return "Mã giảm giá hiện không còn hiệu lực.";
+  }
+  return raw;
+}
+
 /**
- * Safely extracts structured UI cards (recommended products, pending add-to-cart confirmation,
- * order status cards, policy citations) from an assistant `tool_result` SSE event.
+ * Safely extracts structured UI cards (recommended products, shop vouchers, pending add-to-cart
+ * confirmation, order status cards, policy citations) from an assistant `tool_result` SSE event.
  * All image and link URLs are passed through `sanitizeSafeUrl` and restricted to real site routes.
  */
 export function extractToolCardData(event: ToolResultEventLike): ExtractedToolCardData {
   const products: AssistantProductCard[] = [];
+  const vouchers: AssistantVoucherCard[] = [];
   const pendingCartActions: AssistantPendingCartAction[] = [];
   const orders: AssistantOrderCard[] = [];
   const citations: AssistantCitation[] = [];
@@ -553,6 +642,7 @@ export function extractToolCardData(event: ToolResultEventLike): ExtractedToolCa
   // 1. Add-to-cart confirmation or completed cart-add payload (UC-AI04: never auto-checkout!)
   const isCartTool = toolName.includes("cart");
   const isPolicyTool = toolName.includes("polic");
+  const isVoucherTool = toolName === "list_vouchers";
   const explicitCartCandidate = data.pending_cart_action ?? data.cart_action;
   if (explicitCartCandidate) {
     const action = parsePendingCartAction(
@@ -591,7 +681,13 @@ export function extractToolCardData(event: ToolResultEventLike): ExtractedToolCa
   // 2. Product cards
   const productSources: unknown[] = [];
   if (Array.isArray(data.products)) productSources.push(...data.products);
-  if (Array.isArray(data.items) && !toolName.includes("order") && !isPolicyTool && !isCartTool) {
+  if (
+    Array.isArray(data.items) &&
+    !toolName.includes("order") &&
+    !isPolicyTool &&
+    !isCartTool &&
+    !isVoucherTool
+  ) {
     productSources.push(...data.items);
   }
   if (Array.isArray(data.recommendations)) productSources.push(...data.recommendations);
@@ -606,6 +702,20 @@ export function extractToolCardData(event: ToolResultEventLike): ExtractedToolCa
     seenProductKeys.add(key);
     products.push(card);
     if (products.length >= 6) break;
+  }
+
+  // 2b. Shop voucher cards from `list_vouchers` (H2/H3: max 4, preserve server order)
+  if (isVoucherTool && event.ok !== false && Array.isArray(data.vouchers)) {
+    const seenVouchers = new Set<string>();
+    for (const item of data.vouchers) {
+      const card = parseVoucherCard(item);
+      if (!card) continue;
+      const key = `${card.id}|${card.code.toUpperCase()}`;
+      if (seenVouchers.has(key)) continue;
+      seenVouchers.add(key);
+      vouchers.push(card);
+      if (vouchers.length >= 4) break;
+    }
   }
 
   // 3. Order status cards
@@ -650,6 +760,7 @@ export function extractToolCardData(event: ToolResultEventLike): ExtractedToolCa
 
   return {
     products,
+    vouchers,
     pendingCartActions,
     orders,
     citations,

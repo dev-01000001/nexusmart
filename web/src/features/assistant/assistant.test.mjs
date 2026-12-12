@@ -6,18 +6,34 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSseParser } from "./sseParser.ts";
-import { renderAssistantMarkdown, sanitizeAssistantLinkUrl } from "./assistantMarkdown.ts";
+import {
+  extractAssistantMarkdownLinkHrefs,
+  filterDisplayCitations,
+  renderAssistantMarkdown,
+  sanitizeAssistantLinkUrl,
+} from "./assistantMarkdown.ts";
+import { formatVoucherHeadline } from "../commerce/cartEnrich.ts";
 import { formatPriceRangeVnd } from "../../lib/format.ts";
+import {
+  deriveAssistantPageContext,
+  getHandoffReasonForPage,
+  getStarterPromptsForPage,
+  sanitizeAssistantPageContext,
+} from "./pageContext.ts";
 import {
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
   formatCartFailureReason,
   hasPendingCartConfirmation,
+  isNearTranscriptBottom,
+  prepareAssistantRetryTurn,
   reconcilePendingCartActionsAfterToolResult,
   resolveCartCardsAfterToolResult,
 } from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
+  formatAssistantVoucherCondition,
+  formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
   getToolActivityLabel,
   normalizeDescribeProduct,
@@ -1799,4 +1815,489 @@ test("manager-06: extractToolCardData preserves maxPriceVnd for multi-price prod
   const dir = fileURLToPath(new URL(".", import.meta.url));
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   assert.match(widgetSrc, /formatPriceRangeVnd\(prod\.priceVnd,\s*prod\.maxPriceVnd\)/);
+});
+
+// ---- 7. Tro-ly-chat (H1 page context, H2/H3 list_vouchers, Markdown, Citations, Retry, Auto-scroll, UI/UX) ----
+
+test("H1: deriveAssistantPageContext maps all storefront paths accurately and sanitizeAssistantPageContext enforces enum & slug rules", () => {
+  assert.deepEqual(deriveAssistantPageContext("/"), { kind: "home" });
+  assert.deepEqual(deriveAssistantPageContext("/s/nha-co-be"), { kind: "home" });
+  assert.deepEqual(deriveAssistantPageContext("/s/nha-co-be/"), { kind: "home" });
+
+  for (const catalogPath of [
+    "/products",
+    "/products/",
+    "/collections",
+    "/collections/do-dung-an-dam",
+    "/collections/be-ngu-ngon?sort=price",
+    "/search",
+    "/search?q=ta+bim",
+    "/flash-sale",
+    "/vouchers",
+    "/s/nha-co-be/vouchers",
+  ]) {
+    assert.deepEqual(
+      deriveAssistantPageContext(catalogPath),
+      { kind: "catalog" },
+      `expected catalog for ${catalogPath}`
+    );
+  }
+
+  assert.deepEqual(deriveAssistantPageContext("/products/bo-but-chi-mau-go-24-sac"), {
+    kind: "product",
+    product_slug: "bo-but-chi-mau-go-24-sac",
+  });
+  assert.deepEqual(
+    deriveAssistantPageContext("/s/nha-co-be/products/bo-but-chi-mau-go-24-sac/?ref=home#specs"),
+    { kind: "product", product_slug: "bo-but-chi-mau-go-24-sac" }
+  );
+  // Invalid product slug keeps kind="product" and omits product_slug
+  assert.deepEqual(deriveAssistantPageContext("/products/BAD_SLUG"), { kind: "product" });
+  assert.deepEqual(deriveAssistantPageContext(`/products/${"a".repeat(121)}`), { kind: "product" });
+  assert.deepEqual(deriveAssistantPageContext(`/products/${"a".repeat(120)}`), {
+    kind: "product",
+    product_slug: "a".repeat(120),
+  });
+
+  assert.deepEqual(deriveAssistantPageContext("/cart"), { kind: "cart" });
+  assert.deepEqual(deriveAssistantPageContext("/cart/"), { kind: "cart" });
+  assert.deepEqual(deriveAssistantPageContext("/checkout"), { kind: "checkout" });
+  assert.deepEqual(deriveAssistantPageContext("/checkout/pending/pay-1"), { kind: "checkout" });
+  assert.deepEqual(deriveAssistantPageContext("/checkout/mock-zalopay"), { kind: "checkout" });
+  assert.deepEqual(deriveAssistantPageContext("/orders"), { kind: "orders" });
+  assert.deepEqual(deriveAssistantPageContext("/orders/ord-123"), { kind: "orders" });
+  assert.deepEqual(deriveAssistantPageContext("/track-order"), { kind: "orders" });
+  assert.deepEqual(deriveAssistantPageContext("/account"), { kind: "account" });
+  assert.deepEqual(deriveAssistantPageContext("/account/addresses"), { kind: "account" });
+
+  for (const otherPath of ["/about", "/policies", "/pages/gioi-thieu", "/login", "/products/a/b"]) {
+    assert.deepEqual(
+      deriveAssistantPageContext(otherPath),
+      { kind: "other" },
+      `expected other for ${otherPath}`
+    );
+  }
+
+  // sanitizeAssistantPageContext
+  assert.equal(sanitizeAssistantPageContext(undefined), undefined);
+  assert.equal(sanitizeAssistantPageContext(null), undefined);
+  assert.deepEqual(sanitizeAssistantPageContext("cart"), { kind: "other" });
+  assert.deepEqual(sanitizeAssistantPageContext([]), { kind: "other" });
+  assert.deepEqual(sanitizeAssistantPageContext({ kind: "unknown" }), { kind: "other" });
+  assert.deepEqual(
+    sanitizeAssistantPageContext({ kind: "cart", product_slug: "valid-slug" }),
+    { kind: "cart" }
+  );
+  assert.deepEqual(
+    sanitizeAssistantPageContext({ kind: "product", product_slug: "valid-slug-24" }),
+    { kind: "product", product_slug: "valid-slug-24" }
+  );
+  assert.deepEqual(
+    sanitizeAssistantPageContext({ kind: "product", product_slug: "invalid--slug" }),
+    { kind: "product" }
+  );
+  assert.deepEqual(
+    sanitizeAssistantPageContext({ kind: "product", product_slug: "-leading-dash" }),
+    { kind: "product" }
+  );
+  assert.deepEqual(
+    sanitizeAssistantPageContext({ kind: "product", product_slug: "trailing-dash-" }),
+    { kind: "product" }
+  );
+});
+
+test("Brief items 3 & 9: starter prompts and handoff reasons vary cleanly by page.kind", () => {
+  assert.deepEqual(getStarterPromptsForPage("cart"), [
+    "Mã giảm giá đang có",
+    "Phí vận chuyển",
+    "Chính sách đổi trả",
+  ]);
+  assert.deepEqual(getStarterPromptsForPage("checkout"), [
+    "Mã giảm giá đang có",
+    "Phí vận chuyển",
+    "Chính sách đổi trả",
+  ]);
+  assert.deepEqual(getStarterPromptsForPage("product"), [
+    "Tư vấn phân loại sản phẩm này",
+    "Sản phẩm này còn hàng không?",
+    "Chính sách đổi trả",
+  ]);
+  assert.deepEqual(getStarterPromptsForPage("orders"), [
+    "Kiểm tra đơn gần nhất",
+    "Cách yêu cầu trả hàng/hoàn tiền",
+  ]);
+  for (const kind of ["home", "catalog", "account", "other"]) {
+    assert.deepEqual(getStarterPromptsForPage(kind), [
+      "Gợi ý sản phẩm dưới 300.000₫",
+      "Chính sách đổi trả",
+      "Kiểm tra đơn gần nhất",
+    ]);
+  }
+
+  assert.match(getHandoffReasonForPage({ kind: "cart" }), /giỏ hàng/i);
+  assert.match(getHandoffReasonForPage({ kind: "checkout" }), /thanh toán/i);
+  assert.match(getHandoffReasonForPage({ kind: "product", product_slug: "bo-but-chi" }), /sản phẩm/i);
+  assert.match(getHandoffReasonForPage({ kind: "orders" }), /đơn hàng/i);
+  assert.match(getHandoffReasonForPage({ kind: "account" }), /tài khoản/i);
+  assert.match(getHandoffReasonForPage({ kind: "home" }), /nhân viên/i);
+});
+
+test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), works with formatVoucherHeadline, and formats condition & eligibility", () => {
+  assert.equal(
+    getToolActivityLabel("list_vouchers"),
+    "Đang kiểm tra mã giảm giá của cửa hàng..."
+  );
+
+  // Mock H2 list_vouchers response with 5 vouchers -> capped at 4 in exact server order
+  const extracted = extractToolCardData({
+    type: "tool_result",
+    id: "tc_vouchers_1",
+    name: "list_vouchers",
+    ok: true,
+    data: {
+      cart_subtotal_vnd: 200000,
+      vouchers: [
+        {
+          id: "v-1",
+          code: "NHACOBE10",
+          name: "Giảm 10% cho mẹ và bé",
+          discount_type: "PERCENT",
+          value_vnd: 0,
+          discount_percent: 10,
+          max_discount_vnd: 40000,
+          min_order_vnd: 250000,
+          starts_at: "2026-12-01T00:00:00Z",
+          ends_at: "2026-12-31T16:59:59Z",
+          remaining_quota: 120,
+          saved: false,
+          eligible: false,
+          ineligible_reason: "",
+          shortfall_vnd: 50000,
+          estimated_discount_vnd: 0,
+        },
+        {
+          id: "v-2",
+          code: "MEVABE25",
+          name: "Giảm 25k đơn từ 150k",
+          discount_type: "FIXED",
+          value_vnd: 25000,
+          discount_percent: 0,
+          max_discount_vnd: 0,
+          min_order_vnd: 150000,
+          starts_at: "2026-12-01T00:00:00Z",
+          ends_at: "2026-12-25T05:00:00Z",
+          remaining_quota: 45,
+          saved: true,
+          eligible: true,
+          ineligible_reason: "",
+          shortfall_vnd: 0,
+          estimated_discount_vnd: 25000,
+        },
+        {
+          id: "v-2",
+          code: "MEVABE25",
+          name: "Duplicate should be skipped",
+          discount_type: "FIXED",
+          value_vnd: 25000,
+        },
+        {
+          id: "v-3",
+          code: "LIMIT1",
+          name: "Mã giới hạn lượt",
+          discount_type: "FIXED",
+          value_vnd: 15000,
+          min_order_vnd: 0,
+          eligible: false,
+          ineligible_reason: "Bạn đã dùng hết lượt áp dụng mã này.",
+          shortfall_vnd: 0,
+          estimated_discount_vnd: 0,
+        },
+        {
+          id: "v-4",
+          code: "GIAM30K",
+          name: "Giảm 30k",
+          discount_type: "FIXED",
+          value_vnd: 30000,
+          min_order_vnd: 300000,
+          shortfall_vnd: 100000,
+        },
+        {
+          id: "v-5",
+          code: "FIFTH_CAPPED",
+          name: "Mã thứ 5 bị cắt",
+          discount_type: "FIXED",
+          value_vnd: 50000,
+        },
+      ],
+    },
+  });
+
+  assert.equal(extracted.vouchers.length, 4);
+  assert.deepEqual(
+    extracted.vouchers.map((v) => v.code),
+    ["NHACOBE10", "MEVABE25", "LIMIT1", "GIAM30K"]
+  );
+  assert.equal(extracted.products.length, 0);
+
+  // Directly compatible with formatVoucherHeadline from @/features/commerce/cartEnrich
+  assert.equal(formatVoucherHeadline(extracted.vouchers[0]), "Giảm 10% (tối đa 40.000₫)");
+  assert.equal(formatVoucherHeadline(extracted.vouchers[1]), "Giảm 25.000₫");
+
+  // H3 condition line: "Đơn từ X · HSD dd/mm"
+  assert.equal(
+    formatAssistantVoucherCondition(extracted.vouchers[0]),
+    "Đơn từ 250.000₫ · HSD 31/12"
+  );
+  assert.equal(
+    formatAssistantVoucherCondition(extracted.vouchers[1]),
+    "Đơn từ 150.000₫ · HSD 25/12"
+  );
+  assert.equal(formatAssistantVoucherCondition(extracted.vouchers[2]), "Áp dụng toàn cửa hàng");
+
+  // H3 eligibility status line
+  assert.equal(
+    formatAssistantVoucherEligibility(extracted.vouchers[0]),
+    "Mua thêm 50.000₫ để dùng"
+  );
+  assert.equal(formatAssistantVoucherEligibility(extracted.vouchers[1]), null);
+  assert.equal(
+    formatAssistantVoucherEligibility(extracted.vouchers[2]),
+    "Bạn đã dùng hết lượt áp dụng mã này."
+  );
+
+  // Failed list_vouchers tool_result produces no voucher cards
+  const failedVouchers = extractToolCardData({
+    type: "tool_result",
+    id: "tc_vouchers_fail",
+    name: "list_vouchers",
+    ok: false,
+    error: "Chỉ tra cứu mã giảm giá trên website cửa hàng.",
+    data: { vouchers: [{ id: "v-1", code: "NHACOBE10" }] },
+  });
+  assert.equal(failedVouchers.vouchers.length, 0);
+});
+
+test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules, blockquotes, ordered lists, GFM tables, and real contract excerpts", () => {
+  // 1. Headings #..###### render as semibold text-sm paragraphs (never h1..h6)
+  const headingHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(
+      [
+        "# Tiêu đề 1",
+        "### 🔗 Chính sách áp dụng mã giảm giá",
+        "###### Ghi chú nhỏ (Mã: `6b57d22d-1234-4567-89ab-cdef01234567`)",
+      ].join("\n"),
+      { stripUuids: true }
+    )
+  );
+  assert.equal(/<h[1-6]\b/.test(headingHtml), false);
+  assert.equal(headingHtml.includes("###"), false);
+  assert.equal(headingHtml.includes("6b57d22d"), false);
+  assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Tiêu đề 1<\/p>/);
+  assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Chính sách áp dụng mã giảm giá<\/p>/);
+  assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Ghi chú nhỏ<\/p>/);
+
+  // Streaming partial heading suppresses raw ### flicker
+  assert.equal(
+    renderToStaticMarkup(renderAssistantMarkdown("### ", { streaming: true })),
+    ""
+  );
+
+  // 2. Horizontal rules ---, ***, ___
+  const hrHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(["Đoạn 1", "---", "Đoạn 2", "***", "Đoạn 3", "___"].join("\n"))
+  );
+  assert.equal((hrHtml.match(/<hr\b/g) ?? []).length, 3);
+  assert.equal(hrHtml.includes("---"), false);
+  assert.equal(hrHtml.includes("***"), false);
+  assert.equal(hrHtml.includes("___"), false);
+
+  // 3. Blockquotes >
+  const bqHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(
+      [
+        "> **Lưu ý:** Không áp dụng đồng thời nhiều mã giảm giá.",
+        "> Xem thêm tại [Chính sách](/policies/vouchers#dieu-kien) hoặc [Link xấu](javascript:void0).",
+      ].join("\n")
+    )
+  );
+  assert.match(bqHtml, /<blockquote class="[^"]*border-l-2[^"]*pl-3[^"]*text-muted-foreground[^"]*">/);
+  assert.match(bqHtml, /<strong>Lưu ý:<\/strong> Không áp dụng đồng thời nhiều mã giảm giá\./);
+  assert.match(bqHtml, /<a href="\/policies#info-policies">Chính sách<\/a>/);
+  assert.match(bqHtml, /hoặc Link xấu\.<\/blockquote>/);
+  assert.equal(bqHtml.includes("javascript:"), false);
+  assert.equal(bqHtml.includes("&gt;"), false);
+
+  // 4. Ordered lists
+  const olHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(["1. Chọn sản phẩm vào giỏ", "2. Nhấn **Áp dụng** trên thẻ mã"].join("\n"))
+  );
+  assert.match(
+    olHtml,
+    /<ol class="[^"]*list-decimal[^"]*"><li>Chọn sản phẩm vào giỏ<\/li><li>Nhấn <strong>Áp dụng<\/strong> trên thẻ mã<\/li><\/ol>/
+  );
+
+  // 5. GFM tables (including exact contract excerpt)
+  const contractExcerpt = [
+    "### 🔗 Phương thức hỗ trợ tại Nhà Có Bé",
+    "",
+    "---",
+    "",
+    "| **Phương thức thanh toán** | COD |",
+    "|---|---|",
+    "| VietQR | Chuyển khoản qua mã QR (`6b57d22d-1234-4567-89ab-cdef01234567`) |",
+    "| ZaloPay | [Xem chính sách](/policies/payment#zalopay) |",
+    "",
+    "> **Lưu ý:** Đơn hàng COD thanh toán khi nhận hàng.",
+  ].join("\n");
+  const excerptHtml = renderToStaticMarkup(
+    renderAssistantMarkdown(contractExcerpt, { stripUuids: true })
+  );
+  assert.match(excerptHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Phương thức hỗ trợ tại Nhà Có Bé<\/p>/);
+  assert.match(excerptHtml, /<hr\b/);
+  assert.match(excerptHtml, /<div class="[^"]*overflow-x-auto[^"]*"><table class="[^"]*text-xs[^"]*">/);
+  assert.match(excerptHtml, /<thead><tr><th[^>]*><strong>Phương thức thanh toán<\/strong><\/th><th[^>]*>COD<\/th><\/tr><\/thead>/);
+  assert.match(excerptHtml, /<tbody><tr><td[^>]*>VietQR<\/td><td[^>]*>Chuyển khoản qua mã QR<\/td><\/tr>/);
+  assert.match(excerptHtml, /<a href="\/policies#info-policies">Xem chính sách<\/a>/);
+  assert.match(excerptHtml, /<blockquote[^>]*><strong>Lưu ý:<\/strong> Đơn hàng COD thanh toán khi nhận hàng\.<\/blockquote>/);
+  assert.equal(excerptHtml.includes("|---|"), false);
+  assert.equal(excerptHtml.includes("###"), false);
+  assert.equal(excerptHtml.includes("6b57d22d"), false);
+
+  // 6. Linear-time ReDoS check on new block constructs
+  const n = 20_000;
+  for (const [label, sample] of [
+    ["many pipes", "|".repeat(n)],
+    ["broken hr", `${"-".repeat(n)}a`],
+    ["many headings", `${"#".repeat(n)} title`],
+    ["many blockquotes", "> ".repeat(n / 2)],
+  ]) {
+    const t0 = performance.now();
+    renderAssistantMarkdown(sample, { stripUuids: true, streaming: false });
+    const elapsed = performance.now() - t0;
+    assert.ok(elapsed < 500, `ReDoS check failed for "${label}": ${elapsed.toFixed(1)}ms`);
+  }
+});
+
+test("Brief item 8d: filterDisplayCitations sanitizes links, deduplicates, and drops citations already linked in body", () => {
+  const citations = [
+    { title: "Chính sách Đổi trả", section: "Thời hạn", href: "/policies/returns#thoi-han" },
+    { title: "Chính sách Đổi trả", section: "Phí đổi trả", href: "/policies/returns#phi" },
+    { title: "Chính sách Vận chuyển", href: "/policies/shipping#ghn" },
+    { title: "Link ngoài không hợp lệ", href: "https://evil.example/policy" },
+    { title: "Link XSS", href: "javascript:alert(1)" },
+  ];
+
+  // Body has no links -> 2 unique safe policy links kept (duplicates & unsafe dropped)
+  const filteredNoBodyLinks = filterDisplayCitations(
+    citations,
+    "Cửa hàng hỗ trợ đổi trả trong 7 ngày."
+  );
+  assert.deepEqual(filteredNoBodyLinks, [
+    { title: "Chính sách Đổi trả", href: "/policies#info-policies" },
+    { title: "Chính sách Vận chuyển", href: "/policies#info-policies" },
+  ]);
+
+  // Body already links to /policies/returns#... (rewritten to /policies#info-policies) -> citations with same href dropped -> empty!
+  const bodyWithPolicyLink =
+    "Xem chi tiết tại [Chính sách đổi trả](/policies/returns#dieu-kien).";
+  assert.deepEqual(
+    [...extractAssistantMarkdownLinkHrefs(bodyWithPolicyLink)],
+    ["/policies#info-policies"]
+  );
+  assert.deepEqual(filterDisplayCitations(citations, bodyWithPolicyLink), []);
+
+  // Distinct non-policy hrefs stay unless body links to them
+  const mixed = [
+    { title: "Trang giỏ hàng", href: "/cart" },
+    { title: "Giỏ hàng trùng href", href: "/gio-hang" },
+    { title: "Trang đơn hàng", href: "/orders" },
+  ];
+  assert.deepEqual(filterDisplayCitations(mixed, "Vào [Giỏ hàng](/cart) để xem."), [
+    { title: "Trang đơn hàng", href: "/orders" },
+  ]);
+});
+
+test("Brief items 4 & 11: prepareAssistantRetryTurn avoids duplicate user messages and isNearTranscriptBottom enforces 80px threshold", () => {
+  const conv = [
+    { id: "u1", role: "user", content: "Thêm ấm trà vào giỏ" },
+    {
+      id: "a1",
+      role: "assistant",
+      content: "Bạn xác nhận thêm vào giỏ?",
+      pendingCartActions: [{ id: "c1", skuId: "sku-1", productName: "Ấm trà", quantity: 1, status: "pending" }],
+    },
+    { id: "u2", role: "user", content: "Đồng ý" },
+    { id: "a2", role: "assistant", content: "", error: "Không thể kết nối" },
+  ];
+
+  const retry = prepareAssistantRetryTurn(conv, "a2");
+  assert.ok(retry);
+  assert.equal(retry.retryText, "Đồng ý");
+  assert.equal(retry.replaceIndex, 3);
+  // Prior messages stop strictly before u2 so u2 is NOT duplicated in API history, while a1 pending cart card is preserved
+  assert.deepEqual(
+    retry.priorMessages.map((m) => m.id),
+    ["u1", "a1"]
+  );
+  assert.equal(hasPendingCartConfirmation(retry.priorMessages), true);
+
+  assert.equal(prepareAssistantRetryTurn(conv, "missing-id"), null);
+  assert.equal(prepareAssistantRetryTurn([{ id: "a0", role: "assistant", content: "", error: "err" }], "a0"), null);
+
+  // Auto-scroll threshold: <= 80px sticks to bottom, > 80px does not yank user
+  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }), true);
+  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 520, clientHeight: 400 }), true);
+  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 519, clientHeight: 400 }), false);
+  assert.equal(isNearTranscriptBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }), true);
+});
+
+test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and logic invariants", () => {
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
+
+  // Dead code removed (item 3)
+  assert.equal(widgetSrc.includes("productContext"), false);
+  assert.equal(widgetSrc.includes("Đang xem:"), false);
+
+  // Single handoff button in header; footer clutter & error handoff link removed (items 4 & 5)
+  assert.equal((widgetSrc.match(/Gặp nhân viên/g) ?? []).length, 1);
+  assert.equal(widgetSrc.includes("Gợi ý theo dữ liệu cửa hàng"), false);
+  assert.equal(widgetSrc.includes("Đang trả lời..."), false);
+  assert.equal(widgetSrc.includes("Gặp nhân viên cửa hàng"), false);
+  assert.ok(widgetSrc.includes("Thử lại"));
+  assert.ok(widgetSrc.includes("prepareAssistantRetryTurn"));
+
+  // Composer: auto-sizing, not disabled while streaming, stop button with Square & aria-label (item 6)
+  assert.ok(widgetSrc.includes("field-sizing-content"));
+  assert.ok(widgetSrc.includes("max-h-32"));
+  assert.equal(/<Textarea[\s\S]*?disabled=\{streaming\}/.test(widgetSrc), false);
+  assert.ok(widgetSrc.includes('aria-label="Dừng trả lời"'));
+
+  // Mobile sheet & design tokens (item 7)
+  assert.ok(widgetSrc.includes("rounded-t-xl"));
+  assert.equal(widgetSrc.includes("rounded-none"), false);
+  assert.equal(/text-\[/.test(widgetSrc), false);
+  assert.equal(/rounded-\[/.test(widgetSrc), false);
+  assert.ok(dockSrc.includes('mode === "assistant" && "max-sm:hidden"'));
+  assert.ok(dockSrc.includes('from "@/features/assistant/pageContext"'));
+  assert.equal(dockSrc.includes("assistantTypes"), false);
+  assert.ok(dockSrc.includes("page={assistantPage}"));
+
+  // Message bubbles, waiting dots, icon-only feedback, inline citations, voucher cards, auto-scroll (items 2, 8, 11)
+  assert.ok(widgetSrc.includes("bg-muted text-foreground"));
+  assert.ok(widgetSrc.includes("Trợ lý đang trả lời"));
+  assert.ok(widgetSrc.includes("motion-safe:animate-pulse"));
+  assert.ok(widgetSrc.includes('aria-label="Câu trả lời hữu ích"'));
+  assert.ok(widgetSrc.includes('aria-label="Câu trả lời chưa đúng"'));
+  assert.ok(widgetSrc.includes("Cảm ơn phản hồi của bạn."));
+  assert.ok(widgetSrc.includes("filterDisplayCitations"));
+  assert.ok(widgetSrc.includes("formatVoucherHeadline"));
+  assert.ok(widgetSrc.includes("/api/vouchers/validate"));
+  assert.ok(widgetSrc.includes("setSelectedVoucher"));
+  assert.ok(widgetSrc.includes("selectedVoucherId"));
+  assert.ok(widgetSrc.includes("Đăng nhập để áp dụng mã"));
+  assert.ok(widgetSrc.includes("Đang áp dụng"));
+  assert.ok(widgetSrc.includes("Bỏ chọn"));
+  assert.ok(widgetSrc.includes("isNearTranscriptBottom"));
 });

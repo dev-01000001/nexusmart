@@ -2,6 +2,8 @@ export { SiteAssistantWidget } from "./SiteAssistantWidget";
 export { ProductReviewSummary } from "./ProductReviewSummary";
 export { createSseParser, type AssistantSseEvent, type SseParser } from "./sseParser";
 export {
+  extractAssistantMarkdownLinkHrefs,
+  filterDisplayCitations,
   renderAssistantMarkdown,
   sanitizeAssistantLinkUrl,
   type AssistantLinkComponent,
@@ -9,10 +11,21 @@ export {
   type RenderAssistantMarkdownOptions,
 } from "./assistantMarkdown";
 export {
+  ASSISTANT_PAGE_KINDS,
+  deriveAssistantPageContext,
+  getHandoffReasonForPage,
+  getStarterPromptsForPage,
+  sanitizeAssistantPageContext,
+  type AssistantPageContext,
+  type AssistantPageKind,
+} from "./pageContext";
+export {
   MIN_REVIEWS_FOR_SUMMARY,
   MAX_CHAT_MESSAGES,
   MAX_CHAT_MESSAGE_LENGTH,
   extractToolCardData,
+  formatAssistantVoucherCondition,
+  formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
   getToolActivityLabel,
   normalizeDescribeProduct,
@@ -30,6 +43,7 @@ export {
   type AssistantOrderCard,
   type AssistantPendingCartAction,
   type AssistantProductCard,
+  type AssistantVoucherCard,
   type DescribeProductResult,
   type ExtractedToolCardData,
   type ProductReviewSummaryProps,
@@ -38,6 +52,5 @@ export {
   type SellerReportPeriod,
   type SellerReportResult,
   type SellerReportRow,
-  type SiteAssistantProductContext,
   type SiteAssistantWidgetProps,
 } from "./assistantTypes";

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ type GatewayClient interface {
 	ListBuyerOrders(ctx context.Context, rawBearer, storefrontShopID, status string) ([]map[string]any, error)
 	GetOrder(ctx context.Context, rawBearer, orderID string) (map[string]any, error)
 	AddCartItem(ctx context.Context, rawBearer, skuID string, qty int32) (map[string]any, error)
+	GetCart(ctx context.Context, rawBearer, shopID string) (map[string]any, error)
+	ListShopVouchers(ctx context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error)
 	ListSellerOrders(ctx context.Context, rawBearer string) ([]map[string]any, error)
 	GetSellerBalance(ctx context.Context, rawBearer string) (map[string]any, error)
 	ListSellerProducts(ctx context.Context, rawBearer string) ([]map[string]any, error)
@@ -137,6 +140,50 @@ func (c *HTTPGatewayClient) AddCartItem(ctx context.Context, rawBearer, skuID st
 	return decodeMap(body)
 }
 
+// GetCart calls GET /api/v1/cart?shop_id=<shop> using the buyer's JWT.
+func (c *HTTPGatewayClient) GetCart(ctx context.Context, rawBearer, shopID string) (map[string]any, error) {
+	path := "/api/v1/cart"
+	if s := strings.TrimSpace(shopID); s != "" {
+		q := url.Values{}
+		q.Set("shop_id", s)
+		path += "?" + q.Encode()
+	}
+	body, err := c.doJSON(ctx, http.MethodGet, path, rawBearer, nil, true)
+	if err != nil {
+		return nil, err
+	}
+	obj, err := decodeMap(body)
+	if err != nil {
+		return nil, err
+	}
+	if inner, ok := obj["cart"].(map[string]any); ok {
+		return inner, nil
+	}
+	return obj, nil
+}
+
+// ListShopVouchers calls GET /api/v1/vouchers scoped to the storefront shop.
+// Forwards the buyer's JWT when present, or executes unauthenticated otherwise.
+func (c *HTTPGatewayClient) ListShopVouchers(ctx context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error) {
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return nil, errors.New("shop_id is required")
+	}
+	q := url.Values{}
+	q.Set("shop_id", shopID)
+	q.Set("scope", "SHOP")
+	q.Set("sales_channel", "STOREFRONT")
+	q.Set("storefront_shop_id", shopID)
+	if orderAmountVND > 0 {
+		q.Set("order_amount_vnd", strconv.FormatInt(orderAmountVND, 10))
+	}
+	body, err := c.doJSONWithAuth(ctx, http.MethodGet, "/api/v1/vouchers?"+q.Encode(), rawBearer, nil, true, false)
+	if err != nil {
+		return nil, err
+	}
+	return decodeItemsList(body)
+}
+
 // ListSellerOrders calls GET /api/v1/seller/orders using the seller's JWT.
 func (c *HTTPGatewayClient) ListSellerOrders(ctx context.Context, rawBearer string) ([]map[string]any, error) {
 	body, err := c.doJSON(ctx, http.MethodGet, "/api/v1/seller/orders?page=1&page_size=100", rawBearer, nil, true)
@@ -224,8 +271,20 @@ func (c *HTTPGatewayClient) doJSON(
 	reqBody any,
 	retryable bool,
 ) ([]byte, error) {
+	return c.doJSONWithAuth(ctx, method, path, rawBearer, reqBody, retryable, true)
+}
+
+func (c *HTTPGatewayClient) doJSONWithAuth(
+	ctx context.Context,
+	method string,
+	path string,
+	rawBearer string,
+	reqBody any,
+	retryable bool,
+	requireAuth bool,
+) ([]byte, error) {
 	token := sanitizeBearerToken(rawBearer)
-	if token == "" {
+	if requireAuth && token == "" {
 		return nil, ErrMissingBearerToken
 	}
 
@@ -260,7 +319,9 @@ func (c *HTTPGatewayClient) doJSON(
 			if err != nil {
 				return nil, err
 			}
-			req.Header.Set("Authorization", "Bearer "+token)
+			if token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
 			req.Header.Set("Accept", "application/json")
 			if len(encoded) > 0 {
 				req.Header.Set("Content-Type", "application/json")
@@ -333,7 +394,7 @@ func decodeItemsList(data []byte) ([]map[string]any, error) {
 	if err := json.Unmarshal(trimmed, &envelope); err != nil {
 		return nil, fmt.Errorf("decode gateway envelope: %w", err)
 	}
-	for _, key := range []string{"items", "orders", "products"} {
+	for _, key := range []string{"items", "orders", "products", "vouchers"} {
 		if raw, ok := envelope[key]; ok {
 			var list []map[string]any
 			if err := json.Unmarshal(raw, &list); err != nil {

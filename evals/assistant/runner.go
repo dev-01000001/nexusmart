@@ -1534,6 +1534,109 @@ func (g *mockGateway) AddCartItem(_ context.Context, rawBearer, skuID string, qt
 	}, nil
 }
 
+func (g *mockGateway) GetCart(_ context.Context, rawBearer, shopID string) (map[string]any, error) {
+	if strings.TrimSpace(rawBearer) == "" {
+		return nil, errors.New("unauthorized")
+	}
+	if strings.TrimSpace(shopID) == "" {
+		shopID = "shop-bach-dang"
+	}
+	return map[string]any{
+		"user_id": "eval-buyer",
+		"shop_groups": []map[string]any{
+			{
+				"shop_id": shopID,
+				"items": []map[string]any{
+					{
+						"sku_id":      "sku-at-trang-m",
+						"shop_id":     shopID,
+						"price_vnd":   int64(179000),
+						"quantity":    int32(2),
+						"unavailable": false,
+					},
+				},
+				"subtotal_vnd": int64(358000),
+			},
+		},
+		"total_items": int32(2),
+		"total_vnd":   int64(358000),
+	}, nil
+}
+
+func (g *mockGateway) ListShopVouchers(_ context.Context, _ string, shopID string, orderAmountVND int64) ([]map[string]any, error) {
+	if strings.TrimSpace(shopID) == "" {
+		return nil, errors.New("shop_id is required")
+	}
+	eligible10 := orderAmountVND == 0 || orderAmountVND >= 250000
+	eligible25 := orderAmountVND == 0 || orderAmountVND >= 200000
+	return []map[string]any{
+		{
+			"id":                "11111111-1111-4111-8111-111111111101",
+			"code":              "BACHDANG10",
+			"name":              "Giảm 10% đơn từ 250.000₫",
+			"scope":             "SHOP",
+			"shop_id":           shopID,
+			"discount_type":     "PERCENT",
+			"value_vnd":         int64(0),
+			"discount_percent":  int32(10),
+			"max_discount_vnd":  int64(40000),
+			"min_order_vnd":     int64(250000),
+			"starts_at":         "2026-12-01T00:00:00Z",
+			"ends_at":           "2026-12-31T23:59:59Z",
+			"remaining_quota":   int32(120),
+			"is_active":         true,
+			"saved":             false,
+			"eligible":          eligible10,
+			"ineligible_reason": "",
+		},
+		{
+			"id":                "11111111-1111-4111-8111-111111111102",
+			"code":              "GIAM25K",
+			"name":              "Giảm 25.000₫ đơn từ 200.000₫",
+			"scope":             "SHOP",
+			"shop_id":           shopID,
+			"discount_type":     "FIXED",
+			"value_vnd":         int64(25000),
+			"discount_percent":  int32(0),
+			"max_discount_vnd":  int64(0),
+			"min_order_vnd":     int64(200000),
+			"starts_at":         "2026-12-01T00:00:00Z",
+			"ends_at":           "2026-12-31T23:59:59Z",
+			"remaining_quota":   int32(80),
+			"is_active":         true,
+			"saved":             false,
+			"eligible":          eligible25,
+			"ineligible_reason": "",
+		},
+		{
+			"id":                "11111111-1111-4111-8111-111111111103",
+			"code":              "PLATFORM99",
+			"name":              "Mã nền tảng không hiện trên site",
+			"scope":             "PLATFORM",
+			"shop_id":           "",
+			"discount_type":     "FIXED",
+			"value_vnd":         int64(99000),
+			"min_order_vnd":     int64(100000),
+			"is_active":         true,
+			"eligible":          true,
+			"ineligible_reason": "",
+		},
+		{
+			"id":                "11111111-1111-4111-8111-111111111104",
+			"code":              "INACTIVE99",
+			"name":              "Mã đã tắt",
+			"scope":             "SHOP",
+			"shop_id":           shopID,
+			"discount_type":     "FIXED",
+			"value_vnd":         int64(99000),
+			"min_order_vnd":     int64(100000),
+			"is_active":         false,
+			"eligible":          false,
+			"ineligible_reason": "voucher is inactive",
+		},
+	}, nil
+}
+
 func (g *mockGateway) ListSellerOrders(_ context.Context, rawBearer string) ([]map[string]any, error) {
 	if strings.TrimSpace(rawBearer) == "" {
 		return nil, errors.New("unauthorized")

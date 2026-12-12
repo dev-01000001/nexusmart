@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { deriveAssistantPageContext } from "@/features/assistant/pageContext";
 import {
   OPEN_SITE_CHAT_EVENT,
   applyOpenSiteChatContext,
@@ -22,7 +23,7 @@ const SiteAssistantWidget = dynamic(
       <div
         role="status"
         aria-live="polite"
-        className="flex h-32 w-80 max-w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96"
+        className="flex h-32 w-full items-center justify-center rounded-t-xl border-t border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96 sm:rounded-xl sm:border"
       >
         Đang mở Trợ lý AI…
       </div>
@@ -78,6 +79,8 @@ export function SiteSupportDock({
   pathnameRef.current = pathname;
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const chooserRef = useRef<HTMLElement | null>(null);
+  const shouldRestoreFocusRef = useRef(false);
+  const assistantPage = useMemo(() => deriveAssistantPageContext(pathname), [pathname]);
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   const hideOnTransactionalPage = normalizedPath === "/cart" || normalizedPath === "/checkout";
   const aboveStickyBar =
@@ -94,13 +97,20 @@ export function SiteSupportDock({
   const closeDock = useCallback(
     (restoreFocus = true) => {
       if (mode === "closed") return;
+      shouldRestoreFocusRef.current = restoreFocus;
       setMode("closed");
-      if (restoreFocus && launcherRef.current?.isConnected) {
-        launcherRef.current.focus({ preventScroll: true });
-      }
     },
     [mode]
   );
+
+  useEffect(() => {
+    if (mode === "closed" && shouldRestoreFocusRef.current) {
+      shouldRestoreFocusRef.current = false;
+      if (launcherRef.current?.isConnected) {
+        launcherRef.current.focus({ preventScroll: true });
+      }
+    }
+  }, [mode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -171,8 +181,9 @@ export function SiteSupportDock({
   return (
     <div
       className={cn(
-        "fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
-        mode !== "closed" && "z-50"
+        "fixed right-3 bottom-4 z-40 flex flex-col items-end justify-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+        mode !== "closed" && "z-50",
+        mode === "assistant" && "pointer-events-none sm:top-16"
       )}
       data-ui="site-support-dock"
       data-open={mode !== "closed"}
@@ -250,13 +261,18 @@ export function SiteSupportDock({
 
       {assistantMounted && showAssistant && (
         <div
-          className="animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className={cn(
+            "pointer-events-auto",
+            mode === "assistant" &&
+              "max-sm:fixed max-sm:inset-x-0 max-sm:top-16 max-sm:bottom-0 max-sm:z-50 max-sm:flex max-sm:flex-col sm:flex sm:max-h-full sm:min-h-0 sm:flex-col sm:justify-end"
+          )}
           hidden={mode !== "assistant"}
           inert={mode !== "assistant" || undefined}
         >
           <SiteAssistantWidget
             shopId={shopId}
             brandName={brandName}
+            page={assistantPage}
             defaultOpen
             embedded
             active={mode === "assistant"}
@@ -294,7 +310,10 @@ export function SiteSupportDock({
         onClick={handleTriggerClick}
         aria-expanded={mode !== "closed"}
         aria-label={mode !== "closed" ? "Đóng hỗ trợ" : "Hỗ trợ"}
-        className="rounded-full shadow-overlay md:w-auto md:rounded-md md:px-4"
+        className={cn(
+          "pointer-events-auto rounded-full shadow-overlay md:w-auto md:rounded-md md:px-4",
+          mode === "assistant" && "max-sm:hidden"
+        )}
       >
         {mode !== "closed" ? (
           <X className="size-4" aria-hidden="true" />

@@ -18,12 +18,17 @@ import { useStore } from "@/context/StoreContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { formatVoucherHeadline } from "@/features/commerce/cartEnrich";
+import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
 import { ApiError, api } from "@/lib/api";
 import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
+import { filterDisplayCitations, renderAssistantMarkdown } from "./assistantMarkdown";
 import {
   extractToolCardData,
+  formatAssistantVoucherCondition,
+  formatAssistantVoucherEligibility,
   getToolActivityLabel,
   MAX_CHAT_MESSAGES,
   sanitizeAssistantError,
@@ -35,20 +40,27 @@ import {
   type AssistantOrderCard,
   type AssistantPendingCartAction,
   type AssistantProductCard,
+  type AssistantVoucherCard,
   type SiteAssistantWidgetProps,
 } from "./assistantTypes";
-import { dispatchOpenSiteChat } from "@/features/chat/chatTypes";
-import { renderAssistantMarkdown } from "./assistantMarkdown";
 import {
+  AUTO_SCROLL_BOTTOM_THRESHOLD_PX,
   buildBuyerAssistantChatPayload,
   buildBuyerAssistantFeedbackPayload,
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
   formatCartFailureReason,
+  isNearTranscriptBottom,
+  prepareAssistantRetryTurn,
   resolveCartCardsAfterToolResult,
   type BuyerHandoffReceipt,
   type BuyerHandoffResponseLike,
 } from "./buyerChatRequest";
+import {
+  deriveAssistantPageContext,
+  getHandoffReasonForPage,
+  getStarterPromptsForPage,
+} from "./pageContext";
 import { createSseParser } from "./sseParser";
 
 export interface SiteAssistantWidgetComponentProps extends SiteAssistantWidgetProps {
@@ -58,6 +70,19 @@ export interface SiteAssistantWidgetComponentProps extends SiteAssistantWidgetPr
   active?: boolean;
   /** Invoked when user closes the panel in embedded mode. */
   onClose?: () => void;
+}
+
+interface VoucherCardActionState {
+  status: "idle" | "validating" | "applied" | "error" | "requires_auth";
+  discountVnd?: number;
+  message?: string;
+}
+
+interface ValidateVoucherResponse {
+  valid: boolean;
+  voucher?: { id?: string; code?: string };
+  discount_vnd?: number;
+  reason?: string;
 }
 
 function hasActiveModalDialog(): boolean {
@@ -90,6 +115,22 @@ function mergeUniqueProducts(
     list.push(item);
   }
   return list.slice(0, 6);
+}
+
+function mergeUniqueVouchers(
+  prev: AssistantVoucherCard[] | undefined,
+  next: AssistantVoucherCard[]
+): AssistantVoucherCard[] | undefined {
+  if (next.length === 0) return prev;
+  const list = [...(prev ?? [])];
+  const seen = new Set(list.map((v) => `${v.id}|${v.code.toUpperCase()}`));
+  for (const item of next) {
+    const key = `${item.id}|${item.code.toUpperCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(item);
+  }
+  return list.slice(0, 4);
 }
 
 function mergeUniqueOrders(
@@ -142,7 +183,7 @@ function mergePendingCartActions(
 export function SiteAssistantWidget({
   shopId,
   brandName,
-  productContext,
+  page,
   defaultOpen = false,
   offsetBottomPx = 76,
   className,
@@ -152,7 +193,7 @@ export function SiteAssistantWidget({
 }: SiteAssistantWidgetComponentProps) {
   const pathname = usePathname();
   const { isAuthenticated } = useSession();
-  const { addToCart, refreshCart, showToast } = useStore();
+  const { addToCart, refreshCart, selectedVoucherId, setSelectedVoucher, showToast } = useStore();
 
   const [open, setOpen] = useState(embedded ? true : defaultOpen);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
@@ -162,9 +203,14 @@ export function SiteAssistantWidget({
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [handoffLoginHint, setHandoffLoginHint] = useState(false);
   const [handoffReceipt, setHandoffReceipt] = useState<BuyerHandoffReceipt | null>(null);
+  const [voucherStates, setVoucherStates] = useState<Record<string, VoucherCardActionState>>({});
 
+  const messagesRef = useRef<AssistantMessage[]>(messages);
+  messagesRef.current = messages;
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const stickToBottomRef = useRef(true);
+  const forceScrollBottomRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
@@ -176,6 +222,11 @@ export function SiteAssistantWidget({
 
   const effectiveOpen = embedded ? active : open;
 
+  const resolvedPage = useMemo(
+    () => page ?? deriveAssistantPageContext(pathname),
+    [page, pathname]
+  );
+
   const handleClose = useCallback(() => {
     if (onClose) {
       onClose();
@@ -185,21 +236,17 @@ export function SiteAssistantWidget({
   }, [onClose]);
 
   const loginHref = useMemo(() => {
-    const nextPath = pathname && pathname.startsWith("/") ? pathname : "/";
+    const visible = pathname
+      ? pathname.replace(/^\/s\/[^/]+(\/.*)?$/, (_, rest: string | undefined) => rest || "/")
+      : "/";
+    const nextPath = visible.startsWith("/") ? visible : "/";
     return `/login?next=${encodeURIComponent(nextPath)}`;
   }, [pathname]);
 
-  const starterPrompts = useMemo(() => {
-    if (productContext?.name) {
-      return [
-        `Tư vấn phân loại cho ${productContext.name}`,
-        "Gợi ý sản phẩm dưới 300.000₫",
-        "Chính sách đổi trả",
-        "Kiểm tra đơn gần nhất",
-      ];
-    }
-    return ["Gợi ý sản phẩm dưới 300.000₫", "Chính sách đổi trả", "Kiểm tra đơn gần nhất"];
-  }, [productContext?.name]);
+  const starterPrompts = useMemo(
+    () => getStarterPromptsForPage(resolvedPage.kind),
+    [resolvedPage.kind]
+  );
 
   // Reset conversation state if shopId switches across tenant contexts.
   useEffect(() => {
@@ -207,12 +254,15 @@ export function SiteAssistantWidget({
       lastShopIdRef.current = shopId;
       conversationIdRef.current = "";
       feedbackLockedIdsRef.current.clear();
+      stickToBottomRef.current = true;
+      forceScrollBottomRef.current = false;
       abortRef.current?.abort();
       setMessages([]);
       setStreaming(false);
       setHandoffError(null);
       setHandoffLoginHint(false);
       setHandoffReceipt(null);
+      setVoucherStates({});
     }
   }, [shopId]);
 
@@ -223,11 +273,26 @@ export function SiteAssistantWidget({
     };
   }, []);
 
-  // Scroll transcript to latest message/chunk or handoff receipt/login hint.
+  const handleTranscriptScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = isNearTranscriptBottom(
+      {
+        scrollHeight: el.scrollHeight,
+        scrollTop: el.scrollTop,
+        clientHeight: el.clientHeight,
+      },
+      AUTO_SCROLL_BOTTOM_THRESHOLD_PX
+    );
+  }, []);
+
+  // Stick to bottom only when near bottom (<= 80px), or always after sending a new message.
   useEffect(() => {
     if (!effectiveOpen) return;
     const el = scrollRef.current;
-    if (el) {
+    if (!el) return;
+    if (forceScrollBottomRef.current || stickToBottomRef.current) {
+      forceScrollBottomRef.current = false;
       el.scrollTop = el.scrollHeight;
     }
   }, [messages, handoffReceipt, handoffLoginHint, effectiveOpen]);
@@ -273,50 +338,40 @@ export function SiteAssistantWidget({
     abortRef.current = null;
   }, []);
 
-  const sendMessage = useCallback(
-    async (rawText: string, opts?: { confirmed?: boolean }) => {
-      const trimmed = rawText.trim();
-      if (!trimmed || streaming) return;
-
-      setHandoffError(null);
-      setHandoffLoginHint(false);
-      setInput("");
-
-      const userMsg: AssistantMessage = {
-        id: makeMessageId("user"),
-        role: "user",
-        content: trimmed,
-      };
-      const assistantId = makeMessageId("assistant");
-      const assistantPlaceholder: AssistantMessage = {
-        id: assistantId,
-        role: "assistant",
-        content: "",
-        streaming: true,
-        toolStatus: null,
-      };
+  const runAssistantTurn = useCallback(
+    async (params: {
+      trimmedText: string;
+      priorMessages: AssistantMessage[];
+      nextUiMessages: AssistantMessage[];
+      assistantId: string;
+      confirmed?: boolean;
+    }) => {
+      const { trimmedText, priorMessages, nextUiMessages, assistantId, confirmed } = params;
 
       const historyForApi: AssistantChatInputMessage[] = [
-        ...messages
+        ...priorMessages
           .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
           .map((m): AssistantChatInputMessage =>
             m.role === "assistant"
               ? { role: "assistant", content: truncateAssistantHistoryMessage(m.content.trim()) }
               : { role: "user", content: m.content.trim() }
           ),
-        { role: "user" as const, content: trimmed },
+        { role: "user" as const, content: trimmedText },
       ].slice(-MAX_CHAT_MESSAGES);
 
       const chatPayload = buildBuyerAssistantChatPayload({
         messages: historyForApi,
         conversationId: conversationIdRef.current,
-        confirmed: opts?.confirmed,
-        latestUserText: trimmed,
-        existingMessages: messages,
+        confirmed,
+        latestUserText: trimmedText,
+        existingMessages: priorMessages,
+        page: resolvedPage,
       });
       const isConfirmedTurn = chatPayload.confirmed === true;
 
-      setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
+      stickToBottomRef.current = true;
+      forceScrollBottomRef.current = true;
+      setMessages(nextUiMessages);
       setStreaming(true);
 
       const controller = new AbortController();
@@ -410,6 +465,7 @@ export function SiteAssistantWidget({
                       ...m,
                       toolStatus: null,
                       products: mergeUniqueProducts(m.products, productsForCurrentTurn),
+                      vouchers: mergeUniqueVouchers(m.vouchers, extracted.vouchers),
                       pendingCartActions: mergePendingCartActions(
                         m.pendingCartActions,
                         cartActionsForCurrentTurn
@@ -467,6 +523,7 @@ export function SiteAssistantWidget({
             m.content ||
             m.error ||
             m.products?.length ||
+            m.vouchers?.length ||
             m.orders?.length ||
             m.pendingCartActions?.length
               ? m.content
@@ -495,7 +552,150 @@ export function SiteAssistantWidget({
         setStreaming(false);
       }
     },
-    [messages, refreshCart, streaming]
+    [refreshCart, resolvedPage]
+  );
+
+  const sendMessage = useCallback(
+    async (rawText: string, opts?: { confirmed?: boolean }) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || streaming) return;
+
+      setHandoffError(null);
+      setHandoffLoginHint(false);
+      setInput("");
+
+      const currentMessages = messagesRef.current;
+      const userMsg: AssistantMessage = {
+        id: makeMessageId("user"),
+        role: "user",
+        content: trimmed,
+      };
+      const assistantId = makeMessageId("assistant");
+      const assistantPlaceholder: AssistantMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        streaming: true,
+        toolStatus: null,
+      };
+
+      await runAssistantTurn({
+        trimmedText: trimmed,
+        priorMessages: currentMessages,
+        nextUiMessages: [...currentMessages, userMsg, assistantPlaceholder],
+        assistantId,
+        confirmed: opts?.confirmed,
+      });
+    },
+    [runAssistantTurn, streaming]
+  );
+
+  const handleRetryMessage = useCallback(
+    async (failedAssistantId: string) => {
+      if (streaming) return;
+      const currentMessages = messagesRef.current;
+      const retry = prepareAssistantRetryTurn(currentMessages, failedAssistantId);
+      if (!retry) return;
+
+      setHandoffError(null);
+      setHandoffLoginHint(false);
+
+      const assistantId = makeMessageId("assistant");
+      const assistantPlaceholder: AssistantMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        streaming: true,
+        toolStatus: null,
+      };
+      const nextUiMessages = currentMessages.map((m, idx) =>
+        idx === retry.replaceIndex ? assistantPlaceholder : m
+      );
+
+      await runAssistantTurn({
+        trimmedText: retry.retryText,
+        priorMessages: retry.priorMessages,
+        nextUiMessages,
+        assistantId,
+      });
+    },
+    [runAssistantTurn, streaming]
+  );
+
+  const handleApplyVoucher = useCallback(
+    async (messageId: string, voucher: AssistantVoucherCard) => {
+      const key = `${messageId}:${voucher.id}`;
+      if (!isAuthenticated) {
+        setVoucherStates((prev) => ({
+          ...prev,
+          [key]: { status: "requires_auth" },
+        }));
+        return;
+      }
+
+      setVoucherStates((prev) => ({
+        ...prev,
+        [key]: { status: "validating" },
+      }));
+
+      try {
+        const res = await api<ValidateVoucherResponse>("/api/vouchers/validate", {
+          method: "POST",
+          body: { code: voucher.code },
+        });
+        if (res.valid) {
+          setSelectedVoucher(res.voucher?.id || voucher.id);
+          setVoucherStates((prev) => ({
+            ...prev,
+            [key]: {
+              status: "applied",
+              discountVnd: Math.max(0, Math.trunc(res.discount_vnd ?? 0)),
+            },
+          }));
+        } else {
+          setVoucherStates((prev) => ({
+            ...prev,
+            [key]: {
+              status: "error",
+              message: (res.reason ?? "").trim() || `Mã ${voucher.code} chưa đủ điều kiện áp dụng.`,
+            },
+          }));
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setVoucherStates((prev) => ({
+            ...prev,
+            [key]: { status: "requires_auth" },
+          }));
+        } else {
+          setVoucherStates((prev) => ({
+            ...prev,
+            [key]: {
+              status: "error",
+              message:
+                err instanceof ApiError
+                  ? err.message
+                  : "Không thể kiểm tra mã giảm giá. Vui lòng thử lại.",
+            },
+          }));
+        }
+      }
+    },
+    [isAuthenticated, setSelectedVoucher]
+  );
+
+  const handleClearVoucher = useCallback(
+    (messageId: string, voucher: AssistantVoucherCard) => {
+      const key = `${messageId}:${voucher.id}`;
+      setSelectedVoucher(null);
+      setVoucherStates((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    },
+    [setSelectedVoucher]
   );
 
   const handleConfirmCartAction = useCallback(
@@ -570,7 +770,7 @@ export function SiteAssistantWidget({
   const handleFeedback = useCallback(
     async (messageId: string, choice: "helpful" | "unhelpful") => {
       if (feedbackLockedIdsRef.current.has(messageId)) return;
-      const target = messages.find((m) => m.id === messageId);
+      const target = messagesRef.current.find((m) => m.id === messageId);
       if (
         !target ||
         target.role !== "assistant" ||
@@ -657,7 +857,7 @@ export function SiteAssistantWidget({
         );
       }
     },
-    [isAuthenticated, messages]
+    [isAuthenticated]
   );
 
   const openHandoffChat = useCallback(
@@ -684,7 +884,7 @@ export function SiteAssistantWidget({
     setHandoffLoginHint(false);
 
     try {
-      const history: AssistantChatInputMessage[] = messages
+      const history: AssistantChatInputMessage[] = messagesRef.current
         .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
         .map((m): AssistantChatInputMessage =>
           m.role === "assistant"
@@ -698,9 +898,7 @@ export function SiteAssistantWidget({
         body: {
           messages: history,
           ...(conversationIdRef.current ? { conversation_id: conversationIdRef.current } : {}),
-          reason: productContext?.name
-            ? `Khách hàng cần nhân viên tư vấn thêm về ${productContext.name}`
-            : "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng",
+          reason: getHandoffReasonForPage(resolvedPage),
         },
       });
 
@@ -727,27 +925,36 @@ export function SiteAssistantWidget({
     } finally {
       setHandoffBusy(false);
     }
-  }, [handoffBusy, isAuthenticated, messages, openHandoffChat, productContext?.name, showToast]);
+  }, [handoffBusy, isAuthenticated, openHandoffChat, resolvedPage, showToast]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (streaming) return;
     void sendMessage(input);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      void sendMessage(input);
+      if (!streaming) {
+        void sendMessage(input);
+      }
     }
   };
+
+  const showCartLinkAfterVoucher = resolvedPage.kind !== "cart" && resolvedPage.kind !== "checkout";
 
   return (
     <div
       data-ui="site-assistant"
       className={cn(
         embedded
-          ? "static flex w-full flex-col items-stretch"
-          : "fixed right-3 z-50 flex flex-col items-end gap-2.5 sm:right-5",
+          ? "static flex h-full min-h-0 w-full flex-col items-stretch"
+          : cn(
+              "fixed right-3 z-50 flex flex-col items-end justify-end gap-2.5 sm:right-5",
+              effectiveOpen && "pointer-events-none sm:top-16"
+            ),
         "font-sans text-foreground",
         className
       )}
@@ -760,8 +967,11 @@ export function SiteAssistantWidget({
           id="site-assistant-panel"
           role="dialog"
           aria-label={`Trợ lý mua sắm ${brandName}`}
-          className="flex h-140 w-80 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 sm:w-96"
-          style={{ maxHeight: "calc(100svh - 8rem)" }}
+          className={cn(
+            "pointer-events-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-t-xl border-t border-border bg-card text-card-foreground shadow-overlay outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
+            "sm:h-140 sm:max-h-full sm:w-96 sm:rounded-xl sm:border",
+            !embedded && "max-sm:fixed max-sm:inset-x-0 max-sm:top-16 max-sm:bottom-0 max-sm:z-50"
+          )}
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 pr-2 pl-3.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -783,7 +993,7 @@ export function SiteAssistantWidget({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 gap-1.5 px-2.5 text-xs"
+                className="min-h-10 gap-1.5 text-xs sm:min-h-8"
                 onClick={() => void handleHandoff()}
                 disabled={handoffBusy}
               >
@@ -793,8 +1003,8 @@ export function SiteAssistantWidget({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="size-10 text-muted-foreground hover:text-foreground"
+                size="icon-lg"
+                className="text-muted-foreground hover:text-foreground"
                 onClick={handleClose}
                 aria-label="Đóng khung trợ lý"
               >
@@ -803,23 +1013,10 @@ export function SiteAssistantWidget({
             </div>
           </header>
 
-          {productContext?.name && (
-            <div className="flex shrink-0 items-center gap-2 border-b border-border bg-background px-3.5 py-2 text-xs">
-              <span className="shrink-0 text-muted-foreground">Đang xem:</span>
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                {productContext.name}
-              </span>
-              {typeof productContext.priceVnd === "number" && productContext.priceVnd > 0 && (
-                <span className="shrink-0 font-semibold text-brand tabular-nums">
-                  {formatVnd(productContext.priceVnd)}
-                </span>
-              )}
-            </div>
-          )}
-
           <div
             ref={scrollRef}
-            className="flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5"
+            onScroll={handleTranscriptScroll}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background px-3.5 py-3.5"
             aria-live="polite"
           >
             {messages.length === 0 ? (
@@ -827,7 +1024,8 @@ export function SiteAssistantWidget({
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">Hỏi nhanh tại {brandName}</p>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Tìm sản phẩm phù hợp, tư vấn phân loại, xem chính sách hoặc tra cứu đơn hàng.
+                    Tìm sản phẩm phù hợp, kiểm tra mã giảm giá, xem chính sách hoặc tra cứu đơn
+                    hàng.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -847,345 +1045,494 @@ export function SiteAssistantWidget({
                 </div>
               </div>
             ) : (
-              messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    "flex flex-col gap-1.5",
-                    msg.role === "user" ? "items-end" : "items-start"
-                  )}
-                >
+              messages.map((msg) => {
+                const visibleCitations =
+                  msg.role === "assistant"
+                    ? filterDisplayCitations(msg.citations, msg.content)
+                    : [];
+                return (
                   <div
+                    key={msg.id}
                     className={cn(
-                      "max-w-11/12 space-y-2.5 rounded-xl px-3.5 py-2.5 text-sm break-words",
-                      msg.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-card text-card-foreground"
+                      "flex flex-col gap-1.5",
+                      msg.role === "user" ? "items-end" : "items-start"
                     )}
                   >
-                    {msg.content &&
-                      (msg.role === "assistant" ? (
-                        <div className="space-y-1.5">
-                          {renderAssistantMarkdown(msg.content, {
-                            stripUuids: true,
-                            streaming: Boolean(msg.streaming),
-                            LinkComponent: Link,
-                            classNames: {
-                              paragraph: "m-0 leading-relaxed",
-                              list: "my-1 list-disc space-y-1 pl-4",
-                              listItem: "leading-relaxed",
-                              strong: "font-semibold text-foreground",
-                              link: "font-medium text-brand underline underline-offset-2 hover:opacity-80",
-                            },
+                    <div
+                      className={cn(
+                        "max-w-11/12 space-y-2.5 rounded-xl px-3.5 py-2.5 text-sm break-words",
+                        msg.role === "user"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-foreground"
+                      )}
+                    >
+                      {msg.content &&
+                        (msg.role === "assistant" ? (
+                          <div className="space-y-1.5">
+                            {renderAssistantMarkdown(msg.content, {
+                              stripUuids: true,
+                              streaming: Boolean(msg.streaming),
+                              LinkComponent: Link,
+                              classNames: {
+                                paragraph: "m-0 leading-relaxed",
+                                heading: "m-0 text-sm font-semibold text-foreground",
+                                list: "my-1 list-disc space-y-1 pl-4",
+                                orderedList: "my-1 list-decimal space-y-1 pl-5",
+                                listItem: "leading-relaxed",
+                                blockquote:
+                                  "my-1 border-l-2 border-border pl-3 text-muted-foreground",
+                                hr: "my-2 border-t border-border",
+                                tableWrap: "my-1.5 overflow-x-auto",
+                                table: "w-full border-collapse text-left text-xs",
+                                th: "border-b border-border px-2 py-1.5 font-semibold text-foreground",
+                                td: "border-b border-border/60 px-2 py-1.5 align-top",
+                                strong: "font-semibold text-foreground",
+                                link: "font-medium text-brand underline underline-offset-2 hover:opacity-80",
+                              },
+                            })}
+                          </div>
+                        ) : (
+                          <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                        ))}
+
+                      {msg.streaming && !msg.content && !msg.toolStatus && (
+                        <div className="flex items-center gap-1 py-1" role="status">
+                          <span className="sr-only">Trợ lý đang trả lời</span>
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-muted-foreground/70 motion-safe:animate-pulse"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-muted-foreground/70 motion-safe:animate-pulse"
+                            style={{ animationDelay: "150ms" }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-muted-foreground/70 motion-safe:animate-pulse"
+                            style={{ animationDelay: "300ms" }}
+                          />
+                        </div>
+                      )}
+
+                      {msg.toolStatus && (
+                        <p className="m-0 text-xs text-muted-foreground" role="status">
+                          {msg.toolStatus}
+                        </p>
+                      )}
+
+                      {msg.error && (
+                        <div
+                          className="space-y-2 rounded-xl border border-destructive/30 bg-badge-critical-bg p-3 text-xs text-badge-critical-ink"
+                          role="alert"
+                        >
+                          <p className="m-0">{msg.error}</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleRetryMessage(msg.id)}
+                            disabled={streaming}
+                          >
+                            Thử lại
+                          </Button>
+                        </div>
+                      )}
+
+                      {msg.requiresAuthPrompt && !isAuthenticated && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs">
+                          <span className="text-muted-foreground">
+                            Đăng nhập để xem đơn hàng và thao tác giỏ hàng.
+                          </span>
+                          <Link
+                            href={loginHref}
+                            className="font-semibold text-brand hover:underline"
+                          >
+                            Đăng nhập
+                          </Link>
+                        </div>
+                      )}
+
+                      {msg.products && msg.products.length > 0 && (
+                        <div className="space-y-2">
+                          {msg.products.map((prod) => {
+                            const safeImg = sanitizeSafeUrl(prod.image);
+                            return (
+                              <Link
+                                key={prod.id}
+                                href={prod.href}
+                                className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/50"
+                              >
+                                {safeImg ? (
+                                  <img
+                                    src={safeImg}
+                                    alt={prod.name}
+                                    className="h-14 w-11 shrink-0 rounded-md object-cover"
+                                    width={52}
+                                    height={68}
+                                  />
+                                ) : (
+                                  <div
+                                    className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                                    aria-hidden="true"
+                                  >
+                                    <ShoppingBag className="size-4" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <p className="line-clamp-2 text-xs font-semibold text-foreground">
+                                    {prod.name}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                                    {prod.priceVnd > 0 && (
+                                      <span className="font-semibold text-brand">
+                                        {formatPriceRangeVnd(prod.priceVnd, prod.maxPriceVnd)}
+                                      </span>
+                                    )}
+                                    {prod.stockLabel && (
+                                      <span className="text-muted-foreground">
+                                        {prod.stockLabel}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </Link>
+                            );
                           })}
                         </div>
-                      ) : (
-                        <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
-                      ))}
+                      )}
 
-                    {msg.streaming && !msg.content && !msg.toolStatus && (
-                      <p className="m-0 text-xs text-muted-foreground">Đang soạn trả lời...</p>
-                    )}
+                      {msg.vouchers && msg.vouchers.length > 0 && (
+                        <div className="space-y-2">
+                          {msg.vouchers.map((voucher) => {
+                            const vKey = `${msg.id}:${voucher.id}`;
+                            const vState = voucherStates[vKey];
+                            const isSelected = Boolean(
+                              selectedVoucherId &&
+                              (selectedVoucherId === voucher.id ||
+                                selectedVoucherId === voucher.code)
+                            );
+                            const conditionLine = formatAssistantVoucherCondition(voucher);
+                            const eligibilityHint = formatAssistantVoucherEligibility(voucher);
+                            const isValidating = vState?.status === "validating";
 
-                    {msg.toolStatus && (
-                      <p className="m-0 text-xs text-muted-foreground">{msg.toolStatus}</p>
-                    )}
-
-                    {msg.error && (
-                      <div
-                        className="space-y-2 rounded-xl border border-destructive/30 bg-badge-critical-bg p-3 text-xs text-badge-critical-ink"
-                        role="alert"
-                      >
-                        <p className="m-0">{msg.error}</p>
-                        <button
-                          type="button"
-                          className="font-semibold underline underline-offset-2 hover:opacity-80"
-                          onClick={() => void handleHandoff()}
-                          disabled={handoffBusy}
-                        >
-                          Gặp nhân viên cửa hàng
-                        </button>
-                      </div>
-                    )}
-
-                    {msg.requiresAuthPrompt && !isAuthenticated && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs">
-                        <span className="text-muted-foreground">
-                          Đăng nhập để xem đơn hàng và thao tác giỏ hàng.
-                        </span>
-                        <Link href={loginHref} className="font-semibold text-brand hover:underline">
-                          Đăng nhập
-                        </Link>
-                      </div>
-                    )}
-
-                    {msg.products && msg.products.length > 0 && (
-                      <div className="space-y-2">
-                        {msg.products.map((prod) => {
-                          const safeImg = sanitizeSafeUrl(prod.image);
-                          return (
-                            <Link
-                              key={prod.id}
-                              href={prod.href}
-                              className="flex items-center gap-2.5 rounded-xl border border-border bg-background p-2 transition-colors hover:bg-accent/50"
-                            >
-                              {safeImg ? (
-                                <img
-                                  src={safeImg}
-                                  alt={prod.name}
-                                  className="h-14 w-11 shrink-0 rounded-md object-cover"
-                                  width={52}
-                                  height={68}
-                                />
-                              ) : (
-                                <div
-                                  className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-                                  aria-hidden="true"
-                                >
-                                  <ShoppingBag className="size-4" />
-                                </div>
-                              )}
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <p className="line-clamp-2 text-xs font-semibold text-foreground">
-                                  {prod.name}
-                                </p>
-                                <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                                  {prod.priceVnd > 0 && (
-                                    <span className="font-semibold text-brand">
-                                      {formatPriceRangeVnd(prod.priceVnd, prod.maxPriceVnd)}
-                                    </span>
-                                  )}
-                                  {prod.stockLabel && (
-                                    <span className="text-muted-foreground">{prod.stockLabel}</span>
-                                  )}
-                                </div>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {msg.orders && msg.orders.length > 0 && (
-                      <div className="space-y-2">
-                        {msg.orders.map((order) => (
-                          <div
-                            key={order.orderCode}
-                            className="space-y-1.5 rounded-xl border border-border bg-background p-2.5 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-foreground tabular-nums">
-                                Đơn <span className="whitespace-nowrap">#{order.orderCode}</span>
-                              </span>
-                              <Badge variant="secondary" className="text-xs">
-                                {order.statusLabel}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              {typeof order.totalVnd === "number" && (
-                                <span className="font-medium text-foreground tabular-nums">
-                                  {formatVnd(order.totalVnd)}
-                                </span>
-                              )}
-                              <Link
-                                href={order.href}
-                                className="font-medium text-brand hover:underline"
-                              >
-                                Xem chi tiết
-                              </Link>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {msg.pendingCartActions && msg.pendingCartActions.length > 0 && (
-                      <div className="space-y-2">
-                        {msg.pendingCartActions.map((action) => (
-                          <div
-                            key={action.id}
-                            className="space-y-2 rounded-xl border border-border bg-background p-3 text-xs"
-                          >
-                            <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                              <ShoppingBag className="size-3.5 text-brand" aria-hidden="true" />
-                              <span>
-                                {action.status === "added"
-                                  ? "Đã thêm vào giỏ hàng"
-                                  : action.status === "error"
-                                    ? "Không thể thêm vào giỏ hàng"
-                                    : action.status === "expired"
-                                      ? "Đề xuất đã hết hiệu lực"
-                                      : "Xác nhận thêm vào giỏ hàng"}
-                              </span>
-                            </div>
-                            <div className="space-y-0.5">
-                              <p className="font-medium text-foreground">{action.productName}</p>
-                              <p className="text-muted-foreground tabular-nums">
-                                {action.variantLabel ? `${action.variantLabel}, ` : ""}
-                                Số lượng: {action.quantity}
-                                {action.priceVnd ? `, ${formatVnd(action.priceVnd)}` : ""}
-                              </p>
-                            </div>
-                            {(action.status === "pending" || action.status === "adding") && (
-                              <p className="text-xs text-muted-foreground">
-                                Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt hàng.
-                              </p>
-                            )}
-
-                            {action.status === "added" ? (
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-medium text-badge-success-ink">
-                                  {action.statusMessage ?? "Đã thêm vào giỏ hàng."}
-                                </span>
-                                <Link
-                                  href="/cart"
-                                  className="font-semibold text-brand hover:underline"
-                                >
-                                  Xem giỏ hàng
-                                </Link>
-                              </div>
-                            ) : action.status === "error" ? (
+                            return (
                               <div
-                                className="flex flex-wrap items-center justify-between gap-2"
-                                role="alert"
+                                key={voucher.id}
+                                className="space-y-1.5 rounded-xl border border-border bg-card p-3 text-xs"
                               >
-                                <span className="font-medium text-destructive">
-                                  {action.statusMessage ??
-                                    "Không thể thêm sản phẩm vào giỏ hàng lúc này."}
-                                </span>
-                                {action.requiresAuth && (
-                                  <Link
-                                    href={loginHref}
-                                    className="font-semibold text-brand hover:underline"
-                                  >
-                                    Đăng nhập
-                                  </Link>
-                                )}
-                              </div>
-                            ) : action.status === "expired" ? (
-                              <p className="text-muted-foreground">
-                                {action.statusMessage ??
-                                  "Đề xuất này đã hết hiệu lực do có yêu cầu mới hơn."}
-                              </p>
-                            ) : action.status === "dismissed" ? (
-                              <p className="text-muted-foreground">Đã bỏ qua đề xuất.</p>
-                            ) : (
-                              <>
-                                {action.statusMessage && (
-                                  <p className="text-destructive">
-                                    {action.statusMessage}{" "}
-                                    {action.requiresAuth && (
-                                      <Link
-                                        href={loginHref}
-                                        className="font-semibold text-brand underline"
-                                      >
-                                        Đăng nhập
-                                      </Link>
-                                    )}
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-mono font-bold tracking-wide text-foreground">
+                                    {voucher.code}
+                                  </span>
+                                  {isSelected && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-badge-success-bg text-badge-success-ink"
+                                    >
+                                      Đang áp dụng
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="m-0 font-semibold text-brand tabular-nums">
+                                  {formatVoucherHeadline(voucher)}
+                                </p>
+                                <p className="m-0 text-muted-foreground tabular-nums">
+                                  {conditionLine}
+                                </p>
+                                {!isSelected && eligibilityHint && vState?.status !== "error" && (
+                                  <p className="m-0 text-badge-warning-ink tabular-nums">
+                                    {eligibilityHint}
                                   </p>
                                 )}
-                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    className="h-8"
-                                    disabled={action.status === "adding"}
-                                    onClick={() => void handleConfirmCartAction(msg.id, action)}
+
+                                {isSelected ? (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      {vState?.status === "applied" &&
+                                        typeof vState.discountVnd === "number" &&
+                                        vState.discountVnd > 0 && (
+                                          <span className="font-medium text-badge-success-ink tabular-nums">
+                                            Đã áp dụng, giảm {formatVnd(vState.discountVnd)}
+                                          </span>
+                                        )}
+                                      {vState?.status === "applied" && showCartLinkAfterVoucher && (
+                                        <Link
+                                          href="/cart"
+                                          className="font-semibold text-brand hover:underline"
+                                        >
+                                          Xem giỏ hàng
+                                        </Link>
+                                      )}
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleClearVoucher(msg.id, voucher)}
+                                    >
+                                      Bỏ chọn
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5 pt-0.5">
+                                    {vState?.status === "requires_auth" && (
+                                      <p className="m-0">
+                                        <Link
+                                          href={loginHref}
+                                          className="font-semibold text-brand hover:underline"
+                                        >
+                                          Đăng nhập để áp dụng mã
+                                        </Link>
+                                      </p>
+                                    )}
+                                    {vState?.status === "error" && vState.message && (
+                                      <p className="m-0 font-medium text-destructive" role="alert">
+                                        {vState.message}
+                                      </p>
+                                    )}
+                                    {vState?.status !== "requires_auth" && (
+                                      <div>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          disabled={isValidating}
+                                          onClick={() => void handleApplyVoucher(msg.id, voucher)}
+                                        >
+                                          {isValidating ? "Đang kiểm tra..." : "Áp dụng"}
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {msg.orders && msg.orders.length > 0 && (
+                        <div className="space-y-2">
+                          {msg.orders.map((order) => (
+                            <div
+                              key={order.orderCode}
+                              className="space-y-1.5 rounded-xl border border-border bg-card p-2.5 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-foreground tabular-nums">
+                                  Đơn <span className="whitespace-nowrap">#{order.orderCode}</span>
+                                </span>
+                                <Badge variant="secondary" className="text-xs">
+                                  {order.statusLabel}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                {typeof order.totalVnd === "number" && (
+                                  <span className="font-medium text-foreground tabular-nums">
+                                    {formatVnd(order.totalVnd)}
+                                  </span>
+                                )}
+                                <Link
+                                  href={order.href}
+                                  className="font-medium text-brand hover:underline"
+                                >
+                                  Xem chi tiết
+                                </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {msg.pendingCartActions && msg.pendingCartActions.length > 0 && (
+                        <div className="space-y-2">
+                          {msg.pendingCartActions.map((action) => (
+                            <div
+                              key={action.id}
+                              className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs"
+                            >
+                              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                                <ShoppingBag className="size-3.5 text-brand" aria-hidden="true" />
+                                <span>
+                                  {action.status === "added"
+                                    ? "Đã thêm vào giỏ hàng"
+                                    : action.status === "error"
+                                      ? "Không thể thêm vào giỏ hàng"
+                                      : action.status === "expired"
+                                        ? "Đề xuất đã hết hiệu lực"
+                                        : "Xác nhận thêm vào giỏ hàng"}
+                                </span>
+                              </div>
+                              <div className="space-y-0.5">
+                                <p className="font-medium text-foreground">{action.productName}</p>
+                                <p className="text-muted-foreground tabular-nums">
+                                  {action.variantLabel ? `${action.variantLabel}, ` : ""}
+                                  Số lượng: {action.quantity}
+                                  {action.priceVnd ? `, ${formatVnd(action.priceVnd)}` : ""}
+                                </p>
+                              </div>
+                              {(action.status === "pending" || action.status === "adding") && (
+                                <p className="text-xs text-muted-foreground">
+                                  Kiểm tra phân loại trước khi thêm. Trợ lý không tự đặt hàng.
+                                </p>
+                              )}
+
+                              {action.status === "added" ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-medium text-badge-success-ink">
+                                    {action.statusMessage ?? "Đã thêm vào giỏ hàng."}
+                                  </span>
+                                  <Link
+                                    href="/cart"
+                                    className="font-semibold text-brand hover:underline"
                                   >
-                                    {action.status === "adding"
-                                      ? "Đang thêm..."
-                                      : "Thêm vào giỏ hàng"}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8"
-                                    disabled={action.status === "adding"}
-                                    onClick={() => handleDismissCartAction(msg.id, action.id)}
-                                  >
-                                    Bỏ qua
-                                  </Button>
+                                    Xem giỏ hàng
+                                  </Link>
                                 </div>
-                              </>
+                              ) : action.status === "error" ? (
+                                <div
+                                  className="flex flex-wrap items-center justify-between gap-2"
+                                  role="alert"
+                                >
+                                  <span className="font-medium text-destructive">
+                                    {action.statusMessage ??
+                                      "Không thể thêm sản phẩm vào giỏ hàng lúc này."}
+                                  </span>
+                                  {action.requiresAuth && (
+                                    <Link
+                                      href={loginHref}
+                                      className="font-semibold text-brand hover:underline"
+                                    >
+                                      Đăng nhập
+                                    </Link>
+                                  )}
+                                </div>
+                              ) : action.status === "expired" ? (
+                                <p className="text-muted-foreground">
+                                  {action.statusMessage ??
+                                    "Đề xuất này đã hết hiệu lực do có yêu cầu mới hơn."}
+                                </p>
+                              ) : action.status === "dismissed" ? (
+                                <p className="text-muted-foreground">Đã bỏ qua đề xuất.</p>
+                              ) : (
+                                <>
+                                  {action.statusMessage && (
+                                    <p className="text-destructive">
+                                      {action.statusMessage}{" "}
+                                      {action.requiresAuth && (
+                                        <Link
+                                          href={loginHref}
+                                          className="font-semibold text-brand underline"
+                                        >
+                                          Đăng nhập
+                                        </Link>
+                                      )}
+                                    </p>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      disabled={action.status === "adding"}
+                                      onClick={() => void handleConfirmCartAction(msg.id, action)}
+                                    >
+                                      {action.status === "adding"
+                                        ? "Đang thêm..."
+                                        : "Thêm vào giỏ hàng"}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={action.status === "adding"}
+                                      onClick={() => handleDismissCartAction(msg.id, action.id)}
+                                    >
+                                      Bỏ qua
+                                    </Button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {visibleCitations.length > 0 && (
+                        <p className="m-0 border-t border-border pt-2 text-xs text-muted-foreground">
+                          <span className="font-medium">Nguồn:</span>{" "}
+                          {visibleCitations.map((cit, citIdx) => (
+                            <React.Fragment key={`${cit.href}-${cit.title}`}>
+                              {citIdx > 0 && <span aria-hidden="true"> · </span>}
+                              <Link
+                                href={cit.href}
+                                className="font-medium text-brand underline underline-offset-2 hover:opacity-80"
+                              >
+                                {cit.title}
+                              </Link>
+                            </React.Fragment>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+
+                    {msg.role === "assistant" &&
+                      !msg.streaming &&
+                      !msg.error &&
+                      msg.content &&
+                      Boolean(
+                        msg.serverMessageId && (msg.conversationId || conversationIdRef.current)
+                      ) && (
+                        <div className="space-y-1 px-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Button
+                              type="button"
+                              variant={msg.feedback === "helpful" ? "secondary" : "ghost"}
+                              size="icon-lg"
+                              className="rounded-full text-muted-foreground hover:text-foreground sm:size-7"
+                              aria-label="Câu trả lời hữu ích"
+                              aria-pressed={msg.feedback === "helpful"}
+                              disabled={
+                                msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
+                              }
+                              onClick={() => void handleFeedback(msg.id, "helpful")}
+                            >
+                              <ThumbsUp className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant={msg.feedback === "unhelpful" ? "secondary" : "ghost"}
+                              size="icon-lg"
+                              className="rounded-full text-muted-foreground hover:text-foreground sm:size-7"
+                              aria-label="Câu trả lời chưa đúng"
+                              aria-pressed={msg.feedback === "unhelpful"}
+                              disabled={
+                                msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
+                              }
+                              onClick={() => void handleFeedback(msg.id, "unhelpful")}
+                            >
+                              <ThumbsDown className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            {msg.feedbackStatus === "sending" && (
+                              <span className="text-xs text-muted-foreground" role="status">
+                                Đang gửi...
+                              </span>
+                            )}
+                            {msg.feedbackStatus === "sent" && (
+                              <span className="text-xs text-muted-foreground" role="status">
+                                Cảm ơn phản hồi của bạn.
+                              </span>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {msg.citations && msg.citations.length > 0 && (
-                      <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
-                        <span className="block font-medium">Nguồn:</span>
-                        <ul className="space-y-0.5">
-                          {msg.citations.map((cit) => (
-                            <li key={`${cit.href}-${cit.title}-${cit.section ?? ""}`}>
-                              {cit.title}
-                              {cit.section ? ` – ${cit.section}` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  {msg.role === "assistant" &&
-                    !msg.streaming &&
-                    !msg.error &&
-                    msg.content &&
-                    Boolean(
-                      msg.serverMessageId && (msg.conversationId || conversationIdRef.current)
-                    ) && (
-                      <div className="space-y-1 px-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant={msg.feedback === "helpful" ? "secondary" : "ghost"}
-                            size="xs"
-                            className="min-h-10 px-2.5 sm:min-h-7 sm:px-2"
-                            aria-pressed={msg.feedback === "helpful"}
-                            disabled={
-                              msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
-                            }
-                            onClick={() => void handleFeedback(msg.id, "helpful")}
-                          >
-                            <ThumbsUp className="size-3" aria-hidden="true" />
-                            <span>Hữu ích</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={msg.feedback === "unhelpful" ? "secondary" : "ghost"}
-                            size="xs"
-                            className="min-h-10 px-2.5 sm:min-h-7 sm:px-2"
-                            aria-pressed={msg.feedback === "unhelpful"}
-                            disabled={
-                              msg.feedbackStatus === "sending" || msg.feedbackStatus === "sent"
-                            }
-                            onClick={() => void handleFeedback(msg.id, "unhelpful")}
-                          >
-                            <ThumbsDown className="size-3" aria-hidden="true" />
-                            <span>Chưa đúng</span>
-                          </Button>
-                          {msg.feedbackStatus === "sending" && (
-                            <span className="text-xs text-muted-foreground" role="status">
-                              Đang gửi...
-                            </span>
-                          )}
-                          {msg.feedbackStatus === "sent" && (
-                            <span className="text-xs text-muted-foreground" role="status">
-                              Đã gửi phản hồi.
-                            </span>
+                          {msg.feedbackError && (
+                            <p className="m-0 text-xs text-destructive" role="alert">
+                              {msg.feedbackError}
+                            </p>
                           )}
                         </div>
-                        {msg.feedbackError && (
-                          <p className="m-0 text-xs text-destructive" role="alert">
-                            {msg.feedbackError}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                </div>
-              ))
+                      )}
+                  </div>
+                );
+              })
             )}
 
             {handoffLoginHint && (
@@ -1248,51 +1595,41 @@ export function SiteAssistantWidget({
             )}
           </div>
 
-          <footer className="shrink-0 space-y-2 border-t border-border bg-card px-3 py-2.5">
-            {streaming ? (
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Đang trả lời...</span>
-                <Button type="button" variant="outline" size="xs" onClick={stopStreaming}>
-                  <Square className="size-3" aria-hidden="true" />
-                  <span>Dừng</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Gợi ý theo dữ liệu cửa hàng</span>
-                <button
-                  type="button"
-                  className="inline-flex min-h-10 items-center px-1.5 font-medium text-brand hover:underline disabled:opacity-50 sm:min-h-7"
-                  onClick={() => void handleHandoff()}
-                  disabled={handoffBusy}
-                >
-                  {handoffBusy ? "Đang kết nối..." : "Gặp nhân viên"}
-                </button>
-              </div>
-            )}
-
+          <footer className="shrink-0 border-t border-border bg-card px-3 py-2.5">
             <form className="flex items-end gap-2" onSubmit={handleSubmit}>
               <Textarea
                 ref={inputRef}
                 rows={1}
-                className="max-h-24 min-h-10 flex-1 resize-none bg-background py-2 text-sm"
+                className="field-sizing-content max-h-32 min-h-10 flex-1 resize-none overflow-y-auto bg-background py-2 text-sm"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Hỏi về sản phẩm, phân loại, đổi trả..."
+                placeholder="Nhập câu hỏi..."
                 maxLength={2000}
-                disabled={streaming}
                 aria-label="Nhập câu hỏi cho trợ lý mua sắm"
               />
-              <Button
-                type="submit"
-                size="icon"
-                className="size-10 shrink-0"
-                disabled={streaming || !input.trim()}
-                aria-label="Gửi câu hỏi"
-              >
-                <Send className="size-4" aria-hidden="true" />
-              </Button>
+              {streaming ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  className="shrink-0"
+                  onClick={stopStreaming}
+                  aria-label="Dừng trả lời"
+                >
+                  <Square className="size-4 fill-current" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="icon-lg"
+                  className="shrink-0"
+                  disabled={!input.trim()}
+                  aria-label="Gửi câu hỏi"
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                </Button>
+              )}
             </form>
           </footer>
         </section>
@@ -1308,7 +1645,7 @@ export function SiteAssistantWidget({
           aria-expanded={open}
           aria-controls="site-assistant-panel"
           aria-label={open ? "Thu gọn trợ lý mua sắm" : `Mở trợ lý mua sắm ${brandName}`}
-          className="shadow-overlay"
+          className={cn("pointer-events-auto shadow-overlay", open && "max-sm:hidden")}
         >
           <Sparkles className="size-4" aria-hidden="true" />
           <span>{open ? "Đóng trợ lý" : "Trợ lý AI"}</span>

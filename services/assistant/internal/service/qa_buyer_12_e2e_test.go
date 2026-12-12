@@ -54,6 +54,12 @@ func (g *qaBuyer12FakeGW) AddCartItem(_ context.Context, rawBearer, skuID string
 func (g *qaBuyer12FakeGW) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }
+func (g *qaBuyer12FakeGW) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *qaBuyer12FakeGW) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (g *qaBuyer12FakeGW) GetSellerBalance(context.Context, string) (map[string]any, error) {
 	return nil, nil
 }

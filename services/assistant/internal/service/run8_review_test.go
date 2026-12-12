@@ -35,6 +35,12 @@ func (g *run8CartGW) ListBuyerOrders(context.Context, string, string, string) ([
 func (g *run8CartGW) GetOrder(context.Context, string, string) (map[string]any, error) {
 	return nil, nil
 }
+func (g *run8CartGW) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *run8CartGW) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (g *run8CartGW) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }
