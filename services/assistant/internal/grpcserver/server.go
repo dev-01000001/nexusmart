@@ -869,7 +869,7 @@ func grpcErrorMessage(err error) string {
 	var de *service.DomainError
 	if errors.As(err, &de) && de.Code != "" {
 		switch de.Code {
-		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE":
+		case "INVALID_POLICY_SLUG", "POLICY_BODY_TOO_LARGE", "POLICY_DOC_NOT_FOUND", "INVALID_DATE_RANGE", "GUARDRAIL_BLOCKED", "BANNED_CONTENT":
 			if de.Message != "" {
 				return de.Code + ": " + de.Message
 			}

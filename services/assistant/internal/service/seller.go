@@ -956,7 +956,7 @@ func (s *Service) checkDescribeProductBannedKeywordsInput(
 	if s.bannedKeywords == nil {
 		return nil
 	}
-	checkField := func(field, label, val string) error {
+	checkField := func(field, val string) error {
 		if strings.TrimSpace(val) == "" {
 			return nil
 		}
@@ -978,25 +978,24 @@ func (s *Service) checkDescribeProductBannedKeywordsInput(
 			slog.String("field", field),
 			slog.Int("term_count", len(terms)),
 		)
-		msg := fmt.Sprintf("%s chứa từ không được phép. Vui lòng sửa trước khi tạo mô tả.", label)
+		msg := "product contains banned keywords"
 		if len(terms) > 0 {
-			msg = fmt.Sprintf("%s chứa từ không được phép: %s. Vui lòng sửa trước khi tạo mô tả.", label, strings.Join(terms, ", "))
+			msg = "product contains banned keywords: " + strings.Join(terms, ", ")
 		}
-		return newDomainErr(ErrInvalidArgument, "BANNED_KEYWORD", msg, 0)
+		return newDomainErr(ErrInvalidArgument, "BANNED_CONTENT", msg, 0)
 	}
 
-	if err := checkField("name", "Tên sản phẩm", name); err != nil {
+	if err := checkField("name", name); err != nil {
 		return err
 	}
-	if err := checkField("category", "Danh mục sản phẩm", category); err != nil {
+	if err := checkField("category", category); err != nil {
 		return err
 	}
 	for _, k := range attrKeys {
-		label := fmt.Sprintf("Thuộc tính %s", k)
-		if err := checkField("attributes."+k+".key", label, k); err != nil {
+		if err := checkField("attributes."+k+".key", k); err != nil {
 			return err
 		}
-		if err := checkField("attributes."+k, label, cleanAttrs[k]); err != nil {
+		if err := checkField("attributes."+k, cleanAttrs[k]); err != nil {
 			return err
 		}
 	}

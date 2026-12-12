@@ -77,57 +77,56 @@ func TestFollowup2_F7_DescribeProductBannedKeywords(t *testing.T) {
 			Store:          store.NewMemoryStore(),
 		})
 
-		// 1. Name contains BLOCK keyword -> ErrInvalidArgument with exact message.
+		const wantBannedMsg = "product contains banned keywords: hàng nhái"
+
+		// 1. Name contains BLOCK keyword -> ErrInvalidArgument (BANNED_CONTENT) matching product service format.
 		_, err := svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
 			Name:     "Áo thun hàng nhái siêu cấp",
 			Category: "Áo thun",
 		})
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("blocked name: want ErrInvalidArgument, got %v", err)
+		if !errors.Is(err, ErrInvalidArgument) || ErrorCode(err) != "BANNED_CONTENT" {
+			t.Fatalf("blocked name: want ErrInvalidArgument/BANNED_CONTENT, got err=%v code=%q", err, ErrorCode(err))
 		}
-		wantNameMsg := "Tên sản phẩm chứa từ không được phép: hàng nhái. Vui lòng sửa trước khi tạo mô tả."
-		if got := err.Error(); got != wantNameMsg {
-			t.Fatalf("blocked name message = %q, want %q", got, wantNameMsg)
+		if got := err.Error(); got != wantBannedMsg {
+			t.Fatalf("blocked name message = %q, want %q", got, wantBannedMsg)
 		}
 
-		// 2. Category contains BLOCK keyword -> ErrInvalidArgument.
+		// 2. Category contains BLOCK keyword -> ErrInvalidArgument (BANNED_CONTENT).
 		_, err = svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
 			Name:     "Áo thun cotton",
 			Category: "Thời trang hàng nhái",
 		})
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("blocked category: want ErrInvalidArgument, got %v", err)
+		if !errors.Is(err, ErrInvalidArgument) || ErrorCode(err) != "BANNED_CONTENT" {
+			t.Fatalf("blocked category: want ErrInvalidArgument/BANNED_CONTENT, got err=%v code=%q", err, ErrorCode(err))
 		}
-		wantCatMsg := "Danh mục sản phẩm chứa từ không được phép: hàng nhái. Vui lòng sửa trước khi tạo mô tả."
-		if got := err.Error(); got != wantCatMsg {
-			t.Fatalf("blocked category message = %q, want %q", got, wantCatMsg)
+		if got := err.Error(); got != wantBannedMsg {
+			t.Fatalf("blocked category message = %q, want %q", got, wantBannedMsg)
 		}
 
-		// 3. Attribute value contains BLOCK keyword -> ErrInvalidArgument with attribute name.
+		// 3. Attribute value contains BLOCK keyword -> ErrInvalidArgument (BANNED_CONTENT).
 		_, err = svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
 			Name:       "Áo thun cotton",
 			Category:   "Áo thun",
 			Attributes: map[string]string{"Chất liệu": "vải hàng nhái loại 1"},
 		})
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("blocked attribute value: want ErrInvalidArgument, got %v", err)
+		if !errors.Is(err, ErrInvalidArgument) || ErrorCode(err) != "BANNED_CONTENT" {
+			t.Fatalf("blocked attribute value: want ErrInvalidArgument/BANNED_CONTENT, got err=%v code=%q", err, ErrorCode(err))
 		}
-		wantAttrMsg := "Thuộc tính Chất liệu chứa từ không được phép: hàng nhái. Vui lòng sửa trước khi tạo mô tả."
-		if got := err.Error(); got != wantAttrMsg {
-			t.Fatalf("blocked attribute value message = %q, want %q", got, wantAttrMsg)
+		if got := err.Error(); got != wantBannedMsg {
+			t.Fatalf("blocked attribute value message = %q, want %q", got, wantBannedMsg)
 		}
 
-		// 4. Attribute key contains BLOCK keyword -> ErrInvalidArgument.
+		// 4. Attribute key contains BLOCK keyword -> ErrInvalidArgument (BANNED_CONTENT).
 		_, err = svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
 			Name:       "Áo thun cotton",
 			Category:   "Áo thun",
 			Attributes: map[string]string{"Loại hàng nhái": "cao cấp"},
 		})
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Fatalf("blocked attribute key: want ErrInvalidArgument, got %v", err)
+		if !errors.Is(err, ErrInvalidArgument) || ErrorCode(err) != "BANNED_CONTENT" {
+			t.Fatalf("blocked attribute key: want ErrInvalidArgument/BANNED_CONTENT, got err=%v code=%q", err, ErrorCode(err))
 		}
-		if got := err.Error(); !strings.Contains(got, "Thuộc tính Loại hàng nhái chứa từ không được phép: hàng nhái.") {
-			t.Fatalf("blocked attribute key message = %q", got)
+		if got := err.Error(); got != wantBannedMsg {
+			t.Fatalf("blocked attribute key message = %q, want %q", got, wantBannedMsg)
 		}
 
 		if fl.completeCalls != 0 {

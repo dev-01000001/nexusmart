@@ -585,3 +585,60 @@ PASS
 ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	2.344s
 (gofmt -l . rỗng; go vet và golangci-lint exit 0, 0 cảnh báo)
 ```
+
+---
+
+## Sửa tiếp 5
+
+Xử lý lỗi **L14** (chuẩn hóa tiền tố mã lỗi gRPC `GUARDRAIL_BLOCKED` và `BANNED_CONTENT` để gateway tách đúng mã HTTP 400 và bộ ánh xạ lỗi web phiên 5 nhận dạng chính xác).
+
+### 1. Thay đổi đã làm
+
+- **`services/assistant/internal/grpcserver/server.go` (`grpcErrorMessage`):** bổ sung `"GUARDRAIL_BLOCKED"` và `"BANNED_CONTENT"` vào danh sách mã `DomainError` được gắn tiền tố `"CODE: "` cạnh `INVALID_POLICY_SLUG`, `POLICY_BODY_TOO_LARGE`, `POLICY_DOC_NOT_FOUND`, `INVALID_DATE_RANGE`.
+- **`services/assistant/internal/service/seller.go` (`checkDescribeProductBannedKeywordsInput` — F7):** đổi mã lỗi `BANNED_KEYWORD` thành `BANNED_CONTENT` và đổi message thành đúng dạng `ProductService` (`services/product/internal/server/moderation.go:1039`): `"product contains banned keywords: <các từ, ngăn bởi ', '>"` (áp dụng thống nhất cho tên, danh mục và thuộc tính). Qua `grpcErrorMessage`, gRPC trả `codes.InvalidArgument` với đúng chuỗi `"BANNED_CONTENT: product contains banned keywords: <từ>"`.
+- **Unit test:**
+  - Cập nhật `services/assistant/internal/service/followup2_f7_test.go` kiểm `ErrInvalidArgument`, `ErrorCode(err) == "BANNED_CONTENT"`, và message `"product contains banned keywords: hàng nhái"` cho cả `name`, `category`, giá trị và khóa thuộc tính.
+  - Cập nhật `services/assistant/internal/grpcserver/followup2_f7_test.go` (`TestFollowup2_F7_GRPCDescribeProductAndSellerReportErrorPrefixes`) kiểm đủ 3 nhánh:
+    1. `DescribeProduct` dính từ `BLOCK` `"hàng nhái"` → `codes.InvalidArgument`, message `"BANNED_CONTENT: product contains banned keywords: hàng nhái"`;
+    2. `DescribeProduct` bị guardrail chặn → `codes.InvalidArgument`, message bắt đầu `"GUARDRAIL_BLOCKED: "`;
+    3. `SellerReport` bị guardrail chặn → `codes.InvalidArgument`, message bắt đầu `"GUARDRAIL_BLOCKED: "`.
+- **`docs/contracts.md`:** cập nhật dòng `POST /api/v1/seller/assistant/report` (`400 GUARDRAIL_BLOCKED`) và `POST /api/v1/seller/assistant/describe-product` (`400 GUARDRAIL_BLOCKED`, `400 BANNED_CONTENT` với `"product contains banned keywords: <terms>"`).
+
+### 2. File đã sửa
+
+- `services/assistant/internal/grpcserver/server.go`
+- `services/assistant/internal/service/seller.go`
+- `services/assistant/internal/service/followup2_f7_test.go`
+- `services/assistant/internal/grpcserver/followup2_f7_test.go`
+- `docs/contracts.md`
+- `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/report-a.md`
+
+### 3. Kết quả lệnh kiểm
+
+#### 3.1 `cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./... && golangci-lint run --allow-parallel-runners ./...`
+```text
+?   	github.com/nexusmart/core/services/assistant/internal/config	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/cmd/server	3.072s
+ok  	github.com/nexusmart/core/services/assistant/internal/consumer	2.003s
+ok  	github.com/nexusmart/core/services/assistant/internal/events	1.641s
+ok  	github.com/nexusmart/core/services/assistant/internal/grpcserver	3.998s
+ok  	github.com/nexusmart/core/services/assistant/internal/guardrail	6.996s
+ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	3.256s
+ok  	github.com/nexusmart/core/services/assistant/internal/llm	1.735s
+ok  	github.com/nexusmart/core/services/assistant/internal/policy	2.877s
+ok  	github.com/nexusmart/core/services/assistant/internal/quota	1.718s
+ok  	github.com/nexusmart/core/services/assistant/internal/resilience	1.818s
+ok  	github.com/nexusmart/core/services/assistant/internal/retriever	2.333s
+?   	github.com/nexusmart/core/services/assistant/policies	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/internal/service	83.335s
+ok  	github.com/nexusmart/core/services/assistant/internal/store	2.702s
+ok  	github.com/nexusmart/core/services/assistant/internal/tools	4.353s
+ok  	github.com/nexusmart/core/services/assistant/migrations	1.577s
+ok  	github.com/nexusmart/core/services/assistant/pkg/evalharness	3.469s
+(gofmt -l . rỗng; go vet và golangci-lint exit 0, 0 cảnh báo; dùng --allow-parallel-runners vì có phiên khác chạy golangci-lint song song trên máy)
+```
+
+#### 3.2 `cd services/gateway && go test -race -count=1 ./internal/router/...`
+```text
+ok  	github.com/nexusmart/core/services/gateway/internal/router	23.917s
+```
