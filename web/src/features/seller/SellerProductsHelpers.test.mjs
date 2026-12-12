@@ -498,6 +498,26 @@ test("Review 3: SellerProductsClient reflects filters via window.history.replace
   assert.ok(clientSrc.includes('window.history.replaceState(null, "", nextUrl)'));
   assert.equal(clientSrc.includes("router.replace("), false);
 
+  const loadProductsStart = clientSrc.indexOf("const loadProducts = useCallback(");
+  const loadProductsCatch = clientSrc.indexOf("} catch (err) {", loadProductsStart);
+  const loadProductsFinally = clientSrc.indexOf("} finally {", loadProductsCatch);
+  const loadProductsEnd = clientSrc.indexOf("  useEffect(() => {", loadProductsFinally);
+  assert.ok(loadProductsStart > 0 && loadProductsCatch > loadProductsStart);
+  assert.ok(loadProductsFinally > loadProductsCatch && loadProductsEnd > loadProductsFinally);
+  const loadProductsTryBody = clientSrc.slice(loadProductsStart, loadProductsCatch);
+  const loadProductsFinallyBody = clientSrc.slice(loadProductsFinally, loadProductsEnd);
+  assert.equal(
+    loadProductsFinallyBody.includes("setShownViewKey("),
+    false,
+    "loadProducts finally block must not call setShownViewKey"
+  );
+  const setProductsIdx = loadProductsTryBody.indexOf("setProducts(items);");
+  const setShownIdx = loadProductsTryBody.indexOf("setShownViewKey(qs);");
+  assert.ok(
+    setProductsIdx >= 0 && setShownIdx > setProductsIdx,
+    "loadProducts must call setShownViewKey right after setProducts(items) in the success branch"
+  );
+
   const indexTableSrc = readFileSync(resolve(webSrc, "components/app/IndexTable.tsx"), "utf8");
   assert.ok(indexTableSrc.includes("rows: readonly T[];"));
   assert.equal(indexTableSrc.includes("rows?: readonly T[];"), false);

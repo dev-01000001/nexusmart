@@ -445,6 +445,7 @@ export function SellerProductsClient({
           return false;
         }
         setProducts(items);
+        setShownViewKey(qs);
         setTotalProducts(resolvedTotal);
         let derivedCompleteCounts = false;
         if (categoryFilter === "all" && !debouncedQuery) {
@@ -473,7 +474,6 @@ export function SellerProductsClient({
         return false;
       } finally {
         if (!opts?.silent && seq === productsLoadSeqRef.current) {
-          setShownViewKey(qs);
           setLoading(false);
         }
       }

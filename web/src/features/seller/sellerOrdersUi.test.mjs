@@ -519,6 +519,25 @@ test("Component wiring: L2 AlertDialog, L6 label guard, C2 responsive filters, C
   // Stale-rows guard during view-switch fetches keeps IndexTable mounted and renders inline status skeleton
   assert.ok(ordersSrc.includes("shouldHideStaleOrders({"));
   assert.ok(ordersSrc.includes("setShownViewKey(currentViewKey)"));
+  const loadOrdersStart = ordersSrc.indexOf("const loadOrders = useCallback(");
+  const loadOrdersCatch = ordersSrc.indexOf("} catch (err) {", loadOrdersStart);
+  const loadOrdersFinally = ordersSrc.indexOf("} finally {", loadOrdersCatch);
+  const loadOrdersEnd = ordersSrc.indexOf("  useEffect(() => {", loadOrdersFinally);
+  assert.ok(loadOrdersStart > 0 && loadOrdersCatch > loadOrdersStart);
+  assert.ok(loadOrdersFinally > loadOrdersCatch && loadOrdersEnd > loadOrdersFinally);
+  const loadOrdersTryBody = ordersSrc.slice(loadOrdersStart, loadOrdersCatch);
+  const loadOrdersFinallyBody = ordersSrc.slice(loadOrdersFinally, loadOrdersEnd);
+  assert.equal(
+    loadOrdersFinallyBody.includes("setShownViewKey("),
+    false,
+    "loadOrders finally block must not call setShownViewKey"
+  );
+  const setOrdersIdx = loadOrdersTryBody.indexOf("setOrders(mergedItems);");
+  const setShownIdx = loadOrdersTryBody.indexOf("setShownViewKey(currentViewKey);");
+  assert.ok(
+    setOrdersIdx >= 0 && setShownIdx > setOrdersIdx,
+    "loadOrders must call setShownViewKey right after setOrders(mergedItems) in the success branch"
+  );
   assert.ok(ordersSrc.includes("{hideStaleOrders ? ("));
   const hideIdx = ordersSrc.indexOf("{hideStaleOrders ? (");
   const hideSlice = ordersSrc.slice(hideIdx, hideIdx + 500);

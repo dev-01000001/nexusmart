@@ -397,6 +397,7 @@ export function SellerOrdersClient({
           return;
         }
         setOrders(mergedItems);
+        setShownViewKey(currentViewKey);
         setTotal(resolvedTotal);
         setSelectedMetaById((prev) => {
           const next = { ...prev };
@@ -434,7 +435,6 @@ export function SellerOrdersClient({
         }
       } finally {
         if (loadSeqRef.current === seq && !opts?.silent) {
-          setShownViewKey(currentViewKey);
           setLoading(false);
         }
       }
