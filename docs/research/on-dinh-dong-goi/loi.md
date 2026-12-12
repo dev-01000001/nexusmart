@@ -114,7 +114,7 @@ Commit trên nhánh `feat/r2-on-dinh-dong-goi`. "Chờ gate" nghĩa là unit tes
 
 **Gate `a3600fbd` (13/12 00:14, `.runs/dem-0812/gate-odg-s6a/`):** `up` đạt, `test-db` 11/11 service xanh, 0 skip; `e2e` 476 PASS, 0 FAIL; `e2e-web` 97/97. Các dòng "Đạt gate" dưới đây có commit nằm trong bản này. Commit sau `a3600fbd` chờ gate kế tiếp.
 
-**Gộp main lần 1 của phiên 6** (chủ dự án duyệt 13/12, gộp sau khi xong T17 đợt 2): ứng viên `9fe18069` = nhánh tới `f52f00c0` + `origin/main` `0337f1c2`. Gate đủ (up, test-db, e2e, e2e-web) trên commit này, xanh thì push main (deploy prod). Sau đó phiên 5, rồi phiên 4 gộp và gate lại. T23 (đổi sang phân loại đắt hơn) và T24 (audit sổ cái) để đợt sau.
+**Gộp main lần 1 của phiên 6** (chủ dự án duyệt 13/12, gộp sau khi xong T17 đợt 2): ứng viên `3753a56f` (ref `merge/r2-on-dinh-dong-goi-m1`) = `9fe18069` (nhánh tới `f52f00c0` + `origin/main` `0337f1c2`) + `origin/main` `2df2ec31`. Gate đủ (up, test-db, e2e, e2e-web) trên commit này, xanh thì push main (deploy prod). Sau đó phiên 5, rồi phiên 4 gộp và gate lại. T23 (đổi sang phân loại đắt hơn) và T24 (audit sổ cái) để đợt sau.
 
 **Audit sổ cái T24 (13/12):** 6 lỗi nặng (L-29 đến L-32, L-34) và nhóm P2 (L-33). Tất cả có sẵn trên `main` và prod từ trước, đợt gộp này không làm nặng thêm. Prod chạy VietQR và ZaloPay ở chế độ `mock`, nên số sai nằm trong sổ cái, không mất tiền thật. Thứ tự sửa: A = L-32 + L-31 (chỉ `payment`); B = L-30 (proto + `order` + `payment`); C = L-29 + L-34 (cùng một thay đổi). Mỗi đợt viết test tái hiện trước; test không đỏ thì ghi là phát hiện sai.
 
