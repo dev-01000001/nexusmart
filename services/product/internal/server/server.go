@@ -182,12 +182,16 @@ func (s *Server) CreateCategory(ctx context.Context, req *productv1.CreateCatego
 	if err != nil {
 		return nil, err
 	}
+	const defaultCategoryCommissionRateBps int32 = 500
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
 		return nil, status.Error(codes.InvalidArgument, "category name is required")
 	}
 	if req.GetCommissionRateBps() < 0 || req.GetCommissionRateBps() > 10000 {
 		return nil, status.Error(codes.InvalidArgument, "commission_rate_bps must be between 0 and 10000")
+	}
+	if req.GetCommissionRateBps() != defaultCategoryCommissionRateBps && !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to set custom category commission rate")
 	}
 
 	rawSlug := strings.TrimSpace(req.GetSlug())
@@ -347,6 +351,9 @@ func (s *Server) UpdateCategory(ctx context.Context, req *productv1.UpdateCatego
 		commissionRateBps := existing.CommissionRateBps
 		if commissionExplicit {
 			commissionRateBps = req.GetCommissionRateBps()
+		}
+		if commissionExplicit && commissionRateBps != existing.CommissionRateBps && !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+			return status.Error(codes.PermissionDenied, "insufficient permissions to modify category commission rate")
 		}
 
 		sortOrder := existing.SortOrder

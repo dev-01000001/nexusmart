@@ -105,9 +105,9 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 
 ### 2.4 Trạng thái sửa nhóm A (bước 5, cập nhật 12/12 23:20)
 
-- v-01: `edfc19d5` (gateway) và phần `product` + BFF/UI đang sửa vòng 2 (test cũ, Prettier).
+- v-01: `edfc19d5` (gateway) và commit kế tiếp (product, BFF, UI quản trị). Tạo danh mục bỏ trống phí giờ nhận mặc định 500 bps (trước là 0); không bài e2e hay seed nào dựa vào số 0.
 - v-11: `eadaf8f6`. Entry bare của `CHAT_IMAGE_ALLOWED_HOSTS` chỉ nhận cổng 80/443; compose thêm `SITE_ROOT_DOMAIN:WEB_PORT` để ảnh chat chạy trên dev và audit. Prod dùng cổng 443.
 - v-17: `63451376`. Mã handoff gắn với phiên gốc còn sống, tôn trọng `revoked_before` và `revoked_jti`, phiên mới không sống quá phiên gốc. Còn lại (P3): xoay refresh token của phiên sinh từ handoff vẫn trượt thêm 7 ngày như mọi phiên; giữ trần cứng cần cột `max_expires_at` (migration mới). Handoff chỉ dùng cho đăng nhập Google, prod đang tắt.
 - v-22: `3d190c47`.
-- v-26: `edfc19d5` (promotion, gateway); BFF đang chờ vòng 2 của T6.
-- v-32: đang chờ vòng 2 của T6.
+- v-26: `edfc19d5` (promotion, gateway). Bỏ phần lọc lặp ở BFF `web/src/app/api/seller/flash-sales/route.ts` vì file thuộc phiên 3 và service với gateway đã lọc.
+- v-32: cùng commit với phần còn lại của v-01.

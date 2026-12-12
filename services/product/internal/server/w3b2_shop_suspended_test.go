@@ -1161,7 +1161,7 @@ func TestW3B2_F9_AdminRBACMatrix_6RolesAllAdminRPCs(t *testing.T) {
 	t.Run("CategoryWriteRPCs", func(t *testing.T) {
 		for i, p := range principals {
 			created, cErr := srv.CreateCategory(p.ctx, &productv1.CreateCategoryRequest{
-				Name: fmt.Sprintf("Cat %s %d", p.name, i), Slug: fmt.Sprintf("cat-%s-%d", p.name, i), CommissionRateBps: 400,
+				Name: fmt.Sprintf("Cat %s %d", p.name, i), Slug: fmt.Sprintf("cat-%s-%d", p.name, i), CommissionRateBps: 500,
 			})
 			assertAccess(t, "CreateCategory", p, auth.CapCategoriesWrite, cErr)
 
