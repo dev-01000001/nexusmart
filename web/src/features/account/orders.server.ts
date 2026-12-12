@@ -9,7 +9,7 @@ import type {
   GatewayShipment,
   GatewayShipmentEvent,
 } from "@/lib/gateway-types";
-import { buildCatalogLookups } from "@/lib/catalog-map";
+import { buildCatalogLookups, type GwProduct } from "@/lib/catalog-map";
 import { loadCatalogLookups } from "@/lib/catalog";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
@@ -219,4 +219,40 @@ export async function fetchBuyerOrder(
     reviews: reviewsRes.status === "fulfilled" ? (reviewsRes.value.reviews ?? []) : [],
     addresses: addrRes.status === "fulfilled" ? (addrRes.value.addresses ?? []) : [],
   };
+}
+
+export type ExchangeProductFetcher = (productId: string) => Promise<GwProduct | null | undefined>;
+
+async function fetchPublicProductById(productId: string): Promise<GwProduct | null> {
+  const res = await gw<{ product?: GwProduct | null }>(
+    `/api/v1/products/${encodeURIComponent(productId)}`,
+    { auth: "none" }
+  );
+  return res.product ?? null;
+}
+
+/**
+ * Loads live gateway product records (without cache/revalidate) for every distinct `product_id`
+ * on a buyer order so exchange SKU options reflect real-time `available_stock` even on large
+ * shops whose products fall outside the partial storefront bundle.
+ * Individual fetch failures (including 404 for deleted/hidden products) are isolated so the
+ * order detail page never turns into a 404 or error state.
+ */
+export async function fetchOrderExchangeProducts(
+  productIds: ReadonlyArray<string | null | undefined>,
+  shopId: string,
+  fetcher: ExchangeProductFetcher = fetchPublicProductById
+): Promise<GwProduct[]> {
+  const cleanShopId = shopId.trim();
+  const distinctIds = [...new Set(productIds.map((id) => (id ?? "").trim()).filter(Boolean))];
+  if (!cleanShopId || distinctIds.length === 0) return [];
+
+  const settled = await Promise.allSettled(distinctIds.map(async (id) => fetcher(id)));
+  const products: GwProduct[] = [];
+  for (const result of settled) {
+    if (result.status !== "fulfilled" || !result.value) continue;
+    if ((result.value.shop_id ?? "").trim() !== cleanShopId) continue;
+    products.push(result.value);
+  }
+  return products;
 }

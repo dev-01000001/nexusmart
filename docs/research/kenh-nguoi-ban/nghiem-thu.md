@@ -126,7 +126,7 @@ Có một lần `test:unit` lỗi ở `features/assistant/assistant.test.mjs:954
 
 ## 6. Chưa đạt và việc chuyển đi
 
-- **L8:** backend đã có ở `c70531dc` (phiên 6, chưa merge). Sau khi gộp hai nhánh, cần đi lại trình duyệt để kiểm badge Tin nhắn bằng số hội thoại ở bộ lọc "Chưa đọc".
+- **L8:** đã hoàn tất và nghiệm thu ở tàu 2 trên `3ec51fce` (xem mục 8).
 
 Phiên điều phối quyết định không giữ merge vì 3 mục dưới. Cả 3 thành việc làm tiếp sau merge, xếp P2:
 
@@ -157,3 +157,53 @@ Gate đầy đủ (`up`, `testdb`, `e2e`, `e2eweb`) chưa chạy trên nhánh n�
 Theo đó, phiên 3 đã dừng hai vòng chờ đã xếp, cho `c18ddd8d` (knb5) và `b6aae35a` (knb6). Cả hai đều chưa lấy khoá lần nào.
 
 Phiên điều phối sẽ gộp các nhánh theo cách "tàu" và chạy gate trên sha đã gộp. Kết quả gate của bản sửa phiên 3 sẽ nằm trong gate của tàu đó.
+
+## 8. Tàu 2
+
+### Commit và gate
+
+Commit của phiên 3 trong tàu 2:
+
+- `20e3b441`: `AlertDescription` trải nội dung inline theo luồng văn bản; lỗi rút tiền vượt hạn mức hiện đúng mức tối đa.
+- `1936b26f`: gateway trả `unread_conversations` toàn cửa hàng trên danh sách hội thoại người bán; nhãn tab "Chưa đọc" dùng trường này.
+- `e46ace59`: gộp `release/r2-t2`.
+- `8074e59f`: sửa lỗi trừ badge Tin nhắn.
+- `7d04d46a`: chốt câu lỗi rút tiền vượt hạn mức cùng phiên 5.
+
+Đầu tàu `3ec51fce` qua đủ gate xanh (`testdb`, `e2e`, `e2e-web` 97/97, `lint`, `test`, `web`). Đã đi trình duyệt trên stack `3ec51fce` ở 390 px và 1440 px; phiên điều phối nghiệm thu ngày 13/12.
+
+### L8 – Badge Tin nhắn và tab "Chưa đọc"
+
+| Mốc / Shop | Đo được | Kết quả |
+|---|---|---|
+| Trước (`f1b7e1f8`) – Bạch Đằng | Badge 70 nhưng tab ghi "Chưa đọc (17)" vì trang chỉ đếm trên 20 hội thoại đã tải. | Lỗi cũ |
+| Sau (`3ec51fce`) – Bạch Đằng (server 74) | Nhãn = `unread_conversations` từ server + lượt đọc cục bộ. Mở trang: 73 = badge 73 (hội thoại đầu tự chọn và đọc); tab "Chưa đọc": 73 = 73 với 16 dòng; đọc thêm 1 hội thoại: 72 = 72. | Đạt (390 & 1440 px) |
+| Sau (`3ec51fce`) – Sài Gòn (server 2) | Mở trang: 2 = 2; tab "Chưa đọc": 2 = 2 với 2 dòng; đọc một hội thoại có 2 tin chưa đọc: 1 = 1. | Đạt (390 & 1440 px) |
+
+Cả 4 lượt chạy (2 shop × 2 khổ) đều Đạt. Lượt đọc được giả lập bằng phản hồi 200 giả trên `/read` và chặn `ws-ticket`, nên DB không đổi (số từ server giữ nguyên 74 và 2 qua các lượt).
+
+- Script: `.runs/kenh-nguoi-ban/steps/acc/l8b.mjs`.
+- Ảnh: `shots/l8b-{bachdang,saigon}-{open,read-one,read-one-thread}-{390,1440}.png`.
+- Ghi chú script: lượt chạy L8 đầu tiên ở 390 px thất bại do script (số badge nằm trước chữ ở thanh đáy, và màn chi tiết hội thoại ẩn tab trên di động); đã sửa script và chạy lại đủ 4 lượt.
+
+**Lỗi phát hiện khi kiểm lại L8.** Lỗi do phiên 3 đưa vào ở tàu 1 (`ea028e6b`, đã có trên `main`): badge trên thanh bên đếm số hội thoại nhưng khi đọc một hội thoại lại trừ đi số tin chưa đọc của hội thoại đó. Ví dụ ở Sài Gòn, mở hội thoại có 2 tin chưa đọc làm badge tụt từ 2 xuống 0 trong khi nhãn tab đi từ 2 xuống 1. Đã sửa ở `8074e59f` (badge giảm đúng 1 hội thoại), kèm unit test tái hiện ca này và đã xác nhận lại trên trình duyệt (badge 2 → 1). Script trình duyệt của tàu 1 chặn `/read`, nên tàu 1 không bắt được lỗi này.
+
+### `AlertDescription`
+
+- Trước: class dùng `grid` kèm `justify-items-start`, nên chữ đi cùng `<strong>`/`<a>` bị tách mỗi mảnh một dòng (6 dòng trong phép thử hộp thoại rút tiền).
+- Sau: chuyển sang luồng `block` với `space-y-1`: còn 2 dòng ở 390 px và 1 dòng ở 1440 px cho cùng phép thử.
+- Đo trên `3ec51fce`: Alert chỉ có đoạn văn ("Sản phẩm bị từ chối", Bạch Đằng, chỉ đọc) là `block`, đoạn văn chiếm đủ chiều rộng (296 px ở 390 px, 962 px ở 1440 px); Alert có nút trong hộp thoại rút tiền là `block` và cả hai nút giữ chiều rộng tự nhiên 232 px và 162 px (khung chứa 246 / 400 px).
+- Ảnh: `shots/alert-inline-{stack,branch}-{390,1440}.png` và `shots/alert-t2-{p-only,payout}-*.png`.
+
+### Câu lỗi rút tiền vượt hạn mức
+
+- Khi gateway trả `available_vnd`: `"Số dư khả dụng không đủ. Cửa hàng rút được tối đa 1.250.000₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này."`.
+- Khi không có `available_vnd`: giữ câu sẵn có từ `error-map.ts:552`.
+- **Chưa kiểm trên trình duyệt**: trên stack không có cửa hàng nào có tài khoản ngân hàng đã xác minh nên hộp thoại rút tiền không nhận nhập số tiền; không gửi POST thử để tránh đổi dữ liệu. Chỉ kiểm bằng unit test (`route.test.mjs` 6/6).
+
+### Việc chuyển sang tàu 3 (P2)
+
+- `AlertTitle` bị cắt chữ ở 390 px.
+- Dấu `..` sau lý do từ chối.
+- Badge Tin nhắn không tăng khi người mua nhắn vào hội thoại đã đọc trong lúc trang Tin nhắn đang mở (chỉ giảm cho đến khi tải lại trang).
+- Mục "Có thể rút" theo `withdrawable_vnd` chờ phiên 6.

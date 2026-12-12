@@ -8,6 +8,11 @@ import {
   parseUnreadConversationsCount,
   resolveSellerUnreadConversationLabelCount,
 } from "./sellerChatHelpers.ts";
+import {
+  clearConversationUnreadInList,
+  extractSellerChatUnreadSync,
+  shouldPublishSellerUnreadSync,
+} from "./sellerReturns.ts";
 
 function makeLoadedConversations(totalLoaded, unreadCount) {
   return Array.from({ length: totalLoaded }, (_, idx) => ({
@@ -102,4 +107,45 @@ test("L8: parseUnreadConversationsCount and extractUnreadConversationsCount vali
   assert.equal(extractUnreadConversationsCount({ unread_conversations: -5 }), undefined);
   assert.equal(extractUnreadConversationsCount({ unread_conversations: "70" }), undefined);
   assert.equal(extractUnreadConversationsCount(null), undefined);
+});
+
+test("seller chat unread sync follows resolveSellerUnreadConversationLabelCount down on read and up on buyer message", () => {
+  const serverUnreadConversations = 2;
+  const baselineLoadedUnread = 2;
+  assert.equal(shouldPublishSellerUnreadSync(serverUnreadConversations), true);
+
+  const initialConversations = [
+    { id: "conv-1", unread_count: 2 },
+    { id: "conv-2", unread_count: 1 },
+    { id: "conv-3", unread_count: 0 },
+  ];
+  const initialTotal = resolveSellerUnreadConversationLabelCount({
+    serverUnreadConversations,
+    baselineLoadedUnread,
+    conversations: initialConversations,
+  });
+  assert.equal(initialTotal, 2);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: initialTotal }), 2);
+
+  // Mark the first conversation read -> label and synced badge both drop to 1.
+  const afterReadFirst = clearConversationUnreadInList(initialConversations, "conv-1");
+  const afterReadTotal = resolveSellerUnreadConversationLabelCount({
+    serverUnreadConversations,
+    baselineLoadedUnread,
+    conversations: afterReadFirst,
+  });
+  assert.equal(afterReadTotal, 1);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: afterReadTotal }), 1);
+
+  // A buyer message arrives on the previously read third conversation -> label and synced badge rise back to 2.
+  const afterBuyerMsgThird = afterReadFirst.map((conv) =>
+    conv.id === "conv-3" ? { ...conv, unread_count: conv.unread_count + 1 } : conv
+  );
+  const afterBuyerMsgTotal = resolveSellerUnreadConversationLabelCount({
+    serverUnreadConversations,
+    baselineLoadedUnread,
+    conversations: afterBuyerMsgThird,
+  });
+  assert.equal(afterBuyerMsgTotal, 2);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: afterBuyerMsgTotal }), 2);
 });
