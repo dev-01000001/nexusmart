@@ -309,3 +309,22 @@ Không sửa hợp đồng: thấy hợp đồng sai thì ghi vào báo cáo, l�
 - Ngày giờ dạng **14:35, 12/12/2026**. Tiền dạng **199.000₫**.
 - Menu "Tin nhắn", nút "Nhắn tin cho cửa hàng", "hội thoại".
 - Ngoại lệ đã duyệt: chỉ **câu trả lời của trợ lý** ở mức "Thân thiện" được dùng "ạ"/"nhé" cuối câu, tối đa một lần mỗi câu trả lời. Chữ trên giao diện thì không.
+
+## 10. Bổ sung 12/12: hai lỗi bảo mật v-09, v-10 (chủ dự án chọn phương án, áp dụng cho A và C)
+
+Nguồn: phiên 6 chuyển sang, bản tái hiện ở `~/security-audit-skill/nexusmart/run-1/NEEDS-VALIDATION.md` (mục "Action-binding flaw in add_to_cart…" và "Cross-shop seller financial disclosure…"). Manager đã kiểm trong code: có thật.
+
+**v-09, thêm vào giỏ: chỉ xác nhận bằng nút trên thẻ.**
+- Bỏ hẳn đường xác nhận phía server: request chat không còn trường `confirmed`; xoá kho hành động chờ (`PendingCartStore`, khoá Redis `assistant:pending_cart:*`) và nhánh tự thêm vào giỏ khi `confirmed: true`.
+- `add_to_cart` giữ nguyên vai trò: kiểm SKU thuộc cửa hàng, còn hàng, kẹp số lượng, trả thẻ `requires_confirmation: true`, **không** ghi giỏ.
+- Web: nút "Thêm vào giỏ hàng" trên thẻ (gọi `/api/cart/items` với đúng SKU và số lượng đang hiển thị) là cách xác nhận duy nhất. Bỏ tự xác nhận khi khách gõ "có", "ok"… Khách gõ đồng ý thì câu đó đi tới model như mọi câu khác; prompt dặn model nhắc khách bấm nút trên thẻ.
+
+**v-10, chuyển cho nhân viên: trợ lý chỉ đề nghị, khách bấm nút.**
+- Tool `handoff_to_agent` không còn tạo hội thoại, phiếu hay event. Nó chỉ trả `tool_result.data = {"handoff_offer": true}` (ok, không tác dụng phụ), tối đa một lần mỗi lượt. Bỏ tham số `reason` khỏi schema của tool.
+- Web hiện nút "Chuyển cho nhân viên cửa hàng" dưới tin trợ lý có `handoff_offer`. Bấm nút gọi đúng luồng của nút "Gặp nhân viên" trên đầu widget (`POST /api/assistant/handoff`, JWT của khách).
+- `Handoff` RPC tóm tắt **chỉ từ tin của khách** (role user), không dùng chữ của trợ lý hay kết quả công cụ. `reason` do client gửi giữ giới hạn 500 ký tự và qua `RedactPII`.
+- Câu báo sau khi chuyển: "Đã chuyển cho nhân viên cửa hàng (phiếu #HT-…). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn."
+
+**v-10, báo cáo người bán:** `get_seller_report` chỉ có trong danh sách tool và chỉ chạy khi `cc.ShopID == cc.SellerShopID` (người bán đang ở website của chính mình). Khác thì không đưa tool vào request.
+
+**Dữ liệu người bán trong kết quả công cụ:** mọi chữ tự do do người bán nhập (tên và mô tả voucher, tên và mô tả sản phẩm, nhãn biến thể, tên sản phẩm trong đơn) qua `SanitizeUntrustedData` trong payload gửi model (`compactToolResultForLLM` và các hàm compact). Dữ liệu SSE gửi trình duyệt giữ nguyên. Quy tắc 10 của prompt phải khớp với cách đánh dấu thực tế.
