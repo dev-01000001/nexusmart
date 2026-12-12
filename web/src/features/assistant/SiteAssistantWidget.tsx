@@ -1193,11 +1193,24 @@ export function SiteAssistantWidget({
                                   <p className="line-clamp-2 text-xs font-semibold text-foreground">
                                     {prod.name}
                                   </p>
-                                  <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
                                     {prod.priceVnd > 0 && (
                                       <span className="font-semibold text-brand">
                                         {formatPriceRangeVnd(prod.priceVnd, prod.maxPriceVnd)}
                                       </span>
+                                    )}
+                                    {prod.priceVnd > 0 &&
+                                      prod.originalPriceVnd &&
+                                      prod.originalPriceVnd >
+                                        (prod.maxPriceVnd ?? prod.priceVnd) && (
+                                        <span className="text-muted-foreground line-through">
+                                          {formatVnd(prod.originalPriceVnd)}
+                                        </span>
+                                      )}
+                                    {prod.isFlashSale && (
+                                      <Badge variant="warning" className="px-2 py-0.5">
+                                        Flash Sale
+                                      </Badge>
                                     )}
                                     {prod.stockLabel && (
                                       <span className="text-muted-foreground">
