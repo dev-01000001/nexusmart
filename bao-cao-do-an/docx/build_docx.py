@@ -54,12 +54,13 @@ try {{
     $word.DisplayAlerts = 0
     $word.AutomationSecurity = 3
     $doc = $word.Documents.Open("{docx_path}", $false, $false, $false)
-    foreach ($stId in @(-19, -20, -21)) {{
+    # TOC 1-3 (-20..-22) và Table of Figures (-36). LineSpacing tính bằng point nên phải quy đổi từ số dòng.
+    foreach ($stId in @(-20, -21, -22, -36)) {{
         $st = $doc.Styles.Item($stId)
         $st.Font.Name = "Times New Roman"
         $st.Font.Size = 11.5
         $st.ParagraphFormat.LineSpacingRule = 5
-        $st.ParagraphFormat.LineSpacing = 1.15
+        $st.ParagraphFormat.LineSpacing = $word.LinesToPoints(1.15)
         $st.ParagraphFormat.SpaceBefore = 0
         $st.ParagraphFormat.SpaceAfter = 2
     }}
@@ -75,13 +76,14 @@ try {{
     $doc.Save()
     {pdf_cmd}
     Write-Output "WORD_PAGES:$pages"
-    $doc.Close([ref]$false)
+    $doc.Close(0)
 }} catch {{
     Write-Output "WORD_SKIP:$($_.Exception.Message)"
 }} finally {{
     if ($word) {{
         $word.Quit(0)
         [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
+        [GC]::Collect(); [GC]::WaitForPendingFinalizers()
     }}
 }}
 '''
@@ -89,7 +91,7 @@ try {{
         ["powershell", "-NoProfile", "-Command", ps_script],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=400,
     )
     for line in res.stdout.splitlines():
         if line.startswith("WORD_PAGES:"):

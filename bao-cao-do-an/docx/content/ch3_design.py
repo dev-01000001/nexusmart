@@ -26,6 +26,7 @@ from docx_helpers import (
     add_h3,
     add_para,
     add_screenshot_placeholder,
+    add_screenshot,
     add_styled_table,
 )
 
@@ -39,9 +40,8 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.1. Công nghệ và công cụ sử dụng")
     add_para(
         doc,
-        "Thay vì trình bày lý thuyết dàn trải từng công nghệ thành nhiều tiểu mục riêng, Bảng 3.1 tổng hợp "
-        "tập trung toàn bộ các công nghệ, phiên bản và công cụ trực tiếp tham gia cấu thành NexusMart kèm lý "
-        "do lựa chọn kiến trúc (tham chiếu các hồ sơ ADR trong thư mục docs/adr/).",
+        "Bảng 3.1 liệt kê các công nghệ, phiên bản và công cụ dùng trực tiếp trong NexusMart cùng lý do chọn. "
+        "Các quyết định lớn được ghi trong hồ sơ ADR ở thư mục docs/adr/.",
     )
     add_styled_table(
         doc,
@@ -50,47 +50,47 @@ def build_chapter_3(doc: Document) -> None:
             [
                 "Frontend &\nLớp BFF",
                 "Next.js 15.5.29 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui",
-                "Xây dựng ứng dụng Web hợp nhất (65 trang, 254 BFF route /api/*): hỗ trợ SSR/ISR tốt cho SEO storefront, phân giải Host tại middleware.ts, giữ cookie phiên HttpOnly phía server và thiết kế hệ thống token giao diện --ui-* cho 8 mẫu (ADR-0011).",
+                "Một ứng dụng web gồm 65 trang và 254 BFF route (/api/*): render phía server cho SEO của storefront, phân giải Host trong middleware.ts, giữ cookie phiên HttpOnly phía server, dùng chung bộ biến giao diện --ui-* (ADR-0011).",
             ],
             [
                 "Backend\nMicroservices",
                 "Go 1.22 (Gateway + 10 dịch vụ nghiệp vụ)",
-                "Biên dịch ra binary tĩnh gọn nhẹ, goroutine chi phí thấp cho tải đồng thời cao (Chat 1.000 WS, Checkout, Search), hỗ trợ gốc cho gRPC, PostgreSQL (pgxpool) và OpenTelemetry.",
+                "Biên dịch ra binary tĩnh, goroutine nhẹ cho tải đồng thời (chat, Checkout, tìm kiếm), có sẵn thư viện gRPC, PostgreSQL (pgxpool) và OpenTelemetry.",
             ],
             [
                 "Tài chính &\nAIOps",
                 "Rust (Axum, Tonic, Tokio, SQLx) cho payment & aiops",
-                "Đảm bảo an toàn bộ nhớ tuyệt đối, không có garbage collector làm giật độ trễ, kiểu nguyên i64 chặt chẽ cho sổ cái tiền tệ VND và mức tiêu thụ bộ nhớ cực thấp (~20,83 MiB RAM cho AIOps Engine).",
+                "An toàn bộ nhớ được kiểm ở lúc biên dịch, không có garbage collector gây trễ đột biến, kiểu i64 cho tiền VND trong sổ cái; AIOps đo được khoảng 20,83 MiB RAM.",
             ],
             [
                 "Cơ sở dữ liệu\n& Lưu trữ",
-                "PostgreSQL 16 (9 DB), pgvector/pgvector:pg16 (search_db), SeaweedFS (S3)",
-                "Tuân thủ Database-per-Service (10 DB, 104 migration), hỗ trợ ACID/JSONB/trigger kiểm toán và chỉ mục vector HNSW 256 chiều ngay trên PostgreSQL; SeaweedFS cung cấp lưu trữ ảnh và bản sao lưu tương thích S3 nội bộ.",
+                "PostgreSQL 16 (10 DB), pgvector 0.8.7-pg16 (search_db), SeaweedFS 4.55 (S3)",
+                "Database-per-Service với 11 CSDL và 131 tệp migration; có ACID, JSONB, trigger cho nhật ký kiểm toán và chỉ mục vector HNSW 1536 chiều ngay trong PostgreSQL. SeaweedFS lưu ảnh và bản sao lưu qua giao diện S3.",
             ],
             [
                 "Tìm kiếm &\nBộ nhớ đệm",
                 "Meilisearch v1.58, Redis 7",
-                "Meilisearch phục vụ tìm kiếm toàn văn tiếng Việt chịu lỗi chính tả với độ trễ p95 < 50 ms; Redis 7 đảm nhiệm 05 vai trò: giỏ hàng, Lua script nguyên tử Flash Sale/Quota AI, rate limit biên, lưu OTP/ws-ticket và Pub/Sub + Presence cho Chat đa instance.",
+                "Meilisearch tìm kiếm toàn văn, chịu lỗi gõ sai. Redis 7 có 5 vai trò: giỏ hàng, Lua script nguyên tử cho Flash Sale và hạn mức AI, rate limit ở Gateway, lưu OTP và ws-ticket, Pub/Sub và presence cho chat nhiều bản sao.",
             ],
             [
                 "Giao tiếp\nliên dịch vụ",
-                "gRPC / Protocol Buffers (11 file .proto, 245 RPC), NATS JetStream, SSE, WebSocket",
-                "gRPC tạo hợp đồng kiểu mạnh và hiệu năng cao qua HTTP/2 cho lệnh đồng bộ (Saga); NATS JetStream (stream NEXUSMART 8 subject + NEXUSMART_DLQ) bảo đảm truyền sự kiện bất đồng bộ bền vững kết hợp Transactional Outbox.",
+                "gRPC / Protocol Buffers (11 tệp .proto, 284 RPC), NATS JetStream 2.10, SSE, WebSocket",
+                "gRPC cho hợp đồng có kiểu chặt qua HTTP/2, dùng cho lời gọi đồng bộ (Saga). NATS JetStream (stream NEXUSMART với 9 nhóm subject và NEXUSMART_DLQ) lưu bền sự kiện bất đồng bộ, đi cùng Transactional Outbox.",
             ],
             [
                 "Bảo mật &\nMật mã học",
                 "Argon2id, Ed25519 JWT, AES-256-GCM, HMAC-SHA256, JSON Schema v2",
-                "Argon2id chống tấn công GPU/ASIC lên mật khẩu; Ed25519 tách cặp khóa riêng cho người dùng và từng microservice (disjoint KIDs); AES-256-GCM bảo vệ tài khoản ngân hàng/khóa hãng vận chuyển; Declarative Theme JSON v2 loại bỏ thực thi mã tùy ý trên storefront (ADR-0001).",
+                "Argon2id làm chậm dò mật khẩu bằng GPU/ASIC; Ed25519 với cặp khoá riêng cho người dùng và cho từng dịch vụ (KID không trùng nhau); AES-256-GCM cho tài khoản ngân hàng và khoá hãng vận chuyển; Theme JSON v2 chỉ chứa dữ liệu, không cho chạy mã tuỳ ý trên storefront (ADR-0001).",
             ],
             [
                 "Quan sát,\nTriển khai &\nKiểm thử",
                 "OpenTelemetry, Prometheus, Alertmanager, Loki, Promtail, Tempo, Grafana, Docker, Kubernetes (kind), Helm (14 charts), GitHub Actions, k6, Playwright",
-                "Quan sát đủ 3 trụ cột (Metrics/Logs/Traces) có tương quan trace_id; đóng gói 15/15 container multi-stage non-root; triển khai chuẩn Helm hỗ trợ HPA & rollback (ADR-0008); kiểm chứng tự động từ Unit/DB/E2E đến chịu tải k6 và Chaos Engineering.",
+                "Metrics, logs, traces nối với nhau qua trace_id; image build nhiều giai đoạn, chạy user không phải root; Helm có HPA và rollback (ADR-0008); kiểm thử tự động từ unit, DB, E2E tới tải k6 và chaos.",
             ],
         ],
         col_widths=[2.4, 4.3, 9.3],
         table_num="3.1",
-        caption="Tổng hợp công nghệ và công cụ trực tiếp sử dụng trong hệ thống NexusMart",
+        caption="Công nghệ và công cụ sử dụng trong NexusMart",
         font_size=10.0,
         align_cols=["L", "L", "L"],
     )
@@ -101,29 +101,26 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.2. Kiến trúc tổng thể và phân rã microservice")
     add_para(
         doc,
-        "Kiến trúc tổng thể của NexusMart (Hình 3.1) được chia thành 04 phân tầng tách biệt rõ ranh giới mạng "
-        "và trách nhiệm: (1) Tầng trình bày & BFF (Next.js Web) đóng vai trò phân giải tên miền cửa hàng và "
-        "bảo vệ phiên cookie HttpOnly; (2) Tầng biên (API Gateway Go) kiểm soát lưu lượng, xác thực JWT, RBAC "
-        "biên và proxy cho REST/SSE/WebSocket; (3) Tầng 11 microservice nghiệp vụ độc lập giao tiếp nội bộ qua "
-        "gRPC và NATS JetStream (không mở cổng công khai); và (4) Tầng dữ liệu cô lập kết hợp cụm Observability "
-        "& AIOps Engine (Rust) giám sát khép kín.",
+        "Kiến trúc NexusMart (Hình 3.1) có 04 tầng: (1) web và BFF (Next.js) phân giải cửa hàng theo Host và "
+        "giữ cookie phiên HttpOnly; (2) API Gateway (Go) giới hạn tần suất, xác thực JWT, kiểm quyền và chuyển "
+        "tiếp REST, SSE, WebSocket; (3) 11 dịch vụ nghiệp vụ gọi nhau qua gRPC và NATS JetStream, không mở cổng "
+        "ra ngoài; (4) tầng dữ liệu, cùng stack giám sát và dịch vụ AIOps (Rust).",
     )
     add_diagram(
         doc,
         fig_key="fig_3_1_arch_overview",
         fig_num="3.1",
-        caption="Kiến trúc tổng thể 13 dịch vụ backend, Web BFF, tầng lưu trữ cô lập và stack Observability/AIOps",
+        caption="Kiến trúc tổng thể: 13 dịch vụ backend, Web BFF, tầng dữ liệu, giám sát và AIOps",
         width_cm=15.6,
     )
 
     add_para(
         doc,
-        "Biểu đồ thành phần (Hình 3.2) làm rõ các giao diện cung cấp và tiêu thụ giữa các gói phần mềm: Web BFF "
-        "giao tiếp với API Gateway qua mạng nội bộ bff kèm header W3C traceparent; dịch vụ order đóng vai trò "
-        "điều phối viên (orchestrator) gọi đồng bộ sang product, promotion, shipping và payment trong quá trình "
-        "Checkout/Refund Saga; dịch vụ assistant tái sử dụng trực tiếp năng lực tìm kiếm hybrid của search qua "
-        "gRPC (không nhân bản kho vector) và gọi các công cụ hành động đi ngược qua API Gateway bằng JWT của "
-        "chính người dùng cuối.",
+        "Biểu đồ thành phần (Hình 3.2) cho thấy giao diện cung cấp và sử dụng giữa các thành phần. Web BFF gọi "
+        "API Gateway qua mạng nội bộ bff, kèm header W3C traceparent. Dịch vụ order là bộ điều phối "
+        "(orchestrator), gọi đồng bộ product, promotion, shipping và payment trong Checkout Saga và Refund Saga. "
+        "Dịch vụ assistant dùng lại tìm kiếm lai của search qua gRPC (không giữ kho vector riêng) và gọi công "
+        "cụ qua API Gateway bằng JWT của người dùng.",
     )
     add_diagram(
         doc,
@@ -137,24 +134,24 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         headers=["Thành phần", "Ngôn ngữ", "Cổng nội bộ\n(gRPC / HTTP)", "CSDL / Hạ tầng riêng", "Trách nhiệm cốt lõi"],
         rows=[
-            ["web", "TypeScript /\nNext.js 15", "— / :3300\n(Public)", "Stateless BFF", "Storefront đa cửa hàng cô lập Host, 65 trang (shop/site/seller/admin), 254 BFF route, Site Studio 8 mẫu."],
-            ["gateway", "Go 1.22", "— / :28080\n(Public)", "Redis (rate limit)", "Cổng REST/SSE/WS duy nhất, xác thực Ed25519 JWT, RBAC 56 quyền, rate limit IP/User, truyền W3C traceparent."],
+            ["web", "TypeScript /\nNext.js 15", "— / :3300\n(Public)", "Stateless BFF", "Storefront đa cửa hàng theo Host, 65 trang (shop/site/seller/admin), 254 BFF route, 8 mẫu giao diện."],
+            ["gateway", "Go 1.22", "— / :8080\n(Public)", "Redis (rate limit)", "Cổng REST/SSE/WS duy nhất, xác thực JWT Ed25519, kiểm 56 quyền, rate limit theo IP và người dùng, truyền W3C traceparent."],
             ["user", "Go 1.22", ":50051 / :8081", "user_db + Redis", "Auth Argon2id, rotating refresh, quản lý phiên & đổi email OTP (UC-B19), RBAC, KYC shop, audit_logs, Site/Domain."],
-            ["product", "Go 1.22", ":50052 / :28082", "product_db", "Danh mục, sản phẩm/SKU, optimistic lock tồn kho, tách tồn Flash Sale, nhập CSV, từ khóa cấm, outbox product.*."],
-            ["cart", "Go 1.22", ":50053 / :28083", "Redis", "Giỏ hàng phân tách theo cửa hàng/người mua, kiểm tra tồn kho và giá thực thời gian thực."],
+            ["product", "Go 1.22", ":50052 / :8082", "product_db", "Danh mục, sản phẩm/SKU, optimistic lock tồn kho, tách tồn Flash Sale, nhập CSV, từ khóa cấm, outbox product.*."],
+            ["cart", "Go 1.22", ":50053 / :8083", "Redis", "Giỏ hàng phân tách theo cửa hàng/người mua, kiểm tra tồn kho và giá thực thời gian thực."],
             ["promotion", "Go 1.22", ":50054 / :8084", "promotion_db +\nRedis Lua", "Voucher sàn/shop/freeship, xu thưởng, Flash Sale nguyên tử Lua Redis, chương trình giảm giá shop."],
             ["order", "Go 1.22", ":50055 / :8085", "order_db", "Checkout Saga & Refund Saga, Idempotency-Key, máy trạng thái đơn & đổi trả, khiếu nại, outbox order.*."],
-            ["payment", "Rust\n(Axum/Tonic)", ":50056 / :8086", "payment_db", "Tiền nguyên VND, sổ cái ghi kép, COD/VietQR/ZaloPay v2, webhook HMAC/replay/10x idempotent, đối soát & chi trả."],
+            ["payment", "Rust\n(Axum/Tonic)", ":50056 / :8086", "payment_db", "Tiền nguyên VND, sổ cái ghi kép, COD/VietQR/ZaloPay v2, webhook có HMAC, chống phát lại, idempotent, đối soát và chi trả."],
             ["shipping", "Go 1.22", ":50057 / :8087", "shipping_db", "Adapter GHN/GHTK/Mock có circuit breaker, tạo vận đơn/nhãn PDF, 34 tỉnh 2 cấp & map 63→34, webhook giao vận."],
             ["notification", "Go 1.22", ":50058 / :8088", "notification_db\n+ Mailpit", "Consumer NATS idempotent gửi email OTP/cảnh báo/đơn hàng, thông báo chat offline (UC-B14), DLQ che OTP/PII."],
-            ["search", "Go 1.22", ":50059 / :8089", "search_db (pgvector)\n+ Meilisearch", "Chuẩn hóa dấu tiếng Việt, tìm kiếm lai Meilisearch + pgvector 256-dim RRF k=60, facet, suggest, SimilarProducts."],
-            ["chat", "Go 1.22", ":50060 / :28090", "chat_db +\nRedis Pub/Sub", "WebSocket đa replica qua Redis Pub/Sub, vé ws-ticket dùng 1 lần, presence + outbox chat.message_created (UC-B14)."],
-            ["assistant", "Go 1.22", ":50061 / :28091", "assistant_db +\nRedis Lua", "SSE streaming, RAG sản phẩm/chính sách theo shop_id, 6 tool dùng JWT user, 4 lớp Guardrail, handoff CSKH (UC-AI12)."],
-            ["aiops", "Rust\n(Tokio/Axum)", "— / :8092", "Stateless\n(Prom/Loki/Tempo)", "Phát hiện bất thường Z-score + EWMA, gom ngữ cảnh che PII, phân tích RCA và tự khắc phục allowlist/dry-run."],
+            ["search", "Go 1.22", ":50059 / :8089", "search_db (pgvector)\n+ Meilisearch", "Chuẩn hoá dấu tiếng Việt, tìm kiếm lai Meilisearch + pgvector (1536 chiều), gộp RRF k = 60, facet, gợi ý, SimilarProducts."],
+            ["chat", "Go 1.22", ":50060 / :8090", "chat_db +\nRedis Pub/Sub", "WebSocket đa replica qua Redis Pub/Sub, vé ws-ticket dùng 1 lần, presence + outbox chat.message_created (UC-B14)."],
+            ["assistant", "Go 1.22", ":50061 / :8091", "assistant_db +\nRedis Lua", "SSE streaming, RAG sản phẩm/chính sách theo shop_id, 6 tool dùng JWT user, 4 lớp Guardrail, handoff CSKH (UC-AI12)."],
+            ["aiops", "Rust\n(Tokio/Axum)", "— / :8092", "aiops_db\n(+ Prom/Loki/Tempo)", "Phát hiện bất thường bằng z-score và EWMA, gom ngữ cảnh đã che PII, RCA, lưu sự cố và phản hồi RCA, tự khắc phục theo allowlist (mặc định dry-run)."],
         ],
         col_widths=[2.1, 2.0, 2.3, 3.0, 6.6],
         table_num="3.2",
-        caption="Ma trận phân rã 13 dịch vụ backend và ứng dụng Web BFF của NexusMart",
+        caption="Phân rã 13 dịch vụ backend và ứng dụng Web BFF",
         font_size=9.5,
         align_cols=["L", "L", "C", "L", "L"],
     )
@@ -165,19 +162,17 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.3. Thiết kế cơ sở dữ liệu và mô hình dữ liệu")
     add_para(
         doc,
-        "Toàn bộ dữ liệu bền vững tuân thủ nghiêm ngặt mẫu thiết kế Database-per-Service nhằm loại bỏ khớp nối "
-        "cứng ở tầng lưu trữ: 09 dịch vụ dùng 09 cơ sở dữ liệu tách biệt trên cụm PostgreSQL 16 (cổng nội bộ "
-        "5432) và dịch vụ search dùng cơ sở dữ liệu search_db riêng chạy mở rộng pgvector (cổng nội bộ 5433) "
-        "để tránh tải truy vấn vector HNSW ảnh hưởng đến các giao dịch OLTP của đơn hàng và thanh toán. Tổng "
-        "cộng có 104 tệp migration SQL được quản lý có thứ tự và khóa chống chạy tranh chấp (advisory lock). "
-        "Hình 3.3 khái quát mô hình thực thể – liên kết (ERD) giữa các thực thể lõi liên miền (liên kết xuyên "
-        "CSDL bằng mã định danh logic, không dùng khóa ngoại SQL chéo database).",
+        "Dữ liệu theo mẫu Database-per-Service. 10 dịch vụ dùng 10 CSDL riêng trên container postgres "
+        "(PostgreSQL 16). Dịch vụ search dùng search_db trên một container riêng có pgvector (search-postgres), "
+        "để truy vấn vector HNSW không tranh tài nguyên với giao dịch đơn hàng và thanh toán. Có 131 tệp "
+        "migration SQL, chạy theo thứ tự khi dịch vụ khởi động. Hình 3.3 là sơ đồ thực thể – liên kết (ERD) "
+        "của các thực thể chính; liên kết giữa các CSDL dùng mã định danh, không dùng khoá ngoại chéo CSDL.",
     )
     add_diagram(
         doc,
         fig_key="fig_3_3_domain_erd",
         fig_num="3.3",
-        caption="Sơ đồ thực thể – liên kết (Domain ERD) các bảng dữ liệu cốt lõi giữa các miền dịch vụ",
+        caption="Sơ đồ thực thể – liên kết (ERD) các bảng chính giữa các miền dịch vụ",
         width_cm=15.6,
     )
 
@@ -185,30 +180,30 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         headers=["Cơ sở dữ liệu", "Dịch vụ sở hữu", "Số Migration", "Các bảng dữ liệu chính trong CSDL"],
         rows=[
-            ["user_db", "user", "15", "users, refresh_tokens, shops, addresses, audit_logs, sites, site_versions, domains, site_templates, site_pages, cod_rejections, password_resets, shop_bank_accounts, shop_suspension_approvals, user_activity_logs, outbox_events"],
-            ["product_db", "product", "14", "categories, products, skus, stock_reservations, stock_history, flash_sale_stock_reservations, sku_price_history, category_fee_schedules, product_reviews, banned_keywords, product_import_jobs/rows, shop_collections, outbox_events"],
-            ["order_db", "order", "23", "checkout_groups, orders, order_items, order_timeline_events, return_requests, return_events, complaints, order_address_changes, shop_customer_notes, outbox_events, processed_events, dead_letter_events"],
-            ["payment_db", "payment (Rust)", "21", "ledger_accounts, ledger_transactions, ledger_entries, payments, payment_shop_allocations, webhook_events, refunds, reconciliation_queue/runs/items, seller_payouts, payment_fee_configs, payment_method_configs, outbox_events"],
-            ["shipping_db", "shipping", "10", "provinces (34), wards (3.321), legacy_address_mappings, shipments, shipment_events, webhook_events, shop_shipping_settings, carrier_configs, fallback_rates, shipment_create_jobs, outbox_events"],
-            ["promotion_db", "promotion", "7", "vouchers, user_vouchers, flash_sales, flash_sale_items, coin_accounts, coin_transactions, promotion_reservations, shop_discount_programs/items, promotion_user_usage, processed_events, dead_letter_events"],
-            ["notification_db", "notification", "6", "notifications, notification_preferences, processed_events, dead_letter_events, user_contacts, order_participants, shop_owners, notification_email_dedups"],
-            ["search_db (pgvector)", "search", "3", "product_documents, product_embeddings (vector 256-dim HNSW), search_categories, search_shops, search_history, reindex_jobs, processed_events, dead_letter_events"],
-            ["chat_db", "chat", "3", "chat_conversations, chat_messages (seq BIGSERIAL), chat_shop_auto_replies, outbox_events"],
-            ["assistant_db", "assistant", "2", "assistant_conversations, assistant_messages, assistant_feedback, assistant_reviews, assistant_review_summaries, assistant_handoff_tickets, assistant_usage_logs, assistant_processed_events"],
-            ["Tổng cộng: 10 CSDL", "10 dịch vụ có trạng thái", "104", "Dịch vụ cart dùng Redis; gateway và aiops không sở hữu CSDL quan hệ (stateless)."],
+            ["user_db", "user", "20", "users, user_oauth_identities, refresh_tokens, password_resets, addresses, shops, shop_followers, shop_violations, shop_bank_accounts, shop_suspension_approvals, sites, site_versions, site_pages, site_templates, domains, cod_rejections, audit_logs, user_activity_logs, outbox_events"],
+            ["product_db", "product", "17", "categories, category_fee_schedules, products, skus, stock_reservations, flash_sale_stock_reservations, stock_release_tombstones, stock_history, sku_price_history, product_reviews, banned_keywords, product_import_jobs/rows, shop_collections, shop_collection_products, shop_suspension_state, outbox_events, processed_events, dead_letter_events"],
+            ["order_db", "order", "26", "checkout_groups, orders, order_items, order_timeline_events, order_address_changes, return_requests, return_events, complaints, shop_customer_notes, order_daily_rollups, order_daily_rollup_days, outbox_events, processed_events, dead_letter_events"],
+            ["payment_db", "payment (Rust)", "25", "ledger_accounts, ledger_transactions, ledger_entries, payments, payment_shop_allocations, webhook_events, refunds, cod_fee_adjustments, reconciliation_queue/runs/items, seller_payouts, payment_fee_configs, payment_method_configs, payment_credential_audit_logs, outbox_events, processed_nats_events, dead_letter_events"],
+            ["shipping_db", "shipping", "12", "provinces (34), wards (3.321), address_catalog_meta, legacy_address_mappings, shipments, shipment_events, shipment_create_jobs, webhook_events, shop_shipping_settings, carrier_configs, fallback_rates, outbox_events, processed_events, dead_letter_events"],
+            ["promotion_db", "promotion", "8", "vouchers, user_vouchers, flash_sales, flash_sale_items, coin_accounts, coin_transactions, promotion_reservations, promotion_user_usage, shop_discount_programs/items, shop_suspension_state, outbox_events, processed_events, dead_letter_events"],
+            ["notification_db", "notification", "7", "notifications, notification_preferences, notification_email_dedups, push_subscriptions, user_contacts, order_participants, shop_owners, processed_events, dead_letter_events"],
+            ["search_db (pgvector)", "search", "7", "product_documents, product_embeddings (vector 1536 chiều, HNSW), search_categories, search_shops, search_history, reindex_jobs, processed_events, dead_letter_events"],
+            ["chat_db", "chat", "4", "chat_conversations, chat_messages (seq BIGSERIAL), chat_shop_auto_replies, chat_blocked_buyers, outbox_events"],
+            ["assistant_db", "assistant", "4", "assistant_conversations, assistant_messages, assistant_feedback, assistant_reviews, assistant_review_summaries, assistant_reply_suggestions, assistant_policy_docs, assistant_shop_settings, assistant_handoff_tickets, assistant_usage_logs, assistant_processed_events, outbox_events"],
+            ["aiops_db", "aiops (Rust)", "1", "incidents, rca_reports, deploy_events, maintenance_windows"],
+            ["Tổng cộng: 11 CSDL", "11 dịch vụ có trạng thái", "131", "cart chỉ dùng Redis; gateway không có CSDL quan hệ."],
         ],
         col_widths=[2.8, 2.4, 2.0, 8.8],
         table_num="3.3",
-        caption="Tổng quan 10 cơ sở dữ liệu cô lập và phân bổ 104 tệp migration SQL",
+        caption="11 CSDL tách biệt và số tệp migration SQL của từng CSDL",
         font_size=9.5,
         align_cols=["L", "L", "C", "L"],
     )
 
     add_para(
         doc,
-        "Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu và ràng buộc toàn vẹn (theo biểu mẫu 04 cột) "
-        "của 16 bảng cốt lõi đại diện cho các miền nghiệp vụ quan trọng nhất (từ Bảng 3.4 đến Bảng 3.19). "
-        "Toàn bộ danh mục 104 tệp migration được tóm lược tại Phụ lục C.",
+        "Bảng 3.4 đến Bảng 3.19 mô tả cột, kiểu dữ liệu và ràng buộc của 16 bảng tiêu biểu (mẫu 04 cột). Danh "
+        "sách 131 tệp migration được tóm tắt ở Phụ lục C.",
     )
 
     # 16 Core DB Tables (matching real SQL migrations 100%)
@@ -343,7 +338,7 @@ def build_chapter_3(doc: Document) -> None:
             ("shop_voucher_discount_vnd", "BIGINT", "NOT NULL", "Số tiền giảm tầng 3 (Voucher cửa hàng)"),
             ("platform_voucher_discount_vnd", "BIGINT", "NOT NULL", "Số tiền giảm tầng 4 (Voucher nền tảng)"),
             ("freeship_discount_vnd / coins_discount_vnd", "BIGINT", "NOT NULL", "Số tiền giảm tầng 5 (Miễn phí vận chuyển) và tầng 6 (Xu thưởng)"),
-            ("shipping_fee_vnd / total_vnd", "BIGINT", "NOT NULL", "Phí vận chuyển và tổng tiền phải thu cuối cùng của đơn hàng"),
+            ("shipping_fee_vnd / total_payable_vnd", "BIGINT", "NOT NULL", "Phí vận chuyển và tổng tiền phải trả cuối cùng của đơn hàng"),
         ],
     )
 
@@ -408,7 +403,7 @@ def build_chapter_3(doc: Document) -> None:
         [
             ("vouchers.id / code", "TEXT", "NOT NULL", "PRIMARY KEY (id), UNIQUE (code) – Mã giảm giá người mua nhập/lưu"),
             ("vouchers.scope / shop_id", "TEXT", "NOT NULL", "CHECK scope IN ('PLATFORM','SHOP','FREESHIP'); gắn shop_id nếu voucher shop"),
-            ("vouchers.discount_type / value", "TEXT / BIGINT", "NOT NULL", "FIXED (value_vnd) hoặc PERCENT (discount_percent <= 100, max_discount_vnd)"),
+            ("vouchers.discount_type / value_vnd", "TEXT / BIGINT", "NOT NULL", "FIXED (value_vnd) hoặc PERCENT (discount_percent <= 100, max_discount_vnd)"),
             ("vouchers.quota / used_count", "INTEGER", "NOT NULL", "CHECK (quota > 0, used_count >= 0), kèm per_user_limit và ngân sách budget_vnd"),
             ("flash_sale_items.id / flash_sale_id", "TEXT", "NOT NULL", "PRIMARY KEY và FK REFERENCES flash_sales(id) ON DELETE CASCADE"),
             ("flash_sale_items.sku_id / flash_price_vnd", "TEXT / BIGINT", "NOT NULL", "SKU tham gia khung giờ và giá Flash Sale nguyên VND (> 0)"),
@@ -457,51 +452,49 @@ def build_chapter_3(doc: Document) -> None:
     )
     add_bullet(
         doc,
-        "Trình duyệt không gọi trực tiếp API Gateway bằng token lưu trong localStorage (vốn dễ bị đánh cắp khi "
-        "có lỗ hổng XSS) mà gọi qua 254 tuyến BFF /api/* của Next.js. Lớp BFF đọc cookie HttpOnly theo Host, "
-        "tự động đính kèm Authorization: Bearer <JWT>, khóa cứng tham số shop_id của storefront đang mở, kiểm "
-        "tra CSRF Origin và chuyển tiếp sang API Gateway qua mạng Docker/K8s nội bộ.",
+        "Trình duyệt không giữ token trong localStorage (dễ bị lấy cắp khi có lỗ hổng XSS) mà gọi 254 tuyến "
+        "BFF /api/* của Next.js. Lớp BFF đọc cookie HttpOnly theo Host, gắn Authorization: Bearer <JWT>, cố "
+        "định shop_id của storefront đang mở, kiểm tra Origin chống CSRF rồi chuyển tiếp sang API Gateway qua "
+        "mạng nội bộ.",
         bold_prefix="Tầng 1 – Web BFF REST/SSE (254 route /api/*): ",
     )
     add_bullet(
         doc,
-        "API Gateway (:28080) là cửa ngõ duy nhất phơi bày API chuẩn hóa (/v1/*) cho BFF và bộ kiểm thử E2E; "
-        "Gateway xác minh chữ ký Ed25519 JWT, kiểm tra quyền RBAC ở biên, áp giới hạn tốc độ theo IP/User trên "
-        "Redis (mặc định 180 req/phút/user) và dịch yêu cầu REST sang lời gọi gRPC tới 11 microservice. Các hợp "
-        "đồng gRPC được khai báo trong 11 tệp .proto với tổng cộng 245 thủ tục RPC (chi tiết tại Bảng 3.20 và "
-        "Phụ lục B), đồng thời mọi cuộc gọi gRPC nội bộ đều yêu cầu token xác thực dịch vụ (service JWT) để "
-        "chặn cuộc gọi ẩn danh trong cụm.",
-        bold_prefix="Tầng 2 – API Gateway & Hợp đồng gRPC nội bộ (11 .proto / 245 RPC): ",
+        "API Gateway (:8080) cung cấp API /v1/* cho BFF và bộ kiểm thử E2E. Gateway xác minh chữ ký Ed25519 "
+        "của JWT, kiểm tra quyền RBAC, giới hạn tốc độ theo IP/người dùng trên Redis (mặc định "
+        "RATE_LIMIT_USER_PER_MIN = 180) và dịch yêu cầu REST sang gRPC tới 11 dịch vụ nghiệp vụ. Hợp đồng gRPC "
+        "gồm 11 tệp .proto với 284 RPC (Bảng 3.20, Phụ lục B); cuộc gọi gRPC nội bộ phải mang service JWT.",
+        bold_prefix="Tầng 2 – API Gateway & hợp đồng gRPC nội bộ (11 .proto / 284 RPC): ",
     )
     add_bullet(
         doc,
-        "Các cập nhật không cần chặn phản hồi tức thời (đồng bộ chỉ mục tìm kiếm, gửi email OTP, thông báo chat "
-        "offline, hạch toán sau Webhook, hoàn xu/đơn hàng) chạy bất đồng bộ qua stream NEXUSMART của NATS "
-        "JetStream gồm 08 nhóm subject chuẩn: product.>, order.>, payment.>, shipment.>, user.>, promotion.>, "
-        "assistant.> và chat.> (vừa bổ sung cho UC-B14), cùng stream NEXUSMART_DLQ lưu các thông điệp lỗi bền vững.",
-        bold_prefix="Tầng 3 – Giao tiếp hướng sự kiện NATS JetStream (8 subjects + DLQ): ",
+        "Các cập nhật không cần trả về ngay (đồng bộ chỉ mục tìm kiếm, gửi email OTP, thông báo chat offline, "
+        "hạch toán sau Webhook) chạy bất đồng bộ qua stream NEXUSMART của NATS JetStream với 09 nhóm subject: "
+        "user.>, product.>, order.>, payment.>, shipment.>, promotion.>, review.>, chat.> và assistant.>; "
+        "thông điệp xử lý lỗi nhiều lần được chuyển sang stream NEXUSMART_DLQ (subject dlq.>).",
+        bold_prefix="Tầng 3 – Sự kiện qua NATS JetStream (9 nhóm subject + DLQ): ",
     )
 
     add_styled_table(
         doc,
         headers=["Tệp hợp đồng Protobuf (.proto)", "Số RPC", "Nhóm thủ tục đại diện"],
         rows=[
-            ["user/v1/user.proto", "74", "Register, VerifyOTP, Login, RefreshToken, ListSessions, RevokeOtherSessions, RequestEmailChange, Sites/Templates/Domains, RBAC, AuditLogs"],
-            ["product/v1/product.proto", "40", "CreateCategory, SetCategoryFeeSchedule, CreateProduct, ReserveStock, ReleaseStock, ConfirmStock, ImportProductsCSV, Reviews, BannedKeywords"],
-            ["order/v1/order.proto", "30", "CreateCheckout, GetOrder, ListOrders, CancelOrder, SellerConfirmOrder, CreateReturnRequest, DecideReturn, Complaints, ShopCustomerNotes"],
-            ["payment/v1/payment.proto", "26", "CreatePayment, GetPayment, CreateRefund, GetLedgerSummary, GetSellerBalance, CreateSellerPayout, DecidePayout, Reconciliation"],
-            ["promotion/v1/promotion.proto", "24", "CreateVoucher, SaveVoucher, ReservePromotion, ReleasePromotion, CreateFlashSale, ApproveFlashSaleItem, ShopDiscountPrograms, Coins"],
-            ["shipping/v1/shipping.proto", "14", "ListProvinces, ListWards, MapLegacyAddress, CalculateFee, CreateShipment, CancelShipment, CreateReturnShipment, CarrierConfigs"],
-            ["chat/v1/chat.proto", "10", "CreateOrGetConversation, ListConversations, ListMessages, SendMessage, MarkRead, IssueWsTicket, AutoReplySettings"],
-            ["assistant/v1/assistant.proto", "9", "Handoff, ListHandoffTickets, UpdateHandoffTicket, SellerReport, DescribeProduct, SuggestReply, GetReviewSummary"],
+            ["user/v1/user.proto", "83", "Register, VerifyOTP, Login, RefreshToken, ListSessions, RevokeOtherSessions, RequestEmailChange, Sites/Templates/Domains, RBAC, AuditLogs"],
+            ["product/v1/product.proto", "42", "CreateCategory, SetCategoryFeeSchedule, CreateProduct, ReserveStock, ReleaseStock, ConfirmStock, ImportProductsCSV, Reviews, BannedKeywords"],
+            ["order/v1/order.proto", "32", "CreateCheckout, GetOrder, ListOrders, CancelOrder, SellerConfirmOrder, CreateReturnRequest, DecideReturn, Complaints, ShopCustomerNotes"],
+            ["payment/v1/payment.proto", "28", "CreatePayment, GetPayment, CreateRefund, GetLedgerSummary, GetSellerBalance, CreateSellerPayout, DecidePayout, Reconciliation"],
+            ["promotion/v1/promotion.proto", "28", "CreateVoucher, SaveVoucher, ReservePromotion, ReleasePromotion, CreateFlashSale, ApproveFlashSaleItem, ShopDiscountPrograms, Coins"],
+            ["assistant/v1/assistant.proto", "18", "Handoff, ListHandoffTickets, UpdateHandoffTicket, SellerReport, DescribeProduct, SuggestReply, GetReviewSummary"],
+            ["chat/v1/chat.proto", "17", "CreateOrGetConversation, ListConversations, ListMessages, SendMessage, MarkRead, IssueWsTicket, AutoReplySettings"],
+            ["shipping/v1/shipping.proto", "15", "ListProvinces, ListWards, MapLegacyAddress, CalculateFee, CreateShipment, CancelShipment, CreateReturnShipment, CarrierConfigs"],
             ["search/v1/search.proto", "8", "SearchProducts, HybridSearch, Suggest, SimilarProducts, ListSearchHistory, TriggerReindex"],
+            ["notification/v1/notification.proto", "7", "ListNotifications, MarkRead, GetPreferences, UpdatePreferences"],
             ["cart/v1/cart.proto", "6", "GetCart, AddItem, UpdateItemQty, RemoveItem, ClearItems, SetItemsSelected"],
-            ["notification/v1/notification.proto", "4", "ListNotifications, MarkRead, GetPreferences, UpdatePreferences"],
-            ["Tổng cộng: 11 tệp .proto", "245", "Kèm chuẩn ánh xạ lỗi gRPC ↔ HTTP (InvalidArgument→400, Unauthenticated→401, PermissionDenied→403, NotFound→404, AlreadyExists/Aborted→409, Unavailable→503)."],
+            ["Tổng cộng: 11 tệp .proto", "284", "Lỗi gRPC được ánh xạ sang HTTP: InvalidArgument→400, Unauthenticated→401, PermissionDenied→403, NotFound→404, AlreadyExists/Aborted→409, Unavailable→503."],
         ],
         col_widths=[4.6, 1.6, 9.8],
         table_num="3.20",
-        caption="Tổng hợp 11 hợp đồng Protobuf gRPC nội bộ (245 thủ tục RPC)",
+        caption="Tổng hợp 11 hợp đồng Protobuf gRPC nội bộ (284 RPC)",
         font_size=9.5,
         align_cols=["L", "C", "L"],
     )
@@ -529,12 +522,11 @@ def build_chapter_3(doc: Document) -> None:
     add_h3(doc, "3.5.1. Checkout, điều phối Saga, xử lý bù trừ và Máy trạng thái đơn hàng")
     add_para(
         doc,
-        "Vì dữ liệu tồn kho (product_db), khuyến mãi/xu (promotion_db), đơn hàng (order_db), cước vận chuyển "
-        "(shipping_db) và thanh toán (payment_db) nằm trên 05 cơ sở dữ liệu tách biệt, giao dịch phân tán hai "
-        "pha (2PC) sẽ tạo điểm nghẽn khóa và giảm tính sẵn sàng. NexusMart áp dụng mẫu Orchestration Saga do "
-        "dịch vụ order làm điều phối viên trung tâm: mỗi bước tiến đều gắn một hành động bù trừ tương ứng (Bảng "
-        "3.21), kết hợp khóa Idempotency-Key ở bảng checkout_groups để người dùng nhấn đặt hàng nhiều lần khi "
-        "mạng chậm vẫn chỉ nhận lại đúng 01 bản chụp kết quả duy nhất.",
+        "Tồn kho (product_db), khuyến mãi/xu (promotion_db), đơn hàng (order_db), cước vận chuyển (shipping_db) "
+        "và thanh toán (payment_db) nằm trên 05 CSDL riêng. Giao dịch phân tán hai pha (2PC) sẽ giữ khóa lâu và "
+        "giảm tính sẵn sàng, nên nhóm dùng Orchestration Saga với dịch vụ order làm điều phối: mỗi bước tiến có "
+        "một hành động bù trừ (Bảng 3.21). Khóa Idempotency-Key lưu ở bảng checkout_groups giúp người dùng bấm "
+        "đặt hàng nhiều lần khi mạng chậm vẫn chỉ tạo một nhóm đơn.",
     )
     add_styled_table(
         doc,
@@ -555,11 +547,11 @@ def build_chapter_3(doc: Document) -> None:
     )
     add_para(
         doc,
-        "Vòng đời đơn hàng sau khi tạo được kiểm soát nghiêm ngặt bằng máy trạng thái hữu hạn (Hình 3.4): chỉ "
-        "những chuyển đổi hợp lệ theo đúng vai trò mới được chấp nhận trong transaction cập nhật bảng orders và "
-        "ghi vết đồng thời vào order_timeline_events. Các đơn chờ thanh toán trực tuyến quá 15 phút được nền "
-        "tảng tự động chuyển CANCELLED và giải phóng tồn kho + khuyến mãi; các đơn DELIVERED không có tranh chấp "
-        "tự động hoàn tất để bắt đầu đồng hồ ký quỹ 72 giờ.",
+        "Vòng đời đơn hàng do máy trạng thái hữu hạn quản lý (Hình 3.4): chỉ chuyển đổi hợp lệ với vai trò "
+        "tương ứng mới được chấp nhận, và mỗi lần cập nhật bảng orders đều ghi kèm một dòng order_timeline_events "
+        "trong cùng transaction. Đơn chờ thanh toán trực tuyến quá 15 phút bị hủy tự động, trả lại tồn kho và "
+        "khuyến mãi. Đơn DELIVERED không phát sinh yêu cầu đổi trả sẽ tự hoàn tất sau 7 ngày, khi đó bắt đầu "
+        "thời gian giữ tiền 72 giờ của người bán.",
     )
     add_diagram(
         doc,
@@ -573,63 +565,63 @@ def build_chapter_3(doc: Document) -> None:
     add_h3(doc, "3.5.2. Tồn kho, biến thể SKU và Flash Sale nguyên tử")
     add_para(
         doc,
-        "Bài toán tranh chấp ghi đồng thời lên tồn kho được giải quyết ở hai tầng tách biệt: (1) Ở tầng PostgreSQL "
-        "của dịch vụ product, mỗi biến thể SKU có cột version cùng ràng buộc CHECK (reserved_stock <= stock) và "
-        "tách bạch cột flash_sale_reserved_stock khỏi tồn kho bán thường, đảm bảo đơn đặt thường không bao giờ "
-        "chiếm dụng suất đã duyệt cho Flash Sale; mọi lệnh trừ tồn dùng Optimistic Locking (WHERE id = $1 AND "
-        "version = $2 AND stock - reserved_stock >= $3) và trả lỗi xung đột sạch nếu có tranh chấp. (2) Ở tầng "
-        "Flash Sale chịu tải đột biến hàng nghìn yêu cầu cùng giây, dịch vụ promotion thực thi trực tiếp Lua "
-        "script chạy đơn luồng nguyên tử trên Redis (đoạn mã dưới đây), kiểm tra đồng thời hạn mức mỗi người "
-        "dùng (per_user_limit) và số suất còn lại trước khi giảm khoá, loại trừ hoàn toàn điều kiện đua (race "
-        "condition) và đạt oversell = 0 trong kiểm thử 1.000 yêu cầu đồng thời cho 100 suất.",
+        "Ghi đồng thời lên tồn kho được xử lý ở hai tầng. (1) Trong CSDL của dịch vụ product, mỗi biến thể SKU "
+        "có cột version, ràng buộc CHECK (reserved_stock <= stock) và cột flash_sale_reserved_stock tách khỏi "
+        "tồn kho bán thường, để đơn thường không lấy mất suất đã duyệt cho Flash Sale. Lệnh giữ tồn dùng khóa "
+        "lạc quan (WHERE id = $1 AND version = $2 AND stock - reserved_stock >= $3) và trả lỗi xung đột khi có "
+        "tranh chấp. (2) Với Flash Sale, dịch vụ promotion chạy Lua script trên Redis (reserve_atomic.lua). "
+        "Redis thực thi script đơn luồng nên bước kiểm tra suất còn lại, hạn mức mỗi người (per_user_limit) và "
+        "bước trừ suất không bị xen ngang. Kiểm thử TestFlashSale_1000Concurrent_100Slots_ExactNoOversell "
+        "(1.000 yêu cầu đồng thời cho 100 suất) cho kết quả bán đúng 100 suất, không bán vượt.",
     )
     add_code_block(
         doc,
-        "-- Lua script nguyên tử giữ suất Flash Sale trên Redis (services/promotion)\n"
-        "-- KEYS[1]: fs:rem:{item_id}   KEYS[2]: fs:user:{item_id}:{user_id}\n"
-        "-- ARGV[1]: quantity          ARGV[2]: per_user_limit      ARGV[3]: ttl_seconds\n"
-        "local qty = tonumber(ARGV[1])\n"
-        "local limit = tonumber(ARGV[2])\n"
-        "local rem = tonumber(redis.call('GET', KEYS[1]) or '-1')\n"
-        "if rem < qty then return -1 end                     -- Hết suất Flash Sale\n"
-        "local used = tonumber(redis.call('GET', KEYS[2]) or '0')\n"
-        "if used + qty > limit then return -2 end            -- Vượt giới hạn mỗi người\n"
-        "redis.call('DECRBY', KEYS[1], qty)\n"
-        "redis.call('INCRBY', KEYS[2], qty)\n"
-        "redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))\n"
-        "return rem - qty                                    -- Trả về số suất còn lại",
-        caption="Thuật toán Lua script nguyên tử trên Redis bảo đảm oversell = 0 khi săn Flash Sale",
+        "-- Trích rút gọn từ services/promotion/internal/lua/reserve_atomic.lua (một sản phẩm Flash Sale)\n"
+        "-- KEYS: promo:res:<order_id>, promo:flash:<item_id>:remaining, promo:flash:<item_id>:user:<user_id>\n"
+        "if redis.call('GET', resKey) then return {'ALREADY_RESERVED'} end   -- idempotent theo order_id\n"
+        "-- Pha 1: kiểm tra toàn bộ, chưa ghi gì\n"
+        "local rem = tonumber(redis.call('GET', remKey))\n"
+        "if rem == nil then return {'ERR', 'FLASH_NOT_INITIALIZED'} end\n"
+        "if rem < qty then return {'ERR', 'FLASH_SOLD_OUT'} end\n"
+        "local used = tonumber(redis.call('GET', userKey) or '0')\n"
+        "if used + qty > per_user_limit then return {'ERR', 'FLASH_USER_LIMIT_EXCEEDED'} end\n"
+        "-- Pha 2: chỉ ghi khi mọi điều kiện đều đạt\n"
+        "redis.call('DECRBY', remKey, qty)\n"
+        "redis.call('INCRBY', userKey, qty)\n"
+        "redis.call('SET', resKey, payload)",
+        caption="Trích rút gọn Lua script giữ suất Flash Sale nguyên tử trên Redis",
     )
 
     # 3.5.3
     add_h3(doc, "3.5.3. Thanh toán, Webhook an toàn và Sổ cái giao dịch ghi kép (Rust)")
     add_para(
         doc,
-        "Dịch vụ payment được viết bằng Rust nhằm tận dụng hệ thống kiểu chặt (mọi số tiền dùng kiểu nguyên i64 "
-        "đơn vị VND, tuyệt đối không dùng số thực dấu phẩy động f64 gây sai số làm tròn). Cơ chế phòng thủ "
-        "Webhook gồm 04 lớp: (1) Xác minh chữ ký HMAC-SHA256 bằng phép so sánh hằng thời gian chống tấn công "
-        "định thời; (2) Kiểm tra cửa sổ dấu thời gian <= 300 giây chống phát lại (replay attack); (3) Ràng buộc "
-        "UNIQUE(provider_tx_id) trên bảng webhook_events đảm bảo gửi lặp 10 lần vẫn chỉ hạch toán đúng 01 lần; "
-        "và (4) Hàm Config::validate() thất bại sớm (fail-fast) khi khởi động ở APP_ENV=production nếu thiếu "
-        "khóa thật hoặc còn chứa giá trị placeholder mock (ZALOPAY_KEY1/KEY2, PAYMENT_WEBHOOK_SECRET, PAYOS/SEPAY).",
+        "Dịch vụ payment viết bằng Rust; mọi số tiền dùng số nguyên i64 đơn vị VND, không dùng số thực f64 để "
+        "tránh sai số làm tròn. Webhook được bảo vệ bởi 04 lớp: (1) xác minh chữ ký HMAC-SHA256 bằng phép so "
+        "sánh thời gian hằng; (2) từ chối dấu thời gian lệch quá 300 giây (WEBHOOK_REPLAY_WINDOW_SECS) để chống "
+        "phát lại; (3) ràng buộc UNIQUE(provider_tx_id) trên webhook_events nên một giao dịch gửi lặp nhiều lần "
+        "chỉ được hạch toán một lần; (4) Config::validate() dừng dịch vụ ngay khi khởi động ở APP_ENV=production "
+        "nếu khóa còn để trống hoặc còn giá trị mẫu (ZALOPAY_KEY1/KEY2, PAYMENT_WEBHOOK_SECRET, PAYOS/SEPAY).",
     )
     add_para(
         doc,
-        "Mọi biến động dòng tiền được hạch toán vào sổ cái ghi kép (ledger_transactions và ledger_entries) thỏa "
-        "mãn bất biến SUM(debit_vnd) == SUM(credit_vnd). Bảng 3.22 minh họa chuỗi định khoản thực tế cho một đơn "
-        "hàng 1.000.000 VND có phí sàn 5% (50.000 VND) xuyên suốt 03 giai đoạn từ lúc thanh toán đến khi giải ngân.",
+        "Mọi biến động tiền được ghi vào sổ cái ghi kép (ledger_transactions, ledger_entries); mỗi giao dịch phải "
+        "thỏa SUM(debit_vnd) = SUM(credit_vnd) trước khi lưu. Bảng 3.22 lấy ví dụ một đơn 1.000.000 VND thanh "
+        "toán VietQR, giả sử phí sàn 5% (50.000 VND) và bỏ qua phí vận chuyển, với các bút toán do "
+        "services/payment/src/ledger.rs sinh ra qua 04 giai đoạn.",
     )
     add_styled_table(
         doc,
         headers=["Giai đoạn sự kiện", "Tài khoản kế toán (ledger_accounts)", "Ghi Nợ (Debit VND)", "Ghi Có (Credit VND)", "Ý nghĩa kế toán"],
         rows=[
-            ["1. Tiền về qua\nWebhook VietQR", "ASSET:GATEWAY_CLEARING\nLIAB:ORDER_HOLDING", "1.000.000\n0", "0\n1.000.000", "Ghi nhận tiền đã về cổng và nghĩa vụ giữ hộ cho đơn hàng."],
-            ["2. Đơn COMPLETED\n(bắt đầu ký quỹ 72h)", "LIAB:ORDER_HOLDING\nREV:PLATFORM_FEE\nLIAB:SELLER_ESCROW:{shop}", "1.000.000\n0\n0", "0\n50.000\n950.000", "Khấu trừ phí sàn 5% (50k), đưa 950k vào tài khoản ký quỹ 72 giờ của shop."],
-            ["3. Hết 72h & Duyệt\nchi trả người bán", "LIAB:SELLER_ESCROW:{shop}\nLIAB:SELLER_AVAILABLE:{shop}\nLIAB:SELLER_AVAILABLE:{shop}\nASSET:BANK_DISBURSEMENT", "950.000\n0\n950.000\n0", "0\n950.000\n0\n950.000", "Giải ngân sang số dư khả dụng và hạch toán chi trả khi kế toán duyệt payout."],
+            ["1. Webhook VietQR\nxác nhận tiền về", "gateway_clearing\nescrow_liability", "1.000.000\n0", "0\n1.000.000", "Tiền đã về cổng; sàn ghi nhận nghĩa vụ giữ hộ cho đơn."],
+            ["2. Đơn COMPLETED\n(escrow_settle)", "escrow_liability\nplatform_fee_revenue\nseller_pending:{shop}", "1.000.000\n0\n0", "0\n50.000\n950.000", "Trích phí sàn; phần còn lại vào số dư chờ của shop, giữ 72 giờ."],
+            ["3. Hết 72 giờ\n(escrow release)", "seller_pending:{shop}\nseller_available:{shop}", "950.000\n0", "0\n950.000", "Chuyển sang số dư khả dụng, người bán được yêu cầu rút."],
+            ["4. Rút tiền: giữ\nrồi kế toán duyệt", "seller_available:{shop}\nseller_payout_hold:{shop}\nseller_payout_hold:{shop}\ngateway_clearing", "950.000\n0\n950.000\n0", "0\n950.000\n0\n950.000", "Khóa số tiền khi tạo yêu cầu; khi duyệt thì chi ra. Nếu từ chối, tiền trả về seller_available."],
         ],
-        col_widths=[2.6, 5.2, 2.2, 2.2, 3.8],
+        col_widths=[2.8, 4.6, 2.2, 2.2, 4.2],
         table_num="3.22",
-        caption="Ví dụ định khoản sổ cái ghi kép VND (Rust) qua 03 giai đoạn vòng đời dòng tiền",
+        caption="Ví dụ định khoản sổ cái ghi kép cho một đơn VietQR 1.000.000 VND",
         font_size=9.0,
         align_cols=["L", "L", "R", "R", "L"],
     )
@@ -638,14 +630,14 @@ def build_chapter_3(doc: Document) -> None:
     add_h3(doc, "3.5.4. Transactional Outbox, Idempotency và xử lý message lỗi (DLQ)")
     add_para(
         doc,
-        "Để giải quyết bài toán ghi kép không nguyên tử giữa PostgreSQL và NATS (tránh tình huống DB đã commit "
-        "nhưng mất điện trước khi phát sự kiện lên hàng đợi, hoặc ngược lại), 06 dịch vụ phát sinh sự kiện "
-        "(user, product, order, payment, shipping, chat) đều cài đặt mẫu Transactional Outbox kết hợp Idempotent "
-        "Consumer và Dead-Letter Queue như Hình 3.5:",
+        "Ghi vào PostgreSQL rồi phát lên NATS là hai thao tác không nguyên tử: CSDL có thể đã commit nhưng tiến "
+        "trình dừng trước khi phát sự kiện, hoặc ngược lại. Vì vậy 07 dịch vụ phát sự kiện (user, product, order, "
+        "payment, shipping, chat, assistant) dùng mẫu Transactional Outbox, kết hợp Idempotent Consumer và "
+        "Dead-Letter Queue như Hình 3.5:",
     )
     add_bullet(doc, "Dữ liệu nghiệp vụ và bản ghi outbox_events (mang kèm trace_id và W3C traceparent) được chèn trong cùng 01 transaction ACID của PostgreSQL.", bold_prefix="Ghi nguyên tử: ")
-    add_bullet(doc, "Outbox Relay quét các dòng chưa xuất bản bằng câu lệnh SELECT ... FOR UPDATE SKIP LOCKED (an toàn khi chạy nhiều bản sao pod), phát lên stream NEXUSMART của NATS JetStream kèm header Nats-Msg-Id = event.id để NATS tự khử trùng lặp trong cửa sổ 2 phút. Bên cạnh đó, NATSPublisher được gia cố khả năng tự khởi tạo lại stream NEXUSMART nếu phát hiện stream chưa tồn tại và kiểm tra trạng thái NATS trong endpoint /readyz.", bold_prefix="Phát tin tin cậy & tự phục hồi stream: ")
-    add_bullet(doc, "Phía tiêu thụ (search, notification, order, promotion, payment, assistant) thực hiện kiểm tra bảng processed_events theo event_id trong cùng transaction xử lý để bảo đảm at-least-once delivery không gây trùng lặp nghiệp vụ. Khi gặp lỗi quá số lần thử lại theo chiến lược exponential backoff, thông điệp được chuyển sang stream NEXUSMART_DLQ (và lưu vào bảng dead_letter_events); riêng tại dịch vụ notification, bộ lọc che PII/OTP sẽ xóa mã OTP và thông tin nhạy cảm trước khi ghi vào DLQ.", bold_prefix="Tiêu thụ Idempotent & DLQ an toàn: ")
+    add_bullet(doc, "Outbox Relay lấy các dòng chưa phát bằng SELECT ... FOR UPDATE SKIP LOCKED (nhiều pod chạy song song không lấy trùng), phát lên stream NEXUSMART kèm header Nats-Msg-Id = event.id để JetStream tự loại bản trùng trong cửa sổ khử trùng. Publisher tạo lại stream nếu stream chưa tồn tại, và /readyz có kiểm tra kết nối NATS.", bold_prefix="Phát sự kiện: ")
+    add_bullet(doc, "NATS giao tin theo kiểu at-least-once nên một sự kiện có thể đến nhiều lần. Bên tiêu thụ ghi event_id vào bảng processed_events (payment dùng processed_nats_events) trong cùng transaction xử lý, sự kiện đã có thì bỏ qua. Thông điệp lỗi quá số lần thử lại (backoff tăng dần) được chuyển sang stream NEXUSMART_DLQ và lưu vào dead_letter_events; dịch vụ notification xóa mã OTP và dữ liệu cá nhân trước khi ghi DLQ.", bold_prefix="Tiêu thụ idempotent và DLQ: ")
     add_diagram(
         doc,
         fig_key="fig_3_6_outbox_dlq",
@@ -660,13 +652,12 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.6. Thiết kế đa cửa hàng, storefront và cô lập dữ liệu")
     add_para(
         doc,
-        "Cốt lõi khác biệt của NexusMart là cơ chế đa đối tượng thuê theo tên miền (Host-Isolated Multi-Tenant "
-        "Storefront) minh họa tại Hình 3.6. Khi một yêu cầu HTTP đi vào Next.js (web/src/middleware.ts), hệ "
-        "thống trích xuất chuẩn hóa header Host và phân loại làm 02 nhánh: nếu là host nền tảng chính "
-        "(nexusmart.localhost), cho phép truy cập cổng giới thiệu, danh bạ cửa hàng, /seller/* và /admin/*; "
-        "ngược lại, nếu là tên miền phụ (*.nexusmart.localhost) hoặc tên miền riêng đã xác thực (bảng domains), "
-        "middleware phân giải thành shop_id duy nhất, ánh xạ định tuyến nội bộ sang phân vùng storefront và chặn "
-        "trả về 404 đối với mọi đường dẫn /api/seller/* hay /api/admin/*.",
+        "Điểm khác của NexusMart so với một sàn thông thường là mỗi cửa hàng có storefront riêng theo tên miền "
+        "(Hình 3.6). Khi yêu cầu HTTP đến Next.js (web/src/middleware.ts), hệ thống chuẩn hóa header Host và "
+        "chia thành 02 nhánh. Host nền tảng (nexusmart.localhost) phục vụ trang giới thiệu, danh bạ cửa hàng, "
+        "/seller/* và /admin/*. Tên miền phụ (*.nexusmart.localhost) hoặc tên miền riêng đã xác minh (bảng "
+        "domains) được phân giải thành một shop_id duy nhất và định tuyến nội bộ sang phân vùng storefront; trên "
+        "các host này, /seller, /admin, /api/seller/* và /api/admin/* đều trả 404.",
     )
     add_diagram(
         doc,
@@ -677,31 +668,31 @@ def build_chapter_3(doc: Document) -> None:
     )
     add_para(
         doc,
-        "Về định dạng mẫu giao diện, nhóm đã lập hồ sơ đánh giá 03 phương án (Declarative Theme JSON v2, Liquid "
-        "DSL và MDX) tại ADR-0001 và thống nhất chọn Declarative Theme JSON v2 nhờ 04 ưu điểm: thuần dữ liệu "
-        "(không mở rộng bề mặt tấn công thực thi mã), đồng bộ 2 chiều hoàn hảo giữa trình sửa trực quan và trình "
-        "sửa mã JSON, tương thích ngược toàn bộ site v1 và cho phép kiểm định bảo mật chặt ở server trước khi "
-        "lưu (kích thước <= 128 KiB, độ sâu JSON <= 8, cấm trùng khóa, chặn XSS/SVG/SSRF nội bộ, kiểm tra độ "
-        "tương phản WCAG AA >= 4,5:1). Hệ thống cung cấp sẵn 08 mẫu giao diện phủ đủ 05 trang cốt lõi của mỗi "
-        "storefront (Trang chủ, Danh sách sản phẩm/Tìm kiếm, Chi tiết sản phẩm, Bộ sưu tập, Trang nội dung) với "
-        "05 bộ phông chữ Google Fonts chuẩn hóa (Bảng 3.23).",
+        "Về định dạng mẫu giao diện, ADR-0001 so sánh 03 phương án (Declarative Theme JSON v2, Liquid-subset DSL "
+        "và MDX giới hạn thành phần) và chọn JSON v2. Lý do chính: JSON v2 là dữ liệu thuần nên không phải tự "
+        "viết trình phân tích cú pháp; trình sửa trực quan và trình sửa JSON dùng chung một cấu trúc; site v1 cũ "
+        "vẫn đọc được; và server kiểm tra được trước khi lưu (tối đa 128 KiB, độ sâu JSON 8, cấm khóa trùng, "
+        "chặn XSS/SVG/SSRF, độ tương phản màu tối thiểu 4,5:1). Hệ thống có 08 mẫu dựng sẵn (Bảng 3.23), dùng "
+        "chung các trang Trang chủ, Danh mục/Tìm kiếm, Chi tiết sản phẩm, Giỏ hàng và Trang nội dung. Sau đợt "
+        "thống nhất giao diện, người bán tùy biến màu nhấn (được tự chỉnh để đạt tương phản 4,5:1), phông chữ "
+        "trong 05 phông cho phép, chế độ sáng/tối và nội dung từng khối; bo góc và mật độ dùng giá trị chung.",
     )
     add_styled_table(
         doc,
-        headers=["STT", "Mã mẫu (Template ID)", "Tông nền", "Ngành hàng định hướng & Đặc trưng bố cục"],
+        headers=["STT", "Mã mẫu (tên hiển thị)", "Tông nền", "Ngành hàng & đặc trưng bố cục"],
         rows=[
-            ["1", "editorial-craft", "Sáng", "Thủ công mỹ nghệ, thời trang thiết kế – bố cục tạp chí, hình ảnh lớn giàu cảm xúc."],
-            ["2", "minimal-studio", "Sáng", "Nội thất, gốm sứ, đồ decor – tối giản nhiều khoảng trắng, nhấn mạnh lưới sản phẩm."],
-            ["3", "modern-tech", "Sáng", "Điện tử, phụ kiện công nghệ – bố cục lưới kỹ thuật rõ ràng, khối thông số nổi bật."],
-            ["4", "fresh-market", "Sáng", "Thực phẩm sạch, nông sản, đặc sản – thẻ danh mục trực quan, nhấn mạnh nút thêm nhanh."],
-            ["5", "beauty-botanical", "Sáng", "Mỹ phẩm, chăm sóc sắc đẹp – bảng màu pastel ấm, khối đánh giá và bộ sưu tập theo nhu cầu."],
-            ["6", "classic-boutique", "Sáng", "Thời trang ứng dụng, phụ kiện – thanh điều hướng đa tầng, dải khuyến mãi nổi bật."],
-            ["7", "sport-active", "Tối (Dark)", "Đồ thể thao, streetwear – độ tương phản cao, nhịp thị giác mạnh, đạt chuẩn WCAG AA."],
-            ["8", "luxury-maison", "Tối (Dark)", "Trang sức, đồng hồ, cao cấp – nền tối sang trọng, điểm nhấn ánh kim và typography cổ điển."],
+            ["1", "minimal-fashion\n(Thời trang tối giản)", "Sáng", "Thời trang: Ảnh đứng giữa, chữ tinh gọn, lưới 3 cột so le độ cao."],
+            ["2", "editorial\n(Tạp chí Editorial)", "Sáng", "Biên tập & Bộ ảnh: Đầu trang tạp chí căn giữa, tiêu đề lớn chồng ảnh lệch tầng."],
+            ["3", "dense-grid\n(Lưới dày hiệu suất)", "Sáng", "Bán lẻ nhanh: Ô tìm kiếm lớn ngay đầu trang, bộ lọc cố định, lưới 5 cột."],
+            ["4", "craft-atelier\n(Xưởng thủ công)", "Sáng", "Xưởng sản xuất: Ảnh sản phẩm tràn màn, chữ góc dưới trái, dải công đoạn."],
+            ["5", "sport-active\n(Thể thao năng động)", "Tối", "Thể thao & Vận động: Tiêu đề đậm kiểu áp phích, ảnh cắt chéo mở theo cuộn."],
+            ["6", "luxury-maison\n(Cao cấp Maison)", "Tối", "Cao cấp & Tuyển chọn: Ảnh đóng khung giữa khoảng trống rộng, lưới 2 cột lớn."],
+            ["7", "one-page-launch\n(Một trang ra mắt)", "Sáng", "Ra mắt sản phẩm: Một sản phẩm giữ giữa màn, 3 chặng cuộn, nút mua luôn hiển thị."],
+            ["8", "multi-sku-catalog\n(Danh mục nhiều SKU)", "Sáng", "Kho sỉ & Đa biến thể: Danh sách theo hàng, di chuột xem ảnh, bảng SKU đặt nhanh."],
         ],
         col_widths=[1.1, 3.6, 2.3, 9.0],
         table_num="3.23",
-        caption="Danh mục 08 mẫu giao diện chuẩn Declarative Theme JSON v2 trên Site Studio",
+        caption="08 mẫu giao diện Declarative Theme JSON v2 trong Site Studio (web/src/features/site/templateCatalog.ts)",
         font_size=10.0,
         align_cols=["C", "L", "C", "L"],
     )
@@ -712,48 +703,45 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.7. Thiết kế trợ lý AI/RAG và kiểm soát quyền công cụ")
     add_para(
         doc,
-        "Trợ lý AI của NexusMart (services/assistant) được thiết kế theo triết lý \"Hữu ích trong ranh giới an "
-        "toàn tuyệt đối\", tập trung giải quyết 03 rủi ro cố hữu của chatbot thương mại điện tử: bịa thông tin "
-        "sản phẩm (hallucination), rò rỉ dữ liệu giữa các gian hàng (cross-tenant leakage) và bị lợi dụng thực "
-        "thi hành động trái phép (prompt injection / privilege escalation).",
+        "Trợ lý AI (services/assistant) được thiết kế để xử lý 03 rủi ro thường gặp của chatbot thương mại "
+        "điện tử: bịa thông tin sản phẩm (hallucination), lộ dữ liệu giữa các cửa hàng (cross-tenant leakage) "
+        "và bị dụ thực hiện hành động ngoài quyền (prompt injection, leo thang đặc quyền).",
     )
     add_para(
         doc,
-        "Ở tầng truy xuất ngữ cảnh (RAG), thay vì nhân bản kho vector riêng, dịch vụ assistant gọi trực tiếp "
-        "gRPC HybridSearch và SimilarProducts của dịch vụ search với tham số shop_id khóa cứng từ ngữ cảnh Host. "
-        "Dịch vụ search kết hợp danh sách xếp hạng từ tìm kiếm toàn văn tiếng Việt (Meilisearch) và tìm kiếm "
-        "ngữ nghĩa vector 256 chiều (pgvector HNSW) thông qua công thức Reciprocal Rank Fusion (RRF) với hằng số "
-        "làm mượt k = 60: Score(d) = 1/(60 + rank_meili(d)) + 1/(60 + rank_vec(d)). Toàn bộ câu trả lời tư vấn "
-        "chỉ được sinh dựa trên danh mục sản phẩm và chính sách đã truy xuất (grounding) kèm liên kết sản phẩm "
-        "thật. Ở tầng thực thi công cụ, dịch vụ tuân thủ nguyên tắc Zero-Ambient-Authority: không sở hữu khóa "
-        "đặc quyền riêng mà chuyển tiếp nguyên trạng JWT của người dùng cuối lên API Gateway (Bảng 3.24).",
+        "Ở bước truy xuất ngữ cảnh (RAG), assistant không giữ kho vector riêng mà gọi gRPC HybridSearch và "
+        "SimilarProducts của dịch vụ search, với shop_id lấy từ Host. Dịch vụ search ghép kết quả tìm kiếm toàn "
+        "văn tiếng Việt (Meilisearch) và tìm kiếm ngữ nghĩa trên vector 1536 chiều (pgvector, chỉ mục HNSW) "
+        "bằng Reciprocal Rank Fusion (RRF) với k = 60: Score(d) = 1/(60 + rank_meili(d)) + 1/(60 + rank_vec(d)). "
+        "Câu trả lời chỉ dựa trên sản phẩm và chính sách vừa truy xuất, kèm liên kết sản phẩm thật. Khi gọi công "
+        "cụ, assistant không có khóa đặc quyền riêng mà chuyển tiếp JWT của chính người dùng lên API Gateway, nên "
+        "quyền của công cụ không vượt quyền người dùng (Bảng 3.24).",
     )
     add_styled_table(
         doc,
         headers=["Tên công cụ (Tool)", "Đối tượng phép dùng", "Cơ chế ủy quyền & Ràng buộc an toàn"],
         rows=[
-            ["search_shop_products", "Khách / Người mua", "Gọi gRPC search kèm khóa cứng shop_id từ Host; không thể tìm sản phẩm cửa hàng khác."],
-            ["get_shop_policies", "Khách / Người mua", "Đọc chính sách đổi trả/giao hàng công khai của chính cửa hàng đang mở."],
-            ["get_order_status", "Người mua (có JWT)", "Chuyển tiếp JWT của người mua tới Gateway → order; order tự kiểm tra buyer_id và shop_id (chống BOLA)."],
-            ["add_to_cart", "Người mua (có JWT)", "Thêm đúng 01 SKU đã xác nhận vào giỏ hàng qua JWT user; TUYỆT ĐỐI không có công cụ tự đặt hàng/thanh toán."],
-            ["get_seller_report", "Người bán (có JWT)", "Chỉ kích hoạt tại Kênh Người Bán; chuyển tiếp JWT chủ shop để tổng hợp báo cáo doanh thu chính cửa hàng mình."],
-            ["handoff_to_agent", "Người mua", "Tạo phiếu hỗ trợ trong assistant_handoff_tickets kèm bản tóm tắt ngữ cảnh cho /admin/support và bật cờ khóa AI tạm thời."],
+            ["search_products", "Khách / Người mua", "Gọi dịch vụ search với shop_id cố định theo Host; không tìm được sản phẩm của cửa hàng khác."],
+            ["search_policies", "Khách / Người mua", "Tra tài liệu chính sách của nền tảng (đổi trả, vận chuyển, thanh toán, COD, phí, voucher, Flash Sale, bảo mật); câu trả lời phải trích nguồn."],
+            ["get_order_status", "Người mua (có JWT)", "Chuyển tiếp JWT của người mua; dịch vụ order tự kiểm tra buyer_id và shop_id (chống BOLA)."],
+            ["add_to_cart", "Người mua (có JWT)", "Thêm SKU vào giỏ sau khi người mua xác nhận. Không có công cụ đặt hàng hay thanh toán."],
+            ["get_seller_report", "Người bán (có JWT)", "Chỉ có ở Kênh Người Bán; chuyển tiếp JWT chủ shop để lấy báo cáo của chính cửa hàng đó."],
+            ["handoff_to_agent", "Người mua", "Tạo phiếu hỗ trợ (#HT-...) kèm tóm tắt hội thoại và mở hội thoại tin nhắn với cửa hàng."],
         ],
         col_widths=[3.6, 3.1, 9.3],
         table_num="3.24",
-        caption="Danh sách 06 công cụ (Tools) của Trợ lý AI và cơ chế kiểm soát quyền bằng JWT người dùng",
+        caption="06 công cụ của Trợ lý AI và cách kiểm soát quyền (services/assistant/internal/tools/registry.go)",
         font_size=10.0,
         align_cols=["L", "L", "L"],
     )
     add_para(
         doc,
-        "Xuyên suốt luồng xử lý, dữ liệu đi qua hệ thống phòng thủ 04 lớp Guardrail và kiểm soát chi phí: "
-        "(1) Lớp lọc đầu vào nhận diện các mẫu Direct Prompt Injection (ghi đè chỉ thị hệ thống, yêu cầu tiết lộ "
-        "system prompt, giả mạo vai trò admin); (2) Lớp bao đóng ngữ cảnh tách biệt dữ liệu mô tả/đánh giá sản "
-        "phẩm trong khối dữ liệu không tin cậy để vô hiệu hóa Indirect Prompt Injection ẩn trong nội dung người "
-        "dùng tạo; (3) Lớp lọc đầu ra kiểm duyệt và che PII/số điện thoại/JWT/khóa nội bộ trước khi đẩy SSE và "
-        "trước khi ghi log; và (4) Lớp hạn mức Redis Lua giới hạn 50.000 token/ngày và 500.000 VND/ngày nhằm "
-        "chống lạm dụng chi phí mô hình ngôn ngữ.",
+        "Ngoài ra, luồng xử lý có 04 lớp kiểm soát: (1) lọc đầu vào, nhận diện các mẫu prompt injection trực "
+        "tiếp (yêu cầu bỏ qua chỉ thị hệ thống, đòi xem system prompt, giả làm admin); (2) đặt mô tả và đánh giá "
+        "sản phẩm vào khối dữ liệu không tin cậy để giảm prompt injection gián tiếp nằm trong nội dung người dùng "
+        "tạo; (3) lọc đầu ra, che số điện thoại, JWT và khóa nội bộ trước khi gửi SSE và trước khi ghi log; (4) "
+        "hạn mức trên Redis: 50.000 token mỗi người dùng mỗi ngày (ASSISTANT_DAILY_USER_TOKEN_LIMIT) và trần chi "
+        "phí 500.000 VND mỗi ngày cho toàn hệ thống (ASSISTANT_DAILY_COST_LIMIT_VND).",
     )
 
     # ------------------------------------------------------------------
@@ -762,12 +750,11 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.8. Thiết kế bảo mật, triển khai và giám sát hệ thống")
     add_para(
         doc,
-        "Thiết kế an toàn và vận hành của NexusMart kết hợp mô hình phòng thủ theo chiều sâu (Defense-in-Depth) "
-        "với kiến trúc triển khai sẵn sàng mở rộng trên Kubernetes (Hình 3.7). Toàn bộ 15 Dockerfile của hệ thống "
-        "được xây dựng theo mẫu multi-stage gọn nhẹ, chạy bằng định danh người dùng dạng số không có quyền root "
-        "(UID 10001 cho Go/Rust và UID 1000 cho Next.js), kết hợp tệp .dockerignore tối ưu ngữ cảnh build (~560 KB). "
-        "Trong cụm mạng, chỉ duy nhất 02 điểm vào công khai là Web (:3300) và API Gateway (:28080); toàn bộ 11 "
-        "microservice nghiệp vụ, 10 CSDL, Redis, Meilisearch và NATS đều cách ly trong mạng nội bộ.",
+        "Phần bảo mật và vận hành theo hướng phòng thủ nhiều lớp, triển khai được trên Kubernetes (Hình 3.7). "
+        "Các Dockerfile dùng build nhiều giai đoạn; 13 dịch vụ và web chạy bằng người dùng không phải root "
+        "(UID 10001), kèm .dockerignore để thu gọn ngữ cảnh build. Chỉ 02 điểm vào được mở ra ngoài là Web "
+        "(:3300) và API Gateway (:8080); 11 dịch vụ nghiệp vụ, các CSDL, Redis, Meilisearch và NATS chỉ nằm "
+        "trong mạng nội bộ.",
     )
     add_diagram(
         doc,
@@ -782,29 +769,29 @@ def build_chapter_3(doc: Document) -> None:
         headers=["Trụ cột thiết kế", "Biện pháp kỹ thuật cụ thể trong NexusMart"],
         rows=[
             [
-                "Xác thực, Phân quyền &\nMật mã hóa",
-                "Mật khẩu băm Argon2id; JWT bất đối xứng Ed25519 tách rời bộ khóa (disjoint KIDs) giữa token người dùng cuối (15 phút) và token nội bộ từng service; Refresh Token xoay vòng kèm phát hiện tái sử dụng theo family_id; RBAC 6 vai trò / 56 capabilities; mã hóa AES-256-GCM cho tài khoản ngân hàng và khóa hãng vận chuyển; audit_logs có trigger chặn sửa/xóa.",
+                "Xác thực, phân quyền\nvà mã hóa",
+                "Mật khẩu băm Argon2id; JWT ký Ed25519, khóa của token người dùng (hạn 15 phút) tách khỏi khóa service JWT; refresh token xoay vòng, phát hiện dùng lại theo family_id; RBAC 6 vai trò / 56 capability; số tài khoản ngân hàng, khóa cổng thanh toán và hãng vận chuyển được mã hóa AES-256-GCM khi lưu; trigger trên audit_logs chặn sửa và xóa.",
             ],
             [
-                "Triển khai Kubernetes,\nHelm & CI/CD",
-                "Đóng gói 14 Helm Chart (đã vượt qua 28/28 lượt helm lint --strict và kubeconform), cấu hình sẵn HorizontalPodAutoscaler (HPA) cho gateway/order/search và chiến lược RollingUpdate không gián đoạn (maxUnavailable=0). Kịch bản deploy/k8s/scripts/deploy.sh, lệnh make deploy và 03 workflow GitHub Actions (ci.yml, security.yml, deploy.yml chạy chế độ kích hoạt thủ công workflow_dispatch).",
+                "Kubernetes, Helm\nvà CI/CD",
+                "14 Helm chart, mỗi chart có HorizontalPodAutoscaler và RollingUpdate với maxUnavailable cấu hình được. Triển khai qua deploy/k8s/scripts/deploy.sh hoặc make deploy, có sẵn cấu hình cụm thử nghiệm kind (deploy/k8s/kind-config.yaml). 03 workflow GitHub Actions: ci.yml, security.yml và deploy.yml (chỉ chạy thủ công bằng workflow_dispatch).",
             ],
             [
-                "Sao lưu &\nPhục hồi dữ liệu",
-                "Công cụ tools/backup/backup.sh sử dụng pg_dump nhất quán MVCC cho toàn bộ 09 CSDL PostgreSQL nghiệp vụ (kèm tùy chọn mã hóa AES-256-CBC và tải lên kho S3/SeaweedFS), đi cùng kịch bản diễn tập phục hồi tự động restore-drill.sh kiểm tra đối chiếu 100% số bảng và số dòng dữ liệu.",
+                "Sao lưu và\nkhôi phục",
+                "tools/backup/backup.sh dùng pg_dump (bản chụp nhất quán theo MVCC) cho mọi CSDL trên postgres và search_db trên search-postgres; tùy chọn mã hóa AES-256-CBC và tải lên S3/SeaweedFS. restore-drill.sh khôi phục vào môi trường tạm, kiểm tra SHA-256 và so khớp số dòng của từng bảng; pitr-drill.sh diễn tập khôi phục theo thời điểm.",
             ],
             [
-                "Khả năng quan sát\n(Observability 3 trụ cột)",
-                "Toàn bộ dịch vụ Go/Rust tích hợp OpenTelemetry (chuẩn hóa OTEL_EXPORTER_OTLP_INSECURE trên 11/11 Go service) xuất: (1) Metrics RED về Prometheus (16/16 targets) kèm 24 luật SLO gửi Alertmanager → Telegram Relay; (2) JSON log có trace_id đã che PII/JWT/DSN thu gom bởi Promtail → Loki; (3) Distributed Trace về Tempo; hợp nhất trên 04 bảng điều khiển Grafana (:3400).",
+                "Khả năng quan sát",
+                "Dịch vụ Go/Rust dùng OpenTelemetry: (1) metric RED về Prometheus, có luật SLO (slo.yml: 17 recording rule, 8 cảnh báo), luật cho trợ lý AI và sao lưu, gửi Alertmanager → Telegram Relay; (2) log JSON có trace_id, đã che PII/JWT/DSN, gom qua Promtail → Loki; (3) trace phân tán về Tempo. Grafana (:3400) có 05 dashboard.",
             ],
             [
-                "Giám sát thông minh\nAIOps Engine (Rust)",
-                "Tiêu thụ chỉ ~20,83 MiB RAM; tách bạch 03 tầng: (1) Phát hiện bất thường thống kê thời gian thực bằng Z-score + EWMA trên các chỉ số RED; (2) Gom ngữ cảnh tương quan đa nguồn (Loki + Tempo + lịch sử triển khai), che PII và phân tích nguyên nhân gốc (RCA); (3) Tầng tự khắc phục an toàn khóa danh sách trắng (chỉ restart/scale), giới hạn <= 3 lần/giờ và mặc định dry-run=true.",
+                "AIOps (Rust)",
+                "03 tầng: (1) phát hiện bất thường trên chỉ số RED bằng Z-score (ngưỡng 3,0) và EWMA; (2) gom ngữ cảnh từ Loki, Tempo và lịch sử triển khai, che PII rồi phân tích nguyên nhân; (3) khắc phục theo danh sách cho phép (restart, scale), tối đa 3 lần/giờ mỗi dịch vụ và 9 lần/giờ toàn cụm; mặc định dry_run = true, auto_remediate = false.",
             ],
         ],
         col_widths=[3.6, 12.4],
         table_num="3.25",
-        caption="Tổng hợp thiết kế bảo mật, triển khai, sao lưu và giám sát thông minh (Observability & AIOps)",
+        caption="Tổng hợp thiết kế bảo mật, triển khai, sao lưu, giám sát và AIOps",
         font_size=10.0,
         align_cols=["L", "L"],
     )
@@ -815,74 +802,40 @@ def build_chapter_3(doc: Document) -> None:
     add_h2(doc, "3.9. Thiết kế giao diện các phân hệ chính")
     add_para(
         doc,
-        "Giao diện người dùng của NexusMart được xây dựng thống nhất trên thư viện thành phần shadcn/ui và "
-        "Tailwind CSS v4 theo kiến trúc biến thiết kế --ui-* (ADR-0011), giúp cùng một tập thành phần cốt lõi "
-        "(thẻ sản phẩm, bộ lọc tìm kiếm, ngăn kéo giỏ hàng, khung chat, khung Trợ lý AI) tự động thích ứng mượt "
-        "mà giữa 08 mẫu giao diện sáng/tối mà không phải lặp mã nguồn. Toàn bộ 65 trang ứng dụng (page.tsx) được "
-        "phân thành 04 phân khu rõ ràng tại Bảng 3.26, bảo đảm tương thích đa thiết bị (Desktop và Mobile).",
+        "Giao diện dùng chung thư viện thành phần shadcn/ui và Tailwind CSS v4 với hệ biến thiết kế --ui-* "
+        "(ADR-0011), nhờ đó cùng một bộ thành phần (thẻ sản phẩm, bộ lọc, ngăn kéo giỏ hàng, khung chat, khung "
+        "trợ lý AI) hiển thị được với cả 08 mẫu giao diện sáng/tối mà không phải viết lại. 65 trang (page.tsx) "
+        "chia thành 04 nhóm route (Bảng 3.26), hiển thị được trên máy tính và điện thoại.",
     )
     add_styled_table(
         doc,
         headers=["Phân khu giao diện", "Số trang", "Tuyến URL đại diện", "Trọng tâm trải nghiệm người dùng"],
         rows=[
-            ["Cổng nền tảng &\nDanh bạ cửa hàng", "8", "/, /about, /help, /shops, /register, /login, /forgot-password, /reset-password", "Giới thiệu nền tảng đa cửa hàng, khám phá 14 cửa hàng trưng bày (4 may mặc + 10 đa ngành) và cổng xác thực đăng nhập/đăng ký."],
-            ["Storefront cửa hàng\n(Cô lập theo Host)", "22", "http://<slug>.nexusmart.localhost:3300/\n/products, /products/[slug], /search, /cart, /checkout, /orders, /account, /collections/[slug], /pages/[slug]", "Giao diện thương hiệu riêng theo 8 mẫu JSON v2, tìm kiếm hybrid tức thì, chọn SKU, Checkout 34 tỉnh & VietQR SSE, đổi trả, quản lý phiên/đổi email (/account), Chat WS và Trợ lý AI SSE."],
-            ["Kênh Người Bán &\nSite Studio", "24", "/seller, /seller/products, /seller/orders, /seller/site, /seller/promotions, /seller/chat, /seller/finance, /seller/customers", "Bảng điều khiển vận hành cửa hàng: nhập CSV hàng loạt, in nhãn vận đơn PDF, trình sửa trực quan ↔ JSON Site Studio, CRM khách hàng và sổ dư/rút tiền."],
-            ["Trang Quản Trị\n(6 vai trò nội bộ)", "11", "/admin, /admin/shops, /admin/moderation, /admin/sites, /admin/flash-sale, /admin/reconciliation, /admin/disputes, /admin/support, /admin/settings, /admin/policies, /admin/audit-log", "Điều hướng động theo capabilities của từng vai trò: duyệt KYC, tạm ngưng 2 người, phân xử khiếu nại, hàng đợi phiếu hỗ trợ CSKH (/admin/support), đối soát và audit log."],
+            ["Cổng nền tảng &\nDanh bạ cửa hàng", "8", "/, /about, /help, /shops, /register, /login, /forgot-password, /reset-password", "Giới thiệu nền tảng, danh bạ cửa hàng (dữ liệu mẫu có 14 cửa hàng: 4 may mặc, 10 đa ngành), đăng nhập và đăng ký."],
+            ["Storefront cửa hàng\n(tách theo Host)", "22", "http://<subdomain>.nexusmart.localhost:3300/\n/products, /products/[slug], /search, /cart, /checkout, /orders, /account, /collections/[slug], /pages/[slug], /flash-sale, /vouchers, /track-order", "Giao diện riêng theo 8 mẫu JSON v2, tìm kiếm hybrid, chọn SKU, checkout với địa chỉ 34 tỉnh và VietQR (SSE), đổi trả, quản lý phiên và email (/account), chat WebSocket, trợ lý AI (SSE)."],
+            ["Kênh Người Bán\nvà Site Studio", "24", "/seller, /seller/products, /seller/orders, /seller/site, /seller/promotions, /seller/chat, /seller/finance, /seller/customers", "Vận hành cửa hàng: nhập sản phẩm bằng CSV, in nhãn vận đơn PDF, Site Studio (trình sửa trực quan và JSON), ghi chú khách hàng, số dư và rút tiền."],
+            ["Trang quản trị\n(6 vai trò nội bộ)", "11", "/admin, /admin/shops, /admin/moderation, /admin/sites, /admin/flash-sale, /admin/reconciliation, /admin/disputes, /admin/support, /admin/settings, /admin/policies, /admin/audit-log", "Menu hiển thị theo capability của vai trò: duyệt KYC, tạm ngưng cửa hàng, phân xử khiếu nại, phiếu hỗ trợ (/admin/support), đối soát và nhật ký kiểm toán."],
         ],
         col_widths=[3.2, 1.5, 4.7, 6.6],
         table_num="3.26",
-        caption="Sơ đồ phân khu thiết kế giao diện 65 trang của ứng dụng Web NexusMart",
+        caption="Phân nhóm 65 trang của ứng dụng web NexusMart",
         font_size=10.0,
         align_cols=["L", "C", "L", "L"],
     )
 
     add_para(
         doc,
-        "Dưới đây là 04 khung minh họa thiết kế bố cục đại diện cho 04 phân khu giao diện trọng tâm (cấu trúc "
-        "bố cục chi tiết của từng màn hình cài đặt hoàn chỉnh được thể hiện tiếp ở Mục 4.2).",
-    )
-    add_screenshot_placeholder(
-        doc,
-        fig_num="3.8",
-        caption="Thiết kế bố cục Storefront độc lập theo mẫu Declarative Theme JSON v2 (nhánh người mua)",
-        route_url="http://bach-dang.nexusmart.localhost:3300/",
-        viewport="Desktop 1440×900 & Mobile 390×844",
-        capture_notes="Thể hiện thanh điều hướng thương hiệu riêng, Hero Banner, khối bộ sưu tập, lưới sản phẩm SKU và nút nổi Trợ lý AI + Chat.",
-    )
-    add_screenshot_placeholder(
-        doc,
-        fig_num="3.9",
-        caption="Thiết kế bố cục luồng Checkout đa phương thức (34 tỉnh 2 cấp, 6 tầng giảm giá & VietQR SSE)",
-        route_url="http://bach-dang.nexusmart.localhost:3300/checkout",
-        viewport="Desktop 1440×900",
-        capture_notes="Thể hiện form chọn tỉnh/phường xã 2 cấp, tóm tắt 6 tầng khuyến mãi/xu, chọn COD/VietQR/ZaloPay và hộp mã QR chờ SSE.",
-    )
-    add_screenshot_placeholder(
-        doc,
-        fig_num="3.10",
-        caption="Thiết kế bố cục Site Studio hai chế độ (Trình sửa trực quan ↔ Trình sửa mã JSON v2 kèm xem trước)",
-        route_url="http://nexusmart.localhost:3300/seller/site",
-        viewport="Desktop 1440×900",
-        capture_notes="Thể hiện bộ chọn 8 mẫu giao diện (sáng/tối), bảng tùy biến màu sắc kiểm WCAG, trình sửa JSON báo lỗi Dòng/Cột và nút Xuất bản.",
-    )
-    add_screenshot_placeholder(
-        doc,
-        fig_num="3.11",
-        caption="Thiết kế bố cục Trang Quản Trị phân quyền theo vai trò và Nhật ký kiểm toán",
-        route_url="http://nexusmart.localhost:3300/admin",
-        viewport="Desktop 1440×900",
-        capture_notes="Thể hiện thanh bên RBAC theo vai trò, thẻ thống kê toàn nền tảng, bảng duyệt KYC/đối soát và bộ lọc Audit Log.",
+        "Ảnh chụp giao diện thực tế của các nhóm trang trên bản triển khai được trình bày ở Mục 4.2.",
     )
 
     add_callout(
         doc,
         "Tóm lược Chương III",
         [
-            "Chương III đã trình bày trọn vẹn bản thiết kế kỹ thuật của NexusMart: tập công nghệ đồng nhất Go/Rust/Next.js, "
-            "kiến trúc 13 dịch vụ backend, mô hình dữ liệu 10 CSDL cô lập kèm 16 bảng từ điển cốt lõi, 11 hợp đồng Protobuf "
-            "(245 RPC), 04 cơ chế kỹ thuật lõi (Checkout Saga, Flash Sale Lua, Sổ cái ghi kép Rust, Outbox/DLQ), cơ chế cô "
-            "lập đa cửa hàng theo Host, Trợ lý AI/RAG có Guardrail và kiến trúc triển khai K8s/Observability/AIOps. Chương IV "
-            "sẽ trình bày kết quả cài đặt thực tế và toàn bộ bằng chứng kiểm thử định lượng.",
+            "Chương III trình bày thiết kế kỹ thuật của NexusMart: công nghệ Go/Rust/Next.js, kiến trúc 13 dịch vụ "
+            "backend, 11 CSDL tách riêng với các bảng chính, 11 hợp đồng Protobuf (284 RPC), 04 cơ chế lõi (Checkout "
+            "Saga, Flash Sale bằng Lua, sổ cái ghi kép, Outbox/DLQ), cơ chế tách cửa hàng theo Host, trợ lý AI/RAG "
+            "có guardrail và kiến trúc triển khai K8s, giám sát, AIOps. Chương IV trình bày kết quả cài đặt và "
+            "kiểm thử.",
         ],
     )

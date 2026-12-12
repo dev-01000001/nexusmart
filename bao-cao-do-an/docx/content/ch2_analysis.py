@@ -22,7 +22,7 @@ from docx_helpers import (
     add_h3,
     add_para,
     add_styled_table,
-    add_usecase_spec_table,
+    add_usecase_scenario_table,
 )
 
 
@@ -35,10 +35,10 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.1. Các tác nhân và quyền sử dụng")
     add_para(
         doc,
-        "NexusMart hoạt động trong mô hình đa cửa hàng có phân tách chặt chẽ giữa người dùng cuối của từng "
-        "storefront, chủ cửa hàng, đội ngũ quản trị nội bộ và các tác nhân hệ thống bên ngoài. Việc xác định "
-        "rõ ranh giới tác nhân ngay từ bước phân tích là nền tảng cho cơ chế kiểm soát truy cập theo vai trò "
-        "(RBAC) và kiểm soát truy cập mức đối tượng (chống BOLA/IDOR) ở tầng API Gateway và từng microservice.",
+        "NexusMart có bốn nhóm người dùng (khách và người mua trên từng storefront, người bán, quản trị viên "
+        "nội bộ, kỹ sư vận hành) và bốn nhóm hệ thống bên ngoài. Ranh giới tác nhân xác định ở bước này là cơ "
+        "sở cho phân quyền theo vai trò (RBAC) và kiểm tra quyền trên từng đối tượng (chống BOLA/IDOR) ở API "
+        "Gateway và ở từng dịch vụ.",
     )
 
     add_styled_table(
@@ -46,50 +46,51 @@ def build_chapter_2(doc: Document) -> None:
         headers=["STT", "Tác nhân", "Loại", "Vai trò và phạm vi tương tác chính"],
         rows=[
             ["1", "Khách vãng lai\n(Guest)", "Người dùng", "Truy cập storefront của một cửa hàng qua tên miền phụ/tên miền riêng, tìm kiếm sản phẩm, xem chi tiết SKU, đánh giá và đăng ký tài khoản."],
-            ["2", "Người mua\n(Buyer)", "Người dùng", "Đã xác thực tài khoản; quản lý giỏ hàng theo cửa hàng, săn Flash Sale, áp voucher/xu, đặt hàng, thanh toán, theo dõi vận đơn, đổi trả, đánh giá, chat WS, hỏi đáp Trợ lý AI và quản lý bảo mật phiên."],
-            ["3", "Người bán\n(Seller)", "Người dùng", "Chủ cửa hàng đã duyệt KYC; quản lý sản phẩm/SKU, nhập CSV, xử lý đơn & tạo vận đơn, tùy biến giao diện Site Studio (8 mẫu JSON v2 + custom domain), khuyến mãi shop, chat khách hàng và quản lý sổ dư/rút tiền."],
-            ["4", "Quản trị viên nền tảng\n(6 vai trò nội bộ)", "Người dùng", "Gồm super_admin, admin, moderator, cskh, accountant và ops với 56 capabilities tách bạch: duyệt KYC/sản phẩm, giải quyết khiếu nại & phiếu hỗ trợ AI, cấu hình phí sàn/cổng thanh toán/vận chuyển, đối soát chi trả và kiểm toán."],
-            ["5", "Kỹ sư vận hành\n(Ops / SRE)", "Người dùng", "Giám sát chỉ số RED/SLO trên Grafana, nhận cảnh báo Telegram & phân tích RCA từ AIOps Engine, vận hành triển khai Helm/K8s và diễn tập sao lưu – phục hồi."],
-            ["6", "Cổng thanh toán\n(VietQR / ZaloPay)", "Hệ thống ngoài", "Tiếp nhận yêu cầu tạo mã QR/giao dịch thanh toán và gửi Webhook bất đồng bộ có chữ ký HMAC để xác nhận thanh toán về dịch vụ payment (mặc định mock khi chưa cấp khóa thật)."],
-            ["7", "Hãng vận chuyển\n(GHN / GHTK)", "Hệ thống ngoài", "Cung cấp API ước tính cước, tạo vận đơn/nhãn in và đẩy Webhook cập nhật trạng thái giao hàng hoặc hoàn hàng về dịch vụ shipping (mặc định adapter mock có resilience)."],
-            ["8", "Nhà cung cấp AI\n(LLM / Embedding)", "Hệ thống ngoài", "Sinh câu trả lời tư vấn RAG, mô tả sản phẩm, tóm tắt đánh giá, RCA sự cố AIOps và vector nhúng 256 chiều (mặc định chế độ mock xác định phục vụ đánh giá tái lập)."],
-            ["9", "Kênh cảnh báo &\nEmail (Mailpit / Telegram)", "Hệ thống ngoài", "Chuyển phát email OTP đăng ký/đổi email/cảnh báo bảo mật, thông báo trạng thái đơn hàng và đẩy cảnh báo vận hành từ Alertmanager/AIOps."],
+            ["2", "Người mua\n(Buyer)", "Người dùng", "Đã đăng nhập; giỏ hàng theo cửa hàng, Flash Sale, voucher và xu, đặt hàng, thanh toán, theo dõi vận đơn, đổi trả, đánh giá, chat, hỏi trợ lý AI, quản lý phiên đăng nhập."],
+            ["3", "Người bán\n(Seller)", "Người dùng", "Chủ cửa hàng đã qua KYC; sản phẩm và SKU, nhập CSV, xử lý đơn và tạo vận đơn, thiết kế website (8 mẫu, tên miền riêng), khuyến mãi của shop, chat với khách, số dư và rút tiền."],
+            ["4", "Quản trị viên nền tảng\n(6 vai trò nội bộ)", "Người dùng", "super_admin, admin, moderator, cskh, accountant và ops, chia 56 quyền: duyệt KYC và sản phẩm, khiếu nại và phiếu hỗ trợ từ trợ lý AI, phí sàn, cổng thanh toán, hãng vận chuyển, đối soát, chi trả và nhật ký kiểm toán."],
+            ["5", "Kỹ sư vận hành\n(Ops / SRE)", "Người dùng", "Theo dõi RED và SLO trên Grafana, nhận cảnh báo Telegram và báo cáo RCA từ AIOps, triển khai qua Helm, diễn tập sao lưu và khôi phục."],
+            ["6", "Cổng thanh toán\n(VietQR / ZaloPay)", "Hệ thống ngoài", "Nhận yêu cầu tạo mã QR hoặc giao dịch, gửi webhook có chữ ký HMAC về dịch vụ payment để xác nhận thanh toán. Mặc định chạy mock khi chưa cấp khoá thật."],
+            ["7", "Hãng vận chuyển\n(GHN / GHTK)", "Hệ thống ngoài", "Cung cấp API tính cước, tạo vận đơn và nhãn, gửi webhook trạng thái giao hoặc hoàn hàng về dịch vụ shipping. Mặc định dùng adapter Mock."],
+            ["8", "Nhà cung cấp AI\n(LLM / Embedding)", "Hệ thống ngoài", "Sinh câu trả lời tư vấn, mô tả sản phẩm, tóm tắt đánh giá, diễn giải RCA và vector nhúng 1536 chiều. Mặc định chạy mock tất định để kết quả đánh giá lặp lại được."],
+            ["9", "Kênh cảnh báo &\nEmail (Mailpit / Telegram)", "Hệ thống ngoài", "Gửi email OTP, cảnh báo bảo mật, thông báo đơn hàng (Mailpit trong môi trường phát triển) và chuyển cảnh báo vận hành từ Alertmanager, AIOps sang Telegram."],
         ],
         col_widths=[1.0, 3.6, 2.3, 9.1],
         table_num="2.1",
-        caption="Danh sách các tác nhân người dùng và tác nhân hệ thống ngoài trong NexusMart",
+        caption="Tác nhân người dùng và hệ thống bên ngoài của NexusMart",
         font_size=10.5,
         align_cols=["C", "L", "C", "L"],
     )
 
     add_para(
         doc,
-        "Riêng đối với phân hệ Quản trị nền tảng, NexusMart không sử dụng một quyền admin duy nhất mà áp dụng "
-        "mô hình phân quyền chi tiết dựa trên tệp định nghĩa chuẩn hóa pkg/common/auth/capabilities.json gồm "
-        "06 vai trò nội bộ và 56 capabilities. Nguyên tắc đặc quyền tối thiểu được thực thi tại cả API Gateway "
-        "lẫn từng microservice gRPC: ví dụ, nhân viên CSKH có quyền đọc đơn hàng và xử lý phiếu hỗ trợ nhưng "
-        "không được phép duyệt chi trả tài chính; kế toán (accountant) chỉ duyệt đối soát/chi trả mà không được "
-        "can thiệp phân quyền người dùng hay duyệt sản phẩm. Bảng 2.2 tóm tắt ma trận phân quyền thực tế.",
+        "Phân hệ Quản trị không dùng một quyền admin chung. Tệp pkg/common/auth/capabilities.json định nghĩa "
+        "06 vai trò và 56 quyền (capability); API Gateway và từng dịch vụ gRPC đều đọc tệp này để kiểm quyền. "
+        "Ví dụ, CSKH xem được đơn hàng, xử lý đổi trả và phiếu hỗ trợ nhưng không duyệt chi trả; kế toán "
+        "(accountant) duyệt đối soát, hoàn tiền và chi trả nhưng không duyệt sản phẩm; chỉ super_admin được "
+        "cấp vai trò và tạo tài khoản nhân viên. Bảng 2.2 gom 56 quyền thành 12 nhóm.",
     )
 
     add_styled_table(
         doc,
-        headers=["Nhóm quyền nghiệp vụ (56 capabilities)", "Super\nAdmin", "Admin", "Moderator", "CSKH", "Accountant", "Ops"],
+        headers=["Nhóm quyền (capability)", "Super\nAdmin", "Admin", "Moderator", "CSKH", "Accountant", "Ops"],
         rows=[
-            ["Quản lý người dùng (users.read / status.write)", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Xem / Khóa", "Chỉ xem", "Xem / Khóa"],
-            ["Cấp vai trò nội bộ (users.role.write)", "Có", "Không", "Không", "Không", "Không", "Không"],
-            ["Duyệt KYC shop & Tạm ngưng 2 người (shops.*)", "Đầy đủ", "Đầy đủ", "Duyệt / Khóa", "Chỉ xem", "Chỉ xem", "Chỉ xem"],
-            ["Duyệt sản phẩm, danh mục, từ khóa cấm (products.*, categories.*)", "Đầy đủ", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Không", "Chỉ xem"],
-            ["Kiểm duyệt đánh giá & Site storefront (reviews.*, sites.*)", "Đầy đủ", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Không", "Chỉ xem"],
-            ["Đơn hàng, Khiếu nại & Phiếu hỗ trợ AI (complaints.*, support_tickets.*)", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Đầy đủ", "Chỉ xem", "Chỉ xem"],
-            ["Khuyến mãi, Voucher & Flash Sale toàn sàn (promotions.*, flash_sales.*)", "Đầy đủ", "Đầy đủ", "Chỉ xem", "Không", "Chỉ xem", "Đầy đủ"],
-            ["Phí sàn, Thanh toán, Đối soát & Chi trả (payments.*, payouts.*, reconciliation.*)", "Đầy đủ", "Xem / Cấu hình", "Không", "Không", "Đầy đủ", "Chỉ xem"],
-            ["Hãng vận chuyển & Cấu hình hệ thống (shipping.*, config.*)", "Đầy đủ", "Đầy đủ", "Không", "Không", "Chỉ xem", "Đầy đủ"],
-            ["Nhật ký kiểm toán & Vận hành AIOps (audit_logs.read, ops.*)", "Đầy đủ", "Đầy đủ", "Xem Audit", "Xem Audit", "Xem Audit", "Đầy đủ"],
+            ["Người dùng, nhân viên (users.*, staff.create)", "Đầy đủ", "Xem, khoá", "Xem", "Xem, khoá", "Xem", "Xem, khoá"],
+            ["Duyệt KYC, tạm ngưng cửa hàng (shops.read/review/suspend.*/unsuspend)", "Đầy đủ", "Đầy đủ", "Duyệt, đề nghị tạm ngưng", "Xem", "Xem", "Đầy đủ"],
+            ["Tài khoản ngân hàng của shop (shops.bank.*)", "Đầy đủ", "Đầy đủ", "–", "–", "Đầy đủ", "Xem"],
+            ["Danh mục, phí theo danh mục (categories.*, fees.category.*)", "Đầy đủ", "Đầy đủ", "Sửa danh mục", "–", "Xem danh mục, sửa phí", "Sửa danh mục, xem phí"],
+            ["Sản phẩm, từ khoá cấm (products.*, banned_keywords.*)", "Đầy đủ", "Đầy đủ", "Đầy đủ", "Xem sản phẩm", "–", "Xem"],
+            ["Voucher, Flash Sale, xu (vouchers.*, flash_sales.*, coins.credit)", "Đầy đủ", "Đầy đủ", "Xem, duyệt SP Flash Sale", "Xem voucher", "Xem voucher, cộng xu", "Voucher, Flash Sale"],
+            ["Đơn hàng, đổi trả, hoàn tiền (orders.*, returns.*, refunds.*)", "Đầy đủ", "Đầy đủ", "–", "Xem, xử lý đổi trả, tạo hoàn tiền", "Xem, tạo, duyệt, quyết toán hoàn tiền", "Xem, xử lý đổi trả"],
+            ["Tài chính (fees.payment.*, ledger.read, reconciliation, escrow, payouts.*, reports.read)", "Đầy đủ", "Đầy đủ", "–", "–", "Đầy đủ", "Xem"],
+            ["Phương thức thanh toán, hãng vận chuyển, reindex (payment_methods.*, carriers.*, search.reindex)", "Đầy đủ", "Đầy đủ", "–", "–", "Phương thức thanh toán", "Đầy đủ"],
+            ["Website cửa hàng (sites.*)", "Đầy đủ", "Đầy đủ", "Xem, tạm ngưng", "Xem", "–", "Đầy đủ"],
+            ["Phiếu hỗ trợ, chính sách trợ lý AI (support_tickets.*, assistant_policies.*)", "Đầy đủ", "Đầy đủ", "Chính sách AI", "Phiếu hỗ trợ, xem chính sách", "–", "Xem phiếu, sửa chính sách"],
+            ["Nhật ký kiểm toán, hàng chờ duyệt (audit_logs.read, approvals.read)", "Xem", "Xem", "Xem", "Xem", "Xem", "Xem"],
         ],
         col_widths=[4.6, 1.8, 1.6, 2.2, 1.7, 2.4, 1.7],
         table_num="2.2",
-        caption="Ma trận phân quyền RBAC giữa 06 vai trò quản trị nội bộ và các nhóm capabilities",
+        caption="Ma trận phân quyền của 06 vai trò quản trị theo nhóm quyền (nguồn: capabilities.json)",
         font_size=9.0,
         align_cols=["L", "C", "C", "C", "C", "C", "C"],
     )
@@ -100,52 +101,50 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.2. Quy trình nghiệp vụ chính")
     add_para(
         doc,
-        "Hoạt động cốt lõi của NexusMart được tổ chức thành 05 quy trình nghiệp vụ liên hoàn, liên kết dữ liệu "
-        "giữa các microservice mà không tạo ràng buộc trực tiếp ở tầng cơ sở dữ liệu:",
+        "NexusMart có 05 quy trình nghiệp vụ chính. Các dịch vụ trao đổi dữ liệu qua gRPC hoặc sự kiện, không "
+        "đọc trực tiếp CSDL của nhau:",
     )
     add_bullet(
         doc,
-        "Người bán đăng ký tài khoản, gửi hồ sơ KYC kèm giấy phép kinh doanh và địa chỉ lấy hàng (theo chuẩn "
-        "34 tỉnh 2 cấp). Sau khi quản trị viên phê duyệt, chủ cửa hàng thiết kế giao diện trên Site Studio "
-        "(chọn 1 trong 8 mẫu JSON v2, tùy biến màu sắc/font/bố cục, gắn tên miền phụ hoặc tên miền riêng) và "
-        "nhấn Xuất bản để tạo một bản ghi phiên bản bất biến trong site_versions.",
+        "Người bán đăng ký, gửi hồ sơ KYC kèm giấy phép kinh doanh và địa chỉ lấy hàng (danh mục 34 tỉnh, 2 "
+        "cấp). Sau khi quản trị viên duyệt, người bán chọn 1 trong 8 mẫu giao diện, chỉnh màu nhấn, font, chế "
+        "độ sáng/tối và nội dung các khối, gắn tên miền phụ hoặc tên miền riêng rồi xuất bản. Mỗi lần xuất bản "
+        "tạo một phiên bản bất biến trong site_versions.",
         bold_prefix="1. Quy trình khởi tạo cửa hàng, duyệt KYC và xuất bản storefront: ",
     )
     add_bullet(
         doc,
-        "Người mua duyệt storefront riêng của cửa hàng, tìm kiếm tiếng Việt (hybrid từ khóa + ngữ nghĩa), "
-        "thêm SKU vào giỏ hàng Redis và đặt hàng. Hệ thống kích hoạt Checkout Saga gồm các bước: kiểm tra "
-        "khóa chống lặp (Idempotency-Key), tính cước vận chuyển, giữ tồn kho lạc quan (optimistic locking), "
-        "giữ suất Flash Sale/voucher/xu, tạo nhóm đơn hàng và khởi tạo giao dịch thanh toán (COD/VietQR/ZaloPay). "
-        "Nếu bất kỳ bước nào thất bại, bộ điều phối tự động thực thi các bước bù trừ để trả tồn kho và khuyến mãi.",
+        "Người mua xem storefront, tìm kiếm (kết hợp từ khoá và ngữ nghĩa), thêm SKU vào giỏ và đặt hàng. "
+        "Checkout Saga lần lượt: kiểm tra Idempotency-Key, tính phí vận chuyển, giữ tồn kho (optimistic "
+        "locking), giữ suất Flash Sale, voucher và xu, tạo nhóm đơn, tạo giao dịch thanh toán (COD, VietQR, "
+        "ZaloPay). Bước nào lỗi thì bộ điều phối chạy bước bù trừ để trả lại tồn kho và khuyến mãi.",
         bold_prefix="2. Quy trình mua sắm và điều phối đặt hàng (Checkout Saga): ",
     )
     add_bullet(
         doc,
-        "Đơn hàng chuyển qua chuỗi trạng thái được kiểm soát chặt (PENDING_PAYMENT → PENDING_CONFIRM → "
-        "PREPARING → SHIPPING → DELIVERED → COMPLETED). Khi người bán xác nhận, dịch vụ shipping tạo vận đơn "
-        "và nhãn PDF; Webhook hãng vận chuyển cập nhật trạng thái giao hàng. Nếu phát sinh lỗi sản phẩm trong "
-        "cửa sổ đổi trả, người mua tạo yêu cầu kèm bằng chứng ảnh; khi được duyệt (hoặc phân xử bởi CSKH khi "
-        "khiếu nại), hệ thống tạo vận đơn hoàn hàng và kích hoạt Refund Saga trả lại tiền, tồn kho và xu.",
+        "Đơn hàng đi qua máy trạng thái PENDING_PAYMENT → PENDING_CONFIRM → PREPARING → SHIPPING → "
+        "DELIVERED → COMPLETED; chuyển trạng thái sai thứ tự hoặc sai vai trò bị từ chối. Khi người bán xác "
+        "nhận, dịch vụ shipping tạo vận đơn và nhãn PDF; webhook của hãng cập nhật hành trình. Khi đơn đang ở "
+        "DELIVERED (trước khi tự hoàn tất sau 7 ngày), người mua có thể yêu cầu trả hàng hoặc đổi hàng kèm ảnh "
+        "bằng chứng. Nếu yêu cầu được duyệt, hoặc CSKH phân xử khiếu nại theo hướng có lợi cho người mua, hệ "
+        "thống tạo vận đơn hoàn và chạy Refund Saga để trả tiền, tồn kho và xu.",
         bold_prefix="3. Quy trình thực hiện đơn hàng, giao vận và đổi trả/khiếu nại: ",
     )
     add_bullet(
         doc,
-        "Mọi khoản tiền thanh toán trực tuyến sau khi xác minh Webhook đều ghi vào sổ cái ghi kép VND (Rust) "
-        "với tổng Nợ bằng tổng Có. Khi đơn hoàn tất, số tiền thực nhận sau khi trừ phí chiết khấu sàn được "
-        "chuyển vào tài khoản ký quỹ (escrow) trong 72 giờ để phòng ngừa tranh chấp; hết 72 giờ, tiền giải "
-        "ngân sang số dư khả dụng để người bán tạo yêu cầu rút tiền về tài khoản ngân hàng đã xác thực OTP "
-        "(số tài khoản mã hóa AES-256-GCM) và chờ kế toán duyệt chi trả.",
+        "Mọi khoản thanh toán trực tuyến, sau khi webhook được xác minh, được ghi vào sổ cái ghi kép VND với "
+        "tổng Nợ bằng tổng Có. Khi đơn hoàn tất, tiền hàng sau khi trừ phí sàn được giữ 72 giờ (escrow) để chờ "
+        "khiếu nại. Hết 72 giờ, tiền chuyển sang số dư khả dụng; người bán tạo yêu cầu rút về tài khoản ngân "
+        "hàng đã xác minh OTP (số tài khoản mã hoá AES-256-GCM) và chờ kế toán duyệt.",
         bold_prefix="4. Quy trình thanh toán, ký quỹ 72 giờ, đối soát và chi trả người bán: ",
     )
     add_bullet(
         doc,
-        "Trên mỗi storefront, khách hàng có thể chat trực tiếp với cửa hàng qua WebSocket (nếu người nhận "
-        "offline, sự kiện chat.message_created được phát qua Outbox để gửi thông báo không bỏ sót tin nhắn) "
-        "hoặc trò chuyện với Trợ lý AI. Trợ lý AI sử dụng RAG trên danh mục sản phẩm của chính cửa hàng đang "
-        "mở và chỉ gọi công cụ bằng JWT của người dùng. Khi yêu cầu vượt thẩm quyền AI hoặc khách đề nghị "
-        "gặp nhân viên thật, Trợ lý tạo phiếu hỗ trợ (handoff ticket) đẩy sang hàng đợi /admin/support để "
-        "đội CSKH tiếp nhận và xử lý.",
+        "Trên storefront, khách chat với cửa hàng qua WebSocket; nếu người nhận offline, sự kiện "
+        "chat.message_created đi qua Outbox để gửi thông báo. Khách cũng có thể hỏi trợ lý AI. Trợ lý dùng RAG "
+        "trên sản phẩm của cửa hàng đang mở và chỉ gọi công cụ bằng JWT của người dùng. Khi câu hỏi vượt khả "
+        "năng của trợ lý hoặc khách muốn gặp nhân viên, trợ lý tạo phiếu hỗ trợ (handoff ticket) vào hàng đợi "
+        "/admin/support cho CSKH.",
         bold_prefix="5. Quy trình chăm sóc khách hàng thời gian thực, Trợ lý AI và chuyển tiếp CSKH: ",
     )
 
@@ -155,9 +154,8 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.3. Yêu cầu chức năng")
     add_para(
         doc,
-        "Toàn bộ 100 Use Case trong tài liệu đặc tả gốc được tổng hợp thành 07 nhóm yêu cầu chức năng (FR) "
-        "tại Bảng 2.3. Danh sách đối chiếu chi tiết từng mã Use Case (100 dòng) kèm mức ưu tiên và trạng thái "
-        "hoàn thành thực tế được trình bày đầy đủ tại Phụ lục A.",
+        "100 Use Case của đặc tả được gom thành 07 nhóm yêu cầu chức năng (FR) ở Bảng 2.3. Danh sách từng Use "
+        "Case kèm mức ưu tiên và trạng thái cài đặt nằm ở Phụ lục A.",
     )
 
     add_styled_table(
@@ -167,49 +165,49 @@ def build_chapter_2(doc: Document) -> None:
             [
                 "FR-01",
                 "Định danh, Bảo mật phiên & Hồ sơ người dùng",
-                "Đăng ký tài khoản xác thực OTP (có cơ chế rollback khi lỗi hạ tầng); đăng nhập, làm mới token xoay vòng phát hiện tái sử dụng; quên mật khẩu OTP; quản lý sổ địa chỉ 34 tỉnh; quản lý danh sách phiên đăng nhập/thu hồi thiết bị khác và đổi email xác thực OTP kèm cảnh báo email cũ.",
-                "UC-B01, UC-B02, UC-B10, UC-B12, UC-B19, UC-B26",
+                "Đăng ký có OTP (huỷ bản ghi tạm khi gửi OTP lỗi); đăng nhập bằng email hoặc Google; refresh token xoay vòng, phát hiện dùng lại; quên mật khẩu; sổ địa chỉ 34 tỉnh; xem và thu hồi phiên đăng nhập; đổi email có OTP và báo về email cũ.",
+                "UC-B01, UC-B02, UC-B10, UC-B11, UC-B12, UC-B19, UC-B26",
             ],
             [
                 "FR-02",
                 "Tìm kiếm tiếng Việt, Danh mục & Trải nghiệm Storefront",
-                "Duyệt trang chủ/bộ sưu tập/trang nội dung của cửa hàng theo Host; tìm kiếm tiếng Việt đồng nhất có dấu – không dấu (Meilisearch + pgvector RRF); lọc theo giá/danh mục/đánh giá, gợi ý từ khóa, lưu lịch sử tìm kiếm; xem chi tiết sản phẩm, biến thể SKU, danh sách đánh giá có ảnh và lưu sản phẩm yêu thích.",
+                "Xem trang chủ, bộ sưu tập, trang nội dung của cửa hàng theo Host; tìm kiếm có dấu và không dấu (Meilisearch + pgvector, gộp bằng RRF); lọc theo giá, danh mục, đánh giá; gợi ý từ khoá, lịch sử tìm kiếm; chi tiết sản phẩm, biến thể SKU, đánh giá có ảnh, sản phẩm yêu thích.",
                 "UC-B03, UC-B04, UC-B17, UC-B21..B25, UC-B27",
             ],
             [
                 "FR-03",
                 "Giỏ hàng, Khuyến mãi, Flash Sale & Vòng đời đơn hàng",
-                "Giỏ hàng tách theo cửa hàng (Redis), kiểm tra tồn thực; săn Flash Sale giới hạn suất/người; lưu và áp dụng tối đa 06 tầng giảm giá (Flash Sale, giảm giá shop, voucher shop, voucher sàn, freeship, xu thưởng); đặt hàng COD/VietQR/ZaloPay; theo dõi lịch sử đơn, đổi địa chỉ trước khi gửi hàng, hủy đơn, yêu cầu đổi trả & khiếu nại, đánh giá sản phẩm.",
+                "Giỏ hàng theo cửa hàng (Redis), kiểm tra tồn kho; Flash Sale giới hạn suất mỗi người; tối đa 06 tầng giảm giá (Flash Sale, giảm giá của shop, voucher shop, voucher sàn, miễn phí vận chuyển, xu); đặt hàng COD, VietQR, ZaloPay; lịch sử đơn, đổi địa chỉ trước khi gửi, huỷ đơn, đổi trả, khiếu nại, đánh giá.",
                 "UC-B05..B09, UC-B13, UC-B15, UC-B16, UC-B18, UC-B20",
             ],
             [
                 "FR-04",
                 "Kênh Người Bán & Site Studio đa cửa hàng",
-                "Đăng ký KYC gian hàng; quản lý sản phẩm, biến thể SKU, giá/tồn kho & nhập CSV hàng loạt; xác nhận đơn, tạo vận đơn, in nhãn PDF, xử lý đổi trả; thiết kế storefront bằng 8 mẫu JSON v2 (trình sửa trực quan ↔ trình sửa mã JSON), quản lý bộ sưu tập/trang CMS/ghi chú CRM, gắn tên miền riêng; tạo chương trình giảm giá/voucher & đăng ký Flash Sale; khai báo tài khoản ngân hàng (OTP + AES-GCM) và rút tiền.",
+                "KYC cửa hàng; sản phẩm, SKU, giá, tồn kho, nhập CSV; xác nhận đơn, tạo vận đơn, in nhãn PDF, đổi trả; thiết kế website từ 8 mẫu (sửa trực quan hoặc sửa JSON), bộ sưu tập, trang nội dung, ghi chú khách hàng, tên miền riêng; chương trình giảm giá, voucher, đăng ký Flash Sale; tài khoản ngân hàng (OTP, AES-GCM) và rút tiền.",
                 "UC-S01..S18",
             ],
             [
                 "FR-05",
                 "Quản trị nền tảng, Kiểm duyệt & Kiểm toán",
-                "Quản trị RBAC 6 vai trò / 56 capabilities; duyệt KYC shop và sản phẩm; quản lý danh mục, biểu phí sàn theo ngành hàng, từ khóa cấm; kiểm duyệt đánh giá & xử phạt vi phạm; tạm ngưng gian hàng theo cơ chế 2 người phê duyệt (maker-checker); giải quyết khiếu nại và tiếp nhận hàng đợi phiếu hỗ trợ AI (/admin/support); cấu hình cổng thanh toán/hãng vận chuyển; tra cứu nhật ký kiểm toán append-only.",
+                "Phân quyền 6 vai trò, 56 quyền; duyệt KYC và sản phẩm; danh mục, phí sàn theo ngành hàng, từ khoá cấm; kiểm duyệt đánh giá và xử phạt; tạm ngưng cửa hàng cần 2 người (maker-checker); khiếu nại và phiếu hỗ trợ từ trợ lý AI (/admin/support); cổng thanh toán, hãng vận chuyển; nhật ký kiểm toán chỉ ghi thêm.",
                 "UC-A01..A16",
             ],
             [
                 "FR-06",
                 "Thanh toán Rust, Sổ cái ghi kép & Vận chuyển nội địa",
-                "Khởi tạo thanh toán COD/VietQR/ZaloPay; tiếp nhận Webhook an toàn (HMAC, chống phát lại 300s, chống lặp 10x); hạch toán sổ cái ghi kép VND (Nợ = Có); ký quỹ 72h, đối soát lệch khớp, hoàn tiền và giải ngân chi trả; tính cước và tạo vận đơn GHN/GHTK/Mock có circuit breaker, ánh xạ địa chỉ 63→34 tỉnh, cập nhật trạng thái giao/hoàn hàng.",
+                "Tạo thanh toán COD, VietQR, ZaloPay; nhận webhook (HMAC, chống phát lại 300 giây, idempotent); sổ cái ghi kép VND; giữ tiền 72 giờ, đối soát, hoàn tiền, chi trả; tính cước và tạo vận đơn GHN/GHTK/Mock có circuit breaker; ánh xạ địa chỉ 63 sang 34 tỉnh; cập nhật trạng thái giao và hoàn hàng.",
                 "UC-PAY01..08, UC-SHIP01..08",
             ],
             [
                 "FR-07",
                 "Chat thời gian thực, Trợ lý AI/RAG & Giám sát AIOps",
-                "Chat WebSocket đa instance (Redis Pub/Sub), chống SSRF ảnh, trả lời tự động và gửi thông báo khi người nhận offline (UC-B14); Trợ lý AI SSE tư vấn RAG cô lập theo shop, gọi 6 công cụ bằng JWT user, tóm tắt đánh giá, gợi ý mô tả/trả lời cho người bán, chuyển tiếp CSKH (UC-AI12), guardrail 4 lớp & hạn mức quota; hệ thống Observability (Prometheus/Loki/Tempo/Grafana), AIOps Rust (z-score/EWMA, RCA, tự khắc phục dry-run), Helm K8s & sao lưu phục hồi.",
+                "Chat WebSocket chạy nhiều bản sao (Redis Pub/Sub), chặn SSRF ở URL ảnh, trả lời tự động, thông báo khi offline (UC-B14); trợ lý AI trả lời SSE, RAG theo shop, 6 công cụ chạy bằng JWT người dùng, tóm tắt đánh giá, gợi ý mô tả và trả lời cho người bán, chuyển tiếp CSKH (UC-AI12), guardrail 4 lớp, hạn mức; Prometheus, Loki, Tempo, Grafana; AIOps (z-score/EWMA, RCA, tự khắc phục dry-run); Helm, sao lưu và khôi phục.",
                 "UC-B14, UC-AI01..AI14, UC-OPS01..09",
             ],
         ],
         col_widths=[1.7, 3.3, 7.6, 3.4],
         table_num="2.3",
-        caption="Tổng hợp yêu cầu chức năng của hệ thống NexusMart theo 07 nhóm phân hệ",
+        caption="Yêu cầu chức năng của NexusMart theo 07 nhóm phân hệ",
         font_size=10.0,
         align_cols=["C", "L", "L", "L"],
     )
@@ -220,9 +218,9 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.4. Yêu cầu phi chức năng và quy tắc nghiệp vụ chính")
     add_para(
         doc,
-        "Bên cạnh tính đầy đủ về chức năng, một nền tảng thương mại điện tử đa cửa hàng tích hợp AI cần thỏa "
-        "mãn các yêu cầu phi chức năng định lượng (Bảng 2.4) làm cơ sở nghiệm thu kiểm thử ở Chương IV, cùng "
-        "tập quy tắc nghiệp vụ bất biến (Bảng 2.5) nhằm loại trừ sai lệch tài chính, gian lận và rò rỉ dữ liệu.",
+        "Bảng 2.4 liệt kê các yêu cầu phi chức năng có ngưỡng đo được, dùng làm tiêu chí nghiệm thu ở Chương "
+        "IV. Bảng 2.5 liệt kê các quy tắc nghiệp vụ được ràng buộc trong mã nguồn để tránh sai lệch tiền, gian "
+        "lận và lộ dữ liệu.",
     )
 
     add_styled_table(
@@ -230,18 +228,18 @@ def build_chapter_2(doc: Document) -> None:
         headers=["Nhóm NFR", "Chỉ tiêu yêu cầu", "Ngưỡng mục tiêu / Tiêu chí nghiệm thu"],
         rows=[
             ["Hiệu năng\n(Performance)", "Độ trễ tìm kiếm tiếng Việt (20.000 SP)", "p95 < 200 ms qua API Gateway; đồng bộ Outbox→Search < 5 giây."],
-            ["Hiệu năng\n(Performance)", "Độ trễ đọc API & Checkout tải cao (200 VU)", "Đọc p95 < 300 ms; Checkout p95 < 1.000 ms; tỷ lệ lỗi 5xx = 0% ở cấu hình chuẩn."],
-            ["Hiệu năng\n(Performance)", "Thời gian phản hồi Trợ lý AI (TTFT) & Chat WS", "AI SSE TTFT < 2 giây; Chat WS chịu tối thiểu 1.000 kết nối đồng thời trên 1 instance (0 lỗi/drop)."],
-            ["Toàn vẹn &\nTin cậy", "Chống bán vượt tồn kho & Tính nguyên VND", "Flash Sale oversell = 0 dưới 1.000 yêu cầu đồng thời; toàn bộ số tiền lưu BIGINT/i64 VND; sổ cái bất biến SUM(debit) == SUM(credit)."],
-            ["Toàn vẹn &\nTin cậy", "Giao tiếp bất đồng bộ & Phục hồi dữ liệu", "Transactional Outbox + Idempotent Consumer + DLQ không mất sự kiện; diễn tập phục hồi 100% số bảng và bản ghi từ bản sao lưu."],
-            ["Bảo mật\n(Security)", "Xác thực, Mật khẩu, Mã hóa & Chống tấn công Web", "Argon2id lưu mật khẩu; JWT Ed25519 (15 phút) + refresh token xoay vòng phát hiện tái sử dụng; AES-256-GCM cho tài khoản NH/khóa vận chuyển; chống BOLA/IDOR, XSS, CSRF, SSRF; 100% container chạy UID non-root; 0 lỗ hổng npm audit."],
-            ["An toàn AI\n(AI Safety)", "Cô lập dữ liệu, Đặc quyền & Chống Prompt Injection", "100% truy vấn RAG cô lập shop_id; 0% rò rỉ dữ liệu giữa các shop; Tool chỉ chạy với JWT người dùng; chặn 100% bộ kiểm thử Prompt Injection."],
-            ["Quan sát &\nAIOps", "Khả năng quan sát 3 trụ cột & Phát hiện sự cố", "100% dịch vụ xuất Prometheus RED, JSON log có trace_id (đã che PII) và OTel trace về Tempo; AIOps phát hiện sự cố Chaos < 120 giây, độ chính xác RCA >= 80% và mặc định dry-run=true."],
-            ["Khả năng mở rộng &\nTiếp cận", "Đa bản sao Kubernetes & Chuẩn WCAG", "14 Helm Chart hợp lệ lint + kubeconform, hỗ trợ HPA & rolling update không downtime; Site Template kiểm tra tương phản màu WCAG AA >= 4,5:1."],
+            ["Hiệu năng\n(Performance)", "Độ trễ đọc API & Checkout tải cao (200 VU)", "Đọc p95 < 300 ms; Checkout p95 < 1.000 ms; không có lỗi 5xx."],
+            ["Hiệu năng\n(Performance)", "Thời gian phản hồi Trợ lý AI (TTFT) & Chat WS", "TTFT của trợ lý AI < 2 giây; chat giữ được 1.000 kết nối WebSocket đồng thời trên 1 bản sao, không rớt kết nối."],
+            ["Toàn vẹn &\nTin cậy", "Chống bán vượt tồn kho & Tính nguyên VND", "Flash Sale không bán vượt (oversell = 0) với 1.000 yêu cầu đồng thời; tiền lưu BIGINT/i64 VND; sổ cái luôn có SUM(debit) = SUM(credit)."],
+            ["Toàn vẹn &\nTin cậy", "Giao tiếp bất đồng bộ & Phục hồi dữ liệu", "Outbox, consumer idempotent và DLQ không làm mất sự kiện; diễn tập khôi phục đủ số bảng và số bản ghi từ bản sao lưu."],
+            ["Bảo mật\n(Security)", "Xác thực, Mật khẩu, Mã hóa & Chống tấn công Web", "Mật khẩu băm Argon2id; access JWT ký Ed25519 sống 15 phút, refresh token xoay vòng và phát hiện dùng lại; AES-256-GCM cho tài khoản ngân hàng và khoá hãng vận chuyển; chặn BOLA/IDOR, XSS, CSRF, SSRF; mọi container chạy user không phải root; npm audit không có lỗ hổng."],
+            ["An toàn AI\n(AI Safety)", "Cô lập dữ liệu, Đặc quyền & Chống Prompt Injection", "Mọi truy vấn RAG lọc theo shop_id, không lộ dữ liệu giữa các shop; công cụ chỉ chạy bằng JWT người dùng; chặn toàn bộ bộ ca kiểm thử prompt injection."],
+            ["Quan sát &\nAIOps", "Khả năng quan sát 3 trụ cột & Phát hiện sự cố", "Mọi dịch vụ xuất metric RED, log JSON có trace_id (đã che PII) và trace về Tempo; AIOps phát hiện sự cố chaos trong < 120 giây, RCA đúng >= 80%, mặc định dry-run."],
+            ["Khả năng mở rộng &\nTiếp cận", "Đa bản sao Kubernetes & Chuẩn WCAG", "14 Helm chart qua helm lint và kubeconform, có HPA và rolling update; màu nhấn của mẫu giao diện đạt tương phản WCAG AA >= 4,5:1."],
         ],
         col_widths=[2.7, 4.4, 8.9],
         table_num="2.4",
-        caption="Tổng hợp các yêu cầu phi chức năng (NFR) và tiêu chí nghiệm thu của NexusMart",
+        caption="Yêu cầu phi chức năng (NFR) và tiêu chí nghiệm thu",
         font_size=10.0,
         align_cols=["L", "L", "L"],
     )
@@ -253,37 +251,37 @@ def build_chapter_2(doc: Document) -> None:
             [
                 "BR-01",
                 "Kiểm soát rủi ro COD (chống bom hàng)",
-                "Mỗi tài khoản lưu bộ đếm cod_rejected_count (tăng khi giao COD thất bại do khách từ chối nhận). Nếu cod_rejected_count >= 3, hệ thống tự động vô hiệu hóa phương thức COD ở bước Checkout, bắt buộc thanh toán trước qua VietQR/ZaloPay.",
+                "Mỗi tài khoản có bộ đếm cod_rejected_count, tăng khi khách từ chối nhận đơn COD. COD bị tắt ở Checkout khi bộ đếm >= 3, khi số điện thoại chưa xác minh, hoặc khi đã có từ 3 đơn và tỷ lệ từ chối vượt 30%; khách phải trả trước qua VietQR hoặc ZaloPay. Các ngưỡng cấu hình qua biến ORDER_COD_*.",
             ],
             [
                 "BR-02",
                 "Thứ tự áp dụng giảm giá 06 tầng",
-                "Khi tính tổng tiền phải trả cho đơn hàng, hệ thống áp dụng cố định theo đúng thứ tự: (1) Giá Flash Sale → (2) Chương trình giảm giá cửa hàng → (3) Voucher cửa hàng → (4) Voucher nền tảng → (5) Voucher miễn phí vận chuyển → (6) Quy đổi xu thưởng (giới hạn phần trăm trần). Không cho phép tổng giảm giá làm tiền thanh toán âm.",
+                "Giảm giá áp theo thứ tự cố định: (1) giá Flash Sale, (2) chương trình giảm giá của shop, (3) voucher shop, (4) voucher sàn, (5) voucher miễn phí vận chuyển, (6) xu (có trần phần trăm). Số tiền phải trả không bao giờ âm.",
             ],
             [
                 "BR-03",
                 "Cơ chế ký quỹ 72 giờ & Rút tiền người bán",
-                "Khi đơn chuyển COMPLETED, phần doanh thu sau phí chiết khấu ngành hàng (category_fee_schedules) nằm ở tài khoản ký quỹ (escrow) trong 72 giờ để dự phòng yêu cầu đổi trả/khiếu nại. Chỉ số dư đã giải ngân mới được tạo yêu cầu rút tiền kèm idempotency_key duy nhất về tài khoản ngân hàng đã xác thực OTP.",
+                "Khi đơn sang COMPLETED, tiền hàng sau phí theo ngành hàng (category_fee_schedules) được giữ 72 giờ (PAYMENT_SELLER_HOLD_HOURS) cho đổi trả và khiếu nại. Chỉ số dư đã giải ngân mới được rút, mỗi yêu cầu rút có idempotency_key riêng và chỉ chuyển về tài khoản ngân hàng đã xác minh OTP.",
             ],
             [
                 "BR-04",
                 "Chuẩn địa chỉ hành chính 34 tỉnh 2 cấp",
-                "Áp dụng danh mục 34 tỉnh/thành phố và 3.321 phường/xã (2 cấp, bỏ cấp quận/huyện theo QĐ 19/2025/QĐ-TTg). Địa chỉ cũ 63 tỉnh được ánh xạ tự động thông qua bảng legacy_address_mappings trong dịch vụ shipping.",
+                "Dùng danh mục 34 tỉnh, thành và 3.321 phường, xã (2 cấp, không còn cấp quận, huyện, theo QĐ 19/2025/QĐ-TTg). Địa chỉ theo 63 tỉnh cũ được ánh xạ qua bảng legacy_address_mappings của dịch vụ shipping.",
             ],
             [
                 "BR-05",
                 "Kiểm duyệt 02 người (Maker-Checker) khi tạm ngưng shop",
-                "Thao tác tạm ngưng hoạt động một cửa hàng (ảnh hưởng trực tiếp đến storefront và đơn hàng) phải đi qua bảng shop_suspension_approvals yêu cầu hai quản trị viên khác nhau khởi tạo và phê duyệt; đồng thời ghi dấu vết bất biến vào audit_logs.",
+                "Tạm ngưng một cửa hàng ảnh hưởng tới storefront và đơn hàng, nên phải qua bảng shop_suspension_approvals: một quản trị viên đề nghị, một người khác duyệt. Cả hai thao tác ghi vào audit_logs.",
             ],
             [
                 "BR-06",
                 "Hạn mức, Cô lập & Đặc quyền Trợ lý AI",
-                "Mỗi cửa hàng/người dùng bị giới hạn hạn mức 50.000 token/ngày và trần chi phí 500.000 VND/ngày kiểm soát nguyên tử qua Redis. Trợ lý AI tuyệt đối không có công cụ tự thanh toán, tự hủy đơn không có xác nhận người dùng hoặc truy vấn SQL trực tiếp; mọi phiên bản chuyển tiếp CSKH sẽ khóa tạm phản hồi AI (handoff lock).",
+                "Mỗi người dùng có hạn mức 50.000 token/ngày, toàn hệ thống có trần chi phí 500.000 VND/ngày (cấu hình ASSISTANT_DAILY_*), đếm nguyên tử trên Redis. Trợ lý AI không có công cụ thanh toán, huỷ đơn khi chưa có xác nhận của người dùng, hay truy vấn SQL. Khi đã chuyển tiếp sang CSKH, trợ lý tạm ngừng trả lời trong hội thoại đó (handoff lock).",
             ],
         ],
         col_widths=[1.8, 3.8, 10.4],
         table_num="2.5",
-        caption="Các quy tắc nghiệp vụ cốt lõi (Business Rules) được ràng buộc ở tầng dịch vụ và CSDL",
+        caption="Quy tắc nghiệp vụ (Business Rules) được ràng buộc ở dịch vụ và CSDL",
         font_size=10.0,
         align_cols=["C", "L", "L"],
     )
@@ -294,12 +292,11 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.5. Biểu đồ Use Case tổng quát")
     add_para(
         doc,
-        "Hình 2.1 mô tả bức tranh tổng quát các nhóm ca sử dụng của toàn hệ thống NexusMart cùng mối quan hệ "
-        "tương tác giữa 04 nhóm tác nhân người dùng (Khách/Người mua, Người bán, Quản trị nền tảng 6 vai trò, "
-        "Kỹ sư vận hành Ops/SRE) và các hệ thống ngoại vi (Cổng thanh toán, Hãng vận chuyển, LLM/Embedding, "
-        "Email/Telegram). Các quan hệ <<include>> nhấn mạnh những luồng bắt buộc đi kèm (như Xác thực JWT khi "
-        "đặt hàng hoặc kiểm tra RBAC/Audit Log khi quản trị), còn <<extend>> thể hiện các nhánh mở rộng tùy "
-        "ngữ cảnh (như chuyển tiếp CSKH từ Trợ lý AI hay yêu cầu đổi trả khi đơn đã giao).",
+        "Hình 2.1 cho thấy các nhóm Use Case của NexusMart và quan hệ với 04 nhóm tác nhân người dùng (khách "
+        "và người mua, người bán, quản trị viên 6 vai trò, kỹ sư vận hành) cùng các hệ thống ngoài (cổng thanh "
+        "toán, hãng vận chuyển, LLM/embedding, email/Telegram). Quan hệ <<include>> chỉ bước bắt buộc, ví dụ "
+        "xác thực JWT khi đặt hàng hay kiểm quyền và ghi nhật ký khi quản trị. Quan hệ <<extend>> chỉ nhánh "
+        "tuỳ tình huống, ví dụ chuyển tiếp CSKH từ trợ lý AI hay yêu cầu đổi trả khi đơn đã giao.",
     )
     add_diagram(
         doc,
@@ -315,10 +312,9 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.6. Các Use Case chính theo vai trò")
     add_para(
         doc,
-        "Để tránh dàn trải toàn bộ 100 Use Case vào thân báo cáo, mục này trình bày 03 biểu đồ Use Case phân "
-        "rã theo 03 vai trò trọng tâm (Người mua – Hình 2.2, Người bán – Hình 2.3 và Quản trị nền tảng – Hình "
-        "2.4), kèm theo 12 bảng đặc tả chi tiết theo mẫu chuẩn 09 dòng cho các Use Case cốt lõi, đặc thù nhất "
-        "của nền tảng. Danh mục đầy đủ 100 Use Case được lưu tra cứu tại Phụ lục A.",
+        "Mục này trình bày 03 biểu đồ Use Case theo vai trò (Người mua – Hình 2.2, Người bán – Hình 2.3, Quản "
+        "trị – Hình 2.4) và 12 bảng đặc tả theo mẫu 09 dòng cho các Use Case đặc trưng nhất. Danh sách đủ 100 "
+        "Use Case ở Phụ lục A.",
     )
 
     add_h3(doc, "2.6.1. Biểu đồ Use Case phân hệ Người mua, Người bán và Quản trị")
@@ -344,341 +340,414 @@ def build_chapter_2(doc: Document) -> None:
         width_cm=15.4,
     )
 
-    add_h3(doc, "2.6.2. Đặc tả chi tiết 12 Use Case cốt lõi")
+    add_h3(doc, "2.6.2. Kịch bản chi tiết 12 Use Case cốt lõi")
     add_para(
         doc,
-        "Các bảng từ Bảng 2.6 đến Bảng 2.17 đặc tả chi tiết 12 Use Case đại diện cho toàn bộ các điểm nhấn "
-        "nghiệp vụ và kỹ thuật của NexusMart: từ xác thực an toàn, tìm kiếm lai tiếng Việt, Checkout Saga & "
-        "Flash Sale, sổ cái thanh toán Rust, đổi trả/khiếu nại, quản lý SKU/CSV, Site Studio, rút tiền người "
-        "bán, chat offline, Trợ lý AI/handoff CSKH cho đến giám sát AIOps.",
+        "Bảng 2.6 đến Bảng 2.17 trình bày kịch bản của 12 Use Case theo cùng một mẫu (Use case, Actor, tiền điều kiện, hậu điều kiện, kịch bản chính có dữ liệu mẫu, ngoại lệ đánh số theo bước): xác thực, tìm kiếm tiếng Việt, Checkout Saga và Flash "
+        "Sale, thanh toán và sổ cái, đổi trả và khiếu nại, SKU và nhập CSV, thiết kế website, rút tiền, chat "
+        "khi offline, trợ lý AI và chuyển tiếp CSKH, giám sát AIOps.",
     )
 
     # 1. UC-B01
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.6",
         uc_title="UC-B01 – Đăng ký tài khoản và xác thực OTP",
-        actor="Khách vãng lai (Người mua hoặc Người bán đăng ký mới), Hệ thống Email (Mailpit).",
-        trigger="Người dùng mở trang /register trên storefront hoặc host nền tảng và gửi biểu mẫu đăng ký.",
-        precondition="Email chưa tồn tại ở trạng thái kích hoạt (ACTIVE) trong user_db; dịch vụ user, Redis và NATS sẵn sàng.",
-        min_guarantee="Nếu gửi OTP hoặc phát sự kiện NATS lỗi, hệ thống tự động rollback bản ghi PENDING_VERIFICATION và khóa OTP Redis để tránh kẹt email đăng ký lại.",
-        postcondition="Tài khoản chuyển trạng thái ACTIVE, người dùng nhận cặp Access JWT (Ed25519, 15 phút) và Refresh Token lưu trong cookie HttpOnly.",
-        main_flow=(
-            "1. Người dùng nhập họ tên, email, mật khẩu (tối thiểu 8 ký tự có chữ hoa, chữ thường, số) và chọn vai trò.\n"
-            "2. Web BFF kiểm tra hợp lệ phía client/server rồi chuyển tiếp POST /v1/auth/register tới Gateway → dịch vụ user.\n"
-            "3. Dịch vụ user kiểm tra trùng email, băm mật khẩu bằng Argon2id, tạo bản ghi users ở trạng thái PENDING_VERIFICATION.\n"
-            "4. Dịch vụ user sinh mã OTP 6 chữ số, lưu khóa có TTL 5 phút trên Redis và phát sự kiện user.otp_requested lên NATS JetStream (tự phục hồi stream NEXUSMART nếu thiếu).\n"
-            "5. Dịch vụ notification tiêu thụ sự kiện idempotent và gửi email chứa mã OTP.\n"
-            "6. Người dùng nhập mã OTP tại màn hình xác thực; dịch vụ user đối chiếu hằng thời gian, chuyển trạng thái ACTIVE và cấp phiên đăng nhập."
-        ),
-        alt_flow=(
-            "A1. Người dùng yêu cầu gửi lại OTP (ResendOTP): kiểm tra giới hạn tần suất (cooldown) trên Redis trước khi sinh mã mới.\n"
-            "A2. Email từng tồn tại nhưng đang ở trạng thái PENDING_VERIFICATION và đã hết hạn: cho phép ghi đè tạo lại mã OTP mới."
-        ),
-        exception_flow=(
-            "E1. Email đã thuộc tài khoản ACTIVE → trả HTTP 409 Conflict kèm thông báo rõ ràng.\n"
-            "E2. Redis hoặc NATS gặp sự cố khi lưu/phát OTP → dịch vụ user thực thi rollback xóa bản ghi users vừa tạo và trả mã lỗi dịch vụ tạm gián đoạn để người dùng thử lại ngay không bị báo trùng email.\n"
-            "E3. Nhập sai OTP quá 5 lần hoặc quá hạn 5 phút → vô hiệu hóa mã OTP, yêu cầu gửi lại."
-        ),
+        actor="Khách vãng lai",
+        precondition="Khách đang ở storefront của một cửa hàng (ví dụ Xưởng Dệt Bạch Đằng); email định dùng chưa thuộc tài khoản nào đang hoạt động.",
+        postcondition="Tài khoản được kích hoạt, khách được đăng nhập và quay về cửa hàng.",
+        main_flow=[
+            "1. Tại trang chủ Xưởng Dệt Bạch Đằng, khách A nhấn \"Đăng nhập\" trên thanh điều hướng rồi chọn \"Đăng ký\".",
+            "2. Giao diện đăng ký hiện lên gồm các ô Họ tên, Email, Mật khẩu, Nhập lại mật khẩu và nút Đăng ký.",
+            "3. A nhập thông tin:",
+            ("table", ["Trường", "Giá trị nhập"], [
+                ["Họ tên", "Nguyễn Văn A"],
+                ["Email", "a.nguyen@example.com"],
+                ["Mật khẩu", "•••••••• (tối thiểu 8 ký tự, có chữ hoa, chữ thường và số)"],
+            ]),
+            "4. A nhấn Đăng ký. Hệ thống tạo tài khoản ở trạng thái chờ xác minh và gửi mã OTP 6 chữ số tới email, hiệu lực 10 phút.",
+            "5. Giao diện nhập OTP hiện lên: ô nhập mã 6 số, thời gian còn lại của mã, nút \"Gửi lại mã\" (tối đa 3 lần) và nút Xác nhận.",
+            "6. A mở email, nhập mã 482913 và nhấn Xác nhận.",
+            "7. Hệ thống kích hoạt tài khoản, đăng nhập cho A và chuyển về trang chủ cửa hàng; thanh điều hướng hiện mục \"Tài khoản\" thay cho \"Đăng nhập\".",
+        ],
+        exceptions=[
+            "3. Mật khẩu không đạt yêu cầu: hệ thống báo lỗi ngay dưới ô mật khẩu, nút Đăng ký không gửi đi.",
+            "4. Email đã thuộc một tài khoản đang hoạt động: hệ thống báo email đã được sử dụng (HTTP 409).",
+            "4. Lưu OTP hoặc phát sự kiện gửi mail bị lỗi: hệ thống xoá bản ghi vừa tạo và báo lỗi tạm thời; A đăng ký lại bằng chính email đó mà không bị báo trùng.",
+            "6. Nhập sai OTP 5 lần hoặc quá 10 phút: mã bị huỷ, A phải nhấn \"Gửi lại mã\".",
+        ],
     )
 
     # 2. UC-B02 / UC-B19
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.7",
-        uc_title="UC-B02 & UC-B19 – Đăng nhập, quản lý phiên thiết bị và đổi email xác thực OTP",
-        actor="Người mua / Người bán / Quản trị viên đã có tài khoản ACTIVE.",
-        trigger="Người dùng đăng nhập tại /login hoặc truy cập tab Bảo mật tại /account để quản lý phiên và đổi email.",
-        precondition="Tài khoản ở trạng thái ACTIVE, không bị khóa; host truy cập hợp lệ với vai trò tương ứng.",
-        min_guarantee="Mật khẩu không bao giờ bị ghi log; nếu phát hiện tái sử dụng Refresh Token đã thu hồi, toàn bộ family phiên bị thu hồi lập tức.",
-        postcondition="Phiên mới được tạo trong refresh_tokens (có thông tin thiết bị/IP); hoặc phiên khác bị thu hồi; hoặc email được cập nhật sau khi xác thực OTP và gửi cảnh báo về email cũ.",
-        main_flow=(
-            "1. Người dùng gửi email và mật khẩu; dịch vụ user xác minh băm Argon2id, tạo cặp Access JWT (15 phút, ký Ed25519) và Refresh Token (7 ngày, lưu băm SHA-256 cùng family_id trong refresh_tokens).\n"
-            "2. Web BFF đặt cookie HttpOnly, SameSite=Lax gắn chặt host hiện tại (không dùng chung giữa các storefront).\n"
-            "3. Khi Access JWT hết hạn, BFF tự gọi RefreshToken xoay vòng (rotation): đánh dấu token cũ đã thay thế (replaced_by_id) và cấp cặp token mới cùng family_id.\n"
-            "4. Tại trang /account, người dùng xem danh sách các phiên đang hoạt động (ListSessions), chọn thu hồi từng phiên hoặc thu hồi toàn bộ thiết bị khác (RevokeOtherSessions).\n"
-            "5. Khi chọn đổi email (RequestEmailChange), người dùng nhập mật khẩu hiện tại và email mới → nhận OTP tại email mới → gọi ConfirmEmailChange để cập nhật email và gửi email cảnh báo bảo mật tới địa chỉ email cũ."
-        ),
-        alt_flow=(
-            "A1. Người dùng nhấn Đăng xuất (Logout): thu hồi Refresh Token hiện tại trong user_db và xóa sạch cookie phiên tại BFF."
-        ),
-        exception_flow=(
-            "E1. Sai mật khẩu hoặc email không tồn tại → trả thông báo chung không tiết lộ tài khoản tồn tại, áp dụng rate limit chống dò mật khẩu.\n"
-            "E2. Refresh Token đã dùng bị gửi lại (dấu hiệu đánh cắp token) → thu hồi toàn bộ các token cùng family_id và buộc đăng nhập lại.\n"
-            "E3. Email mới đã tồn tại hoặc OTP đổi email sai/hết hạn → từ chối cập nhật, giữ nguyên email cũ."
-        ),
+        uc_title="UC-B02 & UC-B19 – Đăng nhập, quản lý phiên thiết bị và đổi email",
+        actor="Người mua",
+        precondition="Người mua đã có tài khoản đang hoạt động, không bị khoá.",
+        postcondition="Người mua đăng nhập thành công; các phiên trên thiết bị khác bị thu hồi; email được đổi sau khi xác thực OTP.",
+        main_flow=[
+            "1. Người mua A mở trang bach-dang.nexusmartai.store/login.",
+            "2. Giao diện đăng nhập hiện hai tab \"Khách hàng\" và \"Người bán\", ô Email, ô Mật khẩu, nút Đăng nhập và nút đăng nhập bằng Google.",
+            "3. A chọn tab Khách hàng, nhập email, mật khẩu và nhấn Đăng nhập.",
+            "4. Hệ thống xác thực, đặt cookie phiên chỉ dùng cho tên miền của cửa hàng này và chuyển A tới trang Tài khoản (/account) gồm các tab Hồ sơ, Thông báo, Sổ địa chỉ, Mã giảm giá, Yêu thích.",
+            "5. A mở phần quản lý phiên; danh sách phiên đăng nhập hiện ra:",
+            ("table", ["TT", "Thiết bị", "Địa chỉ IP", "Đăng nhập lúc", "Trạng thái", "Thao tác"], [
+                ["1", "Chrome – Windows", "14.232.x.x", "12/12/2026 10:58", "Phiên hiện tại", ""],
+                ["2", "Safari – iPhone", "113.161.x.x", "10/12/2026 21:14", "Đang hoạt động", "Thu hồi"],
+                ["3", "Firefox – macOS", "27.72.x.x", "02/12/2026 08:40", "Đang hoạt động", "Thu hồi"],
+            ]),
+            "6. A nhấn \"Thu hồi các thiết bị khác\". Hệ thống thu hồi phiên 2 và 3; bảng chỉ còn phiên hiện tại.",
+            "7. A chọn Đổi email, nhập mật khẩu hiện tại và email mới a.nguyen.moi@example.com rồi nhấn Gửi mã.",
+            "8. Hệ thống gửi OTP tới email mới. A nhập mã và nhấn Xác nhận.",
+            "9. Hệ thống cập nhật email, gửi thư cảnh báo bảo mật tới email cũ và báo đổi email thành công.",
+        ],
+        exceptions=[
+            "3. Sai email hoặc mật khẩu: hệ thống báo chung \"Email hoặc mật khẩu không đúng\", không cho biết email có tồn tại hay không; sai 5 lần liên tiếp thì khoá đăng nhập 15 phút.",
+            "4. Một refresh token đã dùng bị gửi lại (dấu hiệu bị đánh cắp): hệ thống thu hồi toàn bộ phiên cùng họ và buộc đăng nhập lại.",
+            "7. Email mới đã thuộc tài khoản khác: từ chối, giữ nguyên email cũ.",
+            "8. OTP sai hoặc hết hạn: từ chối cập nhật, giữ nguyên email cũ.",
+        ],
     )
 
     # 3. UC-B03
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.8",
-        uc_title="UC-B03 – Tìm kiếm sản phẩm tiếng Việt lai (Meilisearch + pgvector RRF)",
-        actor="Khách vãng lai / Người mua trên Storefront cửa hàng.",
-        trigger="Người mua nhập từ khóa vào thanh tìm kiếm hoặc áp bộ lọc danh mục, khoảng giá, sắp xếp trên storefront.",
-        precondition="Sản phẩm đã được duyệt (APPROVED) và đồng bộ sang Meilisearch cùng vector 256 chiều trong search_db.",
-        min_guarantee="Kết quả chỉ chứa sản phẩm thuộc đúng shop_id của Host hiện tại; nếu 1 trong 2 bộ máy (Meilisearch hoặc pgvector) lỗi, bộ máy còn lại tự suy giảm mượt và vẫn trả kết quả.",
-        postcondition="Hiển thị danh sách sản phẩm khớp ngữ nghĩa và từ khóa (kèm facet số lượng) và ghi nhận lịch sử tìm kiếm cho người mua đã đăng nhập.",
-        main_flow=(
-            "1. Người mua gõ từ khóa tiếng Việt có dấu hoặc không dấu (ví dụ: \"ao len dan tay\" hoặc \"áo len đan tay\").\n"
-            "2. Web BFF tự động bổ sung shop_id cố định từ HTTP Host rồi gọi GET /v1/search qua API Gateway.\n"
-            "3. Dịch vụ search chuẩn hóa chuỗi tiếng Việt (đ/Đ → d, bỏ dấu NFD song song giữ bản gốc) và gửi đồng thời hai truy vấn: toàn văn kèm bộ lọc trên Meilisearch và truy vấn vector gần nhất (HNSW) trên search_db (pgvector).\n"
-            "4. Kết quả hai nguồn được hợp nhất thứ hạng bằng thuật toán Reciprocal Rank Fusion (RRF với k=60) theo công thức điểm tổng hợp nghịch đảo thứ hạng.\n"
-            "5. Hệ thống trả danh sách sản phẩm, khoảng giá min/max, ảnh đại diện, tổng số bản ghi và bộ facet về giao diện trong < 200 ms."
-        ),
-        alt_flow=(
-            "A1. Người mua đang gõ: gọi API Suggest trả gợi ý hoàn thành từ khóa tức thời.\n"
-            "A2. Trợ lý AI tìm sản phẩm tương tự: gọi trực tiếp gRPC SimilarProducts kèm bộ lọc cứng shop_id."
-        ),
-        exception_flow=(
-            "E1. Không có sản phẩm khớp → hiển thị trạng thái rỗng kèm gợi ý xóa bộ lọc.\n"
-            "E2. Dịch vụ Embedding/pgvector chậm hoặc timeout → tự động chuyển về kết quả Meilisearch thuần và ghi cảnh báo metric."
-        ),
+        uc_title="UC-B03 – Tìm kiếm sản phẩm tiếng Việt",
+        actor="Khách vãng lai hoặc Người mua",
+        precondition="Khách đang ở storefront của cửa hàng; sản phẩm đã được duyệt và đã đồng bộ vào chỉ mục tìm kiếm.",
+        postcondition="Khách thấy danh sách sản phẩm khớp, chỉ thuộc cửa hàng đang xem, và mở được trang chi tiết sản phẩm.",
+        main_flow=[
+            "1. Tại trang chủ Xưởng Dệt Bạch Đằng, khách A nhấn biểu tượng tìm kiếm trên thanh điều hướng.",
+            "2. Ô tìm kiếm hiện lên. A gõ \"ao\" (không dấu); danh sách gợi ý hiện ngay dưới ô.",
+            "3. A nhấn Tìm kiếm.",
+            "4. Trang kết quả \"Kết quả cho “ao”\" hiện lên. Cột trái là bộ lọc Danh mục (Thời trang › Áo thun › Cotton Compact), Khoảng giá (Dưới 200.000đ, 200.000đ – 500.000đ, 500.000đ – 1.000.000đ, Trên 1.000.000đ, hoặc tự nhập) và Đánh giá. Bên phải là số kết quả, ô sắp xếp \"Phù hợp nhất\" và lưới sản phẩm:",
+            ("table", ["TT", "Sản phẩm", "Giá", "Danh mục"], [
+                ["1", "Áo thun Cotton Compact 220gsm Xanh than", "189.000đ", "Áo thun"],
+                ["2", "Áo thun Cotton Compact 220gsm Trắng", "179.000đ", "Áo thun"],
+                ["3", "Áo thun Cotton Compact 220gsm Xám đá", "189.000đ", "Áo thun"],
+            ]),
+            "5. A chọn khoảng giá \"Dưới 200.000đ\"; lưới giữ 3 sản phẩm và hiện thẻ bộ lọc đang áp dụng kèm nút \"Xóa tất cả\".",
+            "6. A nhấn vào \"Áo thun Cotton Compact 220gsm Xanh than\".",
+            "7. Trang chi tiết sản phẩm hiện ảnh, giá 189.000đ, nút chọn Màu sắc và Kích cỡ (S, M, L, XL...) kèm tình trạng tồn kho, nút \"Thêm vào giỏ\" và \"Mua ngay\".",
+        ],
+        exceptions=[
+            "4. Không có sản phẩm khớp: hiện trạng thái rỗng và gợi ý xoá bộ lọc.",
+            "4. Nguồn tìm theo vector (pgvector) chậm hoặc lỗi: hệ thống vẫn trả kết quả từ Meilisearch.",
+            "7. Kích cỡ đã hết hàng: nút kích cỡ đó bị vô hiệu, không thêm vào giỏ được.",
+        ],
     )
 
     # 4. UC-B06 / UC-B16
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.9",
-        uc_title="UC-B06 & UC-B16 – Đặt hàng Checkout Saga và mua hàng Flash Sale",
-        actor="Người mua (đã đăng nhập), Các dịch vụ order, product, promotion, shipping, payment, cart.",
-        trigger="Người mua chọn sản phẩm từ giỏ hàng, nhập địa chỉ giao hàng, áp mã khuyến mãi/xu, chọn phương thức thanh toán và nhấn Đặt hàng.",
-        precondition="Giỏ hàng có ít nhất 1 SKU hợp lệ thuộc cửa hàng hiện tại; người mua có địa chỉ nhận hàng chuẩn 34 tỉnh; header Idempotency-Key được gửi kèm.",
-        min_guarantee="Không xảy ra bán vượt tồn kho (oversell = 0) hay tạo đơn trùng lặp; mọi lỗi giữa chừng đều kích hoạt bù trừ trả tồn kho và suất Flash Sale/voucher.",
-        postcondition="Tạo bản ghi checkout_groups và orders tương ứng, trừ tồn kho/suất khuyến mãi, xóa món đã mua khỏi giỏ hàng Redis và trả thông tin thanh toán.",
-        main_flow=(
-            "1. Web BFF gửi POST /v1/checkout kèm Idempotency-Key và shop_id của host tới dịch vụ order.\n"
-            "2. Dịch vụ order kiểm tra checkout_groups theo (buyer_id, idempotency_key); nếu đã tồn tại thì trả ngay response_snapshot_json (idempotent).\n"
-            "3. Gọi gRPC shipping.CalculateFee tính cước vận chuyển theo trọng lượng và mã tỉnh/xã 2 cấp.\n"
-            "4. Gọi gRPC product.ReserveStock dùng Optimistic Locking (cột version) để giữ tồn kho (tách bạch tồn thường và flash_sale_reserved_stock).\n"
-            "5. Gọi gRPC promotion.ReservePromotion thực thi Lua script nguyên tử trên Redis để giữ suất Flash Sale, lượt voucher và xu thưởng theo đúng thứ tự giảm giá 6 tầng.\n"
-            "6. Lưu checkout_groups, orders, order_items và outbox_events (order.created) trong cùng 1 transaction PostgreSQL.\n"
-            "7. Gọi gRPC payment.CreatePayment (Rust) tạo phiên COD hoặc VietQR/ZaloPay, sau đó xóa các SKU đã đặt khỏi giỏ hàng Redis và trả kết quả."
-        ),
-        alt_flow=(
-            "A1. Đơn thanh toán COD: kiểm tra quy tắc BR-01 (cod_rejected_count < 3); nếu đạt, đơn chuyển thẳng trạng thái PENDING_CONFIRM chờ người bán xác nhận."
-        ),
-        exception_flow=(
-            "E1. Hết suất Flash Sale hoặc xung đột Optimistic Lock tồn kho → trả HTTP 409 Conflict, không tạo đơn.\n"
-            "E2. Bước ReservePromotion hoặc CreatePayment thất bại → Bộ điều phối Saga tự động gọi ngược product.ReleaseStock và promotion.ReleasePromotion (và ghi Watchdog nếu bù trừ tạm lỗi để thử lại).\n"
-            "E3. Đơn VietQR quá hạn 15 phút chưa thanh toán → tác vụ quét tự động hủy đơn và giải phóng tồn kho + voucher."
-        ),
+        uc_title="UC-B06 & UC-B16 – Đặt hàng (Checkout) và mua hàng Flash Sale",
+        actor="Người mua",
+        precondition="Người mua đã đăng nhập tại storefront; giỏ hàng có ít nhất 1 sản phẩm của cửa hàng này; sổ địa chỉ có địa chỉ theo danh mục 34 tỉnh/thành.",
+        postcondition="Đơn hàng được tạo, tồn kho và suất khuyến mãi được giữ, sản phẩm đã đặt bị xoá khỏi giỏ và người mua được chuyển sang bước thanh toán.",
+        main_flow=[
+            "1. Người mua A nhấn \"Giỏ\" trên thanh điều hướng của Xưởng Dệt Bạch Đằng. Giao diện giỏ hàng hiện lên:",
+            ("table", ["TT", "Sản phẩm", "Phân loại", "Đơn giá", "SL", "Thành tiền", "Xóa"], [
+                ["1", "Áo thun Cotton Compact 220gsm Xanh than", "Xanh than, S", "189.000đ", "1", "189.000đ", "Xóa"],
+            ]),
+            "2. A nhấn Thanh toán.",
+            "3. Giao diện Thanh toán hiện các khối: Liên hệ; Địa chỉ nhận hàng (Số 1 Tràng Tiền, Phường Hoàn Kiếm, Thành phố Hà Nội); Giao hàng (Chuyển phát Nexus – Giao tiêu chuẩn 26.000đ); Thanh toán (Chuyển khoản VietQR, Ví ZaloPay, Thanh toán khi nhận hàng tối đa 5.000.000đ); khung Đơn hàng có ô Mã giảm giá và phần tổng tiền.",
+            "4. Ô Mã giảm giá liệt kê mã của cửa hàng:",
+            ("table", ["Mã", "Giá trị", "Điều kiện", "Trạng thái"], [
+                ["BACHDANG20", "Giảm 20.000đ", "Đơn từ 300.000đ", "Mua thêm 111.000đ để dùng mã này"],
+            ]),
+            "5. A giữ phương thức Chuyển khoản VietQR. Phần tổng tiền hiện:",
+            ("table", ["Khoản", "Số tiền"], [
+                ["Tạm tính (1 sản phẩm)", "189.000đ"],
+                ["Mã giảm giá", "0đ"],
+                ["Phí vận chuyển", "26.000đ"],
+                ["Tổng thanh toán", "215.000đ"],
+            ]),
+            "6. A nhấn \"Đặt hàng 215.000đ (VietQR)\". Hệ thống giữ tồn kho của SKU, giữ suất khuyến mãi, tạo đơn và phiên thanh toán, rồi xoá SKU khỏi giỏ.",
+            "7. Giao diện chuyển sang màn hình mã VietQR với số tiền 215.000đ và thời hạn thanh toán 15 phút (tiếp tục ở UC-PAY01).",
+            ("note", "(Nếu sản phẩm thuộc khung Flash Sale đang diễn ra, giá Flash Sale được áp dụng và suất mua được giữ nguyên tử; thời hạn thanh toán rút còn 5 phút. Nếu A chọn Thanh toán khi nhận hàng, đơn chuyển thẳng sang Chờ xác nhận, không hiện mã QR.)"),
+        ],
+        exceptions=[
+            "4. Đơn chưa đạt giá trị tối thiểu của mã: mã hiện mờ kèm số tiền cần mua thêm.",
+            "6. SKU vừa hết hàng hoặc hết suất Flash Sale: hệ thống báo hết hàng (HTTP 409), không tạo đơn, giỏ giữ nguyên.",
+            "6. A bấm Đặt hàng hai lần hoặc trình duyệt gửi lại yêu cầu: cùng Idempotency-Key nên hệ thống trả lại đúng đơn đã tạo, không tạo đơn trùng.",
+            "6. Bước giữ khuyến mãi hoặc tạo thanh toán lỗi: hệ thống trả lại tồn kho, suất Flash Sale và voucher đã giữ, báo lỗi để A thử lại.",
+            "7. Quá hạn thanh toán: đơn tự huỷ, tồn kho và voucher được trả lại.",
+        ],
     )
 
     # 5. UC-PAY01 / UC-PAY02
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.10",
-        uc_title="UC-PAY01 & UC-PAY02 – Thanh toán trực tuyến (VietQR/ZaloPay), Webhook và Sổ cái ghi kép",
-        actor="Người mua, Cổng thanh toán bên ngoài (VietQR/ZaloPay hoặc bộ giả lập Mock).",
-        trigger="Người mua hoàn tất bước Checkout trực tuyến và quét mã QR / chuyển khoản; cổng thanh toán gửi Webhook xác nhận.",
-        precondition="Bản ghi payments tồn tại ở trạng thái pending và chưa quá hạn expires_at; cấu hình secret webhook hợp lệ (fail-fast nếu production dùng khóa mock).",
-        min_guarantee="Webhook gửi lặp 10 lần chỉ hạch toán đúng 01 lần (UNIQUE provider_tx_id); sổ cái luôn cân bằng SUM(debit_vnd) == SUM(credit_vnd) với số nguyên VND.",
-        postcondition="Giao dịch thanh toán chuyển succeeded, ghi cặp bút toán Nợ/Có vào ledger_entries, phát sự kiện payment.succeeded cập nhật đơn hàng và đẩy SSE báo thành công lên trình duyệt.",
-        main_flow=(
-            "1. Dịch vụ payment (Rust) sinh mã giao dịch duy nhất provider_order_code, tạo mã QR VietQR hoặc đường dẫn ZaloPay v2 kèm thời hạn 15 phút.\n"
-            "2. Giao diện người mua hiển thị mã QR và mở kênh SSE lắng nghe cập nhật trạng thái thời gian thực.\n"
-            "3. Khi người mua thanh toán thành công, cổng thanh toán gửi POST /webhooks/{vietqr|zalopay} kèm chữ ký HMAC và dấu thời gian.\n"
-            "4. Dịch vụ payment xác minh chữ ký bằng so sánh hằng thời gian (constant-time), kiểm tra cửa sổ chống phát lại (replay <= 300 giây) và đối chiếu số tiền thanh toán.\n"
-            "5. Trong 1 transaction PostgreSQL SERIALIZABLE/ACID: chèn webhook_events (UNIQUE provider_tx_id), cập nhật payments.status='succeeded', ghi cặp bút toán Nợ (Tiền vào nền tảng) – Có (Phải trả đơn hàng) vào ledger_entries và chèn outbox_events (payment.succeeded).\n"
-            "6. Outbox relay phát sự kiện lên NATS → dịch vụ order chuyển đơn sang PENDING_CONFIRM và trình duyệt nhận SSE chuyển trang thành công."
-        ),
-        alt_flow=(
-            "A1. Webhook gửi trùng lặp (retry từ cổng thanh toán): va chạm UNIQUE provider_tx_id → trả HTTP 200 OK ngay lập tức, không ghi trùng bút toán."
-        ),
-        exception_flow=(
-            "E1. Chữ ký HMAC không hợp lệ hoặc timestamp lệch > 300 giây → từ chối HTTP 401/400 và ghi log bảo mật.\n"
-            "E2. Số tiền nhận được không khớp amount_vnd của đơn hàng → đánh dấu webhook_events='mismatched' và đẩy vào hàng đợi reconciliation_queue cho kế toán xử lý (UC-A14).\n"
-            "E3. Thanh toán đến muộn sau khi đơn đã hết hạn/hủy → đánh dấu 'late_refund_queued' để kích hoạt quy trình hoàn tiền."
-        ),
+        uc_title="UC-PAY01 & UC-PAY02 – Thanh toán VietQR, webhook và ghi sổ cái",
+        actor="Người mua, Cổng thanh toán (VietQR/ZaloPay hoặc bộ giả lập)",
+        precondition="Người mua vừa đặt đơn trả trước (UC-B06); phiên thanh toán đang chờ và chưa quá hạn.",
+        postcondition="Thanh toán thành công, sổ cái ghi cặp bút toán Nợ/Có cân bằng, đơn chuyển sang Chờ xác nhận và trình duyệt được báo kết quả.",
+        main_flow=[
+            "1. Màn hình thanh toán hiện mã VietQR, ngân hàng nhận, số tiền 215.000đ, nội dung chuyển khoản là mã giao dịch, thời gian còn lại và trạng thái \"Đang chờ thanh toán\".",
+            "2. Người mua A mở ứng dụng ngân hàng, quét mã và xác nhận chuyển 215.000đ.",
+            "3. Cổng thanh toán gửi webhook tới NexusMart kèm chữ ký HMAC-SHA256 (X-Signature) và dấu thời gian (X-Timestamp).",
+            "4. Hệ thống kiểm tra chữ ký (so sánh thời gian hằng), độ lệch thời gian không quá 300 giây và số tiền khớp với đơn; sau đó, trong một giao dịch CSDL, ghi nhận webhook, đổi trạng thái thanh toán và ghi sổ cái:",
+            ("table", ["TT", "Tài khoản sổ cái", "Nợ (VND)", "Có (VND)"], [
+                ["1", "gateway_clearing", "215.000", "0"],
+                ["2", "escrow_liability", "0", "215.000"],
+            ]),
+            "5. Màn hình của A tự chuyển sang \"Thanh toán thành công\" (cập nhật qua SSE) và hiện nút Xem đơn hàng.",
+            "6. A nhấn Xem đơn hàng. Trang Đơn hàng hiện:",
+            ("table", ["TT", "Cửa hàng", "Sản phẩm", "Tổng tiền", "Thanh toán", "Trạng thái"], [
+                ["1", "Xưởng Dệt Bạch Đằng", "Áo thun Cotton Compact 220gsm Xanh than (S) ×1", "215.000đ", "VietQR – đã thanh toán", "Chờ xác nhận"],
+            ]),
+        ],
+        exceptions=[
+            "1. Hết 15 phút chưa thanh toán: mã QR hết hạn, đơn bị huỷ và trả lại tồn kho.",
+            "3. Chữ ký sai hoặc dấu thời gian lệch quá 300 giây: từ chối webhook và ghi log bảo mật; đơn vẫn chờ thanh toán.",
+            "3. Cổng gửi lại cùng một webhook: trùng mã giao dịch (provider_tx_id) nên chỉ được ghi một lần, hệ thống vẫn trả HTTP 200.",
+            "4. Số tiền nhận không khớp với đơn: đánh dấu lệch và chuyển vào hàng đợi đối soát cho kế toán (UC-A14).",
+            "4. Tiền về sau khi đơn đã hết hạn hoặc bị huỷ: đánh dấu chờ hoàn tiền.",
+        ],
     )
 
     # 6. UC-B09 / UC-S10 / UC-A05
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.11",
-        uc_title="UC-B09, UC-S10 & UC-A05 – Yêu cầu đổi trả hàng, hoàn tiền (Refund Saga) và phân xử khiếu nại",
-        actor="Người mua, Người bán, Quản trị viên CSKH (vai trò cskh/admin).",
-        trigger="Người mua gửi yêu cầu trả hàng/hoàn tiền kèm ảnh bằng chứng khi đơn ở trạng thái DELIVERED trong cửa sổ cho phép.",
-        precondition="Đơn hàng đã giao thành công (DELIVERED), chưa quá thời hạn đổi trả 72 giờ và chưa giải ngân ký quỹ.",
-        min_guarantee="Không thể hoàn tiền vượt số tiền thực trả của đơn hàng; trạng thái hoàn tiền luôn nhất quán giữa order_db và sổ cái payment_db.",
-        postcondition="Yêu cầu đổi trả được giải quyết (chấp thuận hoàn tiền hoặc từ chối có lý do); nếu hoàn tiền, Refund Saga trả lại tiền/xu, hoàn tồn kho và ghi bút toán đảo vào sổ cái.",
-        main_flow=(
-            "1. Người mua tải ảnh/mô tả lỗi sản phẩm lên SeaweedFS và gửi yêu cầu đổi trả (tạo bản ghi return_requests='PENDING').\n"
-            "2. Hệ thống tạm đóng băng lịch giải ngân ký quỹ 72 giờ cho đơn hàng này và gửi thông báo cho Người bán.\n"
-            "3. Người bán xem bằng chứng trong Kênh Người Bán và chọn Chấp thuận yêu cầu.\n"
-            "4. Dịch vụ shipping tạo vận đơn trả hàng (UC-SHIP08); khi Người bán xác nhận đã nhận lại hàng hoàn, dịch vụ order kích hoạt Refund Saga.\n"
-            "5. Refund Saga gọi gRPC payment.CreateRefund (ghi bút toán hoàn tiền vào sổ cái Rust), hoàn xu thưởng qua promotion và hoàn tồn kho về product (nếu hàng còn nguyên vẹn).\n"
-            "6. Đơn hàng chuyển trạng thái REFUNDED và gửi email/thông báo xác nhận cho cả hai bên."
-        ),
-        alt_flow=(
-            "A1. Người bán từ chối yêu cầu đổi trả: Người mua có quyền nhấn Khiếu nại lên nền tảng (tạo bản ghi bảng complaints).\n"
-            "A2. CSKH xem toàn bộ lịch sử đơn, chat và bằng chứng rồi ra phán quyết (chấp nhận hoàn tiền hoặc giữ nguyên kết quả giao dịch) và ghi audit_logs."
-        ),
-        exception_flow=(
-            "E1. Đơn hàng đã quá hạn đổi trả hoặc đã hoàn tất giải ngân → từ chối tạo yêu cầu đổi trả mới.\n"
-            "E2. Bước hoàn tiền qua cổng thanh toán tạm lỗi → lưu trạng thái pending_refund và tự động thử lại qua worker đối soát."
-        ),
+        uc_title="UC-B09, UC-S10 & UC-A05 – Đổi trả, hoàn tiền và khiếu nại",
+        actor="Người mua, Người bán, Nhân viên CSKH",
+        precondition="Đơn của người mua ở trạng thái Đã giao và chưa tự chuyển Hoàn thành (mặc định sau 7 ngày).",
+        postcondition="Yêu cầu đổi trả được giải quyết: hoàn tiền (kèm hoàn tồn kho và bút toán đảo) hoặc bị từ chối có lý do.",
+        main_flow=[
+            "1. Người mua A mở mục Đơn hàng trên storefront Xưởng Dệt Bạch Đằng:",
+            ("table", ["TT", "Sản phẩm", "Ngày giao", "Tổng tiền", "Trạng thái", "Thao tác"], [
+                ["1", "Áo thun Cotton Compact 220gsm Xanh than (S)", "10/12/2026", "215.000đ", "Đã giao", "Yêu cầu đổi trả"],
+            ]),
+            "2. A nhấn Yêu cầu đổi trả. Biểu mẫu hiện: chọn hình thức (Trả hàng hoàn tiền / Đổi hàng), lý do, mô tả, ô tải ảnh bằng chứng và nút Gửi.",
+            "3. A chọn Trả hàng hoàn tiền, lý do \"Lỗi sản phẩm\", mô tả \"Đường may vai bị bung\", tải 2 ảnh và nhấn Gửi.",
+            "4. Hệ thống lưu yêu cầu, đơn chuyển sang \"Đang yêu cầu trả hàng\" và người bán nhận thông báo; người bán có 3 ngày để phản hồi.",
+            "5. Người bán B mở Kênh Người Bán › Đơn hàng › Đổi trả:",
+            ("table", ["TT", "Người mua", "Sản phẩm", "Lý do", "Bằng chứng", "Ngày gửi", "Thao tác"], [
+                ["1", "Nguyễn Văn A", "Áo thun Cotton Compact Xanh than (S)", "Lỗi sản phẩm", "2 ảnh", "11/12/2026", "Chấp thuận / Từ chối"],
+            ]),
+            "6. B xem ảnh và nhấn Chấp thuận. Hệ thống tạo vận đơn trả hàng; A nhận mã vận đơn để gửi hàng lại.",
+            "7. Khi nhận lại hàng, B nhấn \"Đã nhận hàng trả\". Hệ thống chạy Refund Saga: hoàn 215.000đ, hoàn tồn kho và ghi bút toán đảo vào sổ cái.",
+            "8. Đơn của A chuyển sang Đã hoàn tiền; cả hai bên nhận thông báo.",
+        ],
+        exceptions=[
+            "2. Đơn không ở trạng thái Đã giao (ví dụ đã Hoàn thành): không cho gửi yêu cầu đổi trả.",
+            "6. B nhấn Từ chối kèm lý do: A thấy nút Khiếu nại lên NexusMart. Nhân viên CSKH xem lịch sử đơn, tin nhắn và bằng chứng trong Trang Quản Trị, ra phán quyết (hoàn tiền hoặc giữ nguyên) và hệ thống ghi nhật ký kiểm toán.",
+            "7. Hoàn tiền qua cổng thanh toán lỗi tạm thời: yêu cầu ở trạng thái chờ hoàn, worker đối soát tự thử lại.",
+        ],
     )
 
     # 7. UC-S02 / UC-S13
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.12",
-        uc_title="UC-S02 & UC-S13 – Quản lý sản phẩm biến thể SKU và nhập hàng loạt bằng CSV",
-        actor="Người bán (shop đã duyệt KYC), Quản trị kiểm duyệt (moderator).",
-        trigger="Người bán tạo mới/cập nhật sản phẩm thủ công hoặc tải tệp CSV danh mục lên trang /seller/products.",
-        precondition="Người bán có shop_id ở trạng thái ACTIVE; tệp CSV tuân thủ mẫu cột chuẩn (tên SP, danh mục, mã SKU, giá VND, tồn kho, cân nặng).",
-        min_guarantee="Mọi thao tác sửa tồn kho/giá lưu lịch sử (stock_history, sku_price_history); dòng CSV lỗi không làm hỏng các dòng hợp lệ khác.",
-        postcondition="Sản phẩm và các biến thể SKU được lưu trong product_db; sau khi duyệt, Outbox phát sự kiện đồng bộ tức thời sang dịch vụ search.",
-        main_flow=(
-            "1. Người bán tạo sản phẩm gồm thông tin chung, ảnh (tải lên SeaweedFS), danh mục và danh sách biến thể SKU (màu sắc, kích cỡ, giá nguyên VND, tồn kho, trọng lượng).\n"
-            "2. Đối với nhập hàng loạt (UC-S13), người bán tải tệp CSV; dịch vụ product tạo bản ghi product_import_jobs, phân tích từng dòng vào product_import_rows và kiểm tra từng ràng buộc (giá > 0, danh mục tồn tại, không chứa từ khóa cấm trong banned_keywords).\n"
-            "3. Các sản phẩm hợp lệ được tạo ở trạng thái PENDING chờ kiểm duyệt viên (moderator) phê duyệt.\n"
-            "4. Khi sản phẩm chuyển APPROVED, dịch vụ product ghi sự kiện product.updated vào outbox_events trong cùng transaction.\n"
-            "5. Dịch vụ search tiêu thụ sự kiện từ NATS, cập nhật chỉ mục Meilisearch và tính vector nhúng lưu vào product_embeddings."
-        ),
-        alt_flow=(
-            "A1. Người bán cập nhật nhanh giá hoặc tồn kho SKU đang bán: áp dụng kiểm tra version (optimistic locking) và đồng bộ lại min_price_vnd/max_price_vnd của sản phẩm cha."
-        ),
-        exception_flow=(
-            "E1. Tên hoặc mô tả sản phẩm chứa từ khóa cấm (banned_keywords) → chặn lưu/duyệt và báo rõ từ khóa vi phạm.\n"
-            "E2. Một số dòng trong CSV sai định dạng → ghi chi tiết lỗi từng dòng vào product_import_rows để người bán tải báo cáo lỗi sửa lại mà không hủy các dòng hợp lệ."
-        ),
+        uc_title="UC-S02 & UC-S13 – Quản lý sản phẩm, biến thể SKU và nhập CSV",
+        actor="Người bán, Kiểm duyệt viên",
+        precondition="Người bán đã đăng nhập Kênh Người Bán; cửa hàng đang hoạt động.",
+        postcondition="Sản phẩm và các SKU được lưu, chờ duyệt; sau khi duyệt, sản phẩm hiện trên storefront và trong kết quả tìm kiếm.",
+        main_flow=[
+            "1. Người bán B (Xưởng Dệt Bạch Đằng) đăng nhập trên host nền tảng bằng tab Người bán và chọn mục Sản phẩm.",
+            "2. Trang Sản phẩm hiện bảng sản phẩm hiện có cùng nút Thêm sản phẩm và Nhập CSV:",
+            ("table", ["TT", "Tên sản phẩm", "Giá", "Trạng thái"], [
+                ["1", "Áo thun Cotton Compact 220gsm Xanh than", "189.000đ", "Đang bán"],
+                ["2", "Áo thun Cotton Compact 220gsm Trắng", "179.000đ", "Đang bán"],
+                ["3", "Áo thun Cotton Compact 220gsm Xám đá", "189.000đ", "Đang bán"],
+            ]),
+            "3. B nhấn Thêm sản phẩm. Biểu mẫu hiện các phần: thông tin chung, danh mục, ảnh, bảng biến thể SKU.",
+            "4. B nhập tên \"Áo thun Cotton Compact 220gsm Be\", chọn danh mục Thời trang › Áo thun, tải 3 ảnh và khai báo biến thể:",
+            ("table", ["TT", "Mã SKU", "Màu", "Cỡ", "Giá (VND)", "Tồn kho", "Cân nặng (g)"], [
+                ["1", "ATCC-BE-S", "Be", "S", "189.000", "40", "220"],
+                ["2", "ATCC-BE-M", "Be", "M", "189.000", "60", "230"],
+                ["3", "ATCC-BE-L", "Be", "L", "189.000", "50", "240"],
+            ]),
+            "5. B nhấn Lưu. Sản phẩm mới ở trạng thái Chờ duyệt.",
+            "6. Để thêm nhiều sản phẩm, B nhấn Nhập CSV và tải tệp theo mẫu cột chuẩn. Hệ thống kiểm tra từng dòng và trả kết quả:",
+            ("table", ["Dòng", "Mã SKU", "Kết quả", "Chi tiết"], [
+                ["2", "ATCC-RU-S", "Hợp lệ", ""],
+                ["3", "ATCC-RU-M", "Hợp lệ", ""],
+                ["4", "ATCC-RU-L", "Lỗi", "Giá phải lớn hơn 0"],
+            ]),
+            "7. B tải báo cáo lỗi, sửa dòng 4 và nhập lại; các dòng hợp lệ đã tạo không bị ảnh hưởng.",
+            "8. Kiểm duyệt viên duyệt sản phẩm. Sản phẩm chuyển Đang bán và xuất hiện trong tìm kiếm của storefront sau khi chỉ mục đồng bộ qua sự kiện.",
+        ],
+        exceptions=[
+            "4. B sửa giá hoặc tồn kho đúng lúc dữ liệu vừa bị thay đổi ở nơi khác: xung đột phiên bản (optimistic locking), hệ thống yêu cầu tải lại rồi sửa.",
+            "5. Tên hoặc mô tả chứa từ khoá cấm: chặn lưu và chỉ rõ từ vi phạm.",
+            "6. Dòng sai định dạng: chỉ dòng đó bị đánh dấu lỗi kèm lý do, các dòng khác vẫn được tạo.",
+        ],
     )
 
     # 8. UC-S12
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.13",
-        uc_title="UC-S12 – Thiết kế Website cửa hàng (Site Studio 8 mẫu JSON v2) và gắn tên miền riêng",
-        actor="Người bán (chủ cửa hàng), Hệ thống DNS (khi xác thực custom domain).",
-        trigger="Người bán mở /seller/site để chọn mẫu giao diện, chỉnh sửa bố cục/màu sắc và nhấn Xuất bản.",
-        precondition="Cửa hàng đã được kích hoạt; cấu hình JSON tuân thủ lược đồ Declarative Theme JSON v2 (ADR-0001).",
-        min_guarantee="Chặn 100% mã độc XSS, thẻ SVG nguy hiểm, URL SSRF nội bộ và khóa JSON trùng lặp; phiên bản đang xuất bản vẫn ổn định ngay cả khi bản nháp đang chỉnh sửa dở.",
-        postcondition="Tạo phiên bản bất biến mới trong site_versions, cập nhật sites.published_version_id và hiển thị tức thì trên storefront của cửa hàng.",
-        main_flow=(
-            "1. Người bán chọn 1 trong 8 mẫu giao diện chuẩn (6 mẫu nền sáng, 2 mẫu nền tối sport-active và luxury-maison) phủ đủ 5 trang của storefront.\n"
-            "2. Người bán tùy chỉnh logo, bảng màu, font chữ (5 Google Fonts chuẩn), banner, các khối nội dung qua trình sửa trực quan hoặc chuyển sang trình sửa mã JSON (đồng bộ 2 chiều, báo lỗi chính xác theo Dòng/Cột).\n"
-            "3. Khi lưu bản nháp hoặc Xuất bản, bộ kiểm định của dịch vụ user kiểm tra tiền giải mã: kích thước <= 128 KiB, độ sâu JSON <= 8, cấm trùng khóa, chặn giao thức javascript:/data:/IP nội bộ (chống XSS/SSRF) và kiểm tra độ tương phản màu WCAG AA >= 4,5:1.\n"
-            "4. Hệ thống lưu bản chụp bất biến vào site_versions và cập nhật con trỏ published_version_id trên bảng sites.\n"
-            "5. Nếu gắn tên miền riêng, người bán thêm bản ghi tên miền vào bảng domains, nhận mã TXT xác thực DNS và kích hoạt định tuyến Host sau khi kiểm tra thành công."
-        ),
-        alt_flow=(
-            "A1. Người bán xem lịch sử các bản đã xuất bản và chọn Khôi phục (Rollback) về một site_versions cũ chỉ bằng 1 thao tác."
-        ),
-        exception_flow=(
-            "E1. JSON vi phạm lược đồ, vượt 128 KiB hoặc chứa URL nội bộ (.local / 127.0.0.1 / 169.254.x.x) → từ chối lưu với mã lỗi 400 và chỉ rõ đường dẫn trường lỗi.\n"
-            "E2. Màu chữ và màu nền không đạt tỷ lệ tương phản WCAG AA 4,5:1 → cảnh báo và yêu cầu điều chỉnh trước khi xuất bản."
-        ),
+        uc_title="UC-S12 – Thiết kế website cửa hàng bằng Site Studio và gắn tên miền riêng",
+        actor="Người bán",
+        precondition="Người bán đã đăng nhập Kênh Người Bán; cửa hàng đã được kích hoạt.",
+        postcondition="Phiên bản giao diện mới được lưu bất biến và hiển thị ngay trên storefront; tên miền riêng (nếu có) được định tuyến sau khi xác minh DNS.",
+        main_flow=[
+            "1. Người bán B chọn mục Website cửa hàng (/seller/site).",
+            "2. Site Studio hiện khung xem trước storefront, nút chọn mẫu, hai tab Trình sửa trực quan và JSON, các nút Lưu nháp, Xuất bản, Lịch sử phiên bản.",
+            "3. B mở bộ chọn mẫu; danh sách 8 mẫu hiện ra:",
+            ("table", ["TT", "Mẫu", "Nền", "Chọn"], [
+                ["1", "Thời trang tối giản (minimal-fashion)", "Sáng", "Chọn"],
+                ["2", "Tạp chí Editorial (editorial)", "Sáng", "Chọn"],
+                ["3", "Lưới dày hiệu suất (dense-grid)", "Sáng", "Chọn"],
+                ["4", "Xưởng thủ công (craft-atelier)", "Sáng", "Chọn"],
+                ["5", "Thể thao năng động (sport-active)", "Tối", "Chọn"],
+                ["6", "Cao cấp Maison (luxury-maison)", "Tối", "Chọn"],
+                ["7", "Một trang ra mắt (one-page-launch)", "Sáng", "Chọn"],
+                ["8", "Danh mục nhiều SKU (multi-sku-catalog)", "Sáng", "Chọn"],
+            ]),
+            "4. B chọn Xưởng thủ công, đổi màu nhấn, phông chữ và ảnh banner; khung xem trước cập nhật ngay.",
+            "5. B chuyển sang tab JSON và sửa tiêu đề khối hero thành \"Cotton Compact 220gsm từ xưởng Hải Phòng\"; tab Trình sửa trực quan đồng bộ theo.",
+            "6. B nhấn Xuất bản. Hệ thống kiểm tra cấu hình (không quá 128 KiB, độ sâu không quá 8, không trùng khoá, chặn javascript:/data: và URL nội bộ, độ tương phản màu từ 4,5:1) rồi tạo phiên bản mới:",
+            ("table", ["Phiên bản", "Thời điểm", "Trạng thái", "Thao tác"], [
+                ["v3", "12/12/2026 14:05", "Đang xuất bản", ""],
+                ["v2", "05/12/2026 09:30", "Cũ", "Khôi phục"],
+                ["v1", "01/12/2026 19:14", "Cũ", "Khôi phục"],
+            ]),
+            "7. Storefront bach-dang.nexusmartai.store hiển thị giao diện mới ngay.",
+            "8. B mở tab Tên miền, nhập shop.example.vn và nhận bản ghi TXT cần thêm vào DNS. Sau khi DNS xác minh khớp, tên miền riêng được kích hoạt định tuyến tới cửa hàng.",
+        ],
+        exceptions=[
+            "5. JSON sai lược đồ: báo lỗi theo dòng và cột, không lưu.",
+            "6. Cấu hình chứa URL nội bộ (127.0.0.1, 169.254.x.x, .local) hoặc javascript:: từ chối với lỗi 400 và chỉ rõ trường lỗi.",
+            "6. Màu chữ và màu nền chưa đạt độ tương phản 4,5:1: cảnh báo và yêu cầu chỉnh trước khi xuất bản.",
+            "8. Bản ghi TXT chưa khớp: tên miền ở trạng thái chờ xác minh, storefront vẫn chạy trên tên miền phụ.",
+        ],
     )
 
     # 9. UC-PAY05 / UC-S17
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.14",
-        uc_title="UC-PAY05 & UC-S17 – Khai báo tài khoản ngân hàng (OTP + AES-GCM) và chi trả người bán",
-        actor="Người bán, Quản trị viên Kế toán (accountant).",
-        trigger="Người bán khai báo tài khoản nhận tiền tại /seller/finance hoặc gửi yêu cầu rút tiền từ số dư khả dụng.",
-        precondition="Cửa hàng đã duyệt KYC; khi rút tiền, số dư khả dụng (đã qua 72 giờ ký quỹ) phải >= số tiền yêu cầu.",
-        min_guarantee="Số tài khoản ngân hàng luôn được mã hóa AES-256-GCM trong CSDL và chỉ hiển thị dạng che (masked); không bao giờ chi trả vượt số dư khả dụng hoặc giải ngân trùng lặp.",
-        postcondition="Tài khoản ngân hàng được lưu an toàn; yêu cầu rút tiền được kế toán duyệt, ghi bút toán giảm nợ phải trả người bán và gửi thông báo kết quả.",
-        main_flow=(
-            "1. Người bán nhập tên ngân hàng, chủ tài khoản, số tài khoản và yêu cầu gửi mã OTP xác thực về email chủ shop.\n"
-            "2. Sau khi xác minh OTP thành công, dịch vụ user mã hóa số tài khoản bằng AES-256-GCM và lưu vào shop_bank_accounts (chỉ trả ra số đã che 4 số cuối).\n"
-            "3. Khi có số dư khả dụng từ các đơn đã hết thời hạn ký quỹ 72 giờ, người bán tạo yêu cầu rút tiền kèm idempotency_key tới dịch vụ payment (Rust).\n"
-            "4. Dịch vụ payment kiểm tra số dư khả dụng trong sổ cái, tạm khóa khoản rút và tạo bản ghi seller_payouts='pending'.\n"
-            "5. Kế toán (accountant) kiểm tra đối soát trên /admin/reconciliation và bấm Phê duyệt chi trả.\n"
-            "6. Dịch vụ payment cập nhật seller_payouts='completed', hạch toán cặp bút toán chi trả trong ledger_entries và phát sự kiện payment.payout_decided qua Outbox để gửi thông báo cho Người bán."
-        ),
-        alt_flow=(
-            "A1. Kế toán từ chối yêu cầu rút tiền kèm lý do (ví dụ sai thông tin chủ tài khoản): hệ thống hoàn trả khoản tạm khóa về lại số dư khả dụng của shop và thông báo cho Người bán."
-        ),
-        exception_flow=(
-            "E1. OTP sai/hết hạn khi khai báo ngân hàng → từ chối lưu thông tin tài khoản.\n"
-            "E2. Số tiền rút vượt quá số dư khả dụng hoặc trùng idempotency_key → từ chối HTTP 400/409, bảo toàn sổ cái."
-        ),
+        uc_title="UC-PAY05 & UC-S17 – Khai báo tài khoản ngân hàng và rút tiền",
+        actor="Người bán, Kế toán (vai trò accountant)",
+        precondition="Cửa hàng đã được duyệt hồ sơ; khi rút tiền, số dư khả dụng (đã qua 72 giờ giữ) phải đủ.",
+        postcondition="Tài khoản ngân hàng được lưu mã hoá; khoản rút được kế toán duyệt, ghi sổ cái và người bán được thông báo.",
+        main_flow=[
+            "1. Người bán B chọn mục Tài chính (/seller/finance). Giao diện hiện các số dư:",
+            ("table", ["Loại số dư", "Số tiền"], [
+                ["Đang giữ (72 giờ)", "1.250.000đ"],
+                ["Khả dụng", "3.480.000đ"],
+                ["Đang chờ chi trả", "0đ"],
+            ]),
+            "2. B chưa có tài khoản nhận tiền nên nhấn Thêm tài khoản ngân hàng. Biểu mẫu hiện các ô Ngân hàng, Chủ tài khoản, Số tài khoản và nút Gửi OTP.",
+            "3. B nhập Vietcombank, NGUYEN VAN B, 0123456789, nhấn Gửi OTP và nhập mã nhận qua email chủ cửa hàng.",
+            "4. Hệ thống mã hoá số tài khoản bằng AES-256-GCM, chỉ hiển thị dạng ••••6789; tài khoản chờ quản trị duyệt.",
+            "5. B nhấn Rút tiền, nhập 3.000.000đ và xác nhận. Hệ thống kiểm tra số dư, tạm khoá khoản rút; lịch sử rút tiền hiện:",
+            ("table", ["TT", "Ngày yêu cầu", "Số tiền", "Tài khoản", "Trạng thái"], [
+                ["1", "12/12/2026", "3.000.000đ", "Vietcombank ••••6789", "Chờ duyệt"],
+            ]),
+            "6. Kế toán C mở Trang Quản Trị › Đối soát & sổ cái, thấy yêu cầu của Xưởng Dệt Bạch Đằng, kiểm tra và nhấn Duyệt chi trả.",
+            "7. Hệ thống ghi cặp bút toán chi trả, đổi trạng thái sang Đã chi trả và gửi thông báo cho B; số dư khả dụng còn 480.000đ.",
+        ],
+        exceptions=[
+            "3. OTP sai hoặc hết hạn: không lưu tài khoản ngân hàng.",
+            "5. Số tiền lớn hơn số dư khả dụng: từ chối và báo số tối đa có thể rút.",
+            "5. Yêu cầu bị gửi lặp (cùng idempotency key): không tạo khoản rút thứ hai.",
+            "6. Kế toán từ chối kèm lý do (ví dụ sai tên chủ tài khoản): khoản tạm khoá trả về số dư khả dụng và B nhận thông báo.",
+        ],
     )
 
     # 10. UC-B14
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.15",
-        uc_title="UC-B14 – Chat thời gian thực WebSocket và thông báo khi người nhận offline",
-        actor="Người mua, Người bán, Dịch vụ chat, notification và Redis Pub/Sub.",
-        trigger="Người mua mở khung chat trên storefront hoặc Người bán phản hồi trong /seller/chat.",
-        precondition="Người dùng đã đăng nhập hợp lệ; hội thoại gắn cố định cặp (buyer_id, shop_id).",
-        min_guarantee="Không lộ JWT trên query string (chỉ dùng ws-ticket dùng 1 lần); tin nhắn không mất thứ tự nhờ khóa seq BIGSERIAL; người nhận offline vẫn nhận được thông báo qua dịch vụ notification.",
-        postcondition="Tin nhắn lưu bền vững trong chat_messages, phát tức thời qua Redis Pub/Sub tới mọi instance đang phục vụ người nhận (nếu online) hoặc phát sự kiện chat.message_created (nếu offline).",
-        main_flow=(
-            "1. Trình duyệt gọi API lấy vé kết nối dùng 1 lần (ws-ticket, TTL ngắn lưu Redis) rồi mở kết nối WebSocket qua API Gateway tới dịch vụ chat.\n"
-            "2. Khi kết nối thiết lập, dịch vụ chat đăng ký trạng thái hiện diện (presence) đa replica trên Redis và subscribe kênh hội thoại tương ứng.\n"
-            "3. Người gửi soạn tin nhắn văn bản hoặc đính kèm ảnh (URL ảnh được kiểm tra chặt chống SSRF) kèm client_msg_id chống gửi trùng.\n"
-            "4. Dịch vụ chat lưu tin nhắn vào chat_messages (cấp số thứ tự seq tăng dần), đồng thời kiểm tra sự hiện diện Redis của người nhận.\n"
-            "5. Nếu người nhận đang online ở bất kỳ bản sao nào: phát qua Redis Pub/Sub đẩy thẳng xuống WebSocket trong vài mili-giây.\n"
-            "6. Nếu người nhận đang offline: chèn sự kiện chat.message_created vào bảng outbox_events của chat_db (trong cùng transaction) để relay lên NATS JetStream (subject chat.>) → dịch vụ notification tạo thông báo trong ứng dụng/email."
-        ),
-        alt_flow=(
-            "A1. Người bán bật tin nhắn trả lời tự động (chat_shop_auto_replies): hệ thống tự chèn tin nhắn phản hồi mẫu đánh dấu is_auto_reply=true.\n"
-            "A2. Mất mạng tạm thời và kết nối lại: client đồng bộ các tin nhắn bị lỡ bằng tham số con trỏ after=last_seq."
-        ),
-        exception_flow=(
-            "E1. Vé ws-ticket hết hạn hoặc đã sử dụng → từ chối bắt tay WebSocket (401).\n"
-            "E2. Người dùng cố truy cập hội thoại không thuộc shop_id/user_id của mình → chặn lỗi 403 (chống BOLA)."
-        ),
+        uc_title="UC-B14 – Chat thời gian thực và thông báo khi người nhận offline",
+        actor="Người mua, Người bán",
+        precondition="Người mua đã đăng nhập tại storefront; hội thoại gắn với cặp người mua – cửa hàng.",
+        postcondition="Tin nhắn được lưu theo thứ tự và tới người nhận ngay (nếu online) hoặc qua thông báo (nếu offline).",
+        main_flow=[
+            "1. Người mua A nhấn nút Hỗ trợ ở góc dưới bên phải storefront. Menu hiện hai lựa chọn: Trợ lý AI và Nhắn tin cửa hàng.",
+            "2. A chọn Nhắn tin cửa hàng. Khung chat mở ra với tên cửa hàng, trạng thái trực tuyến, lịch sử tin, ô soạn tin, nút đính kèm ảnh và nút Gửi.",
+            "3. A gõ \"Áo Xanh than size M còn hàng không shop?\" và nhấn Gửi.",
+            "4. Hệ thống lưu tin với số thứ tự tăng dần. Người bán B đang offline nên hệ thống phát sự kiện để dịch vụ thông báo gửi thông báo cho B.",
+            "5. B nhận thông báo, mở Kênh Người Bán › Chat; danh sách hội thoại hiện:",
+            ("table", ["TT", "Khách", "Tin cuối", "Thời gian", "Chưa đọc"], [
+                ["1", "Nguyễn Văn A", "Áo Xanh than size M còn hàng không shop?", "10:42", "1"],
+            ]),
+            "6. B mở hội thoại và trả lời. Tin tới khung chat của A ngay qua WebSocket:",
+            ("table", ["Seq", "Người gửi", "Nội dung", "Thời gian"], [
+                ["1", "Nguyễn Văn A", "Áo Xanh than size M còn hàng không shop?", "10:42"],
+                ["2", "Xưởng Dệt Bạch Đằng", "Còn 60 áo size M bạn nhé.", "10:47"],
+            ]),
+            ("note", "(Nếu cửa hàng bật trả lời tự động, hệ thống gửi ngay tin trả lời mẫu được đánh dấu tự động trước khi B trả lời.)"),
+        ],
+        exceptions=[
+            "2. Vé kết nối WebSocket hết hạn hoặc đã dùng: kết nối bị từ chối (401), khung chat xin vé mới rồi kết nối lại.",
+            "3. Mất mạng tạm thời: khi kết nối lại, khung chat tải bù các tin bị lỡ theo số thứ tự cuối cùng đã nhận.",
+            "3. Ảnh đính kèm trỏ tới địa chỉ nội bộ: bị chặn (chống SSRF).",
+            "5. Người dùng mở hội thoại không thuộc mình: bị chặn với lỗi 403.",
+        ],
     )
 
     # 11. UC-AI01 / UC-AI03 / UC-AI12
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.16",
-        uc_title="UC-AI01, UC-AI03 & UC-AI12 – Trợ lý AI tư vấn RAG, gọi Tool bằng JWT và chuyển tiếp CSKH",
-        actor="Người mua trên Storefront, Nhân viên CSKH (/admin/support).",
-        trigger="Người mua gửi câu hỏi trong khung Trợ lý AI (ví dụ: tìm sản phẩm, hỏi trạng thái đơn hàng hoặc đề nghị gặp nhân viên hỗ trợ).",
-        precondition="Người mua truy cập storefront hợp lệ (có shop_id từ Host); hạn mức quota AI trong ngày của shop chưa vượt trần.",
-        min_guarantee="100% ngữ cảnh RAG cô lập theo shop_id; mọi Tool chỉ chuyển tiếp JWT của chính người dùng (0 quyền ngầm); chặn triệt để Prompt Injection qua 4 lớp Guardrail và che PII trước khi lưu log.",
-        postcondition="Trả lời câu hỏi theo luồng SSE streaming có trích dẫn sản phẩm/chính sách thực tế; nếu chuyển tiếp CSKH, tạo phiếu mở trong assistant_handoff_tickets và khóa phản hồi AI tạm thời.",
-        main_flow=(
-            "1. Người mua gửi câu hỏi tới Web BFF → API Gateway → dịch vụ assistant (kèm JWT user nếu đã đăng nhập và shop_id cố định từ Host).\n"
-            "2. Dịch vụ assistant kiểm tra hạn mức quota nguyên tử qua Redis Lua (50.000 token/ngày, 500.000 VND/ngày) và chạy Lớp Guardrail 1 kiểm tra Prompt Injection trên đầu vào.\n"
-            "3. Gọi gRPC search.HybridSearch/SimilarProducts với bộ lọc cứng shop_id để truy xuất sản phẩm thực tế và kho chính sách của cửa hàng (RAG).\n"
-            "4. Nếu người dùng hỏi thông tin cá nhân (trạng thái đơn, thêm giỏ hàng), AI gọi đúng 01 trong 06 công cụ được phép bằng cách chuyển tiếp nguyên trạng JWT của người dùng lên API Gateway (không tự sinh SQL, không tự checkout).\n"
-            "5. Dữ liệu trả về từ công cụ/RAG đi qua Lớp Guardrail chống Indirect Injection và lọc đầu ra che PII/secret rồi phát luồng SSE (token-by-token) về trình duyệt.\n"
-            "6. Khi khách yêu cầu gặp nhân viên thật hoặc tình huống nhạy cảm (tranh chấp/lỗi nặng), công cụ handoff_to_agent tạo phiếu trong assistant_handoff_tickets kèm bản tóm tắt ngữ cảnh; đội CSKH mở /admin/support để tiếp nhận, phân công và đóng phiếu."
-        ),
-        alt_flow=(
-            "A1. Người mua là khách chưa đăng nhập hỏi tra cứu đơn hàng: Trợ lý không có JWT hợp lệ nên từ chối gọi tool get_order_status và hướng dẫn khách đăng nhập."
-        ),
-        exception_flow=(
-            "E1. Phát hiện mẫu Prompt Injection (ví dụ yêu cầu bỏ qua chỉ thị hệ thống, trích xuất prompt gốc hoặc truy vấn đơn shop khác) → Guardrail chặn tức thì và trả thông điệp từ chối an toàn.\n"
-            "E2. Vượt hạn mức quota ngày → trả thông báo giới hạn sử dụng hợp lý, ngăn bùng nổ chi phí LLM."
-        ),
+        uc_title="UC-AI01, UC-AI03 & UC-AI12 – Trợ lý AI tư vấn và chuyển tiếp CSKH",
+        actor="Người mua, Nhân viên CSKH",
+        precondition="Người mua đang ở storefront của cửa hàng; hạn mức dùng trợ lý trong ngày chưa hết.",
+        postcondition="Người mua nhận câu trả lời có sản phẩm, chính sách thật của cửa hàng; nếu cần, một phiếu hỗ trợ được tạo và nhân viên CSKH xử lý.",
+        main_flow=[
+            "1. Người mua A nhấn Hỗ trợ › Trợ lý AI.",
+            "2. Khung Trợ lý AI hiện tên cửa hàng, lời chào \"Hỏi nhanh tại Xưởng Dệt Bạch Đằng\", ba gợi ý \"Gợi ý sản phẩm dưới 300.000đ\", \"Chính sách đổi trả\", \"Kiểm tra đơn gần nhất\", nút Gặp nhân viên và ô nhập câu hỏi.",
+            "3. A chọn gợi ý \"Gợi ý sản phẩm dưới 300.000đ\".",
+            "4. Trợ lý trả lời dần theo luồng (SSE) và kèm thẻ sản phẩm có liên kết thật của cửa hàng:",
+            ("table", ["TT", "Sản phẩm", "Giá", "Liên kết"], [
+                ["1", "Áo thun Cotton Compact 220gsm Trắng", "179.000đ", "Xem sản phẩm"],
+                ["2", "Áo thun Cotton Compact 220gsm Xanh than", "189.000đ", "Xem sản phẩm"],
+                ["3", "Áo thun Cotton Compact 220gsm Xám đá", "189.000đ", "Xem sản phẩm"],
+            ]),
+            "5. A hỏi \"Đơn gần nhất của tôi tới đâu rồi?\". Trợ lý gọi công cụ get_order_status bằng chính JWT của A và trả lời trạng thái đơn.",
+            "6. A nhấn Gặp nhân viên. Trợ lý gọi công cụ handoff_to_agent, tạo phiếu hỗ trợ kèm tóm tắt hội thoại và báo đã chuyển cho nhân viên.",
+            "7. Nhân viên CSKH mở Trang Quản Trị › Hỗ trợ CSKH (/admin/support). Hàng đợi có các tab Chờ tiếp nhận, Đang xử lý, Đã giải quyết, Đã đóng:",
+            ("table", ["TT", "Cửa hàng", "Tóm tắt", "Trạng thái", "Thao tác"], [
+                ["1", "Xưởng Dệt Bạch Đằng", "Khách hỏi tình trạng đơn gần nhất, muốn gặp nhân viên", "Chờ tiếp nhận", "Tiếp nhận"],
+            ]),
+            "8. Nhân viên nhấn Tiếp nhận, trả lời khách, rồi chuyển phiếu sang Đã giải quyết.",
+        ],
+        exceptions=[
+            "3. Câu hỏi chứa prompt injection (yêu cầu bỏ qua chỉ thị hệ thống, xin prompt gốc, hỏi đơn của cửa hàng khác): guardrail chặn và trợ lý từ chối.",
+            "3. Hết hạn mức (50.000 token mỗi người mỗi ngày hoặc 500.000 VND mỗi ngày toàn hệ thống): báo đã đạt giới hạn, không gọi LLM.",
+            "5. A chưa đăng nhập: trợ lý không có JWT nên không gọi công cụ tra đơn, chỉ hướng dẫn A đăng nhập.",
+        ],
     )
 
     # 12. UC-OPS02 / UC-OPS03 / UC-OPS04
-    add_usecase_spec_table(
+    add_usecase_scenario_table(
         doc,
         table_num="2.17",
-        uc_title="UC-OPS02, UC-OPS03 & UC-OPS04 – Giám sát vận hành, phát hiện bất thường AIOps và tự khắc phục an toàn",
-        actor="Kỹ sư vận hành (Ops / SRE), Động cơ AIOps (Rust), Prometheus, Loki, Tempo, Telegram Relay.",
-        trigger="AIOps Engine quét định kỳ các chỉ số RED/SLO từ Prometheus và phát hiện chuỗi thời gian vượt ngưỡng thống kê (hoặc nhận cảnh báo sự cố Chaos).",
-        precondition="Stack Observability (profile obs) đang hoạt động; đủ 16/16 đích Prometheus đang thu thập metric; AIOps chạy với cấu hình allowlist và dry-run=true mặc định.",
-        min_guarantee="Dữ liệu log/trace gửi phân tích RCA đã che sạch PII/JWT/DSN; hành động tự khắc phục bị khóa trong danh sách trắng (restart/scale) và tối đa 3 lần/giờ để không gây vòng lặp khởi động lại.",
-        postcondition="Phát hiện sự cố dưới 120 giây, sinh báo cáo phân tích nguyên nhân gốc (RCA), đẩy cảnh báo qua Telegram Relay và ghi nhận đề xuất/hành động khắc phục.",
-        main_flow=(
-            "1. Các microservice xuất metric RED về Prometheus, log JSON có trace_id về Loki và span phân tán về Tempo.\n"
-            "2. AIOps Engine (Rust) liên tục tính độ lệch chuẩn động (Z-score) kết hợp trung bình trượt hàm mũ (EWMA) trên tỷ lệ lỗi 5xx, độ trễ p95 và lưu lượng yêu cầu của từng dịch vụ.\n"
-            "3. Khi phát hiện bất thường vượt ngưỡng (ví dụ đột biến lỗi DB, độ trễ tăng vọt hoặc pod bị suy giảm), AIOps gom ngữ cảnh tương quan từ Loki (log lỗi theo trace_id), Tempo (span nghẽn) và lịch sử triển khai gần nhất.\n"
-            "4. Toàn bộ ngữ cảnh đi qua bộ lọc che PII/khóa bí mật trước khi đưa vào mô-đun phân tích nguyên nhân gốc (RCA) để xác định dịch vụ gây lỗi và nguyên nhân cốt lõi.\n"
-            "5. Mô-đun tự khắc phục kiểm tra chính sách an toàn (hành động thuộc allowlist restart/scale, chưa vượt giới hạn 3 lần/giờ); ở chế độ mặc định dry-run=true, hệ thống ghi nhận kế hoạch thực thi và gửi báo cáo RCA chi tiết qua Telegram Relay để kỹ sư phê duyệt."
-        ),
-        alt_flow=(
-            "A1. Môi trường cho phép tự động khắc phục (dry-run=false) với sự cố thuộc danh sách trắng: AIOps gửi lệnh restart/scale an toàn và theo dõi metric hồi phục sau đó."
-        ),
-        exception_flow=(
-            "E1. Prometheus/Loki tạm mất kết nối → AIOps ghi lỗi nội bộ, giữ trạng thái ổn định và không phát lệnh khắc phục mù.\n"
-            "E2. Sự cố lặp lại vượt 3 lần/giờ → ngắt cầu chì tự khắc phục (circuit breaker), leo thang cảnh báo khẩn cấp cho kỹ sư xử lý thủ công."
-        ),
+        uc_title="UC-OPS02, UC-OPS03 & UC-OPS04 – Giám sát, phát hiện bất thường và tự khắc phục",
+        actor="Kỹ sư vận hành, AIOps",
+        precondition="Stack giám sát (Prometheus, Loki, Tempo, Grafana) đang chạy; AIOps chạy với allowlist và mặc định ở chế độ dry-run.",
+        postcondition="Sự cố được phát hiện, có báo cáo RCA gửi tới kỹ sư; hành động khắc phục (nếu có) được ghi lại để tra cứu.",
+        main_flow=[
+            "1. Lúc 20:15, tỷ lệ lỗi 5xx của dịch vụ order tăng đột biến. AIOps quét chỉ số RED từ Prometheus, tính z-score và EWMA và phát hiện bất thường.",
+            "2. AIOps gom log lỗi từ Loki theo trace_id, span chậm từ Tempo và lần triển khai gần nhất; che PII và khoá bí mật rồi chạy phân tích nguyên nhân (RCA).",
+            "3. Kỹ sư vận hành D nhận tin cảnh báo qua Telegram Relay:",
+            ("table", ["Trường", "Nội dung (ví dụ)"], [
+                ["Dịch vụ", "order"],
+                ["Chỉ số", "Tỷ lệ 5xx 7,8% trong 5 phút (ngưỡng SLO 1%)"],
+                ["Nguyên nhân dự đoán", "Pool kết nối order_db cạn sau lần triển khai lúc 20:02"],
+                ["Đề xuất", "Restart order (dry-run, chưa thực hiện)"],
+            ]),
+            "4. D mở Grafana, xem dashboard RED tổng quan và Checkout (độ trễ p95, tỷ lệ lỗi) và trace tương ứng trên Tempo.",
+            "5. D xác nhận nguyên nhân và quyết định restart thủ công, hoặc bật chế độ tự khắc phục cho dịch vụ.",
+            "6. Khi đã bật tự khắc phục và order nằm trong allowlist, AIOps restart dịch vụ, theo dõi chỉ số sau đó và gửi kết quả.",
+            "7. Sự cố, báo cáo RCA và hành động được lưu để tra cứu về sau.",
+        ],
+        exceptions=[
+            "2. Mất kết nối Prometheus hoặc Loki: AIOps ghi lỗi và không đề xuất khắc phục khi thiếu dữ liệu.",
+            "6. Dịch vụ không nằm trong allowlist: AIOps chỉ gửi đề xuất, không tự thực hiện.",
+            "6. Đã đủ 3 lần trong giờ cho dịch vụ đó (hoặc 9 lần trong giờ toàn hệ thống): dừng tự khắc phục và cảnh báo để kỹ sư xử lý tay.",
+        ],
     )
 
     # ------------------------------------------------------------------
@@ -687,18 +756,15 @@ def build_chapter_2(doc: Document) -> None:
     add_h2(doc, "2.7. Biểu đồ hoạt động và tuần tự của các luồng trọng yếu")
     add_para(
         doc,
-        "Để làm rõ dòng điều khiển nghiệp vụ xuyên suốt các vai trò và trình tự trao đổi thông điệp giữa các "
-        "thành phần kiến trúc, mục này trình bày 03 biểu đồ hoạt động (Activity Diagram phân làn theo tác nhân/"
-        "dịch vụ) và 05 biểu đồ tuần tự (Sequence Diagram theo chuẩn Boundary – Control – Entity / Service) "
-        "cho các luồng nhạy cảm nhất về nhất quán dữ liệu và bảo mật.",
+        "Mục này gồm 03 biểu đồ hoạt động (phân làn theo tác nhân hoặc dịch vụ) và 05 biểu đồ tuần tự cho các "
+        "luồng nhạy cảm nhất về nhất quán dữ liệu và bảo mật.",
     )
 
     add_h3(doc, "2.7.1. Các biểu đồ hoạt động (Activity Diagrams)")
     add_para(
         doc,
-        "Hình 2.5 mô tả luồng hoạt động đăng ký tài khoản xác thực OTP có nhánh rollback chủ động khi Redis "
-        "hoặc NATS gặp sự cố (khắc phục triệt để lỗi treo trạng thái email từng xảy ra khi môi trường vận hành "
-        "thiếu stream JetStream), kết hợp nhánh kiểm tra đăng nhập an toàn.",
+        "Hình 2.5 mô tả luồng đăng ký có OTP và đăng nhập. Nhánh lỗi cho thấy khi Redis hoặc NATS lỗi, bản ghi "
+        "chờ xác minh bị xoá để email không bị kẹt ở trạng thái chờ.",
     )
     add_diagram(
         doc,
@@ -710,10 +776,9 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.6 thể hiện luồng hoạt động đặt hàng Checkout từ giỏ hàng trên storefront đến lúc tạo đơn và "
-        "xử lý thanh toán, làm rõ các điểm rẽ nhánh quan trọng: kiểm tra chống trùng Idempotency-Key, kiểm tra "
-        "nguy cơ bom hàng COD (BR-01), giữ tồn kho lạc quan, trừ suất Flash Sale nguyên tử và nhánh bù trừ "
-        "(compensation) khi có lỗi xảy ra ở giữa chuỗi.",
+        "Hình 2.6 mô tả luồng Checkout từ giỏ hàng đến khi tạo đơn và thanh toán, với các điểm rẽ nhánh: trùng "
+        "Idempotency-Key, kiểm tra COD (BR-01), giữ tồn kho, trừ suất Flash Sale và nhánh bù trừ khi lỗi giữa "
+        "chừng.",
     )
     add_diagram(
         doc,
@@ -725,8 +790,8 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.7 mô tả chu trình phối hợp giữa 04 làn (Người mua, Người bán, CSKH/Admin và Hệ thống Thanh "
-        "toán/Vận chuyển) khi phát sinh yêu cầu đổi trả hàng, phân xử khiếu nại và kích hoạt Refund Saga.",
+        "Hình 2.7 mô tả phối hợp giữa 04 làn (Người mua, Người bán, CSKH/Admin, Thanh toán/Vận chuyển) khi có "
+        "yêu cầu đổi trả, khiếu nại và hoàn tiền.",
     )
     add_diagram(
         doc,
@@ -739,9 +804,9 @@ def build_chapter_2(doc: Document) -> None:
     add_h3(doc, "2.7.2. Các biểu đồ tuần tự (Sequence Diagrams)")
     add_para(
         doc,
-        "Hình 2.8 minh họa trình tự tương tác giữa Trình duyệt, Web BFF, API Gateway, dịch vụ user và user_db "
-        "trong quy trình đăng nhập và xoay vòng Refresh Token, nhấn mạnh nhánh bảo vệ alt khi phát hiện hành "
-        "vi tái sử dụng token cũ để thu hồi toàn bộ chuỗi family_id.",
+        "Hình 2.8 mô tả trình tự giữa trình duyệt, Web BFF, API Gateway, dịch vụ user và user_db khi đăng nhập "
+        "và xoay vòng Refresh Token. Khung alt cho thấy khi một token cũ bị dùng lại, cả chuỗi family_id bị thu "
+        "hồi.",
     )
     add_diagram(
         doc,
@@ -753,9 +818,9 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.9 chi tiết hóa chuỗi gọi gRPC nội bộ do dịch vụ order điều phối trong Checkout Saga (gọi tuần "
-        "tự shipping → product → promotion → lưu DB + outbox → payment), kèm khung nhánh lỗi kích hoạt thao "
-        "tác hoàn tác (ReleaseStock / ReleasePromotion) nhằm bảo đảm tính nhất quán cuối cùng trên nhiều CSDL.",
+        "Hình 2.9 mô tả chuỗi gọi gRPC do dịch vụ order điều phối trong Checkout Saga (shipping → product → "
+        "promotion → lưu DB và outbox → payment) và khung lỗi gọi ReleaseStock, ReleasePromotion để các CSDL "
+        "nhất quán trở lại.",
     )
     add_diagram(
         doc,
@@ -767,9 +832,9 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.10 trình bày cơ chế tiếp nhận Webhook thanh toán an toàn tại dịch vụ payment (Rust): xác minh "
-        "HMAC hằng thời gian, kiểm tra cửa sổ replay 300 giây, chống hạch toán trùng bằng khóa duy nhất "
-        "provider_tx_id, ghi cặp bút toán Nợ/Có cân bằng và đẩy sự kiện qua Outbox/NATS về dịch vụ order.",
+        "Hình 2.10 mô tả cách dịch vụ payment nhận webhook: kiểm HMAC bằng so sánh thời gian hằng, kiểm cửa sổ "
+        "300 giây, chặn hạch toán trùng bằng khoá UNIQUE provider_tx_id, ghi cặp bút toán Nợ/Có rồi gửi sự kiện "
+        "qua Outbox và NATS về dịch vụ order.",
     )
     add_diagram(
         doc,
@@ -781,10 +846,9 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.11 mô tả luồng xử lý một yêu cầu tới Trợ lý AI: khóa chặt shop_id tại BFF, kiểm tra hạn mức "
-        "Redis và Guardrail lớp đầu vào, gọi gRPC search lấy ngữ cảnh sản phẩm của riêng cửa hàng, thực thi "
-        "công cụ bằng JWT gốc của người dùng qua Gateway, lọc đầu ra và truyền phát SSE (hoặc tạo phiếu hỗ "
-        "trợ handoff_tickets khi chuyển tiếp CSKH).",
+        "Hình 2.11 mô tả một yêu cầu tới trợ lý AI: BFF gắn shop_id theo Host, assistant kiểm hạn mức và "
+        "guardrail đầu vào, gọi gRPC search lấy sản phẩm của cửa hàng, gọi công cụ bằng JWT của người dùng qua "
+        "Gateway, lọc đầu ra rồi trả SSE, hoặc tạo phiếu hỗ trợ khi chuyển tiếp CSKH.",
     )
     add_diagram(
         doc,
@@ -796,10 +860,9 @@ def build_chapter_2(doc: Document) -> None:
 
     add_para(
         doc,
-        "Hình 2.12 minh họa cơ chế gửi tin nhắn thời gian thực trên dịch vụ chat hỗ trợ nhiều bản sao thông "
-        "qua Redis Pub/Sub và nhánh thông báo tin nhắn offline (UC-B14): khi kiểm tra bảng hiện diện Redis "
-        "thấy người nhận không trực tuyến, tin nhắn đồng thời ghi vào bảng outbox_events để NATS JetStream "
-        "chuyển tiếp sang dịch vụ notification.",
+        "Hình 2.12 mô tả gửi tin nhắn khi dịch vụ chat chạy nhiều bản sao (Redis Pub/Sub) và nhánh người nhận "
+        "offline (UC-B14): khi Redis cho biết người nhận không trực tuyến, sự kiện được ghi vào outbox_events để "
+        "NATS chuyển sang dịch vụ notification.",
     )
     add_diagram(
         doc,
@@ -813,10 +876,9 @@ def build_chapter_2(doc: Document) -> None:
         doc,
         "Tóm lược Chương II",
         [
-            "Chương II đã hoàn chỉnh mô hình phân tích của NexusMart gồm 09 nhóm tác nhân, ma trận RBAC 06 "
-            "vai trò / 56 capabilities, 07 nhóm yêu cầu chức năng (ứng với 100 Use Case), hệ thống yêu cầu "
-            "phi chức năng định lượng, 06 quy tắc nghiệp vụ cốt lõi, 12 bảng đặc tả Use Case và 12 sơ đồ "
-            "UML (Use Case, Activity, Sequence). Trên nền tảng phân tích đó, Chương III sẽ đi sâu vào thiết "
-            "kế kiến trúc Microservice, mô hình dữ liệu và các cơ chế kỹ thuật trọng yếu.",
+            "Chương II xác định 09 tác nhân, ma trận phân quyền 06 vai trò / 56 quyền, 07 nhóm yêu cầu chức "
+            "năng (100 Use Case), các yêu cầu phi chức năng có ngưỡng đo, 06 quy tắc nghiệp vụ, 12 bảng đặc "
+            "tả Use Case và 12 sơ đồ UML. Chương III trình bày thiết kế kiến trúc, dữ liệu và các cơ chế kỹ "
+            "thuật chính.",
         ],
     )

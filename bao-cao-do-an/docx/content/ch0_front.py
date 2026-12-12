@@ -125,7 +125,7 @@ def _render_single_cover(doc: Document, is_inner_cover: bool = False) -> None:
     p_title.paragraph_format.right_indent = Cm(0.5)
     p_title.paragraph_format.first_line_indent = Cm(0)
     r_title = p_title.add_run(THESIS_TITLE)
-    _set_run_font(r_title, FONT_MAIN, size_pt=16.5, bold=True, color=RGBColor(0x0F, 0x2D, 0x52))
+    _set_run_font(r_title, FONT_MAIN, size_pt=16.5, bold=True, color=RGBColor(0x00, 0x00, 0x00))
 
     if is_inner_cover:
         p_sub = doc.add_paragraph()
@@ -211,10 +211,11 @@ def _add_assignment_sheet(doc: Document) -> None:
     add_para(doc, THESIS_TITLE, indent=False, bold_prefix="2. Tên đề tài: ", space_after=3)
     add_para(
         doc,
-        "Xây dựng nền tảng thương mại điện tử đa cửa hàng (NexusMart) theo kiến trúc Microservice (13 dịch vụ "
-        "backend Go/Rust + Web Next.js BFF, 10 CSDL PostgreSQL độc lập), mỗi người bán có storefront riêng theo "
-        "Host; tích hợp tìm kiếm lai tiếng Việt, Trợ lý AI/RAG có kiểm soát quyền bằng JWT user, AIOps Rust, "
-        "14 Helm Chart (kind) và bộ kiểm thử đa tầng (Unit, E2E, Playwright, k6, Chaos, Restore Drill).",
+        "Xây dựng nền tảng thương mại điện tử đa cửa hàng NexusMart theo kiến trúc Microservice (13 dịch vụ "
+        "backend viết bằng Go và Rust, ứng dụng web Next.js làm BFF, 11 cơ sở dữ liệu PostgreSQL tách biệt). "
+        "Mỗi người bán có website cửa hàng riêng theo Host. Hệ thống có tìm kiếm lai tiếng Việt, trợ lý AI "
+        "dùng RAG với công cụ chạy bằng JWT của người dùng, dịch vụ AIOps, 14 Helm chart (kiểm trên kind) và "
+        "các bộ kiểm thử unit, E2E, Playwright, k6, chaos, diễn tập khôi phục.",
         indent=False,
         bold_prefix="3. Nội dung & yêu cầu thực hiện: ",
         space_after=3,
@@ -222,8 +223,8 @@ def _add_assignment_sheet(doc: Document) -> None:
 
     add_para(
         doc,
-        "01 quyển báo cáo đồ án tốt nghiệp; mã nguồn hoàn chỉnh (backend Go/Rust, frontend Next.js, "
-        "11 file Protobuf, 104 migration SQL, 14 Helm Chart, bộ kiểm thử tự động & tài liệu vận hành).",
+        "01 quyển báo cáo đồ án tốt nghiệp; mã nguồn (backend Go/Rust, frontend Next.js, 11 tệp Protobuf, "
+        "131 tệp migration SQL, 14 Helm chart), bộ kiểm thử tự động và tài liệu vận hành.",
         indent=False,
         bold_prefix="4. Sản phẩm giao nộp: ",
         space_after=3,
@@ -334,23 +335,19 @@ def build_front_matter(doc: Document) -> None:
         doc,
         "Để hoàn thành Đồ án Tốt nghiệp với đề tài \"Xây dựng nền tảng thương mại điện tử đa cửa hàng "
         "theo kiến trúc Microservice, tích hợp Trợ lý AI và Giám sát thông minh (AIOps)\", nhóm sinh viên "
-        "xin gửi lời cảm ơn chân thành và sâu sắc nhất đến Ban Giám đốc Học viện Công nghệ Bưu chính "
-        "Viễn thông cùng toàn thể quý thầy cô Khoa Công nghệ Thông tin 1 đã tận tình giảng dạy, truyền đạt "
-        "nền tảng kiến thức vững chắc và tạo mọi điều kiện thuận lợi trong suốt quá trình học tập tại trường.",
+        "xin cảm ơn Ban Giám đốc Học viện Công nghệ Bưu chính Viễn thông và các thầy cô Khoa Công nghệ "
+        "Thông tin 1 đã giảng dạy và tạo điều kiện cho nhóm trong suốt quá trình học tập tại trường.",
     )
     add_para(
         doc,
-        f"Nhóm đặc biệt gửi lời tri ân sâu sắc tới {ADVISOR_NAME}, người đã trực tiếp định hướng bài toán, "
-        "theo sát từng mốc thiết kế kiến trúc, góp ý khắt khe về tính thực tiễn, bảo mật và phương pháp "
-        "đánh giá định lượng để sản phẩm NexusMart hoàn thiện với chất lượng cao nhất.",
+        f"Nhóm xin cảm ơn {ADVISOR_NAME} đã định hướng bài toán, theo dõi các mốc thiết kế và góp ý về "
+        "tính thực tiễn, bảo mật và cách đánh giá bằng số liệu cho NexusMart.",
     )
     add_para(
         doc,
-        "Nhóm cũng xin cảm ơn gia đình và bạn bè đã luôn đồng hành, động viên và hỗ trợ về tinh thần trong "
-        "suốt thời gian nghiên cứu, triển khai và kiểm thử hệ thống. Do phạm vi của một nền tảng thương mại "
-        "điện tử phân tán tích hợp AI rất rộng và thời gian có hạn, báo cáo chắc chắn không tránh khỏi những "
-        "thiếu sót nhất định; nhóm rất mong nhận được những ý kiến đóng góp quý báu từ Hội đồng bảo vệ để "
-        "tiếp tục hoàn thiện hệ thống trong tương lai.",
+        "Nhóm cũng cảm ơn gia đình và bạn bè đã động viên trong thời gian thực hiện đồ án. Phạm vi đề tài "
+        "rộng và thời gian có hạn nên báo cáo khó tránh khỏi thiếu sót; nhóm mong nhận được góp ý của Hội "
+        "đồng để tiếp tục hoàn thiện hệ thống.",
     )
     p_sig = doc.add_paragraph()
     p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -375,46 +372,68 @@ def build_front_matter(doc: Document) -> None:
     # 8. Danh mục các từ viết tắt
     add_front_heading(doc, "DANH MỤC CÁC TỪ VIẾT TẮT", page_break=True)
     abbrevs = [
-        ("ACID", "Atomicity, Consistency, Isolation, Durability", "Bốn tính chất đảm bảo toàn vẹn giao dịch cơ sở dữ liệu"),
-        ("ADR", "Architecture Decision Record", "Hồ sơ ghi nhận quyết định kiến trúc hệ thống"),
-        ("AES-GCM", "Advanced Encryption Standard – Galois/Counter Mode", "Thuật toán mã hóa đối xứng có xác thực toàn vẹn dữ liệu"),
-        ("AIOps", "Artificial Intelligence for IT Operations", "Ứng dụng phân tích thống kê và AI vào giám sát, tự khắc phục hệ thống"),
+        ("ACID", "Atomicity, Consistency, Isolation, Durability", "Bốn tính chất bảo đảm toàn vẹn giao dịch cơ sở dữ liệu"),
+        ("ADR", "Architecture Decision Record", "Hồ sơ ghi lại một quyết định kiến trúc (thư mục docs/adr)"),
+        ("AES-GCM", "Advanced Encryption Standard – Galois/Counter Mode", "Mã hoá đối xứng có xác thực, dùng cho số tài khoản ngân hàng"),
+        ("AIOps", "Artificial Intelligence for IT Operations", "Dùng thống kê và AI để giám sát, phân tích và khắc phục sự cố vận hành"),
         ("API", "Application Programming Interface", "Giao diện lập trình ứng dụng"),
-        ("BFF", "Backend for Frontend", "Lớp trung gian phía Web xử lý cookie phiên, cô lập Host và chuyển tiếp API"),
-        ("BOLA / IDOR", "Broken Object Level Authorization / Insecure Direct Object Reference", "Lỗ hổng truy cập trái phép tài nguyên thuộc người dùng/cửa hàng khác"),
+        ("BFF", "Backend for Frontend", "Lớp API phía web: giữ cookie phiên, xác định cửa hàng theo Host, gọi API Gateway"),
+        ("BOLA / IDOR", "Broken Object Level Authorization / Insecure Direct Object Reference", "Lỗ hổng cho phép truy cập tài nguyên của người dùng hoặc cửa hàng khác"),
         ("CI/CD", "Continuous Integration / Continuous Deployment", "Tích hợp liên tục và triển khai liên tục"),
-        ("COD", "Cash On Delivery", "Hình thức thanh toán tiền mặt khi nhận hàng"),
-        ("CORS / CSRF", "Cross-Origin Resource Sharing / Cross-Site Request Forgery", "Cơ chế kiểm soát nguồn gốc yêu cầu và phòng chống giả mạo yêu cầu liên trang"),
-        ("CSKH", "Chăm sóc khách hàng", "Bộ phận hỗ trợ xử lý phiếu chuyển tiếp và khiếu nại người dùng"),
+        ("COD", "Cash On Delivery", "Thanh toán tiền mặt khi nhận hàng"),
+        ("CSDL", "Cơ sở dữ liệu", "Viết tắt tiếng Việt dùng trong báo cáo"),
+        ("CSKH", "Chăm sóc khách hàng", "Nhân viên xử lý phiếu hỗ trợ và khiếu nại"),
+        ("CSRF", "Cross-Site Request Forgery", "Tấn công giả mạo yêu cầu từ trang khác"),
+        ("CSV", "Comma-Separated Values", "Tệp dữ liệu dạng bảng, dùng để nhập sản phẩm hàng loạt"),
         ("DLQ", "Dead-Letter Queue", "Hàng đợi chứa thông điệp xử lý thất bại sau khi hết số lần thử lại"),
-        ("ERD", "Entity Relationship Diagram", "Biểu đồ thực thể – liên kết thiết kế cơ sở dữ liệu"),
-        ("EWMA", "Exponentially Weighted Moving Average", "Trung bình trượt có trọng số hàm mũ dùng phát hiện bất thường"),
-        ("GMV", "Gross Merchandise Value", "Tổng giá trị hàng hóa giao dịch qua nền tảng"),
-        ("gRPC", "Google Remote Procedure Call", "Giao thức gọi thủ tục từ xa hiệu năng cao qua HTTP/2 và Protobuf"),
-        ("HMAC", "Hash-based Message Authentication Code", "Mã xác thực thông điệp bằng khóa bí mật dùng xác minh Webhook"),
-        ("HNSW", "Hierarchical Navigable Small World", "Chỉ mục đồ thị xấp xỉ láng giềng gần nhất cho truy vấn vector (pgvector)"),
-        ("HPA", "Horizontal Pod Autoscaler", "Cơ chế tự động mở rộng số bản sao Pod theo tải trên Kubernetes"),
-        ("JWT", "JSON Web Token", "Chuỗi mã thông báo xác thực ký số bất đối xứng Ed25519"),
-        ("K8s", "Kubernetes", "Hệ thống điều phối và tự động hóa triển khai container"),
-        ("KYC", "Know Your Customer", "Quy trình định danh và xét duyệt hồ sơ người bán trước khi mở gian hàng"),
-        ("LLM", "Large Language Model", "Mô hình ngôn ngữ lớn dùng cho Trợ lý AI và phân tích nguyên nhân gốc RCA"),
-        ("NATS", "NATS JetStream", "Hệ thống hàng đợi thông điệp bền vững hỗ trợ truyền phát hướng sự kiện"),
-        ("OTel", "OpenTelemetry", "Chuẩn thu thập log, metric và distributed trace trên toàn hệ thống phân tán"),
-        ("OTP", "One-Time Password", "Mã xác thực dùng một lần có thời hạn ngắn (đăng ký, đổi email, khai báo NH)"),
-        ("PII", "Personally Identifiable Information", "Dữ liệu định danh cá nhân cần che ẩn trong log, DLQ và prompt gửi AI"),
-        ("PITR", "Point-in-Time Recovery", "Phục hồi cơ sở dữ liệu về một mốc thời điểm bất kỳ bằng WAL liên tục"),
-        ("RAG", "Retrieval-Augmented Generation", "Kỹ thuật truy xuất ngữ cảnh thực trước khi sinh câu trả lời từ AI"),
-        ("RBAC", "Role-Based Access Control", "Kiểm soát truy cập dựa trên vai trò và tập quyền chi tiết (capabilities)"),
-        ("RCA", "Root Cause Analysis", "Phân tích nguyên nhân gốc rễ sự cố vận hành"),
-        ("RED", "Rate, Errors, Duration", "Bộ ba chỉ số giám sát tốc độ yêu cầu, tỷ lệ lỗi và độ trễ dịch vụ"),
-        ("RRF", "Reciprocal Rank Fusion", "Thuật toán hợp nhất thứ hạng giữa tìm kiếm từ khóa và tìm kiếm ngữ nghĩa"),
-        ("SKU", "Stock Keeping Unit", "Đơn vị lưu kho ứng với từng tổ hợp biến thể (màu sắc, kích cỡ) của sản phẩm"),
-        ("SLO", "Service Level Objective", "Mục tiêu mức độ dịch vụ làm căn cứ cảnh báo vận hành"),
-        ("SSE", "Server-Sent Events", "Kênh đẩy dữ liệu một chiều thời gian thực từ máy chủ (AI streaming, VietQR)"),
-        ("SSRF / XSS", "Server-Side Request Forgery / Cross-Site Scripting", "Hai nhóm lỗ hổng bảo mật web trọng yếu cần kiểm soát trên URL và template"),
-        ("TTFT", "Time To First Token", "Thời gian phản hồi token đầu tiên của Trợ lý AI qua SSE"),
-        ("WCAG", "Web Content Accessibility Guidelines", "Tiêu chuẩn khả năng tiếp cận và độ tương phản màu sắc giao diện Web"),
-        ("WS", "WebSocket", "Giao thức kết nối song công thời gian thực phục vụ phân hệ Chat"),
+        ("DNS", "Domain Name System", "Hệ thống tên miền; bản ghi TXT/CNAME dùng để xác minh tên miền riêng"),
+        ("E2E", "End-to-End", "Kiểm thử đầu-cuối qua API hoặc trình duyệt trên stack chạy thật"),
+        ("ERD", "Entity Relationship Diagram", "Sơ đồ thực thể – liên kết"),
+        ("EWMA", "Exponentially Weighted Moving Average", "Trung bình trượt có trọng số mũ, dùng phát hiện bất thường"),
+        ("gRPC", "gRPC Remote Procedure Call", "Giao thức gọi thủ tục từ xa qua HTTP/2 và Protobuf"),
+        ("HMAC", "Hash-based Message Authentication Code", "Mã xác thực thông điệp bằng khoá bí mật, dùng kiểm webhook"),
+        ("HNSW", "Hierarchical Navigable Small World", "Chỉ mục đồ thị tìm láng giềng gần đúng cho vector (pgvector)"),
+        ("HPA", "Horizontal Pod Autoscaler", "Tự tăng giảm số bản sao Pod theo tải trên Kubernetes"),
+        ("HTTP", "Hypertext Transfer Protocol", "Giao thức truyền tải siêu văn bản"),
+        ("JSON", "JavaScript Object Notation", "Định dạng dữ liệu dạng văn bản"),
+        ("JWT", "JSON Web Token", "Mã thông báo xác thực có chữ ký số (Ed25519 trong NexusMart)"),
+        ("K8s", "Kubernetes", "Hệ thống điều phối container"),
+        ("KYC", "Know Your Customer", "Xác minh danh tính và hồ sơ người bán trước khi mở cửa hàng"),
+        ("LLM", "Large Language Model", "Mô hình ngôn ngữ lớn dùng cho trợ lý AI"),
+        ("MVCC", "Multi-Version Concurrency Control", "Cơ chế nhiều phiên bản của PostgreSQL, cho phép sao lưu nhất quán khi hệ thống đang chạy"),
+        ("NATS", "NATS JetStream", "Hệ thống thông điệp có lưu bền, dùng cho sự kiện giữa các dịch vụ"),
+        ("NFR", "Non-Functional Requirement", "Yêu cầu phi chức năng"),
+        ("OAuth", "Open Authorization", "Chuẩn uỷ quyền, dùng cho đăng nhập bằng tài khoản bên thứ ba"),
+        ("OTel", "OpenTelemetry", "Chuẩn thu thập log, metric và trace phân tán"),
+        ("OTP", "One-Time Password", "Mã xác thực dùng một lần, có thời hạn ngắn"),
+        ("PDF", "Portable Document Format", "Định dạng tài liệu, dùng cho nhãn vận đơn"),
+        ("PII", "Personally Identifiable Information", "Dữ liệu định danh cá nhân, cần che trong log, DLQ và prompt"),
+        ("PITR", "Point-in-Time Recovery", "Khôi phục CSDL về một thời điểm bất kỳ nhờ lưu WAL liên tục"),
+        ("QR", "Quick Response code", "Mã vạch hai chiều, dùng cho thanh toán VietQR"),
+        ("RAG", "Retrieval-Augmented Generation", "Truy xuất dữ liệu liên quan rồi mới cho LLM sinh câu trả lời"),
+        ("RBAC", "Role-Based Access Control", "Phân quyền theo vai trò và tập quyền (capability)"),
+        ("RCA", "Root Cause Analysis", "Phân tích nguyên nhân gốc của sự cố"),
+        ("RED", "Rate, Errors, Duration", "Ba chỉ số giám sát: số yêu cầu, tỷ lệ lỗi, độ trễ"),
+        ("REST", "Representational State Transfer", "Kiểu thiết kế API trên HTTP"),
+        ("RPC", "Remote Procedure Call", "Lời gọi thủ tục từ xa"),
+        ("RRF", "Reciprocal Rank Fusion", "Cách gộp thứ hạng của tìm kiếm từ khoá và tìm kiếm ngữ nghĩa"),
+        ("S3", "Simple Storage Service", "Giao diện lưu trữ đối tượng; SeaweedFS tương thích giao diện này"),
+        ("SKU", "Stock Keeping Unit", "Đơn vị lưu kho, ứng với một tổ hợp biến thể (màu, cỡ) của sản phẩm"),
+        ("SLO", "Service Level Objective", "Mục tiêu mức dịch vụ, làm căn cứ cảnh báo"),
+        ("SQL", "Structured Query Language", "Ngôn ngữ truy vấn CSDL quan hệ"),
+        ("SRE", "Site Reliability Engineering", "Kỹ sư vận hành, bảo đảm độ tin cậy hệ thống"),
+        ("SSE", "Server-Sent Events", "Kênh máy chủ đẩy dữ liệu một chiều (trả lời của trợ lý AI, trạng thái VietQR)"),
+        ("SSRF / XSS", "Server-Side Request Forgery / Cross-Site Scripting", "Hai nhóm lỗ hổng web cần chặn ở URL và nội dung giao diện"),
+        ("TLS", "Transport Layer Security", "Mã hoá kênh truyền"),
+        ("TTFT", "Time To First Token", "Thời gian đến khi trợ lý AI trả về token đầu tiên"),
+        ("TTL", "Time To Live", "Thời gian sống của một khoá hoặc bản ghi tạm"),
+        ("UC", "Use Case", "Ca sử dụng"),
+        ("URL", "Uniform Resource Locator", "Địa chỉ tài nguyên web"),
+        ("UUID", "Universally Unique Identifier", "Mã định danh 128 bit"),
+        ("VND", "Việt Nam Đồng", "Đơn vị tiền; lưu bằng số nguyên int64"),
+        ("WAL", "Write-Ahead Log", "Nhật ký ghi trước của PostgreSQL"),
+        ("WCAG", "Web Content Accessibility Guidelines", "Hướng dẫn khả năng tiếp cận, gồm yêu cầu độ tương phản màu"),
+        ("WS", "WebSocket", "Kết nối hai chiều thời gian thực, dùng cho chat"),
     ]
     add_styled_table(
         doc,
@@ -429,16 +448,15 @@ def build_front_matter(doc: Document) -> None:
     add_front_heading(doc, "BẢNG PHÂN CÔNG NHIỆM VỤ VÀ TỶ LỆ ĐÓNG GÓP THÀNH VIÊN", page_break=True)
     add_para(
         doc,
-        "Đề tài NexusMart có quy mô kiến trúc gồm 13 dịch vụ backend, ứng dụng Web BFF đa cửa hàng, "
-        "hạ tầng Kubernetes/Observability và bộ kiểm thử tự động nhiều tầng. Để bảo đảm tiến độ, tính "
-        "chuyên sâu kỹ thuật và sự phối hợp đồng bộ theo chuẩn hợp đồng giao tiếp (Protobuf/REST/NATS), "
-        "nhóm 05 sinh viên phân chia phạm vi phụ trách và tỷ lệ đóng góp như Bảng 0.1 dưới đây.",
+        "NexusMart gồm 13 dịch vụ backend, ứng dụng web đa cửa hàng, hạ tầng triển khai và giám sát, cùng "
+        "các bộ kiểm thử tự động. Nhóm 05 sinh viên chia phạm vi theo dịch vụ; các phần giao nhau được chốt "
+        "trước bằng hợp đồng giao tiếp (Protobuf, REST, sự kiện NATS). Bảng 0.1 ghi phạm vi và tỷ lệ đóng góp.",
     )
     member_rows = [
         [m["stt"], f"{m['name']}\n({m['student_id']})", m["role"], m["scope"], m["weight"]]
         for m in GROUP_MEMBERS
     ]
-    member_rows.append(["", "Tổng cộng", "05 thành viên phối hợp tích hợp toàn hệ thống", "Tích hợp liên dịch vụ, kiểm thử E2E/tải/Chaos và hoàn thiện báo cáo.", "100%"])
+    member_rows.append(["", "Tổng cộng", "Cả nhóm", "Tích hợp giữa các dịch vụ, kiểm thử E2E, tải, chaos và viết báo cáo.", "100%"])
     add_styled_table(
         doc,
         headers=["STT", "Thành viên (Mã SV)", "Phân hệ phụ trách", "Phạm vi thiết kế, cài đặt và kiểm thử chi tiết", "Tỷ lệ"],
@@ -454,31 +472,27 @@ def build_front_matter(doc: Document) -> None:
     add_front_heading(doc, "LỜI MỞ ĐẦU", page_break=True)
     add_para(
         doc,
-        "Sự phát triển mạnh mẽ của thương mại điện tử tại Việt Nam đặt các doanh nghiệp bán lẻ vừa và nhỏ "
-        "trước một bài toán thực tế: nếu chỉ phụ thuộc vào các sàn giao dịch tập trung, người bán khó xây "
-        "dựng bản sắc thương hiệu riêng, bị cạnh tranh trực tiếp về giá ngay trên trang sản phẩm và khó "
-        "kiểm soát dữ liệu khách hàng; ngược lại, nếu tự đầu tư xây dựng website bán hàng độc lập từ đầu, "
-        "chi phí vận hành hạ tầng thanh toán, vận chuyển, tồn kho, bảo mật và chăm sóc khách hàng lại vượt "
-        "quá nguồn lực kỹ thuật của phần lớn cửa hàng.",
+        "Người bán nhỏ và vừa ở Việt Nam đang đứng giữa hai lựa chọn. Bán trên sàn tập trung thì khó xây "
+        "thương hiệu riêng, bị so giá ngay trên trang sản phẩm và không nắm được dữ liệu khách hàng. Tự làm "
+        "website thì phải tự lo thanh toán, vận chuyển, tồn kho, bảo mật và chăm sóc khách hàng, vượt quá "
+        "nguồn lực kỹ thuật của phần lớn cửa hàng.",
     )
     add_para(
         doc,
-        "Xuất phát từ bài toán đó, đề tài xây dựng nền tảng thương mại điện tử đa cửa hàng NexusMart theo "
-        "kiến trúc Microservice, cho phép mỗi người bán đăng ký, xét duyệt và vận hành một website cửa hàng "
-        "(storefront) độc lập gắn với tên miền phụ hoặc tên miền riêng, đồng thời dùng chung hạ tầng lõi "
-        "về xác thực, đơn hàng, sổ cái thanh toán VND, vận chuyển nội địa, tìm kiếm tiếng Việt, chat thời "
-        "gian thực và Trợ lý AI tư vấn theo từng gian hàng. Ở tầng vận hành, hệ thống được trang bị đầy đủ "
-        "khả năng quan sát (Observability) cùng động cơ giám sát thông minh (AIOps) viết bằng Rust nhằm phát "
-        "hiện sớm bất thường, phân tích nguyên nhân gốc rễ và đề xuất khắc phục an toàn.",
+        "Đề tài xây dựng NexusMart, một nền tảng thương mại điện tử đa cửa hàng theo kiến trúc Microservice. "
+        "Mỗi người bán sau khi được duyệt có một website cửa hàng (storefront) riêng trên tên miền phụ hoặc "
+        "tên miền riêng, và dùng chung các dịch vụ xác thực, đơn hàng, sổ cái thanh toán VND, vận chuyển nội "
+        "địa, tìm kiếm tiếng Việt, chat và trợ lý AI. Về vận hành, hệ thống thu đủ log, metric, trace và có "
+        "dịch vụ AIOps viết bằng Rust để phát hiện bất thường, gợi ý nguyên nhân gốc và đề xuất khắc phục ở "
+        "chế độ chạy thử (dry-run).",
     )
     add_para(
         doc,
-        "Quyển báo cáo tập trung vào các phần thiết kế cốt lõi, cài đặt thực tế và kết quả kiểm chứng định "
-        "lượng của NexusMart, tránh lan man lý thuyết phổ thông. Nội dung được tổ chức thành 05 chương chính "
-        "cùng phần Kết luận, Tài liệu tham khảo và 04 Phụ lục tra cứu chi tiết:",
+        "Báo cáo tập trung vào thiết kế, cài đặt và kết quả kiểm thử của NexusMart, không trình bày lại lý "
+        "thuyết phổ thông. Nội dung gồm 05 chương, phần Kết luận, Tài liệu tham khảo và 04 Phụ lục:",
     )
-    add_bullet(doc, "Trình bày bài toán đa cửa hàng độc lập, mục tiêu, phạm vi 100 Use Case, đối tượng sử dụng và quy trình tổng quát.", bold_prefix="Chương I – Tổng quan hệ thống NexusMart: ")
-    add_bullet(doc, "Đặc tả tác nhân, phân quyền RBAC 6 vai trò / 56 quyền, yêu cầu chức năng/phi chức năng, quy tắc nghiệp vụ, sơ đồ Use Case, đặc tả 12 Use Case cốt lõi cùng các biểu đồ hoạt động và tuần tự trọng yếu.", bold_prefix="Chương II – Phân tích hệ thống: ")
-    add_bullet(doc, "Trình bày lựa chọn công nghệ tập trung, kiến trúc 13 microservice, mô hình dữ liệu 10 CSDL độc lập, hợp đồng REST/gRPC/NATS, thiết kế 4 cơ chế kỹ thuật lõi (Checkout Saga, Flash Sale Lua, Sổ cái ghi kép Rust, Outbox/DLQ), cô lập đa cửa hàng theo Host, Trợ lý AI/RAG có guardrail, bảo mật, triển khai K8s/Helm và thiết kế giao diện.", bold_prefix="Chương III – Thiết kế hệ thống: ")
-    add_bullet(doc, "Trình bày môi trường dựng stack, kết quả cài đặt các phân hệ chính kèm khung ảnh chụp màn hình và toàn bộ kết quả kiểm thử chức năng, tích hợp, chịu tải k6, độ tin cậy, bảo mật và AI.", bold_prefix="Chương IV – Cài đặt và kiểm thử: ")
-    add_bullet(doc, "Tổng hợp mức độ hoàn thành so với đặc tả, đánh giá số liệu thực nghiệm, nêu thẳng thắn các hạn chế thực tế (tích hợp mock, ngưỡng tải đơn replica, hạ tầng cloud) và đề xuất hướng phát triển tiếp theo.", bold_prefix="Chương V – Đánh giá kết quả và hướng phát triển: ")
+    add_bullet(doc, "Bài toán, mục tiêu, phạm vi 100 Use Case, đối tượng sử dụng và quy trình tổng quát.", bold_prefix="Chương I – Tổng quan hệ thống NexusMart: ")
+    add_bullet(doc, "Tác nhân, phân quyền (6 vai trò, 56 quyền), yêu cầu chức năng và phi chức năng, quy tắc nghiệp vụ, sơ đồ Use Case, đặc tả 12 Use Case chính, biểu đồ hoạt động và tuần tự.", bold_prefix="Chương II – Phân tích hệ thống: ")
+    add_bullet(doc, "Công nghệ, kiến trúc 13 dịch vụ, dữ liệu trên 11 CSDL, hợp đồng REST/gRPC/NATS, các cơ chế Checkout Saga, Flash Sale, sổ cái ghi kép, Outbox/DLQ, tách dữ liệu theo Host, trợ lý AI, bảo mật, triển khai và giao diện.", bold_prefix="Chương III – Thiết kế hệ thống: ")
+    add_bullet(doc, "Môi trường triển khai, kết quả cài đặt từng phân hệ (kèm vị trí ảnh giao diện) và kết quả kiểm thử chức năng, tích hợp, tải, độ tin cậy, bảo mật và trợ lý AI.", bold_prefix="Chương IV – Cài đặt và kiểm thử: ")
+    add_bullet(doc, "Mức hoàn thành so với đặc tả, đánh giá số liệu, các hạn chế (tích hợp còn mock, ngưỡng tải khi chạy một bản sao, chưa chạy trên cloud) và hướng phát triển.", bold_prefix="Chương V – Đánh giá kết quả và hướng phát triển: ")

@@ -36,7 +36,7 @@ def fig_3_1_arch_overview() -> str:
     # Tier 1: Client -> Web BFF -> Gateway
     p.append(arch_box(30, 30, 210, 86, ["Trình duyệt / Client"], ["Storefront · /seller · /admin"], fill=PASTEL_BLUE))
     p.append(arch_box(310, 30, 320, 86, ["Web Frontend & BFF (Next.js 15)"], ["65 trang · 254 BFF route · Cookie HttpOnly"], fill=PASTEL_BLUE))
-    p.append(arch_box(720, 30, 410, 86, ["API Gateway (Go 1.22 — :8080 / :28080)"], ["REST · SSE · WS Proxy · JWT Ed25519 · RBAC · RateLimit"], fill=PASTEL_BLUE))
+    p.append(arch_box(720, 30, 410, 86, ["API Gateway (Go 1.22 — :8080)"], ["REST · SSE · WS Proxy · JWT Ed25519 · RBAC · RateLimit"], fill=PASTEL_BLUE))
 
     p.append(polyline_connector([(240, 73), (310, 73)], dashed=True, label="HTTPS :3300", label_pos=(275, 62)))
     p.append(polyline_connector([(630, 73), (720, 73)], dashed=True, label="Mạng bff", label_pos=(675, 62)))
@@ -72,10 +72,10 @@ def fig_3_1_arch_overview() -> str:
     p.append(polyline_connector([(925, 116), (925, 156)], dashed=True, label="gRPC nội bộ (0 cổng public)", label_pos=(1018, 141)))
 
     # Tier 3: Data & Messaging + Observability
-    p.append(arch_box(30, 495, 250, 96, ["PostgreSQL 16 (9 DB)"], ["Database-per-Service", "104 migrations · Outbox"], fill=PASTEL_GREEN))
+    p.append(arch_box(30, 495, 250, 96, ["PostgreSQL 16 (10 DB)"], ["Database-per-Service", "131 migration · Outbox"], fill=PASTEL_GREEN))
     p.append(arch_box(300, 495, 220, 96, ["Search Storage"], ["pgvector HNSW (search_db)", "Meilisearch v1.58"], fill=PASTEL_GREEN))
     p.append(arch_box(540, 495, 185, 96, ["Redis 7"], ["Cart · Lua · Pub/Sub", "RateLimit · OTP · Quota"], fill=PASTEL_GREEN))
-    p.append(arch_box(745, 495, 185, 96, ["NATS JetStream"], ["NEXUSMART (8 subj)", "NEXUSMART_DLQ"], fill=PASTEL_GREEN))
+    p.append(arch_box(745, 495, 185, 96, ["NATS JetStream"], ["NEXUSMART (9 subject)", "NEXUSMART_DLQ"], fill=PASTEL_GREEN))
     p.append(arch_box(950, 495, 180, 96, ["SeaweedFS & Mail"], ["S3 Media Storage", "Mailpit / SMTP"], fill=PASTEL_GREEN))
 
     for tx in [155, 410, 632, 837, 1040]:
@@ -88,7 +88,7 @@ def fig_3_1_arch_overview() -> str:
             622,
             1100,
             72,
-            ["Stack Observability (profile: obs) — OpenTelemetry Collector → Prometheus (24 SLO) · Loki (JSON Log) · Tempo (Trace) · Grafana (4 Dashboard) · Alertmanager → Telegram Relay"],
+            ["Stack Observability (profile: obs) — OpenTelemetry Collector → Prometheus (luật SLO) · Loki (JSON Log) · Tempo (Trace) · Grafana (5 Dashboard) · Alertmanager → Telegram Relay"],
             [],
             fill=PASTEL_YELLOW,
             show_glyph=False,
@@ -116,7 +116,7 @@ def fig_3_2_component_diagram() -> str:
 
     # Package 1: Frontend
     p.append(uml_package(20, 20, 250, 560, "Web Frontend & BFF", fill=VP_BLUE, tab_w=110))
-    p.append(uml_component(42, 86, 206, 78, ["Storefront Multi-tenant", "(8 mẫu JSON v2)"]))
+    p.append(uml_component(42, 86, 206, 78, ["Storefront đa cửa hàng", "(8 mẫu giao diện)"]))
     p.append(uml_component(42, 194, 206, 78, ["Kênh Người Bán", "& Site Studio"]))
     p.append(uml_component(42, 302, 206, 78, ["Trang Quản Trị", "(RBAC 6 vai trò)"]))
     p.append(uml_component(42, 410, 206, 78, ["Lớp BFF API", "(254 route · HttpOnly)"]))
@@ -140,7 +140,7 @@ def fig_3_2_component_diagram() -> str:
 
     # Package 3: Data & External
     p.append(uml_package(930, 20, 230, 560, "Data & External", fill=VP_BLUE, tab_w=110))
-    p.append(uml_component(950, 86, 190, 72, ["PostgreSQL 16", "(9 DB + pgvector)"]))
+    p.append(uml_component(950, 86, 190, 72, ["PostgreSQL 16", "(10 DB + search_db)"]))
     p.append(uml_component(950, 186, 190, 68, ["Redis 7 &", "Meilisearch"]))
     p.append(uml_component(950, 282, 190, 68, ["NATS JetStream", "(NEXUSMART + DLQ)"]))
     p.append(uml_component(950, 378, 190, 68, ["SeaweedFS S3", "& Mailpit/SMTP"]))
@@ -286,7 +286,7 @@ def fig_3_5_multitenant_host() -> str:
         "   & storefront_shop_id từ Host",
     ], fill=PASTEL_BLUE, title_size=13))
 
-    p.append(arch_box(690, 45, 395, 110, ["Site Renderer & 8 Template JSON v2"], [
+    p.append(arch_box(690, 45, 395, 110, ["Site Renderer & 8 mẫu giao diện"], [
         "Declarative Schema (<=128 KiB, depth <=8)",
         "5 font Google · WCAG >=4.5:1 · Chặn XSS/SSRF/SVG",
         "site_versions bất biến · Rollback tức thì",
@@ -381,7 +381,7 @@ def fig_3_7_deployment_k8s() -> str:
     # Ingress / Edge
     p.append(uml_node_3d(54, 232, 230, 252, "Edge / Public Tier", "<<namespace: ingress>>", depth=10, fill=VP_BLUE))
     p.append(uml_artifact(70, 290, 198, 66, ["web (Next.js 15)", "Port :3300 -> :3000"]))
-    p.append(uml_artifact(70, 382, 198, 74, ["gateway (Go + HPA)", "Port :28080 -> :8080"]))
+    p.append(uml_artifact(70, 382, 198, 74, ["gateway (Go + HPA)", "Port :8080"]))
 
     # Core Microservices
     p.append(uml_node_3d(338, 232, 420, 252, "Application Microservices Tier", "<<executionEnvironment: Pods + HPA>>", depth=10, fill=VP_BLUE))
@@ -393,7 +393,7 @@ def fig_3_7_deployment_k8s() -> str:
 
     # Observability & AIOps
     p.append(uml_node_3d(814, 232, 296, 252, "Observability & AIOps", "<<profile: obs>>", depth=10, fill=VP_YELLOW))
-    p.append(uml_artifact(830, 290, 264, 54, ["OTel · Prometheus (24 SLO)", "Loki · Tempo · Grafana (:3400)"], fill=VP_YELLOW))
+    p.append(uml_artifact(830, 290, 264, 54, ["OTel · Prometheus (luật SLO)", "Loki · Tempo · Grafana (:3400)"], fill=VP_YELLOW))
     p.append(uml_artifact(830, 358, 264, 54, ["aiops (Rust :8092)", "Z-score · EWMA · RCA"], fill=VP_YELLOW))
     p.append(uml_artifact(830, 424, 264, 46, ["Alertmanager -> Telegram Relay"], fill=VP_YELLOW))
 
@@ -404,7 +404,7 @@ def fig_3_7_deployment_k8s() -> str:
     p.append(uml_node_3d(885, 565, 255, 96, "SeaweedFS S3 & Backup", "<<objectStorage>>", depth=10, fill=VP_BLUE))
 
     # Connections
-    p.append(polyline_connector([(590, 134), (590, 155), (169, 155), (169, 180)], marker_end="", label="HTTPS / SSE / WSS (:3300, :28080)", label_pos=(385, 148)))
+    p.append(polyline_connector([(590, 134), (590, 155), (169, 155), (169, 180)], marker_end="", label="HTTPS / SSE / WSS (:3300, :8080)", label_pos=(385, 148)))
     p.append(polyline_connector([(294, 360), (338, 360)], marker_end="", label="gRPC", label_pos=(316, 348)))
     p.append(polyline_connector([(768, 360), (814, 360)], marker_end="", label="OTel", label_pos=(791, 348)))
     p.append(polyline_connector([(157, 515), (157, 565)], marker_end="", label="TCP/SQL", label_pos=(192, 544)))

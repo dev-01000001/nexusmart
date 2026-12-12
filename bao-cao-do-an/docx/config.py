@@ -28,17 +28,17 @@ THESIS_SUBTITLE = (
 
 ADVISOR_NAME = "[Điền học vị & Họ tên Giảng viên hướng dẫn]"
 REVIEWER_NAME = "[Điền học vị & Họ tên Giảng viên phản biện]"
-CLASS_NAME = "[Điền Lớp / Khóa, VD: D21CQCN01-B]"
+CLASS_NAME = "[Điền Lớp], Khóa 2022 – 2027"
 MAJOR_NAME = "Công nghệ thông tin"
 ACADEMIC_YEAR = "HÀ NỘI – 2026"
-SHORT_GROUP_FOOTER = "Nhóm SV thực hiện: [Điền tên nhóm / danh sách SV]"
+SHORT_GROUP_FOOTER = "Nhóm SV: Tiệp, Thái, Tuấn, Tài, Tân"
 
 # Bảng phân công 5 thành viên (khớp đặc tả và phân công thực tế trong repo)
 GROUP_MEMBERS = [
     {
         "stt": "1",
-        "name": "[Họ và tên Thành viên 1]",
-        "student_id": "[Mã SV 1]",
+        "name": "Thân Văn Tiệp (Trưởng nhóm)",
+        "student_id": "B22DCCN728",
         "role": "Frontend & BFF Đa cửa hàng (web/)",
         "scope": (
             "Thiết kế và cài đặt ứng dụng Next.js 15 App Router (65 trang, 254 BFF API route), "
@@ -49,8 +49,8 @@ GROUP_MEMBERS = [
     },
     {
         "stt": "2",
-        "name": "[Họ và tên Thành viên 2]",
-        "student_id": "[Mã SV 2]",
+        "name": "Bùi Thiên Thái",
+        "student_id": "B22DCCN776",
         "role": "Định danh, Sản phẩm & Tìm kiếm (user, product, search)",
         "scope": (
             "Phát triển dịch vụ user (Argon2id, Ed25519 JWT, xoay vòng refresh token, RBAC 6 vai trò / 56 quyền, "
@@ -61,8 +61,8 @@ GROUP_MEMBERS = [
     },
     {
         "stt": "3",
-        "name": "[Họ và tên Thành viên 3]",
-        "student_id": "[Mã SV 3]",
+        "name": "Đặng Anh Tuấn",
+        "student_id": "B22DCCN752",
         "role": "Giao dịch, Khuyến mãi, Thanh toán Rust & Vận chuyển",
         "scope": (
             "Phát triển dịch vụ cart (Redis), promotion (voucher, xu, Flash Sale Lua script nguyên tử), "
@@ -74,8 +74,8 @@ GROUP_MEMBERS = [
     },
     {
         "stt": "4",
-        "name": "[Họ và tên Thành viên 4]",
-        "student_id": "[Mã SV 4]",
+        "name": "Nguyễn Minh Tài",
+        "student_id": "B22DCCN704",
         "role": "Trợ lý AI, Chat thời gian thực & Thông báo",
         "scope": (
             "Phát triển dịch vụ assistant (SSE streaming, RAG sản phẩm/chính sách cô lập theo shop_id, "
@@ -87,14 +87,14 @@ GROUP_MEMBERS = [
     },
     {
         "stt": "5",
-        "name": "[Họ và tên Thành viên 5]",
-        "student_id": "[Mã SV 5]",
+        "name": "Phạm Ngọc Tân",
+        "student_id": "B22DCCN716",
         "role": "API Gateway, Hạ tầng K8s/Helm, CI/CD, Observability & AIOps Rust",
         "scope": (
             "Phát triển API Gateway (rate limit Redis, RBAC biên, SSE/WS proxy, OTel propagation), "
             "dịch vụ AIOps bằng Rust (z-score + EWMA, RCA, tự khắc phục dry-run), "
-            "stack Observability (Prometheus, Loki, Tempo, Grafana, 24 SLO), 14 Helm chart, "
-            "workflow CI/CD/Security, kịch bản tải k6, Chaos 5 kịch bản và Backup/Restore Drill."
+            "stack giám sát (Prometheus, Loki, Tempo, Grafana, luật SLO và cảnh báo), 14 Helm chart, "
+            "workflow CI/CD và quét bảo mật, kịch bản tải k6, 5 kịch bản chaos, sao lưu và diễn tập khôi phục."
         ),
         "weight": "20%",
     },
@@ -114,9 +114,9 @@ COLOR_PASTEL_YELLOW = "#FFF5D2"
 COLOR_INK = "#152330"
 
 # Màu nhấn nhã nhặn cho tiêu đề bảng trong Word (dễ đọc khi in trắng đen lẫn màu)
-WORD_TBL_HEADER_FILL = "E1EFFB"
-WORD_TBL_ALT_FILL = "F8FBFE"
-WORD_CALLOUT_FILL = "F2F7FC"
-WORD_CALLOUT_BORDER = "2B6CB0"
-WORD_PLACEHOLDER_FILL = "F8FAFC"
-WORD_PLACEHOLDER_BORDER = "64748B"
+WORD_TBL_HEADER_FILL = "FFFFFF"
+WORD_TBL_ALT_FILL = "FFFFFF"
+WORD_CALLOUT_FILL = "FFFFFF"
+WORD_CALLOUT_BORDER = "000000"
+WORD_PLACEHOLDER_FILL = "FFFFFF"
+WORD_PLACEHOLDER_BORDER = "000000"

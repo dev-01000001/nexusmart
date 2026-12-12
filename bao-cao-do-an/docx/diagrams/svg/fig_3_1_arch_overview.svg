@@ -22,7 +22,7 @@
 <text x="470.0" y="94.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">65 trang · 254 BFF route · Cookie HttpOnly</text>
 <rect x="720.0" y="30.0" width="410.0" height="86.0" fill="#E1EFFB" stroke="#152330" stroke-width="1.6"/>
 <g transform="translate(1106.0,37.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
-<text x="925.0" y="65.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">API Gateway (Go 1.22 — :8080 / :28080)</text>
+<text x="925.0" y="65.7" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">API Gateway (Go 1.22 — :8080)</text>
 <text x="925.0" y="94.2" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">REST · SSE · WS Proxy · JWT Ed25519 · RBAC · RateLimit</text>
 <polyline points="240.0,73.0 310.0,73.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <text x="275.0" y="62.0" text-anchor="middle" font-size="11" fill="#152330">HTTPS :3300</text>
@@ -94,9 +94,9 @@
 <text x="1018.0" y="141.0" text-anchor="middle" font-size="11" fill="#152330">gRPC nội bộ (0 cổng public)</text>
 <rect x="30.0" y="495.0" width="250.0" height="96.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
 <g transform="translate(256.0,502.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
-<text x="155.0" y="534.3" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">PostgreSQL 16 (9 DB)</text>
+<text x="155.0" y="534.3" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">PostgreSQL 16 (10 DB)</text>
 <text x="155.0" y="559.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">Database-per-Service</text>
-<text x="155.0" y="573.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">104 migrations · Outbox</text>
+<text x="155.0" y="573.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">131 migration · Outbox</text>
 <rect x="300.0" y="495.0" width="220.0" height="96.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
 <g transform="translate(496.0,502.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
 <text x="410.0" y="534.3" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">Search Storage</text>
@@ -110,7 +110,7 @@
 <rect x="745.0" y="495.0" width="185.0" height="96.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
 <g transform="translate(906.0,502.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
 <text x="837.5" y="534.3" text-anchor="middle" font-size="13.5" font-weight="700" font-style="normal" fill="#152330">NATS JetStream</text>
-<text x="837.5" y="559.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">NEXUSMART (8 subj)</text>
+<text x="837.5" y="559.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">NEXUSMART (9 subject)</text>
 <text x="837.5" y="573.4" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#1E293B">NEXUSMART_DLQ</text>
 <rect x="950.0" y="495.0" width="180.0" height="96.0" fill="#E8F4EB" stroke="#152330" stroke-width="1.6"/>
 <g transform="translate(1106.0,502.0)"><rect x="4" y="0" width="14" height="16" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="3" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/><rect x="0" y="9" width="8" height="4" fill="#FFFFFF" stroke="#152330" stroke-width="1.1"/></g>
@@ -123,7 +123,7 @@
 <polyline points="837.0,451.0 837.0,495.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <polyline points="1040.0,451.0 1040.0,495.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <rect x="30.0" y="622.0" width="1100.0" height="72.0" fill="#FFF5D2" stroke="#152330" stroke-width="1.6"/>
-<text x="580.0" y="662.2" text-anchor="middle" font-size="12.0" font-weight="700" font-style="normal" fill="#152330">Stack Observability (profile: obs) — OpenTelemetry Collector → Prometheus (24 SLO) · Loki (JSON Log) · Tempo (Trace) · Grafana (4 Dashboard) · Alertmanager → Telegram Relay</text>
+<text x="580.0" y="662.2" text-anchor="middle" font-size="12.0" font-weight="700" font-style="normal" fill="#152330">Stack Observability (profile: obs) — OpenTelemetry Collector → Prometheus (luật SLO) · Loki (JSON Log) · Tempo (Trace) · Grafana (5 Dashboard) · Alertmanager → Telegram Relay</text>
 <polyline points="1112.0,368.0 1152.0,368.0 1152.0,658.0 1130.0,658.0" fill="none" stroke="#152330" stroke-width="1.3" stroke-dasharray="6,4" marker-end="url(#arrow-open)"/>
 <text x="1156.0" y="476.0" text-anchor="middle" font-size="11" fill="#152330">Prom/Loki</text>
 <text x="580.0" y="722.0" text-anchor="middle" font-size="11.5" font-weight="400" font-style="normal" fill="#152330">Màu xanh dương: Tầng ứng dụng &amp; nghiệp vụ (Go/Next.js) · Màu xanh lá: Hạ tầng lưu trữ &amp; Broker · Màu vàng: Phân hệ Rust (Payment/AIOps), Trợ lý AI &amp; Giám sát</text>

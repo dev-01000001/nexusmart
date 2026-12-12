@@ -17,7 +17,7 @@ from PIL import Image
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
@@ -37,10 +37,10 @@ from config import (
 
 # Chiều rộng vùng in chuẩn A4 PTIT: 21.0 - 3.0 (trái) - 2.0 (phải) = 16.0 cm
 PRINT_WIDTH_CM = 16.0
-INK_RGB = RGBColor(0x15, 0x23, 0x30)
-MUTED_RGB = RGBColor(0x47, 0x55, 0x69)
-ACCENT_RGB = RGBColor(0x1D, 0x4E, 0xD8)
-BORDER_HEX = "334155"
+INK_RGB = RGBColor(0x00, 0x00, 0x00)
+MUTED_RGB = RGBColor(0x00, 0x00, 0x00)
+ACCENT_RGB = RGBColor(0x00, 0x00, 0x00)
+BORDER_HEX = "000000"
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +174,29 @@ def _set_row_header(row) -> None:
         trPr.append(OxmlElement("w:tblHeader"))
 
 
-def _set_paragraph_border(paragraph, side: str = "bottom", color: str = "94A3B8", sz: str = "4") -> None:
+def _keep_row_with_next(row) -> None:
+    """Gắn keep_with_next cho mọi đoạn trong hàng để Word không tách hàng này khỏi hàng sau."""
+    for cell in row.cells:
+        for para in cell.paragraphs:
+            para.paragraph_format.keep_with_next = True
+
+
+# Bảng có tối đa ngần này hàng dữ liệu được giữ trọn trên một trang (nếu vừa).
+KEEP_TABLE_TOGETHER_MAX_ROWS = 8
+
+
+def _add_table_spacer(doc: Document, after_pt: float):
+    """Đoạn đệm sau bảng cao 1pt: không bị đẩy sang trang mới khi bảng lấp kín trang (gây trang trắng)."""
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(after_pt)
+    sp.paragraph_format.first_line_indent = Cm(0)
+    sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    sp.paragraph_format.line_spacing = Pt(1)
+    return sp
+
+
+def _set_paragraph_border(paragraph, side: str = "bottom", color: str = "000000", sz: str = "4") -> None:
     pPr = paragraph._p.get_or_add_pPr()
     pBdr = pPr.find(qn("w:pBdr"))
     if pBdr is None:
@@ -251,10 +273,10 @@ def apply_cover_border(section) -> None:
         sectPr.remove(old)
     pgBorders = parse_xml(
         f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
-        f'  <w:top w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
-        f'  <w:left w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
-        f'  <w:bottom w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
-        f'  <w:right w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="152330"/>'
+        f'  <w:top w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
+        f'  <w:left w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
+        f'  <w:bottom w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
+        f'  <w:right w:val="thinThickMediumGap" w:sz="18" w:space="24" w:color="000000"/>'
         f"</w:pgBorders>"
     )
     sectPr.append(pgBorders)
@@ -368,8 +390,8 @@ def _configure_running_header_footer(section, right_header_text: str, left_foote
         tblPr = tbl._tbl.tblPr
         for old in tblPr.findall(qn("w:tblBorders")):
             tblPr.remove(old)
-        b_top = 'w:val="single" w:sz="4" w:space="0" w:color="94A3B8"' if border_side == "top" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
-        b_bot = 'w:val="single" w:sz="4" w:space="0" w:color="94A3B8"' if border_side == "bottom" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
+        b_top = 'w:val="single" w:sz="4" w:space="0" w:color="000000"' if border_side == "top" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
+        b_bot = 'w:val="single" w:sz="4" w:space="0" w:color="000000"' if border_side == "bottom" else 'w:val="none" w:sz="0" w:space="0" w:color="auto"'
         tblPr.append(
             parse_xml(
                 f'<w:tblBorders {nsdecls("w")}>'
@@ -451,7 +473,7 @@ def add_chapter_heading(doc: Document, title: str, page_break: bool = True):
         p.paragraph_format.page_break_before = True
     r = p.add_run(title.upper())
     _set_run_font(r, FONT_MAIN, size_pt=15.0, bold=True, color=INK_RGB)
-    _set_paragraph_border(p, side="bottom", color="CBD5E1", sz="6")
+    _set_paragraph_border(p, side="bottom", color="000000", sz="6")
     return p
 
 
@@ -567,10 +589,10 @@ def add_callout(doc: Document, title: str, paragraphs: Sequence[str]):
     tblPr.append(
         parse_xml(
             f'<w:tblBorders {nsdecls("w")}>'
-            f'  <w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
+            f'  <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
             f'  <w:left w:val="single" w:sz="24" w:space="0" w:color="{WORD_CALLOUT_BORDER}"/>'
-            f'  <w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
-            f'  <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
+            f'  <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            f'  <w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
             f"</w:tblBorders>"
         )
     )
@@ -612,10 +634,10 @@ def add_code_block(doc: Document, code: str, caption: str | None = None):
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, PRINT_WIDTH_CM)
-    _set_table_borders(tbl, color="CBD5E1", sz="4")
+    _set_table_borders(tbl, color="000000", sz="4")
     cell = tbl.cell(0, 0)
     _set_cell_width(cell, PRINT_WIDTH_CM)
-    _set_cell_shading(cell, "F8FAFC")
+    _set_cell_shading(cell, "FFFFFF")
     _set_cell_margins(cell, top=90, bottom=90, left=130, right=120)
     _set_row_cant_split(tbl.rows[0])
 
@@ -744,6 +766,50 @@ def add_diagram(
 
     add_figure_caption(doc, fig_num, caption)
     return png_path
+
+
+SCREENSHOTS_DIR = Path(__file__).resolve().parent / "screenshots"
+
+
+def add_screenshot(
+    doc: Document,
+    shot_key: str,
+    fig_num: str,
+    caption: str,
+    source_url: str,
+    width_cm: float = 15.6,
+    max_height_cm: float = 18.0,
+) -> Path:
+    """Chèn ảnh chụp màn hình thật (screenshots/<key>.jpg), kèm dòng nguồn URL dưới ảnh."""
+    img_path = SCREENSHOTS_DIR / f"{shot_key}.jpg"
+    if not img_path.exists():
+        raise FileNotFoundError(f"Thiếu ảnh chụp màn hình: {img_path}")
+    with Image.open(img_path) as img:
+        px_w, px_h = img.size
+    target_w = min(width_cm, PRINT_WIDTH_CM)
+    if target_w * (px_h / px_w) > max_height_cm:
+        target_w = max_height_cm * (px_w / px_h)
+
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.keep_with_next = True
+    p.add_run().add_picture(str(img_path), width=Cm(target_w))
+
+    src = doc.add_paragraph()
+    src.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    src.paragraph_format.space_before = Pt(2)
+    src.paragraph_format.space_after = Pt(0)
+    src.paragraph_format.first_line_indent = Cm(0)
+    src.paragraph_format.keep_with_next = True
+    r = src.add_run(f"Nguồn: {source_url}")
+    r.italic = True
+    r.font.size = Pt(9.5)
+
+    add_figure_caption(doc, fig_num, caption)
+    return img_path
 
 
 def add_screenshot_placeholder(
@@ -910,55 +976,110 @@ def add_styled_table(
                 r = p.add_run(line)
                 _set_run_font(r, FONT_MAIN, size_pt=font_size, bold=(j == 0 and ncols <= 4 and len(line) <= 28 and line.startswith("UC-")))
 
-    sp = doc.add_paragraph()
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(4)
+    # Không để hàng tiêu đề nằm trơ ở cuối trang: giữ tiêu đề + hàng đầu, bảng ngắn thì giữ trọn.
+    n_body = len(rows)
+    keep_upto = n_body - 1 if n_body <= KEEP_TABLE_TOGETHER_MAX_ROWS else 1
+    for idx in range(0, keep_upto + 1):
+        if idx < len(tbl.rows) - 1:
+            _keep_row_with_next(tbl.rows[idx])
+
+    _add_table_spacer(doc, 10)
     return tbl
 
 
-def add_usecase_spec_table(
+def _scenario_para(cell, text, first, italic=False, hanging=True, size=11.0, space_before=0):
+    p = cell.paragraphs[0] if first else cell.add_paragraph()
+    pf = p.paragraph_format
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf.space_before = Pt(space_before)
+    pf.space_after = Pt(2)
+    pf.line_spacing = 1.15
+    step = hanging and text[:1].isdigit() and ". " in text[:5]
+    pf.left_indent = Cm(0.5) if step else Cm(0)
+    pf.first_line_indent = Cm(-0.5) if step else Cm(0)
+    r = p.add_run(text)
+    _set_run_font(r, FONT_MAIN, size_pt=size, color=INK_RGB)
+    r.italic = italic
+    return p
+
+
+def _scenario_inner_table(cell, headers, rows, avail_cm=11.6):
+    """Bảng dữ liệu mẫu lồng trong ô 'Kịch bản chính' (như bảng môn học trong mẫu)."""
+    n = len(headers)
+    lens = []
+    for ci in range(n):
+        col = [str(headers[ci])] + [str(r[ci]) for r in rows]
+        lens.append(max(7, min(24, max(len(x) for x in col))))
+    total = sum(lens)
+    widths = [avail_cm * L / total for L in lens]
+    inner = cell.add_table(rows=len(rows) + 1, cols=n)
+    inner.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_width(inner, avail_cm)
+    _set_table_borders(inner, color=BORDER_HEX, sz="4")
+    for ri, values in enumerate([headers] + list(rows)):
+        row = inner.rows[ri]
+        _set_row_cant_split(row)
+        for ci, val in enumerate(values):
+            c = row.cells[ci]
+            _set_cell_width(c, widths[ci])
+            _set_cell_margins(c, top=30, bottom=30, left=60, right=60)
+            if ri == 0:
+                _set_cell_shading(c, "FFFFFF")
+            p = c.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.first_line_indent = Cm(0)
+            r = p.add_run(str(val))
+            _set_run_font(r, FONT_MAIN, size_pt=10.0, bold=(ri == 0), color=INK_RGB)
+            r.italic = ri == 0
+    _keep_row_with_next(inner.rows[0])
+    # python-docx thêm sẵn một đoạn rỗng sau bảng lồng; thu nhỏ để làm khoảng cách.
+    tail = cell.paragraphs[-1]
+    tail.paragraph_format.space_before = Pt(0)
+    tail.paragraph_format.space_after = Pt(0)
+    tail.paragraph_format.line_spacing = Pt(6)
+    tail.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    return inner
+
+
+def add_usecase_scenario_table(
     doc: Document,
     table_num: str,
     uc_title: str,
     actor: str,
-    trigger: str,
     precondition: str,
-    min_guarantee: str,
     postcondition: str,
-    main_flow: str,
-    alt_flow: str,
-    exception_flow: str,
+    main_flow: Sequence,
+    exceptions: Sequence[str],
 ):
     """
-    Bảng đặc tả Use Case chuẩn 9 dòng theo form 'Demo quyển đồ án (1).docx':
-    Use Case | Tác nhân | Kích hoạt | Tiền điều kiện | Đảm bảo tối thiểu |
-    Hậu điều kiện | Luồng chính | Luồng thay thế | Ngoại lệ.
+    Bảng kịch bản Use Case theo mẫu Scenario_Template:
+    Use case | Actor | Tiền điều kiện | Hậu điều kiện | Kịch bản chính | Ngoại lệ.
+
+    main_flow gồm các phần tử:
+      - str: một bước ("1. ...") hoặc một dòng ghi chú;
+      - ("table", headers, rows): bảng dữ liệu mẫu hiện trên giao diện ở bước trước;
+      - ("note", text): ghi chú in nghiêng, ví dụ "(Lặp lại các bước 4-6 ...)".
+    exceptions: các dòng "<số bước>. <tình huống và cách hệ thống xử lý>".
     """
-    add_table_caption(doc, table_num, f"Đặc tả Use Case – {uc_title}")
-    spec_rows = [
-        ("Use Case", uc_title),
-        ("Tác nhân", actor),
-        ("Kích hoạt", trigger),
-        ("Tiền điều kiện", precondition),
-        ("Đảm bảo tối thiểu", min_guarantee),
-        ("Hậu điều kiện", postcondition),
-        ("Luồng chính", main_flow),
-        ("Luồng thay thế", alt_flow),
-        ("Ngoại lệ", exception_flow),
-    ]
-    col_widths = [3.8, 12.2]
-    tbl = doc.add_table(rows=len(spec_rows), cols=2)
+    add_table_caption(doc, table_num, f"Kịch bản Use Case – {uc_title}")
+    labels = ["Use case", "Actor", "Tiền điều kiện", "Hậu điều kiện", "Kịch bản chính", "Ngoại lệ"]
+    col_widths = [3.2, 12.8]
+    tbl = doc.add_table(rows=len(labels), cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_table_width(tbl, PRINT_WIDTH_CM)
     _set_table_borders(tbl, color=BORDER_HEX, sz="4")
 
-    for i, (label, content) in enumerate(spec_rows):
+    for i, label in enumerate(labels):
         row = tbl.rows[i]
-        _set_row_cant_split(row)
+        if label != "Kịch bản chính":
+            _set_row_cant_split(row)
         c0, c1 = row.cells[0], row.cells[1]
         _set_cell_width(c0, col_widths[0])
         _set_cell_width(c1, col_widths[1])
-        _set_cell_shading(c0, WORD_TBL_HEADER_FILL if i == 0 else "F1F5F9")
+        _set_cell_shading(c0, WORD_TBL_HEADER_FILL if i == 0 else "FFFFFF")
         if i == 0:
             _set_cell_shading(c1, WORD_TBL_HEADER_FILL)
         _set_cell_margins(c0, top=55, bottom=55, left=85, right=85)
@@ -970,25 +1091,46 @@ def add_usecase_spec_table(
         p0.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p0.paragraph_format.space_before = Pt(0)
         p0.paragraph_format.space_after = Pt(0)
-        p0.paragraph_format.line_spacing = 1.15
         p0.paragraph_format.first_line_indent = Cm(0)
         r0 = p0.add_run(label)
         _set_run_font(r0, FONT_MAIN, size_pt=11.0, bold=True, color=INK_RGB)
 
-        lines = content.strip().split("\n")
-        for li, line in enumerate(lines):
-            p1 = c1.paragraphs[0] if li == 0 else c1.add_paragraph()
-            p1.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if len(line) > 55 else WD_ALIGN_PARAGRAPH.LEFT
-            p1.paragraph_format.space_before = Pt(0)
-            p1.paragraph_format.space_after = Pt(2 if li < len(lines) - 1 else 0)
-            p1.paragraph_format.line_spacing = 1.18
-            p1.paragraph_format.first_line_indent = Cm(0)
-            r1 = p1.add_run(line)
-            _set_run_font(r1, FONT_MAIN, size_pt=11.0, bold=(i == 0), color=INK_RGB)
+        if label == "Use case":
+            p = _scenario_para(c1, uc_title, True, hanging=False)
+            for r in p.runs:
+                r.bold = True
+        elif label == "Actor":
+            _scenario_para(c1, actor, True, hanging=False)
+        elif label == "Tiền điều kiện":
+            _scenario_para(c1, precondition, True, hanging=False)
+        elif label == "Hậu điều kiện":
+            _scenario_para(c1, postcondition, True, hanging=False)
+        elif label == "Kịch bản chính":
+            first = True
+            after_table = False
+            for item in main_flow:
+                if isinstance(item, tuple) and item[0] == "table":
+                    if first:
+                        _scenario_para(c1, "", True, hanging=False)
+                        first = False
+                    _scenario_inner_table(c1, item[1], item[2])
+                    after_table = True
+                    continue
+                if isinstance(item, tuple) and item[0] == "note":
+                    _scenario_para(c1, item[1], first, italic=True, hanging=False,
+                                   space_before=3 if after_table else 0)
+                else:
+                    _scenario_para(c1, item, first, space_before=3 if after_table else 0)
+                first = False
+                after_table = False
+        else:
+            for li, line in enumerate(exceptions):
+                _scenario_para(c1, line, li == 0)
 
-    sp = doc.add_paragraph()
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(5)
+    for idx in range(0, 3):
+        _keep_row_with_next(tbl.rows[idx])
+
+    _add_table_spacer(doc, 11)
     return tbl
 
 
