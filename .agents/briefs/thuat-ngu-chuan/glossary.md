@@ -144,6 +144,12 @@ cũ (map cũ → mới) để link cũ không hỏng. Không đổi route BFF `/
 | Trợ lý AI | **Trợ lý AI**, **câu hỏi thường gặp**, **phiếu hỗ trợ** (không "yêu cầu hỗ trợ"), **giờ làm việc**; mức giọng **Trang trọng** (mặc định) / **Thân thiện** |
 | chuyển cho người bán (hội thoại) | **chuyển cho nhân viên cửa hàng** |
 | tập khách hàng | **giữ** (Shopify bản Việt dùng "tệp khách hàng", không theo) |
+| tag (khách hàng) | **nhãn** ("Nhãn", "Lọc theo nhãn", "Chưa gắn nhãn nào."). Không còn xung đột vì vận đơn đã dùng "vận đơn", không dùng "nhãn" |
+| Lý do hủy đơn (cửa hàng chọn) | "Hết hàng", "Khách hàng yêu cầu hủy", "Không liên lạc được khách hàng", "Sai giá hoặc sai thông tin sản phẩm", "Lý do khác" |
+| Danh sách khách hàng (menu) · Thông báo & đánh giá (menu) · Hồ sơ cửa hàng (menu) | **Khách hàng** · **Đánh giá** (thông báo chuyển sang nút chuông) · **Cài đặt** (tiêu đề trang: **Cài đặt cửa hàng**). Thay hàng "Tương tác" và "Hồ sơ cửa hàng" ở §2 |
+| Trả lời tự động khi ngoại tuyến | **Lời chào tự động** (gửi cho mọi hội thoại mới) |
+| SEO, SEO trang chủ | **Tối ưu tìm kiếm** (menu, nhãn: "Tối ưu tìm kiếm trang chủ"); chỉ được ghi "(SEO)" trong câu mô tả, không đưa vào menu hay tiêu đề |
+| Yêu cầu trả hàng về (nút của cửa hàng) | **Yêu cầu gửi hàng về** (nút); câu đầy đủ để trong hộp thoại |
 
 Chính tả: đặt dấu kiểu cũ thống nhất — **hủy, xóa, khóa, hóa, thủy, lũy** (không "huỷ, xoá, khoá, hoá").
 
