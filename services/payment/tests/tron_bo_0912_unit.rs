@@ -976,6 +976,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Seller,
         100_000,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -993,6 +994,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Seller,
         70_000,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1007,6 +1009,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Buyer,
         0,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1021,6 +1024,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Buyer,
         0,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1035,6 +1039,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Platform,
         0,
         0,
+        false,
         ch,
     )
     .unwrap();

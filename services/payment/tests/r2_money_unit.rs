@@ -313,6 +313,7 @@ fn test_r2_ship08_partial_return_buyer_fee_and_post_settlement_clawback_balanced
             25_000,
             168_000,
             0,
+            "pending_release",
         )
         .unwrap();
         let fee_tx = build_post_settlement_buyer_return_shipping_fee_tx(
@@ -387,6 +388,7 @@ fn test_r2_ship08_seller_and_platform_bearers_regression() {
         ReturnFeeBearer::Seller,
         10_000,
         5_000,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -398,6 +400,7 @@ fn test_r2_ship08_seller_and_platform_bearers_regression() {
         ReturnFeeBearer::Platform,
         0,
         0,
+        false,
         ch,
     )
     .unwrap();
@@ -431,6 +434,7 @@ fn test_r2_ship08_seller_fee_receivable_never_negative_and_auto_offset() {
             ReturnFeeBearer::Seller,
             0,
             0,
+            false,
             ch.clone(),
         )
         .unwrap();

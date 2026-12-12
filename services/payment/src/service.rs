@@ -25,8 +25,8 @@ use crate::domain::{
     has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
     is_address_surcharge_idempotency_key, is_online_method, is_payment_already_cancelled_terminal,
     is_reconciliation_topup_idempotency_key, is_reconciliation_topup_payment,
-    late_payment_refund_key, normalize_cod_carrier_code, order_cancel_refund_key,
-    order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
+    is_released_escrow_status, late_payment_refund_key, normalize_cod_carrier_code,
+    order_cancel_refund_key, order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
     plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
     reconciliation_channel_matches, reconciliation_overpay_key,
     reconciliation_provider_matches_method, reconciliation_refund_key,
@@ -43,14 +43,15 @@ use crate::domain::{
     validate_payout_request_input, validate_reconciliation_provider_tx_accountable,
     validate_record_return_shipping_fee, validate_refund_bank_account, validate_refund_eligibility,
     validate_refund_idempotency_match, validate_resolve_reconciliation_idempotency_match,
-    validate_set_fee_config, validate_settle_refund_idempotency_match,
-    validate_suborder_refund_cap, validate_supersede_allocation_parity_with_mode,
-    validate_supersede_previous_payments_with_mode, validate_surcharge_group_can_create_payment,
-    validate_update_payment_method_config, vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff,
-    AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo,
-    ChannelAttribution, CodAllocationMatchDecision, CodFeeAdjustmentRecord,
-    CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput, CreateRefundOutput,
-    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
+    validate_seller_payout_balance, validate_set_fee_config,
+    validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
+    validate_supersede_allocation_parity_with_mode, validate_supersede_previous_payments_with_mode,
+    validate_surcharge_group_can_create_payment, validate_update_payment_method_config,
+    vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff, AdjustCodShippingFeeInput,
+    AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo, ChannelAttribution,
+    CodAllocationMatchDecision, CodFeeAdjustmentRecord, CodReconciliationRowInput,
+    CreatePaymentInput, CreateRefundInput, CreateRefundOutput, DecideRefundApprovalInput,
+    DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
     GetReconciliationRunItemsResult, GroupPaymentSelection, ImportCodReconciliationInput,
     ListReconciliationQueueResult, ListReconciliationRunsFilter, ListReconciliationRunsResult,
     ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter, ListSellerLedgerResult,
@@ -3618,6 +3619,7 @@ impl PaymentService {
                         input.amount_vnd,
                         pending_bal,
                         available_bal,
+                        &alloc.escrow_status,
                     )?;
                     Some((alloc.shop_id.clone(), split))
                 }
@@ -4052,6 +4054,7 @@ impl PaymentService {
                         refund.amount_vnd,
                         pending_bal,
                         available_bal,
+                        &alloc.escrow_status,
                     )?;
                     Some((alloc.shop_id.clone(), split))
                 }
@@ -5793,8 +5796,11 @@ impl PaymentService {
 
         let mut tx = self.pool.begin().await?;
 
-        // Lock seller_available:<shop> to serialize concurrent withdrawal requests for this shop.
-        let available_vnd = ledger::get_seller_available_balance_tx(&mut tx, shop_id).await?;
+        // Lock seller_available:<shop>, seller_fee_receivable:<shop>, and seller_pending:<shop>
+        // in deterministic ascending order (same order as `lock_and_get_seller_fee_accounts_tx`)
+        // to serialize concurrent withdrawals and return-fee debt postings (L-31 / PAY-01).
+        let (_, available_vnd, fee_receivable_vnd) =
+            ledger::lock_and_get_seller_fee_accounts_tx(&mut tx, shop_id).await?;
 
         // Re-check (shop_id, idempotency_key) inside the lock to handle concurrent identical replays cleanly.
         if let Some(existing) = sqlx::query_as::<_, SellerPayoutRecord>(
@@ -5828,12 +5834,7 @@ impl PaymentService {
             ));
         }
 
-        if input.amount_vnd > available_vnd {
-            return Err(PaymentError::InsufficientBalance {
-                available_vnd,
-                requested_vnd: input.amount_vnd,
-            });
-        }
+        validate_seller_payout_balance(available_vnd, fee_receivable_vnd, input.amount_vnd)?;
 
         let insert_res = sqlx::query_as::<_, SellerPayoutRecord>(
             r#"
@@ -6265,6 +6266,7 @@ impl PaymentService {
                                         clawback_vnd,
                                         pending_bal,
                                         available_bal,
+                                        &alloc.escrow_status,
                                     )?;
                                     buyer_alloc_update = Some((
                                         payment,
@@ -6478,22 +6480,6 @@ impl PaymentService {
             });
         }
 
-        // Resolve channel attribution from order's allocation/payment, defaulting to MARKETPLACE.
-        let channel = sqlx::query_as::<_, (String, String)>(
-            r#"
-            SELECT sales_channel, storefront_shop_id
-            FROM payment_shop_allocations
-            WHERE order_id = $1
-            ORDER BY created_at DESC
-            LIMIT 1
-            "#,
-        )
-        .bind(order_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .map(|(sc, sid)| ChannelAttribution::from_db(&sc, &sid))
-        .unwrap_or_else(ChannelAttribution::marketplace);
-
         let (seller_pending_balance, seller_available_balance) =
             if input.bearer == ReturnFeeBearer::Seller {
                 let (pending_bal, available_bal, _) =
@@ -6503,6 +6489,34 @@ impl PaymentService {
                 (0, 0)
             };
 
+        // Resolve channel attribution and escrow status from the order's active allocation/payment
+        // AFTER locking seller ledger accounts so `escrow_status` / `released_at` stay consistent
+        // with concurrent escrow releases (L-32 / ESC-01), defaulting to MARKETPLACE / pending-first.
+        let alloc_meta = sqlx::query_as::<_, (String, String, String, Option<DateTime<Utc>>)>(
+            r#"
+            SELECT a.sales_channel, a.storefront_shop_id, a.escrow_status, a.released_at
+            FROM payment_shop_allocations a
+            JOIN payments p ON p.id = a.payment_id
+            WHERE a.order_id = $1
+            ORDER BY (p.status NOT IN ('cancelled', 'expired', 'failed', 'superseded')) DESC,
+                     a.created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let (channel, prefer_available_first) = match alloc_meta {
+            Some((sc, sid, escrow_status, released_at)) => {
+                let prefer_avail = is_released_escrow_status(&escrow_status)
+                    || (escrow_status.trim().eq_ignore_ascii_case("refunded")
+                        && released_at.is_some());
+                (ChannelAttribution::from_db(&sc, &sid), prefer_avail)
+            }
+            None => (ChannelAttribution::marketplace(), false),
+        };
+
         let draft = build_return_shipping_fee_tx(
             return_id,
             order_id,
@@ -6511,6 +6525,7 @@ impl PaymentService {
             input.bearer,
             seller_pending_balance,
             seller_available_balance,
+            prefer_available_first,
             channel,
         )?;
 
