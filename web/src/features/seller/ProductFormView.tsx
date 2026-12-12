@@ -86,6 +86,7 @@ import {
   type DescribeProductResult,
 } from "@/features/assistant/assistantTypes";
 import { useSellerContext } from "./SellerShell";
+import { endsWithSentencePunctuation } from "./sellerHelpers";
 import {
   applyAiDescriptionPanelEvent,
   buildDescribeProductAttributes,
@@ -897,14 +898,15 @@ export function ProductFormView({
           </Alert>
         )}
 
-        {currentProduct?.status === "REJECTED" && currentProduct.rejection_reason && (
+        {currentProduct?.status === "REJECTED" && currentProduct.rejection_reason?.trim() && (
           <Alert variant="destructive">
             <AlertTriangle className="size-4" aria-hidden="true" />
             <AlertTitle>Sản phẩm bị từ chối</AlertTitle>
             <AlertDescription>
               <p>
-                <strong>{currentProduct.rejection_reason}</strong>. Chỉnh sửa nội dung và chuyển
-                trạng thái sang &ldquo;Gửi duyệt lại&rdquo;.
+                <strong>{currentProduct.rejection_reason.trim()}</strong>
+                {endsWithSentencePunctuation(currentProduct.rejection_reason) ? "" : "."} Chỉnh sửa
+                nội dung và chuyển trạng thái sang &ldquo;Gửi duyệt lại&rdquo;.
               </p>
             </AlertDescription>
           </Alert>
