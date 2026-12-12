@@ -135,6 +135,11 @@ import {
   resolveReturnWizardSubmitAction,
 } from "./orderReturnSync";
 import { buildOrderDetailNextPath, shouldPromptAutoReorder } from "./orderReorderHelpers";
+import {
+  CONFIRM_RECEIVED_DIALOG_COPY,
+  canCloseConfirmReceivedDialog,
+  canOpenConfirmReceivedDialog,
+} from "./orderConfirmReceived";
 import type { OrderView } from "./orderView";
 import { EvidenceImageUploader } from "./EvidenceImageUploader";
 import {
@@ -377,6 +382,7 @@ function OrderDetailInner({
       setOrder((prev) => (orderChanged ? initialOrder : (initialOrder ?? prev)));
       if (orderChanged) {
         setAwaitingTopupPaymentId(null);
+        setConfirmReceivedOpen(false);
       }
     }
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
@@ -439,6 +445,7 @@ function OrderDetailInner({
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [confirmReceivedOpen, setConfirmReceivedOpen] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [reorderConfirmOpen, setReorderConfirmOpen] = useState(false);
   const promptedReorderKeyRef = useRef<string | null>(null);
@@ -641,7 +648,7 @@ function OrderDetailInner({
   };
 
   const handleConfirmReceived = async () => {
-    if (!order) return;
+    if (!order || confirming) return;
     setConfirmError(null);
     setConfirming(true);
     try {
@@ -658,6 +665,7 @@ function OrderDetailInner({
       );
     } finally {
       setConfirming(false);
+      setConfirmReceivedOpen(false);
     }
   };
 
@@ -2973,10 +2981,16 @@ function OrderDetailInner({
               type="button"
               size="sm"
               disabled={confirming}
-              onClick={() => void handleConfirmReceived()}
+              onClick={() => {
+                if (canOpenConfirmReceivedDialog(order, confirming)) {
+                  setConfirmReceivedOpen(true);
+                }
+              }}
               className="min-h-10 sm:min-h-9"
             >
-              {confirming ? "Đang xác nhận..." : "Đã nhận được hàng"}
+              {confirming
+                ? CONFIRM_RECEIVED_DIALOG_COPY.submittingLabel
+                : CONFIRM_RECEIVED_DIALOG_COPY.triggerLabel}
             </Button>
           )}
           {order.canRequestReturn && !returnRequest && (
@@ -3378,6 +3392,41 @@ function OrderDetailInner({
           </SheetContent>
         </Sheet>
       )}
+
+      <AlertDialog
+        open={confirmReceivedOpen && order.canConfirmReceived}
+        onOpenChange={(open) => {
+          if (open || canCloseConfirmReceivedDialog(confirming)) {
+            setConfirmReceivedOpen(open);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{CONFIRM_RECEIVED_DIALOG_COPY.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {CONFIRM_RECEIVED_DIALOG_COPY.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={confirming} className="min-h-10">
+              {CONFIRM_RECEIVED_DIALOG_COPY.cancelLabel}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={confirming}
+              className="min-h-10"
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmReceived();
+              }}
+            >
+              {confirming
+                ? CONFIRM_RECEIVED_DIALOG_COPY.submittingLabel
+                : CONFIRM_RECEIVED_DIALOG_COPY.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={reorderConfirmOpen}

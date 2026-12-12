@@ -134,6 +134,27 @@ func TestMemStoreConversationMessagesAndCursors(t *testing.T) {
 		t.Fatalf("claim after cooldown should succeed: ok=%v err=%v", ok3, err)
 	}
 
+	// Atomic greeting claim (24h sliding window, independent of auto-reply cooldown).
+	g1, err := st.ClaimGreetingSlot(ctx, c1.ID, t0, 24*time.Hour)
+	if err != nil || !g1 {
+		t.Fatalf("first greeting claim should succeed: ok=%v err=%v", g1, err)
+	}
+	g2, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(7*time.Second), 24*time.Hour)
+	if err != nil || g2 {
+		t.Fatalf("second greeting claim within 24h should fail: ok=%v err=%v", g2, err)
+	}
+	g3, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(24*time.Hour-time.Second), 24*time.Hour)
+	if err != nil || g3 {
+		t.Fatalf("greeting claim at 23h59m59s should fail: ok=%v err=%v", g3, err)
+	}
+	g4, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(24*time.Hour), 24*time.Hour)
+	if err != nil || !g4 {
+		t.Fatalf("greeting claim at +24h should succeed: ok=%v err=%v", g4, err)
+	}
+	if _, err := st.ClaimGreetingSlot(ctx, "missing-conv", t0, 24*time.Hour); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("greeting claim on missing conversation: want ErrNotFound, got %v", err)
+	}
+
 	// Multi-conversation missed messages only returns conversations accessible to caller.
 	cOther, _, _ := st.CreateOrGetConversation(ctx, "buyer-other", "shop-other", "")
 	_, _, _ = st.CreateMessage(ctx, CreateMessageInput{

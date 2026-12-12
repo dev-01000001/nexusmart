@@ -251,6 +251,9 @@ func TestChatServiceUnrepliedWithAutoReply(t *testing.T) {
 		WorkEndHour:     22,
 		Timezone:        "Asia/Ho_Chi_Minh",
 		CooldownMinutes: 30,
+		KeywordRules: []store.KeywordRule{
+			{Keywords: []string{"đặt"}, Reply: "Cửa hàng đã ghi nhận thông tin đặt hàng."},
+		},
 	}); err != nil {
 		t.Fatalf("UpsertAutoReplyConfig: %v", err)
 	}

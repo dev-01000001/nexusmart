@@ -71,6 +71,10 @@ func copyConversation(c *Conversation) Conversation {
 		t := *c.LastAutoReplyAt
 		out.LastAutoReplyAt = &t
 	}
+	if c.LastGreetingAt != nil {
+		t := *c.LastGreetingAt
+		out.LastGreetingAt = &t
+	}
 	return out
 }
 
@@ -542,6 +546,32 @@ func (m *MemStore) ClaimAutoReplySlot(_ context.Context, conversationID string, 
 	}
 	ts := now.UTC()
 	c.LastAutoReplyAt = &ts
+	if ts.After(c.UpdatedAt) {
+		c.UpdatedAt = ts
+	}
+	return true, nil
+}
+
+func (m *MemStore) ClaimGreetingSlot(_ context.Context, conversationID string, now time.Time, window time.Duration) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	c, ok := m.convsByID[strings.TrimSpace(conversationID)]
+	if !ok {
+		return false, ErrNotFound
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if window < 0 {
+		window = 0
+	}
+	cutoff := now.Add(-window)
+	if c.LastGreetingAt != nil && c.LastGreetingAt.After(cutoff) {
+		return false, nil
+	}
+	ts := now.UTC()
+	c.LastGreetingAt = &ts
 	if ts.After(c.UpdatedAt) {
 		c.UpdatedAt = ts
 	}

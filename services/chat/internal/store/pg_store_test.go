@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"strings"
@@ -352,5 +353,108 @@ func testMigration000002ConcurrentStart(ctx context.Context, t *testing.T, pool 
 	}
 	if role != RoleBuyer {
 		t.Fatalf("concurrent backfill last_human_sender_role = %q, want %q", role, RoleBuyer)
+	}
+}
+
+func TestPGStoreClaimGreetingSlot_Postgres(t *testing.T) {
+	dsn := strings.TrimSpace(os.Getenv("TEST_CHAT_DB_URL"))
+	if dsn == "" {
+		t.Skip("set TEST_CHAT_DB_URL to run real Postgres store tests")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	if err := db.EnsureDatabase(ctx, dsn); err != nil {
+		t.Fatalf("EnsureDatabase: %v", err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("pgxpool.New: %v", err)
+	}
+	defer pool.Close()
+
+	// Verify 000005 applies cleanly and is idempotent on repeat runs.
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatalf("Migrate (1st pass): %v", err)
+	}
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatalf("Migrate (2nd pass): %v", err)
+	}
+
+	shopID := "shop-pg-greeting-" + uuid.NewString()
+	buyerID := "buyer-pg-greeting-" + uuid.NewString()
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM chat_conversations WHERE shop_id = $1`, shopID)
+	}()
+
+	st := NewPGStore(pool)
+	conv, created, err := st.CreateOrGetConversation(ctx, buyerID, shopID, "pg-greeting.nexusmart.localhost")
+	if err != nil || !created {
+		t.Fatalf("CreateOrGetConversation: created=%v err=%v", created, err)
+	}
+
+	t0 := time.Date(2026, 12, 12, 5, 40, 59, 0, time.UTC)
+
+	// 1. Concurrent atomic claim: exactly 1 of N concurrent callers wins.
+	const workers = 6
+	startGate := make(chan struct{})
+	var (
+		wg   sync.WaitGroup
+		wins [workers]bool
+		errs [workers]error
+	)
+	for i := 0; i < workers; i++ {
+		idx := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-startGate
+			wins[idx], errs[idx] = st.ClaimGreetingSlot(ctx, conv.ID, t0, 24*time.Hour)
+		}()
+	}
+	close(startGate)
+	wg.Wait()
+
+	winCount := 0
+	for i := 0; i < workers; i++ {
+		if errs[i] != nil {
+			t.Fatalf("concurrent ClaimGreetingSlot worker %d: %v", i, errs[i])
+		}
+		if wins[i] {
+			winCount++
+		}
+	}
+	if winCount != 1 {
+		t.Fatalf("concurrent ClaimGreetingSlot winners = %d, want 1", winCount)
+	}
+
+	// 2. Claiming within 24h fails, while ClaimAutoReplySlot remains independent.
+	ok7s, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(7*time.Second), 24*time.Hour)
+	if err != nil || ok7s {
+		t.Fatalf("ClaimGreetingSlot (+7s): ok=%v err=%v, want false", ok7s, err)
+	}
+	okAuto, err := st.ClaimAutoReplySlot(ctx, conv.ID, t0.Add(7*time.Second), 30*time.Minute)
+	if err != nil || !okAuto {
+		t.Fatalf("ClaimAutoReplySlot must stay independent of greeting slot: ok=%v err=%v", okAuto, err)
+	}
+	okBefore24h, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(24*time.Hour-time.Second), 24*time.Hour)
+	if err != nil || okBefore24h {
+		t.Fatalf("ClaimGreetingSlot (+23h59m59s): ok=%v err=%v, want false", okBefore24h, err)
+	}
+
+	// 3. Sliding 24h window elapsed -> greeting can be claimed again.
+	okAt24h, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(24*time.Hour), 24*time.Hour)
+	if err != nil || !okAt24h {
+		t.Fatalf("ClaimGreetingSlot (+24h): ok=%v err=%v, want true", okAt24h, err)
+	}
+	loaded, err := st.GetConversation(ctx, conv.ID)
+	if err != nil || loaded.LastGreetingAt == nil || !loaded.LastGreetingAt.Equal(t0.Add(24*time.Hour)) {
+		t.Fatalf("GetConversation LastGreetingAt = %v, want %v (err=%v)", loaded.LastGreetingAt, t0.Add(24*time.Hour), err)
+	}
+
+	// 4. Invalid conversation ID -> ErrNotFound.
+	if _, err := st.ClaimGreetingSlot(ctx, "not-a-uuid", t0, 24*time.Hour); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("invalid UUID ClaimGreetingSlot: want ErrNotFound, got %v", err)
 	}
 }

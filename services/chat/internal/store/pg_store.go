@@ -48,7 +48,7 @@ func (s *PGStore) CreateOrGetConversation(ctx context.Context, buyerID, shopID, 
 		RETURNING id, buyer_id, shop_id, site_host,
 		          last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		          buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
-		          last_auto_reply_at, created_at, updated_at
+		          last_auto_reply_at, last_greeting_at, created_at, updated_at
 	`, id, buyerID, shopID, siteHost, now)
 
 	conv, err := scanConversation(row)
@@ -64,7 +64,7 @@ func (s *PGStore) CreateOrGetConversation(ctx context.Context, buyerID, shopID, 
 		SELECT id, buyer_id, shop_id, site_host,
 		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
-		       last_auto_reply_at, created_at, updated_at
+		       last_auto_reply_at, last_greeting_at, created_at, updated_at
 		FROM chat_conversations
 		WHERE buyer_id = $1 AND shop_id = $2
 	`, buyerID, shopID)
@@ -87,7 +87,7 @@ func (s *PGStore) GetConversation(ctx context.Context, conversationID string) (C
 		SELECT id, buyer_id, shop_id, site_host,
 		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
-		       last_auto_reply_at, created_at, updated_at
+		       last_auto_reply_at, last_greeting_at, created_at, updated_at
 		FROM chat_conversations
 		WHERE id = $1
 	`, id)
@@ -111,7 +111,7 @@ func (s *PGStore) GetConversationByBuyerAndShop(ctx context.Context, buyerID, sh
 		SELECT id, buyer_id, shop_id, site_host,
 		       last_message_id, last_message_seq, last_message_preview, last_message_sender_role, last_human_sender_role, last_message_at,
 		       buyer_last_read_seq, buyer_last_read_at, seller_last_read_seq, seller_last_read_at,
-		       last_auto_reply_at, created_at, updated_at
+		       last_auto_reply_at, last_greeting_at, created_at, updated_at
 		FROM chat_conversations
 		WHERE buyer_id = $1 AND shop_id = $2
 	`, buyerID, shopID)
@@ -226,7 +226,7 @@ func (s *PGStore) ListConversations(ctx context.Context, filter ListConversation
 		SELECT c.id, c.buyer_id, c.shop_id, c.site_host,
 		       c.last_message_id, c.last_message_seq, c.last_message_preview, c.last_message_sender_role, c.last_human_sender_role, c.last_message_at,
 		       c.buyer_last_read_seq, c.buyer_last_read_at, c.seller_last_read_seq, c.seller_last_read_at,
-		       c.last_auto_reply_at, c.created_at, c.updated_at,
+		       c.last_auto_reply_at, c.last_greeting_at, c.created_at, c.updated_at,
 		       %s AS unread_count
 		FROM chat_conversations c
 		WHERE %s
@@ -633,6 +633,32 @@ func (s *PGStore) ClaimAutoReplySlot(ctx context.Context, conversationID string,
 	`, convUUID, now.UTC(), cutoff.UTC())
 	if err != nil {
 		return false, fmt.Errorf("claim auto reply slot: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (s *PGStore) ClaimGreetingSlot(ctx context.Context, conversationID string, now time.Time, window time.Duration) (bool, error) {
+	convUUID, err := uuid.Parse(strings.TrimSpace(conversationID))
+	if err != nil {
+		return false, ErrNotFound
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if window < 0 {
+		window = 0
+	}
+	cutoff := now.Add(-window)
+
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE chat_conversations
+		SET last_greeting_at = $2,
+		    updated_at = GREATEST(updated_at, $2)
+		WHERE id = $1
+		  AND (last_greeting_at IS NULL OR last_greeting_at <= $3)
+	`, convUUID, now.UTC(), cutoff.UTC())
+	if err != nil {
+		return false, fmt.Errorf("claim greeting slot: %w", err)
 	}
 	return tag.RowsAffected() == 1, nil
 }
@@ -1047,6 +1073,7 @@ func scanConversation(r rowScanner) (Conversation, error) {
 		buyerReadAt   pgtype.Timestamptz
 		sellerReadAt  pgtype.Timestamptz
 		lastAutoReply pgtype.Timestamptz
+		lastGreeting  pgtype.Timestamptz
 	)
 	err := r.Scan(
 		&id,
@@ -1064,6 +1091,7 @@ func scanConversation(r rowScanner) (Conversation, error) {
 		&c.SellerLastReadSeq,
 		&sellerReadAt,
 		&lastAutoReply,
+		&lastGreeting,
 		&c.CreatedAt,
 		&c.UpdatedAt,
 	)
@@ -1076,6 +1104,7 @@ func scanConversation(r rowScanner) (Conversation, error) {
 	c.BuyerLastReadAt = formatPGTimestamptz(buyerReadAt)
 	c.SellerLastReadAt = formatPGTimestamptz(sellerReadAt)
 	c.LastAutoReplyAt = formatPGTimestamptz(lastAutoReply)
+	c.LastGreetingAt = formatPGTimestamptz(lastGreeting)
 	return c, nil
 }
 
@@ -1088,6 +1117,7 @@ func scanConversationWithUnread(r rowScanner) (Conversation, error) {
 		buyerReadAt   pgtype.Timestamptz
 		sellerReadAt  pgtype.Timestamptz
 		lastAutoReply pgtype.Timestamptz
+		lastGreeting  pgtype.Timestamptz
 	)
 	err := r.Scan(
 		&id,
@@ -1105,6 +1135,7 @@ func scanConversationWithUnread(r rowScanner) (Conversation, error) {
 		&c.SellerLastReadSeq,
 		&sellerReadAt,
 		&lastAutoReply,
+		&lastGreeting,
 		&c.CreatedAt,
 		&c.UpdatedAt,
 		&c.UnreadCount,
@@ -1118,6 +1149,7 @@ func scanConversationWithUnread(r rowScanner) (Conversation, error) {
 	c.BuyerLastReadAt = formatPGTimestamptz(buyerReadAt)
 	c.SellerLastReadAt = formatPGTimestamptz(sellerReadAt)
 	c.LastAutoReplyAt = formatPGTimestamptz(lastAutoReply)
+	c.LastGreetingAt = formatPGTimestamptz(lastGreeting)
 	return c, nil
 }
 

@@ -41,10 +41,31 @@ func TestEmbeddedMigrationsPresent(t *testing.T) {
 	for _, e := range entries {
 		found[e.Name()] = true
 	}
-	for _, want := range []string{"000001_init.sql", "000002_last_human_sender_role.sql"} {
+	for _, want := range []string{"000001_init.sql", "000002_last_human_sender_role.sql", "000005_conversation_last_greeting_at.sql"} {
 		if !found[want] {
 			t.Fatalf("expected %s in embedded migrations", want)
 		}
+	}
+
+	raw005, err := fs.ReadFile(migrations.FS, "000005_conversation_last_greeting_at.sql")
+	if err != nil {
+		t.Fatalf("read 000005_conversation_last_greeting_at.sql: %v", err)
+	}
+	sql005 := string(raw005)
+	for _, want := range []string{
+		"DO $$",
+		"pg_advisory_xact_lock(",
+		"to_regclass('chat_conversations')",
+		"pg_attribute",
+		"attname = 'last_greeting_at'",
+		"ADD COLUMN IF NOT EXISTS last_greeting_at",
+	} {
+		if !strings.Contains(sql005, want) {
+			t.Errorf("000005_conversation_last_greeting_at.sql missing %q", want)
+		}
+	}
+	if strings.Contains(sql005, "current_schema()") {
+		t.Errorf("000005_conversation_last_greeting_at.sql must NOT rely on current_schema()")
 	}
 
 	raw, err := fs.ReadFile(migrations.FS, "000002_last_human_sender_role.sql")
