@@ -58,6 +58,8 @@ export interface GatewayErrorExtras {
   /** True when `safeMessage` came from a specific domain rule in `error-map.ts`, not a generic HTTP/code fallback. */
   safeMessageSpecific?: boolean;
   quote?: SafeAddressFeeQuote;
+  /** SERVER-ONLY sibling fields outside `error` in the gateway error envelope. */
+  details?: Record<string, unknown>;
   diagnostics?: GatewayErrorDiagnostics;
 }
 
@@ -97,6 +99,8 @@ export class GatewayError extends Error {
   readonly safeMessageSpecific: boolean;
   /** Strictly whitelisted integer quote forwarded only on 409 ADDRESS_FEE_CHANGED. */
   readonly quote?: SafeAddressFeeQuote;
+  /** SERVER-ONLY sibling fields outside `error` in the gateway error envelope; never forwarded raw to the browser. */
+  readonly details?: Record<string, unknown>;
   /** SERVER-ONLY diagnostic metadata for structured logs; never sent to the browser. */
   readonly diagnostics?: GatewayErrorDiagnostics;
 
@@ -118,6 +122,7 @@ export class GatewayError extends Error {
     if (extras?.safeMessage) this.safeMessage = extras.safeMessage;
     this.safeMessageSpecific = Boolean(extras?.safeMessageSpecific);
     if (extras?.quote) this.quote = extras.quote;
+    if (extras?.details) this.details = extras.details;
     if (extras?.diagnostics) this.diagnostics = extras.diagnostics;
   }
 }
@@ -132,6 +137,21 @@ export function kindFromStatus(status: number): GatewayErrorKind {
   if (status === 400) return "invalid";
   if (status === 429) return "rate_limited";
   return "unavailable";
+}
+
+const BLOCKED_ENVELOPE_DETAIL_KEYS = new Set(["error", "__proto__", "constructor", "prototype"]);
+
+function extractEnvelopeDetails(parsedBody: unknown): Record<string, unknown> | undefined {
+  if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+    return undefined;
+  }
+  let details: Record<string, unknown> | undefined;
+  for (const [key, value] of Object.entries(parsedBody as Record<string, unknown>)) {
+    if (BLOCKED_ENVELOPE_DETAIL_KEYS.has(key)) continue;
+    if (!details) details = {};
+    details[key] = value;
+  }
+  return details;
 }
 
 /** Build a GatewayError from a non-2xx gateway response (reads the standard error envelope). */
@@ -180,12 +200,14 @@ export async function errorFromResponse(
     res.status === 409 && sanitized.code === "ADDRESS_FEE_CHANGED"
       ? (extractSafeAddressFeeQuote(parsedBody) ?? undefined)
       : undefined;
+  const details = extractEnvelopeDetails(parsedBody);
 
   return new GatewayError(kind, code, detail, traceId, {
     retryAfter,
     safeMessage: sanitized.message,
     safeMessageSpecific: sanitized.specific,
     quote,
+    details,
   });
 }
 
