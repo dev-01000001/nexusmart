@@ -118,7 +118,7 @@ Sau khi in, bấm sang tab khác rồi quay lại "Đã xác nhận": 1 trong 2 
 | `npm run lint`, `format:check`, `check:data`, `build` | đạt trên `c18ddd8d`. Trên `c8c316bc`: lint, format:check và build đạt. |
 | `npm run test:unit` | `c18ddd8d`: 1276/1276. `c8c316bc`: agy chạy 1278/1278. Phiên 3 chạy lại 2 file test bị sửa: 28/28. |
 | `make lint`, `make test` | exit 0 (chạy trên worktree lúc `ea028e6b`; từ đó tới `c18ddd8d` chỉ đổi `web/`, `tests/ui-flows` và tài liệu, hai lệnh này không quét các phần đó) |
-| `make test-db`, `make e2e`, `make e2e-web` | snap-gate `knb5`: đang chờ khoá stack, xem mục 7 |
+| `make test-db`, `make e2e`, `make e2e-web` | chưa chạy trên nhánh này, xem mục 7 |
 
 Có một lần `test:unit` lỗi ở `features/assistant/assistant.test.mjs:954`. Test này đo thời gian, giới hạn < 500 ms, đo được 891 ms, trong khi load average của máy là 164–211. Chạy riêng thì đạt (199 ms). Phiên 3 không sửa file này.
 
@@ -138,6 +138,20 @@ Các mục khác:
 - **Dữ liệu e2e lẫn vào shop:** 11 khung Flash Sale "0 SKU" của e2e hiện trên dải khung giờ của shop Sài Gòn (L11, phiên 6).
 - **Sự cố khi đo:** script đo việc 1 bấm "Chuẩn bị hàng" vào đơn `NM-20261212-2E06B9EF` do e2e-web trong gate của phiên 5 tạo. Phiên 5 xác nhận không cần trả về trạng thái cũ. Sau sự cố, phiên 3 chỉ thao tác trên đơn tự đặt.
 
+### Việc phải làm khi đưa nhánh lên `main` mới (sau 6 → 5 → 4)
+
+Ai gộp nhánh (phiên 3 hoặc "tàu" của phiên điều phối) cũng phải làm 3 việc sau:
+
+- Gộp xung đột ở `web/scripts/w2a-web.test.mjs`, test 7, theo cách phiên 4 gửi: thêm nhánh `features/account/OrderDetailClientView.tsx` ("In / Lưu PDF", không có "Ctrl+P") ngay trước nhánh else "phiếu vận đơn".
+- Đi lại trình duyệt để kiểm L8: badge Tin nhắn phải bằng số hội thoại ở bộ lọc "Chưa đọc".
+- Chạy gate đầy đủ trên đúng sha fast-forward, `testdb` phải bằng 0. Đi lại trình duyệt ở 390 và 1440 px, rồi gửi phiên điều phối đủ 5 mục theo `COMMON.md`.
+
 ## 7. Kết quả snap-gate
 
-(điền sau khi chạy)
+Gate đầy đủ (`up`, `testdb`, `e2e`, `e2eweb`) chưa chạy trên nhánh này, và sẽ không chạy riêng cho nhánh này. Lý do:
+- Nhánh chưa có bản sửa chat của phiên 6 (L-01), nên `testdb` chắc chắn đỏ ở chat. Theo luật mới của phiên điều phối, gate xin push phải có `testdb` bằng 0.
+- Gate chiếm stack 1–1,5 giờ đúng lúc stack đang là chỗ chặn đường của mọi phiên.
+
+Theo đó, phiên 3 đã dừng hai vòng chờ đã xếp, cho `c18ddd8d` (knb5) và `b6aae35a` (knb6). Cả hai đều chưa lấy khoá lần nào.
+
+Phiên điều phối sẽ gộp các nhánh theo cách "tàu" và chạy gate trên sha đã gộp. Kết quả gate của bản sửa phiên 3 sẽ nằm trong gate của tàu đó.
