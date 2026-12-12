@@ -1673,21 +1673,19 @@ export function getShopStatusInfo(status: string, rejectionReason?: string): Sta
           label: "Yêu cầu bổ sung",
           tone: "warn",
           description:
-            "Quản trị viên yêu cầu bạn bổ sung hoặc chỉnh sửa hồ sơ cửa hàng trước khi xét duyệt lại.",
+            "Quản trị viên yêu cầu bổ sung hoặc chỉnh sửa hồ sơ cửa hàng. Vui lòng cập nhật hồ sơ để được xét duyệt lại.",
         };
       }
       return {
         label: "Chờ duyệt",
         tone: "warn",
-        description:
-          "Hồ sơ đăng ký cửa hàng của bạn đã được gửi và đang chờ quản trị viên xét duyệt.",
+        description: "Hồ sơ đăng ký cửa hàng đã được gửi và đang chờ quản trị viên xét duyệt.",
       };
     case "ACTIVE":
       return {
         label: "Đang hoạt động",
         tone: "pos",
-        description:
-          "Cửa hàng của bạn đã được duyệt. Bạn có thể vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
+        description: "Cửa hàng đã được duyệt. Vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
       };
     case "REJECTED":
       return {
