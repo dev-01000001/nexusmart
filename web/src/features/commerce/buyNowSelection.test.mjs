@@ -9,6 +9,7 @@ import * as cartSelection from "./cartSelection.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITE_PDP_VIEW_PATH = resolve(__dirname, "../site/SitePdpView.tsx");
+const CART_CONFIRM_SHEET_PATH = resolve(__dirname, "../site/catalog/CartConfirmSheet.tsx");
 
 function makeCart(items) {
   return {
@@ -173,4 +174,152 @@ test("L1: SitePdpView handleCartAction(buy) narrows cart selection before pushin
     /if\s*\(\s*!\w+\.ok\s*\)/,
     'mode === "buy" must abort navigation when selection update fails'
   );
+});
+
+test("L3: computeFullCartSummary sums all 5 available lines matching /cart when all selected", () => {
+  assert.equal(typeof cartSelection.computeFullCartSummary, "function");
+  const { computeFullCartSummary, computeCartSelectionSummary } = cartSelection;
+
+  // Cart previously had 4 items (total 545.000₫, including an unselected item) + 1 newly added item (179.000₫)
+  const cartAfterAdd = makeCart([
+    { sku_id: "sku-1", price_vnd: 120000, quantity: 1, selected: true, unavailable: false },
+    { sku_id: "sku-2", price_vnd: 150000, quantity: 1, selected: true, unavailable: false },
+    { sku_id: "sku-3", price_vnd: 135000, quantity: 1, selected: false, unavailable: false },
+    { sku_id: "sku-4", price_vnd: 140000, quantity: 1, selected: true, unavailable: false },
+    { sku_id: "sku-5", price_vnd: 179000, quantity: 1, selected: true, unavailable: false },
+  ]);
+
+  const fullSummary = computeFullCartSummary(cartAfterAdd);
+  assert.equal(fullSummary.itemCount, 5);
+  assert.equal(fullSummary.subtotalVnd, 724000);
+
+  // Must match /cart computeCartSelectionSummary when all items are selected
+  const allSelectedItems = cartAfterAdd.shop_groups[0].items.map((it) => ({
+    ...it,
+    selected: true,
+  }));
+  const cartPageAllSelected = computeCartSelectionSummary({}, allSelectedItems);
+  assert.equal(fullSummary.itemCount, cartPageAllSelected.selectedItemCount);
+  assert.equal(fullSummary.subtotalVnd, cartPageAllSelected.selectedSubtotalVnd);
+
+  // Original cart must not be mutated
+  assert.equal(cartAfterAdd.shop_groups[0].items[2].selected, false);
+
+  // Unavailable items are excluded; multi-quantity lines count full quantity and price * qty
+  const cartWithUnavailable = makeCart([
+    { sku_id: "sku-a", price_vnd: 100000, quantity: 2, selected: true, unavailable: false },
+    { sku_id: "sku-b", price_vnd: 50000, quantity: 3, selected: false, unavailable: false },
+    { sku_id: "sku-dead", price_vnd: 999000, quantity: 1, selected: true, unavailable: true },
+  ]);
+  assert.deepEqual(computeFullCartSummary(cartWithUnavailable), {
+    itemCount: 5,
+    subtotalVnd: 350000,
+  });
+
+  // Empty or null cart
+  assert.deepEqual(computeFullCartSummary(null), { itemCount: 0, subtotalVnd: 0 });
+  assert.deepEqual(computeFullCartSummary(makeCart([])), { itemCount: 0, subtotalVnd: 0 });
+});
+
+test("L3: CartConfirmSheet and SitePdpView display full cart subtotal & item count alongside added item price", () => {
+  const sheetSrc = readFileSync(CART_CONFIRM_SHEET_PATH, "utf8");
+  const pdpSrc = readFileSync(SITE_PDP_VIEW_PATH, "utf8");
+
+  assert.match(sheetSrc, /addedSubtotalVnd/, "CartConfirmSheet must accept addedSubtotalVnd");
+  assert.match(sheetSrc, /cartSubtotalVnd/, "CartConfirmSheet must accept cartSubtotalVnd");
+  assert.match(sheetSrc, /cartItemCount/, "CartConfirmSheet must accept cartItemCount");
+  assert.match(sheetSrc, /Tạm tính giỏ hàng/, "CartConfirmSheet footer must label cart subtotal");
+  assert.match(
+    pdpSrc,
+    /computeFullCartSummary\s*\(/,
+    "SitePdpView must compute full cart summary from res.cart via computeFullCartSummary"
+  );
+});
+
+test("L13: planBuyNowCartMutation returns add when absent/empty/null and set when SKU already exists in cart", () => {
+  assert.equal(typeof cartSelection.planBuyNowCartMutation, "function");
+  const { planBuyNowCartMutation } = cartSelection;
+
+  // Null or empty cart -> add
+  assert.deepEqual(planBuyNowCartMutation(null, "sku-m", 2), { kind: "add", quantity: 2 });
+  assert.deepEqual(planBuyNowCartMutation(undefined, "sku-m", 2), { kind: "add", quantity: 2 });
+  assert.deepEqual(planBuyNowCartMutation(makeCart([]), "sku-m", 2), { kind: "add", quantity: 2 });
+
+  // SKU not in cart -> add
+  assert.deepEqual(
+    planBuyNowCartMutation(makeCart([{ sku_id: "sku-other", quantity: 3 }]), "sku-m", 2),
+    { kind: "add", quantity: 2 }
+  );
+
+  // SKU already in cart with smaller quantity -> set exact requested qty
+  assert.deepEqual(
+    planBuyNowCartMutation(makeCart([{ sku_id: "sku-m", quantity: 1 }]), "sku-m", 2),
+    { kind: "set", quantity: 2 }
+  );
+
+  // SKU already in cart with equal quantity (repeat Buy Now SL 2) -> set exact requested qty (no accumulation)
+  assert.deepEqual(
+    planBuyNowCartMutation(makeCart([{ sku_id: "sku-m", quantity: 2 }]), "sku-m", 2),
+    { kind: "set", quantity: 2 }
+  );
+
+  // SKU already in cart with larger quantity -> set exact requested qty
+  assert.deepEqual(
+    planBuyNowCartMutation(makeCart([{ sku_id: "sku-m", quantity: 5 }]), "sku-m", 2),
+    { kind: "set", quantity: 2 }
+  );
+});
+
+test("L13: executeBuyNowCartMutation sets exact qty on existing SKU (including Flash Sale) and adds when absent", async () => {
+  assert.equal(typeof cartSelection.executeBuyNowCartMutation, "function");
+  const { executeBuyNowCartMutation } = cartSelection;
+
+  // 1. Existing SKU with Flash Sale -> calls updateCartItemQty (not addToCart) and restores Flash Sale opt-in
+  const callsExisting = [];
+  const restored = [];
+  const resExisting = await executeBuyNowCartMutation({
+    cart: makeCart([{ sku_id: "sku-m", quantity: 2, selected: true }]),
+    skuId: "sku-m",
+    quantity: 2,
+    flashSaleItemId: "fsi-1",
+    addToCart: async (qty) => {
+      callsExisting.push({ fn: "add", qty });
+      return { ok: true };
+    },
+    updateCartItemQty: async (skuId, qty) => {
+      callsExisting.push({ fn: "set", skuId, qty });
+      return { ok: true, cart: makeCart([{ sku_id: skuId, quantity: qty, selected: true }]) };
+    },
+    restoreFlashSaleSku: (skuId) => restored.push(skuId),
+  });
+  assert.equal(resExisting.ok, true);
+  assert.deepEqual(resExisting.plan, { kind: "set", quantity: 2 });
+  assert.deepEqual(callsExisting, [{ fn: "set", skuId: "sku-m", qty: 2 }]);
+  assert.deepEqual(restored, ["sku-m"]);
+
+  // 2. Absent SKU -> calls addToCart (not updateCartItemQty)
+  const callsAbsent = [];
+  const resAbsent = await executeBuyNowCartMutation({
+    cart: makeCart([{ sku_id: "sku-other", quantity: 1, selected: true }]),
+    skuId: "sku-m",
+    quantity: 3,
+    flashSaleItemId: "fsi-1",
+    addToCart: async (qty) => {
+      callsAbsent.push({ fn: "add", qty });
+      return { ok: true, cart: makeCart([{ sku_id: "sku-m", quantity: qty, selected: true }]) };
+    },
+    updateCartItemQty: async (skuId, qty) => {
+      callsAbsent.push({ fn: "set", skuId, qty });
+      return { ok: true };
+    },
+  });
+  assert.equal(resAbsent.ok, true);
+  assert.deepEqual(resAbsent.plan, { kind: "add", quantity: 3 });
+  assert.deepEqual(callsAbsent, [{ fn: "add", qty: 3 }]);
+});
+
+test("L13: SitePdpView uses executeBuyNowCartMutation for Buy Now while keeping addToCart for regular Add", () => {
+  const src = readFileSync(SITE_PDP_VIEW_PATH, "utf8");
+  assert.match(src, /executeBuyNowCartMutation\s*\(/);
+  assert.match(src, /updateCartItemQty/);
 });

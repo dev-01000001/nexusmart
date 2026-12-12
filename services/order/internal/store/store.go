@@ -933,9 +933,12 @@ type ReturnTransitionParams struct {
 	BuildCompletedOutboxFn           func(order db.Order) (db.InsertOutboxEventParams, error)
 	BuildPartialCompletedOutboxFn    func(order db.Order, effectiveRefundedVND int64) (db.InsertOutboxEventParams, error)
 	RequirePromoReleasedOnFullReturn bool
-	TraceID                          string
-	Traceparent                      string
-	Now                              time.Time
+	// SkipOutbox defers order.return_updated emission (used when transitioning to AWAITING_SHIPMENT
+	// so SaveReturnShipmentInfo emits a single notification carrying the return tracking code).
+	SkipOutbox  bool
+	TraceID     string
+	Traceparent string
+	Now         time.Time
 }
 
 // ReturnExchangeParams atomically accepts an EXCHANGE return request, completes the original order,

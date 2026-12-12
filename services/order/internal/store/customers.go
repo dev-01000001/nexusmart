@@ -28,6 +28,9 @@ var (
 )
 
 func (s *PostgresStore) ListShopCustomers(ctx context.Context, arg db.ListShopCustomersParams) ([]ShopCustomerRow, int64, []string, error) {
+	if arg.BuyerIds == nil {
+		arg.BuyerIds = []string{}
+	}
 	rows, err := s.queries.ListShopCustomers(ctx, arg)
 	if err != nil {
 		return nil, 0, nil, err
@@ -39,6 +42,7 @@ func (s *PostgresStore) ListShopCustomers(ctx context.Context, arg db.ListShopCu
 		Tag:            arg.Tag,
 		MinSpentVnd:    arg.MinSpentVnd,
 		MinOrders:      arg.MinOrders,
+		BuyerIds:       arg.BuyerIds,
 	})
 	if err != nil {
 		return nil, 0, nil, err

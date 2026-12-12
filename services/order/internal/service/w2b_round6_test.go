@@ -12,6 +12,7 @@ import (
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/internal/store"
@@ -435,7 +436,7 @@ func TestW2B_R6_6_M6_DetachedCreatePaymentAndCODAmbiguousDefer(t *testing.T) {
 		}
 	})
 
-	t.Run("CreatePaymentUsesDetachedCallerContext_KeepsBuyerJWTAndSurvivesCancel", func(t *testing.T) {
+	t.Run("CreatePaymentUsesDetachedServiceContext_UsesOrderServiceTokenAndSurvivesCancel", func(t *testing.T) {
 		h := newTestHarness()
 		baseCtx := auth.WithRawToken(ctxWithUser("buyer-1", "buyer", ""), "buyer-jwt-secret-token")
 		reqCtx, cancelClient := context.WithCancel(baseCtx)
@@ -465,8 +466,8 @@ func TestW2B_R6_6_M6_DetachedCreatePaymentAndCODAmbiguousDefer(t *testing.T) {
 		if len(h.payment.createCtxErrs) != 1 || h.payment.createCtxErrs[0] != nil {
 			t.Fatalf("M6: CreatePayment ctx.Err = %v, want nil", h.payment.createCtxErrs)
 		}
-		if len(h.payment.createAuth) != 1 || h.payment.createAuth[0].role != "buyer" || h.payment.createAuth[0].service != "" || h.payment.createAuth[0].rawToken != "buyer-jwt-secret-token" {
-			t.Fatalf("M6: detachedCallerContext must preserve buyer JWT (not service token), got %+v", h.payment.createAuth)
+		if len(h.payment.createAuth) != 1 || h.payment.createAuth[0].service != clients.InternalServiceName || h.payment.createAuth[0].rawToken != "" {
+			t.Fatalf("M6 + T17 v-14: detachedCompensationContext must use order-service token with empty raw buyer JWT, got %+v", h.payment.createAuth)
 		}
 	})
 

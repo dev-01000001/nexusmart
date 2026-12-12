@@ -39,7 +39,7 @@ const SHOWCASE_MEDIA: Record<
     chips: ["Dry-Fit 145gsm", "Co giãn 4 chiều"],
   },
   "luxury-maison": {
-    label: "Maison",
+    label: "Cao cấp",
     primaryImg: "/models/model-polo-det-kim-den.jpg",
     headline: "Tĩnh lặng của chất liệu",
     sampleProduct: "Áo Polo Dệt Kim Đen",
@@ -52,7 +52,7 @@ const SHOWCASE_MEDIA: Record<
     headline: "Từ xưởng dệt đến tủ đồ",
     sampleProduct: "Áo Thun Cotton 220gsm",
     samplePriceVnd: 229000,
-    chips: ["Cotton 220gsm", "Đổi size 45 ngày"],
+    chips: ["Cotton 220gsm", "Đổi kích cỡ 45 ngày"],
   },
   editorial: {
     label: "Tạp chí",

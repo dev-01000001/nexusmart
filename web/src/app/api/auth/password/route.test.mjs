@@ -252,7 +252,10 @@ test("UC-B19 B4: POST /api/auth/password maps 400 INVALID_CURRENT_PASSWORD, 400 
     assert.equal(weakRes.status, 400);
     const weakData = await weakRes.json();
     assert.equal(weakData.error.code, "INVALID_ARGUMENT");
-    assert.equal(weakData.error.message, "Mật khẩu cần tối thiểu 8 ký tự.");
+    assert.equal(
+      weakData.error.message,
+      "Mật khẩu cần có ít nhất 8 ký tự. Vui lòng nhập mật khẩu dài hơn."
+    );
     assert.equal(mockState.cookieJar.has("nm_at"), true);
 
     // 5. 403 locked account -> Vietnamese locked message, cookies intact

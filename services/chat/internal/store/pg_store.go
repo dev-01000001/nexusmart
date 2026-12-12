@@ -205,16 +205,18 @@ func (s *PGStore) ListConversations(ctx context.Context, filter ListConversation
 
 	whereSQL := strings.Join(where, " AND ")
 
-	var total, totalUnread int64
+	var total, totalUnread, unreadConversations int64
 	countSQL := fmt.Sprintf(`
-		SELECT COUNT(*), COALESCE(SUM(sub.unread_count), 0)
+		SELECT COUNT(*),
+		       COALESCE(SUM(sub.unread_count), 0),
+		       COUNT(*) FILTER (WHERE sub.unread_count > 0)
 		FROM (
 			SELECT %s AS unread_count
 			FROM chat_conversations c
 			WHERE %s
 		) sub
 	`, unreadExpr, whereSQL)
-	if err := s.pool.QueryRow(ctx, countSQL, args...).Scan(&total, &totalUnread); err != nil {
+	if err := s.pool.QueryRow(ctx, countSQL, args...).Scan(&total, &totalUnread, &unreadConversations); err != nil {
 		return ListConversationsResult{}, fmt.Errorf("count conversations: %w", err)
 	}
 
@@ -253,9 +255,10 @@ func (s *PGStore) ListConversations(ctx context.Context, filter ListConversation
 	}
 
 	return ListConversationsResult{
-		Conversations: convs,
-		Total:         total,
-		TotalUnread:   totalUnread,
+		Conversations:       convs,
+		Total:               total,
+		TotalUnread:         totalUnread,
+		UnreadConversations: unreadConversations,
 	}, nil
 }
 

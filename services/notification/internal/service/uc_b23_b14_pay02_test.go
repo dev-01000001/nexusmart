@@ -120,7 +120,7 @@ func TestUCB23_B14_WebPushDelivery_Preferences_ChatOffline_And_410Pruning(t *tes
 		"order_code":        "NM-20261211-PUSH01",
 		"buyer_id":          "buyer-1",
 		"shop_id":           "shop-1",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 150000,
 	})
 	if _, err := svc.ProcessEvent(ctx, "order.created", Envelope{

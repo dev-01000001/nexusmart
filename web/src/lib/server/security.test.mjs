@@ -1763,7 +1763,7 @@ test("error-map §4.2 matcher bugs #1-#11 & #13 map backend errors accurately wi
     error: { code: "UNAUTHENTICATED", message: "current password is incorrect" },
   });
   assert.equal(r3.specific, true);
-  assert.equal(r3.message, "Mật khẩu hiện tại chưa chính xác.");
+  assert.equal(r3.message, "Mật khẩu hiện tại không đúng. Vui lòng kiểm tra lại.");
 
   // #4: account_number 6..24 digits (services/user) vs bank_account 6..19 digits (services/payment)
   const r4User = sanitizeGatewayError(400, {
@@ -1886,7 +1886,10 @@ test("error-map §4.2 matcher bugs #1-#11 & #13 map backend errors accurately wi
   });
   assert.equal(r11.code, "INSUFFICIENT_STOCK");
   assert.equal(r11.specific, true);
-  assert.equal(r11.message, "Sản phẩm không đủ số lượng tồn kho.");
+  assert.equal(
+    r11.message,
+    "Sản phẩm không đủ số lượng tồn kho. Vui lòng giảm số lượng hoặc chọn phân loại khác."
+  );
 
   // #13: Product CSV import codes must NOT be misrouted to COD reconciliation CSV message
   const r13Cases = [
@@ -1926,7 +1929,7 @@ test("errorResponse §4.2 bug #12 preserves specific error-map message over gene
   const specificBody = await errorResponse(specificErr, routeMessages).json();
   assert.equal(
     specificBody.error.message,
-    "Đơn vị vận chuyển đã lấy hàng nên không thể hủy đơn hàng."
+    "Đơn vị vận chuyển đã lấy hàng nên không thể hủy đơn hàng. Vui lòng theo dõi vận đơn hoặc liên hệ cửa hàng nếu cần hỗ trợ."
   );
 
   // Unmatched generic backend error still uses route FAILED_PRECONDITION override
@@ -2115,14 +2118,14 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
       "INVALID_CURRENT_PASSWORD",
       "current password is incorrect",
       "INVALID_CURRENT_PASSWORD",
-      /^Mật khẩu hiện tại không đúng\.$/,
+      /^Mật khẩu hiện tại không đúng\. Vui lòng kiểm tra lại\.$/,
     ],
     [
       400,
       "INVALID_ARGUMENT",
       "INVALID_CURRENT_PASSWORD: current password is incorrect",
       "INVALID_CURRENT_PASSWORD",
-      /^Mật khẩu hiện tại không đúng\.$/,
+      /^Mật khẩu hiện tại không đúng\. Vui lòng kiểm tra lại\.$/,
     ],
     [
       409,
@@ -2432,7 +2435,7 @@ test("error-map §4.3 maps all newly added backend domain codes and business mes
       "NOT_FOUND",
       "product p1 not found in search index",
       "NOT_FOUND",
-      /Không tìm thấy sản phẩm trong chỉ mục tìm kiếm/,
+      /Sản phẩm hiện chưa xuất hiện trong kết quả tìm kiếm/,
     ],
     // Wave 2: Collections & Site Pages domain codes (§4.4)
     [
@@ -2564,10 +2567,7 @@ test("errorFromResponse and errorResponse log safe diagnostics on unavailable wi
 test("isMockZaloPayEnabled fails closed in production unless explicitly opted in (H-25)", () => {
   assert.equal(isMockZaloPayEnabled({ NODE_ENV: "production" }), false);
   assert.equal(isMockZaloPayEnabled({ NODE_ENV: "production", ZALOPAY_MODE: "mock" }), false);
-  assert.equal(
-    isMockZaloPayEnabled({ NODE_ENV: "production", ENABLE_MOCK_ZALOPAY: "true" }),
-    true
-  );
+  assert.equal(isMockZaloPayEnabled({ NODE_ENV: "production", ENABLE_MOCK_ZALOPAY: "true" }), true);
   assert.equal(
     isMockZaloPayEnabled({
       NODE_ENV: "production",
@@ -2600,7 +2600,11 @@ test("buildSafeGatewayUrl rejects path traversal, protocol-relative, and query i
     "/api/v1/orders\r\nX-Injected: 1",
     "/api/v1/orders/%E0%A4%A",
   ]) {
-    assert.throws(() => buildSafeGatewayUrl("http://gateway:8080", bad), /UNSAFE_GATEWAY_PATH/, bad);
+    assert.throws(
+      () => buildSafeGatewayUrl("http://gateway:8080", bad),
+      /UNSAFE_GATEWAY_PATH/,
+      bad
+    );
   }
 });
 
@@ -2624,7 +2628,10 @@ test("readOptionalJson handles empty body, valid JSON, invalid JSON, and oversiz
   await assert.rejects(
     () =>
       readOptionalJson(
-        new Request("http://localhost/t", { method: "POST", body: JSON.stringify({ x: "a".repeat(200) }) }),
+        new Request("http://localhost/t", {
+          method: "POST",
+          body: JSON.stringify({ x: "a".repeat(200) }),
+        }),
         64
       ),
     (err) => err instanceof GatewayError && err.status === 413 && err.code === "PAYLOAD_TOO_LARGE"

@@ -120,7 +120,7 @@ func TestS13_ProductImportUpsert_UpdateCreateReservedStockHistoryOutboxAndIsolat
 	adminCtx := ctxWithRole("admin-s13-up", auth.RoleAdmin, "")
 	seller1Ctx := ctxWithRole("seller-s13-1", auth.RoleSeller, "shop-s13-1")
 	seller2Ctx := ctxWithRole("seller-s13-2", auth.RoleSeller, "shop-s13-2")
-	buyerCtx := ctxWithRole("buyer-s13-1", auth.RoleBuyer, "")
+	orderSvcCtx := ctxWithService("order-service")
 
 	catResp, err := srv.CreateCategory(adminCtx, &productv1.CreateCategoryRequest{
 		Name: "Đồ gia dụng S13", Slug: "do-gia-dung-s13", CommissionRateBps: 400,
@@ -174,7 +174,7 @@ func TestS13_ProductImportUpsert_UpdateCreateReservedStockHistoryOutboxAndIsolat
 	}); err != nil {
 		t.Fatalf("Approve P2: %v", err)
 	}
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-s13-res-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: p2SKU.GetId(), Quantity: 6}},
 	}); err != nil {
@@ -369,7 +369,7 @@ func TestS13_ProductImportUpsert_ConfirmTOCTOUReservedAndModerationDemotion(t *t
 	ctx := context.Background()
 	adminCtx := ctxWithRole("admin-s13-mod", auth.RoleAdmin, "")
 	sellerCtx := ctxWithRole("seller-s13-mod", auth.RoleSeller, "shop-s13-mod")
-	buyerCtx := ctxWithRole("buyer-s13-mod", auth.RoleBuyer, "")
+	orderSvcCtx := ctxWithService("order-service")
 
 	catResp, err := srv.CreateCategory(adminCtx, &productv1.CreateCategoryRequest{
 		Name: "Phụ kiện S13", Slug: "phu-kien-s13", CommissionRateBps: 500,
@@ -435,7 +435,7 @@ func TestS13_ProductImportUpsert_ConfirmTOCTOUReservedAndModerationDemotion(t *t
 	drainImportJob(ctx, t, srv)
 
 	// Between validation and confirm, a buyer reserves 7 units of SKU-TOCTOU (> CSV stock 5).
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-s13-toctou",
 		Items:   []*productv1.StockReservationItem{{SkuId: pResSKU.GetId(), Quantity: 7}},
 	}); err != nil {

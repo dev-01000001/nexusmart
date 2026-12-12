@@ -83,6 +83,10 @@ message FlashSaleItem {
   string rejection_reason = 10;
   int64 original_price_vnd = 11;
   google.protobuf.Timestamp created_at = 12;
+  // Populated by ListActiveFlashSales when called with a verified end-user JWT; omitted for anonymous callers.
+  optional int32 user_used_count = 13;
+  // Populated by ListActiveFlashSales when called with a verified end-user JWT and per_user_limit > 0: max(per_user_limit - user_used_count, 0).
+  optional int32 user_remaining = 14;
 }
 
 message FlashSale {

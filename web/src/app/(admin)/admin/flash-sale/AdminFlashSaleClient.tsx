@@ -101,8 +101,78 @@ import {
 } from "@/features/admin/config/adminUiHelpers";
 
 type FlashTab = "slots" | "windows" | "vouchers" | "coins";
-type ItemFilter = "all" | "PENDING" | "APPROVED" | "REJECTED";
+export type ItemFilter = "all" | "PENDING" | "APPROVED" | "REJECTED" | "ENDED";
 type WindowStatusFilter = "" | "UPCOMING" | "ACTIVE" | "ENDED";
+
+export interface AdminFlashSaleEntry {
+  flashSale: GwAdminFlashSaleExtended;
+  item: GwAdminFlashSaleItemExtended;
+}
+
+export interface AdminFlashSaleSlotCounts {
+  PENDING: number;
+  APPROVED: number;
+  REJECTED: number;
+  ENDED: number;
+  all: number;
+  live: number;
+}
+
+export function computeAdminFlashSaleSlotCounts(
+  entries: readonly AdminFlashSaleEntry[],
+  flashSales: readonly GwAdminFlashSaleExtended[],
+  nowMs: number
+): AdminFlashSaleSlotCounts {
+  const byStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0, ENDED: 0 };
+  for (const { flashSale, item } of entries) {
+    if (getFlashSaleWindowMeta(flashSale, nowMs).state === "ENDED") {
+      byStatus.ENDED += 1;
+      continue;
+    }
+    if (getFlashSaleItemReviewState(item, flashSale, nowMs).canReview) {
+      byStatus.PENDING += 1;
+      continue;
+    }
+    const s = item.status.toUpperCase();
+    if (s === "APPROVED" || s === "REJECTED") {
+      byStatus[s] += 1;
+    }
+  }
+  const live = flashSales.filter(
+    (fs) => getFlashSaleWindowMeta(fs, nowMs).state === "ACTIVE"
+  ).length;
+  return { ...byStatus, all: entries.length, live };
+}
+
+export function filterAdminFlashSaleEntries(
+  entries: readonly AdminFlashSaleEntry[],
+  itemFilter: ItemFilter,
+  query: string,
+  nowMs: number,
+  shopLabelFn: (shopId: string | null | undefined) => string
+): AdminFlashSaleEntry[] {
+  const q = query.trim().toLowerCase();
+  return entries.filter(({ flashSale, item }) => {
+    const windowEnded = getFlashSaleWindowMeta(flashSale, nowMs).state === "ENDED";
+    if (itemFilter === "PENDING") {
+      if (!getFlashSaleItemReviewState(item, flashSale, nowMs).canReview) return false;
+    } else if (itemFilter === "ENDED") {
+      if (!windowEnded) return false;
+    } else if (itemFilter !== "all") {
+      if (windowEnded || item.status.toUpperCase() !== itemFilter) return false;
+    }
+    if (!q) return true;
+    return (
+      shopLabelFn(item.shop_id).toLowerCase().includes(q) ||
+      (item.product_name ?? "").toLowerCase().includes(q) ||
+      (item.sku_name ?? "").toLowerCase().includes(q) ||
+      (item.sku_code ?? "").toLowerCase().includes(q) ||
+      flashSale.name.toLowerCase().includes(q) ||
+      item.sku_id.toLowerCase().includes(q) ||
+      item.id.toLowerCase().includes(q)
+    );
+  });
+}
 
 const REJECT_REASON = "Giá Flash Sale hoặc số suất chưa phù hợp với khung giờ này";
 
@@ -143,7 +213,10 @@ function defaultVoucherRange(baseMs: number): { startLocal: string; endLocal: st
   };
 }
 
-function getItemStatusMeta(status: string): { label: string; tone: StatusTone } {
+function getItemStatusMeta(
+  status: string,
+  windowEnded = false
+): { label: string; tone: StatusTone } {
   const upper = status.toUpperCase();
   switch (upper) {
     case "APPROVED":
@@ -151,6 +224,9 @@ function getItemStatusMeta(status: string): { label: string; tone: StatusTone } 
     case "REJECTED":
       return { label: "Đã từ chối", tone: flashItemStatusTone(upper) };
     case "PENDING":
+      if (windowEnded) {
+        return { label: "Khung giờ đã kết thúc", tone: "neutral" };
+      }
       return { label: "Chờ duyệt", tone: flashItemStatusTone(upper) };
     default:
       return { label: "Đang xử lý", tone: "neutral" };
@@ -669,44 +745,25 @@ function FlashSaleWorkspace({
     }
   };
 
-  const entries = useMemo(
+  const entries = useMemo<AdminFlashSaleEntry[]>(
     () => flashSales.flatMap((fs) => (fs.items ?? []).map((item) => ({ flashSale: fs, item }))),
     [flashSales]
   );
 
-  const counts = useMemo(() => {
-    const byStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
-    for (const { item } of entries) {
-      const s = item.status.toUpperCase();
-      if (s === "PENDING" || s === "APPROVED" || s === "REJECTED") byStatus[s] += 1;
-    }
-    const live = flashSales.filter(
-      (fs) => getFlashSaleWindowMeta(fs, now).state === "ACTIVE"
-    ).length;
-    return { ...byStatus, all: entries.length, live };
-  }, [entries, flashSales, now]);
+  const counts = useMemo(
+    () => computeAdminFlashSaleSlotCounts(entries, flashSales, now),
+    [entries, flashSales, now]
+  );
 
   const entryShopIds = useMemo(() => entries.map(({ item }) => item.shop_id), [entries]);
   const { getShopName: shopLabel } = useAdminShopNames(entryShopIds, {
     initialNames: shopNames,
   });
 
-  const visibleEntries = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return entries.filter(({ flashSale, item }) => {
-      if (itemFilter !== "all" && item.status.toUpperCase() !== itemFilter) return false;
-      if (!q) return true;
-      return (
-        shopLabel(item.shop_id).toLowerCase().includes(q) ||
-        (item.product_name ?? "").toLowerCase().includes(q) ||
-        (item.sku_name ?? "").toLowerCase().includes(q) ||
-        (item.sku_code ?? "").toLowerCase().includes(q) ||
-        flashSale.name.toLowerCase().includes(q) ||
-        item.sku_id.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q)
-      );
-    });
-  }, [entries, itemFilter, query, shopLabel]);
+  const visibleEntries = useMemo(
+    () => filterAdminFlashSaleEntries(entries, itemFilter, query, now, shopLabel),
+    [entries, itemFilter, query, now, shopLabel]
+  );
 
   const visibleWindows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1235,10 +1292,15 @@ function FlashSaleWorkspace({
     item: GwAdminFlashSaleItemExtended,
     flashSale: GwAdminFlashSaleExtended
   ) => {
+    const windowEnded = getFlashSaleWindowMeta(flashSale, now).state === "ENDED";
     if (!canApproveItems) return <span className="text-xs text-muted-foreground">Chỉ xem</span>;
     const review = getFlashSaleItemReviewState(item, flashSale, now);
     if (!review.canReview) {
-      return <span className="text-xs text-muted-foreground">{review.statusLabel}</span>;
+      return (
+        <span className="text-xs text-muted-foreground">
+          {windowEnded ? "Chỉ xem" : review.statusLabel}
+        </span>
+      );
     }
     const anyBusy = Boolean(busyItemId);
     return (
@@ -1309,7 +1371,7 @@ function FlashSaleWorkspace({
           {
             label: "Suất chờ duyệt",
             value: formatInt(counts.PENDING),
-            hint: "Cần thẩm định",
+            hint: counts.ENDED > 0 ? "Chỉ tính khung chưa kết thúc" : "Cần thẩm định",
           },
           {
             label: "Suất đã duyệt",
@@ -1319,7 +1381,10 @@ function FlashSaleWorkspace({
           {
             label: "Suất từ chối",
             value: formatInt(counts.REJECTED),
-            hint: `Trên tổng ${formatInt(counts.all)} suất`,
+            hint:
+              counts.ENDED > 0
+                ? `${formatInt(counts.ENDED)} suất thuộc khung đã kết thúc`
+                : `Trên tổng ${formatInt(counts.all)} suất`,
           },
         ]}
       />
@@ -1398,6 +1463,7 @@ function FlashSaleWorkspace({
               { key: "PENDING", label: "Chờ duyệt", count: counts.PENDING },
               { key: "APPROVED", label: "Đã duyệt", count: counts.APPROVED },
               { key: "REJECTED", label: "Đã từ chối", count: counts.REJECTED },
+              { key: "ENDED", label: "Khung đã kết thúc", count: counts.ENDED },
             ]}
             activeTab={itemFilter}
             onTabChange={(k) => setItemFilter(k as ItemFilter)}
@@ -1407,6 +1473,11 @@ function FlashSaleWorkspace({
               </span>
             }
           >
+            {itemFilter === "ENDED" ? (
+              <div className="border-b border-border bg-muted/25 px-4 py-2.5 text-xs text-muted-foreground">
+                Các suất thuộc khung giờ đã kết thúc chỉ để xem, không thể duyệt hoặc từ chối.
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
               <div className="relative min-w-0 flex-1 sm:max-w-xs">
                 <Search
@@ -1461,7 +1532,9 @@ function FlashSaleWorkspace({
                     </TableHeader>
                     <TableBody>
                       {visibleEntries.map(({ flashSale, item }) => {
-                        const meta = getItemStatusMeta(item.status);
+                        const windowEnded =
+                          getFlashSaleWindowMeta(flashSale, now).state === "ENDED";
+                        const meta = getItemStatusMeta(item.status, windowEnded);
                         const selected = sheet?.kind === "slot" && sheet.itemId === item.id;
                         const discountPct = computeFlashDiscountPercent(
                           item.original_price_vnd,
@@ -1550,7 +1623,8 @@ function FlashSaleWorkspace({
 
                 <div className="md:hidden">
                   {visibleEntries.map(({ flashSale, item }) => {
-                    const meta = getItemStatusMeta(item.status);
+                    const windowEnded = getFlashSaleWindowMeta(flashSale, now).state === "ENDED";
+                    const meta = getItemStatusMeta(item.status, windowEnded);
                     return (
                       <IndexRowCard
                         key={item.id}
@@ -2172,8 +2246,20 @@ function FlashSaleWorkspace({
                   <SheetTitle>
                     {sheetSlotData.item.product_name || shopLabel(sheetSlotData.item.shop_id)}
                   </SheetTitle>
-                  <StatusBadge tone={getItemStatusMeta(sheetSlotData.item.status).tone}>
-                    {getItemStatusMeta(sheetSlotData.item.status).label}
+                  <StatusBadge
+                    tone={
+                      getItemStatusMeta(
+                        sheetSlotData.item.status,
+                        getFlashSaleWindowMeta(sheetSlotData.flashSale, now).state === "ENDED"
+                      ).tone
+                    }
+                  >
+                    {
+                      getItemStatusMeta(
+                        sheetSlotData.item.status,
+                        getFlashSaleWindowMeta(sheetSlotData.flashSale, now).state === "ENDED"
+                      ).label
+                    }
                   </StatusBadge>
                 </div>
                 <SheetDescription>{sheetSlotData.flashSale.name}</SheetDescription>
@@ -2508,7 +2594,9 @@ function FlashSaleWorkspace({
                 ) : (
                   <ul className="space-y-2.5">
                     {(sheetWindowData.items ?? []).map((it) => {
-                      const meta = getItemStatusMeta(it.status);
+                      const windowEnded =
+                        getFlashSaleWindowMeta(sheetWindowData, now).state === "ENDED";
+                      const meta = getItemStatusMeta(it.status, windowEnded);
                       const review = getFlashSaleItemReviewState(it, sheetWindowData, now);
                       return (
                         <li
@@ -2517,8 +2605,14 @@ function FlashSaleWorkspace({
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-medium text-foreground">
-                              {shopLabel(it.shop_id)}
+                              {it.product_name || shopLabel(it.shop_id)}
                             </div>
+                            {it.product_name ? (
+                              <div className="text-xs text-muted-foreground">
+                                {it.sku_name ? `${it.sku_name} · ` : ""}
+                                {shopLabel(it.shop_id)}
+                              </div>
+                            ) : null}
                             <div className="text-xs text-muted-foreground tabular-nums">
                               {formatVnd(it.flash_price_vnd)}, còn {formatInt(it.remaining_slots)}/
                               {formatInt(it.total_slots)} suất
@@ -2528,10 +2622,8 @@ function FlashSaleWorkspace({
                             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                             {review.canReview ? (
                               decisionButtons(it, sheetWindowData)
-                            ) : review.windowEnded ? (
-                              <span className="text-xs text-muted-foreground">
-                                {review.statusLabel}
-                              </span>
+                            ) : windowEnded ? (
+                              <span className="text-xs text-muted-foreground">Chỉ xem</span>
                             ) : null}
                           </div>
                         </li>

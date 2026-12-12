@@ -248,10 +248,10 @@ func TestR8_B09_ExchangeNotificationsPendingExchangedAndLegacyFallback(t *testin
 		if sellerNotifs[0].Title != "Yêu cầu trả hàng/hoàn tiền mới cho đơn hàng NM-LEG-001" {
 			t.Errorf("legacy seller title = %q, want legacy trả hàng/hoàn tiền wording", sellerNotifs[0].Title)
 		}
-		if mail.sent[0].Subject != "NexusMart - Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng NM-LEG-001" {
+		if mail.sent[0].Subject != "Đã gửi yêu cầu trả hàng/hoàn tiền đơn hàng NM-LEG-001" {
 			t.Errorf("legacy buyer email subject = %q", mail.sent[0].Subject)
 		}
-		if mail.sent[1].Subject != "NexusMart - Yêu cầu trả hàng/hoàn tiền mới đơn hàng NM-LEG-001" {
+		if mail.sent[1].Subject != "Yêu cầu trả hàng/hoàn tiền mới đơn hàng NM-LEG-001" {
 			t.Errorf("legacy seller email subject = %q", mail.sent[1].Subject)
 		}
 	})

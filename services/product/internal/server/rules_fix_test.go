@@ -254,8 +254,8 @@ func TestUpdateProductStockUsesOptimisticPathHistoryAndStatusSync(t *testing.T) 
 	}
 
 	// 5. Stock cannot be reduced below reserved_stock via PUT.
-	buyerCtx := ctxWithRole("buyer-catb4", "buyer", "")
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	orderSvcCtx := ctxWithService("order-service")
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-catb4-res",
 		Items:   []*productv1.StockReservationItem{{SkuId: sku1.GetId(), Quantity: 4}},
 	}); err != nil {
@@ -278,7 +278,7 @@ func TestUpdateProductStockUsesOptimisticPathHistoryAndStatusSync(t *testing.T) 
 		if targetSKU == sku1.GetId() && !triggered {
 			triggered = true
 			// Simulate concurrent order reserving 1 more unit and bumping version.
-			_, _ = srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+			_, _ = srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 				OrderId: "ord-catb4-concurrent",
 				Items:   []*productv1.StockReservationItem{{SkuId: sku1.GetId(), Quantity: 1}},
 			})

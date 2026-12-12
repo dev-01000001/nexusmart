@@ -733,6 +733,9 @@ describe("Wave 2a web features — unit tests", () => {
           false,
           `${rel} must not leak keyboard shortcut 'Ctrl+P' in UI copy`
         );
+      } else if (rel === "features/account/OrderDetailClientView.tsx") {
+        assert.ok(src.includes("In / Lưu PDF"), `${rel} must include In / Lưu PDF action`);
+        assert.equal(src.includes("Ctrl+P"), false, `${rel} must not include Ctrl+P`);
       } else {
         assert.ok(
           src.includes("phiếu vận đơn"),

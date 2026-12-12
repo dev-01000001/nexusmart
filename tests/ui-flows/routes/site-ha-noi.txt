@@ -7,10 +7,10 @@
 /vouchers
 /cart
 /checkout
-/checkout/pending/deb2f69c-06cc-4f65-bdc5-c0e6260e9148
+/checkout/pending/{payment}
 /checkout/mock-zalopay
 /orders
-/orders/bc2c38b2-25b5-464c-914d-21db69ffb7bc
+/orders/{order}
 /track-order
 /account
 /account?tab=overview

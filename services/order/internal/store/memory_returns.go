@@ -443,28 +443,30 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		CreatedAt:       now,
 	})
 
-	outboxReason := strings.TrimSpace(params.OutboxReason)
-	if outboxReason == "" {
-		if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-			params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED &&
-			strings.EqualFold(rr.RefundApprovalStatus, "REJECTED") {
-			outboxReason = "refund_rejected"
-		} else {
-			outboxReason = eventNote
+	if !params.SkipOutbox {
+		outboxReason := strings.TrimSpace(params.OutboxReason)
+		if outboxReason == "" {
+			if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+				params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED &&
+				strings.EqualFold(rr.RefundApprovalStatus, "REJECTED") {
+				outboxReason = "refund_rejected"
+			} else {
+				outboxReason = eventNote
+			}
 		}
+		ob, err := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, outboxReason, params.ActorRole, params.TraceID, params.Traceparent)
+		if err != nil {
+			return nil, err
+		}
+		m.appendOutboxLocked(db.OutboxEvent{
+			ID:          ob.ID,
+			EventType:   ob.EventType,
+			TraceID:     ob.TraceID,
+			Traceparent: ob.Traceparent,
+			PayloadJSON: ob.PayloadJSON,
+			CreatedAt:   now,
+		})
 	}
-	ob, err := buildReturnUpdatedOutbox(rr, ord.CheckoutGroupID, ord.StorefrontShopID, prevStatusStr, outboxReason, params.ActorRole, params.TraceID, params.Traceparent)
-	if err != nil {
-		return nil, err
-	}
-	m.appendOutboxLocked(db.OutboxEvent{
-		ID:          ob.ID,
-		EventType:   ob.EventType,
-		TraceID:     ob.TraceID,
-		Traceparent: ob.Traceparent,
-		PayloadJSON: ob.PayloadJSON,
-		CreatedAt:   now,
-	})
 
 	retAgg, _ := m.getReturnLocked(rr.ID, "")
 	ordAgg, _ := m.getOrderLocked(ord.ID)
@@ -538,7 +540,8 @@ func (m *MemoryStore) SaveReturnShipmentInfo(_ context.Context, params SaveRetur
 			checkoutGroupID = ord.CheckoutGroupID
 			storefrontShopID = ord.StorefrontShopID
 		}
-		ob, obErr := buildReturnUpdatedOutbox(rr, checkoutGroupID, storefrontShopID, rr.Status, "Đã tạo phiếu vận đơn trả hàng.", "system", params.TraceID, params.Traceparent)
+		prevStatus, reason, actorRole := resolveAwaitingShipmentOutboxMeta(m.returnEvents[rr.ID])
+		ob, obErr := buildReturnUpdatedOutbox(rr, checkoutGroupID, storefrontShopID, prevStatus, reason, actorRole, params.TraceID, params.Traceparent)
 		if obErr != nil {
 			return nil, false, obErr
 		}

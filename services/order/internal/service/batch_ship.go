@@ -8,6 +8,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
@@ -197,7 +198,7 @@ func (s *OrderService) BatchShipOrders(ctx context.Context, req *orderv1.BatchSh
 		}
 		toAddr := orderAddressToShipmentAddress(ord.ShippingAddressJSON)
 
-		shipResp, shipErr := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{
+		shipResp, shipErr := s.clients.Shipping.CreateShipment(clients.WithInternalAdminContext(ctx), &shippingv1.CreateShipmentRequest{
 			OrderId:      ord.ID,
 			OrderCode:    ord.OrderCode,
 			ShopId:       ord.ShopID,

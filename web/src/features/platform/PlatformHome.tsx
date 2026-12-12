@@ -58,10 +58,10 @@ const SHIPPING_PROVINCES = [
 ] as const;
 
 const SHIPPING_FEE_ROWS = [
-  { place: "Hà Nội · P. Hoàn Kiếm", feeVnd: 22000, active: false },
-  { place: "Đà Nẵng · P. Hải Châu", feeVnd: 30000, active: true },
-  { place: "TP.HCM · P. Bến Nghé", feeVnd: 22000, active: false },
-  { place: "Cần Thơ · P. Ninh Kiều", feeVnd: 35000, active: false },
+  { place: "Hà Nội · Phường Hoàn Kiếm", feeVnd: 22000, active: false },
+  { place: "Đà Nẵng · Phường Hải Châu", feeVnd: 30000, active: true },
+  { place: "TP.HCM · Phường Bến Nghé", feeVnd: 22000, active: false },
+  { place: "Cần Thơ · Phường Ninh Kiều", feeVnd: 35000, active: false },
 ] as const;
 
 const SCALE_CARDS = [
@@ -220,7 +220,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
                 <p className={`${PLATFORM_LEAD} max-w-prose`}>
                   Giải đáp kích cỡ, chất liệu và tra cứu đơn hàng ngay trên website cửa hàng. Trợ lý
-                  chỉ truy cập đúng phạm vi dữ liệu của khách hàng đang trò chuyện.
+                  chỉ truy cập đúng phạm vi dữ liệu của khách hàng đang nhắn tin.
                 </p>
               </div>
 
@@ -233,7 +233,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   className="max-w-xs self-start rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground shadow-card"
                   aria-hidden="true"
                 >
-                  Áo polo này còn size L không?
+                  Áo polo này còn cỡ L không?
                 </div>
 
                 <div
@@ -256,7 +256,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                   className="max-w-sm self-end rounded-xl bg-primary px-4 py-3 text-sm leading-relaxed text-primary-foreground shadow-card"
                   aria-hidden="true"
                 >
-                  Hiện còn size L màu xanh đá. Chất liệu cotton pique, phù hợp người 68–74 kg.
+                  Hiện còn cỡ L màu xanh đá. Chất liệu vải cá sấu, phù hợp người 68–74 kg.
                 </div>
               </div>
             </div>
@@ -271,9 +271,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
       >
         <div className={`${PLATFORM_CONTAINER} flex flex-col gap-8`}>
           <h2 id="platform-all-in-one-heading" className={PLATFORM_SECTION_H2} data-reveal="">
-            Một nền tảng vận hành trọn vẹn.
-            <br />
-            Không cần tích hợp rời rạc.
+            Thiết kế website, quản lý đơn hàng và tên miền trên cùng một nền tảng
           </h2>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" data-reveal="rows">
@@ -347,7 +345,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                     </div>
                     <div className="flex min-w-0 flex-col">
                       <p className="truncate text-xs font-medium text-foreground">
-                        Áo Polo Pique Xanh Đá · Size L
+                        Áo Polo Pique Xanh Đá · Cỡ L
                       </p>
                       <p
                         className="text-xs font-semibold text-brand tabular-nums"
@@ -521,8 +519,8 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
                 Tính phí vận chuyển theo tỉnh và phường
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Khách hàng thấy phí vận chuyển ngay khi nhập địa chỉ. In nhãn và theo dõi hành trình
-                giao hàng trong Kênh Người Bán.
+                Khách hàng thấy phí vận chuyển ngay khi nhập địa chỉ. In vận đơn và theo dõi hành
+                trình giao hàng trong Kênh Người Bán.
               </p>
             </div>
           </Card>
@@ -737,9 +735,7 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
         <div className={`${PLATFORM_CONTAINER} flex flex-col gap-8`}>
           <div className="flex flex-col gap-3" data-reveal="">
             <h2 id="platform-studio-heading" className={PLATFORM_SECTION_H2}>
-              Tùy chỉnh giao diện.
-              <br />
-              Không cần lập trình.
+              Tùy chỉnh bố cục, màu sắc và kiểu chữ cho website cửa hàng
             </h2>
             <p className={`${PLATFORM_LEAD} max-w-2xl`}>
               Trình chỉnh sửa giao diện cung cấp 8 mẫu thiết kế. Chỉnh sửa bản nháp, xem trước, xuất
@@ -886,13 +882,13 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
 
                 <ul className="flex flex-col gap-2">
                   <li className="flex items-baseline justify-between gap-3 text-sm text-foreground">
-                    <span>Áo Polo Pique Xanh Đá · Size L</span>
+                    <span>Áo Polo Pique Xanh Đá · Cỡ L</span>
                     <span className="tabular-nums" data-demo-price="">
                       {formatVnd(299000)}
                     </span>
                   </li>
                   <li className="flex items-baseline justify-between gap-3 text-sm text-foreground">
-                    <span>Quần Short Daily Be · Size 31</span>
+                    <span>Quần Short Daily Be · Cỡ 31</span>
                     <span className="tabular-nums" data-demo-price="">
                       {formatVnd(249000)}
                     </span>
@@ -963,13 +959,12 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
               data-reveal=""
             >
               <h2 id="platform-globe-heading" className={PLATFORM_SECTION_H2}>
-                Ổn định khi lưu lượng cao.
-                <br />
-                Chính xác từng đơn hàng.
+                Giữ tồn kho chính xác theo từng đơn hàng trong giờ cao điểm
               </h2>
               <p className={`${PLATFORM_LEAD} max-w-prose`}>
-                Flash Sale và mã giảm giá trừ suất tức thời khi đặt hàng, tồn kho được giữ chính xác
-                theo từng SKU, ngăn ngừa bán vượt tồn ngay cả trong khung giờ cao điểm.
+                Số lượng Flash Sale và mã giảm giá được trừ ngay khi khách hàng đặt hàng. Tồn kho
+                được giữ chính xác theo từng SKU, không bán quá số lượng ngay cả trong khung giờ cao
+                điểm.
               </p>
             </div>
           </div>

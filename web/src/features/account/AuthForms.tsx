@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, Loader2 } from "lucide-react";
 import { useSession, type SessionUser } from "@/components/SessionProvider";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -211,8 +211,8 @@ function LoginFormInner({ variant, buyerHref = "/", registerHref = "/register" }
     if (!EMAIL_RE.test(cleanEmail)) {
       nextErrors.email = "Vui lòng nhập địa chỉ email hợp lệ (ví dụ: ten@email.com).";
     }
-    if (password.length < 6) {
-      nextErrors.password = "Mật khẩu cần tối thiểu 6 ký tự.";
+    if (password.length === 0) {
+      nextErrors.password = "Vui lòng nhập mật khẩu.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -564,7 +564,7 @@ function RegisterFormInner({
       nextErrors.fullName = "Vui lòng nhập đầy đủ họ và tên.";
     }
     if (!EMAIL_RE.test(cleanEmail)) {
-      nextErrors.email = "Email chưa đúng định dạng.";
+      nextErrors.email = "Email chưa đúng định dạng. Vui lòng nhập lại (ví dụ: ten@email.com).";
     }
     if (!phoneCheck.ok) {
       nextErrors.phone = phoneCheck.error;
@@ -573,7 +573,7 @@ function RegisterFormInner({
       nextErrors.password = PASSWORD_MIN_LENGTH_MESSAGE;
     }
     if (password !== confirmPassword) {
-      nextErrors.confirmPassword = "Mật khẩu nhập lại chưa khớp.";
+      nextErrors.confirmPassword = "Mật khẩu nhập lại chưa khớp. Vui lòng kiểm tra và nhập lại.";
     }
 
     if (Object.keys(nextErrors).length > 0 || !phoneCheck.ok) {
@@ -622,7 +622,7 @@ function RegisterFormInner({
     const cleanOtp = otp.replace(/\s+/g, "").trim();
 
     if (!EMAIL_RE.test(cleanEmail)) {
-      setFormError("Email xác thực chưa hợp lệ.");
+      setFormError("Email xác thực chưa hợp lệ. Vui lòng quay lại và nhập đúng địa chỉ email.");
       setErrorPulse((n) => n + 1);
       return;
     }
@@ -708,7 +708,7 @@ function RegisterFormInner({
       });
       setResendCooldown(30);
       setNotice(
-        "Mã mới đang được gửi tới email của bạn. Nếu chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc gửi lại."
+        "Mã mới đang được gửi tới email của bạn. Nếu chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc chọn Gửi lại mã."
       );
     } catch (err) {
       setFormError(
@@ -723,6 +723,7 @@ function RegisterFormInner({
   };
 
   if (step === "otp") {
+    const isResumedOtp = initialStep === "otp" && !password;
     const activeCellIndex = Math.min(
       5,
       otp.length < 6 ? Math.min(otpCursor, otp.length) : otpCursor
@@ -737,11 +738,25 @@ function RegisterFormInner({
       >
         <Alert role="status" className="border-border bg-muted/60 shadow-none">
           <Info className="size-4 text-brand" aria-hidden="true" />
+          {isResumedOtp && variant === "site" && (
+            <AlertTitle className="text-foreground">Xác thực email</AlertTitle>
+          )}
           <AlertDescription className="text-foreground">
             <span>
-              Mã xác thực 6 chữ số đang được gửi tới{" "}
-              <strong className="font-semibold">{email}</strong> và có hiệu lực trong 10 phút. Nếu
-              chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc gửi lại.
+              {isResumedOtp ? (
+                <>
+                  Mã đã được gửi tới <strong className="font-semibold">{email}</strong>. Nếu chưa
+                  nhận được hoặc mã đã hết hạn, vui lòng kiểm tra thư mục thư rác hoặc chọn Gửi lại
+                  mã bên dưới.
+                </>
+              ) : (
+                <>
+                  Mã xác thực 6 chữ số đang được gửi tới{" "}
+                  <strong className="font-semibold">{email}</strong> và có hiệu lực trong 10 phút.
+                  Nếu chưa nhận được sau 1–2 phút, vui lòng kiểm tra thư mục thư rác hoặc chọn Gửi
+                  lại mã.
+                </>
+              )}
             </span>
           </AlertDescription>
         </Alert>
@@ -954,14 +969,14 @@ function RegisterFormInner({
         </Field>
 
         <Field data-shake-target="" data-invalid={Boolean(fieldErrors.password) || undefined}>
-          <FieldLabel htmlFor="reg-pass">Mật khẩu (≥ 8 ký tự)</FieldLabel>
+          <FieldLabel htmlFor="reg-pass">Mật khẩu (ít nhất 8 ký tự)</FieldLabel>
           <div className="relative">
             <Input
               id="reg-pass"
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder="Ít nhất 8 ký tự"
               className="h-10 bg-card pr-11"
               aria-invalid={Boolean(fieldErrors.password) || undefined}
               aria-describedby={fieldErrors.password ? "reg-pass-error" : "reg-pass-strength"}
@@ -1162,9 +1177,9 @@ function ForgotPasswordFormInner({
           <CheckCircle2 className="size-4 text-badge-success-ink" aria-hidden="true" />
           <AlertDescription className="text-foreground">
             <span>
-              Nếu địa chỉ email <strong className="font-semibold">{email.trim()}</strong> đã đăng ký
-              trên hệ thống, chúng tôi đã gửi liên kết đặt lại mật khẩu có hiệu lực trong 15 phút.
-              Vui lòng kiểm tra hộp thư đến hoặc thư rác.
+              Nếu địa chỉ email <strong className="font-semibold">{email.trim()}</strong> đã đăng
+              ký, hệ thống đã gửi liên kết đặt lại mật khẩu có hiệu lực trong 15 phút. Vui lòng kiểm
+              tra hộp thư đến hoặc thư rác.
             </span>
           </AlertDescription>
         </Alert>
@@ -1309,17 +1324,19 @@ function ResetPasswordFormInner({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) {
-      setError("Liên kết đặt lại mật khẩu không hợp lệ hoặc thiếu mã xác thực.");
+      setError(
+        "Liên kết đặt lại mật khẩu không hợp lệ hoặc thiếu mã xác thực. Vui lòng mở lại liên kết trong email hoặc yêu cầu liên kết mới."
+      );
       setErrorPulse((n) => n + 1);
       return;
     }
     if (newPassword.length < 8) {
-      setError("Mật khẩu mới cần có tối thiểu 8 ký tự.");
+      setError("Mật khẩu mới cần có ít nhất 8 ký tự. Vui lòng nhập mật khẩu dài hơn.");
       setErrorPulse((n) => n + 1);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("Mật khẩu xác nhận chưa khớp với mật khẩu mới.");
+      setError("Mật khẩu nhập lại chưa khớp với mật khẩu mới. Vui lòng kiểm tra và nhập lại.");
       setErrorPulse((n) => n + 1);
       return;
     }
@@ -1397,21 +1414,21 @@ function ResetPasswordFormInner({
       <Alert role="status" className="border-border bg-muted/60 shadow-none">
         <Info className="size-4 text-brand" aria-hidden="true" />
         <AlertDescription className="text-foreground">
-          Tạo mật khẩu mới (tối thiểu 8 ký tự). Mọi phiên đăng nhập trước đó sẽ tự động đăng xuất
-          sau khi đổi thành công.
+          Tạo mật khẩu mới (ít nhất 8 ký tự). Mọi phiên đăng nhập trước đó sẽ tự động đăng xuất sau
+          khi đổi thành công.
         </AlertDescription>
       </Alert>
 
       <FieldGroup className="gap-4">
         <Field data-shake-target="" data-invalid={Boolean(error) || undefined}>
-          <FieldLabel htmlFor="reset-new-password">Mật khẩu mới (≥ 8 ký tự)</FieldLabel>
+          <FieldLabel htmlFor="reset-new-password">Mật khẩu mới (ít nhất 8 ký tự)</FieldLabel>
           <div className="relative">
             <Input
               id="reset-new-password"
               name="newPassword"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder="Ít nhất 8 ký tự"
               className="h-10 bg-card pr-11"
               aria-invalid={Boolean(error) || undefined}
               value={newPassword}

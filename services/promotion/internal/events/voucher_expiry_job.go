@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -13,7 +14,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/nexusmart/core/pkg/common/telemetry"
-	"github.com/nexusmart/core/services/promotion/internal/domain"
 	"github.com/nexusmart/core/services/promotion/internal/store"
 )
 
@@ -30,6 +30,7 @@ type VoucherExpiringPayload struct {
 	UserID    string `json:"user_id"`
 	VoucherID string `json:"voucher_id"`
 	Code      string `json:"code"`
+	ShopID    string `json:"shop_id,omitempty"`
 	EndsAt    string `json:"ends_at"`
 }
 
@@ -114,7 +115,7 @@ func (j *VoucherExpiryJob) RunOnce(ctx context.Context) (int, error) {
 			now,
 			j.noticeWindow,
 			j.batchSize,
-			func(notifyCtx context.Context, item domain.ExpiringSavedVoucher) error {
+			func(notifyCtx context.Context, item store.ExpiringSavedVoucher) error {
 				return j.publishOne(notifyCtx, now, item)
 			},
 		)
@@ -132,7 +133,7 @@ func (j *VoucherExpiryJob) RunOnce(ctx context.Context) (int, error) {
 	return totalSent, nil
 }
 
-func (j *VoucherExpiryJob) publishOne(ctx context.Context, now time.Time, item domain.ExpiringSavedVoucher) error {
+func (j *VoucherExpiryJob) publishOne(ctx context.Context, now time.Time, item store.ExpiringSavedVoucher) error {
 	tracer := otel.Tracer("promotion")
 	ctx, span := tracer.Start(ctx, "nats.publish "+SubjectVoucherExpiring,
 		trace.WithSpanKind(trace.SpanKindProducer),
@@ -151,6 +152,7 @@ func (j *VoucherExpiryJob) publishOne(ctx context.Context, now time.Time, item d
 		UserID:    item.UserID,
 		VoucherID: item.VoucherID,
 		Code:      item.Code,
+		ShopID:    strings.TrimSpace(item.ShopID),
 		EndsAt:    item.EndsAt.UTC().Format(time.RFC3339),
 	})
 	if err != nil {

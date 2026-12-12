@@ -36,12 +36,13 @@ type sellerShellSiteDTO struct {
 }
 
 type sellerShellResponseDTO struct {
-	Shop                *shopDTO              `json:"shop"`
-	Orders              *sellerShellOrdersDTO `json:"orders"`
-	PendingReturnsCount int64                 `json:"pending_returns_count"`
-	UnreadChatCount     int64                 `json:"unread_chat_count"`
-	Site                *sellerShellSiteDTO   `json:"site"`
-	Degraded            []string              `json:"degraded,omitempty"`
+	Shop                     *shopDTO              `json:"shop"`
+	Orders                   *sellerShellOrdersDTO `json:"orders"`
+	PendingReturnsCount      int64                 `json:"pending_returns_count"`
+	UnreadChatCount          int64                 `json:"unread_chat_count"`
+	UnreadConversationsCount int64                 `json:"unread_conversations_count"`
+	Site                     *sellerShellSiteDTO   `json:"site"`
+	Degraded                 []string              `json:"degraded,omitempty"`
 }
 
 func mapSellerShellSite(s *userv1.Site) *sellerShellSiteDTO {
@@ -92,16 +93,17 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 	reqCtx := r.Context()
 
 	var (
-		shopVal             *shopDTO
-		shopDegraded        bool
-		ordersVal           *sellerShellOrdersDTO
-		ordersDegraded      bool
-		pendingReturnsCount int64
-		returnsDegraded     bool
-		unreadChatCount     int64
-		chatDegraded        bool
-		siteVal             *sellerShellSiteDTO
-		siteDegraded        bool
+		shopVal                  *shopDTO
+		shopDegraded             bool
+		ordersVal                *sellerShellOrdersDTO
+		ordersDegraded           bool
+		pendingReturnsCount      int64
+		returnsDegraded          bool
+		unreadChatCount          int64
+		unreadConversationsCount int64
+		chatDegraded             bool
+		siteVal                  *sellerShellSiteDTO
+		siteDegraded             bool
 	)
 
 	var wg sync.WaitGroup
@@ -194,7 +196,7 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 		pendingReturnsCount = clampNonNegativeInt64(resp.GetTotal())
 	}()
 
-	// 4. Unread seller chat messages count (same RPC as GET /api/v1/seller/chat/conversations?page=1&page_size=1).
+	// 4. Unread seller chat messages and conversations counts (same RPC as GET /api/v1/seller/chat/conversations?page=1&page_size=1).
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -223,6 +225,7 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		unreadChatCount = clampNonNegativeInt64(resp.GetTotalUnread())
+		unreadConversationsCount = clampNonNegativeInt64(resp.GetUnreadConversations())
 	}()
 
 	// 5. Storefront site summary metadata (same RPC as GET /api/v1/seller/site, omitting heavy config JSON).
@@ -270,11 +273,12 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, sellerShellResponseDTO{
-		Shop:                shopVal,
-		Orders:              ordersVal,
-		PendingReturnsCount: pendingReturnsCount,
-		UnreadChatCount:     unreadChatCount,
-		Site:                siteVal,
-		Degraded:            degraded,
+		Shop:                     shopVal,
+		Orders:                   ordersVal,
+		PendingReturnsCount:      pendingReturnsCount,
+		UnreadChatCount:          unreadChatCount,
+		UnreadConversationsCount: unreadConversationsCount,
+		Site:                     siteVal,
+		Degraded:                 degraded,
 	})
 }

@@ -1,3 +1,4 @@
+import { roleHasCapability } from "@/lib/admin-rbac";
 import type { GatewayCategory } from "@/lib/gateway-types";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
@@ -7,6 +8,8 @@ import {
   parseEntityId,
   validateAdminCategoryPayload,
 } from "@/features/admin/AdminConfigValidators";
+
+const DEFAULT_CATEGORY_COMMISSION_BPS = 500;
 
 export const GET = apiRoute(
   async (req) => {
@@ -36,23 +39,53 @@ export const GET = apiRoute(
 
 export const POST = apiRoute(
   async (req) => {
-    await assertCapability("categories.write");
+    const session = await assertCapability("categories.write");
     const raw = await readJson<unknown>(req);
-    const parsed = validateAdminCategoryPayload(raw);
+    const rawObj =
+      raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const hasExplicitBps = rawObj.commission_rate_bps !== undefined;
+    const canWriteFee = roleHasCapability(session.user.role, "fees.category.write");
+
+    if (
+      hasExplicitBps &&
+      typeof rawObj.commission_rate_bps === "number" &&
+      Number.isInteger(rawObj.commission_rate_bps) &&
+      rawObj.commission_rate_bps !== DEFAULT_CATEGORY_COMMISSION_BPS &&
+      !canWriteFee
+    ) {
+      throw new GatewayError("forbidden", "PERMISSION_DENIED", "", "", {
+        safeMessage: "Bạn không có quyền thiết lập phí hoa hồng danh mục.",
+        safeMessageSpecific: true,
+      });
+    }
+
+    const parsed = validateAdminCategoryPayload(
+      hasExplicitBps ? rawObj : { ...rawObj, commission_rate_bps: DEFAULT_CATEGORY_COMMISSION_BPS }
+    );
     if (!parsed.ok) {
       throw new GatewayError("invalid", parsed.code, "", "", { safeMessage: parsed.message });
+    }
+    if (parsed.value.commission_rate_bps !== DEFAULT_CATEGORY_COMMISSION_BPS && !canWriteFee) {
+      throw new GatewayError("forbidden", "PERMISSION_DENIED", "", "", {
+        safeMessage: "Bạn không có quyền thiết lập phí hoa hồng danh mục.",
+        safeMessageSpecific: true,
+      });
+    }
+
+    const body: Record<string, unknown> = {
+      name: parsed.value.name,
+      slug: parsed.value.slug,
+      parent_id: parsed.value.parent_id,
+      sort_order: parsed.value.sort_order,
+      is_prohibited: parsed.value.is_prohibited,
+    };
+    if (hasExplicitBps) {
+      body.commission_rate_bps = parsed.value.commission_rate_bps;
     }
 
     const data = await gw<{ category: GatewayCategory }>("/api/v1/admin/categories", {
       method: "POST",
-      body: {
-        name: parsed.value.name,
-        slug: parsed.value.slug,
-        parent_id: parsed.value.parent_id,
-        commission_rate_bps: parsed.value.commission_rate_bps,
-        sort_order: parsed.value.sort_order,
-        is_prohibited: parsed.value.is_prohibited,
-      },
+      body,
     });
     return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
   },

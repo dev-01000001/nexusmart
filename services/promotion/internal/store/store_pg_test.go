@@ -390,7 +390,7 @@ func TestPGStore_FlashStateMachine_StableProgramItemID_AndExpiryBudgetSkip(t *te
 		t.Fatal(err)
 	}
 	var notified []string
-	sent, _, err := st.ProcessExpiringSavedVouchers(ctx, now, 24*time.Hour, 50, func(_ context.Context, it domain.ExpiringSavedVoucher) error {
+	sent, _, err := st.ProcessExpiringSavedVouchers(ctx, now, 24*time.Hour, 50, func(_ context.Context, it store.ExpiringSavedVoucher) error {
 		if it.VoucherID == vBud.ID {
 			notified = append(notified, it.UserID)
 		}
@@ -861,7 +861,7 @@ func TestPGStore_W3A_ExpiringSavedVouchers_SkipsPerUserLimitExhausted(t *testing
 	}
 
 	notified := make(map[string]bool)
-	if _, _, err := st.ProcessExpiringSavedVouchers(ctx, now, 24*time.Hour, 100, func(_ context.Context, item domain.ExpiringSavedVoucher) error {
+	if _, _, err := st.ProcessExpiringSavedVouchers(ctx, now, 24*time.Hour, 100, func(_ context.Context, item store.ExpiringSavedVoucher) error {
 		if item.VoucherID == v.ID {
 			notified[item.UserID] = true
 		}

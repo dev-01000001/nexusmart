@@ -17,6 +17,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
+	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/env"
@@ -38,7 +39,8 @@ const (
 	defaultChatHTTPURL  = "http://chat:8090"
 	defaultChatTimeout  = 10 * time.Second
 
-	chatWSAuthMethodHeader = "X-Chat-Auth-Method"
+	chatWSAuthMethodHeader      = "X-Chat-Auth-Method"
+	maxSellerChatBuyerLookupIDs = 100
 )
 
 type chatWSAuthCookieKey struct{}
@@ -101,6 +103,7 @@ type chatHandler struct {
 type chatConversationDTO struct {
 	ID                    string `json:"id"`
 	BuyerID               string `json:"buyer_id"`
+	BuyerName             string `json:"buyer_name,omitempty"`
 	ShopID                string `json:"shop_id"`
 	SiteHost              string `json:"site_host"`
 	LastMessageID         string `json:"last_message_id"`
@@ -595,6 +598,11 @@ func (h *chatHandler) handleListConversations(w http.ResponseWriter, r *http.Req
 		}
 		items = append(items, mapChatConversation(c))
 	}
+	if strings.EqualFold(scope, "seller") && claims != nil && claims.Role == auth.RoleSeller {
+		if callerShopID := strings.TrimSpace(claims.ShopID); callerShopID != "" {
+			h.enrichSellerConversationBuyerNames(r.Context(), callerShopID, items)
+		}
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"items":        items,
 		"total":        resp.GetTotal(),
@@ -904,6 +912,7 @@ func (h *chatHandler) handleSellerListConversations(w http.ResponseWriter, r *ht
 		}
 		items = append(items, mapChatConversation(c))
 	}
+	h.enrichSellerConversationBuyerNames(r.Context(), shopID, items)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"items":        items,
 		"total":        resp.GetTotal(),
@@ -911,6 +920,80 @@ func (h *chatHandler) handleSellerListConversations(w http.ResponseWriter, r *ht
 		"page":         page,
 		"page_size":    pageSize,
 	})
+}
+
+// enrichSellerConversationBuyerNames fills buyer_name on seller chat conversations using a single
+// OrderService.ListShopCustomers call with the caller's seller JWT. Failures degrade gracefully
+// with a WARN log so the conversation list still returns 200.
+func (h *chatHandler) enrichSellerConversationBuyerNames(ctx context.Context, shopID string, items []*chatConversationDTO) {
+	if shopID == "" || len(items) == 0 || h.clients == nil || h.clients.Order == nil {
+		return
+	}
+	seen := make(map[string]struct{}, len(items))
+	buyerIDs := make([]string, 0, len(items))
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+		if itemShopID := strings.TrimSpace(item.ShopID); itemShopID != "" && itemShopID != shopID {
+			continue
+		}
+		bid := strings.TrimSpace(item.BuyerID)
+		if bid == "" {
+			continue
+		}
+		if _, dup := seen[bid]; dup {
+			continue
+		}
+		seen[bid] = struct{}{}
+		buyerIDs = append(buyerIDs, bid)
+		if len(buyerIDs) == maxSellerChatBuyerLookupIDs {
+			break
+		}
+	}
+	if len(buyerIDs) == 0 {
+		return
+	}
+
+	orderCtx, cancel := h.clients.OutgoingContext(ctx)
+	defer cancel()
+
+	resp, err := h.clients.Order.ListShopCustomers(orderCtx, &orderv1.ListShopCustomersRequest{
+		ShopId:   shopID,
+		BuyerIds: buyerIDs,
+		Page:     1,
+		PageSize: int32(len(buyerIDs)),
+	})
+	if err != nil {
+		if h.log != nil {
+			h.log.WarnContext(ctx, "failed to enrich seller chat buyer names from order service",
+				slog.String("shop_id", shopID),
+				slog.Int("buyer_count", len(buyerIDs)),
+				slog.String("error", err.Error()),
+			)
+		}
+		return
+	}
+
+	namesByBuyerID := make(map[string]string, len(resp.GetCustomers()))
+	for _, c := range resp.GetCustomers() {
+		bid := strings.TrimSpace(c.GetBuyerId())
+		name := strings.TrimSpace(c.GetDisplayName())
+		if bid != "" && name != "" {
+			namesByBuyerID[bid] = name
+		}
+	}
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+		if itemShopID := strings.TrimSpace(item.ShopID); itemShopID != "" && itemShopID != shopID {
+			continue
+		}
+		if name, ok := namesByBuyerID[strings.TrimSpace(item.BuyerID)]; ok {
+			item.BuyerName = name
+		}
+	}
 }
 
 func (h *chatHandler) handleSellerGetAutoReply(w http.ResponseWriter, r *http.Request) {

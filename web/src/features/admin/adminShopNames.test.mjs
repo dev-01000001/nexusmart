@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ADMIN_SHOP_NAMES_MAX_IDS,
   applyAdminShopNameLookupResult,
@@ -8,6 +11,8 @@ import {
   formatAdminShopLabel,
   parseAdminShopNameIds,
 } from "./adminShopNames.ts";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 test("manager-14: parseAdminShopNameIds dedupes, skips invalid IDs, and caps batch size", () => {
   assert.deepEqual(parseAdminShopNameIds(["shop-1, shop-2, shop-1", "../evil", "", "shop-3"]), [
@@ -89,4 +94,32 @@ test("run10 #3: chunkAdminShopNameIds batches >50 IDs and applyAdminShopNameLook
   assert.equal(cache.get("shop-known"), "Gốm Men Lam");
   // Transient 503/429 ID (absent from both names and missing) must NOT be poisoned into cache
   assert.equal(cache.has("shop-503"), false);
+});
+
+test("L-22: AdminOverviewClient only collects shop_ids from displayed ledger accounts (slice(0, 6))", () => {
+  const overviewSrc = readFileSync(resolve(__dirname, "AdminOverviewClient.tsx"), "utf8");
+  assert.match(
+    overviewSrc,
+    /for\s*\(\s*const\s+acc\s+of\s*\(ledger\?\.accounts\s*\?\?\s*\[\]\)\.slice\(0,\s*6\)\s*\)/,
+    "AdminOverviewClient visibleShopIds must slice ledger.accounts to the 6 displayed rows"
+  );
+  assert.equal(
+    overviewSrc.includes("for (const acc of ledger?.accounts ?? [])"),
+    false,
+    "AdminOverviewClient must not collect shop_ids from all ~700 unrendered ledger accounts"
+  );
+});
+
+test("L-22: useAdminShopNames stabilizes initialNames by content and stops batch loop on error", () => {
+  const hookSrc = readFileSync(resolve(__dirname, "useAdminShopNames.ts"), "utf8");
+  assert.equal(
+    hookSrc.includes("[enabled, idKey, opts?.initialNames]"),
+    false,
+    "useAdminShopNames must not retrigger fetch effect on unstable opts?.initialNames object references"
+  );
+  assert.match(
+    hookSrc,
+    /catch\s*\{[\s\S]*?\bbreak;/,
+    "useAdminShopNames must break out of the batch loop when a batch throws"
+  );
 });

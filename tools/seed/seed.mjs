@@ -415,13 +415,13 @@ const CATALOG_SELLER = {
   password: SELLER_DEMO_PASSWORD,
 };
 
-const CATALOG_SHOP_SPEC = {
+export const CATALOG_SHOP_SPEC = {
   name: "Kho Đại Lý NexusMart",
   slug: "kho-dai-ly-nexusmart",
   city: "Thành phố Hồ Chí Minh",
   warehouseAddress: "Số 88 Đường Nguyễn Hữu Cảnh, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh",
   description:
-    "Kho tổng đại lý đa ngành hàng cung cấp danh mục quy mô lớn phục vụ tìm kiếm và kiểm thử trên NexusMart.",
+    "Cửa hàng tổng đại lý đa ngành hàng tại Thành phố Hồ Chí Minh, cung cấp danh mục sản phẩm phong phú từ thời trang, gia dụng đến phụ kiện đời sống trên nền tảng NexusMart.",
 };
 
 const SHOWCASE_SITE_TEMPLATES = {
@@ -626,8 +626,34 @@ const VN_HM_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+const VN_DAY_MONTH_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+const VN_DATE_KEY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 function formatHmVn(ms) {
   return VN_HM_FORMATTER.format(new Date(ms));
+}
+
+export function formatFlashSaleWindowName(startsMs, endsMs) {
+  const startDate = new Date(startsMs);
+  const endDate = new Date(endsMs);
+  const startHm = formatHmVn(startsMs);
+  const endHm = formatHmVn(endsMs);
+  if (VN_DATE_KEY_FORMATTER.format(startDate) === VN_DATE_KEY_FORMATTER.format(endDate)) {
+    return `Flash Sale ${startHm}–${endHm}`;
+  }
+  const startDm = VN_DAY_MONTH_FORMATTER.format(startDate);
+  const endDm = VN_DAY_MONTH_FORMATTER.format(endDate);
+  return `Flash Sale ${startHm} ${startDm}–${endHm} ${endDm}`;
 }
 
 function estimateWeightGrams(product) {
@@ -1635,6 +1661,196 @@ export async function listAllAdminProducts(adminToken) {
     page += 1;
   }
   return all;
+}
+
+// Relative-to-seed-time demo Flash Sale schedule (hours from floored current hour).
+// Matches the 30-day demo validity horizon used for seeded vouchers and shop discount programs,
+// with non-overlapping upcoming windows so shared SKUs never hit overlap conflicts.
+export const DEMO_FLASH_SALE_WINDOW_OFFSETS_HOURS = [
+  { startH: -1, endH: 30 * 24 },
+  { startH: 30 * 24, endH: 37 * 24 },
+  { startH: 37 * 24, endH: 44 * 24 },
+];
+
+function isCompatibleSeedFlashSale(fs) {
+  if (!fs || !fs.id) return false;
+  if (String(fs.status || "").toUpperCase() === "ENDED") return false;
+  if (Number(fs.min_discount_percent || 0) > 0) return false;
+  if (Array.isArray(fs.category_ids) && fs.category_ids.length > 0) return false;
+  return true;
+}
+
+/**
+ * Seeds demo Flash Sale windows (1 live + upcoming slots) calculated relative to `nowMs`
+ * in the `hoat-dong` layer (dev only; forbidden in `SEED_PROFILE=prod`).
+ * Idempotent: reuses existing compatible live/upcoming windows and already-registered items
+ * without creating duplicates, and creates fresh windows when prior ones have expired.
+ */
+export async function seedFlashSales({
+  adminToken,
+  flashSaleSlots,
+  productByStaticId,
+  sellerByBackendShopId,
+  nowMs = Date.now(),
+  apiFn = apiRequest,
+  windowOffsetsHours = DEMO_FLASH_SALE_WINDOW_OFFSETS_HOURS,
+}) {
+  const flashSales = { created: 0, existing: 0 };
+  const flashSaleItems = { created: 0, existing: 0 };
+  const liveFlashSkuIds = new Set();
+
+  const fsListRes = await apiFn("GET", "/api/v1/flash-sales?include_upcoming=true");
+  const existingFlashSales = (
+    Array.isArray(fsListRes.data?.flash_sales) ? fsListRes.data.flash_sales : []
+  ).filter(isCompatibleSeedFlashSale);
+
+  const existingLive = existingFlashSales
+    .filter((fs) => {
+      const s = Date.parse(fs.starts_at || "");
+      const e = Date.parse(fs.ends_at || "");
+      return Number.isFinite(s) && Number.isFinite(e) && s <= nowMs && nowMs < e;
+    })
+    .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
+
+  const existingUpcoming = existingFlashSales
+    .filter((fs) => {
+      const s = Date.parse(fs.starts_at || "");
+      const e = Date.parse(fs.ends_at || "");
+      return Number.isFinite(s) && Number.isFinite(e) && s > nowMs && e > s;
+    })
+    .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
+
+  const hourMs = 60 * 60 * 1000;
+  const baseHourMs = Math.floor(nowMs / hourMs) * hourMs;
+  const activeAndUpcomingSlots = (flashSaleSlots || []).filter((slot) => slot.status !== "ended");
+
+  let prevEndMs = 0;
+
+  for (let i = 0; i < activeAndUpcomingSlots.length; i += 1) {
+    const slot = activeAndUpcomingSlots[i];
+    const windowDef = windowOffsetsHours[i] || {
+      startH: (30 + Math.max(0, i - 1) * 7) * 24,
+      endH: (30 + Math.max(1, i) * 7) * 24,
+    };
+
+    let backendFlash = i === 0 ? existingLive[0] || null : existingUpcoming[i - 1] || null;
+    if (backendFlash) {
+      flashSales.existing += 1;
+      const existingEnd = Date.parse(backendFlash.ends_at || "");
+      if (Number.isFinite(existingEnd)) {
+        prevEndMs = Math.max(prevEndMs, existingEnd);
+      }
+    } else {
+      const durationMs = (windowDef.endH - windowDef.startH) * hourMs;
+      const startsMs =
+        i === 0
+          ? baseHourMs + windowDef.startH * hourMs
+          : Math.max(baseHourMs + windowDef.startH * hourMs, prevEndMs);
+      let endsMs = startsMs + durationMs;
+      // Avoid overlapping an already-scheduled upcoming window when creating a fresh live slot.
+      if (i === 0 && existingUpcoming.length > 0) {
+        const nextUpcomingStart = Date.parse(existingUpcoming[0].starts_at || "");
+        if (Number.isFinite(nextUpcomingStart) && nextUpcomingStart >= nowMs + hourMs) {
+          endsMs = Math.min(endsMs, nextUpcomingStart);
+        }
+      }
+      const slotName = formatFlashSaleWindowName(startsMs, endsMs);
+
+      const createRes = await apiFn("POST", "/api/v1/admin/flash-sales", {
+        token: adminToken,
+        body: {
+          name: slotName,
+          starts_at: new Date(startsMs).toISOString(),
+          ends_at: new Date(endsMs).toISOString(),
+        },
+      });
+      backendFlash = createRes.data.flash_sale;
+      prevEndMs = Math.max(prevEndMs, endsMs);
+      flashSales.created += 1;
+    }
+
+    const slotItemsRes = await apiFn(
+      "GET",
+      `/api/v1/admin/flash-sale-items?flash_sale_id=${encodeURIComponent(backendFlash.id)}&page=1&page_size=100`,
+      { token: adminToken }
+    );
+    const slotItems = Array.isArray(slotItemsRes.data?.items)
+      ? slotItemsRes.data.items
+      : backendFlash.items || [];
+    const existingBySkuId = new Map(slotItems.map((it) => [it.sku_id, it]));
+    if (i === 0) {
+      for (const it of slotItems) {
+        if (it.status === "APPROVED" || !it.status) liveFlashSkuIds.add(it.sku_id);
+      }
+    }
+
+    for (const item of slot.items) {
+      const backendProd = productByStaticId.get(item.productId);
+      if (!backendProd || !Array.isArray(backendProd.skus) || backendProd.skus.length === 0) {
+        throw new Error(`Cannot seed flash sale item ${item.id}: product ${item.productId} missing`);
+      }
+
+      const existingForProduct = backendProd.skus
+        .map((s) => existingBySkuId.get(s.id))
+        .find((found) => Boolean(found));
+      if (existingForProduct) {
+        if (existingForProduct.status === "PENDING") {
+          await apiFn(
+            "POST",
+            `/api/v1/admin/flash-sale-items/${existingForProduct.id}/approve`,
+            {
+              token: adminToken,
+              body: { approve: true, reason: "Seed demo flash sale approval" },
+            }
+          );
+        }
+        if (i === 0) liveFlashSkuIds.add(existingForProduct.sku_id);
+        flashSaleItems.existing += 1;
+        continue;
+      }
+
+      const regPlan = computeFlashSaleRegistration(backendProd, item);
+      if (!regPlan) {
+        console.log(`  [skip] Flash sale item ${item.id}: no active SKU with available stock`);
+        continue;
+      }
+
+      const sellerEntry = sellerByBackendShopId.get(backendProd.shop_id);
+      if (!sellerEntry) {
+        throw new Error(`Missing seller session for shop ${backendProd.shop_id}`);
+      }
+
+      const regRes = await apiFn("POST", `/api/v1/seller/flash-sales/${backendFlash.id}/items`, {
+        token: sellerEntry.token,
+        body: {
+          sku_id: regPlan.sku.id,
+          flash_price_vnd: regPlan.flash_price_vnd,
+          total_slots: regPlan.total_slots,
+          per_user_limit: regPlan.per_user_limit,
+        },
+        allowStatuses: [409],
+      });
+
+      if (regRes.status === 409) {
+        flashSaleItems.existing += 1;
+        continue;
+      }
+
+      const createdItem = regRes.data.item;
+      await apiFn("POST", `/api/v1/admin/flash-sale-items/${createdItem.id}/approve`, {
+        token: adminToken,
+        body: {
+          approve: true,
+          reason: "Seed demo flash sale approval",
+        },
+      });
+      existingBySkuId.set(regPlan.sku.id, createdItem);
+      if (i === 0) liveFlashSkuIds.add(regPlan.sku.id);
+      flashSaleItems.created += 1;
+    }
+  }
+
+  return { flashSales, flashSaleItems, liveFlashSkuIds };
 }
 
 /**
@@ -4040,155 +4256,16 @@ async function main() {
     }
 
     // 5d. Flash Sales (PRM-D1: highest available_stock SKU, total_slots <= available_stock).
-    const fsListRes = await apiRequest("GET", "/api/v1/flash-sales?include_upcoming=true");
-    const existingFlashSales = Array.isArray(fsListRes.data?.flash_sales)
-      ? fsListRes.data.flash_sales
-      : [];
-
-    const existingLive = existingFlashSales
-      .filter((fs) => {
-        const s = Date.parse(fs.starts_at || "");
-        const e = Date.parse(fs.ends_at || "");
-        return Number.isFinite(s) && Number.isFinite(e) && s <= nowMs && nowMs < e;
-      })
-      .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
-
-    const existingUpcoming = existingFlashSales
-      .filter((fs) => {
-        const s = Date.parse(fs.starts_at || "");
-        const e = Date.parse(fs.ends_at || "");
-        return Number.isFinite(s) && Number.isFinite(e) && s > nowMs && e > s;
-      })
-      .sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
-
-    const hourMs = 60 * 60 * 1000;
-    const baseHourMs = Math.floor(nowMs / hourMs) * hourMs;
-    const activeAndUpcomingSlots = FLASH_SALE_SLOTS.filter((slot) => slot.status !== "ended");
-    const slotWindowOffsetsHours = [
-      { startH: -1, endH: 12 },
-      { startH: 12, endH: 18 },
-      { startH: 18, endH: 24 },
-    ];
-
-    const liveFlashSkuIds = new Set();
-    let prevEndMs = 0;
-
-    for (let i = 0; i < activeAndUpcomingSlots.length; i += 1) {
-      const slot = activeAndUpcomingSlots[i];
-      const windowDef = slotWindowOffsetsHours[i] || {
-        startH: 12 + i * 6,
-        endH: 18 + i * 6,
-      };
-
-      let backendFlash = i === 0 ? existingLive[0] || null : existingUpcoming[i - 1] || null;
-      if (backendFlash) {
-        stats.flashSales.existing += 1;
-        const existingEnd = Date.parse(backendFlash.ends_at || "");
-        if (Number.isFinite(existingEnd)) {
-          prevEndMs = Math.max(prevEndMs, existingEnd);
-        }
-      } else {
-        const durationMs = (windowDef.endH - windowDef.startH) * hourMs;
-        const startsMs =
-          i === 0
-            ? baseHourMs + windowDef.startH * hourMs
-            : Math.max(baseHourMs + windowDef.startH * hourMs, prevEndMs);
-        const endsMs = startsMs + durationMs;
-        const slotName = `Flash Sale ${formatHmVn(startsMs)}–${formatHmVn(endsMs)}`;
-
-        const createRes = await apiRequest("POST", "/api/v1/admin/flash-sales", {
-          token: adminToken,
-          body: {
-            name: slotName,
-            starts_at: new Date(startsMs).toISOString(),
-            ends_at: new Date(endsMs).toISOString(),
-          },
-        });
-        backendFlash = createRes.data.flash_sale;
-        prevEndMs = Math.max(prevEndMs, endsMs);
-        stats.flashSales.created += 1;
-      }
-
-      const slotItemsRes = await apiRequest(
-        "GET",
-        `/api/v1/admin/flash-sale-items?flash_sale_id=${encodeURIComponent(backendFlash.id)}&page=1&page_size=100`,
-        { token: adminToken }
-      );
-      const slotItems = Array.isArray(slotItemsRes.data?.items)
-        ? slotItemsRes.data.items
-        : backendFlash.items || [];
-      const existingBySkuId = new Map(slotItems.map((it) => [it.sku_id, it]));
-      if (i === 0) {
-        for (const it of slotItems) {
-          if (it.status === "APPROVED" || !it.status) liveFlashSkuIds.add(it.sku_id);
-        }
-      }
-
-      for (const item of slot.items) {
-        const backendProd = productByStaticId.get(item.productId);
-        if (!backendProd || !Array.isArray(backendProd.skus) || backendProd.skus.length === 0) {
-          throw new Error(`Cannot seed flash sale item ${item.id}: product ${item.productId} missing`);
-        }
-
-        const existingForProduct = backendProd.skus
-          .map((s) => existingBySkuId.get(s.id))
-          .find((found) => Boolean(found));
-        if (existingForProduct) {
-          if (existingForProduct.status === "PENDING") {
-            await apiRequest(
-              "POST",
-              `/api/v1/admin/flash-sale-items/${existingForProduct.id}/approve`,
-              {
-                token: adminToken,
-                body: { approve: true, reason: "Seed demo flash sale approval" },
-              }
-            );
-          }
-          if (i === 0) liveFlashSkuIds.add(existingForProduct.sku_id);
-          stats.flashSaleItems.existing += 1;
-          continue;
-        }
-
-        const regPlan = computeFlashSaleRegistration(backendProd, item);
-        if (!regPlan) {
-          console.log(`  [skip] Flash sale item ${item.id}: no active SKU with available stock`);
-          continue;
-        }
-
-        const sellerEntry = sellerByBackendShopId.get(backendProd.shop_id);
-        if (!sellerEntry) {
-          throw new Error(`Missing seller session for shop ${backendProd.shop_id}`);
-        }
-
-        const regRes = await apiRequest("POST", `/api/v1/seller/flash-sales/${backendFlash.id}/items`, {
-          token: sellerEntry.token,
-          body: {
-            sku_id: regPlan.sku.id,
-            flash_price_vnd: regPlan.flash_price_vnd,
-            total_slots: regPlan.total_slots,
-            per_user_limit: regPlan.per_user_limit,
-          },
-          allowStatuses: [409],
-        });
-
-        if (regRes.status === 409) {
-          stats.flashSaleItems.existing += 1;
-          continue;
-        }
-
-        const createdItem = regRes.data.item;
-        await apiRequest("POST", `/api/v1/admin/flash-sale-items/${createdItem.id}/approve`, {
-          token: adminToken,
-          body: {
-            approve: true,
-            reason: "Seed demo flash sale approval",
-          },
-        });
-        existingBySkuId.set(regPlan.sku.id, createdItem);
-        if (i === 0) liveFlashSkuIds.add(regPlan.sku.id);
-        stats.flashSaleItems.created += 1;
-      }
-    }
+    const flashResult = await seedFlashSales({
+      adminToken,
+      flashSaleSlots: FLASH_SALE_SLOTS,
+      productByStaticId,
+      sellerByBackendShopId,
+      nowMs,
+    });
+    stats.flashSales = flashResult.flashSales;
+    stats.flashSaleItems = flashResult.flashSaleItems;
+    const { liveFlashSkuIds } = flashResult;
 
     // 5e. Sample Shop Discount Programs (UC-S18).
     const discountProgResult = await seedShopDiscountPrograms({

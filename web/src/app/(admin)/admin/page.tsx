@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ErrorState, PageHeader } from "@/components/app";
 import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatVnDateOffset } from "@/lib/format";
-import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
+import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { ADMIN_ROLES, requireRole, type Session } from "@/lib/server/session";
 import type {
@@ -23,6 +23,7 @@ import {
 } from "@/features/admin/adminApiTypes";
 import { AdminOverviewClient } from "@/features/admin/AdminOverviewClient";
 import { computeAdminOverviewCounts } from "@/features/admin/AdminOverviewHelpers";
+import { resolveAdminSessionError } from "@/features/admin/adminSessionError";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +37,13 @@ export default async function AdminOverviewPage() {
     session = await requireRole(...ADMIN_ROLES);
   } catch (err) {
     if (err instanceof GatewayError) {
+      const errorCopy = resolveAdminSessionError(err);
       return (
         <div className="space-y-5">
           <PageHeader title="Tổng quan" />
           <ErrorState
-            title="Không thể xác minh phiên quản trị"
-            description={SAFE_MESSAGES[err.kind]}
+            title={errorCopy.title}
+            description={errorCopy.description}
             retryHref="/admin"
           />
         </div>

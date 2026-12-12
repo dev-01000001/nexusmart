@@ -206,16 +206,24 @@ func TestGRPCTrust_SpoofedMetadataAndServiceTokens(t *testing.T) {
 		t.Fatalf("UpdateStock service token: want PermissionDenied (use RestockOrderItems), got %v", err)
 	}
 
-	// ReserveStock: anonymous -> Unauthenticated; service token -> PermissionDenied.
+	// ReserveStock: anonymous -> Unauthenticated; buyer/seller/admin JWT -> PermissionDenied;
+	// order-service token -> allowed (v-07).
 	if _, err = client.ReserveStock(md(), &productv1.ReserveStockRequest{
 		OrderId: "ord-anon", Items: []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
 	}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("ReserveStock anonymous: want Unauthenticated, got %v", err)
 	}
+	for name, tok := range map[string]string{"buyer": buyerTok, "seller": sellerATok, "admin": adminTok} {
+		if _, err = client.ReserveStock(bearer(tok), &productv1.ReserveStockRequest{
+			OrderId: "ord-user-" + name, Items: []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
+		}); status.Code(err) != codes.PermissionDenied {
+			t.Fatalf("ReserveStock with %s JWT: want PermissionDenied, got %v", name, err)
+		}
+	}
 	if _, err = client.ReserveStock(bearer(good), &productv1.ReserveStockRequest{
 		OrderId: "ord-svc", Items: []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
-	}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("ReserveStock service token: want PermissionDenied, got %v", err)
+	}); status.Code(err) == codes.Unauthenticated || status.Code(err) == codes.PermissionDenied {
+		t.Fatalf("ReserveStock with valid order-service token rejected: %v", err)
 	}
 
 	// ReleaseStock & ConfirmStock: buyer & seller JWTs must be rejected with PermissionDenied.

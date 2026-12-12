@@ -13,7 +13,6 @@ import { normalizeHostHeader } from "@/lib/site/host";
 import { GatewayError, SAFE_MESSAGES, logServer } from "./errors";
 import { gw } from "./gateway";
 
-const SITE_PAGES_REVALIDATE_SECONDS = 30;
 const PAGE_ID_RE = /^[a-zA-Z0-9_-]{4,80}$/;
 const PAGE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -109,31 +108,32 @@ export async function loadSellerSitePageByIdServer(id: string): Promise<{
   }
 }
 
-export async function loadPublicSitePagesByHostServer(
-  host: string
-): Promise<GatewayPublicSitePageSummary[]> {
-  const { hostname } = normalizeHostHeader(host);
-  if (!hostname) return [];
-  try {
-    const res = await gw<GatewayListPublicSitePagesResponse>("/api/v1/sites/by-host/pages", {
-      auth: "none",
-      query: { host: hostname },
-      revalidate: SITE_PAGES_REVALIDATE_SECONDS,
-      tags: [`site-host:${hostname}`],
-    });
-    return (res.pages ?? []).filter((p): p is GatewayPublicSitePageSummary => Boolean(p && p.slug));
-  } catch (err) {
-    if (err instanceof GatewayError && err.kind === "not_found") {
+export const loadPublicSitePagesByHostServer = cache(
+  async (host: string): Promise<GatewayPublicSitePageSummary[]> => {
+    const { hostname } = normalizeHostHeader(host);
+    if (!hostname) return [];
+    try {
+      const res = await gw<GatewayListPublicSitePagesResponse>("/api/v1/sites/by-host/pages", {
+        auth: "none",
+        query: { host: hostname },
+        cache: "no-store",
+      });
+      return (res.pages ?? []).filter((p): p is GatewayPublicSitePageSummary =>
+        Boolean(p && p.slug)
+      );
+    } catch (err) {
+      if (err instanceof GatewayError && err.kind === "not_found") {
+        return [];
+      }
+      logServer("warn", "site_pages_by_host_fetch_failed", {
+        host: hostname,
+        kind: err instanceof GatewayError ? err.kind : "unknown",
+        trace_id: err instanceof GatewayError ? err.traceId : "",
+      });
       return [];
     }
-    logServer("warn", "site_pages_by_host_fetch_failed", {
-      host: hostname,
-      kind: err instanceof GatewayError ? err.kind : "unknown",
-      trace_id: err instanceof GatewayError ? err.traceId : "",
-    });
-    return [];
   }
-}
+);
 
 export const loadPublicSitePageByHostServer = cache(
   async (host: string, slug: string): Promise<GatewaySitePage | null> => {
@@ -148,8 +148,7 @@ export const loadPublicSitePageByHostServer = cache(
         {
           auth: "none",
           query: { host: hostname },
-          revalidate: SITE_PAGES_REVALIDATE_SECONDS,
-          tags: [`site-host:${hostname}`],
+          cache: "no-store",
         }
       );
       const page = normalizeGatewaySitePage(res.page);

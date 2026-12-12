@@ -911,8 +911,9 @@ func TestTronBo_Item5_B26_PrepaidSurchargeFlowAndExpiryAndAbortRefund(t *testing
 		if !strings.HasPrefix(lastPayReq.GetIdempotencyKey(), "address-surcharge:") ||
 			lastPayReq.GetSupersedePrevious() ||
 			lastPayReq.GetAmountVnd() != 25000 ||
-			lastPayAuth.service != "" {
-			t.Fatalf("surcharge CreatePayment must forward buyer JWT with address-surcharge: prefix & supersede=false, got req=%+v auth=%+v", lastPayReq, lastPayAuth)
+			lastPayAuth.service != clients.InternalServiceName ||
+			lastPayAuth.rawToken != "" {
+			t.Fatalf("surcharge CreatePayment must use order-service token with address-surcharge: prefix & supersede=false, got req=%+v auth=%+v", lastPayReq, lastPayAuth)
 		}
 
 		// Idempotent replay returns same surcharge payment without creating another.

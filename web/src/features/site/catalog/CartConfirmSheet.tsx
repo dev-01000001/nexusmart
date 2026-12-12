@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { Money } from "@/components/app/Money";
+import { formatInt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -22,7 +23,9 @@ export interface CartConfirmSheetProps {
   productName: string;
   imageSrc: string;
   variantLabel: string;
-  subtotalVnd: number;
+  addedSubtotalVnd: number;
+  cartSubtotalVnd: number;
+  cartItemCount: number;
   addedNotice: string | null;
 }
 
@@ -33,7 +36,9 @@ export function CartConfirmSheet({
   productName,
   imageSrc,
   variantLabel,
-  subtotalVnd,
+  addedSubtotalVnd,
+  cartSubtotalVnd,
+  cartItemCount,
   addedNotice,
 }: CartConfirmSheetProps) {
   return (
@@ -70,7 +75,7 @@ export function CartConfirmSheet({
                 </p>
               )}
               <div className="pt-1">
-                <Money vnd={subtotalVnd} size="md" />
+                <Money vnd={addedSubtotalVnd} size="md" />
               </div>
             </div>
           </div>
@@ -84,8 +89,17 @@ export function CartConfirmSheet({
           <div className="mt-auto space-y-3 pt-2">
             <Separator />
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm text-muted-foreground">Tạm tính</span>
-              <Money vnd={subtotalVnd} size="lg" />
+              <span className="text-sm text-muted-foreground">
+                {cartItemCount > 0 ? (
+                  <>
+                    Tạm tính giỏ hàng (
+                    <span className="tabular-nums">{formatInt(cartItemCount)}</span> sản phẩm)
+                  </>
+                ) : (
+                  "Tạm tính giỏ hàng"
+                )}
+              </span>
+              <Money vnd={cartSubtotalVnd} size="lg" className="shrink-0" />
             </div>
           </div>
         </div>

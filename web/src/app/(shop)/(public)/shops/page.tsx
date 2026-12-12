@@ -104,8 +104,8 @@ export default async function StoresDirectoryPage({ searchParams }: StoresDirect
                   Mở cửa hàng mang tên thương hiệu của bạn.
                 </h2>
                 <p className={`${PLATFORM_LEAD} max-w-prose text-sm md:text-base`}>
-                  Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ và thanh toán COD và VietQR
-                  sẵn sàng.
+                  Tên miền riêng, giao diện tùy biến, tồn kho đồng bộ, tích hợp sẵn thanh toán COD
+                  và VietQR.
                 </p>
               </div>
 
