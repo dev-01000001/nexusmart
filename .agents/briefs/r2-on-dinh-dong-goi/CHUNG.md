@@ -1,7 +1,7 @@
 # Luật chung cho agy ở bước 5 của phiên 6 (on-dinh-dong-goi)
 
 - **Nơi làm:** chỉ trong worktree `/Users/Apple/Document/nexusmart-on-dinh-dong-goi` (nhánh `feat/r2-on-dinh-dong-goi`). Đọc `AGENTS.md` và `CLAUDE.md` ở gốc. Làm trong `web/` hoặc `services/payment/` thì đọc thêm `CLAUDE.md` của thư mục đó.
-- **Chỉ sửa đúng các file brief liệt kê.** Được tạo file test mới ở cùng package. File nào ngoài danh sách thì không đụng. Nếu thấy cần sửa file ngoài danh sách thì ghi vào báo cáo, không tự sửa. Cùng lúc có 6 agy khác đang sửa worktree này, mỗi agy giữ một tập file riêng.
+- **Chỉ sửa đúng các file brief liệt kê.** Được tạo file test mới ở cùng package. File nào ngoài danh sách thì không đụng. Nếu thấy cần sửa file ngoài danh sách thì ghi vào báo cáo, không tự sửa. Cùng lúc có nhiều agy khác đang sửa worktree này, mỗi agy giữ một tập file riêng.
 - **Cấm:**
   - `git commit`, `git stash`, `git checkout -- <file>` trên file không phải của mình.
   - Chạy docker, `make up`, `make seed`, `make e2e`, `make e2e-web`, `make test-db`.
