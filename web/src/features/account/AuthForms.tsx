@@ -745,9 +745,9 @@ function RegisterFormInner({
             <span>
               {isResumedOtp ? (
                 <>
-                  Nhập mã 6 chữ số đã gửi tới <strong className="font-semibold">{email}</strong>.
-                  Nếu chưa nhận được hoặc mã đã hết hạn, vui lòng kiểm tra thư mục thư rác hoặc chọn
-                  Gửi lại mã bên dưới.
+                  Mã đã được gửi tới <strong className="font-semibold">{email}</strong>. Nếu chưa
+                  nhận được hoặc mã đã hết hạn, vui lòng kiểm tra thư mục thư rác hoặc chọn Gửi lại
+                  mã bên dưới.
                 </>
               ) : (
                 <>

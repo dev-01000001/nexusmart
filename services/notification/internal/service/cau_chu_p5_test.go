@@ -330,19 +330,31 @@ func TestCauChuP5_L2_OneEventOneEmail(t *testing.T) {
 			"reason":             "payment_timeout_expired",
 		})
 		buyerMails := 0
+		sellerMails := 0
 		for _, m := range mail.sent {
 			if m.To == "buyer@nexusmart.local" {
 				buyerMails++
+				if m.Subject != "Đơn hàng NM-20261212-EXP1 đã hủy" {
+					t.Errorf("L2 timeout cancel buyer subject = %q, want 'Đơn hàng NM-20261212-EXP1 đã hủy'", m.Subject)
+				}
 				if !strings.Contains(m.Body, "Lý do: Quá thời hạn thanh toán.") {
 					t.Errorf("L2 timeout cancel body missing period after reason: %q", m.Body)
 				}
 				if !strings.Contains(m.Body, "Mua lại đơn hàng: https://bach-dang.nexusmart.vn/orders/ord-l2-exp?action=reorder") {
 					t.Errorf("L2 timeout cancel body missing reorder link: %q", m.Body)
 				}
+			} else if m.To == "seller@nexusmart.local" {
+				sellerMails++
+				if m.Subject != "Đơn hàng NM-20261212-EXP1 đã hủy" {
+					t.Errorf("L2 timeout cancel seller subject = %q, want 'Đơn hàng NM-20261212-EXP1 đã hủy'", m.Subject)
+				}
+				if !strings.HasPrefix(m.Body, "Đơn hàng NM-20261212-EXP1 đã hủy. Lý do: Quá thời hạn thanh toán.") || strings.Contains(m.Body, "của cửa hàng") {
+					t.Errorf("L2 timeout cancel seller body mismatch: %q", m.Body)
+				}
 			}
 		}
-		if buyerMails != 1 {
-			t.Fatalf("L2 timeout: want 1 buyer email from order.cancelled, got %d", buyerMails)
+		if buyerMails != 1 || sellerMails != 1 {
+			t.Fatalf("L2 timeout: want 1 buyer + 1 seller email from order.cancelled, got buyer=%d seller=%d", buyerMails, sellerMails)
 		}
 	})
 
@@ -1053,6 +1065,35 @@ func TestCauChuP5_C6_C7_C8_CopyVoiceReasonDateAndGlossary(t *testing.T) {
 	})
 	if strings.Contains(mail.sent[before].Subject+mail.sent[before].Body, "hoàn về kho") || strings.Contains(mail.sent[before].Body, "kho cửa hàng") {
 		t.Errorf("C7 buyer order.returned leaked warehouse jargon: subj=%q body=%q", mail.sent[before].Subject, mail.sent[before].Body)
+	}
+
+	// order.cancelled (buyer & seller): both titles/subjects use "Đơn hàng X đã hủy",
+	// and seller body omits "của cửa hàng" ("Đơn hàng X đã hủy. Lý do: ...").
+	beforeN, beforeM := len(repo.notifs), len(mail.sent)
+	sendJSONEvent(t, svc, "evt-c7-cancelled", "order.cancelled", map[string]any{
+		"order_id": "ord-c7-6", "order_code": "NM-C7-06", "buyer_id": "buyer-1", "shop_id": "shop-1",
+		"storefront_shop_id": "shop-1", "reason": "Đổi ý không mua nữa",
+	})
+	if len(repo.notifs)-beforeN != 2 || len(mail.sent)-beforeM != 2 {
+		t.Fatalf("order.cancelled want 2 in-app + 2 emails (buyer+seller), got %d / %d", len(repo.notifs)-beforeN, len(mail.sent)-beforeM)
+	}
+	wantCancelTitle := "Đơn hàng NM-C7-06 đã hủy"
+	wantCancelBody := "Đơn hàng NM-C7-06 đã hủy. Lý do: Đổi ý không mua nữa."
+	for _, n := range repo.notifs[beforeN:] {
+		if n.Title != wantCancelTitle {
+			t.Errorf("order.cancelled in-app (%s) title = %q, want %q", n.UserID, n.Title, wantCancelTitle)
+		}
+		if n.Body != wantCancelBody || strings.Contains(n.Body, "của cửa hàng") {
+			t.Errorf("order.cancelled in-app (%s) body = %q, want %q", n.UserID, n.Body, wantCancelBody)
+		}
+	}
+	for _, m := range mail.sent[beforeM:] {
+		if m.Subject != wantCancelTitle {
+			t.Errorf("order.cancelled email (%s) subject = %q, want %q", m.To, m.Subject, wantCancelTitle)
+		}
+		if !strings.HasPrefix(m.Body, wantCancelBody) || strings.Contains(m.Body, "của cửa hàng") || strings.Contains(m.Body, "Người mua đã hủy") {
+			t.Errorf("order.cancelled email (%s) body = %q, want prefix %q without 'của cửa hàng'", m.To, m.Body, wantCancelBody)
+		}
 	}
 
 	// C8: Date format 15:04, 02/01/2006 (no GMT+7).

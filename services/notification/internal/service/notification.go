@@ -1854,7 +1854,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if isPayTimeout {
 			buyerBody += " Bạn có thể chọn Mua lại để đặt lại đơn hàng."
 		}
-		sellerBody := fmt.Sprintf("Đơn hàng %s của cửa hàng đã hủy.%s", code, reasonSuffix)
+		sellerBody := fmt.Sprintf("Đơn hàng %s đã hủy.%s", code, reasonSuffix)
 		deliveries := []recipientDelivery{{
 			role:               "buyer",
 			userID:             p.BuyerID,
@@ -1872,7 +1872,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				CreatedAt: now,
 			},
 			email: &mailer.Message{
-				Subject: fmt.Sprintf("Hủy đơn hàng %s", code),
+				Subject: fmt.Sprintf("Đơn hàng %s đã hủy", code),
 				Body:    buyerBody + "\n",
 			},
 		}}

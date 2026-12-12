@@ -978,8 +978,8 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"shop_id":    "shop-1",
 				"reason":     "Payment expired after timeout",
 			},
-			forbidden: []string{"Order Cancelled", "Payment expired after timeout"},
-			required:  []string{"Hủy đơn hàng NM-14", "Quá thời hạn thanh toán"},
+			forbidden: []string{"Order Cancelled", "Payment expired after timeout", "Hủy đơn hàng NM-14", "của cửa hàng đã hủy"},
+			required:  []string{"Đơn hàng NM-14 đã hủy", "Quá thời hạn thanh toán"},
 		},
 		{
 			eventID:   "evt-delivered",

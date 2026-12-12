@@ -431,5 +431,6 @@ test("AuthForms follows voice, empty-password login validation, and resumed OTP 
 
   assert.ok(authSrc.includes('initialStep === "otp" && !password'));
   assert.ok(authSrc.includes("Xác thực email"));
-  assert.ok(authSrc.includes("Nhập mã 6 chữ số đã gửi tới"));
+  assert.equal(authSrc.includes("Nhập mã 6 chữ số đã gửi tới"), false);
+  assert.ok(authSrc.includes("Mã đã được gửi tới"));
 });
