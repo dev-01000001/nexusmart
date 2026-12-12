@@ -364,16 +364,30 @@ func TestChatIntegrationPostgresRedisAndTwoInstances(t *testing.T) {
 		t.Fatalf("expected offline auto-reply, got %+v err=%v", offlineResp, err)
 	}
 
+	// 10h after offline auto-reply (10:05 ICT, inside work hours): still within 24h of a prior auto-reply, so no greeting.
 	clockMu.Lock()
-	curTime = curTime.Add(10 * time.Hour) // 10:05 ICT -> work hours, cooldown elapsed
+	curTime = curTime.Add(10 * time.Hour) // 10:05 ICT -> work hours, 10h after offline auto-reply
 	clockMu.Unlock()
-	greetResp, err := instB.grpc.SendMessage(buyerCtx, &chatv1.SendMessageRequest{
+	noGreetResp, err := instB.grpc.SendMessage(buyerCtx, &chatv1.SendMessageRequest{
 		ConversationId: convID,
 		Kind:           chatv1.MessageKind_MESSAGE_KIND_TEXT,
 		Body:           "Xin chao",
 	})
+	if err != nil || noGreetResp.GetAutoReply() != nil {
+		t.Fatalf("expected no greeting within 24h of offline auto-reply, got %+v err=%v", noGreetResp, err)
+	}
+
+	// More than 24h after the last auto-reply (next day 10:05 ICT, inside work hours): greeting fires once.
+	clockMu.Lock()
+	curTime = curTime.Add(24 * time.Hour) // next day 10:05 ICT -> >24h with no auto-reply
+	clockMu.Unlock()
+	greetResp, err := instB.grpc.SendMessage(buyerCtx, &chatv1.SendMessageRequest{
+		ConversationId: convID,
+		Kind:           chatv1.MessageKind_MESSAGE_KIND_TEXT,
+		Body:           "Xin chao ngay moi",
+	})
 	if err != nil || greetResp.GetAutoReply() == nil || greetResp.GetAutoReply().GetBody() != "Chao mung den shop-1!" {
-		t.Fatalf("expected greeting auto-reply, got %+v err=%v", greetResp, err)
+		t.Fatalf("expected greeting auto-reply after 24h without auto-replies, got %+v err=%v", greetResp, err)
 	}
 
 	// 6. Strict permissions: unrelated buyer and other shop seller rejected on gRPC.

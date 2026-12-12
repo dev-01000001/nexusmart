@@ -732,9 +732,9 @@ services:
       CHAT_RESPONSE_STATS_CACHE_TTL: ${CHAT_RESPONSE_STATS_CACHE_TTL:-2m}
       CHAT_IMAGE_MAX_BYTES: ${CHAT_IMAGE_MAX_BYTES:-5242880}
       CHAT_IMAGE_VALIDATE_MODE: ${CHAT_IMAGE_VALIDATE_MODE:-hybrid}
-      # Allow platform-served media (gateway:8080 for compose/e2e, SITE_ROOT_DOMAIN for storefront);
+      # Allow platform-served media (gateway:8080 for compose/e2e, SITE_ROOT_DOMAIN on 80/443, and SITE_ROOT_DOMAIN:WEB_PORT for dev/audit);
       # in production override with the public media/site host(s) only (never untrusted external domains).
-      CHAT_IMAGE_ALLOWED_HOSTS: ${CHAT_IMAGE_ALLOWED_HOSTS:-gateway:8080,${SITE_ROOT_DOMAIN:-nexusmart.localhost}}
+      CHAT_IMAGE_ALLOWED_HOSTS: ${CHAT_IMAGE_ALLOWED_HOSTS:-gateway:8080,${SITE_ROOT_DOMAIN:-nexusmart.localhost},${SITE_ROOT_DOMAIN:-nexusmart.localhost}:${WEB_PORT:-3300}}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-otel-collector:4317}
       OTEL_EXPORTER_OTLP_INSECURE: ${OTEL_EXPORTER_OTLP_INSECURE:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
