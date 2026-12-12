@@ -279,7 +279,7 @@ test("C4: FLASH_SALE_QUEUE_FULL wins over 429 rate-limit generic copy", async ()
   assert.equal(clientRes.status, 429);
   const body = await clientRes.json();
   assert.equal(body.error.code, "FLASH_SALE_QUEUE_FULL");
-  assert.match(body.error.message, /Hàng đợi Flash Sale hiện đã đầy/);
+  assert.equal(body.error.message, "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.");
   assert.doesNotMatch(body.error.message, /quá nhanh/);
 });
 
@@ -327,6 +327,45 @@ test("C4: REFUND_EXCEEDS_PAID matches unprefixed gRPC message from services/paym
   const body = await errorResponse(err).json();
   assert.match(body.error.message, /vượt quá số tiền đơn hàng đã thanh toán/);
   assert.match(body.error.message, /Vui lòng/);
+});
+
+test("EXCHANGE_PRICE_HIGHER maps to specific Vietnamese copy and overrides generic 409", async () => {
+  const expectedMsg =
+    "Phân loại bạn muốn đổi có giá cao hơn phân loại đã mua. Vui lòng chọn phân loại cùng giá hoặc gửi yêu cầu trả hàng/hoàn tiền.";
+
+  // gRPC FailedPrecondition -> 409 FAILED_PRECONDITION with EXCHANGE_PRICE_HIGHER prefix
+  const res = new Response(
+    JSON.stringify({
+      error: {
+        code: "FAILED_PRECONDITION",
+        message: "EXCHANGE_PRICE_HIGHER: replacement SKU price exceeds original item price",
+      },
+    }),
+    { status: 409, headers: { "Content-Type": "application/json" } }
+  );
+  const err = await errorFromResponse(res);
+  assert.equal(err.status, 409);
+  assert.equal(err.code, "EXCHANGE_PRICE_HIGHER");
+  assert.equal(err.safeMessageSpecific, true);
+  const clientRes = errorResponse(err, {
+    FAILED_PRECONDITION: "Không thể xử lý yêu cầu đổi hàng lúc này.",
+    conflict: "Dữ liệu vừa thay đổi. Vui lòng tải lại trang và thử lại.",
+  });
+  assert.equal(clientRes.status, 409);
+  const body = await clientRes.json();
+  assert.equal(body.error.code, "EXCHANGE_PRICE_HIGHER");
+  assert.equal(body.error.message, expectedMsg);
+
+  // Canonical code EXCHANGE_PRICE_HIGHER also maps cleanly
+  const fromCanonical = sanitizeGatewayError(409, {
+    error: {
+      code: "EXCHANGE_PRICE_HIGHER",
+      message: "EXCHANGE_PRICE_HIGHER: target sku price is higher",
+    },
+  });
+  assert.equal(fromCanonical.code, "EXCHANGE_PRICE_HIGHER");
+  assert.equal(fromCanonical.specific, true);
+  assert.equal(fromCanonical.message, expectedMsg);
 });
 
 test("Generic 409 copy, technical-jargon cleanup, and glossary 12/12 compliance in error-map", () => {

@@ -29,6 +29,7 @@ const (
 	shopCustomerMaxTags               = 20
 	shopCustomerTagMaxRunes           = 32
 	shopCustomerKeywordMaxRunes       = 100
+	shopCustomerMaxBuyerIDs           = 100
 	shopCustomerDefaultSort           = "last_order_desc"
 )
 
@@ -151,8 +152,37 @@ func shopCustomerPage(page, pageSize, def, maxSize int32) (int32, int32, int64) 
 	return page, pageSize, int64(page-1) * int64(pageSize)
 }
 
+// normalizeShopCustomerBuyerIDs validates, trims, and deduplicates buyer_ids (max 100).
+// Always returns a non-nil slice so SQL array parameters never bind NULL.
+func normalizeShopCustomerBuyerIDs(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return []string{}, nil
+	}
+	if len(raw) > shopCustomerMaxBuyerIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "buyer_ids tối đa %d phần tử", shopCustomerMaxBuyerIDs)
+	}
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, r := range raw {
+		id := strings.TrimSpace(r)
+		if id == "" || strings.ContainsRune(id, 0) {
+			return nil, status.Error(codes.InvalidArgument, "buyer_ids chứa giá trị không hợp lệ")
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
 func buildListShopCustomersParams(shopID string, req *orderv1.ListShopCustomersRequest) (db.ListShopCustomersParams, error) {
 	pattern, last4, err := parseShopCustomerKeyword(req.GetKeyword())
+	if err != nil {
+		return db.ListShopCustomersParams{}, err
+	}
+	buyerIDs, err := normalizeShopCustomerBuyerIDs(req.GetBuyerIds())
 	if err != nil {
 		return db.ListShopCustomersParams{}, err
 	}
@@ -183,6 +213,7 @@ func buildListShopCustomersParams(shopID string, req *orderv1.ListShopCustomersR
 		SortBy:         sortBy,
 		PageOffset:     offset,
 		PageLimit:      limit,
+		BuyerIds:       buyerIDs,
 	}, nil
 }
 

@@ -27,7 +27,7 @@ func TestSKUStockConstraint_RespectsLegacyFlashSaleReservedStock(t *testing.T) {
 	srv := New(st, nil)
 
 	adminCtx := ctxWithRole("admin-1", "admin", "")
-	buyerCtx := ctxWithRole("buyer-1", "buyer", "")
+	orderSvcCtx := ctxWithService("order-service")
 	sellerCtx := ctxWithRole("seller-1", "seller", "shop-1")
 
 	_, prod := setupApprovedProduct(t, srv, "shop-1", []*productv1.SKUInput{
@@ -39,7 +39,7 @@ func TestSKUStockConstraint_RespectsLegacyFlashSaleReservedStock(t *testing.T) {
 
 	// Simulate legacy flash_sale_reserved_stock=6 on sku1 alongside reserved_stock=4 (total reserved = 10).
 	st.SetSKUFlashSaleReservedStockForTest(sku1ID, 6)
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-guard-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: sku1ID, Quantity: 4}},
 	}); err != nil {
@@ -58,7 +58,7 @@ func TestSKUStockConstraint_RespectsLegacyFlashSaleReservedStock(t *testing.T) {
 	}
 
 	// ReserveStock cannot consume past available_stock (10).
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-guard-over",
 		Items:   []*productv1.StockReservationItem{{SkuId: sku1ID, Quantity: 11}},
 	}); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "INSUFFICIENT_STOCK") {

@@ -1,10 +1,11 @@
 // Shared helpers for NexusMart functional UI flow checks (works on both old 43101 & new 43110).
 // Locator policy (s9-qa.md §3): ONLY role + Vietnamese visible text (getByRole, getByLabel, getByText).
+import { createRequire } from "node:module";
+import path from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 
-export const DEFAULT_PW_MODULE =
-  process.env.PLAYWRIGHT_MODULE ||
-  "/home/tai/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs";
+export const DEFAULT_PW_MODULE = process.env.PLAYWRIGHT_MODULE?.trim() || "";
 
 export const MAILPIT_URL = (
   process.env.MAILPIT_URL || "http://127.0.0.1:48025"
@@ -36,8 +37,34 @@ export function siteOrigin(site, port) {
   return `http://${site}.nexusmart.localhost:${port}`;
 }
 
+export async function loadPlaywright() {
+  const explicit = process.env.PLAYWRIGHT_MODULE?.trim();
+  let spec;
+  if (explicit) {
+    spec =
+      explicit.startsWith("/") ||
+      explicit.startsWith("./") ||
+      explicit.startsWith("../")
+        ? pathToFileURL(path.resolve(explicit)).href
+        : explicit;
+  } else {
+    try {
+      const req = createRequire(
+        new URL("../playwright/package.json", import.meta.url),
+      );
+      spec = pathToFileURL(req.resolve("playwright")).href;
+    } catch {
+      throw new Error(
+        "Không tìm thấy module playwright; hãy cài trong tests/playwright (npm --prefix tests/playwright ci) hoặc đặt PLAYWRIGHT_MODULE=/duong/dan/toi/playwright/index.mjs.",
+      );
+    }
+  }
+  const mod = await import(spec);
+  return mod.chromium ? mod : mod.default;
+}
+
 export async function launchBrowser() {
-  const { chromium } = await import(DEFAULT_PW_MODULE);
+  const { chromium } = await loadPlaywright();
   return chromium.launch({
     channel: "chrome",
     // ha-noi redirects 308 to its verified custom primary_host (hanoi-knit.verified.test).
@@ -287,4 +314,27 @@ export async function waitAnyVisible(locators, timeout = 10_000) {
     await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error("Không thấy phần tử mong đợi hiển thị đúng hạn.");
+}
+
+/**
+ * Replace `{placeholder}` tokens in a route string from `ids` (object or Map).
+ * Returns null if any placeholder is missing or empty.
+ */
+export function substituteRoutePlaceholders(route, ids = {}) {
+  let missing = false;
+  const out = String(route).replace(/\{(\w+)\}/g, (_, key) => {
+    const raw =
+      ids instanceof Map
+        ? ids.get(key)
+        : ids && Object.prototype.hasOwnProperty.call(ids, key)
+          ? ids[key]
+          : undefined;
+    const val = typeof raw === "string" ? raw.trim() : "";
+    if (!val) {
+      missing = true;
+      return "";
+    }
+    return encodeURIComponent(val);
+  });
+  return missing ? null : out;
 }

@@ -1201,6 +1201,8 @@ func (s *PromotionService) releaseFlashItemSlots(ctx context.Context, itemID str
 }
 
 // ListActiveFlashSales returns active (and optionally upcoming) flash sales with live remaining slots from Redis.
+// When called with a verified end-user JWT, each item also includes user_used_count and (when per_user_limit > 0)
+// user_remaining, loaded in a single batched Redis MGET + Postgres GetUserUsageBatch call with zero extra lookups for guests.
 func (s *PromotionService) ListActiveFlashSales(ctx context.Context, req *promotionv1.ListActiveFlashSalesRequest) (*promotionv1.ListActiveFlashSalesResponse, error) {
 	now := s.nowFn()
 	sales, err := s.store.ListFlashSales(ctx, now, req.GetIncludeUpcoming())
@@ -1208,22 +1210,77 @@ func (s *PromotionService) ListActiveFlashSales(ctx context.Context, req *promot
 		return nil, status.Errorf(codes.Internal, "list flash sales: %v", err)
 	}
 
-	var slotKeys []string
+	var userID string
+	if claims, ok := auth.ClaimsFromContext(ctx); ok && claims.Service == "" {
+		userID = strings.TrimSpace(claims.UserID())
+	}
+
+	totalItems := 0
+	for _, fs := range sales {
+		totalItems += len(fs.Items)
+	}
+
+	keysCap := totalItems
+	if userID != "" {
+		keysCap = totalItems * 2
+	}
+	redisKeys := make([]string, 0, keysCap)
+	var usageTargets []store.UserUsageKey
+	if userID != "" && totalItems > 0 {
+		usageTargets = make([]store.UserUsageKey, 0, totalItems)
+	}
 	for _, fs := range sales {
 		for _, item := range fs.Items {
-			slotKeys = append(slotKeys, lua.FlashRemainingKey(item.ID))
+			redisKeys = append(redisKeys, lua.FlashRemainingKey(item.ID))
+			if userID != "" {
+				redisKeys = append(redisKeys, lua.FlashUserKey(item.ID, userID))
+				usageTargets = append(usageTargets, store.UserUsageKey{
+					Kind:     domain.UsageKindFlash,
+					TargetID: item.ID,
+				})
+			}
 		}
 	}
-	liveSlots, err := s.engine.MGetInt64(ctx, slotKeys)
+
+	liveVals, err := s.engine.MGetInt64(ctx, redisKeys)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "read live flash sale slots: %v", err)
+	}
+
+	var userUsedByItem map[string]int32
+	if userID != "" {
+		userUsedByItem = make(map[string]int32, totalItems)
+		if len(usageTargets) > 0 {
+			pgUsage, err := s.store.GetUserUsageBatch(ctx, userID, usageTargets)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "read user flash sale usage: %v", err)
+			}
+			for _, fs := range sales {
+				for _, item := range fs.Items {
+					var redisUsed int32
+					if live, ok := liveVals[lua.FlashUserKey(item.ID, userID)]; ok && live > 0 {
+						if live > math.MaxInt32 {
+							redisUsed = math.MaxInt32
+						} else {
+							redisUsed = int32(live)
+						}
+					}
+					pgUsed := max(pgUsage[store.UserUsageKey{Kind: domain.UsageKindFlash, TargetID: item.ID}], 0)
+					userUsedByItem[item.ID] = max(redisUsed, pgUsed)
+				}
+			}
+		}
 	}
 
 	resp := &promotionv1.ListActiveFlashSalesResponse{
 		FlashSales: make([]*promotionv1.FlashSale, 0, len(sales)),
 	}
 	for i := range sales {
-		resp.FlashSales = append(resp.FlashSales, flashSaleToProto(&sales[i], liveSlots, now))
+		pbSale := flashSaleToProto(&sales[i], liveVals, now)
+		if userUsedByItem != nil {
+			attachFlashSaleUserUsage(pbSale, userUsedByItem)
+		}
+		resp.FlashSales = append(resp.FlashSales, pbSale)
 	}
 	return resp, nil
 }
@@ -2816,6 +2873,25 @@ func flashSaleItemToProto(item *domain.FlashSaleItem, remaining int32) *promotio
 		pb.CreatedAt = timestamppb.New(item.CreatedAt)
 	}
 	return pb
+}
+
+func attachFlashSaleUserUsage(fs *promotionv1.FlashSale, userUsedByItem map[string]int32) {
+	if fs == nil || userUsedByItem == nil {
+		return
+	}
+	for _, item := range fs.Items {
+		if item == nil {
+			continue
+		}
+		used := max(userUsedByItem[item.GetId()], 0)
+		item.UserUsedCount = &used
+		if limit := item.GetPerUserLimit(); limit > 0 {
+			rem := max(limit-used, 0)
+			item.UserRemaining = &rem
+		} else {
+			item.UserRemaining = nil
+		}
+	}
 }
 
 func protoScopeToDomain(s promotionv1.VoucherScope) (string, error) {

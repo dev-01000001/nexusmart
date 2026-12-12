@@ -52,10 +52,10 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "BANNED_CONTENT",
   "PROHIBITED_CATEGORY",
   "FLASH_SALE_COD_NOT_ALLOWED",
+  "FLASH_SALE_QUEUE_FULL",
   "FLASH_SALE_NOT_ACTIVE",
   "FLASH_SALE_ENDED",
   "FLASH_SOLD_OUT",
-  "FLASH_SALE_QUEUE_FULL",
   "FLASH_SALE_SKU_MISMATCH",
   "FLASH_SALE_SHOP_MISMATCH",
   "FLASH_SALE_INVALID_PRICE",
@@ -112,6 +112,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "SITE_SUSPENDED",
   "INVALID_CURRENT_PASSWORD",
   "BUYER_BLOCKED_BY_SHOP",
+  "EXCHANGE_PRICE_HIGHER",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -448,6 +449,9 @@ function resolveSpecificVietnameseMessage(
     lower.includes("hàng trả đã giao về cửa hàng")
   ) {
     return "Cửa hàng đã nhận hàng trả nên không thể gửi yêu cầu trả hàng lại.";
+  }
+  if (code === "EXCHANGE_PRICE_HIGHER" || lower.includes("exchange_price_higher")) {
+    return "Phân loại bạn muốn đổi có giá cao hơn phân loại đã mua. Vui lòng chọn phân loại cùng giá hoặc gửi yêu cầu trả hàng/hoàn tiền.";
   }
   if (lower.includes("evidence") && (lower.includes("url") || lower.includes("5"))) {
     return "Tối đa 5 liên kết bằng chứng hợp lệ (mỗi liên kết tối đa 500 ký tự). Vui lòng kiểm tra lại trước khi gửi.";
@@ -813,7 +817,7 @@ function resolveSpecificVietnameseMessage(
   ) {
     return "Dữ liệu đơn hàng hoặc khuyến mãi không thuộc cửa hàng bạn đang truy cập. Vui lòng tải lại trang và thử lại.";
   }
-  if (code === "INVALID_PRICE" || lower.includes("invalid_price")) {
+  if (code === "INVALID_PRICE" || /^invalid_price\b/.test(lower.trim())) {
     return "Giá sản phẩm không hợp lệ. Vui lòng tải lại trang và thử lại.";
   }
   if (lower.includes("only completed orders can be reviewed")) {
@@ -997,7 +1001,7 @@ function resolveSpecificVietnameseMessage(
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
   }
   if (code === "FLASH_SALE_QUEUE_FULL" || lower.includes("flash_sale_queue_full")) {
-    return "Hàng đợi Flash Sale hiện đã đầy. Vui lòng quay lại sau ít phút.";
+    return "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.";
   }
   if (
     code === "FLASH_SALE_NOT_ACTIVE" ||

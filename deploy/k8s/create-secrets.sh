@@ -177,6 +177,7 @@ if [[ "${NAMESPACE}" == "nexusmart-production" ]]; then
   require_prod_var NOTIFICATION_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for notification-service"
   require_prod_var SEARCH_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for search-service"
   require_prod_var CHAT_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for chat-service"
+  require_prod_var ASSISTANT_SERVICE_JWT_PRIVATE_KEY "Ed25519 seed for assistant-service"
   require_prod_var CHAT_WS_TICKET_SECRET "HMAC secret for chat WebSocket tickets"
   require_prod_var ADMIN_BOOTSTRAP_PASSWORD
   require_prod_var BANK_ACCOUNT_KEY "required by user service startup (32-byte base64)"
@@ -420,6 +421,7 @@ apply_secret nexusmart-assistant-secret \
   "DATABASE_URL=$(db_url assistant_db)" \
   "REDIS_PASSWORD=${REDIS_PASSWORD}" \
   "USER_JWT_PUBLIC_JWKS=${USER_JWT_PUBLIC_JWKS}" \
+  "SERVICE_JWT_PRIVATE_KEY=${ASSISTANT_SERVICE_JWT_PRIVATE_KEY}" \
   "SERVICE_PUBLIC_JWKS=${SERVICE_PUBLIC_JWKS}" \
   "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}" \
   "EMBEDDING_API_KEY=${EMBEDDING_API_KEY}"

@@ -872,6 +872,8 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 	var (
 		freshUser    db.User
 		accessToken  string
+		accessJTI    string
+		familyID     string
 		refreshPlain string
 	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
@@ -895,7 +897,7 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 			return status.Error(codes.PermissionDenied, "account is not active")
 		}
 
-		tok, _, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
+		tok, jti, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
 		if signErr != nil {
 			s.log.ErrorContext(ctx, "login: failed to sign access token", slog.String("user_id", u.ID), slog.String("error", signErr.Error()))
 			return status.Error(codes.Internal, "failed to sign access token")
@@ -905,11 +907,12 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 			s.log.ErrorContext(ctx, "login: failed to generate refresh token", slog.String("user_id", u.ID), slog.String("error", genErr.Error()))
 			return status.Error(codes.Internal, "failed to generate refresh token")
 		}
+		famID := uuid.NewString()
 		now := s.now()
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
 			ID:         uuid.NewString(),
 			UserID:     u.ID,
-			FamilyID:   uuid.NewString(),
+			FamilyID:   famID,
 			TokenHash:  rHash,
 			ExpiresAt:  now.Add(s.opts.RefreshTTL),
 			UserAgent:  sanitizeUserAgent(req.GetUserAgent()),
@@ -925,6 +928,8 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 		}
 		freshUser = u
 		accessToken = tok
+		accessJTI = jti
+		familyID = famID
 		refreshPlain = rPlain
 		return nil
 	})
@@ -942,6 +947,7 @@ func (s *Server) Login(ctx context.Context, req *userv1.LoginRequest) (*userv1.L
 		return nil, status.Error(codes.Internal, "failed to issue login session")
 	}
 
+	s.bindAccessTokenSession(ctx, accessJTI, freshUser.ID, familyID)
 	_ = s.sec.ClearLoginFailures(ctx, email)
 	s.log.InfoContext(ctx, "user logged in", slog.String("user_id", freshUser.ID), slog.String("role", freshUser.Role))
 	return &userv1.LoginResponse{
@@ -993,7 +999,10 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 	}
 	newID := uuid.NewString()
 
-	var accessToken string
+	var (
+		accessToken string
+		accessJTI   string
+	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		// Lock users FOR SHARE first (same lock order users -> refresh_tokens as lock/role/reset).
 		user, txErr := q.GetUserByIDForShare(ctx, existing.UserID)
@@ -1018,7 +1027,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 			return errRefreshTokenAccountInactive
 		}
 
-		tok, _, _, signErr := s.authMgr.SignAccessToken(user.ID, user.Role, effectiveSellerShopID(user))
+		tok, jti, _, signErr := s.authMgr.SignAccessToken(user.ID, user.Role, effectiveSellerShopID(user))
 		if signErr != nil {
 			s.log.ErrorContext(ctx, "refresh_token: failed to sign access token", slog.String("user_id", user.ID), slog.String("error", signErr.Error()))
 			return status.Error(codes.Internal, "failed to sign access token")
@@ -1045,6 +1054,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 			return txErr
 		}
 		accessToken = tok
+		accessJTI = jti
 		return nil
 	})
 	if err != nil {
@@ -1065,6 +1075,8 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 		s.log.ErrorContext(ctx, "refresh_token: failed to rotate refresh token", slog.String("user_id", existing.UserID), slog.String("error", err.Error()))
 		return nil, status.Error(codes.Internal, "failed to rotate refresh token")
 	}
+
+	s.bindAccessTokenSession(ctx, accessJTI, existing.UserID, existing.FamilyID)
 
 	return &userv1.RefreshTokenResponse{
 		AccessToken:      accessToken,

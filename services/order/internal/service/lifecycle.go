@@ -17,7 +17,6 @@ import (
 	shippingv1 "github.com/nexusmart/core/gen/go/nexusmart/shipping/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
-	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
@@ -90,16 +89,19 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 	canReadAdminOrders := caller.HasCapability(auth.CapOrdersRead)
 
 	var buyerFilter, shopFilter string
+	var usedAdminReadScope bool
 
 	switch scope {
 	case "admin":
 		if !canReadAdminOrders {
 			return nil, status.Error(codes.PermissionDenied, "orders.read capability required to list all orders")
 		}
+		usedAdminReadScope = true
 		buyerFilter = strings.TrimSpace(req.GetBuyerId())
 		shopFilter = strings.TrimSpace(req.GetShopId())
 	case "seller":
 		if canReadAdminOrders {
+			usedAdminReadScope = true
 			shopFilter = strings.TrimSpace(req.GetShopId())
 			buyerFilter = strings.TrimSpace(req.GetBuyerId())
 		} else {
@@ -113,9 +115,11 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 		}
 	default:
 		if canReadAdminOrders && req.GetBuyerId() == "" && req.GetShopId() != "" {
+			usedAdminReadScope = true
 			shopFilter = strings.TrimSpace(req.GetShopId())
 		} else if canReadAdminOrders && scope == "" && req.GetBuyerId() == "" {
 			// Authorized staff with no explicit filter sees all orders.
+			usedAdminReadScope = true
 			buyerFilter = ""
 			shopFilter = ""
 		} else {
@@ -127,7 +131,11 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 			}
 			buyerFilter = caller.UserID
 			if canReadAdminOrders && req.GetBuyerId() != "" {
-				buyerFilter = strings.TrimSpace(req.GetBuyerId())
+				targetBuyer := strings.TrimSpace(req.GetBuyerId())
+				buyerFilter = targetBuyer
+				if targetBuyer != caller.UserID {
+					usedAdminReadScope = true
+				}
 			}
 		}
 	}
@@ -250,8 +258,8 @@ func (s *OrderService) ListOrders(ctx context.Context, req *orderv1.ListOrdersRe
 	orders := make([]*orderv1.Order, 0, len(listRes.Orders))
 	for _, agg := range listRes.Orders {
 		ordProto := aggregateToProtoForCaller(agg, caller)
-		if isAdminListScope && ordProto.GetShippingAddress() != nil && ordProto.GetShippingAddress().GetRecipientPhone() != "" {
-			ordProto.ShippingAddress.RecipientPhone = logger.MaskPhone(ordProto.ShippingAddress.RecipientPhone)
+		if isAdminListScope || usedAdminReadScope || !canViewUnmaskedRecipientPhoneInList(caller, agg.Order) {
+			maskOrderRecipientPhone(ordProto)
 		}
 		orders = append(orders, ordProto)
 	}
@@ -905,9 +913,9 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		return nil, status.Error(codes.FailedPrecondition, "Yêu cầu tạo vận đơn đã quá hạn. Vui lòng thử lại.")
 	}
 
-	// Always call CreateShipment (idempotent on shipping side: returns live shipment or creates
-	// a replacement if a previous shipment was cancelled during a partial cancel failure).
-	shipResp, err := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{
+	// Always call CreateShipment using order-service's internal service token (v-16; idempotent on
+	// shipping side: returns live shipment or creates a replacement if a previous shipment was cancelled).
+	shipResp, err := s.clients.Shipping.CreateShipment(clients.WithInternalAdminContext(ctx), &shippingv1.CreateShipmentRequest{
 		OrderId:      agg.Order.ID,
 		OrderCode:    agg.Order.OrderCode,
 		ShopId:       agg.Order.ShopID,

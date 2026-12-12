@@ -760,12 +760,14 @@ func (s *Server) LoginWithGoogle(ctx context.Context, req *userv1.LoginWithGoogl
 	var (
 		user             db.User
 		refreshPlain     string
+		sessionFamilyID  string
 		isNewUser        bool
 		reclaimedPending bool
 	)
 
 	// Retry once on concurrent unique violation during first-time OAuth signup/linking.
 	for attempt := 0; attempt < 2; attempt++ {
+		sessionFamilyID = ""
 		isNewUser = false
 		reclaimedPending = false
 		err = s.store.WithTx(ctx, func(q db.Querier) error {
@@ -908,10 +910,11 @@ func (s *Server) LoginWithGoogle(ctx context.Context, req *userv1.LoginWithGoogl
 			if genErr != nil {
 				return genErr
 			}
+			famID := uuid.NewString()
 			if _, rtErr := q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
 				ID:         uuid.NewString(),
 				UserID:     targetUser.ID,
-				FamilyID:   uuid.NewString(),
+				FamilyID:   famID,
 				TokenHash:  rHash,
 				ExpiresAt:  now.Add(s.opts.RefreshTTL),
 				UserAgent:  userAgent,
@@ -929,6 +932,7 @@ func (s *Server) LoginWithGoogle(ctx context.Context, req *userv1.LoginWithGoogl
 			}
 			user = targetUser
 			refreshPlain = rPlain
+			sessionFamilyID = famID
 			return nil
 		})
 		if err == nil {
@@ -957,7 +961,7 @@ func (s *Server) LoginWithGoogle(ctx context.Context, req *userv1.LoginWithGoogl
 	if waitErr := s.waitPastRevokedBefore(ctx, user.ID); waitErr != nil {
 		return nil, waitErr
 	}
-	accessToken, _, _, signErr := s.authMgr.SignAccessToken(user.ID, user.Role, effectiveSellerShopID(user))
+	accessToken, accessJTI, _, signErr := s.authMgr.SignAccessToken(user.ID, user.Role, effectiveSellerShopID(user))
 	if signErr != nil {
 		s.log.ErrorContext(ctx, "login_with_google: failed to sign access token",
 			slog.String("user_id", user.ID),
@@ -965,6 +969,7 @@ func (s *Server) LoginWithGoogle(ctx context.Context, req *userv1.LoginWithGoogl
 		)
 		return nil, status.Error(codes.Internal, "failed to sign access token")
 	}
+	s.bindAccessTokenSession(ctx, accessJTI, user.ID, sessionFamilyID)
 
 	s.log.InfoContext(ctx, "user logged in with google",
 		slog.String("user_id", user.ID),
@@ -1003,8 +1008,45 @@ func (s *Server) validateHandoffTargetHost(ctx context.Context, rawHost string) 
 	return normalized, nil
 }
 
+// bindAccessTokenSession records a short-lived JTI -> refresh session family binding in Redis
+// so CreateLoginHandoff can verify and inherit the caller's live DB session.
+func (s *Server) bindAccessTokenSession(ctx context.Context, jti, userID, sessionID string) {
+	if s.sec == nil || strings.TrimSpace(jti) == "" || !isValidUUID(userID) || !isValidUUID(sessionID) {
+		return
+	}
+	if err := s.sec.SaveTokenSession(ctx, jti, userID, sessionID, s.opts.AccessTTL); err != nil {
+		s.log.WarnContext(ctx, "failed to bind access token to session",
+			slog.String("user_id", userID),
+			slog.String("error", err.Error()),
+		)
+	}
+}
+
+// findActiveSessionByFamily looks up an active (unrevoked and unexpired as of now) refresh token
+// belonging to the given user and session family.
+func findActiveSessionByFamily(ctx context.Context, q db.Querier, userID, familyID string, now time.Time) (db.RefreshToken, bool, error) {
+	rows, err := q.ListActiveUserSessions(ctx, userID)
+	if err != nil {
+		return db.RefreshToken{}, false, err
+	}
+	var (
+		matched db.RefreshToken
+		found   bool
+	)
+	for _, rt := range rows {
+		if rt.FamilyID != familyID || rt.RevokedAt != nil || !rt.ExpiresAt.After(now) {
+			continue
+		}
+		if !found || rt.ExpiresAt.After(matched.ExpiresAt) {
+			matched = rt
+			found = true
+		}
+	}
+	return matched, found, nil
+}
+
 // CreateLoginHandoff issues a single-use 32-byte random handoff code (stored hashed in Redis, 60s TTL)
-// bound to the authenticated user and verified target_host (UC-B11).
+// bound to the authenticated user's active session, access token iat/jti, and verified target_host (UC-B11).
 func (s *Server) CreateLoginHandoff(ctx context.Context, req *userv1.CreateLoginHandoffRequest) (*userv1.CreateLoginHandoffResponse, error) {
 	claims, err := s.requireAuthClaims(ctx)
 	if err != nil {
@@ -1037,11 +1079,50 @@ func (s *Server) CreateLoginHandoff(ctx context.Context, req *userv1.CreateLogin
 		return nil, status.Error(codes.PermissionDenied, errMsgAccountLockedB11)
 	}
 
+	sourceJTI := strings.TrimSpace(claims.JTI())
+	if sourceJTI == "" || claims.IssuedAt == nil || claims.IssuedAt.Time.Unix() <= 0 {
+		return nil, status.Error(codes.Unauthenticated, "access token is not bound to an active session")
+	}
+	sessUserID, sourceSessionID, sessErr := s.sec.GetTokenSession(ctx, sourceJTI)
+	if sessErr != nil {
+		if errors.Is(sessErr, security.ErrTokenSessionNotFound) {
+			return nil, status.Error(codes.Unauthenticated, "session has been revoked or expired")
+		}
+		s.log.ErrorContext(ctx, "create_login_handoff: failed to resolve token session",
+			slog.String("user_id", user.ID),
+			slog.String("error", sessErr.Error()),
+		)
+		return nil, status.Error(codes.Unavailable, "login handoff service unavailable")
+	}
+	if sessUserID != user.ID || !isValidUUID(sourceSessionID) {
+		return nil, status.Error(codes.Unauthenticated, "session has been revoked or expired")
+	}
+
+	sourceSession, active, dbErr := findActiveSessionByFamily(ctx, s.store, user.ID, sourceSessionID, s.now())
+	if dbErr != nil {
+		s.log.ErrorContext(ctx, "create_login_handoff: failed to verify active session",
+			slog.String("user_id", user.ID),
+			slog.String("error", dbErr.Error()),
+		)
+		return nil, status.Error(codes.Internal, "failed to verify active session")
+	}
+	if !active {
+		return nil, status.Error(codes.Unauthenticated, "session has been revoked or expired")
+	}
+
 	plainCode, codeHash, err := generateOpaqueToken()
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to generate handoff code")
 	}
-	if err := s.sec.SaveLoginHandoff(ctx, codeHash, user.ID, targetHost, loginHandoffTTL); err != nil {
+	rec := security.LoginHandoffRecord{
+		UserID:          user.ID,
+		TargetHost:      targetHost,
+		SourceJTI:       sourceJTI,
+		SourceIAT:       claims.IssuedAt.Time.Unix(),
+		SourceSessionID: sourceSession.FamilyID,
+		SourceExpiresAt: sourceSession.ExpiresAt.UTC(),
+	}
+	if err := s.sec.SaveLoginHandoff(ctx, codeHash, rec, loginHandoffTTL); err != nil {
 		s.log.ErrorContext(ctx, "create_login_handoff: failed to store handoff in redis",
 			slog.String("user_id", user.ID),
 			slog.String("error", err.Error()),
@@ -1060,8 +1141,9 @@ func (s *Server) CreateLoginHandoff(ctx context.Context, req *userv1.CreateLogin
 	}, nil
 }
 
-// RedeemLoginHandoff atomically consumes a single-use handoff code, verifies target host and ACTIVE user status,
-// and mints a fresh access+refresh session for the target host (UC-B11).
+// RedeemLoginHandoff atomically consumes a single-use handoff code, verifies target host, ACTIVE user status,
+// revocation watermarks against the source token's iat/jti, and source DB session liveness,
+// and mints a fresh session whose refresh lifetime never exceeds the source session's remaining lifetime (UC-B11).
 func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLoginHandoffRequest) (*userv1.RedeemLoginHandoffResponse, error) {
 	if s.sec == nil {
 		return nil, status.Error(codes.Unavailable, "login handoff service unavailable")
@@ -1075,7 +1157,7 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		return nil, status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
 	}
 
-	userID, targetHost, err := s.sec.ConsumeLoginHandoff(ctx, hashToken(rawCode))
+	rec, err := s.sec.ConsumeLoginHandoff(ctx, hashToken(rawCode))
 	if err != nil {
 		if errors.Is(err, security.ErrLoginHandoffNotFound) {
 			return nil, status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
@@ -1083,24 +1165,25 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		s.log.ErrorContext(ctx, "redeem_login_handoff: redis error", slog.String("error", err.Error()))
 		return nil, status.Error(codes.Unavailable, "login handoff service unavailable")
 	}
-	if host != targetHost || !isValidUUID(userID) {
+	if host != rec.TargetHost || !isValidUUID(rec.UserID) || !isValidUUID(rec.SourceSessionID) || strings.TrimSpace(rec.SourceJTI) == "" || rec.SourceIAT <= 0 {
 		return nil, status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
-	}
-
-	if waitErr := s.waitPastRevokedBefore(ctx, userID); waitErr != nil {
-		return nil, waitErr
 	}
 
 	rawIP := auditIPFromContext(ctx, nil, "")
 	userAgent := sanitizeUserAgent(req.GetUserAgent())
+	sourceIssuedAt := time.Unix(rec.SourceIAT, 0).UTC()
 
 	var (
 		freshUser    db.User
 		accessToken  string
+		accessJTI    string
+		newFamilyID  string
 		refreshPlain string
 	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
-		u, txErr := q.GetUserByIDForShare(ctx, userID)
+		// Lock users FOR SHARE first so concurrent Lock/ResetPassword/ChangePassword/RoleChange
+		// transactions either commit before our revocation/session checks or revoke our new token after.
+		u, txErr := q.GetUserByIDForShare(ctx, rec.UserID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
 				return status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
@@ -1111,7 +1194,39 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 			return status.Error(codes.PermissionDenied, errMsgAccountLockedB11)
 		}
 
-		tok, _, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
+		revoked, revErr := s.sec.IsTokenRevoked(ctx, u.ID, rec.SourceJTI, &sourceIssuedAt)
+		if revErr != nil {
+			s.log.ErrorContext(ctx, "redeem_login_handoff: failed to check token revocation",
+				slog.String("user_id", u.ID),
+				slog.String("error", revErr.Error()),
+			)
+			return status.Error(codes.Unavailable, "login handoff service unavailable")
+		}
+		if revoked {
+			return status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
+		}
+
+		now := s.now()
+		sourceSession, active, sessErr := findActiveSessionByFamily(ctx, q, u.ID, rec.SourceSessionID, now)
+		if sessErr != nil {
+			return sessErr
+		}
+		if !active {
+			return status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
+		}
+
+		refreshExpiresAt := now.Add(s.opts.RefreshTTL)
+		if sourceSession.ExpiresAt.Before(refreshExpiresAt) {
+			refreshExpiresAt = sourceSession.ExpiresAt
+		}
+		if !rec.SourceExpiresAt.IsZero() && rec.SourceExpiresAt.Before(refreshExpiresAt) {
+			refreshExpiresAt = rec.SourceExpiresAt
+		}
+		if !refreshExpiresAt.After(now) {
+			return status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
+		}
+
+		tok, jti, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
 		if signErr != nil {
 			return status.Error(codes.Internal, "failed to sign access token")
 		}
@@ -1119,13 +1234,13 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		if genErr != nil {
 			return status.Error(codes.Internal, "failed to generate refresh token")
 		}
-		now := s.now()
+		famID := uuid.NewString()
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
 			ID:         uuid.NewString(),
 			UserID:     u.ID,
-			FamilyID:   uuid.NewString(),
+			FamilyID:   famID,
 			TokenHash:  rHash,
-			ExpiresAt:  now.Add(s.opts.RefreshTTL),
+			ExpiresAt:  refreshExpiresAt,
 			UserAgent:  userAgent,
 			IPAddress:  rawIP,
 			LastUsedAt: now,
@@ -1135,12 +1250,14 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		if txErr = s.recordActivityTx(ctx, q, u.ID, ActivityEventLoginSucceeded, ActivityCategoryAuth, rawIP, map[string]any{
 			"role":        u.Role,
 			"via":         "handoff",
-			"target_host": targetHost,
+			"target_host": rec.TargetHost,
 		}); txErr != nil {
 			return txErr
 		}
 		freshUser = u
 		accessToken = tok
+		accessJTI = jti
+		newFamilyID = famID
 		refreshPlain = rPlain
 		return nil
 	})
@@ -1149,15 +1266,17 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 			return nil, err
 		}
 		s.log.ErrorContext(ctx, "redeem_login_handoff: failed to issue session",
-			slog.String("user_id", userID),
+			slog.String("user_id", rec.UserID),
 			slog.String("error", err.Error()),
 		)
 		return nil, status.Error(codes.Internal, "failed to redeem login handoff")
 	}
 
+	s.bindAccessTokenSession(ctx, accessJTI, freshUser.ID, newFamilyID)
+
 	s.log.InfoContext(ctx, "login handoff redeemed",
 		slog.String("user_id", freshUser.ID),
-		slog.String("target_host", targetHost),
+		slog.String("target_host", rec.TargetHost),
 	)
 	return &userv1.RedeemLoginHandoffResponse{
 		AccessToken:      accessToken,

@@ -513,7 +513,6 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 			prefs = EnforcePreferenceGuard(prefs)
 
 			// Persist in-app notification idempotently (skip if already saved before an earlier SMTP/SMS retry).
-			var insertedNotif bool
 			if d.inApp != nil && shouldSendInApp(prefs, d.inApp.Category) {
 				exists, existErr := tx.HasNotificationForEvent(ctx, env.EventID, d.userID)
 				if existErr != nil {
@@ -526,7 +525,6 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 					if _, insertErr := tx.InsertNotification(ctx, n); insertErr != nil {
 						return insertErr
 					}
-					insertedNotif = true
 				}
 			}
 
@@ -536,7 +534,7 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 				if pErr != nil {
 					return pErr
 				}
-				if !pushAlreadySent && (insertedNotif || !shouldSendInApp(prefs, d.inApp.Category)) {
+				if !pushAlreadySent {
 					pushesToSend = append(pushesToSend, outboundPush{
 						userID: d.userID,
 						payload: push.Payload{

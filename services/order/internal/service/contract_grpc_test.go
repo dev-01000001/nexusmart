@@ -849,7 +849,7 @@ func TestContract_OrderToShipping_WireGRPC(t *testing.T) {
 		t.Fatalf("expected 1 wire CalculateFee call, got %d", len(env.shipping.feeCalls))
 	}
 
-	// 2. SellerShipOrder -> CreateShipment over wire with seller JWT.
+	// 2. SellerShipOrder -> CreateShipment over wire with order-service token (v-16).
 	shipResp, err := env.orderClient.SellerShipOrder(sellerCtx, &orderv1.SellerShipOrderRequest{
 		OrderId: ord.GetId(),
 	})
@@ -858,6 +858,15 @@ func TestContract_OrderToShipping_WireGRPC(t *testing.T) {
 	}
 	if len(env.shipping.createCalls) != 1 || env.shipping.createCalls[0].GetCodAmountVnd() != ord.GetTotalPayableVnd() {
 		t.Fatalf("unexpected wire CreateShipment req: %+v", env.shipping.createCalls)
+	}
+	var sawCreateShipSvcToken bool
+	for _, rec := range env.shipping.authLog {
+		if rec.Method == "CreateShipment" && rec.Service == clients.InternalServiceName {
+			sawCreateShipSvcToken = true
+		}
+	}
+	if !sawCreateShipSvcToken {
+		t.Fatalf("expected order-service internal token on Shipping.CreateShipment, authLog=%+v", env.shipping.authLog)
 	}
 
 	// Deliver -> buyer requests return -> seller approves via RespondReturn -> CreateReturnShipment over wire with order-service token!

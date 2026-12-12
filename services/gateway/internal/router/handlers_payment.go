@@ -1065,7 +1065,10 @@ func (h *handler) handleAdminReconcilePayments(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	ctx, cancel := h.clients.OutgoingContext(r.Context())
+	rc := http.NewResponseController(w) //nolint:bodyclose // http.ResponseController wraps ResponseWriter and has no body to close
+	_ = rc.SetWriteDeadline(time.Now().Add(onlineReconcileWriteDeadline))
+
+	ctx, cancel := h.clients.OutgoingContextWithTimeout(r.Context(), onlineReconcileGRPCTimeout)
 	defer cancel()
 
 	resp, err := h.clients.Payment.RunReconciliation(ctx, &paymentv1.RunReconciliationRequest{
@@ -1450,14 +1453,16 @@ func (h *handler) handleAdminSetPaymentFeeConfig(w http.ResponseWriter, r *http.
 }
 
 const (
-	maxCODCSVBytes         = httpx.MaxBodyBytes // 2 MiB (E20)
-	maxCODCSVRows          = 5000
-	maxCODCSVCellLen       = 128
-	maxCODCSVDateLen       = 64
-	maxCODCSVCarrierLen    = 64
-	maxCODCSVFileNameLen   = 255
-	codImportGRPCTimeout   = 110 * time.Second
-	codImportWriteDeadline = 115 * time.Second
+	maxCODCSVBytes               = httpx.MaxBodyBytes // 2 MiB (E20)
+	maxCODCSVRows                = 5000
+	maxCODCSVCellLen             = 128
+	maxCODCSVDateLen             = 64
+	maxCODCSVCarrierLen          = 64
+	maxCODCSVFileNameLen         = 255
+	codImportGRPCTimeout         = 110 * time.Second
+	codImportWriteDeadline       = 115 * time.Second
+	onlineReconcileGRPCTimeout   = 60 * time.Second
+	onlineReconcileWriteDeadline = 65 * time.Second
 )
 
 type importCodReconciliationResponseDTO struct {

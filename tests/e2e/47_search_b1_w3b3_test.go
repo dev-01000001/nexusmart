@@ -959,7 +959,7 @@ func TestE2E_W3B3_B1_ReindexAndRBAC(t *testing.T) {
 			"reindex_embeddings": true,
 			"reindex_categories": true,
 			"reindex_shops":      true,
-			"batch_size":         200,
+			"batch_size":         500,
 		})
 		st, _, body := w3b42RawHTTP(env.ctx(t), t, http.MethodPost,
 			env.cfg.GatewayURL+"/api/v1/admin/search/reindex", opsStaff.AccessToken, "application/json", payload)

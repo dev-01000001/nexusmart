@@ -205,7 +205,18 @@ var (
 	ErrEmailOTPCooldown          = errors.New("email otp cooldown active")
 	ErrEmailOTPRateLimitReached  = errors.New("too many email otp requests")
 	ErrLoginHandoffNotFound      = errors.New("login handoff not found or expired")
+	ErrTokenSessionNotFound      = errors.New("token session not found or expired")
 )
+
+// LoginHandoffRecord stores single-use cross-host login handoff metadata bound to the source session.
+type LoginHandoffRecord struct {
+	UserID          string    `json:"user_id"`
+	TargetHost      string    `json:"target_host"`
+	SourceJTI       string    `json:"source_jti,omitempty"`
+	SourceIAT       int64     `json:"source_iat"`
+	SourceSessionID string    `json:"source_session_id,omitempty"`
+	SourceExpiresAt time.Time `json:"source_expires_at,omitempty"`
+}
 
 // Store manages OTP codes, password reset rate limits, login brute-force lockouts, and token revocations.
 type Store interface {
@@ -238,8 +249,10 @@ type Store interface {
 	SetRevokedBefore(ctx context.Context, userID string, unixSec int64, ttl time.Duration) error
 	GetRevokedBefore(ctx context.Context, userID string) (int64, error)
 	IsTokenRevoked(ctx context.Context, userID, jti string, issuedAt *time.Time) (bool, error)
-	SaveLoginHandoff(ctx context.Context, codeHash, userID, targetHost string, ttl time.Duration) error
-	ConsumeLoginHandoff(ctx context.Context, codeHash string) (userID string, targetHost string, err error)
+	SaveTokenSession(ctx context.Context, jti, userID, sessionID string, ttl time.Duration) error
+	GetTokenSession(ctx context.Context, jti string) (userID string, sessionID string, err error)
+	SaveLoginHandoff(ctx context.Context, codeHash string, rec LoginHandoffRecord, ttl time.Duration) error
+	ConsumeLoginHandoff(ctx context.Context, codeHash string) (LoginHandoffRecord, error)
 	Ping(ctx context.Context) error
 }
 
@@ -828,16 +841,67 @@ func evalTokenRevocation(jtiVal, revokedBeforeVal any, issuedAt *time.Time) (boo
 	return issuedAt.Unix() <= revokedBefore, nil
 }
 
+func tokenSessionKey(jti string) string {
+	return "user:token_session:" + strings.TrimSpace(jti)
+}
+
+type tokenSessionRecord struct {
+	UserID    string `json:"user_id"`
+	SessionID string `json:"session_id"`
+}
+
+func (s *RedisStore) SaveTokenSession(ctx context.Context, jti, userID, sessionID string, ttl time.Duration) error {
+	jti = strings.TrimSpace(jti)
+	userID = strings.TrimSpace(userID)
+	sessionID = strings.TrimSpace(sessionID)
+	if jti == "" || userID == "" || sessionID == "" {
+		return errors.New("empty token session parameters")
+	}
+	if ttl <= 0 {
+		ttl = 15 * time.Minute
+	}
+	raw, err := json.Marshal(tokenSessionRecord{
+		UserID:    userID,
+		SessionID: sessionID,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal token session: %w", err)
+	}
+	if err := s.client.Set(ctx, tokenSessionKey(jti), string(raw), ttl).Err(); err != nil {
+		return fmt.Errorf("save token session: %w", err)
+	}
+	return nil
+}
+
+func (s *RedisStore) GetTokenSession(ctx context.Context, jti string) (string, string, error) {
+	jti = strings.TrimSpace(jti)
+	if jti == "" {
+		return "", "", ErrTokenSessionNotFound
+	}
+	raw, err := s.client.Get(ctx, tokenSessionKey(jti)).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", "", ErrTokenSessionNotFound
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("get token session: %w", err)
+	}
+	var rec tokenSessionRecord
+	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+		return "", "", ErrTokenSessionNotFound
+	}
+	rec.UserID = strings.TrimSpace(rec.UserID)
+	rec.SessionID = strings.TrimSpace(rec.SessionID)
+	if rec.UserID == "" || rec.SessionID == "" {
+		return "", "", ErrTokenSessionNotFound
+	}
+	return rec.UserID, rec.SessionID, nil
+}
+
 func loginHandoffKey(codeHash string) string {
 	return "user:login_handoff:" + strings.TrimSpace(codeHash)
 }
 
-type loginHandoffRecord struct {
-	UserID     string `json:"user_id"`
-	TargetHost string `json:"target_host"`
-}
-
-func (s *RedisStore) SaveLoginHandoff(ctx context.Context, codeHash, userID, targetHost string, ttl time.Duration) error {
+func (s *RedisStore) SaveLoginHandoff(ctx context.Context, codeHash string, rec LoginHandoffRecord, ttl time.Duration) error {
 	codeHash = strings.TrimSpace(codeHash)
 	if codeHash == "" {
 		return errors.New("empty handoff code hash")
@@ -845,10 +909,14 @@ func (s *RedisStore) SaveLoginHandoff(ctx context.Context, codeHash, userID, tar
 	if ttl <= 0 {
 		ttl = 60 * time.Second
 	}
-	raw, err := json.Marshal(loginHandoffRecord{
-		UserID:     strings.TrimSpace(userID),
-		TargetHost: strings.TrimSpace(targetHost),
-	})
+	rec.UserID = strings.TrimSpace(rec.UserID)
+	rec.TargetHost = strings.TrimSpace(rec.TargetHost)
+	rec.SourceJTI = strings.TrimSpace(rec.SourceJTI)
+	rec.SourceSessionID = strings.TrimSpace(rec.SourceSessionID)
+	if !rec.SourceExpiresAt.IsZero() {
+		rec.SourceExpiresAt = rec.SourceExpiresAt.UTC()
+	}
+	raw, err := json.Marshal(rec)
 	if err != nil {
 		return fmt.Errorf("marshal login handoff: %w", err)
 	}
@@ -858,23 +926,23 @@ func (s *RedisStore) SaveLoginHandoff(ctx context.Context, codeHash, userID, tar
 	return nil
 }
 
-func (s *RedisStore) ConsumeLoginHandoff(ctx context.Context, codeHash string) (string, string, error) {
+func (s *RedisStore) ConsumeLoginHandoff(ctx context.Context, codeHash string) (LoginHandoffRecord, error) {
 	codeHash = strings.TrimSpace(codeHash)
 	if codeHash == "" {
-		return "", "", ErrLoginHandoffNotFound
+		return LoginHandoffRecord{}, ErrLoginHandoffNotFound
 	}
 	raw, err := s.client.GetDel(ctx, loginHandoffKey(codeHash)).Result()
 	if errors.Is(err, redis.Nil) {
-		return "", "", ErrLoginHandoffNotFound
+		return LoginHandoffRecord{}, ErrLoginHandoffNotFound
 	}
 	if err != nil {
-		return "", "", fmt.Errorf("consume login handoff: %w", err)
+		return LoginHandoffRecord{}, fmt.Errorf("consume login handoff: %w", err)
 	}
-	var rec loginHandoffRecord
+	var rec LoginHandoffRecord
 	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
-		return "", "", ErrLoginHandoffNotFound
+		return LoginHandoffRecord{}, ErrLoginHandoffNotFound
 	}
-	return rec.UserID, rec.TargetHost, nil
+	return rec, nil
 }
 
 func (s *RedisStore) Ping(ctx context.Context) error {

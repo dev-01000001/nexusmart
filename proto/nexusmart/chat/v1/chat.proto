@@ -112,6 +112,8 @@ message ListConversationsResponse {
   repeated Conversation conversations = 1;
   int64 total = 2;
   int64 total_unread = 3;
+  // Number of matching conversations with at least one unread message for the caller (same filter scope as total_unread).
+  int64 unread_conversations = 4;
 }
 
 message ListMessagesRequest {

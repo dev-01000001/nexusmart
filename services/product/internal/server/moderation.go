@@ -95,7 +95,7 @@ func (s *Server) ListBannedKeywords(ctx context.Context, req *productv1.ListBann
 		return nil, status.Error(codes.Unauthenticated, "authentication required")
 	}
 	if claims.Service != "" {
-		if claims.Service != "chat-service" {
+		if claims.Service != "chat-service" && claims.Service != "assistant-service" {
 			return nil, status.Error(codes.PermissionDenied, "service identity not allowed to list banned keywords")
 		}
 	} else if !auth.HasCapability(claims, auth.CapBannedKeywordsRead) {

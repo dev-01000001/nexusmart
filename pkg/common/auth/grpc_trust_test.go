@@ -23,7 +23,7 @@ import (
 const (
 	internalServiceRPC = "/nexusmart.product.v1.ProductService/ReleaseStock"
 	restockServiceRPC  = "/nexusmart.product.v1.ProductService/RestockOrderItems"
-	internalUserRPC    = "/nexusmart.product.v1.ProductService/ReserveStock"
+	internalUserRPC    = "/nexusmart.product.v1.ProductService/UpdateStock"
 	publicRPC          = "/nexusmart.product.v1.ProductService/GetProduct"
 )
 
@@ -226,6 +226,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service", "promotion-service"},
 		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
 		"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
+		"/nexusmart.product.v1.ProductService/ReserveStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ReleaseStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ConfirmStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/RestockOrderItems":     {"order-service"},
@@ -233,7 +234,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 			"promotion-service",
 		},
 		"/nexusmart.product.v1.ProductService/ListProductsForIndex": {"search-service"},
-		"/nexusmart.product.v1.ProductService/ListBannedKeywords":   {"chat-service"},
+		"/nexusmart.product.v1.ProductService/ListBannedKeywords":   {"chat-service", "assistant-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReservePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotion": {"order-service"},
 		"/nexusmart.promotion.v1.PromotionService/ReleasePromotionShop": {
@@ -321,7 +322,6 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/DeleteProduct",
 		"/nexusmart.product.v1.ProductService/AdminReviewProduct",
 		"/nexusmart.product.v1.ProductService/UpdateStock",
-		"/nexusmart.product.v1.ProductService/ReserveStock",
 		"/nexusmart.product.v1.ProductService/CreateReview",
 		"/nexusmart.product.v1.ProductService/ListOrderReviews",
 		"/nexusmart.product.v1.ProductService/CreateBannedKeyword",
@@ -879,10 +879,10 @@ func unquoteASTString(t *testing.T, filePath string, expr ast.Expr) string {
 func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 	ts := newEd25519TestSuite(t)
 	userTok, _, _, _ := ts.userSigner.SignAccessToken("buyer-1", "buyer", "")
-	assistantTok := ts.signService(t, "assistant-service")
+	cartTok := ts.signService(t, "cart-service")
 
 	// Every internal RPC must reject anonymous callers with Unauthenticated, accept valid end-user JWTs,
-	// accept ONLY its allowlisted service callers, and reject non-allowlisted services (e.g. assistant-service).
+	// accept ONLY its allowlisted service callers, and reject non-allowlisted services (e.g. cart-service).
 	for method, allowedServices := range internalRPCs {
 		if _, err := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method); status.Code(err) != codes.Unauthenticated {
 			t.Errorf("anonymous %s: want Unauthenticated, got %v", method, err)
@@ -898,9 +898,9 @@ func TestGRPCInterceptorInternalRPCMatrix(t *testing.T) {
 				t.Errorf("allowed service %s on %s: want claims, got claims=%+v err=%v", svcName, method, svcClaims, svcErr)
 			}
 		}
-		// assistant-service is not in any internalRPCs allowlist -> always PermissionDenied.
-		if _, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+assistantTok); status.Code(svcErr) != codes.PermissionDenied {
-			t.Errorf("disallowed assistant-service on %s: want PermissionDenied, got %v", method, svcErr)
+		// cart-service is not in any internalRPCs allowlist -> always PermissionDenied.
+		if _, svcErr := callInterceptor(t, ts.userVerifier, ts.svcVerifier, method, MDAuthorization, "Bearer "+cartTok); status.Code(svcErr) != codes.PermissionDenied {
+			t.Errorf("disallowed cart-service on %s: want PermissionDenied, got %v", method, svcErr)
 		}
 	}
 

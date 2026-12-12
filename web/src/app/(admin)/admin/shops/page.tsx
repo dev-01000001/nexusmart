@@ -8,6 +8,7 @@ import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { requireRole, type Session } from "@/lib/server/session";
 import { AdminShopsClient } from "@/features/admin/AdminShopsClient";
+import { resolveAdminSessionError } from "@/features/admin/adminSessionError";
 import { ALLOWED_SHOP_STATUSES } from "@/features/admin/AdminConfigValidators";
 import {
   ADMIN_SHOPS_PAGE_SIZE,
@@ -35,12 +36,13 @@ export default async function AdminShopApprovalsPage() {
     session = await requireRole(...ADMIN_STAFF_ROLES);
   } catch (err) {
     if (err instanceof GatewayError) {
+      const errorCopy = resolveAdminSessionError(err);
       return (
         <div className="space-y-5">
           <PageHeader title="Duyệt cửa hàng" />
           <ErrorState
-            title="Không thể xác minh phiên quản trị"
-            description={SAFE_MESSAGES[err.kind]}
+            title={errorCopy.title}
+            description={errorCopy.description}
             retryHref="/admin/shops"
           />
         </div>
