@@ -134,22 +134,35 @@ func TestMemStoreConversationMessagesAndCursors(t *testing.T) {
 		t.Fatalf("claim after cooldown should succeed: ok=%v err=%v", ok3, err)
 	}
 
-	// Atomic greeting claim (24h sliding window, independent of auto-reply cooldown).
-	g1, err := st.ClaimGreetingSlot(ctx, c1.ID, t0, 24*time.Hour)
-	if err != nil || !g1 {
+	// Atomic greeting claim: blocked within 24h of prior auto-reply (last_auto_reply_at = t0+30m),
+	// allowed once >24h has elapsed since both last_greeting_at and last_auto_reply_at.
+	tAuto := t0.Add(30 * time.Minute)
+	if gBlocked, err := st.ClaimGreetingSlot(ctx, c1.ID, tAuto.Add(time.Second), 24*time.Hour); err != nil || gBlocked {
+		t.Fatalf("greeting claim 1s after auto-reply should fail: ok=%v err=%v", gBlocked, err)
+	}
+	if gBefore24h, err := st.ClaimGreetingSlot(ctx, c1.ID, tAuto.Add(24*time.Hour-time.Second), 24*time.Hour); err != nil || gBefore24h {
+		t.Fatalf("greeting claim 23h59m59s after auto-reply should fail: ok=%v err=%v", gBefore24h, err)
+	}
+	if gAfter24h, err := st.ClaimGreetingSlot(ctx, c1.ID, tAuto.Add(24*time.Hour+time.Minute), 24*time.Hour); err != nil || !gAfter24h {
+		t.Fatalf("greeting claim >24h after auto-reply should succeed: ok=%v err=%v", gAfter24h, err)
+	}
+
+	// Fresh conversation: greeting first -> keyword/auto-reply immediately after still succeeds (last_auto_reply_at untouched).
+	cGreet, _, _ := st.CreateOrGetConversation(ctx, "buyer-greet-only", "shop-1", "")
+	if g1, err := st.ClaimGreetingSlot(ctx, cGreet.ID, t0, 24*time.Hour); err != nil || !g1 {
 		t.Fatalf("first greeting claim should succeed: ok=%v err=%v", g1, err)
 	}
-	g2, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(7*time.Second), 24*time.Hour)
-	if err != nil || g2 {
+	if g2, err := st.ClaimGreetingSlot(ctx, cGreet.ID, t0.Add(7*time.Second), 24*time.Hour); err != nil || g2 {
 		t.Fatalf("second greeting claim within 24h should fail: ok=%v err=%v", g2, err)
 	}
-	g3, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(24*time.Hour-time.Second), 24*time.Hour)
-	if err != nil || g3 {
-		t.Fatalf("greeting claim at 23h59m59s should fail: ok=%v err=%v", g3, err)
+	if a1, err := st.ClaimAutoReplySlot(ctx, cGreet.ID, t0.Add(time.Second), 30*time.Minute); err != nil || !a1 {
+		t.Fatalf("auto-reply immediately after greeting should succeed: ok=%v err=%v", a1, err)
 	}
-	g4, err := st.ClaimGreetingSlot(ctx, c1.ID, t0.Add(24*time.Hour), 24*time.Hour)
-	if err != nil || !g4 {
-		t.Fatalf("greeting claim at +24h should succeed: ok=%v err=%v", g4, err)
+	if g3, err := st.ClaimGreetingSlot(ctx, cGreet.ID, t0.Add(24*time.Hour), 24*time.Hour); err != nil || g3 {
+		t.Fatalf("greeting claim 23h59m59s after follow-up auto-reply should fail: ok=%v err=%v", g3, err)
+	}
+	if g4, err := st.ClaimGreetingSlot(ctx, cGreet.ID, t0.Add(24*time.Hour+time.Second), 24*time.Hour); err != nil || !g4 {
+		t.Fatalf("greeting claim at +24h after both greeting and auto-reply should succeed: ok=%v err=%v", g4, err)
 	}
 	if _, err := st.ClaimGreetingSlot(ctx, "missing-conv", t0, 24*time.Hour); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("greeting claim on missing conversation: want ErrNotFound, got %v", err)

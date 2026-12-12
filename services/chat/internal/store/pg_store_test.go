@@ -429,31 +429,60 @@ func TestPGStoreClaimGreetingSlot_Postgres(t *testing.T) {
 		t.Fatalf("concurrent ClaimGreetingSlot winners = %d, want 1", winCount)
 	}
 
-	// 2. Claiming within 24h fails, while ClaimAutoReplySlot remains independent.
+	// 2. Claiming greeting within 24h fails, while ClaimAutoReplySlot right after greeting STILL succeeds
+	// because ClaimGreetingSlot only sets last_greeting_at (leaves last_auto_reply_at untouched).
 	ok7s, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(7*time.Second), 24*time.Hour)
 	if err != nil || ok7s {
 		t.Fatalf("ClaimGreetingSlot (+7s): ok=%v err=%v, want false", ok7s, err)
 	}
-	okAuto, err := st.ClaimAutoReplySlot(ctx, conv.ID, t0.Add(7*time.Second), 30*time.Minute)
+	tAuto := t0.Add(7 * time.Second)
+	okAuto, err := st.ClaimAutoReplySlot(ctx, conv.ID, tAuto, 30*time.Minute)
 	if err != nil || !okAuto {
-		t.Fatalf("ClaimAutoReplySlot must stay independent of greeting slot: ok=%v err=%v", okAuto, err)
+		t.Fatalf("ClaimAutoReplySlot right after greeting must succeed: ok=%v err=%v", okAuto, err)
 	}
-	okBefore24h, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(24*time.Hour-time.Second), 24*time.Hour)
+	// At t0+24h, last_greeting_at is 24h old but last_auto_reply_at is 23h59m53s old -> STILL blocked.
+	okBefore24h, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(24*time.Hour), 24*time.Hour)
 	if err != nil || okBefore24h {
-		t.Fatalf("ClaimGreetingSlot (+23h59m59s): ok=%v err=%v, want false", okBefore24h, err)
+		t.Fatalf("ClaimGreetingSlot (t0+24h, 7s inside auto-reply 24h window): ok=%v err=%v, want false", okBefore24h, err)
 	}
 
-	// 3. Sliding 24h window elapsed -> greeting can be claimed again.
-	okAt24h, err := st.ClaimGreetingSlot(ctx, conv.ID, t0.Add(24*time.Hour), 24*time.Hour)
+	// 3. Sliding 24h window elapsed for BOTH last_greeting_at and last_auto_reply_at -> greeting can be claimed again.
+	tReopen := tAuto.Add(24 * time.Hour)
+	okAt24h, err := st.ClaimGreetingSlot(ctx, conv.ID, tReopen, 24*time.Hour)
 	if err != nil || !okAt24h {
-		t.Fatalf("ClaimGreetingSlot (+24h): ok=%v err=%v, want true", okAt24h, err)
+		t.Fatalf("ClaimGreetingSlot (tAuto+24h): ok=%v err=%v, want true", okAt24h, err)
 	}
 	loaded, err := st.GetConversation(ctx, conv.ID)
-	if err != nil || loaded.LastGreetingAt == nil || !loaded.LastGreetingAt.Equal(t0.Add(24*time.Hour)) {
-		t.Fatalf("GetConversation LastGreetingAt = %v, want %v (err=%v)", loaded.LastGreetingAt, t0.Add(24*time.Hour), err)
+	if err != nil || loaded.LastGreetingAt == nil || !loaded.LastGreetingAt.Equal(tReopen) {
+		t.Fatalf("GetConversation LastGreetingAt = %v, want %v (err=%v)", loaded.LastGreetingAt, tReopen, err)
 	}
 
-	// 4. Invalid conversation ID -> ErrNotFound.
+	// 4. Separate conversation: keyword/auto-reply FIRST (cooldown=0) -> greeting 1s later MUST fail;
+	// greeting succeeds only once >24h has passed since last_auto_reply_at.
+	buyerID2 := "buyer-pg-greeting-kw-" + uuid.NewString()
+	conv2, created2, err := st.CreateOrGetConversation(ctx, buyerID2, shopID, "pg-greeting.nexusmart.localhost")
+	if err != nil || !created2 {
+		t.Fatalf("CreateOrGetConversation conv2: created=%v err=%v", created2, err)
+	}
+	okKw, err := st.ClaimAutoReplySlot(ctx, conv2.ID, t0, 0)
+	if err != nil || !okKw {
+		t.Fatalf("conv2 ClaimAutoReplySlot (cooldown=0): ok=%v err=%v, want true", okKw, err)
+	}
+	okGreet1s, err := st.ClaimGreetingSlot(ctx, conv2.ID, t0.Add(time.Second), 24*time.Hour)
+	if err != nil || okGreet1s {
+		t.Fatalf("conv2 ClaimGreetingSlot (+1s after keyword): ok=%v err=%v, want false", okGreet1s, err)
+	}
+	okGreet23h, err := st.ClaimGreetingSlot(ctx, conv2.ID, t0.Add(24*time.Hour-time.Second), 24*time.Hour)
+	if err != nil || okGreet23h {
+		t.Fatalf("conv2 ClaimGreetingSlot (+23h59m59s after keyword): ok=%v err=%v, want false", okGreet23h, err)
+	}
+	tAfter24h := t0.Add(24*time.Hour + time.Minute)
+	okGreetAfter24h, err := st.ClaimGreetingSlot(ctx, conv2.ID, tAfter24h, 24*time.Hour)
+	if err != nil || !okGreetAfter24h {
+		t.Fatalf("conv2 ClaimGreetingSlot (>24h after keyword): ok=%v err=%v, want true", okGreetAfter24h, err)
+	}
+
+	// 5. Invalid conversation ID -> ErrNotFound.
 	if _, err := st.ClaimGreetingSlot(ctx, "not-a-uuid", t0, 24*time.Hour); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("invalid UUID ClaimGreetingSlot: want ErrNotFound, got %v", err)
 	}

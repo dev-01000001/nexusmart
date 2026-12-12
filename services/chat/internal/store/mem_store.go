@@ -567,7 +567,8 @@ func (m *MemStore) ClaimGreetingSlot(_ context.Context, conversationID string, n
 		window = 0
 	}
 	cutoff := now.Add(-window)
-	if c.LastGreetingAt != nil && c.LastGreetingAt.After(cutoff) {
+	if (c.LastGreetingAt != nil && c.LastGreetingAt.After(cutoff)) ||
+		(c.LastAutoReplyAt != nil && c.LastAutoReplyAt.After(cutoff)) {
 		return false, nil
 	}
 	ts := now.UTC()

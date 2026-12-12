@@ -656,6 +656,7 @@ func (s *PGStore) ClaimGreetingSlot(ctx context.Context, conversationID string, 
 		    updated_at = GREATEST(updated_at, $2)
 		WHERE id = $1
 		  AND (last_greeting_at IS NULL OR last_greeting_at <= $3)
+		  AND (last_auto_reply_at IS NULL OR last_auto_reply_at <= $3)
 	`, convUUID, now.UTC(), cutoff.UTC())
 	if err != nil {
 		return false, fmt.Errorf("claim greeting slot: %w", err)
