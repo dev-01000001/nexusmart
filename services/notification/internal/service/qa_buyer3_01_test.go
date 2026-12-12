@@ -51,16 +51,15 @@ func TestQABuyer301_PaymentNotificationsNeverLeakTechnicalIDsOrUUIDs(t *testing.
 		StorefrontShopID: "shop-a",
 	}
 
-	cases := []struct {
-		name           string
-		eventID        string
-		eventType      string
-		payload        map[string]any
-		wantSubstrings []string
-		banSubstrings  []string
+	// Under L2, normal checkout/COD payment.succeeded and payment.expired emit 0 duplicate buyer alerts.
+	suppressedPaymentEvents := []struct {
+		name      string
+		eventID   string
+		eventType string
+		payload   map[string]any
 	}{
 		{
-			name:      "COD payment.succeeded hides composite provider_tx_id and shows order_code + amount",
+			name:      "COD payment.succeeded suppressed under L2",
 			eventID:   "evt-qa01-cod",
 			eventType: "payment.succeeded",
 			payload: map[string]any{
@@ -72,11 +71,9 @@ func TestQABuyer301_PaymentNotificationsNeverLeakTechnicalIDsOrUUIDs(t *testing.
 				"method":         "COD",
 				"provider_tx_id": "NM65D26E5121:5ac8378c-16d9-4567-9902-89af6c884e4d",
 			},
-			wantSubstrings: []string{"NM-20261202-65D26E51", "206.320₫"},
-			banSubstrings:  []string{"NM65D26E5121", "5ac8378c-16d9-4567-9902-89af6c884e4d", "mã giao dịch"},
 		},
 		{
-			name:      "Online payment.succeeded via checkout_group_id resolves single order_code and hides SEED-ACT-PAY tx",
+			name:      "Online single-shop payment.succeeded suppressed under L2",
 			eventID:   "evt-qa01-online-single",
 			eventType: "payment.succeeded",
 			payload: map[string]any{
@@ -88,11 +85,9 @@ func TestQABuyer301_PaymentNotificationsNeverLeakTechnicalIDsOrUUIDs(t *testing.
 				"method":         "ZALOPAY",
 				"provider_tx_id": "SEED-ACT-PAY-97e5ef7b-0f75-4da8-babf-624723ca3676",
 			},
-			wantSubstrings: []string{"NM-20261202-65D26E51", "450.000₫", "ví điện tử ZaloPay"},
-			banSubstrings:  []string{"SEED-ACT-PAY", "97e5ef7b-0f75-4da8-babf-624723ca3676", "mã giao dịch"},
 		},
 		{
-			name:      "Multi-shop payment.succeeded omits single sub-order code and hides tx id",
+			name:      "Multi-shop payment.succeeded suppressed under L2",
 			eventID:   "evt-qa01-online-multi",
 			eventType: "payment.succeeded",
 			payload: map[string]any{
@@ -104,8 +99,77 @@ func TestQABuyer301_PaymentNotificationsNeverLeakTechnicalIDsOrUUIDs(t *testing.
 				"method":         "VIETQR",
 				"provider_tx_id": "NMF4652EB35E:e2b2a5c1-1e3d-4436-afb2-f6c1413957f2",
 			},
-			wantSubstrings: []string{"890.000₫", "VietQR"},
-			banSubstrings:  []string{"NMF4652EB35E", "e2b2a5c1-1e3d-4436-afb2-f6c1413957f2", "NM-20261202-MULTI01", "NM-20261202-MULTI02", "mã giao dịch"},
+		},
+		{
+			name:      "Normal checkout payment.expired suppressed under L2",
+			eventID:   "evt-qa01-expired",
+			eventType: "payment.expired",
+			payload: map[string]any{
+				"payment_id":     "22222222-3333-4444-8555-666666666666",
+				"order_id":       "grp-single-1",
+				"order_group_id": "grp-single-1",
+				"user_id":        "buyer-05",
+			},
+		},
+	}
+	for _, sc := range suppressedPaymentEvents {
+		t.Run(sc.name, func(t *testing.T) {
+			beforeNotifs := len(repo.notifs)
+			beforeMails := len(mail.sent)
+			raw, err := json.Marshal(sc.payload)
+			if err != nil {
+				t.Fatalf("marshal payload: %v", err)
+			}
+			if dup, err := svc.ProcessEvent(ctx, sc.eventType, Envelope{
+				EventID:   sc.eventID,
+				EventType: sc.eventType,
+				Payload:   raw,
+			}); err != nil || dup {
+				t.Fatalf("ProcessEvent(%s) failed: dup=%v err=%v", sc.eventType, dup, err)
+			}
+			if len(repo.notifs) != beforeNotifs || len(mail.sent) != beforeMails {
+				t.Fatalf("L2: %s must emit 0 buyer notifications/emails, got notifs=%d mails=%d",
+					sc.name, len(repo.notifs)-beforeNotifs, len(mail.sent)-beforeMails)
+			}
+		})
+	}
+
+	cases := []struct {
+		name           string
+		eventID        string
+		eventType      string
+		payload        map[string]any
+		wantSubstrings []string
+		banSubstrings  []string
+	}{
+		{
+			name:      "Address-surcharge payment.succeeded hides composite provider_tx_id and shows amount + Ví ZaloPay",
+			eventID:   "evt-qa01-surcharge-paid",
+			eventType: "payment.succeeded",
+			payload: map[string]any{
+				"payment_id":     "97e5ef7b-0f75-4da8-babf-624723ca3676",
+				"order_id":       "address-surcharge:97e5ef7b-0f75-4da8-babf-624723ca3676",
+				"order_group_id": "address-surcharge:97e5ef7b-0f75-4da8-babf-624723ca3676",
+				"user_id":        "buyer-05",
+				"amount_vnd":     45000,
+				"method":         "ZALOPAY",
+				"provider_tx_id": "SEED-ACT-PAY-97e5ef7b-0f75-4da8-babf-624723ca3676",
+			},
+			wantSubstrings: []string{"45.000₫", "Ví ZaloPay", "phụ phí"},
+			banSubstrings:  []string{"SEED-ACT-PAY", "97e5ef7b-0f75-4da8-babf-624723ca3676", "address-surcharge:", "mã giao dịch"},
+		},
+		{
+			name:      "Address-surcharge payment.expired hides UUID payment_id and surcharge prefix",
+			eventID:   "evt-qa01-surcharge-expired",
+			eventType: "payment.expired",
+			payload: map[string]any{
+				"payment_id":     "22222222-3333-4444-8555-666666666666",
+				"order_id":       "address-surcharge:22222222-3333-4444-8555-666666666666",
+				"order_group_id": "address-surcharge:22222222-3333-4444-8555-666666666666",
+				"user_id":        "buyer-05",
+			},
+			wantSubstrings: []string{"hết hạn", "phụ phí"},
+			banSubstrings:  []string{"22222222-3333-4444-8555-666666666666", "address-surcharge:"},
 		},
 		{
 			name:      "payment.failed hides UUID payment_id and shows resolved order_code",
@@ -120,19 +184,6 @@ func TestQABuyer301_PaymentNotificationsNeverLeakTechnicalIDsOrUUIDs(t *testing.
 			},
 			wantSubstrings: []string{"NM-20261202-65D26E51", "không thành công"},
 			banSubstrings:  []string{"11111111-2222-4333-8444-555555555555"},
-		},
-		{
-			name:      "payment.expired hides UUID payment_id and shows resolved order_code",
-			eventID:   "evt-qa01-expired",
-			eventType: "payment.expired",
-			payload: map[string]any{
-				"payment_id":     "22222222-3333-4444-8555-666666666666",
-				"order_id":       "grp-single-1",
-				"order_group_id": "grp-single-1",
-				"user_id":        "buyer-05",
-			},
-			wantSubstrings: []string{"NM-20261202-65D26E51", "hết hạn"},
-			banSubstrings:  []string{"22222222-3333-4444-8555-666666666666"},
 		},
 		{
 			name:      "payment.refunded hides UUID refund_id and shows order_code + amount",

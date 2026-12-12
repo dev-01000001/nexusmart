@@ -153,7 +153,7 @@ test("PATCH /api/auth/me validates optional https avatar_url and forwards clean 
     );
     assert.equal(backendAvatarErrRes.status, 400);
     const backendAvatarErrBody = await backendAvatarErrRes.json();
-    assert.match(backendAvatarErrBody.error.message, /Đường dẫn ảnh đại diện không hợp lệ/);
+    assert.match(backendAvatarErrBody.error.message, /Ảnh đại diện không hợp lệ/);
 
     // Non-avatar backend 400 INVALID_ARGUMENT still uses route generic fallback
     globalThis.fetch = async () =>

@@ -93,18 +93,30 @@ rg -nP '(?<![\p{L}])((?i:gian hàng|site riêng|site gian|site bán|danh bạ|c�
 
 | File | Việc | Phiên nhận |
 |---|---|---|
-| `web/src/lib/server/error-map.ts`, `errors.ts` | L4, L5, C4, câu chung 409 | Chưa có chủ (câu hỏi 4) |
-| `web/src/lib/format.ts:128` | Bỏ `k₫` | Chưa có chủ |
+| `web/src/lib/server/error-map.ts`, `errors.ts` | L4, L5, C4, câu chung 409 | 5 (quyết định 4), đã làm ở bước 5 |
+| `web/src/lib/format.ts:128` | Giữ `k₫`/`tr₫` cho nhãn trục biểu đồ, không sửa code | Quyết định 4 |
 | `web/src/app/api/seller/media/route.ts:135` | L6 | 3 |
 | `web/src/app/(admin)/layout.tsx:39` và 4 trang admin | L7 | 6 |
 | `services/payment/src/service.rs:7742-7801` | L8 | 6 |
 | `notification.go:3039-3052` (gửi thêm cho quản trị viên), `:498` (Web Push) | L9 và Web Push | 6 |
-| `web/src/features/account/AuthForms.tsx:215,957,1166` | Bỏ kiểm "tối thiểu 6 ký tự" ở form đăng nhập, "≥ 8" → "ít nhất 8 ký tự", "chúng tôi" → "hệ thống" | 4 (câu hỏi 4) |
+| `web/src/features/account/AuthForms.tsx:215,957,1166` | Bỏ kiểm "tối thiểu 6 ký tự" ở form đăng nhập, "≥ 8" → "ít nhất 8 ký tự", "chúng tôi" → "hệ thống" | 5 (quyết định 4), đã làm ở bước 5 |
 | `web/src/app/(site)/s/[host]/register/page.tsx:57` | "Xác thực email một lần tại …" → "Nhập mã xác thực đã gửi tới email của bạn." | 4 |
 | `web/src/features/account/orderMeta.ts:73,580` | Lời cảm ơn nhắc tên cửa hàng. Người mua thấy "Bạn đã cập nhật…" | 4 |
 | Placeholder địa chỉ ở trang thanh toán | Đổi sang mẫu rõ là ví dụ ("Ví dụ: Số 12 Đường Lê Lợi") | 4 |
 | `services/assistant/internal/service/chat.go:32` | Bỏ "Xin lỗi", "Bạn vui lòng" | 2 |
 | `tools/seed/seed.mjs:419-425` | Mô tả "Kho Đại Lý NexusMart" bỏ chữ "kiểm thử" | 6 |
+
+Phát sinh ở bước 5 (12/12): `error-map.ts` đã có câu riêng cho các mã dưới đây, nhưng route BFF tự che lỗi trước khi tới `error-map`, nên người dùng chưa thấy câu mới.
+
+| File | Việc | Phiên nhận |
+|---|---|---|
+| `web/src/features/commerce/checkoutErrors.ts` (`mapCartError`), dùng ở `web/src/app/api/cart/items/route.ts` và `cart/items/[skuId]/route.ts` | Thêm `CART_LIMIT_EXCEEDED`, `INVALID_PRICE`, hoặc để lỗi rơi xuống `sanitizeGatewayError` | 4 |
+| `web/src/features/commerce/checkoutErrors.ts` (`mapVoucherError`), dùng ở `web/src/app/api/checkout/route.ts` | Thêm `VOUCHER_NEW_USER_ONLY` | 4 |
+| `web/src/app/api/checkout/flash-sales/[id]/queue/route.ts` | Lỗi 429 bị gộp làm một; tách `FLASH_SALE_QUEUE_FULL` ra trước khi gộp | 4 |
+| `web/src/app/(site)/s/[host]/register/page.tsx:56-57` | Khi `step=otp`: tiêu đề "Xác thực email", phụ đề "Nhập mã xác thực đã gửi tới email của bạn." (trang đăng ký của nền tảng đã làm) | 4 |
+| `web/src/features/account/AccountClientView.tsx:1578` | "≥ 8" → "ít nhất 8 ký tự" | 4 |
+| `web/src/lib/server/proxy-security.ts` | Câu báo tệp quá 2 MB theo mẫu "Tệp vượt quá dung lượng cho phép (tối đa 2 MB). Vui lòng chọn tệp nhỏ hơn." | Chưa có chủ |
+| `services/payment/src/error.rs` | Tiền tố mã lỗi để `error-map` nhận đúng mã | 6 |
 
 ## 8. Câu hỏi cho chủ dự án
 

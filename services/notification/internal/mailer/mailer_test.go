@@ -792,8 +792,8 @@ func TestFormatPasswordResetEmailVietnameseAndHidesTokenFromSubject(t *testing.T
 	if !strings.Contains(msg.Body, link) {
 		t.Errorf("password reset Body must contain reset link %q, got %q", link, msg.Body)
 	}
-	if !strings.Contains(msg.Body, "Trần Minh Quân") || !strings.Contains(msg.Body, "23/11/2026 17:30 (GMT+7)") {
-		t.Errorf("password reset Body must greet user and format GMT+7 expiry, got %q", msg.Body)
+	if !strings.Contains(msg.Body, "Trần Minh Quân") || !strings.Contains(msg.Body, "17:30, 23/11/2026") {
+		t.Errorf("password reset Body must greet user and format Vietnam expiry, got %q", msg.Body)
 	}
 
 	raw := FormatMessage("no-reply@nexusmart.local", msg, time.Date(2026, 11, 23, 10, 15, 0, 0, time.UTC))
@@ -818,8 +818,8 @@ func TestFormatPasswordChangedEmailVietnameseAndNoSecrets(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Trần Minh Quân",
-		"02/12/2026 08:30 (GMT+7)",
-		"Nếu không phải bạn, hãy đặt lại mật khẩu ngay",
+		"08:30, 02/12/2026",
+		"Nếu không phải bạn thực hiện, vui lòng đặt lại mật khẩu ngay",
 		link,
 	} {
 		if !strings.Contains(msg.Body, want) {
@@ -871,8 +871,8 @@ func TestFormatShopBankAccountOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *te
 	if !strings.Contains(msg.Body, "Nguyễn Thị Hoa") || !strings.Contains(msg.Body, "VCB") || !strings.Contains(msg.Body, "******7890") {
 		t.Errorf("shop bank OTP body must include greeting, bank code, and masked account, got %q", msg.Body)
 	}
-	if !strings.Contains(msg.Body, "23/11/2026 17:45 (GMT+7)") {
-		t.Errorf("shop bank OTP body must format GMT+7 expiry, got %q", msg.Body)
+	if !strings.Contains(msg.Body, "17:45, 23/11/2026") {
+		t.Errorf("shop bank OTP body must format Vietnam expiry, got %q", msg.Body)
 	}
 
 	raw := FormatMessage("no-reply@nexusmart.local", msg, time.Date(2026, 11, 23, 10, 30, 0, 0, time.UTC))
@@ -922,8 +922,8 @@ func TestFormatPhoneOTPEmailHidesOTPFromSubjectAndUsesVietnamese(t *testing.T) {
 	if !strings.Contains(msg.Body, "Nguyễn Văn B") || !strings.Contains(msg.Body, "090****789") {
 		t.Errorf("phone OTP body must include greeting and masked phone, got %q", msg.Body)
 	}
-	if !strings.Contains(msg.Body, "24/11/2026 18:05 (GMT+7)") {
-		t.Errorf("phone OTP body must format GMT+7 expiry, got %q", msg.Body)
+	if !strings.Contains(msg.Body, "18:05, 24/11/2026") {
+		t.Errorf("phone OTP body must format Vietnam expiry, got %q", msg.Body)
 	}
 	if strings.Contains(msg.Subject, "mô phỏng") || strings.Contains(msg.Body, "mô phỏng") {
 		t.Errorf("phone OTP email must not expose mock SMS phrasing, subject=%q body=%q", msg.Subject, msg.Body)
@@ -1021,4 +1021,154 @@ func TestSMTPMailerIgnoresQuitErrorAfterData250(t *testing.T) {
 			t.Fatalf("expected 550 error when DATA is rejected, got %v", err)
 		}
 	})
+}
+
+func TestCauChuP5_C1_FromNameEncodingSanitizationAndEnvelope(t *testing.T) {
+	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+
+	t.Run("UTF-8 Vietnamese shop FromName is RFC 2047 encoded and round-trips via net/mail", func(t *testing.T) {
+		raw := string(FormatMessage("NexusMart <no-reply@nexusmartai.store>", Message{
+			FromName: "Xưởng Dệt Bạch Đằng",
+			To:       "buyer@example.com",
+			Subject:  "Đã xác nhận đơn hàng NM-1",
+			Body:     "Nội dung\n",
+		}, now))
+
+		parsed, err := mail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parse RFC 5322 message: %v", err)
+		}
+		fromHdr := parsed.Header.Get("From")
+		if !strings.Contains(fromHdr, "=?utf-8?") && !strings.Contains(fromHdr, "=?UTF-8?") {
+			t.Errorf("expected RFC 2047 encoded From header for Vietnamese shop name, got %q", fromHdr)
+		}
+		addr, err := mail.ParseAddress(fromHdr)
+		if err != nil {
+			t.Fatalf("mail.ParseAddress(%q): %v", fromHdr, err)
+		}
+		if addr.Name != "Xưởng Dệt Bạch Đằng" || addr.Address != "no-reply@nexusmartai.store" {
+			t.Errorf("parsed From = %+v, want Name='Xưởng Dệt Bạch Đằng' Address='no-reply@nexusmartai.store'", addr)
+		}
+	})
+
+	t.Run("ASCII NexusMart FromName and empty FromName fallback", func(t *testing.T) {
+		rawSeller := string(FormatMessage("no-reply@nexusmart.local", Message{
+			FromName: "NexusMart",
+			To:       "seller@example.com",
+			Subject:  "Đơn hàng mới NM-2",
+			Body:     "Nội dung\n",
+		}, now))
+		parsedSeller, err := mail.ReadMessage(strings.NewReader(rawSeller))
+		if err != nil {
+			t.Fatalf("parse seller message: %v", err)
+		}
+		addr, err := mail.ParseAddress(parsedSeller.Header.Get("From"))
+		if err != nil || addr.Name != "NexusMart" || addr.Address != "no-reply@nexusmart.local" {
+			t.Fatalf("seller From parsed = %+v err=%v", addr, err)
+		}
+
+		rawDefault := string(FormatMessage("NexusMart <no-reply@nexusmart.local>", Message{
+			To:      "buyer@example.com",
+			Subject: "NexusMart - Mã xác thực tài khoản",
+			Body:    "OTP\n",
+		}, now))
+		parsedDefault, err := mail.ReadMessage(strings.NewReader(rawDefault))
+		if err != nil {
+			t.Fatalf("parse default message: %v", err)
+		}
+		defAddr, err := mail.ParseAddress(parsedDefault.Header.Get("From"))
+		if err != nil || defAddr.Name != "NexusMart" || defAddr.Address != "no-reply@nexusmart.local" {
+			t.Errorf("empty FromName must preserve configured From address, got %+v err=%v", defAddr, err)
+		}
+	})
+
+	t.Run("CR/LF injection in FromName is stripped", func(t *testing.T) {
+		raw := string(FormatMessage("no-reply@nexusmart.local", Message{
+			FromName: "Cửa hàng A\r\nBcc: evil@example.com",
+			To:       "buyer@example.com",
+			Subject:  "Đơn hàng NM-3",
+			Body:     "Nội dung\n",
+		}, now))
+		if strings.Contains(raw, "\r\nBcc:") || strings.Contains(raw, "\nBcc:") {
+			t.Fatalf("CR/LF header injection in FromName was not stripped:\n%s", raw)
+		}
+		parsed, err := mail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatalf("parse sanitized message: %v", err)
+		}
+		if parsed.Header.Get("Bcc") != "" {
+			t.Fatalf("unexpected injected Bcc header: %q", parsed.Header.Get("Bcc"))
+		}
+	})
+
+	t.Run("SMTPMailer.Send preserves MAIL FROM envelope while applying FromName header", func(t *testing.T) {
+		srv := startFakeSMTPServer(t, fakeSMTPOptions{})
+		m, err := NewSMTPMailer("127.0.0.1", srv.addr.Port, "NexusMart <no-reply@nexusmart.local>", "", "")
+		if err != nil {
+			t.Fatalf("NewSMTPMailer: %v", err)
+		}
+		if err := m.Send(context.Background(), Message{
+			FromName: "Xưởng Dệt Bạch Đằng",
+			To:       "buyer@nexusmart.local",
+			Subject:  "Đã xác nhận đơn hàng NM-SMTP",
+			Body:     "Xin chào\n",
+		}); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+		srv.Close()
+
+		srv.mu.Lock()
+		defer srv.mu.Unlock()
+		if !strings.Contains(srv.mailFrom, "<no-reply@nexusmart.local>") {
+			t.Errorf("SMTP envelope MAIL FROM changed unexpectedly: %q", srv.mailFrom)
+		}
+		parsed, err := mail.ReadMessage(strings.NewReader(srv.captured))
+		if err != nil {
+			t.Fatalf("parse captured message: %v", err)
+		}
+		addr, err := mail.ParseAddress(parsed.Header.Get("From"))
+		if err != nil {
+			t.Fatalf("mail.ParseAddress(captured From): %v", err)
+		}
+		if addr.Name != "Xưởng Dệt Bạch Đằng" || addr.Address != "no-reply@nexusmart.local" {
+			t.Errorf("captured From = %+v, want Xưởng Dệt Bạch Đằng <no-reply@nexusmart.local>", addr)
+		}
+	})
+}
+
+func TestCauChuP5_L3_C7_C8_AccountEmailTemplates(t *testing.T) {
+	otpNeutral := FormatOTPEmail("buyer@example.com", "Nguyễn An", "123456", "2026-12-12T10:15:00Z")
+	if otpNeutral.Subject != "NexusMart - Mã xác thực tài khoản" {
+		t.Errorf("OTP subject changed: %q", otpNeutral.Subject)
+	}
+	if !strings.Contains(otpNeutral.Body, "Cảm ơn bạn đã đăng ký tài khoản.") {
+		t.Errorf("L3 neutral OTP body mismatch:\n%s", otpNeutral.Body)
+	}
+	if strings.Contains(otpNeutral.Body, "tại NexusMart") {
+		t.Errorf("L3 neutral OTP body must not hardcode 'tại NexusMart':\n%s", otpNeutral.Body)
+	}
+	if !strings.Contains(otpNeutral.Body, "17:15, 12/12/2026") || strings.Contains(otpNeutral.Body, "GMT+7") {
+		t.Errorf("C8 OTP expiry date format mismatch:\n%s", otpNeutral.Body)
+	}
+
+	otpSite := FormatOTPEmailForSite("buyer@example.com", "Nguyễn An", "123456", "2026-12-12T10:15:00Z", "Xưởng Dệt Bạch Đằng")
+	if !strings.Contains(otpSite.Body, "Cảm ơn bạn đã đăng ký tài khoản tại Xưởng Dệt Bạch Đằng.") {
+		t.Errorf("L3 shop OTP body mismatch:\n%s", otpSite.Body)
+	}
+
+	resetMsg := FormatPasswordResetEmail("buyer@example.com", "Nguyễn An", "https://nexusmart.vn/reset-password?token=abc", "2026-12-12T10:15:00Z")
+	if strings.Contains(resetMsg.Body, "Chúng tôi") || !strings.Contains(resetMsg.Body, "Hệ thống") {
+		t.Errorf("C7 password reset email must avoid 'Chúng tôi' and use 'Hệ thống':\n%s", resetMsg.Body)
+	}
+	if !strings.Contains(resetMsg.Body, "17:15, 12/12/2026") || strings.Contains(resetMsg.Body, "GMT+7") {
+		t.Errorf("C8 password reset date format mismatch:\n%s", resetMsg.Body)
+	}
+
+	changedMsg := FormatPasswordChangedEmail("buyer@example.com", "Nguyễn An", "2026-12-12T10:15:00Z", "change", "https://nexusmart.vn/forgot-password")
+	if !strings.Contains(changedMsg.Body, "Nếu không phải bạn thực hiện, vui lòng đặt lại mật khẩu ngay") {
+		t.Errorf("C7 password changed email wording mismatch:\n%s", changedMsg.Body)
+	}
+	if !strings.Contains(changedMsg.Body, "17:15, 12/12/2026") || strings.Contains(changedMsg.Body, "GMT+7") {
+		t.Errorf("C8 password changed date format mismatch:\n%s", changedMsg.Body)
+	}
 }

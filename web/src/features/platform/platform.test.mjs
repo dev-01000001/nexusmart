@@ -323,3 +323,113 @@ test("platform support email uses shared constant pointing to nexusmartai.store"
     "/help must render the shared support email constant"
   );
 });
+
+test("platform copy follows glossary and voice guidelines (C5)", () => {
+  const homeSrc = readFileSync(resolve(__dirname, "PlatformHome.tsx"), "utf8");
+  for (const forbidden of [
+    "Không cần tích hợp rời rạc",
+    "Không cần lập trình",
+    "trừ suất tức thời",
+    "In nhãn",
+    "P. Hoàn Kiếm",
+    "P. Hải Châu",
+    "P. Bến Nghé",
+    "P. Ninh Kiều",
+    "size L",
+    "Size L",
+    "Size 31",
+    "cotton pique",
+  ]) {
+    assert.equal(
+      homeSrc.includes(forbidden),
+      false,
+      `PlatformHome.tsx must not contain "${forbidden}"`
+    );
+  }
+  for (const required of [
+    "Phường Hoàn Kiếm",
+    "Phường Hải Châu",
+    "Phường Bến Nghé",
+    "Phường Ninh Kiều",
+    "In vận đơn",
+    "cỡ L",
+    "Cỡ L",
+    "Cỡ 31",
+    "vải cá sấu",
+  ]) {
+    assert.ok(homeSrc.includes(required), `PlatformHome.tsx must contain "${required}"`);
+  }
+
+  const globeSrc = readFileSync(resolve(__dirname, "PlatformGlobe.tsx"), "utf8");
+  for (const forbidden of [
+    "34 TỈNH THÀNH",
+    "TÍNH PHÍ VẬN CHUYỂN THEO KHU VỰC",
+    "COD VÀ VIETQR",
+    "TÍCH HỢP SẴN TRÊN MỌI CỬA HÀNG",
+  ]) {
+    assert.equal(
+      globeSrc.includes(forbidden),
+      false,
+      `PlatformGlobe.tsx must not hardcode uppercase "${forbidden}"`
+    );
+  }
+  for (const required of [
+    "34 tỉnh thành",
+    "Tính phí vận chuyển theo khu vực",
+    "COD và VietQR",
+    "Tích hợp sẵn trên mọi cửa hàng",
+    "uppercase",
+  ]) {
+    assert.ok(globeSrc.includes(required), `PlatformGlobe.tsx must contain "${required}"`);
+  }
+
+  const showcaseSrc = readFileSync(resolve(__dirname, "showcaseTemplates.ts"), "utf8");
+  assert.equal(showcaseSrc.includes('label: "Maison"'), false);
+  assert.ok(showcaseSrc.includes('label: "Cao cấp"'));
+  assert.equal(showcaseSrc.includes("Đổi size"), false);
+  assert.ok(showcaseSrc.includes("Đổi kích cỡ 45 ngày"));
+  assert.ok(showcaseSrc.includes("Áo Dry-Fit 145gsm"));
+
+  const helpSrc = readFileSync(
+    resolve(__dirname, "../../app/(shop)/(public)/help/page.tsx"),
+    "utf8"
+  );
+  assert.equal(helpSrc.includes("trong Danh sách cửa hàng"), false);
+  assert.ok(helpSrc.includes("trong danh sách cửa hàng"));
+  assert.equal(helpSrc.includes("đơn vị VND"), false);
+  assert.equal(helpSrc.includes("đơn vị đồng"), false);
+  assert.ok(
+    helpSrc.includes(
+      "Mọi đơn hàng được ghi nhận tập trung trong Kênh Người Bán và đối soát trên sổ cái."
+    )
+  );
+
+  const authFrameSrc = readFileSync(resolve(__dirname, "auth/PlatformAuthFrame.tsx"), "utf8");
+  assert.equal(authFrameSrc.includes("Vai trò sử dụng"), false);
+  assert.ok(authFrameSrc.includes("Bạn đăng nhập với vai trò"));
+  assert.ok(authFrameSrc.includes("Bạn đăng ký với vai trò"));
+  assert.equal(authFrameSrc.includes("tồn kho cập nhật theo thời gian thực"), false);
+  assert.ok(authFrameSrc.includes('"Xác thực email"'));
+
+  const regPageSrc = readFileSync(resolve(__dirname, "../../app/(shop)/register/page.tsx"), "utf8");
+  assert.ok(regPageSrc.includes("initialStep={initialStep}"));
+});
+
+test("AuthForms follows voice, empty-password login validation, and resumed OTP copy", () => {
+  const authSrc = readFileSync(resolve(__dirname, "../account/AuthForms.tsx"), "utf8");
+  assert.equal(authSrc.includes("Mật khẩu cần tối thiểu 6 ký tự."), false);
+  assert.equal(authSrc.includes("password.length < 6"), false);
+  assert.ok(authSrc.includes("password.length === 0"));
+  assert.ok(authSrc.includes('"Vui lòng nhập mật khẩu."'));
+
+  assert.equal(authSrc.includes("≥ 8 ký tự"), false);
+  assert.ok(authSrc.includes("Mật khẩu (ít nhất 8 ký tự)"));
+  assert.ok(authSrc.includes("Mật khẩu mới (ít nhất 8 ký tự)"));
+
+  assert.equal(authSrc.includes("chúng tôi"), false);
+  assert.ok(authSrc.includes("hệ thống đã gửi liên kết đặt lại mật khẩu"));
+
+  assert.ok(authSrc.includes('initialStep === "otp" && !password'));
+  assert.ok(authSrc.includes("Xác thực email"));
+  assert.ok(authSrc.includes("Nhập mã 6 chữ số đã gửi tới"));
+});

@@ -81,7 +81,7 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 	processOrderEvent(t, svc, "evt-site-created", "order.created", map[string]any{
 		"order_id": siteOrder, "order_code": "NM-1", "buyer_id": "buyer-site",
 		"shop_id": siteShopID, "storefront_shop_id": siteShopID,
-		"payment_method": "COD", "total_payable_vnd": 150000,
+		"payment_method": "VIETQR", "total_payable_vnd": 150000,
 	})
 
 	want := "https://bach-dang.nexusmart.vn/orders/" + siteOrder
@@ -95,10 +95,10 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 		t.Fatalf("storefront_shop_id must be cached, got %q", got)
 	}
 
-	// payment.* carries only order_id: storefront comes from the cached order participant.
-	processOrderEvent(t, svc, "evt-site-paid", "payment.succeeded", map[string]any{
+	// payment.failed carries only order_id: storefront comes from the cached order participant.
+	processOrderEvent(t, svc, "evt-site-failed", "payment.failed", map[string]any{
 		"payment_id": "pay-1", "order_id": siteOrder, "user_id": "buyer-site",
-		"amount_vnd": 150000, "method": "VIETQR", "provider_tx_id": "tx-1",
+		"reason": "insufficient_funds",
 	})
 	if got := lastNotification(t, repo).Link; got != want {
 		t.Fatalf("payment in-app link = %q, want %q", got, want)
@@ -107,13 +107,13 @@ func TestStorefrontOrderLinksToSiteHost(t *testing.T) {
 		t.Fatalf("payment email must contain site link, got %+v", mail.sent)
 	}
 
-	// Checkout-group payment.succeeded (order_id == order_group_id, carrying storefront_shop_id)
+	// Checkout-group payment.failed (order_id == order_group_id, carrying storefront_shop_id)
 	// links to the site's order list rather than a non-existent /orders/<groupID>.
 	groupID := "33333333-3333-3333-3333-333333333333"
-	processOrderEvent(t, svc, "evt-site-paid-group", "payment.succeeded", map[string]any{
+	processOrderEvent(t, svc, "evt-site-failed-group", "payment.failed", map[string]any{
 		"payment_id": "pay-2", "order_group_id": groupID, "order_id": groupID,
-		"user_id": "buyer-site", "amount_vnd": 150000, "method": "COD",
-		"provider_tx_id": "tx-2", "storefront_shop_id": siteShopID,
+		"user_id": "buyer-site", "reason": "insufficient_funds",
+		"storefront_shop_id": siteShopID,
 	})
 	wantList := "https://bach-dang.nexusmart.vn/orders"
 	if got := lastNotification(t, repo).Link; got != wantList {
@@ -160,7 +160,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "bach-dang"}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
-				"payment_method": "COD", "total_payable_vnd": 1000,
+				"payment_method": "VIETQR", "total_payable_vnd": 1000,
 			},
 			wantCalls: 0,
 		},
@@ -169,7 +169,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			resolver: &stubSiteResolver{subdomains: map[string]string{}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
-				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
+				"storefront_shop_id": siteShopID, "payment_method": "VIETQR", "total_payable_vnd": 1000,
 			},
 			wantCalls: 1,
 		},
@@ -178,7 +178,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			resolver: &stubSiteResolver{err: errors.New("user service unavailable")},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
-				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
+				"storefront_shop_id": siteShopID, "payment_method": "VIETQR", "total_payable_vnd": 1000,
 			},
 			wantCalls: 1,
 		},
@@ -187,7 +187,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "evil.com/path?x=1"}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
-				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
+				"storefront_shop_id": siteShopID, "payment_method": "VIETQR", "total_payable_vnd": 1000,
 			},
 			wantCalls: 1,
 		},
@@ -196,7 +196,7 @@ func TestOrderWithoutPublishedSiteHasNoLink(t *testing.T) {
 			resolver: &stubSiteResolver{subdomains: map[string]string{siteShopID: "shop.hanoiknit.vn"}},
 			payload: map[string]any{
 				"order_id": siteOrder, "buyer_id": "buyer-site", "shop_id": siteShopID,
-				"storefront_shop_id": siteShopID, "payment_method": "COD", "total_payable_vnd": 1000,
+				"storefront_shop_id": siteShopID, "payment_method": "VIETQR", "total_payable_vnd": 1000,
 			},
 			wantCalls: 1,
 		},
@@ -302,10 +302,10 @@ func TestStorefrontOrderLinksUsePlatformSubdomainHost(t *testing.T) {
 	}
 
 	groupID := "44444444-4444-4444-4444-444444444444"
-	processOrderEvent(t, svc, "evt-platform-paid-group", "payment.succeeded", map[string]any{
+	processOrderEvent(t, svc, "evt-platform-failed-group", "payment.failed", map[string]any{
 		"payment_id": "pay-custom-1", "order_group_id": groupID, "order_id": groupID,
-		"user_id": "buyer-site", "amount_vnd": 250000, "method": "VIETQR",
-		"provider_tx_id": "tx-custom-1", "storefront_shop_id": siteShopID,
+		"user_id": "buyer-site", "reason": "insufficient_funds",
+		"storefront_shop_id": siteShopID,
 	})
 	wantList := "https://hanoi-knit.nexusmartai.store/orders"
 	if got := lastNotification(t, repo).Link; got != wantList {
@@ -320,7 +320,7 @@ func TestStorefrontOrderLinksUsePlatformSubdomainHost(t *testing.T) {
 	processOrderEvent(t, svcNoRoot, "evt-no-root", "order.created", map[string]any{
 		"order_id": siteOrder, "order_code": "NM-NOROOT-1", "buyer_id": "buyer-site",
 		"shop_id": siteShopID, "storefront_shop_id": siteShopID,
-		"payment_method": "COD", "total_payable_vnd": 100000,
+		"payment_method": "VIETQR", "total_payable_vnd": 100000,
 	})
 	if got := lastNotification(t, repoNoRoot).Link; got != "" {
 		t.Fatalf("empty RootDomain must drop link, got %q", got)

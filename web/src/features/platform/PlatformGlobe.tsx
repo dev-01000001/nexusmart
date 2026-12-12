@@ -132,10 +132,10 @@ export function PlatformGlobe({ className }: { className?: string }) {
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-xs font-semibold tracking-wide text-foreground uppercase">
-              34 TỈNH THÀNH
+              34 tỉnh thành
             </span>
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              TÍNH PHÍ VẬN CHUYỂN THEO KHU VỰC
+              Tính phí vận chuyển theo khu vực
             </span>
           </span>
         </li>
@@ -145,10 +145,10 @@ export function PlatformGlobe({ className }: { className?: string }) {
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-xs font-semibold tracking-wide text-foreground uppercase">
-              COD VÀ VIETQR
+              COD và VietQR
             </span>
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              TÍCH HỢP SẴN TRÊN MỌI CỬA HÀNG
+              Tích hợp sẵn trên mọi cửa hàng
             </span>
           </span>
         </li>

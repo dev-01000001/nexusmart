@@ -10,7 +10,8 @@ export type GatewayErrorKind =
   | "not_found" // 404
   | "conflict" // 409 – business rule (out of stock, wrong state, already exists…)
   | "invalid" // 400 – input rejected
-  | "payload_too_large" // 413 – request body exceeds bounded limit (2 MiB)
+  | "payload_too_large" // 413 – request body exceeds allowed size limit
+  | "unsupported_media" // 415 – unsupported media type / file format
   | "rate_limited" // 429
   | "unavailable"; // 503 – gateway down, timeout, 5xx, unexpected payload
 
@@ -21,6 +22,7 @@ const STATUS: Record<GatewayErrorKind, number> = {
   conflict: 409,
   invalid: 400,
   payload_too_large: 413,
+  unsupported_media: 415,
   rate_limited: 429,
   unavailable: 503,
 };
@@ -31,7 +33,8 @@ export const SAFE_MESSAGES: Record<GatewayErrorKind, string> = {
   not_found: "Không tìm thấy nội dung bạn yêu cầu.",
   conflict: "Không thể thực hiện thao tác. Vui lòng tải lại trang và thử lại.",
   invalid: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
-  payload_too_large: "Dữ liệu gửi lên vượt quá giới hạn cho phép (tối đa 2 MB).",
+  payload_too_large: "Tệp vượt quá dung lượng cho phép. Vui lòng chọn tệp nhỏ hơn.",
+  unsupported_media: "Định dạng tệp không được hỗ trợ. Vui lòng chọn ảnh JPG, PNG hoặc WebP.",
   rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
   unavailable: "Hệ thống đang bận. Vui lòng thử lại sau.",
 };
@@ -72,6 +75,7 @@ const GENERIC_GATEWAY_ERROR_CODES = new Set<string>([
   "CANCELLED",
   "RESOURCE_EXHAUSTED",
   "PAYLOAD_TOO_LARGE",
+  "UNSUPPORTED_MEDIA_TYPE",
   "UNAVAILABLE",
   "DEADLINE_EXCEEDED",
   "BAD_REQUEST",
@@ -124,6 +128,7 @@ export function kindFromStatus(status: number): GatewayErrorKind {
   if (status === 404) return "not_found";
   if (status === 409 || status === 412 || status === 422) return "conflict";
   if (status === 413) return "payload_too_large";
+  if (status === 415) return "unsupported_media";
   if (status === 400) return "invalid";
   if (status === 429) return "rate_limited";
   return "unavailable";
@@ -249,13 +254,13 @@ export function errorResponse(
     !GENERIC_GATEWAY_ERROR_CODES.has(e.code) && messages[e.code] !== undefined
       ? messages[e.code]
       : undefined;
+  const preferKindMessage = e.kind === "payload_too_large" || e.kind === "unsupported_media";
   const message =
     specificCodeOverride ??
     (e.safeMessageSpecific ? e.safeMessage : undefined) ??
     messages[e.code] ??
     messages[e.kind] ??
-    e.safeMessage ??
-    SAFE_MESSAGES[e.kind];
+    (preferKindMessage ? SAFE_MESSAGES[e.kind] : (e.safeMessage ?? SAFE_MESSAGES[e.kind]));
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (e.retryAfter && (e.status === 429 || e.status === 503)) {
     headers["Retry-After"] = e.retryAfter;
