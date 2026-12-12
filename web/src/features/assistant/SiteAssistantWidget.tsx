@@ -25,7 +25,11 @@ import { ApiError, api } from "@/lib/api";
 import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
-import { filterDisplayCitations, renderAssistantMarkdown } from "./assistantMarkdown";
+import {
+  filterDisplayCitations,
+  renderAssistantMarkdown,
+  type AssistantLinkComponent,
+} from "./assistantMarkdown";
 import {
   extractToolCardData,
   filterDisplayProductCards,
@@ -66,6 +70,7 @@ import {
   getHandoffReasonForPage,
   resolveStarterPromptsForPage,
 } from "./pageContext";
+import { resolvePreviewHref } from "./previewLinks";
 import {
   DEFAULT_PUBLIC_ASSISTANT_PROFILE,
   fetchPublicAssistantProfile,
@@ -83,6 +88,31 @@ export interface SiteAssistantWidgetComponentProps extends SiteAssistantWidgetPr
   onClose?: () => void;
   /** Pre-fetched public assistant profile shared from SiteSupportDock to avoid duplicate fetches. */
   publicProfile?: PublicAssistantProfile | null;
+  /** Absolute public URL of the published storefront site (used only in mode="preview"). */
+  previewSiteUrl?: string;
+}
+
+function createPreviewLink(previewSiteUrl: string): AssistantLinkComponent {
+  function PreviewLink({
+    href,
+    className,
+    children,
+  }: {
+    href: string;
+    className?: string;
+    children?: React.ReactNode;
+  }) {
+    const resolved = resolvePreviewHref(href, previewSiteUrl);
+    if (!resolved) {
+      return <span className={className}>{children}</span>;
+    }
+    return (
+      <a href={resolved} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return PreviewLink;
 }
 
 interface VoucherCardActionState {
@@ -206,6 +236,7 @@ export function SiteAssistantWidget({
   onClose,
   onOpenShopChat,
   publicProfile: providedPublicProfile,
+  previewSiteUrl,
 }: SiteAssistantWidgetComponentProps) {
   const pathname = usePathname();
   const { isAuthenticated } = useSession();
@@ -213,6 +244,11 @@ export function SiteAssistantWidget({
 
   const isPreview = mode === "preview";
   const isInline = embedded || isPreview;
+  const PreviewLink = useMemo<AssistantLinkComponent | null>(
+    () => (isPreview ? createPreviewLink(previewSiteUrl ?? "") : null),
+    [isPreview, previewSiteUrl]
+  );
+  const AssistantLink: AssistantLinkComponent = PreviewLink ?? Link;
 
   const [open, setOpen] = useState(isInline ? true : defaultOpen);
   const [fetchedProfile, setFetchedProfile] = useState<PublicAssistantProfile | null>(null);
@@ -1188,7 +1224,7 @@ export function SiteAssistantWidget({
                             {renderAssistantMarkdown(msg.content, {
                               stripUuids: true,
                               streaming: Boolean(msg.streaming),
-                              LinkComponent: Link,
+                              LinkComponent: AssistantLink,
                               classNames: {
                                 paragraph: "m-0 leading-relaxed",
                                 heading: "m-0 text-sm font-semibold text-foreground",
@@ -1309,7 +1345,7 @@ export function SiteAssistantWidget({
                           {visibleProducts.map((prod) => {
                             const safeImg = sanitizeSafeUrl(prod.image);
                             return (
-                              <Link
+                              <AssistantLink
                                 key={prod.id}
                                 href={prod.href}
                                 className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/50"
@@ -1360,7 +1396,7 @@ export function SiteAssistantWidget({
                                     )}
                                   </div>
                                 </div>
-                              </Link>
+                              </AssistantLink>
                             );
                           })}
                         </div>
@@ -1421,12 +1457,12 @@ export function SiteAssistantWidget({
                                           </span>
                                         )}
                                       {vState?.status === "applied" && showCartLinkAfterVoucher && (
-                                        <Link
+                                        <AssistantLink
                                           href="/cart"
                                           className="font-semibold text-brand hover:underline"
                                         >
                                           Xem giỏ hàng
-                                        </Link>
+                                        </AssistantLink>
                                       )}
                                     </div>
                                     <Button
@@ -1496,12 +1532,12 @@ export function SiteAssistantWidget({
                                     {formatVnd(order.totalVnd)}
                                   </span>
                                 )}
-                                <Link
+                                <AssistantLink
                                   href={order.href}
                                   className="font-medium text-brand hover:underline"
                                 >
                                   Xem chi tiết
-                                </Link>
+                                </AssistantLink>
                               </div>
                             </div>
                           ))}
@@ -1546,12 +1582,12 @@ export function SiteAssistantWidget({
                                   <span className="font-medium text-badge-success-ink">
                                     {action.statusMessage ?? "Đã thêm vào giỏ hàng."}
                                   </span>
-                                  <Link
+                                  <AssistantLink
                                     href="/cart"
                                     className="font-semibold text-brand hover:underline"
                                   >
                                     Xem giỏ hàng
-                                  </Link>
+                                  </AssistantLink>
                                 </div>
                               ) : action.status === "error" ? (
                                 <div
@@ -1627,12 +1663,12 @@ export function SiteAssistantWidget({
                           {visibleCitations.map((cit, citIdx) => (
                             <React.Fragment key={`${cit.href}-${cit.title}`}>
                               {citIdx > 0 && <span aria-hidden="true"> · </span>}
-                              <Link
+                              <AssistantLink
                                 href={cit.href}
                                 className="font-medium text-brand underline underline-offset-2 hover:opacity-80"
                               >
                                 {cit.title}
-                              </Link>
+                              </AssistantLink>
                             </React.Fragment>
                           ))}
                         </p>
