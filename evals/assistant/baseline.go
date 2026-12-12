@@ -12,9 +12,14 @@ import (
 )
 
 const (
-	defaultPromptVersion = "prompt_v2"
-	defaultRecallK       = 5
+	defaultRecallK = 5
 )
+
+// DefaultPromptVersion returns the active prompt version configured by services/assistant
+// (via evalharness) so reports and history never drift from the running service prompt.
+func DefaultPromptVersion() string {
+	return evalharness.PromptVersion()
+}
 
 // BaselineMetrics holds the quantitative quality snapshot persisted in baseline.json and history.jsonl.
 type BaselineMetrics struct {

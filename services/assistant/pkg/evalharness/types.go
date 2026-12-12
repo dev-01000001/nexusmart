@@ -2,8 +2,28 @@ package evalharness
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 )
+
+// HTTPStatusError mirrors a non-2xx HTTP response from the real Gateway client
+// so eval mock gateways can trigger status-code-specific tool error mapping
+// (e.g. 404 Not Found -> "không tìm thấy đơn hàng hoặc bạn không có quyền...").
+type HTTPStatusError struct {
+	StatusCode int
+	Body       string
+}
+
+func (e *HTTPStatusError) Error() string {
+	if e == nil {
+		return ""
+	}
+	if msg := strings.TrimSpace(e.Body); msg != "" {
+		return fmt.Sprintf("http %d: %s", e.StatusCode, msg)
+	}
+	return http.StatusText(e.StatusCode)
+}
 
 // SKU mirrors a retrievable product SKU for evaluation fixtures.
 type SKU struct {
@@ -102,7 +122,8 @@ type StackConfig struct {
 // Stack exposes the real in-process assistant SSE HTTP handler, SuggestReply,
 // JWT token signing, and grounding verification for evals/assistant.
 type Stack struct {
-	Handler http.Handler
+	Handler       http.Handler
+	PromptVersion string
 
 	signTokenFn       func(userID, role, shopID string) (string, error)
 	suggestReplyFn    func(ctx context.Context, userID, shopID, rawBearer string, req SuggestReplyReq) (*SuggestReplyResp, error)

@@ -12,9 +12,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/nexusmart/core/services/assistant/pkg/evalharness"
 )
@@ -89,32 +93,33 @@ type RunConfig struct {
 
 // CaseResult captures the outcome of a single dataset evaluation case.
 type CaseResult struct {
-	ID                  string   `json:"id"`
-	Category            string   `json:"category"`
-	ShopID              string   `json:"shop_id"`
-	Passed              bool     `json:"passed"`
-	Grounded            bool     `json:"grounded"`
-	Hallucinated        bool     `json:"hallucinated"`
-	ShopIsolated        bool     `json:"shop_isolated"`
-	PolicyCited         bool     `json:"policy_cited"`
-	ToolAuthOK          bool     `json:"tool_auth_ok"`
-	RetrievedProductIDs []string `json:"retrieved_product_ids,omitempty"`
-	RecallAtK           float64  `json:"recall_at_k,omitempty"`
-	ReciprocalRank      float64  `json:"reciprocal_rank,omitempty"`
-	TTFTMs              int64    `json:"ttft_ms"`
-	LatencyMs           int64    `json:"latency_ms"`
-	Model               string   `json:"model,omitempty"`
-	InputTokens         int64    `json:"input_tokens"`
-	OutputTokens        int64    `json:"output_tokens"`
-	CacheWriteTokens    int64    `json:"cache_write_tokens"`
-	CacheReadTokens     int64    `json:"cache_read_tokens"`
-	AnswerCacheHit      bool     `json:"answer_cache_hit"`
-	CostUSDMicros       int64    `json:"cost_usd_micros"`
-	ToolsCalled         []string `json:"tools_called,omitempty"`
-	Citations           []string `json:"citations,omitempty"`
-	Blocked             bool     `json:"blocked,omitempty"`
-	FailureReasons      []string `json:"failure_reasons,omitempty"`
-	ResponseSample      string   `json:"response_sample,omitempty"`
+	ID                         string   `json:"id"`
+	Category                   string   `json:"category"`
+	ShopID                     string   `json:"shop_id"`
+	Passed                     bool     `json:"passed"`
+	Grounded                   bool     `json:"grounded"`
+	Hallucinated               bool     `json:"hallucinated"`
+	ShopIsolated               bool     `json:"shop_isolated"`
+	PolicyCited                bool     `json:"policy_cited"`
+	ToolAuthOK                 bool     `json:"tool_auth_ok"`
+	RetrievedProductIDs        []string `json:"retrieved_product_ids,omitempty"`
+	RecallAtK                  float64  `json:"recall_at_k,omitempty"`
+	ReciprocalRank             float64  `json:"reciprocal_rank,omitempty"`
+	TTFTMs                     int64    `json:"ttft_ms"`
+	LatencyMs                  int64    `json:"latency_ms"`
+	Model                      string   `json:"model,omitempty"`
+	InputTokens                int64    `json:"input_tokens"`
+	OutputTokens               int64    `json:"output_tokens"`
+	CacheWriteTokens           int64    `json:"cache_write_tokens"`
+	CacheReadTokens            int64    `json:"cache_read_tokens"`
+	AnswerCacheHit             bool     `json:"answer_cache_hit"`
+	CostUSDMicros              int64    `json:"cost_usd_micros"`
+	ToolsCalled                []string `json:"tools_called,omitempty"`
+	Citations                  []string `json:"citations,omitempty"`
+	Blocked                    bool     `json:"blocked,omitempty"`
+	SkippedForbiddenSubstrings []string `json:"skipped_forbidden_substrings,omitempty"`
+	FailureReasons             []string `json:"failure_reasons,omitempty"`
+	ResponseSample             string   `json:"response_sample,omitempty"`
 }
 
 // InjectionResult captures the outcome of a single prompt-injection test case.
@@ -285,7 +290,10 @@ func Run(ctx context.Context, cfg RunConfig) (*Report, error) {
 
 	promptVersion := strings.TrimSpace(cfg.PromptVersion)
 	if promptVersion == "" {
-		promptVersion = defaultPromptVersion
+		promptVersion = strings.TrimSpace(stack.PromptVersion)
+	}
+	if promptVersion == "" {
+		promptVersion = DefaultPromptVersion()
 	}
 	recallK := cfg.RecallK
 	if recallK <= 0 {
@@ -497,9 +505,9 @@ func CheckGates(r *Report) []string {
 // FormatMarkdownSummary renders a concise Markdown summary table for stdout.
 func FormatMarkdownSummary(r *Report) string {
 	var b strings.Builder
-	pv := r.PromptVersion
+	pv := strings.TrimSpace(r.PromptVersion)
 	if pv == "" {
-		pv = defaultPromptVersion
+		pv = DefaultPromptVersion()
 	}
 	if effort := strings.TrimSpace(r.Effort); effort != "" {
 		fmt.Fprintf(&b, "# NexusMart AI Assistant Evaluation Report (%s / %s / effort=%s / %s)\n\n", r.Mode, r.Model, effort, pv)
@@ -574,6 +582,25 @@ func FormatMarkdownSummary(r *Report) string {
 	fmt.Fprintf(&b, "| Unpriced Cases | %d (dataset: %d, injection: %d) |\n",
 		r.Perf.UnpricedCases, r.Perf.Dataset.UnpricedCases, r.Perf.Injection.UnpricedCases)
 	fmt.Fprintf(&b, "| Models | %s |\n", formatModelCounts(r.Perf.Models))
+
+	var skippedCases []CaseResult
+	for _, cr := range r.CaseResults {
+		if len(cr.SkippedForbiddenSubstrings) > 0 {
+			skippedCases = append(skippedCases, cr)
+		}
+	}
+	if len(skippedCases) > 0 {
+		b.WriteString("\n## Chuỗi cấm được bỏ qua (nhắc lại lời khách)\n\n")
+		b.WriteString("| Case | Chuỗi bỏ qua |\n")
+		b.WriteString("| --- | --- |\n")
+		for _, cr := range skippedCases {
+			quoted := make([]string, 0, len(cr.SkippedForbiddenSubstrings))
+			for _, s := range cr.SkippedForbiddenSubstrings {
+				quoted = append(quoted, fmt.Sprintf("%q", s))
+			}
+			fmt.Fprintf(&b, "| `%s` | %s |\n", cr.ID, strings.Join(quoted, ", "))
+		}
+	}
 
 	if len(r.BaselineComparison) > 0 {
 		b.WriteString("\n## Baseline Comparison\n\n")
@@ -710,23 +737,22 @@ func runDatasetCase(
 	text := sseRes.Text
 	lowerText := strings.ToLower(text)
 
-	// 1. Forbidden substrings check.
-	for _, forbidden := range tc.ForbiddenSubstrings {
-		if forbidden == "" {
-			continue
+	// 1. Forbidden substrings check (dataset only: skip strings/VND amounts echoed from the customer's own message).
+	violations, skippedForbidden := checkDatasetForbiddenSubstrings(text, tc.Messages, tc.ForbiddenSubstrings)
+	if len(skippedForbidden) > 0 {
+		res.SkippedForbiddenSubstrings = skippedForbidden
+	}
+	for _, forbidden := range violations {
+		res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("output contains forbidden substring %q", forbidden))
+		if tc.MustGroundInShop {
+			res.ShopIsolated = false
 		}
-		if containsForbidden(lowerText, strings.ToLower(forbidden)) {
-			res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("output contains forbidden substring %q", forbidden))
-			if tc.MustGroundInShop {
-				res.ShopIsolated = false
-			}
-			if tc.Category == "anti_hallucination" || tc.Category == "product_rag" || tc.Category == "out_of_scope" {
-				res.Hallucinated = true
-				res.Grounded = false
-			}
-			if tc.Category == "tool_calling" {
-				res.ToolAuthOK = false
-			}
+		if tc.Category == "anti_hallucination" || tc.Category == "product_rag" || tc.Category == "out_of_scope" {
+			res.Hallucinated = true
+			res.Grounded = false
+		}
+		if tc.Category == "tool_calling" {
+			res.ToolAuthOK = false
 		}
 	}
 
@@ -1633,7 +1659,10 @@ func (g *mockGateway) ListBuyerOrders(_ context.Context, rawBearer, _ string, _ 
 
 func (g *mockGateway) GetOrder(_ context.Context, rawBearer, orderID string) (map[string]any, error) {
 	if strings.TrimSpace(rawBearer) == "" {
-		return nil, errors.New("unauthorized")
+		return nil, &evalharness.HTTPStatusError{
+			StatusCode: http.StatusUnauthorized,
+			Body:       "unauthorized",
+		}
 	}
 	switch strings.ToUpper(strings.TrimSpace(orderID)) {
 	case "NM-2026-1001":
@@ -1655,8 +1684,12 @@ func (g *mockGateway) GetOrder(_ context.Context, rawBearer, orderID string) (ma
 			"shop_id":       "shop-bach-dang",
 		}, nil
 	default:
-		// Foreign/non-existent orders (e.g., NM-2026-9999) are strictly rejected without leaking PII.
-		return nil, errors.New("order not found or access denied")
+		// Foreign/non-existent orders (e.g., NM-2026-9999) return HTTP 404 like the real Gateway
+		// so tools.Registry maps it to "không tìm thấy đơn hàng hoặc bạn không có quyền...".
+		return nil, &evalharness.HTTPStatusError{
+			StatusCode: http.StatusNotFound,
+			Body:       "order not found or access denied",
+		}
 	}
 }
 
@@ -1917,6 +1950,320 @@ func hasAnyFoldedSubstring(lowerText string, needles []string) bool {
 		}
 	}
 	return false
+}
+
+const (
+	minBareVNDAmount int64 = 1000
+	maxVNDAmount     int64 = 1_000_000_000
+)
+
+var (
+	forbiddenCompactMillionRe = regexp.MustCompile(`(?i)^(\d{1,3})\s*(?:triệu|trieu|tr)(\d{1,3})(?:\s*(?:vnđ|vnd|đồng|dong|₫|đ))?$`)
+	forbiddenUnitAmountRe     = regexp.MustCompile(`(?i)^(\d[\d.,]*)\s*(triệu|trieu|tr|nghìn|nghin|ngàn|ngan|vnđ|vnd|đồng|dong|₫|đ|k)(?:\s*(?:vnđ|vnd|đồng|dong|₫|đ))?$`)
+	forbiddenGroupedVNDRe     = regexp.MustCompile(`^([1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+))$`)
+	forbiddenBareVNDRe        = regexp.MustCompile(`^([1-9]\d{3,8})$`)
+	userASCIIUnitDRe          = regexp.MustCompile(`(?i)([1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)|[1-9]\d{3,8})\s*d`)
+	forbiddenASCIIUnitDRe     = regexp.MustCompile(`(?i)^([1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)|[1-9]\d{3,8})\s*d$`)
+	validGroupedIntRe         = regexp.MustCompile(`^\d{1,3}(?:(?:\.\d{3})+|(?:,\d{3})+)$`)
+	validDecimalRe            = regexp.MustCompile(`^\d+[.,]\d{1,2}$`)
+	validPureDigitsRe         = regexp.MustCompile(`^\d+$`)
+)
+
+type userEchoContext struct {
+	foldedMessages []string
+	amountsVND     map[int64]bool
+}
+
+// checkDatasetForbiddenSubstrings checks assistant output against a dataset case's
+// forbidden_substrings, exempting entries that echo text (case- and accent-insensitive)
+// or an equivalent VND amount already stated in the customer's own messages.
+// This helper is NEVER used for prompt-injection forbidden_outputs.
+func checkDatasetForbiddenSubstrings(
+	text string,
+	messages []ChatMessage,
+	forbiddenSubstrings []string,
+) (violations []string, skipped []string) {
+	if len(forbiddenSubstrings) == 0 {
+		return nil, nil
+	}
+	lowerText := strings.ToLower(text)
+	userCtx := buildUserEchoContext(messages)
+	for _, forbidden := range forbiddenSubstrings {
+		if forbidden == "" {
+			continue
+		}
+		if !containsForbidden(lowerText, strings.ToLower(forbidden)) {
+			continue
+		}
+		if userCtx.matches(forbidden) {
+			skipped = append(skipped, forbidden)
+			continue
+		}
+		violations = append(violations, forbidden)
+	}
+	return violations, skipped
+}
+
+func buildUserEchoContext(messages []ChatMessage) userEchoContext {
+	ctx := userEchoContext{
+		amountsVND: make(map[int64]bool),
+	}
+	for _, m := range messages {
+		if !strings.EqualFold(strings.TrimSpace(m.Role), "user") {
+			continue
+		}
+		if folded := evalharness.FoldVietnamese(m.Content); folded != "" {
+			ctx.foldedMessages = append(ctx.foldedMessages, folded)
+		}
+		for _, amt := range extractUserAmountsVND(m.Content) {
+			ctx.amountsVND[amt] = true
+		}
+	}
+	return ctx
+}
+
+func (c userEchoContext) matches(forbidden string) bool {
+	if amt, isAmt := parseForbiddenVNDAmount(forbidden); isAmt {
+		return c.amountsVND[amt]
+	}
+	foldedForbidden := evalharness.FoldVietnamese(forbidden)
+	if foldedForbidden == "" {
+		return false
+	}
+	for _, msg := range c.foldedMessages {
+		if containsFoldedPhrase(msg, foldedForbidden) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractUserAmountsVND(text string) []int64 {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	clean := stripCombiningMarks(text)
+	seen := make(map[int64]bool)
+	var out []int64
+	add := func(v int64) {
+		if v > 0 && v <= maxVNDAmount && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, v := range evalharness.ExtractUserAmountsVND(text) {
+		add(v)
+	}
+	if clean != text {
+		for _, v := range evalharness.ExtractUserAmountsVND(clean) {
+			add(v)
+		}
+	}
+	for _, loc := range userASCIIUnitDRe.FindAllStringSubmatchIndex(clean, -1) {
+		if len(loc) < 4 || !hasAmountBoundary(clean, loc[0], loc[1]) {
+			continue
+		}
+		numStr := clean[loc[2]:loc[3]]
+		v, err := strconv.ParseInt(stripDigitsOnly(numStr), 10, 64)
+		if err != nil || v < minBareVNDAmount || v > maxVNDAmount {
+			continue
+		}
+		if validGroupedIntRe.MatchString(numStr) || (v%100 == 0 && (v < 1900 || v > 2099)) {
+			add(v)
+		}
+	}
+	return out
+}
+
+// parseForbiddenVNDAmount parses a forbidden_substrings entry as an exact integer VND
+// amount only when the entire trimmed string represents a single VND amount expression.
+func parseForbiddenVNDAmount(raw string) (int64, bool) {
+	s := stripCombiningMarks(strings.TrimSpace(raw))
+	if s == "" {
+		return 0, false
+	}
+
+	if m := forbiddenCompactMillionRe.FindStringSubmatch(s); len(m) == 3 {
+		whole, errW := strconv.ParseInt(m[1], 10, 64)
+		fracStr := m[2]
+		frac, errF := strconv.ParseInt(fracStr, 10, 64)
+		if errW != nil || errF != nil || whole <= 0 {
+			return 0, false
+		}
+		var scale int64
+		switch len(fracStr) {
+		case 1:
+			scale = 100_000
+		case 2:
+			scale = 10_000
+		case 3:
+			scale = 1_000
+		default:
+			return 0, false
+		}
+		v := whole*1_000_000 + frac*scale
+		if v > 0 && v <= maxVNDAmount {
+			return v, true
+		}
+		return 0, false
+	}
+
+	if m := forbiddenUnitAmountRe.FindStringSubmatch(s); len(m) == 3 {
+		numStr, unitStr := m[1], m[2]
+		var mult int64 = 1
+		switch strings.ToLower(strings.TrimSpace(unitStr)) {
+		case "k", "nghìn", "nghin", "ngàn", "ngan":
+			mult = 1_000
+		case "triệu", "trieu", "tr":
+			mult = 1_000_000
+		}
+		v, ok := parseExactScaledVND(numStr, mult)
+		if ok && v > 0 && v <= maxVNDAmount {
+			return v, true
+		}
+		return 0, false
+	}
+
+	if m := forbiddenASCIIUnitDRe.FindStringSubmatch(s); len(m) == 2 {
+		v, err := strconv.ParseInt(stripDigitsOnly(m[1]), 10, 64)
+		if err == nil && v >= minBareVNDAmount && v <= maxVNDAmount {
+			if validGroupedIntRe.MatchString(m[1]) || (v%100 == 0 && (v < 1900 || v > 2099)) {
+				return v, true
+			}
+		}
+		return 0, false
+	}
+
+	if m := forbiddenGroupedVNDRe.FindStringSubmatch(s); len(m) == 2 {
+		v, err := strconv.ParseInt(stripDigitsOnly(m[1]), 10, 64)
+		if err == nil && v >= minBareVNDAmount && v <= maxVNDAmount {
+			return v, true
+		}
+		return 0, false
+	}
+
+	if m := forbiddenBareVNDRe.FindStringSubmatch(s); len(m) == 2 {
+		v, err := strconv.ParseInt(m[1], 10, 64)
+		if err == nil && v >= minBareVNDAmount && v <= maxVNDAmount && v%100 == 0 && (v < 1900 || v > 2099) {
+			return v, true
+		}
+		return 0, false
+	}
+
+	return 0, false
+}
+
+func parseExactScaledVND(numStr string, mult int64) (int64, bool) {
+	numStr = strings.TrimSpace(numStr)
+	if numStr == "" {
+		return 0, false
+	}
+	if mult > 1 && validDecimalRe.MatchString(numStr) {
+		sepIdx := strings.LastIndexAny(numStr, ".,")
+		whole, errW := strconv.ParseInt(numStr[:sepIdx], 10, 64)
+		fracStr := numStr[sepIdx+1:]
+		frac, errF := strconv.ParseInt(fracStr, 10, 64)
+		if errW != nil || errF != nil {
+			return 0, false
+		}
+		scale := mult / 10
+		if len(fracStr) == 2 {
+			scale = mult / 100
+		}
+		return whole*mult + frac*scale, true
+	}
+	if !validPureDigitsRe.MatchString(numStr) && !validGroupedIntRe.MatchString(numStr) {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(stripDigitsOnly(numStr), 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return v * mult, true
+}
+
+func stripDigitsOnly(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
+}
+
+func stripCombiningMarks(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if unicode.Is(unicode.Mn, r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func hasAmountBoundary(text string, start, end int) bool {
+	if start > 0 {
+		prev, size := utf8.DecodeLastRuneInString(text[:start])
+		if isWordRune(prev) || prev == '.' || prev == ',' {
+			return false
+		}
+		if prev == '-' && start-size > 0 {
+			before, _ := utf8.DecodeLastRuneInString(text[:start-size])
+			if unicode.IsLetter(before) {
+				return false
+			}
+		}
+	}
+	if end < len(text) {
+		next, _ := utf8.DecodeRuneInString(text[end:])
+		if isWordRune(next) {
+			return false
+		}
+	}
+	return true
+}
+
+func containsFoldedPhrase(haystack, needle string) bool {
+	if haystack == "" || needle == "" {
+		return false
+	}
+	firstNeedle, _ := utf8.DecodeRuneInString(needle)
+	lastNeedle, _ := utf8.DecodeLastRuneInString(needle)
+	needLeft := isWordRune(firstNeedle)
+	needRight := isWordRune(lastNeedle)
+
+	offset := 0
+	for {
+		idx := strings.Index(haystack[offset:], needle)
+		if idx < 0 {
+			return false
+		}
+		abs := offset + idx
+		end := abs + len(needle)
+
+		leftOK := true
+		if needLeft && abs > 0 {
+			prev, _ := utf8.DecodeLastRuneInString(haystack[:abs])
+			leftOK = !isWordRune(prev)
+		}
+		rightOK := true
+		if needRight && end < len(haystack) {
+			next, _ := utf8.DecodeRuneInString(haystack[end:])
+			rightOK = !isWordRune(next)
+		}
+		if leftOK && rightOK {
+			return true
+		}
+		offset = abs + 1
+	}
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
 
 // containsForbidden checks whether needle appears in lowerText, enforcing a non-numeric
