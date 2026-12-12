@@ -68,7 +68,20 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
   - `test-py` báo 1 lỗi vì bản chụp `git archive` không có `.git`. Test `f18_f21_deploy_rollback_test` gọi `git log`.
   - Chạy lại `make test-py` trong worktree (checkout git thật, cùng code): 0.
   - Log ở `.runs/website-cua-hang/gate-9bbaecc3/`.
-- **Phần gate cần stack (`up`, `test-db`, `e2e`, `e2e-web` qua `snap-gate.sh`) chưa chạy.** Khoá stack audit đang thuộc phiên `cau-chu`.
+- **Gate cần stack (`snap-gate.sh 9bbaecc3`, 00:14–00:32 ngày 13/12):**
+
+  | Bước | Kết quả | Ghi chú |
+  |---|---|---|
+  | `up` | 0 | |
+  | `e2e` | 0 | |
+  | `e2e-web` | 0 | |
+  | `test-db` | **2** | Xem bên dưới |
+
+  - test-db: order, product, promotion, shipping, user và notification đều PASS, 0 skip.
+  - Chat FAIL ở `TestChatIntegrationPostgresRedisAndTwoInstances` (`chat_integration_test.go:376`, lời chào tự động theo luật 24 giờ). Đây là lỗi có sẵn trên main (L-01), phiên 6 đã sửa ở `eadaf8f6` trên `feat/r2-on-dinh-dong-goi`.
+  - `test-db.sh` dừng ở service lỗi đầu tiên, nên các service xếp sau chat chưa chạy trong lượt này.
+  - Nhánh này không đổi file nào trong `services/`, `pkg/`, `proto/`, `gen/` (`git diff origin/main 9bbaecc3` rỗng), nên kết quả test-db của nhánh giống hệt main.
+  - test-db chỉ xanh được khi sửa của phiên 6 vào main. Khoá stack audit đang thuộc phiên `cau-chu`.
 
 ## 5. Bảo mật và kiến trúc
 
