@@ -101,13 +101,13 @@ func TestSubmitFeedbackEnforcesConversationOwnershipAndCommentCapM28(t *testing.
 	}
 	svc := New(Deps{Store: mem})
 
-	// Different user cannot submit feedback on another user's conversation.
+	// Different user cannot submit feedback on another user's conversation (buyer-facing keeps "Bạn").
 	err = svc.SubmitFeedback(ctx, "user-attacker", FeedbackRequest{
 		ConversationID: "conv-owned",
 		Helpful:        false,
 	})
-	if !errors.Is(err, ErrForbidden) {
-		t.Fatalf("expected ErrForbidden on cross-user SubmitFeedback, got %v", err)
+	if !errors.Is(err, ErrForbidden) || err.Error() != "Bạn không có quyền gửi phản hồi cho hội thoại này." {
+		t.Fatalf("expected ErrForbidden keeping buyer voice on cross-user SubmitFeedback, got %v", err)
 	}
 
 	// Oversized comment rejected.

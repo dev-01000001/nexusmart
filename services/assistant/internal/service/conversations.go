@@ -172,7 +172,7 @@ func (s *Service) GetAssistantConversation(ctx context.Context, cc tools.CallCon
 		return nil, fmt.Errorf("get shop assistant conversation: %w", err)
 	}
 	if strings.TrimSpace(conv.ShopID) != strings.TrimSpace(cc.SellerShopID) || conv.IsPreview {
-		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền xem hội thoại này.", 0)
+		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Tài khoản này không có quyền xem hội thoại này.", 0)
 	}
 
 	var sumVal store.ShopConversationSummary
@@ -236,7 +236,7 @@ func toShopConversationSummaryRecord(s store.ShopConversationSummary) ShopConver
 func formatMaskedCustomerLabel(userID string) string {
 	uid := strings.TrimSpace(userID)
 	if uid == "" {
-		return "Khách chưa đăng nhập"
+		return "Khách hàng chưa đăng nhập"
 	}
 	runes := []rune(uid)
 	if len(runes) > 6 {

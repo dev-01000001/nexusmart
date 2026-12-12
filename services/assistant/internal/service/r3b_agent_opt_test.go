@@ -1025,15 +1025,34 @@ func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion
 		"Kênh Người Bán",
 		"chỉ người bán của cửa hàng mới xem được thông tin này",
 		"KHÔNG gọi handoff_to_agent cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem, trừ khi khách nói rõ muốn gặp nhân viên",
+		// Sửa tiếp A-6 (#7): button name is "Chuyển cho nhân viên", action stays "chuyển cho nhân viên cửa hàng"
+		`mời khách bấm nút "Chuyển cho nhân viên" để chuyển cho nhân viên cửa hàng`,
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)
 		}
 	}
+	if strings.Contains(staticA, `nút "Chuyển cho nhân viên cửa hàng"`) {
+		t.Errorf("chatSystemPromptStatic must not reference old button label \"Chuyển cho nhân viên cửa hàng\"")
+	}
 
 	// Ensure voucher apply & follow-up rules are merged into Rule 6 (no separate Rule 13 added).
 	if strings.Contains(staticA, "\n13. ") {
 		t.Errorf("expected voucher follow-up guidance merged into existing rule without adding a separate rule")
+	}
+
+	// Sửa tiếp A-6 (#7): dynamic handoff topics instruction invites clicking "Chuyển cho nhân viên".
+	_, dynWithTopics := buildChatSystemPromptPartsWithProfile(
+		tools.CallContext{ShopID: "shop-a"},
+		nil,
+		&store.ShopAssistantProfile{HandoffPresetTopics: []string{"complaints"}},
+		nil,
+	)
+	if !strings.Contains(dynWithTopics, `mời khách bấm nút "Chuyển cho nhân viên" để chuyển cho nhân viên cửa hàng.`) {
+		t.Errorf("dynamic handoff topics missing updated A-6 button label: %q", dynWithTopics)
+	}
+	if strings.Contains(dynWithTopics, `nút "Chuyển cho nhân viên cửa hàng"`) {
+		t.Errorf("dynamic handoff topics must not reference old button label: %q", dynWithTopics)
 	}
 }
 

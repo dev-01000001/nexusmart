@@ -467,9 +467,9 @@ func TestL6_TicketReconciliationAndSellerUpdateAndConcurrency(t *testing.T) {
 		t.Fatalf("L6 after real reply: want status=in_progress assigned_to='' first_response_at!=nil, got %+v", gotTicket)
 	}
 
-	// Case 3: other shop seller rejected with ErrForbidden.
-	if _, err := svc.UpdateShopHandoffTicket(ctx, sellerB, ticketID, "resolved"); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("L6 cross-shop seller must be forbidden, got %v", err)
+	// Case 3: other shop seller rejected with ErrForbidden (A-6: seller-facing uses "Tài khoản này").
+	if _, err := svc.UpdateShopHandoffTicket(ctx, sellerB, ticketID, "resolved"); !errors.Is(err, ErrForbidden) || err.Error() != "Tài khoản này không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác." {
+		t.Fatalf("L6 cross-shop seller must be forbidden with A-6 wording, got %v", err)
 	}
 
 	// Case 4: owning seller resolves ticket; second call is idempotent no-op.
@@ -784,8 +784,8 @@ func TestR2PreviewDisabledShopBudgetAndAnon50Limit(t *testing.T) {
 		ShopID:         "shop-b",
 		Messages:       []ChatMessage{{Role: "user", Content: "Tin thứ 51"}},
 	}, func(SSEEvent) error { return nil })
-	if !errors.Is(err, ErrRateLimited) || ErrorCode(err) != "CONVERSATION_LIMIT" {
-		t.Fatalf("§5: 51st anon message want CONVERSATION_LIMIT, got err=%v code=%s", err, ErrorCode(err))
+	if !errors.Is(err, ErrRateLimited) || ErrorCode(err) != "CONVERSATION_LIMIT" || err.Error() != "Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới." {
+		t.Fatalf("§5/A-6: 51st anon message want CONVERSATION_LIMIT with updated copy, got err=%v code=%s", err, ErrorCode(err))
 	}
 }
 
@@ -814,12 +814,15 @@ func TestR2ConversationsObjectRBACAndAdminUsageAndQualityStats(t *testing.T) {
 	sellerA := tools.CallContext{UserID: "seller-a", UserRole: "seller", SellerShopID: "shop-a", RawBearer: "Bearer sa"}
 	sellerB := tools.CallContext{UserID: "seller-b", UserRole: "seller", SellerShopID: "shop-b", RawBearer: "Bearer sb"}
 
-	// Cross-shop and preview detail denied with ErrForbidden.
-	if _, err := svc.GetAssistantConversation(ctx, sellerB, convA); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("§4: cross-shop conversation must be forbidden, got %v", err)
+	// Cross-shop and preview detail denied with ErrForbidden (A-6: seller-facing uses "Tài khoản này").
+	if _, err := svc.GetAssistantConversation(ctx, sellerB, convA); !errors.Is(err, ErrForbidden) || err.Error() != "Tài khoản này không có quyền xem hội thoại này." {
+		t.Fatalf("§4/A-6: cross-shop conversation must be forbidden with updated copy, got %v", err)
 	}
-	if _, err := svc.GetAssistantConversation(ctx, sellerA, convPreview); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("§4: preview conversation detail must be forbidden, got %v", err)
+	if _, err := svc.GetAssistantConversation(ctx, sellerA, convPreview); !errors.Is(err, ErrForbidden) || err.Error() != "Tài khoản này không có quyền xem hội thoại này." {
+		t.Fatalf("§4/A-6: preview conversation detail must be forbidden with updated copy, got %v", err)
+	}
+	if gotAnonLabel := formatMaskedCustomerLabel(""); gotAnonLabel != "Khách hàng chưa đăng nhập" {
+		t.Fatalf("A-6: formatMaskedCustomerLabel(\"\") = %q, want %q", gotAnonLabel, "Khách hàng chưa đăng nhập")
 	}
 
 	det, err := svc.GetAssistantConversation(ctx, sellerA, convA)

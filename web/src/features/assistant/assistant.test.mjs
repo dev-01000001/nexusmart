@@ -2386,6 +2386,27 @@ test("Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError 
   );
   assert.equal(
     resolveAssistantRateLimitCode(
+      "RESOURCE_EXHAUSTED",
+      "Hệ thống Trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau."
+    ),
+    "BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RESOURCE_EXHAUSTED",
+      "Hệ thống Trợ lý AI đã đạt giới hạn sử dụng ngày hôm nay. Vui lòng thử lại sau."
+    ),
+    "BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RESOURCE_EXHAUSTED",
+      "Hệ thống Trợ lý AI đã đạt giới hạn sử dụng tối đa ngày hôm nay. Vui lòng thử lại sau."
+    ),
+    "BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
       "RATE_LIMITED",
       "Bạn đã đạt hạn mức sử dụng Trợ lý AI trong ngày. Vui lòng thử lại sau."
     ),
@@ -2905,6 +2926,20 @@ test("R2 Swarm C: maps ASSISTANT_DISABLED, SHOP_BUDGET_EXCEEDED, and CONVERSATIO
   );
   assert.equal(
     resolveAssistantRateLimitCode("RATE_LIMITED", "CONVERSATION_LIMIT reached"),
+    "CONVERSATION_LIMIT"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RATE_LIMITED",
+      "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."
+    ),
+    "CONVERSATION_LIMIT"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RATE_LIMITED",
+      "Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."
+    ),
     "CONVERSATION_LIMIT"
   );
 

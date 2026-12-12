@@ -158,8 +158,8 @@ func TestUCAI10_R5_ShopToggleAndSuggestionFeedbackAdoption(t *testing.T) {
 	if _, err := svc.RecordReplySuggestionFeedback(ctx, sellerB, ReplySuggestionFeedbackRequest{
 		SuggestionID: idsA[0],
 		Outcome:      "accepted",
-	}); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("cross-shop sellerB on shopA suggestion: want ErrForbidden, got %v", err)
+	}); !errors.Is(err, ErrForbidden) || err.Error() != "Tài khoản này không có quyền ghi nhận phản hồi cho gợi ý của cửa hàng khác." {
+		t.Fatalf("cross-shop sellerB on shopA suggestion: want ErrForbidden with A-6 wording, got %v", err)
 	}
 
 	// 6. Idempotent recording + Prometheus counter increments strictly ONCE per suggestion.

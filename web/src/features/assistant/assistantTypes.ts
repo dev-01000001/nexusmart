@@ -334,14 +334,16 @@ export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: stri
     }
     if (
       detailLower.includes("conversation_limit") ||
-      detailLower.includes("cuộc trò chuyện đã dài")
+      detailLower.includes("cuộc trò chuyện đã dài") ||
+      detailLower.includes("hội thoại đã dài")
     ) {
       return "CONVERSATION_LIMIT";
     }
     if (
       detailLower.includes("budget_exceeded") ||
       detailLower.includes("daily cost budget") ||
-      detailLower.includes("giới hạn ngân sách")
+      detailLower.includes("giới hạn ngân sách") ||
+      detailLower.includes("giới hạn sử dụng")
     ) {
       return "BUDGET_EXCEEDED";
     }

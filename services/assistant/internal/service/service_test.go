@@ -922,9 +922,12 @@ func TestRefreshReviewSummarySellerOwnershipAndShopIDPreservation(t *testing.T) 
 	sellerCtx := auth.WithClaims(ctx, sellerClaims)
 
 	for _, passedShopID := range []string{"", "shop-1"} {
-		if _, err := svc.RefreshReviewSummary(sellerCtx, "p-other", passedShopID, []ReviewInput{{ReviewID: "r-spoof", Rating: 1, Comment: "Giả"}}); !errors.Is(err, ErrForbidden) {
-			t.Fatalf("seller refreshing foreign product (shopID=%q): want ErrForbidden, got %v", passedShopID, err)
+		if _, err := svc.RefreshReviewSummary(sellerCtx, "p-other", passedShopID, []ReviewInput{{ReviewID: "r-spoof", Rating: 1, Comment: "Giả"}}); !errors.Is(err, ErrForbidden) || !strings.HasPrefix(err.Error(), "Tài khoản này không có quyền ") {
+			t.Fatalf("seller refreshing foreign product (shopID=%q): want ErrForbidden with seller voice, got %v", passedShopID, err)
 		}
+	}
+	if _, err := svc.RefreshReviewSummary(sellerCtx, "p-own", "shop-2", []ReviewInput{{ReviewID: "r-spoof", Rating: 1, Comment: "Giả"}}); !errors.Is(err, ErrForbidden) || err.Error() != "Tài khoản này không có quyền làm mới tóm tắt đánh giá cho cửa hàng khác." {
+		t.Fatalf("seller passing foreign shop_id: want ErrForbidden with seller voice, got %v", err)
 	}
 
 	// Existing summary and shop_id for p-other must remain completely intact.

@@ -569,7 +569,7 @@ func (s *Service) UpdateShopHandoffTicket(ctx context.Context, cc tools.CallCont
 		return nil, fmt.Errorf("get handoff ticket: %w", err)
 	}
 	if strings.TrimSpace(existing.ShopID) != strings.TrimSpace(cc.SellerShopID) {
-		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác.", 0)
+		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Tài khoản này không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác.", 0)
 	}
 	// Idempotent no-op when already at target status.
 	if strings.EqualFold(existing.Status, targetStatus) {
