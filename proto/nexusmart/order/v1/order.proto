@@ -787,6 +787,8 @@ message ListShopCustomersRequest {
   string sort_by = 6;
   int32 page = 7;
   int32 page_size = 8;
+  // Optional filter matching only these buyer IDs (max 100).
+  repeated string buyer_ids = 9;
 }
 
 message ListShopCustomersResponse {
