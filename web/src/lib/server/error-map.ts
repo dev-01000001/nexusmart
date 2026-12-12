@@ -46,11 +46,13 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "STOREFRONT_FLASH_SALE_SHOP_MISMATCH",
   "STOREFRONT_SHOP_PROGRAM_MISMATCH",
   "CART_NO_AVAILABLE_ITEMS",
+  "CART_LIMIT_EXCEEDED",
   "NO_SELECTED_ITEMS",
   "INVALID_PRICE",
   "BANNED_CONTENT",
   "PROHIBITED_CATEGORY",
   "FLASH_SALE_COD_NOT_ALLOWED",
+  "FLASH_SALE_QUEUE_FULL",
   "FLASH_SALE_NOT_ACTIVE",
   "FLASH_SALE_ENDED",
   "FLASH_SOLD_OUT",
@@ -60,6 +62,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "FLASH_SALE_PRICE_CHANGED",
   "FLASH_UNAVAILABLE_ON_COMMIT",
   "FLASH_USER_LIMIT_EXCEEDED",
+  "VOUCHER_NEW_USER_ONLY",
   "VOUCHER_UNAVAILABLE_ON_COMMIT",
   "VOUCHER_USER_LIMIT_EXCEEDED",
   "SHOP_PROGRAM_UNAVAILABLE_ON_COMMIT",
@@ -108,6 +111,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "SITE_PAGE_SYSTEM_PROTECTED",
   "SITE_SUSPENDED",
   "INVALID_CURRENT_PASSWORD",
+  "BUYER_BLOCKED_BY_SHOP",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -138,6 +142,9 @@ function normalizeDomainErrorCode(rawCode: string, rawMessage: string): string {
     lower.includes("out_of_stock")
   ) {
     return "INSUFFICIENT_STOCK";
+  }
+  if (lower.includes("refund exceeds paid")) {
+    return "REFUND_EXCEEDS_PAID";
   }
   return rawCode;
 }
@@ -522,7 +529,11 @@ function resolveSpecificVietnameseMessage(
     }
     return "Thông tin tài khoản ngân hàng chưa hợp lệ (số tài khoản gồm 6–19 chữ số).";
   }
-  if (code === "REFUND_EXCEEDS_PAID" || lower.includes("refund_exceeds_paid")) {
+  if (
+    code === "REFUND_EXCEEDS_PAID" ||
+    lower.includes("refund_exceeds_paid") ||
+    lower.includes("refund exceeds paid")
+  ) {
     return "Số tiền hoàn vượt quá số tiền đơn hàng đã thanh toán.";
   }
   if (code === "ZALOPAY_REFUND_AUTO_MANAGED" || lower.includes("zalopay_refund_auto_managed")) {
@@ -737,6 +748,9 @@ function resolveSpecificVietnameseMessage(
   if (code === "CART_NO_AVAILABLE_ITEMS" || lower.includes("cart_no_available_items")) {
     return "Không còn sản phẩm khả dụng trong giỏ hàng để đặt hàng.";
   }
+  if (code === "CART_LIMIT_EXCEEDED" || lower.includes("cart_limit_exceeded")) {
+    return "Giỏ hàng đã đủ số sản phẩm tối đa. Hãy bớt sản phẩm rồi thêm lại.";
+  }
   if (code === "NO_SELECTED_ITEMS" || lower.includes("no_selected_items")) {
     return "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng để đặt hàng.";
   }
@@ -778,8 +792,11 @@ function resolveSpecificVietnameseMessage(
   ) {
     return "Dữ liệu đơn hàng hoặc khuyến mãi không thuộc cửa hàng bạn đang truy cập.";
   }
-  if (code === "INVALID_PRICE") {
+  if (code === "INVALID_PRICE" || /^invalid_price\b/.test(lower.trim())) {
     return "Giá sản phẩm không hợp lệ. Vui lòng tải lại trang và thử lại.";
+  }
+  if (code === "BUYER_BLOCKED_BY_SHOP" || lower.includes("buyer_blocked_by_shop")) {
+    return "Cửa hàng hiện không nhận tin nhắn từ tài khoản của bạn.";
   }
   if (lower.includes("only completed orders can be reviewed")) {
     return "Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã hoàn tất.";
@@ -959,6 +976,9 @@ function resolveSpecificVietnameseMessage(
   if (code === "FLASH_SALE_COD_NOT_ALLOWED") {
     return "Đơn hàng có sản phẩm Flash Sale không hỗ trợ COD. Vui lòng chọn chuyển khoản VietQR hoặc ví ZaloPay.";
   }
+  if (code === "FLASH_SALE_QUEUE_FULL" || lower.includes("flash_sale_queue_full")) {
+    return "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.";
+  }
   if (
     code === "FLASH_SALE_NOT_ACTIVE" ||
     code === "FLASH_SALE_ENDED" ||
@@ -971,6 +991,9 @@ function resolveSpecificVietnameseMessage(
     code === "FLASH_SALE_INVALID_PRICE"
   ) {
     return "Suất Flash Sale đã hết lượt, kết thúc hoặc bạn đã đạt giới hạn mua.";
+  }
+  if (code === "VOUCHER_NEW_USER_ONLY" || lower.includes("voucher_new_user_only")) {
+    return "Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.";
   }
   if (code === "VOUCHER_USER_LIMIT_EXCEEDED") {
     return "Bạn đã dùng hết lượt áp dụng cho mã giảm giá này.";
