@@ -102,6 +102,7 @@ import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { PLATFORM_TEMPLATES, cloneTemplateConfigForShop } from "@/features/site/templateCatalog";
 import { useSellerContext } from "@/features/seller/SellerShell";
+import { endsWithSentencePunctuation } from "@/features/seller/sellerHelpers";
 import { SELLER_SIDEBAR_STORAGE_KEY } from "@/features/seller/shell/sellerNav";
 import type { GwCategory, GwSellerProduct, GwSellerShop } from "@/features/seller/sellerApiTypes";
 import type {
@@ -179,6 +180,7 @@ import {
   shouldIgnoreHistoryShortcutTarget,
 } from "./editorHistory";
 import { buildPreviewStorefrontDataset } from "./previewData";
+import { previewSelectableSections } from "./previewSectionSelect";
 import {
   adjacentSectionIdAfterDelete,
   insertSectionAt,
@@ -648,6 +650,7 @@ export function SellerSiteEditorClient({
 
   const statusMeta = getSiteStatusMeta(site?.status);
   const isSuspended = (site?.status ?? "").toUpperCase() === "SUSPENDED";
+  const suspendedReason = site?.suspended_reason?.trim() ?? "";
   const isPublished = (site?.status ?? "").toUpperCase() === "PUBLISHED";
   const cleanSub = normalizeSubdomainInput(subdomain);
   const previewHost = cleanSub ? `${cleanSub}.${rootDomain}` : `<ten-mien>.${rootDomain}`;
@@ -667,9 +670,13 @@ export function SellerSiteEditorClient({
     () => getPageSections(config, previewPage),
     [config, previewPage]
   );
+  const selectablePreviewSections = useMemo(
+    () => previewSelectableSections(previewPage, config.sections, previewPageSections),
+    [previewPage, config.sections, previewPageSections]
+  );
   const selectablePreviewSectionIds = useMemo(
-    () => previewPageSections.map((sec) => sec.id),
-    [previewPageSections]
+    () => selectablePreviewSections.map((entry) => entry.id),
+    [selectablePreviewSections]
   );
   const sectionAddLimitContext = useMemo(
     () => ({
@@ -699,16 +706,25 @@ export function SellerSiteEditorClient({
     return activePageSections[0];
   }, [activePageSections, selectedSectionId]);
 
+  const selectedPreviewSectionId = useMemo(() => {
+    if (!selectedSection) return null;
+    const isMatchedInPreview = selectablePreviewSections.some(
+      (entry) => entry.id === selectedSection.id && entry.page === sectionPageKey
+    );
+    return isMatchedInPreview ? selectedSection.id : null;
+  }, [selectedSection, selectablePreviewSections, sectionPageKey]);
+
   const handleSelectSectionFromPreview = useCallback(
     (sectionId: string) => {
-      if (previewPageSections.length > 0) {
-        setSectionPageKey(previewPage);
+      const target = selectablePreviewSections.find((entry) => entry.id === sectionId);
+      if (target) {
+        setSectionPageKey(target.page);
       }
       setSelectedSectionId(sectionId);
       setOpenAccordions((prev) => (prev.includes("sections") ? prev : [...prev, "sections"]));
       setScrollEditorNonce((n) => n + 1);
     },
-    [previewPage, previewPageSections.length]
+    [selectablePreviewSections]
   );
 
   const activePublishedVersionNumber = useMemo(() => {
@@ -1416,7 +1432,9 @@ export function SellerSiteEditorClient({
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertTitle>Quản trị viên NexusMart đã tạm khóa website cửa hàng</AlertTitle>
           <AlertDescription>
-            {site?.suspended_reason ? `Lý do: ${site.suspended_reason}. ` : ""}
+            {suspendedReason
+              ? `Lý do: ${suspendedReason}${endsWithSentencePunctuation(suspendedReason) ? "" : "."} `
+              : ""}
             Cửa hàng vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi
             xuất bản lại.
           </AlertDescription>
@@ -2722,9 +2740,7 @@ export function SellerSiteEditorClient({
                   resetScrollKey={`${config.template_id}:${previewPage}:${previewDevice}`}
                   viewportHeight={600}
                   selectableSectionIds={selectablePreviewSectionIds}
-                  selectedSectionId={
-                    previewPage === sectionPageKey ? (selectedSection?.id ?? null) : null
-                  }
+                  selectedSectionId={selectedPreviewSectionId}
                   onSelectSection={handleSelectSectionFromPreview}
                 >
                   <SitePreviewContent
