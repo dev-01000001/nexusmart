@@ -5,9 +5,12 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  canShowAiReviewSummaryButton,
   countReviewedProducts,
   filterReviewedProducts,
+  getInteractionPageTitle,
   getProductReviewCount,
+  resolveInteractionTabParam,
 } from "./reviewTabHelpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -103,4 +106,42 @@ test("L4: GwSellerProduct declares review_count and SellerInteractionClient wire
   );
   // Existing AI review summary error handling must remain intact
   assert.ok(clientSrc.includes("err.status === 404 || err.status === 503 || err.status === 0"));
+});
+
+test("C10 & P2b: tab param, dynamic page title, secondary AI summary button, and copy fixes", () => {
+  assert.equal(resolveInteractionTabParam(undefined), "reviews");
+  assert.equal(resolveInteractionTabParam(""), "reviews");
+  assert.equal(resolveInteractionTabParam("reviews"), "reviews");
+  assert.equal(resolveInteractionTabParam("notifications"), "notifications");
+  assert.equal(resolveInteractionTabParam("NOTIFICATIONS"), "notifications");
+  assert.equal(resolveInteractionTabParam("thong-bao"), "notifications");
+  assert.equal(resolveInteractionTabParam("unknown"), "reviews");
+
+  assert.equal(getInteractionPageTitle("reviews"), "Đánh giá");
+  assert.equal(getInteractionPageTitle("notifications"), "Thông báo");
+
+  assert.equal(canShowAiReviewSummaryButton({ review_count: 0 }), false);
+  assert.equal(canShowAiReviewSummaryButton({}), false);
+  assert.equal(canShowAiReviewSummaryButton(null), false);
+  assert.equal(canShowAiReviewSummaryButton({ review_count: 1 }), true);
+  assert.equal(canShowAiReviewSummaryButton({ review_count: 12 }), true);
+
+  const clientSrc = readFileSync(resolve(__dirname, "SellerInteractionClient.tsx"), "utf8");
+  assert.ok(
+    clientSrc.includes("title={getInteractionPageTitle(tab)}"),
+    "PageHeader h1 must reflect active tab (Đánh giá / Thông báo)"
+  );
+  assert.ok(
+    clientSrc.includes("canShowAiReviewSummaryButton(product)"),
+    "AI review summary button must be guarded by review_count >= 1"
+  );
+  assert.equal(
+    clientSrc.includes('variant={sumState?.data ? "outline" : "default"}'),
+    false,
+    "P2b: Tóm tắt AI button must use outline/secondary variant, never primary default"
+  );
+  assert.ok(
+    clientSrc.includes("yêu cầu trả hàng/hoàn tiền"),
+    "Notification push description must use standard 'trả hàng/hoàn tiền' term"
+  );
 });

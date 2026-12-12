@@ -263,7 +263,8 @@ test("S13: product CSV import mode validation and STOCK_BELOW_RESERVED localizat
     error_code: "STOCK_BELOW_RESERVED",
     error_message: "stock below reserved",
   });
-  assert.equal(detail.columnLabel, "Tồn kho (stock)");
+  assert.equal(detail.columnLabel, "Tồn kho");
+  assert.equal(detail.columnLabel.includes("(stock)"), false);
   assert.match(detail.reason, /giữ/i);
 });
 

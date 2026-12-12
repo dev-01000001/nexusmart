@@ -1,13 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  SELLER_TOTAL_EARNED_DEFAULT_HINT,
   evaluateSellerPayoutReadiness,
+  extractCompletedOrderCount,
   formatLedgerAccountLabel,
   formatLedgerReferenceTypeLabel,
   formatSellerLedgerReferenceId,
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
+  resolveSellerTotalEarnedHint,
   summarizeSellerSettledDeductions,
   validateWithdrawAmountInput,
 } from "./SellerFinancePayoutHelpers.ts";
@@ -252,4 +258,104 @@ test("manager-11: summarizeSellerSettledDeductions sums deductions only for COMP
     summarizeSellerSettledDeductions([{ status: "DELIVERED", commission_vnd: 18000 }]),
     { orderCount: 0, deductionsVnd: 0 }
   );
+});
+
+test("L-20: extractCompletedOrderCount reads exact COMPLETED count from status_counts and distinguishes missing breakdown", () => {
+  assert.equal(
+    extractCompletedOrderCount([
+      { status: "CONFIRMED", count: 76 },
+      { status: "COMPLETED", count: 56 },
+      { status: "CANCELLED", count: 663 },
+    ]),
+    56
+  );
+  assert.equal(extractCompletedOrderCount([{ status: "ORDER_STATUS_COMPLETED", count: 12 }]), 12);
+  assert.equal(extractCompletedOrderCount([{ status: "CONFIRMED", count: 5 }]), 0);
+  assert.equal(extractCompletedOrderCount([]), null);
+  assert.equal(extractCompletedOrderCount(null), null);
+  assert.equal(extractCompletedOrderCount(undefined), null);
+});
+
+test("L-20: resolveSellerTotalEarnedHint hides partial fee sum when 100-order sample misses COMPLETED orders and keeps full-sample summary", () => {
+  // Reproduces L-20: 100-order sample contains 10 COMPLETED, real completedTotal is 56
+  const truncatedSample = [
+    ...Array.from({ length: 10 }, () => ({
+      status: "COMPLETED",
+      commission_vnd: 15000,
+      shop_voucher_discount_vnd: 10000,
+    })),
+    ...Array.from({ length: 90 }, () => ({ status: "CANCELLED", commission_vnd: 5000 })),
+  ];
+  const truncatedHint = resolveSellerTotalEarnedHint({
+    orders: truncatedSample,
+    completedTotal: 56,
+    ordersTotal: 875,
+  });
+  assert.deepEqual(truncatedHint, {
+    kind: "count_only",
+    orderCount: 56,
+    text: "56 đơn hoàn tất",
+  });
+  assert.equal(truncatedHint.text.includes("Chiết khấu"), false);
+  assert.equal(truncatedHint.text.includes("₫"), false);
+
+  // Full sample branch: all COMPLETED orders are in the loaded sample -> keep deduction summary
+  const fullSample = [
+    { status: "COMPLETED", commission_vnd: 19500 },
+    { status: "COMPLETED", commission_vnd: 16000, shop_voucher_discount_vnd: 30000 },
+    { status: "CONFIRMED", commission_vnd: 12000 },
+  ];
+  const fullHint = resolveSellerTotalEarnedHint({
+    orders: fullSample,
+    completedTotal: 2,
+    ordersTotal: 3,
+  });
+  assert.deepEqual(fullHint, {
+    kind: "deductions",
+    orderCount: 2,
+    deductionsVnd: 65500,
+    text: "Chiết khấu & phí (2 đơn hoàn tất): 65.500₫",
+  });
+
+  // Zero completed orders with status_counts -> default neutral hint
+  assert.deepEqual(
+    resolveSellerTotalEarnedHint({
+      orders: [{ status: "CONFIRMED", commission_vnd: 12000 }],
+      completedTotal: 0,
+      ordersTotal: 1,
+    }),
+    { kind: "default", text: SELLER_TOTAL_EARNED_DEFAULT_HINT }
+  );
+
+  // Missing status_counts when total > loaded orders -> do NOT claim sample count or partial fees
+  const missingCountsTruncated = resolveSellerTotalEarnedHint({
+    orders: truncatedSample,
+    completedTotal: null,
+    ordersTotal: 250,
+  });
+  assert.deepEqual(missingCountsTruncated, {
+    kind: "default",
+    text: SELLER_TOTAL_EARNED_DEFAULT_HINT,
+  });
+
+  // Missing status_counts when all orders fit in loaded sample -> preserve legacy summary
+  const missingCountsComplete = resolveSellerTotalEarnedHint({
+    orders: fullSample,
+    completedTotal: null,
+    ordersTotal: 3,
+  });
+  assert.deepEqual(missingCountsComplete, {
+    kind: "deductions",
+    orderCount: 2,
+    deductionsVnd: 65500,
+    text: "Chiết khấu & phí (2 đơn hoàn tất): 65.500₫",
+  });
+
+  // Wiring check: finance/page.tsx requests status_counts and SellerFinanceClient uses resolveSellerTotalEarnedHint
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const pageSrc = readFileSync(resolve(dir, "../../app/(seller)/seller/finance/page.tsx"), "utf8");
+  const clientSrc = readFileSync(resolve(dir, "SellerFinanceClient.tsx"), "utf8");
+  assert.ok(pageSrc.includes("loadSellerOrders(100, 1, true)"));
+  assert.ok(pageSrc.includes("extractCompletedOrderCount("));
+  assert.ok(clientSrc.includes("resolveSellerTotalEarnedHint("));
 });

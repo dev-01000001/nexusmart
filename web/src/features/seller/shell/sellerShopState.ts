@@ -104,7 +104,7 @@ export function resolveSellerAccountDisplay(
       Boolean
     );
     return {
-      name: "Cửa hàng của bạn",
+      name: "Cửa hàng",
       subtitle: subtitleParts.join(" · ") || input.userEmail,
     };
   }

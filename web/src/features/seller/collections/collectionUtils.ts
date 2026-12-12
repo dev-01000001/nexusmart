@@ -527,7 +527,7 @@ function parseSmartRulesBff(raw: unknown): BffParseResult<GatewayCollectionSmart
     return {
       ok: false,
       code: "INVALID_SMART_RULES",
-      message: "Khoảng giá phải là số nguyên VND không âm.",
+      message: "Khoảng giá phải là số nguyên không âm (₫).",
     };
   }
   if (minPrice > 0 && maxPrice > 0 && minPrice > maxPrice) {

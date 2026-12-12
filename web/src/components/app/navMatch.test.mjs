@@ -1,7 +1,7 @@
 // Run: cd web && node --test src/components/app/navMatch.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isNavItemActive, resolveActiveNav } from "./navMatch.ts";
+import { isNavItemActive, resolveActiveNav, resolveNavItemDisplayBadge } from "./navMatch.ts";
 
 function splitUrl(href) {
   const qIdx = href.indexOf("?");
@@ -177,4 +177,66 @@ test("resolveActiveNav ranks longer paths higher and breaks ties in favor of ear
       activeChildHref: null,
     }
   );
+});
+
+test("resolveActiveNav supports matchHref so query-default items stay active for any tab", () => {
+  const items = [
+    { href: "/seller", match: "exact" },
+    {
+      href: "/seller/orders",
+      children: [{ href: "/seller/returns" }],
+    },
+    {
+      href: "/seller/engagement?tab=reviews",
+      matchHref: "/seller/engagement",
+    },
+  ];
+
+  // /seller/engagement highlights Đánh giá regardless of ?tab value
+  for (const search of ["", "?tab=reviews", "?tab=notifications", "?tab=thong-bao"]) {
+    assert.deepEqual(
+      resolveActiveNav(items, "/seller/engagement", search, "/seller"),
+      {
+        activeHref: "/seller/engagement?tab=reviews",
+        activeChildHref: null,
+      },
+      `search=${search}`
+    );
+  }
+
+  // /seller/returns activates parent /seller/orders and child /seller/returns
+  assert.deepEqual(resolveActiveNav(items, "/seller/returns", "", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: "/seller/returns",
+  });
+  assert.deepEqual(resolveActiveNav(items, "/seller/returns", "?status=PENDING", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: "/seller/returns",
+  });
+  assert.deepEqual(resolveActiveNav(items, "/seller/orders", "?status=CONFIRMED", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: null,
+  });
+});
+
+test("resolveNavItemDisplayBadge folds child badges when parent is collapsed and splits when expanded", () => {
+  const ordersItem = {
+    badge: 76,
+    children: [{ badge: 3 }],
+  };
+  assert.equal(resolveNavItemDisplayBadge(ordersItem, false), 79);
+  assert.equal(resolveNavItemDisplayBadge(ordersItem, true), 76);
+
+  // Only child badge > 0
+  const returnsOnly = {
+    badge: undefined,
+    children: [{ badge: 4 }],
+  };
+  assert.equal(resolveNavItemDisplayBadge(returnsOnly, false), 4);
+  assert.equal(resolveNavItemDisplayBadge(returnsOnly, true), undefined);
+
+  // No child badges (admin or plain nav item)
+  assert.equal(resolveNavItemDisplayBadge({ badge: 5 }, false), 5);
+  assert.equal(resolveNavItemDisplayBadge({ badge: 5 }, true), 5);
+  assert.equal(resolveNavItemDisplayBadge({ badge: 0, children: [{ badge: 0 }] }, false), undefined);
 });

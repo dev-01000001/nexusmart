@@ -14,6 +14,7 @@ import {
   PageHeader,
   SetupGuide,
   StatusBadge,
+  setupProgress,
   type SetupGuideStep,
 } from "@/components/app";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,14 @@ import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
 import { SellerTrendChart } from "./SellerTrendChart";
 import { useSellerContext } from "./SellerShell";
 import { SellerSiteStatus } from "./SellerSiteStatus";
+import {
+  applyOverviewOrderStatusTransition,
+  resolveOverviewOrdersCta,
+  resolveSellerOverviewOrderCounts,
+  shouldCollapseSetupGuideByDefault,
+  shouldShowSetupGuide,
+  type OverviewStatusCountRow,
+} from "./shell/sellerOverviewCounts";
 import {
   computeSellerNetReceivable,
   countSellerGmvOrders,
@@ -103,8 +112,12 @@ function formatShortIsoDay(isoDate: string): string {
   return formatDayMonthVi(isoDate);
 }
 
+const SETUP_GUIDE_STORAGE_KEY = "nm.seller.setupGuide.v1";
+
 export interface SellerOverviewClientProps {
   initialOrders: GwSellerOrder[];
+  initialOrderStatusCounts?: readonly OverviewStatusCountRow[] | null;
+  ordersTotal?: number;
   initialProducts: GwSellerProduct[];
   productsTotal?: number;
   productsError?: string | null;
@@ -124,6 +137,8 @@ export interface SellerOverviewClientProps {
 
 export function SellerOverviewClient({
   initialOrders,
+  initialOrderStatusCounts = null,
+  ordersTotal,
   initialProducts,
   productsTotal,
   productsError = null,
@@ -143,9 +158,20 @@ export function SellerOverviewClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const uiState = parseUiState(searchParams.get("state"));
-  const { shop, site, showToast } = useSellerContext();
+  const { shop, site, unreadChatCount, showToast } = useSellerContext();
 
   const [orders, setOrders] = useState<GwSellerOrder[]>(initialOrders);
+  const [orderStatusCounts, setOrderStatusCounts] = useState<
+    readonly OverviewStatusCountRow[] | null
+  >(initialOrderStatusCounts);
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    setOrderStatusCounts(initialOrderStatusCounts);
+  }, [initialOrderStatusCounts]);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MetricTabKey>("netRevenue");
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
@@ -284,8 +310,16 @@ export function SellerOverviewClient({
     return rows.sort((a, b) => a.availableStock - b.availableStock);
   }, [initialProducts]);
 
-  const pendingConfirmCount = orders.filter((o) => o.status.toUpperCase() === "CONFIRMED").length;
-  const packingCount = orders.filter((o) => o.status.toUpperCase() === "PREPARING").length;
+  const orderCounts = useMemo(
+    () => resolveSellerOverviewOrderCounts(orders, orderStatusCounts, ordersTotal),
+    [orders, orderStatusCounts, ordersTotal]
+  );
+  const pendingConfirmCount = orderCounts.confirmed;
+  const packingCount = orderCounts.preparing;
+  const ordersCta = useMemo(
+    () => resolveOverviewOrdersCta(pendingConfirmCount),
+    [pendingConfirmCount]
+  );
 
   const dailyPoints = useMemo(() => report?.daily ?? [], [report]);
   const dailyLabels = useMemo(
@@ -445,6 +479,9 @@ export function SellerOverviewClient({
       });
       if (res.order) {
         setOrders((prev) => prev.map((o) => (o.id === res.order!.id ? res.order! : o)));
+        setOrderStatusCounts((prev) =>
+          applyOverviewOrderStatusTransition(prev, order.status, res.order!.status)
+        );
       }
       if (res.queued) {
         showToast(`Đã tiếp nhận yêu cầu tạo vận đơn cho đơn ${order.order_code}.`);
@@ -490,7 +527,7 @@ export function SellerOverviewClient({
     },
     {
       key: "returns",
-      label: "Yêu cầu trả hàng",
+      label: "Yêu cầu trả hàng/hoàn tiền",
       count: pendingReturnsCount,
       href: "/seller/returns",
       urgent: pendingReturnsCount > 0,
@@ -502,9 +539,22 @@ export function SellerOverviewClient({
       href: "/seller/products?filter=LOW_OOS",
       urgent: lowStockAlerts.length > 0,
     },
+    {
+      key: "chat",
+      label: "Tin nhắn chưa đọc",
+      count: unreadChatCount,
+      href: "/seller/chat",
+      urgent: unreadChatCount > 0,
+    },
   ];
 
   const isActiveShop = shop?.status === "ACTIVE";
+  const setupSummary = useMemo(() => setupProgress(setupSteps), [setupSteps]);
+  const showSetupGuide = shouldShowSetupGuide(isActiveShop, setupSummary.complete);
+  const collapseSetupByDefault = shouldCollapseSetupGuideByDefault(
+    setupSummary.done,
+    setupSummary.complete
+  );
 
   return (
     <div className="space-y-5">
@@ -520,26 +570,10 @@ export function SellerOverviewClient({
         }
         primaryAction={
           <Button size="sm" asChild>
-            <Link
-              href={pendingConfirmCount > 0 ? "/seller/orders?status=CONFIRMED" : "/seller/orders"}
-            >
-              {pendingConfirmCount > 0
-                ? `Chuẩn bị hàng (${formatInt(pendingConfirmCount)})`
-                : "Đơn hàng"}
-            </Link>
+            <Link href={ordersCta.href}>{ordersCta.label}</Link>
           </Button>
         }
       />
-
-      {isActiveShop ? (
-        <SetupGuide
-          title="Hướng dẫn thiết lập"
-          steps={setupSteps}
-          storageKey="nm.seller.setupGuide.v1"
-        />
-      ) : null}
-
-      <SellerSiteStatus />
 
       {uiState === "loading" ? (
         <Card role="status" aria-label="Đang tải tổng quan...">
@@ -609,14 +643,15 @@ export function SellerOverviewClient({
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {todayTasks.map((task) => (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+              {todayTasks.map((task, idx) => (
                 <Link
                   key={task.key}
                   href={task.href}
                   className={cn(
                     "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    task.urgent && "ring-1 ring-brand/25"
+                    task.urgent && "ring-1 ring-brand/25",
+                    idx === todayTasks.length - 1 && "col-span-2 md:col-span-1"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -649,6 +684,17 @@ export function SellerOverviewClient({
               ))}
             </div>
           </section>
+
+          {showSetupGuide ? (
+            <SetupGuide
+              title="Hướng dẫn thiết lập"
+              steps={setupSteps}
+              storageKey={SETUP_GUIDE_STORAGE_KEY}
+              defaultCollapsed={collapseSetupByDefault}
+            />
+          ) : null}
+
+          <SellerSiteStatus />
 
           {/* 2. Date-Range Report Filter Bar + CSV Export */}
           <Card className="py-0" aria-label="Bộ lọc kỳ báo cáo cửa hàng">
@@ -963,7 +1009,7 @@ export function SellerOverviewClient({
               <CardAction>
                 <Button variant="link" size="xs" asChild className="text-brand">
                   <Link href="/seller/orders">
-                    <span>Tất cả ({formatInt(orders.length)})</span>
+                    <span>Tất cả ({formatInt(orderCounts.total)})</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>

@@ -72,7 +72,7 @@ Sửa mọi dòng "Phiên 3" của `kiem-ke-chu.md` (§B.2, §C.3) nằm trong f
 - `SellerOrderQuickDrawer.tsx:215`; `SellerOrdersClient.tsx:1090`, `:1470`, `:1660`: "In nhãn…" → "In vận đơn…".
 - `SellerReturnsClient.tsx:564, 575, 584, 585, 616, 625, 626`: → "trả hàng/hoàn tiền".
 - `SellerReturnsClient.tsx:880` → "In vận đơn trả hàng".
-- `SellerReturnsClient.tsx:1270`, `:1288` "Yêu cầu trả hàng về": dùng nhãn ngắn ≤ 4 chữ theo `giong-van.md` §3, ví dụ "Yêu cầu gửi trả". Câu đầy đủ đặt trong thân hộp thoại hoặc dòng mô tả.
+- `SellerReturnsClient.tsx:1270`, `:1288` "Yêu cầu trả hàng về": dùng nhãn "Yêu cầu gửi hàng về" (phiên 5 chốt 12/12). Câu đầy đủ đặt trong thân hộp thoại hoặc dòng mô tả.
 - `sellerApiTypes.ts:664-672`, `types.ts:59-60` → "trả hàng/hoàn tiền"; `types.ts:91-92` → "Gói tiêu chuẩn", "Gói giao nhanh".
 - Rà thêm trong các file của A: "huỷ/xoá/khoá", "Bạn có chắc", và chữ tiếng Anh lộ ra UI.
 

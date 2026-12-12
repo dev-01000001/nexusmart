@@ -4,6 +4,7 @@
 import {
   IMPORT_ROW_STATUS_META,
   STOCK_HISTORY_CHANGE_META,
+  buildSellerProductsQuery,
   deriveSellerProductTabCountsFromCompleteList,
   formatStockHistoryReason as formatBaseStockHistoryReason,
   translateProductImportError,
@@ -21,8 +22,227 @@ export function buildSellerProductsListContextKey(input: {
   filter: SellerProductFilterKey | string;
   categoryId: string;
   keyword: string;
+  sortBy?: string;
 }): string {
-  return `${Math.max(1, Math.trunc(input.page || 1))}|${input.filter}|${input.categoryId}|${input.keyword}`;
+  const base = `${Math.max(1, Math.trunc(input.page || 1))}|${input.filter}|${input.categoryId}|${input.keyword}`;
+  const sort = (input.sortBy ?? "").trim();
+  return sort ? `${base}|${sort}` : base;
+}
+
+/**
+ * Valid `sort_by` values supported by `services/product` (`normalizeSortBy` in
+ * `services/product/internal/server/server.go` and `ListProductsFiltered` SQL).
+ */
+export const SELLER_PRODUCT_SORT_VALUES = [
+  "newest",
+  "price_asc",
+  "price_desc",
+  "name_asc",
+  "rating_desc",
+  "oldest",
+] as const;
+
+export type SellerProductSortBy = (typeof SELLER_PRODUCT_SORT_VALUES)[number];
+
+export const SELLER_PRODUCT_SORT_OPTIONS: ReadonlyArray<{
+  value: SellerProductSortBy;
+  label: string;
+}> = [
+  { value: "newest", label: "Mới nhất" },
+  { value: "price_asc", label: "Giá tăng dần" },
+  { value: "price_desc", label: "Giá giảm dần" },
+  { value: "name_asc", label: "Tên A–Z" },
+  { value: "rating_desc", label: "Đánh giá cao nhất" },
+  { value: "oldest", label: "Cũ nhất" },
+];
+
+const SELLER_PRODUCT_SORT_ALIASES: Readonly<Record<string, SellerProductSortBy>> = {
+  newest: "newest",
+  oldest: "oldest",
+  created_at_asc: "oldest",
+  price_asc: "price_asc",
+  "price-asc": "price_asc",
+  price_desc: "price_desc",
+  "price-desc": "price_desc",
+  name_asc: "name_asc",
+  "name-asc": "name_asc",
+  rating_desc: "rating_desc",
+  "rating-desc": "rating_desc",
+};
+
+/**
+ * Strict allowlist parser for `sort` / `sort_by` query params (BFF & UI).
+ * Returns `undefined` when empty or unrecognized so invalid values are never forwarded upstream.
+ */
+export function parseSellerProductsSortParam(
+  raw: string | null | undefined
+): SellerProductSortBy | undefined {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (!clean) return undefined;
+  return SELLER_PRODUCT_SORT_ALIASES[clean];
+}
+
+export function normalizeSellerProductsSortBy(raw: string | null | undefined): SellerProductSortBy {
+  return parseSellerProductsSortParam(raw) ?? "newest";
+}
+
+/**
+ * Normalizes `?filter=` query values for `/seller/products`, including `low_stock` (contract §3).
+ */
+export function normalizeSellerProductFilterParam(
+  raw: string | null | undefined
+): SellerProductFilterKey {
+  const clean = (raw ?? "").trim();
+  const lower = clean.toLowerCase();
+  if (
+    lower === "low" ||
+    lower === "low_stock" ||
+    lower === "oos" ||
+    lower === "low_oos" ||
+    lower === "out_of_stock"
+  ) {
+    return "LOW_OOS";
+  }
+  if (lower === "active") return "APPROVED";
+  const upper = clean.toUpperCase();
+  if (upper === "APPROVED" || upper === "PENDING" || upper === "REJECTED" || upper === "HIDDEN") {
+    return upper;
+  }
+  return "all";
+}
+
+/**
+ * Builds the BFF query string for `GET /api/seller/products`, extending `buildSellerProductsQuery`
+ * with the allowlisted `sort_by` parameter (C5).
+ */
+export function buildSellerProductsRequestQuery(params: {
+  page: number;
+  pageSize?: number;
+  filter: SellerProductFilterKey;
+  categoryId?: string;
+  keyword?: string;
+  sortBy?: SellerProductSortBy | string | null;
+}): string {
+  const qs = new URLSearchParams(
+    buildSellerProductsQuery({
+      page: params.page,
+      pageSize: params.pageSize,
+      filter: params.filter,
+      categoryId: params.categoryId,
+      keyword: params.keyword,
+    })
+  );
+  const canonicalSort = parseSellerProductsSortParam(params.sortBy);
+  if (canonicalSort && canonicalSort !== "newest") {
+    qs.set("sort_by", canonicalSort);
+  }
+  return qs.toString();
+}
+
+/**
+ * Synchronizes `q`, `sort`, and `filter` into `/seller/products` URL search params while
+ * preserving unrelated params (e.g. `state`) and stripping default values.
+ */
+export function buildSellerProductsUrlSearch(
+  currentSearch: string,
+  state: {
+    q: string;
+    sort: SellerProductSortBy;
+    filter: SellerProductFilterKey;
+  }
+): string {
+  const params = new URLSearchParams(currentSearch);
+  const cleanQ = state.q.trim();
+  if (cleanQ) {
+    params.set("q", cleanQ);
+  } else {
+    params.delete("q");
+  }
+
+  if (state.sort && state.sort !== "newest") {
+    params.set("sort", state.sort);
+  } else {
+    params.delete("sort");
+  }
+
+  if (state.filter === "all") {
+    params.delete("filter");
+  } else if (state.filter === "LOW_OOS") {
+    const existingFilter = (params.get("filter") ?? "").trim().toLowerCase();
+    if (
+      existingFilter !== "low_stock" &&
+      existingFilter !== "low" &&
+      existingFilter !== "oos" &&
+      existingFilter !== "low_oos" &&
+      existingFilter !== "out_of_stock"
+    ) {
+      params.set("filter", "low_stock");
+    }
+  } else {
+    params.set("filter", state.filter);
+  }
+
+  return params.toString();
+}
+
+export type BulkProductVisibilityAction = "hide" | "show";
+
+export interface BulkProductVisibilityPartition<
+  T extends Pick<GwSellerProduct, "id" | "status"> = Pick<GwSellerProduct, "id" | "status">,
+> {
+  eligible: T[];
+  ineligible: T[];
+  targetStatus: "HIDDEN" | "APPROVED";
+}
+
+/**
+ * Partitions selected products into eligible and ineligible lists for bulk Hide / Show (C9).
+ * Per contract (`docs/contracts.md:281`), sellers may only transition:
+ * - `APPROVED` / `OUT_OF_STOCK` -> `HIDDEN`
+ * - `HIDDEN` -> `APPROVED`
+ */
+export function partitionProductsForBulkVisibility<
+  T extends Pick<GwSellerProduct, "id" | "status">,
+>(
+  products: readonly T[],
+  selectedIds: readonly string[],
+  action: BulkProductVisibilityAction
+): BulkProductVisibilityPartition<T> {
+  const selectedSet = new Set(selectedIds);
+  const targetStatus: "HIDDEN" | "APPROVED" = action === "hide" ? "HIDDEN" : "APPROVED";
+  const eligible: T[] = [];
+  const ineligible: T[] = [];
+
+  for (const product of products) {
+    if (!selectedSet.has(product.id)) continue;
+    const status = (product.status ?? "").trim().toUpperCase();
+    const isEligible =
+      action === "hide" ? status === "APPROVED" || status === "OUT_OF_STOCK" : status === "HIDDEN";
+    if (isEligible) {
+      eligible.push(product);
+    } else {
+      ineligible.push(product);
+    }
+  }
+
+  return { eligible, ineligible, targetStatus };
+}
+
+export function formatBulkVisibilityResultToast(
+  action: BulkProductVisibilityAction,
+  succeeded: number,
+  failed: number
+): string {
+  const okCount = Math.max(0, Math.trunc(succeeded));
+  const errCount = Math.max(0, Math.trunc(failed));
+  const verb = action === "hide" ? "ẩn" : "hiện";
+  if (okCount > 0 && errCount === 0) {
+    return `Đã ${verb} ${okCount} sản phẩm.`;
+  }
+  if (okCount > 0 && errCount > 0) {
+    return `Đã ${verb} ${okCount} sản phẩm, ${errCount} sản phẩm lỗi.`;
+  }
+  return `Không thể ${verb} ${errCount} sản phẩm. Vui lòng thử lại.`;
 }
 
 export function shouldApplyStockUpdateToList(input: {
@@ -201,8 +421,7 @@ export function validateProductImportMode(
   return {
     ok: false,
     code: "INVALID_IMPORT_MODE",
-    error:
-      "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ Thêm mới (CREATE) hoặc Cập nhật theo mã SKU (UPSERT).",
+    error: "Chế độ nhập tệp không hợp lệ. Chỉ hỗ trợ Thêm mới hoặc Cập nhật theo mã SKU.",
   };
 }
 
@@ -252,36 +471,36 @@ export function getImportRowStatusMeta(status: string | null | undefined): Stock
 }
 
 const IMPORT_ERROR_COLUMN_LABELS: Readonly<Record<string, string>> = {
-  INVALID_PRODUCT_NAME: "Tên sản phẩm (product_name)",
+  INVALID_PRODUCT_NAME: "Tên sản phẩm",
   INVALID_PRODUCT_TEXT: "Mô tả / ảnh sản phẩm",
-  INVALID_SKU_CODE: "Mã SKU (sku_code)",
-  DUPLICATE_SKU_IN_FILE: "Mã SKU (sku_code)",
-  DUPLICATE_SKU_IN_SHOP: "Mã SKU (sku_code)",
-  INVALID_SKU_TEXT: "Phân loại SKU (sku_name)",
-  INVALID_CATEGORY: "Danh mục (category_id)",
-  CATEGORY_NOT_FOUND: "Danh mục (category_id)",
-  PROHIBITED_CATEGORY: "Danh mục (category_id)",
-  INVALID_PRICE: "Giá bán (price_vnd)",
-  INVALID_STOCK: "Tồn kho (stock)",
-  STOCK_BELOW_RESERVED: "Tồn kho (stock)",
-  INVALID_WEIGHT: "Khối lượng (weight_grams)",
-  INVALID_SLUG: "Đường dẫn (slug)",
-  DUPLICATE_SLUG: "Đường dẫn (slug)",
-  INVALID_ATTRIBUTES: "Thuộc tính (attributes)",
+  INVALID_SKU_CODE: "Mã SKU",
+  DUPLICATE_SKU_IN_FILE: "Mã SKU",
+  DUPLICATE_SKU_IN_SHOP: "Mã SKU",
+  INVALID_SKU_TEXT: "Biến thể SKU",
+  INVALID_CATEGORY: "Danh mục",
+  CATEGORY_NOT_FOUND: "Danh mục",
+  PROHIBITED_CATEGORY: "Danh mục",
+  INVALID_PRICE: "Giá bán",
+  INVALID_STOCK: "Tồn kho",
+  STOCK_BELOW_RESERVED: "Tồn kho",
+  INVALID_WEIGHT: "Khối lượng",
+  INVALID_SLUG: "Đường dẫn",
+  DUPLICATE_SLUG: "Đường dẫn",
+  INVALID_ATTRIBUTES: "Thuộc tính",
   BANNED_CONTENT: "Nội dung sản phẩm",
   SHOP_SUSPENDED: "Trạng thái cửa hàng",
 };
 
 const IMPORT_MESSAGE_COLUMN_PATTERNS: ReadonlyArray<{ re: RegExp; column: string }> = [
-  { re: /\bproduct_name\b/i, column: "Tên sản phẩm (product_name)" },
-  { re: /\bsku_code\b/i, column: "Mã SKU (sku_code)" },
-  { re: /\bsku_name\b|\bvariant_name\b/i, column: "Phân loại SKU (sku_name)" },
-  { re: /\bcategory_id\b|\bcategory\b/i, column: "Danh mục (category_id)" },
-  { re: /\bprice_vnd\b|\bprice\b/i, column: "Giá bán (price_vnd)" },
-  { re: /\bstock\b/i, column: "Tồn kho (stock)" },
-  { re: /\bweight_grams\b|\bweight\b/i, column: "Khối lượng (weight_grams)" },
-  { re: /\bslug\b/i, column: "Đường dẫn (slug)" },
-  { re: /\battributes(?:_json)?\b/i, column: "Thuộc tính (attributes)" },
+  { re: /\bproduct_name\b/i, column: "Tên sản phẩm" },
+  { re: /\bsku_code\b/i, column: "Mã SKU" },
+  { re: /\bsku_name\b|\bvariant_name\b/i, column: "Biến thể SKU" },
+  { re: /\bcategory_id\b|\bcategory\b/i, column: "Danh mục" },
+  { re: /\bprice_vnd\b|\bprice\b/i, column: "Giá bán" },
+  { re: /\bstock\b/i, column: "Tồn kho" },
+  { re: /\bweight_grams\b|\bweight\b/i, column: "Khối lượng" },
+  { re: /\bslug\b/i, column: "Đường dẫn" },
+  { re: /\battributes(?:_json)?\b/i, column: "Thuộc tính" },
   { re: /\bimage(?:_urls?)?\b|\bdescription\b/i, column: "Mô tả / ảnh sản phẩm" },
 ];
 

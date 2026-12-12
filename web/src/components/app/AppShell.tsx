@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UiScope } from "@/components/ui/ui-scope";
 import { cn } from "@/lib/utils";
-import { resolveActiveNav } from "./navMatch";
+import { resolveActiveNav, resolveNavItemDisplayBadge } from "./navMatch";
 
 export interface AppNavItem {
   href: string;
@@ -49,8 +49,9 @@ export interface AppNavItem {
   icon: LucideIcon;
   badge?: number;
   external?: boolean;
-  children?: Array<{ href: string; label: string }>;
+  children?: Array<{ href: string; label: string; badge?: number }>;
   match?: "exact" | "prefix";
+  matchHref?: string;
 }
 
 export interface AppNavGroup {
@@ -84,6 +85,8 @@ export interface AppShellProps {
   commandItems: AppCommandItem[];
   account: AppAccount;
   storageKey: string;
+  headerActions?: React.ReactNode;
+  searchActions?: (query: string) => AppCommandItem[];
   mobileNav?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -103,6 +106,8 @@ function AppShellInner({
   commandItems,
   account,
   storageKey,
+  headerActions,
+  searchActions,
   mobileNav,
   children,
 }: AppShellProps) {
@@ -113,6 +118,14 @@ function AppShellInner({
   const router = useRouter();
   const { toggleSidebar, setOpen, setOpenMobile } = useSidebar();
   const [commandOpen, setCommandOpen] = React.useState(false);
+  const [commandQuery, setCommandQuery] = React.useState("");
+
+  const handleCommandOpenChange = React.useCallback((open: boolean) => {
+    setCommandOpen(open);
+    if (!open) {
+      setCommandQuery("");
+    }
+  }, []);
 
   const { activeHref, activeChildHref } = React.useMemo(
     () =>
@@ -148,7 +161,10 @@ function AppShellInner({
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCommandOpen((prev) => !prev);
+        setCommandOpen((prev) => {
+          if (prev) setCommandQuery("");
+          return !prev;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -165,6 +181,21 @@ function AppShellInner({
     return [...map.entries()];
   }, [commandItems]);
 
+  const trimmedCommandQuery = commandQuery.trim();
+  const dynamicSearchGroups = React.useMemo(() => {
+    if (!searchActions || trimmedCommandQuery.length < 2) return [];
+    const items = searchActions(trimmedCommandQuery);
+    if (!items || items.length === 0) return [];
+    const map = new Map<string, AppCommandItem[]>();
+    for (const item of items) {
+      const groupName = item.group || "Tìm trong dữ liệu";
+      const list = map.get(groupName) ?? [];
+      list.push(item);
+      map.set(groupName, list);
+    }
+    return [...map.entries()];
+  }, [searchActions, trimmedCommandQuery]);
+
   const initials = getInitials(account.name);
 
   return (
@@ -174,7 +205,7 @@ function AppShellInner({
         data-area={area}
         className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between gap-2 bg-topbar px-3 text-topbar-foreground md:px-4"
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -189,15 +220,16 @@ function AppShellInner({
 
           <Link
             href={homeHref}
-            className="flex min-h-10 min-w-0 items-center gap-2 rounded-md py-1 pr-1 text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-8"
+            className="flex min-h-10 items-center gap-2 rounded-md px-1 py-1 text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-8"
           >
             <NexusMark size={20} accentColor="var(--ui-brand)" className="shrink-0 text-white" />
+            <span className="sr-only sm:hidden">NexusMart {areaLabel}</span>
             <span className="hidden font-semibold tracking-tight text-white sm:inline">
               NexusMart
             </span>
             <Badge
               variant="secondary"
-              className="border-0 bg-topbar-input px-2 py-0.5 text-xs font-medium text-white"
+              className="hidden border-0 bg-topbar-input px-2 py-0.5 text-xs font-medium text-white sm:inline-flex"
             >
               {areaLabel}
             </Badge>
@@ -205,12 +237,12 @@ function AppShellInner({
         </div>
 
         {/* Center Command Trigger */}
-        <div className="flex flex-1 justify-center px-1">
+        <div className="hidden flex-1 justify-center px-1 md:flex">
           <button
             type="button"
-            onClick={() => setCommandOpen(true)}
+            onClick={() => handleCommandOpenChange(true)}
             aria-label="Tìm kiếm hoặc mở thao tác nhanh"
-            className="hidden h-9 w-full max-w-lg items-center justify-between gap-2 rounded-md bg-topbar-input px-3 text-left text-sm text-topbar-placeholder transition-colors hover:bg-topbar-input/85 focus-visible:ring-2 focus-visible:ring-ring md:flex"
+            className="flex h-9 w-full max-w-lg items-center justify-between gap-2 rounded-md bg-topbar-input px-3 text-left text-sm text-topbar-placeholder transition-colors hover:bg-topbar-input/85 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="flex min-w-0 items-center gap-2">
               <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -222,25 +254,29 @@ function AppShellInner({
           </button>
         </div>
 
-        {/* Right: Mobile Search Icon + Account Menu */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Right: Mobile Search Icon + Optional Header Actions + Account Menu */}
+        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={() => setCommandOpen(true)}
+            onClick={() => handleCommandOpenChange(true)}
             aria-label="Tìm kiếm nhanh"
-            className="size-10 text-topbar-foreground hover:bg-topbar-input hover:text-white md:hidden"
+            className="size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:hidden"
           >
             <Search className="size-4" aria-hidden="true" />
           </Button>
+
+          {headerActions ? (
+            <div className="flex shrink-0 items-center gap-1">{headerActions}</div>
+          ) : null}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 aria-label="Trình đơn tài khoản"
-                className="flex min-h-10 max-w-44 items-center gap-2 rounded-md px-2 py-1 text-left text-topbar-foreground transition-colors hover:bg-topbar-input hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:max-w-60 md:min-h-8"
+                className="flex min-h-10 min-w-0 max-w-40 items-center gap-2 rounded-md px-2 py-1 text-left text-topbar-foreground transition-colors hover:bg-topbar-input hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:max-w-60 md:min-h-8"
               >
                 <Avatar className="size-7 shrink-0">
                   <AvatarFallback className="bg-brand text-xs font-semibold text-brand-foreground">
@@ -311,6 +347,7 @@ function AppShellInner({
                       {group.items.map((item) => {
                         const Icon = item.icon;
                         const active = item.href === activeHref;
+                        const displayBadge = resolveNavItemDisplayBadge(item, active);
 
                         return (
                           <SidebarMenuItem key={item.href}>
@@ -358,12 +395,12 @@ function AppShellInner({
                                     aria-hidden="true"
                                   />
                                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                                  {typeof item.badge === "number" && item.badge > 0 ? (
+                                  {typeof displayBadge === "number" && displayBadge > 0 ? (
                                     <Badge
                                       variant="neutral"
                                       className="ml-auto px-1.5 py-0 text-xs tabular-nums group-data-[collapsible=icon]:hidden"
                                     >
-                                      {item.badge}
+                                      {displayBadge}
                                     </Badge>
                                   ) : null}
                                 </Link>
@@ -390,7 +427,17 @@ function AppShellInner({
                                           aria-current={subActive ? "page" : undefined}
                                           onClick={() => setOpenMobile(false)}
                                         >
-                                          <span className="truncate">{sub.label}</span>
+                                          <span className="min-w-0 flex-1 truncate">
+                                            {sub.label}
+                                          </span>
+                                          {typeof sub.badge === "number" && sub.badge > 0 ? (
+                                            <Badge
+                                              variant="neutral"
+                                              className="ml-auto px-1.5 py-0 text-xs tabular-nums"
+                                            >
+                                              {sub.badge}
+                                            </Badge>
+                                          ) : null}
                                         </Link>
                                       </SidebarMenuSubButton>
                                     </SidebarMenuSubItem>
@@ -429,11 +476,15 @@ function AppShellInner({
       {/* Command Palette (Ctrl/Cmd + K) */}
       <CommandDialog
         open={commandOpen}
-        onOpenChange={setCommandOpen}
+        onOpenChange={handleCommandOpenChange}
         title="Tìm kiếm hoặc mở thao tác nhanh"
         description="Nhập tên trang hoặc thao tác trong khu vực làm việc."
       >
-        <CommandInput placeholder="Tìm trang hoặc thao tác nhanh…" />
+        <CommandInput
+          value={commandQuery}
+          onValueChange={setCommandQuery}
+          placeholder="Tìm trang hoặc thao tác nhanh…"
+        />
         <CommandList>
           <CommandEmpty>Không tìm thấy kết quả phù hợp.</CommandEmpty>
           {groupedCommands.map(([groupName, items]) => (
@@ -443,11 +494,29 @@ function AppShellInner({
                   key={`${groupName}-${item.href}-${item.label}`}
                   value={[item.label, ...(item.keywords ?? [])].join(" ")}
                   onSelect={() => {
-                    setCommandOpen(false);
+                    handleCommandOpenChange(false);
                     router.push(item.href);
                   }}
                 >
                   <span>{item.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+          {dynamicSearchGroups.map(([groupName, items]) => (
+            <CommandGroup key={`search-${groupName}`} heading={groupName} forceMount>
+              {items.map((item) => (
+                <CommandItem
+                  key={`search-${groupName}-${item.href}`}
+                  value={`${item.label}“${commandQuery}”`}
+                  forceMount
+                  onSelect={() => {
+                    handleCommandOpenChange(false);
+                    router.push(item.href);
+                  }}
+                >
+                  <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

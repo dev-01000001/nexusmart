@@ -7,8 +7,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  ChevronsUpDown,
   Image as ImageIcon,
   Package,
   Plus,
@@ -50,8 +49,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -79,17 +87,21 @@ import {
 } from "@/features/assistant/assistantTypes";
 import { useSellerContext } from "./SellerShell";
 import {
+  applyAiDescriptionPanelEvent,
   buildDescribeProductAttributes,
   buildSkuPayloadName,
   clampWeightGrams,
   DEFAULT_VARIANT_NAME,
   evaluateDescribeProductReadiness,
+  filterProductCategories,
   generateVariantCombinations,
   MAX_VARIANT_COMBINATIONS,
   MAX_VARIANT_OPTIONS,
   OPTION_NAME_SUGGESTIONS,
   parseOptionValuesInput,
+  resolveInitialProductCategoryId,
   toEditableFormState,
+  validateProductCategorySelection,
   type EditableSkuRow,
   type VariantOptionDraft,
 } from "./ProductFormView.variants";
@@ -203,11 +215,10 @@ export function ProductFormView({
   const formRef = useRef<HTMLFormElement | null>(null);
   const skuStamp = defaultSkuStamp?.trim() || "1001";
 
-  const initialCategoryId = useMemo(() => {
-    if (initialProduct?.category_id) return initialProduct.category_id;
-    const firstAllowed = categories.find((c) => !c.is_prohibited);
-    return firstAllowed?.id ?? categories[0]?.id ?? "";
-  }, [initialProduct?.category_id, categories]);
+  const initialCategoryId = useMemo(
+    () => resolveInitialProductCategoryId(mode, initialProduct?.category_id),
+    [mode, initialProduct?.category_id]
+  );
 
   const initialSnapshot = useMemo<ProductFormSnapshot>(() => {
     const { options, skuRows } = toEditableFormState(initialProduct, skuStamp);
@@ -240,6 +251,8 @@ export function ProductFormView({
   const [name, setName] = useState(initialSnapshot.name);
   const [slug, setSlug] = useState(initialSnapshot.slug);
   const [categoryId, setCategoryId] = useState(initialSnapshot.categoryId);
+  const [categoryPopoverOpen, setCategoryPopoverOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
   const [description, setDescription] = useState(initialSnapshot.description);
   const [images, setImages] = useState<string[]>(initialSnapshot.images);
   const primaryImage = images[0] ?? "";
@@ -265,8 +278,12 @@ export function ProductFormView({
   // AI description helper state
   const [aiTone, setAiTone] = useState<string>("practical");
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiDraft, setAiDraft] = useState<DescribeProductResult | null>(null);
+  const [aiPanel, setAiPanel] = useState<{
+    draft: DescribeProductResult | null;
+    error: string | null;
+  }>({ draft: null, error: null });
+  const aiError = aiPanel.error;
+  const aiDraft = aiPanel.draft;
 
   const isDirty = useMemo(() => {
     const current: ProductFormSnapshot = {
@@ -298,10 +315,15 @@ export function ProductFormView({
     return minP === maxP ? formatVnd(minP) : `${formatVnd(minP)} – ${formatVnd(maxP)}`;
   }, [skuRows]);
 
-  const activeCategoryName = useMemo(
-    () => categories.find((c) => c.id === categoryId)?.name ?? "Chưa chọn ngành hàng",
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === categoryId) ?? null,
     [categories, categoryId]
   );
+  const filteredCategories = useMemo(
+    () => filterProductCategories(categories, categorySearch),
+    [categories, categorySearch]
+  );
+  const activeCategoryName = selectedCategory?.name ?? "Chưa chọn danh mục";
 
   const activeImageLabel = useMemo(() => {
     if (images.length === 0) return "Tải tối đa 9 ảnh (JPEG, PNG, WebP ≤ 5 MB)";
@@ -382,7 +404,7 @@ export function ProductFormView({
         <EmptyState
           icon={Package}
           title="Mã sản phẩm không tồn tại trong cửa hàng"
-          description="Sản phẩm có thể đã bị gỡ hoặc không thuộc cửa hàng của bạn."
+          description="Sản phẩm có thể đã bị xóa hoặc không thuộc cửa hàng."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/products">Về danh sách sản phẩm</Link>
@@ -576,7 +598,7 @@ export function ProductFormView({
     }
   };
 
-  const selectedCategoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+  const selectedCategoryName = selectedCategory?.name ?? "";
 
   const describeReadiness = evaluateDescribeProductReadiness({
     name,
@@ -586,14 +608,19 @@ export function ProductFormView({
 
   const handleGenerateDescription = async () => {
     if (!describeReadiness.ready) {
-      setAiError(describeReadiness.reason);
+      setAiPanel((prev) =>
+        applyAiDescriptionPanelEvent(prev, {
+          type: "error",
+          message: describeReadiness.reason ?? "Thông tin đầu vào chưa đủ để tạo mô tả.",
+        })
+      );
       if (describeReadiness.focusField) {
         focusErrorField(describeReadiness.focusField);
       }
       return;
     }
     const cleanName = name.trim();
-    setAiError(null);
+    setAiPanel((prev) => ({ ...prev, error: null }));
     setAiLoading(true);
     try {
       const prices = skuRows.map((r) => Math.trunc(r.priceVnd)).filter((p) => p > 0);
@@ -611,26 +638,26 @@ export function ProductFormView({
       });
       const draft = normalizeDescribeProduct(raw);
       if (!draft.description && draft.highlights.length === 0) {
-        setAiError(
-          "AI chưa tạo được mô tả phù hợp. Vui lòng bổ sung tên sản phẩm chi tiết hơn và thử lại."
+        setAiPanel((prev) =>
+          applyAiDescriptionPanelEvent(prev, {
+            type: "error",
+            message:
+              "AI chưa tạo được mô tả phù hợp. Vui lòng bổ sung tên sản phẩm chi tiết hơn và thử lại.",
+          })
         );
         return;
       }
-      setAiDraft(draft);
+      setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "success", draft }));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) {
-        setAiError(
-          err.message ||
-            "Bạn đã dùng hết lượt tạo mô tả AI trong ngày. Vui lòng thử lại vào ngày mai."
-        );
-      } else {
-        setAiError(
-          getErrorMessage(
-            err,
-            "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau."
-          )
-        );
-      }
+      const message =
+        err instanceof ApiError && err.status === 429
+          ? err.message ||
+            "Đã dùng hết lượt tạo mô tả AI trong ngày. Vui lòng thử lại vào ngày mai."
+          : getErrorMessage(
+              err,
+              "Trợ lý viết mô tả sản phẩm đang tạm gián đoạn. Vui lòng thử lại sau."
+            );
+      setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "error", message }));
     } finally {
       setAiLoading(false);
     }
@@ -647,7 +674,7 @@ export function ProductFormView({
       setDescription((prev) => (prev.trim() ? `${prev.trim()}\n\n${text}` : text));
       showToast("Đã chèn thêm bản nháp AI vào cuối mô tả.");
     }
-    setAiDraft(null);
+    setAiPanel((prev) => applyAiDescriptionPanelEvent(prev, { type: "clear_draft" }));
   };
 
   const handleDeleteProduct = async () => {
@@ -690,13 +717,9 @@ export function ProductFormView({
     if (cleanName.length < 3) {
       pushErr("name", "Tên sản phẩm cần tối thiểu 3 ký tự.");
     }
-    if (!categoryId) {
-      pushErr("categoryId", "Vui lòng chọn danh mục sản phẩm.");
-    } else {
-      const chosenCat = categories.find((c) => c.id === categoryId);
-      if (chosenCat?.is_prohibited) {
-        pushErr("categoryId", "Danh mục này thuộc danh mục cấm kinh doanh trên nền tảng.");
-      }
+    const categoryCheck = validateProductCategorySelection(categoryId, categories);
+    if (!categoryCheck.valid) {
+      pushErr("categoryId", categoryCheck.message);
     }
     if (normalizedRows.length === 0) {
       pushErr("skus", "Cần ít nhất 1 biến thể SKU để lưu sản phẩm.");
@@ -992,7 +1015,7 @@ export function ProductFormView({
 
                         {aiError ? <FieldError>{aiError}</FieldError> : null}
 
-                        {aiDraft && (
+                        {!aiError && aiDraft && (
                           <div
                             className="space-y-2.5 rounded-lg border border-border bg-card p-3"
                             role="region"
@@ -1041,7 +1064,11 @@ export function ProductFormView({
                                 type="button"
                                 variant="ghost"
                                 size="xs"
-                                onClick={() => setAiDraft(null)}
+                                onClick={() =>
+                                  setAiPanel((prev) =>
+                                    applyAiDescriptionPanelEvent(prev, { type: "clear_draft" })
+                                  )
+                                }
                               >
                                 Đóng
                               </Button>
@@ -1067,47 +1094,40 @@ export function ProductFormView({
                 <CardHeader>
                   <CardTitle id="prod-images-heading">Hình ảnh</CardTitle>
                   <CardDescription>{activeImageLabel}</CardDescription>
-                  <CardAction>
-                    <div className="flex items-center gap-1.5">
-                      {images.length > 0 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          disabled={saving}
-                          onClick={() => handleImagesChange([])}
-                        >
-                          Xóa tất cả
-                        </Button>
-                      )}
+                  {images.length > 0 && (
+                    <CardAction>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="xs"
-                        onClick={() => setShowSampleGallery((v) => !v)}
+                        disabled={saving}
+                        onClick={() => handleImagesChange([])}
                       >
-                        {showSampleGallery ? (
-                          <>
-                            <ChevronUp className="size-3.5" aria-hidden="true" />
-                            <span>Thu gọn ảnh mẫu</span>
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown className="size-3.5" aria-hidden="true" />
-                            <span>Thư viện ảnh mẫu</span>
-                          </>
-                        )}
+                        Xóa tất cả
                       </Button>
-                    </div>
-                  </CardAction>
+                    </CardAction>
+                  )}
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-3">
                   <MediaUploader
                     value={images}
                     onChange={handleImagesChange}
                     maxFiles={MEDIA_MAX_PRODUCT_IMAGES}
                     disabled={saving}
                   />
+
+                  <div className="flex items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="xs"
+                      aria-expanded={showSampleGallery}
+                      className="h-auto px-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowSampleGallery((v) => !v)}
+                    >
+                      {showSampleGallery ? "Thu gọn ảnh mẫu" : "Dùng ảnh mẫu"}
+                    </Button>
+                  </div>
 
                   {showSampleGallery && (
                     <div className="space-y-2.5 border-t border-border pt-3">
@@ -1181,7 +1201,7 @@ export function ProductFormView({
                       data-invalid={Boolean(fieldErrors.bulkPrice) || undefined}
                     >
                       <FieldLabel htmlFor="bulk-price-input">
-                        Đặt nhanh đơn giá đồng loạt (VND)
+                        Đặt nhanh đơn giá đồng loạt (₫)
                       </FieldLabel>
                       <Input
                         id="bulk-price-input"
@@ -1396,7 +1416,7 @@ export function ProductFormView({
                       <TableHeader>
                         <TableRow>
                           <TableHead className="px-2">Biến thể &amp; Mã SKU</TableHead>
-                          <TableHead className="px-2 text-right">Giá (VND)</TableHead>
+                          <TableHead className="px-2 text-right">Giá (₫)</TableHead>
                           <TableHead className="px-2 text-right">Tồn kho</TableHead>
                           <TableHead className="px-2 text-right">Khối lượng (g)</TableHead>
                           <TableHead className="px-2 text-right">Thao tác</TableHead>
@@ -1674,7 +1694,7 @@ export function ProductFormView({
                             </Field>
 
                             <Field data-invalid={Boolean(priceErr) || undefined}>
-                              <FieldLabel>Giá (VND)</FieldLabel>
+                              <FieldLabel>Giá (₫)</FieldLabel>
                               <Input
                                 type="number"
                                 min={1000}
@@ -1881,51 +1901,123 @@ export function ProductFormView({
                 <CardContent>
                   <FieldGroup className="gap-4">
                     <Field data-invalid={Boolean(fieldErrors.categoryId) || undefined}>
-                      <FieldLabel htmlFor="prod-category">Ngành hàng</FieldLabel>
-                      <Select
-                        value={categoryId || undefined}
-                        onValueChange={(v) => {
-                          setCategoryId(v);
-                          clearFieldError("categoryId");
+                      <FieldLabel id="prod-category-label" htmlFor="prod-category">
+                        Danh mục
+                      </FieldLabel>
+                      <Popover
+                        open={categoryPopoverOpen}
+                        onOpenChange={(nextOpen) => {
+                          setCategoryPopoverOpen(nextOpen);
+                          if (!nextOpen) {
+                            setCategorySearch("");
+                          }
                         }}
                       >
-                        <SelectTrigger
-                          id="prod-category"
-                          data-error-key="categoryId"
-                          aria-invalid={Boolean(fieldErrors.categoryId)}
-                          className="w-full bg-card"
+                        <PopoverTrigger asChild>
+                          <Button
+                            id="prod-category"
+                            type="button"
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={categoryPopoverOpen}
+                            aria-labelledby="prod-category-label"
+                            aria-invalid={Boolean(fieldErrors.categoryId) || undefined}
+                            aria-describedby={
+                              fieldErrors.categoryId ? "prod-category-error" : undefined
+                            }
+                            data-error-key="categoryId"
+                            className={cn(
+                              "min-h-10 w-full justify-between border-input bg-card px-3 font-normal hover:bg-accent/60",
+                              !selectedCategory && "text-muted-foreground",
+                              fieldErrors.categoryId && "border-destructive ring-destructive/20"
+                            )}
+                          >
+                            <span className="truncate text-left">
+                              {selectedCategory
+                                ? `${
+                                    typeof selectedCategory.commission_rate_bps === "number" &&
+                                    Number.isFinite(selectedCategory.commission_rate_bps)
+                                      ? `${selectedCategory.name} (Hoa hồng ${formatBpsPercent(selectedCategory.commission_rate_bps)})`
+                                      : selectedCategory.name
+                                  }${selectedCategory.is_prohibited ? " — Danh mục bị cấm" : ""}`
+                                : "Chọn danh mục"}
+                            </span>
+                            <ChevronsUpDown
+                              className="size-4 shrink-0 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          align="start"
+                          collisionPadding={16}
+                          className="w-(--radix-popover-trigger-width) p-0"
+                          style={{ maxWidth: "calc(100vw - 2rem)" }}
                         >
-                          <SelectValue placeholder="Chọn ngành hàng">
-                            {(() => {
-                              const selCat = categories.find((cat) => cat.id === categoryId);
-                              if (!selCat) return null;
-                              const base =
-                                typeof selCat.commission_rate_bps === "number" &&
-                                Number.isFinite(selCat.commission_rate_bps)
-                                  ? `${selCat.name} (Hoa hồng ${formatBpsPercent(selCat.commission_rate_bps)})`
-                                  : selCat.name;
-                              return `${base}${selCat.is_prohibited ? " — Danh mục cấm" : ""}`;
-                            })()}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories.map((cat) => (
-                            <SelectItem
-                              key={cat.id}
-                              value={cat.id}
-                              disabled={Boolean(cat.is_prohibited)}
-                            >
-                              {typeof cat.commission_rate_bps === "number" &&
-                              Number.isFinite(cat.commission_rate_bps)
-                                ? `${cat.name} (Hoa hồng ${formatBpsPercent(cat.commission_rate_bps)})`
-                                : cat.name}
-                              {cat.is_prohibited ? " — Danh mục cấm" : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                          <Command
+                            shouldFilter={false}
+                            label="Tìm danh mục"
+                            defaultValue={categoryId || undefined}
+                          >
+                            <CommandInput
+                              value={categorySearch}
+                              onValueChange={setCategorySearch}
+                              placeholder="Tìm danh mục..."
+                              aria-label="Tìm danh mục"
+                            />
+                            <CommandList label="Danh mục" className="max-h-64">
+                              <CommandEmpty>Không tìm thấy danh mục phù hợp.</CommandEmpty>
+                              {filteredCategories.length > 0 && (
+                                <CommandGroup>
+                                  {filteredCategories.map((cat) => {
+                                    const isSelected = cat.id === categoryId;
+                                    const isProhibited = Boolean(cat.is_prohibited);
+                                    return (
+                                      <CommandItem
+                                        key={cat.id}
+                                        value={cat.id}
+                                        disabled={isProhibited}
+                                        onSelect={() => {
+                                          if (isProhibited) return;
+                                          setCategoryId(cat.id);
+                                          clearFieldError("categoryId");
+                                          if (errorMsg) setErrorMsg(null);
+                                          setCategorySearch("");
+                                          setCategoryPopoverOpen(false);
+                                        }}
+                                        className="min-h-10 cursor-pointer items-start py-2"
+                                      >
+                                        <Check
+                                          className={cn(
+                                            "mt-0.5 size-4 shrink-0 text-brand",
+                                            isSelected ? "opacity-100" : "opacity-0"
+                                          )}
+                                          aria-hidden="true"
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                          <div className="truncate text-sm text-foreground tabular-nums">
+                                            {typeof cat.commission_rate_bps === "number" &&
+                                            Number.isFinite(cat.commission_rate_bps)
+                                              ? `${cat.name} (Hoa hồng ${formatBpsPercent(cat.commission_rate_bps)})`
+                                              : cat.name}
+                                          </div>
+                                          {isProhibited ? (
+                                            <div className="text-xs font-medium text-destructive">
+                                              Danh mục bị cấm
+                                            </div>
+                                          ) : null}
+                                        </div>
+                                      </CommandItem>
+                                    );
+                                  })}
+                                </CommandGroup>
+                              )}
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
                       {fieldErrors.categoryId ? (
-                        <FieldError>{fieldErrors.categoryId}</FieldError>
+                        <FieldError id="prod-category-error">{fieldErrors.categoryId}</FieldError>
                       ) : null}
                     </Field>
 
@@ -2053,10 +2145,10 @@ export function ProductFormView({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Bạn có chắc muốn xóa sản phẩm &ldquo;{currentProduct?.name}&rdquo;?
+                Xóa sản phẩm &ldquo;{currentProduct?.name}&rdquo;?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Sản phẩm sẽ bị gỡ khỏi cửa hàng và không thể khôi phục sau khi xóa.
+                Sản phẩm sẽ bị xóa vĩnh viễn khỏi cửa hàng và không thể khôi phục.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
