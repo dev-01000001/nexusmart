@@ -17,7 +17,6 @@ export interface BuildPdpPurchaseIntentPathInput {
   intent: PdpPurchaseIntentMode;
   skuId: string;
   qty: number;
-  flashSaleItemId?: string | null;
 }
 
 export interface PdpIntentSkuLike {
@@ -37,17 +36,6 @@ export interface ParsedPdpPurchaseIntent {
   skuId: string;
   /** Positive integer clamped to `min(sku.stock, maxPerAdd)` (matching PDP `clampedQty`). */
   qty: number;
-  flashSaleItemId?: string;
-}
-
-function hasControlOrWhitespace(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code <= 0x20 || code === 0x7f) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function sanitizePdpBasePathname(rawPathname: string | null | undefined): string {
@@ -71,7 +59,7 @@ function toSearchParams(
 
 /**
  * Build the safe internal PDP return path carrying the guest's chosen purchase intent:
- * `<pathname>?intent=add|buy&sku=<skuId>&qty=<n>` (plus `&fsi=<flashSaleItemId>` when present).
+ * `<pathname>?intent=add|buy&sku=<skuId>&qty=<n>`.
  */
 export function buildPdpPurchaseIntentPath(input: BuildPdpPurchaseIntentPathInput): string {
   const basePath = sanitizePdpBasePathname(input.pathname);
@@ -87,11 +75,6 @@ export function buildPdpPurchaseIntentPath(input: BuildPdpPurchaseIntentPathInpu
   params.set("intent", input.intent);
   params.set("sku", cleanSku);
   params.set("qty", String(safeQty));
-
-  const cleanFsi = typeof input.flashSaleItemId === "string" ? input.flashSaleItemId.trim() : "";
-  if (cleanFsi && cleanFsi.length <= 128 && !hasControlOrWhitespace(cleanFsi)) {
-    params.set("fsi", cleanFsi);
-  }
 
   return `${basePath}?${params.toString()}`;
 }
@@ -116,11 +99,12 @@ export function hasPdpPurchaseIntentParam(
 }
 
 /**
- * Parse and validate `?intent=add|buy&sku=<skuId>&qty=<n>[&fsi=<id>]` against this product's SKUs.
+ * Parse and validate `?intent=add|buy&sku=<skuId>&qty=<n>` against this product's SKUs.
  * - Rejects unknown intents, SKUs not belonging to the product, out-of-stock SKUs, and non-positive
  *   or non-integer quantities (`null`, silently ignored by caller).
  * - Clamps valid positive integers exceeding `min(sku.stock, maxPerAdd)` down to that limit,
  *   matching `SitePdpView`'s `clampedQty` and backend cart clamping behavior.
+ * - Never trusts Flash Sale params from the URL; PDP resolves live Flash Sale state fresh on load.
  */
 export function parsePdpPurchaseIntent(
   input: ParsePdpPurchaseIntentInput
@@ -160,32 +144,11 @@ export function parsePdpPurchaseIntent(
       : MAX_PDP_PURCHASE_INTENT_QTY;
   const qty = Math.min(parsedQty, stock, perAddCap);
 
-  const rawFsi = (params.get("fsi") ?? "").trim();
-  const flashSaleItemId =
-    rawFsi && rawFsi.length <= 128 && !hasControlOrWhitespace(rawFsi) ? rawFsi : undefined;
-
-  return flashSaleItemId
-    ? { intent: rawIntent, skuId: rawSku, qty, flashSaleItemId }
-    : { intent: rawIntent, skuId: rawSku, qty };
+  return { intent: rawIntent, skuId: rawSku, qty };
 }
 
 /**
- * Resolve the authoritative `flashSaleItemId` when resuming a post-login purchase intent.
- * Always trusts only the live PDP Flash Sale state (`liveFlashSaleItemId`); the URL `fsi`
- * parameter is never trusted directly so an expired or forged `fsi` cannot break add-to-cart
- * or diverge from the current displayed unit price.
- */
-export function resolveIntentFlashSaleItemId(
-  liveFlashSaleItemId: string | null | undefined,
-  urlFlashSaleItemId?: string | null
-): string | undefined {
-  void urlFlashSaleItemId;
-  const cleanLive = typeof liveFlashSaleItemId === "string" ? liveFlashSaleItemId.trim() : "";
-  return cleanLive || undefined;
-}
-
-/**
- * Remove `intent`, `sku`, `qty`, and `fsi` from the current PDP URL while preserving any
+ * Remove `intent`, `sku`, `qty`, and legacy `fsi` from the current PDP URL while preserving any
  * unrelated query params (e.g., UTM parameters).
  */
 export function stripPdpPurchaseIntentFromUrl(

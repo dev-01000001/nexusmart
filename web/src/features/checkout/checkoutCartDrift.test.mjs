@@ -71,98 +71,85 @@ function makeCartItem(overrides = {}) {
   };
 }
 
-test("L2: diffCheckoutLines detects added, removed, quantity changed, flash_sale_item_id changed, exact match, and order-insensitive match", () => {
-  // 1. Exact match
-  const exact = diffCheckoutLines(
-    [
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
-      { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
-    ],
-    [
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: undefined },
-      { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
-    ]
+test("L2: diffCheckoutLines handles added, removed, quantity changed, flash_sale_item_id changed, exact match, and order-insensitive match", () => {
+  // Exact match
+  assert.equal(
+    diffCheckoutLines(
+      [
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
+        { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
+      ],
+      [
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: undefined },
+        { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
+      ]
+    ).drifted,
+    false
   );
-  assert.equal(exact.drifted, false);
-  assert.deepEqual(exact.added, []);
-  assert.deepEqual(exact.removed, []);
-  assert.deepEqual(exact.quantityChanged, []);
-  assert.deepEqual(exact.flashSaleChanged, []);
-  assert.deepEqual(exact.priceChanged, []);
 
-  // 2. Different order, identical content -> matched (not drifted)
-  const reordered = diffCheckoutLines(
-    [
-      { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: null },
-    ],
-    [
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
-      { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
-    ]
+  // Different order, same content -> matched
+  assert.equal(
+    diffCheckoutLines(
+      [
+        { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: null },
+      ],
+      [
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
+        { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "fs-1" },
+      ]
+    ).drifted,
+    false
   );
-  assert.equal(reordered.drifted, false);
 
-  // 3. Item added on server (e.g. from another tab)
-  const added = diffCheckoutLines(
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }],
-    [
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
-      { sku_id: "sku-c", quantity: 1, flash_sale_item_id: "" },
-    ]
+  // Added item
+  assert.equal(
+    diffCheckoutLines(
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }],
+      [
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
+        { sku_id: "sku-c", quantity: 1, flash_sale_item_id: "" },
+      ]
+    ).drifted,
+    true
   );
-  assert.equal(added.drifted, true);
-  assert.deepEqual(added.added, [{ sku_id: "sku-c", quantity: 1, flash_sale_item_id: "" }]);
-  assert.deepEqual(added.removed, []);
 
-  // 4. Item removed on server
-  const removed = diffCheckoutLines(
-    [
-      { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
-      { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "" },
-    ],
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }]
+  // Removed item
+  assert.equal(
+    diffCheckoutLines(
+      [
+        { sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" },
+        { sku_id: "sku-b", quantity: 2, flash_sale_item_id: "" },
+      ],
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }]
+    ).drifted,
+    true
   );
-  assert.equal(removed.drifted, true);
-  assert.deepEqual(removed.removed, [{ sku_id: "sku-b", quantity: 2, flash_sale_item_id: "" }]);
-  assert.deepEqual(removed.added, []);
 
-  // 5. Quantity changed on server (audit case: displayed x1, server x2)
-  const qtyChanged = diffCheckoutLines(
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }],
-    [{ sku_id: "sku-a", quantity: 2, flash_sale_item_id: "" }]
+  // Quantity changed
+  assert.equal(
+    diffCheckoutLines(
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }],
+      [{ sku_id: "sku-a", quantity: 2, flash_sale_item_id: "" }]
+    ).drifted,
+    true
   );
-  assert.equal(qtyChanged.drifted, true);
-  assert.deepEqual(qtyChanged.quantityChanged, [{ sku_id: "sku-a", before: 1, after: 2 }]);
 
-  // 6. flash_sale_item_id changed (added, expired/cleared, or swapped)
-  const flashExpired = diffCheckoutLines(
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-old" }],
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }]
+  // flash_sale_item_id changed (cleared or swapped)
+  assert.equal(
+    diffCheckoutLines(
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-old" }],
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "" }]
+    ).drifted,
+    true
   );
-  assert.equal(flashExpired.drifted, true);
-  assert.deepEqual(flashExpired.flashSaleChanged, [
-    { sku_id: "sku-a", before: "fs-old", after: "" },
-  ]);
-
-  const flashSwapped = diffCheckoutLines(
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-1" }],
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-2" }]
+  assert.equal(
+    diffCheckoutLines(
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-1" }],
+      [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "fs-2" }]
+    ).drifted,
+    true
   );
-  assert.equal(flashSwapped.drifted, true);
-  assert.deepEqual(flashSwapped.flashSaleChanged, [
-    { sku_id: "sku-a", before: "fs-1", after: "fs-2" },
-  ]);
-
-  // 7. Unit price changed on server (when both snapshots include price_vnd)
-  const priceChanged = diffCheckoutLines(
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "", price_vnd: 189_000 }],
-    [{ sku_id: "sku-a", quantity: 1, flash_sale_item_id: "", price_vnd: 199_000 }]
-  );
-  assert.equal(priceChanged.drifted, true);
-  assert.deepEqual(priceChanged.priceChanged, [
-    { sku_id: "sku-a", before: 189_000, after: 199_000 },
-  ]);
 });
 
 test("L2: evaluateCheckoutCartBeforeSubmit blocks submit on drift/failure/unavailable/stock and allows submit when matched", () => {
@@ -175,7 +162,7 @@ test("L2: evaluateCheckoutCartBeforeSubmit blocks submit on drift/failure/unavai
     selected: false,
   });
 
-  // 1. Tab B added itemB -> must NOT allow submit, must return exact warning copy
+  // 1. Tab B added itemB -> blocked with exact warning copy
   const displayed1 = buildCheckoutLineSnapshots([itemA], {});
   const drifted = evaluateCheckoutCartBeforeSubmit({
     displayedLines: displayed1,
@@ -191,80 +178,86 @@ test("L2: evaluateCheckoutCartBeforeSubmit blocks submit on drift/failure/unavai
     "Giỏ hàng vừa thay đổi. Bạn kiểm tra lại sản phẩm rồi bấm Đặt hàng lần nữa."
   );
 
-  // 2. Second click after UI updated to [itemA, itemB] (even in reverse order, with unselected Buy-Now leftovers) -> allowed
-  const displayed2 = buildCheckoutLineSnapshots([itemA, itemB], {});
+  // 2. Second click after UI updated to [itemA, itemB] (reverse order + unselected Buy-Now leftovers) -> allowed
   const matched = evaluateCheckoutCartBeforeSubmit({
-    displayedLines: displayed2,
+    displayedLines: buildCheckoutLineSnapshots([itemA, itemB], {}),
     refreshedCart: makeCart([itemB, unselectedOther, itemA]),
     shopId: "shop-bach-dang",
     serverFlashItemIdBySku: {},
+    expectedSubtotalVnd: 368_000,
   });
   assert.equal(matched.allowSubmit, true);
   assert.equal(matched.reason, "ok");
 
-  // 3. Buy Now: only 1 selected SKU in cart alongside unselected SKUs -> matches and allows submit
+  // 3. Buy Now with Flash Sale -> matches and allows submit; flash expiry blocks as cart_changed
   const buyNowDisplayed = buildCheckoutLineSnapshots([itemA], { "sku-a": "fs-1" });
-  const buyNowDecision = evaluateCheckoutCartBeforeSubmit({
-    displayedLines: buyNowDisplayed,
-    refreshedCart: makeCart([unselectedOther, itemA]),
-    shopId: "shop-bach-dang",
-    serverFlashItemIdBySku: { "sku-a": "fs-1" },
-  });
-  assert.equal(buyNowDecision.allowSubmit, true);
-
-  // 4. Flash sale expired between render and submit -> blocked as cart_changed
-  const flashExpiredDecision = evaluateCheckoutCartBeforeSubmit({
+  assert.equal(
+    evaluateCheckoutCartBeforeSubmit({
+      displayedLines: buyNowDisplayed,
+      refreshedCart: makeCart([unselectedOther, itemA]),
+      shopId: "shop-bach-dang",
+      serverFlashItemIdBySku: { "sku-a": "fs-1" },
+    }).allowSubmit,
+    true
+  );
+  const flashExpired = evaluateCheckoutCartBeforeSubmit({
     displayedLines: buyNowDisplayed,
     refreshedCart: makeCart([unselectedOther, itemA]),
     shopId: "shop-bach-dang",
     serverFlashItemIdBySku: {},
   });
-  assert.equal(flashExpiredDecision.allowSubmit, false);
-  assert.equal(flashExpiredDecision.reason, "cart_changed");
+  assert.equal(flashExpired.allowSubmit, false);
+  assert.equal(flashExpired.reason, "cart_changed");
 
-  // 5. Refresh failed (null cart) -> blocked, never places order blindly
-  const failed = evaluateCheckoutCartBeforeSubmit({
+  // 4. Subtotal drift (e.g. price changed on server) caught via expectedSubtotalVnd
+  const subtotalDrifted = evaluateCheckoutCartBeforeSubmit({
     displayedLines: displayed1,
-    refreshedCart: null,
+    refreshedCart: makeCart([makeCartItem({ sku_id: "sku-a", quantity: 1, price_vnd: 199_000 })]),
     shopId: "shop-bach-dang",
+    expectedSubtotalVnd: 189_000,
   });
-  assert.equal(failed.allowSubmit, false);
-  assert.equal(failed.reason, "refresh_failed");
-  assert.ok(failed.errorMessage && failed.errorMessage.length > 0);
+  assert.equal(subtotalDrifted.allowSubmit, false);
+  assert.equal(subtotalDrifted.reason, "cart_changed");
 
-  // 6. Server cart emptied or all deselected -> blocked as empty_selection
-  const emptied = evaluateCheckoutCartBeforeSubmit({
-    displayedLines: displayed1,
-    refreshedCart: makeCart([unselectedOther], { selected_total_items: 0 }),
-    shopId: "shop-bach-dang",
-  });
-  assert.equal(emptied.allowSubmit, false);
-  assert.equal(emptied.reason, "empty_selection");
-
-  // 7. New selected unavailable item appeared on server -> blocked as unavailable_items
-  const withUnavailable = evaluateCheckoutCartBeforeSubmit({
-    displayedLines: displayed1,
-    refreshedCart: makeCart([
-      itemA,
-      makeCartItem({ sku_id: "sku-dead", unavailable: true, selected: true }),
-    ]),
-    shopId: "shop-bach-dang",
-  });
-  assert.equal(withUnavailable.allowSubmit, false);
-  assert.equal(withUnavailable.reason, "unavailable_items");
-
-  // 8. Stock dropped below selected quantity on server -> blocked as stock_issue
-  const stockDropped = evaluateCheckoutCartBeforeSubmit({
-    displayedLines: buildCheckoutLineSnapshots([makeCartItem({ sku_id: "sku-a", quantity: 3 })]),
-    refreshedCart: makeCart([makeCartItem({ sku_id: "sku-a", quantity: 3, available_stock: 1 })]),
-    shopId: "shop-bach-dang",
-  });
-  assert.equal(stockDropped.allowSubmit, false);
-  assert.equal(stockDropped.reason, "stock_issue");
+  // 5. Refresh failed, emptied, unavailable, stock issue -> all blocked
+  assert.equal(
+    evaluateCheckoutCartBeforeSubmit({
+      displayedLines: displayed1,
+      refreshedCart: null,
+      shopId: "shop-bach-dang",
+    }).reason,
+    "refresh_failed"
+  );
+  assert.equal(
+    evaluateCheckoutCartBeforeSubmit({
+      displayedLines: displayed1,
+      refreshedCart: makeCart([unselectedOther], { selected_total_items: 0 }),
+      shopId: "shop-bach-dang",
+    }).reason,
+    "empty_selection"
+  );
+  assert.equal(
+    evaluateCheckoutCartBeforeSubmit({
+      displayedLines: displayed1,
+      refreshedCart: makeCart([
+        itemA,
+        makeCartItem({ sku_id: "sku-dead", unavailable: true, selected: true }),
+      ]),
+      shopId: "shop-bach-dang",
+    }).reason,
+    "unavailable_items"
+  );
+  assert.equal(
+    evaluateCheckoutCartBeforeSubmit({
+      displayedLines: buildCheckoutLineSnapshots([makeCartItem({ sku_id: "sku-a", quantity: 3 })]),
+      refreshedCart: makeCart([makeCartItem({ sku_id: "sku-a", quantity: 3, available_stock: 1 })]),
+      shopId: "shop-bach-dang",
+    }).reason,
+    "stock_issue"
+  );
 });
 
-test("L2: preview subtotal drift detection reproduces audit jump (736.000 -> 915.000) and avoids OOS false positives", () => {
-  // Audit reproduction: displayed lines total 736.000, server preview returns 915.000
+test("L2: preview subtotal drift reproduces audit jump (736.000 -> 915.000) and avoids OOS false positives", () => {
   const displayedItems = [
     makeCartItem({ sku_id: "sku-1", price_vnd: 189_000, quantity: 2 }),
     makeCartItem({ sku_id: "sku-2", price_vnd: 179_000, quantity: 2 }),
@@ -276,7 +269,6 @@ test("L2: preview subtotal drift detection reproduces audit jump (736.000 -> 915
   assert.equal(hasPreviewSubtotalDrift(expected, 0), true);
   assert.equal(hasPreviewSubtotalDrift(expected, undefined), false);
 
-  // Out-of-stock selected line is excluded by server preview; computePreviewableSubtotalVnd matches server
   const withOos = [
     makeCartItem({ sku_id: "sku-1", price_vnd: 189_000, quantity: 1, available_stock: 5 }),
     makeCartItem({ sku_id: "sku-oos", price_vnd: 179_000, quantity: 1, available_stock: 0 }),
@@ -284,8 +276,6 @@ test("L2: preview subtotal drift detection reproduces audit jump (736.000 -> 915
   ];
   assert.equal(computePreviewableSubtotalVnd(withOos), 189_000);
   assert.equal(hasPreviewSubtotalDrift(computePreviewableSubtotalVnd(withOos), 189_000), false);
-
-  // extractSelectedCartItems ignores unselected, unavailable, and zero-selected_total_items carts
   assert.deepEqual(
     extractSelectedCartItems(makeCart(withOos), "shop-bach-dang").map((it) => it.sku_id),
     ["sku-1", "sku-oos"]
@@ -296,58 +286,37 @@ test("L2: preview subtotal drift detection reproduces audit jump (736.000 -> 915
   );
 });
 
-test("L2: CheckoutClient refreshes and checks cart drift before POST /api/checkout and on preview subtotal mismatch", () => {
+test("L2: CheckoutClient funnels preview drift, voucher validate drift, and pre-submit check through one sync helper", () => {
   const src = readFileSync(CHECKOUT_CLIENT_PATH, "utf8");
 
-  // 1. Must import drift helpers
-  assert.match(
-    src,
-    /from\s+["']@\/features\/checkout\/checkoutCartDrift["']/,
-    "CheckoutClient.tsx must import helpers from @/features/checkout/checkoutCartDrift"
-  );
+  assert.match(src, /from\s+["']@\/features\/checkout\/checkoutCartDrift["']/);
 
-  // 2. handlePlaceOrder must refresh server cart and gate submission BEFORE POST /api/checkout
+  // One shared sync helper performs refreshCart + evaluateCheckoutCartBeforeSubmit
+  const helperStart = src.indexOf("const syncCartAfterDrift = useCallback(");
+  assert.ok(helperStart >= 0, "Expected shared syncCartAfterDrift helper in CheckoutClient.tsx");
+  const helperEnd = src.indexOf("const selectedAddressKey =", helperStart);
+  assert.ok(helperEnd > helperStart);
+  const helperBody = src.slice(helperStart, helperEnd);
+  assert.ok(helperBody.includes("await refreshCart()"));
+  assert.ok(helperBody.includes("evaluateCheckoutCartBeforeSubmit("));
+
+  // handlePlaceOrder calls syncCartAfterDrift before submit_start and POST /api/checkout
   const placeOrderStart = src.indexOf("const handlePlaceOrder = async () =>");
-  assert.ok(placeOrderStart >= 0, "Expected handlePlaceOrder in CheckoutClient.tsx");
   const placeOrderEnd = src.indexOf("const renderHeader = () =>", placeOrderStart);
-  assert.ok(placeOrderEnd > placeOrderStart, "Expected renderHeader after handlePlaceOrder");
   const placeOrderBody = src.slice(placeOrderStart, placeOrderEnd);
-  const refreshIdx = placeOrderBody.indexOf("await refreshCart()");
-  const evalIdx = placeOrderBody.indexOf("evaluateCheckoutCartBeforeSubmit(");
+  const syncIdx = placeOrderBody.indexOf("await syncCartAfterDrift(");
   const submitStartIdx = placeOrderBody.indexOf('type: "submit_start"');
   const postCheckoutIdx = placeOrderBody.indexOf('"/api/checkout"');
+  assert.ok(syncIdx >= 0 && syncIdx < submitStartIdx && submitStartIdx < postCheckoutIdx);
+  assert.match(placeOrderBody, /from_cart:\s*true/);
+  assert.match(placeOrderBody, /items:\s*flashItems/);
 
-  assert.ok(refreshIdx >= 0, "handlePlaceOrder must await refreshCart() before submitting");
-  assert.ok(
-    evalIdx > refreshIdx,
-    "handlePlaceOrder must evaluate cart drift via evaluateCheckoutCartBeforeSubmit after refreshCart()"
-  );
-  assert.ok(
-    evalIdx < submitStartIdx && submitStartIdx < postCheckoutIdx,
-    "Cart drift check must run before submit_start and POST /api/checkout"
-  );
-
-  // 3. Preview handler must check hasPreviewSubtotalDrift before accepting mismatched breakdown
-  assert.match(
-    src,
-    /hasPreviewSubtotalDrift\s*\(/,
-    "CheckoutClient.tsx must check hasPreviewSubtotalDrift on preview responses"
-  );
-
-  // 4. Warning must render in renderPlaceOrderFooter right above the Place Order button
+  // Preview drift check wired and warning rendered above Place Order button
+  assert.match(src, /hasPreviewSubtotalDrift\s*\(/);
   const footerStart = src.indexOf("const renderPlaceOrderFooter = () =>");
-  assert.ok(footerStart >= 0, "Expected renderPlaceOrderFooter in CheckoutClient.tsx");
   const footerEnd = src.indexOf("return (\n    <SitePageFrame>", footerStart);
-  assert.ok(footerEnd > footerStart, "Expected SitePageFrame return after renderPlaceOrderFooter");
   const footerBody = src.slice(footerStart, footerEnd);
   const driftWarnIdx = footerBody.indexOf("cartDriftWarning");
   const submitBtnIdx = footerBody.indexOf("handlePlaceOrder()");
-  assert.ok(
-    driftWarnIdx >= 0 && driftWarnIdx < submitBtnIdx,
-    "cartDriftWarning alert must be rendered immediately above the Place Order button"
-  );
-
-  // 5. Preserves from_cart: true and flashItems payload contract
-  assert.match(placeOrderBody, /from_cart:\s*true/);
-  assert.match(placeOrderBody, /items:\s*flashItems/);
+  assert.ok(driftWarnIdx >= 0 && driftWarnIdx < submitBtnIdx);
 });

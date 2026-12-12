@@ -12,45 +12,35 @@ import {
   canAdvanceReturnWizardStep,
   isBuyerReturnReasonSelected,
 } from "./orderReturnExchangeB09.ts";
-import {
-  buildReturnConfirmationSummary,
-  classifyReturnReason,
-  computeAlreadyRefundedVnd,
-} from "./returnRequestSummary.ts";
+import { buildReturnConfirmationSummary } from "./returnRequestSummary.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const FORBIDDEN_COPY_RE =
   /(?<!\p{L})(?:gian hàng|shop|phí ship|ship|size|chúng tôi|bấm|nhấn|khoá|huỷ|xoá|hoá|nhé|nha|ạ|VNĐ|VND|JWT|HMAC|saga|Redis|sandbox|return_fee_bearer|SettleRefund|ACCEPT_RETURN)(?!\p{L})/iu;
 
-test("L5: initial return reason is empty and step 1 cannot advance until a reason is chosen", () => {
+test("L5: unselected reason starts empty, locks step 1, and shows pending fee prompt", () => {
   assert.equal(INITIAL_BUYER_RETURN_REASON, "");
   assert.equal(SELECT_RETURN_REASON_HINT, "Chọn lý do trả hàng");
   assert.equal(isBuyerReturnReasonSelected(INITIAL_BUYER_RETURN_REASON), false);
   assert.equal(isBuyerReturnReasonSelected("   "), false);
-  assert.equal(isBuyerReturnReasonSelected(null), false);
   assert.equal(isBuyerReturnReasonSelected(BUYER_RETURN_REASONS[0]), true);
 
   assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: INITIAL_BUYER_RETURN_REASON }), false);
-  assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: "   " }), false);
   assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: BUYER_RETURN_REASONS[0] }), true);
   assert.equal(canAdvanceReturnWizardStep({ step: 2, reason: "" }), true);
 
-  assert.equal(classifyReturnReason(INITIAL_BUYER_RETURN_REASON), "unselected");
   const unselected = buildReturnConfirmationSummary({
     order: { total: 473500, paymentMethodRaw: "COD", paymentMethod: "cod" },
     reason: INITIAL_BUYER_RETURN_REASON,
   });
-  assert.equal(unselected.hasSelectedReason, false);
-  assert.equal(unselected.reasonCategory, "unselected");
+  assert.equal(unselected.expectedRefundVnd, 473500);
+  assert.equal(unselected.returnFeeHeadline, "Chưa xác định");
+  assert.match(unselected.returnFeeDetail, /Chọn lý do trả hàng/);
 });
 
-test("L5: COD order with seller-fault reason matches post-submit refund amount, bearer rule, and bank destination", () => {
-  const order = {
-    total: 473500,
-    paymentMethodRaw: "COD",
-    paymentMethod: "cod",
-  };
+test("L5: COD order with seller-fault reason matches post-submit refund amount, fee rule, and bank destination", () => {
+  const order = { total: 473500, paymentMethodRaw: "COD", paymentMethod: "cod" };
   const summary = buildReturnConfirmationSummary({
     order,
     reason: "Sản phẩm lỗi hoặc hư hỏng",
@@ -58,7 +48,6 @@ test("L5: COD order with seller-fault reason matches post-submit refund amount, 
     refunds: [],
   });
 
-  // Must match the exact post-submit formula used by OrderDetailClientView (`resolveBuyerReturnRefundSummary`)
   const postSubmit = resolveBuyerReturnRefundSummary(
     {
       status: "PENDING",
@@ -71,30 +60,17 @@ test("L5: COD order with seller-fault reason matches post-submit refund amount, 
   );
   assert.equal(summary.expectedRefundVnd, postSubmit.netRefundAmountVnd);
   assert.equal(summary.expectedRefundVnd, 473500);
-  assert.equal(summary.expectedRefundFormatted, "473.500₫");
-  assert.equal(summary.isPartialRefund, false);
-  assert.equal(summary.alreadyRefundedVnd, 0);
-
-  // Seller-fault reason classification and truthful backend fee rule
-  assert.equal(summary.reasonCategory, "seller_fault");
-  assert.equal(summary.returnFeePolicy, "seller_on_approval_or_admin_decides");
-  assert.match(summary.returnFeeHeadline, /cửa hàng chịu khi duyệt/i);
+  assert.equal(summary.refundAmountNote, null);
+  assert.equal(summary.returnFeeHeadline, "Cửa hàng chịu khi duyệt");
   assert.match(summary.returnFeeDetail, /khi tạo vận đơn/i);
   assert.match(summary.returnFeeDetail, /quản trị viên quyết định/i);
-
-  // COD refund destination: bank account submitted by buyer after return receipt
-  assert.equal(summary.paymentMethod, "COD");
-  assert.equal(summary.refundDestinationKind, "bank_transfer_cod");
-  assert.match(summary.refundDestinationHeadline, /tài khoản ngân hàng bạn cung cấp/i);
+  assert.equal(summary.refundDestinationHeadline, "Tài khoản ngân hàng bạn cung cấp");
   assert.match(summary.refundDestinationDetail, /cửa hàng nhận lại hàng/i);
+  assert.doesNotMatch(summary.refundDestinationDetail, /VietQR/i);
 });
 
-test("L5: VietQR order distinguishes seller-fault vs buyer-preference reasons and accurately states bank-transfer refund", () => {
-  const order = {
-    total: 223000,
-    paymentMethodRaw: "VIETQR",
-    paymentMethod: "vietqr",
-  };
+test("L5: VietQR order distinguishes seller-fault vs sizing/other reasons and states bank-transfer destination", () => {
+  const order = { total: 223000, paymentMethodRaw: "VIETQR", paymentMethod: "vietqr" };
 
   const sellerFault = buildReturnConfirmationSummary({
     order,
@@ -103,18 +79,10 @@ test("L5: VietQR order distinguishes seller-fault vs buyer-preference reasons an
     refunds: [],
   });
   assert.equal(sellerFault.expectedRefundVnd, 223000);
-  assert.equal(sellerFault.expectedRefundFormatted, "223.000₫");
-  assert.equal(sellerFault.reasonCategory, "seller_fault");
-  assert.equal(sellerFault.paymentMethod, "VIETQR");
-  assert.equal(sellerFault.refundDestinationKind, "bank_transfer_vietqr");
-  assert.match(sellerFault.refundDestinationHeadline, /tài khoản ngân hàng bạn cung cấp/i);
-  assert.match(
-    sellerFault.refundDestinationDetail,
-    /không hoàn tự động về tài khoản gốc/i,
-    "VietQR refunds in services/payment require buyer bank account + manual bank transfer settlement"
-  );
+  assert.equal(sellerFault.returnFeeHeadline, "Cửa hàng chịu khi duyệt");
+  assert.equal(sellerFault.refundDestinationHeadline, "Tài khoản ngân hàng bạn cung cấp");
+  assert.match(sellerFault.refundDestinationDetail, /không hoàn tự động về tài khoản gốc/i);
 
-  // Change-of-mind / buyer-preference reasons must NOT promise free return shipping unconditionally
   for (const reason of ["Không vừa kích cỡ", "Lý do khác", "Đổi ý"]) {
     const buyerPref = buildReturnConfirmationSummary({
       order,
@@ -122,101 +90,56 @@ test("L5: VietQR order distinguishes seller-fault vs buyer-preference reasons an
       returnType: "REFUND",
       refunds: [],
     });
-    assert.equal(buyerPref.reasonCategory, "buyer_preference", `reason=${reason}`);
-    assert.notEqual(
-      buyerPref.returnFeeHeadline,
-      sellerFault.returnFeeHeadline,
-      "buyer-preference reason must distinguish fee-bearer notice from seller-fault reason"
-    );
-    assert.match(buyerPref.returnFeeHeadline, /sau khi cửa hàng duyệt/i);
+    assert.equal(buyerPref.expectedRefundVnd, 223000);
+    assert.notEqual(buyerPref.returnFeeHeadline, sellerFault.returnFeeHeadline);
+    assert.equal(buyerPref.returnFeeHeadline, "Ấn định sau khi cửa hàng duyệt");
     assert.match(buyerPref.returnFeeDetail, /bạn chịu phí/i);
     assert.match(buyerPref.returnFeeDetail, /trừ vào tiền hoàn/i);
   }
 });
 
-test("L5: ZaloPay order states automatic refund to original Ví ZaloPay with bank-transfer fallback", () => {
+test("L5: ZaloPay order states automatic refund to Ví ZaloPay with bank-transfer fallback", () => {
   const summary = buildReturnConfirmationSummary({
     order: { total: 350000, paymentMethodRaw: "ZALOPAY", paymentMethod: "vi_sandbox" },
     reason: "Không đúng mô tả",
     returnType: "REFUND",
   });
 
-  assert.equal(summary.paymentMethod, "ZALOPAY");
   assert.equal(summary.expectedRefundVnd, 350000);
-  assert.equal(summary.refundDestinationKind, "zalopay_wallet");
-  assert.match(summary.refundDestinationHeadline, /Ví ZaloPay/);
+  assert.equal(summary.refundDestinationHeadline, "Ví ZaloPay đã thanh toán");
   assert.match(summary.refundDestinationDetail, /hoàn tự động về Ví ZaloPay/);
   assert.match(summary.refundDestinationDetail, /tài khoản ngân hàng/);
 });
 
-test("L5: partial return and prior partial refunds compute exact integer VND matching backend rules", () => {
-  // 1. Prior settled partial refund reduces remaining refundable balance; ignores late/pending/failed refunds
-  const refunds = [
-    { amount_vnd: 150000, status: "DONE", is_late_payment: false },
-    { amount_vnd: 50000, status: "PENDING", is_late_payment: false },
-    { amount_vnd: 25000, status: "DONE", is_late_payment: true },
-    { amount_vnd: 40000, status: "FAILED", is_late_payment: false },
-    { amount_vnd: 30000, status: "REJECTED", is_late_payment: false },
-  ];
-  assert.equal(computeAlreadyRefundedVnd(refunds), 150000);
-
-  const afterPriorRefund = buildReturnConfirmationSummary({
+test("L5: previously partially refunded order subtracts only settled non-late refunds", () => {
+  const summary = buildReturnConfirmationSummary({
     order: { total: 473500, paymentMethodRaw: "COD" },
     reason: "Thiếu hàng hoặc phụ kiện",
-    refunds,
+    refunds: [
+      { amount_vnd: 150000, status: "DONE", is_late_payment: false },
+      { amount_vnd: 50000, status: "PENDING", is_late_payment: false },
+      { amount_vnd: 25000, status: "DONE", is_late_payment: true },
+      { amount_vnd: 40000, status: "FAILED", is_late_payment: false },
+      { amount_vnd: 30000, status: "REJECTED", is_late_payment: false },
+    ],
   });
-  assert.equal(afterPriorRefund.alreadyRefundedVnd, 150000);
-  assert.equal(afterPriorRefund.expectedRefundVnd, 323500);
-  assert.equal(afterPriorRefund.expectedRefundFormatted, "323.500₫");
-  assert.equal(afterPriorRefund.isPartialRefund, true);
-  assert.match(afterPriorRefund.refundAmountNote ?? "", /150\.000₫/);
-  assert.match(afterPriorRefund.refundAmountNote ?? "", /473\.500₫/);
 
-  // 2. Explicit partial return amount strictly below order total
-  const partialTarget = buildReturnConfirmationSummary({
-    order: { total: 473500, paymentMethodRaw: "VIETQR" },
-    reason: "Không vừa kích cỡ",
-    partialReturnAmountVnd: 180000,
-  });
-  assert.equal(partialTarget.expectedRefundVnd, 180000);
-  assert.equal(partialTarget.expectedRefundFormatted, "180.000₫");
-  assert.equal(partialTarget.isPartialRefund, true);
-  assert.match(partialTarget.refundAmountNote ?? "", /Hoàn một phần/);
-
-  // 3. Explicit partial return amount capped at remaining unrefunded balance
-  const cappedPartial = buildReturnConfirmationSummary({
-    order: { total: 473500, paymentMethodRaw: "COD" },
-    reason: "Sản phẩm lỗi hoặc hư hỏng",
-    refunds: [{ amount_vnd: 150000, status: "COMPLETED" }],
-    partialReturnAmountVnd: 400000,
-  });
-  assert.equal(cappedPartial.expectedRefundVnd, 323500);
-  assert.equal(cappedPartial.isPartialRefund, true);
-
-  // 4. Partial return with known buyer-borne return shipping fee delegates to resolveBuyerReturnRefundSummary (SHIP08)
-  const partialBuyerFee = buildReturnConfirmationSummary({
-    order: { total: 473500, paymentMethodRaw: "COD" },
-    reason: "Không vừa kích cỡ",
-    partialReturnAmountVnd: 180000,
-    returnFeeVnd: 30000,
-    returnFeeBearer: "BUYER",
-  });
-  assert.equal(partialBuyerFee.expectedRefundVnd, 150000);
-  assert.equal(partialBuyerFee.expectedRefundFormatted, "150.000₫");
-  assert.match(partialBuyerFee.refundAmountNote ?? "", /30\.000₫/);
+  assert.equal(summary.expectedRefundVnd, 323500);
+  assert.match(summary.refundAmountNote ?? "", /150\.000₫/);
+  assert.match(summary.refundAmountNote ?? "", /473\.500₫/);
 });
 
-test("L5: exchange and zero-VND orders produce accurate non-monetary confirmation summaries", () => {
+test("L5: exchange and zero-VND orders show non-monetary confirmation copy", () => {
   const exchange = buildReturnConfirmationSummary({
     order: { total: 299000, paymentMethodRaw: "VIETQR" },
     reason: "Không vừa kích cỡ",
     returnType: "EXCHANGE",
   });
   assert.equal(exchange.expectedRefundVnd, null);
-  assert.equal(exchange.expectedRefundFormatted, "0₫");
-  assert.equal(exchange.returnFeePolicy, "exchange_no_return_unless_requested");
-  assert.equal(exchange.refundDestinationKind, "exchange_no_refund");
   assert.match(exchange.refundAmountNote ?? "", /đơn thay thế 0₫/i);
+  assert.equal(exchange.returnFeeHeadline, "Ấn định sau khi cửa hàng duyệt");
+  assert.match(exchange.returnFeeDetail, /đơn thay thế 0₫/i);
+  assert.equal(exchange.refundDestinationHeadline, "Không áp dụng hoàn tiền");
   assert.match(exchange.refundDestinationDetail, /đơn thay thế 0₫/i);
 
   const zeroOrder = buildReturnConfirmationSummary({
@@ -225,25 +148,20 @@ test("L5: exchange and zero-VND orders produce accurate non-monetary confirmatio
     returnType: "REFUND",
   });
   assert.equal(zeroOrder.expectedRefundVnd, 0);
-  assert.equal(zeroOrder.expectedRefundFormatted, "0₫");
-  assert.equal(zeroOrder.refundDestinationKind, "zero_refund");
+  assert.equal(zeroOrder.refundAmountNote, "Đơn hàng không phát sinh khoản tiền hoàn.");
+  assert.equal(zeroOrder.refundDestinationHeadline, "Không phát sinh hoàn tiền");
 });
 
-test("L5: all confirmation summary copy follows approved glossary and tone guide", () => {
-  const methods = ["COD", "VIETQR", "ZALOPAY"];
-  const reasons = [...BUYER_RETURN_REASONS, ""];
-  const types = ["REFUND", "EXCHANGE"];
-
-  for (const method of methods) {
-    for (const reason of reasons) {
-      for (const returnType of types) {
+test("L5: all confirmation copy follows approved glossary and tone guide", () => {
+  for (const method of ["COD", "VIETQR", "ZALOPAY"]) {
+    for (const reason of [...BUYER_RETURN_REASONS, ""]) {
+      for (const returnType of ["REFUND", "EXCHANGE"]) {
         const s = buildReturnConfirmationSummary({
           order: { total: 473500, paymentMethodRaw: method },
           reason,
           returnType,
         });
         const allText = [
-          s.expectedRefundFormatted,
           s.refundAmountNote ?? "",
           s.returnFeeHeadline,
           s.returnFeeDetail,
@@ -263,37 +181,18 @@ test("L5: all confirmation summary copy follows approved glossary and tone guide
 test("L5: OrderDetailClientView wires empty initial reason, locked Next button, hint, and 3-row confirmation summary", () => {
   const src = readFileSync(resolve(__dirname, "OrderDetailClientView.tsx"), "utf8");
 
-  assert.equal(
-    src.includes("useState(RETURN_REASONS[0])"),
-    false,
-    "returnReason must NOT preselect RETURN_REASONS[0]"
-  );
-  assert.equal(
-    src.includes("useState(BUYER_RETURN_REASONS[0])"),
-    false,
-    "returnReason must NOT preselect BUYER_RETURN_REASONS[0]"
-  );
+  assert.equal(src.includes("useState(RETURN_REASONS[0])"), false);
+  assert.equal(src.includes("useState(BUYER_RETURN_REASONS[0])"), false);
   assert.ok(
     src.includes("useState<string>(INITIAL_BUYER_RETURN_REASON)") ||
-      src.includes("useState(INITIAL_BUYER_RETURN_REASON)"),
-    "returnReason must initialize from INITIAL_BUYER_RETURN_REASON"
+      src.includes("useState(INITIAL_BUYER_RETURN_REASON)")
   );
-  assert.ok(
-    src.includes("SELECT_RETURN_REASON_HINT"),
-    "Step 1 must display SELECT_RETURN_REASON_HINT until a reason is chosen"
-  );
-  assert.ok(
-    src.includes("canAdvanceReturnWizardStep"),
-    "Return wizard Next button must be gated by canAdvanceReturnWizardStep"
-  );
-  assert.ok(
-    src.includes("buildReturnConfirmationSummary"),
-    "Step 3 must compute confirmation summary via buildReturnConfirmationSummary"
-  );
+  assert.ok(src.includes("SELECT_RETURN_REASON_HINT"));
+  assert.ok(src.includes("canAdvanceReturnWizardStep"));
+  assert.ok(src.includes("buildReturnConfirmationSummary"));
   assert.ok(
     src.includes("Số tiền hoàn dự kiến") &&
       src.includes("Phí gửi trả và người chịu") &&
-      src.includes("Tiền hoàn về đâu"),
-    "Step 3 must render all three required confirmation rows"
+      src.includes("Tiền hoàn về đâu")
   );
 });

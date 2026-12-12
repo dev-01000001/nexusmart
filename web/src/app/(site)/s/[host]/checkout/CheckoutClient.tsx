@@ -85,10 +85,11 @@ import {
   CART_DRIFT_WARNING_MESSAGE,
   buildCheckoutLineSnapshots,
   computePreviewableSubtotalVnd,
-  diffCheckoutLines,
   evaluateCheckoutCartBeforeSubmit,
   extractSelectedCartItems,
   hasPreviewSubtotalDrift,
+  type CheckoutLineSnapshot,
+  type CheckoutPreSubmitDecision,
 } from "@/features/checkout/checkoutCartDrift";
 import {
   clearFlashAdmissionToken,
@@ -116,7 +117,6 @@ import { isCartItemSelected, resolveCheckoutCartGate } from "@/features/commerce
 import type { ShopVacationState } from "@/features/site/shopTrustSignals";
 import type {
   GwAddress,
-  GwCart,
   GwCarrierQuote,
   GwCheckoutResponse,
   GwDiscountBreakdown,
@@ -612,30 +612,68 @@ export function CheckoutClient({
   activeShopIdRef.current = activeShopId;
   const previewRequestKeyRef = useRef<string | null>(null);
 
-  const resolveRefreshedServerCartLines = useCallback(
-    (freshCart: GwCart, nowMs: number) => {
+  const syncCartAfterDrift = useCallback(
+    async (
+      displayedLines: readonly CheckoutLineSnapshot[],
+      expectedSubtotal: number,
+      opts?: { previewKey?: string | null; retryPreviewOnMatch?: boolean }
+    ): Promise<CheckoutPreSubmitDecision | null> => {
+      const checkNowMs = getCurrentServerNowMs();
+      const freshCart = await refreshCart();
+      if (!isMountedRef.current) return null;
+
       const selectedItems = extractSelectedCartItems(
         freshCart,
         activeShopIdRef.current || undefined
       );
-      const freshFlash = resolveCartFlashSaleState({
-        items: selectedItems.map((it) => ({
-          skuId: it.sku_id,
-          quantity: it.quantity,
-          regularUnitPriceVnd: it.price_vnd,
-        })),
-        serverFlashSales: initialFlashSales,
-        storedFlashItemIdBySku: flashSaleItemBySku,
-        optedOutFlashSkus,
-        nowMs,
+      const freshFlash = freshCart
+        ? resolveCartFlashSaleState({
+            items: selectedItems.map((it) => ({
+              skuId: it.sku_id,
+              quantity: it.quantity,
+              regularUnitPriceVnd: it.price_vnd,
+            })),
+            serverFlashSales: initialFlashSales,
+            storedFlashItemIdBySku: flashSaleItemBySku,
+            optedOutFlashSkus,
+            nowMs: checkNowMs,
+          })
+        : null;
+
+      const decision = evaluateCheckoutCartBeforeSubmit({
+        displayedLines,
+        refreshedCart: freshCart,
+        shopId: activeShopIdRef.current || undefined,
+        serverFlashItemIdBySku: freshFlash?.activeFlashItemIdBySku,
+        expectedSubtotalVnd: expectedSubtotal,
       });
-      return {
-        selectedItems,
-        flashItemIdBySku: freshFlash.activeFlashItemIdBySku,
-        lines: buildCheckoutLineSnapshots(selectedItems, freshFlash.activeFlashItemIdBySku),
-      };
+
+      if (decision.reason === "refresh_failed") return decision;
+
+      const shouldClearPreview = !decision.allowSubmit || Boolean(opts?.retryPreviewOnMatch);
+      if (
+        shouldClearPreview &&
+        (opts?.previewKey === undefined || previewStateRef.current?.key === opts.previewKey)
+      ) {
+        previewStateRef.current = null;
+        setPreviewState(null);
+      }
+
+      if (decision.reason === "cart_changed") {
+        anchorClientMsRef.current = Date.now();
+        setAnchorNowMs(checkNowMs);
+        setCartDriftWarning(decision.warningMessage ?? CART_DRIFT_WARNING_MESSAGE);
+      } else if (
+        decision.allowSubmit &&
+        opts?.retryPreviewOnMatch &&
+        (opts.previewKey === undefined || previewRequestKeyRef.current === opts.previewKey)
+      ) {
+        setPreviewRetryNonce((n) => n + 1);
+      }
+
+      return decision;
     },
-    [initialFlashSales, flashSaleItemBySku, optedOutFlashSkus]
+    [getCurrentServerNowMs, refreshCart, initialFlashSales, flashSaleItemBySku, optedOutFlashSkus]
   );
 
   const selectedAddressKey = selectedAddress?.id ?? "";
@@ -814,10 +852,12 @@ export function CheckoutClient({
         ) {
           previewDriftRetriedKeyRef.current = previewRequestKey;
           const syncSeq = ++previewDriftSyncSeqRef.current;
-          const checkNowMs = getCurrentServerNowMs();
-          void refreshCart().then((freshCart) => {
-            if (!isMountedRef.current || previewDriftSyncSeqRef.current !== syncSeq) return;
-            if (!freshCart) {
+          void syncCartAfterDrift(snapshotDisplayedLines, snapshotExpectedSubtotal, {
+            previewKey: previewRequestKey,
+            retryPreviewOnMatch: true,
+          }).then((decision) => {
+            if (!decision || previewDriftSyncSeqRef.current !== syncSeq) return;
+            if (decision.reason === "refresh_failed") {
               setPreviewState({
                 key: previewRequestKey,
                 status: "error",
@@ -825,32 +865,6 @@ export function CheckoutClient({
                 rejectedFlashSaleItemIds: [],
                 error: "Không thể cập nhật giỏ hàng. Bạn tải lại trang rồi thử lại.",
               });
-              return;
-            }
-            const resolved = resolveRefreshedServerCartLines(freshCart, checkNowMs);
-            const diff = diffCheckoutLines(snapshotDisplayedLines, resolved.lines);
-            const freshExpectedSubtotal = computePreviewableSubtotalVnd(resolved.selectedItems);
-            if (previewStateRef.current?.key === previewRequestKey) {
-              previewStateRef.current = null;
-              setPreviewState(null);
-            }
-            if (diff.drifted || freshExpectedSubtotal !== snapshotExpectedSubtotal) {
-              anchorClientMsRef.current = Date.now();
-              setAnchorNowMs(checkNowMs);
-              setCartDriftWarning(CART_DRIFT_WARNING_MESSAGE);
-              const onlyNetZeroPriceChange =
-                diff.added.length === 0 &&
-                diff.removed.length === 0 &&
-                diff.quantityChanged.length === 0 &&
-                diff.flashSaleChanged.length === 0 &&
-                freshExpectedSubtotal === snapshotExpectedSubtotal;
-              if (onlyNetZeroPriceChange && previewRequestKeyRef.current === previewRequestKey) {
-                setPreviewRetryNonce((n) => n + 1);
-              }
-              return;
-            }
-            if (previewRequestKeyRef.current === previewRequestKey) {
-              setPreviewRetryNonce((n) => n + 1);
             }
           });
           return;
@@ -1075,21 +1089,9 @@ export function CheckoutClient({
         hasPreviewSubtotalDrift(expectedPreviewSubtotalVnd, res.breakdown.total_subtotal_vnd)
       ) {
         previewDriftRetriedKeyRef.current = null;
-        previewStateRef.current = null;
-        setPreviewState(null);
-        const checkNowMs = getCurrentServerNowMs();
-        const freshCart = await refreshCart();
-        if (isMountedRef.current && freshCart) {
-          const resolved = resolveRefreshedServerCartLines(freshCart, checkNowMs);
-          const diff = diffCheckoutLines(displayedCheckoutLines, resolved.lines);
-          const freshExpectedSubtotal = computePreviewableSubtotalVnd(resolved.selectedItems);
-          if (diff.drifted || freshExpectedSubtotal !== expectedPreviewSubtotalVnd) {
-            anchorClientMsRef.current = Date.now();
-            setAnchorNowMs(checkNowMs);
-            setCartDriftWarning(CART_DRIFT_WARNING_MESSAGE);
-          }
-          setPreviewRetryNonce((n) => n + 1);
-        }
+        await syncCartAfterDrift(displayedCheckoutLines, expectedPreviewSubtotalVnd, {
+          retryPreviewOnMatch: true,
+        });
       } else if (
         res.breakdown &&
         isAuthenticated &&
@@ -1225,21 +1227,15 @@ export function CheckoutClient({
 
     // L2: refresh authoritative server cart right before placing order so displayed lines and
     // server order items never diverge silently.
-    const displayedBeforeSubmit = displayedCheckoutLines;
-    const checkNowMs = getCurrentServerNowMs();
-    const freshCart = await refreshCart();
-    if (!isMountedRef.current) {
+    const preSubmitDecision = await syncCartAfterDrift(
+      displayedCheckoutLines,
+      expectedPreviewSubtotalVnd,
+      { previewKey: previewRequestKey }
+    );
+    if (!preSubmitDecision) {
       submittingRef.current = false;
       return;
     }
-
-    const freshResolved = freshCart ? resolveRefreshedServerCartLines(freshCart, checkNowMs) : null;
-    const preSubmitDecision = evaluateCheckoutCartBeforeSubmit({
-      displayedLines: displayedBeforeSubmit,
-      refreshedCart: freshCart,
-      shopId: activeShopId || undefined,
-      serverFlashItemIdBySku: freshResolved?.flashItemIdBySku,
-    });
 
     if (!preSubmitDecision.allowSubmit) {
       submittingRef.current = false;
@@ -1260,28 +1256,6 @@ export function CheckoutClient({
         return;
       }
       previewDriftRetriedKeyRef.current = null;
-      if (previewStateRef.current?.key === previewRequestKey) {
-        previewStateRef.current = null;
-        setPreviewState(null);
-      }
-      if (preSubmitDecision.reason === "cart_changed") {
-        anchorClientMsRef.current = Date.now();
-        setAnchorNowMs(checkNowMs);
-        setCartDriftWarning(preSubmitDecision.warningMessage ?? CART_DRIFT_WARNING_MESSAGE);
-        const diff = preSubmitDecision.diff;
-        const onlyNetZeroPriceChange =
-          Boolean(diff) &&
-          diff!.added.length === 0 &&
-          diff!.removed.length === 0 &&
-          diff!.quantityChanged.length === 0 &&
-          diff!.flashSaleChanged.length === 0 &&
-          computePreviewableSubtotalVnd(freshResolved?.selectedItems ?? []) ===
-            expectedPreviewSubtotalVnd;
-        if (onlyNetZeroPriceChange) {
-          setPreviewRetryNonce((n) => n + 1);
-        }
-        return;
-      }
       if (preSubmitDecision.errorMessage) {
         setFormError(preSubmitDecision.errorMessage);
       }

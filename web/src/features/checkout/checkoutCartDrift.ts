@@ -4,60 +4,24 @@ import type { GwCart, GwCartItem } from "../commerce/types";
 export const CART_DRIFT_WARNING_MESSAGE =
   "Giỏ hàng vừa thay đổi. Bạn kiểm tra lại sản phẩm rồi bấm Đặt hàng lần nữa.";
 
-export const CART_REFRESH_FAILED_MESSAGE =
+const CART_REFRESH_FAILED_MESSAGE =
   "Không thể kiểm tra giỏ hàng lúc này. Bạn thử bấm Đặt hàng lại sau giây lát.";
 
-export const CART_UNAVAILABLE_ITEMS_MESSAGE =
+const CART_UNAVAILABLE_ITEMS_MESSAGE =
   "Giỏ hàng có sản phẩm không khả dụng. Bạn xóa các sản phẩm này khỏi giỏ trước khi đặt hàng.";
 
-export const CART_STOCK_ISSUE_MESSAGE =
+const CART_STOCK_ISSUE_MESSAGE =
   "Có sản phẩm hết hàng hoặc vượt tồn kho. Bạn kiểm tra lại giỏ hàng.";
 
 export interface CheckoutLineSnapshot {
   sku_id: string;
   quantity: number;
   flash_sale_item_id?: string | null;
-  /** Optional integer unit price in VND; compared only when provided on both sides. */
-  price_vnd?: number;
-}
-
-export interface CheckoutLineQuantityChange {
-  sku_id: string;
-  before: number;
-  after: number;
-}
-
-export interface CheckoutLineFlashSaleChange {
-  sku_id: string;
-  before: string;
-  after: string;
-}
-
-export interface CheckoutLinePriceChange {
-  sku_id: string;
-  before: number;
-  after: number;
-}
-
-export interface CheckoutLinesDiff {
-  drifted: boolean;
-  added: CheckoutLineSnapshot[];
-  removed: CheckoutLineSnapshot[];
-  quantityChanged: CheckoutLineQuantityChange[];
-  flashSaleChanged: CheckoutLineFlashSaleChange[];
-  priceChanged: CheckoutLinePriceChange[];
 }
 
 interface NormalizedLine {
-  sku_id: string;
   quantity: number;
   flash_sale_item_id: string;
-  price_vnd?: number;
-}
-
-function normalizePriceVnd(value: unknown): number | undefined {
-  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-  return Math.trunc(value);
 }
 
 function normalizeCheckoutLines(
@@ -70,102 +34,41 @@ function normalizeCheckoutLines(
     if (!skuId || qty <= 0) continue;
     const flashId =
       typeof raw?.flash_sale_item_id === "string" ? raw.flash_sale_item_id.trim() : "";
-    const priceVnd = normalizePriceVnd(raw?.price_vnd);
     const existing = map.get(skuId);
     if (existing) {
       existing.quantity += qty;
       if (flashId) existing.flash_sale_item_id = flashId;
-      if (priceVnd !== undefined) existing.price_vnd = priceVnd;
     } else {
-      map.set(skuId, {
-        sku_id: skuId,
-        quantity: qty,
-        flash_sale_item_id: flashId,
-        ...(priceVnd !== undefined ? { price_vnd: priceVnd } : {}),
-      });
+      map.set(skuId, { quantity: qty, flash_sale_item_id: flashId });
     }
   }
   return map;
 }
 
-function toSnapshot(line: NormalizedLine): CheckoutLineSnapshot {
-  return {
-    sku_id: line.sku_id,
-    quantity: line.quantity,
-    flash_sale_item_id: line.flash_sale_item_id,
-    ...(line.price_vnd !== undefined ? { price_vnd: line.price_vnd } : {}),
-  };
-}
-
 /**
  * Compare displayed checkout lines against authoritative server cart lines.
  * Order-insensitive: identical content in different order is treated as matched (`drifted: false`).
- * Compares `sku_id`, `quantity`, `flash_sale_item_id`, and (when present on both sides) `price_vnd`.
+ * Compares `sku_id`, `quantity`, and `flash_sale_item_id`.
  */
 export function diffCheckoutLines(
   displayed: readonly CheckoutLineSnapshot[],
   server: readonly CheckoutLineSnapshot[]
-): CheckoutLinesDiff {
+): { drifted: boolean } {
   const displayedMap = normalizeCheckoutLines(displayed);
   const serverMap = normalizeCheckoutLines(server);
-
-  const allSkuIds = Array.from(new Set([...displayedMap.keys(), ...serverMap.keys()])).sort();
-
-  const added: CheckoutLineSnapshot[] = [];
-  const removed: CheckoutLineSnapshot[] = [];
-  const quantityChanged: CheckoutLineQuantityChange[] = [];
-  const flashSaleChanged: CheckoutLineFlashSaleChange[] = [];
-  const priceChanged: CheckoutLinePriceChange[] = [];
-
-  for (const skuId of allSkuIds) {
-    const d = displayedMap.get(skuId);
+  if (displayedMap.size !== serverMap.size) {
+    return { drifted: true };
+  }
+  for (const [skuId, d] of displayedMap) {
     const s = serverMap.get(skuId);
-    if (!d && s) {
-      added.push(toSnapshot(s));
-      continue;
-    }
-    if (d && !s) {
-      removed.push(toSnapshot(d));
-      continue;
-    }
-    if (!d || !s) continue;
-
-    if (d.quantity !== s.quantity) {
-      quantityChanged.push({ sku_id: skuId, before: d.quantity, after: s.quantity });
-    }
-    if (d.flash_sale_item_id !== s.flash_sale_item_id) {
-      flashSaleChanged.push({
-        sku_id: skuId,
-        before: d.flash_sale_item_id,
-        after: s.flash_sale_item_id,
-      });
-    }
-    if (d.price_vnd !== undefined && s.price_vnd !== undefined && d.price_vnd !== s.price_vnd) {
-      priceChanged.push({ sku_id: skuId, before: d.price_vnd, after: s.price_vnd });
+    if (!s || d.quantity !== s.quantity || d.flash_sale_item_id !== s.flash_sale_item_id) {
+      return { drifted: true };
     }
   }
-
-  const drifted =
-    added.length > 0 ||
-    removed.length > 0 ||
-    quantityChanged.length > 0 ||
-    flashSaleChanged.length > 0 ||
-    priceChanged.length > 0;
-
-  return {
-    drifted,
-    added,
-    removed,
-    quantityChanged,
-    flashSaleChanged,
-    priceChanged,
-  };
+  return { drifted: false };
 }
 
-/**
- * Extract all cart items for the active shop from a shop-scoped `GwCart`.
- */
-export function extractShopItemsFromCart(
+function extractShopItemsFromCart(
   cart: Pick<GwCart, "shop_groups"> | null | undefined,
   shopId?: string
 ): GwCartItem[] {
@@ -192,19 +95,17 @@ export function extractSelectedCartItems(
  * Build comparable `CheckoutLineSnapshot` entries from selected cart items and active flash-sale IDs.
  */
 export function buildCheckoutLineSnapshots(
-  items: readonly Pick<GwCartItem, "sku_id" | "quantity" | "price_vnd">[],
+  items: readonly Pick<GwCartItem, "sku_id" | "quantity">[],
   flashItemIdBySku: Record<string, string> = {}
 ): CheckoutLineSnapshot[] {
   return items
     .map((item) => {
       const skuId = (item.sku_id ?? "").trim();
       const qty = Math.max(0, Math.trunc(Number(item.quantity) || 0));
-      const priceVnd = normalizePriceVnd(item.price_vnd);
       return {
         sku_id: skuId,
         quantity: qty,
         flash_sale_item_id: (flashItemIdBySku[skuId] ?? "").trim(),
-        ...(priceVnd !== undefined ? { price_vnd: priceVnd } : {}),
       };
     })
     .filter((line) => line.sku_id.length > 0 && line.quantity > 0);
@@ -248,16 +149,11 @@ export function hasPreviewSubtotalDrift(
 }
 
 export type CheckoutPreSubmitDecision =
-  | {
-      allowSubmit: true;
-      reason: "ok";
-      diff: CheckoutLinesDiff;
-    }
+  | { allowSubmit: true; reason: "ok" }
   | {
       allowSubmit: false;
       reason:
         "refresh_failed" | "cart_changed" | "empty_selection" | "unavailable_items" | "stock_issue";
-      diff: CheckoutLinesDiff | null;
       warningMessage: string | null;
       errorMessage: string | null;
     };
@@ -267,13 +163,15 @@ export interface EvaluateCheckoutCartBeforeSubmitInput {
   refreshedCart: Pick<GwCart, "shop_groups" | "selected_total_items"> | null;
   shopId?: string;
   serverFlashItemIdBySku?: Record<string, string>;
+  /** Optional displayed previewable subtotal; catches server price drift without comparing per-line price. */
+  expectedSubtotalVnd?: number;
 }
 
 /**
- * Pure gate run right before `POST /api/checkout` after refreshing the server cart:
+ * Pure gate run right before `POST /api/checkout` (and after preview drift refresh):
  * allows submitting ONLY when the refreshed server cart is readable, has at least one selected
  * available item with valid stock, has no selected unavailable items, and matches the displayed
- * checkout lines (`sku_id`, `quantity`, `flash_sale_item_id`, and `price_vnd` when available).
+ * checkout lines (`sku_id`, `quantity`, `flash_sale_item_id`) and expected subtotal (when given).
  */
 export function evaluateCheckoutCartBeforeSubmit(
   input: EvaluateCheckoutCartBeforeSubmitInput
@@ -282,7 +180,6 @@ export function evaluateCheckoutCartBeforeSubmit(
     return {
       allowSubmit: false,
       reason: "refresh_failed",
-      diff: null,
       warningMessage: null,
       errorMessage: CART_REFRESH_FAILED_MESSAGE,
     };
@@ -290,58 +187,48 @@ export function evaluateCheckoutCartBeforeSubmit(
 
   const allShopItems = extractShopItemsFromCart(input.refreshedCart, input.shopId);
   const selectedItems = extractSelectedCartItems(input.refreshedCart, input.shopId);
-  const serverLines = buildCheckoutLineSnapshots(selectedItems, input.serverFlashItemIdBySku ?? {});
-  const diff = diffCheckoutLines(input.displayedLines, serverLines);
-
   if (selectedItems.length === 0) {
     return {
       allowSubmit: false,
       reason: "empty_selection",
-      diff,
       warningMessage: null,
       errorMessage: null,
     };
   }
 
-  if (diff.drifted) {
+  const serverLines = buildCheckoutLineSnapshots(selectedItems, input.serverFlashItemIdBySku ?? {});
+  const lineDrifted = diffCheckoutLines(input.displayedLines, serverLines).drifted;
+  const subtotalDrifted =
+    typeof input.expectedSubtotalVnd === "number" &&
+    Number.isFinite(input.expectedSubtotalVnd) &&
+    computePreviewableSubtotalVnd(selectedItems) !== Math.trunc(input.expectedSubtotalVnd);
+
+  if (lineDrifted || subtotalDrifted) {
     return {
       allowSubmit: false,
       reason: "cart_changed",
-      diff,
       warningMessage: CART_DRIFT_WARNING_MESSAGE,
       errorMessage: null,
     };
   }
 
-  const hasSelectedUnavailable = allShopItems.some(
-    (it) => Boolean(it.unavailable) && it.selected !== false
-  );
-  if (hasSelectedUnavailable) {
+  if (allShopItems.some((it) => Boolean(it.unavailable) && it.selected !== false)) {
     return {
       allowSubmit: false,
       reason: "unavailable_items",
-      diff,
       warningMessage: null,
       errorMessage: CART_UNAVAILABLE_ITEMS_MESSAGE,
     };
   }
 
-  const hasStockIssue = selectedItems.some(
-    (it) => it.available_stock <= 0 || it.quantity > it.available_stock
-  );
-  if (hasStockIssue) {
+  if (selectedItems.some((it) => it.available_stock <= 0 || it.quantity > it.available_stock)) {
     return {
       allowSubmit: false,
       reason: "stock_issue",
-      diff,
       warningMessage: null,
       errorMessage: CART_STOCK_ISSUE_MESSAGE,
     };
   }
 
-  return {
-    allowSubmit: true,
-    reason: "ok",
-    diff,
-  };
+  return { allowSubmit: true, reason: "ok" };
 }

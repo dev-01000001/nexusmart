@@ -79,7 +79,6 @@ import {
   buildPdpPurchaseIntentLoginHref,
   hasPdpPurchaseIntentParam,
   parsePdpPurchaseIntent,
-  resolveIntentFlashSaleItemId,
   stripPdpPurchaseIntentFromUrl,
 } from "./pdpPurchaseIntent";
 import {
@@ -682,7 +681,6 @@ export function SitePdpView({
         intent: mode,
         skuId: target.skuId,
         qty: target.qty,
-        flashSaleItemId: target.flashSaleItemId,
       })
     );
   };
@@ -871,7 +869,7 @@ export function SitePdpView({
       maxStock: Math.max(0, targetMeta.sku.stock),
       qty: parsed.qty,
       displayPrice: targetPromo.effectiveUnitPriceVnd,
-      flashSaleItemId: resolveIntentFlashSaleItemId(liveTargetFlashId, parsed.flashSaleItemId),
+      flashSaleItemId: liveTargetFlashId,
       variantLabel: targetVariantLabel,
       imageSrc: targetImage,
     });

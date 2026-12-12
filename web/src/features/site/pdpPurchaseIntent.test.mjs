@@ -13,7 +13,6 @@ import {
   buildPdpPurchaseIntentPath,
   hasPdpPurchaseIntentParam,
   parsePdpPurchaseIntent,
-  resolveIntentFlashSaleItemId,
   stripPdpPurchaseIntentFromUrl,
 } from "./pdpPurchaseIntent.ts";
 
@@ -26,23 +25,22 @@ const SAMPLE_SKUS = [
   { skuId: "sku-het-hang", stock: 0 },
 ];
 
-test("L4: buildPdpPurchaseIntentPath & buildPdpPurchaseIntentLoginHref encode intent, sku, qty, and optional fsi safely", () => {
-  const pathNoFsi = buildPdpPurchaseIntentPath({
+test("L4: buildPdpPurchaseIntentPath & buildPdpPurchaseIntentLoginHref encode intent, sku, and qty safely", () => {
+  const buyPath = buildPdpPurchaseIntentPath({
     pathname: "/products/ao-thun-cotton",
     intent: "buy",
     skuId: "sku-den-m",
     qty: 2,
   });
-  assert.equal(pathNoFsi, "/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2");
+  assert.equal(buyPath, "/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2");
 
-  const pathWithFsi = buildPdpPurchaseIntentPath({
+  const addPath = buildPdpPurchaseIntentPath({
     pathname: "/products/ao-thun-cotton",
     intent: "add",
     skuId: "sku-den-m",
     qty: 1,
-    flashSaleItemId: "fsi-123",
   });
-  assert.equal(pathWithFsi, "/products/ao-thun-cotton?intent=add&sku=sku-den-m&qty=1&fsi=fsi-123");
+  assert.equal(addPath, "/products/ao-thun-cotton?intent=add&sku=sku-den-m&qty=1");
 
   // Login href carries encoded path and survives sanitizeNextPath + auth redirect helpers intact
   const loginHref = buildPdpPurchaseIntentLoginHref({
@@ -50,24 +48,17 @@ test("L4: buildPdpPurchaseIntentPath & buildPdpPurchaseIntentLoginHref encode in
     intent: "buy",
     skuId: "sku-den-m",
     qty: 2,
-    flashSaleItemId: "fsi-123",
   });
   assert.equal(
     loginHref,
-    `/login?next=${encodeURIComponent("/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2&fsi=fsi-123")}`
+    `/login?next=${encodeURIComponent("/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2")}`
   );
 
   const decodedNext = new URL(loginHref, "http://bach-dang.nexusmart.localhost").searchParams.get(
     "next"
   );
-  assert.equal(
-    sanitizeNextPath(decodedNext, "/"),
-    pathWithFsi.replace("intent=add&sku=sku-den-m&qty=1", "intent=buy&sku=sku-den-m&qty=2")
-  );
-  assert.equal(
-    resolvePostLoginPath("site", "buyer", decodedNext),
-    "/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2&fsi=fsi-123"
-  );
+  assert.equal(sanitizeNextPath(decodedNext, "/"), buyPath);
+  assert.equal(resolvePostLoginPath("site", "buyer", decodedNext), buyPath);
   const postVerifyHref = resolvePostVerifyLoginHref({
     loginHref: "/login",
     email: "buyer@example.com",
@@ -75,7 +66,7 @@ test("L4: buildPdpPurchaseIntentPath & buildPdpPurchaseIntentLoginHref encode in
   });
   assert.equal(
     new URL(postVerifyHref, "http://bach-dang.nexusmart.localhost").searchParams.get("next"),
-    "/products/ao-thun-cotton?intent=buy&sku=sku-den-m&qty=2&fsi=fsi-123"
+    buyPath
   );
 
   // Open-redirect / malformed pathname falls back safely to /products
@@ -99,7 +90,7 @@ test("L4: buildPdpPurchaseIntentPath & buildPdpPurchaseIntentLoginHref encode in
   );
 });
 
-test("L4: parsePdpPurchaseIntent accepts valid add/buy intents with or without fsi and clamps qty above limit", () => {
+test("L4: parsePdpPurchaseIntent accepts valid add/buy intents, ignores stale fsi, and clamps qty above limit", () => {
   assert.deepEqual(
     parsePdpPurchaseIntent({
       searchParams: "?intent=buy&sku=sku-den-m&qty=2",
@@ -108,13 +99,13 @@ test("L4: parsePdpPurchaseIntent accepts valid add/buy intents with or without f
     { intent: "buy", skuId: "sku-den-m", qty: 2 }
   );
 
-  assert.deepEqual(
-    parsePdpPurchaseIntent({
-      searchParams: new URLSearchParams("intent=add&sku=sku-den-m&qty=1&fsi=fsi-99"),
-      skus: SAMPLE_SKUS,
-    }),
-    { intent: "add", skuId: "sku-den-m", qty: 1, flashSaleItemId: "fsi-99" }
-  );
+  // Stale/expired Flash Sale fsi on an old URL is ignored so expired Flash Sale never leaks into addToCart
+  const parsedWithLegacyFsi = parsePdpPurchaseIntent({
+    searchParams: new URLSearchParams("intent=add&sku=sku-den-m&qty=1&fsi=fsi-expired"),
+    skus: SAMPLE_SKUS,
+  });
+  assert.deepEqual(parsedWithLegacyFsi, { intent: "add", skuId: "sku-den-m", qty: 1 });
+  assert.equal("flashSaleItemId" in parsedWithLegacyFsi, false);
 
   // Qty exceeding SKU stock (5) is clamped to stock (5), matching SitePdpView clampedQty behavior
   assert.deepEqual(
@@ -132,15 +123,6 @@ test("L4: parsePdpPurchaseIntent accepts valid add/buy intents with or without f
       skus: SAMPLE_SKUS,
     }),
     { intent: "add", skuId: "sku-trang-l", qty: MAX_PDP_PURCHASE_INTENT_QTY }
-  );
-
-  // Blank fsi is omitted
-  assert.deepEqual(
-    parsePdpPurchaseIntent({
-      searchParams: "?intent=add&sku=sku-den-m&qty=2&fsi=%20%20",
-      skus: SAMPLE_SKUS,
-    }),
-    { intent: "add", skuId: "sku-den-m", qty: 2 }
   );
 });
 
@@ -234,29 +216,16 @@ test("L4: hasPdpPurchaseIntentParam and stripPdpPurchaseIntentFromUrl leave norm
   );
 });
 
-test("L4: resolveIntentFlashSaleItemId trusts only live PDP Flash Sale and ignores stale/expired URL fsi", () => {
-  // Flash Sale ended while guest was signing up + OTP -> must return undefined (regular price)
-  assert.equal(resolveIntentFlashSaleItemId(undefined, "fsi-expired"), undefined);
-  assert.equal(resolveIntentFlashSaleItemId(null, "fsi-expired"), undefined);
-  assert.equal(resolveIntentFlashSaleItemId("   ", "fsi-expired"), undefined);
-
-  // Active Flash Sale on PDP -> returns live ID, never stale/forged URL fsi
-  assert.equal(resolveIntentFlashSaleItemId("fsi-live", "fsi-stale"), "fsi-live");
-  assert.equal(resolveIntentFlashSaleItemId("fsi-live", "fsi-live"), "fsi-live");
-  assert.equal(resolveIntentFlashSaleItemId("fsi-live", undefined), "fsi-live");
-  assert.equal(resolveIntentFlashSaleItemId(" fsi-live ", "fsi-stale"), "fsi-live");
-});
-
-test("L4: SitePdpView wires purchase-intent redirect and post-login resume with router.replace", () => {
+test("L4: SitePdpView wires purchase-intent redirect and post-login resume with live Flash Sale only", () => {
   const src = readFileSync(SITE_PDP_VIEW_PATH, "utf8");
   assert.match(src, /buildPdpPurchaseIntentLoginHref\s*\(/);
   assert.match(src, /parsePdpPurchaseIntent\s*\(/);
-  assert.match(src, /resolveIntentFlashSaleItemId\s*\(/);
   assert.match(src, /stripPdpPurchaseIntentFromUrl\s*\(/);
   assert.match(src, /router\.replace\s*\(/);
+  assert.match(src, /flashSaleItemId:\s*liveTargetFlashId\b/);
   assert.doesNotMatch(
     src,
-    /liveTargetFlashId\s*\?\?\s*parsed\.flashSaleItemId/,
-    "SitePdpView must not fall back to stale URL fsi when live Flash Sale is gone"
+    /parsed\.flashSaleItemId/,
+    "SitePdpView must never read flashSaleItemId from parsed URL intent"
   );
 });
