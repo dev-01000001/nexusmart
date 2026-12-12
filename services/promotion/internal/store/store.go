@@ -86,6 +86,7 @@ type Store interface {
 	SyncFlashItemRedis(ctx context.Context, itemID string, skipLocked bool, syncFn func(ctx context.Context, item *domain.FlashSaleItem) error) (synced bool, err error)
 	ListFlashSales(ctx context.Context, now time.Time, includeUpcoming bool) ([]domain.FlashSale, error)
 	ListAllFlashSales(ctx context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error)
+	ListAllFlashSalesForShop(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error)
 	ListFlashSaleItems(ctx context.Context, statusFilter, flashSaleID, shopID string, page, pageSize int32) ([]domain.FlashSaleItem, int64, error)
 	ListAllFlashSaleItemsByCampaign(ctx context.Context, flashSaleID string) ([]domain.FlashSaleItem, error)
 	ListApprovedFlashSaleItems(ctx context.Context) ([]domain.FlashSaleItem, error)
@@ -1217,13 +1218,21 @@ func (s *PostgresStore) ListFlashSales(ctx context.Context, now time.Time, inclu
 		return sales, nil
 	}
 
-	if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, true); err != nil {
+	if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, true, ""); err != nil {
 		return nil, err
 	}
 	return sales, nil
 }
 
 func (s *PostgresStore) ListAllFlashSales(ctx context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return s.listAllFlashSales(ctx, now, statusFilter, "", page, pageSize)
+}
+
+func (s *PostgresStore) ListAllFlashSalesForShop(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return s.listAllFlashSales(ctx, now, statusFilter, strings.TrimSpace(shopID), page, pageSize)
+}
+
+func (s *PostgresStore) listAllFlashSales(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -1285,7 +1294,7 @@ func (s *PostgresStore) ListAllFlashSales(ctx context.Context, now time.Time, st
 		return nil, 0, fmt.Errorf("iterate all flash sales: %w", err)
 	}
 	if len(saleIDs) > 0 {
-		if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, false); err != nil {
+		if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, false, shopID); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -1298,6 +1307,7 @@ func (s *PostgresStore) attachApprovedFlashItems(
 	saleIdx map[string]int,
 	saleIDs []string,
 	excludeSuspended bool,
+	shopID string,
 ) error {
 	itemsQ := `
 		SELECT ` + flashItemSelectColumns + `
@@ -1305,6 +1315,12 @@ func (s *PostgresStore) attachApprovedFlashItems(
 		JOIN flash_sales fs ON fs.id = fsi.flash_sale_id
 		WHERE fsi.flash_sale_id = ANY($1)
 		  AND fsi.status = 'APPROVED'`
+	args := []any{saleIDs}
+	if shopID != "" {
+		itemsQ += `
+		  AND fsi.shop_id = $2`
+		args = append(args, shopID)
+	}
 	if excludeSuspended {
 		itemsQ += `
 		  AND NOT EXISTS (
@@ -1315,7 +1331,7 @@ func (s *PostgresStore) attachApprovedFlashItems(
 	itemsQ += `
 		ORDER BY fsi.created_at ASC, fsi.id ASC
 	`
-	itemRows, err := s.pool.Query(ctx, itemsQ, saleIDs)
+	itemRows, err := s.pool.Query(ctx, itemsQ, args...)
 	if err != nil {
 		return fmt.Errorf("list flash sale items: %w", err)
 	}

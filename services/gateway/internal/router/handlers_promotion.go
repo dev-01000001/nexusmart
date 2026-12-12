@@ -1149,6 +1149,20 @@ func (h *handler) handleAdminFlashSaleReport(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *handler) handleListAllFlashSales(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "authentication required")
+		return
+	}
+	var sellerShopID string
+	if strings.HasPrefix(r.URL.Path, "/api/v1/seller/") || (!auth.HasCapability(claims, auth.CapFlashSalesRead) && strings.EqualFold(claims.Role, auth.RoleSeller)) {
+		sellerShopID = strings.TrimSpace(claims.ShopID)
+		if sellerShopID == "" {
+			httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "seller account has no shop_id")
+			return
+		}
+	}
+
 	page, pageSize, err := httpx.ParsePagination(r)
 	if err != nil {
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
@@ -1173,7 +1187,17 @@ func (h *handler) handleListAllFlashSales(w http.ResponseWriter, r *http.Request
 	}
 	items := make([]*flashSaleDTO, 0, len(resp.GetFlashSales()))
 	for _, fs := range resp.GetFlashSales() {
-		items = append(items, mapFlashSale(fs))
+		dto := mapFlashSale(fs)
+		if sellerShopID != "" && dto != nil {
+			own := make([]*flashSaleItemDTO, 0, len(dto.Items))
+			for _, it := range dto.Items {
+				if it != nil && it.ShopID == sellerShopID {
+					own = append(own, it)
+				}
+			}
+			dto.Items = own
+		}
+		items = append(items, dto)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"items":     items,
