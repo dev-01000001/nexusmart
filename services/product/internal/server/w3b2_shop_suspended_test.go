@@ -352,7 +352,7 @@ func TestW3B2_ShopSuspended_LifecycleVisibilityGuardsAndReserve_MemoryStore(t *t
 	}
 
 	// === 3. In-flight order stock operations (ReserveStock, ConfirmStock, ReleaseStock, RestockOrderItems) NOT blocked ===
-	res1, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	res1, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 		OrderId: "ord-inflight-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuApprID, Quantity: 3}},
 	})
@@ -363,7 +363,7 @@ func TestW3B2_ShopSuspended_LifecycleVisibilityGuardsAndReserve_MemoryStore(t *t
 	if err != nil || !conf1.GetConfirmed() {
 		t.Fatalf("in-flight ConfirmStock while shop suspended must succeed, got resp=%+v err=%v", conf1, err)
 	}
-	res2, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	res2, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 		OrderId: "ord-inflight-2",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuApprID, Quantity: 2}},
 	})
@@ -836,7 +836,7 @@ func TestPGStore_W3B2_ShopSuspended_RealPGAndNATS(t *testing.T) {
 			<-start
 			ordID := fmt.Sprintf("%s-race-ord-%02d", runPrefix, idx)
 			skuID := raceSKUIDs[idx%raceSKUs]
-			rResp, rErr := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+			rResp, rErr := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 				OrderId: ordID,
 				Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
 			})
@@ -1161,7 +1161,7 @@ func TestW3B2_F9_AdminRBACMatrix_6RolesAllAdminRPCs(t *testing.T) {
 	t.Run("CategoryWriteRPCs", func(t *testing.T) {
 		for i, p := range principals {
 			created, cErr := srv.CreateCategory(p.ctx, &productv1.CreateCategoryRequest{
-				Name: fmt.Sprintf("Cat %s %d", p.name, i), Slug: fmt.Sprintf("cat-%s-%d", p.name, i), CommissionRateBps: 400,
+				Name: fmt.Sprintf("Cat %s %d", p.name, i), Slug: fmt.Sprintf("cat-%s-%d", p.name, i), CommissionRateBps: 500,
 			})
 			assertAccess(t, "CreateCategory", p, auth.CapCategoriesWrite, cErr)
 

@@ -1,6 +1,8 @@
 export interface NavMatchItem {
   href: string;
   match?: "exact" | "prefix";
+  /** Optional match path override (e.g. `"/seller/engagement"` when `href` carries a default query). */
+  matchHref?: string;
   children?: ReadonlyArray<{ href: string }>;
 }
 
@@ -90,7 +92,7 @@ export function resolveActiveNav(
   let bestItemScore: NavMatchScore | null = null;
 
   for (const item of items) {
-    let itemScore = scoreHref(pathname, search, item.href, homeHref, item.match);
+    let itemScore = scoreHref(pathname, search, item.matchHref ?? item.href, homeHref, item.match);
     if (item.children) {
       for (const child of item.children) {
         const childScore = scoreHref(pathname, search, child.href, homeHref, "prefix");

@@ -1,3 +1,4 @@
+import { roleHasCapability } from "@/lib/admin-rbac";
 import type { GatewayCategory } from "@/lib/gateway-types";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
@@ -14,7 +15,7 @@ interface RouteCtx {
 
 export const PUT = apiRoute<RouteCtx>(
   async (req, ctx) => {
-    await assertCapability("categories.write");
+    const session = await assertCapability("categories.write");
     const { id } = await ctx.params;
     const cleanId = parseEntityId(id);
     if (!cleanId) {
@@ -22,7 +23,34 @@ export const PUT = apiRoute<RouteCtx>(
     }
 
     const raw = await readJson<unknown>(req);
-    const parsed = validateAdminCategoryPayload(raw);
+    const rawObj =
+      raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const hasExplicitBps = rawObj.commission_rate_bps !== undefined;
+    const canWriteFee = roleHasCapability(session.user.role, "fees.category.write");
+
+    let validationInput: unknown = rawObj;
+    let verifiedUnchangedBps: number | undefined;
+    if (!hasExplicitBps) {
+      validationInput = { ...rawObj, commission_rate_bps: 0 };
+    } else if (!canWriteFee) {
+      if (
+        typeof rawObj.commission_rate_bps === "number" &&
+        Number.isInteger(rawObj.commission_rate_bps)
+      ) {
+        const list = await gw<{ categories: GatewayCategory[] }>("/api/v1/admin/categories");
+        const existing = (list.categories ?? []).find((c) => c.id === cleanId);
+        if (!existing || existing.commission_rate_bps !== rawObj.commission_rate_bps) {
+          throw new GatewayError("forbidden", "PERMISSION_DENIED", "", "", {
+            safeMessage: "Bạn không có quyền thay đổi phí hoa hồng danh mục.",
+            safeMessageSpecific: true,
+          });
+        }
+        verifiedUnchangedBps = rawObj.commission_rate_bps;
+        validationInput = { ...rawObj, commission_rate_bps: 0 };
+      }
+    }
+
+    const parsed = validateAdminCategoryPayload(validationInput);
     if (!parsed.ok) {
       throw new GatewayError("invalid", parsed.code, "", "", { safeMessage: parsed.message });
     }
@@ -30,18 +58,25 @@ export const PUT = apiRoute<RouteCtx>(
       throw new GatewayError("invalid", "SELF_PARENT_CATEGORY");
     }
 
+    const body: Record<string, unknown> = {
+      name: parsed.value.name,
+      slug: parsed.value.slug,
+      parent_id: parsed.value.parent_id,
+      sort_order: parsed.value.sort_order,
+      is_prohibited: parsed.value.is_prohibited,
+    };
+    if (hasExplicitBps) {
+      body.commission_rate_bps =
+        verifiedUnchangedBps !== undefined
+          ? verifiedUnchangedBps
+          : parsed.value.commission_rate_bps;
+    }
+
     const data = await gw<{ category: GatewayCategory }>(
       `/api/v1/admin/categories/${encodeURIComponent(cleanId)}`,
       {
         method: "PUT",
-        body: {
-          name: parsed.value.name,
-          slug: parsed.value.slug,
-          parent_id: parsed.value.parent_id,
-          commission_rate_bps: parsed.value.commission_rate_bps,
-          sort_order: parsed.value.sort_order,
-          is_prohibited: parsed.value.is_prohibited,
-        },
+        body,
       }
     );
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });

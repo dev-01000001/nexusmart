@@ -852,7 +852,7 @@ func (q *Queries) ListTombstonedProductIDsBatch(ctx context.Context, arg ListTom
 	return items, nil
 }
 
-const lockLiveProductForMeiliRefresh = `-- name: LockLiveProductForMeiliRefresh :one
+const lockLiveProductsForMeiliRefresh = `-- name: LockLiveProductsForMeiliRefresh :many
 SELECT
     product_id, shop_id, category_id, category_ancestor_ids,
     name, name_folded, slug, description, thumbnail_url,
@@ -862,13 +862,14 @@ SELECT
     colors, colors_folded, color_codes, sizes, sizes_folded,
     deleted, text_hash, source_updated_at, updated_at
 FROM product_embeddings
-WHERE product_id = $1
+WHERE product_id = ANY($1::text[])
   AND deleted = FALSE
   AND status IN ('APPROVED', 'OUT_OF_STOCK')
+ORDER BY product_id ASC
 FOR UPDATE
 `
 
-type LockLiveProductForMeiliRefreshRow struct {
+type LockLiveProductsForMeiliRefreshRow struct {
 	ProductID           string    `json:"product_id"`
 	ShopID              string    `json:"shop_id"`
 	CategoryID          string    `json:"category_id"`
@@ -902,43 +903,56 @@ type LockLiveProductForMeiliRefreshRow struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-func (q *Queries) LockLiveProductForMeiliRefresh(ctx context.Context, productID string) (LockLiveProductForMeiliRefreshRow, error) {
-	row := q.db.QueryRow(ctx, lockLiveProductForMeiliRefresh, productID)
-	var i LockLiveProductForMeiliRefreshRow
-	err := row.Scan(
-		&i.ProductID,
-		&i.ShopID,
-		&i.CategoryID,
-		&i.CategoryAncestorIDs,
-		&i.Name,
-		&i.NameFolded,
-		&i.Slug,
-		&i.Description,
-		&i.ThumbnailURL,
-		&i.MinPriceVND,
-		&i.MaxPriceVND,
-		&i.EffectivePriceVnd,
-		&i.OriginalPriceVnd,
-		&i.Status,
-		&i.RatingAvgX100,
-		&i.ReviewCount,
-		&i.InStock,
-		&i.SKUCount,
-		&i.SKUCodes,
-		&i.SKUAttributesText,
-		&i.SKUIDs,
-		&i.DefaultSKUID,
-		&i.Colors,
-		&i.ColorsFolded,
-		&i.ColorCodes,
-		&i.Sizes,
-		&i.SizesFolded,
-		&i.Deleted,
-		&i.TextHash,
-		&i.SourceUpdatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+func (q *Queries) LockLiveProductsForMeiliRefresh(ctx context.Context, dollar_1 []string) ([]LockLiveProductsForMeiliRefreshRow, error) {
+	rows, err := q.db.Query(ctx, lockLiveProductsForMeiliRefresh, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockLiveProductsForMeiliRefreshRow{}
+	for rows.Next() {
+		var i LockLiveProductsForMeiliRefreshRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.ShopID,
+			&i.CategoryID,
+			&i.CategoryAncestorIDs,
+			&i.Name,
+			&i.NameFolded,
+			&i.Slug,
+			&i.Description,
+			&i.ThumbnailURL,
+			&i.MinPriceVND,
+			&i.MaxPriceVND,
+			&i.EffectivePriceVnd,
+			&i.OriginalPriceVnd,
+			&i.Status,
+			&i.RatingAvgX100,
+			&i.ReviewCount,
+			&i.InStock,
+			&i.SKUCount,
+			&i.SKUCodes,
+			&i.SKUAttributesText,
+			&i.SKUIDs,
+			&i.DefaultSKUID,
+			&i.Colors,
+			&i.ColorsFolded,
+			&i.ColorCodes,
+			&i.Sizes,
+			&i.SizesFolded,
+			&i.Deleted,
+			&i.TextHash,
+			&i.SourceUpdatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockTombstonedProductIDs = `-- name: LockTombstonedProductIDs :many

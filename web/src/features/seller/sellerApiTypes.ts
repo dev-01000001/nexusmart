@@ -586,7 +586,7 @@ export function getSellerOrderStatusMeta(
       return {
         label: "Tạo vận đơn thất bại",
         tone: "neg",
-        description: "Không thể tạo vận đơn với đơn vị vận chuyển. Bạn có thể thử tạo lại.",
+        description: "Không thể tạo vận đơn với đơn vị vận chuyển. Có thể thử tạo lại.",
       };
     }
   }
@@ -661,15 +661,15 @@ export function getSellerOrderStatusMeta(
       };
     case "RETURN_APPROVED":
       return {
-        label: "Đã duyệt trả hàng",
+        label: "Đã duyệt trả hàng/hoàn tiền",
         tone: "warn",
-        description: "Yêu cầu trả hàng đã được duyệt, chờ nhận lại hàng.",
+        description: "Yêu cầu trả hàng/hoàn tiền đã được duyệt, chờ nhận lại hàng.",
       };
     case "RETURN_REJECTED":
       return {
-        label: "Từ chối trả hàng",
+        label: "Từ chối trả hàng/hoàn tiền",
         tone: "neg",
-        description: "Yêu cầu trả hàng đã bị từ chối.",
+        description: "Yêu cầu trả hàng/hoàn tiền đã bị từ chối.",
       };
     case "RETURNING":
       return {

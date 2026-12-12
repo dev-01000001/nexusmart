@@ -539,7 +539,8 @@ func TestShippingGRPCRBACAndShopOwnership(t *testing.T) {
 		WeightGrams: 500,
 	}
 
-	// 1. CreateShipment RBAC: buyer, seller with empty shop_id, and seller with mismatched shop_id are denied.
+	// 1. CreateShipment RBAC (v-16): buyer, sellers (even owning shop), and admin are denied;
+	// only order-service token succeeds.
 	if _, err := srv.CreateShipment(buyerCtx, createReq); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("expected PermissionDenied for buyer CreateShipment, got %v", err)
 	}
@@ -549,10 +550,16 @@ func TestShippingGRPCRBACAndShopOwnership(t *testing.T) {
 	if _, err := srv.CreateShipment(sellerOtherShopCtx, createReq); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("expected PermissionDenied for mismatched seller CreateShipment, got %v", err)
 	}
+	if _, err := srv.CreateShipment(sellerOwnerCtx, createReq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for owner seller CreateShipment, got %v", err)
+	}
+	if _, err := srv.CreateShipment(adminCtx, createReq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("expected PermissionDenied for admin CreateShipment, got %v", err)
+	}
 
-	// Owner seller succeeds.
-	if _, err := srv.CreateShipment(sellerOwnerCtx, createReq); err != nil {
-		t.Fatalf("expected owner seller CreateShipment to succeed, got %v", err)
+	// order-service succeeds.
+	if _, err := srv.CreateShipment(ctxWithService("order-service"), createReq); err != nil {
+		t.Fatalf("expected order-service CreateShipment to succeed, got %v", err)
 	}
 
 	// 2. GetShipment RBAC: wrong seller and wrong buyer are denied; owner seller, owner buyer, and admin succeed.
@@ -622,7 +629,7 @@ func TestShippingGRPC_W2A_CancelShipmentRBACServiceAndAdminOnly(t *testing.T) {
 	buyerCtx := ctxWithRole("buyer-1", "buyer", "")
 	svcCtx := ctxWithService("order-service")
 
-	_, err := srv.CreateShipment(sellerOwnerCtx, &shippingv1.CreateShipmentRequest{
+	_, err := srv.CreateShipment(svcCtx, &shippingv1.CreateShipmentRequest{
 		OrderId:     "ord-w2a-cancel-rbac",
 		ShopId:      "shop-1",
 		CarrierCode: "ghn",
@@ -848,11 +855,10 @@ func TestReview_GetShipmentAllowsSellerWhoIsBuyer(t *testing.T) {
 	srv := New(svc)
 
 	// Shop-2 ships an order whose buyer happens to be a user with role="seller" owning shop-1.
-	shop2SellerCtx := ctxWithRole("user-seller-2", "seller", "shop-2")
 	shop1SellerAsBuyerCtx := ctxWithRole("user-seller-1", "seller", "shop-1")
 	unrelatedSellerCtx := ctxWithRole("user-seller-3", "seller", "shop-3")
 
-	if _, err := srv.CreateShipment(shop2SellerCtx, &shippingv1.CreateShipmentRequest{
+	if _, err := srv.CreateShipment(ctxWithService("order-service"), &shippingv1.CreateShipmentRequest{
 		OrderId:     "ord-seller-as-buyer",
 		ShopId:      "shop-2",
 		BuyerId:     "user-seller-1",
@@ -876,12 +882,11 @@ func TestReview3_GetShipmentAuthDemotedSellerAnonymousAndLegacy(t *testing.T) {
 	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv := New(svc)
 
-	shop2SellerCtx := ctxWithRole("user-seller-2", "seller", "shop-2")
 	demotedBuyerWithStaleShopCtx := ctxWithRole("user-demoted", "buyer", "shop-2")
 	buyerCtx := ctxWithRole("other-buyer", "buyer", "")
 	svcCtx := ctxWithService("order-service")
 
-	if _, err := srv.CreateShipment(shop2SellerCtx, &shippingv1.CreateShipmentRequest{
+	if _, err := srv.CreateShipment(svcCtx, &shippingv1.CreateShipmentRequest{
 		OrderId: "ord-r3-auth", ShopId: "shop-2", BuyerId: "real-buyer", CarrierCode: "ghn", WeightGrams: 500,
 	}); err != nil {
 		t.Fatalf("CreateShipment: %v", err)
@@ -919,7 +924,7 @@ func (f *failingCreateCarrier) CreateShipment(_ context.Context, _ carrier.Shipm
 }
 
 func TestReview_GRPCMapsCarrierRejectedVsUnavailable(t *testing.T) {
-	sellerCtx := ctxWithRole("seller-1", "seller", "shop-1")
+	orderSvcCtx := ctxWithService("order-service")
 
 	t.Run("non-retryable carrier rejection maps to FailedPrecondition with Vietnamese message", func(t *testing.T) {
 		repo := newStubRepo()
@@ -929,7 +934,7 @@ func TestReview_GRPCMapsCarrierRejectedVsUnavailable(t *testing.T) {
 		}
 		svc := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), c), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		srv := New(svc)
-		_, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		_, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId: "ord-reject-1", ShopId: "shop-1", CarrierCode: "ghn", WeightGrams: 500,
 		})
 		if status.Code(err) != codes.FailedPrecondition {
@@ -948,7 +953,7 @@ func TestReview_GRPCMapsCarrierRejectedVsUnavailable(t *testing.T) {
 		}
 		svc := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), c), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		srv := New(svc)
-		resp, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		resp, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId: "ord-unavail-1", ShopId: "shop-1", CarrierCode: "ghn", WeightGrams: 500,
 		})
 		if err != nil {
@@ -967,7 +972,7 @@ func TestReview_GRPCMapsCarrierRejectedVsUnavailable(t *testing.T) {
 		}
 		svc := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), c), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		srv := New(svc)
-		_, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		_, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId: "ord-auth-401", ShopId: "shop-1", CarrierCode: "ghn", WeightGrams: 500,
 		})
 		if status.Code(err) != codes.Unavailable {
@@ -1281,15 +1286,22 @@ func TestShippingGRPCTrust_B1RejectsAnonymousAndServiceTokens(t *testing.T) {
 		t.Fatalf("service token UpdateShopShippingSettings: want PermissionDenied, got %v", err)
 	}
 
-	// Buyer and mismatched seller rejected; owning seller succeeds on CreateShipment & GetShipment.
+	// Buyer, sellers (even owning shop), and admin are rejected on CreateShipment (v-16);
+	// only order-service succeeds on CreateShipment, while owning seller succeeds on GetShipment.
 	if _, err := client.CreateShipment(bearer(buyerTok), createReq); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("buyer CreateShipment: want PermissionDenied, got %v", err)
 	}
 	if _, err := client.CreateShipment(bearer(seller2Tok), createReq); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("other seller CreateShipment: want PermissionDenied, got %v", err)
 	}
-	if _, err := client.CreateShipment(bearer(seller1Tok), createReq); err != nil {
-		t.Fatalf("owner seller CreateShipment: %v", err)
+	if _, err := client.CreateShipment(bearer(seller1Tok), createReq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("owner seller CreateShipment: want PermissionDenied, got %v", err)
+	}
+	if _, err := client.CreateShipment(bearer(adminTok), createReq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("admin CreateShipment: want PermissionDenied, got %v", err)
+	}
+	if _, err := client.CreateShipment(bearer(orderSvcTok), createReq); err != nil {
+		t.Fatalf("order-service CreateShipment: %v", err)
 	}
 	if _, err := client.GetShipment(bearer(seller2Tok), &shippingv1.GetShipmentRequest{OrderId: "ord-b1-1"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("other seller GetShipment: want PermissionDenied, got %v", err)
@@ -1359,8 +1371,8 @@ func TestCreateReturnShipmentRBACAndGetShipmentDirection(t *testing.T) {
 	adminCtx := ctxWithRole("admin-1", "admin", "")
 	superAdminCtx := ctxWithRole("sa-1", "super_admin", "")
 
-	// Create forward shipment on ord-dir-1.
-	fwdResp, err := srv.CreateShipment(sellerOwnerCtx, &shippingv1.CreateShipmentRequest{
+	// Create forward shipment on ord-dir-1 via order-service.
+	fwdResp, err := srv.CreateShipment(ctxWithService("order-service"), &shippingv1.CreateShipmentRequest{
 		OrderId:      "ord-dir-1",
 		ShopId:       "shop-1",
 		CarrierCode:  "ghtk",

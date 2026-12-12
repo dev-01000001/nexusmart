@@ -14,6 +14,7 @@ import {
   PageHeader,
   SetupGuide,
   StatusBadge,
+  setupProgress,
   type SetupGuideStep,
 } from "@/components/app";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,15 @@ import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
 import { SellerTrendChart } from "./SellerTrendChart";
 import { useSellerContext } from "./SellerShell";
 import { SellerSiteStatus } from "./SellerSiteStatus";
+import {
+  applyOverviewOrderStatusTransition,
+  normalizeOverviewOrderStatus,
+  resolveOverviewOrdersCta,
+  resolveSellerOverviewOrderCounts,
+  shouldCollapseSetupGuideByDefault,
+  shouldShowSetupGuide,
+  type OverviewStatusCountRow,
+} from "./shell/sellerOverviewCounts";
 import {
   computeSellerNetReceivable,
   countSellerGmvOrders,
@@ -103,8 +113,12 @@ function formatShortIsoDay(isoDate: string): string {
   return formatDayMonthVi(isoDate);
 }
 
+const SETUP_GUIDE_STORAGE_KEY = "nm.seller.setupGuide.v1";
+
 export interface SellerOverviewClientProps {
   initialOrders: GwSellerOrder[];
+  initialOrderStatusCounts?: readonly OverviewStatusCountRow[] | null;
+  ordersTotal?: number;
   initialProducts: GwSellerProduct[];
   productsTotal?: number;
   productsError?: string | null;
@@ -124,6 +138,8 @@ export interface SellerOverviewClientProps {
 
 export function SellerOverviewClient({
   initialOrders,
+  initialOrderStatusCounts = null,
+  ordersTotal,
   initialProducts,
   productsTotal,
   productsError = null,
@@ -143,9 +159,20 @@ export function SellerOverviewClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const uiState = parseUiState(searchParams.get("state"));
-  const { shop, site, showToast } = useSellerContext();
+  const { shop, site, unreadChatCount, showToast } = useSellerContext();
 
   const [orders, setOrders] = useState<GwSellerOrder[]>(initialOrders);
+  const [orderStatusCounts, setOrderStatusCounts] = useState<
+    readonly OverviewStatusCountRow[] | null
+  >(initialOrderStatusCounts);
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    setOrderStatusCounts(initialOrderStatusCounts);
+  }, [initialOrderStatusCounts]);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MetricTabKey>("netRevenue");
   const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
@@ -284,8 +311,16 @@ export function SellerOverviewClient({
     return rows.sort((a, b) => a.availableStock - b.availableStock);
   }, [initialProducts]);
 
-  const pendingConfirmCount = orders.filter((o) => o.status.toUpperCase() === "CONFIRMED").length;
-  const packingCount = orders.filter((o) => o.status.toUpperCase() === "PREPARING").length;
+  const orderCounts = useMemo(
+    () => resolveSellerOverviewOrderCounts(orders, orderStatusCounts, ordersTotal),
+    [orders, orderStatusCounts, ordersTotal]
+  );
+  const pendingConfirmCount = orderCounts.confirmed;
+  const packingCount = orderCounts.preparing;
+  const ordersCta = useMemo(
+    () => resolveOverviewOrdersCta(pendingConfirmCount),
+    [pendingConfirmCount]
+  );
 
   const dailyPoints = useMemo(() => report?.daily ?? [], [report]);
   const dailyLabels = useMemo(
@@ -332,8 +367,8 @@ export function SellerOverviewClient({
     return [...orders]
       .sort(
         (a, b) =>
-          (PRIORITY_STATUS_RANK[a.status.toUpperCase()] ?? 9) -
-          (PRIORITY_STATUS_RANK[b.status.toUpperCase()] ?? 9)
+          (PRIORITY_STATUS_RANK[normalizeOverviewOrderStatus(a.status)] ?? 9) -
+          (PRIORITY_STATUS_RANK[normalizeOverviewOrderStatus(b.status)] ?? 9)
       )
       .slice(0, 6);
   }, [orders]);
@@ -445,6 +480,9 @@ export function SellerOverviewClient({
       });
       if (res.order) {
         setOrders((prev) => prev.map((o) => (o.id === res.order!.id ? res.order! : o)));
+        setOrderStatusCounts((prev) =>
+          applyOverviewOrderStatusTransition(prev, order.status, res.order!.status)
+        );
       }
       if (res.queued) {
         showToast(`Đã tiếp nhận yêu cầu tạo vận đơn cho đơn ${order.order_code}.`);
@@ -490,7 +528,7 @@ export function SellerOverviewClient({
     },
     {
       key: "returns",
-      label: "Yêu cầu trả hàng",
+      label: "Yêu cầu trả hàng/hoàn tiền",
       count: pendingReturnsCount,
       href: "/seller/returns",
       urgent: pendingReturnsCount > 0,
@@ -502,9 +540,22 @@ export function SellerOverviewClient({
       href: "/seller/products?filter=LOW_OOS",
       urgent: lowStockAlerts.length > 0,
     },
+    {
+      key: "chat",
+      label: "Tin nhắn chưa đọc",
+      count: unreadChatCount,
+      href: "/seller/chat",
+      urgent: unreadChatCount > 0,
+    },
   ];
 
   const isActiveShop = shop?.status === "ACTIVE";
+  const setupSummary = useMemo(() => setupProgress(setupSteps), [setupSteps]);
+  const showSetupGuide = shouldShowSetupGuide(isActiveShop, setupSummary.complete);
+  const collapseSetupByDefault = shouldCollapseSetupGuideByDefault(
+    setupSummary.done,
+    setupSummary.complete
+  );
 
   return (
     <div className="space-y-5">
@@ -520,22 +571,92 @@ export function SellerOverviewClient({
         }
         primaryAction={
           <Button size="sm" asChild>
-            <Link
-              href={pendingConfirmCount > 0 ? "/seller/orders?status=CONFIRMED" : "/seller/orders"}
-            >
-              {pendingConfirmCount > 0
-                ? `Chuẩn bị hàng (${formatInt(pendingConfirmCount)})`
-                : "Đơn hàng"}
-            </Link>
+            <Link href={ordersCta.href}>{ordersCta.label}</Link>
           </Button>
         }
       />
 
-      {isActiveShop ? (
+      {!uiState && !loadError ? (
+        /* 1. Today's Action Queue */
+        <section aria-labelledby="today-queue-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-queue-heading" className="text-sm font-semibold text-foreground">
+              Hôm nay cần làm gì?
+            </h2>
+            <Link
+              href="/seller/finance"
+              className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
+            >
+              <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
+              <span>Khả dụng</span>
+              {initialBalance ? (
+                <>
+                  <strong className="font-semibold text-foreground tabular-nums">
+                    {formatVnd(availableVnd)}
+                  </strong>
+                  {pendingVnd > 0 ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      (Tạm giữ {formatVnd(pendingVnd)})
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {balanceError ? "Đang chờ đồng bộ" : "0₫"}
+                </span>
+              )}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+            {todayTasks.map((task, idx) => (
+              <Link
+                key={task.key}
+                href={task.href}
+                className={cn(
+                  "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  task.urgent && "ring-1 ring-brand/25",
+                  idx === todayTasks.length - 1 && "col-span-2 md:col-span-1"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "text-sm font-medium",
+                      task.urgent ? "text-foreground" : "text-muted-foreground"
+                    )}
+                  >
+                    {task.label}
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                    aria-hidden="true"
+                  />
+                </div>
+                <strong
+                  className={cn(
+                    "text-2xl leading-8 font-semibold tracking-tight tabular-nums",
+                    task.urgent
+                      ? "text-brand"
+                      : task.count === 0
+                        ? "font-medium text-muted-foreground"
+                        : "text-foreground"
+                  )}
+                >
+                  {formatInt(task.count)}
+                </strong>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {showSetupGuide ? (
         <SetupGuide
           title="Hướng dẫn thiết lập"
           steps={setupSteps}
-          storageKey="nm.seller.setupGuide.v1"
+          storageKey={SETUP_GUIDE_STORAGE_KEY}
+          defaultCollapsed={collapseSetupByDefault}
         />
       ) : null}
 
@@ -578,78 +699,6 @@ export function SellerOverviewClient({
 
       {!uiState && !loadError ? (
         <>
-          {/* 1. Today's Action Queue */}
-          <section aria-labelledby="today-queue-heading" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="today-queue-heading" className="text-sm font-semibold text-foreground">
-                Hôm nay cần làm gì?
-              </h2>
-              <Link
-                href="/seller/finance"
-                className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
-              >
-                <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
-                <span>Khả dụng</span>
-                {initialBalance ? (
-                  <>
-                    <strong className="font-semibold text-foreground tabular-nums">
-                      {formatVnd(availableVnd)}
-                    </strong>
-                    {pendingVnd > 0 ? (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        (Tạm giữ {formatVnd(pendingVnd)})
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    {balanceError ? "Đang chờ đồng bộ" : "0₫"}
-                  </span>
-                )}
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {todayTasks.map((task) => (
-                <Link
-                  key={task.key}
-                  href={task.href}
-                  className={cn(
-                    "group flex min-h-22 flex-col justify-between gap-2 rounded-xl bg-card p-4 shadow-card transition-colors hover:bg-accent/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    task.urgent && "ring-1 ring-brand/25"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "text-sm font-medium",
-                        task.urgent ? "text-foreground" : "text-muted-foreground"
-                      )}
-                    >
-                      {task.label}
-                    </span>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <strong
-                    className={cn(
-                      "text-2xl leading-8 font-semibold tracking-tight tabular-nums",
-                      task.urgent
-                        ? "text-brand"
-                        : task.count === 0
-                          ? "font-medium text-muted-foreground"
-                          : "text-foreground"
-                    )}
-                  >
-                    {formatInt(task.count)}
-                  </strong>
-                </Link>
-              ))}
-            </div>
-          </section>
-
           {/* 2. Date-Range Report Filter Bar + CSV Export */}
           <Card className="py-0" aria-label="Bộ lọc kỳ báo cáo cửa hàng">
             <CardContent className="space-y-2 py-3.5">
@@ -963,7 +1012,7 @@ export function SellerOverviewClient({
               <CardAction>
                 <Button variant="link" size="xs" asChild className="text-brand">
                   <Link href="/seller/orders">
-                    <span>Tất cả ({formatInt(orders.length)})</span>
+                    <span>Tất cả ({formatInt(orderCounts.total)})</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>

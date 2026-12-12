@@ -4,6 +4,7 @@ import type { GatewaySellerPayoutListResponse } from "@/lib/gateway-types";
 import { gw } from "@/lib/server/gateway";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { SellerFinanceClient } from "@/features/seller/SellerFinanceClient";
+import { extractCompletedOrderCount } from "@/features/seller/SellerFinancePayoutHelpers";
 import {
   loadSellerBalance,
   loadSellerBankAccount,
@@ -23,7 +24,7 @@ export default async function SellerFinancePage() {
   const [balanceRes, bankRes, ordersRes, payoutsRes] = await Promise.all([
     loadSellerBalance(),
     loadSellerBankAccount(),
-    loadSellerOrders(100),
+    loadSellerOrders(100, 1, true),
     gw<GatewaySellerPayoutListResponse>("/api/v1/seller/payouts", {
       query: { page: 1, page_size: 20 },
     })
@@ -34,6 +35,8 @@ export default async function SellerFinancePage() {
       })),
   ]);
 
+  const completedTotal = extractCompletedOrderCount(ordersRes.data?.status_counts);
+
   return (
     <SellerSuspense>
       <SellerFinanceClient
@@ -41,6 +44,8 @@ export default async function SellerFinancePage() {
         balanceError={balanceRes.error}
         initialBankAccount={bankRes.data}
         initialOrders={ordersRes.data?.items ?? []}
+        initialOrdersTotal={ordersRes.data?.total}
+        completedTotal={completedTotal}
         initialPayouts={payoutsRes.data?.items ?? []}
         initialPayoutsTotal={payoutsRes.data?.total ?? 0}
         payoutsLoadError={payoutsRes.error}

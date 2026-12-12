@@ -233,7 +233,7 @@ function AdminOverviewContent({
     for (const ret of escalatedReturns) ids.push(ret.shop_id);
     for (const prod of pendingProducts) ids.push(prod.shop_id);
     for (const ord of orders) ids.push(ord.shop_id);
-    for (const acc of ledger?.accounts ?? []) {
+    for (const acc of (ledger?.accounts ?? []).slice(0, 6)) {
       const sid = extractLedgerAccountShopId(acc.account_code);
       if (sid) ids.push(sid);
     }

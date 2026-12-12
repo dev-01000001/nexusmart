@@ -1471,7 +1471,7 @@ describe("Wave 3b-2 web — A7 Internal Staff Governance & RBAC", () => {
     const genericDup = errorMap.sanitizeGatewayError(409, {
       error: { code: "ALREADY_EXISTS", message: "duplicate record" },
     });
-    assert.equal(genericDup.message, "Thông tin đã tồn tại trong hệ thống.");
+    assert.equal(genericDup.message, "Thông tin đã tồn tại trong hệ thống. Vui lòng kiểm tra lại.");
 
     // #7: Payment waiting page neutral loading, steps hidden after paid, paid total label, ZaloPay hold copy
     const waitPageSrc = readSrc("app/(site)/s/[host]/checkout/pending/[id]/page.tsx");

@@ -7,7 +7,7 @@ GO_MODULES := pkg/common gen/go \
 
 PY_TEST_DIRS := deploy/observability deploy/k8s tools/chaos tools/backup tools/healthcheck tools/catalog-gen tools/import-vn-wards
 
-.PHONY: proto lint test test-py test-db coverage up down demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
+.PHONY: proto lint test test-py test-db coverage up down demo demo-reset e2e seed e2e-web eval-assistant obs-up obs-down chaos helm-lint deploy rollback backup restore-drill
 
 proto:
 	buf lint
@@ -83,6 +83,16 @@ up:
 
 down:
 	docker compose down -v
+
+demo:
+	@if [ ! -f .env ]; then cp .env.example .env && echo "Đã sao chép .env từ .env.example"; fi
+	docker compose up -d --build --wait
+	$(MAKE) seed
+	@set -euo pipefail; \
+	if [ -f .env ]; then set -a; . ./.env; set +a; fi; \
+	printf 'Web: http://nexusmart.localhost:%s\n' "$${WEB_PORT:-3300}"; \
+	printf 'Mailpit: http://127.0.0.1:%s\n' "$${MAILPIT_UI_PORT:-8025}"; \
+	printf 'Tài khoản demo: docs/DEMO.md mục 2\n'
 
 demo-reset:
 	docker compose down -v

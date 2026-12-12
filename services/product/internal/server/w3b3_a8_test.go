@@ -81,7 +81,7 @@ func TestW3B3_A8_ListStockHistory(t *testing.T) {
 	}
 
 	now = baseTime.Add(2 * time.Minute)
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 		OrderId: "ord-hist-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuA1.GetId(), Quantity: 3}},
 	}); err != nil {
@@ -721,7 +721,6 @@ func TestW3B3_P1_P2_SellerListProducts_SKUCodeKeywordAndLowStock_Memory(t *testi
 	st := store.NewMemoryStore()
 	srv := New(st, nil)
 	adminCtx := ctxWithRole("admin-1", auth.RoleAdmin, "")
-	buyerCtx := ctxWithRole("buyer-1", auth.RoleBuyer, "")
 	sellerACtx := ctxWithRole("seller-p12-a", auth.RoleSeller, "shop-p12-a")
 	sellerBCtx := ctxWithRole("seller-p12-b", auth.RoleSeller, "shop-p12-b")
 
@@ -773,7 +772,8 @@ func TestW3B3_P1_P2_SellerListProducts_SKUCodeKeywordAndLowStock_Memory(t *testi
 	pResLow := createAndApprove(sellerACtx, cat1ID, "Ao Giu Ton Thap", []*productv1.SKUInput{
 		{SkuCode: "AT-RES-5", Name: "L", PriceVnd: 120000, Stock: 10},
 	}, true)
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	orderSvcCtx := ctxWithService("order-service")
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-p12-res5",
 		Items:   []*productv1.StockReservationItem{{SkuId: pResLow.GetSkus()[0].GetId(), Quantity: 5}},
 	}); err != nil {
@@ -783,7 +783,7 @@ func TestW3B3_P1_P2_SellerListProducts_SKUCodeKeywordAndLowStock_Memory(t *testi
 	pResOK := createAndApprove(sellerACtx, cat1ID, "Ao Giu Ton Du", []*productv1.SKUInput{
 		{SkuCode: "AT-RES-6", Name: "L", PriceVnd: 120000, Stock: 10},
 	}, true)
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-p12-res4",
 		Items:   []*productv1.StockReservationItem{{SkuId: pResOK.GetSkus()[0].GetId(), Quantity: 4}},
 	}); err != nil {

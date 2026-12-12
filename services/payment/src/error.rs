@@ -136,10 +136,16 @@ impl PaymentError {
             Self::BankAccountNotReady(m) => {
                 tonic::Status::failed_precondition(format!("BANK_ACCOUNT_NOT_READY: {m}"))
             }
-            Self::RefundExceedsPaid { .. } => tonic::Status::failed_precondition(self.to_string()),
+            Self::RefundExceedsPaid { .. } => {
+                tonic::Status::failed_precondition(format!("REFUND_EXCEEDS_PAID: {self}"))
+            }
             Self::Provider(m) => tonic::Status::unavailable(m.clone()),
-            Self::ProviderUnsupported(m) => tonic::Status::failed_precondition(m.clone()),
-            Self::CircuitOpen => tonic::Status::unavailable("payment provider circuit open"),
+            Self::ProviderUnsupported(m) => {
+                tonic::Status::failed_precondition(format!("PROVIDER_UNSUPPORTED: {m}"))
+            }
+            Self::CircuitOpen => {
+                tonic::Status::unavailable("PROVIDER_CIRCUIT_OPEN: payment provider circuit open")
+            }
             Self::ServiceUnavailable(m) => tonic::Status::unavailable(m.clone()),
             Self::LedgerInvariant(m) => tonic::Status::internal(m.clone()),
             Self::Database(_) => tonic::Status::internal("database error"),
@@ -300,5 +306,78 @@ mod tests {
                 assert_eq!(body["message"], "internal database error");
             }
         }
+    }
+
+    #[test]
+    fn test_tonic_status_domain_error_prefixes() {
+        let refund_err = PaymentError::RefundExceedsPaid {
+            remaining_vnd: 50_000,
+            requested_vnd: 100_000,
+        };
+        let refund_status = refund_err.to_tonic_status();
+        assert_eq!(refund_status.code(), tonic::Code::FailedPrecondition);
+        assert!(
+            refund_status.message().starts_with("REFUND_EXCEEDS_PAID: "),
+            "expected REFUND_EXCEEDS_PAID prefix, got: {}",
+            refund_status.message()
+        );
+        assert!(refund_status.message().contains("remaining=50000"));
+        assert!(refund_status.message().contains("requested=100000"));
+
+        let unsupported_err = PaymentError::ProviderUnsupported(
+            "Cổng chưa có dữ liệu: payOS chưa hỗ trợ truy vấn danh sách giao dịch để đối soát."
+                .into(),
+        );
+        let unsupported_status = unsupported_err.to_tonic_status();
+        assert_eq!(unsupported_status.code(), tonic::Code::FailedPrecondition);
+        assert!(
+            unsupported_status
+                .message()
+                .starts_with("PROVIDER_UNSUPPORTED: "),
+            "expected PROVIDER_UNSUPPORTED prefix, got: {}",
+            unsupported_status.message()
+        );
+        assert!(unsupported_status
+            .message()
+            .contains("Cổng chưa có dữ liệu"));
+
+        let circuit_status = PaymentError::CircuitOpen.to_tonic_status();
+        assert_eq!(circuit_status.code(), tonic::Code::Unavailable);
+        assert!(
+            circuit_status
+                .message()
+                .starts_with("PROVIDER_CIRCUIT_OPEN: "),
+            "expected PROVIDER_CIRCUIT_OPEN prefix, got: {}",
+            circuit_status.message()
+        );
+
+        // Existing prefixed variants must keep their prefixes, and Database must stay redacted.
+        assert!(PaymentError::InsufficientBalance {
+            available_vnd: 10,
+            requested_vnd: 20,
+        }
+        .to_tonic_status()
+        .message()
+        .starts_with("INSUFFICIENT_BALANCE: "));
+        assert!(PaymentError::PayoutPendingExists("pending".into())
+            .to_tonic_status()
+            .message()
+            .starts_with("PAYOUT_PENDING_EXISTS: "));
+        assert!(PaymentError::BankAccountNotReady("locked".into())
+            .to_tonic_status()
+            .message()
+            .starts_with("BANK_ACCOUNT_NOT_READY: "));
+        assert!(
+            PaymentError::ReconciliationTopupNotApplicable("not underpaid".into())
+                .to_tonic_status()
+                .message()
+                .starts_with("RECONCILIATION_TOPUP_NOT_APPLICABLE: ")
+        );
+        assert_eq!(
+            PaymentError::Database(sqlx::Error::RowNotFound)
+                .to_tonic_status()
+                .message(),
+            "database error"
+        );
     }
 }

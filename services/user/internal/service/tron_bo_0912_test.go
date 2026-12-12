@@ -890,7 +890,14 @@ func TestTronBo0912_B11_LoginHandoff(t *testing.T) {
 	sec.nowFn = func() time.Time { return now }
 
 	userID := registerActiveUser(t, srv, pub, "handoff-user@example.com", "0906661122")
-	userCtx := ctxWithUser(userID, RoleBuyer, "")
+	loginResp, err := srv.Login(ctx, &userv1.LoginRequest{
+		Email:    "handoff-user@example.com",
+		Password: "Password123!",
+	})
+	if err != nil {
+		t.Fatalf("Login handoff user: %v", err)
+	}
+	userCtx := ctxWithToken(t, authMgr, loginResp.GetAccessToken())
 
 	seedPublishedShopSiteForTest(t, st, uuid.NewString(), "shop-pub", "shop-custom.example.com", ShopStatusActive, SiteStatusPublished, DomainStatusActive, now)
 	seedPublishedShopSiteForTest(t, st, uuid.NewString(), "shop-pending-dom", "pending-custom.example.com", ShopStatusActive, SiteStatusPublished, DomainStatusPending, now)

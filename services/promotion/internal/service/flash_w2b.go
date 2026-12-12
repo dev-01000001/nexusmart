@@ -183,12 +183,22 @@ func (s *PromotionService) ListFlashSaleItems(ctx context.Context, req *promotio
 }
 
 // ListAllFlashSales lists UPCOMING, ACTIVE, and/or ENDED flash sale campaigns for sellers and admins.
+// Sellers only receive approved items belonging to their verified claims.ShopID; authorized staff receive all items.
 func (s *PromotionService) ListAllFlashSales(ctx context.Context, req *promotionv1.ListAllFlashSalesRequest) (*promotionv1.ListAllFlashSalesResponse, error) {
 	claims, err := requireEndUserClaims(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !auth.HasCapability(claims, auth.CapFlashSalesRead) && !isSeller(claims) {
+	var shopID string
+	switch {
+	case auth.HasCapability(claims, auth.CapFlashSalesRead):
+		// Authorized staff may view all approved items across shops.
+	case isSeller(claims):
+		shopID = strings.TrimSpace(claims.ShopID)
+		if shopID == "" {
+			return nil, status.Error(codes.PermissionDenied, "seller account has no shop_id")
+		}
+	default:
 		return nil, status.Error(codes.PermissionDenied, "only sellers or authorized admins can list all flash sales")
 	}
 
@@ -200,7 +210,15 @@ func (s *PromotionService) ListAllFlashSales(ctx context.Context, req *promotion
 	}
 
 	now := s.nowFn()
-	sales, total, err := s.store.ListAllFlashSales(ctx, now, statusFilter, req.GetPage(), req.GetPageSize())
+	var (
+		sales []domain.FlashSale
+		total int64
+	)
+	if shopID != "" {
+		sales, total, err = s.store.ListAllFlashSalesForShop(ctx, now, statusFilter, shopID, req.GetPage(), req.GetPageSize())
+	} else {
+		sales, total, err = s.store.ListAllFlashSales(ctx, now, statusFilter, req.GetPage(), req.GetPageSize())
+	}
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "list all flash sales: %v", err)
 	}

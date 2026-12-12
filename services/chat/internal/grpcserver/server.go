@@ -87,9 +87,10 @@ func (s *Server) ListConversations(ctx context.Context, req *chatv1.ListConversa
 		items = append(items, toProtoConversation(c))
 	}
 	return &chatv1.ListConversationsResponse{
-		Conversations: items,
-		Total:         res.Total,
-		TotalUnread:   res.TotalUnread,
+		Conversations:       items,
+		Total:               res.Total,
+		TotalUnread:         res.TotalUnread,
+		UnreadConversations: res.UnreadConversations,
 	}, nil
 }
 

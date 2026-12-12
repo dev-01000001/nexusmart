@@ -535,6 +535,21 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
         &p_d.payment.provider_order_code,
         MockBehavior::NetworkError("zalopay down manual cancel".to_string()),
     );
+    // T17 v-14: buyer JWT must be rejected on CancelPayment; order-service invokes manual cancel on buyer's behalf.
+    let buyer_err_d = grpc
+        .cancel_payment(grpc_req(
+            pb::CancelPaymentRequest {
+                payment_id: p_d.payment.id.to_string(),
+                order_group_id: String::new(),
+                reason: "Buyer direct cancel".to_string(),
+                expiry_watchdog: false,
+            },
+            &buyer_jwt("buyer-wd-d"),
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(buyer_err_d.code(), tonic::Code::PermissionDenied);
+
     let resp_d = grpc
         .cancel_payment(grpc_req(
             pb::CancelPaymentRequest {
@@ -543,10 +558,10 @@ async fn pg_uc_pay06_cancel_payment_expiry_watchdog_defers_and_manual_cancels_im
                 reason: "Buyer manual cancel".to_string(),
                 expiry_watchdog: false,
             },
-            &buyer_jwt("buyer-wd-d"),
+            &order_service_jwt(),
         ))
         .await
-        .expect("manual cancel with expiry_watchdog=false must succeed immediately")
+        .expect("order-service manual cancel with expiry_watchdog=false must succeed immediately")
         .into_inner();
     assert_eq!(
         resp_d.payment.expect("payment D").status,

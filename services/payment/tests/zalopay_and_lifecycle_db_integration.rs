@@ -68,6 +68,24 @@ fn grpc_req<T>(payload: T, role: &str, user_id: &str, shop_id: &str) -> tonic::R
     req
 }
 
+fn order_service_grpc_req<T>(payload: T) -> tonic::Request<T> {
+    let tok = common::sign_service_jwt(
+        "order-service",
+        json!({
+            "sub": "order-service",
+            "role": "service",
+            "service": "order-service",
+            "exp": Utc::now().timestamp() + 300,
+        }),
+    );
+    let mut req = tonic::Request::new(payload);
+    req.metadata_mut().insert(
+        "authorization",
+        MetadataValue::try_from(format!("Bearer {tok}")).unwrap(),
+    );
+    req
+}
+
 fn build_zp_callback(
     key2: &str,
     app_id: i32,
@@ -197,13 +215,13 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
             storefront_shop_id: String::new(),
         }],
         expires_at: None,
-        idempotency_key: "idem-zp-1".into(),
+        idempotency_key: "checkout:grp-zp-1".into(),
         supersede_previous: false,
         sales_channel: "MARKETPLACE".into(),
         storefront_shop_id: String::new(),
     };
     let created_pb = grpc
-        .create_payment(grpc_req(create_req.clone(), "buyer", "buyer-zp-1", ""))
+        .create_payment(order_service_grpc_req(create_req.clone()))
         .await
         .expect("gRPC CreatePayment ZALOPAY")
         .into_inner()
@@ -217,7 +235,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
 
     // Duplicate idempotency_key returns exact same payment ID
     let created_pb_dup = grpc
-        .create_payment(grpc_req(create_req, "buyer", "buyer-zp-1", ""))
+        .create_payment(order_service_grpc_req(create_req))
         .await
         .expect("idempotent CreatePayment")
         .into_inner()
@@ -718,17 +736,12 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
         MockBehavior::unpaid(),
     );
     let cancelled_pb = grpc
-        .cancel_payment(grpc_req(
-            CancelPaymentRequest {
-                payment_id: zp_cancel.payment.id.to_string(),
-                order_group_id: String::new(),
-                reason: "buyer changed mind".into(),
-                expiry_watchdog: false,
-            },
-            "buyer",
-            "buyer-cancel",
-            "",
-        ))
+        .cancel_payment(order_service_grpc_req(CancelPaymentRequest {
+            payment_id: zp_cancel.payment.id.to_string(),
+            order_group_id: String::new(),
+            reason: "buyer changed mind".into(),
+            expiry_watchdog: false,
+        }))
         .await
         .unwrap()
         .into_inner()

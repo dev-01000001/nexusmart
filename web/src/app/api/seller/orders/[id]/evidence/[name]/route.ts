@@ -58,7 +58,7 @@ export const GET = apiRoute<RouteCtx>(
   {
     messages: {
       not_found: "Không tìm thấy ảnh bằng chứng này.",
-      forbidden: "Bạn không có quyền xem ảnh bằng chứng này.",
+      forbidden: "Không có quyền xem ảnh bằng chứng này.",
     },
   }
 );

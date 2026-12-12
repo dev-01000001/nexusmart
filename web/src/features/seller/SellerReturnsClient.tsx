@@ -561,7 +561,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       />
 
       {uiState === "loading" ? (
-        <Card role="status" aria-label="Đang tải danh sách yêu cầu trả hàng...">
+        <Card role="status" aria-label="Đang tải danh sách yêu cầu trả hàng/hoàn tiền...">
           <CardContent className="space-y-3 py-5">
             {Array.from({ length: 5 }).map((_, idx) => (
               <Skeleton key={idx} className="h-12 w-full" />
@@ -572,8 +572,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
       {uiState === "error" || (!uiState && errorMsg) ? (
         <ErrorState
-          title="Không thể tải danh sách trả hàng"
-          description={errorMsg ?? "Hệ thống xử lý trả hàng tạm gián đoạn."}
+          title="Không thể tải danh sách trả hàng/hoàn tiền"
+          description={errorMsg ?? "Hệ thống xử lý trả hàng/hoàn tiền tạm gián đoạn."}
           onRetry={() => void reloadReturns()}
         />
       ) : null}
@@ -581,8 +581,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
       {uiState === "empty" ? (
         <EmptyState
           icon={RotateCcw}
-          title="Chưa có yêu cầu trả hàng nào"
-          description="Khi khách hàng gửi yêu cầu trả hàng, hồ sơ sẽ hiển thị tại đây."
+          title="Chưa có yêu cầu trả hàng/hoàn tiền nào"
+          description="Khi khách hàng gửi yêu cầu trả hàng/hoàn tiền, hồ sơ sẽ hiển thị tại đây."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/orders">Xem đơn hàng</Link>
@@ -613,7 +613,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm mã đơn, lý do, mã vận đơn trả..."
-                aria-label="Tìm yêu cầu trả hàng"
+                aria-label="Tìm yêu cầu trả hàng/hoàn tiền"
                 className="h-8 bg-card pl-8 text-sm"
               />
             </div>
@@ -622,8 +622,8 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
           {filtered.length === 0 ? (
             <div className="px-6 py-12 text-center text-sm text-muted-foreground">
               {returns.length === 0
-                ? "Chưa có yêu cầu trả hàng nào."
-                : "Không có yêu cầu trả hàng nào khớp bộ lọc hiện tại."}
+                ? "Chưa có yêu cầu trả hàng/hoàn tiền nào."
+                : "Không có yêu cầu trả hàng/hoàn tiền nào khớp bộ lọc hiện tại."}
             </div>
           ) : (
             <>
@@ -875,9 +875,9 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-xs font-medium text-brand hover:underline"
-                                title="Mở nhãn trả hàng trong thẻ mới — dùng Ctrl+P để in"
+                                title="Mở phiếu vận đơn trả hàng trong thẻ mới"
                               >
-                                In nhãn trả hàng
+                                In vận đơn trả hàng
                               </a>
                             );
                           })()}
@@ -1239,6 +1239,11 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
 
                     {formError ? <FieldError role="alert">{formError}</FieldError> : null}
 
+                    <p className="text-xs text-muted-foreground">
+                      Chọn Yêu cầu gửi hàng về để chấp nhận yêu cầu và tạo phiếu vận đơn cho khách
+                      hàng gửi trả hàng về cửa hàng.
+                    </p>
+
                     <div className="flex flex-wrap justify-end gap-2 pt-1">
                       <Button
                         type="button"
@@ -1267,7 +1272,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                             disabled={busy}
                             onClick={() => void handleRespond(activeReturn, "ACCEPT_RETURN")}
                           >
-                            Yêu cầu trả hàng về
+                            Yêu cầu gửi hàng về
                           </Button>
                           <Button
                             type="button"
@@ -1285,7 +1290,7 @@ export function SellerReturnsClient({ initialReturns, loadError }: SellerReturns
                           disabled={busy}
                           onClick={() => void handleRespond(activeReturn, "ACCEPT_RETURN")}
                         >
-                          {busy ? "Đang xử lý..." : "Yêu cầu trả hàng về"}
+                          {busy ? "Đang xử lý..." : "Yêu cầu gửi hàng về"}
                         </Button>
                       )}
                     </div>

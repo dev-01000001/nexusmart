@@ -182,12 +182,16 @@ func (s *Server) CreateCategory(ctx context.Context, req *productv1.CreateCatego
 	if err != nil {
 		return nil, err
 	}
+	const defaultCategoryCommissionRateBps int32 = 500
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
 		return nil, status.Error(codes.InvalidArgument, "category name is required")
 	}
 	if req.GetCommissionRateBps() < 0 || req.GetCommissionRateBps() > 10000 {
 		return nil, status.Error(codes.InvalidArgument, "commission_rate_bps must be between 0 and 10000")
+	}
+	if req.GetCommissionRateBps() != defaultCategoryCommissionRateBps && !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+		return nil, status.Error(codes.PermissionDenied, "insufficient permissions to set custom category commission rate")
 	}
 
 	rawSlug := strings.TrimSpace(req.GetSlug())
@@ -347,6 +351,9 @@ func (s *Server) UpdateCategory(ctx context.Context, req *productv1.UpdateCatego
 		commissionRateBps := existing.CommissionRateBps
 		if commissionExplicit {
 			commissionRateBps = req.GetCommissionRateBps()
+		}
+		if commissionExplicit && commissionRateBps != existing.CommissionRateBps && !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+			return status.Error(codes.PermissionDenied, "insufficient permissions to modify category commission rate")
 		}
 
 		sortOrder := existing.SortOrder
@@ -1650,14 +1657,12 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 
 	publicOnly := true
 	matchSKUCode := false
-	if len(skuIDs) == 0 {
-		if claims, ok := auth.ClaimsFromContext(ctx); ok {
-			if auth.HasCapability(claims, auth.CapProductsRead) {
-				publicOnly = false
-			} else if auth.HasRole(claims, auth.RoleSeller) && shopID != "" && claims.ShopID == shopID {
-				publicOnly = false
-				matchSKUCode = true
-			}
+	if claims, ok := auth.ClaimsFromContext(ctx); ok {
+		if auth.HasCapability(claims, auth.CapProductsRead) {
+			publicOnly = false
+		} else if len(skuIDs) == 0 && auth.HasRole(claims, auth.RoleSeller) && shopID != "" && claims.ShopID == shopID {
+			publicOnly = false
+			matchSKUCode = true
 		}
 	}
 
@@ -1700,16 +1705,36 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 	}
 
 	prodIDs := make([]string, len(prods))
+	prodIDSet := make(map[string]struct{}, len(prods))
 	for i, p := range prods {
 		prodIDs[i] = p.ID
+		prodIDSet[p.ID] = struct{}{}
 	}
 	allSKUs, err := s.store.ListSKUsByProductIDs(ctx, prodIDs)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "load skus for products: %v", err)
 	}
 	skusByProd := make(map[string][]store.SKU, len(prods))
+	seenSKUs := make(map[string]struct{}, len(allSKUs))
 	for _, sk := range allSKUs {
 		skusByProd[sk.ProductID] = append(skusByProd[sk.ProductID], sk)
+		seenSKUs[sk.ID] = struct{}{}
+	}
+	if !publicOnly && len(skuIDs) > 0 {
+		extraSKUs, bErr := s.store.GetSKUsBatch(ctx, skuIDs)
+		if bErr != nil {
+			return nil, status.Errorf(codes.Internal, "load requested skus: %v", bErr)
+		}
+		for _, sk := range extraSKUs {
+			if _, inPage := prodIDSet[sk.ProductID]; !inPage {
+				continue
+			}
+			if _, already := seenSKUs[sk.ID]; already {
+				continue
+			}
+			seenSKUs[sk.ID] = struct{}{}
+			skusByProd[sk.ProductID] = append(skusByProd[sk.ProductID], sk)
+		}
 	}
 
 	out := make([]*productv1.Product, 0, len(prods))
@@ -1882,11 +1907,8 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "authentication required")
 	}
-	if strings.TrimSpace(claims.Service) != "" {
-		return nil, status.Error(codes.PermissionDenied, "service token not allowed on ReserveStock")
-	}
-	if strings.TrimSpace(claims.UserID()) == "" {
-		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	if claims.Service != "order-service" {
+		return nil, status.Error(codes.PermissionDenied, "only order-service may reserve stock")
 	}
 	orderID := strings.TrimSpace(req.GetOrderId())
 	if orderID == "" {
@@ -1994,6 +2016,7 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 					ReservedBefore: sku.ReservedStock,
 					ReservedAfter:  updated.ReservedStock,
 					Reason:         "order stock reservation",
+					ActorID:        claims.Service,
 				}); histErr != nil {
 					return histErr
 				}

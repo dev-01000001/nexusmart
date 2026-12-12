@@ -144,6 +144,8 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
         "POST /api/seller/site/publish (v2)"
       );
       assert.equal(pubV2.version.version_number, 2);
+      const v2VersionId = pubV2.version.id;
+      assert.ok(v2VersionId, "publish v2 must return version.id");
 
       const liveV2 = await siteProbe.page("/");
       expectStatus(liveV2, 200, `GET ${testHost}/ after publish v2`);
@@ -164,6 +166,143 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
 
       const versions = expectStatus(await sellerA.client.get("/api/seller/site/versions"), 200, "GET /api/seller/site/versions");
       assert.ok((versions.versions ?? []).length >= 2, "versions history must list >= 2 versions");
+
+      // --- 4b. Round 2 on the SAME host (L-14): republish v3, rollback to v2, publish/update/delete a content page (each visible on web within <= 5s) ---
+      const v3Hero = `Tieu De Phien Ban V3 ${runTag}`;
+      const draftV3Cfg = makeSiteConfig({
+        brandName: `Thu Nghiem ${runTag}`,
+        heroTitle: v3Hero,
+        accentColor: "#1E3A8A",
+      });
+      expectStatus(
+        await sellerA.client.put("/api/seller/site/draft", { subdomain: subTest, config: draftV3Cfg }),
+        200,
+        "PUT /api/seller/site/draft (v3 round 2)"
+      );
+      const pubV3 = expectStatus(
+        await sellerA.client.post("/api/seller/site/publish", { note: "Publish v3 round 2" }),
+        200,
+        "POST /api/seller/site/publish (v3 round 2)"
+      );
+      assert.ok(pubV3.version.version_number >= 3, "publish v3 round 2 must increment version_number");
+
+      await pollUntil(
+        `round 2 publish v3 visible on web ${testHost}/ within 5s`,
+        async () => {
+          const r = await siteProbe.page("/");
+          const ok = r.status === 200 && r.text.includes(v3Hero) && !r.text.includes(v1Hero) && !r.text.includes(v2Hero);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
+
+      const rbV2 = expectStatus(
+        await sellerA.client.post("/api/seller/site/rollback", { version_id: v2VersionId, note: "Rollback to v2 round 2" }),
+        200,
+        "POST /api/seller/site/rollback (v2 round 2)"
+      );
+      assert.equal(rbV2.site.published_version_id, v2VersionId);
+
+      await pollUntil(
+        `round 2 rollback to v2 visible on web ${testHost}/ within 5s`,
+        async () => {
+          const r = await siteProbe.page("/");
+          const ok = r.status === 200 && r.text.includes(v2Hero) && !r.text.includes(v3Hero);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
+
+      const pageSlug = `bao-quan-r2-${runTag}`;
+      const pageTitleV1 = `Huong dan bao quan V1 ${runTag}`;
+      const pageBodyV1 = `Noi dung trang phien ban mot ${runTag}`;
+      const pageTitleV2 = `Huong dan bao quan V2 ${runTag}`;
+      const pageBodyV2 = `Noi dung trang phien ban hai ${runTag}`;
+
+      const createdPage = expectStatus(
+        await sellerA.client.post("/api/seller/site/pages", {
+          slug: pageSlug,
+          title: pageTitleV1,
+          meta_title: pageTitleV1,
+          meta_description: `Mo ta trang ${runTag}`,
+          blocks: [{ id: "p1", type: "paragraph", props: { text: pageBodyV1 } }],
+        }),
+        201,
+        "POST /api/seller/site/pages (round 2)"
+      );
+      const pageId = createdPage.page?.id;
+      assert.ok(pageId, "created content page must return page.id");
+
+      expectStatus(
+        await sellerA.client.post(`/api/seller/site/pages/${encodeURIComponent(pageId)}/publish`, {}),
+        200,
+        "POST /api/seller/site/pages/[id]/publish (v1)"
+      );
+      await pollUntil(
+        `published content page /pages/${pageSlug} visible on web ${testHost} within 5s`,
+        async () => {
+          const r = await siteProbe.page(`/pages/${pageSlug}`);
+          const ok = r.status === 200 && r.text.includes(pageTitleV1) && r.text.includes(pageBodyV1);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
+
+      expectStatus(
+        await sellerA.client.put(`/api/seller/site/pages/${encodeURIComponent(pageId)}`, {
+          slug: pageSlug,
+          title: pageTitleV2,
+          meta_title: pageTitleV2,
+          meta_description: `Mo ta trang v2 ${runTag}`,
+          blocks: [{ id: "p1", type: "paragraph", props: { text: pageBodyV2 } }],
+        }),
+        200,
+        "PUT /api/seller/site/pages/[id] (v2)"
+      );
+      expectStatus(
+        await sellerA.client.post(`/api/seller/site/pages/${encodeURIComponent(pageId)}/publish`, {}),
+        200,
+        "POST /api/seller/site/pages/[id]/publish (v2)"
+      );
+      await pollUntil(
+        `republished content page /pages/${pageSlug} v2 visible on web ${testHost} within 5s`,
+        async () => {
+          const r = await siteProbe.page(`/pages/${pageSlug}`);
+          const ok =
+            r.status === 200 &&
+            r.text.includes(pageTitleV2) &&
+            r.text.includes(pageBodyV2) &&
+            !r.text.includes(pageBodyV1);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
+
+      expectStatus(
+        await sellerA.client.del(`/api/seller/site/pages/${encodeURIComponent(pageId)}`),
+        200,
+        "DELETE /api/seller/site/pages/[id]"
+      );
+      await pollUntil(
+        `deleted content page /pages/${pageSlug} returns 404 on web ${testHost} within 5s`,
+        async () => {
+          const r = await siteProbe.page(`/pages/${pageSlug}`);
+          const ok = r.status === 404 && !r.text.includes(pageBodyV2);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
+      await pollUntil(
+        `deleted content page /pages/${pageSlug} removed from web ${testHost}/sitemap.xml within 5s`,
+        async () => {
+          const r = await siteProbe.get("/sitemap.xml", {
+            headers: { accept: "application/xml,text/xml,*/*" },
+          });
+          const ok = r.status === 200 && !r.text.includes(`/pages/${pageSlug}`);
+          return [ok, `status=${r.status}`, r];
+        },
+        { timeoutMs: 5000, intervalMs: 250 }
+      );
 
       // --- 5. Bad theme/section payloads rejected (unknown fields, javascript:/data: URLs, low contrast, reserved/dup subdomains, XSS) ---
       const baseValid = makeSiteConfig({ brandName: "SecCheck", heroTitle: v1Hero });

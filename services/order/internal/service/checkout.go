@@ -427,8 +427,9 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		}
 	}
 
-	// Saga Step 1: Reserve Stock (atomic optimistic locking, idempotent by checkoutGroupID).
-	if _, err := s.clients.Product.ReserveStock(ctx, &productv1.ReserveStockRequest{
+	// Saga Step 1: Reserve Stock (atomic optimistic locking, idempotent by checkoutGroupID)
+	// using order-service's internal service token (v-07).
+	if _, err := s.clients.Product.ReserveStock(clients.WithInternalAdminContext(ctx), &productv1.ReserveStockRequest{
 		OrderId: checkoutGroupID,
 		Items:   allStockItems,
 	}); err != nil {
@@ -594,9 +595,10 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 	if payReqErr != nil {
 		payErr = payReqErr
 	} else {
-		// P2 M6: Run CreatePayment with detachedCallerContext (keeps buyer JWT metadata while insulating
-		// payment initialization from client disconnect after orders have already been persisted).
-		payCtx, payCancel := detachedCallerContext(ctx, s.cfg.GRPCCallTimeout)
+		// P2 M6 + T17 v-14: Run CreatePayment with detachedCompensationContext (uses order-service
+		// internal service token while insulating payment initialization from client disconnect
+		// after orders have already been persisted).
+		payCtx, payCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 		defer payCancel()
 		payResp, payErr = s.clients.Payment.CreatePayment(payCtx, payReq)
 	}
@@ -2470,6 +2472,11 @@ func buildCheckoutBatch(
 			},
 		}
 
+		var paymentExpiresAtStr string
+		if orderParam.PaymentExpiresAt != nil && !orderParam.PaymentExpiresAt.IsZero() {
+			paymentExpiresAtStr = orderParam.PaymentExpiresAt.UTC().Format(time.RFC3339)
+		}
+
 		createdPayload, err := json.Marshal(events.OrderCreatedPayload{
 			CheckoutGroupID:  checkoutGroupID,
 			OrderID:          orderID,
@@ -2479,6 +2486,7 @@ func buildCheckoutBatch(
 			StorefrontShopID: storefrontShopID,
 			PaymentMethod:    methodStr,
 			TotalPayableVND:  p.totalPayableVND,
+			PaymentExpiresAt: paymentExpiresAtStr,
 		})
 		if err != nil {
 			return store.CheckoutBatch{}, err

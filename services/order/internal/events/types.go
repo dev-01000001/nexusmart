@@ -50,6 +50,7 @@ type OrderCreatedPayload struct {
 	StorefrontShopID string `json:"storefront_shop_id,omitempty"`
 	PaymentMethod    string `json:"payment_method"`
 	TotalPayableVND  int64  `json:"total_payable_vnd"`
+	PaymentExpiresAt string `json:"payment_expires_at,omitempty"`
 }
 
 // OrderConfirmedPayload matches docs/contracts.md Section 5.

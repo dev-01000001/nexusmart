@@ -733,6 +733,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 	var (
 		updatedUser     db.User
 		keptCurrent     bool
+		keptFamilyID    string
 		newRefreshPlain string
 	)
 	err = s.store.WithTx(ctx, func(q db.Querier) error {
@@ -769,6 +770,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 		}
 
 		keptCurrent = false
+		keptFamilyID = ""
 		newRefreshPlain = ""
 		if rawCurTok := strings.TrimSpace(req.GetCurrentRefreshToken()); rawCurTok != "" {
 			rt, rtErr := q.GetRefreshTokenByHash(ctx, hashToken(rawCurTok))
@@ -816,6 +818,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 						return crErr
 					}
 					keptCurrent = true
+					keptFamilyID = rt.FamilyID
 					newRefreshPlain = rPlain
 				}
 			}
@@ -871,8 +874,9 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 
 	if keptCurrent {
 		if waitErr := s.waitPastRevokedBefore(ctx, updatedUser.ID); waitErr == nil {
-			tok, _, _, signErr := s.authMgr.SignAccessToken(updatedUser.ID, updatedUser.Role, effectiveSellerShopID(updatedUser))
+			tok, jti, _, signErr := s.authMgr.SignAccessToken(updatedUser.ID, updatedUser.Role, effectiveSellerShopID(updatedUser))
 			if signErr == nil {
+				s.bindAccessTokenSession(ctx, jti, updatedUser.ID, keptFamilyID)
 				return &userv1.ChangePasswordResponse{
 					Ok:               true,
 					ReauthRequired:   false,

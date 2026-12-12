@@ -217,7 +217,7 @@ export function SellerCollectionsClient({
         backHref="/seller/products"
         subtitle={
           <span className="tabular-nums">
-            Nhóm sản phẩm thủ công hoặc tự động theo điều kiện để trưng bày trên website cửa hàng (
+            Tạo bộ sưu tập thủ công hoặc tự động theo điều kiện để trưng bày trên website cửa hàng (
             {formatInt(totalCount)}/{formatInt(MAX_COLLECTIONS_PER_SHOP)}).
           </span>
         }
@@ -381,7 +381,7 @@ export function SellerCollectionsClient({
               <EmptyState
                 icon={Search}
                 title="Không tìm thấy bộ sưu tập phù hợp"
-                description="Thử từ khóa khác hoặc chuyển sang tab Tất cả để xem toàn bộ bộ sưu tập."
+                description="Thử từ khóa khác hoặc chuyển sang mục Tất cả để xem toàn bộ bộ sưu tập."
                 action={
                   <Button
                     type="button"
@@ -590,7 +590,7 @@ export function SellerCollectionsClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa bộ sưu tập?</AlertDialogTitle>
+            <AlertDialogTitle>Xóa bộ sưu tập &ldquo;{deleteTarget?.title}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
               Bộ sưu tập &ldquo;{deleteTarget?.title}&rdquo; sẽ bị xóa vĩnh viễn khỏi cửa hàng. Các
               sản phẩm bên trong vẫn được giữ nguyên.

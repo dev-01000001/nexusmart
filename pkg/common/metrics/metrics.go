@@ -3,11 +3,13 @@ package metrics
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
@@ -168,10 +170,13 @@ func NewOpsHandler(service string, readyFn func(context.Context) error, gatherer
 	mux.HandleFunc("/readyz", func(w http.ResponseWriter, req *http.Request) {
 		if readyFn != nil {
 			if err := readyFn(req.Context()); err != nil {
+				slog.WarnContext(req.Context(), "readiness check failed",
+					slog.String("service", service),
+					slog.String("error", logger.ScrubSecrets(err.Error())),
+				)
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 					"status":  "not_ready",
 					"service": service,
-					"error":   err.Error(),
 				})
 				return
 			}

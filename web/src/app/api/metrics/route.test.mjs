@@ -287,6 +287,85 @@ test("GET /api/metrics enforces internal-only network guard and optional METRICS
   }
 });
 
+test("isMetricsRequestAuthorized does not fall back to internal IP when METRICS_TOKEN is set", async () => {
+  const tokenEnv = { METRICS_TOKEN: "metrics-scrape-secret-token-01" };
+
+  // Token configured + internal XFF + wrong bearer -> false
+  assert.equal(
+    isMetricsRequestAuthorized(
+      makeReq({
+        "x-forwarded-for": "127.0.0.1",
+        authorization: "Bearer wrong-secret",
+      }),
+      tokenEnv
+    ),
+    false
+  );
+
+  // Token configured + internal XFF + missing bearer -> false
+  assert.equal(
+    isMetricsRequestAuthorized(makeReq({ "x-forwarded-for": "127.0.0.1" }), tokenEnv),
+    false
+  );
+
+  // Token configured + internal remoteAddress + missing bearer -> false
+  assert.equal(
+    isMetricsRequestAuthorized(makeReq({}), tokenEnv, { remoteAddress: "127.0.0.1" }),
+    false
+  );
+
+  // Token configured + internal XFF + matching bearer -> true
+  assert.equal(
+    isMetricsRequestAuthorized(
+      makeReq({
+        "x-forwarded-for": "127.0.0.1",
+        authorization: "Bearer metrics-scrape-secret-token-01",
+      }),
+      tokenEnv
+    ),
+    true
+  );
+
+  // Empty token + internal XFF -> true (preserves existing internal-IP behavior)
+  assert.equal(
+    isMetricsRequestAuthorized(makeReq({ "x-forwarded-for": "127.0.0.1" }), {
+      METRICS_TOKEN: "",
+    }),
+    true
+  );
+  assert.equal(isMetricsRequestAuthorized(makeReq({ "x-forwarded-for": "127.0.0.1" }), {}), true);
+
+  // Route-level check with process.env.METRICS_TOKEN set and internal XFF
+  const prevToken = process.env.METRICS_TOKEN;
+  process.env.METRICS_TOKEN = "metrics-scrape-secret-token-01";
+  try {
+    const badRes = await GET(
+      makeReq({
+        "x-forwarded-for": "127.0.0.1",
+        authorization: "Bearer wrong-secret",
+      })
+    );
+    assert.equal(badRes.status, 404);
+
+    const missingRes = await GET(makeReq({ "x-forwarded-for": "127.0.0.1" }));
+    assert.equal(missingRes.status, 404);
+
+    const okRes = await GET(
+      makeReq({
+        "x-forwarded-for": "127.0.0.1",
+        authorization: "Bearer metrics-scrape-secret-token-01",
+      })
+    );
+    assert.equal(okRes.status, 200);
+  } finally {
+    if (prevToken === undefined) {
+      delete process.env.METRICS_TOKEN;
+    } else {
+      process.env.METRICS_TOKEN = prevToken;
+    }
+  }
+});
+
 test("gw() records normalized route, status class, and latency without changing response/error behavior", async () => {
   resetMetricsForTest();
   const origFetch = globalThis.fetch;

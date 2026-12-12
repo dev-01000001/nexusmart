@@ -880,7 +880,7 @@ func (m *MemoryStore) filterProductsLocked(filter ListProductsFilter) []Product 
 		}
 		matchedBySKUs = make(map[string]bool)
 		for _, s := range m.skus {
-			if wantSKUs[s.ID] && s.Status != SKUStatusInactive {
+			if wantSKUs[s.ID] && (!filter.PublicOnly || s.Status != SKUStatusInactive) {
 				matchedBySKUs[s.ProductID] = true
 			}
 		}
@@ -893,13 +893,8 @@ func (m *MemoryStore) filterProductsLocked(filter ListProductsFilter) []Product 
 		if p.DeletedAt != nil {
 			continue
 		}
-		if matchedBySKUs != nil {
-			if !matchedBySKUs[p.ID] {
-				continue
-			}
-			if p.ShopSuspended || (p.Status != ProductStatusApproved && p.Status != ProductStatusOutOfStock) {
-				continue
-			}
+		if matchedBySKUs != nil && !matchedBySKUs[p.ID] {
+			continue
 		}
 		if filter.CategoryID != "" && !allowedCats[p.CategoryID] {
 			continue

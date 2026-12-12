@@ -321,18 +321,31 @@ func (h *handler) handleListCategoriesWithCommission(w http.ResponseWriter, r *h
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"categories": cats})
 }
 
+const defaultCategoryCommissionRateBps int32 = 500
+
 func (h *handler) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name              string `json:"name"`
 		Slug              string `json:"slug"`
 		ParentID          string `json:"parent_id"`
-		CommissionRateBps int32  `json:"commission_rate_bps"`
+		CommissionRateBps *int32 `json:"commission_rate_bps"`
 		SortOrder         int32  `json:"sort_order"`
 		IsProhibited      bool   `json:"is_prohibited"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
+	}
+	commissionRateBps := defaultCategoryCommissionRateBps
+	if body.CommissionRateBps != nil {
+		commissionRateBps = *body.CommissionRateBps
+		if commissionRateBps != defaultCategoryCommissionRateBps {
+			claims, ok := auth.ClaimsFromContext(r.Context())
+			if !ok || !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+				httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "insufficient permissions to set custom category commission rate")
+				return
+			}
+		}
 	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
@@ -341,7 +354,7 @@ func (h *handler) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 		Name:              body.Name,
 		Slug:              body.Slug,
 		ParentId:          body.ParentID,
-		CommissionRateBps: body.CommissionRateBps,
+		CommissionRateBps: commissionRateBps,
 		SortOrder:         body.SortOrder,
 		IsProhibited:      body.IsProhibited,
 	})
@@ -389,6 +402,30 @@ func (h *handler) handleUpdateCategory(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
+
+	if body.CommissionRateBps != nil {
+		claims, ok := auth.ClaimsFromContext(r.Context())
+		if !ok || !auth.HasCapability(claims, auth.CapFeesCategoryWrite) {
+			listResp, listErr := h.clients.Product.ListCategories(ctx, &productv1.ListCategoriesRequest{})
+			if listErr != nil {
+				httpx.WriteGRPCError(w, r, listErr)
+				return
+			}
+			var existingBps int32
+			found := false
+			for _, c := range listResp.GetCategories() {
+				if c.GetId() == req.GetId() {
+					existingBps = c.GetCommissionRateBps()
+					found = true
+					break
+				}
+			}
+			if !found || existingBps != *body.CommissionRateBps {
+				httpx.WriteError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "insufficient permissions to modify category commission rate")
+				return
+			}
+		}
+	}
 
 	h.captureCategoryAuditBefore(r, req.GetId())
 
@@ -968,6 +1005,11 @@ func (h *handler) handleAdminListProducts(w http.ResponseWriter, r *http.Request
 		return
 	}
 	q := r.URL.Query()
+	skuIDs, skuErr := parseSKUIDsQuery(q)
+	if skuErr != "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", skuErr)
+		return
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
@@ -978,6 +1020,7 @@ func (h *handler) handleAdminListProducts(w http.ResponseWriter, r *http.Request
 		Status:      parseProductStatus(q.Get("status")),
 		MinPriceVnd: httpx.ParseInt64Query(r, "min_price_vnd", 0),
 		MaxPriceVnd: httpx.ParseInt64Query(r, "max_price_vnd", 0),
+		SkuIds:      skuIDs,
 		SortBy:      normalizeProductSortQuery(q.Get("sort_by")),
 		Page:        page,
 		PageSize:    pageSize,

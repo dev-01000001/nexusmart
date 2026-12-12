@@ -23,9 +23,30 @@ export function useAdminShopNames(
 
   const idKey = useMemo(() => parseAdminShopNameIds(shopIds, Infinity).sort().join(","), [shopIds]);
 
+  // Stabilize initialNames by content so unstable inline objects never retrigger effects or memos.
+  const initialNamesSerialized = useMemo(() => {
+    const entries: Array<[string, string]> = [];
+    for (const [rawId, rawName] of Object.entries(opts?.initialNames ?? {})) {
+      const id = rawId.trim();
+      const name = typeof rawName === "string" ? rawName.trim() : "";
+      if (id && name) entries.push([id, name]);
+    }
+    if (entries.length === 0) return "";
+    entries.sort(([a], [b]) => a.localeCompare(b));
+    return JSON.stringify(entries);
+  }, [opts?.initialNames]);
+
+  const stableInitialNames = useMemo<Record<string, string>>(() => {
+    if (!initialNamesSerialized) return {};
+    const entries = JSON.parse(initialNamesSerialized) as Array<[string, string]>;
+    const out: Record<string, string> = {};
+    for (const [id, name] of entries) out[id] = name;
+    return out;
+  }, [initialNamesSerialized]);
+
   useEffect(() => {
-    for (const [id, name] of Object.entries(opts?.initialNames ?? {})) {
-      if (id && name.trim()) shopNameCache.set(id, name.trim());
+    for (const [id, name] of Object.entries(stableInitialNames)) {
+      if (id && name) shopNameCache.set(id, name);
     }
     if (!enabled || !idKey) return;
     const uncached = idKey.split(",").filter((id) => !shopNameCache.has(id));
@@ -44,23 +65,24 @@ export function useAdminShopNames(
             setFetched((prev) => ({ ...prev, ...added }));
           }
         } catch {
-          // Transient/auth error: leave cache untouched so resolved names stay intact and missing IDs retry later.
+          // Stop batch loop immediately on transient/auth error so remaining batches are not sent.
+          break;
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [enabled, idKey, opts?.initialNames]);
+  }, [enabled, idKey, stableInitialNames]);
 
   const shopNames = useMemo(() => {
-    const out: Record<string, string> = { ...(opts?.initialNames ?? {}), ...fetched };
+    const out: Record<string, string> = { ...stableInitialNames, ...fetched };
     for (const id of idKey ? idKey.split(",") : []) {
       const cached = shopNameCache.get(id);
       if (cached) out[id] = cached;
     }
     return out;
-  }, [fetched, idKey, opts?.initialNames]);
+  }, [fetched, idKey, stableInitialNames]);
 
   const getShopName = useCallback(
     (shopId: string | null | undefined, formatOpts?: { prefix?: boolean }) =>

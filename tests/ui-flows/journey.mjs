@@ -1131,7 +1131,10 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("spinbutton", { name: /^Khối lượng / })
           .fill("1250");
 
-        const catCombo = page.getByRole("combobox", { name: "Ngành hàng" });
+        const catCombo = page.getByRole("combobox", {
+          name: "Danh mục",
+          exact: true,
+        });
         await catCombo.scrollIntoViewIfNeeded();
         await catCombo.click();
         const prefCat = page.getByRole("option", {
@@ -1156,7 +1159,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           await realFallbackCat.first().click();
         } else {
           throw new Error(
-            "Không tìm thấy ngành hàng hợp lệ (Gốm sứ / Gia dụng / Áo thun) trong combobox Ngành hàng",
+            "Không tìm thấy danh mục hợp lệ (Gốm sứ / Gia dụng / Áo thun) trong combobox Danh mục",
           );
         }
 
@@ -2489,7 +2492,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
       id: "s19",
       name: "journey:s19-seller-customers-crm",
       actor: "seller",
-      title: "Người bán quản lý khách hàng, ghi chú, gắn tag và lọc theo tag",
+      title: "Người bán quản lý khách hàng, ghi chú, gắn nhãn và lọc theo nhãn",
       async fn(page, seg) {
         const sellerTok = await ensureSellerToken();
         const codOrdRes = await gwJson(
@@ -2572,16 +2575,16 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .waitFor({ state: "visible", timeout: 15_000 });
 
         const noteText = "Khách thân thiết, ưu tiên đóng gói chống sốc";
-        seg.cap("[Người bán] Nhập ghi chú chăm sóc và gắn tag vip");
+        seg.cap("[Người bán] Nhập ghi chú chăm sóc và gắn nhãn vip");
         await page
           .getByRole("textbox", { name: "Ghi chú", exact: true })
           .fill(noteText);
         await page
-          .getByRole("textbox", { name: "Tag", exact: true })
+          .getByRole("textbox", { name: "Nhãn", exact: true })
           .fill("vip");
         await page.getByRole("button", { name: "Thêm", exact: true }).click();
         await page
-          .getByRole("button", { name: "Xóa tag vip", exact: true })
+          .getByRole("button", { name: "Xóa nhãn vip", exact: true })
           .waitFor({ state: "visible", timeout: 8_000 });
 
         const saveBar = page.getByRole("region", {
@@ -2611,19 +2614,19 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           `Ghi chú sau khi tải lại không khớp: "${reloadedNote}"`,
         );
         await page
-          .getByRole("button", { name: "Xóa tag vip", exact: true })
+          .getByRole("button", { name: "Xóa nhãn vip", exact: true })
           .waitFor({ state: "visible", timeout: 10_000 });
 
         // Back to customer list -> filter by tag "vip" -> exactly 1 customer row.
-        seg.cap("[Người bán] Quay lại danh sách khách hàng và lọc theo tag vip");
+        seg.cap("[Người bán] Quay lại danh sách khách hàng và lọc theo nhãn vip");
         await gotoPage(page, `${origin}/seller/customers`);
         const tagFilterTrigger = page.getByRole("combobox", {
-          name: "Lọc theo tag",
+          name: "Lọc theo nhãn",
           exact: true,
         });
         await radixSelect(page, tagFilterTrigger, /^vip$/i);
         await pollUntil(
-          'Bộ lọc tag "vip" hiển thị đúng 1 dòng khách hàng',
+          'Bộ lọc nhãn "vip" hiển thị đúng 1 dòng khách hàng',
           async () => {
             const rows = page.getByRole("row");
             const count = await rows.count();
@@ -2658,7 +2661,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("heading", { level: 1, name: st.buyer.name, exact: true })
           .waitFor({ state: "visible", timeout: 12_000 });
 
-        seg.cap("[Người bán] Hoàn tất CRM khách hàng (tag vip + liên kết từ đơn)");
+        seg.cap("[Người bán] Hoàn tất CRM khách hàng (nhãn vip + liên kết từ đơn)");
         return `buyerId=${st.buyerId} orders=2 spent=${expectedSpentVnd} tag=vip`;
       },
     },
@@ -2687,7 +2690,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("textbox", { name: "Tên bộ sưu tập", exact: true })
           .fill("Gốm tuyển chọn");
         await page
-          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .getByRole("textbox", { name: "Đường dẫn", exact: true })
           .fill("gom-tuyen-chon");
         await page
           .getByRole("textbox", { name: "Mô tả", exact: true })
@@ -2754,7 +2757,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("textbox", { name: "Tên bộ sưu tập", exact: true })
           .fill("Sản phẩm sẵn hàng");
         await page
-          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .getByRole("textbox", { name: "Đường dẫn", exact: true })
           .fill("san-pham-san-hang");
         await page.getByRole("radio", { name: /Tự động/i }).click();
 
@@ -2900,7 +2903,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .getByRole("textbox", { name: "Tiêu đề trang", exact: true })
           .fill("Hướng dẫn bảo quản");
         await page
-          .getByRole("textbox", { name: "Đường dẫn (slug)", exact: true })
+          .getByRole("textbox", { name: /^Đường dẫn(?:\s*\([^)]+\))?$/ })
           .fill("huong-dan-bao-quan");
 
         const toolbar = page.getByRole("toolbar", {

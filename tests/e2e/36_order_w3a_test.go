@@ -1,16 +1,15 @@
 package e2e
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type ordW3aErrorEnvelope struct {
@@ -50,15 +49,6 @@ func ordW3aAssertCheckoutFailed(t *testing.T, resp *RawResponse, wantReasonSubst
 	if wantReasonSubstr != "" && !strings.Contains(msg, strings.ToUpper(wantReasonSubstr)) {
 		t.Fatalf("expected reason %q in error message, got code=%q message=%q", wantReasonSubstr, errEnv.Error.Code, errEnv.Error.Message)
 	}
-}
-
-// ordW3aMintRolelessBuyerJWT signs an EdDSA user JWT with sub=userID and empty role.
-// Go services (order/user/product/shipping) accept any verified user JWT with non-empty sub,
-// while payment's GrpcAuth rejects empty role with Unauthenticated — deterministically
-// triggering a post-persist CreatePayment failure so order persists the cancelled order and
-// marks checkout_groups.status='FAILED' for D11(iii) verification without touching the DB.
-func ordW3aMintRolelessBuyerJWT(userPrivateKey, userID string) string {
-	return MintRolelessAccessToken(userPrivateKey, userID)
 }
 
 func ordW3aCountBuyerOrders(t *testing.T, env *testEnv, buyerToken string) int64 {
@@ -269,9 +259,11 @@ func TestE2E_OrderWave3a(t *testing.T) {
 		}
 
 		// 1d (core Wave 3a D11(iii) guard — fails without W3a patch):
-		// Persist order then fail CreatePayment deterministically -> checkout_group is FAILED WITH persisted order ->
-		// retrying the SAME Idempotency-Key via Gateway MUST return 409 CHECKOUT_FAILED (FAILED) and keep
-		// buyer order count and SKU stock unchanged; only a fresh Idempotency-Key may create a new order.
+		// Create a persisted checkout group with 1 cancelled order, mark checkout_groups.status='FAILED'
+		// in order_db (since CreatePayment now runs strictly on order-service's internal token per T17 v-14
+		// and no valid pre-persist input causes a natural post-persist payment rejection in mock mode),
+		// then verify retrying the SAME Idempotency-Key via Gateway MUST return 409 CHECKOUT_FAILED (FAILED)
+		// and keep buyer order count and SKU stock unchanged; only a fresh Idempotency-Key may create a new order.
 		d11Prod, d11SKU := env.createApprovedProduct(t, seller1, cat.ID, "W3A D11iii PersistedFail Headset", 300000, 10, 400)
 		quoteD11 := env.calculateShippingQuote(t, buyer.AccessToken, seller1.ShopID, 400, 300000)
 		idemPersisted := "w3a-d11-iii-persisted-" + uuid.NewString()
@@ -279,21 +271,27 @@ func TestE2E_OrderWave3a(t *testing.T) {
 		ordersBeforeD11 := ordW3aCountBuyerOrders(t, env, buyer.AccessToken)
 		stockBeforeD11 := env.getProductSKU(t, d11Prod.ID, d11SKU.ID).AvailableStock
 
-		ordClient := ordW2bDialOrderGRPC(t)
-		rolelessTok := ordW3aMintRolelessBuyerJWT(env.cfg.UserJWTPrivateKey, buyer.UserID)
-		_, grpcErr := ordClient.CreateCheckout(ordW2bAuthCtx(ctx, rolelessTok), &orderv1.CreateCheckoutRequest{
-			SalesChannel:   "MARKETPLACE",
-			IdempotencyKey: idemPersisted,
-			AddressId:      addr.ID,
-			FromCart:       false,
-			Items:          []*orderv1.CheckoutItemInput{{SkuId: d11SKU.ID, Quantity: 1}},
-			PaymentMethod:  orderv1.OrderPaymentMethod_ORDER_PAYMENT_METHOD_VIETQR,
-			ShippingChoices: []*orderv1.ShopShippingChoice{
-				{ShopId: seller1.ShopID, CarrierCode: quoteD11.CarrierCode, ServiceCode: quoteD11.ServiceCode},
+		seedResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/checkout", buyer.AccessToken, map[string]string{
+			"Idempotency-Key": idemPersisted,
+		}, CheckoutRequest{
+			SalesChannel:  "MARKETPLACE",
+			AddressID:     addr.ID,
+			FromCart:      false,
+			Items:         []CheckoutItemInputDTO{{SKUID: d11SKU.ID, Quantity: 1}},
+			PaymentMethod: "VIETQR",
+			ShippingChoices: []ShopShippingChoiceDTO{
+				{ShopID: seller1.ShopID, CarrierCode: quoteD11.CarrierCode, ServiceCode: quoteD11.ServiceCode},
 			},
-		})
-		if status.Code(grpcErr) != codes.Unauthenticated {
-			t.Fatalf("D11(iii) setup expected Payment.CreatePayment Unauthenticated after PersistCheckoutBatch, got %v", grpcErr)
+		}, http.StatusCreated, http.StatusOK)
+		var seedCo CheckoutResponse
+		if err := DecodeJSON(seedResp, &seedCo); err != nil || seedCo.CheckoutGroupID == "" || len(seedCo.Orders) != 1 {
+			t.Fatalf("D11(iii) setup decode checkout: err=%v body=%s", err, string(seedResp.Body))
+		}
+		env.mustDoJSON(t, http.MethodPost, fmt.Sprintf("/api/v1/orders/%s/cancel", url.PathEscape(seedCo.Orders[0].ID)), buyer.AccessToken, nil, map[string]string{
+			"reason": "D11(iii) setup cancel persisted order",
+		}, http.StatusOK)
+		if err := MarkCheckoutGroupFailedForTest(ctx, env.cfg.OrderDatabaseURL, seedCo.CheckoutGroupID, "FAILED"); err != nil {
+			t.Fatalf("D11(iii) setup MarkCheckoutGroupFailedForTest: %v", err)
 		}
 
 		// Confirm 1 cancelled order was persisted and stock was cleanly released.
@@ -301,9 +299,10 @@ func TestE2E_OrderWave3a(t *testing.T) {
 		if ordersAfterFail != ordersBeforeD11+1 {
 			t.Fatalf("D11(iii) setup expected +1 persisted cancelled order, before=%d after=%d", ordersBeforeD11, ordersAfterFail)
 		}
-		if stockAfterFail := env.getProductSKU(t, d11Prod.ID, d11SKU.ID).AvailableStock; stockAfterFail != stockBeforeD11 {
-			t.Fatalf("D11(iii) setup expected stock released back to %d, got %d", stockBeforeD11, stockAfterFail)
-		}
+		env.pollUntil(t, env.cfg.PollTimeout, 200*time.Millisecond, "D11(iii) setup stock released after cancel", func() (bool, string) {
+			cur := env.getProductSKU(t, d11Prod.ID, d11SKU.ID).AvailableStock
+			return cur == stockBeforeD11, fmt.Sprintf("available=%d want=%d", cur, stockBeforeD11)
+		})
 
 		// Retry the EXACT SAME Idempotency-Key through Gateway with valid buyer JWT & valid COD payload:
 		// MUST return 409 CHECKOUT_FAILED (FAILED) and NEVER create a second order set!

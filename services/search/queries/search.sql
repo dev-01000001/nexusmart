@@ -489,7 +489,7 @@ WHERE product_id = ANY($1::text[])
 ORDER BY product_id ASC
 FOR SHARE;
 
--- name: LockLiveProductForMeiliRefresh :one
+-- name: LockLiveProductsForMeiliRefresh :many
 SELECT
     product_id, shop_id, category_id, category_ancestor_ids,
     name, name_folded, slug, description, thumbnail_url,
@@ -499,9 +499,10 @@ SELECT
     colors, colors_folded, color_codes, sizes, sizes_folded,
     deleted, text_hash, source_updated_at, updated_at
 FROM product_embeddings
-WHERE product_id = $1
+WHERE product_id = ANY($1::text[])
   AND deleted = FALSE
   AND status IN ('APPROVED', 'OUT_OF_STOCK')
+ORDER BY product_id ASC
 FOR UPDATE;
 
 -- name: ListProductsByCategoryBranch :many

@@ -32,7 +32,8 @@ const ROLE_STAGE = {
     caption:
       "Cửa hàng mang tên bạn, tồn kho đồng bộ theo từng SKU, thanh toán COD và VietQR minh bạch.",
     loginSubtitle: "Vào Kênh Người Bán hoặc Trang quản trị trên nền tảng NexusMart.",
-    registerSubtitle: "Mở cửa hàng mang tên riêng miễn phí, tồn kho cập nhật theo thời gian thực.",
+    registerSubtitle:
+      "Khởi tạo website cửa hàng trên tên miền riêng để bán hàng trực tiếp tới khách hàng.",
   },
   buyer: {
     label: "Khách hàng",
@@ -67,7 +68,11 @@ export function PlatformAuthFrame({
   const stage = ROLE_STAGE[role];
   const suggestedSlug = suggestedShopName ? suggestSubdomain(suggestedShopName) : "";
   const displayTitle =
-    mode === "register" ? (role === "seller" ? "Mở cửa hàng" : "Tạo tài khoản") : title;
+    mode === "register" && showRoleSwitch
+      ? role === "seller"
+        ? "Mở cửa hàng"
+        : "Tạo tài khoản"
+      : title;
   const resolvedSubtitle =
     subtitle ??
     (mode === "login"
@@ -108,7 +113,9 @@ export function PlatformAuthFrame({
                 {showRoleSwitch ? (
                   <div className="space-y-2">
                     <span className="block text-xs font-medium text-muted-foreground">
-                      Vai trò sử dụng
+                      {mode === "register"
+                        ? "Bạn đăng ký với vai trò"
+                        : "Bạn đăng nhập với vai trò"}
                     </span>
                     <ToggleGroup
                       type="single"
@@ -207,15 +214,17 @@ export interface PlatformRegisterFrameProps {
   initialRole?: AuthRoleStage;
   suggestedShopName?: string;
   rootDomain?: string;
+  initialStep?: "register" | "otp";
 }
 
 export function PlatformRegisterFrame({
   initialRole = "seller",
   suggestedShopName = "",
   rootDomain = "",
+  initialStep = "register",
 }: PlatformRegisterFrameProps) {
   const [selectedRole, setSelectedRole] = useState<AuthRoleStage>(initialRole);
-  const [step, setStep] = useState<"register" | "otp">("register");
+  const [step, setStep] = useState<"register" | "otp">(initialStep);
 
   const handleStepChange = useCallback((nextStep: "register" | "otp") => {
     setStep(nextStep);
@@ -226,8 +235,14 @@ export function PlatformRegisterFrame({
   return (
     <PlatformAuthFrame
       mode="register"
-      title={selectedRole === "seller" ? "Mở cửa hàng" : "Tạo tài khoản"}
-      subtitle={step === "otp" ? "Nhập mã xác thực 6 chữ số đã gửi đến email của bạn." : undefined}
+      title={
+        step === "otp"
+          ? "Xác thực email"
+          : selectedRole === "seller"
+            ? "Mở cửa hàng"
+            : "Tạo tài khoản"
+      }
+      subtitle={step === "otp" ? "Nhập mã xác thực 6 chữ số đã gửi tới email của bạn." : undefined}
       initialRole={initialRole}
       suggestedShopName={suggestedShopName}
       rootDomain={rootDomain}

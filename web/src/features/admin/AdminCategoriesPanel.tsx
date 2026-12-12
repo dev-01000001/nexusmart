@@ -52,6 +52,7 @@ export function AdminCategoriesPanel({
 }: AdminCategoriesPanelProps = {}) {
   const { showToast } = useAdminContext();
   const canWriteCategories = useAdminCapability("categories.write");
+  const canWriteCategoryFees = useAdminCapability("fees.category.write");
 
   const hasInitial = initialCategories !== undefined;
   const [categories, setCategories] = useState<GatewayCategory[]>(initialCategories ?? []);
@@ -114,16 +115,19 @@ export function AdminCategoriesPanel({
     setCreateError(null);
     setCreating(true);
     try {
+      const payload: Record<string, unknown> = {
+        name: cleanName,
+        slug: cleanSlug,
+        parent_id: newParentId || "",
+        sort_order: sortOrder,
+        is_prohibited: newIsProhibited,
+      };
+      if (canWriteCategoryFees) {
+        payload.commission_rate_bps = bps;
+      }
       await api<{ category: GatewayCategory }>("/api/admin/categories", {
         method: "POST",
-        json: {
-          name: cleanName,
-          slug: cleanSlug,
-          parent_id: newParentId || "",
-          commission_rate_bps: bps,
-          sort_order: sortOrder,
-          is_prohibited: newIsProhibited,
-        },
+        json: payload,
       });
       setNewName("");
       setNewSlug("");
@@ -164,18 +168,21 @@ export function AdminCategoriesPanel({
     setEditError(null);
     setSavingId(catId);
     try {
+      const payload: Record<string, unknown> = {
+        name: cleanName,
+        slug: cleanSlug,
+        parent_id: editParentId || "",
+        sort_order: sortOrder,
+        is_prohibited: editIsProhibited,
+      };
+      if (canWriteCategoryFees) {
+        payload.commission_rate_bps = bps;
+      }
       await api<{ category: GatewayCategory }>(
         `/api/admin/categories/${encodeURIComponent(catId)}`,
         {
           method: "PUT",
-          json: {
-            name: cleanName,
-            slug: cleanSlug,
-            parent_id: editParentId || "",
-            commission_rate_bps: bps,
-            sort_order: sortOrder,
-            is_prohibited: editIsProhibited,
-          },
+          json: payload,
         }
       );
       setEditingId(null);
@@ -226,7 +233,9 @@ export function AdminCategoriesPanel({
         <Card aria-labelledby="cat-create-heading">
           <CardHeader>
             <CardTitle id="cat-create-heading">Tạo danh mục mới</CardTitle>
-            <CardDescription>100 bps = 1,0% hoa hồng</CardDescription>
+            {canWriteCategoryFees ? (
+              <CardDescription>100 bps = 1,0% hoa hồng</CardDescription>
+            ) : null}
           </CardHeader>
           <form onSubmit={(e) => void handleCreate(e)} noValidate>
             <CardContent>
@@ -271,19 +280,21 @@ export function AdminCategoriesPanel({
                     />
                   </Field>
 
-                  <Field className="gap-1.5">
-                    <FieldLabel htmlFor="cat-new-bps">Hoa hồng (bps, ví dụ: 500 = 5%)</FieldLabel>
-                    <Input
-                      id="cat-new-bps"
-                      type="number"
-                      min={0}
-                      max={5000}
-                      step={1}
-                      value={newBps}
-                      onChange={(e) => setNewBps(e.target.value)}
-                      className="bg-card tabular-nums"
-                    />
-                  </Field>
+                  {canWriteCategoryFees ? (
+                    <Field className="gap-1.5">
+                      <FieldLabel htmlFor="cat-new-bps">Hoa hồng (bps, ví dụ: 500 = 5%)</FieldLabel>
+                      <Input
+                        id="cat-new-bps"
+                        type="number"
+                        min={0}
+                        max={5000}
+                        step={1}
+                        value={newBps}
+                        onChange={(e) => setNewBps(e.target.value)}
+                        className="bg-card tabular-nums"
+                      />
+                    </Field>
+                  ) : null}
 
                   <Field className="gap-1.5">
                     <FieldLabel htmlFor="cat-new-sort">Thứ tự hiển thị</FieldLabel>
@@ -421,7 +432,7 @@ export function AdminCategoriesPanel({
                             )}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
-                            {isEditing ? (
+                            {isEditing && canWriteCategoryFees ? (
                               <Input
                                 type="number"
                                 min={0}
@@ -536,22 +547,28 @@ export function AdminCategoriesPanel({
                               className="bg-card"
                             />
                           </Field>
-                          <div className="grid grid-cols-2 gap-3">
-                            <Field className="gap-1">
-                              <FieldLabel htmlFor={`m-cat-bps-${cat.id}`}>
-                                Hoa hồng (bps)
-                              </FieldLabel>
-                              <Input
-                                id={`m-cat-bps-${cat.id}`}
-                                type="number"
-                                min={0}
-                                max={5000}
-                                step={1}
-                                value={editBps}
-                                onChange={(e) => setEditBps(e.target.value)}
-                                className="bg-card tabular-nums"
-                              />
-                            </Field>
+                          <div
+                            className={
+                              canWriteCategoryFees ? "grid grid-cols-2 gap-3" : "grid grid-cols-1"
+                            }
+                          >
+                            {canWriteCategoryFees ? (
+                              <Field className="gap-1">
+                                <FieldLabel htmlFor={`m-cat-bps-${cat.id}`}>
+                                  Hoa hồng (bps)
+                                </FieldLabel>
+                                <Input
+                                  id={`m-cat-bps-${cat.id}`}
+                                  type="number"
+                                  min={0}
+                                  max={5000}
+                                  step={1}
+                                  value={editBps}
+                                  onChange={(e) => setEditBps(e.target.value)}
+                                  className="bg-card tabular-nums"
+                                />
+                              </Field>
+                            ) : null}
                             <Field className="gap-1">
                               <FieldLabel htmlFor={`m-cat-order-${cat.id}`}>
                                 Thứ tự hiển thị

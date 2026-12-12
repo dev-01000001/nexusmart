@@ -39,6 +39,7 @@ PROD_ENV = {
     "NOTIFICATION_SERVICE_JWT_PRIVATE_KEY": "prod-notification-svc-seed-material-05",
     "SEARCH_SERVICE_JWT_PRIVATE_KEY": "prod-search-svc-seed-material-06",
     "CHAT_SERVICE_JWT_PRIVATE_KEY": "prod-chat-svc-seed-material-08",
+    "ASSISTANT_SERVICE_JWT_PRIVATE_KEY": "prod-assistant-svc-seed-material-09",
     "CHAT_WS_TICKET_SECRET": "ProdChatWsTicketHmacSecret_2026_99",
     "ADMIN_BOOTSTRAP_PASSWORD": "ProdAdminStrongPassword_2026!",
     "BANK_ACCOUNT_KEY": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",

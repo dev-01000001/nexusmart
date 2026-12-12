@@ -140,20 +140,8 @@ func (s *Server) CreateShipment(ctx context.Context, req *shippingv1.CreateShipm
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "authentication required")
 	}
-	if claims.Service != "" {
-		if claims.Service != orderServiceIdentity {
-			return nil, status.Error(codes.PermissionDenied, "service identity not allowed for CreateShipment")
-		}
-	} else {
-		isSeller := auth.HasRole(claims, auth.RoleSeller)
-		if !isSeller && !auth.HasCapability(claims, auth.CapOrdersReviewResolve) {
-			return nil, status.Error(codes.PermissionDenied, "only seller or authorized operations staff may create shipments")
-		}
-		if isSeller {
-			if claims.ShopID == "" || req.GetShopId() == "" || claims.ShopID != req.GetShopId() {
-				return nil, status.Error(codes.PermissionDenied, "seller cannot create shipment for another shop")
-			}
-		}
+	if claims.Service != orderServiceIdentity {
+		return nil, status.Error(codes.PermissionDenied, "only order-service may create shipments")
 	}
 
 	in := service.CreateShipmentInput{

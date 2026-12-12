@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BUYER_RETURN_REASONS,
+  INITIAL_BUYER_RETURN_REASON,
+  SELECT_RETURN_REASON_HINT,
   buildEvidenceDownloadPath,
   buildExchangeSkuOptionsForOrder,
+  canAdvanceReturnWizardStep,
   getBuyerReturnCopy,
   getBuyerReturnStatusDescription,
+  isBuyerReturnReasonSelected,
   validateEvidenceKeys,
   validateReturnTypeAndExchange,
 } from "./orderReturnExchangeB09.ts";
@@ -153,4 +157,13 @@ test("Bug C (B09): buyer exchange copy uses 'đổi hàng' while refund keeps 't
   const otherIdx = BUYER_RETURN_REASONS.indexOf("Lý do khác");
   assert.ok(sizeIdx >= 0, "BUYER_RETURN_REASONS must include 'Không vừa kích cỡ'");
   assert.ok(otherIdx > sizeIdx, "'Không vừa kích cỡ' must appear before 'Lý do khác'");
+});
+
+test("L5: buyer return reason starts empty and gates step 1 advancement", () => {
+  assert.equal(INITIAL_BUYER_RETURN_REASON, "");
+  assert.equal(SELECT_RETURN_REASON_HINT, "Chọn lý do trả hàng");
+  assert.equal(isBuyerReturnReasonSelected(INITIAL_BUYER_RETURN_REASON), false);
+  assert.equal(isBuyerReturnReasonSelected(BUYER_RETURN_REASONS[0]), true);
+  assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: INITIAL_BUYER_RETURN_REASON }), false);
+  assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: BUYER_RETURN_REASONS[0] }), true);
 });

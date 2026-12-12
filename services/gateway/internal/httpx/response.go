@@ -217,11 +217,18 @@ func MapGRPCError(err error) (int, string, string) {
 			"NO_SUPPORTED_CARRIER_FOR_PICKUP",
 			"PUSH_SUBSCRIPTION_LIMIT_REACHED",
 			"PUSH_DISABLED",
+			"REFUND_EXCEEDS_PAID",
+			"CART_LIMIT_EXCEEDED",
+			"INVALID_PRICE",
+			"PROVIDER_UNSUPPORTED",
 		); code != "" {
 			return http.StatusConflict, code, msg
 		}
 		return http.StatusConflict, "FAILED_PRECONDITION", msg
 	case codes.ResourceExhausted:
+		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL"); code != "" {
+			return http.StatusTooManyRequests, code, msg
+		}
 		return http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", msg
 	case codes.DeadlineExceeded:
 		return http.StatusGatewayTimeout, "DEADLINE_EXCEEDED", "upstream service timed out"

@@ -21,7 +21,7 @@ func TestTurn19Item3_LocalizeReasonTableAndSuppression(t *testing.T) {
 		{
 			name:      "Order return refund",
 			in:        "Order return refund",
-			want:      "Hoàn tiền trả hàng cho đơn hàng",
+			want:      "Hoàn tiền cho yêu cầu trả hàng/hoàn tiền",
 			forbidden: []string{"Order", "refund"},
 		},
 		{
@@ -195,7 +195,7 @@ func TestTurn19Item3_AllReasonCallSitesInAppAndEmail(t *testing.T) {
 		n := repo.notifs[beforeNotifs]
 		m := mail.sent[beforeMails]
 		for _, text := range []string{n.Body, m.Body} {
-			if !strings.Contains(text, "Lý do: Hoàn tiền trả hàng cho đơn hàng") {
+			if !strings.Contains(text, "Lý do: Hoàn tiền cho yêu cầu trả hàng/hoàn tiền") {
 				t.Errorf("expected localized Vietnamese reason, got %q", text)
 			}
 			if strings.Contains(text, "Order return refund") {
@@ -342,7 +342,7 @@ func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
 		{"Shipment update delivering", "Shipment update: delivering", "Cập nhật vận đơn: Đang vận chuyển", []string{"Shipment", "delivering"}},
 		{"Shipment update cancelled", "Shipment update: cancelled", "Cập nhật vận đơn: Đã hủy vận đơn", []string{"Shipment", "cancelled"}},
 		{"Shipment update unknown status omitted", "Shipment update: custom_mystery_state", "", []string{"Shipment", "custom_mystery_state"}},
-		{"Return shipment VN prefix delivered", "Cập nhật vận đơn trả hàng: delivered", "Cập nhật vận đơn trả hàng: Hàng trả đã về kho cửa hàng", []string{"delivered"}},
+		{"Return shipment VN prefix delivered", "Cập nhật vận đơn trả hàng: delivered", "Cập nhật vận đơn trả hàng: Hàng trả đã đến cửa hàng", []string{"delivered"}},
 		{"Return shipment VN prefix returned", "Cập nhật vận đơn trả hàng: returned", "Cập nhật vận đơn trả hàng: Hàng trả đã hoàn lại người gửi", []string{"returned"}},
 		{"Return shipment VN prefix failed", "Cập nhật vận đơn trả hàng: failed", "Cập nhật vận đơn trả hàng: Lấy hoặc giao hàng trả không thành công", []string{"failed"}},
 		{"Return shipment VN prefix delivering", "Cập nhật vận đơn trả hàng: delivering", "Cập nhật vận đơn trả hàng: Hàng trả đang vận chuyển về cửa hàng", []string{"delivering"}},
@@ -374,7 +374,7 @@ func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	ctx := context.Background()
 
-	t.Run("order.returned with 'Shipment update: returned' translates in-app and email", func(t *testing.T) {
+	t.Run("order.returned with system note 'Shipment update: returned' omits Lý do and never leaks English", func(t *testing.T) {
 		beforeN, beforeM := len(repo.notifs), len(mail.sent)
 		raw, _ := json.Marshal(map[string]any{
 			"order_id":   "ord-r9-1",
@@ -387,8 +387,8 @@ func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
 			t.Fatalf("ProcessEvent: %v", err)
 		}
 		for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
-			if !strings.Contains(text, "Lý do: Cập nhật vận đơn: Đã hoàn về kho") {
-				t.Errorf("expected translated shipment update reason, got %q", text)
+			if strings.Contains(text, "Lý do:") {
+				t.Errorf("C7: system note must not be printed after 'Lý do:', got %q", text)
 			}
 			if strings.Contains(text, "Shipment update") || strings.Contains(text, "returned") {
 				t.Errorf("leaked raw English shipment update: %q", text)
@@ -415,7 +415,7 @@ func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
 		}
 	})
 
-	t.Run("order.return_updated with 'Cập nhật vận đơn trả hàng: delivered' translates in-app and email", func(t *testing.T) {
+	t.Run("order.return_updated with system note 'Cập nhật vận đơn trả hàng: delivered' omits Lý do and never leaks English", func(t *testing.T) {
 		beforeN, beforeM := len(repo.notifs), len(mail.sent)
 		raw, _ := json.Marshal(map[string]any{
 			"return_request_id": "rr-r9-1",
@@ -430,8 +430,8 @@ func TestRun9Item2_ShipmentUpdatePrefixesLocalization(t *testing.T) {
 			t.Fatalf("ProcessEvent: %v", err)
 		}
 		for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
-			if !strings.Contains(text, "Lý do: Cập nhật vận đơn trả hàng: Hàng trả đã về kho cửa hàng") {
-				t.Errorf("expected translated return shipment status, got %q", text)
+			if strings.Contains(text, "Lý do:") {
+				t.Errorf("C7: system note must not be printed after 'Lý do:', got %q", text)
 			}
 			if strings.Contains(text, "delivered") {
 				t.Errorf("leaked raw English status: %q", text)
