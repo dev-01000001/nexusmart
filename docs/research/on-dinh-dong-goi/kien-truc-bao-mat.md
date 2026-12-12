@@ -51,7 +51,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 | P1 | `POST /api/v1/auth/handoff` đổi một access token 15 phút lấy phiên refresh 7 ngày, và đi vòng qua `revoked_before` (v-17) | Token bị lộ thì dùng được lâu hơn, và đăng xuất mọi nơi cũng không chặn được | 6 |
 | P2 | `ListOrdersNeedingReview` và `ListOrders` nội bộ trả số điện thoại người nhận không che (v-22) | PII của người mua lộ cho nhân viên không có quyền xem | 6 |
 | P2 | `GET /api/shops/locations` có đăng nhập nhưng trả `Cache-Control: public, max-age=300` kèm `Set-Cookie` xoay vòng (v-32) | Nếu proxy hay CDN lưu cache thì lộ cookie phiên | 4 hoặc 6 (BFF) |
-| P2 | Trợ lý trả báo cáo tài chính của cửa hàng mình khi người bán hỏi trên website cửa hàng khác (v-10). `add_to_cart` tự xác nhận (v-09) | Người bán và người mua | 2 |
+| P2 | Trợ lý trả báo cáo tài chính của cửa hàng mình khi người bán hỏi trên website cửa hàng khác (v-10). `add_to_cart` tự xác nhận (v-09) | Người bán và người mua | 2: đã xác nhận có thật. Chủ dự án đã chọn cách sửa (`tro-ly-ai/contract.md` §10), phiên 2 đang làm |
 | P2 | Cấm lọc IP của chat bỏ sót NAT64 và vài dải đặc biệt, không giới hạn cổng, và lộ thông tin DNS nội bộ (v-11) | SSRF từ người mua | 6 |
 | P2 | `/metrics` và `/readyz` mở ra ngoài. `/api/metrics` tin `X-Forwarded-For` giả được (v-13, v-36). Prod không có `METRICS_TOKEN` mà lại đặt `TRUST_PROXY_HEADERS=true`, nên v-36 dễ với tới hơn | Lộ thông tin nội bộ | 6 |
 
@@ -82,7 +82,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 - Cache từ khoá thịnh hành giữ từ bị cấm 7 ngày (v-28).
 - ACL của cửa hàng bị khoá trên search bị lệch (v-29).
 - `CalculateFee` để lộ tỉnh/phường kho lấy hàng (v-30).
-- Website cửa hàng bị khoá vẫn phục vụ từ cache (v-33). Cùng nhóm với lỗi P0 L-14.
+- Website cửa hàng bị khoá vẫn phục vụ từ cache (v-33). Cùng nhóm với lỗi P0 L-14. Sau `c8a4e6dd`: trang SSR, `robots.txt`, `sitemap.xml` đọc site không qua fetch cache. Còn lại: `admin/approvals/shop/[id]/decide` và `admin/shops/[id]/unsuspend` không xoá cache host, nên BFF mua hàng không dùng `fresh: true` còn thấy shop cũ tối đa 3 s (trần TTL). Không mở thêm vòng agy cho phần này.
 - Tombstone search mất khi có race (v-24).
 - Khoá HMAC của bản sao lưu chỉ dẫn bằng một vòng SHA-256 (v-34).
 
@@ -102,3 +102,12 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 | 3. Handler coi người gọi không có claims là nội bộ | Một phần. `CreateShipment` đã vào allowlist nhưng vẫn nhận JWT người bán. `ReserveStock`, `CreatePayment`, `CancelPayment` vẫn nhận JWT người dùng (nhóm B) |
 | 4. Downstream không kiểm thu hồi `jti` | **Vẫn mở** (v-06, v-15, v-21) |
 | 5. Cổng ops, DB và NATS mở ra host | Đã đóng. Compose bind `127.0.0.1`, prod không mở cổng nào. Nhưng NATS vẫn không xác thực bên trong mạng (mục 1.10) |
+
+### 2.4 Trạng thái sửa nhóm A (bước 5, cập nhật 12/12 23:20)
+
+- v-01: `edfc19d5` (gateway) và phần `product` + BFF/UI đang sửa vòng 2 (test cũ, Prettier).
+- v-11: `eadaf8f6`. Entry bare của `CHAT_IMAGE_ALLOWED_HOSTS` chỉ nhận cổng 80/443; compose thêm `SITE_ROOT_DOMAIN:WEB_PORT` để ảnh chat chạy trên dev và audit. Prod dùng cổng 443.
+- v-17: `63451376`. Mã handoff gắn với phiên gốc còn sống, tôn trọng `revoked_before` và `revoked_jti`, phiên mới không sống quá phiên gốc. Còn lại (P3): xoay refresh token của phiên sinh từ handoff vẫn trượt thêm 7 ngày như mọi phiên; giữ trần cứng cần cột `max_expires_at` (migration mới). Handoff chỉ dùng cho đăng nhập Google, prod đang tắt.
+- v-22: `3d190c47`.
+- v-26: `edfc19d5` (promotion, gateway); BFF đang chờ vòng 2 của T6.
+- v-32: đang chờ vòng 2 của T6.

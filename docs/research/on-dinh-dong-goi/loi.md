@@ -100,3 +100,20 @@ Phiên 5 đã rà các cụm chữ e2e khác, giữ nguyên được. Trường 
 - `OrderCreatedPayload.payment_expires_at` (order);
 - `OrderReturnUpdatedPayload.refund_amount_vnd` và `refund_method` (order);
 - `payment.refunded.method`.
+
+## Bước 5: trạng thái sửa (cập nhật 12/12 23:20)
+
+Commit trên nhánh `feat/r2-on-dinh-dong-goi`. "Chờ gate" nghĩa là unit test đã xanh, còn chờ `make test-db`, `make e2e`, `make e2e-web` trên bản chụp nhánh.
+
+| Mã | Commit | Trạng thái | Ghi chú |
+|---|---|---|---|
+| L-14 | `c8a4e6dd` | Chờ gate | Lấy site, cấu hình template và trang nội dung theo host không còn qua fetch cache của Next (`cache: "no-store"`). Unit test kiểm `no-store`. Cache host trong middleware: trần 3 s theo TTL (con số chắc chắn); `globalThis` chỉ giúp xoá sớm hơn trong cùng tiến trình. **Phạm vi:** lỗi chỉ hiện trên máy Docker có ngủ (Mac, laptop). Prod chạy trên máy bàn, đã tắt sleep, không bị. Bài e2e-web 04 vòng hai chạy trên tiến trình web mới nên qua cả khi chưa sửa. Bằng chứng nghiệm thu là unit test và thư mục `fetch-cache` không còn mục `site-host:` sau khi dựng lại |
+| L-14b | chưa sửa | Mới | Cùng nguyên nhân với L-14: Next 15.5 tính tuổi mục cache bằng `performance.timeOrigin + performance.now()` (đồng hồ đơn điệu) so với `lastModified` ghi bằng `Date.now()` (`next/dist/server/lib/incremental-cache/index.js:361`). Sau khi máy ngủ, tuổi bị âm trong nhiều giờ, nên 17 lời gọi `revalidate:` còn lại (sản phẩm, voucher, danh mục, giảm giá cửa hàng trong `loadShopSiteRenderData`, `collections.ts`, `shopSearch.ts`, `account.server.ts`) cũng có thể đứng yên hàng giờ. Chưa tái hiện được vì web audit đã được dựng lại lúc 22:48 (lệch đồng hồ hiện 0 s). Cách sửa nhỏ nhất: `gw()` bỏ qua fetch cache cho mọi lời gọi, quyết theo số đo p95 `/` |
+| L-15 | `3d190c47` | Chờ gate | Cộng tồn ngay khi người bán xác nhận nhận hàng trả, trước khi tạo lệnh hoàn tiền |
+| L-18 | `3d190c47` | Chờ gate | Web Push vẫn gửi khi email phải thử lại |
+| L-21 | `3d190c47` | Chờ gate | Một sự kiện `order.return_updated` mang mã vận đơn trả hàng. Nếu tạo vận đơn lỗi mãi thì người mua không nhận thư "chấp nhận trả hàng" cho tới khi hết hạn và chuyển ESCALATED |
+| L-26 | `3d190c47` | Chờ gate | |
+| L-01 | `eadaf8f6` | Chờ `make test-db` | |
+| L-02 | `945843b8` | Chờ gate | Cặp đã chốt khớp đúng mã và số tiền ghi theo lô, không khoá từng giao dịch. Đã đối chiếu: nhánh cũ với cặp này cũng chỉ ghi `matched`, không bỏ kiểm tra sổ cái nào |
+| L-06 | `945843b8` | Chờ gate | |
+| D11 | `39ea971b` | Chờ gate | Cần phiên 2 merge client của trợ lý mới chạy được đầu cuối |
