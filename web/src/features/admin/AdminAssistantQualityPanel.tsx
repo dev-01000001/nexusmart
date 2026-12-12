@@ -732,7 +732,7 @@ export function AdminAssistantQualityPanel() {
               <strong className="font-medium text-foreground">
                 {limitTarget?.shopName || limitTarget?.shopId || EMPTY_DASH}
               </strong>
-              . Khi chạm hạn mức trong ngày, chỉ Trợ lý AI của cửa hàng này tạm ngưng.
+              . Khi chạm hạn mức trong ngày, chỉ Trợ lý AI của cửa hàng này tạm ngừng.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveLimit} className="space-y-4">

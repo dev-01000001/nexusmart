@@ -28,7 +28,6 @@ const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 
 export interface ParsedAssistantChatRequest {
   messages: AssistantChatInputMessage[];
-  confirmed: boolean;
   preview: boolean;
   conversationId?: string;
   page?: AssistantPageContext;
@@ -38,14 +37,14 @@ export type ParseAssistantChatRequestResult =
   | ({ ok: true } & ParsedAssistantChatRequest)
   | {
       ok: false;
-      code:
-        "INVALID_MESSAGES" | "INVALID_CONFIRMED" | "INVALID_CONVERSATION_ID" | "INVALID_PREVIEW";
+      code: "INVALID_MESSAGES" | "INVALID_CONVERSATION_ID" | "INVALID_PREVIEW";
       reason: string;
     };
 
 /**
  * Validates `POST /api/assistant/chat` body from the buyer storefront or seller preview.
- * Strictly ignores any client-supplied `shop_id` (always derived from the request Host or verified seller session).
+ * Strictly ignores any client-supplied `shop_id` (always derived from the request Host or verified seller session)
+ * and silently ignores any legacy `confirmed` field (v-09: cart additions are confirmed only via the card button).
  */
 export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatRequestResult {
   const obj =
@@ -56,18 +55,6 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
   const validated = validateAssistantMessages(obj.messages);
   if (!validated.ok) {
     return validated;
-  }
-
-  let confirmed = false;
-  if (obj.confirmed !== undefined) {
-    if (typeof obj.confirmed !== "boolean") {
-      return {
-        ok: false,
-        code: "INVALID_CONFIRMED",
-        reason: "Trạng thái xác nhận không hợp lệ.",
-      };
-    }
-    confirmed = obj.confirmed;
   }
 
   let preview = false;
@@ -109,57 +96,15 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
   return {
     ok: true,
     messages: validated.messages,
-    confirmed,
     preview,
     ...(conversationId ? { conversationId } : {}),
     ...(page ? { page } : {}),
   };
 }
 
-function foldForConfirmation(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[.,!?;:"'()\[\]]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const NEGATIVE_CONFIRM_RE = /\b(khong|dung|huy|thoi|bo|chua|no|cancel|khac)\b/;
-const AFFIRM_LEAD_PATTERN = "(?:co|dong y|xac nhan|ok|oke|okay|okie|chot|duoc|vang|da|yes|confirm)";
-const CART_ACTION_PATTERN =
-  "(?:them di|them luon|them vao gio(?:\\s+hang)?|cho vao gio(?:\\s+hang)?|mua luon)";
-const AFFIRMATIVE_CONFIRM_RE = new RegExp(
-  `^(?:(?:da|vang)\\s+)?(?:${AFFIRM_LEAD_PATTERN}(?:\\s+${CART_ACTION_PATTERN})?|${CART_ACTION_PATTERN})(?:\\s+(?:a|nhe|nha))?$`
-);
-
-/** True when the latest assistant turn still has an unconfirmed pending cart action. */
-export function hasPendingCartConfirmation(
-  messages: ReadonlyArray<Pick<AssistantMessage, "role" | "pendingCartActions">>
-): boolean {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const msg = messages[i];
-    if (msg.role !== "assistant") continue;
-    return Boolean(msg.pendingCartActions?.some((a) => a.status === "pending"));
-  }
-  return false;
-}
-
-/** True when the user's reply is a short closed confirmation without questions or negation. */
-export function isAffirmativeCartConfirmation(rawText: string): boolean {
-  if (rawText.includes("?") || rawText.includes("？")) return false;
-  const folded = foldForConfirmation(rawText);
-  if (!folded || folded.length > 44) return false;
-  if (NEGATIVE_CONFIRM_RE.test(folded)) return false;
-  return AFFIRMATIVE_CONFIRM_RE.test(folded);
-}
-
 export interface BuyerAssistantChatPayload {
   messages: AssistantChatInputMessage[];
   conversation_id?: string;
-  confirmed?: boolean;
   page?: AssistantPageContext;
   preview?: boolean;
 }
@@ -167,15 +112,12 @@ export interface BuyerAssistantChatPayload {
 /**
  * Builds the request payload from `SiteAssistantWidget` to `/api/assistant/chat`,
  * preserving `conversation_id` across turns, attaching normalized `page` context (H1),
- * setting `confirmed: true` when confirming a pending cart action, and setting `preview: true`
- * only when running in seller preview mode.
+ * and setting `preview: true` only when running in seller preview mode.
+ * Never includes `confirmed` (v-09: cart confirmation happens exclusively via the card button).
  */
 export function buildBuyerAssistantChatPayload(input: {
   messages: AssistantChatInputMessage[];
   conversationId?: string | null;
-  confirmed?: boolean;
-  latestUserText?: string;
-  existingMessages?: ReadonlyArray<Pick<AssistantMessage, "role" | "pendingCartActions">>;
   page?: AssistantPageContext | null;
   preview?: boolean;
   mode?: "site" | "preview";
@@ -190,13 +132,6 @@ export function buildBuyerAssistantChatPayload(input: {
     !CONTROL_CHAR_RE.test(cleanConvId)
   ) {
     payload.conversation_id = cleanConvId;
-  }
-  const confirmedByText =
-    Boolean(input.latestUserText) &&
-    Boolean(input.existingMessages && hasPendingCartConfirmation(input.existingMessages)) &&
-    isAffirmativeCartConfirmation(input.latestUserText ?? "");
-  if (input.confirmed === true || confirmedByText) {
-    payload.confirmed = true;
   }
   const safePage = sanitizeAssistantPageContext(input.page);
   if (safePage) {
@@ -371,9 +306,6 @@ export interface HandoffToolResultEventLike {
   data?: Record<string, unknown>;
 }
 
-export type HandoffToolResultOutcome =
-  { kind: "receipt"; receipt: BuyerHandoffReceipt } | { kind: "requires_auth" };
-
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -384,57 +316,91 @@ function pickOptionalString(obj: Record<string, unknown>, key: string): string |
 }
 
 /**
- * Converts a `tool_result` SSE event for `handoff_to_agent` into either a buyer handoff receipt
- * (reusing `formatBuyerHandoffReceipt`) or a login-required signal matching the button flow.
+ * True ONLY when an SSE `tool_result` from `handoff_to_agent` explicitly offers handoff
+ * (`ok === true` and `data.handoff_offer === true`, v-10).
+ * Never auto-creates tickets or reads legacy ticket/status fields from `tool_result`.
  */
-export function extractHandoffToolResult(
-  event: HandoffToolResultEventLike
-): HandoffToolResultOutcome | null {
+export function isHandoffOfferToolResult(event: HandoffToolResultEventLike): boolean {
   if ((event.name ?? "").trim().toLowerCase() !== "handoff_to_agent") {
-    return null;
+    return false;
   }
-
-  const data = isPlainRecord(event.data) ? event.data : undefined;
-  const requiresAuth = Boolean(
-    event.requiresAuth || data?.requires_auth === true || data?.requiresAuth === true
-  );
-  if (requiresAuth) {
-    return { kind: "requires_auth" };
+  if (event.ok !== true || !isPlainRecord(event.data)) {
+    return false;
   }
+  return event.data.handoff_offer === true;
+}
 
-  if (!event.ok || !data) {
-    return null;
+/** Formats the buyer-facing confirmation message after handoff succeeds (contract.md §10). */
+export function formatHandoffCompletedMessage(ticketCode?: string | null): string {
+  const cleanCode = (ticketCode ?? "").trim();
+  if (cleanCode) {
+    return `Đã chuyển cho nhân viên cửa hàng (phiếu ${cleanCode}). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn.`;
   }
+  return "Đã chuyển cho nhân viên cửa hàng. Cửa hàng sẽ trả lời bạn trong mục Tin nhắn.";
+}
 
-  const payload: BuyerHandoffResponseLike = {
-    ticket_id: pickOptionalString(data, "ticket_id"),
-    ticket_code: pickOptionalString(data, "ticket_code"),
-    conversation_id: pickOptionalString(data, "conversation_id"),
-    chat_conversation_id: pickOptionalString(data, "chat_conversation_id"),
-    summary: pickOptionalString(data, "summary"),
-    status: pickOptionalString(data, "status"),
-    within_business_hours:
-      typeof data.within_business_hours === "boolean" ? data.within_business_hours : undefined,
-    estimated_response: pickOptionalString(data, "estimated_response"),
-  };
+export interface HandoffOfferButtonState {
+  label: string;
+  disabled: boolean;
+  helperText: string | null;
+}
 
-  const hasReceiptField = Boolean(
-    payload.ticket_code?.trim() ||
-    payload.ticket_id?.trim() ||
-    payload.chat_conversation_id?.trim() ||
-    payload.conversation_id?.trim() ||
-    payload.summary?.trim() ||
-    payload.status?.trim() ||
-    payload.estimated_response?.trim()
-  );
-  if (!hasReceiptField) {
-    return null;
+/** Resolves label, disabled state, and helper note for the inline handoff offer button (v-10). */
+export function resolveHandoffOfferButtonState(input: {
+  isPreview: boolean;
+  handoffBusy: boolean;
+  handoffReceipt?: Pick<BuyerHandoffReceipt, "ticketCode"> | null;
+}): HandoffOfferButtonState {
+  if (input.isPreview) {
+    return {
+      label: "Chuyển cho nhân viên cửa hàng",
+      disabled: true,
+      helperText: "Chỉ hoạt động trên website cửa hàng.",
+    };
   }
-
+  if (input.handoffReceipt) {
+    return {
+      label: "Chuyển cho nhân viên cửa hàng",
+      disabled: true,
+      helperText: formatHandoffCompletedMessage(input.handoffReceipt.ticketCode),
+    };
+  }
   return {
-    kind: "receipt",
-    receipt: formatBuyerHandoffReceipt(payload),
+    label: input.handoffBusy ? "Đang chuyển..." : "Chuyển cho nhân viên cửa hàng",
+    disabled: input.handoffBusy,
+    helperText: null,
   };
+}
+
+export type ExecuteBuyerHandoffResult =
+  | { kind: "blocked_preview" }
+  | { kind: "requires_auth" }
+  | { kind: "already_handled" }
+  | { kind: "ok"; receipt: BuyerHandoffReceipt };
+
+/**
+ * Single-shot guard around `/api/assistant/handoff` shared by both the header button and
+ * inline `handoff_offer` CTA so rapid/repeat clicks trigger at most one request.
+ */
+export async function executeBuyerHandoffOnce(input: {
+  isPreview: boolean;
+  isAuthenticated: boolean;
+  inFlightRef: { current: boolean };
+  completedReceipt: BuyerHandoffReceipt | null;
+  sendRequest: () => Promise<BuyerHandoffResponseLike>;
+}): Promise<ExecuteBuyerHandoffResult> {
+  if (input.isPreview) return { kind: "blocked_preview" };
+  if (!input.isAuthenticated) return { kind: "requires_auth" };
+  if (input.inFlightRef.current || input.completedReceipt) {
+    return { kind: "already_handled" };
+  }
+  input.inFlightRef.current = true;
+  try {
+    const res = await input.sendRequest();
+    return { kind: "ok", receipt: formatBuyerHandoffReceipt(res) };
+  } finally {
+    input.inFlightRef.current = false;
+  }
 }
 
 const CART_FAILURE_TECH_JARGON_RE =
@@ -467,17 +433,6 @@ export interface CartToolResultEventLike {
   requiresConfirmation?: boolean;
   error?: string;
   data?: Record<string, unknown>;
-}
-
-export function isFailedAddToCartToolResult(event: CartToolResultEventLike): boolean {
-  if ((event.name ?? "").trim().toLowerCase() !== "add_to_cart") return false;
-  const data = isPlainRecord(event.data) ? event.data : undefined;
-  const requiresConfirmation = Boolean(
-    event.requiresConfirmation ||
-    data?.requires_confirmation === true ||
-    data?.requiresConfirmation === true
-  );
-  return event.ok === false && !requiresConfirmation;
 }
 
 const EXPIRED_PENDING_CART_MESSAGE = "Đề xuất này đã hết hiệu lực do có yêu cầu mới hơn.";
@@ -537,74 +492,50 @@ function updatePendingCartActions<T extends Pick<AssistantMessage, "pendingCartA
 
 /**
  * Reconciles prior pending cart confirmation cards after an `add_to_cart` SSE `tool_result`:
- * - When `data.sku_id` is present, selects ONLY the newest pending card matching that SKU
- *   (returning unchanged if no pending card matches); when `sku_id` is absent, selects the
- *   newest pending card. Expires any older pending cards to match single-pending server semantics.
- * - When `cartAdded` is true, transitions the matched card to `"added"`, updates `quantity` from
- *   `data.quantity` (e.g. when clamped to available stock), and clarifies stock clamping in
- *   `statusMessage`.
- * - When the current turn explicitly confirmed (`wasConfirmedTurn: true`) and `add_to_cart` fails
- *   (`ok: false`), transitions the matched card to `"error"` with a concise Vietnamese reason and
- *   expires older pending cards. Non-confirmed turns leave existing pending cards untouched.
+ * - When `cartAdded` is false, leaves existing pending cards untouched (v-09: no server-side confirmation turn).
+ * - When `cartAdded` is true, selects ONLY the newest pending card matching `data.sku_id`
+ *   (or the newest pending card when `sku_id` is absent), transitions it to `"added"`, updates
+ *   `quantity` from `data.quantity` (e.g. when clamped to stock), and expires older pending cards.
  */
 export function reconcilePendingCartActionsAfterToolResult<
   T extends Pick<AssistantMessage, "pendingCartActions">,
 >(
   messages: T[],
   event: CartToolResultEventLike,
-  opts: { cartAdded: boolean; wasConfirmedTurn?: boolean; addedStatusMessage?: string }
+  opts: { cartAdded: boolean; addedStatusMessage?: string }
 ): T[] {
+  if (!opts.cartAdded) return messages;
   const data = isPlainRecord(event.data) ? event.data : undefined;
   const targetSkuId =
     pickOptionalString(data ?? {}, "sku_id") ?? pickOptionalString(data ?? {}, "skuId");
   const target = findTargetPendingCartCard(messages, targetSkuId);
   if (!target) return messages;
 
-  if (opts.cartAdded) {
-    const reportedQty = asInt(data?.quantity);
-    const cartQty = asInt(data?.cart_quantity);
-    const actualQuantity =
-      reportedQty && reportedQty > 0 ? reportedQty : cartQty && cartQty > 0 ? cartQty : undefined;
-    const clampedToStock = Boolean(data?.clamped_to_stock || data?.clampedToStock);
-    const addedMessage = clampedToStock
-      ? actualQuantity !== undefined
-        ? `Đã thêm tối đa ${actualQuantity} sản phẩm còn sẵn (điều chỉnh theo tồn kho).`
-        : "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng."
-      : opts.addedStatusMessage || "Đã thêm vào giỏ hàng.";
-
-    return updatePendingCartActions(messages, target, (a) => ({
-      ...a,
-      quantity: actualQuantity ?? a.quantity,
-      status: "added" as const,
-      statusMessage: addedMessage,
-    }));
-  }
-
-  if (opts.wasConfirmedTurn !== true || !isFailedAddToCartToolResult(event)) {
-    return messages;
-  }
-
-  const requiresAuth = Boolean(
-    event.requiresAuth || data?.requires_auth === true || data?.requiresAuth === true
-  );
-  const statusMessage = formatCartFailureReason(event.error, requiresAuth);
+  const reportedQty = asInt(data?.quantity);
+  const cartQty = asInt(data?.cart_quantity);
+  const actualQuantity =
+    reportedQty && reportedQty > 0 ? reportedQty : cartQty && cartQty > 0 ? cartQty : undefined;
+  const clampedToStock = Boolean(data?.clamped_to_stock || data?.clampedToStock);
+  const addedMessage = clampedToStock
+    ? actualQuantity !== undefined
+      ? `Đã thêm tối đa ${actualQuantity} sản phẩm còn sẵn (điều chỉnh theo tồn kho).`
+      : "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng."
+    : opts.addedStatusMessage || "Đã thêm vào giỏ hàng.";
 
   return updatePendingCartActions(messages, target, (a) => ({
     ...a,
-    status: "error" as const,
-    requiresAuth,
-    statusMessage,
+    quantity: actualQuantity ?? a.quantity,
+    status: "added" as const,
+    statusMessage: addedMessage,
   }));
 }
 
 /**
- * Reconciles prior pending cart cards and decides which product/cart cards to render on the
- * current assistant reply:
- * - When a new pending confirmation card arrives, older pending cards expire immediately because
- *   the server overwrites the single pending slot per buyer/shop.
- * - On a confirmed turn where `add_to_cart` succeeded and updated an existing pending card,
- *   suppresses duplicate cart/product cards on the current turn's reply (keeping the reply text
- *   and `/cart` link); if no pending card existed (e.g. after reload), keeps the extracted cards.
+ * Reconciles prior pending cart cards and returns the product/cart cards for the current assistant
+ * reply:
+ * - When a new pending confirmation card arrives, expires older pending cards immediately.
+ * - Otherwise reconciles prior pending cards when `cartAdded` is true and keeps the extracted
+ *   product and cart cards for the current reply.
  */
 export function resolveCartCardsAfterToolResult<
   T extends Pick<AssistantMessage, "pendingCartActions">,
@@ -613,7 +544,6 @@ export function resolveCartCardsAfterToolResult<
   event: CartToolResultEventLike,
   opts: {
     cartAdded: boolean;
-    wasConfirmedTurn?: boolean;
     extractedProducts: AssistantProductCard[];
     extractedPendingCartActions: AssistantPendingCartAction[];
   }
@@ -637,14 +567,11 @@ export function resolveCartCardsAfterToolResult<
   )?.statusMessage;
   const reconciled = reconcilePendingCartActionsAfterToolResult(messages, event, {
     cartAdded: opts.cartAdded,
-    wasConfirmedTurn: opts.wasConfirmedTurn,
     addedStatusMessage,
   });
-  const suppressDuplicateCards =
-    opts.wasConfirmedTurn === true && opts.cartAdded && reconciled !== messages;
   return {
     messages: reconciled,
-    productsForCurrentTurn: suppressDuplicateCards ? [] : opts.extractedProducts,
-    cartActionsForCurrentTurn: suppressDuplicateCards ? [] : opts.extractedPendingCartActions,
+    productsForCurrentTurn: opts.extractedProducts,
+    cartActionsForCurrentTurn: opts.extractedPendingCartActions,
   };
 }

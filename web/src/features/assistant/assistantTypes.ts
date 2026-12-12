@@ -110,6 +110,7 @@ export interface AssistantMessage {
   orders?: AssistantOrderCard[];
   citations?: AssistantCitation[];
   requiresAuthPrompt?: boolean;
+  handoffOffer?: boolean;
   feedback?: "helpful" | "unhelpful" | null;
   feedbackStatus?: "idle" | "sending" | "sent" | "error";
   feedbackError?: string | null;
@@ -326,7 +327,8 @@ export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: stri
     }
     if (
       detailLower.includes("shop_budget_exceeded") ||
-      detailLower.includes("trợ lý ai của cửa hàng tạm ngưng trong hôm nay")
+      detailLower.includes("trợ lý ai của cửa hàng tạm ngưng trong hôm nay") ||
+      detailLower.includes("trợ lý ai của cửa hàng tạm ngừng trong hôm nay")
     ) {
       return "SHOP_BUDGET_EXCEEDED";
     }
@@ -371,7 +373,7 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
     return "Cửa hàng chưa bật Trợ lý AI. Bạn có thể nhắn tin cho cửa hàng.";
   }
   if (normalizedCode === "SHOP_BUDGET_EXCEEDED") {
-    return "Trợ lý AI của cửa hàng tạm ngưng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.";
+    return "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.";
   }
   if (normalizedCode === "CONVERSATION_LIMIT") {
     return "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới.";

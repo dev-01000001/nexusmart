@@ -50,12 +50,14 @@ import {
   AUTO_SCROLL_BOTTOM_THRESHOLD_PX,
   buildBuyerAssistantChatPayload,
   buildBuyerAssistantFeedbackPayload,
-  extractHandoffToolResult,
-  formatBuyerHandoffReceipt,
+  executeBuyerHandoffOnce,
   formatCartFailureReason,
+  formatHandoffCompletedMessage,
+  isHandoffOfferToolResult,
   isNearTranscriptBottom,
   prepareAssistantRetryTurn,
   resolveCartCardsAfterToolResult,
+  resolveHandoffOfferButtonState,
   type BuyerHandoffReceipt,
   type BuyerHandoffResponseLike,
 } from "./buyerChatRequest";
@@ -237,6 +239,7 @@ export function SiteAssistantWidget({
   const lastShopIdRef = useRef(shopId);
   const conversationIdRef = useRef<string>("");
   const feedbackLockedIdsRef = useRef<Set<string>>(new Set());
+  const handoffInFlightRef = useRef(false);
 
   const effectiveOpen = isPreview ? true : embedded ? active : open;
   const activeProfile =
@@ -384,9 +387,8 @@ export function SiteAssistantWidget({
       priorMessages: AssistantMessage[];
       nextUiMessages: AssistantMessage[];
       assistantId: string;
-      confirmed?: boolean;
     }) => {
-      const { trimmedText, priorMessages, nextUiMessages, assistantId, confirmed } = params;
+      const { trimmedText, priorMessages, nextUiMessages, assistantId } = params;
 
       const historyForApi: AssistantChatInputMessage[] = [
         ...priorMessages
@@ -402,13 +404,9 @@ export function SiteAssistantWidget({
       const chatPayload = buildBuyerAssistantChatPayload({
         messages: historyForApi,
         conversationId: conversationIdRef.current,
-        confirmed,
-        latestUserText: trimmedText,
-        existingMessages: priorMessages,
         page: resolvedPage,
         mode,
       });
-      const isConfirmedTurn = chatPayload.confirmed === true;
 
       stickToBottomRef.current = true;
       forceScrollBottomRef.current = true;
@@ -475,15 +473,7 @@ export function SiteAssistantWidget({
               toolStatus: getToolActivityLabel(ev.name),
             }));
           } else if (ev.type === "tool_result") {
-            const handoffOutcome = extractHandoffToolResult(ev);
-            if (handoffOutcome?.kind === "receipt") {
-              setHandoffError(null);
-              setHandoffLoginHint(false);
-              setHandoffReceipt(handoffOutcome.receipt);
-            } else if (handoffOutcome?.kind === "requires_auth") {
-              setHandoffError(null);
-              setHandoffLoginHint(true);
-            }
+            const hasHandoffOffer = isHandoffOfferToolResult(ev);
             const extracted = extractToolCardData(ev);
             const cartAdded = shouldRefreshCartAfterToolResult(extracted);
             if (cartAdded && !isPreview) {
@@ -496,7 +486,6 @@ export function SiteAssistantWidget({
                 cartActionsForCurrentTurn,
               } = resolveCartCardsAfterToolResult(prev, ev, {
                 cartAdded,
-                wasConfirmedTurn: isConfirmedTurn,
                 extractedProducts: extracted.products,
                 extractedPendingCartActions: extracted.pendingCartActions,
               });
@@ -505,6 +494,7 @@ export function SiteAssistantWidget({
                   ? {
                       ...m,
                       toolStatus: null,
+                      handoffOffer: m.handoffOffer || hasHandoffOffer,
                       products: mergeUniqueProducts(m.products, productsForCurrentTurn),
                       vouchers: mergeUniqueVouchers(m.vouchers, extracted.vouchers),
                       pendingCartActions: mergePendingCartActions(
@@ -513,9 +503,7 @@ export function SiteAssistantWidget({
                       ),
                       orders: mergeUniqueOrders(m.orders, extracted.orders),
                       citations: mergeUniqueCitations(m.citations, extracted.citations),
-                      requiresAuthPrompt:
-                        m.requiresAuthPrompt ||
-                        (handoffOutcome?.kind === "requires_auth" ? false : extracted.requiresAuth),
+                      requiresAuthPrompt: m.requiresAuthPrompt || extracted.requiresAuth,
                     }
                   : m
               );
@@ -565,6 +553,7 @@ export function SiteAssistantWidget({
           content:
             m.content ||
             m.error ||
+            m.handoffOffer ||
             m.products?.length ||
             m.vouchers?.length ||
             m.orders?.length ||
@@ -599,7 +588,7 @@ export function SiteAssistantWidget({
   );
 
   const sendMessage = useCallback(
-    async (rawText: string, opts?: { confirmed?: boolean }) => {
+    async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || streaming) return;
 
@@ -627,7 +616,6 @@ export function SiteAssistantWidget({
         priorMessages: currentMessages,
         nextUiMessages: [...currentMessages, userMsg, assistantPlaceholder],
         assistantId,
-        confirmed: opts?.confirmed,
       });
     },
     [runAssistantTurn, streaming]
@@ -918,45 +906,56 @@ export function SiteAssistantWidget({
   );
 
   const handleHandoff = useCallback(async () => {
-    if (isPreview) return;
     setHandoffError(null);
-    if (!isAuthenticated) {
-      setHandoffLoginHint(true);
-      return;
+    if (!isPreview && isAuthenticated && !handoffInFlightRef.current && !handoffReceipt) {
+      setHandoffBusy(true);
+      setHandoffLoginHint(false);
     }
-    if (handoffBusy) return;
-    setHandoffBusy(true);
-    setHandoffLoginHint(false);
 
     try {
-      const history: AssistantChatInputMessage[] = messagesRef.current
-        .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
-        .map((m): AssistantChatInputMessage =>
-          m.role === "assistant"
-            ? { role: "assistant", content: truncateAssistantHistoryMessage(m.content.trim()) }
-            : { role: "user", content: m.content.trim() }
-        )
-        .slice(-MAX_CHAT_MESSAGES);
+      const outcome = await executeBuyerHandoffOnce({
+        isPreview,
+        isAuthenticated,
+        inFlightRef: handoffInFlightRef,
+        completedReceipt: handoffReceipt,
+        sendRequest: () => {
+          const history: AssistantChatInputMessage[] = messagesRef.current
+            .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
+            .map((m): AssistantChatInputMessage =>
+              m.role === "assistant"
+                ? {
+                    role: "assistant",
+                    content: truncateAssistantHistoryMessage(m.content.trim()),
+                  }
+                : { role: "user", content: m.content.trim() }
+            )
+            .slice(-MAX_CHAT_MESSAGES);
 
-      const res = await api<BuyerHandoffResponseLike>("/api/assistant/handoff", {
-        method: "POST",
-        body: {
-          messages: history,
-          ...(conversationIdRef.current ? { conversation_id: conversationIdRef.current } : {}),
-          reason: getHandoffReasonForPage(resolvedPage),
+          return api<BuyerHandoffResponseLike>("/api/assistant/handoff", {
+            method: "POST",
+            body: {
+              messages: history,
+              ...(conversationIdRef.current ? { conversation_id: conversationIdRef.current } : {}),
+              reason: getHandoffReasonForPage(resolvedPage),
+            },
+          });
         },
       });
 
-      const receipt = formatBuyerHandoffReceipt(res);
+      if (outcome.kind === "requires_auth") {
+        setHandoffLoginHint(true);
+        return;
+      }
+      if (outcome.kind !== "ok") {
+        return;
+      }
+
+      const { receipt } = outcome;
       setHandoffReceipt(receipt);
       if (receipt.chatConversationId) {
         openHandoffChat(receipt.chatConversationId);
-        showToast(
-          receipt.ticketCode
-            ? `Đã chuyển cuộc trò chuyện tới nhân viên cửa hàng (${receipt.ticketCode}).`
-            : "Đã chuyển cuộc trò chuyện tới nhân viên cửa hàng."
-        );
       }
+      showToast(formatHandoffCompletedMessage(receipt.ticketCode));
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setHandoffLoginHint(true);
@@ -964,13 +963,13 @@ export function SiteAssistantWidget({
         const msg =
           err instanceof ApiError
             ? sanitizeAssistantError(err.code, err.message)
-            : "Không thể kết nối với nhân viên cửa hàng lúc này. Bạn có thể mở mục nhắn tin trực tiếp.";
+            : "Không thể kết nối với nhân viên cửa hàng lúc này. Bạn có thể mở mục Tin nhắn để nhắn trực tiếp.";
         setHandoffError(msg);
       }
     } finally {
       setHandoffBusy(false);
     }
-  }, [handoffBusy, isAuthenticated, isPreview, openHandoffChat, resolvedPage, showToast]);
+  }, [handoffReceipt, isAuthenticated, isPreview, openHandoffChat, resolvedPage, showToast]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1075,7 +1074,7 @@ export function SiteAssistantWidget({
                     size="sm"
                     className="min-h-10 gap-1.5 text-xs sm:min-h-8"
                     onClick={() => void handleHandoff()}
-                    disabled={handoffBusy}
+                    disabled={handoffBusy || Boolean(handoffReceipt)}
                   >
                     <MessageCircle className="size-3.5" aria-hidden="true" />
                     <span>{handoffBusy ? "Đang chuyển..." : "Gặp nhân viên"}</span>
@@ -1622,6 +1621,38 @@ export function SiteAssistantWidget({
                       )}
                     </div>
 
+                    {msg.role === "assistant" &&
+                      msg.handoffOffer &&
+                      !msg.streaming &&
+                      !msg.error &&
+                      (() => {
+                        const offerBtn = resolveHandoffOfferButtonState({
+                          isPreview,
+                          handoffBusy,
+                          handoffReceipt,
+                        });
+                        return (
+                          <div className="space-y-1.5 px-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="gap-1.5 text-xs"
+                              disabled={offerBtn.disabled}
+                              onClick={() => void handleHandoff()}
+                            >
+                              <MessageCircle className="size-3.5" aria-hidden="true" />
+                              <span>{offerBtn.label}</span>
+                            </Button>
+                            {offerBtn.helperText && (
+                              <p className="m-0 text-xs text-muted-foreground" role="status">
+                                {offerBtn.helperText}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                     {!isPreview &&
                       msg.role === "assistant" &&
                       !msg.streaming &&
@@ -1735,7 +1766,7 @@ export function SiteAssistantWidget({
                       onClick={() => openHandoffChat(handoffReceipt.chatConversationId)}
                     >
                       <MessageCircle className="size-3.5" aria-hidden="true" />
-                      <span>Nhắn tin với cửa hàng</span>
+                      <span>Nhắn tin cho cửa hàng</span>
                     </Button>
                   </div>
                 )}

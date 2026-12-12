@@ -51,10 +51,10 @@ export const POST = apiRoute(
 
     // Never trust client-supplied shop_id: scope to verified seller session (preview) or Host's published shop.
     // gwRaw forwards the logged-in user's HttpOnly JWT cookie (no elevated service credentials).
+    // Legacy `confirmed` field is intentionally ignored (v-09: cart confirmation only via card button).
     const upstreamBody: {
       messages: typeof parsed.messages;
       shop_id: string;
-      confirmed?: boolean;
       conversation_id?: string;
       page?: AssistantPageContext;
       preview?: boolean;
@@ -62,9 +62,6 @@ export const POST = apiRoute(
       messages: parsed.messages,
       shop_id: shopId,
     };
-    if (parsed.confirmed) {
-      upstreamBody.confirmed = true;
-    }
     if (parsed.conversationId) {
       upstreamBody.conversation_id = parsed.conversationId;
     }
@@ -103,7 +100,6 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_MESSAGES: "Vui lòng nhập nội dung câu hỏi hợp lệ (tối đa 2.000 ký tự).",
-      INVALID_CONFIRMED: "Trạng thái xác nhận không hợp lệ.",
       INVALID_CONVERSATION_ID: "Mã hội thoại không hợp lệ.",
       INVALID_PREVIEW: "Trạng thái chạy thử không hợp lệ.",
       rate_limited: CHAT_RATE_LIMITED_MESSAGE,

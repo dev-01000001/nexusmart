@@ -8,7 +8,7 @@ const mockState = setupRouteTestLoader();
 const { cookieJar } = mockState;
 
 const { POST } = await import("./route.ts");
-const { buildBuyerAssistantChatPayload, isAffirmativeCartConfirmation, parseAssistantChatRequest } =
+const { buildBuyerAssistantChatPayload, parseAssistantChatRequest } =
   await import("../../../../features/assistant/buyerChatRequest.ts");
 
 function makeSiteChatReq(body, host = "gom-men-lam.nexusmart.localhost") {
@@ -31,7 +31,7 @@ function makeSiteChatReq(body, host = "gom-men-lam.nexusmart.localhost") {
   });
 }
 
-test("POST /api/assistant/chat forwards confirmed & conversation_id and enforces Host shop_id", async () => {
+test("POST /api/assistant/chat forwards conversation_id, enforces Host shop_id, and silently ignores legacy confirmed field (v-09)", async () => {
   const origFetch = globalThis.fetch;
   cookieJar.clear();
   cookieJar.set("nm_at", "buyer-jwt");
@@ -71,15 +71,25 @@ test("POST /api/assistant/chat forwards confirmed & conversation_id and enforces
     assert.deepEqual(capturedBody, {
       messages: [{ role: "user", content: "Đồng ý thêm vào giỏ" }],
       shop_id: "shop-gom-1",
-      confirmed: true,
       conversation_id: "conv-123",
     });
+    assert.equal("confirmed" in capturedBody, false);
+
+    // Non-boolean legacy confirmed is also silently ignored without error
+    const legacyRes = await POST(
+      makeSiteChatReq({
+        messages: [{ role: "user", content: "Có" }],
+        confirmed: "true",
+      })
+    );
+    assert.equal(legacyRes.status, 200);
+    assert.equal("confirmed" in capturedBody, false);
   } finally {
     globalThis.fetch = origFetch;
   }
 });
 
-test("POST /api/assistant/chat rejects invalid confirmed type and overlong/invalid conversation_id", async () => {
+test("POST /api/assistant/chat rejects overlong/invalid conversation_id", async () => {
   const origFetch = globalThis.fetch;
   let chatCalled = false;
   globalThis.fetch = async (url) => {
@@ -98,14 +108,6 @@ test("POST /api/assistant/chat rejects invalid confirmed type and overlong/inval
   };
 
   try {
-    const badConfirmed = await POST(
-      makeSiteChatReq({
-        messages: [{ role: "user", content: "Xin chào" }],
-        confirmed: "true",
-      })
-    );
-    assert.equal(badConfirmed.status, 400);
-
     const badConvLen = await POST(
       makeSiteChatReq({
         messages: [{ role: "user", content: "Xin chào" }],
@@ -136,143 +138,45 @@ test("POST /api/assistant/chat rejects invalid confirmed type and overlong/inval
   }
 });
 
-test("buildBuyerAssistantChatPayload sends conversation_id across turns and sets confirmed on affirmative pending-cart reply", () => {
-  const pendingMsg = [
-    {
-      role: "assistant",
-      pendingCartActions: [
-        { id: "a1", skuId: "sku-1", productName: "Ấm", quantity: 1, status: "pending" },
-      ],
-    },
-  ];
-
-  // Affirmative Vietnamese text reply with pending cart card -> confirmed: true + conversation_id
-  assert.deepEqual(
-    buildBuyerAssistantChatPayload({
-      messages: [{ role: "user", content: "Đồng ý" }],
-      conversationId: "conv-99",
-      latestUserText: "Đồng ý",
-      existingMessages: pendingMsg,
-    }),
-    {
-      messages: [{ role: "user", content: "Đồng ý" }],
-      conversation_id: "conv-99",
-      confirmed: true,
-    }
-  );
-
-  // Negation must NOT confirm
-  assert.deepEqual(
-    buildBuyerAssistantChatPayload({
-      messages: [{ role: "user", content: "Không đồng ý, đổi màu khác" }],
-      conversationId: "conv-99",
-      latestUserText: "Không đồng ý, đổi màu khác",
-      existingMessages: pendingMsg,
-    }),
-    {
-      messages: [{ role: "user", content: "Không đồng ý, đổi màu khác" }],
-      conversation_id: "conv-99",
-    }
-  );
-
-  // Affirmative reply without pending cart card must NOT set confirmed
-  assert.deepEqual(
-    buildBuyerAssistantChatPayload({
-      messages: [{ role: "user", content: "Ok cảm ơn" }],
-      conversationId: "conv-99",
-      latestUserText: "Ok cảm ơn",
-      existingMessages: [{ role: "assistant" }],
-    }),
-    {
-      messages: [{ role: "user", content: "Ok cảm ơn" }],
-      conversation_id: "conv-99",
-    }
-  );
-
-  // Explicit confirmed flag always sets confirmed: true
-  assert.equal(
-    parseAssistantChatRequest({
-      messages: [{ role: "user", content: "ok" }],
-      conversation_id: "conv-ok",
-      confirmed: false,
-    }).ok,
-    true
-  );
-
-  // Item 35 (review run2 #5) + Run7 #2.2: long sentences, questions, and new product requests
-  // starting with Có / Dạ / Vâng / Được / Thêm giúp MUST NOT auto-confirm a pending cart action.
-  const mustNotConfirm = [
-    "Dạ shop ơi thêm giúp mình 2 bình hoa gốm xanh vào giỏ",
-    "Có sản phẩm nào rẻ hơn tầm 150k hả shop?",
-    "Vâng, nhưng mình muốn hỏi màu khác còn không?",
-    "Được rồi, cho mình xem thêm áo khoác",
-    "Thêm giúp mình bình gốm màu trắng nhé",
-    "Có màu đỏ không?",
-    "Có màu đỏ không",
-    "Có màu đỏ",
-    "Đồng ý thêm 2 áo màu đỏ vào giỏ",
-    "Không đồng ý thêm vào giỏ",
-    "Thôi đừng thêm vào giỏ",
-    "Xác nhận thêm vào giỏ?",
-    "Đồng ý?",
-    "OK?",
-    "Ok xem thêm áo polo đi",
-  ];
-  for (const text of mustNotConfirm) {
-    assert.equal(isAffirmativeCartConfirmation(text), false, `expected NOT to confirm: "${text}"`);
-    const payload = buildBuyerAssistantChatPayload({
-      messages: [{ role: "user", content: text }],
-      conversationId: "conv-99",
-      latestUserText: text,
-      existingMessages: pendingMsg,
-    });
-    assert.equal(
-      payload.confirmed,
-      undefined,
-      `expected payload.confirmed undefined for "${text}"`
-    );
-  }
-
-  // Short closed confirmations (including lead + cart action, Run7 #2.2) MUST confirm cleanly
+test("v-09: buildBuyerAssistantChatPayload & parseAssistantChatRequest never include confirmed even when user types affirmative text", () => {
   for (const text of [
     "Có",
     "Đồng ý!",
     "OK",
-    "Oke",
     "Xác nhận",
-    "Thêm đi",
-    "Thêm luôn",
     "Thêm vào giỏ",
-    "Vâng.",
-    "Dạ",
-    "Dạ đồng ý",
-    "Được",
-    "Chốt",
-    "Yes",
-    "Confirm",
-    "Đồng ý thêm vào giỏ",
-    "Đồng ý thêm vào giỏ hàng",
-    "Xác nhận thêm vào giỏ",
-    "Xác nhận thêm vào giỏ hàng nhé",
-    "ok thêm đi",
-    "có, thêm vào giỏ",
     "Dạ đồng ý thêm vào giỏ hàng ạ",
-    "Vâng, xác nhận thêm vào giỏ hàng nhé",
-    "Được, cho vào giỏ nhé",
     "Chốt, mua luôn",
   ]) {
-    assert.equal(
-      isAffirmativeCartConfirmation(text),
-      true,
-      `expected short confirmation to match: "${text}"`
-    );
     const payload = buildBuyerAssistantChatPayload({
       messages: [{ role: "user", content: text }],
       conversationId: "conv-99",
-      latestUserText: text,
-      existingMessages: pendingMsg,
     });
-    assert.equal(payload.confirmed, true, `expected payload.confirmed === true for "${text}"`);
+    assert.deepEqual(payload, {
+      messages: [{ role: "user", content: text }],
+      conversation_id: "conv-99",
+    });
+    assert.equal("confirmed" in payload, false, `must never include confirmed for "${text}"`);
+  }
+
+  // parseAssistantChatRequest ignores legacy confirmed regardless of value
+  const parsedBool = parseAssistantChatRequest({
+    messages: [{ role: "user", content: "có" }],
+    conversation_id: "conv-ok",
+    confirmed: true,
+  });
+  assert.equal(parsedBool.ok, true);
+  if (parsedBool.ok) {
+    assert.equal("confirmed" in parsedBool, false);
+  }
+
+  const parsedBadType = parseAssistantChatRequest({
+    messages: [{ role: "user", content: "có" }],
+    confirmed: "yes",
+  });
+  assert.equal(parsedBadType.ok, true);
+  if (parsedBadType.ok) {
+    assert.equal("confirmed" in parsedBadType, false);
   }
 });
 
@@ -690,7 +594,8 @@ test("buildBuyerAssistantChatPayload sets preview only when mode is preview and 
         upstream: { status: 429, code: "SHOP_BUDGET_EXCEEDED", message: "shop daily budget" },
         wantStatus: 429,
         wantCode: "SHOP_BUDGET_EXCEEDED",
-        wantMsg: "Trợ lý AI của cửa hàng tạm ngưng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.",
+        wantMsg:
+          "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.",
       },
       {
         upstream: { status: 429, code: "CONVERSATION_LIMIT", message: "guest limit 50" },

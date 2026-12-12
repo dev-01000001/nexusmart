@@ -184,3 +184,128 @@ ALL 12 DATA INTEGRITY CHECKS PASSED.
 - `web/tsconfig.json` đã được Next.js tự thêm `.next-r2c/types/**/*.ts` khi chạy build với `NEXT_DIST_DIR=.next-r2c`; giữ nguyên không tự hoàn nguyên theo đúng `contract.md` §7 để manager hoàn nguyên một lần trước khi commit.
 - Trong `web/src/features/assistant/assistant.test.mjs`, test `SiteAssistantWidget & SellerAiReportClient share renderAssistantMarkdown safely without dangerouslySetInnerHTML` ban đầu đọc file cũ `web/src/app/(seller)/seller/ai-reports/SellerAiReportClient.tsx` đã được Swarm B thay bằng `web/src/features/seller/assistant/AssistantReportsPanel.tsx`; đã cập nhật đường dẫn trong file test của Swarm C để kiểm tra đúng component báo cáo mới.
 - Kiểm thử E2E trên stack thật (`make up|seed|e2e|e2e-web`) và chụp kiểm trực quan 3 khổ 390/768/1440 do manager chạy sau khi ghép cả 3 swarm.
+
+---
+
+## Sửa tiếp 1 (bảo mật v-09, v-10 và glossary §9)
+
+Thực hiện theo `contract.md` §9–§10 và `c-followup-1.md`. Chỉ sửa file thuộc Swarm C, không commit, không hoàn nguyên `web/tsconfig.json`.
+
+### 1. Việc đã làm
+
+1. **v-09 — Bỏ tự xác nhận thêm vào giỏ bằng chữ & bỏ trường `confirmed`:**
+   - `web/src/features/assistant/buyerChatRequest.ts`: xóa hoàn toàn `foldForConfirmation`, `NEGATIVE_CONFIRM_RE`, `AFFIRM_LEAD_PATTERN`, `CART_ACTION_PATTERN`, `AFFIRMATIVE_CONFIRM_RE`, `hasPendingCartConfirmation`, `isAffirmativeCartConfirmation`, `confirmedByText`; bỏ trường `confirmed` khỏi `ParsedAssistantChatRequest`, `ParseAssistantChatRequestResult`, `parseAssistantChatRequest`, `BuyerAssistantChatPayload` và `buildBuyerAssistantChatPayload`. Nếu client gửi trường `confirmed` cũ thì bỏ qua êm, không trả lỗi.
+   - `web/src/app/api/assistant/chat/route.ts`: bỏ trường `confirmed` khỏi payload chuyển tiếp lên gateway (và bỏ `INVALID_CONFIRMED`).
+   - `web/src/features/assistant/SiteAssistantWidget.tsx`: bỏ tham số `confirmed` ở `sendMessage`/`runAssistantTurn` và biến `isConfirmedTurn`; giữ nguyên nút `"Thêm vào giỏ hàng"` trên thẻ là cách xác nhận duy nhất.
+2. **v-10 — Nút chuyển nhân viên từ đề nghị của trợ lý (`handoff_offer`):**
+   - `web/src/features/assistant/buyerChatRequest.ts`: bỏ `extractHandoffToolResult` (luồng đọc `ticket_code`/`status` cũ từ `tool_result`); thêm `isHandoffOfferToolResult` (chỉ trả `true` khi `name === "handoff_to_agent"`, `ok === true`, `data.handoff_offer === true`), `formatHandoffCompletedMessage`, `resolveHandoffOfferButtonState` và `executeBuyerHandoffOnce` (khóa gọi `/api/assistant/handoff` tối đa 1 lần kể cả khi bấm nhanh nhiều lần).
+   - `web/src/features/assistant/assistantTypes.ts`: thêm `handoffOffer?: boolean` vào `AssistantMessage`.
+   - `web/src/features/assistant/SiteAssistantWidget.tsx`: khi tin trợ lý có `handoffOffer`, hiển thị dưới tin nút `"Chuyển cho nhân viên cửa hàng"` gọi đúng `handleHandoff` (dùng chung luồng nút `"Gặp nhân viên"`):
+     - chưa đăng nhập: hiện gợi ý đăng nhập như nút `"Gặp nhân viên"`;
+     - sau khi chuyển xong: khóa cả nút đề nghị lẫn nút đầu widget và hiện đúng câu `"Đã chuyển cho nhân viên cửa hàng (phiếu #HT-…). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn."`;
+     - ở `mode="preview"`: nút vẫn hiện nhưng bị khóa, kèm chú thích `"Chỉ hoạt động trên website cửa hàng."`.
+3. **BFF handoff & chuẩn hóa thuật ngữ §9:**
+   - `web/src/app/api/assistant/handoff/route.ts`: cắt `reason` an toàn tối đa 500 ký tự (theo rune), chuyển tiếp `ticket_code`, đổi câu lỗi `unavailable` dùng đúng thuật ngữ `"nhân viên cửa hàng"` và `"Tin nhắn"`.
+   - Đổi `"tạm ngưng"` → `"tạm ngừng"` theo `contract.md` §9 trong `assistantTypes.ts` (`SHOP_BUDGET_EXCEEDED`: `"Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng."`), `AdminAssistantQualityPanel.tsx`, `assistant.test.mjs`, `chat/route.test.mjs`; đổi `"Nhắn tin với cửa hàng"` → `"Nhắn tin cho cửa hàng"` trong `SiteAssistantWidget.tsx`.
+
+### 2. File đã sửa (Sửa tiếp 1)
+
+- `web/src/features/assistant/buyerChatRequest.ts`
+- `web/src/features/assistant/assistantTypes.ts`
+- `web/src/features/assistant/SiteAssistantWidget.tsx`
+- `web/src/features/assistant/assistant.test.mjs`
+- `web/src/app/api/assistant/chat/route.ts`
+- `web/src/app/api/assistant/chat/route.test.mjs`
+- `web/src/app/api/assistant/handoff/route.ts`
+- `web/src/app/api/assistant/handoff/route.test.mjs`
+- `web/src/features/admin/AdminAssistantQualityPanel.tsx`
+
+### 3. Unit test mới / cập nhật (Sửa tiếp 1)
+
+- `web/src/app/api/assistant/chat/route.test.mjs`:
+  - `POST /api/assistant/chat forwards conversation_id, enforces Host shop_id, and silently ignores legacy confirmed field (v-09)` — kiểm tra BFF không lỗi và không chuyển tiếp `confirmed` (kể cả boolean hay kiểu lạ).
+  - `v-09: buildBuyerAssistantChatPayload & parseAssistantChatRequest never include confirmed even when user types affirmative text` — kiểm tra payload chat không bao giờ chứa `confirmed` ngay cả khi khách gõ `"Có"`, `"Đồng ý!"`, `"OK"`, `"Thêm vào giỏ"`.
+- `web/src/features/assistant/assistant.test.mjs`:
+  - `v-10: handoff_to_agent tool_result only surfaces handoff_offer button, triggers /api/assistant/handoff once, and stays locked in preview` — kiểm tra chỉ `data.handoff_offer === true` mới bật nút (bỏ qua payload `ticket_code`/`status` cũ), bấm nút (kể cả bấm đúp đồng thời và bấm lại sau khi hoàn tất) chỉ gọi `/api/assistant/handoff` đúng 1 lần, khóa nút kèm câu xác nhận đúng hợp đồng, chưa đăng nhập không gọi API, và ở `mode="preview"` nút bị khóa kèm chú thích `"Chỉ hoạt động trên website cửa hàng."`.
+- `web/src/app/api/assistant/handoff/route.test.mjs`:
+  - `v-10: POST /api/assistant/handoff caps reason at 500 chars, passes ticket_code, and uses glossary copy on 503`.
+
+### 4. Output lệnh kiểm (Sửa tiếp 1)
+
+```text
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+> nexusmart-web@0.1.0 test:unit
+ℹ tests 1254
+ℹ suites 65
+ℹ pass 1254
+ℹ fail 0
+
+> nexusmart-web@0.1.0 check:data
+ALL 12 DATA INTEGRITY CHECKS PASSED.
+
+> NEXT_DIST_DIR=.next-r2c lockf /tmp/nm-next-build.lock npm run build
+ ✓ Compiled successfully in 3.4min
+ ✓ Linting and checking validity of types
+ ✓ Collecting page data
+ ✓ Generating static pages (108/108)
+ ✓ Collecting build traces
+ ✓ Finalizing page optimization
+├ ƒ /s/[host]                                            8.65 kB         273 kB
+├ ƒ /s/[host]/products/[slug]                             6.2 kB         280 kB
+├ ƒ /seller/assistant                                    61.5 kB         345 kB
+```
+
+### 5. Chưa làm / ghi chú (Sửa tiếp 1)
+
+- Không có mục nào trong `c-followup-1.md` bị bỏ sót. `web/tsconfig.json` giữ nguyên không tự hoàn nguyên theo hướng dẫn.
+
+
+---
+
+## Sửa tiếp 2
+
+### 1. Thay đổi đã làm
+
+- `web/src/features/assistant/buyerChatRequest.ts`:
+  - Xoá hàm `isFailedAddToCartToolResult` (không còn nơi dùng sau khi bỏ nhánh xác nhận phía server).
+  - Xoá tham số `wasConfirmedTurn` và toàn bộ nhánh xử lý `wasConfirmedTurn === true` trong `reconcilePendingCartActionsAfterToolResult` (khi `!opts.cartAdded` trả về `messages` nguyên trạng; giữ nguyên nhánh `opts.cartAdded === true` cập nhật thẻ pending phù hợp sang `"added"`, điều chỉnh `quantity`/`clamped_to_stock` và hết hạn các thẻ pending cũ hơn).
+  - Xoá tham số `wasConfirmedTurn` và cờ `suppressDuplicateCards` trong `resolveCartCardsAfterToolResult` (giữ nguyên đúng hành vi khi `wasConfirmedTurn = false`: làm hết hạn thẻ pending cũ khi có thẻ pending mới, đối chiếu khi `cartAdded = true`, luôn trả về `extractedProducts` và `extractedPendingCartActions`).
+- `web/src/features/assistant/SiteAssistantWidget.tsx`:
+  - Bỏ truyền `wasConfirmedTurn: false` tại chỗ gọi `resolveCartCardsAfterToolResult`.
+- `web/src/features/assistant/assistant.test.mjs`:
+  - Bỏ tham số `wasConfirmedTurn` và xoá các assertion chỉ kiểm tra nhánh `wasConfirmedTurn: true` (chuyển thẻ pending sang `"error"` khi `add_to_cart` lỗi ở lượt xác nhận và chặn thẻ trùng `suppressDuplicateCards`), giữ nguyên các test cho nhánh `cartAdded: false`, `cartAdded: true`, `formatCartFailureReason` và hết hạn thẻ pending cũ khi có thẻ pending mới.
+- Kiểm tra không còn tham chiếu `wasConfirmedTurn` hay `isFailedAddToCartToolResult` trong `web/src/`.
+
+### 2. File đã sửa (Sửa tiếp 2)
+
+- `web/src/features/assistant/buyerChatRequest.ts`
+- `web/src/features/assistant/SiteAssistantWidget.tsx`
+- `web/src/features/assistant/assistant.test.mjs`
+
+### 3. Output lệnh kiểm (Sửa tiếp 2)
+
+```text
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+> nexusmart-web@0.1.0 test:unit
+ℹ tests 1254
+ℹ suites 65
+ℹ pass 1254
+ℹ fail 0
+ℹ duration_ms 16084.28275
+```
+
+### 4. Ghi chú (Sửa tiếp 2)
+
+- Không chạy build lại, không commit, không hoàn nguyên `web/tsconfig.json`.
