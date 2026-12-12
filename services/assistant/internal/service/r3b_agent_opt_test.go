@@ -862,14 +862,14 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 	})
 }
 
-func TestChatSystemPromptStatic_V3ScopeToolErrorAndPromptVersion(t *testing.T) {
+func TestChatSystemPromptStatic_V4ScopeToolErrorVoucherAndPromptVersion(t *testing.T) {
 	t.Parallel()
 
-	if promptVersion != "prompt_v3" {
-		t.Fatalf("promptVersion = %q, want prompt_v3", promptVersion)
+	if promptVersion != "prompt_v4" {
+		t.Fatalf("promptVersion = %q, want prompt_v4", promptVersion)
 	}
-	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v3" {
-		t.Fatalf("default config PromptVersion = %q, want prompt_v3", gotCfg)
+	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v4" {
+		t.Fatalf("default config PromptVersion = %q, want prompt_v4", gotCfg)
 	}
 
 	staticA, _ := buildChatSystemPromptParts(tools.CallContext{ShopID: "shop-a"}, &PageContext{Kind: "product", ProductSlug: "ao-thun"})
@@ -887,10 +887,24 @@ func TestChatSystemPromptStatic_V3ScopeToolErrorAndPromptVersion(t *testing.T) {
 		"dược sĩ hoặc bác sĩ",
 		"Khi công cụ báo lỗi hoặc không thực hiện được",
 		"nêu rõ kết quả đó trước rồi mới gợi ý lựa chọn khác",
+		// Vòng 3f: merged voucher + short follow-up rule (Rule 6)
+		"Mã giảm giá và câu ngắn tham chiếu lượt trước",
+		`"add vào đơn"`,
+		`"áp luôn"`,
+		`"lấy mã đó"`,
+		"PHẢI gọi lại list_vouchers trong lượt này để thẻ mã hiện ngay dưới câu trả lời",
+		`nói một câu rằng khách chọn "Áp dụng" trên thẻ`,
+		"số tiền giảm ước tính lớn nhất cho giỏ hàng hiện tại",
+		"estimated_discount_vnd",
 	} {
 		if !strings.Contains(staticA, want) {
-			t.Errorf("chatSystemPromptStatic missing required Vòng 3e clause %q", want)
+			t.Errorf("chatSystemPromptStatic missing required clause %q", want)
 		}
+	}
+
+	// Ensure voucher apply & follow-up rules are merged into Rule 6 (no separate Rule 13 added).
+	if strings.Contains(staticA, "\n13. ") {
+		t.Errorf("expected voucher follow-up guidance merged into existing rule without adding a separate rule")
 	}
 }
 

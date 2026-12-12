@@ -66,7 +66,7 @@ func TestMockProvider_ListVouchersRoutingAndRendering(t *testing.T) {
 			{Role: RoleUser, Content: "Cửa hàng mình đang có mã giảm giá nào vậy?"},
 			{Role: RoleAssistant, Content: "Cửa hàng hiện có các mã giảm giá sau:\n- **NHACOBE10**: giảm 10%, tối đa 40.000₫ cho đơn từ 250.000₫\nBạn bấm \"Áp dụng\" trên thẻ mã bên dưới để dùng cho đơn hàng."},
 		}
-		for _, follow := range []string{"add cho tao vào đơn luôn đê", "áp luôn", "lấy cái đó", "áp mã cho tôi"} {
+		for _, follow := range []string{"add cho tao vào đơn luôn đê", "áp luôn", "lấy mã đó", "lấy cái đó", "áp mã cho tôi"} {
 			msgs := append(append([]Message(nil), prior...), Message{Role: RoleUser, Content: follow})
 			tc, text := runFirstRound(msgs)
 			if tc == nil || tc.Name != "list_vouchers" {
@@ -145,6 +145,64 @@ func TestMockProvider_ListVouchersRoutingAndRendering(t *testing.T) {
 		}
 		if strings.Contains(got, voucherUUID1) || strings.Contains(got, voucherUUID2) {
 			t.Fatalf("rendered voucher list leaked UUID:\n%s", got)
+		}
+	})
+
+	t.Run("renderListVouchers on apply follow-up highlights Áp dụng and highest estimated_discount_vnd", func(t *testing.T) {
+		toolPayload, _ := json.Marshal(map[string]any{
+			"name": "list_vouchers",
+			"ok":   true,
+			"data": map[string]any{
+				"cart_subtotal_vnd": 990000,
+				"vouchers": []map[string]any{
+					{
+						"id":                     "22222222-2222-4222-8222-222222222202",
+						"code":                   "MEVABE25",
+						"discount_type":          "FIXED",
+						"value_vnd":              25000,
+						"min_order_vnd":          200000,
+						"eligible":               true,
+						"estimated_discount_vnd": 25000,
+					},
+					{
+						"id":                     "11111111-1111-4111-8111-111111111101",
+						"code":                   "NHACOBE10",
+						"discount_type":          "PERCENT",
+						"discount_percent":       10,
+						"max_discount_vnd":       40000,
+						"min_order_vnd":          250000,
+						"eligible":               true,
+						"estimated_discount_vnd": 40000,
+					},
+				},
+			},
+		})
+		for _, userMsg := range []string{"add cho tao vào đơn luôn đê", "áp luôn", "lấy mã đó"} {
+			var text strings.Builder
+			_, err := provider.StreamChat(context.Background(), ChatRequest{
+				ShopID: "shop-nha-co-be",
+				Tools:  allTools,
+				Messages: []Message{
+					{Role: RoleUser, Content: "Shop có mã giảm giá nào không?"},
+					{Role: RoleAssistant, Content: "Cửa hàng hiện có mã giảm giá NHACOBE10 và MEVABE25."},
+					{Role: RoleUser, Content: userMsg},
+					{Role: RoleTool, ToolName: "list_vouchers", Content: string(toolPayload)},
+				},
+			}, func(ev StreamEvent) error {
+				if ev.Type == EventToken {
+					text.WriteString(ev.Text)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatalf("StreamChat(%q): %v", userMsg, err)
+			}
+			got := text.String()
+			for _, want := range []string{`"Áp dụng"`, "NHACOBE10", "40.000₫", "ước tính lớn nhất"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("apply reply for %q missing %q:\n%s", userMsg, want, got)
+				}
+			}
 		}
 	})
 }

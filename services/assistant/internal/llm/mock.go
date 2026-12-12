@@ -537,7 +537,7 @@ func priorTurnDiscussedVouchers(messages []Message) bool {
 }
 
 func isVoucherApplyPhrase(folded string) bool {
-	if hasAnySubstr(folded, "ap ma", "ap dung ma", "add ma", "ap luon", "ap cho", "ap giup", "ap vao don", "add vao don", "add cho", "them vao don", "lay cai do", "dung cai do") {
+	if hasAnySubstr(folded, "ap ma", "ap dung ma", "add ma", "ap luon", "ap cho", "ap giup", "ap vao don", "add vao don", "add cho", "them vao don", "lay cai do", "dung cai do", "chon cai do", "lay ma do", "dung luon") {
 		return true
 	}
 	return hasAnySubstr(folded, "vao don") && hasAnySubstr(folded, "add", "them", "ap", "cho", "bo")
@@ -1460,7 +1460,24 @@ func renderListVouchers(okVal bool, errMsg string, data map[string]any, lastUser
 	isApply := isVoucherApplyPhrase(lastUserFolded)
 	var b strings.Builder
 	if isApply {
-		b.WriteString("Trợ lý không tự áp mã vào đơn; bạn bấm \"Áp dụng\" trên thẻ mã giảm giá bên dưới để dùng cho giỏ hàng:\n")
+		bestIdx := -1
+		for i := range vouchers {
+			if vouchers[i].Eligible && vouchers[i].EstimatedDiscountVND > 0 {
+				if bestIdx == -1 || vouchers[i].EstimatedDiscountVND > vouchers[bestIdx].EstimatedDiscountVND {
+					bestIdx = i
+				}
+			}
+		}
+		if bestIdx >= 0 {
+			best := vouchers[bestIdx]
+			bestCode := sanitizeMockDisplayLabel(best.Code)
+			if bestCode == "" {
+				bestCode = "Mã giảm giá"
+			}
+			fmt.Fprintf(&b, "Bạn chọn \"Áp dụng\" trên thẻ mã giảm giá bên dưới để dùng cho giỏ hàng; mã **%s** hiện mang lại mức giảm ước tính lớn nhất (%s):\n", bestCode, formatVND(best.EstimatedDiscountVND))
+		} else {
+			b.WriteString("Bạn chọn \"Áp dụng\" trên thẻ mã giảm giá bên dưới để dùng cho giỏ hàng:\n")
+		}
 	} else {
 		b.WriteString("Cửa hàng hiện có các mã giảm giá sau:\n")
 	}
