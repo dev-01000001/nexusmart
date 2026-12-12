@@ -135,7 +135,7 @@ Mọi luồng đều **đi được đến cuối** ở 390 px: tạo vận đơ
 | Sản phẩm | 3 thẻ số liệu chiếm gần hết màn hình đầu | `shots/fold_seller_products-390.png`, `m3.png` | C8 |
 | Thêm sản phẩm | Ô chọn ngành hàng mở danh sách 580 mục trong khung nhỏ, phải cuộn rất lâu | `shots/fold_seller_products_new-390.png`, `shots/sg-product-new-filled-1440.png` | L3 |
 
-Thanh tab ở đáy màn hình (Shopify app có, theo agy) **chưa thấy tận mắt**, và sẽ đụng tới `AppShell` mà admin cũng dùng. Vì vậy chỉ ghi thành câu hỏi Q5, không đề xuất làm.
+**Đính chính (sau khi chủ dự án duyệt):** Kênh Người Bán **đã có** thanh tab ở đáy màn hình điện thoại (`features/seller/shell/SellerMobileNav.tsx`: Tổng quan, Đơn hàng, Sản phẩm, Tin nhắn, Thêm). Câu Q5 là thừa và không có việc gì phải làm. Mục "Thêm" lấy theo `navGroups`, nên sẽ tự đổi theo menu mới.
 
 ## 7. Không làm, và lý do
 
@@ -177,5 +177,18 @@ Thanh tab ở đáy màn hình (Shopify app có, theo agy) **chưa thấy tận 
 2. **Q2, nút "Chuẩn bị hàng (n)" ở trang Đơn hàng:** giữ thao tác cho cả trang nhưng thêm hộp xác nhận (đề xuất), hay chỉ cho làm trên các đơn đã tích chọn?
 3. **Q3, thư viện ảnh mẫu trong form sản phẩm:** giữ nguyên, thu lại sau liên kết "Dùng ảnh mẫu", hay bỏ? Shopify và Shopee không có tính năng này, và người mua có thể thấy ảnh không đúng hàng.
 4. **Q4, trả hàng COD:** có cộng tồn ngay khi người bán xác nhận đã nhận hàng trả về không? Đây là backend `order`, sẽ chuyển phiên 6.
-5. **Q5, thanh tab ở đáy màn hình điện thoại:** có muốn thử không? Thay đổi này đụng `AppShell` dùng chung với admin, và chưa thấy tận mắt cách Shopify làm trên điện thoại.
+5. **Q5 (đính chính: thanh tab đã có sẵn, xem mục 6), thanh tab ở đáy màn hình điện thoại:** có muốn thử không? Thay đổi này đụng `AppShell` dùng chung với admin, và chưa thấy tận mắt cách Shopify làm trên điện thoại.
 6. **Q6, Shopee:** nếu có tài khoản đã mở shop thì cho phiên này xem để kiểm chéo. Nếu không, giữ căn cứ từ nguồn công khai.
+
+## 10. Quyết định của chủ dự án (12/12)
+
+"Duyệt hết, Q2 thêm hộp xác nhận, làm bước 5."
+- **Q1:** sắp lại menu như mục 5.
+- **Q2:** giữ thao tác cho cả trang, thêm hộp xác nhận.
+- **Q3:** chủ dự án không chọn phương án nào, nên phiên 3 chọn cách giữ tính năng: thu thư viện ảnh mẫu lại sau liên kết "Dùng ảnh mẫu".
+- **Q4:** chuyển phiên 6.
+- **Q5:** thừa, xem mục 6.
+- **Q6:** tiếp tục dùng nguồn công khai.
+- **D8:** đã xác nhận.
+- **Không làm C12:** chính đề xuất đã ghi là chỉ làm khi có số đo.
+- **Gộp thêm vào vòng này:** theo tin nhắn của phiên 5, phiên 3 nhận lỗi `app/api/seller/media/route.ts:135` (L15: 409 `SHOP_SUSPENDED` bị đổi thành 503) và các chỗ chữ của phiên 3 trong `docs/research/cau-chu/kiem-ke-chu.md` §B.2 và §C.3 (nhánh `feat/r2-cau-chu`). Lý do: COMMON giao cho mỗi phiên sửa chữ trong file mình sở hữu.
