@@ -1031,3 +1031,131 @@ test("middleware 308-redirects legacy Vietnamese paths BEFORE session/rewrite, k
     publishedSiteHostCache.clear();
   }
 });
+
+test("middleware allows only POST /api/assistant/chat and GET /api/assistant/profile on root host, 404s all other /api/assistant/* variants, and keeps site-host behavior unchanged", async () => {
+  const { publishedSiteHostCache } = await import("./lib/server/siteLookup.ts");
+  publishedSiteHostCache.clear();
+  const origFetch = globalThis.fetch;
+  let fetchCalls = 0;
+
+  globalThis.fetch = async (rawUrl) => {
+    fetchCalls += 1;
+    const url = new URL(String(rawUrl));
+    if (
+      url.pathname === "/api/v1/sites/by-host" &&
+      url.searchParams.get("host") === "bach-dang.nexusmart.localhost"
+    ) {
+      return new Response(
+        JSON.stringify({
+          site: {
+            id: "site-bd",
+            shop_id: "shop-bd",
+            status: "PUBLISHED",
+            primary_host: "bach-dang.nexusmart.localhost",
+          },
+          shop: { status: "ACTIVE" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({ error: { code: "NOT_FOUND", message: "not found" } }), {
+      status: 404,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    // 1. Root host: exact POST /api/assistant/chat and GET /api/assistant/profile pass through (not 404)
+    const rootAllowed = [
+      ["POST", "http://nexusmart.localhost/api/assistant/chat"],
+      ["GET", "http://nexusmart.localhost/api/assistant/profile?shop_id=x"],
+    ];
+    for (const [method, url] of rootAllowed) {
+      const res = await middleware(
+        makeNextRequest(
+          url,
+          "nexusmart.localhost",
+          method,
+          {},
+          {
+            "x-site-host": "spoof.nexusmart.localhost",
+            "x-site-id": "spoof-site",
+            "x-site-shop-id": "spoof-shop",
+          }
+        )
+      );
+      assert.notEqual(res.status, 404, `root ${method} ${url} must not 404 in middleware`);
+      assert.equal(
+        res._action,
+        "next",
+        `root ${method} ${url} must pass through via NextResponse.next`
+      );
+      assert.equal(res.status, 200);
+      assert.equal(res._requestHeaders.get("x-site-host"), null);
+      assert.equal(res._requestHeaders.get("x-site-id"), null);
+      assert.equal(res._requestHeaders.get("x-site-shop-id"), null);
+      assert.ok(res._requestHeaders.get("traceparent"), "traceparent header must be attached");
+    }
+
+    // 2. Root host: wrong method, trailing slash, subpath, prefix sibling, or other assistant endpoints -> 404
+    const rootBlocked = [
+      ["GET", "http://nexusmart.localhost/api/assistant/chat"],
+      ["HEAD", "http://nexusmart.localhost/api/assistant/chat"],
+      ["OPTIONS", "http://nexusmart.localhost/api/assistant/chat"],
+      ["POST", "http://nexusmart.localhost/api/assistant/profile"],
+      ["HEAD", "http://nexusmart.localhost/api/assistant/profile?shop_id=x"],
+      ["OPTIONS", "http://nexusmart.localhost/api/assistant/profile?shop_id=x"],
+      ["GET", "http://nexusmart.localhost/api/assistant/profile/?shop_id=x"],
+      ["POST", "http://nexusmart.localhost/api/assistant/handoff"],
+      ["POST", "http://nexusmart.localhost/api/assistant/feedback"],
+      ["GET", "http://nexusmart.localhost/api/assistant/khac"],
+      ["POST", "http://nexusmart.localhost/api/assistant/chat/"],
+      ["POST", "http://nexusmart.localhost/api/assistant/chat/x"],
+      ["POST", "http://nexusmart.localhost/api/assistant/chatx"],
+      ["GET", "http://nexusmart.localhost/api/assistant"],
+    ];
+    for (const [method, url] of rootBlocked) {
+      const res = await middleware(makeNextRequest(url, "nexusmart.localhost", method));
+      assert.equal(res.status, 404, `root ${method} ${url} must return 404`);
+    }
+    assert.equal(fetchCalls, 0, "root host assistant checks must not query /sites/by-host");
+
+    // 3. Published site host: /api/assistant/chat (and sibling assistant APIs) keep exact site-host behavior
+    const siteChatRes = await middleware(
+      makeNextRequest(
+        "http://bach-dang.nexusmart.localhost/api/assistant/chat",
+        "bach-dang.nexusmart.localhost",
+        "POST"
+      )
+    );
+    assert.equal(siteChatRes._action, "next");
+    assert.equal(siteChatRes.status, 200);
+    assert.equal(siteChatRes._requestHeaders.get("x-site-host"), "bach-dang.nexusmart.localhost");
+    assert.equal(siteChatRes._requestHeaders.get("x-site-id"), "site-bd");
+    assert.equal(siteChatRes._requestHeaders.get("x-site-shop-id"), "shop-bd");
+
+    const siteHandoffRes = await middleware(
+      makeNextRequest(
+        "http://bach-dang.nexusmart.localhost/api/assistant/handoff",
+        "bach-dang.nexusmart.localhost",
+        "POST"
+      )
+    );
+    assert.equal(siteHandoffRes._action, "next");
+    assert.equal(siteHandoffRes.status, 200);
+    assert.equal(siteHandoffRes._requestHeaders.get("x-site-shop-id"), "shop-bd");
+
+    // Unknown site host stays 404 for /api/assistant/chat
+    const missingSiteRes = await middleware(
+      makeNextRequest(
+        "http://missing.nexusmart.localhost/api/assistant/chat",
+        "missing.nexusmart.localhost",
+        "POST"
+      )
+    );
+    assert.equal(missingSiteRes.status, 404);
+  } finally {
+    globalThis.fetch = origFetch;
+    publishedSiteHostCache.clear();
+  }
+});

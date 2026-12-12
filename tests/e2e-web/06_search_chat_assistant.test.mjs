@@ -1,7 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ROOT_HOST, originOf, siteHost } from "./lib/config.mjs";
-import { Browser, expectStatus, gw, pollUntil, uid } from "./lib/http.mjs";
+import { Browser, expectStatus, gw, hasObjectKeyDeep, pollUntil, uid } from "./lib/http.mjs";
 import { resetRateLimitKeys } from "./lib/redis.mjs";
 import {
   SEEDED,
@@ -462,102 +462,194 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
   it("c) Site host assistant (bach-dang): SSE streaming, review-summary, authenticated handoff, root host 404 & CSRF 403", async () => {
     const anonA = new Browser("assistant-anon-a").at(SITE_A_HOST);
     const anonRoot = new Browser("assistant-anon-root").at(ROOT_HOST);
-
-    // 1. Root host /api/assistant/* and /api/products/[id]/review-summary must return 404.
-    const rootBlocked = [
-      ["POST", "/api/assistant/chat", { messages: [{ role: "user", content: "xin chào" }] }],
-      ["POST", "/api/assistant/handoff", { reason: "hỗ trợ" }],
-      ["GET", `/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`],
-    ];
-    for (const [method, path, json] of rootBlocked) {
-      const res = await anonRoot.request(method, path, { json });
-      assert.equal(res.status, 404, `${method} ${ROOT_HOST}${path} must return 404, got ${res.status}`);
-      assertNoInternalErrorLeak(res.text, `root ${method} ${path}`);
-    }
-
-    // 2. Anon SSE chat on bach-dang: 200 text/event-stream, contains event: token and event: done.
-    const anonSseRes = await anonA.post(
-      "/api/assistant/chat",
-      {
-        messages: [{ role: "user", content: "Cửa hàng có mẫu áo thun cotton nào không?" }],
-        shop_id: siteB.shopId, // tampered shop_id must be ignored by BFF
-      },
-      { headers: { accept: "text/event-stream" } }
-    );
-    expectStatus(anonSseRes, 200, `POST ${SITE_A_HOST}/api/assistant/chat (anon SSE)`);
-    assert.match(
-      String(anonSseRes.headers["content-type"] || ""),
-      /text\/event-stream/i,
-      `expected text/event-stream, got ${anonSseRes.headers["content-type"]}`
-    );
-    assert.match(anonSseRes.text, /event:\s*token\b/, `SSE stream must contain event: token:\n${anonSseRes.text.slice(0, 600)}`);
-    assert.match(anonSseRes.text, /event:\s*done\b/, `SSE stream must contain event: done:\n${anonSseRes.text.slice(0, 600)}`);
-    assertNoTokenLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
-    assertNoInternalErrorLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
-
-    // 2b. BFF accepts valid H1 page context and downgrades unknown page kind to "other".
-    const validPageRes = await anonA.post(
-      "/api/assistant/chat",
-      {
-        messages: [{ role: "user", content: "Sản phẩm này còn hàng không?" }],
-        page: { kind: "product", product_slug: targetProductA.slug || "ao-thun-cotton" },
-      },
-      { headers: { accept: "text/event-stream" } }
-    );
-    expectStatus(validPageRes, 200, `POST ${SITE_A_HOST}/api/assistant/chat (valid page context)`);
-    assert.match(String(validPageRes.headers["content-type"] || ""), /text\/event-stream/i);
-    assert.match(validPageRes.text, /event:\s*token\b/, "valid page SSE must contain event: token");
-    assert.match(validPageRes.text, /event:\s*done\b/, "valid page SSE must contain event: done");
-    assertNoTokenLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
-    assertNoInternalErrorLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
-
-    const weirdPageRes = await anonA.post(
-      "/api/assistant/chat",
-      {
-        messages: [{ role: "user", content: "Xin chào cửa hàng" }],
-        page: { kind: "unknown_kind_xyz", product_slug: "../INVALID SLUG!" },
-      },
-      { headers: { accept: "text/event-stream" } }
-    );
-    expectStatus(
-      weirdPageRes,
-      200,
-      `POST ${SITE_A_HOST}/api/assistant/chat (unknown page downgraded to other)`
-    );
-    assert.match(String(weirdPageRes.headers["content-type"] || ""), /text\/event-stream/i);
-    assert.match(weirdPageRes.text, /event:\s*token\b/, "downgraded page SSE must contain event: token");
-    assert.match(weirdPageRes.text, /event:\s*done\b/, "downgraded page SSE must contain event: done");
-    assertNoTokenLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
-    assertNoInternalErrorLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
-
-    // 3. GET /api/products/[id]/review-summary on bach-dang -> 200.
-    const revRes = await anonA.get(`/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`);
-    const revData = expectStatus(
-      revRes,
-      200,
-      `GET ${SITE_A_HOST}/api/products/${targetProductA.id}/review-summary`
-    );
-    assertNoTokenLeak(revRes.text, "GET /api/products/[id]/review-summary");
-    assertNoInternalErrorLeak(revRes.text, "GET /api/products/[id]/review-summary");
-    assert.equal(revData.productId, targetProductA.id);
-    assert.equal(typeof revData.available, "boolean");
-    assert.equal(typeof revData.reviewCount, "number");
-    assert.ok(Array.isArray(revData.pros), "review-summary pros must be an array");
-    assert.ok(Array.isArray(revData.cons), "review-summary cons must be an array");
-
-    // 4. Anon POST /api/assistant/handoff -> 401.
-    const anonHandoff = await anonA.post("/api/assistant/handoff", {
-      messages: [{ role: "user", content: "Tôi muốn gặp nhân viên" }],
-      reason: "Cần hỗ trợ trực tiếp",
-    });
-    expectStatus(anonHandoff, 401, `anon POST ${SITE_A_HOST}/api/assistant/handoff`);
-    assertNoInternalErrorLeak(anonHandoff.text, "anon POST /api/assistant/handoff");
-
-    // 5. Authenticated buyer SSE chat + handoff + cross-host CSRF checks.
     const buyerBrowser = new Browser("assistant-buyer");
     const buyerA = buyerBrowser.at(SITE_A_HOST);
+    const buyerRoot = buyerBrowser.at(ROOT_HOST);
+
     try {
+      // 1. Root host /api/assistant/* and /api/products/[id]/review-summary must return 404.
+      const rootBlocked = [
+        ["POST", "/api/assistant/chat", { messages: [{ role: "user", content: "xin chào" }] }],
+        ["POST", "/api/assistant/handoff", { reason: "hỗ trợ" }],
+        ["GET", `/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`],
+      ];
+      for (const [method, path, json] of rootBlocked) {
+        const res = await anonRoot.request(method, path, { json });
+        assert.equal(res.status, 404, `${method} ${ROOT_HOST}${path} must return 404, got ${res.status}`);
+        assertNoInternalErrorLeak(res.text, `root ${method} ${path}`);
+      }
+
+      // 1b. Root host seller preview endpoints: POST /api/assistant/chat (preview=true) requires seller
+      //     session (401/403, never 404/200), and GET /api/assistant/profile exposes public fields only.
+      const previewBody = { preview: true, messages: [{ role: "user", content: "xin chào" }] };
+      const anonPreviewRes = await anonRoot.post("/api/assistant/chat", previewBody);
+      assert.notEqual(
+        anonPreviewRes.status,
+        404,
+        `anon POST ${ROOT_HOST}/api/assistant/chat (preview=true) must not return 404`
+      );
+      assert.notEqual(
+        anonPreviewRes.status,
+        200,
+        `anon POST ${ROOT_HOST}/api/assistant/chat (preview=true) must not return 200`
+      );
+      expectStatus(
+        anonPreviewRes,
+        [401, 403],
+        `anon POST ${ROOT_HOST}/api/assistant/chat (preview=true)`
+      );
+      assert.notEqual(
+        anonPreviewRes.data?.error?.code,
+        "BAD_ORIGIN",
+        `anon POST ${ROOT_HOST}/api/assistant/chat (preview=true) must hit auth guard, not CSRF`
+      );
+      assertNoInternalErrorLeak(anonPreviewRes.text, "root anon POST /api/assistant/chat (preview)");
+
       const buyer = await registerBuyer(buyerA, "asst-buyer");
+      const buyerRootLogin = await loginOn(
+        buyerRoot,
+        buyer.creds.email,
+        buyer.creds.password,
+        "asst-buyer-root"
+      );
+      const buyerRootSecrets = [
+        buyerRootLogin.authCookies.access.value,
+        buyerRootLogin.authCookies.refresh.value,
+      ];
+      const buyerPreviewRes = await buyerRoot.post("/api/assistant/chat", previewBody);
+      assert.notEqual(
+        buyerPreviewRes.status,
+        404,
+        `buyer POST ${ROOT_HOST}/api/assistant/chat (preview=true) must not return 404`
+      );
+      assert.notEqual(
+        buyerPreviewRes.status,
+        200,
+        `buyer POST ${ROOT_HOST}/api/assistant/chat (preview=true) must not return 200`
+      );
+      expectStatus(
+        buyerPreviewRes,
+        [401, 403],
+        `buyer POST ${ROOT_HOST}/api/assistant/chat (preview=true)`
+      );
+      assert.notEqual(
+        buyerPreviewRes.data?.error?.code,
+        "BAD_ORIGIN",
+        `buyer POST ${ROOT_HOST}/api/assistant/chat (preview=true) must hit auth guard, not CSRF`
+      );
+      assertNoTokenLeak(
+        buyerPreviewRes.text,
+        "root buyer POST /api/assistant/chat (preview)",
+        buyerRootSecrets
+      );
+      assertNoInternalErrorLeak(buyerPreviewRes.text, "root buyer POST /api/assistant/chat (preview)");
+
+      const rootProfileRes = await anonRoot.get(
+        `/api/assistant/profile?shop_id=${encodeURIComponent(siteA.shopId)}`
+      );
+      const rootProfileData = expectStatus(
+        rootProfileRes,
+        200,
+        `GET ${ROOT_HOST}/api/assistant/profile?shop_id=${siteA.shopId}`
+      );
+      assert.match(
+        String(rootProfileRes.headers["content-type"] || ""),
+        /application\/json/i,
+        `GET ${ROOT_HOST}/api/assistant/profile must return JSON, got ${rootProfileRes.headers["content-type"]}`
+      );
+      assert.ok(
+        rootProfileData && typeof rootProfileData === "object" && !Array.isArray(rootProfileData),
+        `GET ${ROOT_HOST}/api/assistant/profile must return a JSON object`
+      );
+      assertNoTokenLeak(rootProfileRes.text, "root GET /api/assistant/profile");
+      assertNoInternalErrorLeak(rootProfileRes.text, "root GET /api/assistant/profile");
+      for (const forbiddenKey of ["knowledge", "handoff_topics", "limits", "daily_cost_limit_vnd"]) {
+        assert.equal(
+          hasObjectKeyDeep(rootProfileData, forbiddenKey),
+          false,
+          `root GET /api/assistant/profile leaked "${forbiddenKey}"`
+        );
+      }
+
+      // 2. Anon SSE chat on bach-dang: 200 text/event-stream, contains event: token and event: done.
+      const anonSseRes = await anonA.post(
+        "/api/assistant/chat",
+        {
+          messages: [{ role: "user", content: "Cửa hàng có mẫu áo thun cotton nào không?" }],
+          shop_id: siteB.shopId, // tampered shop_id must be ignored by BFF
+        },
+        { headers: { accept: "text/event-stream" } }
+      );
+      expectStatus(anonSseRes, 200, `POST ${SITE_A_HOST}/api/assistant/chat (anon SSE)`);
+      assert.match(
+        String(anonSseRes.headers["content-type"] || ""),
+        /text\/event-stream/i,
+        `expected text/event-stream, got ${anonSseRes.headers["content-type"]}`
+      );
+      assert.match(anonSseRes.text, /event:\s*token\b/, `SSE stream must contain event: token:\n${anonSseRes.text.slice(0, 600)}`);
+      assert.match(anonSseRes.text, /event:\s*done\b/, `SSE stream must contain event: done:\n${anonSseRes.text.slice(0, 600)}`);
+      assertNoTokenLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
+      assertNoInternalErrorLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
+
+      // 2b. BFF accepts valid H1 page context and downgrades unknown page kind to "other".
+      const validPageRes = await anonA.post(
+        "/api/assistant/chat",
+        {
+          messages: [{ role: "user", content: "Sản phẩm này còn hàng không?" }],
+          page: { kind: "product", product_slug: targetProductA.slug || "ao-thun-cotton" },
+        },
+        { headers: { accept: "text/event-stream" } }
+      );
+      expectStatus(validPageRes, 200, `POST ${SITE_A_HOST}/api/assistant/chat (valid page context)`);
+      assert.match(String(validPageRes.headers["content-type"] || ""), /text\/event-stream/i);
+      assert.match(validPageRes.text, /event:\s*token\b/, "valid page SSE must contain event: token");
+      assert.match(validPageRes.text, /event:\s*done\b/, "valid page SSE must contain event: done");
+      assertNoTokenLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
+      assertNoInternalErrorLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
+
+      const weirdPageRes = await anonA.post(
+        "/api/assistant/chat",
+        {
+          messages: [{ role: "user", content: "Xin chào cửa hàng" }],
+          page: { kind: "unknown_kind_xyz", product_slug: "../INVALID SLUG!" },
+        },
+        { headers: { accept: "text/event-stream" } }
+      );
+      expectStatus(
+        weirdPageRes,
+        200,
+        `POST ${SITE_A_HOST}/api/assistant/chat (unknown page downgraded to other)`
+      );
+      assert.match(String(weirdPageRes.headers["content-type"] || ""), /text\/event-stream/i);
+      assert.match(weirdPageRes.text, /event:\s*token\b/, "downgraded page SSE must contain event: token");
+      assert.match(weirdPageRes.text, /event:\s*done\b/, "downgraded page SSE must contain event: done");
+      assertNoTokenLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
+      assertNoInternalErrorLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
+
+      // 3. GET /api/products/[id]/review-summary on bach-dang -> 200.
+      const revRes = await anonA.get(`/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`);
+      const revData = expectStatus(
+        revRes,
+        200,
+        `GET ${SITE_A_HOST}/api/products/${targetProductA.id}/review-summary`
+      );
+      assertNoTokenLeak(revRes.text, "GET /api/products/[id]/review-summary");
+      assertNoInternalErrorLeak(revRes.text, "GET /api/products/[id]/review-summary");
+      assert.equal(revData.productId, targetProductA.id);
+      assert.equal(typeof revData.available, "boolean");
+      assert.equal(typeof revData.reviewCount, "number");
+      assert.ok(Array.isArray(revData.pros), "review-summary pros must be an array");
+      assert.ok(Array.isArray(revData.cons), "review-summary cons must be an array");
+
+      // 4. Anon POST /api/assistant/handoff -> 401.
+      const anonHandoff = await anonA.post("/api/assistant/handoff", {
+        messages: [{ role: "user", content: "Tôi muốn gặp nhân viên" }],
+        reason: "Cần hỗ trợ trực tiếp",
+      });
+      expectStatus(anonHandoff, 401, `anon POST ${SITE_A_HOST}/api/assistant/handoff`);
+      assertNoInternalErrorLeak(anonHandoff.text, "anon POST /api/assistant/handoff");
+
+      // 5. Authenticated buyer SSE chat + handoff + cross-host CSRF checks.
       const secrets = [buyer.authCookies.access.value, buyer.authCookies.refresh.value];
 
       const authSseRes = await buyerA.post(
@@ -616,7 +708,10 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
         assertNoInternalErrorLeak(handoffCsrf.text, `CSRF assistant handoff (${label})`);
       }
     } finally {
-      await buyerA.post("/api/auth/logout", {}).catch(() => {});
+      await Promise.allSettled([
+        buyerA.post("/api/auth/logout", {}),
+        buyerRoot.post("/api/auth/logout", {}),
+      ]);
     }
   });
 });

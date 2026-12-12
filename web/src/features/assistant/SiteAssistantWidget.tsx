@@ -656,6 +656,13 @@ export function SiteAssistantWidget({
   const handleApplyVoucher = useCallback(
     async (messageId: string, voucher: AssistantVoucherCard) => {
       const key = `${messageId}:${voucher.id}`;
+      if (isPreview) {
+        setVoucherStates((prev) => ({
+          ...prev,
+          [key]: { status: "error", message: "Chạy thử không áp dụng mã giảm giá." },
+        }));
+        return;
+      }
       if (!isAuthenticated) {
         setVoucherStates((prev) => ({
           ...prev,
@@ -714,7 +721,7 @@ export function SiteAssistantWidget({
         }
       }
     },
-    [isAuthenticated, setSelectedVoucher]
+    [isAuthenticated, isPreview, setSelectedVoucher]
   );
 
   const handleClearVoucher = useCallback(
@@ -756,6 +763,15 @@ export function SiteAssistantWidget({
         );
       };
 
+      if (isPreview) {
+        updateAction({
+          status: "error",
+          requiresAuth: false,
+          statusMessage: "Chạy thử không thêm sản phẩm vào giỏ hàng.",
+        });
+        return;
+      }
+
       updateAction({ status: "adding", statusMessage: undefined, requiresAuth: false });
 
       const result = await addToCart({
@@ -783,7 +799,7 @@ export function SiteAssistantWidget({
         });
       }
     },
-    [addToCart]
+    [addToCart, isPreview]
   );
 
   const handleDismissCartAction = useCallback((messageId: string, actionId: string) => {
