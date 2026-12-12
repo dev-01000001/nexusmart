@@ -137,3 +137,19 @@ Chủ dự án duyệt cả 5 đề xuất:
 5. Giọng "Thân thiện" của Trợ lý AI được dùng "ạ"/"nhé" như đề xuất. Đổi thành "chuyển cho nhân viên cửa hàng".
 
 Glossary đã cập nhật (mục "Bổ sung đã duyệt 12/12"). `giong-van.md` đã duyệt.
+
+## 10. Nghiệm thu bước 5 (12/12/2026, nhánh `feat/r2-cau-chu`, 8571c6b8 và c373dc41)
+
+| Việc | Kết quả |
+|---|---|
+| `make lint`, `make test` | Xanh (worktree, 8571c6b8) |
+| `make test-db` | Đỏ 1 test: `TestChatIntegrationPostgresRedisAndTwoInstances`. Do b84650e2 trên `main` (cửa sổ lời chào 24 giờ), không do nhánh này; phiên 6 đã sửa ở eadaf8f6 (L-01) |
+| `make e2e` | Đỏ 1 test: `TestNotificationW2B`, đúng 2 assertion đổi theo L2 và L10. Đã sửa ở c373dc41 (phiên 6 đồng ý), chạy lại riêng trên stack: xanh 5/5 test con. Hai test đỏ ở gate g-r4 nay xanh |
+| `make e2e-web` | Xanh |
+| Web | Unit test 1233/1233 (bài đo thời gian ReDoS của trợ lý AI fail một lần khi máy có load 64, chạy lại xanh), lint, format, build xanh |
+| Trình duyệt 1440 và 390 px | 7 trang nền tảng: 200, 0 từ cấm, không tràn ngang, 0 lỗi console/mạng. Đăng nhập thiếu mật khẩu báo "Vui lòng nhập mật khẩu.". `/register?step=otp` tiếp tục đúng bước nhập mã |
+| Mailpit, đơn COD đặt trên trình duyệt | Người mua: 1 thư khi đặt (trước: 2), 1 thư khi hủy. Người gửi "Xưởng Dệt Bạch Đằng" (RFC 2047), người bán "NexusMart", link tuyệt đối tới `/seller/orders/<id>` |
+| Mailpit, đơn do e2e tạo | VietQR: 2 thư ("Chờ thanh toán", "Đã xác nhận"). Hết hạn thanh toán: chỉ thư hủy, không còn thư "Hết hạn thanh toán". Giao COD: không còn thư "Đã thu tiền". Trả hàng: người mua 1 thư chấp nhận + 1 thư mã vận đơn, người bán 1 thư "Chờ hàng trả về" (trước: 2). 0 thư đơn hàng còn tiền tố "NexusMart - " |
+| Rà bảo mật | Không có lỗ hổng mức cao/trung bình. Tên người gửi lọc CR/LF và mã hóa bằng `net/mail` |
+| Kiến trúc | Không đổi proto, payload event, RPC nội bộ, migration; không đọc DB service khác; `contracts.md` vẫn khớp |
+| Test tái hiện lỗi | Unit test cho L1–L10, C1, C4–C8. Test mới của notification không build trên code cũ (thiếu `FromName`), nên bằng chứng trước/sau về số thư là đếm Mailpit ở trên |
