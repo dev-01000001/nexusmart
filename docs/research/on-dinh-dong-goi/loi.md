@@ -137,16 +137,42 @@ Kết quả gộp lần 1 (13/12 01:57): gate `odg-m1` trên `3753a56f` xanh đ�
 | L-05 | `a3600fbd` | Đạt gate `a3600fbd` | `test-db.sh` chạy hết các service rồi in danh sách đạt và đỏ |
 | L-04 | `6333acb8` | Chờ gate | Vòng chờ đợi cả sink NATS |
 | L-09 | `6333acb8` | Một phần | Seed tạo một khung Flash Sale đang mở (từ 1 giờ trước tới 30 ngày sau) và hai khung sắp mở. Phần dọn rác e2e trên cửa hàng mẫu chưa làm: để bản demo sạch thì dựng stack mới và chỉ chạy seed, không chạy e2e |
-| L-23 | `6333acb8` | Chờ gate | |
-| L-07 | `ff0a2b5e` | Chờ gate | Chỉ đếm và cho duyệt suất của khung chưa kết thúc. Thêm tab "Đã kết thúc" chỉ xem. Tên sản phẩm lấy qua `GET /api/v1/admin/products?sku_ids=` (staff có `products.read` thấy cả SKU ngừng bán) |
-| L-22 | `ff0a2b5e` | Chờ gate | 429 và 503 báo "Hệ thống đang bận", chỉ 401 và 403 báo lỗi phiên. `/admin` chỉ tra tên cửa hàng đang hiện, ngừng khi gặp lỗi |
+| L-23 | `6333acb8` | Lên prod tàu 1 (`2717434b`, 13/12 02:12) | |
+| L-07 | `ff0a2b5e` | Lên prod tàu 1 (`2717434b`, 13/12 02:12) | Chỉ đếm và cho duyệt suất của khung chưa kết thúc. Thêm tab "Đã kết thúc" chỉ xem. Tên sản phẩm lấy qua `GET /api/v1/admin/products?sku_ids=` (staff có `products.read` thấy cả SKU ngừng bán) |
+| L-22 | `ff0a2b5e` | Lên prod tàu 1 (`2717434b`, 13/12 02:12) | 429 và 503 báo "Hệ thống đang bận", chỉ 401 và 403 báo lỗi phiên. `/admin` chỉ tra tên cửa hàng đang hiện, ngừng khi gặp lỗi |
 | L-20 | `2d68ea6d` (phiên 3) | Phiên 3 xong | |
-| L-19 | `713d3fa5` | Chờ gate, chờ phiên 4 | Phiên 6 đã sửa gateway (bóc `FLASH_SALE_QUEUE_FULL`, `REFUND_EXCEEDS_PAID`, `CART_LIMIT_EXCEEDED`, `INVALID_PRICE`, `PROVIDER_UNSUPPORTED`), payment (tiền tố mã trong message gRPC), `error-map.ts`. Phiên 4 sửa route giỏ, Flash Sale, chat và `checkoutErrors.ts` theo bảng mã T15 |
-| L-24 | `5fd1f7d5` | Chờ gate | Tên lấy từ hồ sơ khách của cửa hàng ở `order`. Khách chưa đặt đơn nào vẫn hiện "Khách hàng #id" |
+| L-19 | `713d3fa5` | Lên prod tàu 1 (`2717434b`, 13/12 02:12), chờ phiên 4 | Phiên 6 đã sửa gateway (bóc `FLASH_SALE_QUEUE_FULL`, `REFUND_EXCEEDS_PAID`, `CART_LIMIT_EXCEEDED`, `INVALID_PRICE`, `PROVIDER_UNSUPPORTED`), payment (tiền tố mã trong message gRPC), `error-map.ts`. Phiên 4 sửa route giỏ, Flash Sale, chat và `checkoutErrors.ts` theo bảng mã T15 |
+| L-24 | `5fd1f7d5` | Lên prod tàu 1 (`2717434b`, 13/12 02:12) | Tên lấy từ hồ sơ khách của cửa hàng ở `order`. Khách chưa đặt đơn nào vẫn hiện "Khách hàng #id" |
 | L-11 | `8996114c` | Đạt (tài liệu) | `docs/DEMO.md` viết lại theo seed hiện tại (cổng, 14 cửa hàng, kịch bản 15 phút), `docs/INSTALL.md` bản nháp, đích `make demo`. Chữ trên nút của người bán sẽ đổi khi phiên 3 merge: đi lại kịch bản trên trình duyệt sau khi gộp |
 | L-12, L-13 | `aa2acdff` | Đạt (chỉ unit) | Route có placeholder `{order}`, `{product}`… do `.agents/tools/ui-shots.mjs` thay bằng ID lấy từ BFF; Playwright lấy từ `tests/playwright` (cần `npm --prefix tests/playwright ci`). Chưa chạy quét thật |
-| L-28 | `c70531dc` (chờ gate, test-db chat; web phiên 3 `a98acfc0` đã đọc `unread_conversations_count`; sau khi gộp đi trình duyệt: badge bằng số hội thoại ở bộ lọc "Chưa đọc") | | |
-| L-32, L-31 | `359270a7` (T25) | Chờ test-db | Clawback của allocation `released` lấy `seller_available` trước; rút tiền chặn khi vượt `seller_available - seller_fee_receivable`. UI tài chính người bán (phiên 3) vẫn hiện `available_vnd` thô, nên khi shop đang nợ phí thì số hiện cao hơn số rút được, backend trả 409. Cần thêm trường `withdrawable_vnd` vào `GetSellerBalance` ở đợt sau |
-| T23 | `f6b2fd9b` | Chờ gate | Chặn đổi sang phân loại đắt hơn (`EXCHANGE_PRICE_HIGHER`) |
-| L-30 | T26 đang chạy | | |
-| Event cho phiên 5 | `65ba4a7f` | Chờ gate | `promotion.voucher_expiring` có `shop_id` (voucher cửa hàng), `order.created` có `payment_expires_at` (đơn thanh toán online) |
+| L-28 | `c70531dc` | Lên prod tàu 1 (`2717434b`) | Web phiên 3 `a98acfc0` đọc `unread_conversations_count`; badge bằng số hội thoại ở bộ lọc "Chưa đọc" |
+| L-32, L-31 | `359270a7` (T25) | Trên tàu 2 (`release/r2-t2`). Gate tàu 2 đỏ một bài e2e P2_4: bài đó kiểm thứ tự trừ cũ. Đã sửa bài e2e ở `64a885bc`, bằng chứng sổ cái ở dưới | Clawback của allocation `released` lấy `seller_available` trước; rút tiền chặn khi vượt `seller_available - seller_fee_receivable`. UI tài chính người bán (phiên 3) vẫn hiện `available_vnd` thô, nên khi shop đang nợ phí thì số hiện cao hơn số rút được, backend trả 409. Cần thêm trường `withdrawable_vnd` vào `GetSellerBalance` ở đợt sau |
+| T23 | `f6b2fd9b` | Trên tàu 2 | Chặn đổi sang phân loại đắt hơn (`EXCHANGE_PRICE_HIGHER`) |
+| L-30 | `60d91245` (T26) | Trên tàu 2 | Không tách được khỏi T25: T26 dùng các hàm T25 đã đổi (`prefer_available_first`, phí trả hàng người mua chịu). Gỡ thì phải gỡ cả hai |
+| L-29 | T27 (chưa commit) | Vòng 3 đang chạy, đi tàu 4 | Re-review độc lập T27c: 4 P1, 2 P2. test-db vòng 2: 9/11 (order, payment đỏ); nặng nhất là `refund_legs_json` bị ghi NULL vào cột NOT NULL. Brief `T27d-round3.md`. Điều kiện lên tàu thêm theo điều phối: kiểm trên Postgres thật một return đang REFUNDING lúc nâng cấp, và các dòng có trước `0028` |
+| L-34 | Không sửa | Đóng | T27 vòng 2 giữ `order_id` tổng hợp `address-surcharge:<id>` cho allocation phụ phí. Re-review T27c đã đối chiếu `5989ec86`: không có đường nào tạo hai allocation `held`/`pending_release` trùng `(order_id, shop_id)` (index `0023`, `lock_payment_group_tx`, supersede). Đổi khoá idempotency sẽ làm đổi khoá của bút toán cũ nên bỏ |
+| L-17 | T28 đang chạy | | RPC mới `user.ListStaffByCapability` (chỉ `notification-service` gọi). ESCALATED báo nhân viên có `returns.resolve`; phiếu hỗ trợ chưa ai nhận báo nhân viên có `support_tickets.write`. Brief `T28-l17-admin-notify.md` |
+| Event cho phiên 5 | `65ba4a7f` | Lên prod tàu 1 (`2717434b`, 13/12 02:12) | `promotion.voucher_expiring` có `shop_id` (voucher cửa hàng), `order.created` có `payment_expires_at` (đơn thanh toán online) |
+
+**P2_4 trên tàu 2 (13/12):** gate tàu 2 trên `338c6dd9` đỏ đúng một bài, `TestE2E_PaymentOps_Review2Independent/P2_4`. Bài này đòi release ord1 ra 0, nhưng nhận 95.000. Lỗi nằm ở bài test: T25 cố ý đổi thứ tự trừ, còn bài test vẫn kiểm thứ tự cũ.
+
+Sổ cái của lần chạy đỏ trên stack audit, `ledger_entries` của shop p24:
+
+| Bước | Bút toán | Số dư sau bước |
+|---|---|---|
+| ord0 settle | pending +190.000 | pending 190.000 |
+| Release ord0 | pending −190.000, available +190.000 | available 190.000, pending 0 |
+| ord1 settle | pending +95.000 | pending 95.000 |
+| Clawback 95.000 trên ord0 | available nợ 95.000 (T25: trừ `seller_available` trước) | available 95.000, pending 95.000 |
+| ord2 settle | pending +95.000 | pending 190.000 |
+| Release ord1 | pending −95.000, available +95.000 | pending 95.000, available 190.000 |
+
+Ở cuối, allocation ord2 vẫn `pending_release` (`released_at` rỗng). Số dư cuối giống kỳ vọng cũ, chỉ khác khoản tiền được gắn cho đơn nào. Bài test cũ còn có một vòng chờ bị race: pending đã là 95.000 từ trước, nên vòng chờ "ord2 pending=95k" qua ngay khi ord2 chưa settle.
+
+Commit `64a885bc` sửa bài e2e:
+- kiểm số dư ở từng bước;
+- release ord1 đúng 95.000;
+- release ord1 lần hai không làm gì;
+- seller thật xin rút 190.001 thì nhận 409 `INSUFFICIENT_BALANCE` với `available_vnd=190000`, tức không rút được 95.000 đang giữ của ord2.
+
+Kết quả: chạy riêng trên audit (`--no-deps`) PASS, chạy lại 3 lần PASS; `cargo test` payment 312/0. Điều phối đã gộp vào tàu 2 (`3ec51fce`).
