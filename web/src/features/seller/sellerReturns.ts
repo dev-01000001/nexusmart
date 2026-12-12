@@ -525,7 +525,16 @@ export type ReadSyncResult = "ws" | "rest" | "failed";
 export const SELLER_CHAT_READ_EVENT = "nm:seller-chat-read";
 
 export interface SellerChatReadEventDetail {
+  /** Number of unread conversations marked as read (matches SellerShell's unread conversations badge). */
   readCount: number;
+}
+
+/**
+ * Converts the number of unread messages cleared in a single conversation into the
+ * SellerShell sidebar badge delta (in conversations): 1 for a finite count > 0, else 0.
+ */
+export function sellerChatReadBadgeDelta(clearedUnreadMessages: number): number {
+  return Number.isFinite(clearedUnreadMessages) && clearedUnreadMessages > 0 ? 1 : 0;
 }
 
 /**

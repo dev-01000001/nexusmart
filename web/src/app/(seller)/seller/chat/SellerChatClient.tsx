@@ -52,6 +52,7 @@ import {
   formatSellerChatSourceLabel,
   getSellerChatInitials,
   markSellerConversationRead,
+  sellerChatReadBadgeDelta,
   shouldClearUnreadAfterReadSync,
   type ReadSyncResult,
   type SellerChatReadEventDetail,
@@ -347,7 +348,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     if (clearedCount > 0 && typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent<SellerChatReadEventDetail>(SELLER_CHAT_READ_EVENT, {
-          detail: { readCount: clearedCount },
+          detail: { readCount: sellerChatReadBadgeDelta(clearedCount) },
         })
       );
     }
