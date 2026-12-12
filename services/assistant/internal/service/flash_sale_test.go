@@ -19,8 +19,9 @@ func TestSearchProductsFlashSale_CompactSSEAndGrounding(t *testing.T) {
 	t.Parallel()
 
 	const (
-		shopID    = "shop-bach-dang"
-		endsAtStr = "2026-12-12T16:59:59Z"
+		shopID         = "shop-bach-dang"
+		endsAtStr      = "2026-12-12T09:01:59Z"
+		endsAtLocalStr = "16:01 12/12/2026"
 	)
 
 	hits := []retriever.ProductHit{
@@ -180,8 +181,11 @@ func TestSearchProductsFlashSale_CompactSSEAndGrounding(t *testing.T) {
 		t.Fatalf("expected 2 compact products, got %d: %s", len(compactPayload.Data.Products), compactToLLM)
 	}
 	p0 := compactPayload.Data.Products[0]
-	if p0["flash_sale_ends_at"] != endsAtStr {
-		t.Errorf("compact product[0] expected flash_sale_ends_at=%q, got %v", endsAtStr, p0["flash_sale_ends_at"])
+	if p0["flash_sale_ends_at_local"] != endsAtLocalStr {
+		t.Errorf("compact product[0] expected flash_sale_ends_at_local=%q, got %v", endsAtLocalStr, p0["flash_sale_ends_at_local"])
+	}
+	if _, hasRawEnds := p0["flash_sale_ends_at"]; hasRawEnds {
+		t.Errorf("compact product[0] must omit raw UTC flash_sale_ends_at, got %v", p0["flash_sale_ends_at"])
 	}
 	if int64(p0["min_price_vnd"].(float64)) != 199000 || int64(p0["max_price_vnd"].(float64)) != 229000 {
 		t.Errorf("compact product[0] regular min/max changed: %v", p0)
@@ -204,7 +208,10 @@ func TestSearchProductsFlashSale_CompactSSEAndGrounding(t *testing.T) {
 		t.Errorf("compact non-sale SKU price_vnd changed: %v", regSKUCompact)
 	}
 	p1 := compactPayload.Data.Products[1]
-	if _, hasEnds := p1["flash_sale_ends_at"]; hasEnds {
+	if _, hasEnds := p1["flash_sale_ends_at_local"]; hasEnds {
+		t.Errorf("compact non-sale product must omit flash_sale_ends_at_local, got %v", p1)
+	}
+	if _, hasRawEnds := p1["flash_sale_ends_at"]; hasRawEnds {
 		t.Errorf("compact non-sale product must omit flash_sale_ends_at, got %v", p1)
 	}
 
@@ -406,6 +413,26 @@ func TestSearchProductsFlashSale_MockProviderDisplaysFlashPriceFirst(t *testing.
 		}
 		if hit {
 			t.Fatalf("attempt %d: expected CacheHit=false for active Flash Sale product search", attempt)
+		}
+	}
+}
+
+func TestFormatFlashSaleEndsAtLocal(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "utc_same_day", in: "2026-12-12T09:01:59Z", want: "16:01 12/12/2026"},
+		{name: "utc_day_rollover", in: "2026-12-12T18:30:00Z", want: "01:30 13/12/2026"},
+		{name: "rfc3339_nano", in: "2026-12-12T09:01:59.500Z", want: "16:01 12/12/2026"},
+		{name: "empty", in: "  ", want: ""},
+	}
+	for _, tc := range cases {
+		if got := formatFlashSaleEndsAtLocal(tc.in); got != tc.want {
+			t.Errorf("%s: formatFlashSaleEndsAtLocal(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
 		}
 	}
 }

@@ -3,11 +3,36 @@ package service
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
+
+var vietnamLocation = loadVietnamLocation()
+
+func loadVietnamLocation() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Ho_Chi_Minh"); err == nil && loc != nil {
+		return loc
+	}
+	return time.FixedZone("ICT", 7*3600)
+}
+
+func formatFlashSaleEndsAtLocal(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			return s
+		}
+	}
+	return t.In(vietnamLocation).Format("15:04 02/01/2006")
+}
 
 type llmCompactToolResult struct {
 	OK                   bool           `json:"ok"`
@@ -29,16 +54,16 @@ type llmCompactSKU struct {
 }
 
 type llmCompactProduct struct {
-	ID              string          `json:"id"`
-	Name            string          `json:"name"`
-	Category        string          `json:"category,omitempty"`
-	Description     string          `json:"description,omitempty"`
-	MinPriceVND     int64           `json:"min_price_vnd,omitempty"`
-	MaxPriceVND     int64           `json:"max_price_vnd,omitempty"`
-	FlashSaleEndsAt string          `json:"flash_sale_ends_at,omitempty"`
-	InStock         bool            `json:"in_stock"`
-	DefaultSKUID    string          `json:"default_sku_id,omitempty"`
-	SKUs            []llmCompactSKU `json:"skus,omitempty"`
+	ID                   string          `json:"id"`
+	Name                 string          `json:"name"`
+	Category             string          `json:"category,omitempty"`
+	Description          string          `json:"description,omitempty"`
+	MinPriceVND          int64           `json:"min_price_vnd,omitempty"`
+	MaxPriceVND          int64           `json:"max_price_vnd,omitempty"`
+	FlashSaleEndsAtLocal string          `json:"flash_sale_ends_at_local,omitempty"`
+	InStock              bool            `json:"in_stock"`
+	DefaultSKUID         string          `json:"default_sku_id,omitempty"`
+	SKUs                 []llmCompactSKU `json:"skus,omitempty"`
 }
 
 type llmCompactPolicyChunk struct {
@@ -181,16 +206,16 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 			}
 		}
 		out = append(out, llmCompactProduct{
-			ID:              strings.TrimSpace(h.ID),
-			Name:            strings.TrimSpace(h.Name),
-			Category:        strings.TrimSpace(h.Category),
-			Description:     strings.TrimSpace(h.Description),
-			MinPriceVND:     h.MinPriceVND,
-			MaxPriceVND:     maxPrice,
-			FlashSaleEndsAt: strings.TrimSpace(h.FlashSaleEndsAt),
-			InStock:         h.InStock,
-			DefaultSKUID:    defaultSKU,
-			SKUs:            skus,
+			ID:                   strings.TrimSpace(h.ID),
+			Name:                 strings.TrimSpace(h.Name),
+			Category:             strings.TrimSpace(h.Category),
+			Description:          strings.TrimSpace(h.Description),
+			MinPriceVND:          h.MinPriceVND,
+			MaxPriceVND:          maxPrice,
+			FlashSaleEndsAtLocal: formatFlashSaleEndsAtLocal(h.FlashSaleEndsAt),
+			InStock:              h.InStock,
+			DefaultSKUID:         defaultSKU,
+			SKUs:                 skus,
 		})
 	}
 	return out
