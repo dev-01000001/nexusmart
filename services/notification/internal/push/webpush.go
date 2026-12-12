@@ -21,8 +21,10 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -39,6 +41,10 @@ const (
 	defaultTTLSeconds = 86400
 	// vapidTokenTTL is the VAPID JWT validity window (<= 24h per RFC 8292).
 	vapidTokenTTL = 12 * time.Hour
+	// maxOriginBreakers caps the per-origin circuit breaker map size.
+	// ponytail: clear the map past 1024 distinct origins instead of LRU/TTL eviction;
+	// upgrade to a bounded LRU if legitimate distinct push origins ever approach this ceiling.
+	maxOriginBreakers = 1024
 )
 
 var (
@@ -93,7 +99,9 @@ type WebPushSender struct {
 	subject       string
 	allowLoopback bool
 	client        *http.Client
-	exec          *resilience.Executor
+	execCfg       resilience.Config
+	execMu        sync.Mutex
+	execs         map[string]*resilience.Executor
 	logger        *slog.Logger
 	nowFn         func() time.Time
 }
@@ -147,7 +155,7 @@ func NewWebPushSender(cfg Config) (*WebPushSender, error) {
 	}
 	httpClient := buildPushHTTPClient(cfg.HTTPClient, timeout, cfg.AllowLoopbackForTest)
 
-	exec := resilience.NewExecutor(resilience.Config{
+	execCfg := resilience.Config{
 		Name:           "web-push",
 		AttemptTimeout: timeout,
 		MaxAttempts:    cfg.MaxAttempts,
@@ -155,7 +163,7 @@ func NewWebPushSender(cfg Config) (*WebPushSender, error) {
 		CBMaxFailures:  cfg.CBMaxFailures,
 		CBOpenTimeout:  cfg.CBOpenTimeout,
 		Logger:         log,
-	})
+	}
 
 	return &WebPushSender{
 		enabled:       true,
@@ -164,7 +172,8 @@ func NewWebPushSender(cfg Config) (*WebPushSender, error) {
 		subject:       subject,
 		allowLoopback: cfg.AllowLoopbackForTest,
 		client:        httpClient,
-		exec:          exec,
+		execCfg:       execCfg,
+		execs:         make(map[string]*resilience.Executor),
 		logger:        log,
 		nowFn:         func() time.Time { return time.Now().UTC() },
 	}, nil
@@ -173,12 +182,52 @@ func NewWebPushSender(cfg Config) (*WebPushSender, error) {
 func (w *WebPushSender) Enabled() bool          { return w != nil && w.enabled }
 func (w *WebPushSender) VAPIDPublicKey() string { return w.vapidPubB64 }
 
-// CircuitState exposes the underlying circuit breaker state for diagnostics and tests.
-func (w *WebPushSender) CircuitState() resilience.State {
-	if w == nil || w.exec == nil {
+// CircuitState exposes the circuit breaker state for an endpoint origin (scheme://host)
+// or full endpoint URL, for diagnostics and tests.
+func (w *WebPushSender) CircuitState(origin string) resilience.State {
+	if w == nil {
 		return resilience.StateClosed
 	}
-	return w.exec.State()
+	key := normalizeOriginKey(origin)
+	w.execMu.Lock()
+	exec := w.execs[key]
+	w.execMu.Unlock()
+	if exec == nil {
+		return resilience.StateClosed
+	}
+	return exec.State()
+}
+
+func (w *WebPushSender) executorForOrigin(origin string) *resilience.Executor {
+	w.execMu.Lock()
+	defer w.execMu.Unlock()
+
+	if w.execs == nil {
+		w.execs = make(map[string]*resilience.Executor)
+	}
+	if exec, ok := w.execs[origin]; ok {
+		return exec
+	}
+	// ponytail: past maxOriginBreakers (1024) entries, clear the map to cap memory
+	// against attacker-controlled distinct origins without adding LRU/TTL bookkeeping.
+	if len(w.execs) >= maxOriginBreakers {
+		clear(w.execs)
+	}
+	exec := resilience.NewExecutor(w.execCfg)
+	w.execs[origin] = exec
+	return exec
+}
+
+func endpointOrigin(u *url.URL) string {
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+func normalizeOriginKey(raw string) string {
+	s := strings.TrimSpace(raw)
+	if u, err := url.Parse(s); err == nil && u.Scheme != "" && u.Host != "" {
+		return endpointOrigin(u)
+	}
+	return strings.ToLower(s)
 }
 
 // ValidateEndpoint validates a push subscription endpoint URL against scheme, length, and SSRF rules.
@@ -274,7 +323,8 @@ func (w *WebPushSender) Send(ctx context.Context, sub store.PushSubscription, pa
 		return &resilience.NonRetryableError{Err: fmt.Errorf("sign VAPID header: %w", err)}
 	}
 
-	return w.exec.Do(ctx, func(attemptCtx context.Context) error {
+	origin := endpointOrigin(u)
+	return w.executorForOrigin(origin).Do(ctx, func(attemptCtx context.Context) error {
 		req, reqErr := http.NewRequestWithContext(attemptCtx, http.MethodPost, endpoint, bytes.NewReader(encryptedBody))
 		if reqErr != nil {
 			return &resilience.NonRetryableError{Err: fmt.Errorf("build push http request: %w", reqErr)}
@@ -287,6 +337,9 @@ func (w *WebPushSender) Send(ctx context.Context, sub store.PushSubscription, pa
 
 		resp, doErr := w.client.Do(req)
 		if doErr != nil {
+			if errors.Is(doErr, ErrInvalidEndpoint) {
+				return &resilience.NonRetryableError{Err: fmt.Errorf("push service request failed: %w", doErr)}
+			}
 			return fmt.Errorf("push service request failed: %w", doErr)
 		}
 		defer func() {
@@ -465,28 +518,42 @@ func decodeBase64URL(raw string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(s)
 }
 
-var nat64WellKnownPrefix = &net.IPNet{
-	IP:   net.IP{0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	Mask: net.CIDRMask(96, 128),
+var disallowedPushPrefixes = []netip.Prefix{
+	// IPv4 non-globally-reachable ranges beyond netip.Addr.Is* helpers.
+	netip.MustParsePrefix("0.0.0.0/8"),       // "This network" (RFC 1122)
+	netip.MustParsePrefix("100.64.0.0/10"),   // Carrier-grade NAT (RFC 6598)
+	netip.MustParsePrefix("192.0.0.0/24"),    // IETF Protocol Assignments (RFC 6890)
+	netip.MustParsePrefix("192.0.2.0/24"),    // Documentation TEST-NET-1 (RFC 5737)
+	netip.MustParsePrefix("198.18.0.0/15"),   // Benchmarking (RFC 2544)
+	netip.MustParsePrefix("198.51.100.0/24"), // Documentation TEST-NET-2 (RFC 5737)
+	netip.MustParsePrefix("203.0.113.0/24"),  // Documentation TEST-NET-3 (RFC 5737)
+	netip.MustParsePrefix("240.0.0.0/4"),     // Reserved / future use, incl. 255.255.255.255 (RFC 1112)
+
+	// IPv6 non-globally-reachable ranges beyond netip.Addr.Is* helpers.
+	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64 well-known prefix (RFC 6052)
+	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 local-use prefix (RFC 8215)
+	netip.MustParsePrefix("100::/64"),       // Discard-Only (RFC 6666)
+	netip.MustParsePrefix("2001::/32"),      // Teredo tunneling (RFC 4380)
+	netip.MustParsePrefix("2001:db8::/32"),  // Documentation (RFC 3849)
+	netip.MustParsePrefix("2002::/16"),      // 6to4 tunneling (RFC 3056)
 }
 
 func isDisallowedPushIP(ip net.IP) bool {
-	if ip == nil {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
 		return true
 	}
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() {
+	addr = addr.Unmap()
+	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
+		addr.IsMulticast() || addr.IsUnspecified() || addr.IsInterfaceLocalMulticast() {
 		return true
 	}
-	if ip4 := ip.To4(); ip4 != nil {
-		// Block "this network" 0.0.0.0/8 and carrier-grade NAT 100.64.0.0/10.
-		if ip4[0] == 0 || (ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127) {
+	for _, p := range disallowedPushPrefixes {
+		if p.Contains(addr) {
 			return true
 		}
-		return false
 	}
-	// Block NAT64 well-known IPv4-embedded IPv6 prefix 64:ff9b::/96.
-	return nat64WellKnownPrefix.Contains(ip)
+	return false
 }
 
 func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback bool) *http.Client {
@@ -519,12 +586,11 @@ func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback
 			if err != nil {
 				return nil, err
 			}
-			for _, ipAddr := range ips {
-				if isDisallowedPushIP(ipAddr.IP) {
-					return nil, fmt.Errorf("%w: resolved to disallowed IP", ErrInvalidEndpoint)
-				}
+			ip, err := selectAllowedPushIP(ips)
+			if err != nil {
+				return nil, err
 			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		}
 	}
 	return &http.Client{
@@ -532,4 +598,16 @@ func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback
 		Transport:     transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+}
+
+func selectAllowedPushIP(ips []net.IPAddr) (net.IP, error) {
+	if len(ips) == 0 {
+		return nil, errors.New("push endpoint resolved to no IP addresses")
+	}
+	for _, ipAddr := range ips {
+		if isDisallowedPushIP(ipAddr.IP) {
+			return nil, fmt.Errorf("%w: resolved to disallowed IP", ErrInvalidEndpoint)
+		}
+	}
+	return ips[0].IP, nil
 }

@@ -291,8 +291,8 @@ func TestWebPushSender_HTTPDelivery_VAPIDVerify_410Gone_And_CircuitBreaker(t *te
 	if goneCalls.Load() != 2 {
 		t.Fatalf("404/410 must not retry, expected 2 total calls, got %d", goneCalls.Load())
 	}
-	if sender.CircuitState() != resilience.StateClosed {
-		t.Fatalf("404/410 must not trip CB, state=%s", sender.CircuitState())
+	if sender.CircuitState(srv.URL) != resilience.StateClosed {
+		t.Fatalf("404/410 must not trip CB, state=%s", sender.CircuitState(srv.URL))
 	}
 
 	// 3. Repeated 503 retries up to MaxAttempts=2 and trips CB (CBMaxFailures=2).
@@ -307,8 +307,8 @@ func TestWebPushSender_HTTPDelivery_VAPIDVerify_410Gone_And_CircuitBreaker(t *te
 	if failCalls.Load() != 2 {
 		t.Fatalf("expected 2 retry attempts on 503, got %d", failCalls.Load())
 	}
-	if sender.CircuitState() != resilience.StateOpen {
-		t.Fatalf("expected CB open after 2 consecutive 503 failures, got %s", sender.CircuitState())
+	if sender.CircuitState(srv.URL) != resilience.StateOpen {
+		t.Fatalf("expected CB open after 2 consecutive 503 failures, got %s", sender.CircuitState(srv.URL))
 	}
 
 	// Next call while CB is open must fail fast with ErrCircuitOpen and 0 HTTP calls.
