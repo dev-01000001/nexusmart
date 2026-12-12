@@ -38,14 +38,14 @@ Bảng ở mục 1 và 2 do agy rà. Phiên 5 đã đối chiếu số dòng v�
 12. Bọc `formatInt(...)` cho các số giới hạn ký tự: "2.000", "1.000".
 13. Giữ nguyên một câu. Đây là thẻ thống kê nhỏ, không phải trạng thái trống của cả trang.
 
-**Câu lỗi rút tiền (phiên 3, `web/src/app/api/seller/payouts/insufficientBalance.ts`, bản chưa commit trong worktree của phiên 3):**
+**Câu lỗi rút tiền (phiên 3, `web/src/app/api/seller/payouts/insufficientBalance.ts`, commit 20e3b441, đã ở trong `release/r2-t2`):**
 
 | Chỗ | Hiện tại | Vi phạm | Đề xuất |
 |---|---|---|---|
-| `INSUFFICIENT_BALANCE_FALLBACK_MESSAGE` (cũng là `messages.INSUFFICIENT_BALANCE` ở `payouts/route.ts`) | "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu." | 1b ("bạn"); 4 (thiếu bước tiếp theo) | "Số dư khả dụng không đủ cho số tiền muốn rút. Vui lòng nhập số tiền nhỏ hơn." |
+| `INSUFFICIENT_BALANCE_FALLBACK_MESSAGE` (cũng là `messages.INSUFFICIENT_BALANCE` ở `payouts/route.ts`) | "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu." | 1b ("bạn"); 4 (thiếu bước tiếp theo) | Dùng nguyên câu đang có ở `error-map.ts:552`: "Số dư khả dụng hiện không đủ cho số tiền rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư khả dụng." |
 | `resolveInsufficientBalancePayoutError` khi có `available_vnd` | "Số tiền rút tối đa hiện là ${formatVnd(x)}, đã trừ các khoản phí còn nợ (nếu có)." | 4 (không nói chuyện gì xảy ra, thiếu bước tiếp theo) | "Số dư khả dụng không đủ. Cửa hàng rút được tối đa ${formatVnd(x)} sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này." |
 
-Lưu ý: phiên 3 sửa `web/src/lib/server/errors.ts` (thêm `details`), file mà phiên 5 sở hữu phần câu chữ. Thay đổi đó không đụng câu chữ nên phiên 5 không phản đối. Phiên điều phối cần biết để xếp thứ tự merge.
+Lưu ý: phiên 3 đã sửa `web/src/lib/server/errors.ts` (thêm `details`), file mà phiên 5 sở hữu phần câu chữ. Thay đổi đó không đụng câu chữ nên phiên 5 không phản đối.
 
 > **Lưu ý về tiền tố `<field>: ` ở phía người bán:** `validateAssistantProfileInput`, `validateWorkHoursInput` (`assistantHelpers.ts`) và `BANNED_CONTENT` (`api/seller/assistant/work-hours/route.ts:69`) giữ tiền tố `<field>: ` để `parseProfileFieldError` tách trường và chỉ hiển thị phần nội dung tiếng Việt sau dấu hai chấm dưới ô nhập tương ứng. Các câu đề xuất dưới đây giữ nguyên giao thức tiền tố này.
 
