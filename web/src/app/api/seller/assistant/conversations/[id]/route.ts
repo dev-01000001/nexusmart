@@ -27,9 +27,12 @@ export const GET = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_CONVERSATION_ID: "Mã hội thoại không hợp lệ.",
-      forbidden: "Bạn không có quyền xem hội thoại của cửa hàng khác.",
-      not_found: "Không tìm thấy hội thoại yêu cầu.",
+      INVALID_CONVERSATION_ID:
+        "Mã hội thoại không hợp lệ. Vui lòng chọn lại hội thoại từ danh sách.",
+      forbidden:
+        "Tài khoản này không có quyền xem hội thoại của cửa hàng khác. Vui lòng chọn hội thoại trong danh sách của cửa hàng.",
+      not_found:
+        "Không tìm thấy hội thoại yêu cầu. Vui lòng tải lại danh sách hoặc chọn hội thoại khác.",
       unavailable: "Không thể tải nội dung hội thoại lúc này. Vui lòng thử lại sau.",
     },
   }

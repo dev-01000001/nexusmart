@@ -28,11 +28,13 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_SUGGESTION_ID: "Mã gợi ý trả lời không hợp lệ.",
-      INVALID_FEEDBACK_OUTCOME: "Trạng thái phản hồi gợi ý không hợp lệ.",
-      INVALID_OPTION_ID: "Mã phương án gợi ý không hợp lệ.",
-      rate_limited: "Bạn gửi phản hồi quá nhanh. Vui lòng thử lại sau ít phút.",
-      unavailable: "Không thể ghi nhận phản hồi gợi ý trả lời lúc này.",
+      INVALID_SUGGESTION_ID:
+        "Mã gợi ý trả lời không hợp lệ. Vui lòng tải lại hội thoại và thử lại.",
+      INVALID_FEEDBACK_OUTCOME:
+        "Trạng thái phản hồi gợi ý không hợp lệ. Vui lòng chọn lại phương án đánh giá.",
+      INVALID_OPTION_ID: "Mã phương án gợi ý không hợp lệ. Vui lòng tạo lại gợi ý và thử lại.",
+      rate_limited: "Gửi phản hồi quá nhanh. Vui lòng thử lại sau ít phút.",
+      unavailable: "Không thể ghi nhận phản hồi gợi ý trả lời lúc này. Vui lòng thử lại sau.",
     },
   }
 );

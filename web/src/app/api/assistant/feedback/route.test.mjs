@@ -179,7 +179,7 @@ test("POST /api/assistant/feedback preserves allowlisted 429 codes + Retry-After
         upstream: { code: "BUDGET_EXCEEDED", message: "budget", retryAfter: "3600" },
         wantCode: "BUDGET_EXCEEDED",
         wantRetry: "3600",
-        wantMsg: /ngân sách/i,
+        wantMsg: /giới hạn sử dụng/i,
       },
       {
         upstream: { code: "QUOTA_EXCEEDED", message: "quota", retryAfter: "1800" },

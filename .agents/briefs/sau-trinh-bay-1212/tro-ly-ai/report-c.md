@@ -365,3 +365,106 @@ All matched files use Prettier code style!
 ### 5. Ghi chú (Sửa tiếp 3)
 
 - Không chạy toàn bộ `npm run test:unit`, không build, không commit.
+
+
+---
+
+## Câu chữ tàu 3
+
+Nhánh: `feat/r2-tro-ly-ai-t3` (chưa commit). Thực hiện đúng `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/c-cau-chu-t3.md` và mục 0 + bảng 1, 2, 3 của `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/cau-chu-soat-tau-3.md` (toàn bộ 120 mục P1/P3 + 12/13 mục "Cần quyết" phải đổi; giữ nguyên mục 13, giữ "nhé" ở `assistantHelpers.ts:187`, giữ danh sách từ khóa nhận diện đầu vào ở `assistantTypes.ts:321-362`, giữ tiền tố `<field>: ` ở lỗi người bán).
+
+### 1. Số dòng đã sửa theo từng file
+
+| File | Thêm (+) | Xóa (-) | Ghi chú mục đã sửa |
+|---|---:|---:|---|
+| `web/src/features/seller/assistant/SellerAssistantClient.tsx` | 5 | 5 | Hộp xác nhận rời trang: tiêu đề `"Rời khỏi mục Cài đặt?"`, mô tả bỏ `"bạn"`/`"tab"`, nút chính `"Rời khỏi"`, nút phụ `"Hủy"`. |
+| `web/src/features/seller/assistant/AssistantSettingsTab.tsx` | 31 | 28 | Bỏ `"bạn"`, `"khách"` → `"khách hàng"`, `"size"` → `"kích cỡ"`, `"VAT"` → `"giá trị gia tăng"`, `"hộp thư"`/`"dịch vụ Tin nhắn"` → `"mục Tin nhắn"`, `"Quản trị sàn đã tạm tắt"` → `"Quản trị nền tảng đã tạm khóa"`, bỏ `{WORK_HOURS_TIMEZONE}` khỏi chữ hiển thị, `"bấm"` → `"chọn"`, giữ nguyên 1 câu mục #13. |
+| `web/src/features/seller/assistant/AssistantConversationsTab.tsx` | 36 | 20 | Thống nhất `"Tỷ lệ"`, bỏ emoji và dùng icon `ThumbsUp`/`ThumbsDown` (`aria-hidden="true"`), chip `"Đã chuyển cho nhân viên"` / `"Khách hàng chưa hài lòng"`, `formatShortTimeDateVi` → `formatDateTimeVi` (`14:35, 12/12/2026`), `"tin"` → `"tin nhắn"`, nút `"Bắt đầu xử lý"` / `"Đánh dấu đã xong"`, `"cuộc trò chuyện"`/`"trò chuyện"` → `"hội thoại"`/`"nhắn tin"`, toast `"Đã xong"`. |
+| `web/src/features/seller/assistant/AssistantReportsPanel.tsx` | 7 | 7 | Bỏ `"Bạn"` → `"Cửa hàng"`, `"Hoàn tất"` → `"Hoàn thành"`, `"báo cáo phân tích AI"` → `"Báo cáo AI"`, `"hoàn hủy"` → `"trả hàng và hủy đơn"`, `"phân loại"` → `"biến thể"`, trạng thái trống `"Chưa có báo cáo nào"` + hướng dẫn. |
+| `web/src/features/seller/assistant/assistantHelpers.ts` | 54 | 32 | `"Bảng size"` → `"Bảng kích cỡ"`, `"Đổi trả, hoàn tiền"` → `"Trả hàng/Hoàn tiền"`, `"size M"` → `"kích cỡ M"` (giữ `"nhé"` mức Thân thiện), `"chuyển nhân viên"` → `"chuyển cho nhân viên cửa hàng"`, `"Khách chưa đăng nhập"` → `"Khách hàng chưa đăng nhập"`, sửa toàn bộ câu lỗi P3 bỏ chữ kỹ thuật (`chuỗi ký tự`, `số nguyên`, `giá trị đúng hoặc sai`, `Asia/Ho_Chi_Minh`) và thêm bước tiếp theo, giữ tiền tố `<field>: `. |
+| `web/src/app/api/seller/assistant/conversations/[id]/route.ts` | 6 | 3 | Bỏ `"Bạn"` → `"Tài khoản này"`, thêm bước tiếp theo cho 3 thông báo lỗi. |
+| `web/src/app/api/seller/assistant/describe-product/route.ts` | 3 | 2 | `"thuộc tính phân loại"` → `"biến thể"`, `"màu sắc"` → `"màu"`, `"Bạn"` → `"Cửa hàng"`. |
+| `web/src/app/api/seller/assistant/report/route.ts` | 2 | 1 | `"Bạn"` → `"Cửa hàng"`. |
+| `web/src/app/api/seller/assistant/suggest-reply/feedback/route.ts` | 7 | 5 | Bỏ `"Bạn"`, thêm bước tiếp theo cho các thông báo lỗi. |
+| `web/src/app/api/seller/assistant/suggest-reply/route.ts` | 8 | 5 | Bỏ `"Bạn"`, thêm bước tiếp theo cho 5 thông báo lỗi. |
+| `web/src/app/api/seller/assistant/tickets/[id]/route.ts` | 5 | 3 | Bỏ `"Bạn"` → `"Tài khoản này"`, thêm bước tiếp theo cho 3 thông báo lỗi. |
+| `web/src/app/api/seller/assistant/work-hours/route.ts` | 2 | 1 | Thêm bước tiếp theo cho `BANNED_CONTENT`, giữ tiền tố `offline_message: `. |
+| `web/src/features/assistant/SiteAssistantWidget.tsx` | 9 | 7 | Nút thanh tiêu đề `"Gặp nhân viên"` → `"Chuyển cho nhân viên"`, `"Cuộc trò chuyện mới"` → `"Tạo hội thoại mới"`, `"cuộc trò chuyện"` → `"hội thoại"`, `aria-label` đổi sang `"Trợ lý AI"`, thêm bước tiếp theo cho lỗi mã giảm giá và lỗi thêm giỏ hàng. |
+| `web/src/features/assistant/buyerChatRequest.ts` | 11 | 11 | Nút đề nghị chuyển người `"Chuyển cho nhân viên"`, `"yêu cầu hỗ trợ"` → `"phiếu hỗ trợ"`, `"cuộc trò chuyện"` → `"hội thoại"`, thêm bước tiếp theo cho lỗi chạy thử / mã hội thoại / thêm giỏ hàng. |
+| `web/src/features/assistant/assistantTypes.ts` | 28 | 16 | `"CONVERSATION_LIMIT"` sang `"Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."`, `"hơi nhanh"` → `"quá nhanh"`, bỏ `"ngân sách hỗ trợ"` (`BUDGET_EXCEEDED`), `"HSD"` → `"Hạn sử dụng:"`, bọc `formatInt(...)` cho giới hạn `2.000`/`1.000`, sửa toàn bộ lỗi P3 bỏ `"Vai trò tin nhắn"` và `"cuộc trò chuyện"`. |
+| `web/src/app/api/assistant/chat/route.ts` | 4 | 3 | Thêm bước tiếp theo cho lỗi quyền chạy thử và lỗi P3 mã hội thoại / trạng thái chạy thử. |
+| `web/src/app/api/assistant/handoff/route.ts` | 2 | 2 | 429 `"Bạn vừa gửi phiếu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại."`; 401 `"Vui lòng đăng nhập để nhắn tin với nhân viên cửa hàng."`. |
+| `web/src/app/api/assistant/profile/route.ts` | 2 | 2 | Thêm bước tiếp theo cho lỗi `INVALID_SHOP_ID` (dòng 22, 44). |
+| `web/src/features/assistant/assistant.test.mjs` | 16 | 14 | Đổi kỳ vọng theo câu chữ mới. |
+| `web/src/app/api/assistant/chat/route.test.mjs` | 7 | 3 | Đổi kỳ vọng theo câu chữ mới. |
+| `web/src/app/api/assistant/handoff/route.test.mjs` | 4 | 3 | Đổi kỳ vọng theo câu chữ mới. |
+| `web/src/app/api/assistant/feedback/route.test.mjs` | 1 | 1 | Đổi kỳ vọng theo câu chữ mới (`BUDGET_EXCEEDED`). |
+
+Tổng: 22 file code & test trong `web/` (`+250 / -174` dòng).
+
+### 2. Các dòng không sửa / giữ nguyên theo quy định
+
+- Không có dòng nào trong phạm vi nhiệm vụ bị bỏ sót hay không sửa được.
+- Các mục giữ nguyên đúng theo brief `c-cau-chu-t3.md` & mục 0:
+  - `web/src/features/seller/assistant/AssistantSettingsTab.tsx:1434` (mục Cần quyết #13): giữ nguyên 1 câu trong thẻ thống kê nhỏ.
+  - `web/src/features/seller/assistant/assistantHelpers.ts:187`: giữ `"nhé"` trong câu mẫu mức giọng `"Thân thiện"`, chỉ đổi `"size"` → `"kích cỡ"`.
+  - `web/src/features/assistant/assistantTypes.ts:321-362`: giữ nguyên danh sách từ khóa nhận diện đầu vào (`resolveAssistantRateLimitCode`).
+  - Không đụng `web/src/app/api/seller/payouts/insufficientBalance.ts` (phiên 3), `web/src/lib/server/errors.ts` (phiên 5), và `services/` (backend).
+
+### 3. Câu trùng hoặc liên quan ở backend (`services/assistant/`, chỉ liệt kê — không sửa)
+
+- `services/assistant/internal/service/chat.go:251`: `"Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."` (trùng nguyên văn bản cũ của `assistantTypes.ts:379`).
+- `services/assistant/internal/service/conversations.go:239`: `"Khách chưa đăng nhập"` (trùng nguyên văn bản cũ của `assistantHelpers.ts:1102`).
+- `services/assistant/internal/service/handoff.go:572`: `"Bạn không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác."` (trùng nguyên văn bản cũ của `api/seller/assistant/tickets/[id]/route.ts:45`).
+- `services/assistant/internal/service/chat.go:686, 1402, 1470`, `services/assistant/internal/llm/mock.go:2332, 2344`, `services/assistant/internal/tools/registry.go:223`: còn nhắc nhãn nút `"Chuyển cho nhân viên cửa hàng"` (web đã rút gọn thành `"Chuyển cho nhân viên"` theo mục 0 chốt #1) và `"chuyển cuộc trò chuyện"`.
+- `services/assistant/internal/tools/registry.go:1373` (`"Đã ghi nhận yêu cầu hỗ trợ của bạn..."`), `services/assistant/internal/llm/mock.go:2616, 2650` (`"Lý do yêu cầu hỗ trợ:"`, `"Tóm tắt yêu cầu hỗ trợ:"`): còn dùng `"yêu cầu hỗ trợ"` thay vì `"phiếu hỗ trợ"`.
+- `services/assistant/internal/service/assistant.go:378, 394, 411`: còn nhắc `"giới hạn ngân sách"` trong thông báo trả về khi chạm hạn mức ngày.
+- `services/assistant/internal/service/conversations.go:175`, `services/assistant/internal/service/seller.go:1683`, `services/assistant/internal/service/reviews.go:142, 162`, `services/assistant/internal/service/assistant.go:321`: các lỗi `FORBIDDEN` phía người bán còn mở đầu bằng `"Bạn không có quyền..."`.
+- `services/assistant/internal/tools/registry.go:682, 684`: `"Mã giảm giá chưa đủ điều kiện áp dụng."` (câu ngắn từ backend dùng làm `ineligible_reason` của mã giảm giá).
+
+### 4. Test đã đổi kỳ vọng
+
+- `web/src/features/assistant/assistant.test.mjs`:
+  - `v-10` (`resolveHandoffOfferButtonState`): nhãn nút `"Chuyển cho nhân viên cửa hàng"` → `"Chuyển cho nhân viên"` (giữ nguyên câu mô tả `helperText` `"Đã chuyển cho nhân viên cửa hàng..."`).
+  - `run8 #3` (`formatCartFailureReason("")`): `"Không thể thêm sản phẩm vào giỏ hàng lúc này."` → `"Không thể thêm sản phẩm vào giỏ hàng lúc này. Vui lòng thử lại sau."`.
+  - `H2/H3` (`formatAssistantVoucherCondition`): `"HSD 02/12/2027"` / `"HSD 25/12/2026"` → `"Hạn sử dụng: 02/12/2027"` / `"Hạn sử dụng: 25/12/2026"`.
+  - `Brief items 1-11`: kiểm tra đúng 1 nút `"Chuyển cho nhân viên"` và không còn `"Gặp nhân viên"` trong `SiteAssistantWidget.tsx`.
+  - `Review round 1 #1`: `BUDGET_EXCEEDED` khớp `/giới hạn sử dụng/i` (thay `/ngân sách/i`), `RATE_LIMITED` khớp `/quá nhanh/i` (thay `/hơi nhanh/i`).
+  - `R2 Swarm C`: `CONVERSATION_LIMIT` đổi sang `"Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."`; kiểm tra footer `SiteAssistantWidget.tsx` có `"Cửa hàng có thể xem lại hội thoại này để cải thiện câu trả lời."`.
+- `web/src/app/api/assistant/chat/route.test.mjs`:
+  - `BUDGET_EXCEEDED`: `/ngân sách/i` → `/giới hạn sử dụng/i`.
+  - `CONVERSATION_LIMIT`: `"Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."` → `"Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."`.
+- `web/src/app/api/assistant/handoff/route.test.mjs`:
+  - `BUDGET_EXCEEDED`: `/ngân sách/i` → `/giới hạn sử dụng/i`.
+  - `RATE_LIMITED`: `/vừa yêu cầu hỗ trợ/i` → `/vừa gửi phiếu hỗ trợ/i`.
+- `web/src/app/api/assistant/feedback/route.test.mjs`:
+  - `BUDGET_EXCEEDED`: `/ngân sách/i` → `/giới hạn sử dụng/i`.
+- Đã kiểm tra `tests/e2e-web/` và `tests/ui-flows/`: không có bài test nào so khớp chuỗi cũ bị đổi, nên không cần sửa file trong hai thư mục này.
+
+### 5. Output lệnh kiểm
+
+```text
+$ cd web && npm run lint && npm run format:check && npx tsc --noEmit -p . && npm run test:unit && npm run check:data
+
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+(npx tsc --noEmit -p .: exit code 0, không lỗi kiểu)
+
+> nexusmart-web@0.1.0 test:unit
+ℹ tests 1474
+ℹ suites 69
+ℹ pass 1474
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11089.516791
+
+> nexusmart-web@0.1.0 check:data
+ALL 12 DATA INTEGRITY CHECKS PASSED.
+```

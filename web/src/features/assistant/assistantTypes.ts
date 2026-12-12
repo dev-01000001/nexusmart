@@ -376,17 +376,17 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
     return "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.";
   }
   if (normalizedCode === "CONVERSATION_LIMIT") {
-    return "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới.";
+    return "Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới.";
   }
   if (
     normalizedCode === "RATE_LIMITED" ||
     normalizedCode === "RATE_LIMIT_EXCEEDED" ||
     normalizedCode === "TOO_MANY_REQUESTS"
   ) {
-    return "Bạn gửi câu hỏi hơi nhanh. Vui lòng chờ một lát rồi thử lại.";
+    return "Bạn gửi câu hỏi quá nhanh. Vui lòng thử lại sau ít phút.";
   }
   if (normalizedCode === "BUDGET_EXCEEDED") {
-    return "Trợ lý AI đã đạt giới hạn ngân sách hỗ trợ hôm nay. Bạn có thể nhắn trực tiếp với nhân viên cửa hàng.";
+    return "Trợ lý AI đã đạt giới hạn sử dụng hôm nay. Bạn có thể nhắn tin trực tiếp cho nhân viên cửa hàng.";
   }
   if (
     normalizedCode === "QUOTA_EXCEEDED" ||
@@ -756,7 +756,7 @@ function parseVoucherCard(raw: unknown): AssistantVoucherCard | null {
   };
 }
 
-/** Formats the voucher condition line: `"Đơn từ X · HSD dd/mm/yyyy"` (omitting expiry if invalid). */
+/** Formats the voucher condition line: `"Đơn từ X · Hạn sử dụng: dd/mm/yyyy"` (omitting expiry if invalid). */
 export function formatAssistantVoucherCondition(
   voucher: Pick<AssistantVoucherCard, "min_order_vnd" | "ends_at">
 ): string {
@@ -767,7 +767,7 @@ export function formatAssistantVoucherCondition(
       : "Áp dụng toàn cửa hàng"
   );
   if (voucher.ends_at && getVnDateParts(voucher.ends_at)) {
-    parts.push(`HSD ${formatDateVi(voucher.ends_at)}`);
+    parts.push(`Hạn sử dụng: ${formatDateVi(voucher.ends_at)}`);
   }
   return parts.join(" · ");
 }
@@ -1333,14 +1333,26 @@ export function validateAssistantMessages(
   const messages: AssistantChatInputMessage[] = [];
   for (const item of raw) {
     if (!isRecord(item)) {
-      return { ok: false, code: "INVALID_MESSAGES", reason: "Định dạng tin nhắn không hợp lệ." };
+      return {
+        ok: false,
+        code: "INVALID_MESSAGES",
+        reason: "Định dạng tin nhắn không hợp lệ. Vui lòng tải lại và thử lại.",
+      };
     }
     const role = item.role;
     if (role !== "user" && role !== "assistant") {
-      return { ok: false, code: "INVALID_MESSAGES", reason: "Vai trò tin nhắn không hợp lệ." };
+      return {
+        ok: false,
+        code: "INVALID_MESSAGES",
+        reason: "Thông tin người gửi tin nhắn không hợp lệ. Vui lòng tải lại và thử lại.",
+      };
     }
     if (typeof item.content !== "string") {
-      return { ok: false, code: "INVALID_MESSAGES", reason: "Nội dung tin nhắn không hợp lệ." };
+      return {
+        ok: false,
+        code: "INVALID_MESSAGES",
+        reason: "Nội dung tin nhắn không hợp lệ. Vui lòng nhập lại câu hỏi.",
+      };
     }
     const content = item.content.trim();
     if (!content) {
@@ -1361,7 +1373,7 @@ export function validateAssistantMessages(
       return {
         ok: false,
         code: "INVALID_MESSAGES",
-        reason: `Câu hỏi tối đa ${MAX_CHAT_MESSAGE_LENGTH} ký tự.`,
+        reason: `Câu hỏi tối đa ${formatInt(MAX_CHAT_MESSAGE_LENGTH)} ký tự.`,
       };
     }
     messages.push({ role, content });
@@ -1388,14 +1400,14 @@ export function validateAssistantFeedbackInput(
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: "Dữ liệu phản hồi không hợp lệ.",
+      reason: "Dữ liệu phản hồi không hợp lệ. Vui lòng thử lại.",
     };
   }
   if (typeof raw.conversation_id !== "string" || typeof raw.message_id !== "string") {
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: "Thiếu mã cuộc trò chuyện hoặc mã tin nhắn.",
+      reason: "Thiếu mã hội thoại hoặc mã tin nhắn. Vui lòng tải lại và thử lại.",
     };
   }
   const conversationId = raw.conversation_id.trim();
@@ -1404,14 +1416,14 @@ export function validateAssistantFeedbackInput(
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: "Mã cuộc trò chuyện không hợp lệ.",
+      reason: "Mã hội thoại không hợp lệ. Vui lòng tải lại và thử lại.",
     };
   }
   if (!messageId || messageId.length > MAX_FEEDBACK_ID_LENGTH) {
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: "Mã tin nhắn không hợp lệ.",
+      reason: "Mã tin nhắn không hợp lệ. Vui lòng tải lại và thử lại.",
     };
   }
   if (typeof raw.helpful !== "boolean") {
@@ -1425,7 +1437,7 @@ export function validateAssistantFeedbackInput(
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: "Nội dung góp ý không hợp lệ.",
+      reason: "Nội dung góp ý không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   const comment = typeof raw.comment === "string" ? raw.comment.trim() : "";
@@ -1433,7 +1445,7 @@ export function validateAssistantFeedbackInput(
     return {
       ok: false,
       code: "INVALID_FEEDBACK",
-      reason: `Nội dung góp ý tối đa ${MAX_FEEDBACK_COMMENT_LENGTH} ký tự.`,
+      reason: `Nội dung góp ý tối đa ${formatInt(MAX_FEEDBACK_COMMENT_LENGTH)} ký tự.`,
     };
   }
   return {
@@ -1461,7 +1473,7 @@ export function validateDescribeProductInput(
   raw: unknown
 ): { ok: true; data: ValidatedDescribeProductInput } | { ok: false; reason: string } {
   if (!isRecord(raw)) {
-    return { ok: false, reason: "Dữ liệu sản phẩm không hợp lệ." };
+    return { ok: false, reason: "Dữ liệu sản phẩm không hợp lệ. Vui lòng kiểm tra và thử lại." };
   }
   const name = asString(raw.name);
   if (name.length < 3) {

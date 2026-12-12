@@ -90,11 +90,14 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INVALID_SUGGEST_REPLY_INPUT: "Cần có nội dung hội thoại để tạo gợi ý trả lời.",
-      FAILED_PRECONDITION: "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng.",
-      conflict: "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng.",
-      rate_limited: "Bạn thao tác gợi ý trả lời quá nhanh. Vui lòng thử lại sau ít phút.",
-      unavailable: "Dịch vụ gợi ý trả lời AI tạm thời chưa sẵn sàng.",
+      INVALID_SUGGEST_REPLY_INPUT:
+        "Chưa có nội dung hội thoại để tạo gợi ý trả lời. Vui lòng mở một hội thoại có tin nhắn và thử lại.",
+      FAILED_PRECONDITION:
+        "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng. Vui lòng bật lại tại mục Trợ lý AI.",
+      conflict:
+        "Gợi ý trả lời AI đang tắt trong cài đặt cửa hàng. Vui lòng bật lại tại mục Trợ lý AI.",
+      rate_limited: "Yêu cầu gợi ý trả lời quá nhanh. Vui lòng thử lại sau ít phút.",
+      unavailable: "Dịch vụ gợi ý trả lời AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau.",
     },
   }
 );

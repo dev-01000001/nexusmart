@@ -1264,14 +1264,14 @@ test("v-10: handoff_to_agent tool_result only surfaces handoff_offer button, tri
   // Ready state on storefront
   assert.deepEqual(
     resolveHandoffOfferButtonState({ isPreview: false, handoffBusy: false, handoffReceipt: null }),
-    { label: "Chuyển cho nhân viên cửa hàng", disabled: false, helperText: null }
+    { label: "Chuyển cho nhân viên", disabled: false, helperText: null }
   );
 
   // Preview mode: button renders but is locked with storefront-only note
   assert.deepEqual(
     resolveHandoffOfferButtonState({ isPreview: true, handoffBusy: false, handoffReceipt: null }),
     {
-      label: "Chuyển cho nhân viên cửa hàng",
+      label: "Chuyển cho nhân viên",
       disabled: true,
       helperText: "Chỉ hoạt động trên website cửa hàng.",
     }
@@ -1360,7 +1360,7 @@ test("v-10: handoff_to_agent tool_result only surfaces handoff_offer button, tri
         handoffReceipt: completedReceipt,
       }),
       {
-        label: "Chuyển cho nhân viên cửa hàng",
+        label: "Chuyển cho nhân viên",
         disabled: true,
         helperText:
           "Đã chuyển cho nhân viên cửa hàng (phiếu #HT-141740AB). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn.",
@@ -1457,7 +1457,10 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult keeps pending cards un
   );
 
   // 4. formatCartFailureReason handles empty/technical/Vietnamese inputs cleanly
-  assert.equal(formatCartFailureReason(""), "Không thể thêm sản phẩm vào giỏ hàng lúc này.");
+  assert.equal(
+    formatCartFailureReason(""),
+    "Không thể thêm sản phẩm vào giỏ hàng lúc này. Vui lòng thử lại sau."
+  );
   assert.equal(
     formatCartFailureReason("", true),
     "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
@@ -2059,14 +2062,14 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
   assert.equal(formatVoucherHeadline(extracted.vouchers[0]), "Giảm 10% (tối đa 40.000₫)");
   assert.equal(formatVoucherHeadline(extracted.vouchers[1]), "Giảm 25.000₫");
 
-  // Voucher condition line includes full year: "Đơn từ X · HSD dd/mm/yyyy" (Review round 1 #2)
+  // Voucher condition line includes full year: "Đơn từ X · Hạn sử dụng: dd/mm/yyyy" (Review round 1 #2 + tàu 3)
   assert.equal(
     formatAssistantVoucherCondition(extracted.vouchers[0]),
-    "Đơn từ 250.000₫ · HSD 02/12/2027"
+    "Đơn từ 250.000₫ · Hạn sử dụng: 02/12/2027"
   );
   assert.equal(
     formatAssistantVoucherCondition(extracted.vouchers[1]),
-    "Đơn từ 150.000₫ · HSD 25/12/2026"
+    "Đơn từ 150.000₫ · Hạn sử dụng: 25/12/2026"
   );
   assert.equal(formatAssistantVoucherCondition(extracted.vouchers[2]), "Áp dụng toàn cửa hàng");
 
@@ -2319,7 +2322,8 @@ test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and l
   assert.equal(widgetSrc.includes("Đang xem:"), false);
 
   // Single handoff button in header; footer clutter & error handoff link removed (items 4 & 5)
-  assert.equal((widgetSrc.match(/Gặp nhân viên/g) ?? []).length, 1);
+  assert.equal((widgetSrc.match(/Chuyển cho nhân viên/g) ?? []).length, 1);
+  assert.equal(widgetSrc.includes("Gặp nhân viên"), false);
   assert.equal(widgetSrc.includes("Gợi ý theo dữ liệu cửa hàng"), false);
   assert.equal(widgetSrc.includes("Đang trả lời..."), false);
   assert.equal(widgetSrc.includes("Gặp nhân viên cửa hàng"), false);
@@ -2397,13 +2401,13 @@ test("Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError 
   // All 5 messages are distinct, Vietnamese, and accurately describe their cause
   const uniqueMsgs = new Set([budgetMsg, quotaMsg, abuseMsg, handoffMsg, rateMsg]);
   assert.equal(uniqueMsgs.size, 5);
-  assert.match(budgetMsg, /ngân sách/i);
+  assert.match(budgetMsg, /giới hạn sử dụng/i);
   assert.match(quotaMsg, /hạn mức/i);
   assert.equal(sanitizeAssistantError("USER_QUOTA_EXCEEDED"), quotaMsg);
   assert.equal(sanitizeAssistantError("TOKEN_QUOTA_EXCEEDED"), quotaMsg);
   assert.match(abuseMsg, /tạm khóa/i);
   assert.match(handoffMsg, /đang được xử lý/i);
-  assert.match(rateMsg, /hơi nhanh/i);
+  assert.match(rateMsg, /quá nhanh/i);
 });
 
 test("Review round 1 #4: filterDisplayProductCards hides cards while streaming, filters to mentioned cards accent-insensitively, and falls back to all when none mentioned", () => {
@@ -2887,7 +2891,7 @@ test("R2 Swarm C: maps ASSISTANT_DISABLED, SHOP_BUDGET_EXCEEDED, and CONVERSATIO
   );
   assert.equal(
     sanitizeAssistantError("CONVERSATION_LIMIT"),
-    "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."
+    "Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."
   );
 
   assert.equal(resolveAssistantRateLimitCode("SHOP_BUDGET_EXCEEDED"), "SHOP_BUDGET_EXCEEDED");
@@ -3011,9 +3015,7 @@ test("R2 Swarm C: preview mode payload, public profile deduplication, dock chann
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
 
-  assert.ok(
-    widgetSrc.includes("Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời.")
-  );
+  assert.ok(widgetSrc.includes("Cửa hàng có thể xem lại hội thoại này để cải thiện câu trả lời."));
   assert.ok(widgetSrc.includes("Chạy thử"));
   assert.ok(widgetSrc.includes("Nhắn tin cho cửa hàng"));
   assert.ok(widgetSrc.includes("min-h-120"));

@@ -63,7 +63,7 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
       return {
         ok: false,
         code: "INVALID_PREVIEW",
-        reason: "Trạng thái chạy thử không hợp lệ.",
+        reason: "Trạng thái chạy thử không hợp lệ. Vui lòng tải lại trang và thử lại.",
       };
     }
     preview = obj.preview;
@@ -75,7 +75,7 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
       return {
         ok: false,
         code: "INVALID_CONVERSATION_ID",
-        reason: "Mã hội thoại không hợp lệ.",
+        reason: "Mã hội thoại không hợp lệ. Vui lòng tạo hội thoại mới và thử lại.",
       };
     }
     const trimmed = obj.conversation_id.trim();
@@ -83,7 +83,7 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
       return {
         ok: false,
         code: "INVALID_CONVERSATION_ID",
-        reason: "Mã hội thoại không hợp lệ.",
+        reason: "Mã hội thoại không hợp lệ. Vui lòng tạo hội thoại mới và thử lại.",
       };
     }
     if (trimmed.length > 0) {
@@ -283,15 +283,15 @@ export function formatBuyerHandoffReceipt(res: BuyerHandoffResponseLike): BuyerH
   const summary = (res.summary ?? "").trim();
   const estimatedResponse = (res.estimated_response ?? "").trim();
   const title = isOfflineQueue
-    ? "Đã ghi nhận yêu cầu hỗ trợ ngoài giờ"
+    ? "Đã ghi nhận phiếu hỗ trợ ngoài giờ"
     : chatConversationId
-      ? "Đã tạo yêu cầu và kết nối nhân viên cửa hàng"
-      : "Đã tạo yêu cầu hỗ trợ";
+      ? "Đã tạo phiếu hỗ trợ và kết nối nhân viên cửa hàng"
+      : "Đã tạo phiếu hỗ trợ";
 
   return {
     title,
     ticketCode,
-    summary: summary || "Đã chuyển tóm tắt cuộc trò chuyện tới nhân viên cửa hàng.",
+    summary: summary || "Đã chuyển tóm tắt hội thoại tới nhân viên cửa hàng.",
     estimatedResponse,
     isOfflineQueue,
     chatConversationId,
@@ -353,20 +353,20 @@ export function resolveHandoffOfferButtonState(input: {
 }): HandoffOfferButtonState {
   if (input.isPreview) {
     return {
-      label: "Chuyển cho nhân viên cửa hàng",
+      label: "Chuyển cho nhân viên",
       disabled: true,
       helperText: "Chỉ hoạt động trên website cửa hàng.",
     };
   }
   if (input.handoffReceipt) {
     return {
-      label: "Chuyển cho nhân viên cửa hàng",
+      label: "Chuyển cho nhân viên",
       disabled: true,
       helperText: formatHandoffCompletedMessage(input.handoffReceipt.ticketCode),
     };
   }
   return {
-    label: input.handoffBusy ? "Đang chuyển..." : "Chuyển cho nhân viên cửa hàng",
+    label: input.handoffBusy ? "Đang chuyển..." : "Chuyển cho nhân viên",
     disabled: input.handoffBusy,
     helperText: null,
   };
@@ -412,7 +412,7 @@ const CART_FAILURE_VI_DIACRITIC_RE =
 export function formatCartFailureReason(rawError?: string | null, requiresAuth = false): string {
   const fallback = requiresAuth
     ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-    : "Không thể thêm sản phẩm vào giỏ hàng lúc này.";
+    : "Không thể thêm sản phẩm vào giỏ hàng lúc này. Vui lòng thử lại sau.";
   const clean = (rawError ?? "").trim();
   if (
     !clean ||

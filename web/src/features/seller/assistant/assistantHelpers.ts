@@ -157,7 +157,7 @@ export const KNOWLEDGE_CATEGORY_OPTIONS: ReadonlyArray<{
 }> = [
   { value: "shipping", label: "Giao hàng" },
   { value: "returns", label: "Đổi trả" },
-  { value: "size", label: "Bảng size" },
+  { value: "size", label: "Bảng kích cỡ" },
   { value: "other", label: "Khác" },
 ];
 
@@ -165,7 +165,7 @@ export const HANDOFF_PRESET_TOPIC_OPTIONS: ReadonlyArray<{
   value: HandoffPresetTopic;
   label: string;
 }> = [
-  { value: "returns_refunds", label: "Đổi trả, hoàn tiền" },
+  { value: "returns_refunds", label: "Trả hàng/Hoàn tiền" },
   { value: "complaints", label: "Khiếu nại" },
   { value: "bulk_orders", label: "Đặt số lượng lớn" },
   { value: "urgent_delivery", label: "Giao gấp" },
@@ -179,12 +179,12 @@ export const ASSISTANT_TONE_OPTIONS: ReadonlyArray<{
   {
     value: "formal",
     label: "Trang trọng",
-    example: "Cửa hàng còn sẵn size M màu đen. Vui lòng chọn sản phẩm để xem chi tiết.",
+    example: "Cửa hàng còn sẵn kích cỡ M màu đen. Vui lòng chọn sản phẩm để xem chi tiết.",
   },
   {
     value: "friendly",
     label: "Thân thiện",
-    example: "Sản phẩm này hiện còn sẵn size M màu đen, bạn xem thử nhé.",
+    example: "Sản phẩm này hiện còn sẵn kích cỡ M màu đen, bạn xem thử nhé.",
   },
 ];
 
@@ -483,7 +483,7 @@ export function validateProfileFormClient(form: AssistantProfileFormState): Fiel
       errors[`handoff_custom_topics[${idx}]`] = "Vui lòng nhập chủ đề hoặc xóa dòng này.";
     } else if (countRunes(trimmed) > ASSISTANT_PROFILE_LIMITS.handoffCustomTopicMaxRunes) {
       errors[`handoff_custom_topics[${idx}]`] =
-        `Chủ đề chuyển nhân viên tối đa ${ASSISTANT_PROFILE_LIMITS.handoffCustomTopicMaxRunes} ký tự.`;
+        `Chủ đề chuyển cho nhân viên cửa hàng tối đa ${ASSISTANT_PROFILE_LIMITS.handoffCustomTopicMaxRunes} ký tự.`;
     }
   });
 
@@ -492,7 +492,8 @@ export function validateProfileFormClient(form: AssistantProfileFormState): Fiel
   }
   form.knowledge.forEach((item, idx) => {
     if (!VALID_KNOWLEDGE_CATEGORIES.has(item.category)) {
-      errors[`knowledge[${idx}].category`] = "Nhóm câu hỏi không hợp lệ.";
+      errors[`knowledge[${idx}].category`] =
+        "Nhóm câu hỏi không hợp lệ. Vui lòng chọn một nhóm trong danh sách.";
     }
     const q = item.question.trim();
     if (!q) {
@@ -518,14 +519,18 @@ export function validateAssistantProfileInput(
   | { ok: true; value: AssistantProfileUpdatePayload }
   | { ok: false; field: string; message: string } {
   if (!isRecord(raw)) {
-    return { ok: false, field: "enabled", message: "Dữ liệu hồ sơ Trợ lý AI không hợp lệ." };
+    return {
+      ok: false,
+      field: "enabled",
+      message: "Dữ liệu cài đặt Trợ lý AI không hợp lệ. Vui lòng kiểm tra và thử lại.",
+    };
   }
 
   if (typeof raw.enabled !== "boolean") {
     return {
       ok: false,
       field: "enabled",
-      message: "enabled: Trạng thái bật/tắt trợ lý phải là giá trị đúng hoặc sai.",
+      message: "enabled: Trạng thái bật/tắt Trợ lý AI không hợp lệ. Vui lòng thao tác lại.",
     };
   }
 
@@ -533,7 +538,7 @@ export function validateAssistantProfileInput(
     return {
       ok: false,
       field: "display_name",
-      message: "display_name: Tên trợ lý phải là chuỗi ký tự.",
+      message: "display_name: Tên trợ lý không hợp lệ. Vui lòng nhập lại.",
     };
   }
   const displayName = typeof raw.display_name === "string" ? raw.display_name.trim() : "";
@@ -546,7 +551,11 @@ export function validateAssistantProfileInput(
   }
 
   if (raw.greeting !== undefined && typeof raw.greeting !== "string") {
-    return { ok: false, field: "greeting", message: "greeting: Lời chào phải là chuỗi ký tự." };
+    return {
+      ok: false,
+      field: "greeting",
+      message: "greeting: Lời chào không hợp lệ. Vui lòng nhập lại.",
+    };
   }
   const greeting = typeof raw.greeting === "string" ? raw.greeting.trim() : "";
   if (countRunes(greeting) > ASSISTANT_PROFILE_LIMITS.greetingMax) {
@@ -570,7 +579,8 @@ export function validateAssistantProfileInput(
     return {
       ok: false,
       field: "starter_prompts",
-      message: "starter_prompts: Danh sách câu hỏi gợi ý không hợp lệ.",
+      message:
+        "starter_prompts: Danh sách câu hỏi gợi ý không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   const rawStarters = Array.isArray(raw.starter_prompts) ? raw.starter_prompts : [];
@@ -588,7 +598,7 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: `starter_prompts[${i}]`,
-        message: `starter_prompts[${i}]: Câu hỏi gợi ý phải là chuỗi ký tự.`,
+        message: `starter_prompts[${i}]: Câu hỏi gợi ý không hợp lệ. Vui lòng nhập lại.`,
       };
     }
     const trimmed = item.trim();
@@ -613,7 +623,8 @@ export function validateAssistantProfileInput(
     return {
       ok: false,
       field: "handoff_preset_topics",
-      message: "handoff_preset_topics: Danh sách chủ đề có sẵn không hợp lệ.",
+      message:
+        "handoff_preset_topics: Danh sách chủ đề có sẵn không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   const rawPresets = Array.isArray(raw.handoff_preset_topics) ? raw.handoff_preset_topics : [];
@@ -624,7 +635,8 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: "handoff_preset_topics",
-        message: "handoff_preset_topics: Chủ đề chuyển nhân viên không hợp lệ.",
+        message:
+          "handoff_preset_topics: Chủ đề chuyển cho nhân viên cửa hàng không hợp lệ. Vui lòng chọn lại từ danh sách.",
       };
     }
     presetSet.add(item as HandoffPresetTopic);
@@ -637,7 +649,8 @@ export function validateAssistantProfileInput(
     return {
       ok: false,
       field: "handoff_custom_topics",
-      message: "handoff_custom_topics: Danh sách chủ đề tự đặt không hợp lệ.",
+      message:
+        "handoff_custom_topics: Danh sách chủ đề tự đặt không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   const rawCustomTopics = Array.isArray(raw.handoff_custom_topics) ? raw.handoff_custom_topics : [];
@@ -655,7 +668,7 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: `handoff_custom_topics[${i}]`,
-        message: `handoff_custom_topics[${i}]: Chủ đề tự đặt phải là chuỗi ký tự.`,
+        message: `handoff_custom_topics[${i}]: Chủ đề tự đặt không hợp lệ. Vui lòng nhập lại.`,
       };
     }
     const trimmed = item.trim();
@@ -680,7 +693,8 @@ export function validateAssistantProfileInput(
     return {
       ok: false,
       field: "knowledge",
-      message: "knowledge: Danh sách câu hỏi thường gặp không hợp lệ.",
+      message:
+        "knowledge: Danh sách câu hỏi thường gặp không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   const rawKnowledge = Array.isArray(raw.knowledge) ? raw.knowledge : [];
@@ -698,7 +712,7 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: `knowledge[${i}]`,
-        message: `knowledge[${i}]: Mục câu hỏi thường gặp không hợp lệ.`,
+        message: `knowledge[${i}]: Mục câu hỏi thường gặp không hợp lệ. Vui lòng kiểm tra và thử lại.`,
       };
     }
     const id = typeof entry.id === "string" ? entry.id.trim().slice(0, 128) : "";
@@ -709,14 +723,14 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: `knowledge[${i}].category`,
-        message: `knowledge[${i}].category: Nhóm câu hỏi không hợp lệ.`,
+        message: `knowledge[${i}].category: Nhóm câu hỏi không hợp lệ. Vui lòng chọn một nhóm trong danh sách.`,
       };
     }
     if (typeof entry.question !== "string") {
       return {
         ok: false,
         field: `knowledge[${i}].question`,
-        message: `knowledge[${i}].question: Câu hỏi phải là chuỗi ký tự.`,
+        message: `knowledge[${i}].question: Câu hỏi không hợp lệ. Vui lòng nhập lại.`,
       };
     }
     const question = entry.question.trim();
@@ -738,7 +752,7 @@ export function validateAssistantProfileInput(
       return {
         ok: false,
         field: `knowledge[${i}].answer`,
-        message: `knowledge[${i}].answer: Câu trả lời phải là chuỗi ký tự.`,
+        message: `knowledge[${i}].answer: Câu trả lời không hợp lệ. Vui lòng nhập lại.`,
       };
     }
     const answer = entry.answer.trim();
@@ -919,7 +933,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_WORK_HOURS",
       field: "work_hours",
-      message: "work_hours: Dữ liệu giờ làm việc không hợp lệ.",
+      message: "work_hours: Dữ liệu giờ làm việc không hợp lệ. Vui lòng kiểm tra và thử lại.",
     };
   }
   if (typeof raw.offline_enabled !== "boolean") {
@@ -927,7 +941,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_WORK_HOURS",
       field: "offline_enabled",
-      message: "offline_enabled: Trạng thái gửi tin ngoài giờ không hợp lệ.",
+      message: "offline_enabled: Trạng thái gửi tin ngoài giờ không hợp lệ. Vui lòng chọn lại.",
     };
   }
   if (raw.offline_message !== undefined && typeof raw.offline_message !== "string") {
@@ -935,7 +949,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_OFFLINE_MESSAGE",
       field: "offline_message",
-      message: "offline_message: Tin nhắn ngoài giờ phải là chuỗi ký tự.",
+      message: "offline_message: Tin nhắn ngoài giờ không hợp lệ. Vui lòng nhập lại.",
     };
   }
   const offlineMessage = typeof raw.offline_message === "string" ? raw.offline_message.trim() : "";
@@ -968,7 +982,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_WORK_HOURS",
       field: "work_start_hour",
-      message: "work_start_hour: Giờ bắt đầu phải là số nguyên từ 0 đến 23.",
+      message: "work_start_hour: Giờ bắt đầu phải trong khoảng 00:00 đến 23:00. Vui lòng chọn lại.",
     };
   }
   if (typeof endHour !== "number" || !Number.isInteger(endHour) || endHour < 0 || endHour > 23) {
@@ -976,7 +990,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_WORK_HOURS",
       field: "work_end_hour",
-      message: "work_end_hour: Giờ kết thúc phải là số nguyên từ 0 đến 23.",
+      message: "work_end_hour: Giờ kết thúc phải trong khoảng 00:00 đến 23:00. Vui lòng chọn lại.",
     };
   }
 
@@ -985,7 +999,7 @@ export function validateWorkHoursInput(
       ok: false,
       code: "INVALID_TIMEZONE",
       field: "work_hours",
-      message: `work_hours: Múi giờ chỉ hỗ trợ ${WORK_HOURS_TIMEZONE}.`,
+      message: "work_hours: Múi giờ chỉ hỗ trợ giờ Việt Nam. Vui lòng tải lại trang và thử lại.",
     };
   }
 
@@ -1035,7 +1049,7 @@ export function parseConversationsQuery(searchParams: URLSearchParams):
     return {
       ok: false,
       code: "INVALID_CONVERSATION_FILTER",
-      message: "Bộ lọc hội thoại không hợp lệ.",
+      message: "Bộ lọc hội thoại không hợp lệ. Vui lòng chọn lại bộ lọc.",
     };
   }
 
@@ -1063,7 +1077,11 @@ export function parseConversationsQuery(searchParams: URLSearchParams):
   let page = 1;
   if (rawPage) {
     if (!/^\d+$/.test(rawPage)) {
-      return { ok: false, code: "INVALID_PAGE", message: "Số trang không hợp lệ." };
+      return {
+        ok: false,
+        code: "INVALID_PAGE",
+        message: "Số trang không hợp lệ. Vui lòng quay lại trang đầu và thử lại.",
+      };
     }
     page = Number(rawPage);
     if (!Number.isSafeInteger(page) || page < 1) {
@@ -1075,7 +1093,11 @@ export function parseConversationsQuery(searchParams: URLSearchParams):
   let pageSize = 20;
   if (rawPageSize) {
     if (!/^\d+$/.test(rawPageSize)) {
-      return { ok: false, code: "INVALID_PAGE_SIZE", message: "Số mục mỗi trang không hợp lệ." };
+      return {
+        ok: false,
+        code: "INVALID_PAGE_SIZE",
+        message: "Số mục mỗi trang không hợp lệ. Vui lòng tải lại trang và thử lại.",
+      };
     }
     pageSize = Number(rawPageSize);
     if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 50) {
@@ -1099,7 +1121,7 @@ export function normalizeConversationSummary(raw: unknown): AssistantConversatio
     customer_label:
       typeof raw.customer_label === "string" && raw.customer_label.trim()
         ? raw.customer_label.trim()
-        : "Khách chưa đăng nhập",
+        : "Khách hàng chưa đăng nhập",
     first_question: typeof raw.first_question === "string" ? raw.first_question.trim() : "",
     message_count: safeNonNegInt(raw.message_count, 0),
     handed_off: Boolean(raw.handed_off),
@@ -1183,7 +1205,7 @@ export function validateTicketStatusUpdateInput(
     return {
       ok: false,
       code: "INVALID_TICKET_STATUS",
-      message: "Trạng thái phiếu hỗ trợ không hợp lệ.",
+      message: "Trạng thái phiếu hỗ trợ không hợp lệ. Vui lòng chọn Đang xử lý hoặc Đã xong.",
     };
   }
   const clean = raw.status.trim().toLowerCase() as TicketUpdateStatus;

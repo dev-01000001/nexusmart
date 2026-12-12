@@ -8,6 +8,8 @@ import {
   MessageSquare,
   RefreshCw,
   ShieldAlert,
+  ThumbsDown,
+  ThumbsUp,
   Ticket,
 } from "lucide-react";
 import { EmptyState, ErrorState, MetricStrip, StatusBadge } from "@/components/app";
@@ -26,7 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { api, getErrorMessage } from "@/lib/api";
-import { formatDateTimeVi, formatInt, formatPercent, formatShortTimeDateVi } from "@/lib/format";
+import { formatDateTimeVi, formatInt, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   getHandoffTicketStatusMeta,
@@ -47,8 +49,8 @@ const DAY_OPTIONS: ReadonlyArray<{ value: 7 | 30 | 90; label: string }> = [
 
 const FILTER_OPTIONS: ReadonlyArray<{ value: ConversationFilter; label: string }> = [
   { value: "", label: "Tất cả" },
-  { value: "handed_off", label: "Đã chuyển nhân viên" },
-  { value: "disliked", label: "Khách chưa hài lòng" },
+  { value: "handed_off", label: "Đã chuyển cho nhân viên" },
+  { value: "disliked", label: "Khách hàng chưa hài lòng" },
   { value: "blocked", label: "Bị chặn" },
 ];
 
@@ -144,7 +146,9 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
       const normalized = normalizeConversationDetail(raw);
       if (!normalized) {
         setDetail(null);
-        setDetailError("Không tìm thấy nội dung hội thoại này.");
+        setDetailError(
+          "Không tìm thấy nội dung hội thoại này. Vui lòng tải lại danh sách hoặc chọn hội thoại khác."
+        );
       } else {
         setDetail(normalized);
       }
@@ -207,7 +211,7 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
 
       showToast(
         resolvedStatus === "resolved"
-          ? "Đã đánh dấu phiếu hỗ trợ hoàn tất."
+          ? "Đã chuyển phiếu hỗ trợ sang trạng thái Đã xong."
           : "Đã chuyển phiếu hỗ trợ sang trạng thái Đang xử lý."
       );
     } catch (err) {
@@ -301,12 +305,12 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
                 value: formatInt(stats.conversations),
               },
               {
-                label: "Tỉ lệ chuyển cho nhân viên cửa hàng",
+                label: "Tỷ lệ chuyển cho nhân viên cửa hàng",
                 value: formatPercent(stats.handoff_rate_pct, 1, false),
                 hint: `${formatInt(stats.handed_off)} hội thoại`,
               },
               {
-                label: "Tỉ lệ khách hài lòng (👍)",
+                label: "Tỷ lệ khách hàng hài lòng",
                 value:
                   stats.feedback_total > 0
                     ? formatPercent(stats.helpful_rate_pct, 1, false)
@@ -379,7 +383,7 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
                 <EmptyState
                   icon={MessageSquare}
                   title="Chưa có hội thoại nào trong khoảng này."
-                  description="Khi khách hàng trò chuyện với Trợ lý AI trên website, hội thoại sẽ hiển thị tại đây."
+                  description="Khi khách hàng nhắn tin với Trợ lý AI trên website, hội thoại sẽ hiển thị tại đây."
                 />
               ) : (
                 <ul className="space-y-2" aria-label="Hội thoại giữa khách hàng và Trợ lý AI">
@@ -406,9 +410,7 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
                               {item.customer_label}
                             </span>
                             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                              {item.last_message_at
-                                ? formatShortTimeDateVi(item.last_message_at)
-                                : ""}
+                              {item.last_message_at ? formatDateTimeVi(item.last_message_at) : ""}
                             </span>
                           </div>
 
@@ -418,7 +420,7 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
 
                           <div className="flex flex-wrap items-center gap-1.5 text-xs">
                             <span className="text-muted-foreground tabular-nums">
-                              {formatInt(item.message_count)} tin
+                              {formatInt(item.message_count)} tin nhắn
                             </span>
 
                             {item.handed_off && ticketMeta ? (
@@ -432,7 +434,10 @@ export function AssistantConversationsTab({ active }: AssistantConversationsTabP
                             ) : null}
 
                             {item.disliked ? (
-                              <Badge variant="warning">👎 Chưa hài lòng</Badge>
+                              <Badge variant="warning">
+                                <ThumbsDown aria-hidden="true" />
+                                Chưa hài lòng
+                              </Badge>
                             ) : null}
 
                             {item.blocked ? (
@@ -594,7 +599,12 @@ function ConversationDetailBody({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {conversation.disliked ? <Badge variant="warning">👎 Chưa hài lòng</Badge> : null}
+          {conversation.disliked ? (
+            <Badge variant="warning">
+              <ThumbsDown aria-hidden="true" />
+              Chưa hài lòng
+            </Badge>
+          ) : null}
           {conversation.blocked ? (
             <StatusBadge tone="critical" icon={ShieldAlert}>
               Bị chặn
@@ -628,7 +638,7 @@ function ConversationDetailBody({
                   onClick={() => onUpdateTicket(conversation.ticket_id, "in_progress")}
                   className="min-h-10 md:min-h-8"
                 >
-                  {ticketUpdating === "in_progress" ? "Đang cập nhật..." : "Đang xử lý"}
+                  {ticketUpdating === "in_progress" ? "Đang cập nhật..." : "Bắt đầu xử lý"}
                 </Button>
                 <Button
                   type="button"
@@ -638,7 +648,7 @@ function ConversationDetailBody({
                   onClick={() => onUpdateTicket(conversation.ticket_id, "resolved")}
                   className="min-h-10 md:min-h-8"
                 >
-                  {ticketUpdating === "resolved" ? "Đang cập nhật..." : "Đã xong"}
+                  {ticketUpdating === "resolved" ? "Đang cập nhật..." : "Đánh dấu đã xong"}
                 </Button>
               </>
             ) : null}
@@ -664,7 +674,7 @@ function ConversationDetailBody({
       ) : (
         <div
           className="max-h-96 space-y-3 overflow-y-auto pr-1 lg:max-h-136"
-          aria-label="Nội dung cuộc trò chuyện"
+          aria-label="Nội dung hội thoại"
         >
           {messages.map((msg) => {
             const isCustomer = msg.role === "customer";
@@ -678,7 +688,7 @@ function ConversationDetailBody({
                     {isCustomer ? "Khách hàng" : "Trợ lý AI"}
                   </span>
                   {msg.created_at ? (
-                    <span className="tabular-nums">{formatShortTimeDateVi(msg.created_at)}</span>
+                    <span className="tabular-nums">{formatDateTimeVi(msg.created_at)}</span>
                   ) : null}
                 </div>
 
@@ -694,10 +704,16 @@ function ConversationDetailBody({
                 </div>
 
                 {!isCustomer && msg.feedback === "up" ? (
-                  <Badge variant="success">👍 Hữu ích</Badge>
+                  <Badge variant="success">
+                    <ThumbsUp aria-hidden="true" />
+                    Hữu ích
+                  </Badge>
                 ) : null}
                 {!isCustomer && msg.feedback === "down" ? (
-                  <Badge variant="warning">👎 Chưa hài lòng</Badge>
+                  <Badge variant="warning">
+                    <ThumbsDown aria-hidden="true" />
+                    Chưa hài lòng
+                  </Badge>
                 ) : null}
               </div>
             );

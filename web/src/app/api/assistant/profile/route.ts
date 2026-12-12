@@ -19,7 +19,7 @@ export const GET = apiRoute(
     const shopId = rawShopId.trim();
     if (!isSafeAssistantShopId(shopId)) {
       throw new GatewayError("invalid", "INVALID_SHOP_ID", "", "", {
-        safeMessage: "Mã cửa hàng không hợp lệ.",
+        safeMessage: "Mã cửa hàng không hợp lệ. Vui lòng tải lại trang và thử lại.",
         safeMessageSpecific: true,
       });
     }
@@ -41,7 +41,7 @@ export const GET = apiRoute(
   },
   {
     messages: {
-      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ.",
+      INVALID_SHOP_ID: "Mã cửa hàng không hợp lệ. Vui lòng tải lại trang và thử lại.",
       rate_limited: PROFILE_RATE_LIMITED_MESSAGE,
     },
   }

@@ -354,10 +354,14 @@ test("POST /api/assistant/chat preserves allowlisted 429 codes + Retry-After and
   try {
     const cases = [
       {
-        upstream: { code: "BUDGET_EXCEEDED", message: "daily cost budget exceeded", retryAfter: "3600" },
+        upstream: {
+          code: "BUDGET_EXCEEDED",
+          message: "daily cost budget exceeded",
+          retryAfter: "3600",
+        },
         wantCode: "BUDGET_EXCEEDED",
         wantRetry: "3600",
-        wantMsg: /ngân sách/i,
+        wantMsg: /giới hạn sử dụng/i,
       },
       {
         upstream: { code: "QUOTA_EXCEEDED", message: "user quota exceeded", retryAfter: "7200" },
@@ -601,7 +605,7 @@ test("buildBuyerAssistantChatPayload sets preview only when mode is preview and 
         upstream: { status: 429, code: "CONVERSATION_LIMIT", message: "guest limit 50" },
         wantStatus: 429,
         wantCode: "CONVERSATION_LIMIT",
-        wantMsg: "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới.",
+        wantMsg: "Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới.",
       },
     ];
     for (const tc of errorCases) {

@@ -688,7 +688,9 @@ export function SiteAssistantWidget({
             ...prev,
             [key]: {
               status: "error",
-              message: (res.reason ?? "").trim() || `Mã ${voucher.code} chưa đủ điều kiện áp dụng.`,
+              message:
+                (res.reason ?? "").trim() ||
+                `Mã ${voucher.code} chưa đủ điều kiện áp dụng. Vui lòng kiểm tra điều kiện hoặc chọn mã giảm giá khác.`,
             },
           }));
         }
@@ -1077,7 +1079,7 @@ export function SiteAssistantWidget({
                     disabled={handoffBusy || Boolean(handoffReceipt)}
                   >
                     <MessageCircle className="size-3.5" aria-hidden="true" />
-                    <span>{handoffBusy ? "Đang chuyển..." : "Gặp nhân viên"}</span>
+                    <span>{handoffBusy ? "Đang chuyển..." : "Chuyển cho nhân viên"}</span>
                   </Button>
                   <Button
                     type="button"
@@ -1251,7 +1253,7 @@ export function SiteAssistantWidget({
                                   onClick={resetConversation}
                                   disabled={streaming}
                                 >
-                                  Cuộc trò chuyện mới
+                                  Tạo hội thoại mới
                                 </Button>
                               </>
                             )}
@@ -1542,7 +1544,7 @@ export function SiteAssistantWidget({
                                 >
                                   <span className="font-medium text-destructive">
                                     {action.statusMessage ??
-                                      "Không thể thêm sản phẩm vào giỏ hàng lúc này."}
+                                      "Không thể thêm sản phẩm vào giỏ hàng lúc này. Vui lòng thử lại sau."}
                                   </span>
                                   {action.requiresAuth && (
                                     <Link
@@ -1785,7 +1787,7 @@ export function SiteAssistantWidget({
                 onKeyDown={handleKeyDown}
                 placeholder="Nhập câu hỏi..."
                 maxLength={2000}
-                aria-label="Nhập câu hỏi cho trợ lý mua sắm"
+                aria-label="Nhập câu hỏi cho Trợ lý AI"
               />
               {streaming ? (
                 <Button
@@ -1811,7 +1813,7 @@ export function SiteAssistantWidget({
               )}
             </form>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời.
+              Cửa hàng có thể xem lại hội thoại này để cải thiện câu trả lời.
             </p>
           </footer>
         </section>
@@ -1826,7 +1828,7 @@ export function SiteAssistantWidget({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="site-assistant-panel"
-          aria-label={open ? "Thu gọn trợ lý mua sắm" : `Mở trợ lý mua sắm ${brandName}`}
+          aria-label={open ? "Thu gọn Trợ lý AI" : `Mở Trợ lý AI của ${brandName}`}
           className={cn("pointer-events-auto shadow-overlay", open && "max-sm:hidden")}
         >
           <Sparkles className="size-4" aria-hidden="true" />

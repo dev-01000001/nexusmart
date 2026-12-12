@@ -140,7 +140,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
           kind: "rate_limited",
           message:
             err.message ||
-            "Bạn đã dùng hết lượt phân tích báo cáo AI trong ngày. Vui lòng thử lại sau.",
+            "Cửa hàng đã dùng hết lượt phân tích báo cáo AI trong ngày. Vui lòng thử lại sau.",
         });
       } else if (err instanceof ApiError && err.status === 400) {
         setErrorState({
@@ -164,7 +164,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
       <EmptyState
         icon={Sparkles}
         title="Cửa hàng chưa được kích hoạt"
-        description="Hoàn tất kích hoạt cửa hàng để sử dụng báo cáo phân tích AI."
+        description="Hoàn thành kích hoạt cửa hàng để sử dụng Báo cáo AI."
         action={
           <Button size="sm" asChild>
             <Link href="/seller">Về tổng quan</Link>
@@ -236,7 +236,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
               className="min-h-10 flex-1 bg-card"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ví dụ: Sản phẩm nào có tỷ lệ hoàn hủy cao nhất trong 30 ngày qua?"
+              placeholder="Ví dụ: Sản phẩm nào có tỷ lệ trả hàng và hủy đơn cao nhất trong 30 ngày qua?"
               maxLength={500}
               aria-label="Nhập câu hỏi phân tích kinh doanh"
             />
@@ -382,7 +382,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
                   <CardContent className="px-0 pb-0">
                     {activeReport.low_stock.length === 0 ? (
                       <p className="px-6 pb-5 text-sm text-muted-foreground">
-                        Hiện không có phân loại sản phẩm nào sắp hết hàng.
+                        Hiện không có biến thể sản phẩm nào sắp hết hàng.
                       </p>
                     ) : (
                       <div className="overflow-x-auto">
@@ -390,7 +390,7 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
                           <TableHeader>
                             <TableRow>
                               <TableHead>Sản phẩm</TableHead>
-                              <TableHead>Phân loại</TableHead>
+                              <TableHead>Biến thể</TableHead>
                               <TableHead className="text-right">Còn bán được</TableHead>
                             </TableRow>
                           </TableHeader>
@@ -681,8 +681,8 @@ export function AssistantReportsPanel({ hasShop }: AssistantReportsPanelProps) {
           ) : (
             <EmptyState
               icon={Sparkles}
-              title="Chọn câu hỏi gợi ý hoặc nhập câu hỏi riêng"
-              description="Phân tích trực tiếp trên dữ liệu đơn hàng, doanh thu và tồn kho cửa hàng."
+              title="Chưa có báo cáo nào"
+              description="Chọn một câu hỏi gợi ý hoặc nhập câu hỏi ở trên rồi chọn Phân tích để xem báo cáo trên dữ liệu cửa hàng."
             />
           )}
         </div>
