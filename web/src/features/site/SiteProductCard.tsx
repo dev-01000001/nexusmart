@@ -11,6 +11,7 @@ import {
   resolveProductMaxPrice,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { cardPrimaryPriceVnd } from "./cardPricing";
 import {
   buildProductHref,
   resolveProductCardFlashDisplay,
@@ -75,7 +76,7 @@ export function SiteProductCard({
         )
       : null;
 
-  const displayPrice = product.price;
+  const displayPrice = cardPrimaryPriceVnd(product, flashSale);
   const maxDisplayPrice = resolveProductMaxPrice(product);
   const comparePrice = product.originalPrice;
   const hasDiscount = hasValidCompareAtPrice(displayPrice, comparePrice, maxDisplayPrice);
@@ -325,7 +326,7 @@ export function SiteProductCard({
                   )}
                 >
                   {flashDisplay.primaryPrefix}
-                  {formatVnd(flashDisplay.primaryPriceVnd)}
+                  {formatVnd(displayPrice)}
                 </span>
                 {flashDisplay.primaryCompareAtVnd ? (
                   <span className="text-xs text-muted-foreground line-through">
@@ -342,7 +343,7 @@ export function SiteProductCard({
                   )}
                 >
                   {shopDiscountDisplay.primaryPrefix}
-                  {formatVnd(shopDiscountDisplay.primaryPriceVnd)}
+                  {formatVnd(displayPrice)}
                 </span>
                 {shopDiscountDisplay.primaryCompareAtVnd ? (
                   <span className="text-xs text-muted-foreground line-through">

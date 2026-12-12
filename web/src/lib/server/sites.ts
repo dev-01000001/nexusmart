@@ -43,6 +43,7 @@ import {
   type SitePublicShopDTO,
 } from "@/lib/site/types";
 import { classifyHost, isTenantSiteHost, normalizeHostHeader } from "@/lib/site/host";
+import { filterSortPaginateByCardPrice } from "@/features/site/cardPricing";
 import {
   applyActiveShopDiscountsToProducts,
   enrichProductsWithLiveFlashSale,
@@ -58,7 +59,17 @@ import { GatewayError, logServer } from "./errors";
 import { gw } from "./gateway";
 import { resolveForwardedClientIp, resolveRequestHost } from "./http";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "./siteLookup";
-import { queryGatewayShopSearchPages, shouldUseSearchForCatalogPage } from "./shopSearch";
+import {
+  fetchAllShopSearchHitsForPriceSort,
+  filterShopLiveFlashSales,
+  hydrateProductsBySearchHits,
+  loadShopLiveFlashSales,
+  queryGatewayShopSearchPages,
+  shouldUseSearchForCatalogPage,
+  type LiveFlashSalesResult,
+} from "./shopSearch";
+
+export { filterShopLiveFlashSales, loadShopLiveFlashSales, type LiveFlashSalesResult };
 import { STOREFRONT_CHANNEL } from "./storefront";
 import { resolveTraceContext } from "./trace";
 
@@ -269,51 +280,6 @@ export interface ShopSiteRenderData {
   products: Product[];
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
-}
-
-export type LiveFlashSalesResult =
-  { ok: true; sales: GatewayFlashSale[] } | { ok: false; sales: [] };
-
-/**
- * Filters raw gateway flash sales strictly to non-ended windows and approved items belonging to
- * `shopId` (fail-closed: drops items missing `shop_id` or belonging to another shop).
- */
-export function filterShopLiveFlashSales(
-  flashSales: readonly (GatewayFlashSale & { status?: string })[] | null | undefined,
-  shopId: string
-): GatewayFlashSale[] {
-  const cleanShopId = shopId.trim();
-  if (!cleanShopId || !flashSales || flashSales.length === 0) return [];
-  return flashSales
-    .filter((fs) => String(fs.status ?? "").toUpperCase() !== "ENDED")
-    .map((fs) => ({
-      ...fs,
-      items: (fs.items ?? []).filter(
-        (it) =>
-          it.shop_id === cleanShopId &&
-          (!it.status || String(it.status).toUpperCase() === "APPROVED")
-      ),
-    }))
-    .filter((fs) => (fs.items?.length ?? 0) > 0);
-}
-
-/**
- * Fetches currently live flash sales filtered strictly to approved items of `shopId`.
- * Uncached so Cart, Checkout, and PDP always reflect live remaining_slots and prices across reloads.
- * Distinguishes gateway failures (`ok: false`) from valid empty lists (`ok: true, sales: []`).
- */
-export async function loadShopLiveFlashSales(shopId: string): Promise<LiveFlashSalesResult> {
-  const cleanShopId = shopId.trim();
-  if (!cleanShopId) return { ok: true, sales: [] };
-  try {
-    const res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
-      auth: "none",
-      query: { include_upcoming: false },
-    });
-    return { ok: true, sales: filterShopLiveFlashSales(res.flash_sales, cleanShopId) };
-  } catch {
-    return { ok: false, sales: [] };
-  }
 }
 
 /**
@@ -766,7 +732,13 @@ export async function loadShopCatalogPage(
   const baseProductQuery = buildGatewayCatalogProductsQuery(shop.id, params);
   const useSearch = shouldUseSearchForCatalogPage(params);
 
-  const fetchProductsViaCatalogApi = async (): Promise<{ items: GwProduct[]; total: number }> => {
+  type CatalogSourceResult = {
+    items: GwProduct[];
+    total: number;
+    needsPricePostProcess: boolean;
+  };
+
+  const fetchProductsViaCatalogApi = async (): Promise<CatalogSourceResult> => {
     if (params.upToPage && safePage > 1) {
       const pageCap = Math.min(safePage, 5);
       const pages = Array.from({ length: pageCap }, (_, idx) => idx + 1);
@@ -792,7 +764,11 @@ export async function loadShopCatalogPage(
           merged.push(item);
         }
       }
-      return { items: merged, total: Math.max(merged.length, serverTotal) };
+      return {
+        items: merged,
+        total: Math.max(merged.length, serverTotal),
+        needsPricePostProcess: false,
+      };
     }
 
     const res = await gw<PagedProductsResponse>("/api/v1/products", {
@@ -804,79 +780,51 @@ export async function loadShopCatalogPage(
     const foreignDropped = rawBatch.length - batch.length;
     const rawTotal = typeof res.total === "number" ? res.total : batch.length;
     const total = Math.max(batch.length, rawTotal - Math.max(0, foreignDropped));
-    return { items: batch, total };
+    return { items: batch, total, needsPricePostProcess: false };
   };
 
-  const fetchProductsViaSearch = async (): Promise<{ items: GwProduct[]; total: number }> => {
-    const searchRes = await queryGatewayShopSearchPages(
-      {
-        shopId: shop.id,
-        q: baseProductQuery.keyword,
-        category: baseProductQuery.category_slug,
-        minPriceVnd: baseProductQuery.min_price_vnd,
-        maxPriceVnd: baseProductQuery.max_price_vnd,
-        minRatingX100: baseProductQuery.min_rating_x100,
-        sort: params.sort,
-        page: safePage,
-        pageSize: safePageSize,
-        authMode: "none",
-      },
-      Boolean(params.upToPage)
-    );
+  const fetchProductsViaSearch = async (): Promise<CatalogSourceResult> => {
+    const allHits = await fetchAllShopSearchHitsForPriceSort({
+      shopId: shop.id,
+      q: baseProductQuery.keyword,
+      category: baseProductQuery.category_slug,
+      minRatingX100: baseProductQuery.min_rating_x100,
+      sort: params.sort,
+      authMode: "none",
+    });
 
-    const orderedHitIds: string[] = [];
-    const skuIds: string[] = [];
-    const seenHitIds = new Set<string>();
-    const seenSkuIds = new Set<string>();
-    for (const hit of searchRes.items) {
-      if (hit.shopId && hit.shopId !== shop.id) continue;
-      const skuId = hit.defaultSkuId?.trim() || hit.skuIds?.find((id) => id.trim())?.trim() || "";
-      if (!skuId || seenHitIds.has(hit.id)) continue;
-      seenHitIds.add(hit.id);
-      orderedHitIds.push(hit.id);
-      if (!seenSkuIds.has(skuId)) {
-        seenSkuIds.add(skuId);
-        skuIds.push(skuId);
-      }
-    }
-
-    if (skuIds.length === 0) {
-      return { items: [], total: searchRes.total };
-    }
-
-    const byProductId = new Map<string, GwProduct>();
-    const chunkSize = 100;
-    const chunks: string[][] = [];
-    for (let i = 0; i < skuIds.length; i += chunkSize) {
-      chunks.push(skuIds.slice(i, i + chunkSize));
-    }
-    const productPages = await Promise.all(
-      chunks.map((chunk) =>
-        gw<PagedProductsResponse>("/api/v1/products", {
-          auth: "none",
-          query: {
-            shop_id: shop.id,
-            sku_ids: chunk.join(","),
-            page: 1,
-            page_size: chunk.length,
-          },
-        })
-      )
-    );
-    for (const res of productPages) {
-      for (const item of res.items ?? []) {
-        if (item.shop_id === shop.id && !byProductId.has(item.id)) {
-          byProductId.set(item.id, item);
-        }
-      }
+    if (allHits.kind === "exceeded_cap") {
+      // ponytail: Shop has > 200 matching hits; keep existing search-side price filter/sort
+      // until Flash Sale prices are indexed directly in services/search via promotion events.
+      const searchRes = await queryGatewayShopSearchPages(
+        {
+          shopId: shop.id,
+          q: baseProductQuery.keyword,
+          category: baseProductQuery.category_slug,
+          minPriceVnd: baseProductQuery.min_price_vnd,
+          maxPriceVnd: baseProductQuery.max_price_vnd,
+          minRatingX100: baseProductQuery.min_rating_x100,
+          sort: params.sort,
+          page: safePage,
+          pageSize: safePageSize,
+          authMode: "none",
+        },
+        Boolean(params.upToPage)
+      );
+      const hydrated = await hydrateProductsBySearchHits(shop.id, searchRes.items);
+      return {
+        items: hydrated.items,
+        total: searchRes.total,
+        needsPricePostProcess: false,
+      };
     }
 
-    const ordered: GwProduct[] = [];
-    for (const id of orderedHitIds) {
-      const product = byProductId.get(id);
-      if (product) ordered.push(product);
-    }
-    return { items: ordered, total: searchRes.total };
+    const hydrated = await hydrateProductsBySearchHits(shop.id, allHits.response.items);
+    return {
+      items: hydrated.items,
+      total: hydrated.items.length,
+      needsPricePostProcess: true,
+    };
   };
 
   const fetchProductsPromise = useSearch
@@ -986,9 +934,22 @@ export async function loadShopCatalogPage(
       ? applyActiveShopDiscountsToProducts(flashEnrichedProducts, activeShopDiscounts, shop.id)
       : flashEnrichedProducts;
 
-  const items = enrichedProducts;
-  const total = productsRes.value.total;
-  const hasMore = safePage * safePageSize < total && items.length > 0;
+  let items = enrichedProducts;
+  let total = productsRes.value.total;
+  let hasMore = safePage * safePageSize < total && items.length > 0;
+  if (productsRes.value.needsPricePostProcess) {
+    const paged = filterSortPaginateByCardPrice(enrichedProducts, {
+      minPrice: params.minPrice,
+      maxPrice: params.maxPrice,
+      sort: params.sort,
+      page: safePage,
+      pageSize: safePageSize,
+      upToPage: Boolean(params.upToPage),
+    });
+    items = paged.items;
+    total = paged.total;
+    hasMore = paged.hasMore;
+  }
   const ratingFilterUnavailable = false;
 
   let categories: CategoryInfo[] = [];

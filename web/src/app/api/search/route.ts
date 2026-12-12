@@ -20,6 +20,8 @@ export const GET = apiRoute(
     }
     const parsed = parseSearchQueryParams(req.nextUrl.searchParams);
 
+    const inStockOnly = req.nextUrl.searchParams.get("in_stock_only") === "true" || undefined;
+
     // Host isolation: always lock shop_id to the site resolved from Host, ignoring client shop_id.
     // Forward optional buyer JWT so signed-in searches record server search history; fall back to
     // anonymous search if a stale session cookie fails refresh so public search never breaks.
@@ -30,6 +32,7 @@ export const GET = apiRoute(
       minPriceVnd: parsed.min_price,
       maxPriceVnd: parsed.max_price,
       minRatingX100: ratingCheck.value,
+      inStockOnly,
       sort: parsed.sort,
       page: parsed.page,
       pageSize: parsed.page_size,

@@ -1,4 +1,4 @@
-// Unit & integration tests for L5 (search effective-price routing + GwProduct hydration via sku_ids).
+// Unit & integration tests for L5 + flash-aware card price sort/filter on catalog and /api/search.
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/server/catalogSearch.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -7,7 +7,8 @@ import { setupRouteTestLoader } from "../../test-utils/routeLoader.mjs";
 setupRouteTestLoader();
 
 const { loadShopCatalogPage } = await import("./sites.ts");
-const { shouldUseSearchForCatalogPage } = await import("./shopSearch.ts");
+const { searchShopProductsWithFallback, shouldUseSearchForCatalogPage } =
+  await import("./shopSearch.ts");
 
 const SHOP_ID = "shop-bach-dang-uuid";
 const SHOP_DTO = {
@@ -24,8 +25,203 @@ function jsonRes(body, status = 200) {
   });
 }
 
-test("L5 (iv): shouldUseSearchForCatalogPage routes price filters and price sorts to search and keeps other queries on products", () => {
-  // Price filters (> 0) -> search
+function makeFourCardShopFixture() {
+  const now = Date.now();
+  return {
+    categories: [{ id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun" }],
+    // Search hits in non-price order (152k flash -> 189k shop discount -> 160k flash -> 229k regular)
+    searchHits: [
+      {
+        id: "prod-flash-152",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        category_slug: "ao-thun",
+        category_name: "Áo thun",
+        name: "Áo thun Flash 152k",
+        slug: "ao-thun-flash-152",
+        min_price_vnd: 179000,
+        max_price_vnd: 179000,
+        effective_price_vnd: 179000,
+        default_sku_id: "sku-f152",
+        sku_ids: ["sku-f152"],
+        in_stock: true,
+      },
+      {
+        id: "prod-disc-189",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        category_slug: "ao-thun",
+        category_name: "Áo thun",
+        name: "Áo thun giảm giá 189k",
+        slug: "ao-thun-disc-189",
+        min_price_vnd: 229000,
+        max_price_vnd: 229000,
+        effective_price_vnd: 189000,
+        original_price_vnd: 229000,
+        default_sku_id: "",
+        sku_ids: ["sku-d189"],
+        in_stock: true,
+      },
+      {
+        id: "prod-flash-160",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        category_slug: "ao-thun",
+        category_name: "Áo thun",
+        name: "Áo thun Flash 160k",
+        slug: "ao-thun-flash-160",
+        min_price_vnd: 219000,
+        max_price_vnd: 219000,
+        effective_price_vnd: 219000,
+        default_sku_id: "sku-f160",
+        sku_ids: ["sku-f160"],
+        in_stock: true,
+      },
+      {
+        id: "prod-reg-229",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        category_slug: "ao-thun",
+        category_name: "Áo thun",
+        name: "Áo thun thường 229k",
+        slug: "ao-thun-reg-229",
+        min_price_vnd: 229000,
+        max_price_vnd: 229000,
+        effective_price_vnd: 229000,
+        default_sku_id: "sku-r229",
+        sku_ids: ["sku-r229"],
+        in_stock: true,
+      },
+    ],
+    gwProducts: [
+      {
+        id: "prod-reg-229",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        name: "Áo thun thường 229k",
+        slug: "ao-thun-reg-229",
+        images: ["/products/r229.png"],
+        status: "APPROVED",
+        skus: [
+          {
+            id: "sku-r229",
+            sku_code: "R229",
+            name: "M",
+            price_vnd: 229000,
+            available_stock: 10,
+            is_active: true,
+          },
+        ],
+      },
+      {
+        id: "prod-flash-160",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        name: "Áo thun Flash 160k",
+        slug: "ao-thun-flash-160",
+        images: ["/products/f160.png"],
+        status: "APPROVED",
+        skus: [
+          {
+            id: "sku-f160",
+            sku_code: "F160",
+            name: "L",
+            price_vnd: 219000,
+            available_stock: 8,
+            is_active: true,
+          },
+        ],
+      },
+      {
+        id: "prod-disc-189",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        name: "Áo thun giảm giá 189k",
+        slug: "ao-thun-disc-189",
+        images: ["/products/d189.png"],
+        status: "APPROVED",
+        skus: [
+          {
+            id: "sku-d189",
+            sku_code: "D189",
+            name: "M",
+            price_vnd: 229000,
+            available_stock: 6,
+            is_active: true,
+          },
+        ],
+      },
+      {
+        id: "prod-flash-152",
+        shop_id: SHOP_ID,
+        category_id: "cat-ao-thun",
+        name: "Áo thun Flash 152k",
+        slug: "ao-thun-flash-152",
+        images: ["/products/f152.png"],
+        status: "APPROVED",
+        skus: [
+          {
+            id: "sku-f152",
+            sku_code: "F152",
+            name: "M",
+            price_vnd: 179000,
+            available_stock: 12,
+            is_active: true,
+          },
+        ],
+      },
+    ],
+    flashSales: [
+      {
+        id: "fs-live-1",
+        name: "Flash 12h",
+        starts_at: new Date(now - 60_000).toISOString(),
+        ends_at: new Date(now + 3_600_000).toISOString(),
+        status: "ACTIVE",
+        items: [
+          {
+            id: "fsi-152",
+            shop_id: SHOP_ID,
+            sku_id: "sku-f152",
+            original_price_vnd: 179000,
+            flash_price_vnd: 152000,
+            total_slots: 10,
+            remaining_slots: 6,
+            per_user_limit: 2,
+            status: "APPROVED",
+          },
+          {
+            id: "fsi-160",
+            shop_id: SHOP_ID,
+            sku_id: "sku-f160",
+            original_price_vnd: 219000,
+            flash_price_vnd: 160000,
+            total_slots: 10,
+            remaining_slots: 4,
+            per_user_limit: 2,
+            status: "APPROVED",
+          },
+        ],
+      },
+    ],
+    shopDiscounts: [
+      {
+        program_id: "prog-1",
+        program_name: "Giảm giá 17%",
+        item_id: "disc-189",
+        shop_id: SHOP_ID,
+        product_id: "prod-disc-189",
+        sku_id: "sku-d189",
+        original_price_vnd: 229000,
+        discounted_price_vnd: 189000,
+        discount_percent: 17,
+        per_user_limit: 0,
+      },
+    ],
+  };
+}
+
+test("shouldUseSearchForCatalogPage routes price filters and price sorts to search and keeps other queries on products", () => {
   assert.equal(shouldUseSearchForCatalogPage({ minPrice: 150000, sort: "newest" }), true);
   assert.equal(shouldUseSearchForCatalogPage({ maxPrice: 185000, sort: "newest" }), true);
   assert.equal(
@@ -36,19 +232,170 @@ test("L5 (iv): shouldUseSearchForCatalogPage routes price filters and price sort
     shouldUseSearchForCatalogPage({ minPrice: 150000, maxPrice: 185000, sort: "rating_desc" }),
     true
   );
-
-  // Price sorts -> search
   assert.equal(shouldUseSearchForCatalogPage({ sort: "price_asc" }), true);
   assert.equal(shouldUseSearchForCatalogPage({ sort: "price_desc" }), true);
 
-  // Non-price queries -> stay on /api/v1/products
   assert.equal(shouldUseSearchForCatalogPage({ sort: "newest" }), false);
   assert.equal(shouldUseSearchForCatalogPage({ sort: "rating_desc" }), false);
   assert.equal(shouldUseSearchForCatalogPage({ minPrice: 0, maxPrice: 0, sort: "newest" }), false);
   assert.equal(shouldUseSearchForCatalogPage({}), false);
 });
 
-test("L5 (i): price filter 150k-185k queries /api/v1/search then hydrates real GwProducts via /api/v1/products?sku_ids preserving search order and total", async (t) => {
+test("flash-price sort & filter on loadShopCatalogPage and /api/search orders 152k -> 160k -> 189k -> 229k and filters 150k-165k to both flash cards", async (t) => {
+  const origFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const fixture = makeFourCardShopFixture();
+  const searchCalls = [];
+  const productCalls = [];
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    const params = Object.fromEntries(url.searchParams.entries());
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({ categories: fixture.categories });
+    }
+    if (url.pathname === "/api/v1/flash-sales") {
+      return jsonRes({ flash_sales: fixture.flashSales });
+    }
+    if (url.pathname === "/api/v1/shop-discounts/active") {
+      return jsonRes({ discounts: fixture.shopDiscounts });
+    }
+    if (url.pathname === "/api/v1/search") {
+      searchCalls.push(params);
+      if (params.page_size === "1") {
+        // Unfiltered facet probe
+        return jsonRes({
+          items: [],
+          total: 4,
+          page: 1,
+          page_size: 1,
+          category_facets: [{ id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun", count: 4 }],
+        });
+      }
+      return jsonRes({
+        items: fixture.searchHits,
+        total: fixture.searchHits.length,
+        page: Number(params.page || 1),
+        page_size: Number(params.page_size || 100),
+      });
+    }
+    if (url.pathname === "/api/v1/products") {
+      productCalls.push(params);
+      return jsonRes({ items: fixture.gwProducts, total: fixture.gwProducts.length });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  // 1. Catalog ?sort=price_asc: search called WITHOUT price sort/filter (page=1, page_size=100),
+  //    then hydrated via sku_ids, enriched with live flash & shop discounts, sorted 152k->160k->189k->229k
+  const ascRes = await loadShopCatalogPage(SHOP_DTO, {
+    cat: "ao-thun",
+    q: "ao thun",
+    minRatingX100: 400,
+    sort: "price_asc",
+    page: 1,
+    pageSize: 8,
+    includeMeta: true,
+  });
+
+  const mainSearchCall = searchCalls.find((c) => c.page_size === "100");
+  assert.deepEqual(mainSearchCall, {
+    q: "ao thun",
+    shop_id: SHOP_ID,
+    category_slug: "ao-thun",
+    min_rating_x100: "400",
+    page: "1",
+    page_size: "100",
+  });
+  assert.equal("min_price_vnd" in mainSearchCall, false);
+  assert.equal("max_price_vnd" in mainSearchCall, false);
+  assert.equal("sort_by" in mainSearchCall, false);
+
+  assert.equal(productCalls.length, 1);
+  assert.deepEqual(productCalls[0], {
+    shop_id: SHOP_ID,
+    sku_ids: "sku-f152,sku-d189,sku-f160,sku-r229",
+    page: "1",
+    page_size: "4",
+  });
+
+  assert.deepEqual(
+    ascRes.items.map((p) => p.slug),
+    ["ao-thun-flash-152", "ao-thun-flash-160", "ao-thun-disc-189", "ao-thun-reg-229"]
+  );
+  assert.equal(ascRes.total, 4);
+  assert.equal(ascRes.categoryCounts["ao-thun"], 4);
+
+  // 2. Catalog ?min_price=150000&max_price=165000 -> only the 2 flash cards (152k & 160k)
+  const rangeRes = await loadShopCatalogPage(SHOP_DTO, {
+    minPrice: 150000,
+    maxPrice: 165000,
+    sort: "newest",
+    page: 1,
+    pageSize: 8,
+  });
+  assert.deepEqual(
+    rangeRes.items.map((p) => p.slug),
+    ["ao-thun-flash-152", "ao-thun-flash-160"]
+  );
+  assert.equal(rangeRes.total, 2);
+
+  // 3. Catalog pagination: pageSize 2, page 2, sort=price_asc -> last 2 cards, total 4
+  const page2Res = await loadShopCatalogPage(SHOP_DTO, {
+    sort: "price_asc",
+    page: 2,
+    pageSize: 2,
+  });
+  assert.deepEqual(
+    page2Res.items.map((p) => p.slug),
+    ["ao-thun-disc-189", "ao-thun-reg-229"]
+  );
+  assert.equal(page2Res.total, 4);
+  assert.equal(page2Res.hasMore, false);
+
+  // 4. /api/search helper (`searchShopProductsWithFallback`) also sorts & filters by cardPrimaryPriceVnd
+  const searchAsc = await searchShopProductsWithFallback({
+    shopId: SHOP_ID,
+    sort: "price_asc",
+    page: 1,
+    pageSize: 12,
+    authMode: "none",
+  });
+  assert.deepEqual(
+    searchAsc.items.map((it) => ({
+      slug: it.slug,
+      priceVnd: it.priceVnd,
+      isFlashSale: Boolean(it.isFlashSale),
+    })),
+    [
+      { slug: "ao-thun-flash-152", priceVnd: 152000, isFlashSale: true },
+      { slug: "ao-thun-flash-160", priceVnd: 160000, isFlashSale: true },
+      { slug: "ao-thun-disc-189", priceVnd: 189000, isFlashSale: false },
+      { slug: "ao-thun-reg-229", priceVnd: 229000, isFlashSale: false },
+    ]
+  );
+  assert.equal(searchAsc.total, 4);
+
+  const searchRange = await searchShopProductsWithFallback({
+    shopId: SHOP_ID,
+    minPriceVnd: 150000,
+    maxPriceVnd: 165000,
+    sort: "relevance",
+    page: 1,
+    pageSize: 12,
+    authMode: "none",
+  });
+  assert.deepEqual(
+    searchRange.items.map((it) => it.slug),
+    ["ao-thun-flash-152", "ao-thun-flash-160"]
+  );
+  assert.equal(searchRange.total, 2);
+});
+
+test("shop > 200 hits falls back to existing search-side price sort/filter on both catalog and /api/search", async (t) => {
   const origFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = origFetch;
@@ -60,249 +407,254 @@ test("L5 (i): price filter 150k-185k queries /api/v1/search then hydrates real G
   globalThis.fetch = async (rawUrl) => {
     const url = new URL(String(rawUrl));
     const params = Object.fromEntries(url.searchParams.entries());
-
     if (url.pathname === "/api/v1/categories") {
-      return jsonRes({
-        categories: [
-          { id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun" },
-          { id: "cat-quan-short", name: "Quần short", slug: "quan-short" },
-        ],
-      });
+      return jsonRes({ categories: [{ id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun" }] });
     }
     if (url.pathname === "/api/v1/flash-sales") return jsonRes({ flash_sales: [] });
-    if (url.pathname === "/api/v1/shop-discounts/active") {
-      return jsonRes({
-        discounts: [
-          {
-            program_id: "prog-12",
-            program_name: "Giảm 12%",
-            item_id: "disc-1",
-            shop_id: SHOP_ID,
-            product_id: "prod-xam-da-uuid",
-            sku_id: "sku-xd-1",
-            original_price_vnd: 189000,
-            discounted_price_vnd: 166320,
-            discount_percent: 12,
-            per_user_limit: 0,
-          },
-        ],
-      });
-    }
+    if (url.pathname === "/api/v1/shop-discounts/active") return jsonRes({ discounts: [] });
     if (url.pathname === "/api/v1/search") {
       searchCalls.push(params);
-      if (params.min_price_vnd === "150000") {
+      if (params.page_size === "100") {
+        // Page 1 probe reveals > 200 hits -> must NOT fetch page 2, must fall back to search-side sort/filter
         return jsonRes({
           items: [
             {
-              // Hit #1: uses default_sku_id
-              id: "prod-xam-da-uuid",
+              id: "prod-probe",
               shop_id: SHOP_ID,
-              name: "Áo thun Cotton Compact 220gsm Xám đá",
-              slug: "ao-thun-cotton-compact-xam-da",
-              min_price_vnd: 189000,
-              max_price_vnd: 189000,
-              effective_price_vnd: 166320,
-              original_price_vnd: 189000,
-              default_sku_id: "sku-xd-1",
-              sku_ids: ["sku-xd-1", "sku-xd-2"],
-              in_stock: true,
-            },
-            {
-              // Hit without any SKU id must be skipped cleanly
-              id: "prod-no-sku",
-              shop_id: SHOP_ID,
-              name: "Sản phẩm không có SKU",
-              slug: "sp-khong-sku",
-              min_price_vnd: 160000,
-              effective_price_vnd: 160000,
-              default_sku_id: "",
-              sku_ids: [],
-              in_stock: false,
-            },
-            {
-              // Hit #2: empty default_sku_id -> falls back to first element of sku_ids
-              id: "prod-second-uuid",
-              shop_id: SHOP_ID,
-              name: "Áo thun cơ bản Trắng",
-              slug: "ao-thun-co-ban-trang",
-              min_price_vnd: 175000,
-              max_price_vnd: 175000,
-              effective_price_vnd: 175000,
-              default_sku_id: "",
-              sku_ids: ["sku-sec-1", "sku-sec-2"],
+              name: "Probe",
+              slug: "probe",
+              min_price_vnd: 150000,
+              default_sku_id: "sku-probe",
               in_stock: true,
             },
           ],
-          total: 14,
+          total: 250,
           page: 1,
-          page_size: 8,
+          page_size: 100,
         });
       }
-      // Unfiltered facet probe (includeMeta)
+      // Existing search-side price query
       return jsonRes({
-        items: [],
-        total: 20,
-        page: 1,
-        page_size: 1,
-        category_facets: [
-          { id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun", count: 14 },
-          { id: "cat-quan-short", name: "Quần short", slug: "quan-short", count: 6 },
+        items: [
+          {
+            id: "prod-big-1",
+            shop_id: SHOP_ID,
+            name: "Sản phẩm shop lớn #1",
+            slug: "sp-shop-lon-1",
+            min_price_vnd: 165000,
+            effective_price_vnd: 165000,
+            default_sku_id: "sku-big-1",
+            in_stock: true,
+          },
         ],
+        total: 250,
+        page: 2,
+        page_size: 8,
       });
     }
     if (url.pathname === "/api/v1/products") {
       productCalls.push(params);
-      // Intentionally return in REVERSE order + include an extra product not in hits + foreign shop product
       return jsonRes({
         items: [
           {
-            id: "prod-second-uuid",
+            id: "prod-big-1",
             shop_id: SHOP_ID,
             category_id: "cat-ao-thun",
-            name: "Áo thun cơ bản Trắng",
-            slug: "ao-thun-co-ban-trang",
-            images: ["/products/trang.png"],
-            status: "APPROVED",
-            min_price_vnd: 175000,
-            max_price_vnd: 175000,
-            skus: [
-              {
-                id: "sku-sec-1",
-                sku_code: "TR-S",
-                name: "S",
-                price_vnd: 175000,
-                available_stock: 4,
-                is_active: true,
-              },
-            ],
-          },
-          {
-            id: "prod-extra-not-in-hits",
-            shop_id: SHOP_ID,
-            category_id: "cat-ao-thun",
-            name: "Sản phẩm dư không có trong hit",
-            slug: "sp-du",
-            images: ["/products/du.png"],
+            name: "Sản phẩm shop lớn #1",
+            slug: "sp-shop-lon-1",
+            images: ["/products/big1.png"],
             status: "APPROVED",
             skus: [
               {
-                id: "sku-du-1",
-                sku_code: "DU-1",
+                id: "sku-big-1",
+                sku_code: "BIG-1",
                 price_vnd: 165000,
-                available_stock: 9,
-                is_active: true,
-              },
-            ],
-          },
-          {
-            id: "prod-xam-da-uuid",
-            shop_id: SHOP_ID,
-            category_id: "cat-ao-thun",
-            name: "Áo thun Cotton Compact 220gsm Xám đá",
-            slug: "ao-thun-cotton-compact-xam-da",
-            images: ["/products/ao-thun-cotton-xam-da.png"],
-            status: "APPROVED",
-            min_price_vnd: 189000,
-            max_price_vnd: 189000,
-            skus: [
-              {
-                id: "sku-xd-1",
-                sku_code: "XD-M",
-                name: "Xám đá / M",
-                attributes: { color: "Xám đá", color_hex: "#9aa5ac", size: "M" },
-                price_vnd: 189000,
-                available_stock: 12,
-                is_active: true,
-              },
-              {
-                id: "sku-xd-2",
-                sku_code: "XD-L",
-                name: "Xám đá / L",
-                attributes: { color: "Xám đá", color_hex: "#9aa5ac", size: "L" },
-                price_vnd: 189000,
-                available_stock: 8,
+                available_stock: 10,
                 is_active: true,
               },
             ],
           },
         ],
-        total: 3,
+        total: 1,
       });
     }
     return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
   };
 
-  const result = await loadShopCatalogPage(SHOP_DTO, {
-    cat: "ao-thun",
-    q: "ao thun",
+  // 1. Catalog (> 200 hits)
+  const catalogRes = await loadShopCatalogPage(SHOP_DTO, {
     minPrice: 150000,
     maxPrice: 185000,
-    minRatingX100: 400,
+    sort: "price_asc",
+    page: 2,
+    pageSize: 8,
+  });
+
+  // Never requested page 2 of page_size=100; fell back to search with min/max/sort and page=2, page_size=8
+  assert.equal(
+    searchCalls.some((c) => c.page === "2" && c.page_size === "100"),
+    false
+  );
+  assert.deepEqual(searchCalls[1], {
+    shop_id: SHOP_ID,
+    min_price_vnd: "150000",
+    max_price_vnd: "185000",
+    sort_by: "price_asc",
+    page: "2",
+    page_size: "8",
+  });
+  assert.deepEqual(productCalls[0], {
+    shop_id: SHOP_ID,
+    sku_ids: "sku-big-1",
+    page: "1",
+    page_size: "1",
+  });
+  assert.equal(catalogRes.total, 250);
+  assert.equal(catalogRes.page, 2);
+  assert.deepEqual(
+    catalogRes.items.map((p) => p.slug),
+    ["sp-shop-lon-1"]
+  );
+
+  // 2. /api/search (> 200 hits)
+  searchCalls.length = 0;
+  const searchRes = await searchShopProductsWithFallback({
+    shopId: SHOP_ID,
+    minPriceVnd: 150000,
+    maxPriceVnd: 185000,
+    sort: "price_asc",
+    page: 2,
+    pageSize: 8,
+    authMode: "none",
+  });
+  assert.equal(searchCalls.length, 2);
+  assert.deepEqual(searchCalls[1], {
+    shop_id: SHOP_ID,
+    min_price_vnd: "150000",
+    max_price_vnd: "185000",
+    sort_by: "price_asc",
+    page: "2",
+    page_size: "8",
+  });
+  assert.equal(searchRes.total, 250);
+  assert.equal(searchRes.items[0]?.slug, "sp-shop-lon-1");
+});
+
+test("shop with 101..200 hits fetches 2 search pages (2x100) and chunks sku_ids hydration by 100", async (t) => {
+  const origFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const makeHit = (i) => ({
+    id: `prod-${i}`,
+    shop_id: SHOP_ID,
+    name: `Sản phẩm ${i}`,
+    slug: `sp-${i}`,
+    min_price_vnd: 200000 + i * 1000,
+    effective_price_vnd: 200000 + i * 1000,
+    default_sku_id: `sku-${i}`,
+    in_stock: true,
+  });
+  const makeGwProd = (i) => ({
+    id: `prod-${i}`,
+    shop_id: SHOP_ID,
+    category_id: "cat-ao-thun",
+    name: `Sản phẩm ${i}`,
+    slug: `sp-${i}`,
+    images: ["/products/p.png"],
+    status: "APPROVED",
+    skus: [
+      {
+        id: `sku-${i}`,
+        sku_code: `SKU-${i}`,
+        price_vnd: 200000 + i * 1000,
+        available_stock: 10,
+        is_active: true,
+      },
+    ],
+  });
+
+  const page1Hits = Array.from({ length: 100 }, (_, i) => makeHit(i + 1));
+  const page2Hits = Array.from({ length: 20 }, (_, i) => makeHit(101 + i));
+  const now = Date.now();
+  const searchPagesSeen = [];
+  const hydrateChunkSizes = [];
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    const params = Object.fromEntries(url.searchParams.entries());
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({ categories: [{ id: "cat-ao-thun", name: "Áo thun", slug: "ao-thun" }] });
+    }
+    if (url.pathname === "/api/v1/flash-sales") {
+      // Product #120 (on page 2!) has the cheapest Flash Sale price (140k) -> must sort FIRST!
+      return jsonRes({
+        flash_sales: [
+          {
+            id: "fs-page2",
+            name: "Flash P2",
+            starts_at: new Date(now - 60_000).toISOString(),
+            ends_at: new Date(now + 3_600_000).toISOString(),
+            status: "ACTIVE",
+            items: [
+              {
+                id: "fsi-120",
+                shop_id: SHOP_ID,
+                sku_id: "sku-120",
+                original_price_vnd: 320000,
+                flash_price_vnd: 140000,
+                total_slots: 10,
+                remaining_slots: 5,
+                per_user_limit: 2,
+                status: "APPROVED",
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (url.pathname === "/api/v1/shop-discounts/active") return jsonRes({ discounts: [] });
+    if (url.pathname === "/api/v1/search") {
+      searchPagesSeen.push({ page: params.page, page_size: params.page_size });
+      return jsonRes({
+        items: params.page === "2" ? page2Hits : page1Hits,
+        total: 120,
+        page: Number(params.page),
+        page_size: 100,
+      });
+    }
+    if (url.pathname === "/api/v1/products") {
+      const ids = (params.sku_ids || "").split(",").filter(Boolean);
+      hydrateChunkSizes.push(ids.length);
+      return jsonRes({
+        items: ids.map((sid) => makeGwProd(Number(sid.replace("sku-", "")))),
+        total: ids.length,
+      });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  const res = await loadShopCatalogPage(SHOP_DTO, {
     sort: "price_asc",
     page: 1,
     pageSize: 8,
-    includeMeta: true,
   });
 
-  // 1. Search was called with shop_id, min/max price, keyword, category, rating, sort
-  const filteredSearch = searchCalls.find((c) => c.min_price_vnd === "150000");
-  assert.deepEqual(filteredSearch, {
-    q: "ao thun",
-    shop_id: SHOP_ID,
-    category_slug: "ao-thun",
-    min_price_vnd: "150000",
-    max_price_vnd: "185000",
-    min_rating_x100: "400",
-    sort_by: "price_asc",
-    page: "1",
-    page_size: "8",
-  });
-
-  // 2. /api/v1/products hydrated by sku_ids ONLY (no min/max price, sort, keyword, category, rating)
-  assert.equal(productCalls.length, 1);
-  assert.deepEqual(productCalls[0], {
-    shop_id: SHOP_ID,
-    sku_ids: "sku-xd-1,sku-sec-1",
-    page: "1",
-    page_size: "2",
-  });
-  assert.equal("min_price_vnd" in productCalls[0], false);
-  assert.equal("max_price_vnd" in productCalls[0], false);
-  assert.equal("sort_by" in productCalls[0], false);
-  assert.equal("keyword" in productCalls[0], false);
-  assert.equal("category_slug" in productCalls[0], false);
-  assert.equal("min_rating_x100" in productCalls[0], false);
-
-  // 3. Preserves search hit order, drops products outside hits, keeps search total & real SKU/discount data
+  assert.deepEqual(searchPagesSeen, [
+    { page: "1", page_size: "100" },
+    { page: "2", page_size: "100" },
+  ]);
   assert.deepEqual(
-    result.items.map((p) => p.slug),
-    ["ao-thun-cotton-compact-xam-da", "ao-thun-co-ban-trang"]
+    [...hydrateChunkSizes].sort((a, b) => b - a),
+    [100, 20]
   );
-  assert.equal(result.total, 14);
-  assert.equal(result.page, 1);
-  assert.equal(result.hasMore, true);
-  assert.equal(result.totalShopProducts, 20);
-  assert.equal(result.categoryCounts["ao-thun"], 14);
-  assert.equal(result.categoryCounts["quan-short"], 6);
-
-  // Real GwProduct + applyActiveShopDiscountsToProducts produced exact card pricing & real stock
-  const xamDa = result.items[0];
-  assert.equal(xamDa.price, 166320);
-  assert.equal(xamDa.originalPrice, 189000);
-  assert.equal(xamDa.shopDiscountPreview?.discountedPrice, 166320);
-  assert.equal(xamDa.shopDiscountPreview?.isRange, true);
-  assert.equal(
-    xamDa.skus.reduce((sum, s) => sum + s.stock, 0),
-    20
-  );
-  // Real stock of second product (4) is preserved verbatim (never fabricated as 10)
-  assert.equal(
-    result.items[1].skus.reduce((sum, s) => sum + s.stock, 0),
-    4
-  );
+  assert.equal(res.total, 120);
+  assert.equal(res.items.length, 8);
+  assert.equal(res.items[0].slug, "sp-120"); // Page-2 Flash Sale 140k sorted #1!
 });
 
-test("L5 (ii): falls back to /api/v1/products with min/max price when search fails or sku_ids hydration fails", async (t) => {
+test("falls back to /api/v1/products with min/max price when search fails or sku_ids hydration fails", async (t) => {
   const origFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = origFetch;
@@ -371,7 +723,7 @@ test("L5 (ii): falls back to /api/v1/products with min/max price when search fai
   assert.equal(resA.items.length, 1);
   assert.equal(resA.items[0].slug, "ao-thun-du-phong");
 
-  // Case B: /api/v1/search succeeds, but /api/v1/products?sku_ids=... fails (503) -> fallback to /api/v1/products with min/max
+  // Case B: /api/v1/search succeeds, but /api/v1/products?sku_ids=... fails (503) -> fallback to /api/v1/products
   const fallbackCallsB = [];
   globalThis.fetch = async (rawUrl) => {
     const url = new URL(String(rawUrl));
@@ -444,7 +796,7 @@ test("L5 (ii): falls back to /api/v1/products with min/max price when search fai
   assert.equal(resB.items[0].slug, "ao-thun-du-phong-2");
 });
 
-test("L5 (iii): non-price catalog queries stay strictly on /api/v1/products and never call /api/v1/search", async (t) => {
+test("non-price catalog queries stay strictly on /api/v1/products and never call /api/v1/search", async (t) => {
   const origFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = origFetch;

@@ -443,13 +443,15 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
 
   const req = {
     nextUrl: new URL(
-      "http://bach-dang.nexusmart.localhost/api/search?q=ao+thun&shop_id=evil-shop&category=ao-thun&min_price=150000&max_price=350000&sort=price_asc&page=2&page_size=24"
+      "http://bach-dang.nexusmart.localhost/api/search?q=ao+thun&shop_id=evil-shop&category=ao-thun&min_price=150000&max_price=350000&sort=price_asc&page=1&page_size=24"
     ),
   };
   const res = await GET(req);
   assert.equal(res.status, 200);
   const body = await res.json();
 
+  // For <= 200 hits with price filter/sort, BFF fetches non-price hits (page_size=100) with locked shop_id
+  // and applies card-price filter/sort locally so live Flash Sale prices are honored.
   assert.equal(captured.length, 1);
   assert.equal(captured[0].path, "/api/v1/search");
   assert.equal(captured[0].opts.auth, undefined);
@@ -457,11 +459,8 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
     q: "ao thun",
     shop_id: "shop-a",
     category_slug: "ao-thun",
-    min_price_vnd: 150000,
-    max_price_vnd: 350000,
-    sort_by: "price_asc",
-    page: 2,
-    page_size: 24,
+    page: 1,
+    page_size: 100,
   });
   assert.equal("category" in captured[0].opts.query, false);
   assert.equal("min_price" in captured[0].opts.query, false);
@@ -473,16 +472,44 @@ test("GET /api/search route forwards gateway query param names (category_slug, m
   assert.equal(body.items[0].description, "Cotton 220gsm");
   assert.equal("shop_facets" in body, false);
 
+  // Verify > 200 hits falls back to forwarding min_price_vnd, max_price_vnd, sort_by, page, page_size directly.
+  const capCaptured = [];
+  globalThis.__testSearchGw = async (path, opts) => {
+    capCaptured.push({ path, opts });
+    return { items: [], total: 250, page: opts.query.page, page_size: opts.query.page_size };
+  };
+  await GET({
+    nextUrl: new URL(
+      "http://bach-dang.nexusmart.localhost/api/search?q=ao+thun&shop_id=evil-shop&category=ao-thun&min_price=150000&max_price=350000&sort=price_asc&page=2&page_size=24"
+    ),
+  });
+  assert.equal(capCaptured.length, 2);
+  assert.deepEqual(capCaptured[1].opts.query, {
+    q: "ao thun",
+    shop_id: "shop-a",
+    category_slug: "ao-thun",
+    min_price_vnd: 150000,
+    max_price_vnd: 350000,
+    sort_by: "price_asc",
+    page: 2,
+    page_size: 24,
+  });
+
   // Verify rating_desc and invalid sort normalization sent via sort_by.
+  const sortCaptured = [];
+  globalThis.__testSearchGw = async (path, opts) => {
+    sortCaptured.push({ path, opts });
+    return { items: [], total: 0, page: 1, page_size: 12 };
+  };
   await GET({
     nextUrl: new URL("http://bach-dang.nexusmart.localhost/api/search?sort=rating_desc"),
   });
-  assert.equal(captured[1].opts.query.sort_by, "rating_desc");
+  assert.equal(sortCaptured[0].opts.query.sort_by, "rating_desc");
 
   await GET({
     nextUrl: new URL("http://bach-dang.nexusmart.localhost/api/search?sort=unsupported"),
   });
-  assert.equal(captured[2].opts.query.sort_by, "relevance");
+  assert.equal(sortCaptured[1].opts.query.sort_by, "relevance");
 });
 
 test("GET /api/search/suggest route normalizes gateway suggest payload and filters foreign shop products", async () => {
