@@ -17,11 +17,7 @@ import {
   resolvePresentationShopKey,
   type GwSellerShop,
 } from "./sellerApiTypes";
-import {
-  SELLER_CHAT_READ_EVENT,
-  applySellerChatReadDelta,
-  extractSellerChatReadDelta,
-} from "./sellerReturns";
+import { SELLER_CHAT_UNREAD_SYNC_EVENT, extractSellerChatUnreadSync } from "./sellerReturns";
 import { isSellerRouteAllowedWhenSuspended } from "./sellerValidation";
 import { SellerMobileNav } from "./shell/SellerMobileNav";
 import {
@@ -83,19 +79,19 @@ export function SellerShell({
     Math.max(0, Math.trunc(unreadChatCount))
   );
 
-  // Fresh SSR unreadChatCount from layout overrides any client-side delta
+  // Fresh SSR unreadChatCount from layout overrides any client-side synced count
   useEffect(() => {
     setLiveUnreadChatCount(Math.max(0, Math.trunc(unreadChatCount)));
   }, [unreadChatCount]);
 
   useEffect(() => {
-    const onChatRead = (event: Event) => {
-      const readCount = extractSellerChatReadDelta((event as CustomEvent).detail);
-      if (readCount <= 0) return;
-      setLiveUnreadChatCount((prev) => applySellerChatReadDelta(prev, readCount));
+    const onUnreadSync = (event: Event) => {
+      const nextCount = extractSellerChatUnreadSync((event as CustomEvent).detail);
+      if (nextCount === null) return;
+      setLiveUnreadChatCount(nextCount);
     };
-    window.addEventListener(SELLER_CHAT_READ_EVENT, onChatRead);
-    return () => window.removeEventListener(SELLER_CHAT_READ_EVENT, onChatRead);
+    window.addEventListener(SELLER_CHAT_UNREAD_SYNC_EVENT, onUnreadSync);
+    return () => window.removeEventListener(SELLER_CHAT_UNREAD_SYNC_EVENT, onUnreadSync);
   }, []);
 
   const presentationShopKey = resolvePresentationShopKey(shop?.name);
