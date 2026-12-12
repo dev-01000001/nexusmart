@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -780,6 +781,11 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	}
 
 	tone := normalizeDescribeTone(req.Tone)
+	attrKeys := make([]string, 0, len(cleanAttrs))
+	for k := range cleanAttrs {
+		attrKeys = append(attrKeys, k)
+	}
+	sort.Strings(attrKeys)
 
 	if s.guardrail != nil {
 		checkInput := func(fieldVal, errMsg string) error {
@@ -810,11 +816,6 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if err := checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
 			return nil, err
 		}
-		attrKeys := make([]string, 0, len(cleanAttrs))
-		for k := range cleanAttrs {
-			attrKeys = append(attrKeys, k)
-		}
-		sort.Strings(attrKeys)
 		for _, k := range attrKeys {
 			v := cleanAttrs[k]
 			if err := checkInput(k, "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
@@ -830,6 +831,11 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
+	// F7: reject seller input containing admin BLOCK banned keywords (fail-open when unavailable/before D11).
+	if err := s.checkDescribeProductBannedKeywordsInput(ctx, cc.SellerShopID, name, category, attrKeys, cleanAttrs); err != nil {
+		return nil, err
+	}
+
 	// Deterministic cache key for repeated description requests.
 	attrPairs := make([]string, 0, len(cleanAttrs))
 	for k, v := range cleanAttrs {
@@ -842,11 +848,14 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if raw, hit, err := s.quota.GetCache(ctx, cacheKey); err == nil && hit {
 			var cached DescribeProductResult
 			if json.Unmarshal(raw, &cached) == nil && cached.Description != "" && !looksLikeRawJSONOrFence(cached.Description) {
-				s.metrics.IncCache("describe_product", true)
-				cached.Usage = llm.Usage{}
-				cached.AIGenerated = true
-				s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "cache", llm.Usage{}, time.Since(start).Milliseconds(), 0, true, "")
-				return &cached, nil
+				s.filterDescribeProductBannedKeywords(ctx, cc.SellerShopID, &cached)
+				if cached.Description != "" {
+					s.metrics.IncCache("describe_product", true)
+					cached.Usage = llm.Usage{}
+					cached.AIGenerated = true
+					s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "cache", llm.Usage{}, time.Since(start).Milliseconds(), 0, true, "")
+					return &cached, nil
+				}
 			}
 		}
 		s.metrics.IncCache("describe_product", false)
@@ -921,7 +930,9 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
-	if s.quota != nil && !salvaged {
+	bannedFiltered := s.filterDescribeProductBannedKeywords(ctx, cc.SellerShopID, &result)
+
+	if s.quota != nil && !salvaged && !bannedFiltered && result.Description != "" {
 		if encoded, mErr := json.Marshal(result); mErr == nil {
 			_ = s.quota.SetCache(ctx, cacheKey, encoded, s.cfg.CacheTTL)
 		}
@@ -932,6 +943,210 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &result, nil
+}
+
+// checkDescribeProductBannedKeywordsInput validates seller-supplied name, category, and attributes
+// against admin BLOCK banned keywords (F7). Fails open with a warning when the checker errors.
+func (s *Service) checkDescribeProductBannedKeywordsInput(
+	ctx context.Context,
+	shopID, name, category string,
+	attrKeys []string,
+	cleanAttrs map[string]string,
+) error {
+	if s.bannedKeywords == nil {
+		return nil
+	}
+	checkField := func(field, label, val string) error {
+		if strings.TrimSpace(val) == "" {
+			return nil
+		}
+		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, val)
+		if err != nil {
+			s.logger.WarnContext(ctx, "describe product banned keyword check failed; failing open",
+				slog.String("shop_id", shopID),
+				slog.String("field", field),
+				slog.String("error", err.Error()),
+			)
+			return nil
+		}
+		if !blocked {
+			return nil
+		}
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product")
+		s.logger.WarnContext(ctx, "blocked describe product input matching banned keywords",
+			slog.String("shop_id", shopID),
+			slog.String("field", field),
+			slog.Int("term_count", len(terms)),
+		)
+		msg := fmt.Sprintf("%s chứa từ không được phép. Vui lòng sửa trước khi tạo mô tả.", label)
+		if len(terms) > 0 {
+			msg = fmt.Sprintf("%s chứa từ không được phép: %s. Vui lòng sửa trước khi tạo mô tả.", label, strings.Join(terms, ", "))
+		}
+		return newDomainErr(ErrInvalidArgument, "BANNED_KEYWORD", msg, 0)
+	}
+
+	if err := checkField("name", "Tên sản phẩm", name); err != nil {
+		return err
+	}
+	if err := checkField("category", "Danh mục sản phẩm", category); err != nil {
+		return err
+	}
+	for _, k := range attrKeys {
+		label := fmt.Sprintf("Thuộc tính %s", k)
+		if err := checkField("attributes."+k+".key", label, k); err != nil {
+			return err
+		}
+		if err := checkField("attributes."+k, label, cleanAttrs[k]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// filterDescribeProductBannedKeywords strips admin BLOCK banned keywords from generated
+// DescribeProduct fields (F7): clears title_suggestion if blocked and drops offending sentences
+// from description and highlights. Fails open with a warning if the checker returns an error.
+func (s *Service) filterDescribeProductBannedKeywords(ctx context.Context, shopID string, res *DescribeProductResult) bool {
+	if s.bannedKeywords == nil || res == nil {
+		return false
+	}
+	modified := false
+	checkText := func(field, text string) (bool, []string) {
+		if strings.TrimSpace(text) == "" {
+			return false, nil
+		}
+		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, text)
+		if err != nil {
+			s.logger.WarnContext(ctx, "describe product output banned keyword check failed; failing open",
+				slog.String("shop_id", shopID),
+				slog.String("field", field),
+				slog.String("error", err.Error()),
+			)
+			return false, nil
+		}
+		return blocked, terms
+	}
+
+	if blocked, terms := checkText("title_suggestion", res.TitleSuggestion); blocked {
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+		s.logger.WarnContext(ctx, "cleared describe product title_suggestion matching banned keywords",
+			slog.String("shop_id", shopID),
+			slog.Int("term_count", len(terms)),
+		)
+		res.TitleSuggestion = ""
+		modified = true
+	}
+
+	if blocked, terms := checkText("description", res.Description); blocked {
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+		s.logger.WarnContext(ctx, "filtered banned keyword sentences from describe product description",
+			slog.String("shop_id", shopID),
+			slog.Int("term_count", len(terms)),
+		)
+		res.Description = filterBlockedSentences(res.Description, func(sent string) bool {
+			b, _ := checkText("description_sentence", sent)
+			return b
+		})
+		if stillBlocked, _ := checkText("description_post_filter", res.Description); stillBlocked {
+			res.Description = ""
+		}
+		modified = true
+	}
+
+	if len(res.Highlights) > 0 {
+		filtered := make([]string, 0, len(res.Highlights))
+		for _, h := range res.Highlights {
+			blocked, terms := checkText("highlight", h)
+			if !blocked {
+				filtered = append(filtered, h)
+				continue
+			}
+			s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+			s.logger.WarnContext(ctx, "filtered banned keyword from describe product highlight",
+				slog.String("shop_id", shopID),
+				slog.Int("term_count", len(terms)),
+			)
+			cleaned := filterBlockedSentences(h, func(sent string) bool {
+				b, _ := checkText("highlight_sentence", sent)
+				return b
+			})
+			if cleaned != "" {
+				if stillBlocked, _ := checkText("highlight_post_filter", cleaned); !stillBlocked {
+					filtered = append(filtered, cleaned)
+				}
+			}
+			modified = true
+		}
+		res.Highlights = filtered
+	}
+
+	return modified
+}
+
+func filterBlockedSentences(text string, isBlocked func(string) bool) string {
+	rawLines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	var outLines []string
+	pendingBlank := false
+
+	for _, line := range rawLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			if len(outLines) > 0 {
+				pendingBlank = true
+			}
+			continue
+		}
+		sentences := splitVietnameseSentences(trimmed)
+		kept := make([]string, 0, len(sentences))
+		for _, sent := range sentences {
+			if !isBlocked(sent) {
+				kept = append(kept, sent)
+			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		if pendingBlank {
+			outLines = append(outLines, "")
+			pendingBlank = false
+		}
+		outLines = append(outLines, strings.Join(kept, " "))
+	}
+
+	return strings.TrimSpace(strings.Join(outLines, "\n"))
+}
+
+func splitVietnameseSentences(line string) []string {
+	runes := []rune(strings.TrimSpace(line))
+	if len(runes) == 0 {
+		return nil
+	}
+	var out []string
+	start := 0
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		if r != '.' && r != '!' && r != '?' {
+			continue
+		}
+		if r == '.' && i > 0 && i+1 < len(runes) && unicode.IsDigit(runes[i-1]) && unicode.IsDigit(runes[i+1]) {
+			continue
+		}
+		end := i + 1
+		for end < len(runes) && (runes[end] == '.' || runes[end] == '!' || runes[end] == '?' || runes[end] == '"' || runes[end] == '\'' || runes[end] == ')' || runes[end] == '»') {
+			end++
+		}
+		if sent := strings.TrimSpace(string(runes[start:end])); sent != "" {
+			out = append(out, sent)
+		}
+		start = end
+		i = end - 1
+	}
+	if start < len(runes) {
+		if tail := strings.TrimSpace(string(runes[start:])); tail != "" {
+			out = append(out, tail)
+		}
+	}
+	return out
 }
 
 // ChatHistoryMessage represents a prior turn in a buyer-seller chat thread.

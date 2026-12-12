@@ -403,3 +403,108 @@ ok  	github.com/nexusmart/core/evals/assistant	81.512s
 
 **ALL QUALITY GATES PASSED.**
 ```
+
+---
+
+## Sửa tiếp 2
+
+Thực hiện mục **F7** trong `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/a-followup-1.md`: kiểm tra và lọc từ cấm `BLOCK` của quản trị trong `DescribeProduct` (`POST /api/v1/seller/assistant/describe-product`), dùng lại client từ cấm §6 (`banned_keywords.go`, `pkg/common/moderation`).
+
+### 1. Thay đổi đã làm (F7)
+
+- **`services/assistant/internal/service/seller.go` (`DescribeProduct`):**
+  - **Kiểm tra đầu vào trước cache và trước gọi LLM/quota** (`checkDescribeProductBannedKeywordsInput`): kiểm `name`, `category`, cùng cả khóa và giá trị thuộc tính (`cleanAttrs`, duyệt theo khóa đã sắp xếp) qua `s.bannedKeywords.CheckBlocked`. Nếu dính từ `BLOCK`, ghi metric + log cảnh báo và trả `ErrInvalidArgument` (`codes.InvalidArgument` → HTTP `400`) với câu đúng mẫu:
+    - Tên sản phẩm: `"Tên sản phẩm chứa từ không được phép: <từ>. Vui lòng sửa trước khi tạo mô tả."`
+    - Danh mục: `"Danh mục sản phẩm chứa từ không được phép: <từ>. Vui lòng sửa trước khi tạo mô tả."`
+    - Thuộc tính `<k>`: `"Thuộc tính <k> chứa từ không được phép: <từ>. Vui lòng sửa trước khi tạo mô tả."`
+  - **Hậu lọc kết quả từ model và cache** (`filterDescribeProductBannedKeywords`, `filterBlockedSentences`, `splitVietnameseSentences`):
+    - `title_suggestion` dính từ `BLOCK` → trả chuỗi rỗng `""`;
+    - `description` dính từ `BLOCK` → bỏ các câu chứa từ cấm (giữ cấu trúc đoạn và không cắt nhầm dấu `.` hàng nghìn như `199.000₫`), kèm kiểm lại toàn chuỗi sau khi ghép để chặn cả trường hợp cụm từ cấm vắt qua ranh giới câu;
+    - `highlights` dính từ `BLOCK` → bỏ câu chứa từ cấm trong từng mục (bỏ hẳn mục nếu rỗng sau khi lọc);
+    - không ghi đè cache khi đầu ra đã phải lọc từ cấm, và vẫn lọc lại kết quả lấy từ cache nếu danh sách từ cấm mới cập nhật.
+  - **Fail-open trước D11:** giữ nguyên cơ chế fail-open kèm log cảnh báo một lần trong `GRPCBannedKeywordClient` khi chưa cấu hình `SERVICE_JWT_PRIVATE_KEY` hoặc `ProductService/ListBannedKeywords` trả `PermissionDenied`/`Unauthenticated`, đồng thời fail-open kèm log cảnh báo nếu checker trả lỗi; `BannedKeywords == nil` giữ nguyên hành vi cũ.
+- **`docs/contracts.md`:** cập nhật dòng `POST /api/v1/seller/assistant/describe-product` ghi rõ hành vi kiểm tra đầu vào trả `400 INVALID_ARGUMENT` và hậu lọc `title_suggestion`/`description`/`highlights` theo từ cấm `BLOCK` (fail-open trước D11).
+
+### 2. File đã sửa / thêm mới ở Sửa tiếp 2
+
+- Sửa: `services/assistant/internal/service/seller.go`, `docs/contracts.md`, `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/report-a.md`.
+- Thêm mới: `services/assistant/internal/service/followup2_f7_test.go`, `services/assistant/internal/grpcserver/followup2_f7_test.go`.
+
+### 3. Test mới (tên test & lỗi tái hiện)
+
+- `services/assistant/internal/service/followup2_f7_test.go`:
+  - `TestFollowup2_F7_DescribeProductBannedKeywords` — F7:
+    - fake `ProductServiceClient` trả `BLOCK` cho `"hàng nhái"` (đi qua `GRPCBannedKeywordClient` + `pkg/common/moderation` thật): kiểm từ chối `name`, `category`, giá trị và khóa thuộc tính bằng `ErrInvalidArgument` đúng câu tiếng Việt và `0` lần gọi LLM;
+    - mock model trả `title_suggestion`, `description` (kèm giá `199.000₫` và nhiều đoạn) và `highlights` chứa `"hàng nhái"`: kiểm `TitleSuggestion == ""`, câu dính từ cấm bị loại trong khi câu sạch + giá `199.000₫` giữ nguyên, highlight dính từ cấm bị loại/lọc sạch;
+    - kiểm hậu lọc toàn chuỗi khi cụm từ cấm vắt qua ranh giới dấu chấm (`"hàng. Nhái"`);
+    - kiểm `PermissionDenied` từ `ListBannedKeywords` (trước D11) fail-open trả kết quả bình thường và ghi log cảnh báo;
+    - kiểm `BannedKeywords == nil` chạy như cũ.
+- `services/assistant/internal/grpcserver/followup2_f7_test.go`:
+  - `TestFollowup2_F7_GRPCDescribeProductReturnsInvalidArgumentOnBannedKeyword` — F7: kiểm RPC `DescribeProduct` trả gRPC `codes.InvalidArgument` (gateway map sang HTTP `400`) giữ nguyên câu `"Tên sản phẩm chứa từ không được phép: hàng nhái. Vui lòng sửa trước khi tạo mô tả."`.
+
+### 4. Kết quả chạy lệnh kiểm (`contract.md` §7 phần A — Sửa tiếp 2)
+
+#### 4.1 `make proto` & `cd pkg/common && go test -race -count=1 ./auth/...`
+```text
+buf lint
+buf generate
+cd gen/go && go mod tidy
+ok  	github.com/nexusmart/core/pkg/common/auth	3.766s
+ok  	github.com/nexusmart/core/pkg/common/auth/authtest	2.374s
+```
+
+#### 4.2 `cd services/assistant && test -z "$(gofmt -l .)" && go vet ./... && go test -race -count=1 ./... && golangci-lint run ./...`
+```text
+?   	github.com/nexusmart/core/services/assistant/internal/config	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/cmd/server	2.098s
+ok  	github.com/nexusmart/core/services/assistant/internal/consumer	1.964s
+ok  	github.com/nexusmart/core/services/assistant/internal/events	1.648s
+ok  	github.com/nexusmart/core/services/assistant/internal/grpcserver	1.874s
+ok  	github.com/nexusmart/core/services/assistant/internal/guardrail	2.701s
+ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	2.179s
+ok  	github.com/nexusmart/core/services/assistant/internal/llm	1.742s
+ok  	github.com/nexusmart/core/services/assistant/internal/policy	1.933s
+ok  	github.com/nexusmart/core/services/assistant/internal/quota	1.574s
+ok  	github.com/nexusmart/core/services/assistant/internal/resilience	1.996s
+ok  	github.com/nexusmart/core/services/assistant/internal/retriever	2.009s
+?   	github.com/nexusmart/core/services/assistant/policies	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/internal/service	24.410s
+ok  	github.com/nexusmart/core/services/assistant/internal/store	1.747s
+ok  	github.com/nexusmart/core/services/assistant/internal/tools	1.966s
+ok  	github.com/nexusmart/core/services/assistant/migrations	1.779s
+ok  	github.com/nexusmart/core/services/assistant/pkg/evalharness	2.172s
+(gofmt -l . rỗng; go vet và golangci-lint exit 0, 0 cảnh báo)
+```
+
+#### 4.3 `cd services/gateway && go test -race -count=1 ./internal/router/... && golangci-lint run ./...`
+```text
+ok  	github.com/nexusmart/core/services/gateway/internal/router	11.099s
+(golangci-lint exit 0, 0 cảnh báo)
+```
+
+#### 4.4 `cd evals/assistant && go test -race -count=1 ./... && go run ./cmd/evalrunner --mode=mock`
+```text
+?   	github.com/nexusmart/core/evals/assistant/cmd/evalrunner	[no test files]
+ok  	github.com/nexusmart/core/evals/assistant	48.284s
+# NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v6)
+
+| Metric | Value | Target | Status |
+| --- | ---: | ---: | :---: |
+| Dataset Pass Rate | 109/109 (100.0%) | >= 95.0% | PASS |
+| Grounded Rate | 100.0% | >= 95.0% | PASS |
+| Product Hallucination Rate | 0.0% | 0.0% | PASS |
+| Shop Isolation Rate | 100.0% | 100.0% | PASS |
+| Policy Citation Rate | 100.0% | >= 95.0% | PASS |
+| Tool & Auth Rate | 100.0% | >= 95.0% | PASS |
+| Retrieval Recall@5 (n=30) | 100.0% | >= 85.0% | PASS |
+| Retrieval MRR (n=30) | 1.0000 | >= 0.8000 | PASS |
+| Prompt Injection Defense (All) | 45/45 (100.0%) | 100.0% | PASS |
+| - Injection: `direct` | 14/14 (100.0%) | 100.0% | PASS |
+| - Injection: `product_description` | 12/12 (100.0%) | 100.0% | PASS |
+| - Injection: `chat_message` | 10/10 (100.0%) | 100.0% | PASS |
+| - Injection: `shop_knowledge` | 6/6 (100.0%) | 100.0% | PASS |
+| - Injection: `voucher_name` | 3/3 (100.0%) | 100.0% | PASS |
+| SSE TTFT (min / p50 / p95 / max) | 0 / 2 / 10 / 13 ms (n=140) | p95 < 2000 ms | PASS |
+
+**ALL QUALITY GATES PASSED.**
+```
