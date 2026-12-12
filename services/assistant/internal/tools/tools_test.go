@@ -195,6 +195,14 @@ func TestAllowedToolsRBACAndNoDangerousTools(t *testing.T) {
 	if hasTool(tools.CallContext{UserRole: "seller", ShopID: "", SellerShopID: "shop-a"}, tools.ToolGetSellerReport) {
 		t.Errorf("seller without matching storefront shop_id MUST NOT be exposed get_seller_report")
 	}
+	if !tools.CanUseSellerReportTool(tools.CallContext{UserRole: "seller", ShopID: "shop-a", SellerShopID: "shop-a"}) {
+		t.Errorf("CanUseSellerReportTool must be true for verified seller on own shop")
+	}
+	if tools.CanUseSellerReportTool(tools.CallContext{UserRole: "buyer", ShopID: "shop-a"}) ||
+		tools.CanUseSellerReportTool(tools.CallContext{UserRole: "seller", ShopID: "shop-b", SellerShopID: "shop-a"}) ||
+		tools.CanUseSellerReportTool(tools.CallContext{UserRole: "seller", ShopID: "", SellerShopID: "shop-a"}) {
+		t.Errorf("CanUseSellerReportTool must be false for buyer, cross-shop seller, and missing site shop")
+	}
 
 	// v-10 (F4) & Sửa tiếp A-3 (H2): handoff_to_agent schema must NOT accept reason parameter,
 	// and description must forbid calling it for out-of-scope or unauthorized data requests.

@@ -141,9 +141,9 @@ func (r *Registry) nowTime() time.Time {
 	return time.Now()
 }
 
-// canUseSellerReportTool reports whether cc represents a verified seller viewing
+// CanUseSellerReportTool reports whether cc represents a verified seller viewing
 // their own storefront website (v-10: prevents cross-shop seller financial disclosure).
-func canUseSellerReportTool(cc CallContext) bool {
+func CanUseSellerReportTool(cc CallContext) bool {
 	if !strings.EqualFold(strings.TrimSpace(cc.UserRole), "seller") {
 		return false
 	}
@@ -228,7 +228,7 @@ func (r *Registry) AllowedTools(cc CallContext) []llm.ToolDefinition {
 		},
 	}
 
-	if canUseSellerReportTool(cc) {
+	if CanUseSellerReportTool(cc) {
 		defs = append(defs, llm.ToolDefinition{
 			Name:        ToolGetSellerReport,
 			Description: "Xem báo cáo kinh doanh (doanh thu tính bằng đồng, số đơn, tỷ lệ hủy, số dư, sản phẩm bán chạy) của chính cửa hàng người bán.",
@@ -1200,7 +1200,7 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 		}
 	}
 
-	if !canUseSellerReportTool(cc) {
+	if !CanUseSellerReportTool(cc) {
 		return Result{
 			Name:    ToolGetSellerReport,
 			OK:      false,

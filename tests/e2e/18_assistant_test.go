@@ -645,7 +645,7 @@ func TestE2E_Assistant_ProfileBannedKeywordsModeration(t *testing.T) {
 
 	// 1. Admin creates a unique BLOCK banned keyword (auto-deleted via t.Cleanup in LIFO order before profile restore).
 	tag := w3b41AlphaTag(env)
-	blockTerm := "hangcamai " + tag
+	blockTerm := "nmtestblk-" + tag
 	w3b41CreateBannedKeyword(t, env, adminTok, blockTerm, "e2e-assistant", "BLOCK")
 
 	cleanProfile := e2eAssistantProfileDTO{

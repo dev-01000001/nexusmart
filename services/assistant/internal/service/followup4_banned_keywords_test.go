@@ -310,3 +310,62 @@ func TestFollowup4_BannedKeywordCacheStaleRulesOnRefreshFailure(t *testing.T) {
 		}
 	})
 }
+
+func TestFollowup4b_HyphenatedRareKeywordMatchesGreetingAndKnowledgeAnswer(t *testing.T) {
+	ctx := context.Background()
+	cc := tools.CallContext{
+		UserID:       "seller-a4b",
+		UserRole:     "seller",
+		SellerShopID: "shop-a4b",
+		RawBearer:    "Bearer seller-jwt",
+	}
+	const rareTerm = "nmtestblk-ghijkabcd"
+	rpc := &dynamicProductBannedRPC{
+		resp: &productv1.ListBannedKeywordsResponse{
+			Keywords: []*productv1.BannedKeyword{
+				{
+					Id:       "kw-rare",
+					Term:     rareTerm,
+					Action:   productv1.BannedKeywordAction_BANNED_KEYWORD_ACTION_BLOCK,
+					IsActive: true,
+				},
+			},
+			Total: 1,
+		},
+	}
+	bk := NewGRPCBannedKeywordClientWithClient(rpc, fakeTokenSigner{}, slog.Default())
+	svc := New(Deps{
+		Config:         config.Load(),
+		Guardrail:      guardrail.New(),
+		BannedKeywords: bk,
+		Store:          store.NewMemoryStore(),
+	})
+
+	// Must block inside greeting with exact field prefix and term.
+	_, err := svc.UpdateAssistantProfile(ctx, cc, UpdateAssistantProfileInput{
+		Enabled:  true,
+		Greeting: "Chào bạn, cửa hàng giới thiệu " + rareTerm + " mới về.",
+		Tone:     "formal",
+	})
+	if !errors.Is(err, ErrInvalidArgument) || !strings.HasPrefix(err.Error(), "greeting: ") || !strings.Contains(err.Error(), rareTerm) {
+		t.Fatalf("greeting with hyphenated rare keyword must be blocked with field+term, got %v", err)
+	}
+
+	// Must block inside knowledge[0].answer with exact field prefix and term.
+	_, err = svc.UpdateAssistantProfile(ctx, cc, UpdateAssistantProfileInput{
+		Enabled:  true,
+		Greeting: "Chào bạn đến cửa hàng.",
+		Tone:     "formal",
+		Knowledge: []ShopKnowledgeItemRecord{
+			{
+				Category: "other",
+				Question: "Cửa hàng có ưu đãi gì không?",
+				Answer:   "Liên hệ để nhận " + rareTerm + " ngay hôm nay.",
+				Enabled:  true,
+			},
+		},
+	})
+	if !errors.Is(err, ErrInvalidArgument) || !strings.HasPrefix(err.Error(), "knowledge[0].answer: ") || !strings.Contains(err.Error(), rareTerm) {
+		t.Fatalf("knowledge[0].answer with hyphenated rare keyword must be blocked with field+term, got %v", err)
+	}
+}
