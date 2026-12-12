@@ -20,6 +20,26 @@ Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng lu�
   5. Lỗi đã sửa thì có test tái hiện.
 - **Merge:** muốn merge vào `main` thì nhánh phải xanh gate và chủ dự án đồng ý. Sau mỗi lần merge, phiên 6 chạy lại gate trên `main`. Khi phiên 6 chốt bản phát hành thì chỉ nhận sửa lỗi, không nhận thay đổi giao diện mới.
 
+## Điều phối (từ 13/12/2026 01:05)
+
+Chủ dự án giao phiên Claude Code tên **"UI/UX trang bán hàng"** điều phối cả 6 phiên và duyệt thay mình, không cần hỏi lại chủ dự án. Mọi chỗ trong tài liệu này ghi "chờ chủ dự án duyệt" hay "hỏi chủ dự án" nay đều hiểu là gửi `SendMessage` tới phiên đó.
+
+- **Tự quyết, không cần hỏi:** việc nằm trong kế hoạch đã duyệt ở bước 4, chia swarm, thứ tự sửa lỗi trong phần của mình, nhường khoá stack.
+- **Phải hỏi phiên điều phối:**
+  - mở rộng phạm vi ngoài `de-xuat.md` đã duyệt, hoặc nới hợp đồng UI;
+  - tranh chấp file với phiên khác;
+  - đổi `.env` hoặc dữ liệu prod;
+  - mọi việc khó đảo ngược;
+  - **push `main`**.
+- **Push `main` là deploy prod.** Trước khi push, gửi phiên điều phối:
+  - sha muốn push (phải là fast-forward của `origin/main` hiện tại);
+  - đường dẫn file `rc` của gate đầy đủ chạy trên đúng sha đó (up, testdb, e2e, e2eweb, cùng lint và test);
+  - tóm tắt kết quả đi trình duyệt ở 390 px và 1440 px;
+  - migration mới, nếu có;
+  - biến `.env` prod cần thêm, nếu có.
+
+  Chỉ push khi phiên điều phối trả lời "được push". Sau khi push, theo dõi `~/nexusmart-prod/auto-deploy.log` trên `dev@100.93.43.5` (chỉ đọc) đến khi deploy healthy hoặc tự quay về bản cũ, rồi báo lại kết quả. Mỗi lúc chỉ một deploy: phiên sau chỉ push khi deploy trước đã healthy.
+
 ## Năm bước của mỗi phiên
 
 1. **Hiện trạng.** Tự đi các luồng của phần mình trên stack audit (`http://nexusmart.localhost:43000`, tài khoản mẫu ở `docs/DEMO.md`) bằng Playwright ở 1440 px và 390 px. Ghi `docs/research/<khu>/hien-trang.md`: từng route, việc người dùng cần làm, số bước và số click, chỗ vướng, chữ khó hiểu, lỗi console và lỗi mạng, và mục "Lỗi" (cách tái hiện, kết quả mong đợi, kết quả thực tế, file:dòng nghi ngờ, mức độ). Lưu ảnh vào `.runs/<khu>/shots/`. Ghi luôn commit mà stack đang chạy. Nên làm bước này sớm, trước khi phiên khác nạp nhánh mới lên stack.
