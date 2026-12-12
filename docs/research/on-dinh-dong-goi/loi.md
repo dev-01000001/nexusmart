@@ -144,4 +144,7 @@ Commit trên nhánh `feat/r2-on-dinh-dong-goi`. "Chờ gate" nghĩa là unit tes
 | L-11 | `8996114c` | Đạt (tài liệu) | `docs/DEMO.md` viết lại theo seed hiện tại (cổng, 14 cửa hàng, kịch bản 15 phút), `docs/INSTALL.md` bản nháp, đích `make demo`. Chữ trên nút của người bán sẽ đổi khi phiên 3 merge: đi lại kịch bản trên trình duyệt sau khi gộp |
 | L-12, L-13 | `aa2acdff` | Đạt (chỉ unit) | Route có placeholder `{order}`, `{product}`… do `.agents/tools/ui-shots.mjs` thay bằng ID lấy từ BFF; Playwright lấy từ `tests/playwright` (cần `npm --prefix tests/playwright ci`). Chưa chạy quét thật |
 | L-28 | `c70531dc` (chờ gate, test-db chat; web phiên 3 `a98acfc0` đã đọc `unread_conversations_count`; sau khi gộp đi trình duyệt: badge bằng số hội thoại ở bộ lọc "Chưa đọc") | | |
+| L-32, L-31 | `359270a7` (T25) | Chờ test-db | Clawback của allocation `released` lấy `seller_available` trước; rút tiền chặn khi vượt `seller_available - seller_fee_receivable`. UI tài chính người bán (phiên 3) vẫn hiện `available_vnd` thô, nên khi shop đang nợ phí thì số hiện cao hơn số rút được, backend trả 409. Cần thêm trường `withdrawable_vnd` vào `GetSellerBalance` ở đợt sau |
+| T23 | `f6b2fd9b` | Chờ gate | Chặn đổi sang phân loại đắt hơn (`EXCHANGE_PRICE_HIGHER`) |
+| L-30 | T26 đang chạy | | |
 | Event cho phiên 5 | `65ba4a7f` | Chờ gate | `promotion.voucher_expiring` có `shop_id` (voucher cửa hàng), `order.created` có `payment_expires_at` (đơn thanh toán online) |
