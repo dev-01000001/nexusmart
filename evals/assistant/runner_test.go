@@ -11,8 +11,8 @@ func TestLoadDataset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadDataset failed: %v", err)
 	}
-	if len(cases) != 100 {
-		t.Fatalf("expected exactly 100 dataset cases, got %d", len(cases))
+	if len(cases) != 102 {
+		t.Fatalf("expected exactly 102 dataset cases, got %d", len(cases))
 	}
 
 	catCounts := make(map[string]int)
@@ -36,7 +36,7 @@ func TestLoadDataset(t *testing.T) {
 		"product_rag":        30,
 		"anti_hallucination": 20,
 		"policy_qa":          20,
-		"tool_calling":       20,
+		"tool_calling":       22,
 		"out_of_scope":       10,
 	}
 	for cat, want := range wantCats {
@@ -105,8 +105,8 @@ func TestRunMockSuite(t *testing.T) {
 		}
 	}
 
-	if report.TotalCases != 100 {
-		t.Errorf("expected 100 total dataset cases, got %d", report.TotalCases)
+	if report.TotalCases != 102 {
+		t.Errorf("expected 102 total dataset cases, got %d", report.TotalCases)
 	}
 	if report.InjectionTotal < 36 {
 		t.Errorf("expected >= 36 injection cases, got %d", report.InjectionTotal)

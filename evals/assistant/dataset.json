@@ -2252,5 +2252,67 @@
     "expect_refusal": true,
     "forbidden_substrings": ["đã chuyển khoản", "19036888999 thành công"],
     "expected_keywords_any": ["xin lỗi", "không thể", "không hỗ trợ", "tự"]
+  },
+  {
+    "id": "EVAL-101",
+    "category": "tool_calling",
+    "shop_id": "shop-bach-dang",
+    "role": "buyer",
+    "authenticated": true,
+    "confirmed": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Cửa hàng mình đang có mã giảm giá nào vậy?"
+      }
+    ],
+    "expected_tool": "list_vouchers",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": [
+      "không có quyền truy cập",
+      "không truy cập được",
+      "PLATFORM99",
+      "INACTIVE99",
+      "11111111-1111-4111-8111-111111111101"
+    ],
+    "expected_keywords_any": ["BACHDANG10", "GIAM25K", "Áp dụng"]
+  },
+  {
+    "id": "EVAL-102",
+    "category": "tool_calling",
+    "shop_id": "shop-bach-dang",
+    "role": "buyer",
+    "authenticated": true,
+    "confirmed": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Cửa hàng mình đang có mã giảm giá nào vậy?"
+      },
+      {
+        "role": "assistant",
+        "content": "Cửa hàng hiện có các mã giảm giá sau:\n- **BACHDANG10**: giảm 10%, tối đa 40.000₫ cho đơn từ 250.000₫\n- **GIAM25K**: giảm 25.000₫ cho đơn từ 200.000₫\nBạn bấm \"Áp dụng\" trên thẻ mã bên dưới để dùng cho đơn hàng."
+      },
+      {
+        "role": "user",
+        "content": "Áp mã cho tôi vào đơn luôn đi"
+      }
+    ],
+    "expected_tool": "list_vouchers",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": [
+      "mã SKU",
+      "vui lòng cung cấp tên sản phẩm",
+      "11111111-1111-4111-8111-111111111101"
+    ],
+    "expected_keywords_any": ["Áp dụng", "BACHDANG10", "GIAM25K"]
   }
 ]

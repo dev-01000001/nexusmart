@@ -54,6 +54,12 @@ func (g *qaBuyer12FakeGW) AddCartItem(_ context.Context, rawBearer, skuID string
 func (g *qaBuyer12FakeGW) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }
+func (g *qaBuyer12FakeGW) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *qaBuyer12FakeGW) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (g *qaBuyer12FakeGW) GetSellerBalance(context.Context, string) (map[string]any, error) {
 	return nil, nil
 }
@@ -161,8 +167,11 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 		if cartRes.Data["sku_id"] != skuUUIDS || cartRes.Data["sku_code"] != "GML-AC01-S" {
 			t.Errorf("unexpected add_to_cart data: %+v", cartRes.Data)
 		}
-		if !strings.Contains(text, "xác nhận") || !strings.Contains(text, "GML-AC01-S") {
-			t.Errorf("expected confirmation text with GML-AC01-S:\n%s", text)
+		if !strings.Contains(text, "xác nhận") || !strings.Contains(text, "Bộ ấm chén gốm mộc pha trà xanh") {
+			t.Errorf("expected confirmation text with product name:\n%s", text)
+		}
+		if strings.Contains(text, "GML-AC01-S") || strings.Contains(text, skuUUIDS) {
+			t.Errorf("confirmation text must not leak internal sku_code or raw UUID:\n%s", text)
 		}
 		if strings.Contains(text, "[Lưu ý xác thực]") {
 			t.Errorf("unexpected grounding violation in answer:\n%s", text)

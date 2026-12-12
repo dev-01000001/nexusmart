@@ -21,6 +21,12 @@ func (oosNoopGateway) GetOrder(context.Context, string, string) (map[string]any,
 func (oosNoopGateway) AddCartItem(context.Context, string, string, int32) (map[string]any, error) {
 	return nil, nil
 }
+func (oosNoopGateway) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (oosNoopGateway) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (oosNoopGateway) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }

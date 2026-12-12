@@ -44,7 +44,7 @@ func (testGuardrail) SanitizeUntrustedData(_, text string) guardrail.CheckResult
 }
 
 func (testGuardrail) FilterOutput(text string) (string, bool) { return text, false }
-func (testGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct) (bool, []string) {
+func (testGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct, guardrail.GroundingExtras) (bool, []string) {
 	return false, nil
 }
 
@@ -54,6 +54,14 @@ type mockGateway struct {
 	getOrderErr           error
 	addCartCalls          int
 	addCartResp           map[string]any
+	getCartCalls          int
+	cartResp              map[string]any
+	cartErr               error
+	listVouchersCalls     int
+	lastVoucherShopID     string
+	lastVoucherOrderAmt   int64
+	vouchersResp          []map[string]any
+	vouchersErr           error
 	listSellerOrdersCalls int
 	chatErr               error
 	sellerOrders          []map[string]any
@@ -105,6 +113,26 @@ func (m *mockGateway) AddCartItem(_ context.Context, rawBearer, skuID string, qt
 		"cart":             map[string]any{"total_items": qty, "sku_id": skuID},
 		"clamped_to_stock": false,
 	}, nil
+}
+
+func (m *mockGateway) GetCart(_ context.Context, rawBearer, _ string) (map[string]any, error) {
+	m.lastBearer = rawBearer
+	m.getCartCalls++
+	if m.cartErr != nil {
+		return nil, m.cartErr
+	}
+	return m.cartResp, nil
+}
+
+func (m *mockGateway) ListShopVouchers(_ context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error) {
+	m.lastBearer = rawBearer
+	m.listVouchersCalls++
+	m.lastVoucherShopID = shopID
+	m.lastVoucherOrderAmt = orderAmountVND
+	if m.vouchersErr != nil {
+		return nil, m.vouchersErr
+	}
+	return m.vouchersResp, nil
 }
 
 func (m *mockGateway) ListSellerOrders(_ context.Context, rawBearer string) ([]map[string]any, error) {

@@ -106,7 +106,7 @@ func (g *fakeGuardrail) FilterOutput(text string) (string, bool) {
 	return text, false
 }
 
-func (g *fakeGuardrail) VerifyGrounding(_ string, _ string, _ []guardrail.GroundedProduct) (bool, []string) {
+func (g *fakeGuardrail) VerifyGrounding(_ string, _ string, _ []guardrail.GroundedProduct, _ guardrail.GroundingExtras) (bool, []string) {
 	if g.hallucinated {
 		return true, []string{"ungrounded product"}
 	}
@@ -121,6 +121,7 @@ func (t *fakeTools) AllowedTools(role string) []llm.ToolDefinition {
 	defs := []llm.ToolDefinition{
 		{Name: "search_products"},
 		{Name: "search_policies"},
+		{Name: "list_vouchers"},
 		{Name: "get_order_status"},
 		{Name: "add_to_cart"},
 		{Name: "handoff_to_agent"},
@@ -653,6 +654,12 @@ func (g *fakeBalanceOnlyGW) GetOrder(context.Context, string, string) (map[strin
 	return nil, nil
 }
 func (g *fakeBalanceOnlyGW) AddCartItem(context.Context, string, string, int32) (map[string]any, error) {
+	return nil, nil
+}
+func (g *fakeBalanceOnlyGW) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *fakeBalanceOnlyGW) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
 	return nil, nil
 }
 func (g *fakeBalanceOnlyGW) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
@@ -1646,9 +1653,6 @@ func TestStreamChatCacheHitReplaysToolResultsBeforeToken(t *testing.T) {
 
 	t.Run("legacy cached entry without tool_results still works", func(t *testing.T) {
 		fq := newFakeQuota()
-		key := hashCacheKey("chat", promptVersion, "shop-old", "public", normalizeCacheQuery("Chính sách đổi trả"))
-		fq.cache[key] = []byte(`{"text":"Đổi trả trong 7 ngày.","citations":["/policies/returns#7-ngay"],"model":"mock"}`)
-
 		fl := &fakeLLM{}
 		svc := New(Deps{
 			Config:    config.Load(),
@@ -1657,6 +1661,8 @@ func TestStreamChatCacheHitReplaysToolResultsBeforeToken(t *testing.T) {
 			Tools:     &fakeTools{},
 			Quota:     fq,
 		})
+		key := hashCacheKey("chat", svc.activePromptVersion(), svc.primaryModelCacheID(), "shop-old", "public", "", "", normalizeCacheQuery("Chính sách đổi trả"))
+		fq.cache[key] = []byte(`{"text":"Đổi trả trong 7 ngày.","citations":["/policies/returns#7-ngay"],"model":"mock"}`)
 
 		var evs []SSEEvent
 		err := svc.StreamChat(ctx, tools.CallContext{ShopID: "shop-old"}, ChatRequest{

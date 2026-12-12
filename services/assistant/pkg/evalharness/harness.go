@@ -137,7 +137,9 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 			BaseURL:            cfg.AnthropicBaseURL,
 			APIKey:             cfg.AnthropicAPIKey,
 			Model:              model,
+			Effort:             cfg.Effort,
 			Timeout:            45 * time.Second,
+			USDVNDRate:         cfg.USDVNDRate,
 			InputCostVNDPer1K:  380,
 			OutputCostVNDPer1K: 1900,
 		})
@@ -233,7 +235,7 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 					Name:   r.Name,
 				})
 			}
-			return guard.VerifyGrounding(text, allowedShopID, gp)
+			return guard.VerifyGrounding(text, allowedShopID, gp, guardrail.GroundingExtras{})
 		},
 	}, nil
 }

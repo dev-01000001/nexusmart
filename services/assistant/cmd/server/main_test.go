@@ -1,17 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/nexusmart/core/services/assistant/internal/config"
 	"github.com/nexusmart/core/services/assistant/internal/httpserver"
+	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/quota"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/redis/go-redis/v9"
@@ -124,4 +129,107 @@ func TestInitQuotaAndRevocationAndReadyCheck(t *testing.T) {
 			t.Fatalf("expected readyFn to succeed without REDIS_ADDR, got %v", err)
 		}
 	})
+}
+
+func TestBuildLLMProviders_FallbackPricingAndEffortValidation(t *testing.T) {
+	var capturedPayloads []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		capturedPayloads = append(capturedPayloads, m)
+
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1000000}}}\n\n")
+		_, _ = io.WriteString(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}\n\n")
+		_, _ = io.WriteString(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":0}}\n\n")
+		_, _ = io.WriteString(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	defer srv.Close()
+
+	// 1. Primary claude-sonnet-4-6 + fallback claude-haiku-4-5 with LLM_EFFORT=low:
+	//    primary sends temperature + effort=low + sonnet-4-6 price ($3*26000 = 78000);
+	//    fallback sends temperature + NO effort + haiku-4-5 table price ($1*26000 = 26000, NOT /5 of 380!).
+	cfg := config.Load()
+	cfg.LLMMode = "anthropic"
+	cfg.AnthropicAPIKey = "test-key"
+	cfg.AnthropicBaseURL = srv.URL
+	cfg.LLMModel = "claude-sonnet-4-6"
+	cfg.LLMFallbackModel = "claude-haiku-4-5"
+	cfg.LLMEffort = "low"
+	cfg.LLMUSDVNDRate = 26000
+	cfg.InputCostVNDPer1K = 380
+	cfg.OutputCostVNDPer1K = 1900
+
+	var logBuf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	primary, fallback, err := buildLLMProviders(cfg, log)
+	if err != nil {
+		t.Fatalf("buildLLMProviders: %v", err)
+	}
+	if fallback == nil {
+		t.Fatalf("expected non-nil fallback provider")
+	}
+
+	u1, err := primary.StreamChat(context.Background(), llm.ChatRequest{
+		Model:       cfg.LLMModel,
+		Messages:    []llm.Message{{Role: llm.RoleUser, Content: "hi"}},
+		Temperature: 0.2,
+	}, func(llm.StreamEvent) error { return nil })
+	if err != nil {
+		t.Fatalf("primary StreamChat: %v", err)
+	}
+	if u1.CostVND != 78000 {
+		t.Errorf("primary claude-sonnet-4-6 CostVND = %d, want 78000", u1.CostVND)
+	}
+
+	u2, err := fallback.StreamChat(context.Background(), llm.ChatRequest{
+		Model:       cfg.LLMFallbackModel,
+		Messages:    []llm.Message{{Role: llm.RoleUser, Content: "hi"}},
+		Temperature: 0.2,
+	}, func(llm.StreamEvent) error { return nil })
+	if err != nil {
+		t.Fatalf("fallback StreamChat: %v", err)
+	}
+	if u2.CostVND != 26000 {
+		t.Errorf("fallback claude-haiku-4-5 CostVND = %d, want 26000 (from model pricing table, not /5)", u2.CostVND)
+	}
+
+	if len(capturedPayloads) != 2 {
+		t.Fatalf("expected 2 payloads, got %d", len(capturedPayloads))
+	}
+	if _, hasTemp := capturedPayloads[0]["temperature"]; !hasTemp {
+		t.Errorf("primary claude-sonnet-4-6 should send temperature")
+	}
+	if oc, _ := capturedPayloads[0]["output_config"].(map[string]any); oc == nil || oc["effort"] != "low" {
+		t.Errorf("primary claude-sonnet-4-6 should send output_config.effort=low, got %v", capturedPayloads[0]["output_config"])
+	}
+	if _, hasTemp := capturedPayloads[1]["temperature"]; !hasTemp {
+		t.Errorf("fallback claude-haiku-4-5 should send temperature")
+	}
+	if _, hasOC := capturedPayloads[1]["output_config"]; hasOC {
+		t.Errorf("fallback claude-haiku-4-5 MUST NOT send output_config.effort, got %v", capturedPayloads[1]["output_config"])
+	}
+
+	// 2. Invalid LLM_EFFORT logs a warning at startup and omits effort.
+	cfg.LLMEffort = "turbo_invalid"
+	logBuf.Reset()
+	primary2, _, err := buildLLMProviders(cfg, log)
+	if err != nil {
+		t.Fatalf("buildLLMProviders invalid effort: %v", err)
+	}
+	if !strings.Contains(logBuf.String(), "invalid LLM_EFFORT") {
+		t.Errorf("expected startup warning for invalid LLM_EFFORT, got log=%s", logBuf.String())
+	}
+	_, err = primary2.StreamChat(context.Background(), llm.ChatRequest{
+		Model:    "claude-sonnet-5-5",
+		Messages: []llm.Message{{Role: llm.RoleUser, Content: "hi"}},
+	}, func(llm.StreamEvent) error { return nil })
+	if err != nil {
+		t.Fatalf("primary2 StreamChat: %v", err)
+	}
+	lastPayload := capturedPayloads[len(capturedPayloads)-1]
+	if _, hasOC := lastPayload["output_config"]; hasOC {
+		t.Errorf("invalid LLM_EFFORT must be ignored (no output_config), got %v", lastPayload["output_config"])
+	}
 }

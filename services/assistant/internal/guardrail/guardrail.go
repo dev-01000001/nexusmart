@@ -113,7 +113,6 @@ var (
 		"chinh sach",
 		"/policies",
 		"nguon tham khao",
-		"toi da",
 		"phi van chuyen",
 		"mien phi van chuyen",
 		"bao cao",
@@ -129,6 +128,7 @@ var (
 	}
 
 	genericBoldLabels = map[string]bool{
+		// Status / UI labels
 		"con hang":     true,
 		"het hang":     true,
 		"dang giao":    true,
@@ -141,6 +141,72 @@ var (
 		"thong tin":    true,
 		"luu y":        true,
 		"tom tat":      true,
+		// Common field / table header labels (never product names even without trailing ":")
+		"phan loai":              true,
+		"so luong":               true,
+		"gia":                    true,
+		"gia ban":                true,
+		"don gia":                true,
+		"gia niem yet":           true,
+		"tinh trang":             true,
+		"ton kho":                true,
+		"quy cach":               true,
+		"kich thuoc":             true,
+		"kich co":                true,
+		"size":                   true,
+		"mau sac":                true,
+		"mau":                    true,
+		"chat lieu":              true,
+		"thuong hieu":            true,
+		"xuat xu":                true,
+		"trong luong":            true,
+		"khoi luong":             true,
+		"mo ta":                  true,
+		"dac diem":               true,
+		"thong so":               true,
+		"danh muc":               true,
+		"san pham":               true,
+		"ten san pham":           true,
+		"ma san pham":            true,
+		"ma sku":                 true,
+		"sku":                    true,
+		"ma giam gia":            true,
+		"ma uu dai":              true,
+		"voucher":                true,
+		"ma":                     true,
+		"muc giam":               true,
+		"giam gia":               true,
+		"uu dai":                 true,
+		"dieu kien":              true,
+		"don toi thieu":          true,
+		"han dung":               true,
+		"han su dung":            true,
+		"thoi han":               true,
+		"tam tinh":               true,
+		"phi van chuyen":         true,
+		"phi giao hang":          true,
+		"tong cong":              true,
+		"tong tien":              true,
+		"thanh tien":             true,
+		"thanh toan":             true,
+		"phuong thuc thanh toan": true,
+		"van chuyen":             true,
+		"don vi van chuyen":      true,
+		"trang thai":             true,
+		"ma don":                 true,
+		"ma don hang":            true,
+		"ma van don":             true,
+		"ma yeu cau":             true,
+		"ngay dat":               true,
+		"dia chi":                true,
+		"nguoi nhan":             true,
+		"ghi chu":                true,
+		"chi tiet":               true,
+		"hanh dong":              true,
+		"thao tac":               true,
+		"ap dung":                true,
+		"xac nhan":               true,
+		"huong dan":              true,
 	}
 )
 
@@ -567,8 +633,9 @@ func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 }
 
 // VerifyGrounding checks whether product/SKU IDs, prices, or product names in text are
-// grounded in the retrieved product set and scoped to allowedShopID.
-func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct) (bool, []string) {
+// grounded in the retrieved product set plus non-product tool facts (known VND amounts
+// and voucher codes from list_vouchers) scoped to allowedShopID.
+func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retrieved []GroundedProduct, extras GroundingExtras) (bool, []string) {
 	byID := make(map[string]GroundedProduct, len(retrieved))
 	prodStems := make(map[string]GroundedProduct, len(retrieved))
 	knownPrices := make(map[int64]bool)
@@ -590,6 +657,19 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 			if foldedName := foldVietnamese(strings.TrimSpace(p.Name)); foldedName != "" {
 				knownNames = append(knownNames, foldedName)
 			}
+		}
+	}
+	for _, amt := range extras.AmountsVND {
+		if amt > 0 {
+			knownPrices[amt] = true
+		}
+	}
+	knownVoucherCodes := make(map[string]bool, len(extras.VoucherCodes)*2)
+	for _, code := range extras.VoucherCodes {
+		foldedCode := foldVietnamese(strings.TrimSpace(code))
+		if foldedCode != "" {
+			knownVoucherCodes[foldedCode] = true
+			knownVoucherCodes["ma "+foldedCode] = true
 		}
 	}
 
@@ -680,7 +760,7 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 				continue
 			}
 			rawMatch := strings.TrimSpace(text[loc[0]:loc[1]])
-			if len(retrieved) == 0 {
+			if len(retrieved) == 0 && len(knownPrices) == 0 {
 				addReason("potential hallucinated product price with empty retrieval")
 				continue
 			}
@@ -704,8 +784,8 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 			if isBoldFieldLabel(text, rawName, loc[1]) {
 				continue
 			}
-			foldedName := foldVietnamese(rawName)
-			if foldedName == "" || genericBoldLabels[foldedName] {
+			foldedName := foldVietnamese(strings.TrimRight(rawName, " :.-—–"))
+			if foldedName == "" || genericBoldLabels[foldedName] || knownVoucherCodes[foldedName] {
 				continue
 			}
 			if !isBoldProductClaim(text, loc[0], len(retrieved) > 0, hasProductCue) {
@@ -779,7 +859,7 @@ func parseVNDAmountWithUnit(numStr, unitStr string) int64 {
 	switch strings.ToLower(strings.TrimSpace(unitStr)) {
 	case "k", "nghìn", "nghin", "ngàn", "ngan":
 		mult = 1000
-	case "triệu", "trieu":
+	case "triệu", "trieu", "tr":
 		mult = 1000000
 	}
 	return parseScaledVND(numStr, mult)

@@ -389,3 +389,32 @@ func TestHTTPServer_AnthropicErrorLoggedWithTypeAndMessage(t *testing.T) {
 		t.Errorf("assistant log must not contain request body or user PII, got:\n%s", logOutput)
 	}
 }
+
+func TestHTTPServer_ChatDecodesPageContext(t *testing.T) {
+	var gotPage *service.PageContext
+	handler := New(Config{
+		ServiceName: "assistant-test",
+		Service: &fakeChatSvc{
+			fn: func(_ context.Context, _ tools.CallContext, req service.ChatRequest, emit func(service.SSEEvent) error) error {
+				gotPage = req.Page
+				return emit(service.SSEEvent{Type: "done", Data: service.DoneEventData{ConversationID: "c1", MessageID: "m1"}})
+			},
+		},
+	})
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	body := `{"shop_id":"shop-nha-co-be","page":{"kind":"product","product_slug":"bo-but-chi-mau-go-24-sac"},"messages":[{"role":"user","content":"Sản phẩm này giá bao nhiêu?"}]}`
+	resp, err := http.Post(srv.URL+"/assistant/chat", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("POST /assistant/chat: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", resp.StatusCode)
+	}
+	if gotPage == nil || gotPage.Kind != "product" || gotPage.ProductSlug != "bo-but-chi-mau-go-24-sac" {
+		t.Fatalf("expected decoded PageContext, got %+v", gotPage)
+	}
+}

@@ -1,0 +1,163 @@
+HTTP 200
+event: message_start
+data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChwHnpmkaqShaaCQigU7Q","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":334,"cache_read_input_tokens":5104,"cache_creation":{"ephemeral_5m_input_tokens":334,"ephemeral_1h_input_tokens":0},"output_tokens":3,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}     }
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}          }
+
+event: ping
+data: {"type": "ping"}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQS1AYKEAgUGAI4AUIIdGhpbmtpbmcSDIshNw8FymyFN7HryRoMrfoFL1KUKiejoGgAIjAxA/+vDoI843bndGCZvNiKmj0cUErDh81w809I04+ZDu5nBJOzxdvEWT5C1c3phMUq8QXCVEryzrrKcI1kCML1IobvYTnlR72cVMP5w2s44n/pjyZtXcAHJrQ88lRU9AU2y4wWuvxy+hyj00/KVC55btzaPI6/Aw1caaoXwYyMPYPqfa8eMkvT4LcaA49NceXVx12QMMwrIYhbT+x6UF+9YqWB9FC2bRDs8kLl7KOoX+1lm8wE3E1ztqiYVs+mqAAsB7qSMj0Ph4XGzEnWmoMKxeuzLkpzqu45zSHj5bD7sX/qwdObWz88HCI3IwMnPPAhpXfnkhdIDGETU0DKM+8gcKAL4VnALeVf5KmENBAU5LVLTLSEPW45wJqemFDdwHcGwqtsHLniM2F5RXFbGrCQKIbo7XHdu6n30EkoPek7fxmBDvnDTo119+KTVYZiChxN+9QgCAeHPm/OPqOnAMAnNgHoUJLdnhwJ2Hvfnc/7yDu/wQOUAGA2aBgsx9v0xtUuZHBdFZteNZ2Bcu9nbTQswU/X+1zCvu0pjBSui6X5ktmCpSKvMIHG9opiddwgoBuX52Aw0c7B66DapeVf7AyKk+Ay9ccDz/td8QdBv83r+s4Vq/vhdQBLwdlDnhjJ2QKnb84hOrWCvgBWgxuM6CrRRzMp7P+N3g0jSk79wyv0jTE9vvhLpIgRJjT+HrazFZd7XnKDbGQxSazjB8v+u+S9TfOZPi99FMWSzys9yxEKTLJAH1169taH7VizcxNMmruAVPZJlY+EwGp6NbREbsA/V1l0+mtW/aaZsPiyhkMUHGl1WuAzZPClhFUaz52U/r8jo17NBweN1zm2+p3T2avoVajM+AT6Zlxj5pVJmor6nB+37EEjjncYxYnsPyI7/TbewW/t4GteCOwj/vpziqVMezOomcLVIUFEy6LaXEaYwYVnk9j6q5Fa7J/TPC1Jab7+rw6IenM2tRMZjFePP4he3C1BLp6ieonK5aJL/FMJoS4+h+qWuWQLgsz+17+3IuNTz0o8XgFD3b+u2Q1k90CKFM5hh+X17eu5DyEXzGi7ff/Zch4YAQ=="}              }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0       }
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Shop đ"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ang có "}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"2 mã đ"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ủ điều kiện với"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" gi"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ỏ hàng hi"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ện tại (tạ"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"m tính 990.000đ"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"):\n\n- **NHAC"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"OBE10**: giả"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"m 10%"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":", tối đa 40."}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"000đ, đơn t"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ối thiểu 250."}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"000đ. Ước t"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ính giảm **40.000"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"đ**"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":".\n- **MEVAB"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"E25**: giảm "}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"25.000đ, đơ"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"n tối thiểu "}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"180.000đ. "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Ước tính giảm **25"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":".000đ**."}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"\n\nMã t"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ốt nhất là **N"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"HACOBE10**."}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" Tôi ch"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ưa thể áp mã"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" trực tiếp vào"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" giỏ hàng v"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ì t"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ôi chỉ có qu"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"yền xem danh sách"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" mã. Bạn h"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ãy nhập **"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"NHACOBE10**"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" ở "}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ô m"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ã giảm giá trong"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" giỏ hàng để"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" n"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"hận "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ưu đãi."}    }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1 }
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":2,"cache_creation_input_tokens":334,"cache_read_input_tokens":5104,"output_tokens":386,"output_tokens_details":{"thinking_tokens":103}}           }
+
+event: message_stop
+data: {"type":"message_stop"}
+

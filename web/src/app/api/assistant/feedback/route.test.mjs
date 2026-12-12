@@ -157,3 +157,60 @@ test("buildBuyerAssistantFeedbackPayload builds trimmed feedback body and reject
     null
   );
 });
+
+test("POST /api/assistant/feedback preserves allowlisted 429 codes + Retry-After and normalizes unknown 429 codes", async () => {
+  let next429 = { code: "BUDGET_EXCEEDED", message: "budget", retryAfter: "3600" };
+  const restore = installFetchMock(() => {
+    return new Response(
+      JSON.stringify({ error: { code: next429.code, message: next429.message } }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          ...(next429.retryAfter ? { "Retry-After": next429.retryAfter } : {}),
+        },
+      }
+    );
+  });
+
+  try {
+    for (const tc of [
+      {
+        upstream: { code: "BUDGET_EXCEEDED", message: "budget", retryAfter: "3600" },
+        wantCode: "BUDGET_EXCEEDED",
+        wantRetry: "3600",
+        wantMsg: /ngân sách/i,
+      },
+      {
+        upstream: { code: "QUOTA_EXCEEDED", message: "quota", retryAfter: "1800" },
+        wantCode: "QUOTA_EXCEEDED",
+        wantRetry: "1800",
+        wantMsg: /hạn mức/i,
+      },
+      {
+        upstream: { code: "ABUSE_LOCKED", message: "abuse", retryAfter: "900" },
+        wantCode: "ABUSE_LOCKED",
+        wantRetry: "900",
+        wantMsg: /tạm khóa/i,
+      },
+      {
+        upstream: { code: "INTERNAL_THROTTLE", message: "slow down", retryAfter: "45" },
+        wantCode: "RATE_LIMITED",
+        wantRetry: "45",
+        wantMsg: /phản hồi quá nhanh/i,
+      },
+    ]) {
+      next429 = tc.upstream;
+      const res = await POST(
+        makeReq({ conversation_id: "conv-1", message_id: "msg-1", helpful: true })
+      );
+      assert.equal(res.status, 429);
+      assert.equal(res.headers.get("retry-after"), tc.wantRetry);
+      const body = await res.json();
+      assert.equal(body.error.code, tc.wantCode);
+      assert.match(body.error.message, tc.wantMsg);
+    }
+  } finally {
+    restore();
+  }
+});

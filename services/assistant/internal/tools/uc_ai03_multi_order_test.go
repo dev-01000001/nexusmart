@@ -26,6 +26,12 @@ func (g *multiOrderGateway) GetOrder(_ context.Context, _, orderID string) (map[
 func (g *multiOrderGateway) AddCartItem(context.Context, string, string, int32) (map[string]any, error) {
 	return nil, nil
 }
+func (g *multiOrderGateway) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *multiOrderGateway) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (g *multiOrderGateway) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }

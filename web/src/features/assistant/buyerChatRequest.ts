@@ -8,6 +8,19 @@ import {
   type AssistantPendingCartAction,
   type AssistantProductCard,
 } from "./assistantTypes.ts";
+import {
+  deriveAssistantPageContext,
+  sanitizeAssistantPageContext,
+  type AssistantPageContext,
+  type AssistantPageKind,
+} from "./pageContext.ts";
+
+export {
+  deriveAssistantPageContext,
+  sanitizeAssistantPageContext,
+  type AssistantPageContext,
+  type AssistantPageKind,
+};
 
 export const MAX_ASSISTANT_CONVERSATION_ID_LENGTH = 120;
 
@@ -17,6 +30,7 @@ export interface ParsedAssistantChatRequest {
   messages: AssistantChatInputMessage[];
   confirmed: boolean;
   conversationId?: string;
+  page?: AssistantPageContext;
 }
 
 export type ParseAssistantChatRequestResult =
@@ -76,11 +90,14 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
     }
   }
 
+  const page = sanitizeAssistantPageContext(obj.page);
+
   return {
     ok: true,
     messages: validated.messages,
     confirmed,
     ...(conversationId ? { conversationId } : {}),
+    ...(page ? { page } : {}),
   };
 }
 
@@ -128,12 +145,13 @@ export interface BuyerAssistantChatPayload {
   messages: AssistantChatInputMessage[];
   conversation_id?: string;
   confirmed?: boolean;
+  page?: AssistantPageContext;
 }
 
 /**
  * Builds the request payload from `SiteAssistantWidget` to `/api/assistant/chat`,
- * preserving `conversation_id` across turns and setting `confirmed: true` when
- * confirming a pending cart action (explicitly or via an affirmative reply).
+ * preserving `conversation_id` across turns, attaching normalized `page` context (H1),
+ * and setting `confirmed: true` when confirming a pending cart action.
  */
 export function buildBuyerAssistantChatPayload(input: {
   messages: AssistantChatInputMessage[];
@@ -141,6 +159,7 @@ export function buildBuyerAssistantChatPayload(input: {
   confirmed?: boolean;
   latestUserText?: string;
   existingMessages?: ReadonlyArray<Pick<AssistantMessage, "role" | "pendingCartActions">>;
+  page?: AssistantPageContext | null;
 }): BuyerAssistantChatPayload {
   const payload: BuyerAssistantChatPayload = {
     messages: input.messages,
@@ -160,7 +179,57 @@ export function buildBuyerAssistantChatPayload(input: {
   if (input.confirmed === true || confirmedByText) {
     payload.confirmed = true;
   }
+  const safePage = sanitizeAssistantPageContext(input.page);
+  if (safePage) {
+    payload.page = safePage;
+  }
   return payload;
+}
+
+export const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 80;
+
+/**
+ * Returns true when the transcript scroll container is within `thresholdPx` (default 80px)
+ * of the bottom, so streaming tokens keep sticking to bottom without yanking users reading above.
+ */
+export function isNearTranscriptBottom(
+  metrics: { scrollHeight: number; scrollTop: number; clientHeight: number },
+  thresholdPx = AUTO_SCROLL_BOTTOM_THRESHOLD_PX
+): boolean {
+  const distanceFromBottom = metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight;
+  return distanceFromBottom <= thresholdPx;
+}
+
+export interface PreparedAssistantRetryTurn<T> {
+  retryText: string;
+  priorMessages: T[];
+  replaceIndex: number;
+}
+
+/**
+ * Prepares a retry for a failed assistant message by locating the preceding buyer prompt
+ * and returning the history strictly before that prompt + the failed assistant index to replace
+ * in-place, preventing duplicate user messages in both UI and API payloads.
+ */
+export function prepareAssistantRetryTurn<
+  T extends Pick<AssistantMessage, "id" | "role" | "content">,
+>(messages: readonly T[], failedAssistantId: string): PreparedAssistantRetryTurn<T> | null {
+  const replaceIndex = messages.findIndex(
+    (m) => m.id === failedAssistantId && m.role === "assistant"
+  );
+  if (replaceIndex < 0) return null;
+  for (let i = replaceIndex - 1; i >= 0; i -= 1) {
+    const candidate = messages[i];
+    if (candidate.role !== "user") continue;
+    const retryText = candidate.content.trim();
+    if (!retryText) continue;
+    return {
+      retryText,
+      priorMessages: messages.slice(0, i),
+      replaceIndex,
+    };
+  }
+  return null;
 }
 
 export interface BuyerAssistantFeedbackPayload {

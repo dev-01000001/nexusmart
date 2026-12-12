@@ -342,13 +342,11 @@ func buildPolicyEmbedder(cfg config.Config) (policy.Embedder, error) {
 }
 
 func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.Provider, error) {
-	fallbackInputCost := cfg.InputCostVNDPer1K / 5
-	if cfg.InputCostVNDPer1K > 0 && fallbackInputCost == 0 {
-		fallbackInputCost = 1
-	}
-	fallbackOutputCost := cfg.OutputCostVNDPer1K / 5
-	if cfg.OutputCostVNDPer1K > 0 && fallbackOutputCost == 0 {
-		fallbackOutputCost = 1
+	effort, effortOK := llm.NormalizeEffort(cfg.LLMEffort)
+	if !effortOK {
+		log.Warn("invalid LLM_EFFORT value; ignoring (valid: low, medium, high, max)",
+			slog.String("llm_effort", cfg.LLMEffort),
+		)
 	}
 
 	switch cfg.LLMMode {
@@ -358,7 +356,7 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 			primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
 			var fallback llm.Provider
 			if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
-				fallback = llm.NewMockProvider(fallbackInputCost, fallbackOutputCost)
+				fallback = llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
 			}
 			return primary, fallback, nil
 		}
@@ -366,7 +364,9 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 			BaseURL:            cfg.AnthropicBaseURL,
 			APIKey:             cfg.AnthropicAPIKey,
 			Model:              cfg.LLMModel,
+			Effort:             effort,
 			Timeout:            cfg.LLMTimeout,
+			USDVNDRate:         cfg.LLMUSDVNDRate,
 			InputCostVNDPer1K:  cfg.InputCostVNDPer1K,
 			OutputCostVNDPer1K: cfg.OutputCostVNDPer1K,
 		})
@@ -379,9 +379,11 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 				BaseURL:            cfg.AnthropicBaseURL,
 				APIKey:             cfg.AnthropicAPIKey,
 				Model:              cfg.LLMFallbackModel,
+				Effort:             effort,
 				Timeout:            cfg.LLMTimeout,
-				InputCostVNDPer1K:  fallbackInputCost,
-				OutputCostVNDPer1K: fallbackOutputCost,
+				USDVNDRate:         cfg.LLMUSDVNDRate,
+				InputCostVNDPer1K:  cfg.InputCostVNDPer1K,
+				OutputCostVNDPer1K: cfg.OutputCostVNDPer1K,
 			})
 			if fbErr == nil {
 				fallback = fb
@@ -392,7 +394,7 @@ func buildLLMProviders(cfg config.Config, log *slog.Logger) (llm.Provider, llm.P
 		primary := llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
 		var fallback llm.Provider
 		if strings.TrimSpace(cfg.LLMFallbackModel) != "" {
-			fallback = llm.NewMockProvider(fallbackInputCost, fallbackOutputCost)
+			fallback = llm.NewMockProvider(cfg.InputCostVNDPer1K, cfg.OutputCostVNDPer1K)
 		}
 		return primary, fallback, nil
 	}

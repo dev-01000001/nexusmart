@@ -79,4 +79,37 @@ curl -N -sS -w "\nTTFB: %{time_starttransfer}s | Total: %{time_total}s\n" \
   -d '{"shop_id":"shop-bach-dang","messages":[{"role":"user","content":"Shop có áo thun cotton dưới 200k không?"}]}'
 ```
 
-Trong runner, `ttft_ms` được đo từ thời điểm gửi HTTP request `POST /assistant/chat` tới khi nhận sự kiện SSE `event: token` đầu tiên có nội dung, sau đó tính `min`, `p50`, `p95`, `max` trên toàn bộ các ca SSE.
+Trong runner, `ttft_ms` được đo từ thời điểm gửi HTTP request `POST /assistant/chat` tới khi nhận sự kiện SSE `event: token` đầu tiên có nội dung, sau đó tính `min`, `p50`, `p90`, `p95`, `max` trên toàn bộ các ca SSE.
+
+## Cách đọc khối `perf` (Hiệu năng & chi phí)
+
+Mỗi báo cáo JSON chứa khối `perf` (và bản tóm tắt Markdown in bảng **Hiệu năng & chi phí**):
+
+- `perf.latency_ms`: phân vị độ trễ tổng (`count`, `min`, `p50`, `p90`, `p95`, `max`, đơn vị ms) tính trên mọi ca `dataset` nhận SSE HTTP 200; kết hợp với `ttft_ms` (`p50`/`p90`/`p95`) ở cấp gốc báo cáo.
+- `perf.dataset` / `perf.injection` và tổng hợp ở cấp gốc `perf`: tổng và trung bình mỗi ca cho 4 loại token (`input_tokens`, `output_tokens`, `cache_write_tokens`, `cache_read_tokens`) cùng chi phí `cost_usd_micros` và `avg_cost_usd_micros` (số nguyên `int64` micro-USD, `1 USD = 1_000_000` micro-USD; in USD 4 chữ số thập phân ở Markdown).
+- Chi phí mỗi ca tính theo **`done.model`** (model thực tế đã trả lời, kể cả khi fallback) theo bảng giá USD / 1M token của Anthropic (`input_tokens` không bao gồm token cache).
+- `cache_read_ratio`: `cache_read / (input + cache_write + cache_read)` — tỷ lệ prompt đọc từ prompt cache.
+- `answer_cache_hits`: số ca trả từ cache câu trả lời (`done.cache_hit = true`).
+- `fallback_cases`: số ca chuyển sang model dự phòng của provider (`done.model` bắt đầu bằng `claude-` và khác model yêu cầu; không tính `guardrail`, `keyword-fallback`, `confirmed-action`).
+- `unpriced_cases`: số ca có model ngoài bảng giá (ví dụ `mock`, `guardrail`, `keyword-fallback`, hoặc ca `chat_message` không qua SSE) — chi phí tính là `0`.
+- `models` (ở cấp `perf`, `perf.dataset`, `perf.injection`): bản đồ `done.model → số ca` (ca không có model ghi là `(none)`).
+
+## Lệnh chạy live so sánh giữa các model
+
+Khi chạy live để so cấu hình model, luôn truyền `--baseline= --history=` để không chặn theo baseline mock và không ghi đè `history.jsonl`:
+
+```bash
+cd evals/assistant
+
+# Sonnet 4.6
+LLM_MODEL=claude-sonnet-4-6 ANTHROPIC_API_KEY="sk-ant-..." \
+go run ./cmd/evalrunner --mode=anthropic --baseline= --history= --out=/tmp/eval-sonnet-4-6.json
+
+# Sonnet 5.5 (kèm LLM_EFFORT=low khi chạy trên bản sau tối ưu)
+LLM_MODEL=claude-sonnet-5-5 LLM_EFFORT=low ANTHROPIC_API_KEY="sk-ant-..." \
+go run ./cmd/evalrunner --mode=anthropic --baseline= --history= --out=/tmp/eval-sonnet-5-5-low.json
+
+# Haiku 5.5 (kèm LLM_EFFORT=low khi chạy trên bản sau tối ưu)
+LLM_MODEL=claude-haiku-5-5 LLM_EFFORT=low ANTHROPIC_API_KEY="sk-ant-..." \
+go run ./cmd/evalrunner --mode=anthropic --baseline= --history= --out=/tmp/eval-haiku-5-5-low.json
+```

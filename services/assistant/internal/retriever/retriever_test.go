@@ -49,7 +49,7 @@ func (stubGuardrail) SanitizeUntrustedData(_, text string) guardrail.CheckResult
 }
 
 func (stubGuardrail) FilterOutput(text string) (string, bool) { return text, false }
-func (stubGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct) (bool, []string) {
+func (stubGuardrail) VerifyGrounding(string, string, []guardrail.GroundedProduct, guardrail.GroundingExtras) (bool, []string) {
 	return false, nil
 }
 

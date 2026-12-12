@@ -39,6 +39,12 @@ func (g *qaBuyer306FakeGW) GetOrder(context.Context, string, string) (map[string
 func (g *qaBuyer306FakeGW) AddCartItem(context.Context, string, string, int32) (map[string]any, error) {
 	return nil, nil
 }
+func (g *qaBuyer306FakeGW) GetCart(context.Context, string, string) (map[string]any, error) {
+	return nil, nil
+}
+func (g *qaBuyer306FakeGW) ListShopVouchers(context.Context, string, string, int64) ([]map[string]any, error) {
+	return nil, nil
+}
 func (g *qaBuyer306FakeGW) ListSellerOrders(context.Context, string) ([]map[string]any, error) {
 	return nil, nil
 }

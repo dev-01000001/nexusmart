@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -27,11 +29,37 @@ import (
 const (
 	ToolSearchProducts  = "search_products"
 	ToolSearchPolicies  = "search_policies"
+	ToolListVouchers    = "list_vouchers"
 	ToolGetOrderStatus  = "get_order_status"
 	ToolAddToCart       = "add_to_cart"
 	ToolHandoffToAgent  = "handoff_to_agent"
 	ToolGetSellerReport = "get_seller_report"
 )
+
+const maxListVouchers = 8
+
+// VoucherItem is the buyer-facing storefront voucher payload emitted by list_vouchers (H2).
+type VoucherItem struct {
+	ID                   string `json:"id"`
+	Code                 string `json:"code"`
+	Name                 string `json:"name"`
+	Scope                string `json:"scope,omitempty"`
+	ShopID               string `json:"shop_id,omitempty"`
+	DiscountType         string `json:"discount_type"`
+	ValueVND             int64  `json:"value_vnd"`
+	DiscountPercent      int32  `json:"discount_percent"`
+	MaxDiscountVND       int64  `json:"max_discount_vnd"`
+	MinOrderVND          int64  `json:"min_order_vnd"`
+	StartsAt             string `json:"starts_at,omitempty"`
+	EndsAt               string `json:"ends_at,omitempty"`
+	RemainingQuota       int32  `json:"remaining_quota"`
+	IsActive             bool   `json:"is_active"`
+	Saved                bool   `json:"saved"`
+	Eligible             bool   `json:"eligible"`
+	IneligibleReason     string `json:"ineligible_reason"`
+	ShortfallVND         int64  `json:"shortfall_vnd"`
+	EstimatedDiscountVND int64  `json:"estimated_discount_vnd"`
+}
 
 // RegistryOption configures optional dependencies on Registry.
 type RegistryOption func(*Registry)
@@ -133,7 +161,7 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolSearchPolicies,
-			Description: "Tra cứu tài liệu chính sách chính thức của NexusMart (đổi trả, vận chuyển, thanh toán, COD, phí nền tảng, mã giảm giá, Flash Sale, bảo mật).",
+			Description: "Tra cứu tài liệu quy định và chính sách chung chính thức của NexusMart (đổi trả, vận chuyển, thanh toán, COD, phí nền tảng, quy định kết hợp/hoàn ưu đãi, Flash Sale, bảo mật). Không dùng để liệt kê danh sách mã giảm giá đang hoạt động của cửa hàng (dùng list_vouchers).",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []string{"query"},
@@ -141,6 +169,14 @@ func (r *Registry) AllowedTools(role string) []llm.ToolDefinition {
 					"query": map[string]any{"type": "string", "description": "Câu hỏi hoặc chủ đề chính sách cần tra cứu"},
 					"top_k": map[string]any{"type": "integer", "description": "Số đoạn chính sách cần trả về (mặc định 4)"},
 				},
+			},
+		},
+		{
+			Name:        ToolListVouchers,
+			Description: "Liệt kê mã giảm giá đang hoạt động của chính cửa hàng này, kèm điều kiện và (nếu khách hàng đã đăng nhập) mức đủ điều kiện theo giỏ hàng hiện tại.",
+			InputSchema: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{},
 			},
 		},
 		{
@@ -208,6 +244,8 @@ func (r *Registry) Execute(ctx context.Context, cc CallContext, name string, arg
 		return r.execSearchProducts(ctx, cc, args)
 	case ToolSearchPolicies:
 		return r.execSearchPolicies(ctx, args)
+	case ToolListVouchers:
+		return r.execListVouchers(ctx, cc)
 	case ToolGetOrderStatus:
 		return r.execGetOrderStatus(ctx, cc, args)
 	case ToolAddToCart:
@@ -330,6 +368,343 @@ func (r *Registry) execSearchPolicies(ctx context.Context, args map[string]any) 
 			"count":     len(chunks),
 		},
 	}
+}
+
+func (r *Registry) execListVouchers(ctx context.Context, cc CallContext) Result {
+	shopID := strings.TrimSpace(cc.ShopID)
+	if shopID == "" {
+		return Result{
+			Name:  ToolListVouchers,
+			OK:    false,
+			Error: "Chỉ tra cứu mã giảm giá trên website cửa hàng.",
+		}
+	}
+	if r.gw == nil {
+		return Result{
+			Name:  ToolListVouchers,
+			OK:    false,
+			Error: "Dịch vụ mã giảm giá tạm thời chưa khả dụng.",
+		}
+	}
+
+	var (
+		hasCartSubtotal bool
+		cartSubtotalVND int64
+	)
+	if sanitizeBearerToken(cc.RawBearer) != "" {
+		cartMap, cartErr := r.gw.GetCart(ctx, cc.RawBearer, shopID)
+		if cartErr != nil {
+			r.log.WarnContext(ctx, "list_vouchers get_cart failed; continuing without cart subtotal",
+				slog.String("shop_id", shopID),
+				slog.String("error", cartErr.Error()),
+			)
+		} else if subtotal := computeShopCartSubtotalVND(cartMap, shopID); subtotal > 0 {
+			hasCartSubtotal = true
+			cartSubtotalVND = subtotal
+		}
+	}
+
+	orderAmountVND := int64(0)
+	if hasCartSubtotal {
+		orderAmountVND = cartSubtotalVND
+	}
+	rawVouchers, err := r.gw.ListShopVouchers(ctx, cc.RawBearer, shopID, orderAmountVND)
+	if err != nil {
+		r.log.WarnContext(ctx, "list_vouchers gateway call failed",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return Result{
+			Name:    ToolListVouchers,
+			OK:      false,
+			Private: hasCartSubtotal,
+			Error:   "Không thể tra cứu mã giảm giá lúc này. Vui lòng thử lại sau.",
+		}
+	}
+
+	items := make([]VoucherItem, 0, len(rawVouchers))
+	for _, raw := range rawVouchers {
+		if raw == nil {
+			continue
+		}
+		scope := strings.ToUpper(strings.TrimSpace(stringFromAny(raw["scope"])))
+		if scope != "SHOP" {
+			continue
+		}
+		if !boolFromAny(raw["is_active"]) {
+			continue
+		}
+		vShopID := strings.TrimSpace(stringFromAny(raw["shop_id"]))
+		if vShopID != shopID {
+			continue
+		}
+
+		discountType := strings.ToUpper(strings.TrimSpace(stringFromAny(raw["discount_type"])))
+		valueVND := int64FromAny(raw["value_vnd"])
+		if valueVND < 0 {
+			valueVND = 0
+		}
+		discountPct := int32FromAny(raw["discount_percent"])
+		if discountPct < 0 {
+			discountPct = 0
+		}
+		maxDiscountVND := int64FromAny(raw["max_discount_vnd"])
+		if maxDiscountVND < 0 {
+			maxDiscountVND = 0
+		}
+		minOrderVND := int64FromAny(raw["min_order_vnd"])
+		if minOrderVND < 0 {
+			minOrderVND = 0
+		}
+		remQuota := int32FromAny(raw["remaining_quota"])
+		if remQuota < 0 {
+			remQuota = 0
+		}
+
+		eligible := boolFromAny(raw["eligible"])
+		rawIneligibleReason := strings.TrimSpace(stringFromAny(raw["ineligible_reason"]))
+
+		var (
+			shortfallVND         int64
+			estimatedDiscountVND int64
+		)
+		if hasCartSubtotal {
+			if minOrderVND > 0 && cartSubtotalVND < minOrderVND {
+				shortfallVND = minOrderVND - cartSubtotalVND
+				eligible = false
+			}
+			if eligible {
+				estimatedDiscountVND = computeEstimatedVoucherDiscountVND(discountType, valueVND, discountPct, maxDiscountVND, cartSubtotalVND)
+			}
+		}
+		ineligibleReason := localizeVoucherIneligibleReason(rawIneligibleReason, eligible, minOrderVND, shortfallVND)
+
+		items = append(items, VoucherItem{
+			ID:                   strings.TrimSpace(stringFromAny(raw["id"])),
+			Code:                 strings.TrimSpace(stringFromAny(raw["code"])),
+			Name:                 strings.TrimSpace(stringFromAny(raw["name"])),
+			Scope:                scope,
+			ShopID:               vShopID,
+			DiscountType:         discountType,
+			ValueVND:             valueVND,
+			DiscountPercent:      discountPct,
+			MaxDiscountVND:       maxDiscountVND,
+			MinOrderVND:          minOrderVND,
+			StartsAt:             strings.TrimSpace(stringFromAny(raw["starts_at"])),
+			EndsAt:               strings.TrimSpace(stringFromAny(raw["ends_at"])),
+			RemainingQuota:       remQuota,
+			IsActive:             true,
+			Saved:                boolFromAny(raw["saved"]),
+			Eligible:             eligible,
+			IneligibleReason:     ineligibleReason,
+			ShortfallVND:         shortfallVND,
+			EstimatedDiscountVND: estimatedDiscountVND,
+		})
+	}
+
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if a.Eligible != b.Eligible {
+			return a.Eligible
+		}
+		da := voucherSortDiscountVND(a, hasCartSubtotal, cartSubtotalVND)
+		db := voucherSortDiscountVND(b, hasCartSubtotal, cartSubtotalVND)
+		if da != db {
+			return da > db
+		}
+		if a.DiscountPercent != b.DiscountPercent {
+			return a.DiscountPercent > b.DiscountPercent
+		}
+		if a.MinOrderVND != b.MinOrderVND {
+			return a.MinOrderVND < b.MinOrderVND
+		}
+		return a.Code < b.Code
+	})
+
+	if len(items) > maxListVouchers {
+		items = items[:maxListVouchers]
+	}
+
+	data := map[string]any{
+		"vouchers": items,
+	}
+	if hasCartSubtotal {
+		data["cart_subtotal_vnd"] = cartSubtotalVND
+	}
+	return Result{
+		Name:    ToolListVouchers,
+		OK:      true,
+		Private: hasCartSubtotal,
+		Data:    data,
+	}
+}
+
+var minimumOrderAmountRe = regexp.MustCompile(`^minimum order\s+(\d+)\b`)
+
+// localizeVoucherIneligibleReason converts raw English/code reasons returned by promotion
+// into concise buyer-facing Vietnamese strings conforming to the NexusMart glossary.
+// It never leaks raw English strings or internal error codes.
+func localizeVoucherIneligibleReason(raw string, eligible bool, minOrderVND, shortfallVND int64) string {
+	if eligible {
+		return ""
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	lower := strings.ToLower(trimmed)
+	upper := strings.ToUpper(trimmed)
+	switch {
+	case lower == "voucher has been deleted":
+		return "Mã giảm giá đã bị xóa."
+	case lower == "voucher is paused":
+		return "Mã giảm giá đang tạm ngưng."
+	case lower == "voucher is inactive":
+		return "Mã giảm giá hiện không còn hiệu lực."
+	case lower == "voucher has not started yet":
+		return "Mã chưa đến thời gian áp dụng."
+	case lower == "voucher has expired":
+		return "Mã giảm giá đã hết hạn sử dụng."
+	case lower == "voucher is out of quota":
+		return "Mã giảm giá đã hết lượt sử dụng."
+	case lower == "voucher budget exhausted":
+		return "Mã giảm giá đã hết ngân sách khuyến mãi."
+	case lower == "per-user usage limit reached":
+		return "Bạn đã dùng hết lượt áp dụng mã này."
+	case strings.HasPrefix(upper, "VOUCHER_NEW_USER_ONLY"):
+		return "Mã chỉ áp dụng cho khách hàng mua lần đầu tại cửa hàng."
+	case strings.HasPrefix(upper, "ORDER_HISTORY_CHECK_UNAVAILABLE"):
+		return "Không thể xác minh lịch sử đơn hàng lúc này. Vui lòng thử lại sau."
+	case strings.HasPrefix(lower, "minimum order"):
+		if shortfallVND > 0 {
+			return ""
+		}
+		minVND := minOrderVND
+		if minVND <= 0 {
+			if m := minimumOrderAmountRe.FindStringSubmatch(lower); len(m) == 2 {
+				if parsed, err := strconv.ParseInt(m[1], 10, 64); err == nil && parsed > 0 {
+					minVND = parsed
+				}
+			}
+		}
+		if minVND > 0 {
+			return fmt.Sprintf("Áp dụng cho đơn từ %s", formatVND(minVND))
+		}
+		return "Mã giảm giá chưa đủ điều kiện áp dụng."
+	default:
+		return "Mã giảm giá chưa đủ điều kiện áp dụng."
+	}
+}
+
+func formatVND(amount int64) string {
+	neg := amount < 0
+	if neg {
+		amount = -amount
+	}
+	raw := strconv.FormatInt(amount, 10)
+	n := len(raw)
+	if n <= 3 {
+		if neg {
+			return "-" + raw + "₫"
+		}
+		return raw + "₫"
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	rem := n % 3
+	if rem > 0 {
+		b.WriteString(raw[:rem])
+		b.WriteByte('.')
+	}
+	for i := rem; i < n; i += 3 {
+		if i > rem {
+			b.WriteByte('.')
+		}
+		b.WriteString(raw[i : i+3])
+	}
+	b.WriteString("₫")
+	return b.String()
+}
+
+func computeEstimatedVoucherDiscountVND(discountType string, valueVND int64, discountPct int32, maxDiscountVND, subtotalVND int64) int64 {
+	switch discountType {
+	case "FIXED":
+		if valueVND > 0 {
+			return valueVND
+		}
+		return 0
+	case "PERCENT":
+		if subtotalVND <= 0 || discountPct <= 0 {
+			return 0
+		}
+		est := (subtotalVND * int64(discountPct)) / 100
+		if maxDiscountVND > 0 && est > maxDiscountVND {
+			est = maxDiscountVND
+		}
+		if est < 0 {
+			return 0
+		}
+		return est
+	default:
+		return 0
+	}
+}
+
+func voucherSortDiscountVND(v VoucherItem, hasCartSubtotal bool, cartSubtotalVND int64) int64 {
+	if v.EstimatedDiscountVND > 0 {
+		return v.EstimatedDiscountVND
+	}
+	switch v.DiscountType {
+	case "FIXED":
+		return v.ValueVND
+	case "PERCENT":
+		if hasCartSubtotal && cartSubtotalVND > 0 {
+			return computeEstimatedVoucherDiscountVND(v.DiscountType, v.ValueVND, v.DiscountPercent, v.MaxDiscountVND, cartSubtotalVND)
+		}
+		if v.MaxDiscountVND > 0 {
+			return v.MaxDiscountVND
+		}
+		if v.MinOrderVND > 0 && v.DiscountPercent > 0 {
+			return (v.MinOrderVND * int64(v.DiscountPercent)) / 100
+		}
+		return 0
+	default:
+		return v.ValueVND
+	}
+}
+
+func computeShopCartSubtotalVND(rawCart map[string]any, shopID string) int64 {
+	if len(rawCart) == 0 || shopID == "" {
+		return 0
+	}
+	if inner, ok := rawCart["cart"].(map[string]any); ok && inner != nil {
+		rawCart = inner
+	}
+	var subtotal int64
+	if rawGroups, hasGroups := rawCart["shop_groups"]; hasGroups {
+		for _, g := range toMapSlice(rawGroups) {
+			if strings.TrimSpace(stringFromAny(g["shop_id"])) != shopID {
+				continue
+			}
+			for _, it := range toMapSlice(g["items"]) {
+				if itShop := strings.TrimSpace(stringFromAny(it["shop_id"])); itShop != "" && itShop != shopID {
+					continue
+				}
+				if boolFromAny(it["unavailable"]) {
+					continue
+				}
+				price := int64FromAny(it["price_vnd"])
+				qty := int64FromAny(it["quantity"])
+				if price > 0 && qty > 0 {
+					subtotal += price * qty
+				}
+			}
+		}
+		return subtotal
+	}
+	return 0
 }
 
 func (r *Registry) execGetOrderStatus(ctx context.Context, cc CallContext, args map[string]any) Result {

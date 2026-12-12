@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultPromptVersion = "prompt_v1"
+	defaultPromptVersion = "prompt_v2"
 	defaultRecallK       = 5
 )
 

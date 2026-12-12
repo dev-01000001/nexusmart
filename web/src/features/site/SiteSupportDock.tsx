@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  deriveAssistantPageContext,
+  isAboveMobileStickyBar,
+  shouldShowSupportLauncher,
+  type SupportDockMode,
+} from "@/features/assistant/pageContext";
 import {
   OPEN_SITE_CHAT_EVENT,
   applyOpenSiteChatContext,
@@ -22,7 +28,7 @@ const SiteAssistantWidget = dynamic(
       <div
         role="status"
         aria-live="polite"
-        className="flex h-32 w-80 max-w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:w-96"
+        className="flex h-full w-full items-center justify-center bg-card px-4 text-sm text-muted-foreground shadow-overlay sm:h-32 sm:w-96 sm:rounded-xl sm:border sm:border-border"
       >
         Đang mở Trợ lý AI…
       </div>
@@ -54,12 +60,12 @@ export interface SiteSupportDockProps {
   showAssistant: boolean;
 }
 
-type DockMode = "closed" | "chooser" | "assistant" | "chat";
+type DockMode = SupportDockMode;
 
 /**
  * Single unified floating support launcher combining AI Assistant and Shop Chat.
  * Opens a compact choice panel (or goes straight to the single enabled channel),
- * lifts cleanly above the mobile sticky buy bar on PDPs, and handles assistant->chat handoff.
+ * lifts cleanly above the mobile sticky CTA bar on cart/PDPs, and handles assistant->chat handoff.
  */
 export function SiteSupportDock({
   shopId,
@@ -78,12 +84,10 @@ export function SiteSupportDock({
   pathnameRef.current = pathname;
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const chooserRef = useRef<HTMLElement | null>(null);
-  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
-  const hideOnTransactionalPage = normalizedPath === "/cart" || normalizedPath === "/checkout";
-  const aboveStickyBar =
-    pathname.startsWith("/cart") ||
-    pathname.startsWith("/checkout") ||
-    pathname.startsWith("/products/");
+  const shouldRestoreFocusRef = useRef(false);
+  const assistantPage = useMemo(() => deriveAssistantPageContext(pathname), [pathname]);
+  const aboveStickyBar = isAboveMobileStickyBar(pathname);
+  const isCartPage = assistantPage.kind === "cart";
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);
@@ -94,13 +98,20 @@ export function SiteSupportDock({
   const closeDock = useCallback(
     (restoreFocus = true) => {
       if (mode === "closed") return;
+      shouldRestoreFocusRef.current = restoreFocus;
       setMode("closed");
-      if (restoreFocus && launcherRef.current?.isConnected) {
-        launcherRef.current.focus({ preventScroll: true });
-      }
     },
     [mode]
   );
+
+  useEffect(() => {
+    if (mode === "closed" && shouldRestoreFocusRef.current) {
+      shouldRestoreFocusRef.current = false;
+      if (launcherRef.current?.isConnected) {
+        launcherRef.current.focus({ preventScroll: true });
+      }
+    }
+  }, [mode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -149,7 +160,7 @@ export function SiteSupportDock({
   }, [mode, closeDock]);
 
   if (!showChat && !showAssistant) return null;
-  if (hideOnTransactionalPage && mode === "closed") return null;
+  if (!shouldShowSupportLauncher(pathname, mode)) return null;
 
   const handleTriggerClick = () => {
     if (mode !== "closed") {
@@ -171,8 +182,11 @@ export function SiteSupportDock({
   return (
     <div
       className={cn(
-        "fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
-        mode !== "closed" && "z-50"
+        "fixed right-3 bottom-4 z-40 flex flex-col items-end justify-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+        aboveStickyBar && "bottom-22 md:bottom-5",
+        isCartPage && "md:bottom-22 lg:bottom-5",
+        mode !== "closed" && "z-50",
+        mode === "assistant" && "pointer-events-none sm:top-16"
       )}
       data-ui="site-support-dock"
       data-open={mode !== "closed"}
@@ -250,13 +264,18 @@ export function SiteSupportDock({
 
       {assistantMounted && showAssistant && (
         <div
-          className="animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className={cn(
+            "pointer-events-auto",
+            mode === "assistant" &&
+              "max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col sm:flex sm:max-h-full sm:min-h-0 sm:flex-col sm:justify-end"
+          )}
           hidden={mode !== "assistant"}
           inert={mode !== "assistant" || undefined}
         >
           <SiteAssistantWidget
             shopId={shopId}
             brandName={brandName}
+            page={assistantPage}
             defaultOpen
             embedded
             active={mode === "assistant"}
@@ -294,7 +313,10 @@ export function SiteSupportDock({
         onClick={handleTriggerClick}
         aria-expanded={mode !== "closed"}
         aria-label={mode !== "closed" ? "Đóng hỗ trợ" : "Hỗ trợ"}
-        className="rounded-full shadow-overlay md:w-auto md:rounded-md md:px-4"
+        className={cn(
+          "pointer-events-auto rounded-full shadow-overlay md:w-auto md:rounded-md md:px-4",
+          mode === "assistant" && "max-sm:hidden"
+        )}
       >
         {mode !== "closed" ? (
           <X className="size-4" aria-hidden="true" />

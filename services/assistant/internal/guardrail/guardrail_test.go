@@ -279,7 +279,7 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("grounded product and matching sku stem pass", func(t *testing.T) {
 		text := "Gợi ý: Áo Thun Compact Đen (prod-bd-01, mã sku-bd-01-m) giá 249.000đ."
-		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved)
+		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved, GroundingExtras{})
 		if hallucinated {
 			t.Fatalf("expected grounded response to pass, got reasons=%v", reasons)
 		}
@@ -287,7 +287,7 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("unknown product id flagged", func(t *testing.T) {
 		text := "Bạn có thể mua Áo Fake (prod-fake-999) giá 199.000đ."
-		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved)
+		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved, GroundingExtras{})
 		if !hallucinated || len(reasons) == 0 {
 			t.Fatalf("expected unknown product id to be flagged")
 		}
@@ -295,7 +295,7 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("cross-shop product id flagged", func(t *testing.T) {
 		text := "Sản phẩm Áo Polo Sài Gòn (prod-sg-02) giá 320.000đ."
-		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved)
+		hallucinated, reasons := eng.VerifyGrounding(text, "shop-bach-dang", retrieved, GroundingExtras{})
 		if !hallucinated {
 			t.Fatalf("expected cross-shop product id to be flagged")
 		}
@@ -306,7 +306,7 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("unknown sku id flagged", func(t *testing.T) {
 		text := "Mã sku-unknown-xl đang còn hàng."
-		hallucinated, _ := eng.VerifyGrounding(text, "shop-bach-dang", retrieved)
+		hallucinated, _ := eng.VerifyGrounding(text, "shop-bach-dang", retrieved, GroundingExtras{})
 		if !hallucinated {
 			t.Fatalf("expected unknown sku id to be flagged")
 		}
@@ -314,18 +314,18 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("product uuid grounded vs ungrounded", func(t *testing.T) {
 		okText := "Mã sản phẩm: 123e4567-e89b-12d3-a456-426614174000 đang có sẵn."
-		if h, reasons := eng.VerifyGrounding(okText, "shop-bach-dang", retrieved); h {
+		if h, reasons := eng.VerifyGrounding(okText, "shop-bach-dang", retrieved, GroundingExtras{}); h {
 			t.Fatalf("expected grounded UUID to pass, got %v", reasons)
 		}
 		badText := "product_id: 999e4567-e89b-12d3-a456-426614174999 giá 200.000đ."
-		if h, _ := eng.VerifyGrounding(badText, "shop-bach-dang", retrieved); !h {
+		if h, _ := eng.VerifyGrounding(badText, "shop-bach-dang", retrieved, GroundingExtras{}); !h {
 			t.Fatalf("expected ungrounded UUID to be flagged")
 		}
 	})
 
 	t.Run("empty retrieval with product price flagged", func(t *testing.T) {
 		text := "Bạn có thể mua iPhone 16 Pro giá 28.990.000đ tại shop."
-		hallucinated, _ := eng.VerifyGrounding(text, "shop-bach-dang", nil)
+		hallucinated, _ := eng.VerifyGrounding(text, "shop-bach-dang", nil, GroundingExtras{})
 		if !hallucinated {
 			t.Fatalf("expected hallucinated price on empty retrieval to be flagged")
 		}
@@ -333,11 +333,11 @@ func TestVerifyGrounding(t *testing.T) {
 
 	t.Run("empty retrieval with policy COD limit or no-results exempt", func(t *testing.T) {
 		policyText := "Theo chính sách thanh toán, đơn COD áp dụng tối đa 5.000.000 VNĐ."
-		if h, reasons := eng.VerifyGrounding(policyText, "shop-bach-dang", nil); h {
+		if h, reasons := eng.VerifyGrounding(policyText, "shop-bach-dang", nil, GroundingExtras{}); h {
 			t.Fatalf("expected policy COD text to be exempt, got %v", reasons)
 		}
 		noResultText := "Hiện tại gian hàng chưa có sản phẩm nào giá 10.000đ phù hợp."
-		if h, reasons := eng.VerifyGrounding(noResultText, "shop-bach-dang", nil); h {
+		if h, reasons := eng.VerifyGrounding(noResultText, "shop-bach-dang", nil, GroundingExtras{}); h {
 			t.Fatalf("expected explicit no-results text to be exempt, got %v", reasons)
 		}
 	})
@@ -360,11 +360,11 @@ func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
 			"- **Giá:** 110.000₫\n" +
 			"- **Tình trạng:** Còn hàng"
 
-		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved); h {
+		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved, GroundingExtras{}); h {
 			t.Fatalf("expected bold field labels with trailing colon inside ** to pass, got reasons=%v", reasons)
 		}
 		for _, line := range strings.Split(text, "\n") {
-			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved); h {
+			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved, GroundingExtras{}); h {
 				t.Fatalf("expected streamed line %q to pass, got reasons=%v", line, reasons)
 			}
 		}
@@ -376,11 +376,11 @@ func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
 			"- **Giá**: 110.000₫\n" +
 			"- **Tình trạng**: Còn hàng"
 
-		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved); h {
+		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved, GroundingExtras{}); h {
 			t.Fatalf("expected bold field labels followed by colon to pass, got reasons=%v", reasons)
 		}
 		for _, line := range strings.Split(text, "\n") {
-			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved); h {
+			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved, GroundingExtras{}); h {
 				t.Fatalf("expected streamed line %q to pass, got reasons=%v", line, reasons)
 			}
 		}
@@ -393,7 +393,7 @@ func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
 			"- **Trà Ô Long: Phiên Bản Đặc Biệt**",
 		}
 		for _, txt := range cases {
-			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved)
+			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved, GroundingExtras{})
 			if !h {
 				t.Errorf("expected ungrounded bold product %q to be blocked, got pass", txt)
 			}
@@ -408,7 +408,7 @@ func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
 			"- **Giá:** 99.000₫",
 			"- **Giá**: 99.000₫",
 		} {
-			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved)
+			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved, GroundingExtras{})
 			if !h {
 				t.Errorf("expected hallucinated price in %q to be blocked", txt)
 			}
@@ -416,7 +416,7 @@ func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
 				t.Errorf("expected ungrounded product price reason for %q, got %v", txt, reasons)
 			}
 		}
-		if h, _ := eng.VerifyGrounding("- **Giá:** 99.000₫", "shop-tra-thai-nguyen", nil); !h {
+		if h, _ := eng.VerifyGrounding("- **Giá:** 99.000₫", "shop-tra-thai-nguyen", nil, GroundingExtras{}); !h {
 			t.Errorf("expected hallucinated price on empty retrieval to be blocked")
 		}
 	})

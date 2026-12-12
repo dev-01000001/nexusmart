@@ -43,6 +43,8 @@ type MockGateway interface {
 	ListBuyerOrders(ctx context.Context, rawBearer, storefrontShopID, status string) ([]map[string]any, error)
 	GetOrder(ctx context.Context, rawBearer, orderID string) (map[string]any, error)
 	AddCartItem(ctx context.Context, rawBearer, skuID string, qty int32) (map[string]any, error)
+	GetCart(ctx context.Context, rawBearer, shopID string) (map[string]any, error)
+	ListShopVouchers(ctx context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error)
 	ListSellerOrders(ctx context.Context, rawBearer string) ([]map[string]any, error)
 	GetSellerBalance(ctx context.Context, rawBearer string) (map[string]any, error)
 	ListSellerProducts(ctx context.Context, rawBearer string) ([]map[string]any, error)
@@ -82,6 +84,8 @@ type SuggestReplyResp struct {
 type StackConfig struct {
 	Mode                string // "mock" or "anthropic"
 	Model               string // default "claude-opus-5-5"
+	Effort              string // optional: "" | "low" | "medium" | "high" | "max"
+	USDVNDRate          int64  // optional: defaults to llm.DefaultUSDVNDRate (26000)
 	AnthropicAPIKey     string
 	AnthropicBaseURL    string
 	UserJWTPrivateKey   string

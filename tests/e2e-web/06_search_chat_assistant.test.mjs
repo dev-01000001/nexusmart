@@ -495,6 +495,41 @@ describe("06. Site search, real-time chat (buyer + seller BFF) & AI assistant (S
     assertNoTokenLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
     assertNoInternalErrorLeak(anonSseRes.text, "POST /api/assistant/chat (anon)");
 
+    // 2b. BFF accepts valid H1 page context and downgrades unknown page kind to "other".
+    const validPageRes = await anonA.post(
+      "/api/assistant/chat",
+      {
+        messages: [{ role: "user", content: "Sản phẩm này còn hàng không?" }],
+        page: { kind: "product", product_slug: targetProductA.slug || "ao-thun-cotton" },
+      },
+      { headers: { accept: "text/event-stream" } }
+    );
+    expectStatus(validPageRes, 200, `POST ${SITE_A_HOST}/api/assistant/chat (valid page context)`);
+    assert.match(String(validPageRes.headers["content-type"] || ""), /text\/event-stream/i);
+    assert.match(validPageRes.text, /event:\s*token\b/, "valid page SSE must contain event: token");
+    assert.match(validPageRes.text, /event:\s*done\b/, "valid page SSE must contain event: done");
+    assertNoTokenLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
+    assertNoInternalErrorLeak(validPageRes.text, "POST /api/assistant/chat (valid page)");
+
+    const weirdPageRes = await anonA.post(
+      "/api/assistant/chat",
+      {
+        messages: [{ role: "user", content: "Xin chào cửa hàng" }],
+        page: { kind: "unknown_kind_xyz", product_slug: "../INVALID SLUG!" },
+      },
+      { headers: { accept: "text/event-stream" } }
+    );
+    expectStatus(
+      weirdPageRes,
+      200,
+      `POST ${SITE_A_HOST}/api/assistant/chat (unknown page downgraded to other)`
+    );
+    assert.match(String(weirdPageRes.headers["content-type"] || ""), /text\/event-stream/i);
+    assert.match(weirdPageRes.text, /event:\s*token\b/, "downgraded page SSE must contain event: token");
+    assert.match(weirdPageRes.text, /event:\s*done\b/, "downgraded page SSE must contain event: done");
+    assertNoTokenLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
+    assertNoInternalErrorLeak(weirdPageRes.text, "POST /api/assistant/chat (unknown page)");
+
     // 3. GET /api/products/[id]/review-summary on bach-dang -> 200.
     const revRes = await anonA.get(`/api/products/${encodeURIComponent(targetProductA.id)}/review-summary`);
     const revData = expectStatus(

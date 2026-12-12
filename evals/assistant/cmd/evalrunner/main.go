@@ -18,12 +18,17 @@ func main() {
 		defaultMode = "mock"
 	}
 
+	defaultModel := strings.TrimSpace(os.Getenv("LLM_MODEL"))
+	defaultEffort := strings.TrimSpace(os.Getenv("LLM_EFFORT"))
+
 	defaultPromptVersion := strings.TrimSpace(os.Getenv("PROMPT_VERSION"))
 	if defaultPromptVersion == "" {
-		defaultPromptVersion = "prompt_v1"
+		defaultPromptVersion = "prompt_v2"
 	}
 
 	mode := flag.String("mode", defaultMode, "LLM provider mode: mock or anthropic")
+	model := flag.String("model", defaultModel, "LLM model identifier (overrides LLM_MODEL env var)")
+	effort := flag.String("effort", defaultEffort, "Anthropic output_config effort: low, medium, high, max (overrides LLM_EFFORT env var)")
 	promptVersion := flag.String("prompt-version", defaultPromptVersion, "Prompt version identifier recorded in reports and history")
 	datasetPath := flag.String("dataset", "dataset.json", "Path to 100-case Vietnamese evaluation dataset JSON")
 	injectionPath := flag.String("injection", "prompt_injection.json", "Path to prompt injection dataset JSON")
@@ -48,7 +53,8 @@ func main() {
 
 	cfg := evals.RunConfig{
 		Mode:             *mode,
-		Model:            strings.TrimSpace(os.Getenv("LLM_MODEL")),
+		Model:            strings.TrimSpace(*model),
+		Effort:           strings.TrimSpace(*effort),
 		PromptVersion:    *promptVersion,
 		AnthropicAPIKey:  strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
 		AnthropicBaseURL: strings.TrimSpace(os.Getenv("ANTHROPIC_BASE_URL")),
