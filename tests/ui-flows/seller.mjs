@@ -251,11 +251,32 @@ export async function buildSellerFlows({ browser, port }) {
           .waitFor({ state: "visible" });
 
         await page.getByLabel(/Tên sản phẩm/i).fill(QA_PRODUCT_NAME);
-        const catSelect = page.getByLabel(/Ngành hàng/i);
-        const catOpts = await catSelect.getByRole("option").allTextContents();
-        if (catOpts.length > 1) {
-          await catSelect.selectOption({ index: 1 });
+        const catCombo = page.getByRole("combobox", {
+          name: "Danh mục",
+          exact: true,
+        });
+        await catCombo.scrollIntoViewIfNeeded();
+        await catCombo.click();
+        const catListbox = page.getByRole("listbox", { name: "Danh mục" });
+        const firstEnabledOpt = catListbox
+          .getByRole("option", { disabled: false })
+          .first();
+        await firstEnabledOpt.waitFor({ state: "visible", timeout: 5_000 });
+        const firstCatText = (
+          (await firstEnabledOpt.textContent()) || ""
+        ).trim();
+        const firstCatQuery = firstCatText
+          .replace(/\s*\(Hoa hồng[\s\S]*$/i, "")
+          .trim();
+        if (firstCatQuery) {
+          await page
+            .getByRole("combobox", { name: "Tìm danh mục" })
+            .fill(firstCatQuery);
         }
+        await catListbox
+          .getByRole("option", { disabled: false })
+          .first()
+          .click();
         await page
           .getByRole("textbox", { name: /Mô tả/i })
           .first()
@@ -263,7 +284,7 @@ export async function buildSellerFlows({ browser, port }) {
             "Sản phẩm kiểm thử tự động QA-S9 cho bộ kiểm chức năng giao diện.",
           );
         const galleryBtn = page
-          .getByRole("button", { name: /Thư viện ảnh mẫu/i })
+          .getByRole("button", { name: /Dùng ảnh mẫu/i })
           .first();
         if (await galleryBtn.isVisible().catch(() => false)) {
           await galleryBtn.click();
@@ -372,7 +393,7 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/engagement`);
         await page
-          .getByRole("heading", { level: 1, name: /Thông báo & đánh giá/i })
+          .getByRole("heading", { level: 1, name: /^Đánh giá$/i })
           .waitFor({ state: "visible" });
         const notifTab = page.getByRole("tab", { name: /Thông báo/i }).first();
         await notifTab.waitFor({ state: "visible", timeout: 8_000 });
