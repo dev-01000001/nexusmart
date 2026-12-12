@@ -23,7 +23,8 @@ Component này chỉ dùng cho người mua (`app/(site)/s/[host]/orders/[id]/pa
 - **Cần.**
   1. Mỗi trang đơn chỉ còn một dòng thời gian: "Nhật ký hành trình". Thẻ "Vận đơn giao hàng" giữ thông tin hãng vận chuyển, mã vận đơn và phần khác, bỏ dòng thời gian.
   2. Không được mất thông tin. Sự kiện của hãng vận chuyển không có mốc tương ứng trong `order.timeline` thì phải đưa vào "Nhật ký hành trình" theo đúng thứ tự thời gian, mới nhất trên cùng như hiện tại. Ví dụ: giao không thành công, đang hoàn về người bán. Đọc `getShipmentStatusInfo` và cách `order.timeline` được dựng (`orderView.ts`) để biết trạng thái nào đã có mốc. Không ghép trùng.
-  3. Hàm thuần dựng danh sách mốc từ `order.timeline` và `shipmentEvents`, kèm test:
+  3. `shipmentEvents` chỉ là sự kiện của vận đơn chiều đi. Vận đơn hoàn hàng (`returnShipment`, phiếu hoàn hàng) là phần riêng: giữ nguyên, không gộp.
+  4. Hàm thuần dựng danh sách mốc từ `order.timeline` và `shipmentEvents`, kèm test:
      - đơn giao bình thường: không có mốc trùng, số mốc bằng số mốc của `order.timeline`;
      - đơn có lần giao không thành công: mốc đó có mặt, đúng vị trí thời gian;
      - không có sự kiện vận chuyển: giữ nguyên `order.timeline`.
@@ -33,7 +34,7 @@ Component này chỉ dùng cho người mua (`app/(site)/s/[host]/orders/[id]/pa
 - **Hiện tại.** Khoản hoàn chờ tài khoản (`needsBank = canSubmitBuyerRefundBankAccount(rf)`, khoảng `:2062`). Lưu xong, dòng "Tài khoản nhận hoàn: ..." hiện ra nhưng form vẫn mở bên dưới. Người mua không biết đã lưu được chưa.
 - **Cần.**
   1. Đã có tài khoản (`rf.bank_code && rf.bank_account_masked`): form đóng. Hiện "Đã nhận thông tin: <tên ngân hàng> <số đã che>" và nút "Sửa".
-  2. Bấm "Sửa": mở lại form, điền sẵn ngân hàng và tên chủ tài khoản. Số tài khoản để trống, vì backend chỉ trả số đã che. Có nút "Huỷ" để đóng form.
+  2. Backend cho sửa tài khoản tới khi khoản hoàn được chi (`docs/contracts.md:435`: "editable until settled"; khoản hoàn vẫn `pending` sau khi lưu). Bấm "Sửa": mở lại form, điền sẵn ngân hàng và tên chủ tài khoản. Số tài khoản để trống, vì backend chỉ trả số đã che. Có nút "Huỷ" để đóng form.
   3. Lưu thành công: form tự đóng, hiện trạng thái "Đã nhận thông tin". Lưu lỗi: form giữ nguyên và báo lỗi như hiện tại.
   4. Chưa có tài khoản: form mở như hiện tại.
   5. Tên ngân hàng: dùng tên trong `VN_BANK_OPTIONS` nếu có, không thì hiện mã.

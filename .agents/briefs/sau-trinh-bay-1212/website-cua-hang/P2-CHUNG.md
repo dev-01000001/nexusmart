@@ -11,6 +11,6 @@ Chủ dự án duyệt ngày 13/12. Căn cứ: `docs/research/website-cua-hang/d
   - `web/src/features/site/SiteSupportDock.tsx` (phiên 2);
   - `web/src/lib/server/**`, `web/src/app/api/**` (phiên 6 đang sửa các route lỗi).
 - Test tái hiện:
-  - lỗi có logic (L7, L9, L10): hàm thuần + `*.test.mjs`, fail trên code cũ và pass trên code mới;
-  - lỗi chỉ là bỏ hoặc thêm phần hiển thị (L6 phần phiếu chiều đi, L8, L12): manager kiểm bằng trình duyệt thật, swarm không cần viết test giả. Ghi rõ trong báo cáo cách kiểm.
+  - lỗi có logic (L7, L9, L10, L12): hàm thuần + `*.test.mjs`, fail trên code cũ và pass trên code mới;
+  - lỗi chỉ là bỏ hoặc thêm phần hiển thị (L6 phần phiếu chiều đi, L8): manager kiểm bằng trình duyệt thật, swarm không cần viết test giả. Ghi rõ trong báo cáo cách kiểm.
 - `npm run test:unit`: test thời gian ReDoS ở `src/lib/assistant.test.mjs` có thể fail khi máy tải cao. Nếu chỉ fail ở đó thì ghi lại, không sửa.

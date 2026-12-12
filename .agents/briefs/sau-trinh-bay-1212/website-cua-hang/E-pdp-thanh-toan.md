@@ -7,7 +7,10 @@
 - `web/src/app/(site)/s/[host]/checkout/CheckoutClient.tsx`: chỉ phần phương thức thanh toán COD (L8).
 - `web/src/features/site/SitePdpView.tsx`: chỉ phần chọn phân loại, ô "Sẵn kho" và khu nút mua (cả thanh mua trên điện thoại `[data-mobile-buybar]`). Không đụng luồng mua khi chưa đăng nhập (`pdpPurchaseIntent`, đã sửa ở P1).
 - `web/src/features/site/pdpOptionHelpers.ts` và `pdpOptionHelpers.test.mjs`.
-- `web/src/features/product/pdpFlashHelpers.ts` và test của nó: **chỉ khi thật cần**. Trước khi sửa, tìm mọi nơi gọi hàm định sửa và ghi vào báo cáo.
+- `web/src/features/product/pdpFlashHelpers.ts` và test của nó: **phải sửa** `resolveSelectedPdpSku` (`:116`). Chỉ `SitePdpView.tsx:367` gọi hàm này.
+  - Hiện tại, khi không có SKU khớp đủ các nhóm, hàm lùi về SKU đầu tiên khớp **một** nhóm (`partialMatch`, `:142-147`).
+  - Hệ quả: bỏ chọn size xong thì hàm tự chọn lại một size, có khi chính size 2XL hết hàng. `effectiveSelectedOptions` lấy theo SKU đó.
+  - Sửa sao cho trạng thái "đã chọn màu, chưa chọn size" không bị tự lấp, nhưng vẫn giữ hai việc mà phần lùi đang phục vụ: SKU mặc định khi mở trang (`defaultSkuMeta`) và link `?sku=`. Thêm test cho cả ba.
 
 ## L8: lời nhắc COD hiện hai lần
 
