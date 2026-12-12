@@ -122,12 +122,18 @@ type Provider interface {
 }
 
 // EstimateCostVND computes integer VND cost from input/output token counts.
+// When both unit rates are zero (e.g. mock provider), cost is always 0.
 func EstimateCostVND(inputTokens, outputTokens int, inputVNDPer1K, outputVNDPer1K int64) int64 {
-	if inputTokens <= 0 && outputTokens <= 0 {
+	if (inputTokens <= 0 && outputTokens <= 0) || (inputVNDPer1K <= 0 && outputVNDPer1K <= 0) {
 		return 0
 	}
-	inCost := (int64(inputTokens)*inputVNDPer1K + 999) / 1000
-	outCost := (int64(outputTokens)*outputVNDPer1K + 999) / 1000
+	var inCost, outCost int64
+	if inputTokens > 0 && inputVNDPer1K > 0 {
+		inCost = (int64(inputTokens)*inputVNDPer1K + 999) / 1000
+	}
+	if outputTokens > 0 && outputVNDPer1K > 0 {
+		outCost = (int64(outputTokens)*outputVNDPer1K + 999) / 1000
+	}
 	total := inCost + outCost
 	if total <= 0 {
 		total = 1

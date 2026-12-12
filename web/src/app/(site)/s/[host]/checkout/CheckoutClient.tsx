@@ -82,6 +82,16 @@ import {
   type FreshSessionFetchResult,
 } from "@/features/checkout/helpers";
 import {
+  CART_DRIFT_WARNING_MESSAGE,
+  buildCheckoutLineSnapshots,
+  computePreviewableSubtotalVnd,
+  evaluateCheckoutCartBeforeSubmit,
+  extractSelectedCartItems,
+  hasPreviewSubtotalDrift,
+  type CheckoutLineSnapshot,
+  type CheckoutPreSubmitDecision,
+} from "@/features/checkout/checkoutCartDrift";
+import {
   clearFlashAdmissionToken,
   readActiveFlashAdmissionToken,
 } from "@/features/checkout/flashSaleQueue";
@@ -207,7 +217,8 @@ export function CheckoutClient({
 }: CheckoutClientProps) {
   const isShopOnVacation = Boolean(shopVacation?.isOnVacation);
   const router = useRouter();
-  const [anchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
+  const [anchorNowMs, setAnchorNowMs] = useState<number>(() => serverNowMs ?? Date.now());
+  const anchorClientMsRef = useRef<number | null>(null);
   const { user, isAuthenticated, loading: sessionLoading, setUser } = useSession();
   const {
     cart,
@@ -281,6 +292,8 @@ export function CheckoutClient({
   const [promoFeedback, setPromoFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [formError, setFormError] = useState<string | null>(initialError);
+  const [cartDriftWarning, setCartDriftWarning] = useState<string | null>(null);
+  const [previewRetryNonce, setPreviewRetryNonce] = useState<number>(0);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [removingUnavailable, setRemovingUnavailable] = useState<boolean>(false);
@@ -301,6 +314,25 @@ export function CheckoutClient({
   selectedVoucherIdRef.current = selectedVoucherId;
   const selectedVoucherCodeRef = useRef<string | null>(null);
   const phoneRefreshInFlightRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+  const previewDriftRetriedKeyRef = useRef<string | null>(null);
+  const previewDriftSyncSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    if (anchorClientMsRef.current === null) {
+      anchorClientMsRef.current = Date.now();
+    }
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const getCurrentServerNowMs = useCallback(() => {
+    const baseClientMs = anchorClientMsRef.current;
+    if (baseClientMs === null) return anchorNowMs;
+    return anchorNowMs + Math.max(0, Date.now() - baseClientMs);
+  }, [anchorNowMs]);
 
   const fetchFreshSession = useCallback(async (): Promise<FreshSessionFetchResult<SessionUser>> => {
     try {
@@ -560,6 +592,89 @@ export function CheckoutClient({
     () => cartItems.map((it) => `${it.raw.sku_id}:${it.raw.quantity}`).join(","),
     [cartItems]
   );
+  const displayedCheckoutLines = useMemo(
+    () =>
+      buildCheckoutLineSnapshots(
+        cartItems.map((it) => it.raw),
+        flashState.activeFlashItemIdBySku
+      ),
+    [cartItems, flashState.activeFlashItemIdBySku]
+  );
+  const expectedPreviewSubtotalVnd = useMemo(
+    () => computePreviewableSubtotalVnd(cartItems.map((it) => it.raw)),
+    [cartItems]
+  );
+  const displayedCheckoutLinesRef = useRef(displayedCheckoutLines);
+  displayedCheckoutLinesRef.current = displayedCheckoutLines;
+  const expectedPreviewSubtotalRef = useRef(expectedPreviewSubtotalVnd);
+  expectedPreviewSubtotalRef.current = expectedPreviewSubtotalVnd;
+  const activeShopIdRef = useRef(activeShopId);
+  activeShopIdRef.current = activeShopId;
+  const previewRequestKeyRef = useRef<string | null>(null);
+
+  const syncCartAfterDrift = useCallback(
+    async (
+      displayedLines: readonly CheckoutLineSnapshot[],
+      expectedSubtotal: number,
+      opts?: { previewKey?: string | null; retryPreviewOnMatch?: boolean }
+    ): Promise<CheckoutPreSubmitDecision | null> => {
+      const checkNowMs = getCurrentServerNowMs();
+      const freshCart = await refreshCart();
+      if (!isMountedRef.current) return null;
+
+      const selectedItems = extractSelectedCartItems(
+        freshCart,
+        activeShopIdRef.current || undefined
+      );
+      const freshFlash = freshCart
+        ? resolveCartFlashSaleState({
+            items: selectedItems.map((it) => ({
+              skuId: it.sku_id,
+              quantity: it.quantity,
+              regularUnitPriceVnd: it.price_vnd,
+            })),
+            serverFlashSales: initialFlashSales,
+            storedFlashItemIdBySku: flashSaleItemBySku,
+            optedOutFlashSkus,
+            nowMs: checkNowMs,
+          })
+        : null;
+
+      const decision = evaluateCheckoutCartBeforeSubmit({
+        displayedLines,
+        refreshedCart: freshCart,
+        shopId: activeShopIdRef.current || undefined,
+        serverFlashItemIdBySku: freshFlash?.activeFlashItemIdBySku,
+        expectedSubtotalVnd: expectedSubtotal,
+      });
+
+      if (decision.reason === "refresh_failed") return decision;
+
+      const shouldClearPreview = !decision.allowSubmit || Boolean(opts?.retryPreviewOnMatch);
+      if (
+        shouldClearPreview &&
+        (opts?.previewKey === undefined || previewStateRef.current?.key === opts.previewKey)
+      ) {
+        previewStateRef.current = null;
+        setPreviewState(null);
+      }
+
+      if (decision.reason === "cart_changed") {
+        anchorClientMsRef.current = Date.now();
+        setAnchorNowMs(checkNowMs);
+        setCartDriftWarning(decision.warningMessage ?? CART_DRIFT_WARNING_MESSAGE);
+      } else if (
+        decision.allowSubmit &&
+        opts?.retryPreviewOnMatch &&
+        (opts.previewKey === undefined || previewRequestKeyRef.current === opts.previewKey)
+      ) {
+        setPreviewRetryNonce((n) => n + 1);
+      }
+
+      return decision;
+    },
+    [getCurrentServerNowMs, refreshCart, initialFlashSales, flashSaleItemBySku, optedOutFlashSkus]
+  );
 
   const selectedAddressKey = selectedAddress?.id ?? "";
   const selectedProvinceCode = selectedAddress?.province_code ?? "";
@@ -682,6 +797,7 @@ export function CheckoutClient({
           flashKey,
         })
       : null;
+  previewRequestKeyRef.current = previewRequestKey;
 
   const previewPending = Boolean(
     isAuthenticated &&
@@ -714,6 +830,8 @@ export function CheckoutClient({
       return;
     }
     let cancelled = false;
+    const snapshotDisplayedLines = displayedCheckoutLinesRef.current;
+    const snapshotExpectedSubtotal = expectedPreviewSubtotalRef.current;
 
     api<{ breakdown: GwDiscountBreakdown; rejected_flash_sale_item_ids?: string[] }>(
       "/api/vouchers/preview",
@@ -727,17 +845,40 @@ export function CheckoutClient({
       }
     )
       .then((res) => {
-        if (!cancelled) {
-          setPreviewState({
-            key: previewRequestKey,
-            status: "ok",
-            breakdown: res.breakdown,
-            rejectedFlashSaleItemIds: Array.isArray(res.rejected_flash_sale_item_ids)
-              ? res.rejected_flash_sale_item_ids
-              : [],
-            error: null,
+        if (cancelled) return;
+        if (
+          hasPreviewSubtotalDrift(snapshotExpectedSubtotal, res.breakdown?.total_subtotal_vnd) &&
+          previewDriftRetriedKeyRef.current !== previewRequestKey
+        ) {
+          previewDriftRetriedKeyRef.current = previewRequestKey;
+          const syncSeq = ++previewDriftSyncSeqRef.current;
+          void syncCartAfterDrift(snapshotDisplayedLines, snapshotExpectedSubtotal, {
+            previewKey: previewRequestKey,
+            retryPreviewOnMatch: true,
+          }).then((decision) => {
+            if (!decision || previewDriftSyncSeqRef.current !== syncSeq) return;
+            if (decision.reason === "refresh_failed") {
+              setPreviewState({
+                key: previewRequestKey,
+                status: "error",
+                breakdown: null,
+                rejectedFlashSaleItemIds: [],
+                error: "Không thể cập nhật giỏ hàng. Bạn tải lại trang rồi thử lại.",
+              });
+            }
           });
+          return;
         }
+        previewDriftRetriedKeyRef.current = null;
+        setPreviewState({
+          key: previewRequestKey,
+          status: "ok",
+          breakdown: res.breakdown,
+          rejectedFlashSaleItemIds: Array.isArray(res.rejected_flash_sale_item_ids)
+            ? res.rejected_flash_sale_item_ids
+            : [],
+          error: null,
+        });
       })
       .catch((err) => {
         if (!cancelled) {
@@ -758,7 +899,7 @@ export function CheckoutClient({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewRequestKey]);
+  }, [previewRequestKey, previewRetryNonce]);
 
   const orderAttemptSignature = useMemo(
     () =>
@@ -945,6 +1086,14 @@ export function CheckoutClient({
       selectedVoucherCodeRef.current = res.voucher.code;
       if (
         res.breakdown &&
+        hasPreviewSubtotalDrift(expectedPreviewSubtotalVnd, res.breakdown.total_subtotal_vnd)
+      ) {
+        previewDriftRetriedKeyRef.current = null;
+        await syncCartAfterDrift(displayedCheckoutLines, expectedPreviewSubtotalVnd, {
+          retryPreviewOnMatch: true,
+        });
+      } else if (
+        res.breakdown &&
         isAuthenticated &&
         activeShopId &&
         cartItems.length > 0 &&
@@ -999,6 +1148,7 @@ export function CheckoutClient({
     if (tr.rotateKey) setIdempotencyKey(generateClientAttemptKey());
     setFormError(null);
     setFormErrorCode(null);
+    setCartDriftWarning(null);
   };
 
   const handleOptOutAllFlashSkus = () => {
@@ -1071,8 +1221,46 @@ export function CheckoutClient({
     submittingRef.current = true;
     setFormError(null);
     setFormErrorCode(null);
+    setCartDriftWarning(null);
     setSessionExpired(false);
     setIsSubmitting(true);
+
+    // L2: refresh authoritative server cart right before placing order so displayed lines and
+    // server order items never diverge silently.
+    const preSubmitDecision = await syncCartAfterDrift(
+      displayedCheckoutLines,
+      expectedPreviewSubtotalVnd,
+      { previewKey: previewRequestKey }
+    );
+    if (!preSubmitDecision) {
+      submittingRef.current = false;
+      return;
+    }
+
+    if (!preSubmitDecision.allowSubmit) {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      if (preSubmitDecision.reason === "refresh_failed") {
+        const sessionCheck = await fetchFreshSession();
+        if (!isMountedRef.current) return;
+        if (sessionCheck.status === "unauthenticated") {
+          setUser(null);
+          setSessionExpired(true);
+          setFormError("Phiên đăng nhập đã hết hạn.");
+          return;
+        }
+        setFormError(
+          preSubmitDecision.errorMessage ||
+            "Không thể kiểm tra giỏ hàng lúc này. Bạn thử bấm Đặt hàng lại sau giây lát."
+        );
+        return;
+      }
+      previewDriftRetriedKeyRef.current = null;
+      if (preSubmitDecision.errorMessage) {
+        setFormError(preSubmitDecision.errorMessage);
+      }
+      return;
+    }
 
     if (activePaymentSubmission.needsPhoneRefresh) {
       const phoneDecision = await resolveCheckoutPhoneVerification({
@@ -1905,6 +2093,18 @@ export function CheckoutClient({
         <div className="lg:hidden">{renderUnavailableItemsAlert()}</div>
       )}
 
+      {cartDriftWarning && (
+        <Alert
+          className="border-badge-warning-ink/30 bg-badge-warning-bg text-badge-warning-ink"
+          role="alert"
+        >
+          <AlertTriangle className="size-4 text-badge-warning-ink" aria-hidden="true" />
+          <AlertDescription className="text-xs text-badge-warning-ink">
+            {cartDriftWarning}
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Button
         type="button"
         size="lg"
@@ -2500,11 +2700,6 @@ export function CheckoutClient({
                               )}
                             {!allowed && reason && (
                               <span className="text-xs font-medium text-destructive">{reason}</span>
-                            )}
-                            {blockCode === "PHONE_NOT_VERIFIED" && (
-                              <span className="text-xs text-muted-foreground">
-                                Cần xác minh số điện thoại trước khi đặt hàng COD.
-                              </span>
                             )}
                           </span>
                         </label>

@@ -635,6 +635,8 @@ func New(deps Dependencies) http.Handler {
 					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesWrite)).Put("/assistant/policies/{slug}", h.assistant.handleAdminUpsertPolicyDoc)
 					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesWrite)).Delete("/assistant/policies/{slug}", h.assistant.handleAdminDeletePolicyDoc)
 					admin.With(middleware.RequireCapability(auth.CapSupportTicketsRead)).Get("/assistant/quality-stats", h.assistant.handleAdminGetQualityStats)
+					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesRead)).Get("/assistant/shop-usage", h.assistant.handleAdminListShopAssistantUsage)
+					admin.With(middleware.RequireCapability(auth.CapAssistantPoliciesWrite)).Patch("/assistant/shops/{shop_id}/controls", h.assistant.handleAdminUpdateShopAssistantControls)
 				})
 			})
 		})

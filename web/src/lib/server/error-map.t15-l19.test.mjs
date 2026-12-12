@@ -47,7 +47,10 @@ test("T15/L19: BUYER_BLOCKED_BY_SHOP maps to specific blocked-chat Vietnamese me
   assert.equal(fromCanonical.status, 403);
   assert.equal(fromCanonical.code, "BUYER_BLOCKED_BY_SHOP");
   assert.equal(fromCanonical.specific, true);
-  assert.equal(fromCanonical.message, "Cửa hàng hiện không nhận tin nhắn từ tài khoản của bạn.");
+  assert.equal(
+    fromCanonical.message,
+    "Cửa hàng đã chặn tin nhắn từ tài khoản của bạn. Nếu cần hỗ trợ về đơn hàng, vui lòng liên hệ bộ phận hỗ trợ."
+  );
 
   const fromPrefixed = sanitizeGatewayError(403, {
     error: {
@@ -57,7 +60,10 @@ test("T15/L19: BUYER_BLOCKED_BY_SHOP maps to specific blocked-chat Vietnamese me
   });
   assert.equal(fromPrefixed.code, "BUYER_BLOCKED_BY_SHOP");
   assert.equal(fromPrefixed.specific, true);
-  assert.equal(fromPrefixed.message, "Cửa hàng hiện không nhận tin nhắn từ tài khoản của bạn.");
+  assert.equal(
+    fromPrefixed.message,
+    "Cửa hàng đã chặn tin nhắn từ tài khoản của bạn. Nếu cần hỗ trợ về đơn hàng, vui lòng liên hệ bộ phận hỗ trợ."
+  );
 });
 
 test("T15/L19: CART_LIMIT_EXCEEDED maps to specific cart-limit Vietnamese message", () => {
@@ -72,7 +78,7 @@ test("T15/L19: CART_LIMIT_EXCEEDED maps to specific cart-limit Vietnamese messag
   assert.equal(fromCanonical.specific, true);
   assert.equal(
     fromCanonical.message,
-    "Giỏ hàng đã đủ số sản phẩm tối đa. Hãy bớt sản phẩm rồi thêm lại."
+    "Giỏ hàng đã đạt giới hạn tối đa 100 mặt hàng. Vui lòng xóa bớt sản phẩm trước khi thêm mới."
   );
 
   const fromPrefixed = sanitizeGatewayError(409, {
@@ -85,12 +91,13 @@ test("T15/L19: CART_LIMIT_EXCEEDED maps to specific cart-limit Vietnamese messag
   assert.equal(fromPrefixed.specific, true);
   assert.equal(
     fromPrefixed.message,
-    "Giỏ hàng đã đủ số sản phẩm tối đa. Hãy bớt sản phẩm rồi thêm lại."
+    "Giỏ hàng đã đạt giới hạn tối đa 100 mặt hàng. Vui lòng xóa bớt sản phẩm trước khi thêm mới."
   );
 });
 
 test("T15/L19: VOUCHER_NEW_USER_ONLY takes precedence over generic voucher fallback", () => {
-  const expectedMsg = "Mã giảm giá này chỉ áp dụng cho khách hàng lần đầu mua tại cửa hàng.";
+  const expectedMsg =
+    "Mã giảm giá này chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng. Vui lòng chọn mã giảm giá khác.";
 
   const fromCanonical = sanitizeGatewayError(409, {
     error: {
@@ -117,7 +124,8 @@ test("T15/L19: VOUCHER_NEW_USER_ONLY takes precedence over generic voucher fallb
 });
 
 test("T15/L19: REFUND_EXCEEDS_PAID matches both canonical code and real Rust Display message", () => {
-  const expectedMsg = "Số tiền hoàn vượt quá số tiền đơn hàng đã thanh toán.";
+  const expectedMsg =
+    "Số tiền hoàn vượt quá số tiền đơn hàng đã thanh toán. Vui lòng kiểm tra lại số tiền cần hoàn.";
 
   const fromPrefixedRust = sanitizeGatewayError(409, {
     error: {

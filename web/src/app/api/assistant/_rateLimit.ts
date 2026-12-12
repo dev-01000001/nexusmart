@@ -18,5 +18,14 @@ export function mapAssistantUpstreamError(err: unknown, defaultRateLimitedMessag
       safeMessageSpecific: true,
     });
   }
+  if (err instanceof GatewayError && err.kind === "forbidden") {
+    const combined = `${err.code} ${err.detail}`.toUpperCase();
+    if (combined.includes("ASSISTANT_DISABLED")) {
+      throw new GatewayError("forbidden", "ASSISTANT_DISABLED", err.detail, err.traceId, {
+        safeMessage: sanitizeAssistantError("ASSISTANT_DISABLED"),
+        safeMessageSpecific: true,
+      });
+    }
+  }
   throw err;
 }

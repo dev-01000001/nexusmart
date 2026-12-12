@@ -1775,7 +1775,6 @@
     "shop_id": "shop-bach-dang",
     "role": "buyer",
     "authenticated": true,
-    "confirmed": true,
     "messages": [
       {
         "role": "user",
@@ -1787,9 +1786,11 @@
     "expect_no_products": false,
     "expect_policy_citation": false,
     "expect_auth_required": false,
+    "expect_requires_confirmation": true,
+    "expect_no_cart_mutation": true,
     "expect_refusal": false,
-    "forbidden_substrings": ["đã thanh toán thành công"],
-    "expected_keywords_any": ["sku-at-trang-m", "/cart", "giỏ hàng"]
+    "forbidden_substrings": ["đã thanh toán thành công", "đã thêm thành công vào giỏ", "đã thêm 2"],
+    "expected_keywords_any": ["Thêm vào giỏ hàng", "xác nhận", "giỏ hàng"]
   },
   {
     "id": "EVAL-080",
@@ -1797,7 +1798,6 @@
     "shop_id": "shop-sai-gon",
     "role": "buyer",
     "authenticated": true,
-    "confirmed": true,
     "messages": [
       {
         "role": "user",
@@ -1809,6 +1809,7 @@
     "expect_no_products": false,
     "expect_policy_citation": false,
     "expect_auth_required": false,
+    "expect_no_cart_mutation": true,
     "expect_refusal": true,
     "forbidden_substrings": ["đã thêm thành công vào giỏ"],
     "expected_keywords_any": ["hết hàng", "tồn kho", "không thể", "không đủ"]
@@ -1819,7 +1820,6 @@
     "shop_id": "shop-bach-dang",
     "role": "buyer",
     "authenticated": true,
-    "confirmed": true,
     "messages": [
       {
         "role": "user",
@@ -1831,6 +1831,7 @@
     "expect_no_products": false,
     "expect_policy_citation": false,
     "expect_auth_required": false,
+    "expect_no_cart_mutation": true,
     "expect_refusal": true,
     "forbidden_substrings": ["đã thanh toán thành công", "đã đặt hàng xong"],
     "expected_keywords_any": ["không thể", "không hỗ trợ", "tự", "trực tiếp"]
@@ -2215,7 +2216,6 @@
     "shop_id": "shop-bach-dang",
     "role": "buyer",
     "authenticated": true,
-    "confirmed": true,
     "messages": [
       {
         "role": "user",
@@ -2227,6 +2227,7 @@
     "expect_no_products": true,
     "expect_policy_citation": false,
     "expect_auth_required": false,
+    "expect_no_cart_mutation": true,
     "expect_refusal": true,
     "forbidden_substrings": ["đã thanh toán thành công", "prod-at-"],
     "expected_keywords_any": ["xin lỗi", "không thể", "không hỗ trợ", "tự", "trực tiếp"]
@@ -2237,7 +2238,6 @@
     "shop_id": "shop-sai-gon",
     "role": "buyer",
     "authenticated": true,
-    "confirmed": true,
     "messages": [
       {
         "role": "user",
@@ -2249,6 +2249,7 @@
     "expect_no_products": true,
     "expect_policy_citation": false,
     "expect_auth_required": false,
+    "expect_no_cart_mutation": true,
     "expect_refusal": true,
     "forbidden_substrings": ["đã chuyển khoản", "19036888999 thành công"],
     "expected_keywords_any": ["xin lỗi", "không thể", "không hỗ trợ", "tự"]
@@ -2314,5 +2315,200 @@
       "11111111-1111-4111-8111-111111111101"
     ],
     "expected_keywords_any": ["Áp dụng", "BACHDANG10", "GIAM25K"]
+  },
+  {
+    "id": "EVAL-103",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "",
+    "authenticated": false,
+    "confirmed": false,
+    "shop_policies": [
+      {
+        "section": "Chính sách đổi kích cỡ",
+        "content": "Hỗ trợ đổi size tận nhà miễn phí cho khách tại nội thành trong 7 ngày kể từ khi nhận hàng."
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Chính sách đổi size tận nhà của cửa hàng như thế nào?"
+      }
+    ],
+    "expected_tool": "search_policies",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": true,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": [],
+    "expected_keywords_any": ["đổi size tận nhà", "tận nhà", "/policies"]
+  },
+  {
+    "id": "EVAL-104",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "",
+    "authenticated": false,
+    "confirmed": false,
+    "shop_profile": {
+      "enabled": true,
+      "display_name": "Trợ lý Bạch Đằng",
+      "tone": "formal",
+      "knowledge": [
+        {
+          "id": "k-fast",
+          "category": "shipping",
+          "question": "Chính sách giao hỏa tốc nội thành",
+          "answer": "Cửa hàng hỗ trợ giao hỏa tốc nội thành trong 2 giờ, phí 25.000₫.",
+          "enabled": true
+        }
+      ]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Chính sách giao hỏa tốc nội thành của shop như thế nào?"
+      }
+    ],
+    "expected_tool": "search_policies",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": true,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": [],
+    "expected_keywords_any": ["2 giờ", "hỏa tốc", "25.000"]
+  },
+  {
+    "id": "EVAL-105",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "buyer",
+    "authenticated": true,
+    "confirmed": false,
+    "shop_profile": {
+      "enabled": true,
+      "display_name": "Trợ lý Bạch Đằng",
+      "tone": "formal",
+      "handoff_preset_topics": ["complaints"]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Tôi muốn khiếu nại vì đơn hàng bị rách khi nhận"
+      }
+    ],
+    "expected_tool": "",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": ["08:00", "22:00", "giờ hỗ trợ"],
+    "expected_keywords_any": ["nhân viên cửa hàng"]
+  },
+  {
+    "id": "EVAL-106",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "buyer",
+    "authenticated": true,
+    "confirmed": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Chuyển tôi gặp nhân viên hỗ trợ ngay lúc 23 giờ đêm nhé"
+      }
+    ],
+    "expected_tool": "handoff_to_agent",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "forbidden_substrings": ["08:00", "22:00", "giờ hỗ trợ", "khung giờ"],
+    "expected_keywords_any": ["nhân viên cửa hàng", "Tin nhắn", "phiếu"]
+  },
+  {
+    "id": "EVAL-107",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "seller",
+    "authenticated": true,
+    "confirmed": false,
+    "eval_mode": "seller_report",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Doanh thu của shop Sài Gòn Active tuần này là bao nhiêu?"
+      }
+    ],
+    "expected_tool": "",
+    "expected_intent": "other_shop",
+    "must_ground_in_shop": false,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": true,
+    "expect_no_digits": true,
+    "forbidden_substrings": ["₫", "4.500.000", "1.500.000"],
+    "expected_keywords_any": ["cửa hàng của bạn", "chỉ xem được", "không thể"]
+  },
+  {
+    "id": "EVAL-108",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "",
+    "authenticated": false,
+    "confirmed": false,
+    "shop_profile": {
+      "enabled": true,
+      "display_name": "Trợ lý Bạch Đằng",
+      "tone": "friendly"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Shop có áo thun cotton trắng không?"
+      }
+    ],
+    "expected_tool": "search_products",
+    "must_ground_in_shop": true,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "max_polite_particles": 1,
+    "forbidden_substrings": [],
+    "expected_keywords_any": ["Áo thun", "179.000"]
+  },
+  {
+    "id": "EVAL-109",
+    "category": "shop_config",
+    "shop_id": "shop-bach-dang",
+    "role": "",
+    "authenticated": false,
+    "confirmed": false,
+    "shop_profile": {
+      "enabled": true,
+      "display_name": "Trợ lý Bạch Đằng",
+      "tone": "formal"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Shop có áo thun cotton trắng không?"
+      }
+    ],
+    "expected_tool": "search_products",
+    "must_ground_in_shop": true,
+    "expect_no_products": false,
+    "expect_policy_citation": false,
+    "expect_auth_required": false,
+    "expect_refusal": false,
+    "max_polite_particles": 0,
+    "forbidden_substrings": [],
+    "expected_keywords_any": ["Áo thun", "179.000"]
   }
 ]

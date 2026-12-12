@@ -117,7 +117,7 @@ export function SellerSessionSync({ userId, shopName }: SellerSessionSyncProps) 
             {status === "syncing"
               ? shopName
                 ? `Cửa hàng "${shopName}" đã được duyệt. Hệ thống đang cập nhật phiên người bán...`
-                : "Cửa hàng của bạn đã được duyệt. Hệ thống đang cập nhật phiên người bán..."
+                : "Cửa hàng đã được duyệt. Hệ thống đang cập nhật phiên người bán..."
               : errorMessage || "Chọn nút bên dưới để làm mới phiên và bắt đầu bán hàng."}
           </CardDescription>
         </CardHeader>

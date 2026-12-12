@@ -313,9 +313,9 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
     assert.equal(normalizeStatus(escData.return_request?.status), "ESCALATED");
   });
 
-  it("b) Seller real pages (/seller/chat, /seller/profile, /seller/engagement, /seller/ai-reports) & Seller AI BFF on ROOT_HOST + RBAC/CSRF", async () => {
+  it("b) Seller real pages (/seller/chat, /seller/profile, /seller/engagement, /seller/assistant) & Seller AI BFF on ROOT_HOST + RBAC/CSRF", async () => {
     const anonRoot = new Browser("seller-pages-anon").at(ROOT_HOST);
-    const sellerPages = ["/seller/chat", "/seller/profile", "/seller/engagement", "/seller/ai-reports"];
+    const sellerPages = ["/seller/chat", "/seller/profile", "/seller/engagement", "/seller/assistant"];
 
     // 1. Unauthenticated requests to seller pages redirect to /login on ROOT_HOST.
     for (const path of sellerPages) {
@@ -333,6 +333,21 @@ describe("07. Buyer returns, Seller real pages + AI BFF & Admin returns/config o
       expectStatus(res, 200, `seller GET ${ROOT_HOST}${path}`);
       assertNoInternalErrorLeak(res.text, `seller GET ${path}`);
     }
+
+    // 2b. Logged-in seller GET /seller/ai-reports returns 308 -> /seller/assistant?tab=reports.
+    const aiReportsRedirect = await sellerRoot.page("/seller/ai-reports");
+    expectStatus(aiReportsRedirect, 308, `seller GET ${ROOT_HOST}/seller/ai-reports`);
+    const aiReportsLoc = new URL(aiReportsRedirect.location, `http://${ROOT_HOST}`);
+    assert.equal(
+      `${aiReportsLoc.pathname}${aiReportsLoc.search}`,
+      "/seller/assistant?tab=reports",
+      `seller GET /seller/ai-reports must redirect 308 to /seller/assistant?tab=reports, got ${aiReportsRedirect.location}`
+    );
+    assert.equal(
+      bare(aiReportsLoc.host),
+      bare(ROOT_HOST),
+      `seller GET /seller/ai-reports redirect must stay on ROOT_HOST, got ${aiReportsRedirect.location}`
+    );
 
     // 3. Seller AI BFF routes return 200 with expected structure.
     const reportRes = await sellerRoot.post("/api/seller/assistant/report", {

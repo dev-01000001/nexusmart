@@ -1,0 +1,249 @@
+// Pure command palette helpers for Seller Center (menu items + dynamic ⌘K data search actions).
+// Kept free of React / lucide-react / `@/` alias imports so `node --test` can import directly.
+
+export interface SellerCommandItem {
+  label: string;
+  group: string;
+  href: string;
+  keywords?: string[];
+}
+
+export const SELLER_DATA_SEARCH_GROUP = "Tìm trong dữ liệu";
+
+export function buildSellerCommandItems({
+  hasOperationalShop,
+}: {
+  hasOperationalShop: boolean;
+}): SellerCommandItem[] {
+  if (!hasOperationalShop) {
+    return [
+      {
+        label: "Mở cửa hàng",
+        group: "Đăng ký cửa hàng",
+        href: "/seller",
+        keywords: ["mo cua hang", "dang ky cua hang", "mo gian hang", "dang ky shop", "onboarding"],
+      },
+      {
+        label: "Về trang chủ NexusMart",
+        group: "Nền tảng",
+        href: "/",
+        keywords: ["trang chu", "nexusmart"],
+      },
+    ];
+  }
+
+  return [
+    {
+      label: "Tổng quan",
+      group: "Vận hành",
+      href: "/seller",
+      keywords: ["tong quan", "hom nay", "dashboard", "bieu do", "doanh thu", "bao cao"],
+    },
+    {
+      label: "Đơn hàng",
+      group: "Vận hành",
+      href: "/seller/orders",
+      keywords: ["don hang", "xac nhan", "van chuyen", "giao hang", "cod", "vietqr"],
+    },
+    {
+      label: "Trả hàng/Hoàn tiền",
+      group: "Vận hành",
+      href: "/seller/returns",
+      keywords: ["tra hang", "hoan tien", "doi tra", "tranh chap", "return"],
+    },
+    {
+      label: "Sản phẩm",
+      group: "Vận hành",
+      href: "/seller/products",
+      keywords: ["san pham", "sku", "ton kho", "nhap hang", "bien the", "csv"],
+    },
+    {
+      label: "Bộ sưu tập",
+      group: "Vận hành",
+      href: "/seller/products/collections",
+      keywords: ["bo suu tap", "collection", "nhom san pham", "tu dong", "thu cong"],
+    },
+    {
+      label: "Khuyến mãi",
+      group: "Vận hành",
+      href: "/seller/promotions",
+      keywords: ["khuyen mai", "ma giam gia", "voucher", "flash sale", "chuong trinh"],
+    },
+    {
+      label: "Tài chính",
+      group: "Vận hành",
+      href: "/seller/finance",
+      keywords: ["tai chinh", "so du", "doi soat", "so cai", "hoa hong", "ngan hang"],
+    },
+    {
+      label: "Khách hàng",
+      group: "Khách hàng",
+      href: "/seller/customers",
+      keywords: [
+        "khach hang",
+        "danh sach khach hang",
+        "ho so khach",
+        "crm",
+        "ghi chu",
+        "nhan",
+        "tag",
+      ],
+    },
+    {
+      label: "Tin nhắn",
+      group: "Khách hàng",
+      href: "/seller/chat",
+      keywords: ["tin nhan", "chat", "hop thu", "khach hang", "hoi thoai"],
+    },
+    {
+      label: "Đánh giá",
+      group: "Khách hàng",
+      href: "/seller/engagement?tab=reviews",
+      keywords: ["danh gia", "thong bao & danh gia", "thong bao", "tuong tac", "ai"],
+    },
+    {
+      label: "Thông báo",
+      group: "Khách hàng",
+      href: "/seller/engagement?tab=notifications",
+      keywords: ["thong bao", "thong bao & danh gia", "chuong", "thong bao day"],
+    },
+    {
+      label: "Thiết kế website",
+      group: "Cửa hàng",
+      href: "/seller/site",
+      keywords: [
+        "thiet ke website",
+        "website cua hang",
+        "site ban hang",
+        "template",
+        "mau giao dien",
+        "ten mien",
+        "xuat ban",
+      ],
+    },
+    {
+      label: "Trang nội dung",
+      group: "Cửa hàng",
+      href: "/seller/site/pages",
+      keywords: ["trang noi dung", "trang tinh", "gioi thieu", "chinh sach", "pages"],
+    },
+    {
+      label: "Menu điều hướng",
+      group: "Cửa hàng",
+      href: "/seller/site?tab=navigation",
+      keywords: ["menu dieu huong", "dieu huong", "navigation", "header", "footer"],
+    },
+    {
+      label: "Tối ưu tìm kiếm trang chủ",
+      group: "Cửa hàng",
+      href: "/seller/site?tab=seo",
+      keywords: [
+        "toi uu tim kiem trang chu",
+        "seo trang chu",
+        "seo",
+        "meta title",
+        "meta description",
+        "og image",
+      ],
+    },
+    {
+      label: "Trợ lý AI",
+      group: "Cửa hàng",
+      href: "/seller/assistant",
+      keywords: [
+        "tro ly ai",
+        "cau hoi thuong gap",
+        "chatbot",
+        "bao cao ai",
+        "phan tich",
+        "doanh thu",
+        "tro ly",
+      ],
+    },
+    {
+      label: "Cài đặt",
+      group: "Cửa hàng",
+      href: "/seller/profile",
+      keywords: [
+        "cai dat",
+        "cai dat cua hang",
+        "ho so cua hang",
+        "ho so",
+        "kho lay hang",
+        "dia chi",
+        "van chuyen",
+        "mien phi van chuyen",
+        "freeship",
+        "tra loi tu dong",
+        "loi chao tu dong",
+      ],
+    },
+    {
+      label: "Thêm sản phẩm",
+      group: "Thao tác nhanh",
+      href: "/seller/products/new",
+      keywords: ["them san pham", "them san pham moi", "tao sku", "dang ban"],
+    },
+    {
+      label: "Tạo bộ sưu tập mới",
+      group: "Thao tác nhanh",
+      href: "/seller/products/collections/new",
+      keywords: ["tao bo suu tap moi", "them bo suu tap", "collection"],
+    },
+    {
+      label: "Đơn chờ chuẩn bị",
+      group: "Thao tác nhanh",
+      href: "/seller/orders?status=CONFIRMED",
+      keywords: ["don cho chuan bi", "don cho xac nhan", "confirmed", "xu ly"],
+    },
+    {
+      label: "SKU sắp hết hàng",
+      group: "Thao tác nhanh",
+      href: "/seller/products?filter=LOW_OOS",
+      keywords: ["sku sap het hang", "ton kho thap", "nhap ton"],
+    },
+    {
+      label: "Xử lý yêu cầu trả hàng/hoàn tiền",
+      group: "Thao tác nhanh",
+      href: "/seller/returns",
+      keywords: ["duyet yeu cau doi tra", "tra hang", "hoan tien", "return"],
+    },
+    {
+      label: "Quản lý tên miền riêng",
+      group: "Thao tác nhanh",
+      href: "/seller/site/domains",
+      keywords: ["ten mien rieng", "dns", "domain", "website"],
+    },
+    {
+      label: "Xem trước bản nháp website",
+      group: "Thao tác nhanh",
+      href: "/seller/site/preview",
+      keywords: ["xem truoc ban nhap", "preview website", "preview site"],
+    },
+  ];
+}
+
+/**
+ * Builds dynamic ⌘K data search actions (orders & products) when the user enters >= 2 chars.
+ */
+export function buildSellerSearchCommandItems(query: string): SellerCommandItem[] {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) {
+    return [];
+  }
+  const encoded = encodeURIComponent(trimmed);
+  return [
+    {
+      label: `Tìm đơn hàng “${trimmed}”`,
+      group: SELLER_DATA_SEARCH_GROUP,
+      href: `/seller/orders?q=${encoded}`,
+      keywords: ["don hang", "ma don", trimmed],
+    },
+    {
+      label: `Tìm sản phẩm “${trimmed}”`,
+      group: SELLER_DATA_SEARCH_GROUP,
+      href: `/seller/products?q=${encoded}`,
+      keywords: ["san pham", "sku", trimmed],
+    },
+  ];
+}

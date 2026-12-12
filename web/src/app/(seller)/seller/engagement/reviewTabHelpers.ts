@@ -2,9 +2,23 @@
 // Uses `review_count` from `/api/seller/products`; never relies on `rating_count`.
 // Safe for client components and `node --test` (type stripping).
 
+export type SellerInteractionTab = "reviews" | "notifications";
+
 export interface ReviewableSellerProduct {
   name: string;
   review_count?: number;
+}
+
+export function resolveInteractionTabParam(raw: string | null | undefined): SellerInteractionTab {
+  const key = (raw ?? "").trim().toLowerCase();
+  if (key === "notifications" || key === "thong-bao") {
+    return "notifications";
+  }
+  return "reviews";
+}
+
+export function getInteractionPageTitle(tab: SellerInteractionTab): string {
+  return tab === "notifications" ? "Thông báo" : "Đánh giá";
 }
 
 export function getProductReviewCount(
@@ -15,6 +29,12 @@ export function getProductReviewCount(
     return 0;
   }
   return Math.trunc(raw);
+}
+
+export function canShowAiReviewSummaryButton(
+  product: { review_count?: number } | null | undefined
+): boolean {
+  return getProductReviewCount(product) >= 1;
 }
 
 export function filterReviewedProducts<T extends ReviewableSellerProduct>(

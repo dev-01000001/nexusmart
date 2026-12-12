@@ -13,7 +13,7 @@ import SellerProfileClient from "./SellerProfileClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Hồ sơ cửa hàng",
+  title: "Cài đặt cửa hàng",
 };
 
 export default async function SellerProfileOpsPage() {

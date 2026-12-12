@@ -1443,7 +1443,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           responseStats ? (
             <span className="tabular-nums">
               {responseStats.conversations_considered > 0
-                ? `Tỷ lệ phản hồi: ${responseStats.response_rate_pct}% · Thời gian phản hồi TB: ${formatAvgResponseTimeVi(responseStats.avg_first_response_seconds, responseStats.conversations_considered)} (${responseStats.window_days} ngày gần nhất)`
+                ? `Tỷ lệ phản hồi: ${responseStats.response_rate_pct}% · Thời gian phản hồi trung bình: ${formatAvgResponseTimeVi(responseStats.avg_first_response_seconds, responseStats.conversations_considered)} (${responseStats.window_days} ngày gần nhất)`
                 : `Tỷ lệ phản hồi (${responseStats.window_days} ngày): chưa có hội thoại đủ điều kiện tính`}
             </span>
           ) : undefined
@@ -1908,7 +1908,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
                                         <span>Không yêu cầu đơn tối thiểu</span>
                                       )}
                                       {card.endsAt ? (
-                                        <span>HSD: {formatDateTimeVi(card.endsAt)}</span>
+                                        <span>Hạn sử dụng: {formatDateTimeVi(card.endsAt)}</span>
                                       ) : null}
                                     </div>
                                   </div>
@@ -2407,7 +2407,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
           <SheetHeader>
             <SheetTitle>Khách hàng đã chặn</SheetTitle>
             <SheetDescription>
-              Khách hàng trong danh sách này không thể gửi tin nhắn mới tới cửa hàng của bạn.
+              Khách hàng trong danh sách này không thể gửi tin nhắn mới tới cửa hàng.
             </SheetDescription>
           </SheetHeader>
 

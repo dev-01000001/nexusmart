@@ -328,10 +328,21 @@ export function TemplateGalleryTab({
                 <AlertDialogTitle>
                   Bạn có chắc muốn áp dụng mẫu {confirmTemplate.name}?
                 </AlertDialogTitle>
-                <AlertDialogDescription>
-                  Mẫu <strong>{confirmTemplate.name}</strong> sẽ được áp dụng vào{" "}
-                  <strong>bản nháp</strong>. Website đang hiển thị của cửa hàng vẫn giữ nguyên cho
-                  tới khi bạn chọn Xuất bản.
+                <AlertDialogDescription asChild>
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    <p>
+                      Mẫu mới sẽ thay toàn bộ khối và nội dung trên các trang, cùng màu nhấn, font
+                      và ảnh dự phòng trong bản nháp, kể cả các thay đổi chưa lưu.
+                    </p>
+                    <p>
+                      <strong className="font-medium text-foreground">Giữ nguyên:</strong> tên cửa
+                      hàng, khẩu hiệu, logo, menu và phần tối ưu tìm kiếm.
+                    </p>
+                    <p>
+                      Website đang hiển thị không đổi cho tới khi bạn xuất bản. Ngay sau khi áp
+                      dụng, bạn có thể bấm Hoàn tác đổi mẫu để lấy lại bản trước.
+                    </p>
+                  </div>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -345,7 +356,7 @@ export function TemplateGalleryTab({
                 >
                   {applyingTemplateId === confirmTemplate.id
                     ? "Đang áp dụng..."
-                    : "Áp dụng vào bản nháp"}
+                    : "Áp dụng mẫu này"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>

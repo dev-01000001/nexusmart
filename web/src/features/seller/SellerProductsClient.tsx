@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -23,6 +23,10 @@ import {
   EmptyState,
   ErrorState,
   IndexTable,
+  IndexTableSelectAllCheckbox,
+  IndexTableSelectAllHead,
+  IndexTableSelectCheckbox,
+  IndexTableSelectRowCell,
   MetricStrip,
   PageHeader,
   StatusBadge,
@@ -84,7 +88,6 @@ import {
   SELLER_PRODUCTS_PAGE_SIZE,
   SELLER_PRODUCT_TAB_FILTER_KEYS,
   STOCK_HISTORY_PAGE_SIZE,
-  buildSellerProductsQuery,
   buildStockHistoryQuery,
   canConfirmImportJob,
   createInitialSellerProductTabCounts,
@@ -113,20 +116,30 @@ import {
   type GwSellerSku,
 } from "./sellerApiTypes";
 import {
+  SELLER_PRODUCT_SORT_OPTIONS,
   applyStockUpdateToProducts,
   buildSellerProductsListContextKey,
+  buildSellerProductsRequestQuery,
+  buildSellerProductsUrlSearch,
+  formatBulkVisibilityResultToast,
   formatCsvImportRowErrorDetail,
   formatStockHistoryReason,
   getImportModeLabel,
   getImportRowStatusMeta,
   getStockHistoryChangeMeta,
+  normalizeSellerProductFilterParam,
+  normalizeSellerProductsSortBy,
+  partitionProductsForBulkVisibility,
   shouldApplyStockUpdateToList,
+  shouldHideStaleProducts,
   translateProductImportErrorExtended,
   translateProductImportRowErrorExtended,
   updateStockDraftForSavedSku,
+  type BulkProductVisibilityAction,
   type ProductImportJobWithMode,
   type ProductImportMode,
   type ProductImportRowWithUpsert,
+  type SellerProductSortBy,
 } from "./SellerProductsHelpers";
 import { parseUiState } from "./types";
 
@@ -176,17 +189,6 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function normalizeInitialFilter(raw: string | null): SellerProductFilterKey {
-  if (raw === "low" || raw === "oos" || raw === "LOW_OOS" || raw === "OUT_OF_STOCK") {
-    return "LOW_OOS";
-  }
-  if (raw === "active") return "APPROVED";
-  if (raw && ["all", "APPROVED", "PENDING", "REJECTED", "HIDDEN"].includes(raw)) {
-    return raw as SellerProductFilterKey;
-  }
-  return "all";
-}
-
 function mapLegacyTone(tone: string): StatusTone {
   switch (tone) {
     case "pos":
@@ -204,6 +206,9 @@ export interface SellerProductsClientProps {
   initialProducts: GwSellerProduct[];
   initialTotal: number;
   initialTabCounts?: SellerProductTabCounts;
+  initialFilter?: SellerProductFilterKey;
+  initialQuery?: string;
+  initialSort?: SellerProductSortBy;
   categories: GwCategory[];
   loadError: string | null;
 }
@@ -212,12 +217,24 @@ export function SellerProductsClient({
   initialProducts,
   initialTotal,
   initialTabCounts,
+  initialFilter: initialFilterProp,
+  initialQuery: initialQueryProp,
+  initialSort: initialSortProp,
   categories,
   loadError,
 }: SellerProductsClientProps) {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const currentSearchString = searchParams.toString();
   const uiState = parseUiState(searchParams.get("state"));
-  const initialFilter = normalizeInitialFilter(searchParams.get("filter"));
+  const initialFilter =
+    initialFilterProp ?? normalizeSellerProductFilterParam(searchParams.get("filter"));
+  const initialQuery = initialQueryProp ?? (searchParams.get("q") ?? "").trim();
+  const initialSort = initialSortProp ?? normalizeSellerProductsSortBy(searchParams.get("sort"));
+  const hasSsrMatchedInitialParams =
+    initialFilterProp !== undefined ||
+    initialQueryProp !== undefined ||
+    initialSortProp !== undefined;
   const { shop, showToast } = useSellerContext();
 
   const [products, setProducts] = useState<GwSellerProduct[]>(initialProducts);
@@ -236,10 +253,16 @@ export function SellerProductsClient({
   );
 
   const [filter, setFilter] = useState<SellerProductFilterKey>(initialFilter);
-  const [queryInput, setQueryInput] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [queryInput, setQueryInput] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<SellerProductSortBy>(initialSort);
   const [showFilters, setShowFilters] = useState(true);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkConfirmAction, setBulkConfirmAction] = useState<BulkProductVisibilityAction | null>(
+    null
+  );
+  const [bulkVisibilityBusy, setBulkVisibilityBusy] = useState(false);
 
   const [expandedProductIds, setExpandedProductIds] = useState<Record<string, boolean>>({});
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>(() => {
@@ -290,12 +313,33 @@ export function SellerProductsClient({
   const productsLoadSeqRef = useRef(0);
   const historyLoadSeqRef = useRef(0);
   const tabCountsLoadSeqRef = useRef(0);
-  const skippedInitialProductsFetchRef = useRef(initialFilter === "all");
+  const skippedInitialProductsFetchRef = useRef(
+    hasSsrMatchedInitialParams ||
+      (initialFilter === "all" && initialQuery === "" && initialSort === "newest")
+  );
+  const currentViewKey = useMemo(
+    () =>
+      buildSellerProductsRequestQuery({
+        page,
+        pageSize: SELLER_PRODUCTS_PAGE_SIZE,
+        filter,
+        categoryId: categoryFilter,
+        keyword: debouncedQuery,
+        sortBy,
+      }),
+    [page, filter, categoryFilter, debouncedQuery, sortBy]
+  );
+  const [shownViewKey, setShownViewKey] = useState<string>(() =>
+    skippedInitialProductsFetchRef.current ? currentViewKey : ""
+  );
+  const lastSyncedSearchRef = useRef(currentSearchString);
+  const isFirstUrlSyncRef = useRef(true);
   const listContextKey = buildSellerProductsListContextKey({
     page,
     filter,
     categoryId: categoryFilter,
     keyword: debouncedQuery,
+    sortBy,
   });
   const listContextKeyRef = useRef(listContextKey);
   const productsRef = useRef(products);
@@ -310,6 +354,43 @@ export function SellerProductsClient({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [queryInput]);
+
+  // Sync external URL changes (e.g. ⌘K search navigation or browser Back/Forward).
+  useEffect(() => {
+    if (currentSearchString === lastSyncedSearchRef.current) return;
+    lastSyncedSearchRef.current = currentSearchString;
+    const nextFilter = normalizeSellerProductFilterParam(searchParams.get("filter"));
+    const nextQuery = (searchParams.get("q") ?? "").trim();
+    const nextSort = normalizeSellerProductsSortBy(searchParams.get("sort"));
+    setFilter(nextFilter);
+    setQueryInput(nextQuery);
+    setDebouncedQuery(nextQuery);
+    setSortBy(nextSort);
+    setPage(1);
+  }, [currentSearchString, searchParams]);
+
+  // Reflect q, sort, and filter onto the URL synchronously via History API so force-dynamic RSC
+  // round-trips cannot race with typing in the search input (C5, C6).
+  useEffect(() => {
+    if (isFirstUrlSyncRef.current) {
+      isFirstUrlSyncRef.current = false;
+      return;
+    }
+    const nextSearch = buildSellerProductsUrlSearch(lastSyncedSearchRef.current, {
+      q: debouncedQuery,
+      sort: sortBy,
+      filter,
+    });
+    if (nextSearch === lastSyncedSearchRef.current) return;
+    lastSyncedSearchRef.current = nextSearch;
+    const nextUrl = nextSearch ? `${pathname}?${nextSearch}` : pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, [debouncedQuery, sortBy, filter, pathname]);
+
+  // Clear row selection whenever page, filter, search, category, or sort changes (C9).
+  useEffect(() => {
+    setSelectedProductIds([]);
+  }, [page, filter, categoryFilter, debouncedQuery, sortBy]);
 
   const loadTabCounts = useCallback(async () => {
     const seq = ++tabCountsLoadSeqRef.current;
@@ -342,16 +423,10 @@ export function SellerProductsClient({
   const loadProducts = useCallback(
     async (opts?: { silent?: boolean }): Promise<boolean> => {
       const seq = ++productsLoadSeqRef.current;
+      const qs = currentViewKey;
       if (!opts?.silent) setLoading(true);
       setErrorMsg(null);
       try {
-        const qs = buildSellerProductsQuery({
-          page,
-          pageSize: SELLER_PRODUCTS_PAGE_SIZE,
-          filter,
-          categoryId: categoryFilter,
-          keyword: debouncedQuery,
-        });
         const prodRes = await api<{ items?: GwSellerProduct[]; total?: number }>(
           `/api/seller/products?${qs}`
         );
@@ -370,6 +445,7 @@ export function SellerProductsClient({
           return false;
         }
         setProducts(items);
+        setShownViewKey(qs);
         setTotalProducts(resolvedTotal);
         let derivedCompleteCounts = false;
         if (categoryFilter === "all" && !debouncedQuery) {
@@ -402,7 +478,7 @@ export function SellerProductsClient({
         }
       }
     },
-    [page, filter, categoryFilter, debouncedQuery]
+    [currentViewKey, page, filter, categoryFilter, debouncedQuery]
   );
 
   useEffect(() => {
@@ -549,9 +625,21 @@ export function SellerProductsClient({
     [categories]
   );
 
+  const hideStaleProducts = shouldHideStaleProducts({
+    loading,
+    shownViewKey,
+    currentViewKey,
+  });
+  const showEmptyLoadingSkeleton =
+    !uiState && loading && products.length === 0 && !hideStaleProducts;
+  const visibleProducts = useMemo(
+    () => (hideStaleProducts ? [] : products),
+    [hideStaleProducts, products]
+  );
+
   const lowStockRows = useMemo(() => {
     const rows: Array<{ product: GwSellerProduct; sku: GwSellerSku }> = [];
-    for (const product of products) {
+    for (const product of visibleProducts) {
       for (const sku of product.skus ?? []) {
         if (sku.is_active && sku.available_stock <= 5) {
           rows.push({ product, sku });
@@ -559,7 +647,7 @@ export function SellerProductsClient({
       }
     }
     return rows.sort((a, b) => a.sku.available_stock - b.sku.available_stock).slice(0, 8);
-  }, [products]);
+  }, [visibleProducts]);
 
   const drawerProduct = useMemo(
     () => (drawerProductId ? (products.find((p) => p.id === drawerProductId) ?? null) : null),
@@ -737,6 +825,59 @@ export function SellerProductsClient({
       }
     } finally {
       setSavingSkuId(null);
+    }
+  };
+
+  const bulkHidePartition = useMemo(
+    () => partitionProductsForBulkVisibility(visibleProducts, selectedProductIds, "hide"),
+    [visibleProducts, selectedProductIds]
+  );
+  const bulkShowPartition = useMemo(
+    () => partitionProductsForBulkVisibility(visibleProducts, selectedProductIds, "show"),
+    [visibleProducts, selectedProductIds]
+  );
+  const activeBulkPartition =
+    bulkConfirmAction === "hide"
+      ? bulkHidePartition
+      : bulkConfirmAction === "show"
+        ? bulkShowPartition
+        : null;
+
+  const handleConfirmBulkVisibility = async () => {
+    if (!bulkConfirmAction || !activeBulkPartition || bulkVisibilityBusy) return;
+    const action = bulkConfirmAction;
+    const { eligible, targetStatus } = activeBulkPartition;
+    if (eligible.length === 0) {
+      setBulkConfirmAction(null);
+      return;
+    }
+
+    setBulkVisibilityBusy(true);
+    let succeeded = 0;
+    let failed = 0;
+    const batchSize = 4;
+    try {
+      for (let i = 0; i < eligible.length; i += batchSize) {
+        const chunk = eligible.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          chunk.map((product) =>
+            api(`/api/seller/products/${encodeURIComponent(product.id)}`, {
+              method: "PUT",
+              body: { status: targetStatus },
+            })
+          )
+        );
+        for (const res of results) {
+          if (res.status === "fulfilled") succeeded += 1;
+          else failed += 1;
+        }
+      }
+      setBulkConfirmAction(null);
+      setSelectedProductIds([]);
+      showToast(formatBulkVisibilityResultToast(action, succeeded, failed));
+      await refreshAll();
+    } finally {
+      setBulkVisibilityBusy(false);
     }
   };
 
@@ -976,7 +1117,7 @@ export function SellerProductsClient({
         </Alert>
       )}
 
-      {(uiState === "loading" || (!uiState && loading && products.length === 0)) && (
+      {(uiState === "loading" || showEmptyLoadingSkeleton) && (
         <Card role="status" aria-label="Đang tải sản phẩm...">
           <CardContent className="space-y-3 py-6">
             <Skeleton className="h-6 w-48" />
@@ -1008,586 +1149,684 @@ export function SellerProductsClient({
         />
       )}
 
-      {!uiState && !(loading && products.length === 0) && !errorMsg && (
+      {!uiState && !showEmptyLoadingSkeleton && !errorMsg && (
         <>
-          <MetricStrip
-            items={[
-              {
-                label: "Đang bán",
-                value: tabCounts.APPROVED !== null ? formatInt(tabCounts.APPROVED) : "—",
-              },
-              {
-                label: "Hết / Sắp hết",
-                value: tabCounts.LOW_OOS !== null ? formatInt(tabCounts.LOW_OOS) : "—",
-                hint: "Tồn khả dụng ≤ 5",
-              },
-              {
-                label: "Chờ duyệt",
-                value: tabCounts.PENDING !== null ? formatInt(tabCounts.PENDING) : "—",
-              },
-            ]}
-          />
+          <div className="flex flex-col gap-4">
+            <div className="order-2 md:order-1">
+              <MetricStrip
+                items={[
+                  {
+                    label: "Đang bán",
+                    value: tabCounts.APPROVED !== null ? formatInt(tabCounts.APPROVED) : "—",
+                  },
+                  {
+                    label: "Hết / Sắp hết",
+                    value: tabCounts.LOW_OOS !== null ? formatInt(tabCounts.LOW_OOS) : "—",
+                    hint: "Tồn khả dụng ≤ 5",
+                  },
+                  {
+                    label: "Chờ duyệt",
+                    value: tabCounts.PENDING !== null ? formatInt(tabCounts.PENDING) : "—",
+                  },
+                ]}
+              />
+            </div>
 
-          <section aria-label="Danh sách sản phẩm">
-            <IndexTable
-              tabs={indexTabs}
-              activeTab={filter}
-              onTabChange={(k) => handleSelectFilter(k as SellerProductFilterKey)}
-              toolbar={
-                <Button
-                  type="button"
-                  variant={showFilters ? "secondary" : "outline"}
-                  size="icon-sm"
-                  aria-label="Mở hoặc ẩn thanh tìm kiếm và bộ lọc"
-                  aria-pressed={showFilters}
-                  onClick={() => setShowFilters((prev) => !prev)}
-                >
-                  <SlidersHorizontal className="size-4" aria-hidden="true" />
-                </Button>
-              }
-              footer={
-                <>
-                  <span className="tabular-nums">
-                    {loading
-                      ? "Đang cập nhật..."
-                      : totalProducts === 0
-                        ? "0 sản phẩm"
-                        : `Hiển thị ${formatInt(rangeStart)}–${formatInt(rangeEnd)} / ${formatInt(totalProducts)} sản phẩm`}
-                  </span>
-                  {totalPages > 1 && (
-                    <nav
-                      className="flex flex-wrap items-center gap-1.5"
-                      aria-label="Phân trang sản phẩm"
-                    >
+            <section aria-label="Danh sách sản phẩm" className="order-1 md:order-2">
+              <IndexTable
+                tabs={indexTabs}
+                activeTab={filter}
+                onTabChange={(k) => handleSelectFilter(k as SellerProductFilterKey)}
+                selection={{
+                  selectedIds: selectedProductIds,
+                  onChange: setSelectedProductIds,
+                  getRowId: (row: GwSellerProduct) => row.id,
+                  rows: visibleProducts,
+                  bulkActions: (
+                    <>
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
-                        disabled={safePage <= 1 || loading}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        size="sm"
+                        disabled={bulkVisibilityBusy || bulkHidePartition.eligible.length === 0}
+                        title={
+                          bulkHidePartition.eligible.length === 0
+                            ? "Chỉ áp dụng cho sản phẩm đang bán hoặc hết hàng"
+                            : undefined
+                        }
+                        onClick={() => setBulkConfirmAction("hide")}
                       >
-                        Trước
+                        Ẩn
                       </Button>
-                      {pageNumbers.map((item, idx) =>
-                        item === "ellipsis" ? (
-                          <span key={`e-${idx}`} className="px-1 text-xs text-muted-foreground">
-                            …
-                          </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={bulkVisibilityBusy || bulkShowPartition.eligible.length === 0}
+                        title={
+                          bulkShowPartition.eligible.length === 0
+                            ? "Chỉ áp dụng cho sản phẩm đang ẩn"
+                            : undefined
+                        }
+                        onClick={() => setBulkConfirmAction("show")}
+                      >
+                        Hiện
+                      </Button>
+                    </>
+                  ),
+                }}
+                toolbar={
+                  <Button
+                    type="button"
+                    variant={showFilters ? "secondary" : "outline"}
+                    size="icon-sm"
+                    aria-label="Mở hoặc ẩn thanh tìm kiếm và bộ lọc"
+                    aria-pressed={showFilters}
+                    onClick={() => setShowFilters((prev) => !prev)}
+                  >
+                    <SlidersHorizontal className="size-4" aria-hidden="true" />
+                  </Button>
+                }
+                footer={
+                  <>
+                    <span className="tabular-nums">
+                      {loading
+                        ? "Đang cập nhật..."
+                        : totalProducts === 0
+                          ? "0 sản phẩm"
+                          : `Hiển thị ${formatInt(rangeStart)}–${formatInt(rangeEnd)} / ${formatInt(totalProducts)} sản phẩm`}
+                    </span>
+                    {totalPages > 1 && (
+                      <nav
+                        className="flex flex-wrap items-center gap-1.5"
+                        aria-label="Phân trang sản phẩm"
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={safePage <= 1 || loading}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        >
+                          Trước
+                        </Button>
+                        {pageNumbers.map((item, idx) =>
+                          item === "ellipsis" ? (
+                            <span key={`e-${idx}`} className="px-1 text-xs text-muted-foreground">
+                              …
+                            </span>
+                          ) : (
+                            <Button
+                              key={item}
+                              type="button"
+                              variant={item === safePage ? "secondary" : "outline"}
+                              size="xs"
+                              aria-current={item === safePage ? "page" : undefined}
+                              disabled={loading}
+                              onClick={() => setPage(item)}
+                              className="min-w-7 tabular-nums"
+                            >
+                              {item}
+                            </Button>
+                          )
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={safePage >= totalPages || loading}
+                          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        >
+                          Sau
+                        </Button>
+                      </nav>
+                    )}
+                  </>
+                }
+              >
+                {showFilters && (
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-3 py-2.5 md:px-4">
+                    <div className="relative min-w-52 flex-1 sm:max-w-xs">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        type="search"
+                        value={queryInput}
+                        onChange={(e) => {
+                          setQueryInput(e.target.value);
+                          setPage(1);
+                        }}
+                        placeholder="Tìm tên sản phẩm hoặc mã SKU..."
+                        aria-label="Tìm sản phẩm hoặc mã SKU"
+                        className="h-8 bg-card pl-8"
+                      />
+                    </div>
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+                      <Select
+                        value={categoryFilter}
+                        onValueChange={(v) => {
+                          setCategoryFilter(v);
+                          setPage(1);
+                        }}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          aria-label="Lọc theo danh mục"
+                          className="w-full bg-card sm:w-48"
+                        >
+                          <SelectValue placeholder="Mọi danh mục">
+                            {categoryFilter === "all"
+                              ? "Mọi danh mục"
+                              : (categories.find((cat) => cat.id === categoryFilter)?.name ??
+                                "Mọi danh mục")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Mọi danh mục</SelectItem>
+                          {categories.map((cat) => (
+                            <SelectItem key={cat.id} value={cat.id}>
+                              {cat.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Select
+                        value={sortBy}
+                        onValueChange={(v) => {
+                          setSortBy(normalizeSellerProductsSortBy(v));
+                          setPage(1);
+                        }}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          aria-label="Sắp xếp"
+                          className="w-full bg-card sm:w-44"
+                        >
+                          <SelectValue placeholder="Sắp xếp">
+                            {SELLER_PRODUCT_SORT_OPTIONS.find((opt) => opt.value === sortBy)
+                              ?.label ?? "Mới nhất"}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SELLER_PRODUCT_SORT_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {hasActiveFilters && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setFilter("all");
+                          setCategoryFilter("all");
+                          setQueryInput("");
+                          setDebouncedQuery("");
+                          setPage(1);
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {hideStaleProducts ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Đang tải sản phẩm..."
+                    className="space-y-3 p-4"
+                  >
+                    <p className="text-sm text-muted-foreground">Đang tải…</p>
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <Skeleton key={idx} className="h-11 w-full" />
+                    ))}
+                  </div>
+                ) : visibleProducts.length === 0 ? (
+                  <div className="p-4">
+                    <EmptyState
+                      icon={Package}
+                      title={
+                        !hasActiveFilters && tabCounts.all === 0
+                          ? "Cửa hàng chưa có sản phẩm nào"
+                          : "Không có sản phẩm khớp bộ lọc hiện tại"
+                      }
+                      description={
+                        !hasActiveFilters && tabCounts.all === 0
+                          ? "Chọn Thêm sản phẩm hoặc Nhập tệp CSV để bắt đầu."
+                          : "Thử thay đổi từ khóa tìm kiếm, danh mục hoặc chuyển mục trạng thái."
+                      }
+                      action={
+                        !hasActiveFilters && tabCounts.all === 0 ? (
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            <Button size="sm" asChild>
+                              <Link href="/seller/products/new">Thêm sản phẩm</Link>
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={openImportModal}>
+                              Nhập tệp CSV
+                            </Button>
+                          </div>
                         ) : (
                           <Button
-                            key={item}
-                            type="button"
-                            variant={item === safePage ? "secondary" : "outline"}
-                            size="xs"
-                            aria-current={item === safePage ? "page" : undefined}
-                            disabled={loading}
-                            onClick={() => setPage(item)}
-                            className="min-w-7 tabular-nums"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setFilter("all");
+                              setCategoryFilter("all");
+                              setQueryInput("");
+                              setDebouncedQuery("");
+                              setPage(1);
+                            }}
                           >
-                            {item}
+                            Xóa bộ lọc
                           </Button>
                         )
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        disabled={safePage >= totalPages || loading}
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      >
-                        Sau
-                      </Button>
-                    </nav>
-                  )}
-                </>
-              }
-            >
-              {showFilters && (
-                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/35 px-3 py-2.5 md:px-4">
-                  <div className="relative min-w-52 flex-1 sm:max-w-xs">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      type="search"
-                      value={queryInput}
-                      onChange={(e) => {
-                        setQueryInput(e.target.value);
-                        setPage(1);
-                      }}
-                      placeholder="Tìm tên sản phẩm hoặc mã SKU..."
-                      aria-label="Tìm sản phẩm hoặc mã SKU"
-                      className="h-8 bg-card pl-8"
+                      }
+                      className="shadow-none"
                     />
                   </div>
-                  <Select
-                    value={categoryFilter}
-                    onValueChange={(v) => {
-                      setCategoryFilter(v);
-                      setPage(1);
-                    }}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      aria-label="Lọc theo danh mục"
-                      className="w-full bg-card sm:w-52"
-                    >
-                      <SelectValue placeholder="Mọi danh mục">
-                        {categoryFilter === "all"
-                          ? "Mọi danh mục"
-                          : (categories.find((cat) => cat.id === categoryFilter)?.name ??
-                            "Mọi danh mục")}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Mọi danh mục</SelectItem>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {hasActiveFilters && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setFilter("all");
-                        setCategoryFilter("all");
-                        setQueryInput("");
-                        setDebouncedQuery("");
-                        setPage(1);
-                      }}
-                    >
-                      Xóa bộ lọc
-                    </Button>
-                  )}
-                </div>
-              )}
+                ) : (
+                  <>
+                    {/* Desktop Table */}
+                    <div className="hidden lg:block">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <IndexTableSelectAllHead />
+                            <TableHead>Sản phẩm</TableHead>
+                            <TableHead>Trạng thái</TableHead>
+                            <TableHead>Tồn kho</TableHead>
+                            <TableHead>Danh mục</TableHead>
+                            <TableHead className="text-right">Giá bán</TableHead>
+                            <TableHead className="text-right">Thao tác</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {visibleProducts.map((p) => {
+                            const allSkus = p.skus ?? [];
+                            const availStock = allSkus.reduce(
+                              (sum, s) => sum + Math.max(0, s.available_stock),
+                              0
+                            );
+                            const totalStock = allSkus.reduce(
+                              (sum, s) => sum + Math.max(0, s.stock),
+                              0
+                            );
+                            const stMeta = getSellerProductStatusMeta(p.status);
+                            const isExpanded = Boolean(expandedProductIds[p.id]);
+                            const catName = categoryNameById.get(p.category_id) ?? "Chưa phân loại";
+                            const cover = getCoverImage(p);
 
-              {products.length === 0 ? (
-                <div className="p-4">
-                  <EmptyState
-                    icon={Package}
-                    title={
-                      !hasActiveFilters && tabCounts.all === 0
-                        ? "Cửa hàng chưa có sản phẩm nào"
-                        : "Không có sản phẩm khớp bộ lọc hiện tại"
-                    }
-                    description={
-                      !hasActiveFilters && tabCounts.all === 0
-                        ? "Chọn Thêm sản phẩm hoặc Nhập tệp CSV để bắt đầu."
-                        : "Thử thay đổi từ khóa tìm kiếm, danh mục hoặc chuyển mục trạng thái."
-                    }
-                    action={
-                      !hasActiveFilters && tabCounts.all === 0 ? (
-                        <div className="flex flex-wrap items-center justify-center gap-2">
-                          <Button size="sm" asChild>
-                            <Link href="/seller/products/new">Thêm sản phẩm</Link>
-                          </Button>
-                          <Button size="sm" variant="secondary" onClick={openImportModal}>
-                            Nhập tệp CSV
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setFilter("all");
-                            setCategoryFilter("all");
-                            setQueryInput("");
-                            setDebouncedQuery("");
-                            setPage(1);
-                          }}
-                        >
-                          Xóa bộ lọc
-                        </Button>
-                      )
-                    }
-                    className="shadow-none"
-                  />
-                </div>
-              ) : (
-                <>
-                  {/* Desktop Table */}
-                  <div className="hidden lg:block">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Sản phẩm</TableHead>
-                          <TableHead>Trạng thái</TableHead>
-                          <TableHead>Tồn kho</TableHead>
-                          <TableHead>Danh mục</TableHead>
-                          <TableHead className="text-right">Giá bán</TableHead>
-                          <TableHead className="text-right">Thao tác</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {products.map((p) => {
-                          const allSkus = p.skus ?? [];
-                          const availStock = allSkus.reduce(
-                            (sum, s) => sum + Math.max(0, s.available_stock),
-                            0
-                          );
-                          const totalStock = allSkus.reduce(
-                            (sum, s) => sum + Math.max(0, s.stock),
-                            0
-                          );
-                          const stMeta = getSellerProductStatusMeta(p.status);
-                          const isExpanded = Boolean(expandedProductIds[p.id]);
-                          const catName = categoryNameById.get(p.category_id) ?? "Chưa phân loại";
-                          const cover = getCoverImage(p);
-
-                          return (
-                            <React.Fragment key={p.id}>
-                              <TableRow
-                                className="cursor-pointer"
-                                onClick={() => setDrawerProductId(p.id)}
-                              >
-                                <TableCell className="max-w-xs whitespace-normal">
-                                  <div className="flex items-center gap-3">
-                                    <img
-                                      src={cover}
-                                      alt={p.name}
-                                      className="size-10 shrink-0 rounded-md border border-border bg-muted object-cover"
-                                      width={40}
-                                      height={40}
-                                    />
-                                    <div className="min-w-0">
-                                      <button
-                                        type="button"
-                                        className="line-clamp-2 text-left font-medium text-foreground hover:text-brand hover:underline"
-                                        title={p.name}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDrawerProductId(p.id);
-                                        }}
-                                      >
-                                        {p.name}
-                                      </button>
-                                      <div className="truncate text-xs text-muted-foreground">
-                                        {formatInt(allSkus.length)} SKU
-                                        {p.slug ? ` · /${p.slug}` : ""}
-                                      </div>
-                                      {p.status === "REJECTED" && p.rejection_reason && (
-                                        <div className="mt-0.5 text-xs text-destructive">
-                                          Từ chối: {p.rejection_reason}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </TableCell>
-                                <TableCell>
-                                  <StatusBadge tone={productStatusTone(p.status)}>
-                                    {stMeta.label}
-                                  </StatusBadge>
-                                </TableCell>
-                                <TableCell onClick={(e) => e.stopPropagation()}>
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className={cn(
-                                        "tabular-nums",
-                                        availStock === 0
-                                          ? "font-semibold text-destructive"
-                                          : "text-foreground"
-                                      )}
-                                    >
-                                      {availStock === 0
-                                        ? `0 còn / ${formatInt(totalStock)}`
-                                        : `${formatInt(availStock)} còn / ${formatInt(totalStock)}`}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="xs"
-                                      aria-expanded={isExpanded}
-                                      onClick={() => toggleExpand(p.id)}
-                                    >
-                                      <span>{isExpanded ? "Đóng" : "Sửa tồn kho"}</span>
-                                      {isExpanded ? (
-                                        <ChevronUp className="size-3.5" aria-hidden="true" />
-                                      ) : (
-                                        <ChevronDown className="size-3.5" aria-hidden="true" />
-                                      )}
-                                    </Button>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="max-w-40 truncate text-muted-foreground">
-                                  <span title={catName}>{catName}</span>
-                                </TableCell>
-                                <TableCell className="text-right font-medium tabular-nums">
-                                  {formatPriceRange(p)}
-                                </TableCell>
-                                <TableCell
-                                  className="text-right"
-                                  onClick={(e) => e.stopPropagation()}
+                            return (
+                              <React.Fragment key={p.id}>
+                                <TableRow
+                                  className="cursor-pointer"
+                                  onClick={() => setDrawerProductId(p.id)}
                                 >
-                                  <div className="inline-flex items-center justify-end gap-1">
-                                    <Button variant="ghost" size="xs" asChild>
-                                      <Link href={`/seller/products/${p.id}`}>Sửa</Link>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="xs"
-                                      className="text-destructive hover:text-destructive"
-                                      onClick={() => setConfirmDeleteProduct(p)}
-                                    >
-                                      Xóa
-                                    </Button>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-
-                              {isExpanded && (
-                                <TableRow className="bg-muted/45 hover:bg-muted/45">
-                                  <TableCell colSpan={6} className="py-3 whitespace-normal">
-                                    <div className="space-y-2 pl-2 lg:pl-12">
-                                      {allSkus.length === 0 ? (
-                                        <span className="text-xs text-muted-foreground">
-                                          Sản phẩm chưa có biến thể SKU.
-                                        </span>
-                                      ) : (
-                                        allSkus.map((sku) => {
-                                          const draftVal = stockDrafts[sku.id] ?? String(sku.stock);
-                                          const isSaving = savingSkuId === sku.id;
-                                          return (
-                                            <div
-                                              key={sku.id}
-                                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
-                                            >
-                                              <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                                  <Badge
-                                                    variant="secondary"
-                                                    className="rounded-md font-mono"
-                                                  >
-                                                    {sku.sku_code}
-                                                  </Badge>
-                                                  <span className="font-medium text-foreground">
-                                                    {sku.name}
-                                                  </span>
-                                                </div>
-                                                <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                                                  Giá {formatVnd(sku.price_vnd)} · Khả dụng{" "}
-                                                  <span
-                                                    className={cn(
-                                                      sku.available_stock <= 0 &&
-                                                        "font-semibold text-destructive"
-                                                    )}
-                                                  >
-                                                    {formatInt(sku.available_stock)}
-                                                  </span>{" "}
-                                                  · Giữ {formatInt(sku.reserved_stock)} · Tổng{" "}
-                                                  {formatInt(sku.stock)}
-                                                </div>
-                                              </div>
-                                              <div className="flex flex-wrap items-center gap-2">
-                                                <Input
-                                                  type="number"
-                                                  min={sku.reserved_stock}
-                                                  step={1}
-                                                  value={draftVal}
-                                                  onChange={(e) =>
-                                                    setStockDrafts((prev) => ({
-                                                      ...prev,
-                                                      [sku.id]: e.target.value,
-                                                    }))
-                                                  }
-                                                  aria-label={`Tồn kho tổng của ${sku.sku_code}`}
-                                                  className="h-8 w-20 bg-card text-right tabular-nums"
-                                                />
-                                                <Button
-                                                  type="button"
-                                                  variant="outline"
-                                                  size="xs"
-                                                  disabled={isSaving}
-                                                  onClick={() =>
-                                                    void handleUpdateSkuStock(sku, Number(draftVal))
-                                                  }
-                                                >
-                                                  {isSaving ? "Đang lưu..." : "Lưu"}
-                                                </Button>
-                                                <Button
-                                                  type="button"
-                                                  variant="ghost"
-                                                  size="xs"
-                                                  onClick={() => openStockHistory(p, sku)}
-                                                >
-                                                  <History
-                                                    className="size-3.5"
-                                                    aria-hidden="true"
-                                                  />
-                                                  <span>Lịch sử tồn kho</span>
-                                                </Button>
-                                              </div>
-                                            </div>
-                                          );
-                                        })
-                                      )}
+                                  <IndexTableSelectRowCell
+                                    rowId={p.id}
+                                    label={`Chọn sản phẩm ${p.name}`}
+                                  />
+                                  <TableCell className="max-w-xs whitespace-normal">
+                                    <div className="flex items-center gap-3">
+                                      <img
+                                        src={cover}
+                                        alt={p.name}
+                                        className="size-10 shrink-0 rounded-md border border-border bg-muted object-cover"
+                                        width={40}
+                                        height={40}
+                                      />
+                                      <div className="min-w-0">
+                                        <button
+                                          type="button"
+                                          className="line-clamp-2 text-left font-medium text-foreground hover:text-brand hover:underline"
+                                          title={p.name}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDrawerProductId(p.id);
+                                          }}
+                                        >
+                                          {p.name}
+                                        </button>
+                                        <div className="truncate text-xs text-muted-foreground">
+                                          {formatInt(allSkus.length)} SKU
+                                          {p.slug ? ` · /${p.slug}` : ""}
+                                        </div>
+                                        {p.status === "REJECTED" && p.rejection_reason && (
+                                          <div className="mt-0.5 text-xs text-destructive">
+                                            Từ chối: {p.rejection_reason}
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
                                   </TableCell>
-                                </TableRow>
-                              )}
-                            </React.Fragment>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-
-                  {/* Mobile Product Cards */}
-                  <div className="divide-y divide-border lg:hidden">
-                    {products.map((p) => {
-                      const allSkus = p.skus ?? [];
-                      const availStock = allSkus.reduce(
-                        (sum, s) => sum + Math.max(0, s.available_stock),
-                        0
-                      );
-                      const stMeta = getSellerProductStatusMeta(p.status);
-                      const isExpanded = Boolean(expandedProductIds[p.id]);
-                      const cover = getCoverImage(p);
-                      return (
-                        <div key={p.id} className="space-y-2.5 px-4 py-3">
-                          <div className="flex items-start gap-3">
-                            <img
-                              src={cover}
-                              alt={p.name}
-                              className="size-11 shrink-0 rounded-md border border-border bg-muted object-cover"
-                              width={44}
-                              height={44}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <button
-                                type="button"
-                                onClick={() => setDrawerProductId(p.id)}
-                                className="line-clamp-2 text-left text-sm font-medium text-foreground"
-                              >
-                                {p.name}
-                              </button>
-                              <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-                                {formatPriceRange(p)}
-                              </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
-                                <span
-                                  className={cn(
-                                    availStock === 0 && "font-semibold text-destructive"
-                                  )}
-                                >
-                                  Khả dụng {formatInt(availStock)}
-                                </span>
-                                <span>·</span>
-                                <span>{formatInt(allSkus.length)} SKU</span>
-                              </div>
-                              {p.status === "REJECTED" && p.rejection_reason && (
-                                <div className="mt-1 text-xs text-destructive">
-                                  Từ chối: {p.rejection_reason}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <StatusBadge tone={productStatusTone(p.status)}>
-                              {stMeta.label}
-                            </StatusBadge>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-10"
-                                aria-expanded={isExpanded}
-                                onClick={() => toggleExpand(p.id)}
-                              >
-                                {isExpanded ? "Đóng" : "Sửa tồn kho"}
-                              </Button>
-                              <Button variant="ghost" size="sm" className="min-h-10" asChild>
-                                <Link href={`/seller/products/${p.id}`}>Sửa</Link>
-                              </Button>
-                            </div>
-                          </div>
-
-                          {isExpanded && allSkus.length > 0 && (
-                            <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-2.5">
-                              {allSkus.map((sku) => {
-                                const draftVal = stockDrafts[sku.id] ?? String(sku.stock);
-                                const isSaving = savingSkuId === sku.id;
-                                return (
-                                  <div
-                                    key={sku.id}
-                                    className="space-y-2 rounded-md border border-border bg-card p-2.5"
-                                  >
-                                    <div>
-                                      <div className="font-mono text-xs font-semibold text-foreground">
-                                        {sku.sku_code}
-                                      </div>
-                                      <div className="text-xs text-muted-foreground tabular-nums">
-                                        {sku.name} · Khả dụng{" "}
-                                        <span
-                                          className={cn(
-                                            sku.available_stock <= 0 &&
-                                              "font-semibold text-destructive"
-                                          )}
-                                        >
-                                          {formatInt(sku.available_stock)}
-                                        </span>
-                                      </div>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <Input
-                                        type="number"
-                                        min={sku.reserved_stock}
-                                        step={1}
-                                        value={draftVal}
-                                        onChange={(e) =>
-                                          setStockDrafts((prev) => ({
-                                            ...prev,
-                                            [sku.id]: e.target.value,
-                                          }))
-                                        }
-                                        aria-label={`Tồn kho của ${sku.sku_code}`}
-                                        className="h-10 w-24 text-right tabular-nums"
-                                      />
+                                  <TableCell>
+                                    <StatusBadge tone={productStatusTone(p.status)}>
+                                      {stMeta.label}
+                                    </StatusBadge>
+                                  </TableCell>
+                                  <TableCell onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={cn(
+                                          "tabular-nums",
+                                          availStock === 0
+                                            ? "font-semibold text-destructive"
+                                            : "text-foreground"
+                                        )}
+                                      >
+                                        {availStock === 0
+                                          ? `0 còn / ${formatInt(totalStock)}`
+                                          : `${formatInt(availStock)} còn / ${formatInt(totalStock)}`}
+                                      </span>
                                       <Button
                                         type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-10"
-                                        disabled={isSaving}
-                                        onClick={() =>
-                                          void handleUpdateSkuStock(sku, Number(draftVal))
-                                        }
+                                        variant="ghost"
+                                        size="xs"
+                                        aria-expanded={isExpanded}
+                                        onClick={() => toggleExpand(p.id)}
                                       >
-                                        {isSaving ? "Đang lưu..." : "Lưu"}
+                                        <span>{isExpanded ? "Đóng" : "Sửa tồn kho"}</span>
+                                        {isExpanded ? (
+                                          <ChevronUp className="size-3.5" aria-hidden="true" />
+                                        ) : (
+                                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                                        )}
+                                      </Button>
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="max-w-40 truncate text-muted-foreground">
+                                    <span title={catName}>{catName}</span>
+                                  </TableCell>
+                                  <TableCell className="text-right font-medium tabular-nums">
+                                    {formatPriceRange(p)}
+                                  </TableCell>
+                                  <TableCell
+                                    className="text-right"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                      <Button variant="ghost" size="xs" asChild>
+                                        <Link href={`/seller/products/${p.id}`}>Sửa</Link>
                                       </Button>
                                       <Button
                                         type="button"
                                         variant="ghost"
-                                        size="sm"
-                                        className="min-h-10"
-                                        onClick={() => openStockHistory(p, sku)}
+                                        size="xs"
+                                        className="text-destructive hover:text-destructive"
+                                        onClick={() => setConfirmDeleteProduct(p)}
                                       >
-                                        Lịch sử tồn kho
+                                        Xóa
                                       </Button>
                                     </div>
+                                  </TableCell>
+                                </TableRow>
+
+                                {isExpanded && (
+                                  <TableRow className="bg-muted/45 hover:bg-muted/45">
+                                    <TableCell colSpan={7} className="py-3 whitespace-normal">
+                                      <div className="space-y-2 pl-2 lg:pl-12">
+                                        {allSkus.length === 0 ? (
+                                          <span className="text-xs text-muted-foreground">
+                                            Sản phẩm chưa có biến thể SKU.
+                                          </span>
+                                        ) : (
+                                          allSkus.map((sku) => {
+                                            const draftVal =
+                                              stockDrafts[sku.id] ?? String(sku.stock);
+                                            const isSaving = savingSkuId === sku.id;
+                                            return (
+                                              <div
+                                                key={sku.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                                              >
+                                                <div className="min-w-0">
+                                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                    <Badge
+                                                      variant="secondary"
+                                                      className="rounded-md font-mono"
+                                                    >
+                                                      {sku.sku_code}
+                                                    </Badge>
+                                                    <span className="font-medium text-foreground">
+                                                      {sku.name}
+                                                    </span>
+                                                  </div>
+                                                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                                    Giá {formatVnd(sku.price_vnd)} · Khả dụng{" "}
+                                                    <span
+                                                      className={cn(
+                                                        sku.available_stock <= 0 &&
+                                                          "font-semibold text-destructive"
+                                                      )}
+                                                    >
+                                                      {formatInt(sku.available_stock)}
+                                                    </span>{" "}
+                                                    · Giữ {formatInt(sku.reserved_stock)} · Tổng{" "}
+                                                    {formatInt(sku.stock)}
+                                                  </div>
+                                                </div>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                  <Input
+                                                    type="number"
+                                                    min={sku.reserved_stock}
+                                                    step={1}
+                                                    value={draftVal}
+                                                    onChange={(e) =>
+                                                      setStockDrafts((prev) => ({
+                                                        ...prev,
+                                                        [sku.id]: e.target.value,
+                                                      }))
+                                                    }
+                                                    aria-label={`Tồn kho tổng của ${sku.sku_code}`}
+                                                    className="h-8 w-20 bg-card text-right tabular-nums"
+                                                  />
+                                                  <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="xs"
+                                                    disabled={isSaving}
+                                                    onClick={() =>
+                                                      void handleUpdateSkuStock(
+                                                        sku,
+                                                        Number(draftVal)
+                                                      )
+                                                    }
+                                                  >
+                                                    {isSaving ? "Đang lưu..." : "Lưu"}
+                                                  </Button>
+                                                  <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    onClick={() => openStockHistory(p, sku)}
+                                                  >
+                                                    <History
+                                                      className="size-3.5"
+                                                      aria-hidden="true"
+                                                    />
+                                                    <span>Lịch sử tồn kho</span>
+                                                  </Button>
+                                                </div>
+                                              </div>
+                                            );
+                                          })
+                                        )}
+                                      </div>
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* Mobile Product Cards */}
+                    <div className="divide-y divide-border lg:hidden">
+                      <div className="flex items-center justify-between bg-muted/20 px-4 py-1">
+                        <IndexTableSelectAllCheckbox label="Chọn tất cả trên trang" />
+                      </div>
+                      {visibleProducts.map((p) => {
+                        const allSkus = p.skus ?? [];
+                        const availStock = allSkus.reduce(
+                          (sum, s) => sum + Math.max(0, s.available_stock),
+                          0
+                        );
+                        const stMeta = getSellerProductStatusMeta(p.status);
+                        const isExpanded = Boolean(expandedProductIds[p.id]);
+                        const cover = getCoverImage(p);
+                        return (
+                          <div key={p.id} className="space-y-2.5 px-4 py-3">
+                            <div className="flex items-start gap-3">
+                              <IndexTableSelectCheckbox
+                                rowId={p.id}
+                                label={`Chọn sản phẩm ${p.name}`}
+                                className="mt-0.5"
+                              />
+                              <img
+                                src={cover}
+                                alt={p.name}
+                                className="size-11 shrink-0 rounded-md border border-border bg-muted object-cover"
+                                width={44}
+                                height={44}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerProductId(p.id)}
+                                  className="line-clamp-2 text-left text-sm font-medium text-foreground"
+                                >
+                                  {p.name}
+                                </button>
+                                <div className="mt-1 text-sm font-semibold text-foreground tabular-nums">
+                                  {formatPriceRange(p)}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
+                                  <span
+                                    className={cn(
+                                      availStock === 0 && "font-semibold text-destructive"
+                                    )}
+                                  >
+                                    Khả dụng {formatInt(availStock)}
+                                  </span>
+                                  <span>·</span>
+                                  <span>{formatInt(allSkus.length)} SKU</span>
+                                </div>
+                                {p.status === "REJECTED" && p.rejection_reason && (
+                                  <div className="mt-1 text-xs text-destructive">
+                                    Từ chối: {p.rejection_reason}
                                   </div>
-                                );
-                              })}
+                                )}
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </IndexTable>
-          </section>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <StatusBadge tone={productStatusTone(p.status)}>
+                                {stMeta.label}
+                              </StatusBadge>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="min-h-10"
+                                  aria-expanded={isExpanded}
+                                  onClick={() => toggleExpand(p.id)}
+                                >
+                                  {isExpanded ? "Đóng" : "Sửa tồn kho"}
+                                </Button>
+                                <Button variant="ghost" size="sm" className="min-h-10" asChild>
+                                  <Link href={`/seller/products/${p.id}`}>Sửa</Link>
+                                </Button>
+                              </div>
+                            </div>
+
+                            {isExpanded && allSkus.length > 0 && (
+                              <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-2.5">
+                                {allSkus.map((sku) => {
+                                  const draftVal = stockDrafts[sku.id] ?? String(sku.stock);
+                                  const isSaving = savingSkuId === sku.id;
+                                  return (
+                                    <div
+                                      key={sku.id}
+                                      className="space-y-2 rounded-md border border-border bg-card p-2.5"
+                                    >
+                                      <div>
+                                        <div className="font-mono text-xs font-semibold text-foreground">
+                                          {sku.sku_code}
+                                        </div>
+                                        <div className="text-xs text-muted-foreground tabular-nums">
+                                          {sku.name} · Khả dụng{" "}
+                                          <span
+                                            className={cn(
+                                              sku.available_stock <= 0 &&
+                                                "font-semibold text-destructive"
+                                            )}
+                                          >
+                                            {formatInt(sku.available_stock)}
+                                          </span>
+                                        </div>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <Input
+                                          type="number"
+                                          min={sku.reserved_stock}
+                                          step={1}
+                                          value={draftVal}
+                                          onChange={(e) =>
+                                            setStockDrafts((prev) => ({
+                                              ...prev,
+                                              [sku.id]: e.target.value,
+                                            }))
+                                          }
+                                          aria-label={`Tồn kho của ${sku.sku_code}`}
+                                          className="h-10 w-24 text-right tabular-nums"
+                                        />
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="min-h-10"
+                                          disabled={isSaving}
+                                          onClick={() =>
+                                            void handleUpdateSkuStock(sku, Number(draftVal))
+                                          }
+                                        >
+                                          {isSaving ? "Đang lưu..." : "Lưu"}
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="min-h-10"
+                                          onClick={() => openStockHistory(p, sku)}
+                                        >
+                                          Lịch sử tồn kho
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </IndexTable>
+            </section>
+          </div>
 
           {/* Low Stock Quick Restock Card */}
           {lowStockRows.length > 0 && (
@@ -2174,6 +2413,10 @@ export function SellerProductsClient({
                     <span>{downloadingTemplate ? "Đang tải mẫu..." : "Tải mẫu CSV"}</span>
                   </Button>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Cột <code>stock</code> trong tệp: Tồn kho · Cột <code>slug</code>: Đường dẫn · Cột{" "}
+                  <code>attributes</code>: Thuộc tính.
+                </p>
               </div>
 
               <div className="space-y-2.5 rounded-lg border border-border bg-muted/35 p-3.5">
@@ -2554,6 +2797,50 @@ export function SellerProductsClient({
         </DialogContent>
       </Dialog>
 
+      {/* Bulk Hide / Show Products Confirmation Dialog (C9) */}
+      <AlertDialog
+        open={Boolean(bulkConfirmAction && activeBulkPartition)}
+        onOpenChange={(open) => {
+          if (!open && !bulkVisibilityBusy) setBulkConfirmAction(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bulkConfirmAction === "hide"
+                ? `Ẩn ${formatInt(activeBulkPartition?.eligible.length ?? 0)} sản phẩm?`
+                : `Hiện ${formatInt(activeBulkPartition?.eligible.length ?? 0)} sản phẩm?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {bulkConfirmAction === "hide"
+                ? "Sản phẩm sẽ không còn hiện trên website cửa hàng."
+                : "Sản phẩm sẽ hiển thị trở lại trên website cửa hàng."}
+              {activeBulkPartition && activeBulkPartition.ineligible.length > 0
+                ? ` ${formatInt(activeBulkPartition.ineligible.length)} sản phẩm không đủ điều kiện sẽ được bỏ qua.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkVisibilityBusy}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkVisibilityBusy}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleConfirmBulkVisibility();
+              }}
+            >
+              {bulkVisibilityBusy
+                ? bulkConfirmAction === "hide"
+                  ? "Đang ẩn..."
+                  : "Đang hiện..."
+                : bulkConfirmAction === "hide"
+                  ? "Ẩn"
+                  : "Hiện"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Delete Product Confirmation Dialog */}
       <AlertDialog
         open={Boolean(confirmDeleteProduct)}
@@ -2562,10 +2849,10 @@ export function SellerProductsClient({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Bạn có chắc muốn xóa sản phẩm &ldquo;{confirmDeleteProduct?.name}&rdquo;?
+              Xóa sản phẩm &ldquo;{confirmDeleteProduct?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Sản phẩm sẽ bị gỡ khỏi danh mục cửa hàng và không thể khôi phục sau khi xóa.
+              Sản phẩm sẽ bị xóa vĩnh viễn khỏi cửa hàng và không thể khôi phục.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

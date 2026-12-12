@@ -119,7 +119,10 @@ type cfEnvelope struct {
 }
 
 type cfDNSRecord struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 type createDNSRecordRequest struct {
@@ -197,10 +200,20 @@ func (c *LiveClient) sanitizeErr(err error) error {
 	}
 }
 
-func (c *LiveClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, error) {
+func normalizeDNSTarget(host string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+}
+
+// ReservedHosts returns the configured origin and CNAME target hostnames
+// so their leading labels cannot be claimed as tenant subdomains.
+func (c *LiveClient) ReservedHosts() []string {
+	return []string{c.originHost, c.cnameTarget}
+}
+
+func (c *LiveClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, bool, error) {
 	h := strings.ToLower(strings.TrimSpace(host))
 	if h == "" {
-		return "", errors.New("cloudflare: host is required")
+		return "", false, errors.New("cloudflare: host is required")
 	}
 
 	queryPath := fmt.Sprintf("/zones/%s/dns_records?type=CNAME&name=%s",
@@ -209,10 +222,25 @@ func (c *LiveClient) EnsureSubdomainRecord(ctx context.Context, host string) (st
 	)
 	var existing []cfDNSRecord
 	if _, err := c.doJSON(ctx, http.MethodGet, queryPath, nil, false, &existing); err != nil {
-		return "", err
+		return "", false, err
 	}
-	if len(existing) > 0 && existing[0].ID != "" {
-		return existing[0].ID, nil
+	if len(existing) > 0 {
+		wantTarget := normalizeDNSTarget(c.originHost)
+		for _, rec := range existing {
+			if recType := strings.TrimSpace(rec.Type); recType != "" && !strings.EqualFold(recType, "CNAME") {
+				return "", false, fmt.Errorf("%w: host %s already has non-CNAME record type %q",
+					ErrDNSRecordConflict, h, sanitizeString(recType, c.apiToken))
+			}
+			if normalizeDNSTarget(rec.Content) != wantTarget {
+				return "", false, fmt.Errorf("%w: host %s CNAME points to %q, want %q",
+					ErrDNSRecordConflict, h, sanitizeString(strings.TrimSpace(rec.Content), c.apiToken), c.originHost)
+			}
+		}
+		id := strings.TrimSpace(existing[0].ID)
+		if id == "" {
+			return "", false, errors.New("cloudflare: existing dns record missing id")
+		}
+		return id, false, nil
 	}
 
 	createPath := fmt.Sprintf("/zones/%s/dns_records", url.PathEscape(c.zoneID))
@@ -225,12 +253,13 @@ func (c *LiveClient) EnsureSubdomainRecord(ctx context.Context, host string) (st
 	}
 	var created cfDNSRecord
 	if _, err := c.doJSON(ctx, http.MethodPost, createPath, reqBody, false, &created); err != nil {
-		return "", err
+		return "", false, err
 	}
-	if created.ID == "" {
-		return "", errors.New("cloudflare: created dns record missing id")
+	id := strings.TrimSpace(created.ID)
+	if id == "" {
+		return "", false, errors.New("cloudflare: created dns record missing id")
 	}
-	return created.ID, nil
+	return id, true, nil
 }
 
 func (c *LiveClient) DeleteDNSRecord(ctx context.Context, recordID string) error {

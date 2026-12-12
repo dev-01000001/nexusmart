@@ -3,6 +3,7 @@ package quota
 import (
 	"context"
 	"math"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,21 +23,23 @@ type cacheEntry struct {
 type MemoryManager struct {
 	cfg Config
 
-	mu     sync.Mutex
-	tokens map[string]int64
-	costs  map[string]int64
-	abuse  map[string]abuseEntry
-	cache  map[string]cacheEntry
+	mu        sync.Mutex
+	tokens    map[string]int64
+	costs     map[string]int64
+	shopCosts map[string]int64
+	abuse     map[string]abuseEntry
+	cache     map[string]cacheEntry
 }
 
 // NewMemoryManager constructs a thread-safe in-memory quota.Manager.
 func NewMemoryManager(cfg Config) *MemoryManager {
 	return &MemoryManager{
-		cfg:    normalizeConfig(cfg),
-		tokens: make(map[string]int64),
-		costs:  make(map[string]int64),
-		abuse:  make(map[string]abuseEntry),
-		cache:  make(map[string]cacheEntry),
+		cfg:       normalizeConfig(cfg),
+		tokens:    make(map[string]int64),
+		costs:     make(map[string]int64),
+		shopCosts: make(map[string]int64),
+		abuse:     make(map[string]abuseEntry),
+		cache:     make(map[string]cacheEntry),
 	}
 }
 
@@ -135,6 +138,56 @@ func (m *MemoryManager) RecordCostVND(ctx context.Context, costVND int64) (CostD
 	m.mu.Unlock()
 
 	return buildCostDecision(updated, m.cfg.DailyCostLimitVND, retryAfterSec), nil
+}
+
+// CheckShopDailyCost checks whether a shop's daily LLM VND spend is below limitVND (or default ShopDailyCostLimitVND).
+func (m *MemoryManager) CheckShopDailyCost(ctx context.Context, shopID string, limitVND int64) (CostDecision, error) {
+	if err := ctx.Err(); err != nil {
+		return CostDecision{}, err
+	}
+	shopID = strings.TrimSpace(shopID)
+	effLimit := limitVND
+	if effLimit <= 0 {
+		effLimit = m.cfg.ShopDailyCostLimitVND
+	}
+	if shopID == "" {
+		return buildCostDecision(0, effLimit, 0), nil
+	}
+	dateStr, _, retryAfterSec := vietnamDayWindow(m.cfg.Now())
+	key := dateStr + ":" + shopID
+
+	m.mu.Lock()
+	used := m.shopCosts[key]
+	m.mu.Unlock()
+
+	return buildCostDecision(used, effLimit, retryAfterSec), nil
+}
+
+// RecordShopCostVND adds costVND to today's per-shop spend counter.
+func (m *MemoryManager) RecordShopCostVND(ctx context.Context, shopID string, costVND, limitVND int64) (CostDecision, error) {
+	if err := ctx.Err(); err != nil {
+		return CostDecision{}, err
+	}
+	shopID = strings.TrimSpace(shopID)
+	effLimit := limitVND
+	if effLimit <= 0 {
+		effLimit = m.cfg.ShopDailyCostLimitVND
+	}
+	if shopID == "" {
+		return buildCostDecision(0, effLimit, 0), nil
+	}
+	if costVND < 0 {
+		costVND = 0
+	}
+	dateStr, _, retryAfterSec := vietnamDayWindow(m.cfg.Now())
+	key := dateStr + ":" + shopID
+
+	m.mu.Lock()
+	updated := m.shopCosts[key] + costVND
+	m.shopCosts[key] = updated
+	m.mu.Unlock()
+
+	return buildCostDecision(updated, effLimit, retryAfterSec), nil
 }
 
 // CheckAbuse reports whether subject is currently locked out from repeated abuse strikes.

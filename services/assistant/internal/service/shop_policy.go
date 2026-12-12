@@ -2,10 +2,9 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
@@ -14,6 +13,7 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/resilience"
+	"github.com/nexusmart/core/services/assistant/internal/store"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -22,11 +22,21 @@ import (
 )
 
 const (
-	maxShopPolicyChunks      = 24
-	maxShopPolicySectionRune = 160
-	maxShopPolicyContentRune = 800
+	maxShopPolicyChunks      = policy.MaxShopPolicyChunks
+	maxShopPolicySectionRune = policy.MaxShopPolicySectionRune
+	maxShopPolicyContentRune = policy.MaxShopPolicyContentRune
 	sanitizedMarkerText      = "[nội dung đã được lọc]"
+	sanitizedGuardrailMarker = "[nội dung không hợp lệ đã bị lọc]"
+	publicShopPolicyCacheTTL = 60 * time.Second
+	publicShopsListCacheTTL  = 10 * time.Minute
+	publicShopNameCacheTTL   = 5 * time.Minute
 )
+
+// PublicShopInfo carries minimal public shop metadata (ID + name) for cross-shop detection.
+type PublicShopInfo struct {
+	ID   string
+	Name string
+}
 
 // ShopPolicyProvider loads shop-specific policy snippets for a verified seller shop_id
 // using strictly the seller's own JWT (never a service token or elevated credential).
@@ -34,13 +44,49 @@ type ShopPolicyProvider interface {
 	GetShopPolicies(ctx context.Context, shopID, rawBearer string) ([]policy.Chunk, error)
 }
 
-// GRPCShopPolicyProvider reads shop policies from UserService (dedicated /policies site page
-// and storefront policies section) over gRPC with timeout, retry, and circuit breaker.
+// PublicShopPolicyProvider loads published shop policies via public UserService RPCs (no JWT).
+type PublicShopPolicyProvider interface {
+	GetPublicShopPolicies(ctx context.Context, shopID, host string) ([]policy.Chunk, error)
+}
+
+// PublicShopDirectory provides public shop name & list lookups via public UserService RPCs (no JWT).
+type PublicShopDirectory interface {
+	ListPublicShops(ctx context.Context) ([]PublicShopInfo, error)
+	GetShopName(ctx context.Context, shopID string) (string, error)
+}
+
+type cachedPolicyEntry struct {
+	chunks    []policy.Chunk
+	expiresAt time.Time
+}
+
+type cachedShopsEntry struct {
+	shops     []PublicShopInfo
+	expiresAt time.Time
+}
+
+type cachedShopNameEntry struct {
+	name      string
+	expiresAt time.Time
+}
+
+// GRPCShopPolicyProvider reads shop policies and public shop metadata from UserService
+// over gRPC with timeout, retry, circuit breaker, and bounded in-process caches.
 type GRPCShopPolicyProvider struct {
 	conn    *grpc.ClientConn
 	client  userv1.UserServiceClient
 	timeout time.Duration
 	cb      *resilience.CircuitBreaker
+	now     func() time.Time
+
+	pubCacheMu sync.RWMutex
+	pubCache   map[string]cachedPolicyEntry
+
+	shopsMu    sync.RWMutex
+	shopsCache cachedShopsEntry
+
+	shopNameMu    sync.RWMutex
+	shopNameCache map[string]cachedShopNameEntry
 }
 
 // NewGRPCShopPolicyProvider dials UserService lazily with OpenTelemetry propagation.
@@ -74,10 +120,276 @@ func NewGRPCShopPolicyProviderWithClient(client userv1.UserServiceClient, timeou
 		cb = resilience.NewCircuitBreaker(5, 15*time.Second)
 	}
 	return &GRPCShopPolicyProvider{
-		client:  client,
-		timeout: timeout,
-		cb:      cb,
+		client:        client,
+		timeout:       timeout,
+		cb:            cb,
+		now:           time.Now,
+		pubCache:      make(map[string]cachedPolicyEntry),
+		shopNameCache: make(map[string]cachedShopNameEntry),
 	}
+}
+
+func (p *GRPCShopPolicyProvider) nowTime() time.Time {
+	if p != nil && p.now != nil {
+		return p.now()
+	}
+	return time.Now()
+}
+
+// GetPublicShopPolicies loads a shop's published site policy section (GetSiteByShop)
+// and published /policies page (GetPublicSitePageByHost) WITHOUT sending any JWT,
+// caching results in-process for 60 seconds keyed by shop_id (L1).
+func (p *GRPCShopPolicyProvider) GetPublicShopPolicies(ctx context.Context, shopID, host string) ([]policy.Chunk, error) {
+	if p == nil || p.client == nil {
+		return nil, nil
+	}
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return nil, nil
+	}
+	now := p.nowTime()
+	p.pubCacheMu.RLock()
+	if entry, ok := p.pubCache[shopID]; ok && now.Before(entry.expiresAt) {
+		out := append([]policy.Chunk(nil), entry.chunks...)
+		p.pubCacheMu.RUnlock()
+		return out, nil
+	}
+	p.pubCacheMu.RUnlock()
+
+	var (
+		chunks   []policy.Chunk
+		firstErr error
+	)
+
+	resolvedHost := strings.TrimSpace(host)
+	siteResp, err := resilience.CallWithRetry(
+		ctx,
+		p.cb,
+		2,
+		100*time.Millisecond,
+		p.timeout,
+		resilience.IsTransientGRPCError,
+		func(attemptCtx context.Context) (*userv1.GetSiteByShopResponse, error) {
+			callCtx := stripOutgoingAuth(attemptCtx)
+			return p.client.GetSiteByShop(callCtx, &userv1.GetSiteByShopRequest{ShopId: shopID})
+		},
+	)
+	if err != nil {
+		if status.Code(err) != codes.NotFound {
+			firstErr = err
+		}
+	} else if site := siteResp.GetSite(); site != nil && strings.TrimSpace(site.GetShopId()) == shopID {
+		chunks = append(chunks, extractSiteConfigPolicyChunks(site.GetConfigJson())...)
+		if resolvedHost == "" {
+			if ph := strings.TrimSpace(site.GetPrimaryHost()); ph != "" {
+				resolvedHost = ph
+			} else if sub := strings.TrimSpace(site.GetSubdomain()); sub != "" {
+				resolvedHost = sub
+			}
+		}
+	}
+
+	if resolvedHost != "" {
+		pageResp, pageErr := resilience.CallWithRetry(
+			ctx,
+			p.cb,
+			2,
+			100*time.Millisecond,
+			p.timeout,
+			resilience.IsTransientGRPCError,
+			func(attemptCtx context.Context) (*userv1.GetPublicSitePageByHostResponse, error) {
+				callCtx := stripOutgoingAuth(attemptCtx)
+				return p.client.GetPublicSitePageByHost(callCtx, &userv1.GetPublicSitePageByHostRequest{
+					Host: resolvedHost,
+					Slug: "policies",
+				})
+			},
+		)
+		if pageErr != nil {
+			if status.Code(pageErr) != codes.NotFound && firstErr == nil {
+				firstErr = pageErr
+			}
+		} else if pg := pageResp.GetPage(); pg != nil &&
+			(strings.TrimSpace(pg.GetShopId()) == "" || strings.TrimSpace(pg.GetShopId()) == shopID) &&
+			pg.GetStatus() != userv1.SitePageStatus_SITE_PAGE_STATUS_HIDDEN {
+			chunks = append(chunks, extractSitePagePolicyChunks(pg)...)
+		}
+	}
+
+	chunks = dedupeShopPolicyChunks(chunks)
+	if len(chunks) > 0 || firstErr == nil {
+		p.pubCacheMu.Lock()
+		p.pubCache[shopID] = cachedPolicyEntry{
+			chunks:    append([]policy.Chunk(nil), chunks...),
+			expiresAt: p.nowTime().Add(publicShopPolicyCacheTTL),
+		}
+		p.pubCacheMu.Unlock()
+	}
+	if len(chunks) > 0 {
+		return chunks, nil
+	}
+	return nil, firstErr
+}
+
+// ListPublicShops fetches active public shops via UserService/ListPublicShops (public RPC, no JWT)
+// and caches the list in-process for 10 minutes (L4 other-shop detection).
+func (p *GRPCShopPolicyProvider) ListPublicShops(ctx context.Context) ([]PublicShopInfo, error) {
+	if p == nil || p.client == nil {
+		return nil, nil
+	}
+	now := p.nowTime()
+	p.shopsMu.RLock()
+	if now.Before(p.shopsCache.expiresAt) {
+		out := append([]PublicShopInfo(nil), p.shopsCache.shops...)
+		p.shopsMu.RUnlock()
+		return out, nil
+	}
+	p.shopsMu.RUnlock()
+
+	const pageSize int32 = 100
+	var out []PublicShopInfo
+	for page := int32(1); page <= 10; page++ {
+		resp, err := resilience.CallWithRetry(
+			ctx,
+			p.cb,
+			2,
+			100*time.Millisecond,
+			p.timeout,
+			resilience.IsTransientGRPCError,
+			func(attemptCtx context.Context) (*userv1.ListPublicShopsResponse, error) {
+				callCtx := stripOutgoingAuth(attemptCtx)
+				return p.client.ListPublicShops(callCtx, &userv1.ListPublicShopsRequest{
+					Page:     page,
+					PageSize: pageSize,
+				})
+			},
+		)
+		if err != nil {
+			return nil, err
+		}
+		shops := resp.GetShops()
+		for _, sh := range shops {
+			if sh == nil {
+				continue
+			}
+			id := strings.TrimSpace(sh.GetId())
+			name := strings.TrimSpace(sh.GetName())
+			if id != "" && name != "" {
+				out = append(out, PublicShopInfo{ID: id, Name: name})
+			}
+		}
+		if len(shops) < int(pageSize) || (resp.GetTotal() > 0 && int64(len(out)) >= resp.GetTotal()) {
+			break
+		}
+	}
+
+	p.shopsMu.Lock()
+	p.shopsCache = cachedShopsEntry{
+		shops:     append([]PublicShopInfo(nil), out...),
+		expiresAt: p.nowTime().Add(publicShopsListCacheTTL),
+	}
+	p.shopsMu.Unlock()
+	return out, nil
+}
+
+// GetShopName resolves a shop's public display name via UserService/GetShop (public RPC, no JWT).
+func (p *GRPCShopPolicyProvider) GetShopName(ctx context.Context, shopID string) (string, error) {
+	if p == nil || p.client == nil {
+		return "", nil
+	}
+	shopID = strings.TrimSpace(shopID)
+	if shopID == "" {
+		return "", nil
+	}
+	now := p.nowTime()
+	p.shopNameMu.RLock()
+	if entry, ok := p.shopNameCache[shopID]; ok && now.Before(entry.expiresAt) {
+		p.shopNameMu.RUnlock()
+		return entry.name, nil
+	}
+	p.shopNameMu.RUnlock()
+
+	resp, err := resilience.CallWithRetry(
+		ctx,
+		p.cb,
+		2,
+		100*time.Millisecond,
+		p.timeout,
+		resilience.IsTransientGRPCError,
+		func(attemptCtx context.Context) (*userv1.GetShopResponse, error) {
+			callCtx := stripOutgoingAuth(attemptCtx)
+			return p.client.GetShop(callCtx, &userv1.GetShopRequest{ShopId: shopID})
+		},
+	)
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(resp.GetShop().GetName())
+	p.shopNameMu.Lock()
+	p.shopNameCache[shopID] = cachedShopNameEntry{
+		name:      name,
+		expiresAt: p.nowTime().Add(publicShopNameCacheTTL),
+	}
+	p.shopNameMu.Unlock()
+	return name, nil
+}
+
+// StoreShopPolicyLookup adapts PublicShopPolicyProvider + store.Store to tools.ShopPolicyLookup.
+type StoreShopPolicyLookup struct {
+	Public PublicShopPolicyProvider
+	Store  store.Store
+}
+
+// GetPublicShopPolicies delegates to the public shop policy provider (cached 60s).
+func (l *StoreShopPolicyLookup) GetPublicShopPolicies(ctx context.Context, shopID, host string) ([]policy.Chunk, error) {
+	if l == nil || l.Public == nil {
+		return nil, nil
+	}
+	return l.Public.GetPublicShopPolicies(ctx, shopID, host)
+}
+
+// GetShopFAQChunks loads enabled shop FAQ items directly from store without caching
+// and reports whether an admin has disabled shop knowledge for this shop.
+func (l *StoreShopPolicyLookup) GetShopFAQChunks(ctx context.Context, shopID string) ([]policy.Chunk, bool, error) {
+	if l == nil || l.Store == nil {
+		return nil, false, nil
+	}
+	profile, items, err := l.Store.GetShopAssistantProfile(ctx, shopID)
+	if err != nil {
+		return nil, false, err
+	}
+	if profile.KnowledgeDisabled {
+		return nil, true, nil
+	}
+	chunks := shopKnowledgeToPolicyChunks(items)
+	return chunks, false, nil
+}
+
+func shopKnowledgeToPolicyChunks(items []store.ShopKnowledgeItem) []policy.Chunk {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]policy.Chunk, 0, len(items))
+	for _, it := range items {
+		if !it.Enabled {
+			continue
+		}
+		q := strings.TrimSpace(it.Question)
+		a := strings.TrimSpace(it.Answer)
+		if q == "" || a == "" {
+			continue
+		}
+		out = append(out, policy.Chunk{
+			ID:       "shop-faq-" + it.ID,
+			DocSlug:  "shop-faq",
+			DocTitle: "Câu hỏi thường gặp của cửa hàng",
+			Section:  q,
+			Citation: "/policies",
+			Content:  a,
+			Source:   "shop_faq",
+		})
+	}
+	return out
 }
 
 // Close closes the underlying gRPC connection if owned by this provider.
@@ -192,12 +504,17 @@ func stripBearerPrefix(raw string) string {
 	return s
 }
 
-func replaceOutgoingAuth(ctx context.Context, rawBearer string) context.Context {
+func stripOutgoingAuth(ctx context.Context) context.Context {
 	if md, ok := metadata.FromOutgoingContext(ctx); ok {
 		cloned := md.Copy()
 		cloned.Delete(auth.MDAuthorization)
-		ctx = metadata.NewOutgoingContext(ctx, cloned)
+		return metadata.NewOutgoingContext(ctx, cloned)
 	}
+	return ctx
+}
+
+func replaceOutgoingAuth(ctx context.Context, rawBearer string) context.Context {
+	ctx = stripOutgoingAuth(ctx)
 	return auth.InjectOutgoingGRPC(ctx, rawBearer)
 }
 
@@ -205,209 +522,26 @@ func extractSitePagePolicyChunks(page *userv1.SitePage) []policy.Chunk {
 	if page == nil {
 		return nil
 	}
-	raw := strings.TrimSpace(page.GetBlocksJson())
-	if raw == "" {
-		return nil
-	}
-	var blocks []struct {
-		Type  string          `json:"type"`
-		Props json.RawMessage `json:"props"`
-	}
-	if err := json.Unmarshal([]byte(raw), &blocks); err != nil {
-		return nil
-	}
-
-	pageTitle := strings.TrimSpace(page.GetTitle())
-	if pageTitle == "" {
-		pageTitle = "Chính sách cửa hàng"
-	}
-
-	var (
-		chunks         []policy.Chunk
-		currentHeading = pageTitle
-		currentLines   []string
-	)
-	flush := func() {
-		if len(currentLines) == 0 {
-			return
-		}
-		content := strings.TrimSpace(strings.Join(currentLines, "\n"))
-		currentLines = nil
-		if content == "" {
-			return
-		}
-		chunks = append(chunks, policy.Chunk{
-			ID:       fmt.Sprintf("shop-page-%d", len(chunks)+1),
-			DocSlug:  "shop-policies-page",
-			DocTitle: pageTitle,
-			Section:  currentHeading,
-			Citation: "/policies",
-			Content:  content,
-		})
-	}
-
-	for _, blk := range blocks {
-		switch strings.ToLower(strings.TrimSpace(blk.Type)) {
-		case "heading":
-			var p struct {
-				Text string `json:"text"`
-			}
-			if json.Unmarshal(blk.Props, &p) == nil && strings.TrimSpace(p.Text) != "" {
-				flush()
-				currentHeading = strings.TrimSpace(p.Text)
-			}
-		case "paragraph":
-			var p struct {
-				Text string `json:"text"`
-			}
-			if json.Unmarshal(blk.Props, &p) == nil && strings.TrimSpace(p.Text) != "" {
-				currentLines = append(currentLines, strings.TrimSpace(p.Text))
-			}
-		case "list":
-			var p struct {
-				Items []string `json:"items"`
-			}
-			if json.Unmarshal(blk.Props, &p) == nil {
-				for _, item := range p.Items {
-					if trimmed := strings.TrimSpace(item); trimmed != "" {
-						currentLines = append(currentLines, "- "+trimmed)
-					}
-				}
-			}
-		case "faq":
-			var p struct {
-				Title string `json:"title"`
-				Items []struct {
-					Question string `json:"question"`
-					Answer   string `json:"answer"`
-				} `json:"items"`
-			}
-			if json.Unmarshal(blk.Props, &p) == nil && len(p.Items) > 0 {
-				flush()
-				for _, item := range p.Items {
-					q := strings.TrimSpace(item.Question)
-					a := strings.TrimSpace(item.Answer)
-					if q == "" || a == "" {
-						continue
-					}
-					chunks = append(chunks, policy.Chunk{
-						ID:       fmt.Sprintf("shop-page-%d", len(chunks)+1),
-						DocSlug:  "shop-policies-page",
-						DocTitle: pageTitle,
-						Section:  q,
-						Citation: "/policies",
-						Content:  a,
-					})
-				}
-			}
-		}
-	}
-	flush()
-	return chunks
+	return policy.ExtractSitePagePolicyChunks(page.GetTitle(), page.GetBlocksJson())
 }
 
 func extractSiteConfigPolicyChunks(configJSON string) []policy.Chunk {
-	raw := strings.TrimSpace(configJSON)
-	if raw == "" {
-		return nil
-	}
-	var doc struct {
-		Sections []struct {
-			Type    string          `json:"type"`
-			Visible *bool           `json:"visible"`
-			Props   json.RawMessage `json:"props"`
-			Blocks  []struct {
-				Type  string          `json:"type"`
-				Props json.RawMessage `json:"props"`
-			} `json:"blocks"`
-		} `json:"sections"`
-	}
-	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-		return nil
-	}
-
-	var chunks []policy.Chunk
-	appendItem := func(docTitle, heading, detail string) {
-		heading = strings.TrimSpace(heading)
-		detail = strings.TrimSpace(detail)
-		if heading == "" && detail == "" {
-			return
-		}
-		if heading == "" {
-			heading = docTitle
-		}
-		if detail == "" {
-			detail = heading
-		}
-		chunks = append(chunks, policy.Chunk{
-			ID:       fmt.Sprintf("shop-site-%d", len(chunks)+1),
-			DocSlug:  "shop-site-policies",
-			DocTitle: docTitle,
-			Section:  heading,
-			Citation: "/policies",
-			Content:  detail,
-		})
-	}
-
-	for _, sec := range doc.Sections {
-		if !strings.EqualFold(strings.TrimSpace(sec.Type), "policies") {
-			continue
-		}
-		if sec.Visible != nil && !*sec.Visible {
-			continue
-		}
-		var props struct {
-			Title string `json:"title"`
-			Items []struct {
-				Heading string `json:"heading"`
-				Detail  string `json:"detail"`
-			} `json:"items"`
-		}
-		_ = json.Unmarshal(sec.Props, &props)
-		docTitle := strings.TrimSpace(props.Title)
-		if docTitle == "" {
-			docTitle = "Chính sách cửa hàng"
-		}
-		for _, item := range props.Items {
-			appendItem(docTitle, item.Heading, item.Detail)
-		}
-		for _, blk := range sec.Blocks {
-			if !strings.EqualFold(strings.TrimSpace(blk.Type), "policy") {
-				continue
-			}
-			var bp struct {
-				Heading string `json:"heading"`
-				Detail  string `json:"detail"`
-			}
-			if json.Unmarshal(blk.Props, &bp) == nil {
-				appendItem(docTitle, bp.Heading, bp.Detail)
-			}
-		}
-	}
-	return chunks
+	return policy.ExtractSiteConfigPolicyChunks(configJSON)
 }
 
 func dedupeShopPolicyChunks(chunks []policy.Chunk) []policy.Chunk {
-	if len(chunks) == 0 {
-		return nil
+	return policy.DedupeShopPolicyChunks(chunks)
+}
+
+func isSanitizedPlaceholderOnly(s string) bool {
+	cleaned := strings.TrimSpace(s)
+	if cleaned == "" {
+		return true
 	}
-	seen := make(map[string]struct{}, len(chunks))
-	out := make([]policy.Chunk, 0, len(chunks))
-	for _, c := range chunks {
-		key := policy.NormalizeVietnamese(c.Section) + "\x00" + policy.NormalizeVietnamese(c.Content)
-		if key == "\x00" {
-			continue
-		}
-		if _, dup := seen[key]; dup {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, c)
-		if len(out) >= maxShopPolicyChunks {
-			break
-		}
-	}
-	return out
+	cleaned = strings.ReplaceAll(cleaned, sanitizedGuardrailMarker, "")
+	cleaned = strings.ReplaceAll(cleaned, sanitizedMarkerText, "")
+	cleaned = strings.TrimSpace(strings.Trim(cleaned, ".,;:!?-\n\t "))
+	return cleaned == ""
 }
 
 func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]policy.Chunk, bool) {
@@ -419,27 +553,31 @@ func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]poli
 	for _, c := range chunks {
 		sec := truncateRunes(strings.TrimSpace(c.Section), maxShopPolicySectionRune)
 		body := truncateRunes(strings.TrimSpace(c.Content), maxShopPolicyContentRune)
+		src := strings.TrimSpace(c.Source)
+		if src == "" {
+			src = "shop_policy"
+		}
 		if g != nil {
 			if sec != "" {
-				secRes := g.SanitizeUntrustedData("shop_policy", sec)
+				secRes := g.SanitizeUntrustedData(src, sec)
 				if secRes.InjectionFound {
 					injectionFound = true
 				}
 				sec = strings.TrimSpace(secRes.SanitizedText)
 			}
 			if body != "" {
-				bodyRes := g.SanitizeUntrustedData("shop_policy", body)
+				bodyRes := g.SanitizeUntrustedData(src, body)
 				if bodyRes.InjectionFound {
 					injectionFound = true
 				}
 				body = strings.TrimSpace(bodyRes.SanitizedText)
 			}
 		}
-		if body == "" || body == sanitizedMarkerText {
+		if isSanitizedPlaceholderOnly(body) {
 			continue
 		}
-		if sec == "" || sec == sanitizedMarkerText {
-			sec = "Chính sách cửa hàng"
+		if isSanitizedPlaceholderOnly(sec) {
+			sec = "Quy định của cửa hàng"
 		}
 		c.Section = sec
 		c.Content = body
@@ -449,61 +587,5 @@ func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]poli
 }
 
 func selectRelevantShopPolicies(chunks []policy.Chunk, query string, topK int) []policy.Chunk {
-	if len(chunks) == 0 || topK <= 0 {
-		return nil
-	}
-	if len(chunks) == 1 {
-		return []policy.Chunk{chunks[0]}
-	}
-
-	qTokens := policy.TokenizeVietnamese(query)
-	qUni := make(map[string]struct{}, len(qTokens))
-	qBi := make(map[string]struct{}, len(qTokens))
-	for i, tok := range qTokens {
-		qUni[tok] = struct{}{}
-		if i+1 < len(qTokens) {
-			qBi[tok+"_"+qTokens[i+1]] = struct{}{}
-		}
-	}
-
-	type scored struct {
-		chunk policy.Chunk
-		score int
-	}
-	items := make([]scored, len(chunks))
-	for i, c := range chunks {
-		tokens := policy.TokenizeVietnamese(c.Section + " " + c.Content)
-		seenUni := make(map[string]struct{}, len(tokens))
-		seenBi := make(map[string]struct{}, len(tokens))
-		score := 0
-		for j, tok := range tokens {
-			if _, want := qUni[tok]; want {
-				if _, dup := seenUni[tok]; !dup {
-					seenUni[tok] = struct{}{}
-					score++
-				}
-			}
-			if j+1 < len(tokens) {
-				bi := tok + "_" + tokens[j+1]
-				if _, want := qBi[bi]; want {
-					if _, dup := seenBi[bi]; !dup {
-						seenBi[bi] = struct{}{}
-						score += 3
-					}
-				}
-			}
-		}
-		items[i] = scored{chunk: c, score: score}
-	}
-
-	sort.SliceStable(items, func(i, j int) bool {
-		return items[i].score > items[j].score
-	})
-
-	limit := min(topK, len(items))
-	out := make([]policy.Chunk, limit)
-	for i := 0; i < limit; i++ {
-		out[i] = items[i].chunk
-	}
-	return out
+	return policy.SelectRelevantShopPolicies(chunks, query, topK)
 }

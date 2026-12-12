@@ -2,9 +2,15 @@ package cloudflare
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 )
+
+// ErrDNSRecordConflict is returned by EnsureSubdomainRecord when a DNS record
+// for the requested host already exists in the zone with a target other than
+// the configured origin host.
+var ErrDNSRecordConflict = errors.New("cloudflare: dns record conflict")
 
 const (
 	StatusPending = "PENDING"
@@ -27,7 +33,7 @@ type CustomHostnameStatus struct {
 }
 
 type Client interface {
-	EnsureSubdomainRecord(ctx context.Context, host string) (string, error)
+	EnsureSubdomainRecord(ctx context.Context, host string) (recordID string, created bool, err error)
 	DeleteDNSRecord(ctx context.Context, recordID string) error
 	CreateCustomHostname(ctx context.Context, hostname string) (CustomHostnameStatus, error)
 	GetCustomHostname(ctx context.Context, cfHostnameID, hostname string) (CustomHostnameStatus, error)

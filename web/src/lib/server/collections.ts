@@ -11,8 +11,12 @@ import {
   type ProductMergeContext,
   type SiteFlashSaleSlot,
 } from "@/lib/catalog-map";
-import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
+import {
+  applyActiveShopDiscountsToProducts,
+  enrichProductsWithLiveFlashSale,
+} from "@/features/site/homeDiscovery";
 import type {
+  GatewayActiveShopDiscount,
   GatewayCollection,
   GatewayGetCollectionResponse,
   GatewayListCollectionsResponse,
@@ -124,6 +128,7 @@ function mapGatewayProductsToStorefront(opts: {
   gwCats: GwCategory[];
   shopProfileId?: string;
   flashSlots?: SiteFlashSaleSlot[];
+  activeShopDiscounts?: readonly GatewayActiveShopDiscount[];
 }): Product[] {
   const cleanShopId = opts.shopId.trim();
   const ownedRaw = toGwProducts(opts.rawProducts).filter((p) => p.shop_id === cleanShopId);
@@ -149,6 +154,9 @@ function mapGatewayProductsToStorefront(opts: {
   if (Array.isArray(opts.flashSlots)) {
     mapped = enrichProductsWithLiveFlashSale(mapped, opts.flashSlots);
   }
+  if (opts.activeShopDiscounts && opts.activeShopDiscounts.length > 0) {
+    mapped = applyActiveShopDiscountsToProducts(mapped, opts.activeShopDiscounts, cleanShopId);
+  }
   return mapped;
 }
 
@@ -163,6 +171,25 @@ const fetchPublicCategoriesCached = cache(async (): Promise<GwCategory[]> => {
     return [];
   }
 });
+
+const fetchPublicActiveShopDiscounts = cache(
+  async (shopId: string): Promise<GatewayActiveShopDiscount[]> => {
+    const cleanShopId = shopId.trim();
+    if (!cleanShopId) return [];
+    try {
+      const res = await gw<{ discounts?: GatewayActiveShopDiscount[] | null }>(
+        "/api/v1/shop-discounts/active",
+        {
+          auth: "none",
+          query: { shop_id: cleanShopId },
+        }
+      );
+      return Array.isArray(res?.discounts) ? res.discounts : [];
+    } catch {
+      return [];
+    }
+  }
+);
 
 /** Loads all collections owned by the authenticated seller (used by Site Editor & Seller Center). */
 export const loadSellerCollectionsServer = cache(async (): Promise<GatewayCollection[]> => {
@@ -306,8 +333,9 @@ export async function loadPublicCollectionProductsBySlug(
   }
   if (uniqueSlugs.length === 0) return {};
 
-  const [gwCats, ...results] = await Promise.all([
+  const [gwCats, activeShopDiscounts, ...results] = await Promise.all([
     fetchPublicCategoriesCached(),
+    fetchPublicActiveShopDiscounts(cleanShopId),
     ...uniqueSlugs.map((slug) =>
       gw<GatewayGetCollectionResponse>(`/api/v1/collections/slug/${encodeURIComponent(slug)}`, {
         auth: "none",
@@ -333,6 +361,7 @@ export async function loadPublicCollectionProductsBySlug(
       rawProducts: entry.res.products,
       shopId: cleanShopId,
       gwCats,
+      activeShopDiscounts,
     });
     bySlug[entry.slug] = mapped;
   }
@@ -399,7 +428,7 @@ export async function loadPublicCollectionPage(opts: {
   const sortBy = (opts.sortBy ?? "").trim().toLowerCase() || undefined;
 
   try {
-    const [res, gwCats] = await Promise.all([
+    const [res, gwCats, activeShopDiscounts] = await Promise.all([
       gw<GatewayGetCollectionResponse>(
         `/api/v1/collections/slug/${encodeURIComponent(cleanSlug)}`,
         {
@@ -414,6 +443,7 @@ export async function loadPublicCollectionPage(opts: {
         }
       ),
       fetchPublicCategoriesCached(),
+      fetchPublicActiveShopDiscounts(cleanShopId),
     ]);
 
     if (!res.collection || res.collection.shop_id !== cleanShopId || !res.collection.is_visible) {
@@ -426,6 +456,7 @@ export async function loadPublicCollectionPage(opts: {
       gwCats,
       shopProfileId: opts.shopProfileId,
       flashSlots: opts.flashSlots,
+      activeShopDiscounts,
     });
 
     return {

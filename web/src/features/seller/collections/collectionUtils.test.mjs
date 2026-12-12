@@ -257,6 +257,12 @@ test("BFF request parsers enforce §9.5 defaults, presence flags, and caps", () 
   assert.equal(normalizeCollectionSortByQuery("manual", "SMART"), "newest");
   assert.equal(normalizeCollectionSortByQuery("manual", "MANUAL"), "manual");
   assert.equal(normalizeCollectionSortByQuery("invalid_key"), "");
+  assert.equal(normalizeCollectionSortByQuery("constructor"), "");
+  assert.equal(normalizeCollectionSortByQuery("__proto__"), "");
+  assert.equal(normalizeCollectionSortByQuery("toString"), "");
+  assert.equal(normalizeCollectionSortByQuery(Object), "");
+  assert.equal(safeDecodeSlugParam(Object), "");
+  assert.equal(clampPositiveIntParam(Object, 20, 100), 20);
   assert.equal(
     getCollectionSortOptions("SMART").some((o) => o.value === "MANUAL"),
     false

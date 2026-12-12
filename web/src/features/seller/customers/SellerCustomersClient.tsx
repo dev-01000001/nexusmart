@@ -447,13 +447,13 @@ export function SellerCustomersClient({
                 }}
               >
                 <SelectTrigger
-                  aria-label="Lọc theo tag"
+                  aria-label="Lọc theo nhãn"
                   className="h-8 w-full bg-card text-sm sm:w-auto sm:min-w-36"
                 >
-                  <SelectValue>{tagFilter || "Tất cả tag"}</SelectValue>
+                  <SelectValue>{tagFilter || "Tất cả nhãn"}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={TAG_ALL_VALUE}>Tất cả tag</SelectItem>
+                  <SelectItem value={TAG_ALL_VALUE}>Tất cả nhãn</SelectItem>
                   {tagOptions.map((tag) => (
                     <SelectItem key={tag} value={tag}>
                       {tag}
@@ -568,7 +568,7 @@ export function SellerCustomersClient({
               }
               description={
                 hasActiveFilters
-                  ? "Thử điều chỉnh từ khóa, tag hoặc điều kiện lọc để xem thêm kết quả."
+                  ? "Thử điều chỉnh từ khóa, nhãn hoặc điều kiện lọc để xem thêm kết quả."
                   : "Khách hàng sẽ tự động xuất hiện tại đây ngay khi cửa hàng phát sinh đơn hàng đầu tiên."
               }
               action={
@@ -598,7 +598,7 @@ export function SellerCustomersClient({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Khách hàng</TableHead>
-                      <TableHead>Tag</TableHead>
+                      <TableHead>Nhãn</TableHead>
                       <TableHead className="text-right">Số đơn</TableHead>
                       <TableHead className="text-right">Tổng chi tiêu</TableHead>
                       <TableHead>Đơn gần nhất</TableHead>

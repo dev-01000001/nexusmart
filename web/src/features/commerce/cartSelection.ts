@@ -320,3 +320,91 @@ export async function selectOnlyBuyNowSku(
 
   return { ok: true };
 }
+
+export interface FullCartSummary {
+  /** Total quantity across all available lines in this shop's cart. */
+  itemCount: number;
+  /** Subtotal in integer VND across all available lines (matches `/cart` when all selected). */
+  subtotalVnd: number;
+}
+
+/**
+ * Summarize the full shop-scoped cart as if every available line were selected,
+ * reusing `applyOptimisticCartSelection` + `computeCartSelectionSummary` so totals
+ * match `/cart` with all items selected without duplicating pricing formulas.
+ */
+export function computeFullCartSummary(cart: GwCart | null | undefined): FullCartSummary {
+  if (!cart) {
+    return { itemCount: 0, subtotalVnd: 0 };
+  }
+  const allSelectedCart = applyOptimisticCartSelection(cart, [], true);
+  const items = (allSelectedCart?.shop_groups ?? []).flatMap((group) => group.items ?? []);
+  const summary = computeCartSelectionSummary(allSelectedCart, items);
+  return {
+    itemCount: summary.selectedItemCount,
+    subtotalVnd: summary.selectedSubtotalVnd,
+  };
+}
+
+export interface BuyNowCartMutationPlan {
+  kind: "add" | "set";
+  quantity: number;
+}
+
+/**
+ * Plan how "Mua ngay" should mutate the cart for `skuId` so the line ends up with
+ * the exact `quantity` chosen on PDP instead of accumulating onto an existing cart line:
+ * - SKU already in cart -> `{ kind: "set", quantity }` (update exact quantity).
+ * - SKU absent, or cart empty/null -> `{ kind: "add", quantity }` (add new line).
+ */
+export function planBuyNowCartMutation(
+  cart: Pick<GwCart, "shop_groups"> | null | undefined,
+  skuId: string,
+  quantity: number
+): BuyNowCartMutationPlan {
+  const safeQty = Math.max(1, Math.trunc(Number(quantity) || 1));
+  const cleanSkuId = skuId.trim();
+  if (!cleanSkuId || !cart) {
+    return { kind: "add", quantity: safeQty };
+  }
+  const hasExistingLine = (cart.shop_groups ?? []).some((group) =>
+    (group.items ?? []).some((item) => item.sku_id?.trim() === cleanSkuId)
+  );
+  return {
+    kind: hasExistingLine ? "set" : "add",
+    quantity: safeQty,
+  };
+}
+
+export interface BuyNowCartMutationResult {
+  ok: boolean;
+  unauthenticated?: boolean;
+  message?: string;
+  cart?: GwCart | null;
+}
+
+/**
+ * Execute the "Mua ngay" cart mutation according to `planBuyNowCartMutation`:
+ * updates existing SKU quantity in-place (preserving Flash Sale opt-in) or adds a new line.
+ */
+export async function executeBuyNowCartMutation(input: {
+  cart: Pick<GwCart, "shop_groups"> | null | undefined;
+  skuId: string;
+  quantity: number;
+  flashSaleItemId?: string;
+  addToCart: (quantity: number) => Promise<BuyNowCartMutationResult>;
+  updateCartItemQty: (skuId: string, quantity: number) => Promise<BuyNowCartMutationResult>;
+  restoreFlashSaleSku?: (skuId: string) => void;
+}): Promise<BuyNowCartMutationResult & { plan: BuyNowCartMutationPlan }> {
+  const cleanSkuId = input.skuId.trim();
+  const plan = planBuyNowCartMutation(input.cart, cleanSkuId, input.quantity);
+  if (plan.kind === "set") {
+    const res = await input.updateCartItemQty(cleanSkuId, plan.quantity);
+    if (res.ok && input.flashSaleItemId) {
+      input.restoreFlashSaleSku?.(cleanSkuId);
+    }
+    return { ...res, plan };
+  }
+  const res = await input.addToCart(plan.quantity);
+  return { ...res, plan };
+}

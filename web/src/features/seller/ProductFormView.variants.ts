@@ -4,7 +4,7 @@
 // Safe for client, server, and `node --test`.
 
 import { formatVariantAttributes, normalizeVariantEntries } from "../../lib/formatVariant.ts";
-import type { GwSellerProduct } from "./sellerApiTypes";
+import type { GwCategory, GwSellerProduct } from "./sellerApiTypes";
 
 export const MAX_VARIANT_OPTIONS = 3;
 export const MAX_VARIANT_COMBINATIONS = 100;
@@ -580,4 +580,121 @@ export function evaluateDescribeProductReadiness(input: {
     focusField: null,
     cleanAttributes,
   };
+}
+
+/**
+ * Resolves initial category_id for ProductFormView (L3):
+ * - Create mode always starts empty so sellers explicitly choose a category instead of
+ *   inheriting an arbitrary first category.
+ * - Edit mode preserves the product's current category_id.
+ */
+export function resolveInitialProductCategoryId(
+  mode: "create" | "edit",
+  initialProductCategoryId?: string | null
+): string {
+  if (mode === "edit") {
+    return (initialProductCategoryId ?? "").trim();
+  }
+  return "";
+}
+
+/**
+ * Normalizes Vietnamese text for accent-insensitive search: NFD decomposition,
+ * stripping combining marks, mapping `đ`/`Đ` to `d`, lowercasing, and collapsing spaces.
+ */
+export function normalizeCategorySearchText(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Filters categories accent-insensitively (e.g. "ao thun" matches "Áo thun"),
+ * ranking exact/prefix/substring matches ahead of scattered token matches while
+ * preserving original relative order within the same rank.
+ */
+export function filterProductCategories<
+  T extends Pick<GwCategory, "id" | "name"> & { slug?: string },
+>(categories: readonly T[], query: string): T[] {
+  const normQuery = normalizeCategorySearchText(query);
+  if (!normQuery) return [...categories];
+
+  const tokens = normQuery.split(" ").filter(Boolean);
+  const scored: Array<{ item: T; rank: number; index: number }> = [];
+
+  for (let index = 0; index < categories.length; index += 1) {
+    const item = categories[index];
+    const normName = normalizeCategorySearchText(item.name ?? "");
+    const normSlug = item.slug ? normalizeCategorySearchText(item.slug.replace(/-/g, " ")) : "";
+
+    let rank = -1;
+    if (normName === normQuery) {
+      rank = 0;
+    } else if (normName.startsWith(normQuery)) {
+      rank = 1;
+    } else if (normName.includes(normQuery)) {
+      rank = 2;
+    } else if (tokens.every((tok) => normName.includes(tok))) {
+      rank = 3;
+    } else if (normSlug && tokens.every((tok) => normSlug.includes(tok))) {
+      rank = 4;
+    }
+
+    if (rank >= 0) {
+      scored.push({ item, rank, index });
+    }
+  }
+
+  scored.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  return scored.map((entry) => entry.item);
+}
+
+export type ProductCategoryValidationResult = { valid: true } | { valid: false; message: string };
+
+/**
+ * Validates that a product category has been explicitly selected and is not prohibited (L3).
+ */
+export function validateProductCategorySelection(
+  categoryId: string | null | undefined,
+  categories: readonly Pick<GwCategory, "id" | "is_prohibited">[]
+): ProductCategoryValidationResult {
+  const cleanId = (categoryId ?? "").trim();
+  if (!cleanId) {
+    return { valid: false, message: "Vui lòng chọn danh mục." };
+  }
+  const matched = categories.find((cat) => cat.id === cleanId);
+  if (matched?.is_prohibited) {
+    return { valid: false, message: "Danh mục này bị cấm kinh doanh trên nền tảng." };
+  }
+  return { valid: true };
+}
+
+export interface AiDescriptionPanelState<T> {
+  draft: T | null;
+  error: string | null;
+}
+
+export type AiDescriptionPanelEvent<T> =
+  { type: "success"; draft: T } | { type: "error"; message: string } | { type: "clear_draft" };
+
+/**
+ * Pure state transition for AI product description suggestions (L14):
+ * whenever an error occurs (e.g. HTTP 400 banned keyword), any stale previous draft is
+ * cleared immediately so the user cannot apply an outdated draft alongside the error.
+ */
+export function applyAiDescriptionPanelEvent<T>(
+  prev: AiDescriptionPanelState<T>,
+  event: AiDescriptionPanelEvent<T>
+): AiDescriptionPanelState<T> {
+  if (event.type === "success") {
+    return { draft: event.draft, error: null };
+  }
+  if (event.type === "error") {
+    return { draft: null, error: event.message };
+  }
+  return { draft: null, error: prev.error };
 }

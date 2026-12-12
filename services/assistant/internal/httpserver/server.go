@@ -92,10 +92,13 @@ func New(cfg Config) http.Handler {
 	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
 		if cfg.ReadyCheck != nil {
 			if err := cfg.ReadyCheck(req.Context()); err != nil {
+				log.WarnContext(req.Context(), "readiness check failed",
+					slog.String("service", svcName),
+					slog.String("error", err.Error()),
+				)
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 					"status":  "not_ready",
 					"service": svcName,
-					"error":   err.Error(),
 				})
 				return
 			}
@@ -168,6 +171,19 @@ func handleChatSSE(svc ChatStreamer, jwtMgr *auth.Manager, revoker auth.TokenRev
 				return
 			}
 			cc.ShopID = rawShopID
+		}
+		if host := strings.TrimSpace(req.Host); host != "" {
+			cc.SiteHost = host
+		}
+		if req.Preview {
+			if !strings.EqualFold(cc.UserRole, "seller") ||
+				strings.TrimSpace(cc.SellerShopID) == "" ||
+				strings.TrimSpace(cc.ShopID) == "" ||
+				strings.TrimSpace(cc.ShopID) != strings.TrimSpace(cc.SellerShopID) {
+				writeError(w, r, http.StatusForbidden, "PREVIEW_FORBIDDEN", "Chỉ chủ cửa hàng mới có quyền chạy thử Trợ lý AI của cửa hàng mình.", 0)
+				return
+			}
+			cc.Preview = true
 		}
 
 		// Clear write deadline so long-lived SSE streams are not terminated prematurely.
@@ -248,6 +264,8 @@ func mapDomainError(err error) (statusCode int, code, message string, retryAfter
 		return http.StatusNotFound, code, err.Error(), 0
 	case errors.Is(err, service.ErrFailedPrecondition):
 		return http.StatusConflict, code, err.Error(), 0
+	case errors.Is(err, service.ErrUnavailable):
+		return http.StatusServiceUnavailable, code, err.Error(), 0
 	case errors.Is(err, service.ErrRateLimited), errors.Is(err, service.ErrBudgetExceeded), errors.Is(err, service.ErrAbuseLocked):
 		if retryAfterSec <= 0 {
 			retryAfterSec = 60

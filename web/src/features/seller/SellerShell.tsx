@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle } from "lucide-react";
+import { AlertCircle, AlertTriangle, Bell } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, type AppAccount } from "@/components/app";
 import { useSession } from "@/components/SessionProvider";
@@ -28,6 +28,7 @@ import {
   SELLER_SIDEBAR_STORAGE_KEY,
   buildSellerCommandItems,
   buildSellerNavGroups,
+  buildSellerSearchCommandItems,
 } from "./shell/sellerNav";
 import { resolveSellerAccountDisplay, resolveSellerShopState } from "./shell/sellerShopState";
 import type { SellerSiteSummary } from "./site/siteSummary";
@@ -37,6 +38,7 @@ interface SellerContextValue {
   shop: GwSellerShop | null;
   presentationShopKey: string;
   site: SellerSiteSummary;
+  unreadChatCount: number;
   showToast: (message: string) => void;
 }
 
@@ -153,7 +155,7 @@ export function SellerShell({
           href: "/seller/site",
         });
       }
-      menu.push({ label: "Hồ sơ cửa hàng", href: "/seller/profile" });
+      menu.push({ label: "Cài đặt cửa hàng", href: "/seller/profile" });
     }
     menu.push({ label: "Về trang chủ NexusMart", href: "/" });
     menu.push({
@@ -191,8 +193,15 @@ export function SellerShell({
   ]);
 
   const contextValue = useMemo<SellerContextValue>(
-    () => ({ user, shop, presentationShopKey, site, showToast }),
-    [user, shop, presentationShopKey, site, showToast]
+    () => ({
+      user,
+      shop,
+      presentationShopKey,
+      site,
+      unreadChatCount: liveUnreadChatCount,
+      showToast,
+    }),
+    [user, shop, presentationShopKey, site, liveUnreadChatCount, showToast]
   );
 
   return (
@@ -203,6 +212,21 @@ export function SellerShell({
         homeHref="/seller"
         navGroups={navGroups}
         commandItems={commandItems}
+        searchActions={hasOperationalShop ? buildSellerSearchCommandItems : undefined}
+        headerActions={
+          hasOperationalShop ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              asChild
+              className="size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8"
+            >
+              <Link href="/seller/engagement?tab=notifications" aria-label="Thông báo">
+                <Bell className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : undefined
+        }
         account={account}
         storageKey={SELLER_SIDEBAR_STORAGE_KEY}
         mobileNav={
@@ -241,8 +265,8 @@ export function SellerShell({
                 {shop.suspended_at
                   ? `Thời điểm tạm khóa: ${formatDateTimeVi(shop.suspended_at)} · `
                   : ""}
-                Trong thời gian tạm khóa, bạn vẫn có thể xử lý đơn hàng, trả hàng/hoàn tiền và theo
-                dõi tài chính.
+                Trong thời gian tạm khóa, cửa hàng vẫn có thể xử lý đơn hàng, trả hàng/hoàn tiền và
+                theo dõi tài chính.
               </p>
             </AlertDescription>
           </Alert>

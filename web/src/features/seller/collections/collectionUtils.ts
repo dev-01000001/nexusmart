@@ -88,13 +88,15 @@ export function normalizeCollectionSortOrder(raw: unknown): GatewayCollectionSor
   return ALLOWED_COLLECTION_SORT_ORDERS.includes(upper) ? upper : null;
 }
 
-export function normalizeCollectionSortByQuery(
-  raw: string | null | undefined,
-  collectionType?: string
-): string {
-  const clean = (raw ?? "").trim().toLowerCase();
+export function normalizeCollectionSortByQuery(raw: unknown, collectionType?: unknown): string {
+  if (typeof raw !== "string") return "";
+  const clean = raw.trim().toLowerCase();
   if (!ALLOWED_COLLECTION_SORT_BY_QUERY.has(clean)) return "";
-  if (clean === "manual" && String(collectionType ?? "").toUpperCase() === "SMART") {
+  if (
+    clean === "manual" &&
+    typeof collectionType === "string" &&
+    collectionType.trim().toUpperCase() === "SMART"
+  ) {
     return "newest";
   }
   return clean;
@@ -121,8 +123,8 @@ export function isValidCollectionSlug(raw: unknown): raw is string {
 }
 
 /** Safely decodes a route slug segment without throwing URIError on malformed percent-encoding. */
-export function safeDecodeSlugParam(raw: string | undefined | null): string {
-  if (!raw) return "";
+export function safeDecodeSlugParam(raw: unknown): string {
+  if (typeof raw !== "string" || !raw) return "";
   try {
     return decodeURIComponent(raw).trim().toLowerCase();
   } catch {
@@ -527,7 +529,7 @@ function parseSmartRulesBff(raw: unknown): BffParseResult<GatewayCollectionSmart
     return {
       ok: false,
       code: "INVALID_SMART_RULES",
-      message: "Khoảng giá phải là số nguyên VND không âm.",
+      message: "Khoảng giá phải là số nguyên không âm (₫).",
     };
   }
   if (minPrice > 0 && maxPrice > 0 && minPrice > maxPrice) {
@@ -793,12 +795,9 @@ export function parseUpdateCollectionBffBody(
   return { ok: true, data: body };
 }
 
-export function clampPositiveIntParam(
-  raw: string | null | undefined,
-  fallback: number,
-  max: number
-): number {
-  const clean = (raw ?? "").trim();
+export function clampPositiveIntParam(raw: unknown, fallback: number, max: number): number {
+  if (typeof raw !== "string") return fallback;
+  const clean = raw.trim();
   if (!clean) return fallback;
   if (!/^\d+$/.test(clean)) return fallback;
   const parsed = Number.parseInt(clean, 10);

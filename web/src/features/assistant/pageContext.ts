@@ -160,21 +160,49 @@ export function getStarterPromptsForPage(kind: AssistantPageKind): readonly stri
   return DEFAULT_STARTER_PROMPTS;
 }
 
+/**
+ * Selects starter prompts for the empty state:
+ * - On the home page (`kind === "home"`), uses non-empty shop `starter_prompts` when configured.
+ * - On product, cart, checkout, orders, and other pages (or when `starter_prompts` is empty),
+ *   keeps contextual prompts from `getStarterPromptsForPage`.
+ */
+export function resolveStarterPromptsForPage(
+  kind: AssistantPageKind,
+  customStarterPrompts?: readonly string[] | null
+): readonly string[] {
+  if (kind === "home" && Array.isArray(customStarterPrompts)) {
+    const cleaned: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of customStarterPrompts) {
+      if (typeof raw !== "string") continue;
+      const trimmed = raw.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      cleaned.push(trimmed);
+      if (cleaned.length >= 4) break;
+    }
+    if (cleaned.length > 0) {
+      return cleaned;
+    }
+  }
+  return getStarterPromptsForPage(kind);
+}
+
 /** Human-readable Vietnamese handoff reason derived from `page.kind` (brief item 3). */
 export function getHandoffReasonForPage(page: AssistantPageContext): string {
   switch (page.kind) {
     case "cart":
-      return "Khách hàng cần nhân viên hỗ trợ tại trang giỏ hàng";
+      return "Khách hàng cần nhân viên cửa hàng hỗ trợ tại trang giỏ hàng";
     case "checkout":
-      return "Khách hàng cần nhân viên hỗ trợ tại trang thanh toán";
+      return "Khách hàng cần nhân viên cửa hàng hỗ trợ tại trang thanh toán";
     case "product":
-      return "Khách hàng cần nhân viên tư vấn thêm về sản phẩm đang xem";
+      return "Khách hàng cần nhân viên cửa hàng tư vấn thêm về sản phẩm đang xem";
     case "orders":
-      return "Khách hàng cần nhân viên hỗ trợ về đơn hàng";
+      return "Khách hàng cần nhân viên cửa hàng hỗ trợ về đơn hàng";
     case "account":
-      return "Khách hàng cần nhân viên hỗ trợ về tài khoản";
+      return "Khách hàng cần nhân viên cửa hàng hỗ trợ về tài khoản";
     case "catalog":
-      return "Khách hàng cần nhân viên tư vấn chọn sản phẩm";
+      return "Khách hàng cần nhân viên cửa hàng tư vấn chọn sản phẩm";
     default:
       return "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng";
   }

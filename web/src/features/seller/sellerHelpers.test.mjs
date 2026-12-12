@@ -584,8 +584,8 @@ test("extractSellerUnreadChatCount reads gateway total_unread and SellerLayout u
 
 test("Item 31: seller status and payment method helpers localize extended enums and never leak raw codes", () => {
   assert.equal(getSellerOrderStatusMeta("PAID").label, "Đã thanh toán");
-  assert.equal(getSellerOrderStatusMeta("RETURN_APPROVED").label, "Đã duyệt trả hàng");
-  assert.equal(getSellerOrderStatusMeta("RETURN_REJECTED").label, "Từ chối trả hàng");
+  assert.equal(getSellerOrderStatusMeta("RETURN_APPROVED").label, "Đã duyệt trả hàng/hoàn tiền");
+  assert.equal(getSellerOrderStatusMeta("RETURN_REJECTED").label, "Từ chối trả hàng/hoàn tiền");
   assert.equal(getSellerOrderStatusMeta("RETURNING").label, "Đang hoàn hàng");
   assert.equal(getSellerOrderStatusMeta("EXPIRED").label, "Hết hạn thanh toán");
   assert.equal(getSellerOrderStatusMeta("PAYMENT_FAILED").label, "Thanh toán thất bại");
@@ -602,7 +602,10 @@ test("Item 31: seller status and payment method helpers localize extended enums 
   assert.equal(formatPaymentMethodVi("WALLET"), "Ví điện tử");
   assert.equal(formatPaymentMethodVi("UNKNOWN_PAY_METHOD"), "Khác");
 
-  assert.equal(getOrderStatusMeta("ORDER_STATUS_RETURN_APPROVED").label, "Đã duyệt trả hàng");
+  assert.equal(
+    getOrderStatusMeta("ORDER_STATUS_RETURN_APPROVED").label,
+    "Đã duyệt trả hàng/hoàn tiền"
+  );
   assert.equal(getOrderStatusMeta("UNKNOWN_ORDER_ENUM").label, "Không xác định");
   assert.equal(getShopStatusMeta("UNKNOWN_SHOP_ENUM").label, "Không xác định");
   assert.equal(getProductStatusMeta("UNKNOWN_PRODUCT_ENUM").label, "Không xác định");

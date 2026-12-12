@@ -117,7 +117,7 @@ type fakeTools struct {
 	execFn func(ctx context.Context, cc tools.CallContext, name string, args map[string]any) tools.Result
 }
 
-func (t *fakeTools) AllowedTools(role string) []llm.ToolDefinition {
+func (t *fakeTools) AllowedTools(cc tools.CallContext) []llm.ToolDefinition {
 	defs := []llm.ToolDefinition{
 		{Name: "search_products"},
 		{Name: "search_policies"},
@@ -126,7 +126,10 @@ func (t *fakeTools) AllowedTools(role string) []llm.ToolDefinition {
 		{Name: "add_to_cart"},
 		{Name: "handoff_to_agent"},
 	}
-	if strings.EqualFold(role, "seller") {
+	if strings.EqualFold(cc.UserRole, "seller") &&
+		strings.TrimSpace(cc.SellerShopID) != "" &&
+		strings.TrimSpace(cc.ShopID) != "" &&
+		strings.TrimSpace(cc.ShopID) == strings.TrimSpace(cc.SellerShopID) {
 		defs = append(defs, llm.ToolDefinition{Name: "get_seller_report"})
 	}
 	return defs
@@ -148,6 +151,7 @@ type fakeQuota struct {
 	cache        map[string][]byte
 	actualDelta  int64
 	recordedCost int64
+	shopCostVND  map[string]int64
 }
 
 func newFakeQuota() *fakeQuota {
@@ -156,6 +160,7 @@ func newFakeQuota() *fakeQuota {
 		costAllowed:  true,
 		strikeLimit:  3,
 		cache:        make(map[string][]byte),
+		shopCostVND:  make(map[string]int64),
 	}
 }
 
@@ -172,6 +177,24 @@ func (q *fakeQuota) CheckDailyCost(_ context.Context) (quota.CostDecision, error
 func (q *fakeQuota) RecordCostVND(_ context.Context, cost int64) (quota.CostDecision, error) {
 	q.recordedCost += cost
 	return quota.CostDecision{Allowed: q.costAllowed}, nil
+}
+func (q *fakeQuota) CheckShopDailyCost(_ context.Context, shopID string, limitVND int64) (quota.CostDecision, error) {
+	if limitVND <= 0 {
+		limitVND = 50000
+	}
+	used := q.shopCostVND[shopID]
+	return quota.CostDecision{Allowed: used < limitVND, UsedCostVND: used, LimitCostVND: limitVND, RetryAfterSec: 3600}, nil
+}
+func (q *fakeQuota) RecordShopCostVND(_ context.Context, shopID string, costVND, limitVND int64) (quota.CostDecision, error) {
+	if q.shopCostVND == nil {
+		q.shopCostVND = make(map[string]int64)
+	}
+	if limitVND <= 0 {
+		limitVND = 50000
+	}
+	q.shopCostVND[shopID] += costVND
+	used := q.shopCostVND[shopID]
+	return quota.CostDecision{Allowed: used <= limitVND, UsedCostVND: used, LimitCostVND: limitVND}, nil
 }
 func (q *fakeQuota) CheckAbuse(_ context.Context, _ string) (quota.AbuseDecision, error) {
 	return quota.AbuseDecision{Locked: q.abuseLocked, Strikes: q.strikes, Limit: q.strikeLimit, RetryAfterSec: 900}, nil
@@ -619,14 +642,14 @@ func TestHandoffBusinessHoursAndAuth(t *testing.T) {
 		t.Fatalf("unexpected handoff result: %+v", res)
 	}
 
-	// Outside business hours: 23:30 VN = 16:30 UTC.
+	// 23:30 VN = 16:30 UTC (L2: platform hours removed; healthy chat remains connected without 08:00–22:00).
 	svc.now = func() time.Time { return time.Date(2026, 11, 21, 16, 30, 0, 0, time.UTC) }
 	afterHours, err := svc.Handoff(ctx, tools.CallContext{UserID: "u1", RawBearer: "Bearer tok"}, HandoffRequest{
 		ShopID: "shop-1",
 		Reason: "Hỗ trợ gấp",
 	})
-	if err != nil || afterHours.WithinBusinessHours || afterHours.Status != "queued_offline" {
-		t.Fatalf("expected after-hours queued_offline, got %+v err=%v", afterHours, err)
+	if err != nil || !afterHours.WithinBusinessHours || afterHours.Status != "connected" || afterHours.EstimatedResponse != "" {
+		t.Fatalf("L2: expected healthy chat connected without platform hours, got %+v err=%v", afterHours, err)
 	}
 }
 

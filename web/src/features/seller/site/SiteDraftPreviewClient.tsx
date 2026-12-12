@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader, StatusBadge, siteStatusTone } from "@/components/app";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import type { SiteTemplateConfig, TemplatePageKey } from "@/features/site/templa
 import { PreviewToolbar } from "./PreviewToolbar";
 import { SitePreviewContent } from "./SitePreviewContent";
 import { SitePreviewFrame, type DevicePreviewWidth } from "./SitePreviewFrame";
+import { resolveDefaultPreviewDevice } from "./siteEditorState";
 import { formatSiteTemplateDisplayName } from "./siteEditorUtils";
 
 export interface SiteDraftPreviewClientProps {
@@ -41,6 +42,20 @@ export function SiteDraftPreviewClient({
   platformOrigin,
 }: SiteDraftPreviewClientProps) {
   const [device, setDevice] = useState<DevicePreviewWidth>("1440");
+  const userSelectedDeviceRef = useRef(false);
+
+  useEffect(() => {
+    if (userSelectedDeviceRef.current) return;
+    const initial = resolveDefaultPreviewDevice(window.innerWidth);
+    if (initial !== "1440") {
+      setDevice(initial);
+    }
+  }, []);
+
+  const handleDeviceChange = (next: DevicePreviewWidth) => {
+    userSelectedDeviceRef.current = true;
+    setDevice(next);
+  };
 
   return (
     <div className="space-y-4">
@@ -71,7 +86,7 @@ export function SiteDraftPreviewClient({
           }
           pageNavAriaLabel="Chuyển trang xem trước bản nháp"
           device={device}
-          onDeviceChange={setDevice}
+          onDeviceChange={handleDeviceChange}
         />
 
         <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">

@@ -5,8 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import type { ResolvedSiteNavItem } from "../SiteChrome";
-import { SITE_NAV_ITEMS } from "../siteNav";
+import { DEFAULT_NAV_ITEMS, withoutFlashSaleLinks, type ResolvedSiteNavItem } from "../siteNav";
+
+const DEFAULT_MOBILE_NAV_ITEMS: ReadonlyArray<ResolvedSiteNavItem> = [
+  ...DEFAULT_NAV_ITEMS,
+  {
+    id: "policies",
+    label: "Chính sách",
+    href: "/policies",
+    external: false,
+    openInNewTab: false,
+  },
+];
 
 export interface SiteMobileDrawerProps {
   open: boolean;
@@ -16,6 +26,7 @@ export interface SiteMobileDrawerProps {
   isAuthenticated: boolean;
   loginHref: string;
   navItems?: ReadonlyArray<ResolvedSiteNavItem>;
+  hasFlashSale?: boolean;
 }
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -31,27 +42,21 @@ export function SiteMobileDrawer({
   isAuthenticated,
   loginHref,
   navItems,
+  hasFlashSale = true,
 }: SiteMobileDrawerProps) {
   const close = () => onOpenChange(false);
   const hasCustomNav = Boolean(navItems && navItems.length > 0);
-  const resolvedItems: ReadonlyArray<ResolvedSiteNavItem> = hasCustomNav
-    ? (navItems ?? [])
-    : [
-        ...SITE_NAV_ITEMS.map((item) => ({
-          id: item.key,
-          label: item.label,
-          href: item.href,
-          external: false,
-          openInNewTab: false,
-        })),
-        {
-          id: "policies",
-          label: "Chính sách",
-          href: "/policies",
-          external: false,
-          openInNewTab: false,
-        },
-      ];
+  const filteredCustomItems = hasCustomNav
+    ? hasFlashSale
+      ? (navItems ?? [])
+      : withoutFlashSaleLinks(navItems ?? [])
+    : [];
+  const resolvedItems: ReadonlyArray<ResolvedSiteNavItem> =
+    filteredCustomItems.length > 0
+      ? filteredCustomItems
+      : hasFlashSale
+        ? DEFAULT_MOBILE_NAV_ITEMS
+        : withoutFlashSaleLinks(DEFAULT_MOBILE_NAV_ITEMS);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

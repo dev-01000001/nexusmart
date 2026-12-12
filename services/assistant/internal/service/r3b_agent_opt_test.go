@@ -976,11 +976,11 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion(t *testing.T) {
 	t.Parallel()
 
-	if promptVersion != "prompt_v5" {
-		t.Fatalf("promptVersion = %q, want prompt_v5", promptVersion)
+	if promptVersion != "prompt_v6" {
+		t.Fatalf("promptVersion = %q, want prompt_v6", promptVersion)
 	}
-	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v5" {
-		t.Fatalf("default config PromptVersion = %q, want prompt_v5", gotCfg)
+	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v6" {
+		t.Fatalf("default config PromptVersion = %q, want prompt_v6", gotCfg)
 	}
 
 	staticA, _ := buildChatSystemPromptParts(tools.CallContext{ShopID: "shop-a"}, &PageContext{Kind: "product", ProductSlug: "ao-thun"})
@@ -1008,10 +1008,23 @@ func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion
 		"số tiền giảm ước tính lớn nhất cho giỏ hàng hiện tại",
 		"estimated_discount_vnd",
 		// Vòng 3g: Rule 8 formatting forbids internal SKU/variant codes and IDs
-		"không nêu mã SKU, mã phiên bản hay ID nội bộ; gọi phiên bản bằng tên hoặc thuộc tính (màu, cỡ...)",
+		"không nêu mã SKU, mã phân loại hay ID nội bộ; gọi phân loại bằng tên hoặc thuộc tính (màu, kích cỡ...)",
 		// Vòng 4 A1: Rule 4 Flash Sale price ordering clause (merged into Rule 4, no separate Rule 13)
 		"flash_price_vnd",
 		"báo giá Flash Sale trước và giá gốc sau",
+		// Sửa tiếp A-2 (G1): Rule 5 conflict override must state platform rule only without repeating shop numbers/promises
+		"chỉ nêu quy định của sàn",
+		"KHÔNG nhắc lại con số, thời hạn hay lời hứa trái quy định đó của cửa hàng",
+		"không nói rằng cửa hàng ghi khác",
+		// Sửa tiếp A-3 (H1): Rule 7 requires stating confirmation card + button when add_to_cart returns card
+		"thẻ xác nhận đã hiện ngay dưới câu trả lời",
+		`mời khách bấm nút "Thêm vào giỏ hàng" trên thẻ để thêm vào giỏ`,
+		"tuyệt đối không nói rằng sản phẩm đã được thêm",
+		// Sửa tiếp A-3 (H2) & A-5 (L2): Rule 1 & Rule 12 refuse unauthorized data when get_seller_report is unavailable
+		"Khi người dùng không có công cụ get_seller_report mà yêu cầu xem dữ liệu chỉ người bán hoặc người khác mới có quyền xem",
+		"Kênh Người Bán",
+		"chỉ người bán của cửa hàng mới xem được thông tin này",
+		"KHÔNG gọi handoff_to_agent cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem, trừ khi khách nói rõ muốn gặp nhân viên",
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)
@@ -1021,6 +1034,72 @@ func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion
 	// Ensure voucher apply & follow-up rules are merged into Rule 6 (no separate Rule 13 added).
 	if strings.Contains(staticA, "\n13. ") {
 		t.Errorf("expected voucher follow-up guidance merged into existing rule without adding a separate rule")
+	}
+}
+
+func TestFollowup5_SellerReportDynamicContextAndStaticPrefixCache(t *testing.T) {
+	t.Parallel()
+
+	staticSellerOwn, dynSellerOwn := buildChatSystemPromptParts(tools.CallContext{
+		UserID:       "seller-1",
+		UserRole:     "seller",
+		SellerShopID: "shop-bach-dang",
+		ShopID:       "shop-bach-dang",
+	}, nil)
+	staticBuyer, dynBuyer := buildChatSystemPromptParts(tools.CallContext{
+		UserID:   "buyer-1",
+		UserRole: "buyer",
+		ShopID:   "shop-bach-dang",
+	}, nil)
+	staticSellerOther, dynSellerOther := buildChatSystemPromptParts(tools.CallContext{
+		UserID:       "seller-1",
+		UserRole:     "seller",
+		SellerShopID: "shop-bach-dang",
+		ShopID:       "shop-khac",
+	}, nil)
+	staticAnon, dynAnon := buildChatSystemPromptParts(tools.CallContext{
+		ShopID: "shop-bach-dang",
+	}, nil)
+	staticSellerNoSite, dynSellerNoSite := buildChatSystemPromptParts(tools.CallContext{
+		UserID:       "seller-1",
+		UserRole:     "seller",
+		SellerShopID: "shop-bach-dang",
+		ShopID:       "",
+	}, nil)
+
+	// L2/L3: static prefix must stay byte-identical across all roles for prompt cache hits.
+	for name, got := range map[string]string{
+		"buyer":          staticBuyer,
+		"seller_other":   staticSellerOther,
+		"anon":           staticAnon,
+		"seller_no_site": staticSellerNoSite,
+	} {
+		if got != staticSellerOwn {
+			t.Errorf("static system prompt diverged for %s; cache prefix must be shared across roles", name)
+		}
+	}
+
+	// L1/L3: verified seller on own shop receives explicit get_seller_report dynamic instruction.
+	for _, want := range []string{
+		"Người dùng là người bán của chính cửa hàng này",
+		"get_seller_report",
+		"doanh thu, số đơn, tỷ lệ hủy, số dư hay sản phẩm bán chạy",
+	} {
+		if !strings.Contains(dynSellerOwn, want) {
+			t.Errorf("seller own-shop dynamic context missing %q: %q", want, dynSellerOwn)
+		}
+	}
+
+	// L1/L3: buyer, anonymous, seller on another shop, and seller without site shop MUST NOT receive the seller line.
+	for name, dyn := range map[string]string{
+		"buyer":          dynBuyer,
+		"seller_other":   dynSellerOther,
+		"anon":           dynAnon,
+		"seller_no_site": dynSellerNoSite,
+	} {
+		if strings.Contains(dyn, "get_seller_report") || strings.Contains(dyn, "người bán của chính cửa hàng này") {
+			t.Errorf("%s dynamic context must NOT contain seller report instruction: %q", name, dyn)
+		}
 	}
 }
 

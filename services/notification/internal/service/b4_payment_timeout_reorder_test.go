@@ -110,7 +110,7 @@ func TestB4_PaymentTimeoutCancelledNotificationIncludesReorderLink(t *testing.T)
 		t.Fatalf("normal cancel should not append reorder link: link=%q body=%q", normalNotif.Link, normalNotif.Body)
 	}
 
-	// 3. payment.expired for single-shop order -> also links to ?action=reorder with "Mua lại" in body and email.
+	// 3. L2: payment.expired for a normal order must NOT duplicate order.cancelled's buyer notice/email.
 	expiredPayload, _ := json.Marshal(map[string]any{
 		"payment_id":         "pay-expired-06",
 		"order_id":           "ord-pay06-1",
@@ -120,6 +120,7 @@ func TestB4_PaymentTimeoutCancelledNotificationIncludesReorderLink(t *testing.T)
 		"storefront_shop_id": "shop-pay06",
 		"reason":             "payment_timeout_expired",
 	})
+	notifsBefore := len(buyerNotifs)
 	mailBefore := len(mail.sent)
 	if _, err := svc.ProcessEvent(context.Background(), "payment.expired", Envelope{
 		EventID:   "evt-pay06-expired",
@@ -129,17 +130,8 @@ func TestB4_PaymentTimeoutCancelledNotificationIncludesReorderLink(t *testing.T)
 		t.Fatalf("ProcessEvent(payment.expired): %v", err)
 	}
 	buyerNotifs, _, _, _ = svc.ListNotifications(context.Background(), "buyer-pay06", store.CategoryOrder, false, 1, 20)
-	var expNotif *store.Notification
-	for i := range buyerNotifs {
-		if buyerNotifs[i].Title == "Hết hạn thanh toán" {
-			expNotif = &buyerNotifs[i]
-			break
-		}
-	}
-	if expNotif == nil || expNotif.Link != wantReorderURL || !strings.Contains(expNotif.Body, "Mua lại") {
-		t.Fatalf("payment.expired notification missing reorder link/prompt: %+v", expNotif)
-	}
-	if len(mail.sent) <= mailBefore || !strings.Contains(mail.sent[len(mail.sent)-1].Body, "Mua lại đơn hàng: "+wantReorderURL) {
-		t.Fatalf("payment.expired email missing reorder link: %+v", mail.sent[mailBefore:])
+	if len(buyerNotifs) != notifsBefore || len(mail.sent) != mailBefore {
+		t.Fatalf("L2: payment.expired must not duplicate order.cancelled notice/email: notifs=%d->%d mails=%d->%d",
+			notifsBefore, len(buyerNotifs), mailBefore, len(mail.sent))
 	}
 }

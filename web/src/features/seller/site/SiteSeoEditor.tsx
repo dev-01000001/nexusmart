@@ -61,7 +61,7 @@ export function SiteSeoEditor({
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
-          <CardTitle>Tối ưu tìm kiếm (SEO) trang chủ</CardTitle>
+          <CardTitle>Tối ưu tìm kiếm trang chủ</CardTitle>
           <CardDescription>
             Tùy chỉnh tiêu đề, mô tả và ảnh chia sẻ khi trang chủ website cửa hàng xuất hiện trên
             công cụ tìm kiếm hoặc mạng xã hội.
@@ -72,7 +72,7 @@ export function SiteSeoEditor({
           <Field className="gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="site-seo-meta-title" className="text-xs font-medium">
-                Tiêu đề SEO (Meta title)
+                Tiêu đề tìm kiếm
               </FieldLabel>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {Array.from(metaTitle).length}/{MAX_SEO_META_TITLE_RUNES}
@@ -99,7 +99,7 @@ export function SiteSeoEditor({
           <Field className="gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="site-seo-meta-description" className="text-xs font-medium">
-                Mô tả SEO (Meta description)
+                Mô tả tìm kiếm
               </FieldLabel>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {Array.from(metaDescription).length}/{MAX_SEO_META_DESC_RUNES}

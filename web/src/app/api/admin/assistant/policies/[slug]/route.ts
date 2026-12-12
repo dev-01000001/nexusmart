@@ -18,6 +18,7 @@ const POLICY_ERROR_MESSAGES: Record<string, string> = {
     "Mã chính sách (slug) chỉ gồm chữ thường a-z, số 0-9 và dấu gạch nối, tối đa 80 ký tự.",
   POLICY_BODY_TOO_LARGE: "Nội dung chính sách vượt quá giới hạn 100.000 ký tự.",
   POLICY_DOC_NOT_FOUND: "Không tìm thấy tài liệu chính sách này.",
+  BUILTIN_POLICY_READONLY: "Không thể xóa tài liệu gốc của hệ thống.",
 };
 
 function rethrowKnownPolicyError(err: unknown): never {
@@ -32,6 +33,12 @@ function rethrowKnownPolicyError(err: unknown): never {
     if (upper.includes("POLICY_BODY_TOO_LARGE")) {
       throw new GatewayError("invalid", "POLICY_BODY_TOO_LARGE", "", err.traceId, {
         safeMessage: POLICY_ERROR_MESSAGES.POLICY_BODY_TOO_LARGE,
+        safeMessageSpecific: true,
+      });
+    }
+    if (upper.includes("BUILTIN_POLICY_READONLY")) {
+      throw new GatewayError("conflict", "BUILTIN_POLICY_READONLY", "", err.traceId, {
+        safeMessage: POLICY_ERROR_MESSAGES.BUILTIN_POLICY_READONLY,
         safeMessageSpecific: true,
       });
     }

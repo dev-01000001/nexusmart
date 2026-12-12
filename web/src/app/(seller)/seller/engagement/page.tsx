@@ -10,12 +10,22 @@ import {
 import { loadSellerProducts, requireSellerPage } from "@/features/seller/sellerServer";
 import { resolveLegacyInteractionTab } from "@/features/seller/sellerValidation";
 import SellerInteractionClient from "./SellerInteractionClient";
+import { getInteractionPageTitle, resolveInteractionTabParam } from "./reviewTabHelpers";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Thông báo & đánh giá",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
+  const tab = resolveInteractionTabParam(rawTab);
+  return {
+    title: getInteractionPageTitle(tab),
+  };
+}
 
 async function loadInitialNotifications(): Promise<{
   items: SellerNotification[];

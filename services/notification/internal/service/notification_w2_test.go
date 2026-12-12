@@ -1032,7 +1032,7 @@ func TestPreferenceGuardServerEnforcedUCB23(t *testing.T) {
 		"order_code":        "NM-G-1",
 		"buyer_id":          "u-legacy",
 		"shop_id":           "shop-1",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 100000,
 	})
 	if _, err := svc.ProcessEvent(context.Background(), "order.created", Envelope{

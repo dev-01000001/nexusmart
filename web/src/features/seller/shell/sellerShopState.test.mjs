@@ -159,7 +159,7 @@ test("resolveSellerAccountDisplay avoids falling back to user name on transient 
     userEmail: "seller@example.com",
     shopState: transientState,
   });
-  assert.equal(display.name, "Cửa hàng của bạn");
+  assert.equal(display.name, "Cửa hàng");
   assert.notEqual(display.name, "Nguyễn Văn A");
   assert.ok(display.subtitle.includes("Tạm không tải được cửa hàng"));
 

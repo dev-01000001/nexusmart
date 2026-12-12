@@ -251,11 +251,32 @@ export async function buildSellerFlows({ browser, port }) {
           .waitFor({ state: "visible" });
 
         await page.getByLabel(/Tên sản phẩm/i).fill(QA_PRODUCT_NAME);
-        const catSelect = page.getByLabel(/Ngành hàng/i);
-        const catOpts = await catSelect.getByRole("option").allTextContents();
-        if (catOpts.length > 1) {
-          await catSelect.selectOption({ index: 1 });
+        const catCombo = page.getByRole("combobox", {
+          name: "Danh mục",
+          exact: true,
+        });
+        await catCombo.scrollIntoViewIfNeeded();
+        await catCombo.click();
+        const catListbox = page.getByRole("listbox", { name: "Danh mục" });
+        const firstEnabledOpt = catListbox
+          .getByRole("option", { disabled: false })
+          .first();
+        await firstEnabledOpt.waitFor({ state: "visible", timeout: 5_000 });
+        const firstCatText = (
+          (await firstEnabledOpt.textContent()) || ""
+        ).trim();
+        const firstCatQuery = firstCatText
+          .replace(/\s*\(Hoa hồng[\s\S]*$/i, "")
+          .trim();
+        if (firstCatQuery) {
+          await page
+            .getByRole("combobox", { name: "Tìm danh mục" })
+            .fill(firstCatQuery);
         }
+        await catListbox
+          .getByRole("option", { disabled: false })
+          .first()
+          .click();
         await page
           .getByRole("textbox", { name: /Mô tả/i })
           .first()
@@ -263,7 +284,7 @@ export async function buildSellerFlows({ browser, port }) {
             "Sản phẩm kiểm thử tự động QA-S9 cho bộ kiểm chức năng giao diện.",
           );
         const galleryBtn = page
-          .getByRole("button", { name: /Thư viện ảnh mẫu/i })
+          .getByRole("button", { name: /Dùng ảnh mẫu/i })
           .first();
         if (await galleryBtn.isVisible().catch(() => false)) {
           await galleryBtn.click();
@@ -372,7 +393,7 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/engagement`);
         await page
-          .getByRole("heading", { level: 1, name: /Thông báo & đánh giá/i })
+          .getByRole("heading", { level: 1, name: /^Đánh giá$/i })
           .waitFor({ state: "visible" });
         const notifTab = page.getByRole("tab", { name: /Thông báo/i }).first();
         await notifTab.waitFor({ state: "visible", timeout: 8_000 });
@@ -417,6 +438,83 @@ export async function buildSellerFlows({ browser, port }) {
         }
         assert(switched >= 2, `Chỉ đổi được ${switched} tab trong Site Studio`);
         return `đổi ${switched} chế độ, không lưu`;
+      },
+    },
+    {
+      name: "seller:site-editor-leave-guard",
+      fn: async () => {
+        await gotoPage(page, `${origin}/seller/site?tab=customize`);
+        const taglineInput = page.getByLabel(/Khẩu hiệu ngắn/i);
+        await taglineInput.waitFor({ state: "visible", timeout: 15_000 });
+        const originalTagline = await taglineInput.inputValue();
+        const suffix = " (thử chưa lưu)";
+        const editedTagline =
+          originalTagline.length + suffix.length <= 160
+            ? `${originalTagline}${suffix}`
+            : `${originalTagline.slice(0, 160 - suffix.length)}${suffix}`;
+
+        const overviewLink = page
+          .getByRole("navigation", { name: "Điều hướng chính" })
+          .getByRole("link", { name: /^Tổng quan$/i })
+          .first();
+        const alertDialog = page.getByRole("alertdialog").first();
+
+        let restored = false;
+        try {
+          await taglineInput.fill(editedTagline);
+          await page.waitForTimeout(500);
+
+          await overviewLink.waitFor({ state: "visible", timeout: 10_000 });
+          await overviewLink.click();
+
+          await alertDialog.waitFor({ state: "visible", timeout: 8_000 });
+          await alertDialog
+            .getByRole("heading", { name: /Có thay đổi chưa lưu/i })
+            .waitFor({ state: "visible", timeout: 5_000 });
+
+          await alertDialog.getByRole("button", { name: /^Ở lại$/i }).click();
+          await alertDialog.waitFor({ state: "hidden", timeout: 5_000 });
+
+          assert(
+            page.url().includes("/seller/site"),
+            `URL không còn chứa /seller/site sau khi bấm Ở lại: ${page.url()}`,
+          );
+          const taglineAfterStay = await taglineInput.inputValue();
+          assert(
+            taglineAfterStay === editedTagline,
+            `Khẩu hiệu ngắn sau khi bấm Ở lại là "${taglineAfterStay}", mong đợi "${editedTagline}"`,
+          );
+
+          await taglineInput.fill(originalTagline);
+          restored = true;
+          await page.waitForTimeout(500);
+
+          await overviewLink.click();
+          await page.waitForURL(
+            (url) =>
+              url.pathname.replace(/\/+$/, "") === "/seller" &&
+              !url.href.includes("/seller/site"),
+            { timeout: 15_000 },
+          );
+          assert(
+            !(await alertDialog.isVisible().catch(() => false)),
+            "Không có thay đổi nhưng hộp cảnh báo chưa lưu vẫn hiện",
+          );
+        } finally {
+          if (!restored) {
+            const stayBtn = alertDialog
+              .getByRole("button", { name: /^Ở lại$/i })
+              .first();
+            if (await stayBtn.isVisible().catch(() => false)) {
+              await stayBtn.click().catch(() => {});
+            }
+            if (await taglineInput.isVisible().catch(() => false)) {
+              await taglineInput.fill(originalTagline).catch(() => {});
+            }
+          }
+        }
+
+        return "hỏi khi chưa lưu, Ở lại giữ thay đổi, sạch thì không hỏi";
       },
     },
     {

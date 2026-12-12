@@ -1,10 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import type { CategoryInfo, Product } from "@/data/products";
+import type { Voucher } from "@/data/vouchers";
 import { loadSellerCollectionsServer } from "@/lib/server/collections";
 import { loadSellerSiteDomainsServer } from "@/lib/server/domains";
 import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
 import { loadSellerSitePagesServer } from "@/lib/server/sitePages";
+import { loadShopSiteRenderData } from "@/lib/server/sites";
+import type { SitePublicShopDTO } from "@/lib/site/types";
 import {
   loadCategories,
   loadSellerProducts,
@@ -15,10 +19,8 @@ import {
   loadSellerSiteServer,
   loadSellerSiteVersionsServer,
 } from "@/features/seller/site/siteServer";
-import {
-  SellerSiteEditorClient,
-  type EditorTab,
-} from "@/features/seller/site/SellerSiteEditorClient";
+import { SellerSiteEditorClient } from "@/features/seller/site/SellerSiteEditorClient";
+import { resolveTabQuery } from "@/features/seller/site/siteEditorState";
 
 export const dynamic = "force-dynamic";
 
@@ -26,40 +28,12 @@ export const metadata: Metadata = {
   title: "Thiết kế website",
 };
 
-function resolveTabQuery(rawTab: string | undefined): {
-  tab: EditorTab;
-  customizeSection: "theme" | "sections";
-} {
-  switch ((rawTab ?? "").trim().toLowerCase()) {
-    case "customize":
-    case "theme":
-      return { tab: "customize", customizeSection: "theme" };
-    case "sections":
-      return { tab: "customize", customizeSection: "sections" };
-    case "navigation":
-      return { tab: "navigation", customizeSection: "theme" };
-    case "seo":
-      return { tab: "seo", customizeSection: "theme" };
-    case "code":
-    case "json":
-      return { tab: "code", customizeSection: "theme" };
-    case "domains":
-    case "domain":
-      return { tab: "domains", customizeSection: "theme" };
-    case "versions":
-      return { tab: "versions", customizeSection: "theme" };
-    case "templates":
-    default:
-      return { tab: "templates", customizeSection: "theme" };
-  }
-}
-
 interface SellerSitePageProps {
-  searchParams?: Promise<{ tab?: string | string[] }>;
+  searchParams?: Promise<{ tab?: string | string[]; add_page?: string | string[] }>;
 }
 
 export default async function SellerSitePage({ searchParams }: SellerSitePageProps) {
-  await requireSellerPage();
+  const session = await requireSellerPage();
 
   const [
     siteRes,
@@ -82,13 +56,38 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
     loadSellerCollectionsServer(),
     loadSellerSitePagesServer(),
     headers(),
-    searchParams ?? Promise.resolve<{ tab?: string | string[] }>({}),
+    searchParams ?? Promise.resolve<{ tab?: string | string[]; add_page?: string | string[] }>({}),
   ]);
+
+  const verifiedShopId = session.user.shopId || "";
+  const shopName = siteRes.shop?.name || siteRes.site?.shop_name || "Cửa hàng";
+  let previewProducts: Product[] = [];
+  let previewCategories: CategoryInfo[] = [];
+  let previewVouchers: Voucher[] = [];
+
+  if (verifiedShopId && !siteRes.error) {
+    const publicShop: SitePublicShopDTO = {
+      id: verifiedShopId,
+      name: shopName,
+      description: siteRes.shop?.description || "",
+      status: siteRes.shop?.status || "ACTIVE",
+    };
+    try {
+      const renderData = await loadShopSiteRenderData(publicShop, { uncached: true });
+      previewProducts = renderData?.products ?? [];
+      previewCategories = renderData?.categories ?? [];
+      previewVouchers = renderData?.vouchers ?? [];
+    } catch {
+      // Non-blocking: fall back to empty lists so the editor still opens cleanly
+    }
+  }
 
   const requestHost = resolveRequestHost(h, "");
   const requestProto = resolveRequestProto(h, `http://${requestHost || "localhost"}`);
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  const { tab: initialTab, customizeSection } = resolveTabQuery(rawTab);
+  const rawAddPage = Array.isArray(sp.add_page) ? sp.add_page[0] : sp.add_page;
+  const initialAddPageSlug = rawAddPage?.trim() || undefined;
+  const { tab: initialTab, customizeSection } = resolveTabQuery(rawTab, Boolean(siteRes.site));
 
   return (
     <SellerSiteEditorClient
@@ -100,8 +99,12 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
       domainsLoadError={domainsRes.error}
       initialTab={initialTab}
       initialCustomizeSection={customizeSection}
+      initialAddPageSlug={initialAddPageSlug}
       products={productsRes.data?.items ?? []}
       categories={categoriesRes.data ?? []}
+      previewProducts={previewProducts}
+      previewCategories={previewCategories}
+      previewVouchers={previewVouchers}
       collections={collections}
       sitePages={sitePages}
       rootDomain={siteRes.rootDomain}

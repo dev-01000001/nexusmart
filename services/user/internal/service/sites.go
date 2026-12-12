@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -219,6 +220,106 @@ func (s *Server) GetSiteDraft(ctx context.Context, req *userv1.GetSiteDraftReque
 	}, nil
 }
 
+const cfSubdomainProvisionTimeout = 15 * time.Second
+
+type cfReservedHostProvider interface {
+	ReservedHosts() []string
+}
+
+func (s *Server) validateSiteSubdomain(raw string) (string, string, error) {
+	sub, err := site.ValidateSubdomain(raw)
+	if err != nil {
+		return "", "", status.Error(codes.InvalidArgument, err.Error())
+	}
+	primaryHost := sub + "." + s.opts.SiteRootDomain
+	if provider, ok := s.cf.(cfReservedHostProvider); ok {
+		for _, reservedHost := range provider.ReservedHosts() {
+			norm := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(reservedHost)), ".")
+			if norm == "" {
+				continue
+			}
+			firstLabel, _, _ := strings.Cut(norm, ".")
+			if norm == primaryHost || (firstLabel != "" && firstLabel == sub) {
+				return "", "", status.Errorf(codes.InvalidArgument, "RESERVED_SUBDOMAIN: subdomain %q is reserved", sub)
+			}
+		}
+	}
+	return sub, primaryHost, nil
+}
+
+func (s *Server) mapEnsureSubdomainError(ctx context.Context, shopID, host, phase string, cfErr error) error {
+	if errors.Is(cfErr, cloudflare.ErrDNSRecordConflict) {
+		s.log.WarnContext(ctx, "cloudflare subdomain dns record conflict",
+			slog.String("shop_id", shopID),
+			slog.String("host", host),
+			slog.String("phase", phase),
+			slog.String("error", cloudflare.SanitizeError(cfErr)),
+		)
+		return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain DNS record already exists")
+	}
+	s.log.WarnContext(ctx, "cloudflare ensure subdomain record failed",
+		slog.String("shop_id", shopID),
+		slog.String("host", host),
+		slog.String("phase", phase),
+		slog.String("error", cloudflare.SanitizeError(cfErr)),
+	)
+	return status.Error(codes.Unavailable, "failed to provision subdomain DNS record")
+}
+
+// safeDeleteSubdomainDNSRecord deletes a stale or rolled-back subdomain DNS record inside a
+// short transaction holding LockDomainHost(host), verifying no domains row currently claims
+// host before issuing Cloudflare DELETE.
+func (s *Server) safeDeleteSubdomainDNSRecord(ctx context.Context, shopID, host, recordID string) {
+	recID := strings.TrimSpace(recordID)
+	h := strings.TrimSpace(host)
+	if recID == "" || h == "" || s.cf == nil {
+		return
+	}
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfCleanupTimeout)
+	defer cancel()
+
+	err := s.store.WithTx(cleanupCtx, func(q db.Querier) error {
+		if txErr := q.LockDomainHost(cleanupCtx, h); txErr != nil {
+			return txErr
+		}
+		dom, domErr := q.GetDomainByHostForUpdate(cleanupCtx, h)
+		if domErr == nil {
+			domRecID := ""
+			if dom.CfRecordID != nil {
+				domRecID = strings.TrimSpace(*dom.CfRecordID)
+			}
+			s.log.InfoContext(ctx, "skipping cloudflare dns record deletion because host is claimed",
+				slog.String("shop_id", shopID),
+				slog.String("host", h),
+				slog.String("record_id", recID),
+				slog.String("owner_site_id", dom.SiteID),
+				slog.String("owner_record_id", domRecID),
+			)
+			return nil
+		}
+		if !isNotFoundErr(domErr) {
+			return domErr
+		}
+		if delErr := s.cf.DeleteDNSRecord(cleanupCtx, recID); delErr != nil {
+			s.log.WarnContext(ctx, "cloudflare delete subdomain dns record failed",
+				slog.String("shop_id", shopID),
+				slog.String("host", h),
+				slog.String("record_id", recID),
+				slog.String("error", cloudflare.SanitizeError(delErr)),
+			)
+		}
+		return nil
+	})
+	if err != nil {
+		s.log.WarnContext(ctx, "cloudflare subdomain dns cleanup transaction failed",
+			slog.String("shop_id", shopID),
+			slog.String("host", h),
+			slog.String("record_id", recID),
+			slog.String("error", err.Error()),
+		)
+	}
+}
+
 // SaveSiteDraft validates subdomain and config_json, upserts the site draft + subdomain domain
 // (never mutating status or published_version_id), and records an audit log.
 func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftRequest) (*userv1.SaveSiteDraftResponse, error) {
@@ -238,66 +339,40 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		return nil, status.Error(codes.FailedPrecondition, "SHOP_SUSPENDED: suspended shop cannot modify site draft")
 	}
 
-	sub, err := site.ValidateSubdomain(req.GetSubdomain())
+	sub, primaryHost, err := s.validateSiteSubdomain(req.GetSubdomain())
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, err
 	}
 	_, canonicalJSON, err := site.ValidateAndCanonicalizeConfigForShop([]byte(req.GetConfigJson()), shopID)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	primaryHost := sub + "." + s.opts.SiteRootDomain
-
-	preSite, preErr := s.store.GetSiteByShopID(ctx, shopID)
-	if preErr != nil && !isNotFoundErr(preErr) {
-		return nil, status.Error(codes.Internal, "failed to load site")
-	}
-	hasExistingSite := preErr == nil
-
-	// Early uniqueness checks (concurrent races are also caught by unique index 23505 below).
-	if other, lookupErr := s.store.GetSiteBySubdomain(ctx, sub); lookupErr == nil && other.ShopID != shopID {
-		return nil, status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
-	} else if lookupErr != nil && !isNotFoundErr(lookupErr) {
-		return nil, status.Error(codes.Internal, "failed to check subdomain uniqueness")
-	}
-	if otherDom, domErr := s.store.GetDomainByHost(ctx, primaryHost); domErr == nil {
-		if !hasExistingSite || otherDom.SiteID != preSite.ID {
-			return nil, status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: domain host is already in use")
-		}
-	} else if !isNotFoundErr(domErr) {
-		return nil, status.Error(codes.Internal, "failed to check domain uniqueness")
-	}
-
 	var (
-		oldRecordID string
-		newRecordID string
+		detail         db.GetSiteDetailByIDRow
+		oldHost        string
+		oldRecordID    string
+		newRecordID    string
+		newRecordMade  bool
+		rolledBackInTx bool
 	)
-	if hasExistingSite && !strings.EqualFold(preSite.Subdomain, sub) {
-		if subDom, subErr := s.store.GetSiteSubdomainDomain(ctx, preSite.ID); subErr == nil {
-			if subDom.CfRecordID != nil {
-				oldRecordID = strings.TrimSpace(*subDom.CfRecordID)
+	err = s.store.WithTx(ctx, func(q db.Querier) (retErr error) {
+		defer func() {
+			if retErr != nil && newRecordMade && newRecordID != "" && newRecordID != oldRecordID && s.cf != nil {
+				rolledBackInTx = true
+				cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), cfCleanupTimeout)
+				if delErr := s.cf.DeleteDNSRecord(cleanupCtx, newRecordID); delErr != nil {
+					s.log.WarnContext(ctx, "cloudflare rollback delete subdomain dns record failed",
+						slog.String("shop_id", shopID),
+						slog.String("host", primaryHost),
+						slog.String("record_id", newRecordID),
+						slog.String("error", cloudflare.SanitizeError(delErr)),
+					)
+				}
+				cleanupCancel()
 			}
-		} else if !isNotFoundErr(subErr) {
-			return nil, status.Error(codes.Internal, "failed to load site subdomain record")
-		}
+		}()
 
-		if preSite.Status == SiteStatusPublished {
-			var cfErr error
-			newRecordID, cfErr = s.cf.EnsureSubdomainRecord(ctx, primaryHost)
-			if cfErr != nil {
-				s.log.WarnContext(ctx, "cloudflare ensure subdomain record failed on subdomain change",
-					slog.String("shop_id", shopID),
-					slog.String("host", primaryHost),
-					slog.String("error", cloudflare.SanitizeError(cfErr)),
-				)
-				return nil, status.Error(codes.Unavailable, "failed to provision subdomain DNS record")
-			}
-		}
-	}
-
-	var detail db.GetSiteDetailByIDRow
-	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		lockedShop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
@@ -318,12 +393,50 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 			isCreate = true
 		}
 
-		if otherDom, domErr := q.GetDomainByHost(ctx, primaryHost); domErr == nil {
+		if txErr = q.LockDomainHost(ctx, primaryHost); txErr != nil {
+			return txErr
+		}
+
+		if otherSite, lookupErr := q.GetSiteBySubdomain(ctx, sub); lookupErr == nil {
+			if isCreate || otherSite.ID != existing.ID {
+				return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: subdomain is already in use")
+			}
+		} else if !isNotFoundErr(lookupErr) {
+			return lookupErr
+		}
+
+		if otherDom, domErr := q.GetDomainByHostForUpdate(ctx, primaryHost); domErr == nil {
 			if isCreate || otherDom.SiteID != existing.ID {
 				return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: domain host is already in use")
 			}
 		} else if !isNotFoundErr(domErr) {
 			return domErr
+		}
+
+		subdomainChanged := !isCreate && !strings.EqualFold(existing.Subdomain, sub)
+		if subdomainChanged {
+			if curSubDom, subErr := q.GetSiteSubdomainDomain(ctx, existing.ID); subErr == nil {
+				oldHost = strings.TrimSpace(curSubDom.Host)
+				if oldHost == "" && strings.TrimSpace(existing.Subdomain) != "" {
+					oldHost = strings.ToLower(strings.TrimSpace(existing.Subdomain)) + "." + s.opts.SiteRootDomain
+				}
+				if curSubDom.CfRecordID != nil {
+					oldRecordID = strings.TrimSpace(*curSubDom.CfRecordID)
+				}
+			} else if !isNotFoundErr(subErr) {
+				return subErr
+			}
+
+			if existing.Status == SiteStatusPublished {
+				cfCtx, cfCancel := context.WithTimeout(ctx, cfSubdomainProvisionTimeout)
+				recID, created, cfErr := s.cf.EnsureSubdomainRecord(cfCtx, primaryHost)
+				cfCancel()
+				if cfErr != nil {
+					return s.mapEnsureSubdomainError(ctx, shopID, primaryHost, "subdomain_change", cfErr)
+				}
+				newRecordID = strings.TrimSpace(recID)
+				newRecordMade = created
+			}
 		}
 
 		var (
@@ -357,7 +470,7 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		if txErr != nil {
 			return txErr
 		}
-		if !isCreate && !strings.EqualFold(existing.Subdomain, sub) {
+		if subdomainChanged {
 			var recPtr *string
 			if existing.Status == SiteStatusPublished && newRecordID != "" {
 				rec := newRecordID
@@ -390,10 +503,8 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		return txErr
 	})
 	if err != nil {
-		if newRecordID != "" && newRecordID != oldRecordID && s.cf != nil {
-			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_ = s.cf.DeleteDNSRecord(cleanupCtx, newRecordID)
-			cleanupCancel()
+		if !rolledBackInTx && newRecordMade && newRecordID != "" && newRecordID != oldRecordID && s.cf != nil {
+			s.safeDeleteSubdomainDNSRecord(ctx, shopID, primaryHost, newRecordID)
 		}
 		if _, ok := status.FromError(err); ok {
 			return nil, err
@@ -404,14 +515,8 @@ func (s *Server) SaveSiteDraft(ctx context.Context, req *userv1.SaveSiteDraftReq
 		return nil, status.Error(codes.Internal, "failed to save site draft")
 	}
 
-	if oldRecordID != "" && oldRecordID != newRecordID {
-		if delErr := s.cf.DeleteDNSRecord(ctx, oldRecordID); delErr != nil {
-			s.log.WarnContext(ctx, "cloudflare delete old subdomain dns record failed",
-				slog.String("shop_id", shopID),
-				slog.String("record_id", oldRecordID),
-				slog.String("error", cloudflare.SanitizeError(delErr)),
-			)
-		}
+	if oldRecordID != "" && oldRecordID != newRecordID && oldHost != "" && !strings.EqualFold(oldHost, primaryHost) {
+		s.safeDeleteSubdomainDNSRecord(ctx, shopID, oldHost, oldRecordID)
 	}
 
 	return &userv1.SaveSiteDraftResponse{
@@ -462,64 +567,33 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		return nil, err
 	}
 
-	preSite, err := s.store.GetSiteByShopID(ctx, shopID)
-	if err != nil {
-		if isNotFoundErr(err) {
-			return nil, status.Error(codes.NotFound, "site draft not found")
-		}
-		return nil, status.Error(codes.Internal, "failed to load site")
-	}
-	if preSite.Status == SiteStatusSuspended {
-		return nil, status.Error(codes.FailedPrecondition, "SITE_SUSPENDED: suspended site cannot be published")
-	}
-	preSub, err := site.ValidateSubdomain(preSite.Subdomain)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-	if _, _, err := site.ValidateAndCanonicalizeConfigForShop(preSite.DraftConfig, shopID); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-
-	preHost := preSub + "." + s.opts.SiteRootDomain
 	var (
-		cfRecordID  string
-		oldRecordID string
+		detail         db.GetSiteDetailByIDRow
+		version        db.SiteVersion
+		host           string
+		oldHost        string
+		oldRecordID    string
+		cfRecordID     string
+		cfRecordMade   bool
+		rolledBackInTx bool
 	)
-	subDom, domErr := s.store.GetSiteSubdomainDomain(ctx, preSite.ID)
-	needProvision := false
-	if domErr != nil {
-		if !isNotFoundErr(domErr) {
-			return nil, status.Error(codes.Internal, "failed to load site subdomain record")
-		}
-		needProvision = true
-	} else {
-		hasRecord := subDom.CfRecordID != nil && strings.TrimSpace(*subDom.CfRecordID) != ""
-		hostChanged := !strings.EqualFold(subDom.Host, preHost)
-		if !hasRecord || hostChanged {
-			needProvision = true
-			if hostChanged && hasRecord {
-				oldRecordID = strings.TrimSpace(*subDom.CfRecordID)
+	err = s.store.WithTx(ctx, func(q db.Querier) (retErr error) {
+		defer func() {
+			if retErr != nil && cfRecordMade && cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
+				rolledBackInTx = true
+				cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), cfCleanupTimeout)
+				if delErr := s.cf.DeleteDNSRecord(cleanupCtx, cfRecordID); delErr != nil {
+					s.log.WarnContext(ctx, "cloudflare rollback delete subdomain dns record failed on publish",
+						slog.String("shop_id", shopID),
+						slog.String("host", host),
+						slog.String("record_id", cfRecordID),
+						slog.String("error", cloudflare.SanitizeError(delErr)),
+					)
+				}
+				cleanupCancel()
 			}
-		}
-	}
-	if needProvision {
-		var cfErr error
-		cfRecordID, cfErr = s.cf.EnsureSubdomainRecord(ctx, preHost)
-		if cfErr != nil {
-			s.log.WarnContext(ctx, "cloudflare ensure subdomain record failed on publish",
-				slog.String("shop_id", shopID),
-				slog.String("host", preHost),
-				slog.String("error", cloudflare.SanitizeError(cfErr)),
-			)
-			return nil, status.Error(codes.Unavailable, "failed to provision subdomain DNS record")
-		}
-	}
+		}()
 
-	var (
-		detail  db.GetSiteDetailByIDRow
-		version db.SiteVersion
-	)
-	err = s.store.WithTx(ctx, func(q db.Querier) error {
 		lockedShop, txErr := q.GetShopByIDForUpdate(ctx, shopID)
 		if txErr != nil {
 			if isNotFoundErr(txErr) {
@@ -542,24 +616,66 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 			return status.Error(codes.FailedPrecondition, "SITE_SUSPENDED: suspended site cannot be published")
 		}
 
-		sub, vErr := site.ValidateSubdomain(existing.Subdomain)
+		_, primaryHost, vErr := s.validateSiteSubdomain(existing.Subdomain)
 		if vErr != nil {
-			return status.Error(codes.InvalidArgument, vErr.Error())
+			return vErr
 		}
 		_, canonicalJSON, vErr := site.ValidateAndCanonicalizeConfigForShop(existing.DraftConfig, shopID)
 		if vErr != nil {
 			return status.Error(codes.InvalidArgument, vErr.Error())
 		}
+		host = primaryHost
+
+		if txErr = q.LockDomainHost(ctx, primaryHost); txErr != nil {
+			return txErr
+		}
+
+		if otherDom, domErr := q.GetDomainByHostForUpdate(ctx, primaryHost); domErr == nil {
+			if otherDom.SiteID != existing.ID {
+				return status.Error(codes.AlreadyExists, "SUBDOMAIN_TAKEN: domain host is already in use")
+			}
+		} else if !isNotFoundErr(domErr) {
+			return domErr
+		}
+
+		needProvision := false
+		if curSubDom, domErr := q.GetSiteSubdomainDomain(ctx, existing.ID); domErr != nil {
+			if !isNotFoundErr(domErr) {
+				return domErr
+			}
+			needProvision = true
+		} else {
+			hasRecord := curSubDom.CfRecordID != nil && strings.TrimSpace(*curSubDom.CfRecordID) != ""
+			hostChanged := !strings.EqualFold(curSubDom.Host, primaryHost)
+			if !hasRecord || hostChanged {
+				needProvision = true
+				if hostChanged && hasRecord {
+					oldHost = strings.TrimSpace(curSubDom.Host)
+					oldRecordID = strings.TrimSpace(*curSubDom.CfRecordID)
+				}
+			}
+		}
+
+		if needProvision {
+			cfCtx, cfCancel := context.WithTimeout(ctx, cfSubdomainProvisionTimeout)
+			recID, created, cfErr := s.cf.EnsureSubdomainRecord(cfCtx, primaryHost)
+			cfCancel()
+			if cfErr != nil {
+				return s.mapEnsureSubdomainError(ctx, shopID, primaryHost, "publish", cfErr)
+			}
+			cfRecordID = strings.TrimSpace(recID)
+			cfRecordMade = created
+		}
 
 		upsertedSub, txErr := q.UpsertSiteSubdomainDomain(ctx, db.UpsertSiteSubdomainDomainParams{
 			ID:     uuid.NewString(),
 			SiteID: existing.ID,
-			Lower:  sub + "." + s.opts.SiteRootDomain,
+			Lower:  primaryHost,
 		})
 		if txErr != nil {
 			return txErr
 		}
-		if cfRecordID != "" && strings.EqualFold(sub, preSub) {
+		if cfRecordID != "" {
 			recID := cfRecordID
 			if _, txErr = q.UpdateDomainCFRecordID(ctx, db.UpdateDomainCFRecordIDParams{
 				ID:         upsertedSub.ID,
@@ -616,10 +732,8 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		return txErr
 	})
 	if err != nil {
-		if cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
-			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_ = s.cf.DeleteDNSRecord(cleanupCtx, cfRecordID)
-			cleanupCancel()
+		if !rolledBackInTx && cfRecordMade && cfRecordID != "" && cfRecordID != oldRecordID && s.cf != nil {
+			s.safeDeleteSubdomainDNSRecord(ctx, shopID, host, cfRecordID)
 		}
 		if _, ok := status.FromError(err); ok {
 			return nil, err
@@ -630,14 +744,8 @@ func (s *Server) PublishSite(ctx context.Context, req *userv1.PublishSiteRequest
 		return nil, status.Error(codes.Internal, "failed to publish site")
 	}
 
-	if oldRecordID != "" && oldRecordID != cfRecordID {
-		if delErr := s.cf.DeleteDNSRecord(ctx, oldRecordID); delErr != nil {
-			s.log.WarnContext(ctx, "cloudflare delete stale subdomain dns record failed",
-				slog.String("shop_id", shopID),
-				slog.String("record_id", oldRecordID),
-				slog.String("error", cloudflare.SanitizeError(delErr)),
-			)
-		}
+	if oldRecordID != "" && oldRecordID != cfRecordID && oldHost != "" && !strings.EqualFold(oldHost, host) {
+		s.safeDeleteSubdomainDNSRecord(ctx, shopID, oldHost, oldRecordID)
 	}
 
 	return &userv1.PublishSiteResponse{

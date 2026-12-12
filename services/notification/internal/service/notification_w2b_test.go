@@ -180,11 +180,11 @@ func TestPromotionVoucherExpiringPreferencesAndDedup(t *testing.T) {
 	if err != nil || total != 1 || unread != 1 || len(notifs) != 1 {
 		t.Fatalf("expected 1 PROMOTION notification, got len=%d unread=%d total=%d err=%v", len(notifs), unread, total, err)
 	}
-	if notifs[0].Category != store.CategoryPromotion || notifs[0].Link != "/account?tab=vouchers" {
+	if notifs[0].Category != store.CategoryPromotion || notifs[0].Link != "" {
 		t.Errorf("unexpected category/link: %+v", notifs[0])
 	}
-	if !strings.Contains(notifs[0].Title+" "+notifs[0].Body, "GIAM50K") || !strings.Contains(notifs[0].Body, "24/11/2026 19:00 (GMT+7)") {
-		t.Errorf("expected voucher code and GMT+7 expiry in Vietnamese copy, got title=%q body=%q", notifs[0].Title, notifs[0].Body)
+	if !strings.Contains(notifs[0].Title+" "+notifs[0].Body, "GIAM50K") || !strings.Contains(notifs[0].Body, "19:00, 24/11/2026") {
+		t.Errorf("expected voucher code and Vietnam expiry in Vietnamese copy, got title=%q body=%q", notifs[0].Title, notifs[0].Body)
 	}
 	if len(mail.sent) != 1 || mail.sent[0].To != "promo1@nexusmart.local" || !strings.Contains(mail.sent[0].Subject, "GIAM50K") {
 		t.Fatalf("expected 1 voucher expiring email, got %+v", mail.sent)
@@ -443,7 +443,7 @@ func TestHeaderUnreadCountAcrossCategoriesAndMarkRead(t *testing.T) {
 	// 1. Create 3 notifications across ORDER, SYSTEM, and PROMOTION for u-hdr.
 	ordPayload, _ := json.Marshal(map[string]any{
 		"order_id": "ord-hdr-1", "order_code": "NM-HDR-1", "buyer_id": "u-hdr", "shop_id": "shop-hdr",
-		"payment_method": "COD", "total_payable_vnd": 150000,
+		"payment_method": "VIETQR", "total_payable_vnd": 150000,
 	})
 	prodPayload, _ := json.Marshal(map[string]any{
 		"product_id": "prod-hdr-1", "product_name": "Quần Kaki", "shop_id": "shop-hdr", "decision": "APPROVE",

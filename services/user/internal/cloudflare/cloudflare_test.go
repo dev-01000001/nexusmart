@@ -16,12 +16,12 @@ func TestMockClientLifecycleAndSuffixTransitions(t *testing.T) {
 	ctx := context.Background()
 	client := NewMock("shops.nexusmart.localhost")
 
-	recID, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.localhost")
+	recID, recCreated, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.localhost")
 	if err != nil {
 		t.Fatalf("EnsureSubdomainRecord error: %v", err)
 	}
-	if recID != "mock-dns-bach-dang.nexusmart.localhost" {
-		t.Fatalf("EnsureSubdomainRecord id = %q, want %q", recID, "mock-dns-bach-dang.nexusmart.localhost")
+	if recID != "mock-dns-bach-dang.nexusmart.localhost" || !recCreated {
+		t.Fatalf("EnsureSubdomainRecord = (%q, %v), want (%q, true)", recID, recCreated, "mock-dns-bach-dang.nexusmart.localhost")
 	}
 	if err := client.DeleteDNSRecord(ctx, recID); err != nil {
 		t.Fatalf("DeleteDNSRecord error: %v", err)
@@ -175,7 +175,7 @@ func TestLiveEnsureSubdomainRecordCreateAndIdempotentReuse(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			if createdExisting.Load() {
-				_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-rec-001"}]}`))
+				_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-rec-001","type":"CNAME","name":"bach-dang.nexusmart.vn","content":"origin.nexusmart.vn"}]}`))
 			} else {
 				_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[]}`))
 			}
@@ -201,25 +201,25 @@ func TestLiveEnsureSubdomainRecordCreateAndIdempotentReuse(t *testing.T) {
 	client := newTestLiveClient(t, srv.URL, secretToken)
 	ctx := context.Background()
 
-	// First call: GET returns empty -> POST creates record
-	id1, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.vn")
+	// First call: GET returns empty -> POST creates record (created=true)
+	id1, created1, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.vn")
 	if err != nil {
 		t.Fatalf("first EnsureSubdomainRecord error: %v", err)
 	}
-	if id1 != "dns-rec-001" {
-		t.Fatalf("id1 = %q, want dns-rec-001", id1)
+	if id1 != "dns-rec-001" || !created1 {
+		t.Fatalf("first EnsureSubdomainRecord = (%q, %v), want (dns-rec-001, true)", id1, created1)
 	}
 	if getCalls.Load() != 1 || postCalls.Load() != 1 {
 		t.Fatalf("after first call: get=%d post=%d, want 1, 1", getCalls.Load(), postCalls.Load())
 	}
 
-	// Second call: GET finds existing -> does NOT POST
-	id2, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.vn")
+	// Second call: GET finds existing matching originHost -> does NOT POST (created=false)
+	id2, created2, err := client.EnsureSubdomainRecord(ctx, "bach-dang.nexusmart.vn")
 	if err != nil {
 		t.Fatalf("second EnsureSubdomainRecord error: %v", err)
 	}
-	if id2 != "dns-rec-001" {
-		t.Fatalf("id2 = %q, want dns-rec-001", id2)
+	if id2 != "dns-rec-001" || created2 {
+		t.Fatalf("second EnsureSubdomainRecord = (%q, %v), want (dns-rec-001, false)", id2, created2)
 	}
 	if getCalls.Load() != 2 || postCalls.Load() != 1 {
 		t.Fatalf("after second call: get=%d post=%d, want 2, 1", getCalls.Load(), postCalls.Load())
@@ -473,17 +473,17 @@ func TestLiveRetries429And500(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-after-429"}]}`))
+			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-after-429","type":"CNAME","name":"shop.nexusmart.vn","content":"origin.nexusmart.vn"}]}`))
 		}))
 		defer srv.Close()
 
 		client := newTestLiveClient(t, srv.URL, "retry-token")
-		id, err := client.EnsureSubdomainRecord(context.Background(), "shop.nexusmart.vn")
+		id, created, err := client.EnsureSubdomainRecord(context.Background(), "shop.nexusmart.vn")
 		if err != nil {
 			t.Fatalf("expected success after 429 retries, got error: %v", err)
 		}
-		if id != "dns-after-429" {
-			t.Fatalf("id = %q, want dns-after-429", id)
+		if id != "dns-after-429" || created {
+			t.Fatalf("EnsureSubdomainRecord = (%q, %v), want (dns-after-429, false)", id, created)
 		}
 		if attempts.Load() != 3 {
 			t.Fatalf("attempts = %d, want 3", attempts.Load())
@@ -543,7 +543,7 @@ func TestLiveRetries429And500(t *testing.T) {
 
 		client := newTestLiveClient(t, srv.URL, "tok")
 		start := time.Now()
-		_, err := client.EnsureSubdomainRecord(ctx, "shop.nexusmart.vn")
+		_, _, err := client.EnsureSubdomainRecord(ctx, "shop.nexusmart.vn")
 		elapsed := time.Since(start)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("expected context.Canceled, got %v", err)
@@ -606,7 +606,7 @@ func TestLiveNeverLeaksAPITokenInErrors(t *testing.T) {
 			t.Fatalf("NewLive error: %v", err)
 		}
 
-		_, err = client.EnsureSubdomainRecord(context.Background(), "shop.nexusmart.vn")
+		_, _, err = client.EnsureSubdomainRecord(context.Background(), "shop.nexusmart.vn")
 		if err == nil {
 			t.Fatalf("expected transport error, got nil")
 		}
@@ -651,4 +651,106 @@ func TestLiveGetCustomHostname404ReturnsFailed(t *testing.T) {
 	if st.ID != "ch-missing" || st.Hostname != "shop.example.vn" || st.Status != StatusFailed || st.LastError == "" {
 		t.Fatalf("GetCustomHostname 404 must return StatusFailed with LastError, got %+v", st)
 	}
+}
+
+func TestLiveEnsureSubdomainRecordConflictAndContentNormalization(t *testing.T) {
+	t.Run("foreign CNAME target returns ErrDNSRecordConflict without ID or POST", func(t *testing.T) {
+		var postCalls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.Method {
+			case http.MethodGet:
+				_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-foreign-1","type":"CNAME","name":"promo.nexusmart.vn","content":"external.example.net"}]}`))
+			case http.MethodPost:
+				postCalls.Add(1)
+				http.Error(w, "unexpected POST", http.StatusInternalServerError)
+			default:
+				http.Error(w, "unexpected method", http.StatusMethodNotAllowed)
+			}
+		}))
+		defer srv.Close()
+
+		client := newTestLiveClient(t, srv.URL, "conflict-token")
+		id, created, err := client.EnsureSubdomainRecord(context.Background(), "promo.nexusmart.vn")
+		if !errors.Is(err, ErrDNSRecordConflict) {
+			t.Fatalf("expected ErrDNSRecordConflict, got %v", err)
+		}
+		if id != "" || created {
+			t.Fatalf("conflict must return empty id and created=false, got (%q, %v)", id, created)
+		}
+		if postCalls.Load() != 0 {
+			t.Fatalf("conflict must not POST, got %d POST calls", postCalls.Load())
+		}
+	})
+
+	t.Run("empty CNAME content fails closed with ErrDNSRecordConflict", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-empty-content","type":"CNAME","name":"promo.nexusmart.vn","content":""}]}`))
+		}))
+		defer srv.Close()
+
+		client := newTestLiveClient(t, srv.URL, "empty-content-token")
+		id, created, err := client.EnsureSubdomainRecord(context.Background(), "promo.nexusmart.vn")
+		if !errors.Is(err, ErrDNSRecordConflict) || id != "" || created {
+			t.Fatalf("empty content: want (\"\", false, ErrDNSRecordConflict), got (%q, %v, %v)", id, created, err)
+		}
+	})
+
+	t.Run("matching CNAME ignores case and trailing dot and reports created=false", func(t *testing.T) {
+		var postCalls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodPost {
+				postCalls.Add(1)
+				http.Error(w, "unexpected POST", http.StatusInternalServerError)
+				return
+			}
+			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-match-1","type":"CNAME","name":"bach-dang.nexusmart.vn","content":"ORIGIN.NEXUSMART.VN."}]}`))
+		}))
+		defer srv.Close()
+
+		client, err := NewLive(LiveConfig{
+			APIToken:    "match-token",
+			ZoneID:      "zone-abc",
+			OriginHost:  "Origin.NexusMart.VN.",
+			CNAMETarget: "shops.nexusmart.vn",
+			BaseURL:     srv.URL,
+			Timeout:     2 * time.Second,
+			MaxRetries:  1,
+			BaseBackoff: time.Millisecond,
+		})
+		if err != nil {
+			t.Fatalf("NewLive: %v", err)
+		}
+
+		id, created, err := client.EnsureSubdomainRecord(context.Background(), "bach-dang.nexusmart.vn")
+		if err != nil {
+			t.Fatalf("expected matching CNAME to succeed, got %v", err)
+		}
+		if id != "dns-match-1" || created {
+			t.Fatalf("got (%q, %v), want (dns-match-1, false)", id, created)
+		}
+		if postCalls.Load() != 0 {
+			t.Fatalf("matching CNAME must not POST, got %d", postCalls.Load())
+		}
+	})
+
+	t.Run("conflict error never leaks API token", func(t *testing.T) {
+		const secret = "cf_secret_conflict_tok_123"
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-leak","type":"CNAME","name":"promo.nexusmart.vn","content":"` + secret + `.evil.net"}]}`))
+		}))
+		defer srv.Close()
+
+		client := newTestLiveClient(t, srv.URL, secret)
+		_, _, err := client.EnsureSubdomainRecord(context.Background(), "promo.nexusmart.vn")
+		if !errors.Is(err, ErrDNSRecordConflict) {
+			t.Fatalf("expected ErrDNSRecordConflict, got %v", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("conflict error leaked token: %q", err.Error())
+		}
+	})
 }
