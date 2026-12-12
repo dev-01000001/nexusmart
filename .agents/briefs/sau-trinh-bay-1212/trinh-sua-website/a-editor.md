@@ -8,7 +8,7 @@
 - `web/src/app/(seller)/seller/site/page.tsx`
 - `web/src/features/seller/site/previewData.ts` và `previewData.test.mjs`
 - `web/src/features/seller/site/siteEditorUtils.ts` và `siteEditorUtils.test.mjs`
-- `web/src/features/seller/site/SiteSeoEditor.tsx` và `web/src/features/seller/site/pages/SellerSitePageEditorClient.tsx`: chỉ để đổi chữ ở mục 8
+- `web/src/features/seller/site/SiteSeoEditor.tsx`, `web/src/features/seller/site/pages/SellerSitePageEditorClient.tsx`, `web/src/features/seller/site/pages/pageBlockUtils.ts` (dòng 328, 332) và `tests/ui-flows/journey.mjs` (dòng 3115, 3122): chỉ để đổi chữ ở mục 8
 - file **mới** trong `web/src/features/seller/site/`, kèm file `*.test.mjs` cho file mới
 
 **Cấm sửa:**
@@ -48,6 +48,8 @@
 **Test:**
 
 - `isDraftDirty`: giống nhau thì false, khác một trường thì true, đổi rồi đổi lại thì false;
+- `isDraftDirty` coi trường vắng, `undefined`, mảng rỗng và object rỗng là như nhau khi so (ví dụ `navigation` vắng và `navigation.header = []`): mở tab, bấm "Dùng lại menu mặc định" trên menu vốn trống thì không được báo có thay đổi. Có test cho trường hợp này;
+- chỉ mở các tab (Điều hướng, Tùy chỉnh, Tối ưu tìm kiếm…) mà không sửa gì thì `dirty` vẫn false. Kiểm bằng test hoặc ghi rõ cách đã kiểm;
 - hàm quyết định chặn: các trường hợp chặn và không chặn ở trên.
 
 ## 2. B3, phần hoàn tác: đổi mẫu làm mất nội dung (P1, bản tối thiểu)
@@ -82,6 +84,7 @@ Tách phần dựng body PUT từ bản chụp thành hàm thuần nếu có log
 1. Trong `app/(seller)/seller/site/page.tsx`, sau khi có thông tin shop, gọi `loadShopSiteRenderData(publicShop, { uncached: true })` y như trang preview, rồi truyền `products`, `categories`, `vouchers` sang editor.
    - Chỉ **gọi** hàm sẵn có, không sửa `lib/server/sites.ts`.
    - Gọi lỗi thì truyền danh sách rỗng, không làm hỏng trang.
+   - Shop chưa có website (chưa có cấu hình, U1 đưa vào tab Mẫu) hoặc bộ nạp không trả gì: trang vẫn mở bình thường, không lỗi, không 404.
 2. Editor dựng dữ liệu xem trước từ dữ liệu đó:
    - **không** dùng `VOUCHERS` hay `PRODUCTS` mẫu;
    - `skuAttributesById` nếu xem trước trang chi tiết còn cần thì giữ cách tính cũ từ sản phẩm của người bán;
@@ -141,12 +144,20 @@ Trang `/seller/site/preview` do swarm B làm.
 
 ## 8. Thuật ngữ "Tối ưu tìm kiếm" (phiên 5 đã chốt)
 
-Glossary (`git show origin/feat/r2-cau-chu:.agents/briefs/thuat-ngu-chuan/glossary.md`, dòng 151): menu, nhãn và tiêu đề dùng **"Tối ưu tìm kiếm"**; chữ "(SEO)" chỉ được ghi trong câu mô tả.
+Glossary (`git show origin/feat/r2-cau-chu:.agents/briefs/thuat-ngu-chuan/glossary.md`): menu, tiêu đề và nhãn dùng họ chữ **"tìm kiếm"**; chữ "(SEO)" chỉ được ghi trong câu mô tả, không đưa vào menu, tiêu đề hay nhãn.
 
-- Tab `SellerSiteEditorClient.tsx:893` "SEO" thành "Tối ưu tìm kiếm". Kiểm thanh tab ở 390 px: không tràn ngang, vẫn cuộn hoặc xuống dòng như các tab khác.
-- `SiteSeoEditor.tsx:64` "Tối ưu tìm kiếm (SEO) trang chủ" thành "Tối ưu tìm kiếm trang chủ".
-- `pages/SellerSitePageEditorClient.tsx:598` "Tối ưu tìm kiếm (SEO)" thành "Tối ưu tìm kiếm".
-- Giữ nguyên nhãn ô "Tiêu đề SEO", "Mô tả SEO": glossary chưa chốt các nhãn này.
+| Chỗ | Cũ | Mới |
+|---|---|---|
+| `SellerSiteEditorClient.tsx:893` (tab) | SEO | Tối ưu tìm kiếm |
+| `SiteSeoEditor.tsx:64` | Tối ưu tìm kiếm (SEO) trang chủ | Tối ưu tìm kiếm trang chủ |
+| `SiteSeoEditor.tsx:75` | Tiêu đề SEO (Meta title) | Tiêu đề tìm kiếm |
+| `SiteSeoEditor.tsx:102` | Mô tả SEO (Meta description) | Mô tả tìm kiếm |
+| `pages/SellerSitePageEditorClient.tsx:598` | Tối ưu tìm kiếm (SEO) | Tối ưu tìm kiếm |
+| `pages/SellerSitePageEditorClient.tsx:607`, `:631` | Tiêu đề SEO, Mô tả SEO | Tiêu đề tìm kiếm, Mô tả tìm kiếm |
+| `pages/pageBlockUtils.ts:328`, `:332` (tên ô trong câu báo lỗi) | Tiêu đề SEO, Mô tả SEO | Tiêu đề tìm kiếm, Mô tả tìm kiếm |
+| `tests/ui-flows/journey.mjs:3115`, `:3122` (tên ô mà bộ test tìm) | Tiêu đề SEO (Meta title), Mô tả SEO (Meta description) | Tiêu đề tìm kiếm, Mô tả tìm kiếm |
+
+Sau khi đổi, `rg -n "SEO" web/src/features/seller/site` chỉ còn tên biến/hằng, chú thích và câu mô tả. Kiểm thanh tab ở 390 px: không tràn ngang, vẫn cuộn hoặc xuống dòng như các tab khác. Nếu có test nào khác so chữ cũ thì sửa theo và ghi vào báo cáo.
 
 ## Nghiệm thu của manager (trình duyệt thật, 390 và 1440 px)
 

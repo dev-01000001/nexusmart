@@ -35,6 +35,8 @@
 4. Lỗi "chưa có đích đến" chỉ hiện khi người bán đã rời ô đích đến (blur) hoặc đã chọn loại liên kết mà chưa chọn đích. Không hiện ngay khi vừa thêm.
    - Không đổi phần kiểm tra khi lưu ở component cha (swarm A sở hữu).
 
+**Không ghi vào cấu hình khi chỉ hiển thị.** Hiện menu mặc định chỉ là cách vẽ, không được gọi `onChange` hay `updateHeader` lúc mount hay render. Chỉ khi người bán thao tác mới ghi. Nếu không, swarm A sẽ coi việc vừa mở tab Điều hướng là "có thay đổi chưa lưu".
+
 Tách phần tính danh sách sửa được thành hàm thuần, có test. Ví dụ `navEditableHeader(header)` và `navAddHeaderLink(header, link)`.
 
 **Test** (fail trên code cũ):

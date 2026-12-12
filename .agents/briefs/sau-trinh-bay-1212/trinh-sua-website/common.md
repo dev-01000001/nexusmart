@@ -34,7 +34,7 @@ Chữ hiển thị cho người bán theo glossary mới nhất: `git show feat/
 - **Phạm vi file:**
   - Chỉ sửa file trong mục "Được sửa" của brief riêng.
   - Cần đổi chỗ ngoài phạm vi thì **không sửa**, ghi vào báo cáo: file:dòng và thay đổi cần làm.
-  - Đặc biệt không sửa: `web/src/features/site/**` (kể cả `SiteRenderer.tsx`, `templateValidator.ts`), `web/src/lib/server/**`, `web/src/features/seller/shell/**`, `web/src/components/**`, `services/**`, `proto/**`, `tests/**`.
+  - Đặc biệt không sửa: `web/src/features/site/**` (kể cả `SiteRenderer.tsx`, `templateValidator.ts`), `web/src/lib/server/**`, `web/src/features/seller/shell/**`, `web/src/components/**`, `services/**`, `proto/**`, `tests/**` (trừ đúng các dòng brief của bạn cho phép).
 - **Cách sửa:**
   - Sửa đúng nguyên nhân gốc, diff nhỏ nhất.
   - Không refactor ngoài chỗ cần, không đổi chữ hay format ngoài chỗ cần sửa.
@@ -68,6 +68,7 @@ Chạy trong `web/`, dán phần cuối output:
 2. `npx prettier --check <các file đã sửa>`
 3. `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test <các file test đã thêm hoặc sửa>`
 4. Một lần cuối: `npx tsc --noEmit -p .`. Quá 2 phút thì ghi rõ. Lỗi tsc ở file của swarm kia thì ghi lại, không sửa.
+   Hai swarm chạy song song trên cùng thư mục, nên tsc và eslint có thể báo lỗi ở file swarm kia đang sửa dở. Lỗi nằm ngoài file của bạn thì chỉ ghi vào báo cáo, không sửa.
 
 ## Báo cáo cuối (bắt buộc, theo từng mã)
 
