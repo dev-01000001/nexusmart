@@ -8,7 +8,7 @@
 
 Hiện tại `app/(seller)/seller/page.tsx:110` gọi `loadSellerOrders(100)`, rồi `SellerOverviewClient.tsx:287-288` đếm CONFIRMED và PREPARING trong 100 đơn đó. Kết quả: Bạch Đằng hiện 19 trong khi thực tế có 76. Badge ở menu thì đúng, vì dùng `status_counts` qua `resolveSellerPendingOrdersCount` (`web/src/lib/a8-types.ts:721`).
 
-- Gọi loader với `includeStatusCounts = true`. Xem chữ ký `loadSellerOrders` trong `features/seller/sellerServer.ts`; file này thuộc swarm D, **không sửa**. Nếu cần sửa thì ghi vào báo cáo.
+- Gọi `loadSellerOrders(100, 1, true)`. Hàm này đã nhận cờ `includeStatusCounts` (`sellerServer.ts:283`). `sellerServer.ts` thuộc swarm D, **không sửa**.
 - Truyền `status_counts` xuống client. Mọi số "Đơn mới cần xử lý", "Đang chuẩn bị" và nút liên quan đều lấy từ nguồn này. Danh sách "6 đơn mới" vẫn lấy từ 100 đơn.
 - Nút trên Tổng quan: "Xem {n} đơn cần xử lý", là liên kết tới `/seller/orders?status=CONFIRMED`. Không phải nút thao tác, và không dùng nhãn "Chuẩn bị hàng" (L2).
 - Tách hàm đếm thành hàm thuần, kèm unit test. Phải có ca: `status_counts` lớn hơn số đơn trong mảng.

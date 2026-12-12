@@ -27,6 +27,12 @@ Chủ dự án duyệt ngày 12/12/2026. Căn cứ nằm ở `docs/research/kenh
 | **C**: sản phẩm, bộ sưu tập, ảnh | `web/src/features/seller/{ProductFormView,SellerProductsClient}.tsx`, `features/seller/{ProductFormView.variants,SellerProductsHelpers}.ts` (+test), `features/seller/collections/**`, `app/(seller)/seller/products/**` (gồm `collections`), `app/api/seller/products/**`, `app/api/seller/collections/**`, `app/api/seller/media/**`, `components/app/IndexTable.tsx` | Phần AI trong `ProductFormView.tsx` chỉ sửa đúng L14. |
 | **D**: khuyến mãi, khách hàng, hồ sơ | `web/src/features/seller/{SellerPromotionsClient,PromotionsDiscountProgramsTab}.tsx`, `features/seller/sellerServer.ts`, `features/seller/sellerVoucherNewUser*`, `features/seller/customers/**`, `app/(seller)/seller/promotions/**`, `app/(seller)/seller/customers/**`, `app/api/seller/{vouchers,flash-sales,discount-programs,customers}/**` (thư mục nào có thì sửa), `app/(seller)/seller/profile/SellerProfileClient.tsx` (**chỉ** phần ghi ở brief D) | Không sửa khối "Gợi ý trả lời AI" trong `SellerProfileClient.tsx` (phiên 2). |
 
+File dùng chung trong phần phiên 3:
+- `features/seller/sellerApiTypes.ts`, `features/seller/types.ts` và `features/seller/sellerHelpers.test.mjs`: **chỉ swarm A** được sửa. Swarm khác cần kiểu mới thì khai báo ngay trong file của mình.
+- `features/seller/sellerServer.ts`: chỉ swarm D được sửa.
+
+Bốn swarm build song song, nên một file đang sửa dở của swarm khác có thể làm `next build` lỗi. Khi đó, kiểm riêng file của mình bằng `npx tsc --noEmit -p . | grep <đường dẫn của mình>`, ghi lỗi của file khác vào báo cáo, và **không** sửa file đó.
+
 **Cấm sửa** (thuộc phiên khác):
 - `web/src/features/seller/site/**`, `app/(seller)/seller/site/**` (phiên 1);
 - `app/(seller)/seller/ai-reports/**`, `features/seller/sellerSuggestReplyHelpers*`, `features/assistant/**` (phiên 2);
