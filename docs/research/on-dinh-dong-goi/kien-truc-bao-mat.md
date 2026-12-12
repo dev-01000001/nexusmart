@@ -103,7 +103,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 | 4. Downstream không kiểm thu hồi `jti` | **Vẫn mở** (v-06, v-15, v-21) |
 | 5. Cổng ops, DB và NATS mở ra host | Đã đóng. Compose bind `127.0.0.1`, prod không mở cổng nào. Nhưng NATS vẫn không xác thực bên trong mạng (mục 1.10) |
 
-### 2.4 Trạng thái sửa (bước 5, cập nhật 13/12 00:50)
+### 2.4 Trạng thái sửa (bước 5, cập nhật 13/12 01:45)
 
 - v-01: `edfc19d5` (gateway) và commit kế tiếp (product, BFF, UI quản trị). Tạo danh mục bỏ trống phí giờ nhận mặc định 500 bps (trước là 0); không bài e2e hay seed nào dựa vào số 0.
 - v-11: `eadaf8f6`. Entry bare của `CHAT_IMAGE_ALLOWED_HOSTS` chỉ nhận cổng 80/443; compose thêm `SITE_ROOT_DOMAIN:WEB_PORT` để ảnh chat chạy trên dev và audit. Prod dùng cổng 443.
@@ -120,4 +120,11 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
   - Nếu sau này đặt `METRICS_TOKEN`: Prometheus (`deploy/observability/prometheus/prometheus.yml`) và pod annotation của Helm chưa gửi bearer, phải thêm khi bật.
 - Nhóm B, v-07, v-14, v-16: agy đọc nguồn và xác nhận cả ba (`.runs/on-dinh-dong-goi/agy/t17-groupb-internal-rpc-report.md`). Mọi nơi gọi hợp lệ của 4 RPC đều ở `services/order`, nên siết được về chỉ nhận token `order-service`, giống D3 (`ReservePromotion`).
   - Đợt 1: `33a5db21`, chờ gate. v-07 (`ReserveStock`) và v-16 (`CreateShipment`) chỉ nhận token `order-service`; `order` gọi cả hai bằng token service. Unit, vet và lint xanh ở `pkg/common`, `product`, `shipping`, `order`. Không bài e2e nào phải sửa. Bỏ hai kiểm thêm agy đề xuất (so `shop_id` khi khử trùng vận đơn, lọc event lệch shop): khi chỉ `order` gọi được thì không còn đường nào với tới.
-  - Đợt 2, đang làm (chủ dự án duyệt phương án A ngày 13/12): v-14 (`CreatePayment`, `CancelPayment`). Chạm Rust payment, quy tắc `idempotency_key` của token service, khoảng 42 chỗ trong `tests/e2e/13_payment_money_test.go` và `20_payment_ops_test.go`, và bài D11(iii) ở `36_order_w3a_test.go`. Bài này đang dựa vào việc `order` chuyển tiếp JWT người mua, nên cần dựng fixture bằng DB.
+  - Đợt 2: `925193c4`, chờ gate (chủ dự án duyệt phương án A ngày 13/12). v-14: `CreatePayment` và `CancelPayment` chỉ nhận token `order-service`, mọi JWT người dùng (kể cả chủ đơn và admin) bị `PermissionDenied`. `idempotency_key` chỉ nhận 4 dạng: `checkout:<group>`, `retry:<group>:<…>`, `address-pending-supersede:<…>`, `address-surcharge:<…>` (khi đó `order_group_id` phải bằng key). Bỏ `require_payment_owner`. Quyền sở hữu do `order` kiểm trước khi gọi (`retryPaymentByMethod`: `group.BuyerID != caller.UserID`). `order` gọi 4 chỗ bằng token service; `checkout.go` và `lifecycle.go` dùng `detachedCompensationContext` nên vẫn giữ bảo vệ M6.
+    - Không còn nơi gọi nào ngoài `order` (đã grep gateway, web, tools, assistant).
+    - Bài e2e D11(iii) dựng trạng thái `FAILED` bằng helper ghi `order_db` (`tests/e2e/db_helper.go`), thêm `ORDER_DATABASE_URL` vào khối `e2e` của compose (profile e2e, prod không chạy).
+    - Đã kiểm: cargo fmt/clippy/test payment (192 lib + mọi binary), order lint + `test -race`, `tests/e2e` vet. Chờ test-db 3 file Rust và e2e 13/20/29/36.
+- Nhóm E, Web Push: `add9fb20`, chờ gate. Breaker riêng theo từng origin endpoint (map có trần 1024), lỗi dial vào IP bị chặn thành NonRetryable (không retry, không tính vào breaker), thêm 11 dải IP đặc biệt (dùng `netip`, có `Unmap`), chặn `ips` rỗng. Unit và lint của notification xanh.
+- Nhóm E, đổi sang phân loại đắt hơn: T23 đang chạy, ngoài đợt gộp main này.
+- Nhóm E, sổ cái/escrow/payout/COD: T24 audit chỉ đọc đang chạy.
+- **Đợt gộp main thứ nhất của phiên 6** (chủ dự án duyệt 13/12: chờ T17b rồi gộp): ứng viên `9fe18069` (gộp `origin/main` `0337f1c2`, 0 xung đột). Gate đủ trên commit này rồi mới push main.

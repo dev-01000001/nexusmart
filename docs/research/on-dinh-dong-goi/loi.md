@@ -102,11 +102,13 @@ Phiên 5 đã rà các cụm chữ e2e khác, giữ nguyên được. Trường 
 - `OrderReturnUpdatedPayload.refund_amount_vnd` và `refund_method` (order);
 - `payment.refunded.method`.
 
-## Bước 5: trạng thái sửa (cập nhật 13/12 00:45)
+## Bước 5: trạng thái sửa (cập nhật 13/12 01:45)
 
 Commit trên nhánh `feat/r2-on-dinh-dong-goi`. "Chờ gate" nghĩa là unit test đã xanh, còn chờ `make test-db`, `make e2e`, `make e2e-web` trên bản chụp nhánh.
 
 **Gate `a3600fbd` (13/12 00:14, `.runs/dem-0812/gate-odg-s6a/`):** `up` đạt, `test-db` 11/11 service xanh, 0 skip; `e2e` 476 PASS, 0 FAIL; `e2e-web` 97/97. Các dòng "Đạt gate" dưới đây có commit nằm trong bản này. Commit sau `a3600fbd` chờ gate kế tiếp.
+
+**Gộp main lần 1 của phiên 6** (chủ dự án duyệt 13/12, gộp sau khi xong T17 đợt 2): ứng viên `9fe18069` = nhánh tới `f52f00c0` + `origin/main` `0337f1c2`. Gate đủ (up, test-db, e2e, e2e-web) trên commit này, xanh thì push main (deploy prod). Sau đó phiên 5, rồi phiên 4 gộp và gate lại. T23 (đổi sang phân loại đắt hơn) và T24 (audit sổ cái) để đợt sau.
 
 | Mã | Commit | Trạng thái | Ghi chú |
 |---|---|---|---|
