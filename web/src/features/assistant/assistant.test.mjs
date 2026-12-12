@@ -21,10 +21,19 @@ import {
   getStarterPromptsForPage,
   getSupportDockDesktopSide,
   isAboveMobileStickyBar,
+  resolveStarterPromptsForPage,
   sanitizeAssistantPageContext,
   shouldShowSupportLauncher,
 } from "./pageContext.ts";
 import {
+  clearPublicAssistantProfileCache,
+  fetchPublicAssistantProfile,
+  normalizePublicAssistantProfile,
+  resolveAssistantDisplayName,
+  resolveEffectiveSupportChannels,
+} from "./publicProfile.ts";
+import {
+  buildBuyerAssistantChatPayload,
   extractHandoffToolResult,
   formatBuyerHandoffReceipt,
   formatCartFailureReason,
@@ -41,6 +50,7 @@ import {
   formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
   getToolActivityLabel,
+  isShopChatFallbackErrorCode,
   normalizeDescribeProduct,
   normalizeReviewSummary,
   normalizeSellerReport,
@@ -1024,11 +1034,11 @@ test("renderAssistantMarkdown strips unclosed ** and streaming partial markers w
   }
 });
 
-test("SiteAssistantWidget & SellerAiReportClient share renderAssistantMarkdown safely without dangerouslySetInnerHTML", () => {
+test("SiteAssistantWidget & seller AI reports share renderAssistantMarkdown safely without dangerouslySetInnerHTML", () => {
   const dir = fileURLToPath(new URL(".", import.meta.url));
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   const sellerReportSrc = readFileSync(
-    resolve(dir, "../../app/(seller)/seller/ai-reports/SellerAiReportClient.tsx"),
+    resolve(dir, "../seller/assistant/AssistantReportsPanel.tsx"),
     "utf8"
   );
 
@@ -2773,4 +2783,171 @@ test("Review round 4b: parseProductCard overlays lowest in-stock Flash Sale SKU 
   assert.ok(widgetSrc.includes("text-muted-foreground line-through"));
   assert.ok(widgetSrc.includes("prod.isFlashSale"));
   assert.match(widgetSrc, /<Badge variant="warning"[^>]*>\s*Flash Sale\s*<\/Badge>/);
+});
+
+test("R2 Swarm C: resolveStarterPromptsForPage uses shop starter_prompts only on home page and preserves contextual prompts elsewhere", () => {
+  const custom = ["Áo khoác chống nước nào tốt?", "Giao hỏa tốc nội thành không?"];
+
+  // Home page with custom starter_prompts -> uses custom prompts
+  assert.deepEqual(resolveStarterPromptsForPage("home", custom), custom);
+
+  // Home page with empty / blank starter_prompts -> falls back to default home prompts
+  assert.deepEqual(resolveStarterPromptsForPage("home", []), getStarterPromptsForPage("home"));
+  assert.deepEqual(resolveStarterPromptsForPage("home", ["   "]), getStarterPromptsForPage("home"));
+
+  // Non-home pages always preserve contextual prompts from pageContext.ts
+  for (const kind of ["product", "cart", "checkout", "orders", "catalog", "account", "other"]) {
+    assert.deepEqual(
+      resolveStarterPromptsForPage(kind, custom),
+      getStarterPromptsForPage(kind),
+      `expected contextual prompts for page kind=${kind}`
+    );
+  }
+});
+
+test("R2 Swarm C: maps ASSISTANT_DISABLED, SHOP_BUDGET_EXCEEDED, and CONVERSATION_LIMIT to exact contract copy and chat fallback flag", () => {
+  assert.equal(
+    sanitizeAssistantError("ASSISTANT_DISABLED"),
+    "Cửa hàng chưa bật Trợ lý AI. Bạn có thể nhắn tin cho cửa hàng."
+  );
+  assert.equal(
+    sanitizeAssistantError("SHOP_BUDGET_EXCEEDED"),
+    "Trợ lý AI của cửa hàng tạm ngưng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng."
+  );
+  assert.equal(
+    sanitizeAssistantError("CONVERSATION_LIMIT"),
+    "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."
+  );
+
+  assert.equal(resolveAssistantRateLimitCode("SHOP_BUDGET_EXCEEDED"), "SHOP_BUDGET_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("CONVERSATION_LIMIT"), "CONVERSATION_LIMIT");
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RESOURCE_EXHAUSTED",
+      "SHOP_BUDGET_EXCEEDED: shop hit daily limit"
+    ),
+    "SHOP_BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode("RATE_LIMITED", "CONVERSATION_LIMIT reached"),
+    "CONVERSATION_LIMIT"
+  );
+
+  assert.equal(isShopChatFallbackErrorCode("ASSISTANT_DISABLED"), true);
+  assert.equal(isShopChatFallbackErrorCode("SHOP_BUDGET_EXCEEDED"), true);
+  assert.equal(isShopChatFallbackErrorCode("CONVERSATION_LIMIT"), true);
+  assert.equal(isShopChatFallbackErrorCode("RATE_LIMITED"), false);
+  assert.equal(isShopChatFallbackErrorCode(null), false);
+});
+
+test("R2 Swarm C: preview mode payload, public profile deduplication, dock channel gating, and plain-text / terminology invariants", async () => {
+  // 1. Chat body includes preview ONLY when mode="preview"
+  assert.equal(
+    "preview" in
+      buildBuyerAssistantChatPayload({
+        messages: [{ role: "user", content: "Xin chào" }],
+        mode: "site",
+      }),
+    false
+  );
+  assert.equal(
+    buildBuyerAssistantChatPayload({
+      messages: [{ role: "user", content: "Xin chào" }],
+      mode: "preview",
+    }).preview,
+    true
+  );
+
+  // 2. Dock hides assistant when profile.enabled = false (and hides whole dock when chat also disabled)
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: true, profileEnabled: false }),
+    { showChat: true, showAssistant: false, showDock: true }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({
+      showChat: false,
+      showAssistant: true,
+      profileEnabled: false,
+    }),
+    { showChat: false, showAssistant: false, showDock: false }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: false, profileEnabled: true }),
+    { showChat: true, showAssistant: false, showDock: true }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: true, profileEnabled: true }),
+    { showChat: true, showAssistant: true, showDock: true }
+  );
+
+  // 3. Public profile normalizer & shared single-fetch cache
+  const normalized = normalizePublicAssistantProfile({
+    enabled: false,
+    display_name: "  Trợ lý Xưởng Gốm  ",
+    greeting: "Chào mừng đến cửa hàng!",
+    starter_prompts: ["  Gợi ý quà tặng ", "Gợi ý quà tặng", "Đổi trả", "3", "4", "5"],
+  });
+  assert.equal(normalized.enabled, false);
+  assert.equal(normalized.displayName, "Trợ lý Xưởng Gốm");
+  assert.equal(normalized.greeting, "Chào mừng đến cửa hàng!");
+  assert.equal(normalized.starterPrompts.length, 4);
+  assert.equal(resolveAssistantDisplayName(normalized), "Trợ lý Xưởng Gốm");
+  assert.equal(resolveAssistantDisplayName({ displayName: "" }), "Trợ lý AI");
+
+  clearPublicAssistantProfileCache();
+  const origFetch = globalThis.fetch;
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return new Response(
+      JSON.stringify({
+        enabled: true,
+        display_name: "Bé Gốm",
+        greeting: "Hỏi gì cũng đáp.",
+        starter_prompts: ["Gợi ý bình hoa"],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
+  };
+  try {
+    const [p1, p2] = await Promise.all([
+      fetchPublicAssistantProfile("shop-cache-1"),
+      fetchPublicAssistantProfile("shop-cache-1"),
+    ]);
+    assert.equal(fetchCount, 1);
+    assert.equal(p1.displayName, "Bé Gốm");
+    assert.equal(p2.displayName, "Bé Gốm");
+
+    // Preview mode bypasses cache to read latest settings
+    await fetchPublicAssistantProfile("shop-cache-1", { bypassCache: true });
+    assert.equal(fetchCount, 2);
+
+    // Fetch error falls back to defaults without blocking widget
+    clearPublicAssistantProfileCache();
+    globalThis.fetch = async () => {
+      throw new Error("network down");
+    };
+    const fallback = await fetchPublicAssistantProfile("shop-err-1");
+    assert.equal(fallback.enabled, true);
+    assert.equal(fallback.displayName, "");
+  } finally {
+    globalThis.fetch = origFetch;
+    clearPublicAssistantProfileCache();
+  }
+
+  // 4. Static invariants on SiteAssistantWidget & SiteSupportDock
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
+
+  assert.ok(widgetSrc.includes("Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời."));
+  assert.ok(widgetSrc.includes("Chạy thử"));
+  assert.ok(widgetSrc.includes("Nhắn tin cho cửa hàng"));
+  assert.ok(widgetSrc.includes("min-h-120"));
+  assert.equal(widgetSrc.includes("dangerouslySetInnerHTML"), false);
+  assert.equal(widgetSrc.includes("nhân viên hỗ trợ"), false);
+  assert.equal(dockSrc.includes("nhân viên hỗ trợ"), false);
+  assert.equal(dockSrc.includes("assistantTypes"), false);
+  assert.ok(dockSrc.includes("resolveEffectiveSupportChannels"));
+  assert.ok(dockSrc.includes("onOpenShopChat"));
 });

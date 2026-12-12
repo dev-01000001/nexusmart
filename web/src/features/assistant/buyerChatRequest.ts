@@ -29,6 +29,7 @@ const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 export interface ParsedAssistantChatRequest {
   messages: AssistantChatInputMessage[];
   confirmed: boolean;
+  preview: boolean;
   conversationId?: string;
   page?: AssistantPageContext;
 }
@@ -37,13 +38,14 @@ export type ParseAssistantChatRequestResult =
   | ({ ok: true } & ParsedAssistantChatRequest)
   | {
       ok: false;
-      code: "INVALID_MESSAGES" | "INVALID_CONFIRMED" | "INVALID_CONVERSATION_ID";
+      code:
+        "INVALID_MESSAGES" | "INVALID_CONFIRMED" | "INVALID_CONVERSATION_ID" | "INVALID_PREVIEW";
       reason: string;
     };
 
 /**
- * Validates `POST /api/assistant/chat` body from the buyer storefront.
- * Strictly ignores any client-supplied `shop_id` (always derived from the request Host).
+ * Validates `POST /api/assistant/chat` body from the buyer storefront or seller preview.
+ * Strictly ignores any client-supplied `shop_id` (always derived from the request Host or verified seller session).
  */
 export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatRequestResult {
   const obj =
@@ -66,6 +68,18 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
       };
     }
     confirmed = obj.confirmed;
+  }
+
+  let preview = false;
+  if (obj.preview !== undefined) {
+    if (typeof obj.preview !== "boolean") {
+      return {
+        ok: false,
+        code: "INVALID_PREVIEW",
+        reason: "Trạng thái chạy thử không hợp lệ.",
+      };
+    }
+    preview = obj.preview;
   }
 
   let conversationId: string | undefined;
@@ -96,6 +110,7 @@ export function parseAssistantChatRequest(rawBody: unknown): ParseAssistantChatR
     ok: true,
     messages: validated.messages,
     confirmed,
+    preview,
     ...(conversationId ? { conversationId } : {}),
     ...(page ? { page } : {}),
   };
@@ -146,12 +161,14 @@ export interface BuyerAssistantChatPayload {
   conversation_id?: string;
   confirmed?: boolean;
   page?: AssistantPageContext;
+  preview?: boolean;
 }
 
 /**
  * Builds the request payload from `SiteAssistantWidget` to `/api/assistant/chat`,
  * preserving `conversation_id` across turns, attaching normalized `page` context (H1),
- * and setting `confirmed: true` when confirming a pending cart action.
+ * setting `confirmed: true` when confirming a pending cart action, and setting `preview: true`
+ * only when running in seller preview mode.
  */
 export function buildBuyerAssistantChatPayload(input: {
   messages: AssistantChatInputMessage[];
@@ -160,6 +177,8 @@ export function buildBuyerAssistantChatPayload(input: {
   latestUserText?: string;
   existingMessages?: ReadonlyArray<Pick<AssistantMessage, "role" | "pendingCartActions">>;
   page?: AssistantPageContext | null;
+  preview?: boolean;
+  mode?: "site" | "preview";
 }): BuyerAssistantChatPayload {
   const payload: BuyerAssistantChatPayload = {
     messages: input.messages,
@@ -182,6 +201,9 @@ export function buildBuyerAssistantChatPayload(input: {
   const safePage = sanitizeAssistantPageContext(input.page);
   if (safePage) {
     payload.page = safePage;
+  }
+  if (input.preview === true || input.mode === "preview") {
+    payload.preview = true;
   }
   return payload;
 }

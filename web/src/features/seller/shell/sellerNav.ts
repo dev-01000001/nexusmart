@@ -80,8 +80,8 @@ export function buildSellerNavGroups({
       icon: Wallet,
     },
     {
-      href: "/seller/ai-reports",
-      label: "Báo cáo AI",
+      href: "/seller/assistant",
+      label: "Trợ lý AI",
       icon: Sparkles,
     },
     {
@@ -273,10 +273,18 @@ export function buildSellerCommandItems({
       keywords: ["tai chinh", "so du", "doi soat", "so cai", "hoa hong", "ngan hang"],
     },
     {
-      label: "Báo cáo AI",
+      label: "Trợ lý AI",
       group: "Cửa hàng",
-      href: "/seller/ai-reports",
-      keywords: ["bao cao ai", "phan tich", "doanh thu", "tro ly"],
+      href: "/seller/assistant",
+      keywords: [
+        "tro ly ai",
+        "cau hoi thuong gap",
+        "chatbot",
+        "bao cao ai",
+        "phan tich",
+        "doanh thu",
+        "tro ly",
+      ],
     },
     {
       label: "Hồ sơ cửa hàng",

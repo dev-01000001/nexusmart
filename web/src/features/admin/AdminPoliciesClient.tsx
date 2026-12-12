@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
-import { BookOpen, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
+import { BookOpen, Pencil, Plus, RefreshCw, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -37,10 +37,13 @@ import { roleHasCapability } from "@/lib/admin-rbac";
 import { formatDateTimeVi, formatInt } from "@/lib/format";
 import { EMPTY_DASH, formatShortTimeDateVi } from "./adminMeta";
 import { useAdminContext } from "./AdminShell";
+import { AdminConfirmActionDialog } from "./ops/AdminOpsPrimitives";
 import {
   countRunes,
+  getPolicySourceMeta,
   MAX_POLICY_BODY_RUNES,
   MAX_POLICY_TITLE_RUNES,
+  normalizePolicyDocSource,
   validatePolicyDocInput,
   validatePolicySlug,
   type AdminPolicyDeleteResponse,
@@ -71,13 +74,14 @@ export function AdminPoliciesClient({
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [builtinEditing, setBuiltinEditing] = useState(false);
   const [draftSlug, setDraftSlug] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftBody, setDraftBody] = useState("");
   const [editorTab, setEditorTab] = useState<"edit" | "preview">("edit");
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<AdminPolicyDoc | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editingMeta, setEditingMeta] = useState<AdminPolicyDoc | null>(null);
 
@@ -108,31 +112,38 @@ export function AdminPoliciesClient({
 
   const openCreateSheet = () => {
     setIsCreating(true);
+    setBuiltinEditing(false);
     setEditingMeta(null);
     setDraftSlug("");
     setDraftTitle("");
     setDraftBody("");
     setEditorTab("edit");
     setFormError(null);
-    setConfirmDelete(false);
     setSheetOpen(true);
   };
 
-  const openEditSheet = (doc: AdminPolicyDoc) => {
+  const openEditSheet = (doc: AdminPolicyDoc, opts: { editBuiltin?: boolean } = {}) => {
+    const docSource = normalizePolicyDocSource(doc.source);
+    const startBuiltinReadOnly = docSource === "builtin" && !opts.editBuiltin;
     setIsCreating(false);
+    setBuiltinEditing(docSource === "builtin" && Boolean(opts.editBuiltin));
     setEditingMeta(doc);
     setDraftSlug(doc.slug);
     setDraftTitle(doc.title);
     setDraftBody(doc.body_markdown);
-    setEditorTab("edit");
+    setEditorTab(startBuiltinReadOnly ? "preview" : "edit");
     setFormError(null);
-    setConfirmDelete(false);
     setSheetOpen(true);
   };
 
+  const editingSourceMeta = editingMeta ? getPolicySourceMeta(editingMeta.source) : null;
+  const isBuiltinReadOnly =
+    !isCreating && editingSourceMeta?.source === "builtin" && !builtinEditing;
+  const fieldsEditable = canWrite && !isBuiltinReadOnly;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canWrite) return;
+    if (!fieldsEditable) return;
 
     const slugCheck = validatePolicySlug(draftSlug);
     if (!slugCheck.ok) {
@@ -159,15 +170,23 @@ export function AdminPoliciesClient({
         }
       );
       if (res.doc) {
+        const wasBuiltin = editingSourceMeta?.source === "builtin";
+        const savedDoc: AdminPolicyDoc = {
+          ...res.doc,
+          source:
+            res.doc.source ??
+            (wasBuiltin ? "builtin_overridden" : (editingMeta?.source ?? "custom")),
+        };
         setDocs((prev) => {
-          const exists = prev.some((item) => item.slug === res.doc.slug);
+          const exists = prev.some((item) => item.slug === savedDoc.slug);
           if (exists) {
-            return prev.map((item) => (item.slug === res.doc.slug ? res.doc : item));
+            return prev.map((item) => (item.slug === savedDoc.slug ? savedDoc : item));
           }
-          return [res.doc, ...prev];
+          return [savedDoc, ...prev];
         });
-        setEditingMeta(res.doc);
+        setEditingMeta(savedDoc);
         setIsCreating(false);
+        setBuiltinEditing(false);
       }
       setRagReloadedAt(new Date().toISOString());
       showToast(
@@ -183,39 +202,72 @@ export function AdminPoliciesClient({
     }
   };
 
-  const handleDelete = async () => {
-    if (!canWrite || !editingMeta) return;
+  const handleConfirmDeleteOrRestore = async () => {
+    if (!canWrite || !confirmTarget) return;
+    const meta = getPolicySourceMeta(confirmTarget.source);
+    if (!meta.canDelete) {
+      setConfirmTarget(null);
+      return;
+    }
+
     setDeleting(true);
     setFormError(null);
     try {
       const res = await api<AdminPolicyDeleteResponse>(
-        `/api/admin/assistant/policies/${encodeURIComponent(editingMeta.slug)}`,
+        `/api/admin/assistant/policies/${encodeURIComponent(confirmTarget.slug)}`,
         { method: "DELETE" }
       );
-      setDocs((prev) => prev.filter((item) => item.slug !== editingMeta.slug));
-      setRagReloadedAt(new Date().toISOString());
-      showToast(
-        res.rag_reloaded
-          ? "Đã xóa tài liệu chính sách và nạp lại chỉ mục cho Trợ lý AI."
-          : "Đã xóa tài liệu chính sách."
-      );
-      setSheetOpen(false);
+      if (meta.isRestoreOnDelete) {
+        showToast(
+          res.rag_reloaded
+            ? "Đã khôi phục bản gốc và nạp lại cơ sở tri thức cho Trợ lý AI."
+            : "Đã khôi phục bản gốc của tài liệu chính sách."
+        );
+        setConfirmTarget(null);
+        if (editingMeta?.slug === confirmTarget.slug) {
+          setSheetOpen(false);
+        }
+        await fetchDocs();
+      } else {
+        setDocs((prev) => prev.filter((item) => item.slug !== confirmTarget.slug));
+        setRagReloadedAt(new Date().toISOString());
+        showToast(
+          res.rag_reloaded
+            ? "Đã xóa tài liệu chính sách và nạp lại chỉ mục cho Trợ lý AI."
+            : "Đã xóa tài liệu chính sách."
+        );
+        setConfirmTarget(null);
+        if (editingMeta?.slug === confirmTarget.slug) {
+          setSheetOpen(false);
+        }
+      }
     } catch (err) {
-      setFormError(getErrorMessage(err, "Không thể xóa tài liệu chính sách."));
+      const msg = getErrorMessage(
+        err,
+        meta.isRestoreOnDelete
+          ? "Không thể khôi phục tài liệu gốc."
+          : "Không thể xóa tài liệu chính sách."
+      );
+      if (sheetOpen) {
+        setFormError(msg);
+      } else {
+        setLoadError(msg);
+      }
+      setConfirmTarget(null);
     } finally {
       setDeleting(false);
-      setConfirmDelete(false);
     }
   };
 
   const bodyRuneCount = countRunes(draftBody);
   const titleRuneCount = countRunes(draftTitle);
+  const confirmMeta = confirmTarget ? getPolicySourceMeta(confirmTarget.source) : null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Chính sách Trợ lý AI"
-        subtitle="Quản lý tài liệu chính sách và FAQ dạng Markdown. Khi lưu thay đổi, Trợ lý AI sẽ nạp lại chỉ mục RAG ngay lập tức."
+        subtitle="Quản lý tài liệu chính sách và câu hỏi thường gặp dạng Markdown. Khi lưu thay đổi, Trợ lý AI sẽ nạp lại chỉ mục ngay lập tức."
         secondaryActions={
           <Button
             type="button"
@@ -298,63 +350,109 @@ export function AdminPoliciesClient({
           {visibleDocs.length === 0 ? (
             <EmptyState
               icon={BookOpen}
-              title="Chưa có tài liệu chính sách nào"
+              title={
+                docs.length === 0
+                  ? "Chưa có tài liệu chính sách nào"
+                  : "Không tìm thấy tài liệu phù hợp"
+              }
               description={
-                searchQuery
-                  ? "Không tìm thấy tài liệu phù hợp với từ khóa tìm kiếm."
+                docs.length > 0 && searchQuery
+                  ? "Thử từ khóa khác để tìm theo mã tài liệu, tiêu đề hoặc nội dung."
                   : "Thêm tài liệu Markdown đầu tiên để Trợ lý AI trích dẫn chính xác quy định nền tảng."
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-56">Mã tài liệu (slug)</TableHead>
-                  <TableHead>Tiêu đề</TableHead>
-                  <TableHead className="w-32 text-right">Độ dài</TableHead>
-                  <TableHead className="w-44">Cập nhật lúc</TableHead>
-                  <TableHead className="w-28 text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleDocs.map((doc) => (
-                  <TableRow
-                    key={doc.slug}
-                    className="cursor-pointer"
-                    onClick={() => openEditSheet(doc)}
-                  >
-                    <TableCell className="font-mono text-xs font-medium text-foreground">
-                      {doc.slug}
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-foreground">{doc.title}</div>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                        {doc.body_markdown.replace(/\s+/g, " ").slice(0, 120)}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
-                      {formatInt(countRunes(doc.body_markdown))} ký tự
-                    </TableCell>
-                    <TableCell className="text-xs tabular-nums text-muted-foreground">
-                      {doc.updated_at ? formatDateTimeVi(doc.updated_at) : EMPTY_DASH}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditSheet(doc);
-                        }}
-                      >
-                        {canWrite ? "Chỉnh sửa" : "Xem"}
-                      </Button>
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-48">Mã tài liệu (slug)</TableHead>
+                    <TableHead>Tiêu đề</TableHead>
+                    <TableHead className="w-36">Nguồn</TableHead>
+                    <TableHead className="w-28 text-right">Độ dài</TableHead>
+                    <TableHead className="w-44">Cập nhật lúc</TableHead>
+                    <TableHead className="w-48 text-right">Thao tác</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {visibleDocs.map((doc) => {
+                    const sourceMeta = getPolicySourceMeta(doc.source);
+                    return (
+                      <TableRow
+                        key={doc.slug}
+                        className="cursor-pointer"
+                        onClick={() => openEditSheet(doc)}
+                      >
+                        <TableCell className="font-mono text-xs font-medium text-foreground">
+                          {doc.slug}
+                        </TableCell>
+                        <TableCell className="min-w-56">
+                          <div className="font-medium text-foreground">{doc.title}</div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                            {doc.body_markdown.replace(/\s+/g, " ").slice(0, 120)}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge tone={sourceMeta.tone}>{sourceMeta.label}</StatusBadge>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          {formatInt(countRunes(doc.body_markdown))} ký tự
+                        </TableCell>
+                        <TableCell className="text-xs tabular-nums text-muted-foreground">
+                          {doc.updated_at ? formatDateTimeVi(doc.updated_at) : EMPTY_DASH}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-1">
+                            {canWrite ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEditSheet(doc, {
+                                      editBuiltin: sourceMeta.source === "builtin",
+                                    });
+                                  }}
+                                >
+                                  Chỉnh sửa
+                                </Button>
+                                {sourceMeta.isRestoreOnDelete && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setConfirmTarget(doc);
+                                    }}
+                                  >
+                                    Khôi phục bản gốc
+                                  </Button>
+                                )}
+                              </>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditSheet(doc);
+                                }}
+                              >
+                                Xem
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </IndexTable>
       )}
@@ -362,19 +460,26 @@ export function AdminPoliciesClient({
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
           <SheetHeader>
-            <SheetTitle>
-              {isCreating
-                ? "Thêm tài liệu chính sách mới"
-                : canWrite
-                  ? `Chỉnh sửa: ${editingMeta?.title || draftSlug}`
-                  : editingMeta?.title || draftSlug}
-            </SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle>
+                {isCreating
+                  ? "Thêm tài liệu chính sách mới"
+                  : fieldsEditable
+                    ? `Chỉnh sửa: ${editingMeta?.title || draftSlug}`
+                    : editingMeta?.title || draftSlug}
+              </SheetTitle>
+              {!isCreating && editingSourceMeta && (
+                <StatusBadge tone={editingSourceMeta.tone}>{editingSourceMeta.label}</StatusBadge>
+              )}
+            </div>
             <SheetDescription>
               {isCreating
-                ? "Tài liệu Markdown sẽ được nạp ngay vào bộ tìm kiếm RAG của Trợ lý AI sau khi lưu."
-                : editingMeta?.updated_at
-                  ? `Cập nhật lần cuối: ${formatDateTimeVi(editingMeta.updated_at)}${editingMeta.updated_by ? ` · Người sửa: ${editingMeta.updated_by}` : ""}`
-                  : "Nội dung Markdown cho cơ sở tri thức của Trợ lý AI."}
+                ? "Tài liệu Markdown sẽ được nạp ngay vào bộ tìm kiếm của Trợ lý AI sau khi lưu."
+                : editingSourceMeta?.source === "builtin"
+                  ? "Tài liệu gốc nhúng sẵn trong hệ thống (chỉ đọc). Khi chỉnh sửa và lưu, hệ thống tạo bản ghi đè và không thể xóa tài liệu gốc."
+                  : editingMeta?.updated_at
+                    ? `Cập nhật lần cuối: ${formatDateTimeVi(editingMeta.updated_at)}${editingMeta.updated_by ? ` · Người sửa: ${editingMeta.updated_by}` : ""}`
+                    : "Nội dung Markdown cho cơ sở tri thức của Trợ lý AI."}
             </SheetDescription>
           </SheetHeader>
 
@@ -387,7 +492,7 @@ export function AdminPoliciesClient({
                 onChange={(e) => setDraftSlug(e.target.value.toLowerCase())}
                 placeholder="vd: chinh-sach-doi-tra"
                 className="font-mono text-sm"
-                disabled={!isCreating || !canWrite || saving}
+                disabled={!isCreating || !fieldsEditable || saving}
                 required
               />
               <FieldDescription>
@@ -407,7 +512,7 @@ export function AdminPoliciesClient({
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 placeholder="Chính sách trả hàng/hoàn tiền"
-                disabled={!canWrite || saving}
+                disabled={!fieldsEditable || saving}
                 required
               />
             </Field>
@@ -435,11 +540,11 @@ export function AdminPoliciesClient({
                     placeholder="# Quy định chính sách&#10;&#10;Viết nội dung rõ ràng bằng Markdown..."
                     rows={16}
                     className="font-mono text-sm leading-relaxed"
-                    disabled={!canWrite || saving}
+                    disabled={!fieldsEditable || saving}
                     required
                   />
                   <FieldDescription>
-                    Lưu thành công sẽ tự động nạp lại chỉ mục RAG để Trợ lý AI sử dụng ngay.
+                    Lưu thành công sẽ tự động nạp lại chỉ mục để Trợ lý AI sử dụng ngay.
                   </FieldDescription>
                 </Field>
               </TabsContent>
@@ -469,42 +574,26 @@ export function AdminPoliciesClient({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                {canWrite && !isCreating && editingMeta && (
-                  <>
-                    {confirmDelete ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={deleting || saving}
-                          onClick={() => void handleDelete()}
-                        >
-                          {deleting ? "Đang xóa..." : "Xác nhận xóa"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={deleting}
-                          onClick={() => setConfirmDelete(false)}
-                        >
-                          Hủy
-                        </Button>
-                      </div>
+                {canWrite && !isCreating && editingMeta && editingSourceMeta?.canDelete && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving || deleting}
+                    onClick={() => setConfirmTarget(editingMeta)}
+                  >
+                    {editingSourceMeta.isRestoreOnDelete ? (
+                      <>
+                        <RotateCcw className="mr-1.5 size-3.5" aria-hidden="true" />
+                        Khôi phục bản gốc
+                      </>
                     ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={saving}
-                        onClick={() => setConfirmDelete(true)}
-                      >
+                      <>
                         <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
                         Xóa tài liệu
-                      </Button>
+                      </>
                     )}
-                  </>
+                  </Button>
                 )}
               </div>
 
@@ -518,17 +607,52 @@ export function AdminPoliciesClient({
                 >
                   Đóng
                 </Button>
-                {canWrite && (
-                  <Button type="submit" size="sm" disabled={saving || deleting}>
-                    <Save className="mr-1.5 size-3.5" aria-hidden="true" />
-                    {saving ? "Đang lưu & nạp RAG..." : "Lưu và áp dụng ngay"}
+                {canWrite && isBuiltinReadOnly ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setBuiltinEditing(true);
+                      setEditorTab("edit");
+                    }}
+                  >
+                    <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+                    Chỉnh sửa
                   </Button>
+                ) : (
+                  fieldsEditable && (
+                    <Button type="submit" size="sm" disabled={saving || deleting}>
+                      <Save className="mr-1.5 size-3.5" aria-hidden="true" />
+                      {saving
+                        ? "Đang lưu..."
+                        : editingSourceMeta?.source === "builtin"
+                          ? "Lưu bản ghi đè"
+                          : "Lưu và áp dụng ngay"}
+                    </Button>
+                  )
                 )}
               </div>
             </div>
           </form>
         </SheetContent>
       </Sheet>
+
+      <AdminConfirmActionDialog
+        open={Boolean(confirmTarget)}
+        title={
+          confirmMeta?.isRestoreOnDelete ? "Khôi phục tài liệu gốc?" : "Xóa tài liệu chính sách?"
+        }
+        description={
+          confirmMeta?.isRestoreOnDelete
+            ? `Bản chỉnh sửa cho "${confirmTarget?.title || confirmTarget?.slug || ""}" sẽ bị xóa và Trợ lý AI sẽ quay lại dùng nội dung gốc của hệ thống ngay lập tức.`
+            : `Tài liệu "${confirmTarget?.title || confirmTarget?.slug || ""}" sẽ bị xóa khỏi cơ sở tri thức của Trợ lý AI.`
+        }
+        confirmLabel={confirmMeta?.isRestoreOnDelete ? "Khôi phục bản gốc" : "Xóa tài liệu"}
+        confirmVariant="destructive"
+        busy={deleting}
+        onConfirm={() => void handleConfirmDeleteOrRestore()}
+        onCancel={() => setConfirmTarget(null)}
+      />
     </div>
   );
 }

@@ -3,14 +3,67 @@ export const MAX_POLICY_SLUG_LENGTH = 80;
 export const MAX_POLICY_TITLE_RUNES = 200;
 export const MAX_POLICY_BODY_RUNES = 100_000;
 export const MAX_QUALITY_STATS_RANGE_DAYS = 366;
+export const DEFAULT_SHOP_DAILY_COST_LIMIT_VND = 50_000;
+export const MAX_SHOP_USAGE_DAYS = 30;
+export const MAX_SHOP_USAGE_PAGE_SIZE = 100;
+export const MAX_DAILY_COST_LIMIT_VND = 1_000_000_000;
+
+const SAFE_SHOP_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+
+export type PolicyDocSource = "builtin" | "custom" | "builtin_overridden";
 
 export interface AdminPolicyDoc {
   slug: string;
   title: string;
   body_markdown: string;
+  source?: PolicyDocSource | string;
   updated_by?: string;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface PolicySourceMeta {
+  source: PolicyDocSource;
+  label: string;
+  tone: "neutral" | "attention" | "info";
+  canDelete: boolean;
+  isRestoreOnDelete: boolean;
+}
+
+export function normalizePolicyDocSource(raw?: string | null): PolicyDocSource {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (clean === "builtin") return "builtin";
+  if (clean === "builtin_overridden") return "builtin_overridden";
+  return "custom";
+}
+
+export function getPolicySourceMeta(raw?: string | null): PolicySourceMeta {
+  const source = normalizePolicyDocSource(raw);
+  if (source === "builtin") {
+    return {
+      source,
+      label: "Tài liệu gốc",
+      tone: "neutral",
+      canDelete: false,
+      isRestoreOnDelete: false,
+    };
+  }
+  if (source === "builtin_overridden") {
+    return {
+      source,
+      label: "Đã chỉnh",
+      tone: "attention",
+      canDelete: true,
+      isRestoreOnDelete: true,
+    };
+  }
+  return {
+    source,
+    label: "Tài liệu riêng",
+    tone: "info",
+    canDelete: true,
+    isRestoreOnDelete: false,
+  };
 }
 
 export interface AdminPolicyListResponse {
@@ -51,6 +104,10 @@ export interface AssistantQualityStatsResponse {
   helpful_count?: number;
   overall_helpful_rate_pct?: number;
   buckets?: AssistantQualityBucket[];
+  prompt_version?: string;
+  model?: string;
+  effort?: string;
+  fallback_model?: string;
 }
 
 export interface NormalizedQualityBucket {
@@ -76,6 +133,65 @@ export interface NormalizedAssistantQualityStats {
   unhelpfulCount: number;
   overallHelpfulRatePct: number;
   buckets: NormalizedQualityBucket[];
+  promptVersion: string;
+  model: string;
+  effort: string;
+  fallbackModel: string;
+}
+
+export interface ShopAssistantUsageWire {
+  shop_id: string;
+  shop_name: string;
+  conversations: number;
+  requests: number;
+  cost_vnd: number;
+  today_cost_vnd: number;
+  daily_cost_limit_vnd: number;
+  disliked_rate_pct: number;
+  blocked: number;
+  knowledge_items: number;
+  knowledge_disabled: boolean;
+}
+
+export interface AdminShopAssistantUsageResponse {
+  items: ShopAssistantUsageWire[];
+  total: number;
+  page: number;
+  page_size: number;
+  default_daily_cost_limit_vnd: number;
+}
+
+export interface NormalizedShopAssistantUsageItem {
+  shopId: string;
+  shopName: string;
+  conversations: number;
+  requests: number;
+  costVnd: number;
+  todayCostVnd: number;
+  dailyCostLimitVnd: number;
+  dislikedRatePct: number;
+  blocked: number;
+  knowledgeItems: number;
+  knowledgeDisabled: boolean;
+}
+
+export interface NormalizedAdminShopUsage {
+  items: NormalizedShopAssistantUsageItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  defaultDailyCostLimitVnd: number;
+}
+
+export interface AdminShopAssistantControlsInput {
+  daily_cost_limit_vnd: number;
+  knowledge_disabled: boolean;
+}
+
+export interface AdminUpdateShopAssistantControlsResponse {
+  shop_id: string;
+  daily_cost_limit_vnd: number;
+  knowledge_disabled: boolean;
 }
 
 export function countRunes(value: string): number {
@@ -229,11 +345,186 @@ export function validateQualityStatsRange(
 }
 
 function toFiniteNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function toNonNegativeInt(value: unknown): number {
+  const num = toFiniteNumber(value);
+  return num > 0 ? Math.trunc(num) : 0;
 }
 
 function toNullableNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isValidAdminShopId(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  return SAFE_SHOP_ID_PATTERN.test(raw.trim());
+}
+
+export function validateShopUsageQuery(input: {
+  days?: string | null;
+  page?: string | null;
+  page_size?: string | null;
+}):
+  | { ok: true; value: { days: number; page: number; page_size: number } }
+  | { ok: false; code: "INVALID_DAYS" | "INVALID_PAGE" | "INVALID_PAGE_SIZE"; error: string } {
+  const parsePosInt = (raw: string | null | undefined, fallback: number): number | null => {
+    const clean = (raw ?? "").trim();
+    if (!clean) return fallback;
+    if (!/^\d+$/.test(clean)) return null;
+    const n = Number(clean);
+    return Number.isSafeInteger(n) ? n : null;
+  };
+
+  const days = parsePosInt(input.days, 7);
+  if (days === null || days < 1 || days > MAX_SHOP_USAGE_DAYS) {
+    return {
+      ok: false,
+      code: "INVALID_DAYS",
+      error: `Số ngày thống kê phải từ 1 đến ${MAX_SHOP_USAGE_DAYS}.`,
+    };
+  }
+
+  const page = parsePosInt(input.page, 1);
+  if (page === null || page < 1 || page > 10_000) {
+    return {
+      ok: false,
+      code: "INVALID_PAGE",
+      error: "Số trang không hợp lệ.",
+    };
+  }
+
+  const pageSize = parsePosInt(input.page_size, 20);
+  if (pageSize === null || pageSize < 1 || pageSize > MAX_SHOP_USAGE_PAGE_SIZE) {
+    return {
+      ok: false,
+      code: "INVALID_PAGE_SIZE",
+      error: `Kích thước trang phải từ 1 đến ${MAX_SHOP_USAGE_PAGE_SIZE}.`,
+    };
+  }
+
+  return { ok: true, value: { days, page, page_size: pageSize } };
+}
+
+export function validateShopAssistantControlsInput(raw: unknown):
+  | { ok: true; value: AdminShopAssistantControlsInput }
+  | {
+      ok: false;
+      code: "INVALID_INPUT" | "INVALID_DAILY_COST_LIMIT" | "INVALID_KNOWLEDGE_DISABLED";
+      error: string;
+    } {
+  if (!isPlainRecord(raw)) {
+    return {
+      ok: false,
+      code: "INVALID_INPUT",
+      error: "Dữ liệu cập nhật kiểm soát Trợ lý AI không hợp lệ.",
+    };
+  }
+  const rawLimit = raw.daily_cost_limit_vnd;
+  if (
+    typeof rawLimit !== "number" ||
+    !Number.isSafeInteger(rawLimit) ||
+    rawLimit < 0 ||
+    rawLimit > MAX_DAILY_COST_LIMIT_VND
+  ) {
+    return {
+      ok: false,
+      code: "INVALID_DAILY_COST_LIMIT",
+      error: "Hạn mức chi phí ngày phải là số nguyên VND không âm (nhập 0 để dùng mặc định).",
+    };
+  }
+  if (typeof raw.knowledge_disabled !== "boolean") {
+    return {
+      ok: false,
+      code: "INVALID_KNOWLEDGE_DISABLED",
+      error: "Trạng thái bật/tắt nội dung riêng không hợp lệ.",
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      daily_cost_limit_vnd: rawLimit,
+      knowledge_disabled: raw.knowledge_disabled,
+    },
+  };
+}
+
+export function normalizeAdminShopUsageResponse(raw: unknown): NormalizedAdminShopUsage {
+  const obj = isPlainRecord(raw) ? raw : {};
+  const rawItems = Array.isArray(obj.items) ? obj.items : [];
+  const items: NormalizedShopAssistantUsageItem[] = [];
+
+  for (const entry of rawItems) {
+    if (!isPlainRecord(entry)) continue;
+    const shopId = typeof entry.shop_id === "string" ? entry.shop_id.trim() : "";
+    if (!shopId) continue;
+    const shopName = typeof entry.shop_name === "string" ? entry.shop_name.trim() : "";
+    const dislikedRateRaw = toFiniteNumber(entry.disliked_rate_pct);
+    const dislikedRatePct = Math.max(0, Math.min(100, dislikedRateRaw));
+    items.push({
+      shopId,
+      shopName,
+      conversations: toNonNegativeInt(entry.conversations),
+      requests: toNonNegativeInt(entry.requests),
+      costVnd: toNonNegativeInt(entry.cost_vnd),
+      todayCostVnd: toNonNegativeInt(entry.today_cost_vnd),
+      dailyCostLimitVnd: toNonNegativeInt(entry.daily_cost_limit_vnd),
+      dislikedRatePct,
+      blocked: toNonNegativeInt(entry.blocked),
+      knowledgeItems: toNonNegativeInt(entry.knowledge_items),
+      knowledgeDisabled: entry.knowledge_disabled === true,
+    });
+  }
+
+  const parsedTotal = toNonNegativeInt(obj.total);
+  const total = parsedTotal > 0 ? Math.max(parsedTotal, items.length) : items.length;
+  const page = Math.max(1, toNonNegativeInt(obj.page) || 1);
+  const pageSize = Math.max(1, toNonNegativeInt(obj.page_size) || 20);
+  const rawDefaultLimit = toNonNegativeInt(obj.default_daily_cost_limit_vnd);
+  const defaultDailyCostLimitVnd =
+    rawDefaultLimit > 0 ? rawDefaultLimit : DEFAULT_SHOP_DAILY_COST_LIMIT_VND;
+
+  return {
+    items,
+    total,
+    page,
+    pageSize,
+    defaultDailyCostLimitVnd,
+  };
+}
+
+export function toAdminShopUsageWire(
+  normalized: NormalizedAdminShopUsage
+): AdminShopAssistantUsageResponse {
+  return {
+    items: normalized.items.map((item) => ({
+      shop_id: item.shopId,
+      shop_name: item.shopName,
+      conversations: item.conversations,
+      requests: item.requests,
+      cost_vnd: item.costVnd,
+      today_cost_vnd: item.todayCostVnd,
+      daily_cost_limit_vnd: item.dailyCostLimitVnd,
+      disliked_rate_pct: item.dislikedRatePct,
+      blocked: item.blocked,
+      knowledge_items: item.knowledgeItems,
+      knowledge_disabled: item.knowledgeDisabled,
+    })),
+    total: normalized.total,
+    page: normalized.page,
+    page_size: normalized.pageSize,
+    default_daily_cost_limit_vnd: normalized.defaultDailyCostLimitVnd,
+  };
 }
 
 export function normalizeAssistantQualityStats(
@@ -284,6 +575,10 @@ export function normalizeAssistantQualityStats(
     unhelpfulCount,
     overallHelpfulRatePct,
     buckets,
+    promptVersion: typeof raw?.prompt_version === "string" ? raw.prompt_version.trim() : "",
+    model: typeof raw?.model === "string" ? raw.model.trim() : "",
+    effort: typeof raw?.effort === "string" ? raw.effort.trim() : "",
+    fallbackModel: typeof raw?.fallback_model === "string" ? raw.fallback_model.trim() : "",
   };
 }
 
