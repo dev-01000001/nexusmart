@@ -76,10 +76,10 @@ Trên site tối (`[data-site-theme-mode="dark"]`), `--ui-destructive` đổi sa
 - **Trang xác thực (§8.3)**: host gốc dùng `PlatformAuthFrame` (`web/src/features/platform/auth/`) trong layout `(shop)` có `PlatformHeader`/`PlatformFooter`, thẻ trắng trên nền `muted`; site dùng `AuthSplit` `embedded` qua `SiteAuthFrame` (nhận màu site). Biến thể `standalone` (nền `muted` toàn màn) vẫn còn trong `AuthSplit` nhưng không trang nào dùng. Giữ đủ field, OTP, nút chuyển vai trò và thanh độ mạnh mật khẩu phía client.
 - **9 kiểu trang (§9)**:
   - **A1 (Danh sách + bảng)**: `MetricStrip` (tuỳ trang) + `IndexTable` (tabs giữ đúng bộ lọc thật, nút tìm/lọc, checkbox lô chỉ khi có thao tác lô, hỗ trợ hàng mở rộng, xem nhanh bằng `Sheet`). Mobile đổi sang danh sách `IndexRowCard`.
-  - **A2 (Chi tiết 2/3 + 1/3)**: `DetailLayout` tối đa 1000px (`< 1024` xếp dọc), cột chính là thẻ mặt hàng + thanh toán + `Timeline` chỉ đọc; cột phụ là ghi chú, khách hàng, vận chuyển.
+  - **A2 (Chi tiết 2/3 + 1/3)**: `DetailLayout` tối đa `max-w-5xl` (`< 1024` xếp dọc), bọc cùng `PageHeader` trong `PageContainer size="detail"` canh trái, cột chính là thẻ mặt hàng + thanh toán + `Timeline` chỉ đọc; cột phụ là ghi chú, khách hàng, vận chuyển.
   - **A3 (Form tạo/sửa)**: lưới 2/3 + 1/3 như A2, `FieldError` dưới từng ô, hiện `SaveBar` dính đỉnh nền `topbar` khi có thay đổi chưa lưu.
   - **A4 (Tổng quan / phân tích)**: chọn kỳ + lưới `KpiChartCard` (3 cột `≥ 1280`, 2 cột `≥ 768`, 1 cột mobile) dùng `LineChart`/`BarChart` phẳng; chỉ hiện số liệu thật từ API.
-  - **A5 (Cài đặt / hồ sơ)**: khổ 800px, mỗi nhóm chia 1/3 tiêu đề + mô tả và 2/3 thẻ form, lưu qua `SaveBar`.
+  - **A5 (Cài đặt / hồ sơ)**: khổ `max-w-3xl` canh trái (`PageContainer size="settings"` bọc cả `PageHeader`), mỗi nhóm chia 1/3 tiêu đề + mô tả và 2/3 thẻ form, lưu qua `SaveBar`.
   - **A6 (Hộp thư)**: 2 cột (danh sách hội thoại 320px có chấm `brand` chưa đọc + luồng tin); mobile hiển thị một cột kèm nút quay lại.
   - **A7 (Site Studio)**: toàn màn trong `AppShell` (menu thu icon), thanh trên gồm trạng thái + `[Lưu nháp]` `[Xuất bản]`, 5 chế độ (`Tabs`: Mẫu, Tuỳ chỉnh, Mã JSON, Tên miền, Phiên bản).
   - **A8 (Chọn mẫu)**: lưới 3 cột thẻ mẫu (nhãn "Đang dùng", tên 24px, mô tả, ảnh xem trước, nút `[Dùng mẫu này]` toàn rộng, danh sách đặc điểm). Không giá tiền.
