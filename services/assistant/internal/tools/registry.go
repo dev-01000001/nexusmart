@@ -220,7 +220,7 @@ func (r *Registry) AllowedTools(cc CallContext) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Đề nghị chuyển cuộc trò chuyện cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên cửa hàng\" dưới câu trả lời (không tự tạo hội thoại hay phiếu hỗ trợ). Chỉ gọi khi khách nói rõ muốn gặp nhân viên hoặc câu hỏi thuộc chủ đề chuyển người; KHÔNG gọi cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem (báo cáo doanh thu, số dư, đơn của người khác) trừ khi khách nói rõ muốn gặp nhân viên.",
+			Description: "Đề nghị chuyển hội thoại cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên\" dưới câu trả lời (không tự tạo hội thoại hay phiếu hỗ trợ). Chỉ gọi khi khách nói rõ muốn gặp nhân viên hoặc câu hỏi thuộc chủ đề chuyển người; KHÔNG gọi cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem (báo cáo doanh thu, số dư, đơn của người khác) trừ khi khách nói rõ muốn gặp nhân viên.",
 			InputSchema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},
@@ -1303,7 +1303,7 @@ func (r *Registry) execGetSellerReport(ctx context.Context, cc CallContext, args
 
 // execHandoffToAgent is the LLM tool entrypoint (v-10): it NEVER creates a chat conversation,
 // ticket, or outbox event. It only returns {"handoff_offer": true} so the widget renders
-// the explicit "Chuyển cho nhân viên cửa hàng" button for the buyer to click.
+// the explicit "Chuyển cho nhân viên" button for the buyer to click.
 func (r *Registry) execHandoffToAgent(_ context.Context, cc CallContext, _ map[string]any) Result {
 	if sanitizeBearerToken(cc.RawBearer) == "" {
 		return Result{
@@ -1370,7 +1370,7 @@ func (r *Registry) OpenHandoffChat(ctx context.Context, cc CallContext, reason, 
 				"shop_id": shopID,
 				"reason":  reason,
 				"summary": summary,
-				"message": "Đã ghi nhận yêu cầu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi.",
+				"message": "Đã ghi nhận phiếu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi.",
 			},
 		}
 	}

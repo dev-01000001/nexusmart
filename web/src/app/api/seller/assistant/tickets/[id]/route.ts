@@ -41,9 +41,11 @@ export const PATCH = apiRoute<RouteCtx>(
   },
   {
     messages: {
-      INVALID_TICKET_ID: "Mã phiếu hỗ trợ không hợp lệ.",
-      forbidden: "Bạn không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác.",
-      not_found: "Không tìm thấy phiếu hỗ trợ.",
+      INVALID_TICKET_ID: "Mã phiếu hỗ trợ không hợp lệ. Vui lòng tải lại danh sách và thử lại.",
+      forbidden:
+        "Tài khoản này không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác. Vui lòng chọn phiếu hỗ trợ thuộc cửa hàng.",
+      not_found:
+        "Không tìm thấy phiếu hỗ trợ. Vui lòng tải lại danh sách để cập nhật trạng thái mới nhất.",
       unavailable: "Không thể cập nhật trạng thái phiếu hỗ trợ lúc này. Vui lòng thử lại sau.",
     },
   }

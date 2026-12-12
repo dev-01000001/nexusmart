@@ -309,6 +309,14 @@ export async function middleware(req: NextRequest) {
     );
   }
 
+  // Seller preview: route enforces seller session (preview) or site (non-preview).
+  if (
+    (req.method === "POST" && pathname === "/api/assistant/chat") ||
+    (req.method === "GET" && pathname === "/api/assistant/profile")
+  ) {
+    return NextResponse.next({ request: { headers } });
+  }
+
   // Root (platform) host: buyer commerce APIs do not exist here.
   if (isBuyerApiPath(pathname)) return notFoundResponse();
   if (isApiPath(pathname) || isSiteMetadataPath(pathname) || isMediaPath(pathname)) {

@@ -165,7 +165,9 @@ export function AssistantSettingsTab({
         setSuggestStats(normalizeSuggestReplyStats(statsRes.value));
       } else {
         setSuggestStats(null);
-        setSuggestStatsError("Chưa thể tải thống kê 30 ngày lúc này.");
+        setSuggestStatsError(
+          "Không thể tải thống kê 30 ngày lúc này. Vui lòng chọn Tải lại hoặc thử lại sau."
+        );
       }
     } finally {
       if (!signal?.aborted) {
@@ -334,8 +336,8 @@ export function AssistantSettingsTab({
       if (cfg.updated_at) setSuggestUpdatedAt(cfg.updated_at);
       showToast(
         cfg.suggest_reply_enabled
-          ? "Đã bật gợi ý trả lời AI trong hộp thư."
-          : "Đã tắt gợi ý trả lời AI trong hộp thư."
+          ? "Đã bật gợi ý trả lời AI trong mục Tin nhắn."
+          : "Đã tắt gợi ý trả lời AI trong mục Tin nhắn."
       );
     } catch (err) {
       setSuggestEnabled(prevEnabled);
@@ -592,8 +594,8 @@ export function AssistantSettingsTab({
                 </StatusBadge>
               </div>
               <CardDescription>
-                Khách thấy trợ lý trong nút Hỗ trợ trên website. Nếu bạn đã tắt khối Trợ lý AI trong
-                Thiết kế website thì trợ lý vẫn ẩn.
+                Khách hàng thấy trợ lý trong nút Hỗ trợ trên website. Nếu cửa hàng đã tắt khối Trợ
+                lý AI trong Thiết kế website thì trợ lý vẫn ẩn.
               </CardDescription>
               <CardAction>
                 <Switch
@@ -614,7 +616,7 @@ export function AssistantSettingsTab({
           {/* 2. Cách trợ lý chào khách */}
           <Card aria-labelledby="assistant-greeting-heading">
             <CardHeader>
-              <CardTitle id="assistant-greeting-heading">Cách trợ lý chào khách</CardTitle>
+              <CardTitle id="assistant-greeting-heading">Cách trợ lý chào khách hàng</CardTitle>
               <CardDescription>
                 Đặt tên hiển thị, lời chào mở đầu, giọng điệu và các câu hỏi gợi ý trên trang chủ
                 website.
@@ -667,7 +669,7 @@ export function AssistantSettingsTab({
                     setForm((prev) => ({ ...prev, greeting: e.target.value }));
                     clearFieldError("greeting");
                   }}
-                  placeholder="Ví dụ: Chào bạn, mình hỗ trợ tìm sản phẩm, xem bảng size và kiểm tra đơn hàng tại cửa hàng."
+                  placeholder="Ví dụ: Chào bạn. Cửa hàng hỗ trợ tìm sản phẩm, xem bảng kích cỡ và kiểm tra đơn hàng."
                   aria-invalid={Boolean(fieldErrors.greeting)}
                   className="bg-card"
                 />
@@ -739,7 +741,7 @@ export function AssistantSettingsTab({
                     <div className="text-sm font-medium text-foreground">Câu hỏi gợi ý</div>
                     <p className="text-xs text-muted-foreground">
                       Tối đa {ASSISTANT_PROFILE_LIMITS.starterPromptsMaxCount} câu hiển thị trên
-                      trang chủ website để khách chọn nhanh.
+                      trang chủ website để khách hàng chọn nhanh.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -783,7 +785,7 @@ export function AssistantSettingsTab({
                             <Input
                               value={prompt}
                               onChange={(e) => handleUpdateStarterPrompt(idx, e.target.value)}
-                              placeholder={`Ví dụ: Câu gợi ý ${idx + 1} (ví dụ: Bảng size áo thun)`}
+                              placeholder={`Câu hỏi gợi ý ${idx + 1} (ví dụ: Bảng kích cỡ áo thun)`}
                               aria-label={`Câu hỏi gợi ý số ${idx + 1}`}
                               aria-invalid={Boolean(errMsg)}
                               className="min-h-10 flex-1 bg-card"
@@ -832,8 +834,8 @@ export function AssistantSettingsTab({
                 </Badge>
               </div>
               <CardDescription>
-                Thông tin riêng của cửa hàng về giao hàng, đổi trả hoặc bảng size để trợ lý trả lời
-                đúng khi khách hỏi.
+                Thông tin riêng của cửa hàng về giao hàng, đổi trả hoặc bảng kích cỡ để trợ lý trả
+                lời đúng khi khách hàng hỏi.
               </CardDescription>
               <CardAction>
                 <Button
@@ -854,7 +856,7 @@ export function AssistantSettingsTab({
                   <ShieldAlert className="size-4" aria-hidden="true" />
                   <AlertTitle>Nội dung riêng đang tạm khóa</AlertTitle>
                   <AlertDescription>
-                    Quản trị sàn đã tạm tắt nội dung riêng của trợ lý ở cửa hàng này.
+                    Quản trị nền tảng đã tạm khóa nội dung riêng của trợ lý ở cửa hàng này.
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -967,7 +969,7 @@ export function AssistantSettingsTab({
                             onChange={(e) =>
                               handleUpdateKnowledgeItem(idx, { question: e.target.value })
                             }
-                            placeholder="Ví dụ: Cửa hàng có hỗ trợ đổi size tận nhà không?"
+                            placeholder="Ví dụ: Cửa hàng có hỗ trợ đổi kích cỡ tận nhà không?"
                             aria-invalid={Boolean(fieldErrors[qPath])}
                             className="bg-card"
                           />
@@ -1038,7 +1040,9 @@ export function AssistantSettingsTab({
               <CardTitle id="assistant-handoff-heading">
                 Khi nào chuyển cho nhân viên cửa hàng
               </CardTitle>
-              <CardDescription>Khách yêu cầu gặp nhân viên thì luôn được chuyển.</CardDescription>
+              <CardDescription>
+                Khách hàng yêu cầu gặp nhân viên cửa hàng sẽ luôn được chuyển.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <div className="space-y-3" data-field-path="handoff_preset_topics">
@@ -1118,8 +1122,8 @@ export function AssistantSettingsTab({
                             <Input
                               value={topic}
                               onChange={(e) => handleUpdateCustomTopic(idx, e.target.value)}
-                              placeholder="Ví dụ: Xuất hóa đơn VAT cho doanh nghiệp"
-                              aria-label={`Chủ đề chuyển nhân viên số ${idx + 1}`}
+                              placeholder="Ví dụ: Xuất hóa đơn giá trị gia tăng cho doanh nghiệp"
+                              aria-label={`Chủ đề chuyển cho nhân viên cửa hàng số ${idx + 1}`}
                               aria-invalid={Boolean(errMsg)}
                               className="min-h-10 flex-1 bg-card"
                             />
@@ -1128,7 +1132,7 @@ export function AssistantSettingsTab({
                               variant="ghost"
                               size="icon"
                               onClick={() => handleRemoveCustomTopic(idx)}
-                              aria-label={`Xóa chủ đề chuyển nhân viên số ${idx + 1}`}
+                              aria-label={`Xóa chủ đề chuyển cho nhân viên cửa hàng số ${idx + 1}`}
                               className="shrink-0 text-muted-foreground hover:text-destructive"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
@@ -1163,8 +1167,7 @@ export function AssistantSettingsTab({
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">Giờ làm việc</h3>
                   <p className="text-xs text-muted-foreground">
-                    Dùng chung với cấu hình Tin nhắn của cửa hàng (múi giờ Việt Nam,{" "}
-                    {WORK_HOURS_TIMEZONE}).
+                    Dùng chung với cài đặt Tin nhắn của cửa hàng (giờ Việt Nam).
                   </p>
                 </div>
 
@@ -1172,8 +1175,8 @@ export function AssistantSettingsTab({
                   <Alert>
                     <Info className="size-4" aria-hidden="true" />
                     <AlertDescription>
-                      Chưa tải được cài đặt giờ làm việc từ dịch vụ Tin nhắn. Phần cài đặt trợ lý
-                      vẫn có thể lưu bình thường.
+                      Chưa tải được giờ làm việc từ mục Tin nhắn. Vẫn có thể lưu cài đặt trợ lý. Vui
+                      lòng tải lại trang để thử lại.
                     </AlertDescription>
                   </Alert>
                 ) : (
@@ -1280,7 +1283,7 @@ export function AssistantSettingsTab({
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-foreground">Gửi tin ngoài giờ</div>
                         <div className="text-xs text-muted-foreground">
-                          Tự động gửi thông báo khi khách nhắn tin ngoài khung giờ làm việc.
+                          Tự động gửi thông báo khi khách hàng nhắn tin ngoài khung giờ làm việc.
                         </div>
                       </div>
                       <Switch
@@ -1344,7 +1347,7 @@ export function AssistantSettingsTab({
             <CardHeader>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle id="assistant-suggest-reply-heading">
-                  Gợi ý trả lời khi bạn nhắn tin với khách
+                  Gợi ý trả lời khi nhắn tin với khách hàng
                 </CardTitle>
                 <StatusBadge tone={suggestEnabled ? "success" : "neutral"}>
                   {suggestEnabled ? "Đang bật" : "Đang tắt"}
@@ -1380,17 +1383,17 @@ export function AssistantSettingsTab({
               <div className="flex min-h-11 items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-foreground">
-                    Bật gợi ý trả lời AI trong hộp thư
+                    Bật gợi ý trả lời AI trong mục Tin nhắn
                   </div>
                   <FieldDescription className="text-xs">
-                    Thay đổi có hiệu lực ngay, không cần bấm Lưu thay đổi.
+                    Thay đổi có hiệu lực ngay, không cần chọn Lưu thay đổi.
                   </FieldDescription>
                 </div>
                 <Switch
                   checked={suggestEnabled}
                   disabled={suggestLoading || suggestSaving || suggestUnavailable}
                   onCheckedChange={(checked) => void handleToggleSuggestReply(checked)}
-                  aria-label="Bật hoặc tắt gợi ý trả lời AI khi nhắn tin với khách"
+                  aria-label="Bật hoặc tắt gợi ý trả lời AI khi nhắn tin với khách hàng"
                 />
               </div>
 
@@ -1464,7 +1467,7 @@ export function AssistantSettingsTab({
                   Cập nhật lúc {formatDateTimeVi(suggestUpdatedAt)}
                 </span>
               ) : (
-                <span>Áp dụng ngay trong hộp thư cửa hàng</span>
+                <span>Áp dụng ngay trong mục Tin nhắn của cửa hàng</span>
               )}
               <Link href="/seller/chat" className="text-sm font-medium text-brand hover:underline">
                 Mở Tin nhắn
@@ -1518,7 +1521,7 @@ export function AssistantSettingsTab({
         >
           <div className="flex min-w-0 items-center gap-2 text-topbar-foreground">
             <AlertCircle className="size-4 shrink-0 text-white" aria-hidden="true" />
-            <span className="truncate font-medium text-white">Bạn có thay đổi chưa lưu</span>
+            <span className="truncate font-medium text-white">Có thay đổi chưa lưu</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button
