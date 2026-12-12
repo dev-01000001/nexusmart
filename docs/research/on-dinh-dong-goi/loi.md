@@ -101,31 +101,35 @@ Phiên 5 đã rà các cụm chữ e2e khác, giữ nguyên được. Trường 
 - `OrderReturnUpdatedPayload.refund_amount_vnd` và `refund_method` (order);
 - `payment.refunded.method`.
 
-## Bước 5: trạng thái sửa (cập nhật 13/12 00:05)
+## Bước 5: trạng thái sửa (cập nhật 13/12 00:45)
 
 Commit trên nhánh `feat/r2-on-dinh-dong-goi`. "Chờ gate" nghĩa là unit test đã xanh, còn chờ `make test-db`, `make e2e`, `make e2e-web` trên bản chụp nhánh.
 
+**Gate `a3600fbd` (13/12 00:14, `.runs/dem-0812/gate-odg-s6a/`):** `up` đạt, `test-db` 11/11 service xanh, 0 skip; `e2e` 476 PASS, 0 FAIL; `e2e-web` 97/97. Các dòng "Đạt gate" dưới đây có commit nằm trong bản này. Commit sau `a3600fbd` chờ gate kế tiếp.
+
 | Mã | Commit | Trạng thái | Ghi chú |
 |---|---|---|---|
-| L-14 | `c8a4e6dd` | Đạt 3/4 tiêu chí, chờ e2e-web 04 | Lấy site, cấu hình template và trang nội dung theo host không còn qua fetch cache của Next (`cache: "no-store"`). Unit test kiểm `no-store`. Cache host trong middleware: trần 3 s theo TTL (con số chắc chắn); `globalThis` chỉ giúp xoá sớm hơn trong cùng tiến trình. **Phạm vi:** lỗi chỉ hiện trên máy Docker có ngủ (Mac, laptop). Prod chạy trên máy bàn, đã tắt sleep, không bị. Bài e2e-web 04 vòng hai chạy trên tiến trình web mới nên qua cả khi chưa sửa. Bằng chứng nghiệm thu là unit test và thư mục `fetch-cache` không còn mục `site-host:` sau khi dựng lại. **Đo 23:50 trên stack audit dựng từ `a3600fbd`:** sau khi mở `/`, `/products`, `/about` của da-nang, `fetch-cache` có 7 mục, 0 mục `sites/by-host`; 5 mục mang tag `site-host:` là sản phẩm, voucher, giảm giá cửa hàng, flash sale, danh mục (cố ý giữ cache 30 s, thuộc L-14b). p95 `/` của da-nang (150 lượt, tuần tự): trước sửa 134–147 ms (p50 32–37 ms, stack `8571c6b8`), sau sửa 45–52 ms (p50 27 ms). Không chậm hơn |
-| L-14b | đang làm (T14) | Mới | Cùng nguyên nhân với L-14: Next 15.5 tính tuổi mục cache bằng `performance.timeOrigin + performance.now()` (đồng hồ đơn điệu) so với `lastModified` ghi bằng `Date.now()` (`next/dist/server/lib/incremental-cache/index.js:361`). Sau khi máy ngủ, tuổi bị âm trong nhiều giờ, nên 17 lời gọi `revalidate:` còn lại (sản phẩm, voucher, danh mục, giảm giá cửa hàng trong `loadShopSiteRenderData`, `collections.ts`, `shopSearch.ts`, `account.server.ts`) cũng có thể đứng yên hàng giờ. Chưa tái hiện được vì web audit đã được dựng lại lúc 22:48 (lệch đồng hồ hiện 0 s). Cách sửa nhỏ nhất: `gw()` bỏ qua fetch cache cho mọi lời gọi, quyết theo số đo p95 `/` |
-| L-15 | `3d190c47` | Chờ gate | Cộng tồn ngay khi người bán xác nhận nhận hàng trả, trước khi tạo lệnh hoàn tiền |
-| L-18 | `3d190c47` | Chờ gate | Web Push vẫn gửi khi email phải thử lại |
-| L-21 | `3d190c47` | Chờ gate | Một sự kiện `order.return_updated` mang mã vận đơn trả hàng. Nếu tạo vận đơn lỗi mãi thì người mua không nhận thư "chấp nhận trả hàng" cho tới khi hết hạn và chuyển ESCALATED |
-| L-26 | `3d190c47` | Chờ gate | |
-| L-01 | `eadaf8f6` | Chờ `make test-db` | |
-| L-02 | `945843b8` | Chờ gate | Cặp đã chốt khớp đúng mã và số tiền ghi theo lô, không khoá từng giao dịch. Đã đối chiếu: nhánh cũ với cặp này cũng chỉ ghi `matched`, không bỏ kiểm tra sổ cái nào |
-| L-06 | `945843b8` | Chờ gate | |
-| D11 | `39ea971b` | Chờ gate | Cần phiên 2 merge client của trợ lý mới chạy được đầu cuối |
-| L-27 | `c335a656` | Chờ gate | `GET /api/v1/flash-sales` trả `user_used_count`, `user_remaining` khi đã đăng nhập. Số lượt lấy max(Redis, PG). Phiên 4 làm UI khi commit này vào main |
-| L-03 | `b50f6b79` | Chờ gate | Khoá cả lô bằng một truy vấn, lô 500. Bài e2e 47 đổi `batch_size` 500 |
-| L-05 | `a3600fbd` | Chờ gate | `test-db.sh` chạy hết các service rồi in danh sách đạt và đỏ |
+| L-14 | `c8a4e6dd` | Đạt gate `a3600fbd` | Lấy site, cấu hình template và trang nội dung theo host không còn qua fetch cache của Next (`cache: "no-store"`). Unit test kiểm `no-store`. Cache host trong middleware: trần 3 s theo TTL (con số chắc chắn); `globalThis` chỉ giúp xoá sớm hơn trong cùng tiến trình. **Phạm vi:** lỗi chỉ hiện trên máy Docker có ngủ (Mac, laptop). Prod chạy trên máy bàn, đã tắt sleep, không bị. Bài e2e-web 04 vòng hai chạy trên tiến trình web mới nên qua cả khi chưa sửa. Bằng chứng nghiệm thu là unit test và thư mục `fetch-cache` không còn mục `site-host:` sau khi dựng lại. **Đo 23:50 trên stack audit dựng từ `a3600fbd`:** sau khi mở `/`, `/products`, `/about` của da-nang, `fetch-cache` có 7 mục, 0 mục `sites/by-host`; 5 mục mang tag `site-host:` là sản phẩm, voucher, giảm giá cửa hàng, flash sale, danh mục (cố ý giữ cache 30 s, thuộc L-14b). p95 `/` của da-nang (150 lượt, tuần tự): trước sửa 134–147 ms (p50 32–37 ms, stack `8571c6b8`), sau sửa 45–52 ms (p50 27 ms). Không chậm hơn |
+| L-14b | `3bedb313` | Chờ gate, chờ đo p95 | `gw()` chỉ giữ fetch cache của Next cho dữ liệu tham chiếu (`revalidate` từ 3600 s trở lên hoặc `false`: tỉnh, phường). Mọi đọc ngắn hạn (sản phẩm, voucher, danh mục, giảm giá, flash sale, meta cửa hàng) đi `no-store`. Nguyên nhân: Next 15.5 tính tuổi mục cache bằng đồng hồ đơn điệu (`incremental-cache/index.js:361`), lệch sau khi máy ngủ. Build: 0 route đổi từ tĩnh sang động (layout gốc đã động). Còn đo p95 `/` trên stack dựng từ commit này |
+| L-15 | `3d190c47` | Đạt gate `a3600fbd` | Cộng tồn ngay khi người bán xác nhận nhận hàng trả, trước khi tạo lệnh hoàn tiền |
+| L-18 | `3d190c47` | Đạt gate `a3600fbd` | Web Push vẫn gửi khi email phải thử lại |
+| L-21 | `3d190c47` | Đạt gate `a3600fbd` | Một sự kiện `order.return_updated` mang mã vận đơn trả hàng. Nếu tạo vận đơn lỗi mãi thì người mua không nhận thư "chấp nhận trả hàng" cho tới khi hết hạn và chuyển ESCALATED |
+| L-26 | `3d190c47` | Đạt gate `a3600fbd` | |
+| L-01 | `eadaf8f6` | Đạt gate `a3600fbd` | |
+| L-02 | `945843b8` | Đạt gate `a3600fbd` | Cặp đã chốt khớp đúng mã và số tiền ghi theo lô, không khoá từng giao dịch. Đã đối chiếu: nhánh cũ với cặp này cũng chỉ ghi `matched`, không bỏ kiểm tra sổ cái nào |
+| L-06 | `945843b8` | Đạt gate `a3600fbd` | |
+| D11 | `39ea971b` | Đạt gate `a3600fbd` | Cần phiên 2 merge client của trợ lý mới chạy được đầu cuối |
+| L-27 | `c335a656` | Đạt gate `a3600fbd` | `GET /api/v1/flash-sales` trả `user_used_count`, `user_remaining` khi đã đăng nhập. Số lượt lấy max(Redis, PG). Phiên 4 làm UI khi commit này vào main |
+| L-03 | `b50f6b79` | Đạt gate `a3600fbd` | Khoá cả lô bằng một truy vấn, lô 500. Bài e2e 47 đổi `batch_size` 500 |
+| L-05 | `a3600fbd` | Đạt gate `a3600fbd` | `test-db.sh` chạy hết các service rồi in danh sách đạt và đỏ |
 | L-04 | `6333acb8` | Chờ gate | Vòng chờ đợi cả sink NATS |
 | L-09 | `6333acb8` | Một phần | Seed tạo một khung Flash Sale đang mở (từ 1 giờ trước tới 30 ngày sau) và hai khung sắp mở. Phần dọn rác e2e trên cửa hàng mẫu chưa làm: để bản demo sạch thì dựng stack mới và chỉ chạy seed, không chạy e2e |
 | L-23 | `6333acb8` | Chờ gate | |
 | L-07 | `ff0a2b5e` | Chờ gate | Chỉ đếm và cho duyệt suất của khung chưa kết thúc. Thêm tab "Đã kết thúc" chỉ xem. Tên sản phẩm lấy qua `GET /api/v1/admin/products?sku_ids=` (staff có `products.read` thấy cả SKU ngừng bán) |
 | L-22 | `ff0a2b5e` | Chờ gate | 429 và 503 báo "Hệ thống đang bận", chỉ 401 và 403 báo lỗi phiên. `/admin` chỉ tra tên cửa hàng đang hiện, ngừng khi gặp lỗi |
 | L-20 | `2d68ea6d` (phiên 3) | Phiên 3 xong | |
-| L-19 | đang làm (T15) | | Phiên 6 sửa gateway, payment, `error-map.ts`. Phiên 4 sửa route giỏ, Flash Sale, chat và `checkoutErrors.ts` theo bảng mã T15 |
-| L-24 | đang làm (T16) | | Tên lấy từ hồ sơ khách của cửa hàng ở `order`. Khách chưa đặt đơn nào vẫn hiện "Khách hàng #id" |
+| L-19 | `713d3fa5` | Chờ gate, chờ phiên 4 | Phiên 6 đã sửa gateway (bóc `FLASH_SALE_QUEUE_FULL`, `REFUND_EXCEEDS_PAID`, `CART_LIMIT_EXCEEDED`, `INVALID_PRICE`, `PROVIDER_UNSUPPORTED`), payment (tiền tố mã trong message gRPC), `error-map.ts`. Phiên 4 sửa route giỏ, Flash Sale, chat và `checkoutErrors.ts` theo bảng mã T15 |
+| L-24 | `5fd1f7d5` | Chờ gate | Tên lấy từ hồ sơ khách của cửa hàng ở `order`. Khách chưa đặt đơn nào vẫn hiện "Khách hàng #id" |
+| L-11 | đang làm (T19) | | `docs/DEMO.md` viết lại theo seed hiện tại (cổng, 14 cửa hàng, kịch bản 15 phút), `docs/INSTALL.md` bản nháp, đích `make demo`. Chữ trên nút của người bán sẽ đổi khi phiên 3 merge: đi lại kịch bản trên trình duyệt sau khi gộp |
+| L-12, L-13 | `aa2acdff` | Đạt (chỉ unit) | Route có placeholder `{order}`, `{product}`… do `.agents/tools/ui-shots.mjs` thay bằng ID lấy từ BFF; Playwright lấy từ `tests/playwright` (cần `npm --prefix tests/playwright ci`). Chưa chạy quét thật |
 | Event cho phiên 5 | `65ba4a7f` | Chờ gate | `promotion.voucher_expiring` có `shop_id` (voucher cửa hàng), `order.created` có `payment_expires_at` (đơn thanh toán online) |
