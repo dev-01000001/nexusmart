@@ -1772,7 +1772,8 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 	t.Run("P2_4_PostSettlementClawbackDoesNotReleaseNewerOrderHoldEarly", func(t *testing.T) {
 		buyerID := "payw2-r2-p24-buyer-" + uuid.NewString()
-		shopID := "payw2-r2-p24-shop-" + uuid.NewString()
+		seller := usrW2BCreateApprovedSellerWithName(t, env, "p24-seller", "Trần Thị Minh Châu")
+		shopID := seller.ShopID
 
 		createAndComplete := func(tag string, subtotal, commission int64) (string, string) {
 			ordID := "payw2-r2-p24-" + tag + "-" + uuid.NewString()
@@ -1810,7 +1811,7 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 			if err != nil {
 				return false, err.Error()
 			}
-			return b.GetPendingVnd() == 190000, fmt.Sprintf("pending=%d", b.GetPendingVnd())
+			return b.GetPendingVnd() == 190000, fmt.Sprintf("pending=%d available=%d", b.GetPendingVnd(), b.GetAvailableVnd())
 		})
 		if _, err := grpcClient.ReleaseEscrow(payW2AuthCtx(ctx, adminTok), &paymentv1.ReleaseEscrowRequest{OrderId: ord0, ShopId: shopID}); err != nil {
 			t.Fatalf("ReleaseEscrow ord0: %v", err)
@@ -1823,37 +1824,47 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 			if err != nil {
 				return false, err.Error()
 			}
-			return b.GetPendingVnd() == 95000, fmt.Sprintf("pending=%d", b.GetPendingVnd())
+			return b.GetPendingVnd() == 95000 && b.GetAvailableVnd() == 190000, fmt.Sprintf("pending=%d available=%d", b.GetPendingVnd(), b.GetAvailableVnd())
 		})
 
-		// Post-settle refund 95k on ord0 drains pending -> pending=0, available=190k
+		// Post-settle clawback 95k on already-released ord0 debits seller_available first (L-32)
+		// before touching seller_pending => available=95k, pending=95k (ord1 stays intact in pending).
 		if _, err := grpcClient.CreateRefund(payW2AuthCtx(ctx, adminTok), &paymentv1.CreateRefundRequest{
 			PaymentId:      pay0,
 			OrderId:        ord0,
 			AmountVnd:      95000,
-			Reason:         "post-settle clawback draining pending",
+			Reason:         "post-settle clawback debiting available first",
 			IdempotencyKey: "r2-p24-claw-" + uuid.NewString(),
 		}); err != nil {
 			t.Fatalf("CreateRefund clawback on ord0: %v", err)
 		}
+		balAfterClawback, err := grpcClient.GetSellerBalance(payW2AuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{ShopId: shopID})
+		if err != nil {
+			t.Fatalf("GetSellerBalance after clawback: %v", err)
+		}
+		if balAfterClawback.GetAvailableVnd() != 95000 || balAfterClawback.GetPendingVnd() != 95000 {
+			t.Fatalf("P2-4: post-settle clawback on released ord0 must debit available first (available=95000, pending=95000), got available=%d pending=%d",
+				balAfterClawback.GetAvailableVnd(), balAfterClawback.GetPendingVnd())
+		}
 
-		// ord2: 100k (seller net 95k, freshly completed -> inside 72h hold window!) => pending=95k, available=190k
+		// ord2: 100k (seller net 95k, freshly completed -> inside 72h hold window!) => available=95k, pending=190k (ord1 95k + ord2 95k)
 		_, _ = createAndComplete("ord2", 100000, 5000)
-		env.pollUntil(t, 8*time.Second, 150*time.Millisecond, "ord2 pending=95k", func() (bool, string) {
+		env.pollUntil(t, 8*time.Second, 150*time.Millisecond, "ord2 pending=190k available=95k", func() (bool, string) {
 			b, err := grpcClient.GetSellerBalance(payW2AuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{ShopId: shopID})
 			if err != nil {
 				return false, err.Error()
 			}
-			return b.GetPendingVnd() == 95000, fmt.Sprintf("pending=%d", b.GetPendingVnd())
+			return b.GetPendingVnd() == 190000 && b.GetAvailableVnd() == 95000, fmt.Sprintf("pending=%d available=%d", b.GetPendingVnd(), b.GetAvailableVnd())
 		})
 
-		// Releasing ord1 MUST NOT steal ord2's held 95k from seller_pending!
+		// Releasing ord1 moves only ord1's own 95k to available while ord2's 95k remains held in seller_pending.
 		rel1, err := grpcClient.ReleaseEscrow(payW2AuthCtx(ctx, adminTok), &paymentv1.ReleaseEscrowRequest{OrderId: ord1, ShopId: shopID})
 		if err != nil {
 			t.Fatalf("ReleaseEscrow ord1: %v", err)
 		}
-		if rel1.GetReleasedAmountVnd() != 0 {
-			t.Fatalf("P2-4: releasing ord1 after pending clawback must release 0 (protecting ord2's 72h hold), got %d", rel1.GetReleasedAmountVnd())
+		if !rel1.GetReleased() || rel1.GetAlreadyReleased() || rel1.GetReleasedAmountVnd() != 95000 {
+			t.Fatalf("P2-4: ReleaseEscrow(ord1) must release ord1's 95000 (released=true, already_released=false), got released=%v already_released=%v amount=%d",
+				rel1.GetReleased(), rel1.GetAlreadyReleased(), rel1.GetReleasedAmountVnd())
 		}
 		balAfter, err := grpcClient.GetSellerBalance(payW2AuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{ShopId: shopID})
 		if err != nil {
@@ -1862,6 +1873,74 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 		if balAfter.GetPendingVnd() != 95000 || balAfter.GetAvailableVnd() != 190000 {
 			t.Fatalf("P2-4: ord2's 95k must remain in pending_vnd=95000 and available_vnd=190000, got pending=%d available=%d",
 				balAfter.GetPendingVnd(), balAfter.GetAvailableVnd())
+		}
+
+		// Calling ReleaseEscrow(ord1) again on the already-released allocation is an idempotent no-op
+		// (released=true, already_released=true, released_amount_vnd=0) and cannot pull ord2's pending hold.
+		rel1Again, err := grpcClient.ReleaseEscrow(payW2AuthCtx(ctx, adminTok), &paymentv1.ReleaseEscrowRequest{OrderId: ord1, ShopId: shopID})
+		if err != nil {
+			t.Fatalf("second ReleaseEscrow ord1: %v", err)
+		}
+		if !rel1Again.GetReleased() || !rel1Again.GetAlreadyReleased() || rel1Again.GetReleasedAmountVnd() != 0 {
+			t.Fatalf("P2-4: second ReleaseEscrow(ord1) must be idempotent no-op (released=true, already_released=true, released_amount_vnd=0), got released=%v already_released=%v amount=%d",
+				rel1Again.GetReleased(), rel1Again.GetAlreadyReleased(), rel1Again.GetReleasedAmountVnd())
+		}
+		balAfterReplay, err := grpcClient.GetSellerBalance(payW2AuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{ShopId: shopID})
+		if err != nil {
+			t.Fatalf("GetSellerBalance after second ReleaseEscrow ord1: %v", err)
+		}
+		if balAfterReplay.GetPendingVnd() != 95000 || balAfterReplay.GetAvailableVnd() != 190000 {
+			t.Fatalf("P2-4: second ReleaseEscrow(ord1) must leave ord2's 95k in pending_vnd=95000 and available_vnd=190000, got pending=%d available=%d",
+				balAfterReplay.GetPendingVnd(), balAfterReplay.GetAvailableVnd())
+		}
+
+		// Prove seller cannot withdraw ord2's held 95k before the 72h hold expires:
+		// verify a shop bank account (matching owner name -> VERIFIED immediately, no 24h lock),
+		// then request 190001 VND (1 VND over available) => 409 INSUFFICIENT_BALANCE with available_vnd=190000.
+		seenMail := usrW2BSnapshotMailpitIDs(t, env)
+		rawAcc := "19037766552401"
+		addResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/bank-account", seller.AccessToken, nil, usrW2BAddBankAccountReq{
+			BankCode:          "VCB",
+			BankName:          "Vietcombank",
+			AccountNumber:     rawAcc,
+			AccountHolderName: "TRAN THI MINH CHAU",
+		}, http.StatusCreated, http.StatusOK)
+		usrW2BAssertNoRawLeak(t, "POST /seller/bank-account", addResp.Body, rawAcc)
+
+		_, otp := usrW2BWaitNewOTPEmail(t, env, seller.Email, seenMail)
+		verResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/bank-account/verify-otp", seller.AccessToken, nil, usrW2BVerifyBankOTPReq{
+			OTP: otp,
+		}, http.StatusOK)
+		usrW2BAssertNoRawLeak(t, "verify-otp", verResp.Body, rawAcc, otp)
+		var verOut usrW2BBankAccountResp
+		if err := DecodeJSON(verResp, &verOut); err != nil {
+			t.Fatalf("decode verify bank account: %v", err)
+		}
+		if !StatusEquals(verOut.BankAccount.Status, "VERIFIED") || verOut.BankAccount.PayoutLockedUntil != "" {
+			t.Fatalf("P2-4: expected immediately VERIFIED bank account with no lock, got %+v", verOut.BankAccount)
+		}
+
+		insuffResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/payouts", seller.AccessToken, map[string]string{
+			"Idempotency-Key": "r2-p24-payout-insuff-" + uuid.NewString(),
+		}, map[string]any{
+			"amount_vnd": int64(190001),
+		}, http.StatusConflict)
+		var insuffErr payoutErrorEnvelope
+		if err := DecodeJSON(insuffResp, &insuffErr); err != nil {
+			t.Fatalf("decode insufficient balance error: %v", err)
+		}
+		if insuffErr.Error.Code != "INSUFFICIENT_BALANCE" || insuffErr.AvailableVND == nil || *insuffErr.AvailableVND != 190000 {
+			t.Fatalf("P2-4: expected INSUFFICIENT_BALANCE with available_vnd=190000, got code=%q avail=%v body=%s",
+				insuffErr.Error.Code, insuffErr.AvailableVND, string(insuffResp.Body))
+		}
+
+		balFinal, err := grpcClient.GetSellerBalance(payW2AuthCtx(ctx, adminTok), &paymentv1.GetSellerBalanceRequest{ShopId: shopID})
+		if err != nil {
+			t.Fatalf("GetSellerBalance after rejected payout: %v", err)
+		}
+		if balFinal.GetPendingVnd() != 95000 || balFinal.GetAvailableVnd() != 190000 {
+			t.Fatalf("P2-4: rejected payout must leave ord2's 95k in pending_vnd=95000 and available_vnd=190000, got pending=%d available=%d",
+				balFinal.GetPendingVnd(), balFinal.GetAvailableVnd())
 		}
 	})
 

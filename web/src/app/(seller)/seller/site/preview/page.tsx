@@ -102,7 +102,7 @@ export default async function SellerSiteDraftPreviewPage({
     );
   }
 
-  const shopName = shop?.name || site.shop_name || "Cửa hàng của bạn";
+  const shopName = shop?.name || site.shop_name || "Tên cửa hàng";
   const publicShop: SitePublicShopDTO = {
     id: site.shop_id,
     name: shopName,

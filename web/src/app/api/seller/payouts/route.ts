@@ -7,6 +7,10 @@ import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { extractTraceId } from "@/lib/server/trace";
 import { assertSellerSession } from "@/features/seller/sellerServer";
+import {
+  INSUFFICIENT_BALANCE_FALLBACK_MESSAGE,
+  resolveInsufficientBalancePayoutError,
+} from "./insufficientBalance";
 
 const IDEMPOTENCY_KEY_RE = /^[a-zA-Z0-9._:-]{4,128}$/;
 const ALLOWED_STATUSES = new Set(["PENDING", "COMPLETED", "REJECTED"]);
@@ -62,6 +66,25 @@ export const POST = apiRoute(
       });
       return Response.json(data, { status: 201, headers: { "Cache-Control": "no-store" } });
     } catch (err) {
+      if (err instanceof GatewayError && err.code === "INSUFFICIENT_BALANCE") {
+        const resolved = resolveInsufficientBalancePayoutError(err.details?.available_vnd);
+        const payload: {
+          error: { code: string; message: string };
+          available_vnd?: number;
+        } = {
+          error: {
+            code: err.code,
+            message: resolved.message,
+          },
+        };
+        if (resolved.availableVnd !== undefined) {
+          payload.available_vnd = resolved.availableVnd;
+        }
+        return Response.json(payload, {
+          status: 409,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
       if (err instanceof GatewayError && err.code === "BANK_ACCOUNT_NOT_READY") {
         const resp = errorResponse(
           err,
@@ -82,7 +105,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      INSUFFICIENT_BALANCE: "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu.",
+      INSUFFICIENT_BALANCE: INSUFFICIENT_BALANCE_FALLBACK_MESSAGE,
       PAYOUT_PENDING_EXISTS:
         "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.",
       BANK_ACCOUNT_NOT_READY:

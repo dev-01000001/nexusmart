@@ -2,6 +2,7 @@
 // blocked buyers, and shop response stats). Declared under features/seller (never features/chat).
 import {
   validateOutgoingMessage,
+  type ChatConversationDTO,
   type ChatMessageDTO,
   type ValidatedOutgoingMessage,
   type ValidationResult,
@@ -412,4 +413,68 @@ export function formatAvgResponseTimeVi(seconds: number, conversationsConsidered
   const minutes = totalMinutes % 60;
   if (minutes === 0) return `${hours} giờ`;
   return `${hours} giờ ${minutes} phút`;
+}
+
+export interface ResolveSellerUnreadConversationLabelCountInput {
+  serverUnreadConversations: number | null | undefined;
+  baselineLoadedUnread: number | null | undefined;
+  conversations: ReadonlyArray<Pick<ChatConversationDTO, "unread_count">>;
+}
+
+/**
+ * Parses a server-provided unread conversation count. Accepts only non-negative safe integers;
+ * returns `undefined` when missing or invalid so callers can omit or fall back safely.
+ */
+export function parseUnreadConversationsCount(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value === 0 ? 0 : value;
+}
+
+/**
+ * Extracts and validates `unread_conversations` from a raw gateway response object.
+ */
+export function extractUnreadConversationsCount(raw: unknown): number | undefined {
+  if (!isRecord(raw)) return undefined;
+  return parseUnreadConversationsCount(raw.unread_conversations);
+}
+
+/**
+ * Counts how many loaded conversations currently have at least one unread message.
+ */
+export function countLoadedUnreadConversations(
+  conversations: ReadonlyArray<Pick<ChatConversationDTO, "unread_count">>
+): number {
+  let count = 0;
+  for (const conv of conversations) {
+    if (
+      conv &&
+      typeof conv.unread_count === "number" &&
+      Number.isFinite(conv.unread_count) &&
+      conv.unread_count > 0
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Resolves the "Chưa đọc (N)" tab count for `/seller/chat`:
+ * - When the server returned a valid shop-wide `unread_conversations` count, adjusts it by the
+ *   local delta `(currentLoadedUnread - baselineLoadedUnread)` clamped at 0 so reading or
+ *   receiving a message on the loaded page updates the label immediately without waiting for reload.
+ * - When no valid server count is available, falls back to counting loaded unread conversations.
+ */
+export function resolveSellerUnreadConversationLabelCount(
+  input: ResolveSellerUnreadConversationLabelCountInput
+): number {
+  const currentLoadedUnread = countLoadedUnreadConversations(input.conversations);
+  const serverCount = parseUnreadConversationsCount(input.serverUnreadConversations);
+  if (serverCount === undefined) {
+    return currentLoadedUnread;
+  }
+  const baseline = parseUnreadConversationsCount(input.baselineLoadedUnread) ?? currentLoadedUnread;
+  return Math.max(0, serverCount + (currentLoadedUnread - baseline));
 }

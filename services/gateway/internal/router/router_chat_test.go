@@ -36,12 +36,13 @@ type fakeChatClient struct {
 
 	mu sync.Mutex
 
-	conversations     map[string]*chatv1.Conversation
-	messages          map[string][]*chatv1.ChatMessage
-	tickets           map[string]*chatv1.ExchangeWSTicketResponse
-	autoReplies       map[string]*chatv1.AutoReplyConfig
-	createConvCreated bool
-	sendAutoReply     *chatv1.ChatMessage
+	conversations       map[string]*chatv1.Conversation
+	messages            map[string][]*chatv1.ChatMessage
+	tickets             map[string]*chatv1.ExchangeWSTicketResponse
+	autoReplies         map[string]*chatv1.AutoReplyConfig
+	createConvCreated   bool
+	sendAutoReply       *chatv1.ChatMessage
+	unreadConversations *int64
 
 	lastMD                metadata.MD
 	lastListConvReq       *chatv1.ListConversationsRequest
@@ -115,17 +116,25 @@ func (f *fakeChatClient) ListConversations(ctx context.Context, in *chatv1.ListC
 	f.lastListConvReq = in
 	items := make([]*chatv1.Conversation, 0, len(f.conversations))
 	var totalUnread int64
+	var unreadConversations int64
 	for _, c := range f.conversations {
 		if in.GetShopId() != "" && c.GetShopId() != in.GetShopId() {
 			continue
 		}
 		items = append(items, c)
 		totalUnread += c.GetUnreadCount()
+		if c.GetUnreadCount() > 0 {
+			unreadConversations++
+		}
+	}
+	if f.unreadConversations != nil {
+		unreadConversations = *f.unreadConversations
 	}
 	return &chatv1.ListConversationsResponse{
-		Conversations: items,
-		Total:         int64(len(items)),
-		TotalUnread:   totalUnread,
+		Conversations:       items,
+		Total:               int64(len(items)),
+		TotalUnread:         totalUnread,
+		UnreadConversations: unreadConversations,
 	}, nil
 }
 
@@ -696,7 +705,12 @@ func TestChatRESTEndpointsAndObjectPermissions(t *testing.T) {
 		}
 	}
 
-	// Seller conversations forces scope="seller" and shop_id from JWT even if query attempts spoofing.
+	// Seller conversations forces scope="seller" and shop_id from JWT even if query attempts spoofing,
+	// and forwards shop-wide unread_conversations from chat service independent of the current page.
+	wantUnreadConvs := int64(70)
+	chatMock.mu.Lock()
+	chatMock.unreadConversations = &wantUnreadConvs
+	chatMock.mu.Unlock()
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/seller/chat/conversations?scope=buyer&shop_id=shop-999&unreplied_only=true", nil)
 	req.Header.Set("Authorization", "Bearer "+sellerTok)
@@ -706,6 +720,20 @@ func TestChatRESTEndpointsAndObjectPermissions(t *testing.T) {
 	}
 	if chatMock.lastListConvReq.GetScope() != "seller" || chatMock.lastListConvReq.GetShopId() != "shop-42" || !chatMock.lastListConvReq.GetUnrepliedOnly() {
 		t.Fatalf("expected seller scope & JWT shop_id=shop-42, got %+v", chatMock.lastListConvReq)
+	}
+	var sellerListResp struct {
+		Items               []chatConversationDTO `json:"items"`
+		Total               int64                 `json:"total"`
+		TotalUnread         int64                 `json:"total_unread"`
+		UnreadConversations *int64                `json:"unread_conversations"`
+		Page                int32                 `json:"page"`
+		PageSize            int32                 `json:"page_size"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &sellerListResp); err != nil {
+		t.Fatalf("unmarshal seller list conversations: %v", err)
+	}
+	if sellerListResp.UnreadConversations == nil || *sellerListResp.UnreadConversations != 70 {
+		t.Fatalf("expected unread_conversations=70 in seller chat conversations JSON, got %v (%s)", sellerListResp.UnreadConversations, rec.Body.String())
 	}
 
 	// Seller GET & PUT auto-reply bind shop_id from JWT, ignoring body shop_id.

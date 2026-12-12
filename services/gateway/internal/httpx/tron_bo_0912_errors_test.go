@@ -51,6 +51,7 @@ func TestMapGRPCError_TronBo0912CanonicalCodes(t *testing.T) {
 		{codes.FailedPrecondition, "SHOP_ON_VACATION", http.StatusConflict},
 		{codes.FailedPrecondition, "SHOP_NOT_ACTIVE", http.StatusConflict},
 		{codes.FailedPrecondition, "EXCHANGE_OUT_OF_STOCK", http.StatusConflict},
+		{codes.FailedPrecondition, "EXCHANGE_PRICE_HIGHER", http.StatusConflict},
 		{codes.FailedPrecondition, "VOUCHER_NEW_USER_ONLY", http.StatusConflict},
 		{codes.FailedPrecondition, "FLASH_SALE_NOT_ACTIVE", http.StatusConflict},
 		{codes.FailedPrecondition, "FLASH_SALE_ADMISSION_REQUIRED", http.StatusConflict},

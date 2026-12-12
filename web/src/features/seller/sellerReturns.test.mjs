@@ -27,6 +27,7 @@ import {
   normalizeSellerReturn,
   normalizeSellerReturns,
   parseOptionalMarkReadBody,
+  sellerChatReadBadgeDelta,
   shouldClearUnreadAfterReadSync,
   summarizeNotifications,
   validateMarkReadPayload,
@@ -500,6 +501,27 @@ test("applySellerChatReadDelta clamps unread badge non-negative and SellerChatCl
   assert.ok(shellSrc.includes("SELLER_CHAT_READ_EVENT"));
   assert.ok(shellSrc.includes("applySellerChatReadDelta"));
   assert.ok(shellSrc.includes("setLiveUnreadChatCount(Math.max(0, Math.trunc(unreadChatCount)))"));
+});
+
+test("sellerChatReadBadgeDelta converts cleared unread messages into a single conversation badge delta", () => {
+  assert.equal(sellerChatReadBadgeDelta(2), 1);
+  assert.equal(sellerChatReadBadgeDelta(1), 1);
+  assert.equal(sellerChatReadBadgeDelta(0), 0);
+  assert.equal(sellerChatReadBadgeDelta(-1), 0);
+  assert.equal(sellerChatReadBadgeDelta(Number.NaN), 0);
+
+  // Regression: badge 2, open a conversation with 2 unread messages -> badge drops by 1 to 1
+  assert.equal(applySellerChatReadDelta(2, sellerChatReadBadgeDelta(2)), 1);
+
+  const chatSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
+    "utf8"
+  );
+  const clearStart = chatSrc.indexOf("const clearConversationUnread = useCallback(");
+  const clearEnd = chatSrc.indexOf("const syncAndClearUnread = useCallback(", clearStart);
+  assert.ok(clearStart > 0 && clearEnd > clearStart, "locate clearConversationUnread block");
+  const clearBlock = chatSrc.slice(clearStart, clearEnd);
+  assert.ok(clearBlock.includes("readCount: sellerChatReadBadgeDelta(clearedCount)"));
 });
 
 test("qa-ops-15: formatSellerAddressLine avoids duplicating ward/province when street already contains them", () => {

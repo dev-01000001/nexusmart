@@ -840,7 +840,7 @@ SET deadline_at = $2,
     deadline_extension_count = deadline_extension_count + 1,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 `
 
 type ExtendReturnRequestDeadlineParams struct {
@@ -897,6 +897,7 @@ func (q *Queries) ExtendReturnRequestDeadline(ctx context.Context, arg ExtendRet
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
@@ -2305,7 +2306,7 @@ func (q *Queries) GetPickingListByOrderIDs(ctx context.Context, arg GetPickingLi
 }
 
 const getReturnRequestByID = `-- name: GetReturnRequestByID :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 FROM return_requests
 WHERE id = $1
 `
@@ -2359,12 +2360,13 @@ func (q *Queries) GetReturnRequestByID(ctx context.Context, id string) (ReturnRe
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
 
 const getReturnRequestByIDForUpdate = `-- name: GetReturnRequestByIDForUpdate :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 FROM return_requests
 WHERE id = $1
 FOR UPDATE
@@ -2419,12 +2421,13 @@ func (q *Queries) GetReturnRequestByIDForUpdate(ctx context.Context, id string) 
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
 
 const getReturnRequestByOrderID = `-- name: GetReturnRequestByOrderID :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 FROM return_requests
 WHERE order_id = $1
 `
@@ -2478,6 +2481,7 @@ func (q *Queries) GetReturnRequestByOrderID(ctx context.Context, orderID string)
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
@@ -3173,7 +3177,7 @@ INSERT INTO return_requests (
     $8, $9, $10,
     $11, $12, $13
 )
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 `
 
 type InsertReturnRequestParams struct {
@@ -3255,6 +3259,7 @@ func (q *Queries) InsertReturnRequest(ctx context.Context, arg InsertReturnReque
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
@@ -4018,7 +4023,7 @@ func (q *Queries) ListReturnEventsByRequestID(ctx context.Context, returnRequest
 }
 
 const listReturnRequestsFiltered = `-- name: ListReturnRequestsFiltered :many
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 FROM return_requests
 WHERE ($1::text = '' OR buyer_id = $1::text)
   AND ($2::text = '' OR shop_id = $2::text)
@@ -4096,6 +4101,7 @@ func (q *Queries) ListReturnRequestsFiltered(ctx context.Context, arg ListReturn
 			&i.EvidenceKeysJSON,
 			&i.SellerEvidenceKeysJSON,
 			&i.ReturnFeeRecorded,
+			&i.BuyerFeeWithheldVND,
 		); err != nil {
 			return nil, err
 		}
@@ -6463,7 +6469,7 @@ SET refund_done = $2,
     refund_approval_status = CASE WHEN $9::bool THEN $10::text ELSE refund_approval_status END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 `
 
 type UpdateReturnRequestSideEffectsParams struct {
@@ -6539,6 +6545,7 @@ func (q *Queries) UpdateReturnRequestSideEffects(ctx context.Context, arg Update
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
@@ -6573,9 +6580,10 @@ SET status = $2,
     replacement_order_id = $27,
     evidence_keys_json = $28,
     seller_evidence_keys_json = $29,
+    buyer_fee_withheld_vnd = $30,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 `
 
 type UpdateReturnRequestStateParams struct {
@@ -6608,6 +6616,7 @@ type UpdateReturnRequestStateParams struct {
 	ReplacementOrderID          string     `json:"replacement_order_id"`
 	EvidenceKeysJSON            []byte     `json:"evidence_keys_json"`
 	SellerEvidenceKeysJSON      []byte     `json:"seller_evidence_keys_json"`
+	BuyerFeeWithheldVND         *int64     `json:"buyer_fee_withheld_vnd"`
 }
 
 func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturnRequestStateParams) (ReturnRequest, error) {
@@ -6641,6 +6650,7 @@ func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturn
 		arg.ReplacementOrderID,
 		arg.EvidenceKeysJSON,
 		arg.SellerEvidenceKeysJSON,
+		arg.BuyerFeeWithheldVND,
 	)
 	var i ReturnRequest
 	err := row.Scan(
@@ -6689,6 +6699,7 @@ func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturn
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }
@@ -6705,7 +6716,7 @@ SET return_tracking_code = $2,
     escalated_from_cancel_failure = FALSE,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
 `
 
 type UpdateReturnShipmentInfoParams struct {
@@ -6771,6 +6782,7 @@ func (q *Queries) UpdateReturnShipmentInfo(ctx context.Context, arg UpdateReturn
 		&i.EvidenceKeysJSON,
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
+		&i.BuyerFeeWithheldVND,
 	)
 	return i, err
 }

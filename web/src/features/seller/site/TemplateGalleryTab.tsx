@@ -325,9 +325,7 @@ export function TemplateGalleryTab({
           {confirmTemplate ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>
-                  Bạn có chắc muốn áp dụng mẫu {confirmTemplate.name}?
-                </AlertDialogTitle>
+                <AlertDialogTitle>Áp dụng mẫu {confirmTemplate.name}?</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="space-y-2 text-sm text-muted-foreground">
                     <p>
@@ -339,8 +337,8 @@ export function TemplateGalleryTab({
                       hàng, khẩu hiệu, logo, menu và phần tối ưu tìm kiếm.
                     </p>
                     <p>
-                      Website đang hiển thị không đổi cho tới khi bạn xuất bản. Ngay sau khi áp
-                      dụng, bạn có thể bấm Hoàn tác đổi mẫu để lấy lại bản trước.
+                      Website đang hiển thị không đổi cho tới khi xuất bản. Ngay sau khi áp dụng, có
+                      thể chọn Hoàn tác đổi mẫu để lấy lại bản trước.
                     </p>
                   </div>
                 </AlertDialogDescription>

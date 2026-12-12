@@ -282,6 +282,7 @@ async fn pg_r2_ship08_full_return_online_buyer_fee_all_orderings() {
                 shop_id: shop_id.into(),
                 fee_vnd: 25_000,
                 bearer: ReturnFeeBearer::Buyer,
+                buyer_withheld_vnd: None,
                 trace_id: format!("tr-fee-{idx}"),
             })
         };
@@ -468,6 +469,7 @@ async fn pg_r2_ship08_full_return_cod_buyer_fee_balanced() {
         shop_id: shop_id.into(),
         fee_vnd: 25_000,
         bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: None,
         trace_id: "tr-cod-fee".into(),
     })
     .await
@@ -563,6 +565,7 @@ async fn pg_r2_ship08_partial_return_and_seller_platform_regression() {
         shop_id: shop1.into(),
         fee_vnd: 25_000,
         bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: None,
         trace_id: "tr-fee-p1".into(),
     })
     .await
@@ -648,6 +651,7 @@ async fn pg_r2_ship08_partial_return_and_seller_platform_regression() {
         shop_id: shop2.into(),
         fee_vnd: 25_000,
         bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: None,
         trace_id: "tr-fee-p2".into(),
     })
     .await
@@ -666,6 +670,7 @@ async fn pg_r2_ship08_partial_return_and_seller_platform_regression() {
         shop_id: shop2.into(),
         fee_vnd: 20_000,
         bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
         trace_id: "tr-fee-s".into(),
     })
     .await
@@ -681,6 +686,7 @@ async fn pg_r2_ship08_partial_return_and_seller_platform_regression() {
         shop_id: shop2.into(),
         fee_vnd: 12_000,
         bearer: ReturnFeeBearer::Platform,
+        buyer_withheld_vnd: None,
         trace_id: "tr-fee-plat".into(),
     })
     .await
@@ -1252,6 +1258,7 @@ async fn pg_r2_e2e_b1_b2_seller_fee_receivable_non_negative_and_auto_offset() {
             shop_id: shop_id.into(),
             fee_vnd: 22_000,
             bearer: ReturnFeeBearer::Seller,
+            buyer_withheld_vnd: None,
             trace_id: format!("tr-{rid}"),
         })
         .await
@@ -1407,6 +1414,7 @@ async fn pg_r2_e2e_b1_b2_seller_fee_receivable_non_negative_and_auto_offset() {
         shop_id: shop_id.into(),
         fee_vnd: 100_000,
         bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
         trace_id: "tr-ret-b1-3".into(),
     })
     .await
@@ -1499,6 +1507,7 @@ async fn pg_r2_e2e_b3_rejected_large_return_refund_never_mutates_refund_payable(
         shop_id: shop_id.into(),
         fee_vnd: 22_000,
         bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: None,
         trace_id: "tr-b3-fee".into(),
     })
     .await
@@ -2066,6 +2075,7 @@ async fn pg_r7_ship08_buyer_fee_without_payment_row_keeps_escrow_non_negative() 
             shop_id: "shop-r7-1".into(),
             fee_vnd: 25_000,
             bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: None,
             trace_id: "tr-r7-no-pay".into(),
         })
         .await
@@ -2115,6 +2125,7 @@ async fn pg_r7_ship08_buyer_fee_without_payment_row_keeps_escrow_non_negative() 
             shop_id: "shop-r7-1".into(),
             fee_vnd: 18_000,
             bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: None,
             trace_id: "tr-r7-no-alloc".into(),
         })
         .await
