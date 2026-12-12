@@ -10,7 +10,7 @@ import {
 import { mapAssistantUpstreamError } from "../_rateLimit";
 
 const HANDOFF_RATE_LIMITED_MESSAGE =
-  "Bạn vừa yêu cầu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại.";
+  "Bạn vừa gửi phiếu hỗ trợ. Vui lòng chờ ít phút trước khi gửi lại.";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +93,7 @@ export const POST = apiRoute(
   },
   {
     messages: {
-      unauthenticated: "Vui lòng đăng nhập để kết nối trò chuyện với nhân viên cửa hàng.",
+      unauthenticated: "Vui lòng đăng nhập để nhắn tin với nhân viên cửa hàng.",
       rate_limited: HANDOFF_RATE_LIMITED_MESSAGE,
       unavailable:
         "Không thể chuyển cho nhân viên cửa hàng lúc này. Bạn có thể mở mục Tin nhắn ở góc dưới để nhắn trực tiếp.",
