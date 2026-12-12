@@ -1,18 +1,18 @@
 # Prompt cho từng phiên: vòng chỉnh sau buổi trình bày 12/12/2026
 
-Mỗi khối dưới đây là một prompt hoàn chỉnh, dán vào một phiên Claude Code mới mở ở repo này. Quy ước chung (5 bước, worktree, khoá stack, sở hữu file, nguồn tham chiếu) nằm ở `COMMON.md` cùng thư mục, nên prompt chỉ ghi phần riêng của từng khu.
+Mỗi phiên Claude Code mới mở ở repo này nhận một câu ngắn, kiểu "Đọc `.agents/briefs/sau-trinh-bay-1212/PROMPTS.md` và làm Phiên N". Câu đó trỏ về khối prompt tương ứng bên dưới. Quy ước chung (yêu cầu của giảng viên, 5 bước, Chrome, worktree, khoá stack, sở hữu file) nằm ở `COMMON.md` cùng thư mục.
 
 ## Thứ tự chạy
 
-- **Mở cùng lúc được cả 5 phiên.** Bước 1–4 chỉ ghi vào `docs/research/<khu>/` nên các phiên không giẫm lên nhau. Cố chạy bước 1 (chụp hiện trạng) của mọi phiên trước khi có phiên nào nạp nhánh mới lên stack audit.
-- **Duyệt phiên 5 (câu chữ) sớm nhất**, vì hướng dẫn giọng văn của phiên này được các phiên khác dùng.
+- **Mở cùng lúc được cả 6 phiên.** Bước 1–4 chỉ ghi vào `docs/research/<khu>/`, nên các phiên không giẫm lên nhau. Cố chạy bước 1 (chụp hiện trạng và tìm lỗi) của mọi phiên trước khi có phiên nào nạp nhánh mới lên stack audit.
+- **Phiên 6 chạy suốt vòng.** Phiên này tìm lỗi toàn hệ thống, chạy lại gate sau mỗi lần merge và chốt bản phát hành.
+- **Duyệt phiên 5 (câu chữ) sớm**, vì các phiên khác dùng hướng dẫn giọng văn của phiên này.
 - **Thực hiện (bước 5):**
+  - Lỗi được sửa trước, cải tiến làm sau.
   - Phiên 1, 2 và 3 chạy song song được, vì sở hữu file khác nhau.
-  - Phiên 4 chạy sau khi phiên 1 merge, nếu phải sửa phần render section.
-  - Phiên 6 chạy sau phiên 3, vì dùng component do phiên 3 giữ.
+  - Phiên 4 chờ phiên 1 merge nếu phải sửa phần render section.
   - Phiên 5 rà lại toàn bộ chữ ở cuối vòng.
-- **Muốn phiên xem tận mắt Shopify admin, theme editor của Shopify hay Shopee Kênh Người Bán** thì đăng nhập sẵn trong Chrome (ví dụ một store dùng thử Shopify), rồi thay dòng `Truy cập:` trong prompt thành "Được dùng Chrome đã đăng nhập: <tài khoản nào>". Đáng làm nhất cho phiên 1 và phiên 2.
-- Dòng `Góp ý sau buổi trình bày:` dùng để dán nhận xét của giảng viên cho phần đó. Không có nhận xét thì xoá dòng.
+- Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán. Luật dùng nằm ở `COMMON.md`.
 
 ---
 
@@ -21,8 +21,9 @@ Mỗi khối dưới đây là một prompt hoàn chỉnh, dán vào một phiê
 ```text
 Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: trinh-sua-website. Dừng ở bước 4 để chờ tôi duyệt.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sớm: đi kỹ từng luồng, không lỗi, service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật (xem mục "Yêu cầu của giảng viên" trong COMMON.md).
+Luồng phải đi kỹ ở phần này: sửa → lưu nháp → xem trước → xuất bản → website thật hiển thị đúng → quay lại phiên bản cũ; đổi mẫu giao diện mà vẫn giữ nội dung; trang tĩnh và menu; tên miền riêng; người bán chỉ sửa được website của mình.
+Truy cập: được dùng Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán (luật ở COMMON.md).
 
 Mục tiêu: người bán không rành kỹ thuật tự sửa giao diện website cửa hàng mình dễ như dùng theme editor của Shopify. Các việc thường làm phải nhanh và khó làm sai: đổi logo, banner, màu, font; thêm, ẩn và sắp xếp khối trên trang; sửa menu; xem trước trên di động; xuất bản và quay lại bản cũ.
 
@@ -63,8 +64,9 @@ Ràng buộc:
 ```text
 Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: tro-ly-ai. Dừng ở bước 4 để chờ tôi duyệt.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sớm: đi kỹ từng luồng, không lỗi, service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật (xem mục "Yêu cầu của giảng viên" trong COMMON.md).
+Luồng phải đi kỹ ở phần này: người mua hỏi trên website → tool tra sản phẩm, voucher, đơn hàng bằng JWT của người mua → chuyển sang chat với người bán → người bán nhận được; gợi ý trả lời; viết mô tả sản phẩm; báo cáo AI; LLM lỗi thì có phương án dự phòng; prompt injection bị chặn.
+Truy cập: được dùng Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán (luật ở COMMON.md).
 
 Mục tiêu: người bán cấu hình được trợ lý AI trên website cửa hàng của mình đủ sâu, như các công cụ trợ lý AI cho shop đang làm. Quản trị sàn có công cụ để giám sát.
 
@@ -109,8 +111,9 @@ Ràng buộc bắt buộc:
 ```text
 Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: kenh-nguoi-ban. Dừng ở bước 4 để chờ tôi duyệt.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sớm: đi kỹ từng luồng, không lỗi, service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật (xem mục "Yêu cầu của giảng viên" trong COMMON.md).
+Luồng phải đi kỹ ở phần này: đơn mới → xác nhận → giao cho hãng vận chuyển → hoàn tất / huỷ / trả hàng, mỗi bước đối chiếu event sang payment, shipping, notification; đăng sản phẩm → kiểm duyệt → lên website; voucher và flash sale trừ suất đúng; số liệu tài chính khớp sổ cái.
+Truy cập: được dùng Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán (luật ở COMMON.md).
 
 Mục tiêu: UI/UX của Kênh Người Bán đạt chuẩn của Shopify admin, đồng thời quen tay với người bán đã dùng Shopee. Ưu tiên các việc hằng ngày:
 - xử lý đơn;
@@ -160,8 +163,9 @@ Ràng buộc:
 ```text
 Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: website-cua-hang. Dừng ở bước 4 để chờ tôi duyệt.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sớm: đi kỹ từng luồng, không lỗi, service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật (xem mục "Yêu cầu của giảng viên" trong COMMON.md).
+Luồng phải đi kỹ ở phần này: duyệt → giỏ hàng → thanh toán COD và VietQR → theo dõi đơn → đã nhận hàng → đánh giá / trả hàng; voucher, flash sale, người mua chưa đăng nhập, tra cứu đơn, tên miền riêng.
+Truy cập: được dùng Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán (luật ở COMMON.md).
 
 Mục tiêu: luồng mua trên website cửa hàng (/s/[host]) đạt chuẩn của theme Shopify và quen với người mua Việt đã dùng Shopee. Luồng gồm: trang chủ, danh mục và bộ lọc, tìm kiếm, trang sản phẩm, giỏ hàng, thanh toán, tài khoản, đơn hàng, theo dõi đơn, voucher, flash sale.
 
@@ -200,8 +204,9 @@ Ràng buộc:
 ```text
 Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: cau-chu. Dừng ở bước 4 để chờ tôi duyệt. Phần giọng văn của phiên này nên xong sớm nhất, vì các phiên khác dùng.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sớm: đi kỹ từng luồng, không lỗi, service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật (xem mục "Yêu cầu của giảng viên" trong COMMON.md).
+Luồng phải đi kỹ ở phần này: câu báo lỗi nói đúng lỗi thật mà service trả về (không che lỗi); email và thông báo gửi đúng event, đúng người nhận.
+Truy cập: được dùng Chrome đã đăng nhập store dùng thử Shopify và Shopee Kênh Người Bán (luật ở COMMON.md).
 
 Mục tiêu: toàn bộ chữ trên NexusMart cùng một giọng văn, dùng thuật ngữ chuẩn ngành thương mại điện tử Việt Nam, không nghe như máy dịch hay AI viết. Áp dụng cho người mua, người bán và quản trị.
 
@@ -229,32 +234,44 @@ Sản phẩm:
 ```
 
 ---
-
-## Phiên 6 (tuỳ chọn): Trang quản trị sàn
+## Phiên 6: Rà toàn luồng, kiến trúc, bảo mật và đóng gói
 
 ```text
-Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md và làm đúng 5 bước trong đó. Khu: quan-tri. Dừng ở bước 4 để chờ tôi duyệt. Bước 5 chạy sau khi phiên 3 (kenh-nguoi-ban) merge, vì dùng component do phiên 3 giữ.
+Đọc .agents/briefs/sau-trinh-bay-1212/COMMON.md. Khu: on-dinh-dong-goi. Phiên này không nghiên cứu nền tảng khác; năm bước của nó như dưới đây. Dừng ở bước 4 để chờ tôi duyệt. Phiên này chạy suốt vòng.
 
-Góp ý sau buổi trình bày: <dán vào đây>
-Truy cập: chỉ dùng nguồn công khai.
+Góp ý sau buổi trình bày: giảng viên yêu cầu đóng gói sản phẩm sớm: đi kỹ từng luồng, không lỗi, các service phối hợp tốt, đúng kiến trúc, chuẩn bảo mật. Đây là phiên chính cho yêu cầu này.
+Truy cập: không cần Chrome.
 
-Mục tiêu: các màn quản trị sàn dùng thuận tay cho việc hằng ngày của 6 vai trò quản trị:
-- duyệt cửa hàng và sản phẩm;
-- kiểm duyệt từ khoá;
-- khiếu nại và trả hàng;
-- đối soát và chi trả;
-- flash sale;
-- cài đặt phí, hãng vận chuyển, phương thức thanh toán;
-- nhật ký kiểm toán.
+Mục tiêu: một bản phát hành đã đi hết mọi luồng, không còn lỗi nghiêm trọng đã biết, có bằng chứng, và đóng gói xong để nộp.
 
-Phạm vi: /admin/* trừ phần trợ lý AI (phiên 2). Quyền đọc từ pkg/common/auth/capabilities.json.
-
-Nghiên cứu, chạy một agy ux-researcher cho mỗi nguồn:
-- Polaris: mẫu hàng đợi duyệt, bảng lọc, trang chi tiết có dòng thời gian.
-- Shopee Kênh Người Bán phía vi phạm và khiếu nại, xem từ góc nhìn sàn.
-- Hướng dẫn quản trị sàn (marketplace) công khai của Sapo và Haravan, nếu có.
-
-de-xuat.md phải có: số click để xử lý xong một khiếu nại và để duyệt một cửa hàng, trước và sau khi sửa; các hàng đợi chưa có lọc, SLA hay thao tác hàng loạt.
-
-Ràng buộc: giữ phân quyền theo vai trò; mọi thao tác quản trị vẫn ghi nhật ký kiểm toán.
+1. Ma trận luồng (docs/research/on-dinh-dong-goi/ma-tran-luong.md). Lấy từ docs/spec.md (use case và tiêu chí đo) và docs/contracts.md. Mỗi use case một dòng, gồm:
+   - vai trò;
+   - các bước trên UI;
+   - service, RPC và event đi qua;
+   - đã có test e2e phủ chưa (tests/e2e, tests/e2e-web).
+2. Đi luồng và tìm lỗi.
+   - Giữ khoá stack, chạy gate đầy đủ trên main bằng snap-gate (up testdb e2e e2eweb).
+   - Tự đi từng luồng trên trình duyệt thật (390 px và 1440 px) với tài khoản ở docs/DEMO.md: người mua, 4 người bán, quản trị. Luồng quản trị gồm: duyệt cửa hàng, kiểm duyệt, khiếu nại, hoàn tiền, đối soát, flash sale, phân quyền 6 vai trò, nhật ký kiểm toán.
+   - Với luồng chạy qua nhiều service thì kiểm cả phía sau: trạng thái đơn, bút toán payment, vận đơn, outbox đã phát, consumer đã xử lý, DLQ trống, log có trace ID và đã che PII.
+   - Ghi lỗi vào docs/research/on-dinh-dong-goi/loi.md: cách tái hiện, kết quả mong đợi, kết quả thực tế, file:dòng nghi ngờ, mức độ.
+   - Đọc code và rà test theo nhóm luồng thì giao agy chạy song song. Đi trên trình duyệt và chạy stack do manager làm.
+3. Kiến trúc và bảo mật (docs/research/on-dinh-dong-goi/kien-truc-bao-mat.md).
+   - Kiến trúc: không service nào đọc DB của service khác; RPC nội bộ có trong internalRPCs và SERVICE_METHOD_ALLOWLIST; event đi qua outbox; consumer idempotent; gọi ra ngoài có timeout, retry và circuit breaker; tiền là int64; code khớp docs/contracts.md. Truy vết bằng codebase-memory.
+   - Bảo mật: chạy security-audit cho toàn repo. Phạm vi: JWT và token service, RBAC theo đối tượng, lọc theo shop_id, webhook HMAC và chống replay, rate limit, upload, SSRF, injection, secret trong repo, header bảo mật. Đối chiếu với docs/SECURITY_0A_REPORT.md.
+4. Kế hoạch đóng gói. So với những gì đang có (deploy/, docs/DEMO.md, docs/FINAL_REPORT.md, tools/backup), đề xuất bộ nộp gồm những gì:
+   - image Docker gắn tag phiên bản;
+   - lệnh chạy một phát cho người chấm (compose và seed);
+   - Helm;
+   - hướng dẫn cài đặt và chạy;
+   - tài khoản demo;
+   - ghi chú phát hành;
+   - báo cáo kiểm thử và bảo mật.
+   Hỏi tôi hạn chót và yêu cầu nộp bài của trường.
+   DỪNG: gửi tôi bản tóm tắt gồm lỗi xếp theo mức độ, lỗ hổng, chỗ lệch kiến trúc và kế hoạch đóng gói.
+5. Sửa lỗi và đóng gói.
+   - Giao agy sửa theo thứ tự nghiêm trọng. Mỗi lỗi có test tái hiện.
+   - Lỗi nằm trong file của phiên 1–5 thì chuyển cho phiên đó qua tôi.
+   - Sau mỗi lần merge vào main thì chạy lại gate đầy đủ.
+   - Khi tôi đồng ý thì chốt tag phiên bản và hoàn tất bộ đóng gói. Từ lúc đó chỉ nhận sửa lỗi.
+   - Không deploy prod khi chưa hỏi.
 ```

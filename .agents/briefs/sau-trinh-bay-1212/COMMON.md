@@ -1,24 +1,53 @@
 # Vòng chỉnh sau buổi trình bày 12/12/2026: quy ước chung cho mọi phiên
 
-Sau buổi trình bày tiến độ ngày 12/12, chủ dự án thấy còn nhiều chỗ phải sửa: UI/UX chưa chuẩn, câu chữ chưa tốt, cấu hình trợ lý AI còn sơ sài, và trình sửa giao diện website của từng cửa hàng khó dùng. Mỗi phần chạy trong một phiên Claude Code riêng (prompt ở `PROMPTS.md`). Phiên nào cũng phải tìm hiểu kỹ cách các nền tảng khác làm trước khi sửa.
+Sau buổi trình bày tiến độ ngày 12/12, chủ dự án thấy còn nhiều chỗ phải sửa: UI/UX chưa chuẩn, câu chữ chưa tốt, cấu hình trợ lý AI còn sơ sài, và trình sửa giao diện website của từng cửa hàng khó dùng. Có 6 phần, mỗi phần chạy trong một phiên Claude Code riêng (prompt ở `PROMPTS.md`). Phiên 1–5 phải tìm hiểu kỹ cách các nền tảng khác làm trước khi sửa. Phiên 6 rà toàn bộ hệ thống và đóng gói.
 
 NexusMart lấy ý tưởng từ Shopify, nên **Shopify là chuẩn tham chiếu chính**. Tham chiếu phụ: Shopee (thói quen của người mua và người bán Việt), Haravan và Sapo (nền tảng Việt theo mô hình Shopify). Thêm nền tảng khác khi phần đó cần (Wix/Squarespace cho trình sửa trang, Intercom Fin/Gorgias/Tidio cho trợ lý AI).
 
 Đọc trước: `CLAUDE.md`, `AGENTS.md`, `web/CLAUDE.md`, hợp đồng UI đang áp dụng `.agents/briefs/ui-unify/contract.md`, thuật ngữ `.agents/briefs/thuat-ngu-chuan/glossary.md`. Nghiên cứu cũ còn dùng được: `docs/research/sites/` (mô hình site riêng kiểu Shopify), `.taste-skill/research/` (Coolmate). Đọc `.taste-skill/SUPERSEDED.md` trước khi dùng thứ gì trong `.taste-skill/`.
 
+## Yêu cầu của giảng viên (áp dụng cho mọi phiên)
+
+Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng luồng, không để lỗi, các service phối hợp với nhau tốt, đúng kiến trúc, đạt chuẩn bảo mật. Vì vậy:
+
+- **Sửa lỗi trước, cải tiến sau.** Ở bước 1, đi trọn mọi luồng chạm tới phần mình, từ đầu đến cuối. Kiểm cả những gì xảy ra ở service khác: trạng thái đơn, bút toán ở `payment`, vận đơn, event outbox đã phát và đã được tiêu thụ, `NEXUSMART_DLQ` trống, thông báo gửi đúng. Mọi lỗi ghi vào mục "Lỗi" của `hien-trang.md`. Ở bước 3, lỗi được xếp P0 và đứng trước mọi cải tiến. Lỗi nằm ngoài phần mình thì chuyển cho phiên 6.
+- **Sửa ít mà chắc.** Mỗi đề xuất ghi rủi ro hồi quy. Không thêm tính năng lớn khi chưa được duyệt. Không bỏ tính năng đang có khi chưa hỏi.
+- **Nghiệm thu đủ cả năm việc:**
+  1. Gate đầy đủ qua snap-gate: `make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`.
+  2. Đi trên trình duyệt thật ở 390 px và 1440 px.
+  3. Chạy `security-review` cho phần đã sửa.
+  4. Đối chiếu kiến trúc: không đọc DB của service khác; RPC nội bộ có trong `internalRPCs`/`SERVICE_METHOD_ALLOWLIST`; event đi qua outbox; consumer idempotent; tiền là `int64`; `docs/contracts.md` khớp code.
+  5. Lỗi đã sửa thì có test tái hiện.
+- **Merge:** muốn merge vào `main` thì nhánh phải xanh gate và chủ dự án đồng ý. Sau mỗi lần merge, phiên 6 chạy lại gate trên `main`. Khi phiên 6 chốt bản phát hành thì chỉ nhận sửa lỗi, không nhận thay đổi giao diện mới.
+
 ## Năm bước của mỗi phiên
 
-1. **Hiện trạng.** Tự đi các luồng của phần mình trên stack audit (`http://nexusmart.localhost:43000`, tài khoản mẫu ở `docs/DEMO.md`) bằng Playwright ở 1440 px và 390 px. Ghi `docs/research/<khu>/hien-trang.md`: từng route, việc người dùng cần làm, số bước và số click, chỗ vướng, chữ khó hiểu, lỗi console và lỗi mạng. Lưu ảnh vào `.runs/<khu>/shots/`. Ghi luôn commit mà stack đang chạy. Nên làm bước này sớm, trước khi phiên khác nạp nhánh mới lên stack.
-2. **Nghiên cứu qua agy.** Không tạo subagent Claude. Mỗi nền tảng chạy một tiến trình agy riêng, chạy song song:
+1. **Hiện trạng.** Tự đi các luồng của phần mình trên stack audit (`http://nexusmart.localhost:43000`, tài khoản mẫu ở `docs/DEMO.md`) bằng Playwright ở 1440 px và 390 px. Ghi `docs/research/<khu>/hien-trang.md`: từng route, việc người dùng cần làm, số bước và số click, chỗ vướng, chữ khó hiểu, lỗi console và lỗi mạng, và mục "Lỗi" (cách tái hiện, kết quả mong đợi, kết quả thực tế, file:dòng nghi ngờ, mức độ). Lưu ảnh vào `.runs/<khu>/shots/`. Ghi luôn commit mà stack đang chạy. Nên làm bước này sớm, trước khi phiên khác nạp nhánh mới lên stack.
+2. **Nghiên cứu qua agy.** Không tạo subagent Claude. Agent `web-fetch` cũng là subagent Claude nên không được dùng. Mỗi nền tảng chạy một tiến trình agy riêng, chạy song song:
+
    ```bash
    ./scripts/agy.sh --agent ux-researcher --output-format json -p "Nền tảng: Shopify. Khu: <khu>. Câu hỏi: <...>"
    ```
-   Lưu từng báo cáo vào `docs/research/<khu>/<nen-tang>.md`. Manager tự mở thêm các trang công khai quan trọng nhất bằng Playwright hoặc WebSearch (demo theme, help center) để kiểm chéo những điểm sẽ dùng làm căn cứ. Agent `web-fetch` cũng là subagent Claude nên không được dùng.
-   - Màn hình phải đăng nhập (Shopify admin, theme editor của Shopify, Shopee Kênh Người Bán) chỉ được xem khi chủ dự án đã đăng nhập sẵn trong Chrome và nói rõ là được dùng. Khi đó dùng Claude in Chrome, chỉ xem: không lưu, không đổi, không tạo gì.
-   - Nếu không được xem, dựa vào tài liệu công khai và ghi rõ "chưa thấy tận mắt". Không bịa giao diện.
-3. **Bảng khoảng cách** `docs/research/<khu>/de-xuat.md`. Mỗi hạng mục một dòng: Shopify làm thế nào · Shopee/nền tảng khác làm thế nào · NexusMart hiện tại (file:dòng, ảnh) · đề xuất · công sức S/M/L · tiêu chí nghiệm thu đo được (ví dụ: "đổi ảnh banner trang chủ ≤ 3 click", "xem trước trên di động 1 click"). Xếp ưu tiên P0/P1/P2. Ghi rõ những gì không làm và lý do (ngoài phạm vi đặc tả, hoặc không hợp với người bán nhỏ ở Việt Nam). Cuối file có mục **"Đề xuất cho phần dùng chung"** cho các file mà phiên mình không sở hữu.
-4. **DỪNG, chờ chủ dự án duyệt.** Gửi bản tóm tắt dài tối đa một trang: 5–10 thay đổi đáng làm nhất, ảnh hiện trạng, các câu hỏi cần chủ dự án quyết. Chưa được duyệt thì không giao agy viết code.
-5. **Thực hiện.** Viết brief vào `.agents/briefs/sau-trinh-bay-1212/<khu>/` (xem brief cũ làm mẫu). Nếu phần việc tách được thì chạy nhiều swarm theo mục "Chạy nhiều swarm song song" trong `CLAUDE.md`. Sau đó review bằng các skill QA, chạy gate, nghiệm thu trên trình duyệt thật ở 390 px và 1440 px, so với ảnh ở bước 1, và báo cáo trước/sau, kể cả phần chưa đạt.
+
+   Lưu từng báo cáo vào `docs/research/<khu>/<nen-tang>.md`. Manager tự mở thêm các trang quan trọng nhất (bằng Playwright, WebSearch hoặc Chrome, xem mục dưới) để kiểm chéo những điểm sẽ dùng làm căn cứ. Không bịa giao diện: chưa thấy tận mắt thì ghi rõ là chưa thấy.
+3. **Bảng khoảng cách** `docs/research/<khu>/de-xuat.md`.
+   - Phần đầu là bảng lỗi (P0).
+   - Sau đó mỗi hạng mục cải tiến một dòng: Shopify làm thế nào · Shopee/nền tảng khác làm thế nào · NexusMart hiện tại (file:dòng, ảnh) · đề xuất · công sức S/M/L · rủi ro hồi quy · tiêu chí nghiệm thu đo được (ví dụ: "đổi ảnh banner trang chủ ≤ 3 click", "xem trước trên di động 1 click").
+   - Xếp ưu tiên P0/P1/P2. Ghi rõ những gì không làm và lý do (ngoài phạm vi đặc tả, hoặc không hợp với người bán nhỏ ở Việt Nam).
+   - Cuối file có mục **"Đề xuất cho phần dùng chung"**, dành cho các file mà phiên mình không sở hữu.
+4. **DỪNG, chờ chủ dự án duyệt.** Gửi bản tóm tắt dài tối đa một trang: các lỗi tìm thấy, 5–10 thay đổi đáng làm nhất, ảnh hiện trạng, các câu hỏi cần chủ dự án quyết. Chưa được duyệt thì không giao agy viết code.
+5. **Thực hiện.** Viết brief vào `.agents/briefs/sau-trinh-bay-1212/<khu>/` (xem brief cũ làm mẫu). Nếu phần việc tách được thì chạy nhiều swarm theo mục "Chạy nhiều swarm song song" trong `CLAUDE.md`. Review bằng các skill QA, rồi nghiệm thu theo mục "Yêu cầu của giảng viên". Báo cáo trước/sau, kể cả phần chưa đạt.
+
+## Xem các trang phải đăng nhập (Chrome)
+
+Chủ dự án đã đồng ý (12/12) đăng nhập sẵn trong Chrome một **store dùng thử Shopify** và **tài khoản Shopee Kênh Người Bán**. Manager xem các trang này bằng Claude in Chrome, theo các luật sau:
+
+- Đọc skill `anthropic-skills:chrome-browser` trước khi dùng.
+- Mỗi phiên tự mở tab mới, không dùng tab của phiên khác.
+- Không tự đăng nhập. Nếu thấy chưa đăng nhập thì hỏi chủ dự án.
+- **Store dùng thử Shopify:** được bấm thử để xem cách hoạt động, ví dụ mở thư viện section, đổi cài đặt trong theme editor, mở các trang cài đặt. Không bấm Lưu hay Xuất bản. Không cài app, không nhập thông tin thanh toán, không mua gói. Muốn đổi ngôn ngữ tài khoản sang tiếng Việt thì hỏi trước.
+- **Shopee Kênh Người Bán:** đây là tài khoản thật, **chỉ được xem**. Không bấm bất cứ thứ gì làm đổi dữ liệu, không gửi tin nhắn, không sửa sản phẩm hay đơn.
+- agy không dùng được Chrome. Phần cần đăng nhập thì manager tự xem rồi ghi vào `docs/research/<khu>/<nen-tang>-tan-mat.md`, kèm ảnh chụp trong `.runs/<khu>/shots/`.
 
 ## Worktree, nhánh, stack
 
@@ -38,8 +67,8 @@ Bước 1–4 chỉ ghi vào `docs/research/<khu>/` và `.runs/<khu>/`, nên cá
 | 2 | `tro-ly-ai` | `services/assistant/**`, `proto/nexusmart/assistant/**`, `evals/assistant/**`, `web/src/features/assistant/**`, `web/src/features/site/SiteSupportDock.tsx`, `web/src/app/api/{assistant,seller/assistant,admin/assistant}/**`, `web/src/features/seller/sellerSuggestReplyHelpers*`, `web/src/features/admin/{AdminAssistantQualityPanel,AdminPoliciesClient,adminAssistantHelpers*}`, trang AI mới của người bán. Được phép sửa thêm đúng khối "Gợi ý trả lời AI" trong `SellerProfileClient.tsx` và một mục menu trong `web/src/features/seller/shell/` |
 | 3 | `kenh-nguoi-ban` | `web/src/app/(seller)/**` và `web/src/features/seller/**` (trừ phần của phiên 1 và 2), `web/src/app/api/seller/**` (trừ `site`, `assistant`), **chủ sở hữu duy nhất** của `web/src/components/{app,ui}/**` và `web/src/styles/ui.css` |
 | 4 | `website-cua-hang` | `web/src/app/(site)/**`, `web/src/features/{site,product,checkout,commerce,account,search,chat}/**` (trừ các file của phiên 1 và 2), các BFF route của người mua |
-| 5 | `cau-chu` | **chủ sở hữu duy nhất** của `glossary.md`, `web/src/app/(shop)/**`, `web/src/features/platform/**`, mẫu email/thông báo ở `services/notification`; câu báo lỗi backend trả cho người dùng ở các service mà phiên 1 và 2 không đụng |
-| 6 (tuỳ chọn) | `quan-tri` | `web/src/app/(admin)/**`, `web/src/features/admin/**` (trừ phần của phiên 2), `web/src/app/api/admin/**` (trừ `assistant`) |
+| 5 | `cau-chu` | **chủ sở hữu duy nhất** của `glossary.md`, `web/src/app/(shop)/**`, `web/src/features/platform/**`, mẫu email/thông báo ở `services/notification`, câu báo lỗi backend trả cho người dùng ở các service mà phiên 1 và 2 không đụng |
+| 6 | `on-dinh-dong-goi` | `tests/**`, `tools/**`, `deploy/**`, `infra/**`, `docker-compose*.yml`, `Makefile`, `.github/**`, `pkg/common/**`, `docs/**` (trừ `docs/research/` của phiên khác), backend `order`, `payment`, `shipping`, `product`, `cart`, `promotion`, `search`, `chat`, `aiops`, `notification` (trừ mẫu thư của phiên 5), phần không phải site của `user`, `gateway` (trừ handler của phiên 1 và 2), cùng giao diện quản trị `web/src/app/(admin)/**`, `web/src/features/admin/**`, `web/src/app/api/admin/**` (trừ phần của phiên 2) |
 
 - Cần đổi file thuộc phiên khác: ghi vào mục "Đề xuất cho phần dùng chung" trong `de-xuat.md` của mình, rồi báo chủ dự án để chuyển cho phiên kia. Không tự sửa.
 - `services/gateway` và `docs/contracts.md`: mỗi phiên chỉ sửa file proxy/router của miền mình và mục của miền mình. Nếu xung đột ở file đăng ký route thì gộp tay khi merge.
@@ -47,16 +76,17 @@ Bước 1–4 chỉ ghi vào `docs/research/<khu>/` và `.runs/<khu>/`, nên cá
 
 ## Câu chữ
 
-- Mỗi phiên sửa chữ trong file mình sở hữu, theo `glossary.md` và hướng dẫn giọng văn `docs/research/cau-chu/giong-van.md` do phiên 5 viết (chưa có thì chỉ theo `glossary.md`). Khi review, chạy skill `dslop` nếu máy có. Máy này hiện chưa cài nó, cũng chưa cài `design-taste-frontend` và các skill OWASP ghi trong `CLAUDE.md`. Thiếu skill nào thì rà tay theo `giong-van.md`, còn bảo mật thì dùng `security-review` và `security-audit`.
+- Mỗi phiên sửa chữ trong file mình sở hữu, theo `glossary.md` và hướng dẫn giọng văn `docs/research/cau-chu/giong-van.md` do phiên 5 viết (chưa có thì chỉ theo `glossary.md`).
+- Cần thuật ngữ mới thì ghi đề xuất vào `de-xuat.md`. Chỉ phiên 5 chốt thuật ngữ vào `glossary.md`.
+- Khi review, chạy skill `dslop` nếu máy có. Máy này hiện chưa cài `dslop`, chưa cài `design-taste-frontend` và các skill OWASP ghi trong `CLAUDE.md`. Thiếu skill nào thì rà tay theo `giong-van.md`. Về bảo mật thì dùng `security-review` và `security-audit`.
 
 ## Hợp đồng UI
 
-Mặc định giữ `.agents/briefs/ui-unify/contract.md`. Nếu nghiên cứu cho thấy phải nới hợp đồng thì mới làm tốt được (ví dụ cần bảng màu kiểu color schemes của Shopify cho trình sửa website), đưa thành câu hỏi cho chủ dự án ở bước 4. Không tự nới.
-- Cần thuật ngữ mới thì ghi đề xuất vào `de-xuat.md`. Chỉ phiên 5 chốt thuật ngữ vào `glossary.md`.
+Mặc định giữ `.agents/briefs/ui-unify/contract.md`. Nếu nghiên cứu cho thấy phải nới hợp đồng mới làm tốt được (ví dụ cần bảng màu kiểu color schemes của Shopify cho trình sửa website), đưa thành câu hỏi cho chủ dự án ở bước 4. Không tự nới.
 
 ## Nguồn tham chiếu gợi ý
 
-- Shopify: `help.shopify.com` (kiểm tra bản tiếng Việt `help.shopify.com/vi`), `shopify.dev` (theme architecture, Online Store 2.0, Polaris), `shopify.com/editions` (tính năng mới: theme Horizon, khối AI, Sidekick), `themes.shopify.com` (demo Dawn, Horizon và các theme miễn phí), kênh YouTube Shopify Help Center.
-- Shopee: `banhang.shopee.vn/edu` (Kênh Người Bán: trang trí shop, chat và trả lời tự động, sản phẩm, đơn hàng), `shopee.vn` (luồng người mua), `help.shopee.vn`.
+- Shopify: `help.shopify.com` (kiểm tra bản tiếng Việt `help.shopify.com/vi`), `shopify.dev` (theme architecture, Online Store 2.0, Polaris), `shopify.com/editions` (tính năng mới: theme Horizon, khối AI, Sidekick), `themes.shopify.com` (demo Dawn, Horizon và các theme miễn phí), kênh YouTube Shopify Help Center, và store dùng thử trong Chrome.
+- Shopee: `banhang.shopee.vn/edu` (Kênh Người Bán: trang trí shop, chat và trả lời tự động, sản phẩm, đơn hàng), `shopee.vn` (luồng người mua), `help.shopee.vn`, và tài khoản người bán trong Chrome (chỉ xem).
 - Việt Nam: `help.sapo.vn`, `support.haravan.com` hoặc trang hướng dẫn của Haravan, trang tính năng chatbot AI của Sapo và Haravan nếu có.
 - UX chung: Baymard Institute (trang sản phẩm, giỏ hàng, thanh toán, di động), Nielsen Norman Group.
