@@ -6,7 +6,7 @@
   - v-31 do phiên 6 chuyển sang, là mục bảo mật;
   - U5-T1, lỗi tìm ra trong lúc nghiệm thu;
   - prop `headerStyle` cho trình sửa menu, chủ dự án yêu cầu.
-- **Nhánh:** `feat/r2-trinh-sua-website`, commit mới nhất `40157153`, đã merge `origin/main` `0337f1c2`.
+- **Nhánh:** `feat/r2-trinh-sua-website`, đã merge `origin/main` `0337f1c2`. Commit mới nhất xem `git log`.
 - **Môi trường nghiệm thu:**
   - stack audit trên Mac: gateway `127.0.0.1:48080`, `CF_MODE=mock`;
   - bản web build từ worktree, chạy `next start` ở cổng 43311 (`http://nexusmart.localhost:43311`);
@@ -17,7 +17,7 @@
 
 | # | Tiêu chí | Kết quả |
 |---|---|---|
-| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Chưa đủ.** `make lint` = 0 và `make test` = 0 (chạy trong worktree, 13/12 khoảng 00:55). Web: `lint`, `format:check`, `check:data`, `tsc` = 0; unit **1282/1282**; `next build` = 0. **Snap-gate (`up`, `testdb`, `e2e`, `e2eweb`) chưa chạy.** Phiên 6 cần stack trước để gate ứng viên push main. Hiện `testdb` chắc chắn đỏ ở service chat (L-01) cho tới khi bản sửa của phiên 6 vào main. Phiên 1 sẽ merge main mới vào nhánh rồi gate một lần. |
+| 1 | Gate đầy đủ (`make lint`, `make test`, `make test-db`, `make e2e`, `make e2e-web`) | **Chờ tàu r2-t1.** Từ 13/12 phiên điều phối gom phiên 1–5 vào một gate và một lần deploy (mục "Tàu" trong `COMMON.md`), phiên 1 không tự chạy snap-gate nữa. Đã chạy trong worktree: `make lint` = 0 và `make test` = 0 (13/12 khoảng 00:55, trước đợt G). Web đợt G: `eslint`, `prettier --check`, `tsc` = 0 trên các file đã sửa; unit trình sửa và trình kiểm cấu hình 130/130; `next build` = 0 (commit `77fa67e3`). Khi phiên điều phối gọi: merge `release/r2-t1`, chạy lại lint, unit và build rồi ghi kết quả vào đây. |
 | 2 | Đi trình duyệt ở 390 và 1440 px | **Đạt.** Chi tiết ở mục 2 và 3. |
 | 3 | `security-review` | **Đạt, rà tay** (skill tạo subagent Claude, bị cấm). Kết quả ở mục 5. |
 | 4 | Kiểm kiến trúc | **Đạt.** Kết quả ở mục 6. |
@@ -53,6 +53,9 @@
 | U10 | Xem trước mặc định 1440 px cả trên điện thoại | Màn dưới 768 px thì mặc định 390, ở cả trình sửa lẫn `/seller/site/preview`. Chọn tay khổ khác thì giữ nguyên lựa chọn đó. |
 | U12 | Tab "Mã JSON" ngang hàng các tab khác | Bỏ tab đó. Mở "Thêm thao tác" → "Chỉnh sửa mã (nâng cao)": 2 lần bấm. |
 | Thuật ngữ | "SEO trang chủ", "Meta title" | "Tối ưu tìm kiếm", "Tiêu đề tìm kiếm", "Mô tả tìm kiếm", theo bảng thuật ngữ của phiên 5. |
+| U9 | Thêm trang vào menu phải chọn loại liên kết, chọn trang, gõ tên; lỗi "Vui lòng nhập tên hiển thị" hiện ngay khi vừa thêm mục; không có lối tắt từ trang nội dung | Ô "Thêm trang nội dung vào menu" thêm sẵn mục có tên và đích, giữ 4 mục mặc định. Hết trang để chọn thì ô tự ẩn. Lỗi tên trống chỉ hiện khi rời ô. Trang nội dung đã xuất bản có nút "Thêm vào menu đầu trang"; nút mở trình sửa với mục đã thêm, ở trạng thái chưa lưu, có thông báo "Chọn Xuất bản để cập nhật website". Sau đó tham số `add_page` bị bỏ khỏi URL. ⌘Z hoàn tác được. Slug không có thì báo "Không tìm thấy trang nội dung này", menu giữ nguyên. Ở 390 px ô nằm dưới nút "Thêm mục menu", không tràn ngang. |
+| Xóa khối | Xóa khối đang chọn thì vùng chọn nhảy về khối đầu trang | Xóa khối thứ 3 (đang chọn) thì khối thứ 4 cũ được chọn. Xóa khối cuối thì khối liền trước được chọn. Đã thử trên `bach-dang` rồi bấm "Bỏ thay đổi". |
+| Câu chữ trình kiểm cấu hình | Khoảng 50 câu lộ chữ kỹ thuật (`schema v2`, `pdp`, `JSON`, `CSS`, `section.props`…) | Viết lại theo glossary và giọng văn của phiên 5: nói việc gì xảy ra, rồi cách sửa. Mã lỗi (`code`) giữ nguyên. Bảng câu cũ → mới trong báo cáo agy `.runs/trinh-sua-website/agy/swarm-g-r1.json`. Các câu do nhánh này thêm đã bỏ "bạn" và đổi "bấm" thành "chọn". |
 | `headerStyle` | Kiểu đầu trang "Điều hướng neo" tự tạo liên kết tới các khối, nhưng trình sửa menu không nói gì | Trình sửa menu ghi rõ: trên máy tính, liên kết tới khối được tạo tự động; trên điện thoại, menu hiện 4 mục mặc định. |
 
 **Số lần bấm** (1440 px, đo thật, tính cả "Xuất bản" và bước xác nhận):
@@ -63,7 +66,7 @@
 | Đổi banner trang chủ | ~6, phải cuộn khoảng 2.500 px | ≤ 4, không cuộn | 4, không cuộn |
 | Đổi màu nhấn và font | ~6 | ≤ 6 | 5 |
 | Thêm 1 khối, ẩn 1 khối, đưa khối mới lên đầu | ~14 | ≤ 7 | 7 |
-| Thêm mục menu tới một trang nội dung | ~10 | ≤ 6 | **khoảng 8, chưa đạt**: cần U9 (nhãn tự điền), U9 không thuộc bước một |
+| Thêm mục menu tới một trang nội dung | ~10 | ≤ 6 | **5** (sau U9): tab Điều hướng, mở ô "Thêm trang nội dung vào menu", chọn trang, Xuất bản, "Lưu nháp & xuất bản". Đo trên shop `bach-dang`, dừng ở hộp xác nhận rồi bấm Hủy, không xuất bản. |
 | Xem trên điện thoại, xuất bản, khôi phục | ~7 | ≤ 6 | 6. Ở dưới 768 px thì 5, vì xem trước đã mặc định 390 |
 
 ## 4. Test hồi quy (fail trên code cũ, pass sau khi sửa)
@@ -78,6 +81,9 @@
 | U4 | `sectionEditorFields.test.mjs` |
 | U5 và U5-T1 | `editorHistory.test.mjs`: 14 test, gồm 4 ca `undoIfTag` |
 | U6, U7 | `sectionListOps.test.mjs` |
+| Xóa khối | `sectionListOps.test.mjs`: `adjacentSectionIdAfterDelete` ở 5 ca (giữa, cuối, đầu, còn một khối, id không có) |
+| U9 | `navEditorUtils.test.mjs`: giữ menu mặc định khi thêm trang, không thêm trùng, tránh trùng id, cắt tên dài, không tìm thấy, menu đầy; lỗi tên trống chỉ hiện sau khi rời ô |
+| Câu chữ | `templateValidator.test.mjs`: mã lỗi giữ nguyên, câu không còn chữ kỹ thuật bị cấm |
 | W1 | `siteNav.test.mjs`: lọc liên kết; `loadShopHasFlashSale` ở 3 ca (không có đợt; chỉ shop khác có đợt; gateway lỗi thì vẫn hiện mục) |
 | W2 | `lib/server/collectionsShopDiscount.test.mjs`: khối danh mục và trang danh mục áp giảm giá; gateway giảm giá lỗi thì giữ giá gốc |
 | v-31 | `services/user/internal/service/sites_v31_dns_test.go` và các test cập nhật trong `cloudflare`, `site`. Chạy `go test -race`, xanh. |
@@ -118,11 +124,11 @@
 ## 7. Chưa đạt hoặc còn giới hạn
 
 1. **Snap-gate chưa chạy** (mục 1). Phải có `testdb = 0` trên đúng sha xin push, nên phải chờ bản sửa chat của phiên 6 vào main.
-2. **Thêm mục menu tới trang nội dung** vẫn khoảng 8 lần bấm. Cần U9: nhãn tự điền, và ô "Thêm vào menu" khi tạo trang.
+2. **U9** đã làm, 5 lần bấm. Lối tắt từ trang nội dung đi qua trình sửa website (mục chưa lưu), không ghi thẳng vào bản nháp, để không ghi đè bản nháp đang sửa dở. Vì vậy vẫn cần bấm Xuất bản website, chưa đạt "0 bấm thêm" như `de-xuat.md` mục 3.4 mơ ước. Trình sửa menu vẫn liệt kê mục mặc định "Flash Sale"; website ẩn mục này khi shop không có khung Flash Sale (W1), nhưng trình sửa chưa ghi chú điều đó.
 3. **Nút Back của trình duyệt** không bị B2 chặn. Mới chặn được tải lại, đóng tab, và bấm liên kết trong trang. Phiên điều phối chấp nhận đây là giới hạn đã biết (13/12).
 4. **B6:** xóa hết các mục menu thì website quay về menu mặc định. Đây là quy ước có sẵn: menu rỗng nghĩa là dùng mặc định.
-5. **U2:** khối trên trang Thông tin chưa chọn được bằng cách bấm vào xem trước, vì `SitePreviewContent.tsx:235-248` dựng `<article>` không có `id`.
-6. **Xóa khối:** sau khi xóa, khối đang chọn chuyển về khối đầu trang thay vì khối kề bên. Nút "Thêm khối" khi đó chèn sau khối đầu.
+5. **U2, trang Thông tin:** các thẻ `<article>` ở `SitePreviewContent.tsx:235-248` là khối chữ của **trang chủ** hiện lại trên trang Thông tin, không phải khối của trang Thông tin. Thêm `id` sẽ trùng với khối trang chủ, và phải đổi cả logic chọn khối giữa hai trang. Theo quyết định của phiên điều phối, việc này để P2. Khối riêng của trang Thông tin vẫn chọn được, vì `SiteRenderer` đã gắn `id`.
+6. **Xóa khối:** đã sửa. Vùng chọn sang khối kề bên (mục 2).
 7. **Kéo thả:** thả dựa vào trạng thái do sự kiện `dragover` đặt. Kéo bằng chuột thật thì chạy đúng. `dragTo` của Playwright chỉ phát một `dragover` nên không thả được.
 8. **Ở 390 px:** hàng tab của trình sửa xuống 2 dòng. Huy hiệu "Người bán" ở đầu trang Kênh Người Bán chạm biểu tượng tìm kiếm; file đó thuộc phần shell chung, không thuộc phiên 1. Phiên điều phối đã chuyển việc này cho phiên 3.
 9. **W1:** nếu mọi sản phẩm trong đợt đều đã ẩn hoặc xóa, menu vẫn hiện trong khi trang báo rỗng. Có ghi chú `ponytail:` trong `siteFlashNav.server.ts`.
@@ -130,11 +136,8 @@
     - Lời gọi Cloudflare nằm trong transaction, giữ khóa dòng tối đa 15 giây.
     - **Trước khi bật `CF_MODE=live` trên prod, phải kiểm danh sách bản ghi DNS của zone.** Bản ghi đã có sẵn mà không phải CNAME trỏ về origin sẽ bị coi là xung đột (`SUBDOMAIN_TAKEN`).
 11. **Quyết định của phiên điều phối (13/12), không phải chủ dự án trực tiếp:**
-    - Làm trong vòng này, đang giao agy (brief `g-u9-va-sua-nho.md`):
-      - U9;
-      - vùng chọn sang khối kề bên sau khi xóa (mục 6);
-      - `id` cho khối trên trang Thông tin (mục 5);
-      - câu chữ trong `templateValidator.ts` và `siteError.ts` theo glossary và giọng văn của phiên 5.
+    - Đã làm trong vòng này (brief `g-u9-va-sua-nho.md`): U9, vùng chọn sau khi xóa, câu chữ trình kiểm cấu hình. `id` cho trang Thông tin để P2 (mục 5).
+    - Câu còn dùng "bạn" hoặc "bấm" có từ trước nhánh này (`SellerSiteDomainsSection.tsx`, `SellerSitePagesListClient.tsx`, `previewData.ts`, `SitePreviewContent.tsx`, hộp khôi phục phiên bản, `siteError.ts:48`): chưa sửa, đã báo phiên 5.
     - U19 (công tắc trợ lý AI): chờ công tắc của phiên 2 vào main.
     - B3 bản đầy đủ và U3 (bố cục 3 cột): không làm trong vòng này. Đã ghi vào `de-xuat.md` mục 7, "Việc sau khi phát hành".
 
@@ -142,4 +145,5 @@
 
 - **Shop `da-nang`:** đã xuất bản v3 có thêm mục "Hàng mới", rồi khôi phục về v1. Website hiện đúng như trước khi thử. Danh sách phiên bản giờ có thêm v3.
 - **Bản nháp của `da-nang`:** áp mẫu "Lưới dày hiệu suất" rồi hoàn tác, bản nháp về lại như cũ.
+- **Shop `bach-dang`** (tài khoản người bán thử `seller@nexusmart.local`): thử U9 và xóa khối, rồi bấm Hủy ở hộp xuất bản và "Bỏ thay đổi". Không xuất bản, danh sách phiên bản vẫn chỉ có v1.
 - Các lần thử khác đều bấm "Bỏ thay đổi", không lưu gì.
