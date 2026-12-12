@@ -7,7 +7,7 @@
 > **Kiểm chéo của manager (12/12/2026):**
 >
 > - Hai URL `banhang.shopee.vn/edu/article/13596` và `/13670` mà báo cáo dẫn đều trả trang 404. Chưa đọc được nguồn chính thức nào của Shopee cho khu này.
-> - Chrome chưa đăng nhập Kênh Người Bán (hiện trang đăng nhập), nên chưa xem tận mắt.
+> - Chrome đã đăng nhập Shopee nhưng tài khoản chưa mở shop: mọi trang Kênh Người Bán chuyển về trang đăng ký người bán, nên chưa xem tận mắt được (xem `shopee-tan-mat.md`).
 > - Nguồn thứ cấp [BigSeller, 11/2025](https://www.bigseller.com/blog/articleDetails/tro-ly-chat-ai-tren-shopee-la-gi.4029.htm):
 >   - **xác nhận** có "Trợ lý Chat AI" bật/tắt trong Kênh Người Bán, chạy 24/7, chỉ hỗ trợ tiếng Việt;
 >   - **xác nhận** hội thoại chuyển về "Chưa phản hồi" kèm tóm tắt khi khách bấm không thích hoặc đòi gặp người bán;

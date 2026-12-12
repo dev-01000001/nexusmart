@@ -123,3 +123,26 @@ Số click trước/sau cho 6 việc của người bán:
 | Đổi lời chào / câu hỏi gợi ý | không làm được | ≤ 4 |
 | Hỏi thử trợ lý | ≥ 3 click + mở website ở tab khác | 1 |
 | Xem hội thoại khách với trợ lý | không làm được | 2 |
+
+## 8. Câu hỏi cho chủ dự án
+
+1. **Trang "Trợ lý AI" riêng** (`/seller/assistant`, 3 tab):
+   - Có duyệt trang này không?
+   - Có giao `/seller/ai-reports` cho phiên 2 không (D8)? Phần sửa `seller.go` của L4 phiên 2 làm trong mọi trường hợp.
+2. **Giọng điệu.** Có cho 2 mức "Trang trọng" (mặc định) / "Thân thiện" không?
+   - Mức "Thân thiện" phải nới quy tắc 1 của prompt (đang cấm "nhé, nha, ạ") và theo hướng dẫn giọng văn của phiên 5.
+   - Nếu không duyệt thì bỏ hạng mục này.
+3. **Phiếu chuyển người (UC-AI12)** thuộc ai?
+   - Đặc tả ghi "nhân viên chăm sóc khách hàng" nhận ticket. Code hiện chuyển sang chat của cửa hàng.
+   - Đề xuất: phiếu thuộc cửa hàng; quản trị chỉ xem phiếu quá 24 giờ chưa ai trả lời.
+4. **Người bán xem hội thoại giữa khách và trợ lý** (tên khách che, email/SĐT đã che khi lưu): có cho không?
+   - Đây là luồng dữ liệu mới.
+   - Nếu cho thì widget cần một dòng báo khách rằng cửa hàng có thể xem lại hội thoại, như Shopify.
+5. **Ô đặt giờ làm việc** đặt ở trang Trợ lý AI hay ở hồ sơ cửa hàng (D5)? Phần backend giờ làm việc ở `chat` giao phiên 6 (D1).
+6. **Chế độ "chỉ trả lời ngoài giờ làm việc"**: giữ P2 hay nâng lên P1? Sidekick của Shopify khuyên bắt đầu bằng chế độ này.
+7. **Hạn mức chi phí theo cửa hàng**: mặc định 50.000₫/ngày được không?
+8. **Eval trên model thật** (Sonnet 5.5 prod) sau khi đổi prompt: có duyệt ngân sách không? Nếu không, chỉ chạy eval mock.
+9. **Bằng chứng tận mắt Shopee/Shopify.** Chọn một trong hai:
+   - (a) chủ dự án cấp một tài khoản Shopee đã mở shop;
+   - (b) chấp nhận Shopee giữ mức `inferred`, Shopify dựa vào help center và Sidekick. Không cài hay mua gói Inbox.
+10. **Hợp đồng UI** (`.agents/briefs/ui-unify/contract.md`): không cần nới.
