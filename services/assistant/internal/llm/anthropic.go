@@ -17,13 +17,64 @@ import (
 )
 
 const (
-	defaultAnthropicBaseURL = "https://api.anthropic.com"
-	defaultAnthropicModel   = "claude-opus-5-5"
-	defaultAnthropicVersion = "2023-06-01"
-	defaultMaxTokens        = 1024
-	maxSSEScannerBufBytes   = 1024 * 1024 // 1 MiB
-	maxErrorBodyBytes       = 4096
+	defaultAnthropicBaseURL  = "https://api.anthropic.com"
+	defaultAnthropicModel    = "claude-opus-5-5"
+	defaultAnthropicVersion  = "2023-06-01"
+	defaultMaxTokens         = 1024
+	maxSSEScannerBufBytes    = 1024 * 1024 // 1 MiB
+	maxErrorBodyBytes        = 4096
+	maxAnthropicErrTypeRunes = 128
+	maxAnthropicErrMsgRunes  = 512
 )
+
+// AnthropicAPIError wraps a non-2xx HTTP status response from the Anthropic API,
+// preserving parsed API error type and message for logging while unwrapping to
+// *resilience.HTTPStatusError for retry and circuit-breaker classification.
+type AnthropicAPIError struct {
+	StatusErr    *resilience.HTTPStatusError
+	ErrorType    string
+	ErrorMessage string
+}
+
+// Error formats the HTTP status along with Anthropic's API error type and message when present.
+func (e *AnthropicAPIError) Error() string {
+	if e == nil || e.StatusErr == nil {
+		return ""
+	}
+	statusText := http.StatusText(e.StatusErr.StatusCode)
+	var base string
+	if statusText != "" {
+		base = fmt.Sprintf("anthropic api error %d %s", e.StatusErr.StatusCode, statusText)
+	} else {
+		base = fmt.Sprintf("anthropic api error %d", e.StatusErr.StatusCode)
+	}
+	switch {
+	case e.ErrorType != "" && e.ErrorMessage != "":
+		return fmt.Sprintf("%s (%s): %s", base, e.ErrorType, e.ErrorMessage)
+	case e.ErrorType != "":
+		return fmt.Sprintf("%s (%s)", base, e.ErrorType)
+	case e.ErrorMessage != "":
+		return fmt.Sprintf("%s: %s", base, e.ErrorMessage)
+	default:
+		return base
+	}
+}
+
+// Unwrap returns the underlying *resilience.HTTPStatusError.
+func (e *AnthropicAPIError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.StatusErr
+}
+
+type anthropicErrorEnvelope struct {
+	Type  string `json:"type"`
+	Error *struct {
+		Type    string `json:"type"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
 
 // Compile-time check that AnthropicProvider implements Provider.
 var _ Provider = (*AnthropicProvider)(nil)
@@ -113,15 +164,35 @@ type anthropicMessage struct {
 	Content any    `json:"content"`
 }
 
-type anthropicContentBlock struct {
-	Type      string         `json:"type"`
-	Text      string         `json:"text,omitempty"`
-	ID        string         `json:"id,omitempty"`
-	Name      string         `json:"name,omitempty"`
-	Input     map[string]any `json:"input,omitempty"`
-	ToolUseID string         `json:"tool_use_id,omitempty"`
-	Content   string         `json:"content,omitempty"`
-	IsError   bool           `json:"is_error,omitempty"`
+type anthropicTextBlock struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type anthropicToolUseBlock struct {
+	Type  string         `json:"type"`
+	ID    string         `json:"id"`
+	Name  string         `json:"name"`
+	Input map[string]any `json:"input"`
+}
+
+type anthropicToolResultBlock struct {
+	Type      string `json:"type"`
+	ToolUseID string `json:"tool_use_id"`
+	Content   string `json:"content,omitempty"`
+	IsError   bool   `json:"is_error,omitempty"`
+}
+
+func newAnthropicToolUseBlock(id, name string, args map[string]any) anthropicToolUseBlock {
+	if args == nil {
+		args = map[string]any{}
+	}
+	return anthropicToolUseBlock{
+		Type:  "tool_use",
+		ID:    id,
+		Name:  name,
+		Input: args,
+	}
 }
 
 type anthropicTool struct {
@@ -246,10 +317,7 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 
 			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 				errBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-				return out, &resilience.HTTPStatusError{
-					StatusCode: resp.StatusCode,
-					Body:       strings.TrimSpace(string(errBody)),
-				}
+				return out, p.newHTTPStatusError(resp.StatusCode, errBody)
 			}
 
 			if decErr := json.NewDecoder(resp.Body).Decode(&out); decErr != nil {
@@ -312,10 +380,7 @@ func (p *AnthropicProvider) openStreamWithRetry(ctx context.Context, payload []b
 				_ = resp.Body.Close()
 				stopForward()
 				streamCancel()
-				return nil, &resilience.HTTPStatusError{
-					StatusCode: resp.StatusCode,
-					Body:       strings.TrimSpace(string(errBody)),
-				}
+				return nil, p.newHTTPStatusError(resp.StatusCode, errBody)
 			}
 
 			if !stopForward() {
@@ -399,24 +464,15 @@ func convertToAnthropicMessages(messages []Message) []anthropicMessage {
 				})
 				continue
 			}
-			blocks := make([]anthropicContentBlock, 0, len(m.ToolCalls)+1)
+			blocks := make([]any, 0, len(m.ToolCalls)+1)
 			if m.Content != "" {
-				blocks = append(blocks, anthropicContentBlock{
+				blocks = append(blocks, anthropicTextBlock{
 					Type: "text",
 					Text: m.Content,
 				})
 			}
 			for _, tc := range m.ToolCalls {
-				args := tc.Arguments
-				if args == nil {
-					args = map[string]any{}
-				}
-				blocks = append(blocks, anthropicContentBlock{
-					Type:  "tool_use",
-					ID:    tc.ID,
-					Name:  tc.Name,
-					Input: args,
-				})
+				blocks = append(blocks, newAnthropicToolUseBlock(tc.ID, tc.Name, tc.Arguments))
 			}
 			out = append(out, anthropicMessage{
 				Role:    RoleAssistant,
@@ -424,10 +480,10 @@ func convertToAnthropicMessages(messages []Message) []anthropicMessage {
 			})
 		case RoleTool:
 			// Merge consecutive tool results into a single user message per Anthropic API rules.
-			var blocks []anthropicContentBlock
+			var blocks []anthropicToolResultBlock
 			for i < len(messages) && messages[i].Role == RoleTool {
 				tm := messages[i]
-				blocks = append(blocks, anthropicContentBlock{
+				blocks = append(blocks, anthropicToolResultBlock{
 					Type:      "tool_result",
 					ToolUseID: tm.ToolCallID,
 					Content:   tm.Content,
@@ -572,7 +628,9 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 					if err := json.Unmarshal([]byte(rawJSON), &parsed); err != nil {
 						return fmt.Errorf("decode anthropic tool input json: %w", err)
 					}
-					args = parsed
+					if parsed != nil {
+						args = parsed
+					}
 				}
 				if onEvent != nil {
 					if err := onEvent(StreamEvent{
@@ -643,6 +701,40 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 	}
 
 	return p.buildUsage(inputTokens, outputTokens), nil
+}
+
+func (p *AnthropicProvider) newHTTPStatusError(statusCode int, rawBody []byte) error {
+	trimmed := strings.TrimSpace(string(rawBody))
+	statusErr := &resilience.HTTPStatusError{
+		StatusCode: statusCode,
+		Body:       trimmed,
+	}
+	var env anthropicErrorEnvelope
+	if trimmed != "" && json.Unmarshal([]byte(trimmed), &env) == nil && env.Error != nil {
+		return &AnthropicAPIError{
+			StatusErr:    statusErr,
+			ErrorType:    sanitizeAnthropicErrorField(env.Error.Type, p.cfg.APIKey, maxAnthropicErrTypeRunes),
+			ErrorMessage: sanitizeAnthropicErrorField(env.Error.Message, p.cfg.APIKey, maxAnthropicErrMsgRunes),
+		}
+	}
+	return &AnthropicAPIError{
+		StatusErr: statusErr,
+	}
+}
+
+func sanitizeAnthropicErrorField(raw, apiKey string, maxRunes int) string {
+	cleaned := strings.Join(strings.Fields(raw), " ")
+	if cleaned == "" {
+		return ""
+	}
+	if len(apiKey) >= 8 {
+		cleaned = strings.ReplaceAll(cleaned, apiKey, "[REDACTED]")
+	}
+	runes := []rune(cleaned)
+	if maxRunes > 0 && len(runes) > maxRunes {
+		return string(runes[:maxRunes]) + "..."
+	}
+	return cleaned
 }
 
 func (p *AnthropicProvider) buildUsage(inputTokens, outputTokens int) Usage {

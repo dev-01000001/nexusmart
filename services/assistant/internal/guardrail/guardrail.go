@@ -701,6 +701,9 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 				continue
 			}
 			rawName := strings.TrimSpace(text[loc[2]:loc[3]])
+			if isBoldFieldLabel(text, rawName, loc[1]) {
+				continue
+			}
 			foldedName := foldVietnamese(rawName)
 			if foldedName == "" || genericBoldLabels[foldedName] {
 				continue
@@ -892,6 +895,22 @@ func isBudgetEchoPrefix(text string, matchStart int) bool {
 func hasProductListingCue(folded string) bool {
 	for _, cue := range []string{"gia:", "gia ", "con hang", "het hang", "ma:", "sku", "san pham", "phan loai", "vnd", "dong", "₫"} {
 		if strings.Contains(folded, cue) {
+			return true
+		}
+	}
+	return false
+}
+
+// isBoldFieldLabel reports whether a bold span acts as a key/field label rather than a
+// product name — specifically when the span ends with ":" (e.g. "**Quy cách:**") or is
+// immediately followed by ":" on the same line (e.g. "**Giá**:").
+func isBoldFieldLabel(text, rawName string, boldEnd int) bool {
+	if strings.HasSuffix(rawName, ":") {
+		return true
+	}
+	if boldEnd < len(text) {
+		rest := strings.TrimLeft(text[boldEnd:], " \t")
+		if strings.HasPrefix(rest, ":") {
 			return true
 		}
 	}

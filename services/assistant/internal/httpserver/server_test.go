@@ -5,16 +5,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/auth/authtest"
+	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
@@ -302,5 +305,87 @@ func TestHTTPServerJWTRevocationFailClosed(t *testing.T) {
 	resp, _ = postChat("")
 	if resp.StatusCode != http.StatusOK || streamCalls != 2 {
 		t.Fatalf("anonymous request during redis error: want 200 calls=2, got status=%d calls=%d", resp.StatusCode, streamCalls)
+	}
+}
+
+func TestHTTPServer_AnthropicErrorLoggedWithTypeAndMessage(t *testing.T) {
+	const testAPIKey = "sk-ant-test-secret-key-987654321"
+	const testUserPII = "0912345678"
+
+	var callCount atomic.Int32
+	anthropicSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := callCount.Add(1)
+		if n == 1 {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":20}}}\n\n")
+			_, _ = io.WriteString(w, "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_ord_1\",\"name\":\"get_order_status\",\"input\":{}}}\n\n")
+			_, _ = io.WriteString(w, "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n")
+			_, _ = io.WriteString(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":5}}\n\n")
+			_, _ = io.WriteString(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.1.tool_use.input: Field required"}}`)
+	}))
+	defer anthropicSrv.Close()
+
+	provider, err := llm.NewAnthropicProvider(llm.AnthropicConfig{
+		BaseURL: anthropicSrv.URL,
+		APIKey:  testAPIKey,
+		Model:   "claude-sonnet-4-6",
+		Timeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("NewAnthropicProvider: %v", err)
+	}
+
+	var logBuf bytes.Buffer
+	log := logger.New("assistant-test", logger.WithWriter(&logBuf))
+
+	toolReg := tools.NewRegistry(nil, nil, nil, guardrail.New(), log)
+	svc := service.New(service.Deps{
+		LLM:       provider,
+		Guardrail: guardrail.New(),
+		Tools:     toolReg,
+		Logger:    log,
+	})
+
+	handler := New(Config{
+		ServiceName: "assistant-test",
+		Service:     svc,
+		Logger:      log,
+	})
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	reqBody := `{"shop_id":"shop-tra","messages":[{"role":"user","content":"SĐT ` + testUserPII + ` kiểm tra đơn hàng giúp em"}]}`
+	resp, err := http.Post(srv.URL+"/assistant/chat", "application/json", strings.NewReader(reqBody))
+	if err != nil {
+		t.Fatalf("POST /assistant/chat: %v", err)
+	}
+	defer resp.Body.Close()
+
+	rawSSE, _ := io.ReadAll(resp.Body)
+	sseText := string(rawSSE)
+	if !strings.Contains(sseText, "event: error") || !strings.Contains(sseText, "UPSTREAM_ERROR") {
+		t.Fatalf("expected SSE UPSTREAM_ERROR event, got:\n%s", sseText)
+	}
+	if strings.Contains(sseText, "invalid_request_error") || strings.Contains(sseText, testAPIKey) {
+		t.Errorf("SSE error event must not leak internal Anthropic details or API key:\n%s", sseText)
+	}
+
+	logOutput := logBuf.String()
+	if !strings.Contains(logOutput, "invalid_request_error") {
+		t.Errorf("assistant log must contain Anthropic error type 'invalid_request_error', got:\n%s", logOutput)
+	}
+	if !strings.Contains(logOutput, "messages.1.content.1.tool_use.input: Field required") {
+		t.Errorf("assistant log must contain Anthropic error message, got:\n%s", logOutput)
+	}
+	if strings.Contains(logOutput, testAPIKey) {
+		t.Errorf("assistant log must not contain API key, got:\n%s", logOutput)
+	}
+	if strings.Contains(logOutput, testUserPII) || strings.Contains(logOutput, "kiểm tra đơn hàng") {
+		t.Errorf("assistant log must not contain request body or user PII, got:\n%s", logOutput)
 	}
 }

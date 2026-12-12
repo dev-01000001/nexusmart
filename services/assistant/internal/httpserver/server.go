@@ -208,6 +208,12 @@ func handleChatSSE(svc ChatStreamer, jwtMgr *auth.Manager, revoker auth.TokenRev
 
 		statusCode, errCode, msg, retryAfter := mapDomainError(err)
 		if !started {
+			if statusCode >= http.StatusInternalServerError {
+				log.WarnContext(ctx, "assistant chat request failed",
+					slog.String("code", errCode),
+					slog.String("error", err.Error()),
+				)
+			}
 			writeError(w, r, statusCode, errCode, msg, retryAfter)
 			return
 		}

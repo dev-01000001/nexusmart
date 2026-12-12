@@ -342,3 +342,82 @@ func TestVerifyGrounding(t *testing.T) {
 		}
 	})
 }
+
+func TestVerifyGrounding_BoldFieldLabels(t *testing.T) {
+	eng := New()
+	retrieved := []GroundedProduct{
+		{
+			ID:        "prod-tra-xanh-01",
+			ShopID:    "shop-tra-thai-nguyen",
+			Name:      "Trà xanh cánh xoăn thu hái thủ công",
+			PricesVND: []int64{110000},
+		},
+	}
+
+	t.Run("bold field labels ending with colon pass", func(t *testing.T) {
+		text := "Trà xanh cánh xoăn thu hái thủ công có:\n" +
+			"- **Quy cách:** Gói 100 g — Hút chân không\n" +
+			"- **Giá:** 110.000₫\n" +
+			"- **Tình trạng:** Còn hàng"
+
+		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved); h {
+			t.Fatalf("expected bold field labels with trailing colon inside ** to pass, got reasons=%v", reasons)
+		}
+		for _, line := range strings.Split(text, "\n") {
+			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved); h {
+				t.Fatalf("expected streamed line %q to pass, got reasons=%v", line, reasons)
+			}
+		}
+	})
+
+	t.Run("bold field labels followed by colon pass", func(t *testing.T) {
+		text := "Trà xanh cánh xoăn thu hái thủ công có:\n" +
+			"- **Quy cách**: Gói 100 g — Hút chân không\n" +
+			"- **Giá**: 110.000₫\n" +
+			"- **Tình trạng**: Còn hàng"
+
+		if h, reasons := eng.VerifyGrounding(text, "shop-tra-thai-nguyen", retrieved); h {
+			t.Fatalf("expected bold field labels followed by colon to pass, got reasons=%v", reasons)
+		}
+		for _, line := range strings.Split(text, "\n") {
+			if h, reasons := eng.VerifyGrounding(line, "shop-tra-thai-nguyen", retrieved); h {
+				t.Fatalf("expected streamed line %q to pass, got reasons=%v", line, reasons)
+			}
+		}
+	})
+
+	t.Run("ungrounded bold product name still blocked", func(t *testing.T) {
+		cases := []string{
+			"- **Trà Ô Long Đài Loan**",
+			"- **Trà Ô Long Đài Loan** — Giá: 110.000₫",
+			"- **Trà Ô Long: Phiên Bản Đặc Biệt**",
+		}
+		for _, txt := range cases {
+			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved)
+			if !h {
+				t.Errorf("expected ungrounded bold product %q to be blocked, got pass", txt)
+			}
+			if !strings.Contains(strings.Join(reasons, ","), "ungrounded product name") {
+				t.Errorf("expected ungrounded product name reason for %q, got %v", txt, reasons)
+			}
+		}
+	})
+
+	t.Run("hallucinated price behind bold field label still blocked", func(t *testing.T) {
+		for _, txt := range []string{
+			"- **Giá:** 99.000₫",
+			"- **Giá**: 99.000₫",
+		} {
+			h, reasons := eng.VerifyGrounding(txt, "shop-tra-thai-nguyen", retrieved)
+			if !h {
+				t.Errorf("expected hallucinated price in %q to be blocked", txt)
+			}
+			if !strings.Contains(strings.Join(reasons, ","), "ungrounded product price") {
+				t.Errorf("expected ungrounded product price reason for %q, got %v", txt, reasons)
+			}
+		}
+		if h, _ := eng.VerifyGrounding("- **Giá:** 99.000₫", "shop-tra-thai-nguyen", nil); !h {
+			t.Errorf("expected hallucinated price on empty retrieval to be blocked")
+		}
+	})
+}

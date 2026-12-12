@@ -305,6 +305,252 @@ func TestAnthropicProvider_RetryAndCircuitBreaker(t *testing.T) {
 	})
 }
 
+func TestAnthropicProvider_ToolUseEmptyInputAndBlockFields(t *testing.T) {
+	var rawPayload []byte
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawPayload, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":10}}}\n\n")
+		_, _ = io.WriteString(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"OK\"}}\n\n")
+		_, _ = io.WriteString(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":2}}\n\n")
+		_, _ = io.WriteString(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	}))
+	defer srv.Close()
+
+	p, err := NewAnthropicProvider(AnthropicConfig{
+		BaseURL: srv.URL,
+		APIKey:  "sk-ant-test-key-123456",
+		Model:   "claude-sonnet-4-6",
+		Timeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("NewAnthropicProvider: %v", err)
+	}
+
+	_, err = p.StreamChat(context.Background(), ChatRequest{
+		SystemPrompt: "System rules",
+		Messages: []Message{
+			{Role: RoleUser, Content: "Đơn hàng của em ở shop mình giao tới đâu rồi?"},
+			{
+				Role:    RoleAssistant,
+				Content: "Để em kiểm tra đơn hàng cho anh/chị.",
+				ToolCalls: []ToolCall{
+					{ID: "toolu_empty", Name: "get_order_status", Arguments: map[string]any{}},
+					{ID: "toolu_nil", Name: "get_order_status", Arguments: nil},
+					{ID: "toolu_args", Name: "search_products", Arguments: map[string]any{"query": "trà xanh"}},
+				},
+			},
+			{Role: RoleTool, ToolCallID: "toolu_empty", ToolName: "get_order_status", Content: `{"ok":true,"data":{"orders":[]}}`},
+			{Role: RoleTool, ToolCallID: "toolu_nil", ToolName: "get_order_status", Content: `{"ok":true}`},
+			{Role: RoleTool, ToolCallID: "toolu_args", ToolName: "search_products", Content: `{"ok":true,"data":{"products":[]}}`},
+		},
+		Tools: allPublicTools(),
+	}, func(StreamEvent) error { return nil })
+	if err != nil {
+		t.Fatalf("StreamChat error: %v", err)
+	}
+
+	var reqBody struct {
+		Messages []struct {
+			Role    string          `json:"role"`
+			Content json.RawMessage `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(rawPayload, &reqBody); err != nil {
+		t.Fatalf("unmarshal captured payload: %v (raw=%s)", err, string(rawPayload))
+	}
+	if len(reqBody.Messages) != 3 {
+		t.Fatalf("expected 3 messages (user, assistant, merged tool_result user), got %d", len(reqBody.Messages))
+	}
+
+	// Verify assistant message blocks: 1 text block + 3 tool_use blocks.
+	var assistantBlocks []map[string]json.RawMessage
+	if err := json.Unmarshal(reqBody.Messages[1].Content, &assistantBlocks); err != nil {
+		t.Fatalf("unmarshal assistant content blocks: %v (raw=%s)", err, string(reqBody.Messages[1].Content))
+	}
+	if len(assistantBlocks) != 4 {
+		t.Fatalf("expected 4 assistant content blocks (1 text + 3 tool_use), got %d", len(assistantBlocks))
+	}
+
+	// Block 0: text must NOT have "input".
+	if string(assistantBlocks[0]["type"]) != `"text"` {
+		t.Fatalf("block 0: expected type=text, got %s", string(assistantBlocks[0]["type"]))
+	}
+	if _, hasInput := assistantBlocks[0]["input"]; hasInput {
+		t.Errorf("text block must NOT contain input field, got %s", string(reqBody.Messages[1].Content))
+	}
+
+	// Block 1: empty map tool_use MUST have "input": {}.
+	if string(assistantBlocks[1]["type"]) != `"tool_use"` || string(assistantBlocks[1]["id"]) != `"toolu_empty"` {
+		t.Fatalf("block 1: unexpected tool_use header: %v", assistantBlocks[1])
+	}
+	rawEmptyInput, hasEmptyInput := assistantBlocks[1]["input"]
+	if !hasEmptyInput {
+		t.Errorf("tool_use with empty map args MUST include \"input\":{}, got block %v", assistantBlocks[1])
+	} else if string(rawEmptyInput) != "{}" {
+		t.Errorf("tool_use with empty map args: expected \"input\":{}, got %s", string(rawEmptyInput))
+	}
+
+	// Block 2: nil map tool_use MUST have "input": {}.
+	if string(assistantBlocks[2]["type"]) != `"tool_use"` || string(assistantBlocks[2]["id"]) != `"toolu_nil"` {
+		t.Fatalf("block 2: unexpected tool_use header: %v", assistantBlocks[2])
+	}
+	rawNilInput, hasNilInput := assistantBlocks[2]["input"]
+	if !hasNilInput {
+		t.Errorf("tool_use with nil args MUST include \"input\":{}, got block %v", assistantBlocks[2])
+	} else if string(rawNilInput) != "{}" {
+		t.Errorf("tool_use with nil args: expected \"input\":{}, got %s", string(rawNilInput))
+	}
+
+	// Block 3: non-empty map tool_use preserves arguments.
+	rawArgsInput, hasArgsInput := assistantBlocks[3]["input"]
+	if !hasArgsInput {
+		t.Errorf("tool_use with args MUST include input field")
+	} else {
+		var gotArgs map[string]any
+		if err := json.Unmarshal(rawArgsInput, &gotArgs); err != nil || gotArgs["query"] != "trà xanh" {
+			t.Errorf("tool_use args mismatch: raw=%s err=%v", string(rawArgsInput), err)
+		}
+	}
+
+	// Verify tool_result blocks do NOT have "input".
+	var toolResultBlocks []map[string]json.RawMessage
+	if err := json.Unmarshal(reqBody.Messages[2].Content, &toolResultBlocks); err != nil {
+		t.Fatalf("unmarshal tool_result blocks: %v", err)
+	}
+	if len(toolResultBlocks) != 3 {
+		t.Fatalf("expected 3 merged tool_result blocks, got %d", len(toolResultBlocks))
+	}
+	for i, blk := range toolResultBlocks {
+		if string(blk["type"]) != `"tool_result"` {
+			t.Errorf("tool_result block %d: expected type=tool_result, got %s", i, string(blk["type"]))
+		}
+		if _, hasInput := blk["input"]; hasInput {
+			t.Errorf("tool_result block %d must NOT contain input field: %v", i, blk)
+		}
+	}
+}
+
+func TestAnthropicProvider_HTTPErrorIncludesTypeAndMessage(t *testing.T) {
+	const testAPIKey = "sk-ant-secret-api-key-99887766"
+	const testPromptPII = "sdt 0912345678 nguyen van a"
+
+	cases := []struct {
+		name          string
+		statusCode    int
+		body          string
+		wantType      string
+		wantMsg       string
+		wantTransient bool
+		forbidSubstrs []string
+	}{
+		{
+			name:          "400 invalid_request_error",
+			statusCode:    http.StatusBadRequest,
+			body:          `{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.1.tool_use.input: Field required"}}`,
+			wantType:      "invalid_request_error",
+			wantMsg:       "messages.1.content.1.tool_use.input: Field required",
+			wantTransient: false,
+			forbidSubstrs: []string{testAPIKey, testPromptPII},
+		},
+		{
+			name:          "529 overloaded_error",
+			statusCode:    529,
+			body:          `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,
+			wantType:      "overloaded_error",
+			wantMsg:       "Overloaded",
+			wantTransient: true,
+			forbidSubstrs: []string{testAPIKey, testPromptPII},
+		},
+		{
+			name:          "500 api_error",
+			statusCode:    http.StatusInternalServerError,
+			body:          `{"type":"error","error":{"type":"api_error","message":"Internal server error"}}`,
+			wantType:      "api_error",
+			wantMsg:       "Internal server error",
+			wantTransient: true,
+			forbidSubstrs: []string{testAPIKey, testPromptPII},
+		},
+		{
+			name:          "redacts echoed api key in error message",
+			statusCode:    http.StatusUnauthorized,
+			body:          `{"type":"error","error":{"type":"authentication_error","message":"invalid key ` + testAPIKey + `"}}`,
+			wantType:      "authentication_error",
+			wantMsg:       "[REDACTED]",
+			wantTransient: false,
+			forbidSubstrs: []string{testAPIKey, testPromptPII},
+		},
+		{
+			name:          "non-json proxy error does not dump raw html body",
+			statusCode:    http.StatusBadGateway,
+			body:          `<html><body>proxy error sensitive dump</body></html>`,
+			wantType:      "",
+			wantMsg:       "",
+			wantTransient: true,
+			forbidSubstrs: []string{"sensitive dump", testAPIKey, testPromptPII},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.statusCode)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+
+			p, err := NewAnthropicProvider(AnthropicConfig{
+				BaseURL: srv.URL,
+				APIKey:  testAPIKey,
+				Timeout: 5 * time.Second,
+			})
+			if err != nil {
+				t.Fatalf("NewAnthropicProvider: %v", err)
+			}
+			p.retryAttempts = 1
+			p.retryBackoff = time.Millisecond
+
+			checkErr := func(label string, gotErr error) {
+				t.Helper()
+				if gotErr == nil {
+					t.Fatalf("%s: expected error for HTTP %d, got nil", label, tc.statusCode)
+				}
+				var httpErr *resilience.HTTPStatusError
+				if !errors.As(gotErr, &httpErr) || httpErr.StatusCode != tc.statusCode {
+					t.Fatalf("%s: expected wrapped HTTPStatusError(%d), got %v", label, tc.statusCode, gotErr)
+				}
+				if resilience.IsTransientHTTPError(gotErr) != tc.wantTransient {
+					t.Errorf("%s: IsTransientHTTPError=%v, want %v", label, resilience.IsTransientHTTPError(gotErr), tc.wantTransient)
+				}
+				errStr := gotErr.Error()
+				if tc.wantType != "" && !strings.Contains(errStr, tc.wantType) {
+					t.Errorf("%s: error %q must contain API error type %q", label, errStr, tc.wantType)
+				}
+				if tc.wantMsg != "" && !strings.Contains(errStr, tc.wantMsg) {
+					t.Errorf("%s: error %q must contain API error message %q", label, errStr, tc.wantMsg)
+				}
+				for _, forbidden := range tc.forbidSubstrs {
+					if strings.Contains(errStr, forbidden) {
+						t.Errorf("%s: error %q must not contain %q", label, errStr, forbidden)
+					}
+				}
+			}
+
+			_, streamErr := p.StreamChat(context.Background(), ChatRequest{
+				Messages: []Message{{Role: RoleUser, Content: testPromptPII}},
+			}, func(StreamEvent) error { return nil })
+			checkErr("StreamChat", streamErr)
+
+			_, completeErr := p.Complete(context.Background(), CompleteRequest{
+				Prompt: testPromptPII,
+			})
+			checkErr("Complete", completeErr)
+		})
+	}
+}
+
 func TestMockProvider_Turn0Routing(t *testing.T) {
 	mock := NewMockProvider(380, 1900)
 	if mock.Name() != "mock" {

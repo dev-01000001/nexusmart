@@ -384,6 +384,10 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		Temperature: 0.4,
 	})
 	if err != nil {
+		s.logger.WarnContext(ctx, "describe product LLM failed",
+			slog.String("shop_id", cc.SellerShopID),
+			slog.String("error", err.Error()),
+		)
 		return nil, fmt.Errorf("describe product llm: %w", err)
 	}
 
@@ -748,6 +752,10 @@ QUY TẮC BẮT BUỘC:
 		Temperature: 0.3,
 	})
 	if err != nil {
+		s.logger.WarnContext(ctx, "suggest reply LLM failed",
+			slog.String("shop_id", cc.SellerShopID),
+			slog.String("error", err.Error()),
+		)
 		return nil, fmt.Errorf("suggest reply llm: %w", err)
 	}
 
