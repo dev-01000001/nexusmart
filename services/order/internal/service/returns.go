@@ -545,6 +545,9 @@ func (s *OrderService) RespondReturn(ctx context.Context, req *orderv1.RespondRe
 		params.ReturnFeeBearer = &bearer
 		params.DeadlineAt = &dl // Refreshed once tracking attaches; if never created, escalates on expiry.
 		params.Note = fallbackStr(note, "Seller accepted return; awaiting buyer return shipment")
+		// L-21: Defer order.return_updated until SaveReturnShipmentInfo attaches the tracking code
+		// so buyer and seller receive a single AWAITING_SHIPMENT notification with tracking info.
+		params.SkipOutbox = s.clients.Shipping != nil
 	case orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_REJECT:
 		if note == "" {
 			return nil, status.Error(codes.InvalidArgument, "rejection note is required")
@@ -561,7 +564,9 @@ func (s *OrderService) RespondReturn(ctx context.Context, req *orderv1.RespondRe
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
-	s.notifyOutbox()
+	if !params.SkipOutbox {
+		s.notifyOutbox()
+	}
 
 	finalRet := res.Return
 	switch params.TargetStatus {
@@ -942,6 +947,7 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 		params.RequireNotGoodsRecv = true
 		params.DeadlineAt = &dl // Refreshed once tracking attaches; if never created, escalates on expiry.
 		params.Note = fallbackStr(note, "Admin approved return and refund")
+		params.SkipOutbox = s.clients.Shipping != nil
 	case orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REJECT:
 		agg, gErr := s.store.GetReturnRequest(ctx, retID, "")
 		if gErr != nil {
@@ -1004,7 +1010,9 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 	if err != nil {
 		return nil, mapStoreError(err)
 	}
-	s.notifyOutbox()
+	if !params.SkipOutbox {
+		s.notifyOutbox()
+	}
 
 	finalRet := res.Return
 	switch params.TargetStatus {
@@ -1148,7 +1156,9 @@ func returnRefundIdempotencyKey(orderID string, attempt int32) string {
 }
 
 // executeRefundingSideEffects runs all idempotent post-commit side effects for a REFUNDING return
-// (CreateRefund, ReleasePromotionShop, and conditional RestockOrderItems) and marks it REFUNDED once all succeed.
+// (conditional RestockOrderItems, CreateRefund, and ReleasePromotionShop) and marks it REFUNDED once all succeed.
+// When ShouldRestock && !RestockDone (seller confirmed returned goods received), stock is restocked immediately
+// before CreateRefund regardless of whether the refund starts in PENDING or DONE, preserving ConfirmStock -> RestockOrderItems (P0-2).
 // For F11 large refunds that enter PENDING_APPROVAL, the return remains REFUNDING (not REFUNDED) without
 // releasing promotions/stock or re-invoking CreateRefund on watchdog ticks until approved or rejected.
 func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.ReturnRequest, ordAgg *store.OrderAggregate) (*store.ReturnAggregate, error) {
@@ -1175,7 +1185,25 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 
-	// 1. Refund remaining unrefunded balance P - refunded_vnd (or min(refund_amount_vnd, remaining)
+	// 1. Restock items immediately when goods physically reached the seller (ShouldRestock && !RestockDone),
+	// independent of refund settlement status (L-15; applies to both COD and VietQR).
+	// For migrated phase-0b partial returns, restockItems contains only the returned SKUs/quantities from items_json.
+	// P0-2: ConfirmStock(checkout_group_id) runs before RestockOrderItems so stock is never double-added.
+	if curRR.ShouldRestock && !curRR.RestockDone {
+		if sErr := s.restockOrderItemsWithConfirmErr(compCtx, ord.CheckoutGroupID, ord.ID, restockItems); sErr != nil {
+			return nil, fmt.Errorf("RestockOrderItems for return %s (order %s): %w", curRR.ID, ord.ID, sErr)
+		}
+		updated, uErr := s.store.UpdateReturnSideEffectProgress(compCtx, curRR.ID, false, false, true, nil)
+		if uErr != nil {
+			return nil, fmt.Errorf("mark restock_done for return %s (order %s): %w", curRR.ID, ord.ID, uErr)
+		}
+		if updated != nil {
+			curRR = *updated
+			latest.Request = curRR
+		}
+	}
+
+	// 2. Refund remaining unrefunded balance P - refunded_vnd (or min(refund_amount_vnd, remaining)
 	// for migrated phase-0b partial returns; applies to both online and delivered COD).
 	if !curRR.RefundDone {
 		// F11: Already waiting for two-person checker approval — never create another refund or mark REFUNDED.
@@ -1344,7 +1372,7 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		}
 	}
 
-	// 2. Release shop-scoped promotions (coins, shop voucher, flash slots).
+	// 3. Release shop-scoped promotions (coins, shop voucher, flash slots).
 	// For migrated phase-0b partial returns where buyer keeps remaining items (effectiveRefunded < total),
 	// leave promo_released=false and skip ReleasePromotionShop. If concurrent refunds have pushed
 	// effectiveRefunded to 100%, release promotions immediately (and Step 4 re-verifies under lock).
@@ -1367,18 +1395,6 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			if updated, uErr := s.store.UpdateReturnSideEffectProgress(compCtx, curRR.ID, false, true, false, nil); uErr == nil && updated != nil {
 				curRR = *updated
 			}
-		}
-	}
-
-	// 3. Restock items ONLY when goods physically reached the seller without a wrong-goods dispute.
-	// For migrated phase-0b partial returns, restockItems contains only the returned SKUs/quantities from items_json.
-	// P0-2: ConfirmStock(checkout_group_id) runs before RestockOrderItems so stock is never double-added.
-	if curRR.ShouldRestock && !curRR.RestockDone {
-		if sErr := s.restockOrderItemsWithConfirmErr(compCtx, ord.CheckoutGroupID, ord.ID, restockItems); sErr != nil {
-			return nil, fmt.Errorf("RestockOrderItems for return %s (order %s): %w", curRR.ID, ord.ID, sErr)
-		}
-		if updated, uErr := s.store.UpdateReturnSideEffectProgress(compCtx, curRR.ID, false, false, true, nil); uErr == nil && updated != nil {
-			curRR = *updated
 		}
 	}
 
@@ -1815,6 +1831,7 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 		params.ReturnFeeBearer = &bearer
 		params.DeadlineAt = &dl
 		params.Note = "Auto-accepted return after seller response deadline expired"
+		params.SkipOutbox = s.clients.Shipping != nil
 	case orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT:
 		if rr.DeadlineAt == nil || rr.DeadlineAt.After(now) {
 			return store.ErrReturnDeadlineNotReached
@@ -1910,7 +1927,9 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 	if err != nil {
 		return err
 	}
-	s.notifyOutbox()
+	if !params.SkipOutbox {
+		s.notifyOutbox()
+	}
 
 	switch params.TargetStatus {
 	case orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT:

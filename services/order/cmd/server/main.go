@@ -170,7 +170,7 @@ func run() error {
 		grpc.ChainUnaryInterceptor(
 			telemetry.GRPCUnaryServerInterceptor(cfg.ServiceName),
 			red.GRPCUnaryServerInterceptor(),
-			logger.GRPCUnaryServerInterceptor(log),
+			grpcserver.UnaryLoggingInterceptor(log),
 			auth.GRPCUnaryServerInterceptor(jwtMgr, svcMgr),
 		),
 	)
