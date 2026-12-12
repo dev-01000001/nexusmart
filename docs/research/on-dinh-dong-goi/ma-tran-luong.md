@@ -74,6 +74,8 @@ Chạy bằng Chromium headless qua Playwright, khổ 390 và 1440. Ảnh chụp
 | Nhật ký thao tác | A11 | Có dòng mới. `audit_logs` có trigger chặn UPDATE/DELETE |
 | Mua COD 390 px → người bán xử lý 1440 px → webhook hãng → nhận hàng | B05, B06, S04, SHIP03, SHIP04, PAY02 | Đạt: CONFIRMED → PREPARING → SHIPPING → DELIVERED → COMPLETED. Thu COD thành công. Sổ cái 6 bút toán cân. Escrow `pending_release`. Webhook gửi lại trả `duplicate`, timestamp lệch 400 s bị 401 |
 
+Phiên 3 đề nghị thêm (mã R2) luồng xuyên vai trò: đăng ký cửa hàng → quản trị duyệt (UC-A01) → onboarding người bán (UC-S01). Luồng này cần OTP và một bước của quản trị, nên chưa bài e2e nào đi trọn. Sẽ đi bằng trình duyệt ở bước 5.
+
 Chưa đi bằng trình duyệt trong phiên này:
 
 - Thanh toán VietQR và ZaloPay: đã có e2e.
