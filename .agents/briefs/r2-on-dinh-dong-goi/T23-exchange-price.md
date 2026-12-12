@@ -29,7 +29,7 @@ If it fails, return `FailedPrecondition` with the message: `EXCHANGE_PRICE_HIGHE
 
 - `services/order/internal/service/` (code and tests).
 - `services/gateway/internal/httpx/response.go`: add `EXCHANGE_PRICE_HIGHER` to the FailedPrecondition list next to `EXCHANGE_OUT_OF_STOCK` (409), with a test case in the existing errors test.
-- `web/src/lib/server/error-map.ts`: Vietnamese message for `EXCHANGE_PRICE_HIGHER`, with a test in the existing error-map test file.
+- **Do not edit anything under `web/`**, including `web/src/lib/server/error-map.ts` (owned by session 5). The gRPC error message is already a full Vietnamese sentence; the manager will ask session 5 to add the code to error-map.
 - `docs/contracts.md`: only the returns/exchange line mentioning `EXCHANGE_OUT_OF_STOCK`. Add the new code there.
 - **Do not edit** `web/src/features/` (owned by another session) or `tests/e2e`. Grep `tests/e2e` and `tests/e2e-web` for any test that exchanges to a more expensive SKU. If one exists, list it in the report so the manager can handle it; do not edit it.
 
@@ -44,6 +44,5 @@ If it fails, return `FailedPrecondition` with the message: `EXCHANGE_PRICE_HIGHE
 
 - `cd services/order && gofmt -l . && go vet ./... && golangci-lint run ./... && go test -race -count=1 ./...`
 - The gateway httpx test.
-- `cd web && node --test src/lib/server/error-map*.test.mjs` plus `npm run lint` / `npm run format:check`.
 
 Task ID for the report: `t23-exchange-price`.
