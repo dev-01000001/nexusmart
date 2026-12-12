@@ -123,6 +123,22 @@ func (m *Metrics) AddTokens(endpoint, model string, input, output int) {
 	}
 }
 
+// AddCacheTokens increments prompt cache creation and cache read token counters.
+func (m *Metrics) AddCacheTokens(endpoint, model string, cacheCreation, cacheRead int) {
+	if m == nil || m.TokensTotal == nil {
+		return
+	}
+	if model == "" {
+		model = "unknown"
+	}
+	if cacheCreation > 0 {
+		m.TokensTotal.WithLabelValues(endpoint, "cache_creation", model).Add(float64(cacheCreation))
+	}
+	if cacheRead > 0 {
+		m.TokensTotal.WithLabelValues(endpoint, "cache_read", model).Add(float64(cacheRead))
+	}
+}
+
 // AddCostVND increments the integer VND LLM cost counter.
 func (m *Metrics) AddCostVND(endpoint, model string, cost int64) {
 	if m == nil || m.CostVNDTotal == nil || cost <= 0 {

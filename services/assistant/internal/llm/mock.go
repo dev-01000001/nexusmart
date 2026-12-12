@@ -335,8 +335,19 @@ func (m *MockProvider) makeUsage(inTokens, outTokens int) Usage {
 	}
 }
 
+func combinedChatSystemPrompt(req ChatRequest) string {
+	switch {
+	case req.SystemPrompt != "" && req.SystemContext != "":
+		return req.SystemPrompt + "\n\n" + req.SystemContext
+	case req.SystemPrompt != "":
+		return req.SystemPrompt
+	default:
+		return req.SystemContext
+	}
+}
+
 func (m *MockProvider) estimateRequestInputTokens(req ChatRequest) int {
-	total := EstimateTokens(req.SystemPrompt)
+	total := EstimateTokens(combinedChatSystemPrompt(req))
 	for _, msg := range req.Messages {
 		total += EstimateTokens(msg.Content)
 	}

@@ -155,20 +155,22 @@ type OutboxEvent struct {
 
 // UsageLog records token consumption, integer VND cost, latency, and guardrail blocks.
 type UsageLog struct {
-	ID            string    `json:"id"`
-	TraceID       string    `json:"trace_id"`
-	UserID        string    `json:"user_id"`
-	ShopID        string    `json:"shop_id"`
-	Endpoint      string    `json:"endpoint"`
-	Model         string    `json:"model"`
-	InputTokens   int       `json:"input_tokens"`
-	OutputTokens  int       `json:"output_tokens"`
-	CostVND       int64     `json:"cost_vnd"`
-	LatencyMs     int64     `json:"latency_ms"`
-	TTFTMs        int64     `json:"ttft_ms"`
-	CacheHit      bool      `json:"cache_hit"`
-	BlockedReason string    `json:"blocked_reason"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID                       string    `json:"id"`
+	TraceID                  string    `json:"trace_id"`
+	UserID                   string    `json:"user_id"`
+	ShopID                   string    `json:"shop_id"`
+	Endpoint                 string    `json:"endpoint"`
+	Model                    string    `json:"model"`
+	InputTokens              int       `json:"input_tokens"`
+	CacheCreationInputTokens int       `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int       `json:"cache_read_input_tokens"`
+	OutputTokens             int       `json:"output_tokens"`
+	CostVND                  int64     `json:"cost_vnd"`
+	LatencyMs                int64     `json:"latency_ms"`
+	TTFTMs                   int64     `json:"ttft_ms"`
+	CacheHit                 bool      `json:"cache_hit"`
+	BlockedReason            string    `json:"blocked_reason"`
+	CreatedAt                time.Time `json:"created_at"`
 }
 
 // ShopAssistantSettings holds per-shop AI assistant feature toggles (UC-AI10).

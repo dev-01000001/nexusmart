@@ -470,6 +470,7 @@ func (s *Service) recordUsageLog(
 	blockedReason string,
 ) {
 	s.metrics.AddTokens(endpoint, model, usage.InputTokens, usage.OutputTokens)
+	s.metrics.AddCacheTokens(endpoint, model, usage.CacheCreationInputTokens, usage.CacheReadInputTokens)
 	s.metrics.AddCostVND(endpoint, model, usage.CostVND)
 	if strings.TrimSpace(blockedReason) == "" {
 		s.metrics.IncQualityResponse(endpoint, s.activePromptVersion(), model)
@@ -478,19 +479,21 @@ func (s *Service) recordUsageLog(
 		return
 	}
 	err := s.store.SaveUsageLog(ctx, store.UsageLog{
-		TraceID:       telemetry.TraceIDFromContext(ctx),
-		UserID:        userID,
-		ShopID:        shopID,
-		Endpoint:      endpoint,
-		Model:         model,
-		InputTokens:   usage.InputTokens,
-		OutputTokens:  usage.OutputTokens,
-		CostVND:       usage.CostVND,
-		LatencyMs:     latencyMs,
-		TTFTMs:        ttftMs,
-		CacheHit:      cacheHit,
-		BlockedReason: blockedReason,
-		CreatedAt:     s.now().UTC(),
+		TraceID:                  telemetry.TraceIDFromContext(ctx),
+		UserID:                   userID,
+		ShopID:                   shopID,
+		Endpoint:                 endpoint,
+		Model:                    model,
+		InputTokens:              usage.InputTokens,
+		CacheCreationInputTokens: usage.CacheCreationInputTokens,
+		CacheReadInputTokens:     usage.CacheReadInputTokens,
+		OutputTokens:             usage.OutputTokens,
+		CostVND:                  usage.CostVND,
+		LatencyMs:                latencyMs,
+		TTFTMs:                   ttftMs,
+		CacheHit:                 cacheHit,
+		BlockedReason:            blockedReason,
+		CreatedAt:                s.now().UTC(),
 	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "failed to persist assistant usage log", slog.String("error", err.Error()))

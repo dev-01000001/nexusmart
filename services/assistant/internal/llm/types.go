@@ -9,14 +9,24 @@ const (
 	RoleTool      = "tool"
 )
 
+// ThinkingBlock preserves an Anthropic thinking or redacted_thinking content block
+// verbatim so multi-round tool loops can replay it intact ahead of text/tool_use.
+type ThinkingBlock struct {
+	Type      string `json:"type"` // "thinking" | "redacted_thinking"
+	Thinking  string `json:"thinking,omitempty"`
+	Signature string `json:"signature,omitempty"`
+	Data      string `json:"data,omitempty"`
+}
+
 // Message represents a single turn in a conversation, including optional tool calls/results.
 type Message struct {
-	Role       string     `json:"role"`
-	Content    string     `json:"content,omitempty"`
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string     `json:"tool_call_id,omitempty"`
-	ToolName   string     `json:"tool_name,omitempty"`
-	IsError    bool       `json:"is_error,omitempty"`
+	Role           string          `json:"role"`
+	Content        string          `json:"content,omitempty"`
+	ThinkingBlocks []ThinkingBlock `json:"thinking_blocks,omitempty"`
+	ToolCalls      []ToolCall      `json:"tool_calls,omitempty"`
+	ToolCallID     string          `json:"tool_call_id,omitempty"`
+	ToolName       string          `json:"tool_name,omitempty"`
+	IsError        bool            `json:"is_error,omitempty"`
 }
 
 // ToolDefinition describes a callable function exposed to the LLM.
@@ -35,42 +45,51 @@ type ToolCall struct {
 
 // ChatRequest is sent to Provider.StreamChat.
 type ChatRequest struct {
-	Model        string
-	SystemPrompt string
-	Messages     []Message
-	Tools        []ToolDefinition
-	MaxTokens    int
-	Temperature  float64
-	ShopID       string
-	UserRole     string
+	Model         string
+	SystemPrompt  string
+	SystemContext string
+	Messages      []Message
+	Tools         []ToolDefinition
+	MaxTokens     int
+	Temperature   float64
+	ShopID        string
+	UserRole      string
 }
 
 // EventType enumerates streaming event types from the LLM.
 type EventType string
 
 const (
-	EventToken    EventType = "token"
-	EventToolCall EventType = "tool_call"
+	EventToken         EventType = "token"
+	EventToolCall      EventType = "tool_call"
+	EventThinkingBlock EventType = "thinking_block"
+	EventStopReason    EventType = "stop_reason"
 )
 
 // StreamEvent is emitted incrementally while streaming a model turn.
 type StreamEvent struct {
-	Type     EventType
-	Text     string
-	ToolCall *ToolCall
+	Type          EventType
+	Text          string
+	ToolCall      *ToolCall
+	ThinkingBlock *ThinkingBlock
+	StopReason    string
 }
 
 // Usage tracks token consumption and integer VND cost for an LLM call.
 type Usage struct {
-	InputTokens  int   `json:"input_tokens"`
-	OutputTokens int   `json:"output_tokens"`
-	TotalTokens  int   `json:"total_tokens"`
-	CostVND      int64 `json:"cost_vnd"`
+	InputTokens              int   `json:"input_tokens"`
+	CacheCreationInputTokens int   `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int   `json:"cache_read_input_tokens"`
+	OutputTokens             int   `json:"output_tokens"`
+	TotalTokens              int   `json:"total_tokens"`
+	CostVND                  int64 `json:"cost_vnd"`
 }
 
 // Add accumulates token counts and VND cost from other into u.
 func (u *Usage) Add(other Usage) {
 	u.InputTokens += other.InputTokens
+	u.CacheCreationInputTokens += other.CacheCreationInputTokens
+	u.CacheReadInputTokens += other.CacheReadInputTokens
 	u.OutputTokens += other.OutputTokens
 	u.TotalTokens += other.TotalTokens
 	u.CostVND += other.CostVND
@@ -90,8 +109,9 @@ type CompleteRequest struct {
 
 // CompleteResponse is returned by Provider.Complete.
 type CompleteResponse struct {
-	Text  string
-	Usage Usage
+	Text       string
+	Usage      Usage
+	StopReason string
 }
 
 // Provider abstracts LLM backends (`mock` or `anthropic`).

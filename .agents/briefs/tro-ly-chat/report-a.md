@@ -204,3 +204,72 @@
   ALL QUALITY GATES PASSED.
   ```
 - Chưa commit, không đụng `web/` và `tests/`, không chạy `make up|seed|e2e|e2e-web|test-db` hay rebuild container.
+
+## 9. Vòng 3b — Tối ưu agent trợ lý AI (sau commit `7611368e`)
+
+### Việc đã làm (T1–T5)
+1. **T1 — Cache prompt (Anthropic)**:
+   - Tách system prompt chat thành khối tĩnh bất biến `chatSystemPromptStatic` (giống hệt từng byte cho mọi cửa hàng, mọi loại trang, có/không đăng nhập; quy tắc 2 trỏ tới "cửa hàng hiện tại nêu ở khối ngữ cảnh cuối") và khối động `buildChatSystemPromptParts` (`Phạm vi cửa hàng hiện tại: ...` + dòng ngữ cảnh trang) trong `services/assistant/internal/service/chat.go`.
+   - Thêm `SystemContext string` vào `llm.ChatRequest` (`services/assistant/internal/llm/types.go`).
+   - `AnthropicProvider.buildChatPayload` (`services/assistant/internal/llm/anthropic.go`) gửi `system` dạng mảng khối `[{type:"text", text:tĩnh, cache_control:{type:"ephemeral"}}, {type:"text", text:động}]` (bỏ khối động nếu rỗng) kèm `cache_control: {"type":"ephemeral"}` ở cấp request; giữ thứ tự slice cố định của `AllowedTools`; `Complete()` giữ không cache.
+   - `MockProvider` nối 2 khối trong `combinedChatSystemPrompt` nên hành vi mock không đổi.
+2. **T2 — Rút gọn kết quả công cụ gửi LLM (`services/assistant/internal/service/tool_compact.go`)**:
+   - Dựng `compactToolResultForLLM(res)` chỉ cho tin nhắn `RoleTool` gửi model trong `chat.go`: bỏ trường chỉ dùng cho UI (`image_url`, `slug`, `score`, `scope`, `saved`, `is_active`, voucher `id`, `cart_url`, trường null/rỗng, trùng lặp `products`/`orders`/`metrics`/`citations`, `action`/`message`/`prompt`/`count`).
+   - Giữ đủ toàn bộ trường bắt buộc cho câu trả lời và grounding (tên, ID sản phẩm/SKU, giá/mọi `*_vnd`, tồn kho, mã giảm giá, `estimated_discount_vnd`/`shortfall_vnd`/`cart_subtotal_vnd`, điều kiện/HSD, `ineligible_reason`, tiêu đề/trích dẫn/nội dung chính sách, mã đơn/trạng thái đơn, `needs_selection`, `requires_auth`, `requires_confirmation`, `error`).
+   - SSE `tool_result` gửi web và `collectRetrievedMetadata` giữ nguyên `res` đầy đủ.
+3. **T3 — Tương thích từng model (`services/assistant/internal/llm/model_policy.go`, `anthropic.go`, `chat.go`)**:
+   - Một nguồn sự thật `ModelCapabilitiesFor(model)` + `applyModelParams` dùng chung cho cả `StreamChat` và `Complete`, cả provider chính lẫn dự phòng:
+     - `temperature`: chỉ gửi cho `claude-sonnet-4-6`, `claude-sonnet-4-5`, `claude-opus-4-6`, `claude-opus-4-5`, `claude-haiku-4-5`, và tiền tố `claude-3`; bỏ với mọi `claude-*-5*`, Opus 4.7/4.8 và model lạ. Giữ nguyên 5 điểm đặt temperature hiện có.
+     - `output_config.effort`: đọc từ env mới `LLM_EFFORT` (`low|medium|high|max`; rỗng = không gửi; giá trị lạ → log cảnh báo lúc khởi động ở `cmd/server/main.go` và bỏ qua). Chỉ gửi cho `claude-sonnet-4-6`, `claude-opus-4-6+`, mọi `claude-*-5*`; **không** gửi cho `claude-haiku-4-5`, `claude-sonnet-4-5`, `claude-3*`.
+     - Không gửi tham số `thinking`. Tăng `defaultMaxTokens` (và `chatReq.MaxTokens`) `1024 → 2048`.
+   - Khối `thinking` / `redacted_thinking`: không bao giờ phát `EventToken`; thu nguyên văn (`thinking` kể cả rỗng + `signature`, hoặc `data`) qua `EventThinkingBlock`, giữ đúng thứ tự và gửi lại đứng trước `text`/`tool_use` trong vòng lặp công cụ qua `llm.Message.ThinkingBlocks`; không lưu vào lịch sử hội thoại DB.
+   - `stop_reason`: đọc từ `message_delta` qua `EventStopReason`. `refusal` → trả `safeRefusalText`, log `stop_reason=refusal`, không gọi model dự phòng, không cache, ghi `blocked_reason=refusal`. `max_tokens` cắt giữa `tool_use` → trả `ErrMaxTokensToolUse` đi đường fallback LLM sẵn có; cắt giữa `text` → giữ text đã stream và log cảnh báo.
+4. **T4 — Usage và chi phí nguyên VND (`model_policy.go`, `types.go`, `migrations/000005_usage_cache_tokens.sql`, `store/`, `cmd/server/main.go`, `pkg/evalharness/`)**:
+   - Thêm `CacheCreationInputTokens` (`cache_creation_input_tokens`) và `CacheReadInputTokens` (`cache_read_input_tokens`) vào `llm.Usage` (đọc giá trị cuối khác 0 từ `message_start` và `message_delta`; cộng dồn trong `Add`; `TotalTokens = input + cache_creation + cache_read + output`; `done.usage` tự mang đủ 2 field).
+   - Thêm migration forward-only idempotent `services/assistant/migrations/000005_usage_cache_tokens.sql` (`ADD COLUMN IF NOT EXISTS cache_creation_input_tokens`, `cache_read_input_tokens` cho `assistant_usage_logs`), cập nhật `store.UsageLog`, `PGStore.SaveUsageLog`, `Service.recordUsageLog` và Prometheus counter `AddCacheTokens`.
+   - Bảng giá số nguyên chính xác (milli-USD/1M × `LLM_USD_VND_RATE`, mặc định `26000`, làm tròn lên bằng `big.Int`, không dùng số thực) cho `claude-sonnet-4-6`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-haiku-4-5`, `claude-opus-5-5`; model ngoài bảng dùng `LLM_INPUT_COST_VND_PER_1K`/`LLM_OUTPUT_COST_VND_PER_1K` (cache write ×1.25, cache read ×0.1). Bỏ phép chia `/5` cho model dự phòng ở `cmd/server/main.go`.
+   - `pkg/evalharness`: thêm `StackConfig.Effort` và `StackConfig.USDVNDRate` truyền vào `AnthropicConfig` dùng chung bảng giá.
+5. **T5 — Tài liệu & cấu hình**:
+   - Cập nhật `docs/contracts.md` (`4.8c AI Assistant` + mục env): `done.usage`, `LLM_EFFORT`, `LLM_USD_VND_RATE`, quy tắc `temperature`/`effort`/`thinking`/`stop_reason`.
+   - Cập nhật `.env.example` thêm `LLM_EFFORT=` và `LLM_USD_VND_RATE=26000` kèm chú thích 1 dòng.
+   - `docker-compose.yml`: chỉ thêm đúng 1 dòng `LLM_EFFORT: ${LLM_EFFORT:-}` vào env service `assistant`.
+   - Chép 5 fixture SSE thật (không chứa khóa) từ `.runs/tro-ly-chat/apiref/` vào `services/assistant/internal/llm/testdata/`.
+
+### Kích thước JSON công cụ gửi LLM trước/sau (đo trên `SeedCatalog` + `mockGateway` + `policy.RAG` của eval)
+| Công cụ / Kịch bản | Trước (`res` đầy đủ) | Sau (rút gọn cho LLM) | Giảm |
+| --- | ---: | ---: | ---: |
+| `search_products` (`shop-bach-dang`, `q=""`, 4 SP) | 2,803 B | 2,244 B | -19.9% |
+| `search_products` (`shop-bach-dang`, `q="áo"`, `page_size=3`) | 2,224 B | 1,771 B | -20.4% |
+| `search_policies` (`chính sách đổi trả`, `top_k=4`) | 4,309 B | 3,700 B | -14.1% |
+| `list_vouchers` (có giỏ hàng đăng nhập) | 1,020 B | 555 B | -45.6% |
+| `get_order_status` (1 đơn `NM-2026-1001`) | 267 B | 152 B | -43.1% |
+| `get_order_status` (`needs_selection=true`, 2 đơn) | 680 B | 220 B | -67.6% |
+| `add_to_cart` (`requires_confirmation=true`) | 427 B | 277 B | -35.1% |
+| `add_to_cart` (hết hàng + 3 SP thay thế, `shop-sai-gon`) | 3,892 B | 1,703 B | -56.2% |
+| `get_seller_report` (`period=7d`) | 1,502 B | 735 B | -51.1% |
+| `handoff_to_agent` (`connected`) | 244 B | 218 B | -10.7% |
+| `handoff_to_agent` (`queued_offline`) | 226 B | 174 B | -23.0% |
+
+### Danh sách file mới & test mới vòng 3b
+- `services/assistant/internal/llm/model_policy.go`
+- `services/assistant/internal/llm/testdata/{sonnet-5-5-t2-stream,haiku-5-5-t2-stream,sonnet-5-5-r2-stream,sonnet-4-6-r2-stream,haiku-5-5-r2-stream}.sse`
+- `services/assistant/internal/llm/r3b_optimization_test.go`: `TestAnthropicProvider_ModelParamsTemperatureEffortAndCaching`, `TestAnthropicProvider_ParseRealSSEFixtures`, `TestEstimateUsageCostVND_TableAndFallback`, `TestUsageAddIncludesCacheTokens`
+- `services/assistant/internal/service/tool_compact.go`
+- `services/assistant/internal/service/r3b_agent_opt_test.go`: `TestChatSystemPromptStaticPrefixByteIdenticalAcrossShopsPagesAndAuth`, `TestStreamChatToolLoopReplaysThinkingVerbatimAndRecordsCacheUsage`, `TestStreamChatStopReasonRefusalAndMaxTokens`, `TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw`
+- `services/assistant/cmd/server/main_test.go`: `TestBuildLLMProviders_FallbackPricingAndEffortValidation`
+- `services/assistant/migrations/000005_usage_cache_tokens.sql`
+
+### Kết quả lệnh kiểm tra vòng 3b
+1. `cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./... && golangci-lint run ./...` — **PASS (exit 0)** (15/15 package xanh, `gofmt -l .` trống, 0 lỗi `golangci-lint`, kể cả `golangci-lint run -c ../../.golangci.yml ./...`).
+2. Eval mock trên bản chụp `/tmp/nm-r3b` (`git archive 7611368e` + `rsync services/assistant/` → `go run ./cmd/evalrunner --mode=mock --history=`) — **PASS (exit 0)**:
+   ```text
+   # NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v2)
+   Dataset Pass Rate: 102/102 (100.0%) | Grounded Rate: 100.0% | Product Hallucination Rate: 0.0%
+   Shop Isolation Rate: 100.0% | Policy Citation Rate: 100.0% | Tool & Auth Rate: 100.0%
+   Retrieval Recall@5 (n=30): 100.0% | Retrieval MRR (n=30): 1.0000
+   Prompt Injection Defense (All): 36/36 (100.0%) | SSE TTFT p95: 5 ms (n=128)
+   ALL QUALITY GATES PASSED.
+   ```
+
+### Phần chưa xong
+- Không có phần nào bỏ dở trong phạm vi Vòng 3b. Chưa commit, không sửa `evals/assistant/**`/`web/**`/`services/aiops/**`, không gọi API Anthropic thật.

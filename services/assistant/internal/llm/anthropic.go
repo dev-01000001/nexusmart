@@ -20,12 +20,16 @@ const (
 	defaultAnthropicBaseURL  = "https://api.anthropic.com"
 	defaultAnthropicModel    = "claude-opus-5-5"
 	defaultAnthropicVersion  = "2023-06-01"
-	defaultMaxTokens         = 1024
+	defaultMaxTokens         = 2048
 	maxSSEScannerBufBytes    = 1024 * 1024 // 1 MiB
 	maxErrorBodyBytes        = 4096
 	maxAnthropicErrTypeRunes = 128
 	maxAnthropicErrMsgRunes  = 512
 )
+
+// ErrMaxTokensToolUse is returned when an Anthropic stream hits stop_reason=max_tokens
+// while generating a tool_use block, allowing StreamChat to invoke its LLM fallback path.
+var ErrMaxTokensToolUse = errors.New("anthropic stream truncated by max_tokens during tool_use")
 
 // AnthropicAPIError wraps a non-2xx HTTP status response from the Anthropic API,
 // preserving parsed API error type and message for logging while unwrapping to
@@ -84,7 +88,9 @@ type AnthropicConfig struct {
 	BaseURL            string
 	APIKey             string
 	Model              string
+	Effort             string
 	Timeout            time.Duration
+	USDVNDRate         int64
 	InputCostVNDPer1K  int64
 	OutputCostVNDPer1K int64
 }
@@ -122,6 +128,14 @@ func NewAnthropicProvider(cfg AnthropicConfig) (*AnthropicProvider, error) {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 45 * time.Second
 	}
+	if cfg.USDVNDRate <= 0 {
+		cfg.USDVNDRate = DefaultUSDVNDRate
+	}
+	if normEffort, ok := NormalizeEffort(cfg.Effort); ok {
+		cfg.Effort = normEffort
+	} else {
+		cfg.Effort = ""
+	}
 	if cfg.InputCostVNDPer1K < 0 {
 		cfg.InputCostVNDPer1K = 0
 	}
@@ -149,19 +163,46 @@ func (p *AnthropicProvider) Name() string {
 	return "anthropic"
 }
 
+type anthropicCacheControl struct {
+	Type string `json:"type"`
+}
+
+type anthropicSystemBlock struct {
+	Type         string                 `json:"type"`
+	Text         string                 `json:"text"`
+	CacheControl *anthropicCacheControl `json:"cache_control,omitempty"`
+}
+
+type anthropicOutputConfig struct {
+	Effort string `json:"effort,omitempty"`
+}
+
 type anthropicRequest struct {
-	Model       string             `json:"model"`
-	MaxTokens   int                `json:"max_tokens"`
-	Temperature *float64           `json:"temperature,omitempty"`
-	System      string             `json:"system,omitempty"`
-	Messages    []anthropicMessage `json:"messages"`
-	Tools       []anthropicTool    `json:"tools,omitempty"`
-	Stream      bool               `json:"stream"`
+	Model        string                 `json:"model"`
+	MaxTokens    int                    `json:"max_tokens"`
+	Temperature  *float64               `json:"temperature,omitempty"`
+	OutputConfig *anthropicOutputConfig `json:"output_config,omitempty"`
+	CacheControl *anthropicCacheControl `json:"cache_control,omitempty"`
+	System       any                    `json:"system,omitempty"`
+	Messages     []anthropicMessage     `json:"messages"`
+	Tools        []anthropicTool        `json:"tools,omitempty"`
+	Stream       bool                   `json:"stream"`
 }
 
 type anthropicMessage struct {
 	Role    string `json:"role"`
 	Content any    `json:"content"`
+}
+
+type anthropicThinkingBlock struct {
+	Type      string `json:"type"`
+	Thinking  string `json:"thinking"`
+	Signature string `json:"signature"`
+}
+
+type anthropicRedactedThinkingBlock struct {
+	Type string `json:"type"`
+	Data string `json:"data"`
 }
 
 type anthropicTextBlock struct {
@@ -206,9 +247,12 @@ type anthropicCompleteResponse struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	} `json:"content"`
-	Usage struct {
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
+	StopReason string `json:"stop_reason"`
+	Usage      struct {
+		InputTokens              int `json:"input_tokens"`
+		CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+		CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+		OutputTokens             int `json:"output_tokens"`
 	} `json:"usage"`
 }
 
@@ -236,7 +280,7 @@ func (p *AnthropicProvider) StreamChat(ctx context.Context, req ChatRequest, onE
 		return Usage{}, errors.New("anthropic api key is required")
 	}
 
-	payload, err := p.buildChatPayload(req, true)
+	model, payload, err := p.buildChatPayload(req, true)
 	if err != nil {
 		return Usage{}, err
 	}
@@ -247,7 +291,7 @@ func (p *AnthropicProvider) StreamChat(ctx context.Context, req ChatRequest, onE
 	}
 	defer handle.close()
 
-	return p.consumeSSE(ctx, handle.resp.Body, onEvent)
+	return p.consumeSSE(ctx, model, handle.resp.Body, onEvent)
 }
 
 // Complete invokes POST <BaseURL>/v1/messages with stream=false and returns the text and usage.
@@ -277,16 +321,15 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 	body := anthropicRequest{
 		Model:     model,
 		MaxTokens: maxTokens,
-		System:    req.SystemPrompt,
 		Messages: []anthropicMessage{
 			{Role: RoleUser, Content: prompt},
 		},
 		Stream: false,
 	}
-	if req.Temperature > 0 {
-		t := req.Temperature
-		body.Temperature = &t
+	if req.SystemPrompt != "" {
+		body.System = req.SystemPrompt
 	}
+	applyModelParams(&body, model, req.Temperature, p.cfg.Effort)
 
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -337,10 +380,17 @@ func (p *AnthropicProvider) Complete(ctx context.Context, req CompleteRequest) (
 		}
 	}
 
-	usage := p.buildUsage(parsed.Usage.InputTokens, parsed.Usage.OutputTokens)
+	usage := p.buildUsage(
+		model,
+		parsed.Usage.InputTokens,
+		parsed.Usage.CacheCreationInputTokens,
+		parsed.Usage.CacheReadInputTokens,
+		parsed.Usage.OutputTokens,
+	)
 	return CompleteResponse{
-		Text:  textBuilder.String(),
-		Usage: usage,
+		Text:       textBuilder.String(),
+		Usage:      usage,
+		StopReason: parsed.StopReason,
 	}, nil
 }
 
@@ -403,7 +453,22 @@ func (p *AnthropicProvider) applyHeaders(req *http.Request, stream bool) {
 	}
 }
 
-func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) ([]byte, error) {
+func applyModelParams(body *anthropicRequest, model string, temperature float64, effort string) {
+	caps := ModelCapabilitiesFor(model)
+	if caps.SupportsTemperature && temperature > 0 {
+		t := temperature
+		body.Temperature = &t
+	} else {
+		body.Temperature = nil
+	}
+	if caps.SupportsEffort {
+		if norm, ok := NormalizeEffort(effort); ok && norm != "" {
+			body.OutputConfig = &anthropicOutputConfig{Effort: norm}
+		}
+	}
+}
+
+func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) (string, []byte, error) {
 	model := strings.TrimSpace(req.Model)
 	if model == "" {
 		model = p.cfg.Model
@@ -415,7 +480,7 @@ func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) ([]by
 
 	msgs := convertToAnthropicMessages(req.Messages)
 	if len(msgs) == 0 {
-		return nil, errors.New("chat messages must not be empty")
+		return "", nil, errors.New("chat messages must not be empty")
 	}
 
 	tools := make([]anthropicTool, 0, len(req.Tools))
@@ -431,19 +496,35 @@ func (p *AnthropicProvider) buildChatPayload(req ChatRequest, stream bool) ([]by
 		})
 	}
 
+	var sysBlocks []anthropicSystemBlock
+	if req.SystemPrompt != "" {
+		sysBlocks = append(sysBlocks, anthropicSystemBlock{
+			Type:         "text",
+			Text:         req.SystemPrompt,
+			CacheControl: &anthropicCacheControl{Type: "ephemeral"},
+		})
+	}
+	if req.SystemContext != "" {
+		sysBlocks = append(sysBlocks, anthropicSystemBlock{
+			Type: "text",
+			Text: req.SystemContext,
+		})
+	}
+
 	body := anthropicRequest{
-		Model:     model,
-		MaxTokens: maxTokens,
-		System:    req.SystemPrompt,
-		Messages:  msgs,
-		Tools:     tools,
-		Stream:    stream,
+		Model:        model,
+		MaxTokens:    maxTokens,
+		CacheControl: &anthropicCacheControl{Type: "ephemeral"},
+		Messages:     msgs,
+		Tools:        tools,
+		Stream:       stream,
 	}
-	if req.Temperature > 0 {
-		t := req.Temperature
-		body.Temperature = &t
+	if len(sysBlocks) > 0 {
+		body.System = sysBlocks
 	}
-	return json.Marshal(body)
+	applyModelParams(&body, model, req.Temperature, p.cfg.Effort)
+	raw, err := json.Marshal(body)
+	return model, raw, err
 }
 
 func convertToAnthropicMessages(messages []Message) []anthropicMessage {
@@ -457,14 +538,29 @@ func convertToAnthropicMessages(messages []Message) []anthropicMessage {
 				Content: m.Content,
 			})
 		case RoleAssistant:
-			if len(m.ToolCalls) == 0 {
+			if len(m.ThinkingBlocks) == 0 && len(m.ToolCalls) == 0 {
 				out = append(out, anthropicMessage{
 					Role:    RoleAssistant,
 					Content: m.Content,
 				})
 				continue
 			}
-			blocks := make([]any, 0, len(m.ToolCalls)+1)
+			blocks := make([]any, 0, len(m.ThinkingBlocks)+len(m.ToolCalls)+1)
+			for _, tb := range m.ThinkingBlocks {
+				switch tb.Type {
+				case "redacted_thinking":
+					blocks = append(blocks, anthropicRedactedThinkingBlock{
+						Type: "redacted_thinking",
+						Data: tb.Data,
+					})
+				default:
+					blocks = append(blocks, anthropicThinkingBlock{
+						Type:      "thinking",
+						Thinking:  tb.Thinking,
+						Signature: tb.Signature,
+					})
+				}
+			}
 			if m.Content != "" {
 				blocks = append(blocks, anthropicTextBlock{
 					Type: "text",
@@ -508,49 +604,87 @@ type sseToolBlock struct {
 	jsonBuf    strings.Builder
 }
 
+type sseThinkingBlock struct {
+	blockType string
+	thinking  strings.Builder
+	signature strings.Builder
+	data      string
+}
+
+type sseUsagePayload struct {
+	InputTokens              int `json:"input_tokens"`
+	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+	OutputTokens             int `json:"output_tokens"`
+}
+
 type sseEnvelope struct {
 	Type    string `json:"type"`
 	Index   int    `json:"index"`
 	Message *struct {
-		Usage struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
-		} `json:"usage"`
+		Usage sseUsagePayload `json:"usage"`
 	} `json:"message"`
 	ContentBlock *struct {
-		Type  string         `json:"type"`
-		Text  string         `json:"text"`
-		ID    string         `json:"id"`
-		Name  string         `json:"name"`
-		Input map[string]any `json:"input"`
+		Type      string         `json:"type"`
+		Text      string         `json:"text"`
+		Thinking  string         `json:"thinking"`
+		Signature string         `json:"signature"`
+		Data      string         `json:"data"`
+		ID        string         `json:"id"`
+		Name      string         `json:"name"`
+		Input     map[string]any `json:"input"`
 	} `json:"content_block"`
 	Delta *struct {
 		Type        string `json:"type"`
 		Text        string `json:"text"`
+		Thinking    string `json:"thinking"`
+		Signature   string `json:"signature"`
 		PartialJSON string `json:"partial_json"`
+		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
-	Usage *struct {
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
-	} `json:"usage"`
+	Usage *sseUsagePayload `json:"usage"`
 	Error *struct {
 		Type    string `json:"type"`
 		Message string `json:"message"`
 	} `json:"error"`
 }
 
-func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEvent func(StreamEvent) error) (Usage, error) {
+func (p *AnthropicProvider) consumeSSE(ctx context.Context, model string, body io.Reader, onEvent func(StreamEvent) error) (Usage, error) {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 64*1024), maxSSEScannerBufBytes)
 
 	var (
-		inputTokens  int
-		outputTokens int
-		eventName    string
-		dataLines    []string
-		toolBlocks   = make(map[int]*sseToolBlock)
-		stopped      bool
+		inputTokens              int
+		cacheCreationInputTokens int
+		cacheReadInputTokens     int
+		outputTokens             int
+		stopReason               string
+		sawToolUseBlock          bool
+		eventName                string
+		dataLines                []string
+		toolBlocks               = make(map[int]*sseToolBlock)
+		thinkingBlocks           = make(map[int]*sseThinkingBlock)
+		stopped                  bool
 	)
+
+	applyUsage := func(u sseUsagePayload) {
+		if u.InputTokens > 0 {
+			inputTokens = u.InputTokens
+		}
+		if u.CacheCreationInputTokens > 0 {
+			cacheCreationInputTokens = u.CacheCreationInputTokens
+		}
+		if u.CacheReadInputTokens > 0 {
+			cacheReadInputTokens = u.CacheReadInputTokens
+		}
+		if u.OutputTokens > 0 {
+			outputTokens = u.OutputTokens
+		}
+	}
+
+	currentUsage := func() Usage {
+		return p.buildUsage(model, inputTokens, cacheCreationInputTokens, cacheReadInputTokens, outputTokens)
+	}
 
 	dispatch := func() error {
 		if len(dataLines) == 0 {
@@ -577,17 +711,23 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 		switch evType {
 		case "message_start":
 			if env.Message != nil {
-				if env.Message.Usage.InputTokens > 0 {
-					inputTokens = env.Message.Usage.InputTokens
-				}
-				if env.Message.Usage.OutputTokens > 0 {
-					outputTokens = env.Message.Usage.OutputTokens
-				}
+				applyUsage(env.Message.Usage)
 			}
 		case "content_block_start":
 			if env.ContentBlock != nil {
 				switch env.ContentBlock.Type {
+				case "thinking":
+					tb := &sseThinkingBlock{blockType: "thinking"}
+					tb.thinking.WriteString(env.ContentBlock.Thinking)
+					tb.signature.WriteString(env.ContentBlock.Signature)
+					thinkingBlocks[env.Index] = tb
+				case "redacted_thinking":
+					thinkingBlocks[env.Index] = &sseThinkingBlock{
+						blockType: "redacted_thinking",
+						data:      env.ContentBlock.Data,
+					}
 				case "tool_use":
+					sawToolUseBlock = true
 					toolBlocks[env.Index] = &sseToolBlock{
 						id:         env.ContentBlock.ID,
 						name:       env.ContentBlock.Name,
@@ -610,6 +750,14 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 							return err
 						}
 					}
+				case "thinking_delta":
+					if tb, ok := thinkingBlocks[env.Index]; ok {
+						tb.thinking.WriteString(env.Delta.Thinking)
+					}
+				case "signature_delta":
+					if tb, ok := thinkingBlocks[env.Index]; ok {
+						tb.signature.WriteString(env.Delta.Signature)
+					}
 				case "input_json_delta":
 					if blk, ok := toolBlocks[env.Index]; ok {
 						blk.jsonBuf.WriteString(env.Delta.PartialJSON)
@@ -617,6 +765,22 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 				}
 			}
 		case "content_block_stop":
+			if tb, ok := thinkingBlocks[env.Index]; ok {
+				delete(thinkingBlocks, env.Index)
+				if onEvent != nil {
+					if err := onEvent(StreamEvent{
+						Type: EventThinkingBlock,
+						ThinkingBlock: &ThinkingBlock{
+							Type:      tb.blockType,
+							Thinking:  tb.thinking.String(),
+							Signature: tb.signature.String(),
+							Data:      tb.data,
+						},
+					}); err != nil {
+						return err
+					}
+				}
+			}
 			if blk, ok := toolBlocks[env.Index]; ok {
 				delete(toolBlocks, env.Index)
 				args := map[string]any{}
@@ -647,11 +811,14 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 			}
 		case "message_delta":
 			if env.Usage != nil {
-				if env.Usage.InputTokens > 0 {
-					inputTokens = env.Usage.InputTokens
-				}
-				if env.Usage.OutputTokens > 0 {
-					outputTokens = env.Usage.OutputTokens
+				applyUsage(*env.Usage)
+			}
+			if env.Delta != nil && strings.TrimSpace(env.Delta.StopReason) != "" {
+				stopReason = strings.TrimSpace(env.Delta.StopReason)
+				if onEvent != nil {
+					if err := onEvent(StreamEvent{Type: EventStopReason, StopReason: stopReason}); err != nil {
+						return err
+					}
 				}
 			}
 		case "message_stop":
@@ -667,12 +834,12 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 
 	for scanner.Scan() {
 		if err := ctx.Err(); err != nil {
-			return p.buildUsage(inputTokens, outputTokens), err
+			return currentUsage(), err
 		}
 		line := strings.TrimRight(scanner.Text(), "\r")
 		if line == "" {
 			if err := dispatch(); err != nil {
-				return p.buildUsage(inputTokens, outputTokens), err
+				return currentUsage(), err
 			}
 			if stopped {
 				break
@@ -692,15 +859,18 @@ func (p *AnthropicProvider) consumeSSE(ctx context.Context, body io.Reader, onEv
 	}
 
 	if err := scanner.Err(); err != nil {
-		return p.buildUsage(inputTokens, outputTokens), fmt.Errorf("read anthropic sse stream: %w", err)
+		return currentUsage(), fmt.Errorf("read anthropic sse stream: %w", err)
 	}
 	if !stopped {
 		if err := dispatch(); err != nil {
-			return p.buildUsage(inputTokens, outputTokens), err
+			return currentUsage(), err
 		}
 	}
+	if stopReason == "max_tokens" && (len(toolBlocks) > 0 || sawToolUseBlock) {
+		return currentUsage(), ErrMaxTokensToolUse
+	}
 
-	return p.buildUsage(inputTokens, outputTokens), nil
+	return currentUsage(), nil
 }
 
 func (p *AnthropicProvider) newHTTPStatusError(statusCode int, rawBody []byte) error {
@@ -737,11 +907,14 @@ func sanitizeAnthropicErrorField(raw, apiKey string, maxRunes int) string {
 	return cleaned
 }
 
-func (p *AnthropicProvider) buildUsage(inputTokens, outputTokens int) Usage {
-	return Usage{
-		InputTokens:  inputTokens,
-		OutputTokens: outputTokens,
-		TotalTokens:  inputTokens + outputTokens,
-		CostVND:      EstimateCostVND(inputTokens, outputTokens, p.cfg.InputCostVNDPer1K, p.cfg.OutputCostVNDPer1K),
+func (p *AnthropicProvider) buildUsage(model string, inputTokens, cacheCreationInputTokens, cacheReadInputTokens, outputTokens int) Usage {
+	u := Usage{
+		InputTokens:              inputTokens,
+		CacheCreationInputTokens: cacheCreationInputTokens,
+		CacheReadInputTokens:     cacheReadInputTokens,
+		OutputTokens:             outputTokens,
+		TotalTokens:              inputTokens + cacheCreationInputTokens + cacheReadInputTokens + outputTokens,
 	}
+	u.CostVND = EstimateUsageCostVND(model, u, p.cfg.USDVNDRate, p.cfg.InputCostVNDPer1K, p.cfg.OutputCostVNDPer1K)
+	return u
 }

@@ -838,13 +838,13 @@ func (s *PGStore) SaveUsageLog(ctx context.Context, log UsageLog) error {
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO assistant_usage_logs (
 			id, trace_id, user_id, shop_id, endpoint, model,
-			input_tokens, output_tokens, cost_vnd, latency_ms, ttft_ms,
-			cache_hit, blocked_reason, created_at
+			input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens,
+			cost_vnd, latency_ms, ttft_ms, cache_hit, blocked_reason, created_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 	`, log.ID, log.TraceID, log.UserID, log.ShopID, log.Endpoint, log.Model,
-		log.InputTokens, log.OutputTokens, log.CostVND, log.LatencyMs, log.TTFTMs,
-		log.CacheHit, log.BlockedReason, log.CreatedAt)
+		log.InputTokens, log.CacheCreationInputTokens, log.CacheReadInputTokens, log.OutputTokens,
+		log.CostVND, log.LatencyMs, log.TTFTMs, log.CacheHit, log.BlockedReason, log.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("save usage log: %w", err)
 	}

@@ -84,6 +84,8 @@ type SuggestReplyResp struct {
 type StackConfig struct {
 	Mode                string // "mock" or "anthropic"
 	Model               string // default "claude-opus-5-5"
+	Effort              string // optional: "" | "low" | "medium" | "high" | "max"
+	USDVNDRate          int64  // optional: defaults to llm.DefaultUSDVNDRate (26000)
 	AnthropicAPIKey     string
 	AnthropicBaseURL    string
 	UserJWTPrivateKey   string

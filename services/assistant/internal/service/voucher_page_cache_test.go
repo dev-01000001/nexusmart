@@ -15,9 +15,11 @@ import (
 func TestPageContextNormalizationAndFixedSystemPrompt(t *testing.T) {
 	t.Run("unknown kind normalizes to other and untrusted strings never enter system prompt", func(t *testing.T) {
 		var capturedPrompt string
+		var capturedContext string
 		fl := &fakeLLM{
 			streamFn: func(_ context.Context, req llm.ChatRequest, onEvent func(llm.StreamEvent) error) (llm.Usage, error) {
 				capturedPrompt = req.SystemPrompt
+				capturedContext = req.SystemContext
 				_ = onEvent(llm.StreamEvent{Type: llm.EventToken, Text: "Tôi có thể hỗ trợ bạn tra cứu thông tin cửa hàng."})
 				return llm.Usage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30}, nil
 			},
@@ -40,11 +42,15 @@ func TestPageContextNormalizationAndFixedSystemPrompt(t *testing.T) {
 		if err != nil {
 			t.Fatalf("StreamChat: %v", err)
 		}
-		if strings.Contains(capturedPrompt, "CUSTOM_EVIL_KIND_IGNORE_RULES") || strings.Contains(capturedPrompt, "EVIL_INJECTION_SLUG_123") {
-			t.Fatalf("client untrusted strings leaked into system prompt:\n%s", capturedPrompt)
+		combined := capturedPrompt + "\n" + capturedContext
+		if strings.Contains(combined, "CUSTOM_EVIL_KIND_IGNORE_RULES") || strings.Contains(combined, "EVIL_INJECTION_SLUG_123") {
+			t.Fatalf("client untrusted strings leaked into system prompt/context:\n%s", combined)
 		}
-		if !strings.Contains(capturedPrompt, "trang khác trên website cửa hàng") {
-			t.Fatalf("expected fixed 'other' page prompt line, got:\n%s", capturedPrompt)
+		if strings.Contains(capturedPrompt, "shop-nha-co-be") || strings.Contains(capturedPrompt, "Ngữ cảnh trang hiện tại:") {
+			t.Fatalf("dynamic shop/page context must NOT be inside static SystemPrompt:\n%s", capturedPrompt)
+		}
+		if !strings.Contains(capturedContext, "trang khác trên website cửa hàng") {
+			t.Fatalf("expected fixed 'other' page prompt line in SystemContext, got:\n%s", capturedContext)
 		}
 	})
 
