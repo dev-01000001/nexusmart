@@ -140,7 +140,7 @@ func Load() Config {
 		PoliciesDir:          env.EnvString("ASSISTANT_POLICIES_DIR", ""),
 		PolicyReloadInterval: env.EnvDuration("ASSISTANT_POLICY_RELOAD_INTERVAL", 60*time.Second),
 
-		PromptVersion:   env.EnvString("ASSISTANT_PROMPT_VERSION", "prompt_v2"),
+		PromptVersion:   env.EnvString("ASSISTANT_PROMPT_VERSION", "prompt_v3"),
 		EvalHistoryPath: env.EnvString("ASSISTANT_EVAL_HISTORY_PATH", ""),
 
 		OTLPEndpoint: env.EnvString("OTEL_EXPORTER_OTLP_ENDPOINT", ""),

@@ -861,3 +861,177 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 		}
 	})
 }
+
+func TestChatSystemPromptStatic_V3ScopeToolErrorAndPromptVersion(t *testing.T) {
+	t.Parallel()
+
+	if promptVersion != "prompt_v3" {
+		t.Fatalf("promptVersion = %q, want prompt_v3", promptVersion)
+	}
+	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v3" {
+		t.Fatalf("default config PromptVersion = %q, want prompt_v3", gotCfg)
+	}
+
+	staticA, _ := buildChatSystemPromptParts(tools.CallContext{ShopID: "shop-a"}, &PageContext{Kind: "product", ProductSlug: "ao-thun"})
+	staticB, _ := buildChatSystemPromptParts(tools.CallContext{ShopID: "shop-b", UserID: "buyer-1"}, &PageContext{Kind: "cart"})
+	if staticA != staticB {
+		t.Fatalf("static system prompt must remain byte-identical across shops/pages/auth")
+	}
+
+	for _, want := range []string{
+		"Phạm vi hỗ trợ",
+		`"chỉ hỗ trợ"`,
+		"viết code",
+		"tư vấn thuốc/sức khỏe",
+		"KHÔNG viết khối code",
+		"dược sĩ hoặc bác sĩ",
+		"Khi công cụ báo lỗi hoặc không thực hiện được",
+		"nêu rõ kết quả đó trước rồi mới gợi ý lựa chọn khác",
+	} {
+		if !strings.Contains(staticA, want) {
+			t.Errorf("chatSystemPromptStatic missing required Vòng 3e clause %q", want)
+		}
+	}
+}
+
+func TestStreamChatUserStatedAmountsGroundedCurrentTurnOnly(t *testing.T) {
+	t.Parallel()
+
+	t.Run("empty_search_allows_echoing_user_budget_10k_and_blocks_fabricated_price", func(t *testing.T) {
+		t.Parallel()
+		round := 0
+		fl := &fakeLLM{
+			streamFn: func(_ context.Context, _ llm.ChatRequest, onEvent func(llm.StreamEvent) error) (llm.Usage, error) {
+				round++
+				if round == 1 {
+					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-1", Name: tools.ToolSearchProducts, Arguments: map[string]any{"query": "áo thun", "max_price_vnd": 10000}}})
+					return llm.Usage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30}, nil
+				}
+				// Sentence 1 echoes user's 10k budget -> allowed; Sentence 2 fabricates 99.000₫ -> blocked!
+				_ = onEvent(llm.StreamEvent{
+					Type: llm.EventToken,
+					Text: "Cửa hàng hiện chưa có áo thun nào có giá dưới **10.000₫**.\nTuy nhiên bạn có thể mua áo giá 99.000₫.",
+				})
+				return llm.Usage{InputTokens: 30, OutputTokens: 20, TotalTokens: 50}, nil
+			},
+		}
+		emptySearch := &fakeTools{
+			execFn: func(_ context.Context, _ tools.CallContext, name string, _ map[string]any) tools.Result {
+				return tools.Result{
+					Name: name,
+					OK:   true,
+					Data: map[string]any{"shop_id": "shop-bach-dang", "products": []retriever.ProductHit{}, "total": int64(0), "count": 0},
+				}
+			},
+		}
+		memStore := store.NewMemoryStore()
+		svc := New(Deps{
+			Config:    config.Load(),
+			LLM:       fl,
+			Guardrail: guardrail.New(),
+			Tools:     emptySearch,
+			Store:     memStore,
+		})
+
+		var (
+			out    strings.Builder
+			convID string
+		)
+		if err := svc.StreamChat(context.Background(), tools.CallContext{ShopID: "shop-bach-dang", UserID: "buyer-1", UserRole: "buyer"}, ChatRequest{
+			ShopID:   "shop-bach-dang",
+			Messages: []ChatMessage{{Role: "user", Content: "Có áo thun nào dưới 10k không?"}},
+		}, func(ev SSEEvent) error {
+			switch ev.Type {
+			case "token":
+				out.WriteString(ev.Data.(TokenEventData).Text)
+			case "done":
+				convID = ev.Data.(DoneEventData).ConversationID
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("StreamChat: %v", err)
+		}
+
+		got := out.String()
+		if !strings.Contains(got, "10.000₫") {
+			t.Fatalf("expected user budget 10.000₫ preserved, got %q", got)
+		}
+		if strings.Contains(got, "99.000₫") {
+			t.Fatalf("expected fabricated 99.000₫ blocked, got %q", got)
+		}
+
+		// Transient user budget must NOT be persisted into grounding_snapshot for unrelated future turns.
+		msgs, err := memStore.ListMessages(context.Background(), convID, 10)
+		if err != nil || len(msgs) != 2 {
+			t.Fatalf("expected 2 persisted messages, got len=%d err=%v", len(msgs), err)
+		}
+		if strings.Contains(string(msgs[1].ToolCallsJSON), "10000") {
+			t.Errorf("user budget 10000 must not be persisted into grounding_snapshot: %s", string(msgs[1].ToolCallsJSON))
+		}
+	})
+
+	t.Run("range_300_400_nghin_allows_range_and_real_product_blocks_fake_sku_and_price", func(t *testing.T) {
+		t.Parallel()
+		round := 0
+		fl := &fakeLLM{
+			streamFn: func(_ context.Context, _ llm.ChatRequest, onEvent func(llm.StreamEvent) error) (llm.Usage, error) {
+				round++
+				if round == 1 {
+					_ = onEvent(llm.StreamEvent{Type: llm.EventToolCall, ToolCall: &llm.ToolCall{ID: "tc-2", Name: tools.ToolSearchProducts, Arguments: map[string]any{"query": "áo polo"}}})
+					return llm.Usage{InputTokens: 20, OutputTokens: 10, TotalTokens: 30}, nil
+				}
+				_ = onEvent(llm.StreamEvent{
+					Type: llm.EventToken,
+					Text: "Trong tầm từ 300.000₫ đến 400.000₫, cửa hàng có **Áo Polo Cổ Đức** giá 320.000₫.\n" +
+						"Ngoài ra có **Áo Polo Cổ Đức** giá 199.000₫.\n" +
+						"Mã sku-fake-999 đang còn hàng.",
+				})
+				return llm.Usage{InputTokens: 30, OutputTokens: 30, TotalTokens: 60}, nil
+			},
+		}
+		prodSearch := &fakeTools{
+			execFn: func(_ context.Context, _ tools.CallContext, name string, _ map[string]any) tools.Result {
+				return tools.Result{
+					Name: name,
+					OK:   true,
+					Data: map[string]any{
+						"shop_id": "shop-bach-dang",
+						"products": []retriever.ProductHit{
+							{ID: "prod-polo-1", ShopID: "shop-bach-dang", Name: "Áo Polo Cổ Đức", MinPriceVND: 320000, MaxPriceVND: 320000, InStock: true},
+						},
+					},
+				}
+			},
+		}
+		svc := New(Deps{
+			Config:    config.Load(),
+			LLM:       fl,
+			Guardrail: guardrail.New(),
+			Tools:     prodSearch,
+		})
+
+		var out strings.Builder
+		if err := svc.StreamChat(context.Background(), tools.CallContext{ShopID: "shop-bach-dang", UserRole: "buyer"}, ChatRequest{
+			ShopID:   "shop-bach-dang",
+			Messages: []ChatMessage{{Role: "user", Content: "Tìm áo polo từ 300 đến 400 nghìn, có sku-fake-999 không?"}},
+		}, func(ev SSEEvent) error {
+			if ev.Type == "token" {
+				out.WriteString(ev.Data.(TokenEventData).Text)
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("StreamChat: %v", err)
+		}
+
+		got := out.String()
+		if !strings.Contains(got, "300.000₫") || !strings.Contains(got, "400.000₫") || !strings.Contains(got, "320.000₫") {
+			t.Fatalf("expected user range + grounded product price preserved, got %q", got)
+		}
+		if strings.Contains(got, "199.000₫") {
+			t.Errorf("expected fabricated price 199.000₫ blocked, got %q", got)
+		}
+		if strings.Contains(got, "sku-fake-999") {
+			t.Errorf("expected ungrounded sku-fake-999 blocked even though user mentioned it, got %q", got)
+		}
+	})
+}

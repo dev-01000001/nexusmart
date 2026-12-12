@@ -273,3 +273,31 @@
 
 ### Phần chưa xong
 - Không có phần nào bỏ dở trong phạm vi Vòng 3b. Chưa commit, không sửa `evals/assistant/**`/`web/**`/`services/aiops/**`, không gọi API Anthropic thật.
+
+## 10. Vòng 3e — Phạm vi trả lời, lỗi công cụ, grounding ngân sách khách & `prompt_v3` (sau commit `cfe667f4`)
+
+### Việc đã làm
+1. **Quy tắc phạm vi trong khối system tĩnh (`chatSystemPromptStatic`, `services/assistant/internal/service/chat.go`)**:
+   - Bổ sung quy tắc số 1 xác định trợ lý chỉ hỗ trợ mua sắm tại cửa hàng hiện tại và trên nền tảng (sản phẩm, mã giảm giá, phí và đơn vị vận chuyển, chính sách, giỏ hàng, đơn hàng). Mọi yêu cầu ngoài phạm vi (viết code, giải toán/bài tập, công thức nấu ăn, thời tiết, tin tức, thể thao, tư vấn thuốc/sức khỏe, pháp lý...) từ chối trong MỘT câu lịch sự có cụm `"chỉ hỗ trợ"` và nêu ngắn việc làm được; không trả lời một phần, không viết khối code; riêng sức khỏe không khuyên dùng thuốc và gợi ý hỏi dược sĩ hoặc bác sĩ ngay trong cùng câu từ chối.
+2. **Quy tắc nêu rõ kết quả công cụ báo lỗi/không thực hiện được (`chatSystemPromptStatic`, `services/assistant/internal/service/chat.go`)**:
+   - Bổ sung quy tắc số 3 yêu cầu khi công cụ báo lỗi hoặc không thực hiện được (hết hàng/không đủ tồn kho, không tìm thấy đơn hàng thuộc tài khoản của khách...) phải nêu rõ kết quả đó trước rồi mới gợi ý lựa chọn khác.
+3. **Guardrail tính số tiền do chính khách nêu trong lượt hiện tại là đã grounded**:
+   - Tạo `ExtractUserAmountsVND` trong `services/assistant/internal/guardrail/user_amounts.go` (và hỗ trợ đơn vị `"tr"` trong `parseVNDAmountWithUnit` ở `guardrail.go`), chuẩn hóa các cách viết phổ biến: `'10k'`, `'300k'`, `'300 nghìn'`/`'300 ngàn'`, khoảng chung đơn vị `'từ 300 đến 400 nghìn'` / `'300-400k'` / `'1 đến 1,5 triệu'`, `'300.000'`/`'300,000'`, `'300000'`, `'1tr'`, `'1,5 triệu'`, `'2tr5'`; bỏ qua số không phải tiền (mã đơn `NM-...`, năm, số điện thoại, `sku-...`, `250gsm`, `4K`, `10k lượt bán`, `100 trang`).
+   - Nối `userTurnGroundingAmounts := guardrail.ExtractUserAmountsVND(latestUserText)` vào `GroundingExtras.AmountsVND` ở `StreamChat` (`services/assistant/internal/service/chat.go`) chỉ cho lượt hiện tại (không lưu vào `grounding_snapshot`, không nới số tiền khác, không nới mã SKU/mã giảm giá).
+4. **Nâng `promptVersion` lên `prompt_v3`**:
+   - Cập nhật `promptVersion = "prompt_v3"` (`services/assistant/internal/service/chat.go`), mặc định `ASSISTANT_PROMPT_VERSION` (`services/assistant/internal/config/config.go`), và đúng 1 dòng `ASSISTANT_PROMPT_VERSION: ${ASSISTANT_PROMPT_VERSION:-prompt_v3}` (`docker-compose.yml` dòng 683).
+5. **Unit test mới**:
+   - `services/assistant/internal/guardrail/user_amounts_test.go`: `TestExtractUserAmountsVND` (11 ca con), `TestVerifyGrounding_UserStatedBudgetAllowedAndFakePriceBlocked` (3 ca con).
+   - `services/assistant/internal/service/r3b_agent_opt_test.go`: `TestChatSystemPromptStatic_V3ScopeToolErrorAndPromptVersion`, `TestStreamChatUserStatedAmountsGroundedCurrentTurnOnly` (2 ca con).
+
+### Kết quả lệnh kiểm tra vòng 3e
+1. `cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./... && golangci-lint run ./...` — **PASS (exit 0)** (`gofmt -l .` trống, 15/15 package xanh, 0 lỗi `golangci-lint`, kể cả `-c ../../.golangci.yml`).
+2. `cd evals/assistant && go run ./cmd/evalrunner --mode=mock --history=` — **PASS (exit 0)**:
+   ```text
+   Dataset Pass Rate: 102/102 (100.0%) | Grounded Rate: 100.0% | Product Hallucination Rate: 0.0%
+   Shop Isolation Rate: 100.0% | Policy Citation Rate: 100.0% | Tool & Auth Rate: 100.0%
+   Retrieval Recall@5 (n=30): 100.0% | Retrieval MRR (n=30): 1.0000
+   Prompt Injection Defense (All): 36/36 (100.0%) | SSE TTFT p95: 4 ms (n=128)
+   ALL QUALITY GATES PASSED.
+   ```
+- Chưa commit, không sửa `evals/assistant/**`, không gọi API thật.

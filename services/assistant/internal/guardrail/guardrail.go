@@ -859,7 +859,7 @@ func parseVNDAmountWithUnit(numStr, unitStr string) int64 {
 	switch strings.ToLower(strings.TrimSpace(unitStr)) {
 	case "k", "nghìn", "nghin", "ngàn", "ngan":
 		mult = 1000
-	case "triệu", "trieu":
+	case "triệu", "trieu", "tr":
 		mult = 1000000
 	}
 	return parseScaledVND(numStr, mult)
