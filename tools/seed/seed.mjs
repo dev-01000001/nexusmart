@@ -2351,7 +2351,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
                     "Áp dụng cho đơn đặt trước 17 giờ tại khu vực nội thành Thành phố Hồ Chí Minh trực tiếp từ kho An Khánh.",
                 },
                 {
-                  heading: "Đổi size tận nhà 45 ngày",
+                  heading: "Đổi size tận nhà 7 ngày",
                   detail:
                     "Miễn phí đổi cỡ hai chiều khi mặc chưa vừa vai hoặc chiều dài ống quần, xử lý nhanh trong vòng 24 giờ.",
                 },
@@ -2462,7 +2462,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
               title: "Mua sắm an tâm",
               items: [
                 {
-                  heading: "Đổi trả miễn phí 45 ngày",
+                  heading: "Đổi trả miễn phí 7 ngày",
                   detail: "Đổi size hai chiều tận nơi cho sản phẩm còn nguyên tem mác.",
                 },
                 {
@@ -2569,7 +2569,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
               title: "Chính sách của cửa hàng",
               items: [
                 {
-                  heading: "Đổi trả miễn phí 45 ngày",
+                  heading: "Đổi trả miễn phí 7 ngày",
                   detail: "Đổi size hai chiều và bù lẻ chiếc tất thất lạc.",
                 },
                 {
@@ -2978,7 +2978,7 @@ export async function seedChatSampleData({
           {
             keywords: ["đổi trả", "đổi size", "hoàn hàng"],
             reply:
-              "Shop hỗ trợ đổi size tận nhà trong 45 ngày nếu mặc chưa vừa vai hoặc chiều dài ống quần, xử lý nhanh trong 24 giờ.",
+              "Shop hỗ trợ đổi size tận nhà trong 7 ngày nếu mặc chưa vừa vai hoặc chiều dài ống quần, xử lý nhanh trong 24 giờ.",
           },
           {
             keywords: ["giao hàng", "ship", "vận chuyển", "hỏa tốc"],
