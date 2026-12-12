@@ -30,7 +30,7 @@
 
 | # | Ưu tiên | Lỗi | Chỗ sửa | Công sức | Rủi ro hồi quy | Tiêu chí nghiệm thu |
 |---|---|---|---|---|---|---|
-| L1 | **P0** | Thẻ sản phẩm hiện nhãn "Flash Sale một số phân loại" khi không có đợt flash sale. Cờ tĩnh này còn **chặn giá giảm của shop** trên thẻ (`features/site/cardPricing.ts:32`, `homeDiscovery.ts:563`). Prod: dự đoán theo code, chưa thấy tận mắt. 22:00 ngày 12/12 (giờ VN), `bach-dang.nexusmartai.store` có hai sản phẩm mang cờ tĩnh (`ao-thun-cotton-compact-trang`, `combo-3-quan-lot-boxer-modal`) đang hiện nhãn đúng theo đợt 12.12. Sau 00:00 ngày 13/12, theo code, nhãn chuyển sang nhãn sai. | Gốc ở `lib/server/sites.ts:431-436`, `:921-926` và `lib/catalog-map.ts:1465`: luôn tính lại cờ từ khung giờ thật, bỏ chép cờ tĩnh. **Hai file này không thuộc danh sách file của phiên 4** (xem câu hỏi 1). Nếu chỉ được sửa file của mình thì phải chặn ở 4 nơi đọc cờ (`SiteProductCard.tsx:73,125`, `SiteSearchResults.tsx:142`, `cardPricing.ts:32`, `homeDiscovery.ts:563`). Cách này chỉ chữa triệu chứng, và mọi nơi khác đọc `isFlashSale` vẫn thấy cờ cũ. **Không** xoá dữ liệu `data/products.ts`. | S | Thấp. Chú ý trang flash sale và thẻ trong đợt đang chạy. | Unit test: không có khung giờ → 0 thẻ mang nhãn và giá giảm của shop vẫn hiện; có khung → chỉ sản phẩm trong khung mang nhãn. Playwright trên `bach-dang` khi không có đợt: 0 chuỗi "Flash Sale" trên trang chủ, trang tìm 0 kết quả, gợi ý ở giỏ và ở trang đơn. |
+| L1 | **P0, đã sửa `0337f1c2`** | Thẻ sản phẩm hiện nhãn "Flash Sale một số phân loại" khi không có đợt flash sale. Cờ tĩnh này còn **chặn giá giảm của shop** trên thẻ (`features/site/cardPricing.ts:32`, `homeDiscovery.ts:563`). Prod: dự đoán theo code, chưa thấy tận mắt. 22:00 ngày 12/12 (giờ VN), `bach-dang.nexusmartai.store` có hai sản phẩm mang cờ tĩnh (`ao-thun-cotton-compact-trang`, `combo-3-quan-lot-boxer-modal`) đang hiện nhãn đúng theo đợt 12.12. Sau 00:00 ngày 13/12, theo code, nhãn chuyển sang nhãn sai. | Gốc ở `lib/server/sites.ts:431-436`, `:921-926` và `lib/catalog-map.ts:1465`: luôn tính lại cờ từ khung giờ thật, bỏ chép cờ tĩnh. **Hai file này không thuộc danh sách file của phiên 4** (xem câu hỏi 1). Nếu chỉ được sửa file của mình thì phải chặn ở 4 nơi đọc cờ (`SiteProductCard.tsx:73,125`, `SiteSearchResults.tsx:142`, `cardPricing.ts:32`, `homeDiscovery.ts:563`). Cách này chỉ chữa triệu chứng, và mọi nơi khác đọc `isFlashSale` vẫn thấy cờ cũ. **Không** xoá dữ liệu `data/products.ts`. | S | Thấp. Chú ý trang flash sale và thẻ trong đợt đang chạy. | Unit test: không có khung giờ → 0 thẻ mang nhãn và giá giảm của shop vẫn hiện; có khung → chỉ sản phẩm trong khung mang nhãn. Playwright trên `bach-dang` khi không có đợt: 0 chuỗi "Flash Sale" trên trang chủ, trang tìm 0 kết quả, gợi ý ở giỏ và ở trang đơn. |
 | L2 | P1 | Trang thanh toán hiện dòng hàng của giỏ ở client nhưng đặt đơn bằng giỏ trên server | `checkout/CheckoutClient.tsx:1500`, `:719`, `:1144`: vẽ dòng hàng từ cùng giỏ server dùng để tính tiền. Khi giỏ đổi thì báo "Giỏ hàng vừa thay đổi" và tải lại trước khi cho đặt. | M | Trung bình: chạm mua ngay (chỉ chọn món đang mua) và flash sale. | Test hai tab: tab B thêm món, tab A bấm "Đặt hàng" → thấy thông báo và danh sách mới, không đặt ngay. Dòng hàng cộng lại đúng bằng "Tạm tính". |
 | L3 | P1 | Ngăn "Đã thêm vào giỏ" ghi "Tạm tính" nhưng chỉ là tiền món vừa thêm | `SitePdpView.tsx:672`, `catalog/CartConfirmSheet.tsx:87`: hiện tạm tính và số món của **cả giỏ**, lấy từ giỏ trả về sau khi thêm | S | Thấp | Giỏ có 4 món, thêm món thứ 5 → ngăn hiện tổng bằng tổng ở `/cart`. |
 | L4 | P1 | Khách bấm mua, đăng nhập xong thì mất món đã chọn | `SitePdpView.tsx:643-645`: đưa SKU, số lượng và kiểu (thêm giỏ hay mua ngay) vào `next`. Sau khi đăng nhập hoặc đăng ký thì làm tiếp. Chỉ nhận đường dẫn nội bộ. | M | Trung bình: chạm chuyển hướng sau đăng nhập. Phải giữ chặn open redirect. | Khách 390 px bấm "Mua ngay" → đăng ký → OTP → thẳng tới `/checkout` với đúng SKU và số lượng, không bấm lại. Khách 1440 px bấm "Thêm vào giỏ" → đăng nhập → giỏ có đúng món, ngăn giỏ mở. |
@@ -42,7 +42,28 @@
 | L10 | P2 | Form tài khoản nhận hoàn tiền vẫn hiện sau khi đã lưu | `OrderDetailClientView.tsx:2078`: lưu xong thì hiện "Đã nhận thông tin: ****6789", có nút sửa | S | Thấp | Lưu xong thì form đóng, thấy số tài khoản đã che |
 | L12 | P2 | `(site)` không có trạng thái đang tải | Thêm `loading.tsx` cho `products`, `collections`, `products/[slug]`, `orders`, `orders/[id]`, `search` | S | Thấp | Throttle "Slow 4G" trong Playwright: mỗi lần chuyển trang thấy khung đang tải trong ≤ 200 ms |
 
-L11 (menu "Flash Sale" khi không có đợt) thuộc `SiteChrome` của phiên 1, xem mục 6.
+L1 **đã sửa** ở `0337f1c2` (main, 12/12), xem mục 8, câu 0.
+
+L11 (menu "Flash Sale" khi không có đợt) thuộc `SiteChrome` của phiên 1, xem mục 7.
+
+### Chữ do phiên 5 (`cau-chu`) đề xuất cho file của phiên 4
+
+Glossary và giọng văn đã được duyệt ngày 12/12. Nguồn: `feat/r2-cau-chu`:
+- `.agents/briefs/thuat-ngu-chuan/glossary.md`, mục "Bổ sung đã duyệt 12/12";
+- `docs/research/cau-chu/giong-van.md`;
+- danh sách đủ ở `docs/research/cau-chu/kiem-ke-chu.md` §B.2 và §C.3.
+
+Cột đề xuất trong kiem-ke-chu.md chỉ là bản nháp; chỗ nào trái giong-van.md thì theo giong-van.md. Làm ở bước 5, cùng lượt với các lỗi P2.
+
+| Chỗ | Hiện tại | Đổi thành |
+|---|---|---|
+| `app/(site)/s/[host]/register/page.tsx:57` | "Xác thực email một lần tại …" | "Nhập mã xác thực đã gửi tới email của bạn." |
+| `features/account/orderMeta.ts:73` | "Cảm ơn bạn đã mua sắm tại NexusMart" | Dùng tên cửa hàng |
+| `features/account/orderMeta.ts:580` | "Khách hàng đã cập nhật địa chỉ…" (người mua đang đọc) | "Bạn đã cập nhật…" |
+| Placeholder địa chỉ ở trang thanh toán | Trông như dữ liệu thật | "Ví dụ: …" |
+| `SitePdpView.tsx:1662`, `OrderDetailClientView.tsx:3027` | "Chat với cửa hàng" | "Nhắn tin cho cửa hàng" |
+
+`features/account/AuthForms.tsx` do phiên 5 đang sửa chữ, phiên 4 không đụng.
 
 ## 2. Cải tiến
 
@@ -127,8 +148,11 @@ Những chỗ đã tốt, giữ nguyên: giỏ trống, đơn hàng trống, wis
 
 ## 8. Câu hỏi cho chủ dự án
 
-0. **L1 trước nửa đêm 12/12?** Đợt Flash Sale 12.12 trên prod kết thúc 00:00 ngày 13/12. Push main thì auto-deploy mất khoảng 17 phút. Có duyệt riêng L1 (công sức S) để agy sửa và đưa lên prod trước giờ đó không? Nếu không duyệt, nhãn sai sẽ hiện trên prod từ 00:00 tới khi làm bước 5. Sau 00:00 có thể xem prod (chỉ xem) để xác nhận.
-1. **Ai sửa file gốc của L1?** Cho phiên 4 sửa `lib/server/sites.ts` và `lib/catalog-map.ts`, hai file chưa thuộc phiên nào? Hay phiên 4 chỉ chặn ở 4 nơi đọc cờ trong file của mình (chữa triệu chứng)?
+0. ~~L1 trước nửa đêm 12/12?~~ **Đã quyết 12/12:** chủ dự án duyệt sửa L1 ngay và cho phiên 4 sửa file gốc.
+   - **Commit:** `0337f1c2`, đã lên main lúc 22:20 (giờ VN).
+   - **Cách sửa:** chỉ sửa `fromContent()` trong `lib/catalog-map.ts`, đặt `isFlashSale: false`. Mọi nơi gọi `mergeProducts()` đều đi qua hàm này, nên không phải sửa `lib/server/sites.ts`. Kèm một test ở `lib/catalog-map.test.mjs`.
+   - **Kiểm:** lint, format, `test:unit` 1223/1223, `check:data`, build đều xanh. Playwright 390 px trên `bach-dang`, cùng gateway audit: `/products` và trang tìm kiếm không có kết quả từ 2 nhãn giả còn 0, 0 lỗi console. Ảnh `.runs/website-cua-hang/shots/l1-{truoc,sau}-w390-*.png`.
+1. ~~Ai sửa file gốc của L1?~~ Phiên 4 (đã quyết, xem trên).
 2. **Nạp main lên stack audit?** Nạp bằng snap-gate, có giữ khoá. Mục đích là kiểm lại K1–K4 và L9 trước bước 5. Việc này làm gián đoạn các phiên đang đi luồng trên stack.
 2. **COD:** đồng ý cho xác minh số điện thoại ngay trong trang thanh toán không (C1)? Mã vẫn gửi qua email vì chưa có nhà cung cấp SMS.
 3. **Đăng nhập:** giữ đúng đặc tả, bắt đăng nhập và chỉ giữ món đang mua (L4)? Hay muốn cân nhắc cho mua không cần tài khoản như Shopify mặc định?
