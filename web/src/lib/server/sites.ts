@@ -58,6 +58,7 @@ import { GatewayError, logServer } from "./errors";
 import { gw } from "./gateway";
 import { resolveForwardedClientIp, resolveRequestHost } from "./http";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "./siteLookup";
+import { queryGatewayShopSearchPages, shouldUseSearchForCatalogPage } from "./shopSearch";
 import { STOREFRONT_CHANNEL } from "./storefront";
 import { resolveTraceContext } from "./trace";
 
@@ -751,9 +752,10 @@ function extendCategoryIndexByRefs(
 
 /**
  * Server-paged storefront catalog loader for `/products` SSR and `GET /api/products` BFF.
- * Forwards all filters (`shop_id`, `category_slug`, `keyword`, `min_price_vnd`, `max_price_vnd`,
- * `min_rating_x100`, `sort_by` including `rating_desc`) directly to gateway `/api/v1/products`
- * with server-side pagination and zero BFF post-filtering.
+ * Routes price filters (`minPrice`/`maxPrice` > 0) and price sorts (`price_asc`/`price_desc`)
+ * through Search service to obtain effective-price ordering/totals, then hydrates real
+ * `GwProduct` records via `/api/v1/products?sku_ids=...` (falling back to `/api/v1/products`
+ * on search or hydration failure). Non-price queries stay on `/api/v1/products`.
  */
 export async function loadShopCatalogPage(
   shop: Pick<SitePublicShopDTO, "id" | "name" | "description" | "status">,
@@ -762,8 +764,9 @@ export async function loadShopCatalogPage(
   const safePage = Math.max(1, Math.trunc(params.page || 1));
   const safePageSize = Math.max(1, Math.min(48, Math.trunc(params.pageSize || 12)));
   const baseProductQuery = buildGatewayCatalogProductsQuery(shop.id, params);
+  const useSearch = shouldUseSearchForCatalogPage(params);
 
-  const fetchProductsPromise = (async (): Promise<{ items: GwProduct[]; total: number }> => {
+  const fetchProductsViaCatalogApi = async (): Promise<{ items: GwProduct[]; total: number }> => {
     if (params.upToPage && safePage > 1) {
       const pageCap = Math.min(safePage, 5);
       const pages = Array.from({ length: pageCap }, (_, idx) => idx + 1);
@@ -802,7 +805,83 @@ export async function loadShopCatalogPage(
     const rawTotal = typeof res.total === "number" ? res.total : batch.length;
     const total = Math.max(batch.length, rawTotal - Math.max(0, foreignDropped));
     return { items: batch, total };
-  })();
+  };
+
+  const fetchProductsViaSearch = async (): Promise<{ items: GwProduct[]; total: number }> => {
+    const searchRes = await queryGatewayShopSearchPages(
+      {
+        shopId: shop.id,
+        q: baseProductQuery.keyword,
+        category: baseProductQuery.category_slug,
+        minPriceVnd: baseProductQuery.min_price_vnd,
+        maxPriceVnd: baseProductQuery.max_price_vnd,
+        minRatingX100: baseProductQuery.min_rating_x100,
+        sort: params.sort,
+        page: safePage,
+        pageSize: safePageSize,
+        authMode: "none",
+      },
+      Boolean(params.upToPage)
+    );
+
+    const orderedHitIds: string[] = [];
+    const skuIds: string[] = [];
+    const seenHitIds = new Set<string>();
+    const seenSkuIds = new Set<string>();
+    for (const hit of searchRes.items) {
+      if (hit.shopId && hit.shopId !== shop.id) continue;
+      const skuId = hit.defaultSkuId?.trim() || hit.skuIds?.find((id) => id.trim())?.trim() || "";
+      if (!skuId || seenHitIds.has(hit.id)) continue;
+      seenHitIds.add(hit.id);
+      orderedHitIds.push(hit.id);
+      if (!seenSkuIds.has(skuId)) {
+        seenSkuIds.add(skuId);
+        skuIds.push(skuId);
+      }
+    }
+
+    if (skuIds.length === 0) {
+      return { items: [], total: searchRes.total };
+    }
+
+    const byProductId = new Map<string, GwProduct>();
+    const chunkSize = 100;
+    const chunks: string[][] = [];
+    for (let i = 0; i < skuIds.length; i += chunkSize) {
+      chunks.push(skuIds.slice(i, i + chunkSize));
+    }
+    const productPages = await Promise.all(
+      chunks.map((chunk) =>
+        gw<PagedProductsResponse>("/api/v1/products", {
+          auth: "none",
+          query: {
+            shop_id: shop.id,
+            sku_ids: chunk.join(","),
+            page: 1,
+            page_size: chunk.length,
+          },
+        })
+      )
+    );
+    for (const res of productPages) {
+      for (const item of res.items ?? []) {
+        if (item.shop_id === shop.id && !byProductId.has(item.id)) {
+          byProductId.set(item.id, item);
+        }
+      }
+    }
+
+    const ordered: GwProduct[] = [];
+    for (const id of orderedHitIds) {
+      const product = byProductId.get(id);
+      if (product) ordered.push(product);
+    }
+    return { items: ordered, total: searchRes.total };
+  };
+
+  const fetchProductsPromise = useSearch
+    ? fetchProductsViaSearch().catch(() => fetchProductsViaCatalogApi())
+    : fetchProductsViaCatalogApi();
 
   const [catsRes, productsRes, liveFlashRes, facetRes, shopDiscountsRes] = await Promise.allSettled(
     [

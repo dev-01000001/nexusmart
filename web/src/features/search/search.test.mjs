@@ -44,6 +44,9 @@ registerHooks({
     if (specifier === "@/lib/server/errors") {
       return nextResolve(pathToFileURL(resolve(WEB_SRC, "lib/server/errors.ts")).href, context);
     }
+    if (specifier === "@/lib/server/shopSearch") {
+      return nextResolve(pathToFileURL(resolve(WEB_SRC, "lib/server/shopSearch.ts")).href, context);
+    }
     if (specifier === "@/features/search/searchTypes") {
       return nextResolve(pathToFileURL(resolve(__dirname, "searchTypes.ts")).href, context);
     }
