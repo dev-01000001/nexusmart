@@ -39,6 +39,7 @@ const (
 	MaxQuickReplyIDRunes       = 64
 	MaxBlockReasonRunes        = 300
 	MaxCooldownMinutes         = 24 * 60
+	GreetingWindow             = 24 * time.Hour
 	DefaultShopTimezone        = "Asia/Ho_Chi_Minh"
 	ResponseStatsWindowDays    = 30
 	DefaultResponseStatsTTL    = 2 * time.Minute
@@ -1268,11 +1269,20 @@ func (s *ChatService) maybeSendAutoReply(ctx context.Context, conv store.Convers
 		return nil
 	}
 
-	cooldown := time.Duration(cfg.CooldownMinutes) * time.Minute
-	claimed, err := s.store.ClaimAutoReplySlot(ctx, conv.ID, now, cooldown)
-	if err != nil {
-		s.log.WarnContext(ctx, "claim auto reply slot failed", slog.String("conversation_id", conv.ID), slog.String("error", err.Error()))
-		return nil
+	var claimed bool
+	if trigger == "greeting" {
+		claimed, err = s.store.ClaimGreetingSlot(ctx, conv.ID, now, GreetingWindow)
+		if err != nil {
+			s.log.WarnContext(ctx, "claim greeting slot failed", slog.String("conversation_id", conv.ID), slog.String("error", err.Error()))
+			return nil
+		}
+	} else {
+		cooldown := time.Duration(cfg.CooldownMinutes) * time.Minute
+		claimed, err = s.store.ClaimAutoReplySlot(ctx, conv.ID, now, cooldown)
+		if err != nil {
+			s.log.WarnContext(ctx, "claim auto reply slot failed", slog.String("conversation_id", conv.ID), slog.String("error", err.Error()))
+			return nil
+		}
 	}
 	if !claimed {
 		return nil

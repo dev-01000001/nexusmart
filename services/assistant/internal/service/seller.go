@@ -167,10 +167,13 @@ type DescribeProductResult struct {
 }
 
 const (
-	defaultDescribeTone     = "chuyen_nghiep"
-	maxDescribeAttributes   = 20
-	maxDescribeAttrKeyRunes = 64
-	maxDescribeAttrValRunes = 200
+	defaultDescribeTone         = "chuyen_nghiep"
+	maxDescribeAttributes       = 20
+	maxDescribeAttrKeyRunes     = 64
+	maxDescribeAttrValRunes     = 200
+	describeProductCacheVersion = "v2"
+	describeProductMaxTokens    = 1500
+	describeProductSystemPrompt = "Bạn là chuyên gia nội dung thương mại điện tử NexusMart. Viết bằng tiếng Việt chuẩn ngành, giọng trang trọng, trung tính; dùng đúng thuật ngữ (cửa hàng, website cửa hàng, mã giảm giá, đơn vị vận chuyển, phí vận chuyển). Chỉ dựa trên thông tin sản phẩm người bán cung cấp, không bịa thông số hay chứng nhận không có. Viết trực tiếp cho khách hàng (người mua); không nhắc tới người bán, không liệt kê thông tin còn thiếu, không thêm cảnh báo, ghi chú hay biểu tượng cảnh báo; thông tin nào không có thì bỏ qua. Trả về JSON hợp lệ."
 )
 
 var allowedDescribeTones = map[string]bool{
@@ -330,12 +333,12 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		attrPairs = append(attrPairs, k+"="+v)
 	}
 	sort.Strings(attrPairs)
-	cacheKey := hashCacheKey("describe", promptVersion, normalizeCacheQuery(name), normalizeCacheQuery(category), strings.Join(attrPairs, "|"), fmt.Sprintf("%d", req.PriceVND), normalizeCacheQuery(tone))
+	cacheKey := describeProductCacheKey(name, category, attrPairs, req.PriceVND, tone)
 
 	if s.quota != nil {
 		if raw, hit, err := s.quota.GetCache(ctx, cacheKey); err == nil && hit {
 			var cached DescribeProductResult
-			if json.Unmarshal(raw, &cached) == nil && cached.Description != "" {
+			if json.Unmarshal(raw, &cached) == nil && cached.Description != "" && !looksLikeRawJSONOrFence(cached.Description) {
 				s.metrics.IncCache("describe_product", true)
 				cached.Usage = llm.Usage{}
 				cached.AIGenerated = true
@@ -346,7 +349,10 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		s.metrics.IncCache("describe_product", false)
 	}
 
-	estimatedTokens := int64(350 + llm.EstimateTokens(name))
+	prompt := buildDescribeProductPrompt(name, category, req.PriceVND, tone, attrPairs)
+	// Reserve system prompt (~160 tokens) + typical Vietnamese JSON output (~500 tokens) + actual prompt input;
+	// reconcileQuota adjusts to exact resp.Usage.TotalTokens right after provider.Complete returns.
+	estimatedTokens := int64(650 + llm.EstimateTokens(prompt))
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err
 	}
@@ -363,15 +369,10 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		return nil, err
 	}
 
-	prompt := fmt.Sprintf(
-		"Tạo bản nháp mô tả sản phẩm bằng tiếng Việt dạng JSON {\"title_suggestion\": \"...\", \"description\": \"...\", \"highlights\": [\"...\"]}.\nTên sản phẩm: %s\nDanh mục: %s\nGiá: %s\nGiọng văn: %s\nThuộc tính: %s",
-		name, category, formatVND(req.PriceVND), tone, strings.Join(attrPairs, ", "),
-	)
-
 	resp, err := provider.Complete(ctx, llm.CompleteRequest{
 		Task:         "describe_product",
 		Model:        modelName,
-		SystemPrompt: "Bạn là chuyên gia nội dung thương mại điện tử NexusMart. Viết bằng tiếng Việt chuẩn ngành, giọng trang trọng, trung tính; dùng đúng thuật ngữ (cửa hàng, website cửa hàng, mã giảm giá, đơn vị vận chuyển, phí vận chuyển). Chỉ dựa trên thông tin sản phẩm người bán cung cấp, không bịa thông số hay chứng nhận không có. Trả về JSON hợp lệ.",
+		SystemPrompt: describeProductSystemPrompt,
 		Prompt:       prompt,
 		Metadata: map[string]any{
 			"name":       name,
@@ -380,7 +381,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 			"price_vnd":  req.PriceVND,
 			"tone":       tone,
 		},
-		MaxTokens:   600,
+		MaxTokens:   describeProductMaxTokens,
 		Temperature: 0.4,
 	})
 	if err != nil {
@@ -391,7 +392,17 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		return nil, fmt.Errorf("describe product llm: %w", err)
 	}
 
-	result := parseDescribeProductResponse(name, category, cleanAttrs, resp.Text)
+	result, salvaged, parseErr := parseDescribeProductResponse(name, resp.Text)
+	if parseErr != nil {
+		s.logger.WarnContext(ctx, "describe product LLM returned unparseable JSON",
+			slog.String("shop_id", cc.SellerShopID),
+			slog.String("error", parseErr.Error()),
+		)
+		s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
+		quotaReconciled = true
+		s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "invalid_response")
+		return nil, fmt.Errorf("describe product parse: %w", parseErr)
+	}
 	result.AIGenerated = true
 	result.Usage = resp.Usage
 
@@ -403,7 +414,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
-	if s.quota != nil {
+	if s.quota != nil && !salvaged {
 		if encoded, mErr := json.Marshal(result); mErr == nil {
 			_ = s.quota.SetCache(ctx, cacheKey, encoded, s.cfg.CacheTTL)
 		}
@@ -1073,39 +1084,191 @@ func buildSellerReportNarrative(shopName, period, question string, m SellerRepor
 	return b.String()
 }
 
-func parseDescribeProductResponse(name, category string, attrs map[string]string, raw string) DescribeProductResult {
+func describeProductCacheKey(name, category string, attrPairs []string, priceVND int64, tone string) string {
+	return hashCacheKey(
+		"describe",
+		promptVersion,
+		describeProductCacheVersion,
+		normalizeCacheQuery(name),
+		normalizeCacheQuery(category),
+		strings.Join(attrPairs, "|"),
+		fmt.Sprintf("%d", priceVND),
+		normalizeCacheQuery(tone),
+	)
+}
+
+func buildDescribeProductPrompt(name, category string, priceVND int64, tone string, attrPairs []string) string {
+	lines := []string{
+		`Tạo bản nháp mô tả sản phẩm bằng tiếng Việt dạng JSON {"title_suggestion": "...", "description": "...", "highlights": ["..."]}.`,
+		"Tên sản phẩm: " + name,
+	}
+	if strings.TrimSpace(category) != "" {
+		lines = append(lines, "Danh mục: "+category)
+	}
+	if priceVND > 0 {
+		lines = append(lines, "Giá: "+formatVND(priceVND))
+	}
+	lines = append(lines, "Giọng văn: "+tone)
+	cleanPairs := make([]string, 0, len(attrPairs))
+	for _, p := range attrPairs {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			cleanPairs = append(cleanPairs, trimmed)
+		}
+	}
+	if len(cleanPairs) > 0 {
+		lines = append(lines, "Thuộc tính: "+strings.Join(cleanPairs, ", "))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func looksLikeRawJSONOrFence(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return false
+	}
+	if strings.Contains(trimmed, "```") {
+		return true
+	}
+	if strings.HasPrefix(trimmed, "{") ||
+		strings.Contains(trimmed, `"title_suggestion"`) ||
+		strings.Contains(trimmed, `"highlights"`) {
+		return true
+	}
+	return false
+}
+
+func stripCodeFenceForJSON(raw string) string {
+	s := strings.TrimSpace(raw)
+	if idx := strings.Index(s, "```"); idx >= 0 {
+		after := s[idx+3:]
+		if nl := strings.IndexByte(after, '\n'); nl >= 0 {
+			s = after[nl+1:]
+		}
+		if end := strings.LastIndex(s, "```"); end >= 0 {
+			s = s[:end]
+		}
+		return strings.TrimSpace(s)
+	}
+	return s
+}
+
+// salvageDescribeProductJSON extracts a complete, properly closed top-level "description"
+// string (and optional "title_suggestion") from truncated or malformed JSON without ever
+// accepting unclosed strings or nested keys.
+func salvageDescribeProductJSON(raw string) (title, description string, ok bool) {
+	cleaned := stripCodeFenceForJSON(raw)
+	idx := strings.IndexByte(cleaned, '{')
+	if idx < 0 {
+		return "", "", false
+	}
+	dec := json.NewDecoder(strings.NewReader(cleaned[idx:]))
+
+	tok, err := dec.Token()
+	if err != nil {
+		return "", "", false
+	}
+	if delim, isDelim := tok.(json.Delim); !isDelim || delim != '{' {
+		return "", "", false
+	}
+
+	depth := 1
+	expectKey := true
+	currentKey := ""
+
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		if delim, isDelim := tok.(json.Delim); isDelim {
+			switch delim {
+			case '{', '[':
+				depth++
+				if depth == 2 {
+					expectKey = false
+				}
+			case '}', ']':
+				depth--
+				if depth == 0 {
+					goto done
+				}
+				if depth == 1 {
+					currentKey = ""
+					expectKey = true
+				}
+			}
+			continue
+		}
+
+		if depth != 1 {
+			continue
+		}
+		if expectKey {
+			k, isStr := tok.(string)
+			if !isStr {
+				break
+			}
+			currentKey = k
+			expectKey = false
+			continue
+		}
+
+		if v, isStr := tok.(string); isStr {
+			switch currentKey {
+			case "title_suggestion":
+				title = strings.TrimSpace(v)
+			case "description":
+				description = strings.TrimSpace(v)
+			}
+		}
+		currentKey = ""
+		expectKey = true
+	}
+
+done:
+	if description == "" || looksLikeRawJSONOrFence(description) {
+		return "", "", false
+	}
+	if looksLikeRawJSONOrFence(title) {
+		title = ""
+	}
+	return title, description, true
+}
+
+func parseDescribeProductResponse(name, raw string) (DescribeProductResult, bool, error) {
 	var parsed struct {
 		TitleSuggestion string   `json:"title_suggestion"`
 		Description     string   `json:"description"`
 		Highlights      []string `json:"highlights"`
 	}
 	jsonPart := extractJSONObject(raw)
-	if err := json.Unmarshal([]byte(jsonPart), &parsed); err == nil && strings.TrimSpace(parsed.Description) != "" {
-		title := strings.TrimSpace(parsed.TitleSuggestion)
+	if err := json.Unmarshal([]byte(jsonPart), &parsed); err == nil {
+		desc := strings.TrimSpace(parsed.Description)
+		if desc != "" && !looksLikeRawJSONOrFence(desc) {
+			title := strings.TrimSpace(parsed.TitleSuggestion)
+			if title == "" || looksLikeRawJSONOrFence(title) {
+				title = name
+			}
+			return DescribeProductResult{
+				TitleSuggestion: title,
+				Description:     desc,
+				Highlights:      parsed.Highlights,
+			}, false, nil
+		}
+	}
+
+	if title, desc, ok := salvageDescribeProductJSON(raw); ok {
 		if title == "" {
 			title = name
 		}
 		return DescribeProductResult{
 			TitleSuggestion: title,
-			Description:     strings.TrimSpace(parsed.Description),
-			Highlights:      parsed.Highlights,
-		}
+			Description:     desc,
+			Highlights:      []string{},
+		}, true, nil
 	}
 
-	desc := strings.TrimSpace(raw)
-	if desc == "" {
-		desc = fmt.Sprintf("%s thuộc danh mục %s.", name, category)
-	}
-	highlights := make([]string, 0, len(attrs))
-	for k, v := range attrs {
-		highlights = append(highlights, fmt.Sprintf("%s: %s", k, v))
-	}
-	sort.Strings(highlights)
-	return DescribeProductResult{
-		TitleSuggestion: name,
-		Description:     desc,
-		Highlights:      highlights,
-	}
+	return DescribeProductResult{}, false, errors.New("invalid describe_product JSON response")
 }
 
 func parseSuggestReplyResponse(raw string, injectionDetected bool) ([]ReplySuggestion, bool) {

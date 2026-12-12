@@ -53,6 +53,7 @@ type Conversation struct {
 	SellerLastReadSeq     int64
 	SellerLastReadAt      *time.Time
 	LastAutoReplyAt       *time.Time
+	LastGreetingAt        *time.Time
 	UnreadCount           int64
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
@@ -252,6 +253,7 @@ type Store interface {
 	ListMissedMessages(ctx context.Context, userID, shopID, afterCursor string, limit int32) (ListMissedResult, error)
 	MarkRead(ctx context.Context, conversationID, readerRole string, lastReadSeq int64, messageID string) (MarkReadResult, error)
 	ClaimAutoReplySlot(ctx context.Context, conversationID string, now time.Time, cooldown time.Duration) (bool, error)
+	ClaimGreetingSlot(ctx context.Context, conversationID string, now time.Time, window time.Duration) (bool, error)
 	GetAutoReplyConfig(ctx context.Context, shopID string) (AutoReplyConfig, error)
 	UpsertAutoReplyConfig(ctx context.Context, cfg AutoReplyConfig) (AutoReplyConfig, error)
 	BlockBuyer(ctx context.Context, in BlockBuyerInput) (BlockedBuyer, bool, error)

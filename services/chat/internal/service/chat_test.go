@@ -220,14 +220,25 @@ func TestChatServiceAutoReplyEngine(t *testing.T) {
 		t.Fatalf("seller message must never trigger auto-reply, got auto=%+v err=%v", outSeller.AutoReply, err)
 	}
 
-	// 5. Buyer message inside work hours with no keyword -> greeting fires!
+	// 5. Buyer message 10h after offline auto-reply (inside work hours, no keyword) -> NO greeting (within 24h of prior auto-reply).
 	out4, err := svc.SendMessage(ctx, buyer, SendMessageInput{
 		ConversationID: conv.ID,
 		Kind:           store.KindText,
 		Body:           "Cam on shop",
 	})
-	if err != nil || out4.AutoReply == nil || out4.AutoReply.Body != "Chao ban, shop se tra loi ngay!" {
-		t.Fatalf("expected greeting auto-reply, got auto=%+v err=%v", out4.AutoReply, err)
+	if err != nil || out4.AutoReply != nil {
+		t.Fatalf("expected no greeting within 24h of offline auto-reply, got auto=%+v err=%v", out4.AutoReply, err)
+	}
+
+	// 6. Next day (>24h after offline auto-reply, inside work hours, no keyword) -> greeting fires!
+	now = now.Add(24 * time.Hour)
+	out5, err := svc.SendMessage(ctx, buyer, SendMessageInput{
+		ConversationID: conv.ID,
+		Kind:           store.KindText,
+		Body:           "Chao shop ngay moi",
+	})
+	if err != nil || out5.AutoReply == nil || out5.AutoReply.Body != "Chao ban, shop se tra loi ngay!" {
+		t.Fatalf("expected greeting auto-reply after 24h without auto-replies, got auto=%+v err=%v", out5.AutoReply, err)
 	}
 }
 
@@ -251,6 +262,9 @@ func TestChatServiceUnrepliedWithAutoReply(t *testing.T) {
 		WorkEndHour:     22,
 		Timezone:        "Asia/Ho_Chi_Minh",
 		CooldownMinutes: 30,
+		KeywordRules: []store.KeywordRule{
+			{Keywords: []string{"đặt"}, Reply: "Cửa hàng đã ghi nhận thông tin đặt hàng."},
+		},
 	}); err != nil {
 		t.Fatalf("UpsertAutoReplyConfig: %v", err)
 	}

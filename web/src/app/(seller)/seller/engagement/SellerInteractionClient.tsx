@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Star,
 } from "lucide-react";
 import {
   EmptyState,
@@ -51,6 +52,11 @@ import {
   type SellerNotification,
   type SellerProductReviewSummary,
 } from "@/features/seller/sellerReturns";
+import {
+  countReviewedProducts,
+  filterReviewedProducts,
+  getProductReviewCount,
+} from "./reviewTabHelpers";
 
 type InteractionTab = "reviews" | "notifications";
 type NotifFilter = "all" | "unread";
@@ -202,11 +208,11 @@ function SellerInteractionContent({
     }
   };
 
-  const filteredProducts = useMemo(() => {
-    const q = productQuery.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((p) => p.name.toLowerCase().includes(q));
-  }, [products, productQuery]);
+  const reviewedProductCount = useMemo(() => countReviewedProducts(products), [products]);
+  const filteredProducts = useMemo(
+    () => filterReviewedProducts(products, productQuery),
+    [products, productQuery]
+  );
 
   const notifSummary = useMemo(() => summarizeNotifications(notifications), [notifications]);
   const filteredNotifications = useMemo(
@@ -365,7 +371,7 @@ function SellerInteractionContent({
             <TabsTrigger value="reviews" className="gap-1.5">
               <span>Đánh giá</span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatInt(products.length)}
+                {formatInt(reviewedProductCount)}
               </span>
             </TabsTrigger>
             <TabsTrigger value="notifications" className="gap-1.5">
@@ -408,16 +414,24 @@ function SellerInteractionContent({
                       onRetry={() => router.refresh()}
                     />
                   </div>
+                ) : reviewedProductCount === 0 ? (
+                  <div className="py-6">
+                    <EmptyState
+                      icon={Star}
+                      title="Chưa có đánh giá nào"
+                      description="Khi khách hàng đánh giá sản phẩm đã mua, danh sách và tóm tắt AI sẽ hiển thị tại đây."
+                      className="shadow-none"
+                    />
+                  </div>
                 ) : filteredProducts.length === 0 ? (
                   <p className="py-10 text-center text-sm text-muted-foreground">
-                    {products.length === 0
-                      ? "Cửa hàng chưa có sản phẩm nào."
-                      : "Không tìm thấy sản phẩm phù hợp."}
+                    Không tìm thấy sản phẩm phù hợp.
                   </p>
                 ) : (
                   filteredProducts.map((product) => {
                     const pMeta = getSellerProductStatusMeta(product.status);
                     const sumState = summaryMap[product.id];
+                    const reviewCount = getProductReviewCount(product);
                     const priceText =
                       product.max_price_vnd > product.min_price_vnd
                         ? `${formatVnd(product.min_price_vnd)} – ${formatVnd(product.max_price_vnd)}`
@@ -455,7 +469,8 @@ function SellerInteractionContent({
                                 </StatusBadge>
                               </div>
                               <p className="text-xs text-muted-foreground tabular-nums">
-                                {priceText}, {formatInt(product.skus?.length ?? 0)} SKU
+                                {formatInt(reviewCount)} đánh giá · {priceText},{" "}
+                                {formatInt(product.skus?.length ?? 0)} SKU
                               </p>
                             </div>
                           </div>

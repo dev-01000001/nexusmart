@@ -86,6 +86,7 @@ export interface GwSellerProduct {
   max_price_vnd: number;
   rating_avg?: number;
   rating_count?: number;
+  review_count?: number;
   skus: GwSellerSku[];
   created_at?: string;
   updated_at?: string;

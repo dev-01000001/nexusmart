@@ -60,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { dispatchOpenSiteChat } from "@/features/chat/chatEvents";
 import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
+import { selectOnlyBuyNowSku } from "@/features/commerce/cartSelection";
 import {
   getPdpSkuKey,
   isOptionValueOnFlashSale,
@@ -150,8 +151,16 @@ export function SitePdpView({
   const router = useRouter();
   const pathname = useSitePathname();
   const { isAuthenticated } = useSession();
-  const { addToCart, recordProductView, toggleWishlist, isWishlisted, saveVoucher, showToast } =
-    useStore();
+  const {
+    cart,
+    addToCart,
+    setCartSelection,
+    recordProductView,
+    toggleWishlist,
+    isWishlisted,
+    saveVoucher,
+    showToast,
+  } = useStore();
   const wishlisted = isWishlisted(product.id);
   const [savedVoucherKeys, setSavedVoucherKeys] = useState<Set<string>>(() =>
     extractSavedVoucherKeys(shopVouchers)
@@ -637,6 +646,16 @@ export function SitePdpView({
       }
       if (res.ok) {
         if (mode === "buy") {
+          const selRes = await selectOnlyBuyNowSku(res.cart ?? cart, skuId, setCartSelection);
+          if (!selRes.ok) {
+            const errMsg =
+              selRes.message || "Không thể cập nhật giỏ hàng để mua ngay. Vui lòng thử lại.";
+            if (!selRes.notified) {
+              showToast(errMsg);
+            }
+            setAddedNotice(errMsg);
+            return;
+          }
           router.push("/checkout");
           return;
         }
