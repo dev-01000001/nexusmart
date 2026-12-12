@@ -45,6 +45,8 @@ export interface AssistantProductCard {
   priceVnd: number;
   maxPriceVnd?: number;
   originalPriceVnd?: number;
+  isFlashSale?: boolean;
+  flashSaleEndsAt?: string;
   image?: string;
   href: string;
   stockLabel?: string;
@@ -452,30 +454,69 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
   if (!name || !slug) return null;
 
   const skus = Array.isArray(raw.skus) ? raw.skus.filter(isRecord) : [];
-  const activeSkus = skus.filter((s) => s.is_active !== false);
+  const activeSkus = skus.filter((s) => s.is_active !== false && s.inactive !== true);
   const candidateSkus = activeSkus.length > 0 ? activeSkus : skus;
   const firstInStockSku = candidateSkus.find((s) => (asInt(s.available_stock ?? s.stock) ?? 0) > 0);
   const primarySku = firstInStockSku ?? candidateSkus[0];
+
+  let bestFlash: { flashPriceVnd: number; originalPriceVnd?: number } | undefined;
+  for (const s of activeSkus) {
+    if ((asInt(s.available_stock ?? s.stock) ?? 0) <= 0) continue;
+    const flashPrice = asInt(s.flash_price_vnd ?? s.flashPriceVnd);
+    if (typeof flashPrice !== "number" || flashPrice <= 0) continue;
+    const explicitOrig = asInt(s.original_price_vnd ?? s.originalPriceVnd);
+    const fallbackOrig = asInt(s.price_vnd ?? s.priceVnd);
+    const candidateOrig =
+      typeof explicitOrig === "number" && explicitOrig > 0 ? explicitOrig : fallbackOrig;
+    const resolvedOrig =
+      typeof candidateOrig === "number" && candidateOrig > flashPrice ? candidateOrig : undefined;
+    if (
+      !bestFlash ||
+      flashPrice < bestFlash.flashPriceVnd ||
+      (flashPrice === bestFlash.flashPriceVnd &&
+        !bestFlash.originalPriceVnd &&
+        typeof resolvedOrig === "number")
+    ) {
+      bestFlash = {
+        flashPriceVnd: flashPrice,
+        originalPriceVnd: resolvedOrig,
+      };
+    }
+  }
 
   const topPrice = asInt(
     raw.price_vnd ?? raw.priceVnd ?? raw.min_price_vnd ?? raw.minPriceVnd ?? raw.price
   );
   const skuPrice = primarySku ? asInt(primarySku.price_vnd ?? primarySku.priceVnd) : undefined;
-  const priceVnd = Math.max(0, (topPrice && topPrice > 0 ? topPrice : skuPrice) ?? topPrice ?? 0);
+  const regularPriceVnd = Math.max(
+    0,
+    (topPrice && topPrice > 0 ? topPrice : skuPrice) ?? topPrice ?? 0
+  );
   const rawMaxPrice = asInt(raw.max_price_vnd ?? raw.maxPriceVnd);
   const skuPriceList = candidateSkus
     .map((s) => asInt(s.price_vnd ?? s.priceVnd))
     .filter((p): p is number => typeof p === "number" && p > 0)
     .map((price) => ({ price }));
-  const maxPriceVnd =
-    priceVnd > 0
+  const regularMaxPriceVnd =
+    regularPriceVnd > 0
       ? resolveProductMaxPrice({
-          price: priceVnd,
+          price: regularPriceVnd,
           maxPrice: rawMaxPrice && rawMaxPrice > 0 ? rawMaxPrice : undefined,
           skus: skuPriceList,
         })
       : undefined;
-  const orig = asInt(raw.original_price_vnd ?? raw.originalPriceVnd);
+  const topOrig = asInt(raw.original_price_vnd ?? raw.originalPriceVnd);
+
+  const priceVnd = bestFlash ? bestFlash.flashPriceVnd : regularPriceVnd;
+  const maxPriceVnd = bestFlash ? undefined : regularMaxPriceVnd;
+  const originalPriceVnd = bestFlash
+    ? bestFlash.originalPriceVnd
+    : topOrig && topOrig > regularPriceVnd
+      ? topOrig
+      : undefined;
+  const flashSaleEndsAt = bestFlash
+    ? asString(raw.flash_sale_ends_at ?? raw.flashSaleEndsAt) || undefined
+    : undefined;
   const rawImg =
     asString(
       raw.image ??
@@ -533,7 +574,8 @@ function parseProductCard(raw: unknown): AssistantProductCard | null {
     name,
     priceVnd,
     maxPriceVnd,
-    originalPriceVnd: orig && orig > priceVnd ? orig : undefined,
+    originalPriceVnd,
+    ...(bestFlash ? { isFlashSale: true, ...(flashSaleEndsAt ? { flashSaleEndsAt } : {}) } : {}),
     image: safeImg,
     href,
     stockLabel,

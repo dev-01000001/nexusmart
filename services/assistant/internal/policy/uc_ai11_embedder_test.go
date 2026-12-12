@@ -270,29 +270,37 @@ func TestUCAI11_OpenAIEmbedder_5xxRetriesAndCircuitBreaker(t *testing.T) {
 	})
 }
 
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
+
 func TestUCAI11_OpenAIEmbedder_Timeout(t *testing.T) {
 	t.Parallel()
 
-	unblock := make(chan struct{})
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		select {
-		case <-r.Context().Done():
-		case <-unblock:
-		}
-	}))
-	defer srv.Close()
-	defer close(unblock)
+	var missingDeadline atomic.Int32
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			calls.Add(1)
+			if _, ok := r.Context().Deadline(); !ok {
+				missingDeadline.Add(1)
+				return nil, errors.New("request context missing timeout deadline")
+			}
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}),
+	}
 
 	emb, err := policy.NewOpenAIEmbedder(policy.EmbedderConfig{
 		APIKey:        "sk-timeout",
-		BaseURL:       srv.URL,
+		BaseURL:       "http://embed-timeout.test",
 		Dim:           2,
 		Timeout:       40 * time.Millisecond,
 		RetryAttempts: 2,
 		RetryBackoff:  5 * time.Millisecond,
-		HTTPClient:    srv.Client(),
+		HTTPClient:    client,
 	})
 	if err != nil {
 		t.Fatalf("NewOpenAIEmbedder: %v", err)
@@ -301,6 +309,9 @@ func TestUCAI11_OpenAIEmbedder_Timeout(t *testing.T) {
 	_, err = emb.Embed(context.Background(), "slow request")
 	if err == nil {
 		t.Fatalf("expected timeout error")
+	}
+	if missingDeadline.Load() != 0 {
+		t.Fatalf("expected every attempt request context to carry a deadline, missing=%d", missingDeadline.Load())
 	}
 	if !errors.Is(err, context.DeadlineExceeded) && !strings.Contains(strings.ToLower(err.Error()), "deadline") && !strings.Contains(strings.ToLower(err.Error()), "timeout") {
 		t.Fatalf("expected deadline/timeout error, got %v", err)

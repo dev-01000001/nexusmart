@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	productv1 "github.com/nexusmart/core/gen/go/nexusmart/product/v1"
@@ -26,13 +27,15 @@ import (
 
 // ChainedConfig configures the multi-tier product retrieval chain.
 type ChainedConfig struct {
-	SearchGRPCAddr  string
-	ProductGRPCAddr string
-	GatewayURL      string
-	ServiceName     string
-	Timeout         time.Duration
-	Guardrail       guardrail.Engine
-	Logger          *slog.Logger
+	SearchGRPCAddr    string
+	ProductGRPCAddr   string
+	GatewayURL        string
+	ServiceName       string
+	Timeout           time.Duration
+	FlashSaleCacheTTL time.Duration
+	Now               func() time.Time
+	Guardrail         guardrail.Engine
+	Logger            *slog.Logger
 }
 
 // ChainedRetriever queries Search gRPC first, transparently falling back to Gateway REST search
@@ -46,11 +49,19 @@ type ChainedRetriever struct {
 	gatewayURL string
 	httpClient *http.Client
 
-	searchCB  *resilience.CircuitBreaker
-	gatewayCB *resilience.CircuitBreaker
-	productCB *resilience.CircuitBreaker
+	searchCB    *resilience.CircuitBreaker
+	gatewayCB   *resilience.CircuitBreaker
+	productCB   *resilience.CircuitBreaker
+	flashSaleCB *resilience.CircuitBreaker
+
+	flashCacheMu        sync.RWMutex
+	flashCacheTTL       time.Duration
+	flashCacheFetchedAt time.Time
+	flashCacheHasData   bool
+	flashCacheWindows   []cachedFlashSaleWindow
 
 	timeout   time.Duration
+	now       func() time.Time
 	guardrail guardrail.Engine
 	log       *slog.Logger
 }
@@ -78,6 +89,15 @@ func NewChainedRetriever(cfg ChainedConfig) (*ChainedRetriever, error) {
 		parsedGateway = strings.TrimRight(rawGW, "/")
 	}
 
+	flashTTL := cfg.FlashSaleCacheTTL
+	if flashTTL == 0 {
+		flashTTL = defaultFlashSaleCacheTTL
+	}
+	nowFn := cfg.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+
 	r := &ChainedRetriever{
 		gatewayURL: parsedGateway,
 		httpClient: &http.Client{
@@ -86,12 +106,15 @@ func NewChainedRetriever(cfg ChainedConfig) (*ChainedRetriever, error) {
 				return http.ErrUseLastResponse
 			},
 		},
-		searchCB:  resilience.NewCircuitBreaker(5, 15*time.Second),
-		gatewayCB: resilience.NewCircuitBreaker(5, 15*time.Second),
-		productCB: resilience.NewCircuitBreaker(5, 15*time.Second),
-		timeout:   timeout,
-		guardrail: cfg.Guardrail,
-		log:       log,
+		searchCB:      resilience.NewCircuitBreaker(5, 15*time.Second),
+		gatewayCB:     resilience.NewCircuitBreaker(5, 15*time.Second),
+		productCB:     resilience.NewCircuitBreaker(5, 15*time.Second),
+		flashSaleCB:   resilience.NewCircuitBreaker(5, 15*time.Second),
+		flashCacheTTL: flashTTL,
+		timeout:       timeout,
+		now:           nowFn,
+		guardrail:     cfg.Guardrail,
+		log:           log,
 	}
 
 	if addr := strings.TrimSpace(cfg.SearchGRPCAddr); addr != "" {
@@ -160,6 +183,7 @@ func (r *ChainedRetriever) Search(ctx context.Context, q SearchQuery) ([]Product
 		if err == nil {
 			filtered, adjTotal := r.isolateAndSanitize(res.hits, res.total, q.ShopID)
 			filtered = r.enrichHitsWithSKUs(ctx, filtered)
+			filtered = r.enrichHitsWithFlashSales(ctx, filtered)
 			return filtered, adjTotal, nil
 		}
 		lastErr = err
@@ -176,6 +200,7 @@ func (r *ChainedRetriever) Search(ctx context.Context, q SearchQuery) ([]Product
 		if err == nil {
 			filtered, adjTotal := r.isolateAndSanitize(res.hits, res.total, q.ShopID)
 			filtered = r.enrichHitsWithSKUs(ctx, filtered)
+			filtered = r.enrichHitsWithFlashSales(ctx, filtered)
 			return filtered, adjTotal, nil
 		}
 		lastErr = err
@@ -191,6 +216,7 @@ func (r *ChainedRetriever) Search(ctx context.Context, q SearchQuery) ([]Product
 			})
 		if err == nil {
 			filtered, adjTotal := r.isolateAndSanitize(res.hits, res.total, q.ShopID)
+			filtered = r.enrichHitsWithFlashSales(ctx, filtered)
 			return filtered, adjTotal, nil
 		}
 		lastErr = err

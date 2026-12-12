@@ -211,3 +211,18 @@ export function isAboveMobileStickyBar(rawPathname: string | null | undefined): 
     path.startsWith("/products/")
   );
 }
+
+export type SupportDockDesktopSide = "left" | "right";
+
+/**
+ * Determines which horizontal corner SiteSupportDock anchors to on desktop (`lg` and up).
+ * On `/cart`, anchors to `"left"` so the open assistant/chat panel never overlaps the
+ * right-hand sticky order summary column ("Tổng tạm tính" and "Tiến hành thanh toán").
+ * All other storefront routes keep the default `"right"` corner.
+ */
+export function getSupportDockDesktopSide(
+  rawPathname: string | null | undefined
+): SupportDockDesktopSide {
+  const path = stripSitePrefixAndQuery(rawPathname ?? "/");
+  return path === "/cart" || path.startsWith("/cart/") ? "left" : "right";
+}

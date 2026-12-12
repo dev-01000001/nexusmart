@@ -14,10 +14,12 @@ import {
 } from "./assistantMarkdown.ts";
 import { formatVoucherHeadline } from "../commerce/cartEnrich.ts";
 import { formatPriceRangeVnd } from "../../lib/format.ts";
+import { cn } from "../../lib/utils.ts";
 import {
   deriveAssistantPageContext,
   getHandoffReasonForPage,
   getStarterPromptsForPage,
+  getSupportDockDesktopSide,
   isAboveMobileStickyBar,
   sanitizeAssistantPageContext,
   shouldShowSupportLauncher,
@@ -2536,4 +2538,239 @@ test("Review round 3: filterDisplayProductCards narrows unmentioned PDP replies 
     widgetSrc,
     /filterDisplayProductCards\(\s*msg\.products,\s*msg\.content,\s*Boolean\(msg\.streaming\),\s*resolvedPage\s*\)/
   );
+});
+
+test("Review round 4: getSupportDockDesktopSide anchors dock left on /cart at lg+ without altering mobile/tablet or other routes", () => {
+  // Cart paths -> left on desktop (lg+) so #site-assistant-panel never overlaps the right-hand order summary
+  for (const cartPath of [
+    "/cart",
+    "/cart/",
+    "/cart?voucher=SALE10",
+    "/cart#summary",
+    "/s/nha-co-be/cart",
+    "/s/nha-co-be/cart/",
+    "/s/nha-co-be/cart?utm=1",
+    "/cart/items",
+  ]) {
+    assert.equal(
+      getSupportDockDesktopSide(cartPath),
+      "left",
+      `expected desktop side "left" on ${cartPath}`
+    );
+  }
+
+  // Non-cart paths (including /checkout, PDP, prefix lookalikes, empty/nullish) -> default right
+  for (const rightPath of [
+    "/",
+    "/products",
+    "/products/bo-but-chi-mau-go-24-sac",
+    "/products/cart",
+    "/cart-items",
+    "/checkout",
+    "/checkout/",
+    "/s/nha-co-be/checkout",
+    "/checkout/pending/pay-1",
+    "/vouchers",
+    "/orders",
+    "/orders/ord-1",
+    "/account",
+    "/search",
+    "/flash-sale",
+    "",
+    null,
+    undefined,
+  ]) {
+    assert.equal(
+      getSupportDockDesktopSide(rightPath),
+      "right",
+      `expected desktop side "right" on ${String(rightPath)}`
+    );
+  }
+
+  // Verify SiteSupportDock wires getSupportDockDesktopSide and applies lg-only left anchoring
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
+  assert.ok(dockSrc.includes("const dockDesktopSide = getSupportDockDesktopSide(pathname);"));
+  assert.ok(
+    dockSrc.includes('dockDesktopSide === "left" && "lg:right-auto lg:left-5 lg:items-start"')
+  );
+  assert.ok(dockSrc.includes("data-desktop-side={dockDesktopSide}"));
+
+  // Verify tailwind-merge keeps responsive right->left and bottom->lg:bottom overrides intact on /cart
+  const mergedCartClasses = cn(
+    "fixed right-3 bottom-4 z-40 flex flex-col items-end justify-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+    "bottom-22 md:bottom-5",
+    "md:bottom-22 lg:bottom-5",
+    "lg:right-auto lg:left-5 lg:items-start",
+    "z-50",
+    "pointer-events-none sm:top-16"
+  );
+  const tokens = new Set(mergedCartClasses.split(/\s+/));
+  for (const required of [
+    "fixed",
+    "right-3",
+    "md:right-5",
+    "lg:right-auto",
+    "lg:left-5",
+    "items-end",
+    "lg:items-start",
+    "bottom-22",
+    "md:bottom-22",
+    "lg:bottom-5",
+    "sm:top-16",
+    "z-50",
+  ]) {
+    assert.ok(tokens.has(required), `expected merged cart dock classes to include "${required}"`);
+  }
+});
+
+test("Review round 4b: parseProductCard overlays lowest in-stock Flash Sale SKU price + originalPriceVnd + badge, ignores OOS/inactive sale SKUs, and preserves regular cards", () => {
+  const res = extractToolCardData({
+    type: "tool_result",
+    id: "tc_flash_sale_cards",
+    name: "search_products",
+    ok: true,
+    data: {
+      products: [
+        // 1. Multiple in-stock Flash Sale SKUs + regular SKU -> pick lowest in-stock flash_price_vnd + its original_price_vnd
+        {
+          id: "prod-flash-multi",
+          slug: "bo-goi-bau-cotton",
+          name: "Bộ gối bầu cotton",
+          min_price_vnd: 450000,
+          max_price_vnd: 590000,
+          flash_sale_ends_at: "2026-12-12T18:00:00Z",
+          in_stock: true,
+          skus: [
+            { id: "sku-reg", price_vnd: 450000, available_stock: 8 },
+            {
+              id: "sku-fs-hi",
+              price_vnd: 590000,
+              flash_price_vnd: 420000,
+              original_price_vnd: 590000,
+              available_stock: 5,
+            },
+            {
+              id: "sku-fs-lo",
+              price_vnd: 490000,
+              flash_price_vnd: 369000,
+              original_price_vnd: 490000,
+              available_stock: 3,
+            },
+          ],
+        },
+        // 2. Flash Sale SKU is OUT OF STOCK -> skip it, keep regular price range & no Flash Sale badge
+        {
+          id: "prod-flash-oos",
+          slug: "yem-an-dam-silicone",
+          name: "Yếm ăn dặm silicone",
+          min_price_vnd: 120000,
+          max_price_vnd: 150000,
+          flash_sale_ends_at: "2026-12-12T18:00:00Z",
+          in_stock: true,
+          skus: [
+            {
+              id: "sku-fs-oos",
+              price_vnd: 120000,
+              flash_price_vnd: 79000,
+              original_price_vnd: 120000,
+              available_stock: 0,
+            },
+            { id: "sku-reg-in", price_vnd: 150000, available_stock: 6 },
+          ],
+        },
+        // 3. Cheaper OOS & inactive Flash Sale SKUs skipped -> pick pricier active in-stock Flash Sale SKU
+        {
+          id: "prod-flash-partial-oos",
+          slug: "khan-sua-organic",
+          name: "Khăn sữa organic",
+          min_price_vnd: 180000,
+          max_price_vnd: 240000,
+          flash_sale_ends_at: "2026-12-12T19:00:00Z",
+          in_stock: true,
+          skus: [
+            {
+              id: "sku-fs-zero",
+              price_vnd: 180000,
+              flash_price_vnd: 99000,
+              original_price_vnd: 180000,
+              available_stock: 0,
+            },
+            {
+              id: "sku-fs-inactive",
+              price_vnd: 200000,
+              flash_price_vnd: 110000,
+              original_price_vnd: 200000,
+              available_stock: 10,
+              inactive: true,
+            },
+            {
+              id: "sku-fs-live",
+              price_vnd: 240000,
+              flash_price_vnd: 165000,
+              original_price_vnd: 240000,
+              available_stock: 4,
+            },
+          ],
+        },
+        // 4. Regular product without Flash Sale -> unchanged behavior (keeps range, no isFlashSale)
+        {
+          id: "prod-regular",
+          slug: "binh-nuoc-ong-hut",
+          name: "Bình nước ống hút",
+          min_price_vnd: 185000,
+          max_price_vnd: 215000,
+          in_stock: true,
+          skus: [
+            { id: "sku-r1", price_vnd: 185000, available_stock: 5 },
+            { id: "sku-r2", price_vnd: 215000, available_stock: 3 },
+          ],
+        },
+      ],
+    },
+  });
+
+  assert.equal(res.products.length, 4);
+
+  // Branch 1: active in-stock Flash Sale -> lowest flash_price_vnd + matching original_price_vnd, single price (no maxPriceVnd)
+  const flashMulti = res.products[0];
+  assert.equal(flashMulti.priceVnd, 369000);
+  assert.equal(flashMulti.maxPriceVnd, undefined);
+  assert.equal(flashMulti.originalPriceVnd, 490000);
+  assert.equal(flashMulti.isFlashSale, true);
+  assert.equal(flashMulti.flashSaleEndsAt, "2026-12-12T18:00:00Z");
+  assert.equal(formatPriceRangeVnd(flashMulti.priceVnd, flashMulti.maxPriceVnd), "369.000₫");
+
+  // Branch 2: Flash Sale SKU out of stock -> ignored completely, behaves like regular product
+  const flashOos = res.products[1];
+  assert.equal(flashOos.priceVnd, 120000);
+  assert.equal(flashOos.maxPriceVnd, 150000);
+  assert.equal(flashOos.originalPriceVnd, undefined);
+  assert.equal(flashOos.isFlashSale, undefined);
+  assert.equal(flashOos.flashSaleEndsAt, undefined);
+  assert.equal("isFlashSale" in flashOos, false);
+
+  // Branch 3: OOS + inactive cheaper Flash Sale SKUs ignored -> live in-stock Flash Sale SKU wins
+  const flashPartial = res.products[2];
+  assert.equal(flashPartial.priceVnd, 165000);
+  assert.equal(flashPartial.maxPriceVnd, undefined);
+  assert.equal(flashPartial.originalPriceVnd, 240000);
+  assert.equal(flashPartial.isFlashSale, true);
+  assert.equal(flashPartial.flashSaleEndsAt, "2026-12-12T19:00:00Z");
+
+  // Branch 4: regular non-sale product unchanged
+  const regular = res.products[3];
+  assert.equal(regular.priceVnd, 185000);
+  assert.equal(regular.maxPriceVnd, 215000);
+  assert.equal(regular.originalPriceVnd, undefined);
+  assert.equal(regular.isFlashSale, undefined);
+  assert.equal("isFlashSale" in regular, false);
+
+  // Verify SiteAssistantWidget renders strikethrough originalPriceVnd and design-system Flash Sale badge
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  assert.ok(widgetSrc.includes("formatVnd(prod.originalPriceVnd)"));
+  assert.ok(widgetSrc.includes("text-muted-foreground line-through"));
+  assert.ok(widgetSrc.includes("prod.isFlashSale"));
+  assert.match(widgetSrc, /<Badge variant="warning"[^>]*>\s*Flash Sale\s*<\/Badge>/);
 });

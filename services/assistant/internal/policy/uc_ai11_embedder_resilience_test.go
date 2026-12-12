@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -194,6 +195,7 @@ func TestUCAI11_RAGDegradesToBM25WhenEmbedderFailsAndRecoversOnReload(t *testing
 		if err != nil {
 			t.Fatalf("NewRAGWithEmbedder: %v", err)
 		}
+		rag.SetLogger(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 		// Now /embeddings fails with 503 during queries (including after breaker opens).
 		failQueries.Store(true)

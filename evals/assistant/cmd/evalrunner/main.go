@@ -23,7 +23,7 @@ func main() {
 
 	defaultPromptVersion := strings.TrimSpace(os.Getenv("PROMPT_VERSION"))
 	if defaultPromptVersion == "" {
-		defaultPromptVersion = "prompt_v2"
+		defaultPromptVersion = evals.DefaultPromptVersion()
 	}
 
 	mode := flag.String("mode", defaultMode, "LLM provider mode: mock or anthropic")

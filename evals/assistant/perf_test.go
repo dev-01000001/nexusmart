@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/nexusmart/core/services/assistant/pkg/evalharness"
 )
 
 func TestComputeCostUSDMicros_AllModelsAndMultipliers(t *testing.T) {
@@ -588,7 +590,7 @@ func TestComputePerfReport_FallbackUnpricedCacheAndMarkdown(t *testing.T) {
 	report := &Report{
 		Mode:          "anthropic",
 		Model:         "claude-sonnet-5-5",
-		PromptVersion: "prompt_v2",
+		PromptVersion: DefaultPromptVersion(),
 		TTFTMs:        TTFTStats{Count: 5, Min: 5, P50: 210, P90: 450, P95: 500, Max: 500},
 		Perf:          perf,
 	}
@@ -697,11 +699,16 @@ func TestRunEffort_ForwardsToStackReportAndMarkdown(t *testing.T) {
 	}))
 	defer fakeAnthropic.Close()
 
+	t.Setenv("ASSISTANT_PROMPT_VERSION", "")
+	wantPV := DefaultPromptVersion()
+	if wantPV == "" || wantPV == "prompt_v2" || wantPV != evalharness.PromptVersion() {
+		t.Fatalf("DefaultPromptVersion() = %q, want live evalharness.PromptVersion() (%q) != prompt_v2", wantPV, evalharness.PromptVersion())
+	}
+
 	report, err := Run(context.Background(), RunConfig{
 		Mode:             "anthropic",
 		Model:            "claude-sonnet-5-5",
 		Effort:           " LOW ",
-		PromptVersion:    "prompt_v2",
 		AnthropicAPIKey:  "test-offline-key",
 		AnthropicBaseURL: fakeAnthropic.URL,
 		DatasetPath:      "dataset.json",
@@ -715,6 +722,9 @@ func TestRunEffort_ForwardsToStackReportAndMarkdown(t *testing.T) {
 	if report.Effort != "low" {
 		t.Fatalf("report.Effort = %q, want %q", report.Effort, "low")
 	}
+	if report.PromptVersion != wantPV {
+		t.Fatalf("report.PromptVersion = %q, want %q", report.PromptVersion, wantPV)
+	}
 
 	encoded, err := json.Marshal(report)
 	if err != nil {
@@ -727,9 +737,12 @@ func TestRunEffort_ForwardsToStackReportAndMarkdown(t *testing.T) {
 	if got, _ := decoded["effort"].(string); got != "low" {
 		t.Fatalf("Report JSON field \"effort\" = %#v, want %q", decoded["effort"], "low")
 	}
+	if got, _ := decoded["prompt_version"].(string); got != wantPV {
+		t.Fatalf("Report JSON field \"prompt_version\" = %#v, want %q", decoded["prompt_version"], wantPV)
+	}
 
 	md := FormatMarkdownSummary(report)
-	wantHeader := "# NexusMart AI Assistant Evaluation Report (anthropic / claude-sonnet-5-5 / effort=low / prompt_v2)"
+	wantHeader := fmt.Sprintf("# NexusMart AI Assistant Evaluation Report (anthropic / claude-sonnet-5-5 / effort=low / %s)", wantPV)
 	if !strings.Contains(md, wantHeader) {
 		t.Fatalf("FormatMarkdownSummary header missing %q in:\n%s", wantHeader, md)
 	}
@@ -752,9 +765,10 @@ func TestRunEffort_ForwardsToStackReportAndMarkdown(t *testing.T) {
 			payload.OutputConfig.Effort, "low", string(capturedBodies[0]))
 	}
 
-	// Verify empty effort keeps clean header without effort=...
-	emptyReport := &Report{Mode: "mock", Model: "mock", PromptVersion: "prompt_v2"}
-	if gotMD := FormatMarkdownSummary(emptyReport); !strings.Contains(gotMD, "# NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v2)") {
-		t.Fatalf("unexpected Markdown header for empty effort:\n%s", gotMD)
+	// Verify empty effort and empty PromptVersion fall back to the real service prompt version.
+	emptyReport := &Report{Mode: "mock", Model: "mock"}
+	wantEmptyHeader := fmt.Sprintf("# NexusMart AI Assistant Evaluation Report (mock / mock / %s)", wantPV)
+	if gotMD := FormatMarkdownSummary(emptyReport); !strings.Contains(gotMD, wantEmptyHeader) {
+		t.Fatalf("unexpected Markdown header for empty effort (want %q):\n%s", wantEmptyHeader, gotMD)
 	}
 }

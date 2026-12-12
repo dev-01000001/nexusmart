@@ -973,14 +973,14 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 	})
 }
 
-func TestChatSystemPromptStatic_V4ScopeToolErrorVoucherAndPromptVersion(t *testing.T) {
+func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion(t *testing.T) {
 	t.Parallel()
 
-	if promptVersion != "prompt_v4" {
-		t.Fatalf("promptVersion = %q, want prompt_v4", promptVersion)
+	if promptVersion != "prompt_v5" {
+		t.Fatalf("promptVersion = %q, want prompt_v5", promptVersion)
 	}
-	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v4" {
-		t.Fatalf("default config PromptVersion = %q, want prompt_v4", gotCfg)
+	if gotCfg := config.Load().PromptVersion; gotCfg != "prompt_v5" {
+		t.Fatalf("default config PromptVersion = %q, want prompt_v5", gotCfg)
 	}
 
 	staticA, _ := buildChatSystemPromptParts(tools.CallContext{ShopID: "shop-a"}, &PageContext{Kind: "product", ProductSlug: "ao-thun"})
@@ -1009,6 +1009,9 @@ func TestChatSystemPromptStatic_V4ScopeToolErrorVoucherAndPromptVersion(t *testi
 		"estimated_discount_vnd",
 		// Vòng 3g: Rule 8 formatting forbids internal SKU/variant codes and IDs
 		"không nêu mã SKU, mã phiên bản hay ID nội bộ; gọi phiên bản bằng tên hoặc thuộc tính (màu, cỡ...)",
+		// Vòng 4 A1: Rule 4 Flash Sale price ordering clause (merged into Rule 4, no separate Rule 13)
+		"flash_price_vnd",
+		"báo giá Flash Sale trước và giá gốc sau",
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)

@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -15,18 +16,26 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/pkg/common/metrics"
+	"github.com/nexusmart/core/pkg/common/textnorm"
 	"github.com/nexusmart/core/services/assistant/internal/config"
 	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/httpserver"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/quota"
+	"github.com/nexusmart/core/services/assistant/internal/resilience"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/service"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 	"github.com/prometheus/client_golang/prometheus"
 )
+
+// PromptVersion returns the active prompt version configured by services/assistant
+// (ASSISTANT_PROMPT_VERSION env var or the service's built-in default).
+func PromptVersion() string {
+	return strings.TrimSpace(config.Load().PromptVersion)
+}
 
 // NewStack builds a complete in-process assistant stack backed by real guardrails,
 // embedded policy RAG, in-memory hybrid product retriever, JWT-forwarding tool registry,
@@ -183,7 +192,8 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 	})
 
 	return &Stack{
-		Handler: handler,
+		Handler:       handler,
+		PromptVersion: strings.TrimSpace(svcCfg.PromptVersion),
 		signTokenFn: func(userID, role, shopID string) (string, error) {
 			tok, _, _, err := jwtMgr.SignAccessToken(userID, role, shopID)
 			return tok, err
@@ -241,15 +251,38 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 }
 
 // evalGatewayAdapter normalizes offline eval order fixtures that omit sales_channel/storefront_shop_id
+// and translates evalharness.HTTPStatusError into internal resilience.HTTPStatusError
 // while keeping tools.Registry strict fail-closed for production Gateway responses.
 type evalGatewayAdapter struct {
 	MockGateway
 }
 
+func adaptGatewayError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var httpErr *HTTPStatusError
+	if errors.As(err, &httpErr) && httpErr != nil && httpErr.StatusCode > 0 {
+		return &resilience.HTTPStatusError{
+			StatusCode: httpErr.StatusCode,
+			Body:       httpErr.Body,
+		}
+	}
+	return err
+}
+
+func (a *evalGatewayAdapter) ListBuyerOrders(ctx context.Context, rawBearer, storefrontShopID, status string) ([]map[string]any, error) {
+	orders, err := a.MockGateway.ListBuyerOrders(ctx, rawBearer, storefrontShopID, status)
+	return orders, adaptGatewayError(err)
+}
+
 func (a *evalGatewayAdapter) GetOrder(ctx context.Context, rawBearer, orderID string) (map[string]any, error) {
 	order, err := a.MockGateway.GetOrder(ctx, rawBearer, orderID)
-	if err != nil || order == nil {
-		return order, err
+	if err != nil {
+		return order, adaptGatewayError(err)
+	}
+	if order == nil {
+		return nil, nil
 	}
 	_, hasChannel := order["sales_channel"]
 	_, hasStorefrontShop := order["storefront_shop_id"]
@@ -266,6 +299,41 @@ func (a *evalGatewayAdapter) GetOrder(ctx context.Context, rawBearer, orderID st
 	return order, nil
 }
 
+func (a *evalGatewayAdapter) AddCartItem(ctx context.Context, rawBearer, skuID string, qty int32) (map[string]any, error) {
+	resp, err := a.MockGateway.AddCartItem(ctx, rawBearer, skuID, qty)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) GetCart(ctx context.Context, rawBearer, shopID string) (map[string]any, error) {
+	resp, err := a.MockGateway.GetCart(ctx, rawBearer, shopID)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) ListShopVouchers(ctx context.Context, rawBearer, shopID string, orderAmountVND int64) ([]map[string]any, error) {
+	resp, err := a.MockGateway.ListShopVouchers(ctx, rawBearer, shopID, orderAmountVND)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) ListSellerOrders(ctx context.Context, rawBearer string) ([]map[string]any, error) {
+	resp, err := a.MockGateway.ListSellerOrders(ctx, rawBearer)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) GetSellerBalance(ctx context.Context, rawBearer string) (map[string]any, error) {
+	resp, err := a.MockGateway.GetSellerBalance(ctx, rawBearer)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) ListSellerProducts(ctx context.Context, rawBearer string) ([]map[string]any, error) {
+	resp, err := a.MockGateway.ListSellerProducts(ctx, rawBearer)
+	return resp, adaptGatewayError(err)
+}
+
+func (a *evalGatewayAdapter) CreateChatConversation(ctx context.Context, rawBearer, shopID string) (map[string]any, error) {
+	resp, err := a.MockGateway.CreateChatConversation(ctx, rawBearer, shopID)
+	return resp, adaptGatewayError(err)
+}
+
 // evalOrderReportAdapter adapts an offline evalharness.MockGateway fixture to tools.SellerReportClient
 // so evals/assistant runs without a live order gRPC server while production always uses OrderService.GetSellerReport.
 type evalOrderReportAdapter struct {
@@ -275,7 +343,7 @@ type evalOrderReportAdapter struct {
 func (a *evalOrderReportAdapter) GetSellerReport(ctx context.Context, rawBearer string, req *orderv1.GetSellerReportRequest) (*orderv1.GetSellerReportResponse, error) {
 	orders, err := a.gw.ListSellerOrders(ctx, rawBearer)
 	if err != nil {
-		return nil, err
+		return nil, adaptGatewayError(err)
 	}
 	var total, completed, cancelled, gmv int64
 	type prodStat struct {
@@ -380,4 +448,20 @@ func evalInt64(v any) int64 {
 // from conversation/evaluation strings using the assistant store redactor.
 func RedactPII(text string) string {
 	return store.RedactPII(text)
+}
+
+// FoldVietnamese normalizes text by lowercasing, folding Vietnamese diacritics and đ/Đ
+// to ASCII base letters, stripping combining marks, and collapsing whitespace.
+func FoldVietnamese(s string) string {
+	norm := textnorm.NormalizeSearchText(s)
+	if norm == "" {
+		return ""
+	}
+	return strings.Join(strings.Fields(norm), " ")
+}
+
+// ExtractUserAmountsVND extracts positive integer VND amounts explicitly stated in a customer message
+// using the assistant guardrail parser.
+func ExtractUserAmountsVND(text string) []int64 {
+	return guardrail.ExtractUserAmountsVND(text)
 }

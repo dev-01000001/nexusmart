@@ -6,6 +6,7 @@ import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   deriveAssistantPageContext,
+  getSupportDockDesktopSide,
   isAboveMobileStickyBar,
   shouldShowSupportLauncher,
   type SupportDockMode,
@@ -88,6 +89,7 @@ export function SiteSupportDock({
   const assistantPage = useMemo(() => deriveAssistantPageContext(pathname), [pathname]);
   const aboveStickyBar = isAboveMobileStickyBar(pathname);
   const isCartPage = assistantPage.kind === "cart";
+  const dockDesktopSide = getSupportDockDesktopSide(pathname);
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);
@@ -185,12 +187,14 @@ export function SiteSupportDock({
         "fixed right-3 bottom-4 z-40 flex flex-col items-end justify-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
         aboveStickyBar && "bottom-22 md:bottom-5",
         isCartPage && "md:bottom-22 lg:bottom-5",
+        dockDesktopSide === "left" && "lg:right-auto lg:left-5 lg:items-start",
         mode !== "closed" && "z-50",
         mode === "assistant" && "pointer-events-none sm:top-16"
       )}
       data-ui="site-support-dock"
       data-open={mode !== "closed"}
       data-above-sticky={aboveStickyBar ? "true" : undefined}
+      data-desktop-side={dockDesktopSide}
     >
       {mode === "chooser" && (
         <section
