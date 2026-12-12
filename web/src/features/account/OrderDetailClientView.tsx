@@ -144,16 +144,21 @@ import type { OrderView } from "./orderView";
 import { EvidenceImageUploader } from "./EvidenceImageUploader";
 import {
   EVIDENCE_MAX_COUNT,
+  INITIAL_BUYER_RETURN_REASON,
+  SELECT_RETURN_REASON_HINT,
   buildEvidenceDownloadPath,
+  canAdvanceReturnWizardStep,
   getBuyerReturnCopy,
   getBuyerReturnStatusDescription,
   getReturnTypeLabel,
+  isBuyerReturnReasonSelected,
   normalizeReturnType,
   type ExchangeSkuOption,
   type ReturnRequestB09Fields,
   type ReturnRequestType,
   type UploadedEvidenceItem,
 } from "./orderReturnExchangeB09";
+import { buildReturnConfirmationSummary } from "./returnRequestSummary";
 import {
   VN_BANK_OPTIONS,
   buildShippingLabelHref,
@@ -383,6 +388,7 @@ function OrderDetailInner({
       if (orderChanged) {
         setAwaitingTopupPaymentId(null);
         setConfirmReceivedOpen(false);
+        setReturnReason(INITIAL_BUYER_RETURN_REASON);
       }
     }
     if (orderChanged || prevInitialShipmentRef.current !== initialShipment) {
@@ -467,7 +473,7 @@ function OrderDetailInner({
   const [returnWizardStep, setReturnWizardStep] = useState<1 | 2 | 3>(1);
   const [returnType, setReturnType] = useState<ReturnRequestType>("REFUND");
   const [exchangeSkuId, setExchangeSkuId] = useState<string>(exchangeOptions[0]?.skuId ?? "");
-  const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
+  const [returnReason, setReturnReason] = useState<string>(INITIAL_BUYER_RETURN_REASON);
   const [returnDetail, setReturnDetail] = useState("");
   const [returnEvidenceItems, setReturnEvidenceItems] = useState<UploadedEvidenceItem[]>([]);
   const [submittingReturn, setSubmittingReturn] = useState(false);
@@ -671,6 +677,10 @@ function OrderDetailInner({
 
   const handleAdvanceReturnStep = () => {
     if (returnWizardStep === 1) {
+      if (!isBuyerReturnReasonSelected(returnReason)) {
+        setReturnError("Vui lòng chọn lý do trả hàng.");
+        return;
+      }
       if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
         setReturnError("Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.");
         return;
@@ -694,6 +704,11 @@ function OrderDetailInner({
     if (!order || submittingReturn) return;
     if (resolveReturnWizardSubmitAction(returnWizardStep) !== "submit") {
       handleAdvanceReturnStep();
+      return;
+    }
+    if (!isBuyerReturnReasonSelected(returnReason)) {
+      setReturnError("Vui lòng chọn lý do trả hàng.");
+      setReturnWizardStep(1);
       return;
     }
     if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
@@ -752,6 +767,7 @@ function OrderDetailInner({
       }
       setReturnType("REFUND");
       setExchangeSkuId(exchangeOptions[0]?.skuId ?? "");
+      setReturnReason(INITIAL_BUYER_RETURN_REASON);
       setReturnDetail("");
       setReturnEvidenceItems([]);
       setReturnWizardStep(1);
@@ -1313,6 +1329,17 @@ function OrderDetailInner({
   const returnRequestType = normalizeReturnType(returnExtras?.return_type);
   const returnRequestCopy = getBuyerReturnCopy(returnExtras?.return_type);
   const wizardReturnCopy = getBuyerReturnCopy(returnType);
+  const isReturnReasonChosen = isBuyerReturnReasonSelected(returnReason);
+  const canAdvanceReturnWizard = canAdvanceReturnWizardStep({
+    step: returnWizardStep,
+    reason: returnReason,
+  });
+  const returnConfirmationSummary = buildReturnConfirmationSummary({
+    order,
+    reason: returnReason,
+    returnType,
+    refunds,
+  });
   const returnStatusDescription = getBuyerReturnStatusDescription({
     status: returnStatusNorm,
     returnType: returnExtras?.return_type,
@@ -3001,6 +3028,7 @@ function OrderDetailInner({
               className="min-h-10 sm:min-h-9"
               onClick={() => {
                 setReturnError(null);
+                setReturnReason(INITIAL_BUYER_RETURN_REASON);
                 setReturnWizardStep(1);
                 setReturnSheetOpen(true);
               }}
@@ -3208,11 +3236,20 @@ function OrderDetailInner({
                       <FieldLabel htmlFor="return-reason">Lý do trả hàng/đổi hàng</FieldLabel>
                       <Select
                         value={returnReason}
-                        onValueChange={setReturnReason}
+                        onValueChange={(value) => {
+                          setReturnReason(value);
+                          if (returnError) setReturnError(null);
+                        }}
                         disabled={submittingReturn}
                       >
-                        <SelectTrigger id="return-reason" className="h-10 w-full bg-background">
-                          <SelectValue />
+                        <SelectTrigger
+                          id="return-reason"
+                          aria-describedby={
+                            !isReturnReasonChosen ? "return-reason-hint" : undefined
+                          }
+                          className="h-10 w-full bg-background"
+                        >
+                          <SelectValue placeholder="Chọn lý do" />
                         </SelectTrigger>
                         <SelectContent>
                           {RETURN_REASONS.map((reason) => (
@@ -3222,6 +3259,11 @@ function OrderDetailInner({
                           ))}
                         </SelectContent>
                       </Select>
+                      {!isReturnReasonChosen && (
+                        <FieldDescription id="return-reason-hint">
+                          {SELECT_RETURN_REASON_HINT}
+                        </FieldDescription>
+                      )}
                     </Field>
 
                     <Field data-invalid={Boolean(returnError) || undefined}>
@@ -3265,6 +3307,58 @@ function OrderDetailInner({
 
                 {returnWizardStep === 3 && (
                   <div className="space-y-4">
+                    <dl
+                      data-return-confirmation-summary="true"
+                      className="space-y-3 rounded-xl border border-border bg-background p-4 text-sm"
+                    >
+                      <div>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="text-xs font-medium text-muted-foreground">
+                            Số tiền hoàn dự kiến
+                          </dt>
+                          <dd className="shrink-0 tabular-nums">
+                            <Money
+                              vnd={returnConfirmationSummary.expectedRefundVnd ?? 0}
+                              size="md"
+                            />
+                          </dd>
+                        </div>
+                        {returnConfirmationSummary.refundAmountNote && (
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground tabular-nums">
+                            {returnConfirmationSummary.refundAmountNote}
+                          </p>
+                        )}
+                      </div>
+                      <Separator />
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Phí gửi trả và người chịu
+                        </dt>
+                        <dd className="mt-1 space-y-1">
+                          <p className="font-medium text-foreground">
+                            {returnConfirmationSummary.returnFeeHeadline}
+                          </p>
+                          <p className="text-xs leading-5 text-muted-foreground">
+                            {returnConfirmationSummary.returnFeeDetail}
+                          </p>
+                        </dd>
+                      </div>
+                      <Separator />
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Tiền hoàn về đâu
+                        </dt>
+                        <dd className="mt-1 space-y-1">
+                          <p className="font-medium text-foreground">
+                            {returnConfirmationSummary.refundDestinationHeadline}
+                          </p>
+                          <p className="text-xs leading-5 text-muted-foreground">
+                            {returnConfirmationSummary.refundDestinationDetail}
+                          </p>
+                        </dd>
+                      </div>
+                    </dl>
+
                     <div className="space-y-2.5 rounded-xl border border-border bg-background p-4 text-sm">
                       <div>
                         <span className="text-xs font-medium text-muted-foreground">
@@ -3338,6 +3432,12 @@ function OrderDetailInner({
                   <Button
                     key="return-wizard-next"
                     type="button"
+                    disabled={submittingReturn || !canAdvanceReturnWizard}
+                    aria-describedby={
+                      returnWizardStep === 1 && !isReturnReasonChosen
+                        ? "return-reason-hint"
+                        : undefined
+                    }
                     onClick={handleAdvanceReturnStep}
                     className="order-1 min-h-10 w-full sm:order-3 sm:ml-auto sm:w-auto"
                   >
