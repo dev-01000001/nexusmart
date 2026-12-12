@@ -18,24 +18,27 @@ type llmCompactToolResult struct {
 }
 
 type llmCompactSKU struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name,omitempty"`
-	PriceVND       int64             `json:"price_vnd,omitempty"`
-	AvailableStock int32             `json:"available_stock"`
-	Attributes     map[string]string `json:"attributes,omitempty"`
-	Inactive       bool              `json:"inactive,omitempty"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name,omitempty"`
+	PriceVND         int64             `json:"price_vnd,omitempty"`
+	FlashPriceVND    int64             `json:"flash_price_vnd,omitempty"`
+	OriginalPriceVND int64             `json:"original_price_vnd,omitempty"`
+	AvailableStock   int32             `json:"available_stock"`
+	Attributes       map[string]string `json:"attributes,omitempty"`
+	Inactive         bool              `json:"inactive,omitempty"`
 }
 
 type llmCompactProduct struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	Category     string          `json:"category,omitempty"`
-	Description  string          `json:"description,omitempty"`
-	MinPriceVND  int64           `json:"min_price_vnd,omitempty"`
-	MaxPriceVND  int64           `json:"max_price_vnd,omitempty"`
-	InStock      bool            `json:"in_stock"`
-	DefaultSKUID string          `json:"default_sku_id,omitempty"`
-	SKUs         []llmCompactSKU `json:"skus,omitempty"`
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	Category        string          `json:"category,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	MinPriceVND     int64           `json:"min_price_vnd,omitempty"`
+	MaxPriceVND     int64           `json:"max_price_vnd,omitempty"`
+	FlashSaleEndsAt string          `json:"flash_sale_ends_at,omitempty"`
+	InStock         bool            `json:"in_stock"`
+	DefaultSKUID    string          `json:"default_sku_id,omitempty"`
+	SKUs            []llmCompactSKU `json:"skus,omitempty"`
 }
 
 type llmCompactPolicyChunk struct {
@@ -147,13 +150,23 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 					attrs = nil
 				}
 			}
+			var flashPrice, origPrice int64
+			if s.FlashPriceVND > 0 {
+				flashPrice = s.FlashPriceVND
+				origPrice = s.OriginalPriceVND
+				if origPrice <= 0 {
+					origPrice = s.PriceVND
+				}
+			}
 			skus = append(skus, llmCompactSKU{
-				ID:             strings.TrimSpace(s.ID),
-				Name:           strings.TrimSpace(s.Name),
-				PriceVND:       s.PriceVND,
-				AvailableStock: s.AvailableStock,
-				Attributes:     attrs,
-				Inactive:       s.Inactive,
+				ID:               strings.TrimSpace(s.ID),
+				Name:             strings.TrimSpace(s.Name),
+				PriceVND:         s.PriceVND,
+				FlashPriceVND:    flashPrice,
+				OriginalPriceVND: origPrice,
+				AvailableStock:   s.AvailableStock,
+				Attributes:       attrs,
+				Inactive:         s.Inactive,
 			})
 		}
 		maxPrice := h.MaxPriceVND
@@ -168,15 +181,16 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 			}
 		}
 		out = append(out, llmCompactProduct{
-			ID:           strings.TrimSpace(h.ID),
-			Name:         strings.TrimSpace(h.Name),
-			Category:     strings.TrimSpace(h.Category),
-			Description:  strings.TrimSpace(h.Description),
-			MinPriceVND:  h.MinPriceVND,
-			MaxPriceVND:  maxPrice,
-			InStock:      h.InStock,
-			DefaultSKUID: defaultSKU,
-			SKUs:         skus,
+			ID:              strings.TrimSpace(h.ID),
+			Name:            strings.TrimSpace(h.Name),
+			Category:        strings.TrimSpace(h.Category),
+			Description:     strings.TrimSpace(h.Description),
+			MinPriceVND:     h.MinPriceVND,
+			MaxPriceVND:     maxPrice,
+			FlashSaleEndsAt: strings.TrimSpace(h.FlashSaleEndsAt),
+			InStock:         h.InStock,
+			DefaultSKUID:    defaultSKU,
+			SKUs:            skus,
 		})
 	}
 	return out

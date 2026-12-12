@@ -1277,21 +1277,24 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 	}
 
 	var products []struct {
-		ID          string `json:"id"`
-		ShopID      string `json:"shop_id"`
-		ShopName    string `json:"shop_name"`
-		Name        string `json:"name"`
-		Category    string `json:"category"`
-		Description string `json:"description"`
-		MinPriceVND int64  `json:"min_price_vnd"`
-		MaxPriceVND int64  `json:"max_price_vnd"`
-		InStock     bool   `json:"in_stock"`
-		SKUs        []struct {
-			ID             string `json:"id"`
-			SKUCode        string `json:"sku_code"`
-			Name           string `json:"name"`
-			PriceVND       int64  `json:"price_vnd"`
-			AvailableStock int32  `json:"available_stock"`
+		ID              string `json:"id"`
+		ShopID          string `json:"shop_id"`
+		ShopName        string `json:"shop_name"`
+		Name            string `json:"name"`
+		Category        string `json:"category"`
+		Description     string `json:"description"`
+		MinPriceVND     int64  `json:"min_price_vnd"`
+		MaxPriceVND     int64  `json:"max_price_vnd"`
+		FlashSaleEndsAt string `json:"flash_sale_ends_at"`
+		InStock         bool   `json:"in_stock"`
+		SKUs            []struct {
+			ID               string `json:"id"`
+			SKUCode          string `json:"sku_code"`
+			Name             string `json:"name"`
+			PriceVND         int64  `json:"price_vnd"`
+			FlashPriceVND    int64  `json:"flash_price_vnd"`
+			OriginalPriceVND int64  `json:"original_price_vnd"`
+			AvailableStock   int32  `json:"available_stock"`
 		} `json:"skus"`
 	}
 	_ = decodeInto(data["products"], &products)
@@ -1309,6 +1312,24 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 	b.WriteString("Dưới đây là các sản phẩm phù hợp hiện có tại cửa hàng:\n")
 	for i := 0; i < limit; i++ {
 		p := products[i]
+		var (
+			bestFlashPrice int64
+			bestOrigPrice  int64
+		)
+		for _, sku := range p.SKUs {
+			if sku.FlashPriceVND <= 0 {
+				continue
+			}
+			orig := sku.OriginalPriceVND
+			if orig <= 0 {
+				orig = sku.PriceVND
+			}
+			if bestFlashPrice == 0 || sku.FlashPriceVND < bestFlashPrice {
+				bestFlashPrice = sku.FlashPriceVND
+				bestOrigPrice = orig
+			}
+		}
+
 		priceStr := formatVND(p.MinPriceVND)
 		if p.MaxPriceVND > p.MinPriceVND {
 			priceStr = fmt.Sprintf("%s – %s", formatVND(p.MinPriceVND), formatVND(p.MaxPriceVND))
@@ -1317,7 +1338,15 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 		if !p.InStock {
 			stockStr = "Hết hàng"
 		}
-		fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá: %s (%s)", p.Name, p.ID, priceStr, stockStr)
+		if bestFlashPrice > 0 {
+			if bestOrigPrice > bestFlashPrice {
+				fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá Flash Sale: %s (giá gốc %s) (%s)", p.Name, p.ID, formatVND(bestFlashPrice), formatVND(bestOrigPrice), stockStr)
+			} else {
+				fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá Flash Sale: %s (%s)", p.Name, p.ID, formatVND(bestFlashPrice), stockStr)
+			}
+		} else {
+			fmt.Fprintf(&b, "- **%s** (Mã: `%s`) — Giá: %s (%s)", p.Name, p.ID, priceStr, stockStr)
+		}
 
 		if len(p.SKUs) > 0 {
 			var skuParts []string
@@ -1333,11 +1362,26 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 				if label == "" {
 					label = "Mặc định"
 				}
+				var base string
 				if dispSKU != "" {
-					skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+					base = fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock)
 				} else {
-					skuParts = append(skuParts, fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock))
+					base = fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock)
 				}
+				if sku.FlashPriceVND > 0 {
+					orig := sku.OriginalPriceVND
+					if orig <= 0 {
+						orig = sku.PriceVND
+					}
+					if orig > sku.FlashPriceVND {
+						base += fmt.Sprintf(" (Flash Sale: %s, giá gốc: %s)", formatVND(sku.FlashPriceVND), formatVND(orig))
+					} else {
+						base += fmt.Sprintf(" (Flash Sale: %s)", formatVND(sku.FlashPriceVND))
+					}
+				} else if bestFlashPrice > 0 && sku.PriceVND > 0 {
+					base += fmt.Sprintf(" (%s)", formatVND(sku.PriceVND))
+				}
+				skuParts = append(skuParts, base)
 			}
 			if len(skuParts) > 0 {
 				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))

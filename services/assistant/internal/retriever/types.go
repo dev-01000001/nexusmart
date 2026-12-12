@@ -16,13 +16,15 @@ type SearchQuery struct {
 
 // SKUHit represents a single SKU variant of a retrieved product.
 type SKUHit struct {
-	ID             string            `json:"id"`
-	SKUCode        string            `json:"sku_code,omitempty"`
-	Name           string            `json:"name"`
-	PriceVND       int64             `json:"price_vnd"`
-	AvailableStock int32             `json:"available_stock"`
-	Attributes     map[string]string `json:"attributes,omitempty"`
-	Inactive       bool              `json:"inactive,omitempty"`
+	ID               string            `json:"id"`
+	SKUCode          string            `json:"sku_code,omitempty"`
+	Name             string            `json:"name"`
+	PriceVND         int64             `json:"price_vnd"`
+	FlashPriceVND    int64             `json:"flash_price_vnd,omitempty"`
+	OriginalPriceVND int64             `json:"original_price_vnd,omitempty"`
+	AvailableStock   int32             `json:"available_stock"`
+	Attributes       map[string]string `json:"attributes,omitempty"`
+	Inactive         bool              `json:"inactive,omitempty"`
 }
 
 // SKUInfo holds authoritative SKU ownership and sale-active status for cart validation.
@@ -45,22 +47,23 @@ type SKULookup interface {
 
 // ProductHit is a normalized product returned from Search gRPC or fallback Product API.
 type ProductHit struct {
-	ID           string   `json:"id"`
-	ShopID       string   `json:"shop_id"`
-	ShopName     string   `json:"shop_name,omitempty"`
-	CategoryID   string   `json:"category_id,omitempty"`
-	Category     string   `json:"category,omitempty"`
-	Name         string   `json:"name"`
-	Slug         string   `json:"slug,omitempty"`
-	Description  string   `json:"description,omitempty"`
-	MinPriceVND  int64    `json:"min_price_vnd"`
-	MaxPriceVND  int64    `json:"max_price_vnd"`
-	ImageURL     string   `json:"image_url,omitempty"`
-	InStock      bool     `json:"in_stock"`
-	Score        float64  `json:"score,omitempty"`
-	DefaultSKUID string   `json:"default_sku_id,omitempty"`
-	SKUIDs       []string `json:"sku_ids,omitempty"`
-	SKUs         []SKUHit `json:"skus,omitempty"`
+	ID              string   `json:"id"`
+	ShopID          string   `json:"shop_id"`
+	ShopName        string   `json:"shop_name,omitempty"`
+	CategoryID      string   `json:"category_id,omitempty"`
+	Category        string   `json:"category,omitempty"`
+	Name            string   `json:"name"`
+	Slug            string   `json:"slug,omitempty"`
+	Description     string   `json:"description,omitempty"`
+	MinPriceVND     int64    `json:"min_price_vnd"`
+	MaxPriceVND     int64    `json:"max_price_vnd"`
+	FlashSaleEndsAt string   `json:"flash_sale_ends_at,omitempty"`
+	ImageURL        string   `json:"image_url,omitempty"`
+	InStock         bool     `json:"in_stock"`
+	Score           float64  `json:"score,omitempty"`
+	DefaultSKUID    string   `json:"default_sku_id,omitempty"`
+	SKUIDs          []string `json:"sku_ids,omitempty"`
+	SKUs            []SKUHit `json:"skus,omitempty"`
 }
 
 // ProductRetriever fetches products from the Search service (gRPC primary, fallback allowed)

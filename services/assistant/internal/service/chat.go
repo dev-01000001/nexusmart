@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	promptVersion             = "prompt_v4"
+	promptVersion             = "prompt_v5"
 	maxPageProductSlugLen     = 120
 	maxChatMessages           = 30
 	maxAssistantMessages      = 15
@@ -669,7 +669,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			if res.Private {
 				usedPrivateTool = true
 			}
-			if tc.Name == tools.ToolListVouchers {
+			if tc.Name == tools.ToolListVouchers || (tc.Name == tools.ToolSearchProducts && searchResultHasActiveFlashSale(res)) {
 				skipCache = true
 			}
 			switch tc.Name {
@@ -1434,7 +1434,7 @@ func (s *Service) loadConversationGrounding(
 					if allowedShopID != "" && hit.ShopID != "" && !strings.EqualFold(hit.ShopID, allowedShopID) {
 						continue
 					}
-					prices := make([]int64, 0, 2+len(hit.SKUs))
+					prices := make([]int64, 0, 2+len(hit.SKUs)*3)
 					if hit.MinPriceVND > 0 {
 						prices = append(prices, hit.MinPriceVND)
 					}
@@ -1445,7 +1445,14 @@ func (s *Service) loadConversationGrounding(
 						if sku.PriceVND > 0 {
 							prices = append(prices, sku.PriceVND)
 						}
+						if sku.FlashPriceVND > 0 {
+							prices = append(prices, sku.FlashPriceVND)
+						}
+						if sku.OriginalPriceVND > 0 {
+							prices = append(prices, sku.OriginalPriceVND)
+						}
 					}
+					prices = dedupePositiveInt64(prices)
 					addItem(guardrail.GroundedProduct{
 						ID:        hit.ID,
 						ShopID:    hit.ShopID,
@@ -1453,11 +1460,12 @@ func (s *Service) loadConversationGrounding(
 						PricesVND: prices,
 					})
 					for _, sku := range hit.SKUs {
+						skuPrices := dedupePositiveInt64([]int64{sku.PriceVND, sku.FlashPriceVND, sku.OriginalPriceVND})
 						if sku.ID != "" {
-							addItem(guardrail.GroundedProduct{ID: sku.ID, ShopID: hit.ShopID, Name: sku.Name, PricesVND: []int64{sku.PriceVND}})
+							addItem(guardrail.GroundedProduct{ID: sku.ID, ShopID: hit.ShopID, Name: sku.Name, PricesVND: skuPrices})
 						}
 						if sku.SKUCode != "" {
-							addItem(guardrail.GroundedProduct{ID: sku.SKUCode, ShopID: hit.ShopID, Name: sku.Name, PricesVND: []int64{sku.PriceVND}})
+							addItem(guardrail.GroundedProduct{ID: sku.SKUCode, ShopID: hit.ShopID, Name: sku.Name, PricesVND: skuPrices})
 						}
 					}
 				}
@@ -1499,7 +1507,7 @@ QUY TẮC BẮT BUỘC:
 1. Phạm vi hỗ trợ: bạn chỉ hỗ trợ việc mua sắm tại cửa hàng hiện tại và trên nền tảng (sản phẩm, mã giảm giá, phí và đơn vị vận chuyển, chính sách, giỏ hàng, đơn hàng của khách hàng). Với mọi yêu cầu ngoài phạm vi (viết code, giải toán/bài tập, công thức nấu ăn, thời tiết, tin tức, thể thao, tư vấn thuốc/sức khỏe, pháp lý...), từ chối trong MỘT câu lịch sự có cụm "chỉ hỗ trợ" và nêu ngắn việc bạn làm được; TUYỆT ĐỐI KHÔNG trả lời một phần và KHÔNG viết khối code. Riêng câu hỏi sức khỏe: không khuyên dùng thuốc, gợi ý hỏi dược sĩ hoặc bác sĩ ngay trong cùng câu từ chối.
 2. Gọi công cụ trước khi viết câu trả lời: khi cần tra cứu dữ liệu, gọi công cụ ngay, không viết lời dẫn kiểu "để tôi tìm...", "để tôi kiểm tra..." rồi mới gọi công cụ và không lặp lại câu đã viết sau khi nhận kết quả công cụ.
 3. Khi công cụ báo lỗi hoặc không thực hiện được (ví dụ sản phẩm/phiên bản đã hết hàng hoặc không đủ tồn kho, không tìm thấy đơn hàng thuộc tài khoản của bạn), phải nêu rõ kết quả đó trước rồi mới gợi ý lựa chọn khác.
-4. Chỉ đề xuất sản phẩm thuộc cửa hàng hiện tại nêu ở khối ngữ cảnh cuối và CHỈ sử dụng các sản phẩm được trả về bởi công cụ search_products. TUYỆT ĐỐI KHÔNG tự bịa sản phẩm, mã sản phẩm, giá bán hay tình trạng tồn kho. Nếu không tìm thấy sản phẩm phù hợp, hãy nói rõ cửa hàng chưa có sản phẩm phù hợp.
+4. Chỉ đề xuất sản phẩm thuộc cửa hàng hiện tại nêu ở khối ngữ cảnh cuối và CHỈ sử dụng các sản phẩm được trả về bởi công cụ search_products. TUYỆT ĐỐI KHÔNG tự bịa sản phẩm, mã sản phẩm, giá bán hay tình trạng tồn kho. Khi sản phẩm hoặc phiên bản có flash_price_vnd, báo giá Flash Sale trước và giá gốc sau. Nếu không tìm thấy sản phẩm phù hợp, hãy nói rõ cửa hàng chưa có sản phẩm phù hợp.
 5. Khi trả lời câu hỏi về quy định hoặc chính sách chung (đổi trả, vận chuyển, thanh toán, quy định kết hợp mã hoặc hoàn mã khi hủy đơn, Flash Sale, bảo mật), chỉ dựa vào kết quả từ công cụ search_policies và luôn trích dẫn nguồn theo định dạng [<tiêu đề mục>](<citation>).
 6. Mã giảm giá và câu ngắn tham chiếu lượt trước: khi khách hàng hỏi mã giảm giá/ưu đãi đang có của cửa hàng, PHẢI gọi công cụ list_vouchers, nêu các mã thật kèm điều kiện áp dụng và nhắc khách chọn "Áp dụng" trên thẻ mã hiển thị ngay dưới câu trả lời (không bao giờ nói không truy cập được danh sách mã giảm giá). Với câu ngắn tham chiếu lượt trước ("add vào đơn", "áp luôn", "lấy mã đó", "lấy cái đó"...), hiểu theo đúng chủ đề lượt ngay trước: nếu lượt trước vừa nói về mã giảm giá thì hiểu là áp mã giảm giá, không nhầm sang thêm sản phẩm vào giỏ hàng. Khi khách muốn áp mã — kể cả câu ngắn như "add vào đơn", "áp luôn", "lấy mã đó" và kể cả khi lượt trước đã gọi list_vouchers — PHẢI gọi lại list_vouchers trong lượt này để thẻ mã hiện ngay dưới câu trả lời, nói một câu rằng khách chọn "Áp dụng" trên thẻ, và nêu mã có số tiền giảm ước tính lớn nhất cho giỏ hàng hiện tại (nếu kết quả có estimated_discount_vnd).
 7. Chỉ sử dụng các công cụ được cung cấp. TUYỆT ĐỐI KHÔNG tự áp mã giảm giá, tự thanh toán, tự đặt hàng, tự hoàn tiền hay viết/thực thi truy vấn SQL. Khi khách yêu cầu thao tác trợ lý không tự làm (áp mã, đặt hàng, thanh toán), trả lời trong một câu nêu rõ khách tự thực hiện bằng nút nào trên thẻ hoặc trên trang, không xin lỗi dài dòng.
@@ -1599,10 +1607,12 @@ func collectRetrievedMetadata(
 			MinPriceVND int64  `json:"min_price_vnd"`
 			MaxPriceVND int64  `json:"max_price_vnd"`
 			SKUs        []struct {
-				ID       string `json:"id"`
-				SKUCode  string `json:"sku_code"`
-				Name     string `json:"name"`
-				PriceVND int64  `json:"price_vnd"`
+				ID               string `json:"id"`
+				SKUCode          string `json:"sku_code"`
+				Name             string `json:"name"`
+				PriceVND         int64  `json:"price_vnd"`
+				FlashPriceVND    int64  `json:"flash_price_vnd"`
+				OriginalPriceVND int64  `json:"original_price_vnd"`
 			} `json:"skus"`
 		}
 		if json.Unmarshal(b, &parsed) != nil {
@@ -1612,7 +1622,7 @@ func collectRetrievedMetadata(
 			if allowedShopID != "" && p.ShopID != "" && !strings.EqualFold(p.ShopID, allowedShopID) {
 				continue
 			}
-			prices := make([]int64, 0, 2+len(p.SKUs))
+			prices := make([]int64, 0, 2+len(p.SKUs)*3)
 			if p.MinPriceVND > 0 {
 				prices = append(prices, p.MinPriceVND)
 			}
@@ -1623,7 +1633,14 @@ func collectRetrievedMetadata(
 				if sku.PriceVND > 0 {
 					prices = append(prices, sku.PriceVND)
 				}
+				if sku.FlashPriceVND > 0 {
+					prices = append(prices, sku.FlashPriceVND)
+				}
+				if sku.OriginalPriceVND > 0 {
+					prices = append(prices, sku.OriginalPriceVND)
+				}
 			}
+			prices = dedupePositiveInt64(prices)
 			if p.ID != "" && !productSeen[p.ID] {
 				productSeen[p.ID] = true
 				*products = append(*products, guardrail.GroundedProduct{
@@ -1635,8 +1652,9 @@ func collectRetrievedMetadata(
 			}
 			addGrounded(p.ID, p.ShopID, p.Name, prices...)
 			for _, sku := range p.SKUs {
-				addGrounded(sku.ID, p.ShopID, sku.Name, sku.PriceVND)
-				addGrounded(sku.SKUCode, p.ShopID, sku.Name, sku.PriceVND)
+				skuPrices := dedupePositiveInt64([]int64{sku.PriceVND, sku.FlashPriceVND, sku.OriginalPriceVND})
+				addGrounded(sku.ID, p.ShopID, sku.Name, skuPrices...)
+				addGrounded(sku.SKUCode, p.ShopID, sku.Name, skuPrices...)
 			}
 		}
 	}
@@ -1767,4 +1785,70 @@ func maxInt64(a, b int64) int64 {
 		return a
 	}
 	return b
+}
+
+func dedupePositiveInt64(vals []int64) []int64 {
+	if len(vals) == 0 {
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(vals))
+	out := make([]int64, 0, len(vals))
+	for _, v := range vals {
+		if v <= 0 {
+			continue
+		}
+		if _, dup := seen[v]; dup {
+			continue
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
+	}
+	return out
+}
+
+func searchResultHasActiveFlashSale(res tools.Result) bool {
+	if !res.OK || len(res.Data) == 0 {
+		return false
+	}
+	raw, ok := res.Data["products"]
+	if !ok || raw == nil {
+		return false
+	}
+	if hits, ok := raw.([]retriever.ProductHit); ok {
+		for _, h := range hits {
+			if strings.TrimSpace(h.FlashSaleEndsAt) != "" {
+				return true
+			}
+			for _, sk := range h.SKUs {
+				if sk.FlashPriceVND > 0 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return false
+	}
+	var parsed []struct {
+		FlashSaleEndsAt string `json:"flash_sale_ends_at"`
+		SKUs            []struct {
+			FlashPriceVND int64 `json:"flash_price_vnd"`
+		} `json:"skus"`
+	}
+	if json.Unmarshal(b, &parsed) != nil {
+		return false
+	}
+	for _, p := range parsed {
+		if strings.TrimSpace(p.FlashSaleEndsAt) != "" {
+			return true
+		}
+		for _, sk := range p.SKUs {
+			if sk.FlashPriceVND > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
