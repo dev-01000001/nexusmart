@@ -4,6 +4,7 @@ import { gw } from "@/lib/server/gateway";
 import { assertSellerSession, loadSellerProductTabCounts } from "@/features/seller/sellerServer";
 import { revalidateSellerSitePagesCache } from "@/features/seller/site/siteServer";
 import type { GwSellerProduct } from "@/features/seller/sellerApiTypes";
+import { parseSellerProductsSortParam } from "@/features/seller/SellerProductsHelpers";
 import { isValidResourceId } from "@/features/seller/sellerValidation";
 
 interface SkuBody {
@@ -47,6 +48,7 @@ export const GET = apiRoute(async (req) => {
   const categoryId = rawCat && isValidResourceId(rawCat) ? rawCat : undefined;
   const rawLowStock = (q.get("low_stock") ?? "").trim().toLowerCase();
   const lowStock = rawLowStock === "true" || rawLowStock === "false" ? rawLowStock : undefined;
+  const sortBy = parseSellerProductsSortParam(q.get("sort_by"));
 
   // Never forward any client-supplied shop_id; gateway scopes strictly by JWT shop_id.
   const data = await gw<{
@@ -62,7 +64,7 @@ export const GET = apiRoute(async (req) => {
       low_stock: lowStock,
       min_price_vnd: q.get("min_price_vnd"),
       max_price_vnd: q.get("max_price_vnd"),
-      sort_by: q.get("sort_by"),
+      sort_by: sortBy,
       page: q.get("page"),
       page_size: q.get("page_size"),
     },

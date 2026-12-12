@@ -566,8 +566,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 
 type lockOrderSpyStore struct {
 	*memStore
-	mu     sync.Mutex
-	events []string
+	mu         sync.Mutex
+	events     []string
+	onBeforeTx func()
 }
 
 type lockOrderSpyQuerier struct {
@@ -596,7 +597,20 @@ func (q *lockOrderSpyQuerier) GetSiteByIDForUpdate(ctx context.Context, id strin
 	return q.Querier.GetSiteByIDForUpdate(ctx, id)
 }
 
+func (q *lockOrderSpyQuerier) LockDomainHost(ctx context.Context, host string) error {
+	q.parent.mu.Lock()
+	q.parent.events = append(q.parent.events, "host")
+	q.parent.mu.Unlock()
+	return q.Querier.LockDomainHost(ctx, host)
+}
+
 func (s *lockOrderSpyStore) WithTx(ctx context.Context, fn func(q db.Querier) error) error {
+	s.mu.Lock()
+	cb := s.onBeforeTx
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
 	return s.memStore.WithTx(ctx, func(q db.Querier) error {
 		return fn(&lockOrderSpyQuerier{Querier: q, parent: s})
 	})
@@ -758,30 +772,33 @@ func TestPublishSite_SuspendedShopErrorCodeAndTOCTOULockOrder(t *testing.T) {
 		t.Fatalf("pre-suspended PublishSite must not call Cloudflare DNS")
 	}
 
-	// 2. TOCTOU race: shop is ACTIVE at pre-check, gets SUSPENDED during Cloudflare EnsureSubdomainRecord before WithTx.
+	// 2. TOCTOU race: shop is ACTIVE at pre-check, gets SUSPENDED before WithTx acquires GetShopByIDForUpdate.
 	spy.memStore.mu.Lock()
 	sh = spy.memStore.shops[shop.ID]
 	sh.Status = ShopStatusActive
 	spy.memStore.shops[shop.ID] = sh
 	spy.memStore.mu.Unlock()
 
-	cf.mu.Lock()
-	cf.onEnsureSubdomain = func(_ string) {
+	spy.mu.Lock()
+	spy.onBeforeTx = func() {
 		spy.memStore.mu.Lock()
 		cur := spy.memStore.shops[shop.ID]
 		cur.Status = ShopStatusSuspended
 		spy.memStore.shops[shop.ID] = cur
 		spy.memStore.mu.Unlock()
 	}
-	cf.mu.Unlock()
+	spy.mu.Unlock()
 
 	spy.resetLockEvents()
 	_, err := srv.PublishSite(sellerCtx, &userv1.PublishSiteRequest{Note: "race"})
-	cf.mu.Lock()
-	cf.onEnsureSubdomain = nil
-	cf.mu.Unlock()
+	spy.mu.Lock()
+	spy.onBeforeTx = nil
+	spy.mu.Unlock()
 	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "SHOP_SUSPENDED") {
 		t.Fatalf("TOCTOU suspended PublishSite: want FailedPrecondition(SHOP_SUSPENDED), got %v", err)
+	}
+	if len(cf.ensureSubdomainCalls) != 0 {
+		t.Fatalf("TOCTOU suspended PublishSite must not call Cloudflare DNS, got %v", cf.ensureSubdomainCalls)
 	}
 	locks := spy.lockEvents()
 	if len(locks) == 0 || locks[0] != "shop" {
@@ -795,7 +812,7 @@ func TestPublishSite_SuspendedShopErrorCodeAndTOCTOULockOrder(t *testing.T) {
 		t.Fatalf("TOCTOU suspended PublishSite must not publish site, got status=%s pubVer=%v", stAfter.Status, stAfter.PublishedVersionID)
 	}
 
-	// 3. Unsuspend shop -> PublishSite succeeds and locks [shop, site].
+	// 3. Unsuspend shop -> PublishSite succeeds and locks [shop, site, host].
 	spy.memStore.mu.Lock()
 	sh = spy.memStore.shops[shop.ID]
 	sh.Status = ShopStatusActive
@@ -807,8 +824,8 @@ func TestPublishSite_SuspendedShopErrorCodeAndTOCTOULockOrder(t *testing.T) {
 		t.Fatalf("ACTIVE PublishSite: %v", err)
 	}
 	locks = spy.lockEvents()
-	if len(locks) < 2 || locks[0] != "shop" || locks[1] != "site" {
-		t.Fatalf("ACTIVE PublishSite must lock [shop, site], got %v", locks)
+	if len(locks) < 3 || locks[0] != "shop" || locks[1] != "site" || locks[2] != "host" {
+		t.Fatalf("ACTIVE PublishSite must lock [shop, site, host], got %v", locks)
 	}
 }
 

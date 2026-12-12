@@ -31,6 +31,7 @@ export interface GwSellerShellResponse {
   shop?: GwSellerShop | null;
   orders?: GwSellerShellOrders | null;
   pending_returns_count?: number | null;
+  unread_conversations_count?: number | null;
   unread_chat_count?: number | null;
   site?: GwSellerShellSite | null;
   degraded?: string[];
@@ -94,11 +95,16 @@ export function mapSellerShellResponse(
       : null
   );
   const pendingReturnsCount = normalizeNonNegInt(payload?.pending_returns_count);
-  const unreadChatCount = extractSellerUnreadChatCount(
-    payload && typeof payload.unread_chat_count === "number"
-      ? { total_unread: payload.unread_chat_count }
-      : null
-  );
+  const unreadChatCount =
+    payload &&
+    typeof payload.unread_conversations_count === "number" &&
+    Number.isFinite(payload.unread_conversations_count)
+      ? normalizeNonNegInt(payload.unread_conversations_count)
+      : extractSellerUnreadChatCount(
+          payload && typeof payload.unread_chat_count === "number"
+            ? { total_unread: payload.unread_chat_count }
+            : null
+        );
   const site = summarizeSellerSite(
     normalizeShellSiteForSummary(payload?.site, options.rootDomain),
     options.requestHost,

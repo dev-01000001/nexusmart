@@ -141,6 +141,7 @@ func TestMigrations_NumberingAndPhase0bPreserved(t *testing.T) {
 		"0024_return_exchange_evidence_and_fee.sql",
 		"0025_address_change_surcharge_and_admin_filters.sql",
 		"0026_order_daily_rollups.sql",
+		"0027_return_buyer_fee_withheld.sql",
 	}
 	if len(sqlFiles) != len(wantFiles) {
 		t.Fatalf("migration count = %d, want %d; files=%v", len(sqlFiles), len(wantFiles), sqlFiles)

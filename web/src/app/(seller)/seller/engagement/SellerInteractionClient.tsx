@@ -53,12 +53,16 @@ import {
   type SellerProductReviewSummary,
 } from "@/features/seller/sellerReturns";
 import {
+  canShowAiReviewSummaryButton,
   countReviewedProducts,
   filterReviewedProducts,
+  getInteractionPageTitle,
   getProductReviewCount,
+  resolveInteractionTabParam,
+  type SellerInteractionTab,
 } from "./reviewTabHelpers";
 
-type InteractionTab = "reviews" | "notifications";
+type InteractionTab = SellerInteractionTab;
 type NotifFilter = "all" | "unread";
 
 interface ProductSummaryState {
@@ -87,7 +91,22 @@ function SellerInteractionContent({
   const uiState = parseUiStateParam(searchParams.get("state"));
   const { showToast } = useSellerContext();
 
-  const [tab, setTab] = useState<InteractionTab>(initialTab);
+  const rawUrlTab = searchParams.get("tab");
+  const [tab, setTab] = useState<InteractionTab>(() =>
+    rawUrlTab !== null ? resolveInteractionTabParam(rawUrlTab) : initialTab
+  );
+
+  useEffect(() => {
+    setTab(rawUrlTab !== null ? resolveInteractionTabParam(rawUrlTab) : initialTab);
+  }, [rawUrlTab, initialTab]);
+
+  const handleTabChange = (next: string) => {
+    const nextTab = resolveInteractionTabParam(next);
+    setTab(nextTab);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", nextTab);
+    router.replace(`/seller/engagement?${params.toString()}`, { scroll: false });
+  };
 
   // Tab 1: AI Review Summaries (read-only)
   const [productQuery, setProductQuery] = useState("");
@@ -293,7 +312,7 @@ function SellerInteractionContent({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Thông báo & đánh giá"
+        title={getInteractionPageTitle(tab)}
         secondaryActions={
           <>
             <Button variant="secondary" size="sm" asChild>
@@ -366,7 +385,7 @@ function SellerInteractionContent({
       ) : null}
 
       {!uiState ? (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as InteractionTab)} className="space-y-4">
+        <Tabs value={tab} onValueChange={handleTabChange} className="space-y-4">
           <TabsList aria-label="Phân mục thông báo và đánh giá" className="bg-card p-1 shadow-card">
             <TabsTrigger value="reviews" className="gap-1.5">
               <span>Đánh giá</span>
@@ -475,23 +494,25 @@ function SellerInteractionContent({
                             </div>
                           </div>
 
-                          <Button
-                            type="button"
-                            variant={sumState?.data ? "outline" : "default"}
-                            size="sm"
-                            className="min-h-10 shrink-0 sm:min-h-8"
-                            disabled={sumState?.loading}
-                            onClick={() => void handleLoadReviewSummary(product.id)}
-                          >
-                            <Sparkles className="size-3.5" aria-hidden="true" />
-                            <span>
-                              {sumState?.loading
-                                ? "Đang tổng hợp..."
-                                : sumState?.data
-                                  ? "Tổng hợp lại"
-                                  : "Tóm tắt AI"}
-                            </span>
-                          </Button>
+                          {canShowAiReviewSummaryButton(product) ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="min-h-10 shrink-0 sm:min-h-8"
+                              disabled={sumState?.loading}
+                              onClick={() => void handleLoadReviewSummary(product.id)}
+                            >
+                              <Sparkles className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {sumState?.loading
+                                  ? "Đang tổng hợp..."
+                                  : sumState?.data
+                                    ? "Tổng hợp lại"
+                                    : "Tóm tắt AI"}
+                              </span>
+                            </Button>
+                          ) : null}
                         </div>
 
                         {sumState && !sumState.loading ? (
@@ -598,8 +619,8 @@ function SellerInteractionContent({
                       </StatusBadge>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Nhận thông báo khi có đơn hàng, yêu cầu trả hàng hoặc tin nhắn mới từ khách
-                      hàng ngay trên trình duyệt này.
+                      Nhận thông báo khi có đơn hàng, yêu cầu trả hàng/hoàn tiền hoặc tin nhắn mới
+                      từ khách hàng ngay trên trình duyệt này.
                     </p>
                     {pushFeedback ? (
                       <p

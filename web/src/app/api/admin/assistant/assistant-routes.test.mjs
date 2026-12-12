@@ -7,6 +7,8 @@ const mockState = setupRouteTestLoader();
 const policyListRoute = await import("./policies/route.ts");
 const policySlugRoute = await import("./policies/[slug]/route.ts");
 const qualityStatsRoute = await import("./quality-stats/route.ts");
+const shopUsageRoute = await import("./shop-usage/route.ts");
+const shopControlsRoute = await import("./shops/[shopId]/controls/route.ts");
 
 const HOST = "nexusmart.localhost";
 
@@ -238,6 +240,177 @@ test("AI13: GET /api/admin/assistant/quality-stats validates range and proxies t
     const okBody = await ok.json();
     assert.equal(okBody.total_feedback, 50);
     assert.equal(okBody.buckets[0].prompt_version, "v2.1");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("R2 Swarm C: GET /api/admin/assistant/policies preserves source and quality-stats forwards runtime fields", async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = mockFetchWithAuth("admin", "staff-admin", (url) => {
+      if (url.includes("/api/v1/admin/assistant/policies")) {
+        return jsonRes({
+          docs: [
+            { slug: "returns", title: "Đổi trả", body_markdown: "# Gốc", source: "builtin" },
+            {
+              slug: "shipping",
+              title: "Vận chuyển",
+              body_markdown: "# Đã sửa",
+              source: "builtin_overridden",
+            },
+            { slug: "faq", title: "Riêng", body_markdown: "# Riêng", source: "custom" },
+          ],
+        });
+      }
+      return jsonRes({
+        total_feedback: 10,
+        helpful_count: 9,
+        overall_helpful_rate_pct: 90,
+        prompt_version: "v2.5",
+        model: "gemini-2.5-flash",
+        effort: "low",
+        fallback_model: "gemini-2.5-flash-lite",
+        buckets: [],
+      });
+    });
+
+    const polRes = await policyListRoute.GET(
+      makeReq("/api/admin/assistant/policies", { role: "admin" })
+    );
+    assert.equal(polRes.status, 200);
+    const polBody = await polRes.json();
+    assert.deepEqual(
+      polBody.docs.map((d) => d.source),
+      ["builtin", "builtin_overridden", "custom"]
+    );
+
+    const qsRes = await qualityStatsRoute.GET(
+      makeReq("/api/admin/assistant/quality-stats", { role: "admin" })
+    );
+    assert.equal(qsRes.status, 200);
+    const qsBody = await qsRes.json();
+    assert.equal(qsBody.prompt_version, "v2.5");
+    assert.equal(qsBody.model, "gemini-2.5-flash");
+    assert.equal(qsBody.effort, "low");
+    assert.equal(qsBody.fallback_model, "gemini-2.5-flash-lite");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("R2 Swarm C: GET /api/admin/assistant/shop-usage enforces RBAC, validates query, and normalizes missing fields", async () => {
+  const origFetch = globalThis.fetch;
+  let seenUrl = "";
+  try {
+    // accountant lacks assistant_policies.read -> 403
+    globalThis.fetch = mockFetchWithAuth("accountant", "staff-acc", () => jsonRes({}));
+    const forbidden = await shopUsageRoute.GET(
+      makeReq("/api/admin/assistant/shop-usage?days=7", { role: "accountant", sub: "staff-acc" })
+    );
+    assert.equal(forbidden.status, 403);
+
+    // cskh has assistant_policies.read -> allowed
+    globalThis.fetch = mockFetchWithAuth("cskh", "staff-cskh", (url) => {
+      seenUrl = url;
+      return jsonRes({
+        items: [{ shop_id: "shop-1", shop_name: "Xưởng Gốm", cost_vnd: 12000 }],
+      });
+    });
+
+    const badDays = await shopUsageRoute.GET(
+      makeReq("/api/admin/assistant/shop-usage?days=99", { role: "cskh", sub: "staff-cskh" })
+    );
+    assert.equal(badDays.status, 400);
+
+    const ok = await shopUsageRoute.GET(
+      makeReq("/api/admin/assistant/shop-usage?days=30&page=2&page_size=10", {
+        role: "cskh",
+        sub: "staff-cskh",
+      })
+    );
+    assert.equal(ok.status, 200);
+    assert.ok(seenUrl.includes("/api/v1/admin/assistant/shop-usage?days=30&page=2&page_size=10"));
+    const body = await ok.json();
+    assert.equal(body.default_daily_cost_limit_vnd, 50000);
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].conversations, 0);
+    assert.equal(body.items[0].knowledge_disabled, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("R2 Swarm C: PATCH /api/admin/assistant/shops/[shopId]/controls enforces write capability, validates integer VND, and proxies PATCH", async () => {
+  const origFetch = globalThis.fetch;
+  let seenUrl = "";
+  let seenMethod = "";
+  let seenBody = null;
+  try {
+    // cskh lacks assistant_policies.write -> 403
+    globalThis.fetch = mockFetchWithAuth("cskh", "staff-cskh", () => jsonRes({}));
+    const forbidden = await shopControlsRoute.PATCH(
+      makeReq("/api/admin/assistant/shops/shop-1/controls", {
+        method: "PATCH",
+        role: "cskh",
+        sub: "staff-cskh",
+        body: { daily_cost_limit_vnd: 100000, knowledge_disabled: false },
+      }),
+      { params: Promise.resolve({ shopId: "shop-1" }) }
+    );
+    assert.equal(forbidden.status, 403);
+
+    globalThis.fetch = mockFetchWithAuth("admin", "staff-admin", (url, init) => {
+      seenUrl = url;
+      seenMethod = init?.method || "";
+      seenBody = init?.body ? JSON.parse(String(init.body)) : null;
+      return jsonRes({
+        shop_id: "shop-1",
+        daily_cost_limit_vnd: seenBody.daily_cost_limit_vnd,
+        knowledge_disabled: seenBody.knowledge_disabled,
+      });
+    });
+
+    // Reject float VND
+    const badFloat = await shopControlsRoute.PATCH(
+      makeReq("/api/admin/assistant/shops/shop-1/controls", {
+        method: "PATCH",
+        role: "admin",
+        body: { daily_cost_limit_vnd: 50000.5, knowledge_disabled: false },
+      }),
+      { params: Promise.resolve({ shopId: "shop-1" }) }
+    );
+    assert.equal(badFloat.status, 400);
+
+    // Reject invalid shopId
+    const badShop = await shopControlsRoute.PATCH(
+      makeReq("/api/admin/assistant/shops/bad..id/controls", {
+        method: "PATCH",
+        role: "admin",
+        body: { daily_cost_limit_vnd: 0, knowledge_disabled: true },
+      }),
+      { params: Promise.resolve({ shopId: "bad..id" }) }
+    );
+    assert.equal(badShop.status, 400);
+
+    // Accept valid integer VND (0 = default) & toggle knowledge_disabled
+    const ok = await shopControlsRoute.PATCH(
+      makeReq("/api/admin/assistant/shops/shop-1/controls", {
+        method: "PATCH",
+        role: "admin",
+        body: { daily_cost_limit_vnd: 0, knowledge_disabled: true },
+      }),
+      { params: Promise.resolve({ shopId: "shop-1" }) }
+    );
+    assert.equal(ok.status, 200);
+    assert.equal(seenMethod, "PATCH");
+    assert.ok(seenUrl.endsWith("/api/v1/admin/assistant/shops/shop-1/controls"), seenUrl);
+    assert.deepEqual(seenBody, { daily_cost_limit_vnd: 0, knowledge_disabled: true });
+    assert.deepEqual(await ok.json(), {
+      shop_id: "shop-1",
+      daily_cost_limit_vnd: 0,
+      knowledge_disabled: true,
+    });
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -921,6 +921,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 35_000,
             bearer: ReturnFeeBearer::Seller,
+            buyer_withheld_vnd: None,
             trace_id: "tr-s1".into(),
         })
         .await
@@ -935,6 +936,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 35_000,
             bearer: ReturnFeeBearer::Seller,
+            buyer_withheld_vnd: None,
             trace_id: "tr-s1-replay".into(),
         })
         .await
@@ -953,6 +955,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 40_000,
             bearer: ReturnFeeBearer::Seller,
+            buyer_withheld_vnd: None,
             trace_id: "tr-s1-conflict".into(),
         })
         .await
@@ -967,6 +970,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 35_000,
             bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: None,
             trace_id: "tr-s1-conflict-bearer".into(),
         })
         .await
@@ -980,6 +984,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: "shop-ship08-other".into(),
             fee_vnd: 35_000,
             bearer: ReturnFeeBearer::Seller,
+            buyer_withheld_vnd: None,
             trace_id: "tr-s1-conflict-shop".into(),
         })
         .await
@@ -1039,6 +1044,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 25_000,
             bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: None,
             trace_id: "tr-b-fee".into(),
         })
         .await
@@ -1053,6 +1059,7 @@ async fn pg_ship08_record_return_shipping_fee_balanced_idempotent_and_seller_led
             shop_id: shop_id.into(),
             fee_vnd: 15_000,
             bearer: ReturnFeeBearer::Platform,
+            buyer_withheld_vnd: None,
             trace_id: "tr-p-fee".into(),
         })
         .await

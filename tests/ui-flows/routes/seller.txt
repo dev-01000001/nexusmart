@@ -19,5 +19,5 @@
 /seller/site/preview
 /seller/site/domains
 /seller/finance
-/seller/ai-reports
+/seller/assistant
 /seller/profile

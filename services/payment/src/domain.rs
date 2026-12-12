@@ -1184,6 +1184,7 @@ pub struct RecordReturnShippingFeeInput {
     pub shop_id: String,
     pub fee_vnd: i64,
     pub bearer: ReturnFeeBearer,
+    pub buyer_withheld_vnd: Option<i64>,
     pub trace_id: String,
 }
 
@@ -1191,6 +1192,22 @@ pub struct RecordReturnShippingFeeInput {
 pub struct RecordReturnShippingFeeOutput {
     pub ledger_transaction_id: Uuid,
     pub already_recorded: bool,
+}
+
+/// Computes the effective sub-order escrow / post-settlement clawback cap for a `BUYER`-borne
+/// return shipping fee (UC-SHIP08 / L-30):
+/// - When `buyer_withheld_vnd` is `Some(withheld)`, caps at `min(remaining_cap, withheld.max(0))`
+///   so a buyer-borne return fee on a partial return never eats into kept-item seller proceeds.
+/// - When `buyer_withheld_vnd` is `None`, preserves legacy behavior (`remaining_cap.max(0)`).
+pub fn effective_buyer_return_fee_escrow_cap(
+    remaining_cap_vnd: i64,
+    buyer_withheld_vnd: Option<i64>,
+) -> i64 {
+    let base_cap = remaining_cap_vnd.max(0);
+    match buyer_withheld_vnd {
+        Some(withheld) => base_cap.min(withheld.max(0)),
+        None => base_cap,
+    }
 }
 
 /// Validates `RecordReturnShippingFeeInput` (UC-SHIP08).
@@ -1222,6 +1239,13 @@ pub fn validate_record_return_shipping_fee(input: &RecordReturnShippingFeeInput)
         return Err(PaymentError::Validation(
             "fee_vnd must be a positive integer VND".to_string(),
         ));
+    }
+    if let Some(withheld) = input.buyer_withheld_vnd {
+        if withheld < 0 {
+            return Err(PaymentError::Validation(
+                "buyer_withheld_vnd must be a non-negative integer VND".to_string(),
+            ));
+        }
     }
     Ok(())
 }
@@ -1448,6 +1472,33 @@ pub fn validate_payout_request_input(input: &RequestSellerPayoutInput) -> Result
         return Err(PaymentError::Validation(
             "payout amount_vnd must be positive".to_string(),
         ));
+    }
+    Ok(())
+}
+
+/// Computes net withdrawable balance for a seller payout after netting outstanding
+/// `seller_fee_receivable:<shop>` debt, floored at 0 (L-31 / PAY-01).
+pub fn compute_withdrawable_seller_balance_vnd(available_vnd: i64, fee_receivable_vnd: i64) -> i64 {
+    available_vnd
+        .max(0)
+        .saturating_sub(fee_receivable_vnd.max(0))
+        .max(0)
+}
+
+/// Validates that `requested_vnd` does not exceed the shop's withdrawable balance
+/// (`available_vnd - fee_receivable_vnd`, floored at 0) (L-31 / PAY-01).
+pub fn validate_seller_payout_balance(
+    available_vnd: i64,
+    fee_receivable_vnd: i64,
+    requested_vnd: i64,
+) -> Result<()> {
+    let withdrawable_vnd =
+        compute_withdrawable_seller_balance_vnd(available_vnd, fee_receivable_vnd);
+    if requested_vnd > withdrawable_vnd {
+        return Err(PaymentError::InsufficientBalance {
+            available_vnd: withdrawable_vnd,
+            requested_vnd,
+        });
     }
     Ok(())
 }
@@ -3366,12 +3417,53 @@ pub fn validate_refund_eligibility(
     }
 }
 
-/// Computes post-settlement refund clawback split: drains `seller_pending` first, then `seller_available`.
+/// Returns `true` when an allocation's escrow status indicates its seller proceeds have already
+/// been released from `seller_pending` to `seller_available` (L-32 / ESC-01).
+pub fn is_released_escrow_status(escrow_status: &str) -> bool {
+    escrow_status.trim().eq_ignore_ascii_case("released")
+}
+
+/// Splits a non-failing seller charge/clawback across `(from_pending, from_available, to_receivable)`
+/// so neither `seller_pending` nor `seller_available` ever goes negative.
+/// When `prefer_available_first` is `true` (e.g. a `released` allocation), drains `seller_available`
+/// first, then `seller_pending`, then `seller_fee_receivable`; otherwise drains `seller_pending`
+/// first, then `seller_available`, then `seller_fee_receivable` (L-32 / ESC-01).
+pub fn split_seller_clawback_with_receivable(
+    pending_vnd: i64,
+    available_vnd: i64,
+    amount_vnd: i64,
+    prefer_available_first: bool,
+) -> (i64, i64, i64) {
+    let target = amount_vnd.max(0);
+    let eff_pending = pending_vnd.max(0);
+    let eff_available = available_vnd.max(0);
+    if prefer_available_first {
+        let from_available = eff_available.min(target);
+        let remaining = target - from_available;
+        let from_pending = eff_pending.min(remaining);
+        let to_receivable = remaining - from_pending;
+        (from_pending, from_available, to_receivable)
+    } else {
+        let from_pending = eff_pending.min(target);
+        let remaining = target - from_pending;
+        let from_available = eff_available.min(remaining);
+        let to_receivable = remaining - from_available;
+        (from_pending, from_available, to_receivable)
+    }
+}
+
+/// Computes post-settlement refund clawback split `(from_pending, from_available)`.
+/// When `prefer_available_first` is `true` (allocation `escrow_status == "released"`),
+/// drains `seller_available` first and falls back to `seller_pending` for the remainder so
+/// other orders' unmatured 72 h holds in `seller_pending` are preserved (L-32 / ESC-01).
+/// When `prefer_available_first` is `false` (`pending_release`), drains `seller_pending` first,
+/// then `seller_available`.
 /// Rejects with `InsufficientBalance` (HTTP 409) if combined shop balance is insufficient (R4 / PAY-B2).
 pub fn compute_post_settlement_clawback(
     pending_vnd: i64,
     available_vnd: i64,
     requested_vnd: i64,
+    prefer_available_first: bool,
 ) -> Result<(i64, i64)> {
     if requested_vnd <= 0 {
         return Err(PaymentError::Validation(
@@ -3387,9 +3479,15 @@ pub fn compute_post_settlement_clawback(
             requested_vnd,
         });
     }
-    let from_pending = requested_vnd.min(eff_pending);
-    let from_available = requested_vnd - from_pending;
-    Ok((from_pending, from_available))
+    if prefer_available_first {
+        let from_available = requested_vnd.min(eff_available);
+        let from_pending = requested_vnd - from_available;
+        Ok((from_pending, from_available))
+    } else {
+        let from_pending = requested_vnd.min(eff_pending);
+        let from_available = requested_vnd - from_pending;
+        Ok((from_pending, from_available))
+    }
 }
 
 /// Balanced post-settlement refund ledger reversal split (H-08).
@@ -3418,7 +3516,8 @@ impl PostSettlementRefundSplit {
 }
 
 /// Post-settlement buyer-borne return shipping fee clawback split (UC-SHIP08).
-/// Mirrors `compute_settlement_split` in reverse, draining `seller_pending` then `seller_available`
+/// Mirrors `compute_settlement_split` in reverse, draining `seller_available` first when
+/// `escrow_status == "released"` (or `seller_pending` first when `pending_release`),
 /// and recording any uncovered seller over-settlement into `seller_fee_receivable` so seller
 /// balances never go negative and recording never stalls on insufficient balance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3442,6 +3541,7 @@ pub fn compute_post_settlement_buyer_fee_clawback_split(
     clawback_vnd: i64,
     pending_vnd: i64,
     available_vnd: i64,
+    escrow_status: &str,
 ) -> Result<PostSettlementBuyerFeeClawbackSplit> {
     if clawback_vnd <= 0 {
         return Err(PaymentError::Validation(
@@ -3475,10 +3575,13 @@ pub fn compute_post_settlement_buyer_fee_clawback_split(
     let commission_reversal = (before.commission_vnd - after.commission_vnd).max(0);
     let shipping_reversal = (before.shipping_fee_vnd - after.shipping_fee_vnd).max(0);
 
-    let seller_from_pending = pending_vnd.max(0).min(seller_clawback);
-    let after_pending = seller_clawback - seller_from_pending;
-    let seller_from_available = available_vnd.max(0).min(after_pending);
-    let seller_to_receivable = after_pending - seller_from_available;
+    let (seller_from_pending, seller_from_available, seller_to_receivable) =
+        split_seller_clawback_with_receivable(
+            pending_vnd,
+            available_vnd,
+            seller_clawback,
+            is_released_escrow_status(escrow_status),
+        );
 
     Ok(PostSettlementBuyerFeeClawbackSplit {
         seller_from_pending_vnd: seller_from_pending,
@@ -3511,6 +3614,7 @@ pub fn compute_post_settlement_refund_split(
     requested_vnd: i64,
     pending_vnd: i64,
     available_vnd: i64,
+    escrow_status: &str,
 ) -> Result<PostSettlementRefundSplit> {
     if requested_vnd <= 0 {
         return Err(PaymentError::Validation(
@@ -3561,7 +3665,12 @@ pub fn compute_post_settlement_refund_split(
     }
 
     let (seller_from_pending_vnd, seller_from_available_vnd) = if seller_clawback_vnd > 0 {
-        compute_post_settlement_clawback(pending_vnd, available_vnd, seller_clawback_vnd)?
+        compute_post_settlement_clawback(
+            pending_vnd,
+            available_vnd,
+            seller_clawback_vnd,
+            is_released_escrow_status(escrow_status),
+        )?
     } else {
         (0, 0)
     };
@@ -4422,30 +4531,43 @@ mod tests {
 
     #[test]
     fn test_post_settlement_clawback_drains_pending_then_available_or_rejects() {
-        // Pending covers full refund
+        // pending_release: pending covers full refund
         assert_eq!(
-            compute_post_settlement_clawback(100_000, 50_000, 60_000).unwrap(),
+            compute_post_settlement_clawback(100_000, 50_000, 60_000, false).unwrap(),
             (60_000, 0)
         );
-        // Pending drained first, remainder from available
+        // pending_release: pending drained first, remainder from available
         assert_eq!(
-            compute_post_settlement_clawback(40_000, 100_000, 75_000).unwrap(),
+            compute_post_settlement_clawback(40_000, 100_000, 75_000, false).unwrap(),
             (40_000, 35_000)
+        );
+        // released: available covers full refund, leaving pending untouched
+        assert_eq!(
+            compute_post_settlement_clawback(100_000, 50_000, 40_000, true).unwrap(),
+            (0, 40_000)
+        );
+        // released: available drained first, remainder falls back to pending
+        assert_eq!(
+            compute_post_settlement_clawback(100_000, 40_000, 75_000, true).unwrap(),
+            (35_000, 40_000)
         );
         // Pending is 0 -> full amount from available
         assert_eq!(
-            compute_post_settlement_clawback(0, 217_550, 5_000).unwrap(),
+            compute_post_settlement_clawback(0, 217_550, 5_000, true).unwrap(),
             (0, 5_000)
         );
-        // Insufficient combined balance -> 409 InsufficientBalance
-        let err = compute_post_settlement_clawback(10_000, 20_000, 30_001).unwrap_err();
-        assert!(matches!(
-            err,
-            PaymentError::InsufficientBalance {
-                available_vnd: 30_000,
-                requested_vnd: 30_001
-            }
-        ));
+        // Insufficient combined balance -> 409 InsufficientBalance (identical for both orders)
+        for prefer_avail in [false, true] {
+            let err =
+                compute_post_settlement_clawback(10_000, 20_000, 30_001, prefer_avail).unwrap_err();
+            assert!(matches!(
+                err,
+                PaymentError::InsufficientBalance {
+                    available_vnd: 30_000,
+                    requested_vnd: 30_001
+                }
+            ));
+        }
     }
 
     #[test]
@@ -4453,7 +4575,17 @@ mod tests {
         // Full refund on R=100k, C=10k, Ship=20k, D=0 (P=120k, seller_net=90k).
         // Seller only received 90k -> seller balance (90k) is sufficient and NEVER over-clawed by C+Ship!
         let full = compute_post_settlement_refund_split(
-            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 120_000, 90_000, 0,
+            "ord-1",
+            "shop-1",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            0,
+            120_000,
+            90_000,
+            0,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(full.seller_from_pending_vnd, 90_000);
@@ -4464,7 +4596,17 @@ mod tests {
 
         // Sequential partial refunds (50k -> 50k -> 20k) sum to exact same reversal
         let p1 = compute_post_settlement_refund_split(
-            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 50_000, 90_000, 0,
+            "ord-1",
+            "shop-1",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            0,
+            50_000,
+            90_000,
+            0,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(
@@ -4477,7 +4619,17 @@ mod tests {
             }
         );
         let p2 = compute_post_settlement_refund_split(
-            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 50_000, 50_000, 40_000, 0,
+            "ord-1",
+            "shop-1",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            50_000,
+            50_000,
+            40_000,
+            0,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(
@@ -4490,7 +4642,17 @@ mod tests {
             }
         );
         let p3 = compute_post_settlement_refund_split(
-            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 100_000, 20_000, 0, 0,
+            "ord-1",
+            "shop-1",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            100_000,
+            20_000,
+            0,
+            0,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(
@@ -4517,7 +4679,17 @@ mod tests {
 
         // Platform discount D > 0 where P > R - C: R=100k, C=50k, Ship=20k, D=10k -> P=110k
         let disc_over = compute_post_settlement_refund_split(
-            "ord-d1", "shop-1", 100_000, 50_000, 20_000, 10_000, 0, 110_000, 30_000, 20_000,
+            "ord-d1",
+            "shop-1",
+            100_000,
+            50_000,
+            20_000,
+            10_000,
+            0,
+            110_000,
+            30_000,
+            20_000,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(disc_over.seller_from_pending_vnd, 30_000);
@@ -4528,7 +4700,7 @@ mod tests {
 
         // Platform discount D > 0 where P <= R - C: R=229k, C=11_450, Ship=0, D=30k -> P=199k
         let disc_under = compute_post_settlement_refund_split(
-            "ord-d2", "shop-1", 229_000, 11_450, 0, 30_000, 0, 199_000, 0, 217_550,
+            "ord-d2", "shop-1", 229_000, 11_450, 0, 30_000, 0, 199_000, 0, 217_550, "released",
         )
         .unwrap();
         assert_eq!(disc_under.seller_from_available_vnd, 199_000);
@@ -4538,7 +4710,17 @@ mod tests {
 
         // Zero seller net (R == C = 10k, Ship = 30k, P = 40k): seller balance = 0 still succeeds!
         let zero_seller = compute_post_settlement_refund_split(
-            "ord-cap", "shop-2", 10_000, 10_000, 30_000, 0, 0, 25_000, 0, 0,
+            "ord-cap",
+            "shop-2",
+            10_000,
+            10_000,
+            30_000,
+            0,
+            0,
+            25_000,
+            0,
+            0,
+            "pending_release",
         )
         .unwrap();
         assert_eq!(zero_seller.seller_total_vnd(), 0);
@@ -4548,7 +4730,17 @@ mod tests {
 
         // Insufficient seller balance checks ONLY seller_clawback_vnd (90k), NOT full 120k
         let err = compute_post_settlement_refund_split(
-            "ord-1", "shop-1", 100_000, 10_000, 20_000, 0, 0, 120_000, 50_000, 39_999,
+            "ord-1",
+            "shop-1",
+            100_000,
+            10_000,
+            20_000,
+            0,
+            0,
+            120_000,
+            50_000,
+            39_999,
+            "pending_release",
         )
         .unwrap_err();
         assert!(matches!(

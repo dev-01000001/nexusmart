@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, Package, Percent, Plus, Tag, Zap } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Copy, Package, Percent, Plus, Search, Tag, X, Zap } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -61,6 +61,21 @@ import { formatDateTimeVi, formatDiscountPercent, formatInt, formatVnd } from "@
 import { cn } from "@/lib/utils";
 import { isoToVnLocalInput, localVnInputToIso } from "@/features/admin/adminMeta";
 import { formatPromotionErrorMessage } from "@/features/checkout/messages";
+import {
+  buildFlashWindowTabs,
+  buildSellerFlashRows,
+  buildVoucherFilterSearchParams,
+  countSellerVouchersByStatus,
+  filterSellerFlashRows,
+  filterSellerVouchers,
+  getRawVoucherStatusKey,
+  parseVoucherFilterStatus,
+  resolveFlashWindowStatus,
+  resolveVoucherDisplayBadge,
+  VOUCHER_FILTER_TAB_OPTIONS,
+  type FlashWindowStatus,
+  type VoucherFilterStatus,
+} from "./promotionsHelpers";
 import { useSellerContext } from "./SellerShell";
 import { PromotionsDiscountProgramsTab } from "./PromotionsDiscountProgramsTab";
 import type {
@@ -77,36 +92,18 @@ import {
   formatDeletedSkuDisplay,
   getFlashItemStatusMeta,
   parseUiState,
-  VOUCHER_STATUS_META,
 } from "./types";
 
 type PromoTab = "vouchers" | "programs" | "flash";
 type FlashItemStatusFilter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 
-function flashStatusOf(fs: GwFlashSale, nowMs: number): "ended" | "live" | "upcoming" {
-  const start = fs.starts_at ? Date.parse(fs.starts_at) : 0;
-  const end = fs.ends_at ? Date.parse(fs.ends_at) : 0;
-  if (end > 0 && nowMs > end) return "ended";
-  if (start > 0 && nowMs < start) return "upcoming";
-  return "live";
-}
-
-function getVoucherStatusKey(v: GwSellerVoucher): string {
-  if (v.status) return v.status.toUpperCase();
-  return v.is_active ? "ACTIVE" : "PAUSED";
-}
-
-function voucherStatusTone(statusKey: string): StatusTone {
-  switch (statusKey.toUpperCase()) {
-    case "ACTIVE":
+function flashWindowStatusTone(status: FlashWindowStatus): StatusTone {
+  switch (status) {
+    case "live":
       return "success";
-    case "SCHEDULED":
+    case "upcoming":
       return "info";
-    case "PAUSED":
-      return "attention";
-    case "DELETED":
-      return "critical";
-    case "EXPIRED":
+    case "ended":
     default:
       return "neutral";
   }
@@ -168,6 +165,7 @@ export function SellerPromotionsClient({
   serverNowMs,
 }: SellerPromotionsClientProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const uiState = parseUiState(searchParams.get("state"));
   const initialTab = searchParams.get("tab") as PromoTab | null;
@@ -195,6 +193,74 @@ export function SellerPromotionsClient({
   const [voucherActionBusyId, setVoucherActionBusyId] = useState<string | null>(null);
   const [confirmDeleteVoucher, setConfirmDeleteVoucher] = useState<GwSellerVoucher | null>(null);
   const [drawerVoucherId, setDrawerVoucherId] = useState<string | null>(null);
+  const urlVoucherStatus = parseVoucherFilterStatus(searchParams.get("voucher_status"));
+  const urlVoucherQuery = searchParams.get("voucher_q") ?? "";
+  const [voucherStatusFilter, setVoucherStatusFilter] =
+    useState<VoucherFilterStatus>(urlVoucherStatus);
+  const [voucherQuery, setVoucherQuery] = useState<string>(urlVoucherQuery);
+
+  const prevUrlFilterRef = useRef({ status: urlVoucherStatus, query: urlVoucherQuery });
+  const lastWrittenUrlFilterRef = useRef<{ status: VoucherFilterStatus; query: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const prev = prevUrlFilterRef.current;
+    if (prev.status === urlVoucherStatus && prev.query === urlVoucherQuery) {
+      return;
+    }
+    prevUrlFilterRef.current = { status: urlVoucherStatus, query: urlVoucherQuery };
+    const lastWritten = lastWrittenUrlFilterRef.current;
+    if (
+      lastWritten &&
+      lastWritten.status === urlVoucherStatus &&
+      lastWritten.query === urlVoucherQuery
+    ) {
+      lastWrittenUrlFilterRef.current = null;
+      return;
+    }
+    lastWrittenUrlFilterRef.current = null;
+    setVoucherStatusFilter(urlVoucherStatus);
+    setVoucherQuery(urlVoucherQuery);
+  }, [urlVoucherStatus, urlVoucherQuery]);
+
+  const replaceVoucherFilterUrl = useCallback(
+    (nextStatus: VoucherFilterStatus, nextQuery: string) => {
+      if (typeof window === "undefined") return;
+      const current = window.location.search.replace(/^\?/, "");
+      const nextQs = buildVoucherFilterSearchParams(current, {
+        status: nextStatus,
+        query: nextQuery,
+      });
+      if (nextQs === current) return;
+      lastWrittenUrlFilterRef.current = { status: nextStatus, query: nextQuery.trim() };
+      window.history.replaceState(null, "", nextQs ? `${pathname}?${nextQs}` : pathname);
+    },
+    [pathname]
+  );
+
+  const isFirstVoucherQuerySyncRef = useRef(true);
+  useEffect(() => {
+    if (isFirstVoucherQuerySyncRef.current) {
+      isFirstVoucherQuerySyncRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      replaceVoucherFilterUrl(voucherStatusFilter, voucherQuery);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [voucherQuery, voucherStatusFilter, replaceVoucherFilterUrl]);
+
+  const handleVoucherStatusChange = (nextStatus: VoucherFilterStatus) => {
+    setVoucherStatusFilter(nextStatus);
+    replaceVoucherFilterUrl(nextStatus, voucherQuery);
+  };
+
+  const handleResetVoucherFilters = () => {
+    setVoucherStatusFilter("all");
+    setVoucherQuery("");
+    replaceVoucherFilterUrl("all", "");
+  };
 
   const [showProgramForm, setShowProgramForm] = useState(false);
   const [showFlashForm, setShowFlashForm] = useState(false);
@@ -248,14 +314,12 @@ export function SellerPromotionsClient({
 
   const skuById = useMemo(() => new Map(allSkus.map((entry) => [entry.sku.id, entry])), [allSkus]);
 
-  const flashWindowById = useMemo(() => new Map(flashSales.map((w) => [w.id, w])), [flashSales]);
-
   const openFlashSales = useMemo(
-    () => flashSales.filter((fs) => flashStatusOf(fs, nowMs) !== "ended"),
+    () => flashSales.filter((fs) => resolveFlashWindowStatus(fs, nowMs) !== "ended"),
     [flashSales, nowMs]
   );
 
-  const [fSlotId, setFSlotId] = useState(openFlashSales[0]?.id ?? flashSales[0]?.id ?? "");
+  const [fSlotId, setFSlotId] = useState(openFlashSales[0]?.id ?? "");
   const [fSkuId, setFSkuId] = useState(selectableFlashSkus[0]?.sku.id ?? "");
   const [fPriceStr, setFPriceStr] = useState("149000");
   const [fQuotaStr, setFQuotaStr] = useState("20");
@@ -272,22 +336,22 @@ export function SellerPromotionsClient({
     [selectableFlashSkus, fSkuId]
   );
 
-  const flashRows = useMemo(() => {
-    return sellerFlashItems.map((item) => {
-      const win = flashWindowById.get(item.flash_sale_id);
-      const info = skuById.get(item.sku_id);
-      const deletedSku = info ? null : formatDeletedSkuDisplay(item.sku_id);
-      return {
-        item,
-        windowName: win?.name ?? `Khung giờ #${item.flash_sale_id.slice(0, 8)}`,
-        windowStatus: win ? flashStatusOf(win, nowMs) : ("upcoming" as const),
-        productName: info?.product.name ?? deletedSku!.productName,
-        skuCode: info?.sku.sku_code ?? deletedSku!.shortCode,
-        originalPrice: item.original_price_vnd || info?.sku.price_vnd || 0,
-        thumb: info?.sku.image_url || info?.product.images?.[0] || null,
-      };
-    });
-  }, [sellerFlashItems, flashWindowById, skuById, nowMs]);
+  const flashRows = useMemo(
+    () =>
+      buildSellerFlashRows({
+        items: sellerFlashItems,
+        flashSales,
+        skuById,
+        nowMs,
+        formatDeletedSku: formatDeletedSkuDisplay,
+      }),
+    [sellerFlashItems, flashSales, skuById, nowMs]
+  );
+
+  const flashWindowTabs = useMemo(
+    () => buildFlashWindowTabs(flashSales, sellerFlashItems, nowMs),
+    [flashSales, sellerFlashItems, nowMs]
+  );
 
   const flashItemCounts = useMemo(() => {
     const counts = { ALL: sellerFlashItems.length, PENDING: 0, APPROVED: 0, REJECTED: 0 };
@@ -300,22 +364,31 @@ export function SellerPromotionsClient({
     return counts;
   }, [sellerFlashItems]);
 
-  const filteredFlashRows = useMemo(() => {
-    return flashRows.filter((row) => {
-      if (selectedSlotId !== "all" && row.item.flash_sale_id !== selectedSlotId) return false;
-      if (flashStatusFilter !== "ALL" && row.item.status.toUpperCase() !== flashStatusFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [flashRows, selectedSlotId, flashStatusFilter]);
+  const filteredFlashRows = useMemo(
+    () => filterSellerFlashRows(flashRows, selectedSlotId, flashStatusFilter),
+    [flashRows, selectedSlotId, flashStatusFilter]
+  );
 
   const drawerVoucher = useMemo(
     () => (drawerVoucherId ? (vouchers.find((v) => v.id === drawerVoucherId) ?? null) : null),
     [vouchers, drawerVoucherId]
   );
 
-  const activeVoucherCount = vouchers.filter((v) => getVoucherStatusKey(v) === "ACTIVE").length;
+  const voucherCounts = useMemo(
+    () => countSellerVouchersByStatus(vouchers, nowMs),
+    [vouchers, nowMs]
+  );
+  const filteredVouchers = useMemo(
+    () =>
+      filterSellerVouchers(vouchers, {
+        status: voucherStatusFilter,
+        query: voucherQuery,
+        nowMs,
+      }),
+    [vouchers, voucherStatusFilter, voucherQuery, nowMs]
+  );
+  const hasVoucherFilter = voucherStatusFilter !== "all" || voucherQuery.trim().length > 0;
+  const activeVoucherCount = voucherCounts.active;
   const voucherUsedTotal = vouchers.reduce((s, v) => s + v.used_count, 0);
   const voucherQuotaTotal = vouchers.reduce((s, v) => s + v.quota, 0);
   const voucherBudgetUsedTotal = vouchers.reduce((s, v) => s + v.used_budget_vnd, 0);
@@ -519,7 +592,7 @@ export function SellerPromotionsClient({
   };
 
   const handleToggleVoucherStatus = async (v: GwSellerVoucher) => {
-    const currentStatus = getVoucherStatusKey(v);
+    const currentStatus = getRawVoucherStatusKey(v);
     if (currentStatus === "DELETED") return;
     const nextStatus = currentStatus === "ACTIVE" ? "PAUSED" : "ACTIVE";
     setVoucherActionBusyId(v.id);
@@ -658,7 +731,7 @@ export function SellerPromotionsClient({
     ) : tab === "programs" ? (
       <Button type="button" size="sm" onClick={() => setShowProgramForm(true)}>
         <Plus className="size-4" aria-hidden="true" />
-        <span>Tạo chương trình giảm giá</span>
+        <span>Tạo chương trình</span>
       </Button>
     ) : (
       <Button
@@ -734,7 +807,7 @@ export function SellerPromotionsClient({
             <section aria-label="Tổng hợp mã giảm giá">
               <MetricStrip
                 items={[
-                  { label: "Đang hoạt động", value: formatInt(activeVoucherCount) },
+                  { label: "Đang chạy", value: formatInt(activeVoucherCount) },
                   {
                     label: "Đã dùng / phát hành",
                     value: `${formatInt(voucherUsedTotal)} / ${formatInt(voucherQuotaTotal)}`,
@@ -748,13 +821,53 @@ export function SellerPromotionsClient({
             </section>
 
             <section aria-label="Danh sách mã giảm giá">
-              <IndexTable>
+              <IndexTable
+                tabs={VOUCHER_FILTER_TAB_OPTIONS.map((opt) => ({
+                  key: opt.key,
+                  label: opt.label,
+                  count: voucherCounts[opt.key],
+                }))}
+                activeTab={voucherStatusFilter}
+                onTabChange={(k) => handleVoucherStatusChange(k as VoucherFilterStatus)}
+                toolbar={
+                  vouchers.length > 0 ? (
+                    <div className="flex w-full items-center gap-2 md:w-auto">
+                      <div className="relative flex-1 md:w-64">
+                        <Search
+                          className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground md:top-2"
+                          aria-hidden="true"
+                        />
+                        <Input
+                          type="search"
+                          value={voucherQuery}
+                          onChange={(e) => setVoucherQuery(e.target.value)}
+                          placeholder="Tìm theo mã hoặc tên..."
+                          aria-label="Tìm mã giảm giá theo mã hoặc tên"
+                          className="h-10 bg-card pl-8 text-sm md:h-8"
+                        />
+                      </div>
+                      {hasVoucherFilter ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="min-h-10 shrink-0 md:h-8 md:min-h-0"
+                          onClick={handleResetVoucherFilters}
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                          <span>Xóa bộ lọc</span>
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : undefined
+                }
+              >
                 {vouchers.length === 0 ? (
                   <div className="p-4">
                     <EmptyState
                       icon={Tag}
                       title="Chưa có mã giảm giá nào"
-                      description="Tạo mã giảm giá để tăng chuyển đổi đơn hàng trên website cửa hàng của bạn."
+                      description="Tạo mã giảm giá để tăng chuyển đổi đơn hàng trên website cửa hàng."
                       action={
                         <Button
                           size="sm"
@@ -765,6 +878,25 @@ export function SellerPromotionsClient({
                         >
                           <Plus className="size-4" aria-hidden="true" />
                           <span>Tạo mã giảm giá</span>
+                        </Button>
+                      }
+                      className="shadow-none"
+                    />
+                  </div>
+                ) : filteredVouchers.length === 0 ? (
+                  <div className="p-4">
+                    <EmptyState
+                      icon={Tag}
+                      title="Không có mã giảm giá nào khớp bộ lọc."
+                      description="Thử thay đổi từ khóa hoặc chọn trạng thái khác để xem mã giảm giá."
+                      action={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleResetVoucherFilters}
+                        >
+                          Xóa bộ lọc
                         </Button>
                       }
                       className="shadow-none"
@@ -786,13 +918,10 @@ export function SellerPromotionsClient({
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {vouchers.map((v) => {
-                            const statusKey = getVoucherStatusKey(v);
-                            const stMeta = VOUCHER_STATUS_META[statusKey] ?? {
-                              label: statusKey,
-                              tone: "neutral" as const,
-                            };
-                            const isDeleted = statusKey === "DELETED";
+                          {filteredVouchers.map((v) => {
+                            const rawStatusKey = getRawVoucherStatusKey(v);
+                            const badgeMeta = resolveVoucherDisplayBadge(v, nowMs);
+                            const isDeleted = rawStatusKey === "DELETED";
                             const isBusy = voucherActionBusyId === v.id;
                             const isPct = v.discount_type.toUpperCase() === "PERCENT";
                             const discountStr = isPct
@@ -860,9 +989,7 @@ export function SellerPromotionsClient({
                                   )}
                                 </TableCell>
                                 <TableCell>
-                                  <StatusBadge tone={voucherStatusTone(statusKey)}>
-                                    {stMeta.label}
-                                  </StatusBadge>
+                                  <StatusBadge tone={badgeMeta.tone}>{badgeMeta.label}</StatusBadge>
                                 </TableCell>
                                 <TableCell
                                   className="text-right"
@@ -888,7 +1015,7 @@ export function SellerPromotionsClient({
                                         disabled={isBusy}
                                         onClick={() => void handleToggleVoucherStatus(v)}
                                       >
-                                        {statusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
+                                        {rawStatusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
                                       </Button>
                                       <Button
                                         type="button"
@@ -911,13 +1038,10 @@ export function SellerPromotionsClient({
                     </div>
 
                     <div className="divide-y divide-border md:hidden">
-                      {vouchers.map((v) => {
-                        const statusKey = getVoucherStatusKey(v);
-                        const stMeta = VOUCHER_STATUS_META[statusKey] ?? {
-                          label: statusKey,
-                          tone: "neutral" as const,
-                        };
-                        const isDeleted = statusKey === "DELETED";
+                      {filteredVouchers.map((v) => {
+                        const rawStatusKey = getRawVoucherStatusKey(v);
+                        const badgeMeta = resolveVoucherDisplayBadge(v, nowMs);
+                        const isDeleted = rawStatusKey === "DELETED";
                         const isBusy = voucherActionBusyId === v.id;
                         return (
                           <div key={v.id} className="space-y-2.5 px-4 py-3">
@@ -935,9 +1059,7 @@ export function SellerPromotionsClient({
                                   {v.name}
                                 </div>
                               </button>
-                              <StatusBadge tone={voucherStatusTone(statusKey)}>
-                                {stMeta.label}
-                              </StatusBadge>
+                              <StatusBadge tone={badgeMeta.tone}>{badgeMeta.label}</StatusBadge>
                             </div>
                             <QuotaProgress
                               value={v.used_count}
@@ -965,7 +1087,7 @@ export function SellerPromotionsClient({
                                   disabled={isBusy}
                                   onClick={() => void handleToggleVoucherStatus(v)}
                                 >
-                                  {statusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
+                                  {rawStatusKey === "ACTIVE" ? "Tạm dừng" : "Kích hoạt lại"}
                                 </Button>
                                 <Button
                                   type="button"
@@ -1003,24 +1125,14 @@ export function SellerPromotionsClient({
           </TabsContent>
 
           <TabsContent value="flash" className="space-y-4">
-            {flashSales.length > 0 && (
+            {flashWindowTabs.length > 0 && (
               <div
                 className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 role="tablist"
                 aria-label="Khung giờ Flash Sale"
               >
-                {flashSales.slice(0, 4).map((slot) => {
-                  const countInSlot = sellerFlashItems.filter(
-                    (r) => r.flash_sale_id === slot.id
-                  ).length;
+                {flashWindowTabs.map((slot) => {
                   const selected = selectedSlotId === slot.id;
-                  const st = flashStatusOf(slot, nowMs);
-                  const stLabel =
-                    st === "live"
-                      ? "Đang diễn ra"
-                      : st === "upcoming"
-                        ? "Sắp diễn ra"
-                        : "Đã kết thúc";
                   return (
                     <button
                       key={slot.id}
@@ -1038,11 +1150,12 @@ export function SellerPromotionsClient({
                       )}
                     >
                       <span className="line-clamp-2 text-xs text-muted-foreground">
-                        {slot.name} ({stLabel}
-                        {slot.min_discount_percent ? `, ≥${slot.min_discount_percent}%` : ""})
+                        {slot.isUnloadedFallback
+                          ? slot.name
+                          : `${slot.name} (${slot.statusLabel}${slot.minDiscountPercent ? `, ≥${slot.minDiscountPercent}%` : ""})`}
                       </span>
                       <span className="text-lg font-semibold text-foreground tabular-nums">
-                        {formatInt(countInSlot)} SKU
+                        {formatInt(slot.itemCount)} SKU
                       </span>
                     </button>
                   );
@@ -1068,7 +1181,7 @@ export function SellerPromotionsClient({
                       size="xs"
                       onClick={() => setSelectedSlotId("all")}
                     >
-                      Xem tất cả khung giờ
+                      Xem tất cả
                     </Button>
                   ) : undefined
                 }
@@ -1105,7 +1218,7 @@ export function SellerPromotionsClient({
                             <TableHead>Sản phẩm &amp; SKU</TableHead>
                             <TableHead>Khung giờ</TableHead>
                             <TableHead className="text-right">Giá Flash Sale</TableHead>
-                            <TableHead>Suất còn lại</TableHead>
+                            <TableHead>Suất bán</TableHead>
                             <TableHead>Trạng thái</TableHead>
                             <TableHead>Lý do từ chối</TableHead>
                           </TableRow>
@@ -1113,10 +1226,13 @@ export function SellerPromotionsClient({
                         <TableBody>
                           {filteredFlashRows.map((row) => {
                             const stMeta = getFlashItemStatusMeta(row.item.status);
-                            const used = Math.max(
-                              0,
-                              row.item.total_slots - row.item.remaining_slots
-                            );
+                            const soldPct =
+                              row.totalSlots > 0
+                                ? Math.min(
+                                    100,
+                                    Math.max(0, Math.round((row.soldSlots / row.totalSlots) * 100))
+                                  )
+                                : 0;
                             return (
                               <TableRow key={row.item.id}>
                                 <TableCell className="max-w-72 whitespace-normal">
@@ -1151,8 +1267,23 @@ export function SellerPromotionsClient({
                                     </div>
                                   </div>
                                 </TableCell>
-                                <TableCell className="whitespace-normal text-muted-foreground">
-                                  {row.windowName}
+                                <TableCell className="max-w-64 whitespace-normal">
+                                  <div className="space-y-1">
+                                    <div className="font-medium text-foreground">
+                                      {row.windowName}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <StatusBadge tone={flashWindowStatusTone(row.windowStatus)}>
+                                        {row.windowStatusLabel}
+                                      </StatusBadge>
+                                      {row.windowStartsAt && row.windowEndsAt ? (
+                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                          {formatDateTimeVi(row.windowStartsAt)} –{" "}
+                                          {formatDateTimeVi(row.windowEndsAt)}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </div>
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
                                   <div className="flex items-center justify-end gap-1.5">
@@ -1168,12 +1299,21 @@ export function SellerPromotionsClient({
                                   </div>
                                 </TableCell>
                                 <TableCell>
-                                  <QuotaProgress
-                                    value={used}
-                                    max={Math.max(1, row.item.total_slots)}
-                                    leftLabel={`${formatInt(used)}/${formatInt(row.item.total_slots)}`}
-                                    rightLabel={`Còn ${formatInt(row.item.remaining_slots)} suất`}
-                                  />
+                                  {row.windowStatus === "ended" ? (
+                                    <div className="min-w-34 space-y-1">
+                                      <Progress value={soldPct} className="h-1.5" />
+                                      <div className="text-xs text-muted-foreground tabular-nums">
+                                        Đã kết thúc · {row.slotSummaryLabel}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <QuotaProgress
+                                      value={row.soldSlots}
+                                      max={Math.max(1, row.totalSlots)}
+                                      leftLabel={`${formatInt(row.soldSlots)}/${formatInt(row.totalSlots)}`}
+                                      rightLabel={row.slotSummaryLabel}
+                                    />
+                                  )}
                                 </TableCell>
                                 <TableCell>
                                   <StatusBadge tone={flashItemStatusTone(row.item.status)}>
@@ -1228,12 +1368,22 @@ export function SellerPromotionsClient({
                               <>
                                 <Money vnd={row.item.flash_price_vnd} size="sm" />
                                 <span>·</span>
-                                <span className="tabular-nums">
-                                  Còn {formatInt(row.item.remaining_slots)} /{" "}
-                                  {formatInt(row.item.total_slots)}
-                                </span>
+                                {row.windowStatus === "ended" ? (
+                                  <span className="tabular-nums">
+                                    Đã kết thúc · {row.slotSummaryLabel}
+                                  </span>
+                                ) : (
+                                  <span className="tabular-nums">
+                                    {row.slotSummaryLabel} ({formatInt(row.soldSlots)}/
+                                    {formatInt(row.totalSlots)})
+                                  </span>
+                                )}
                                 <span>·</span>
-                                <span>{row.windowName}</span>
+                                <span>
+                                  {row.isUnloadedWindow
+                                    ? row.windowName
+                                    : `${row.windowName} (${row.windowStatusLabel})`}
+                                </span>
                                 {row.item.rejection_reason && (
                                   <span className="w-full text-destructive">
                                     {row.item.rejection_reason}
@@ -1325,11 +1475,11 @@ export function SellerPromotionsClient({
                     >
                       <SelectTrigger id="v-type" className="w-full bg-card">
                         <SelectValue>
-                          {vType === "FIXED" ? "Số tiền cố định (VND)" : "Theo phần trăm (%)"}
+                          {vType === "FIXED" ? "Số tiền cố định (₫)" : "Theo phần trăm (%)"}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="FIXED">Số tiền cố định (VND)</SelectItem>
+                        <SelectItem value="FIXED">Số tiền cố định (₫)</SelectItem>
                         <SelectItem value="PERCENT">Theo phần trăm (%)</SelectItem>
                       </SelectContent>
                     </Select>
@@ -1337,7 +1487,7 @@ export function SellerPromotionsClient({
 
                   <Field>
                     <FieldLabel htmlFor="v-val">
-                      {vType === "FIXED" ? "Mức giảm (VND)" : "Phần trăm (%)"}
+                      {vType === "FIXED" ? "Mức giảm (₫)" : "Phần trăm (%)"}
                     </FieldLabel>
                     <Input
                       id="v-val"
@@ -1360,7 +1510,7 @@ export function SellerPromotionsClient({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {vType === "PERCENT" && (
                     <Field>
-                      <FieldLabel htmlFor="v-max">Giảm tối đa (VND)</FieldLabel>
+                      <FieldLabel htmlFor="v-max">Giảm tối đa (₫)</FieldLabel>
                       <Input
                         id="v-max"
                         type="number"
@@ -1378,7 +1528,7 @@ export function SellerPromotionsClient({
                   )}
 
                   <Field>
-                    <FieldLabel htmlFor="v-min">Đơn tối thiểu (VND)</FieldLabel>
+                    <FieldLabel htmlFor="v-min">Đơn tối thiểu (₫)</FieldLabel>
                     <Input
                       id="v-min"
                       type="number"
@@ -1434,7 +1584,7 @@ export function SellerPromotionsClient({
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="v-budget">Ngân sách tối đa (VND)</FieldLabel>
+                    <FieldLabel htmlFor="v-budget">Ngân sách tối đa (₫)</FieldLabel>
                     <Input
                       id="v-budget"
                       type="number"
@@ -1504,7 +1654,7 @@ export function SellerPromotionsClient({
                         Chỉ áp dụng cho khách hàng mới
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        Chỉ khách hàng chưa từng đặt đơn thành công tại cửa hàng mới lưu và áp dụng
+                        Chỉ khách hàng chưa từng đặt hàng thành công tại cửa hàng mới lưu và áp dụng
                         được mã này.
                       </span>
                     </span>
@@ -1611,7 +1761,7 @@ export function SellerPromotionsClient({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="f-price">Giá Flash Sale (VND)</FieldLabel>
+                    <FieldLabel htmlFor="f-price">Giá Flash Sale (₫)</FieldLabel>
                     <Input
                       id="f-price"
                       type="number"
@@ -1681,15 +1831,10 @@ export function SellerPromotionsClient({
               <SheetHeader>
                 <div className="flex flex-wrap items-center gap-2 pr-6">
                   <SheetTitle>{drawerVoucher.code}</SheetTitle>
-                  <StatusBadge tone={voucherStatusTone(getVoucherStatusKey(drawerVoucher))}>
-                    {
-                      (
-                        VOUCHER_STATUS_META[getVoucherStatusKey(drawerVoucher)] ?? {
-                          label: getVoucherStatusKey(drawerVoucher),
-                        }
-                      ).label
-                    }
-                  </StatusBadge>
+                  {(() => {
+                    const badge = resolveVoucherDisplayBadge(drawerVoucher, nowMs);
+                    return <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>;
+                  })()}
                 </div>
                 <SheetDescription>{drawerVoucher.name}</SheetDescription>
               </SheetHeader>
@@ -1774,7 +1919,7 @@ export function SellerPromotionsClient({
                   <Copy className="size-3.5" aria-hidden="true" />
                   <span>Sao chép mã</span>
                 </Button>
-                {getVoucherStatusKey(drawerVoucher) !== "DELETED" && (
+                {getRawVoucherStatusKey(drawerVoucher) !== "DELETED" && (
                   <Button
                     type="button"
                     size="sm"
@@ -1800,9 +1945,7 @@ export function SellerPromotionsClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Bạn có chắc muốn xóa mã giảm giá {confirmDeleteVoucher?.code}?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Xóa mã giảm giá {confirmDeleteVoucher?.code}?</AlertDialogTitle>
             <AlertDialogDescription>
               Mã giảm giá sau khi xóa sẽ ngừng áp dụng trên cửa hàng và không thể khôi phục.
             </AlertDialogDescription>

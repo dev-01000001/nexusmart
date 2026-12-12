@@ -27,6 +27,7 @@ import {
   getSellerOrderStatusMeta,
   type GwSellerOrder,
 } from "./sellerApiTypes";
+import { canPrintShippingLabel } from "./sellerOrdersUi";
 import { buildSellerOrderBreakdownLines } from "./types";
 
 export interface SellerOrderQuickDrawerProps {
@@ -58,7 +59,10 @@ export function SellerOrderQuickDrawer({
     ? getNextBackendOrderAction(order.status, order.tracking_code, order.shipment_job_status)
     : null;
   const breakdownLines = order ? buildSellerOrderBreakdownLines(order) : [];
-  const labelHref = order?.tracking_code ? buildShippingLabelHref(order.tracking_code) : null;
+  const labelHref =
+    order && canPrintShippingLabel(order.status, order.tracking_code)
+      ? buildShippingLabelHref(order.tracking_code)
+      : null;
 
   return (
     <Sheet open={Boolean(order)} onOpenChange={(open) => !open && onClose()}>
@@ -212,7 +216,7 @@ export function SellerOrderQuickDrawer({
                   <Button variant="ghost" size="sm" asChild>
                     <a href={labelHref} target="_blank" rel="noopener noreferrer">
                       <Printer className="size-3.5" aria-hidden="true" />
-                      <span>In nhãn vận đơn</span>
+                      <span>In vận đơn</span>
                     </a>
                   </Button>
                 ) : null}

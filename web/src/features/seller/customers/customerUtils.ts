@@ -162,7 +162,7 @@ export function parseVndFilterInput(raw: string): CustomerValidationResult<numbe
     return {
       ok: false,
       code: "INVALID_MIN_SPENT",
-      message: "Chi tiêu tối thiểu phải là số nguyên VND không âm.",
+      message: "Chi tiêu tối thiểu phải là số nguyên không âm (₫).",
     };
   }
   const value = Number(cleaned);
@@ -233,7 +233,7 @@ export function normalizeCustomerTag(raw: unknown): CustomerValidationResult<str
     return {
       ok: false,
       code: "INVALID_CUSTOMER_TAG",
-      message: "Tag không đúng định dạng.",
+      message: "Nhãn không đúng định dạng.",
     };
   }
   const tag = raw.trim().toLowerCase();
@@ -242,14 +242,14 @@ export function normalizeCustomerTag(raw: unknown): CustomerValidationResult<str
     return {
       ok: false,
       code: "INVALID_CUSTOMER_TAG",
-      message: `Mỗi tag dài từ 1 đến ${CUSTOMER_TAG_MAX_RUNES} ký tự.`,
+      message: `Mỗi nhãn dài từ 1 đến ${CUSTOMER_TAG_MAX_RUNES} ký tự.`,
     };
   }
   if (CONTROL_CHAR_RE.test(tag)) {
     return {
       ok: false,
       code: "INVALID_CUSTOMER_TAG",
-      message: "Tag chứa ký tự không hợp lệ.",
+      message: "Nhãn chứa ký tự không hợp lệ.",
     };
   }
   return { ok: true, value: tag };
@@ -260,7 +260,7 @@ export function normalizeCustomerTags(raw: unknown): CustomerValidationResult<st
     return {
       ok: false,
       code: "INVALID_CUSTOMER_TAGS",
-      message: "Danh sách tag không đúng định dạng.",
+      message: "Danh sách nhãn không đúng định dạng.",
     };
   }
   const out: string[] = [];
@@ -282,7 +282,7 @@ export function normalizeCustomerTags(raw: unknown): CustomerValidationResult<st
     return {
       ok: false,
       code: "TOO_MANY_CUSTOMER_TAGS",
-      message: `Tối đa ${CUSTOMER_MAX_TAGS} tag cho mỗi khách hàng.`,
+      message: `Tối đa ${CUSTOMER_MAX_TAGS} nhãn cho mỗi khách hàng.`,
     };
   }
   return { ok: true, value: out };
@@ -323,7 +323,7 @@ export function validateUpdateCustomerCRMBody(
     return {
       ok: false,
       code: "INVALID_CRM_EMPTY",
-      message: "Cần cập nhật ít nhất ghi chú hoặc tag.",
+      message: "Cần cập nhật ít nhất ghi chú hoặc nhãn.",
     };
   }
   const obj = raw as Record<string, unknown>;
@@ -333,7 +333,7 @@ export function validateUpdateCustomerCRMBody(
     return {
       ok: false,
       code: "INVALID_CRM_EMPTY",
-      message: "Cần cập nhật ít nhất ghi chú hoặc tag.",
+      message: "Cần cập nhật ít nhất ghi chú hoặc nhãn.",
     };
   }
 

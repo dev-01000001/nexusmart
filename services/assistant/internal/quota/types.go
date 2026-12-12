@@ -38,6 +38,8 @@ type Manager interface {
 	RecordActualTokens(ctx context.Context, subject string, deltaTokens int64) error
 	CheckDailyCost(ctx context.Context) (CostDecision, error)
 	RecordCostVND(ctx context.Context, costVND int64) (CostDecision, error)
+	CheckShopDailyCost(ctx context.Context, shopID string, limitVND int64) (CostDecision, error)
+	RecordShopCostVND(ctx context.Context, shopID string, costVND, limitVND int64) (CostDecision, error)
 	CheckAbuse(ctx context.Context, subject string) (AbuseDecision, error)
 	RecordAbuseStrike(ctx context.Context, subject string) (AbuseDecision, error)
 

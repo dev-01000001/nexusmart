@@ -17,13 +17,14 @@ const (
 	defaultTTL     = 10 * time.Minute
 )
 
-// Config tunes daily per-user token limits, global daily VND cost limits, and abuse lockouts.
+// Config tunes daily per-user token limits, global/per-shop daily VND cost limits, and abuse lockouts.
 type Config struct {
-	DailyUserTokenLimit int64
-	DailyCostLimitVND   int64
-	AbuseStrikeLimit    int
-	AbuseLockoutWindow  time.Duration
-	Now                 func() time.Time
+	DailyUserTokenLimit   int64
+	DailyCostLimitVND     int64
+	ShopDailyCostLimitVND int64
+	AbuseStrikeLimit      int
+	AbuseLockoutWindow    time.Duration
+	Now                   func() time.Time
 }
 
 var vietnamLocation = loadVietnamLocation()
@@ -42,6 +43,9 @@ func normalizeConfig(cfg Config) Config {
 	}
 	if cfg.DailyCostLimitVND <= 0 {
 		cfg.DailyCostLimitVND = 500000
+	}
+	if cfg.ShopDailyCostLimitVND <= 0 {
+		cfg.ShopDailyCostLimitVND = 50000
 	}
 	if cfg.AbuseStrikeLimit <= 0 {
 		cfg.AbuseStrikeLimit = 5
@@ -153,6 +157,10 @@ func (m *RedisManager) costKey(dateStr string) string {
 	return fmt.Sprintf("assistant:quota:cost:%s", dateStr)
 }
 
+func (m *RedisManager) shopCostKey(dateStr, shopID string) string {
+	return fmt.Sprintf("assistant:shopcost:%s:%s", dateStr, strings.TrimSpace(shopID))
+}
+
 func (m *RedisManager) abuseKey(subject string) string {
 	return fmt.Sprintf("assistant:abuse:strikes:%s", normalizeSubject(subject))
 }
@@ -250,6 +258,60 @@ func (m *RedisManager) RecordCostVND(ctx context.Context, costVND int64) (CostDe
 		return CostDecision{}, fmt.Errorf("record daily cost lua: %w", err)
 	}
 	return buildCostDecision(updated, m.cfg.DailyCostLimitVND, retryAfterSec), nil
+}
+
+// CheckShopDailyCost checks whether a shop's daily LLM VND spend is below limitVND (or default ShopDailyCostLimitVND).
+func (m *RedisManager) CheckShopDailyCost(ctx context.Context, shopID string, limitVND int64) (CostDecision, error) {
+	if m.rdb == nil {
+		return CostDecision{}, errors.New("redis client is nil")
+	}
+	shopID = strings.TrimSpace(shopID)
+	effLimit := limitVND
+	if effLimit <= 0 {
+		effLimit = m.cfg.ShopDailyCostLimitVND
+	}
+	if shopID == "" {
+		return buildCostDecision(0, effLimit, 0), nil
+	}
+	dateStr, _, retryAfterSec := vietnamDayWindow(m.cfg.Now())
+	key := m.shopCostKey(dateStr, shopID)
+
+	var used int64
+	raw, err := m.rdb.Get(ctx, key).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return CostDecision{}, fmt.Errorf("get shop daily cost: %w", err)
+	}
+	if raw != "" {
+		parsed, parseErr := strconv.ParseInt(raw, 10, 64)
+		if parseErr != nil {
+			return CostDecision{}, fmt.Errorf("parse shop daily cost %q: %w", raw, parseErr)
+		}
+		used = parsed
+	}
+	return buildCostDecision(used, effLimit, retryAfterSec), nil
+}
+
+// RecordShopCostVND atomically adds costVND to today's per-shop spend counter.
+func (m *RedisManager) RecordShopCostVND(ctx context.Context, shopID string, costVND, limitVND int64) (CostDecision, error) {
+	if m.rdb == nil {
+		return CostDecision{}, errors.New("redis client is nil")
+	}
+	shopID = strings.TrimSpace(shopID)
+	effLimit := limitVND
+	if effLimit <= 0 {
+		effLimit = m.cfg.ShopDailyCostLimitVND
+	}
+	if shopID == "" {
+		return buildCostDecision(0, effLimit, 0), nil
+	}
+	dateStr, ttlSec, retryAfterSec := vietnamDayWindow(m.cfg.Now())
+	key := m.shopCostKey(dateStr, shopID)
+
+	updated, err := recordCostScript.Run(ctx, m.rdb, []string{key}, costVND, ttlSec).Int64()
+	if err != nil {
+		return CostDecision{}, fmt.Errorf("record shop daily cost lua: %w", err)
+	}
+	return buildCostDecision(updated, effLimit, retryAfterSec), nil
 }
 
 // CheckAbuse reports whether subject is currently locked out from repeated abuse strikes.

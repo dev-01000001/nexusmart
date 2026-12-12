@@ -12,6 +12,7 @@ import { ACCESS_COOKIE, GATEWAY_URL } from "@/lib/server/config";
 import { GatewayError, logServer } from "@/lib/server/errors";
 import { apiRoute, resolveForwardedClientIp } from "@/lib/server/http";
 import { resolveTraceContext } from "@/lib/server/trace";
+import { mapSellerMediaUpstreamError } from "./upstreamError";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -132,32 +133,21 @@ export const POST = apiRoute(async (req) => {
     // Non-JSON error body from gateway/proxy.
   }
 
-  const status = [400, 401, 403, 413, 415, 429].includes(upstream.status) ? upstream.status : 503;
-  const code =
-    status === 503
-      ? "UNAVAILABLE"
-      : upstreamCode ||
-        (status === 413
-          ? "PAYLOAD_TOO_LARGE"
-          : status === 415
-            ? "UNSUPPORTED_MEDIA_TYPE"
-            : status === 429
-              ? "RATE_LIMITED"
-              : "INVALID_ARGUMENT");
+  const mapped = mapSellerMediaUpstreamError(upstream.status, upstreamCode);
 
   const resHeaders: Record<string, string> = { "Cache-Control": "no-store" };
   const retryAfter = upstream.headers.get("retry-after")?.trim();
-  if (retryAfter && (status === 429 || status === 503)) {
+  if (retryAfter && (mapped.status === 429 || mapped.status === 503)) {
     resHeaders["Retry-After"] = retryAfter;
   }
 
   return Response.json(
     {
       error: {
-        code,
-        message: mapMediaUploadError(status, code),
+        code: mapped.code,
+        message: mapped.message,
       },
     },
-    { status, headers: resHeaders }
+    { status: mapped.status, headers: resHeaders }
   );
 });

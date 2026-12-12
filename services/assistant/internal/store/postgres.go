@@ -30,20 +30,27 @@ func (s *PGStore) EnsureConversation(ctx context.Context, conv Conversation) (Co
 	now := time.Now().UTC()
 	if conv.CreatedAt.IsZero() {
 		conv.CreatedAt = now
+	} else {
+		conv.CreatedAt = conv.CreatedAt.UTC()
 	}
-	conv.UpdatedAt = now
+	if conv.UpdatedAt.IsZero() {
+		conv.UpdatedAt = now
+	} else {
+		conv.UpdatedAt = conv.UpdatedAt.UTC()
+	}
 
 	var out Conversation
 	err := s.pool.QueryRow(ctx, `
-		INSERT INTO assistant_conversations (id, user_id, shop_id, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO assistant_conversations (id, user_id, shop_id, is_preview, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (id) DO UPDATE SET
-			updated_at = EXCLUDED.updated_at
+			updated_at = GREATEST(assistant_conversations.updated_at, EXCLUDED.updated_at)
 		WHERE assistant_conversations.user_id = EXCLUDED.user_id
 		  AND assistant_conversations.shop_id = EXCLUDED.shop_id
-		RETURNING id, user_id, shop_id, created_at, updated_at
-	`, conv.ID, conv.UserID, conv.ShopID, conv.CreatedAt, conv.UpdatedAt).Scan(
-		&out.ID, &out.UserID, &out.ShopID, &out.CreatedAt, &out.UpdatedAt,
+		  AND assistant_conversations.is_preview = EXCLUDED.is_preview
+		RETURNING id, user_id, shop_id, is_preview, created_at, updated_at
+	`, conv.ID, conv.UserID, conv.ShopID, conv.IsPreview, conv.CreatedAt, conv.UpdatedAt).Scan(
+		&out.ID, &out.UserID, &out.ShopID, &out.IsPreview, &out.CreatedAt, &out.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -57,10 +64,10 @@ func (s *PGStore) EnsureConversation(ctx context.Context, conv Conversation) (Co
 func (s *PGStore) GetConversation(ctx context.Context, id string) (*Conversation, error) {
 	var out Conversation
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, user_id, shop_id, created_at, updated_at
+		SELECT id, user_id, shop_id, is_preview, created_at, updated_at
 		FROM assistant_conversations
 		WHERE id = $1
-	`, id).Scan(&out.ID, &out.UserID, &out.ShopID, &out.CreatedAt, &out.UpdatedAt)
+	`, id).Scan(&out.ID, &out.UserID, &out.ShopID, &out.IsPreview, &out.CreatedAt, &out.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -334,12 +341,12 @@ func (s *PGStore) SaveHandoffTicket(ctx context.Context, ticket HandoffTicket) e
 		INSERT INTO assistant_handoff_tickets (
 			id, user_id, shop_id, conversation_id, chat_conversation_id,
 			reason, summary, status, assigned_to, resolution_note,
-			created_at, updated_at, closed_at
+			created_at, updated_at, first_response_at, closed_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 	`, ticket.ID, ticket.UserID, ticket.ShopID, ticket.ConversationID, ticket.ChatConversationID,
 		ticket.Reason, ticket.Summary, ticket.Status, ticket.AssignedTo, ticket.ResolutionNote,
-		ticket.CreatedAt, ticket.UpdatedAt, ticket.ClosedAt); err != nil {
+		ticket.CreatedAt, ticket.UpdatedAt, ticket.FirstResponseAt, ticket.ClosedAt); err != nil {
 		return fmt.Errorf("save handoff ticket: %w", err)
 	}
 	if err := insertOutboxEventTx(ctx, tx, ev); err != nil {
@@ -356,13 +363,13 @@ func (s *PGStore) GetHandoffTicket(ctx context.Context, id string) (*HandoffTick
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
 		       reason, summary, status, assigned_to, resolution_note,
-		       created_at, updated_at, closed_at
+		       created_at, updated_at, first_response_at, closed_at
 		FROM assistant_handoff_tickets
 		WHERE id = $1
 	`, id).Scan(
 		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
 		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
-		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+		&t.CreatedAt, &t.UpdatedAt, &t.FirstResponseAt, &t.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -378,7 +385,7 @@ func (s *PGStore) FindRecentOpenHandoffTicket(ctx context.Context, userID, shopI
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
 		       reason, summary, status, assigned_to, resolution_note,
-		       created_at, updated_at, closed_at
+		       created_at, updated_at, first_response_at, closed_at
 		FROM assistant_handoff_tickets
 		WHERE user_id = $1
 		  AND shop_id = $2
@@ -389,7 +396,7 @@ func (s *PGStore) FindRecentOpenHandoffTicket(ctx context.Context, userID, shopI
 	`, userID, shopID, since.UTC()).Scan(
 		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
 		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
-		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+		&t.CreatedAt, &t.UpdatedAt, &t.FirstResponseAt, &t.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -457,7 +464,7 @@ func (s *PGStore) ListHandoffTickets(ctx context.Context, filter ListHandoffTick
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
 		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
 		       reason, summary, status, assigned_to, resolution_note,
-		       created_at, updated_at, closed_at
+		       created_at, updated_at, first_response_at, closed_at
 		FROM assistant_handoff_tickets%s
 		ORDER BY created_at DESC, id DESC
 		LIMIT $%d OFFSET $%d
@@ -473,7 +480,7 @@ func (s *PGStore) ListHandoffTickets(ctx context.Context, filter ListHandoffTick
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
 			&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
-			&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+			&t.CreatedAt, &t.UpdatedAt, &t.FirstResponseAt, &t.ClosedAt,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan handoff ticket: %w", err)
 		}
@@ -502,14 +509,14 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 	err = tx.QueryRow(ctx, `
 		SELECT id, user_id, shop_id, conversation_id, chat_conversation_id,
 		       reason, summary, status, assigned_to, resolution_note,
-		       created_at, updated_at, closed_at
+		       created_at, updated_at, first_response_at, closed_at
 		FROM assistant_handoff_tickets
 		WHERE id = $1
 		FOR UPDATE
 	`, id).Scan(
 		&cur.ID, &cur.UserID, &cur.ShopID, &cur.ConversationID, &cur.ChatConversationID,
 		&cur.Reason, &cur.Summary, &cur.Status, &cur.AssignedTo, &cur.ResolutionNote,
-		&cur.CreatedAt, &cur.UpdatedAt, &cur.ClosedAt,
+		&cur.CreatedAt, &cur.UpdatedAt, &cur.FirstResponseAt, &cur.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -521,6 +528,9 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 	curStatus := strings.ToLower(strings.TrimSpace(cur.Status))
 	if curStatus == "closed" {
 		return nil, ErrTicketClosed
+	}
+	if len(in.OnlyIfStatuses) > 0 && !containsStatus(in.OnlyIfStatuses, curStatus) {
+		return nil, ErrTicketStatusConflict
 	}
 
 	targetStatus := strings.ToLower(strings.TrimSpace(in.Status))
@@ -551,6 +561,10 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 		args = append(args, RedactPII(strings.TrimSpace(in.ResolutionNote)))
 		setClauses = append(setClauses, fmt.Sprintf("resolution_note = $%d", len(args)))
 	}
+	if in.FirstResponseAt != nil && cur.FirstResponseAt == nil {
+		args = append(args, in.FirstResponseAt.UTC())
+		setClauses = append(setClauses, fmt.Sprintf("first_response_at = COALESCE(first_response_at, $%d)", len(args)))
+	}
 	if in.ClearClosedAt || (targetStatus == "in_progress" && cur.ClosedAt != nil) {
 		setClauses = append(setClauses, "closed_at = NULL")
 	} else if in.ClosedAt != nil {
@@ -572,11 +586,11 @@ func (s *PGStore) UpdateHandoffTicket(ctx context.Context, in UpdateHandoffTicke
 		WHERE id = $%d
 		RETURNING id, user_id, shop_id, conversation_id, chat_conversation_id,
 		          reason, summary, status, assigned_to, resolution_note,
-		          created_at, updated_at, closed_at
+		          created_at, updated_at, first_response_at, closed_at
 	`, strings.Join(setClauses, ", "), idIdx), args...).Scan(
 		&t.ID, &t.UserID, &t.ShopID, &t.ConversationID, &t.ChatConversationID,
 		&t.Reason, &t.Summary, &t.Status, &t.AssignedTo, &t.ResolutionNote,
-		&t.CreatedAt, &t.UpdatedAt, &t.ClosedAt,
+		&t.CreatedAt, &t.UpdatedAt, &t.FirstResponseAt, &t.ClosedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -837,12 +851,12 @@ func (s *PGStore) SaveUsageLog(ctx context.Context, log UsageLog) error {
 
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO assistant_usage_logs (
-			id, trace_id, user_id, shop_id, endpoint, model,
+			id, trace_id, user_id, shop_id, conversation_id, endpoint, model,
 			input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens,
 			cost_vnd, latency_ms, ttft_ms, cache_hit, blocked_reason, created_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-	`, log.ID, log.TraceID, log.UserID, log.ShopID, log.Endpoint, log.Model,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	`, log.ID, log.TraceID, log.UserID, log.ShopID, log.ConversationID, log.Endpoint, log.Model,
 		log.InputTokens, log.CacheCreationInputTokens, log.CacheReadInputTokens, log.OutputTokens,
 		log.CostVND, log.LatencyMs, log.TTFTMs, log.CacheHit, log.BlockedReason, log.CreatedAt)
 	if err != nil {

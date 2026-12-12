@@ -53,13 +53,15 @@ func BuyerReturnFeeDeductionVND(grossTargetVND int64, rr db.ReturnRequest) int64
 }
 
 // ComputeEffectiveReturnRefunded returns the cumulative order payable amount consumed by refunds
-// (plus any buyer-borne return shipping fee deducted from the buyer's refund under UC-SHIP08)
+// (plus any buyer-borne return shipping fee actually withheld from the buyer's refund under UC-SHIP08)
 // once rr's own refund is accounted for:
 //   - If RecordPaymentRefunded has already applied rr's own refund (detected by rr.RefundID in
 //     order_timeline_events written atomically with UpdateOrderRefunded), starts from ord.RefundedVND.
 //   - Otherwise, starts from min(ord.TotalPayableVND, ord.RefundedVND + rr.RefundAmountVND).
-//   - Adds BuyerReturnFeeDeductionVND against the remaining unrefunded balance so partial-vs-full
-//     settlement and reward-coin calculations treat the buyer-deducted return fee as consumed escrow.
+//   - Adds the buyer-withheld return fee (using rr.BuyerFeeWithheldVND persisted on entry to REFUNDING
+//     when present, falling back to BuyerReturnFeeDeductionVND against remaining unrefunded balance
+//     for legacy pre-0027 rows) so partial-vs-full settlement and reward-coin calculations never
+//     over-count uncollectible excess buyer return fees against kept items (L-30 / REF-02).
 func ComputeEffectiveReturnRefunded(ord db.Order, timeline []db.OrderTimelineEvent, rr db.ReturnRequest) int64 {
 	total := max64(0, ord.TotalPayableVND)
 	recorded := max64(0, ord.RefundedVND)
@@ -69,8 +71,47 @@ func ComputeEffectiveReturnRefunded(ord db.Order, timeline []db.OrderTimelineEve
 	} else {
 		base = min(total, recorded+max64(0, rr.RefundAmountVND))
 	}
-	feeDeducted := BuyerReturnFeeDeductionVND(max64(0, total-base), rr)
+	remAfterBase := max64(0, total-base)
+	feeDeducted := BuyerReturnFeeDeductionVND(remAfterBase, rr)
+	if rr.BuyerFeeWithheldVND != nil {
+		feeDeducted = min(feeDeducted, max64(0, *rr.BuyerFeeWithheldVND))
+	}
 	return min(total, base+feeDeducted)
+}
+
+// ResolveBuyerReturnFeeWithheldVND returns the buyer-borne return shipping fee amount actually
+// withheld from the buyer's refund for Payment.RecordReturnShippingFee (UC-SHIP08 / L-30).
+// Prefers rr.BuyerFeeWithheldVND persisted atomically on transition to REFUNDING; falls back
+// cleanly for legacy rows created before migration 0027.
+func ResolveBuyerReturnFeeWithheldVND(ord db.Order, orderItems []db.OrderItem, rr db.ReturnRequest) int64 {
+	if rr.ReturnFeeVND <= 0 || !strings.EqualFold(strings.TrimSpace(rr.ReturnFeeBearer), "BUYER") {
+		return 0
+	}
+	if rr.BuyerFeeWithheldVND != nil {
+		return min(max64(0, *rr.BuyerFeeWithheldVND), rr.ReturnFeeVND)
+	}
+	// Legacy fallback (pre-0027 rows without BuyerFeeWithheldVND):
+	// When net refund_amount_vnd > 0, gross refund target exceeded return_fee_vnd, so the full fee was withheld.
+	if rr.RefundAmountVND > 0 {
+		return rr.ReturnFeeVND
+	}
+	// Net refund is 0: estimate gross refund target from returned items (partial) or remaining balance (full).
+	rem := max64(0, ord.TotalPayableVND-ord.RefundedVND)
+	selected, isPartial := SelectReturnItems(orderItems, rr.ItemsJSON)
+	if !isPartial {
+		return min(rem, rr.ReturnFeeVND)
+	}
+	var itemsGross int64
+	for _, it := range selected {
+		unit := it.EffectiveUnitPriceVND
+		if unit <= 0 {
+			unit = it.UnitPriceVND
+		}
+		if unit > 0 && it.Quantity > 0 {
+			itemsGross += unit * int64(it.Quantity)
+		}
+	}
+	return min(min(itemsGross, rem), rr.ReturnFeeVND)
 }
 
 // OrderFreeshipFloorVND returns the minimum shipping fee an order may be updated to on COD address

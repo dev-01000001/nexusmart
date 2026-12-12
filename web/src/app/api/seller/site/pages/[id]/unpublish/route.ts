@@ -28,7 +28,7 @@ export const POST = apiRoute<RouteCtx>(async (_req, ctx) => {
     return Response.json({ page }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof GatewayError) {
-      const mapped = resolveSiteErrorMessage(err);
+      const mapped = resolveSiteErrorMessage(err, { resource: "page" });
       return Response.json(
         { error: { code: mapped.code, message: mapped.message } },
         { status: mapped.status, headers: { "Cache-Control": "no-store" } }

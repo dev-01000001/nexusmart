@@ -2,10 +2,8 @@ import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSellerSession } from "@/features/seller/sellerServer";
-import {
-  normalizeSellerReport,
-  validateSellerReportInput,
-} from "@/features/assistant/assistantTypes";
+import { validateSellerReportInput } from "@/features/assistant/assistantTypes";
+import { normalizeSellerAssistantReport } from "@/features/seller/assistant/assistantReportHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +26,7 @@ export const POST = apiRoute(
       timeoutMs: 45_000,
     });
 
-    const normalized = normalizeSellerReport(upstream, {
+    const normalized = normalizeSellerAssistantReport(upstream, {
       period: validated.data.period,
       question: validated.data.question,
     });

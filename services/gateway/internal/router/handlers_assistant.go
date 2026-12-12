@@ -149,6 +149,7 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 		pub.Use(middleware.Auth(deps.AuthManager, deps.RevocationChecker, deps.Logger, false))
 
 		pub.Get("/api/v1/products/{id}/review-summary", ah.handleGetReviewSummary)
+		pub.Get("/api/v1/assistant/shops/{shop_id}/profile", ah.handleGetPublicAssistantProfile)
 	})
 
 	// Authenticated buyer & seller assistant routes.
@@ -178,6 +179,11 @@ func mountAssistantRoutes(r chi.Router, deps Dependencies) *assistantHandler {
 			seller.Put("/api/v1/seller/assistant/settings", ah.handleSellerUpdateAssistantSettings)
 			seller.Post("/api/v1/seller/assistant/suggest-reply/feedback", ah.handleSellerReplySuggestionFeedback)
 			seller.Get("/api/v1/seller/assistant/suggest-reply/stats", ah.handleSellerReplySuggestionStats)
+			seller.Get("/api/v1/seller/assistant/profile", ah.handleSellerGetAssistantProfile)
+			seller.Put("/api/v1/seller/assistant/profile", ah.handleSellerUpdateAssistantProfile)
+			seller.Get("/api/v1/seller/assistant/conversations", ah.handleSellerListAssistantConversations)
+			seller.Get("/api/v1/seller/assistant/conversations/{id}", ah.handleSellerGetAssistantConversation)
+			seller.Patch("/api/v1/seller/assistant/tickets/{id}", ah.handleSellerUpdateHandoffTicket)
 		})
 	})
 
@@ -438,8 +444,37 @@ func (h *assistantHandler) handleSellerAssistantReport(w http.ResponseWriter, r 
 		return
 	}
 
-	topProducts := make([]map[string]any, 0, len(resp.GetMetrics().GetTopProducts()))
-	for _, tp := range resp.GetMetrics().GetTopProducts() {
+	lowStock := make([]map[string]any, 0, len(resp.GetLowStock()))
+	for _, ls := range resp.GetLowStock() {
+		lowStock = append(lowStock, map[string]any{
+			"product_id":    ls.GetProductId(),
+			"product_name":  ls.GetProductName(),
+			"variant_label": ls.GetVariantLabel(),
+			"available":     ls.GetAvailable(),
+		})
+	}
+
+	var prevMetrics any
+	if pm := resp.GetPreviousMetrics(); pm != nil {
+		prevMetrics = mapSellerReportMetrics(pm)
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shop_id":               resp.GetShopId(),
+		"period":                resp.GetPeriod(),
+		"answer":                resp.GetAnswer(),
+		"metrics":               mapSellerReportMetrics(resp.GetMetrics()),
+		"usage":                 mapAssistantUsage(resp.GetUsage()),
+		"intent":                resp.GetIntent(),
+		"low_stock":             lowStock,
+		"previous_metrics":      prevMetrics,
+		"previous_period_label": resp.GetPreviousPeriodLabel(),
+	})
+}
+
+func mapSellerReportMetrics(m *assistantv1.SellerReportMetrics) map[string]any {
+	topProducts := make([]map[string]any, 0, len(m.GetTopProducts()))
+	for _, tp := range m.GetTopProducts() {
 		topProducts = append(topProducts, map[string]any{
 			"product_id":   tp.GetProductId(),
 			"product_name": tp.GetProductName(),
@@ -447,24 +482,16 @@ func (h *assistantHandler) handleSellerAssistantReport(w http.ResponseWriter, r 
 			"revenue_vnd":  tp.GetRevenueVnd(),
 		})
 	}
-
-	m := resp.GetMetrics()
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"shop_id": resp.GetShopId(),
-		"period":  resp.GetPeriod(),
-		"answer":  resp.GetAnswer(),
-		"metrics": map[string]any{
-			"total_orders":          m.GetTotalOrders(),
-			"completed_orders":      m.GetCompletedOrders(),
-			"cancelled_orders":      m.GetCancelledOrders(),
-			"cancel_rate_pct":       m.GetCancelRatePct(),
-			"gross_revenue_vnd":     m.GetGrossRevenueVnd(),
-			"available_balance_vnd": m.GetAvailableBalanceVnd(),
-			"pending_balance_vnd":   m.GetPendingBalanceVnd(),
-			"top_products":          topProducts,
-		},
-		"usage": mapAssistantUsage(resp.GetUsage()),
-	})
+	return map[string]any{
+		"total_orders":          m.GetTotalOrders(),
+		"completed_orders":      m.GetCompletedOrders(),
+		"cancelled_orders":      m.GetCancelledOrders(),
+		"cancel_rate_pct":       m.GetCancelRatePct(),
+		"gross_revenue_vnd":     m.GetGrossRevenueVnd(),
+		"available_balance_vnd": m.GetAvailableBalanceVnd(),
+		"pending_balance_vnd":   m.GetPendingBalanceVnd(),
+		"top_products":          topProducts,
+	}
 }
 
 func (h *assistantHandler) handleSellerDescribeProduct(w http.ResponseWriter, r *http.Request) {
@@ -983,6 +1010,7 @@ type assistantPolicyDocDTO struct {
 	Title        string `json:"title"`
 	BodyMarkdown string `json:"body_markdown"`
 	UpdatedBy    string `json:"updated_by"`
+	Source       string `json:"source"`
 	CreatedAt    string `json:"created_at,omitempty"`
 	UpdatedAt    string `json:"updated_at,omitempty"`
 }
@@ -996,6 +1024,7 @@ func mapAssistantPolicyDoc(d *assistantv1.PolicyDoc) *assistantPolicyDocDTO {
 		Title:        d.GetTitle(),
 		BodyMarkdown: d.GetBodyMarkdown(),
 		UpdatedBy:    d.GetUpdatedBy(),
+		Source:       d.GetSource(),
 		CreatedAt:    httpx.FormatTimestamp(d.GetCreatedAt()),
 		UpdatedAt:    httpx.FormatTimestamp(d.GetUpdatedAt()),
 	}
@@ -1237,5 +1266,512 @@ func (h *assistantHandler) handleAdminGetQualityStats(w http.ResponseWriter, r *
 		"helpful_count":            resp.GetHelpfulCount(),
 		"overall_helpful_rate_pct": resp.GetOverallHelpfulRatePct(),
 		"buckets":                  buckets,
+		"prompt_version":           resp.GetPromptVersion(),
+		"model":                    resp.GetModel(),
+		"effort":                   resp.GetEffort(),
+		"fallback_model":           resp.GetFallbackModel(),
+	})
+}
+
+func (h *assistantHandler) publicOutgoingCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	timeout := h.timeout
+	if timeout <= 0 {
+		timeout = defaultAssistantTimeout
+	}
+	outCtx, cancel := context.WithTimeout(ctx, timeout)
+	if clientIP := clients.ClientIPFromContext(ctx); clientIP != "" {
+		outCtx = metadata.AppendToOutgoingContext(outCtx, clients.MDClientIP, clientIP)
+	}
+	return outCtx, cancel
+}
+
+func parseAssistantTone(raw string) (assistantv1.AssistantTone, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return assistantv1.AssistantTone_ASSISTANT_TONE_UNSPECIFIED, true
+	case "formal":
+		return assistantv1.AssistantTone_ASSISTANT_TONE_FORMAL, true
+	case "friendly":
+		return assistantv1.AssistantTone_ASSISTANT_TONE_FRIENDLY, true
+	default:
+		return assistantv1.AssistantTone_ASSISTANT_TONE_UNSPECIFIED, false
+	}
+}
+
+func formatAssistantTone(t assistantv1.AssistantTone) string {
+	switch t {
+	case assistantv1.AssistantTone_ASSISTANT_TONE_FRIENDLY:
+		return "friendly"
+	default:
+		return "formal"
+	}
+}
+
+func mapAssistantProfile(p *assistantv1.AssistantProfile) map[string]any {
+	if p == nil {
+		return map[string]any{}
+	}
+	knowledge := make([]map[string]any, 0, len(p.GetKnowledge()))
+	for _, it := range p.GetKnowledge() {
+		knowledge = append(knowledge, map[string]any{
+			"id":       it.GetId(),
+			"category": it.GetCategory(),
+			"question": it.GetQuestion(),
+			"answer":   it.GetAnswer(),
+			"enabled":  it.GetEnabled(),
+		})
+	}
+	out := map[string]any{
+		"shop_id":                     p.GetShopId(),
+		"enabled":                     p.GetEnabled(),
+		"display_name":                p.GetDisplayName(),
+		"greeting":                    p.GetGreeting(),
+		"tone":                        formatAssistantTone(p.GetTone()),
+		"starter_prompts":             nonNilStrings(p.GetStarterPrompts()),
+		"handoff_preset_topics":       nonNilStrings(p.GetHandoffPresetTopics()),
+		"handoff_custom_topics":       nonNilStrings(p.GetHandoffCustomTopics()),
+		"knowledge":                   knowledge,
+		"knowledge_disabled_by_admin": p.GetKnowledgeDisabledByAdmin(),
+	}
+	if ts := httpx.FormatTimestamp(p.GetUpdatedAt()); ts != "" {
+		out["updated_at"] = ts
+	}
+	return out
+}
+
+func mapAssistantConversationSummary(c *assistantv1.AssistantConversationSummary) map[string]any {
+	if c == nil {
+		return map[string]any{}
+	}
+	out := map[string]any{
+		"id":             c.GetId(),
+		"customer_label": c.GetCustomerLabel(),
+		"first_question": c.GetFirstQuestion(),
+		"message_count":  c.GetMessageCount(),
+		"handed_off":     c.GetHandedOff(),
+		"ticket_id":      c.GetTicketId(),
+		"ticket_code":    c.GetTicketCode(),
+		"ticket_status":  c.GetTicketStatus(),
+		"disliked":       c.GetDisliked(),
+		"blocked":        c.GetBlocked(),
+	}
+	if ts := httpx.FormatTimestamp(c.GetStartedAt()); ts != "" {
+		out["started_at"] = ts
+	}
+	if ts := httpx.FormatTimestamp(c.GetLastMessageAt()); ts != "" {
+		out["last_message_at"] = ts
+	}
+	return out
+}
+
+func mapAssistantShopStats(s *assistantv1.AssistantShopStats) map[string]any {
+	if s == nil {
+		return map[string]any{
+			"conversations":    int64(0),
+			"handed_off":       int64(0),
+			"handoff_rate_pct": float64(0),
+			"feedback_total":   int64(0),
+			"helpful":          int64(0),
+			"helpful_rate_pct": float64(0),
+			"blocked":          int64(0),
+		}
+	}
+	return map[string]any{
+		"conversations":    s.GetConversations(),
+		"handed_off":       s.GetHandedOff(),
+		"handoff_rate_pct": s.GetHandoffRatePct(),
+		"feedback_total":   s.GetFeedbackTotal(),
+		"helpful":          s.GetHelpful(),
+		"helpful_rate_pct": s.GetHelpfulRatePct(),
+		"blocked":          s.GetBlocked(),
+	}
+}
+
+func (h *assistantHandler) handleGetPublicAssistantProfile(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "shop_id"))
+	if shopID == "" || len(shopID) > 128 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id is required")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.publicOutgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetPublicAssistantProfile(ctx, &assistantv1.GetPublicAssistantProfileRequest{
+		ShopId: shopID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"enabled":         resp.GetEnabled(),
+		"display_name":    resp.GetDisplayName(),
+		"greeting":        resp.GetGreeting(),
+		"starter_prompts": nonNilStrings(resp.GetStarterPrompts()),
+	})
+}
+
+func (h *assistantHandler) handleSellerGetAssistantProfile(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetAssistantProfile(ctx, &assistantv1.GetAssistantProfileRequest{})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"profile": mapAssistantProfile(resp.GetProfile()),
+	})
+}
+
+func (h *assistantHandler) handleSellerUpdateAssistantProfile(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	var body struct {
+		Enabled             bool     `json:"enabled"`
+		DisplayName         string   `json:"display_name"`
+		Greeting            string   `json:"greeting"`
+		Tone                string   `json:"tone"`
+		StarterPrompts      []string `json:"starter_prompts"`
+		HandoffPresetTopics []string `json:"handoff_preset_topics"`
+		HandoffCustomTopics []string `json:"handoff_custom_topics"`
+		Knowledge           []struct {
+			ID       string `json:"id"`
+			Category string `json:"category"`
+			Question string `json:"question"`
+			Answer   string `json:"answer"`
+			Enabled  bool   `json:"enabled"`
+		} `json:"knowledge"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	toneEnum, ok := parseAssistantTone(body.Tone)
+	if !ok {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "tone: Giọng điệu không hợp lệ.")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	knowledge := make([]*assistantv1.ShopKnowledgeItem, 0, len(body.Knowledge))
+	for _, it := range body.Knowledge {
+		knowledge = append(knowledge, &assistantv1.ShopKnowledgeItem{
+			Id:       strings.TrimSpace(it.ID),
+			Category: strings.TrimSpace(it.Category),
+			Question: it.Question,
+			Answer:   it.Answer,
+			Enabled:  it.Enabled,
+		})
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.UpdateAssistantProfile(ctx, &assistantv1.UpdateAssistantProfileRequest{
+		Profile: &assistantv1.AssistantProfile{
+			Enabled:             body.Enabled,
+			DisplayName:         body.DisplayName,
+			Greeting:            body.Greeting,
+			Tone:                toneEnum,
+			StarterPrompts:      body.StarterPrompts,
+			HandoffPresetTopics: body.HandoffPresetTopics,
+			HandoffCustomTopics: body.HandoffCustomTopics,
+			Knowledge:           knowledge,
+		},
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"profile": mapAssistantProfile(resp.GetProfile()),
+	})
+}
+
+func (h *assistantHandler) handleSellerListAssistantConversations(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	q := r.URL.Query()
+	var days int32
+	if rawDays := strings.TrimSpace(q.Get("days")); rawDays != "" {
+		parsed, err := strconv.Atoi(rawDays)
+		if err != nil || parsed < 0 || parsed > 365 {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "days must be an integer between 0 and 365")
+			return
+		}
+		days = int32(parsed)
+	}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	if page > 1000 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "page exceeds maximum allowed value (1000)")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.ListAssistantConversations(ctx, &assistantv1.ListAssistantConversationsRequest{
+		Filter:   strings.TrimSpace(q.Get("filter")),
+		Days:     days,
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	items := make([]map[string]any, 0, len(resp.GetItems()))
+	for _, it := range resp.GetItems() {
+		items = append(items, mapAssistantConversationSummary(it))
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":     items,
+		"total":     resp.GetTotal(),
+		"page":      resp.GetPage(),
+		"page_size": resp.GetPageSize(),
+		"stats":     mapAssistantShopStats(resp.GetStats()),
+	})
+}
+
+func (h *assistantHandler) handleSellerGetAssistantConversation(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	convID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if convID == "" || len(convID) > 128 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "conversation id is required")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.GetAssistantConversation(ctx, &assistantv1.GetAssistantConversationRequest{
+		ConversationId: convID,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	messages := make([]map[string]any, 0, len(resp.GetMessages()))
+	for _, m := range resp.GetMessages() {
+		msg := map[string]any{
+			"id":       m.GetId(),
+			"role":     m.GetRole(),
+			"content":  m.GetContent(),
+			"feedback": m.GetFeedback(),
+		}
+		if ts := httpx.FormatTimestamp(m.GetCreatedAt()); ts != "" {
+			msg["created_at"] = ts
+		}
+		messages = append(messages, msg)
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"conversation": mapAssistantConversationSummary(resp.GetConversation()),
+		"messages":     messages,
+	})
+}
+
+func (h *assistantHandler) handleSellerUpdateHandoffTicket(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireSellerShopID(w, r); !ok {
+		return
+	}
+	ticketID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if ticketID == "" || uuid.Validate(ticketID) != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "ticket id must be a valid UUID")
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.UpdateShopHandoffTicket(ctx, &assistantv1.UpdateShopHandoffTicketRequest{
+		TicketId: ticketID,
+		Status:   strings.TrimSpace(body.Status),
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ticket": mapHandoffTicketItem(resp.GetTicket()),
+	})
+}
+
+func (h *assistantHandler) handleAdminListShopAssistantUsage(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	var days int32
+	if rawDays := strings.TrimSpace(q.Get("days")); rawDays != "" {
+		parsed, err := strconv.Atoi(rawDays)
+		if err != nil || parsed < 0 || parsed > 365 {
+			httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "days must be an integer between 0 and 365")
+			return
+		}
+		days = int32(parsed)
+	}
+	page, pageSize, err := httpx.ParsePagination(r)
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	if page > 1000 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "page exceeds maximum allowed value (1000)")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminListShopAssistantUsage(ctx, &assistantv1.AdminListShopAssistantUsageRequest{
+		Days:     days,
+		Page:     page,
+		PageSize: pageSize,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	items := make([]map[string]any, 0, len(resp.GetItems()))
+	for _, it := range resp.GetItems() {
+		items = append(items, map[string]any{
+			"shop_id":              it.GetShopId(),
+			"shop_name":            it.GetShopName(),
+			"conversations":        it.GetConversations(),
+			"requests":             it.GetRequests(),
+			"cost_vnd":             it.GetCostVnd(),
+			"today_cost_vnd":       it.GetTodayCostVnd(),
+			"daily_cost_limit_vnd": it.GetDailyCostLimitVnd(),
+			"disliked_rate_pct":    it.GetDislikedRatePct(),
+			"blocked":              it.GetBlocked(),
+			"knowledge_items":      it.GetKnowledgeItems(),
+			"knowledge_disabled":   it.GetKnowledgeDisabled(),
+		})
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":                        items,
+		"total":                        resp.GetTotal(),
+		"page":                         resp.GetPage(),
+		"page_size":                    resp.GetPageSize(),
+		"default_daily_cost_limit_vnd": resp.GetDefaultDailyCostLimitVnd(),
+	})
+}
+
+func (h *assistantHandler) handleAdminUpdateShopAssistantControls(w http.ResponseWriter, r *http.Request) {
+	shopID := strings.TrimSpace(chi.URLParam(r, "shop_id"))
+	if shopID == "" || len(shopID) > 128 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "shop_id is required")
+		return
+	}
+	var body struct {
+		DailyCostLimitVND int64 `json:"daily_cost_limit_vnd"`
+		KnowledgeDisabled bool  `json:"knowledge_disabled"`
+	}
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteDecodeError(w, r, err)
+		return
+	}
+	if body.DailyCostLimitVND < 0 {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "daily_cost_limit_vnd must be >= 0")
+		return
+	}
+
+	c, err := h.client()
+	if err != nil {
+		httpx.WriteError(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "assistant service unavailable")
+		return
+	}
+
+	ctx, cancel := h.outgoingCtx(r.Context())
+	defer cancel()
+
+	resp, err := c.AdminUpdateShopAssistantControls(ctx, &assistantv1.AdminUpdateShopAssistantControlsRequest{
+		ShopId:            shopID,
+		DailyCostLimitVnd: body.DailyCostLimitVND,
+		KnowledgeDisabled: body.KnowledgeDisabled,
+	})
+	if err != nil {
+		httpx.WriteGRPCError(w, r, err)
+		return
+	}
+
+	middleware.SetAuditSummary(r.Context(), shopID, map[string]any{
+		"shop_id":              resp.GetShopId(),
+		"daily_cost_limit_vnd": resp.GetDailyCostLimitVnd(),
+		"knowledge_disabled":   resp.GetKnowledgeDisabled(),
+	})
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"shop_id":              resp.GetShopId(),
+		"daily_cost_limit_vnd": resp.GetDailyCostLimitVnd(),
+		"knowledge_disabled":   resp.GetKnowledgeDisabled(),
 	})
 }

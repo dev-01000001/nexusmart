@@ -300,6 +300,7 @@ type ReturnRequest struct {
 	EvidenceKeysJSON            []byte     `json:"evidence_keys_json"`
 	SellerEvidenceKeysJSON      []byte     `json:"seller_evidence_keys_json"`
 	ReturnFeeRecorded           bool       `json:"return_fee_recorded"`
+	BuyerFeeWithheldVND         *int64     `json:"buyer_fee_withheld_vnd"`
 }
 
 type ShopCustomerNote struct {

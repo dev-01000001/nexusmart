@@ -1,6 +1,18 @@
-export { SiteAssistantWidget } from "./SiteAssistantWidget";
+export { SiteAssistantWidget, type SiteAssistantWidgetComponentProps } from "./SiteAssistantWidget";
 export { ProductReviewSummary } from "./ProductReviewSummary";
 export { createSseParser, type AssistantSseEvent, type SseParser } from "./sseParser";
+export {
+  DEFAULT_PUBLIC_ASSISTANT_PROFILE,
+  clearPublicAssistantProfileCache,
+  fetchPublicAssistantProfile,
+  isSafeAssistantShopId,
+  normalizePublicAssistantProfile,
+  resolveAssistantDisplayName,
+  resolveEffectiveSupportChannels,
+  toPublicAssistantProfileWire,
+  type PublicAssistantProfile,
+  type PublicAssistantProfileWire,
+} from "./publicProfile";
 export {
   extractAssistantMarkdownLinkHrefs,
   filterDisplayCitations,
@@ -15,6 +27,7 @@ export {
   deriveAssistantPageContext,
   getHandoffReasonForPage,
   getStarterPromptsForPage,
+  resolveStarterPromptsForPage,
   sanitizeAssistantPageContext,
   type AssistantPageContext,
   type AssistantPageKind,
@@ -24,12 +37,14 @@ export {
   MIN_REVIEWS_FOR_SUMMARY,
   MAX_CHAT_MESSAGES,
   MAX_CHAT_MESSAGE_LENGTH,
+  SHOP_CHAT_FALLBACK_ERROR_CODES,
   extractToolCardData,
   filterDisplayProductCards,
   formatAssistantVoucherCondition,
   formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
   getToolActivityLabel,
+  isShopChatFallbackErrorCode,
   normalizeDescribeProduct,
   normalizeReviewSummary,
   normalizeSellerPeriod,
@@ -47,6 +62,7 @@ export {
   type AssistantPendingCartAction,
   type AssistantProductCard,
   type AssistantVoucherCard,
+  type AssistantWidgetMode,
   type DescribeProductResult,
   type ExtractedToolCardData,
   type ProductReviewSummaryProps,

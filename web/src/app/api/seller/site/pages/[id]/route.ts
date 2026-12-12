@@ -89,7 +89,7 @@ export const PUT = apiRoute<RouteCtx>(async (req, ctx) => {
     );
   } catch (err) {
     if (err instanceof GatewayError) {
-      const mapped = resolveSiteErrorMessage(err);
+      const mapped = resolveSiteErrorMessage(err, { resource: "page" });
       return Response.json(
         { error: { code: mapped.code, message: mapped.message } },
         { status: mapped.status, headers: { "Cache-Control": "no-store" } }
@@ -113,7 +113,7 @@ export const DELETE = apiRoute<RouteCtx>(async (_req, ctx) => {
     return Response.json({ ok: Boolean(data.ok) }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof GatewayError) {
-      const mapped = resolveSiteErrorMessage(err);
+      const mapped = resolveSiteErrorMessage(err, { resource: "page" });
       return Response.json(
         { error: { code: mapped.code, message: mapped.message } },
         { status: mapped.status, headers: { "Cache-Control": "no-store" } }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -26,7 +27,7 @@ type ragReloadTimestampProvider interface {
 	ReloadedAt() time.Time
 }
 
-// PolicyDocRecord is the admin-facing view of a persisted policy document (UC-AI11).
+// PolicyDocRecord is the admin-facing view of a persisted or builtin policy document (UC-AI11, L5).
 type PolicyDocRecord struct {
 	Slug         string
 	Title        string
@@ -34,6 +35,7 @@ type PolicyDocRecord struct {
 	UpdatedBy    string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Source       string // "builtin" | "builtin_overridden" | "custom"
 }
 
 // AdminListPolicyDocsResult holds persisted policy documents and the last RAG reload time.
@@ -98,7 +100,21 @@ func validatePolicySlug(raw string) (string, error) {
 	return slug, nil
 }
 
-// AdminListPolicyDocs returns all DB-persisted policy documents sorted by slug and the last RAG reload timestamp.
+func (s *Service) builtinPolicyDocsMap() map[string]policy.PolicyDocument {
+	docs, err := policy.BuiltinPolicyDocs(s.cfg.PoliciesDir)
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]policy.PolicyDocument, len(docs))
+	for _, d := range docs {
+		out[d.Slug] = d
+	}
+	return out
+}
+
+// AdminListPolicyDocs returns all effective policy documents sorted by slug:
+// embedded/disk builtin docs ("builtin"), DB overrides of builtins ("builtin_overridden"),
+// and DB-only custom docs ("custom"), plus the last RAG reload timestamp (L5).
 func (s *Service) AdminListPolicyDocs(ctx context.Context) (*AdminListPolicyDocsResult, error) {
 	res := &AdminListPolicyDocsResult{
 		Docs: []PolicyDocRecord{},
@@ -106,17 +122,41 @@ func (s *Service) AdminListPolicyDocs(ctx context.Context) (*AdminListPolicyDocs
 	if p, ok := s.policies.(ragReloadTimestampProvider); ok {
 		res.RAGReloadedAt = p.ReloadedAt()
 	}
-	if s.store == nil {
-		return res, nil
+
+	builtins := s.builtinPolicyDocsMap()
+	bySlug := make(map[string]PolicyDocRecord, len(builtins))
+	for slug, bd := range builtins {
+		bySlug[slug] = PolicyDocRecord{
+			Slug:         bd.Slug,
+			Title:        bd.Title,
+			BodyMarkdown: bd.BodyMarkdown,
+			Source:       "builtin",
+		}
 	}
-	rows, err := s.store.ListPolicyDocs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list policy docs: %w", err)
+
+	if s.store != nil {
+		rows, err := s.store.ListPolicyDocs(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list policy docs: %w", err)
+		}
+		for _, row := range rows {
+			rec := toPolicyDocRecord(row)
+			if _, isBuiltin := builtins[row.Slug]; isBuiltin {
+				rec.Source = "builtin_overridden"
+			} else {
+				rec.Source = "custom"
+			}
+			bySlug[row.Slug] = rec
+		}
 	}
-	res.Docs = make([]PolicyDocRecord, 0, len(rows))
-	for _, row := range rows {
-		res.Docs = append(res.Docs, toPolicyDocRecord(row))
+
+	res.Docs = make([]PolicyDocRecord, 0, len(bySlug))
+	for _, rec := range bySlug {
+		res.Docs = append(res.Docs, rec)
 	}
+	sort.Slice(res.Docs, func(i, j int) bool {
+		return res.Docs[i].Slug < res.Docs[j].Slug
+	})
 	return res, nil
 }
 
@@ -178,25 +218,41 @@ func (s *Service) AdminUpsertPolicyDoc(ctx context.Context, actorID string, req 
 	}
 
 	reloaded := s.reloadPolicyRAGNow(ctx, "upsert", slug)
+	rec := toPolicyDocRecord(saved)
+	builtins := s.builtinPolicyDocsMap()
+	if _, isBuiltin := builtins[slug]; isBuiltin {
+		rec.Source = "builtin_overridden"
+	} else {
+		rec.Source = "custom"
+	}
 	return &AdminUpsertPolicyDocResult{
-		Doc:         toPolicyDocRecord(saved),
+		Doc:         rec,
 		Created:     created,
 		RAGReloaded: reloaded,
 	}, nil
 }
 
-// AdminDeletePolicyDoc deletes a DB-managed policy document by slug and immediately reloads RAG (UC-AI11).
-// If an embedded policy file exists for the same slug, RAG automatically falls back to it.
+// AdminDeletePolicyDoc deletes a DB-managed policy document by slug and immediately reloads RAG (UC-AI11, L5).
+// Deleting a DB override of a builtin doc reverts RAG to the embedded doc.
+// Attempting to delete an un-overridden builtin doc returns ErrFailedPrecondition.
 func (s *Service) AdminDeletePolicyDoc(ctx context.Context, slug string) (*AdminDeletePolicyDocResult, error) {
 	cleanSlug, err := validatePolicySlug(slug)
 	if err != nil {
 		return nil, err
 	}
+	builtins := s.builtinPolicyDocsMap()
+	_, isBuiltin := builtins[cleanSlug]
 	if s.store == nil {
+		if isBuiltin {
+			return nil, newDomainErr(ErrFailedPrecondition, "CANNOT_DELETE_BUILTIN_POLICY", "Không thể xóa tài liệu chính sách gốc của nền tảng.", 0)
+		}
 		return nil, newDomainErr(ErrNotFound, "POLICY_DOC_NOT_FOUND", "Không tìm thấy tài liệu chính sách.", 0)
 	}
 	if err := s.store.DeletePolicyDoc(ctx, cleanSlug); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			if isBuiltin {
+				return nil, newDomainErr(ErrFailedPrecondition, "CANNOT_DELETE_BUILTIN_POLICY", "Không thể xóa tài liệu chính sách gốc của nền tảng.", 0)
+			}
 			return nil, newDomainErr(ErrNotFound, "POLICY_DOC_NOT_FOUND", "Không tìm thấy tài liệu chính sách.", 0)
 		}
 		return nil, fmt.Errorf("delete policy doc: %w", err)

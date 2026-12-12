@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -75,6 +76,13 @@ import {
   type GwSellerOrder,
   type GwShipmentEvent,
 } from "./sellerApiTypes";
+import {
+  SELLER_CANCEL_REASON_MAX_LENGTH,
+  SELLER_CANCEL_REASON_OPTIONS,
+  canPrintShippingLabel,
+  isOtherCancelReasonChoice,
+  validateSellerCancelReason,
+} from "./sellerOrdersUi";
 import { useSellerContext } from "./SellerShell";
 
 const EMPTY_DASH = "—";
@@ -108,7 +116,8 @@ export function SellerOrderDetailClient({
   const [serviceCode, setServiceCode] = useState(initialDefaults.serviceCode);
 
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState("");
+  const [cancelChoice, setCancelChoice] = useState("");
+  const [cancelNote, setCancelNote] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   const pollCountRef = useRef(0);
@@ -205,7 +214,7 @@ export function SellerOrderDetailClient({
         <EmptyState
           icon={Package}
           title="Không tìm thấy đơn hàng"
-          description="Đơn hàng không tồn tại hoặc không thuộc cửa hàng của bạn."
+          description="Đơn hàng không tồn tại hoặc không thuộc cửa hàng này."
           action={
             <Button size="sm" asChild>
               <Link href="/seller/orders">Về danh sách đơn hàng</Link>
@@ -235,7 +244,9 @@ export function SellerOrderDetailClient({
   const netReceivable = computeSellerNetReceivable(order);
   const breakdownLines = buildSellerOrderBreakdownLines(order);
   const totalQty = (order.items ?? []).reduce((s, it) => s + Math.max(0, it.quantity), 0);
-  const labelHref = buildShippingLabelHref(order.tracking_code);
+  const labelHref = canPrintShippingLabel(order.status, order.tracking_code)
+    ? buildShippingLabelHref(order.tracking_code)
+    : null;
   const channel = normalizeSalesChannel(order.sales_channel);
   const channelBadge = getSalesChannelMeta(channel);
   const localizedCancelReason = localizeTimelineNote(order.cancel_reason ?? "");
@@ -283,7 +294,7 @@ export function SellerOrderDetailClient({
       router.refresh();
       if (res.queued) {
         showToast(
-          "Đơn vị vận chuyển đang tạm gián đoạn. Đơn chuyển sang Đang chờ tạo vận đơn — bạn có thể thử tạo lại ngay."
+          "Đơn vị vận chuyển đang tạm gián đoạn. Đơn chuyển sang Đang chờ tạo vận đơn. Có thể chọn Thử tạo lại ngay."
         );
       } else {
         showToast(
@@ -299,12 +310,24 @@ export function SellerOrderDetailClient({
     }
   };
 
+  const toggleCancelForm = () => {
+    setCancelOpen((prev) => {
+      const next = !prev;
+      if (!next) {
+        setCancelChoice("");
+        setCancelNote("");
+      }
+      return next;
+    });
+    setCancelError(null);
+  };
+
   const handleCancelOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canCancel || busy) return;
-    const reason = cancelReason.trim();
-    if (reason.length < 3) {
-      setCancelError("Vui lòng nhập lý do hủy đơn (tối thiểu 3 ký tự).");
+    const validated = validateSellerCancelReason(cancelChoice, cancelNote);
+    if (!validated.ok) {
+      setCancelError(validated.error);
       return;
     }
     setCancelError(null);
@@ -314,12 +337,13 @@ export function SellerOrderDetailClient({
         `/api/seller/orders/${encodeURIComponent(order.id)}/cancel`,
         {
           method: "POST",
-          body: { reason },
+          body: { reason: validated.reason },
         }
       );
       if (res.order) setOrder(res.order);
       setCancelOpen(false);
-      setCancelReason("");
+      setCancelChoice("");
+      setCancelNote("");
       router.refresh();
       showToast(`Đã hủy đơn ${order.order_code}.`);
     } catch (err) {
@@ -328,6 +352,8 @@ export function SellerOrderDetailClient({
       setBusy(false);
     }
   };
+
+  const isOtherCancelReason = isOtherCancelReasonChoice(cancelChoice);
 
   const shipmentStatusInfo = shipment?.status ? getShipmentStatusInfo(shipment.status) : null;
   const shipmentFeeVnd = resolveSellerShipmentFeeVnd(shipment);
@@ -361,10 +387,7 @@ export function SellerOrderDetailClient({
     moreActions.push({
       label: cancelOpen ? "Đóng biểu mẫu hủy" : "Hủy đơn hàng",
       destructive: true,
-      onSelect: () => {
-        setCancelOpen((prev) => !prev);
-        setCancelError(null);
-      },
+      onSelect: toggleCancelForm,
     });
   }
 
@@ -440,10 +463,10 @@ export function SellerOrderDetailClient({
                   href={labelHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Mở nhãn vận đơn trong thẻ mới — dùng Ctrl+P để in"
+                  title="Mở phiếu vận đơn trong thẻ mới"
                 >
                   <Printer className="size-3.5" aria-hidden="true" />
-                  <span>In nhãn (Ctrl+P)</span>
+                  <span>In vận đơn</span>
                 </a>
               </Button>
             ) : null}
@@ -486,7 +509,7 @@ export function SellerOrderDetailClient({
           </AlertTitle>
           <AlertDescription>
             {isShipmentQueued
-              ? "Hệ thống đang tự động thử lại theo chu kỳ. Bạn cũng có thể chọn Thử tạo lại ngay ở đầu trang."
+              ? "Hệ thống đang tự động thử lại theo chu kỳ. Có thể chọn Thử tạo lại ngay ở đầu trang."
               : "Vui lòng kiểm tra địa chỉ kho lấy hàng và thử tạo lại vận đơn."}
           </AlertDescription>
         </Alert>
@@ -501,29 +524,66 @@ export function SellerOrderDetailClient({
           <CardContent>
             <form onSubmit={(e) => void handleCancelOrder(e)} className="space-y-4">
               <Field>
-                <FieldLabel htmlFor="seller-cancel-reason">
-                  Lý do hủy đơn (gửi cho khách hàng)
+                <FieldLabel>Lý do hủy đơn (gửi cho khách hàng)</FieldLabel>
+                <RadioGroup
+                  value={cancelChoice}
+                  onValueChange={(value) => {
+                    setCancelChoice(value);
+                    setCancelError(null);
+                  }}
+                  aria-label="Lý do hủy đơn"
+                  className="gap-2"
+                >
+                  {SELLER_CANCEL_REASON_OPTIONS.map((opt, idx) => {
+                    const itemId = `seller-cancel-reason-opt-${idx}`;
+                    return (
+                      <label
+                        key={opt.value}
+                        htmlFor={itemId}
+                        className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent/50"
+                      >
+                        <RadioGroupItem id={itemId} value={opt.value} disabled={busy} />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </RadioGroup>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="seller-cancel-note">
+                  {isOtherCancelReason ? "Lý do" : "Ghi chú thêm"}
                 </FieldLabel>
                 <Textarea
-                  id="seller-cancel-reason"
+                  id="seller-cancel-note"
                   rows={3}
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Ví dụ: Hết hàng đột xuất hoặc không thể đáp ứng thời gian giao..."
+                  maxLength={SELLER_CANCEL_REASON_MAX_LENGTH}
+                  required={isOtherCancelReason}
+                  value={cancelNote}
+                  onChange={(e) => {
+                    setCancelNote(e.target.value);
+                    setCancelError(null);
+                  }}
+                  placeholder={
+                    isOtherCancelReason
+                      ? "Nhập lý do hủy đơn hàng (tối thiểu 3 ký tự)..."
+                      : "Thêm thông tin cho khách hàng (không bắt buộc)..."
+                  }
                   disabled={busy}
                 />
                 {cancelError ? <FieldError role="alert">{cancelError}</FieldError> : null}
               </Field>
+
               <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCancelOpen(false)}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={toggleCancelForm}>
                   Đóng
                 </Button>
-                <Button type="submit" variant="destructive" size="sm" disabled={busy}>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy || !cancelChoice}
+                >
                   {busy ? "Đang hủy..." : "Xác nhận hủy đơn"}
                 </Button>
               </div>
@@ -534,7 +594,7 @@ export function SellerOrderDetailClient({
 
       {/* Return link banner if order has a return request */}
       {hasReturnLink ? (
-        <Card className="py-0" aria-label="Thông tin yêu cầu trả hàng">
+        <Card className="py-0" aria-label="Thông tin yêu cầu trả hàng/hoàn tiền">
           <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -550,7 +610,7 @@ export function SellerOrderDetailClient({
               <p className="text-sm text-muted-foreground">
                 {order.return_status
                   ? `Trạng thái: ${getReturnStatusInfo(order.return_status).label}`
-                  : "Đơn hàng có hồ sơ trả hàng đang được xử lý tại mục Trả hàng/Hoàn tiền."}
+                  : "Đơn hàng có yêu cầu trả hàng/hoàn tiền đang được xử lý tại mục Trả hàng/Hoàn tiền."}
               </p>
             </div>
             <Button size="sm" asChild className="shrink-0">
@@ -680,10 +740,7 @@ export function SellerOrderDetailClient({
                         variant="outline"
                         size="sm"
                         disabled={busy}
-                        onClick={() => {
-                          setCancelOpen((prev) => !prev);
-                          setCancelError(null);
-                        }}
+                        onClick={toggleCancelForm}
                       >
                         {cancelOpen ? "Đóng biểu mẫu hủy" : "Hủy đơn hàng"}
                       </Button>

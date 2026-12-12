@@ -11,6 +11,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SiteSearchBar } from "@/features/search/SiteSearchBar";
+import { withoutFlashSaleLinks } from "../siteNav";
+
+const SEARCH_QUICK_LINKS: ReadonlyArray<{ label: string; href: string }> = [
+  { label: "Tất cả sản phẩm", href: "/products" },
+  { label: "Flash Sale", href: "/flash-sale" },
+  { label: "Mã giảm giá", href: "/vouchers" },
+];
 
 export interface SiteSearchModalProps {
   open: boolean;
@@ -18,6 +25,7 @@ export interface SiteSearchModalProps {
   brandName: string;
   shopId?: string;
   showSearchSlot: boolean;
+  hasFlashSale?: boolean;
 }
 
 export function SiteSearchModal({
@@ -26,8 +34,10 @@ export function SiteSearchModal({
   brandName,
   shopId,
   showSearchSlot,
+  hasFlashSale = true,
 }: SiteSearchModalProps) {
   const close = () => onOpenChange(false);
+  const quickLinks = hasFlashSale ? SEARCH_QUICK_LINKS : withoutFlashSaleLinks(SEARCH_QUICK_LINKS);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -82,27 +92,16 @@ export function SiteSearchModal({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-border pt-3 text-sm">
-          <Link
-            href="/products"
-            onClick={close}
-            className="inline-flex min-h-10 items-center py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
-          >
-            Tất cả sản phẩm
-          </Link>
-          <Link
-            href="/flash-sale"
-            onClick={close}
-            className="inline-flex min-h-10 items-center py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
-          >
-            Flash Sale
-          </Link>
-          <Link
-            href="/vouchers"
-            onClick={close}
-            className="inline-flex min-h-10 items-center py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
-          >
-            Mã giảm giá
-          </Link>
+          {quickLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={close}
+              className="inline-flex min-h-10 items-center py-1 font-medium text-muted-foreground transition-colors hover:text-brand"
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
       </DialogContent>
     </Dialog>

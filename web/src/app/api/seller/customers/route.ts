@@ -94,8 +94,8 @@ export const GET = apiRoute(
       INVALID_CUSTOMER_KEYWORD_PHONE:
         "Chỉ hỗ trợ tìm theo tên khách hàng hoặc 4 chữ số cuối của số điện thoại.",
       INVALID_CUSTOMER_KEYWORD: `Từ khóa tìm kiếm tối đa ${CUSTOMER_KEYWORD_MAX_RUNES} ký tự và không chứa ký tự không hợp lệ.`,
-      INVALID_CUSTOMER_TAG: `Mỗi tag dài từ 1 đến ${CUSTOMER_TAG_MAX_RUNES} ký tự và không chứa ký tự không hợp lệ.`,
-      INVALID_MIN_SPENT: "Chi tiêu tối thiểu phải là số nguyên VND không âm.",
+      INVALID_CUSTOMER_TAG: `Mỗi nhãn dài từ 1 đến ${CUSTOMER_TAG_MAX_RUNES} ký tự và không chứa ký tự không hợp lệ.`,
+      INVALID_MIN_SPENT: "Chi tiêu tối thiểu phải là số nguyên không âm (₫).",
       INVALID_MIN_ORDERS: "Số đơn tối thiểu phải là số nguyên không âm.",
       INVALID_SORT_BY: "Kiểu sắp xếp không hợp lệ.",
       INVALID_PAGE: "Số trang không hợp lệ.",

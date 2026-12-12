@@ -94,7 +94,7 @@ import {
   getSellerPayoutStatusMeta,
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
-  summarizeSellerSettledDeductions,
+  resolveSellerTotalEarnedHint,
   validateWithdrawAmountInput,
 } from "./SellerFinancePayoutHelpers";
 import {
@@ -141,6 +141,8 @@ export interface SellerFinanceClientProps {
   balanceError?: string | null;
   initialBankAccount: GwSellerBankAccount | null;
   initialOrders: GwSellerOrder[];
+  initialOrdersTotal?: number;
+  completedTotal?: number | null;
   initialPayouts?: GatewaySellerPayout[];
   initialPayoutsTotal?: number;
   payoutsLoadError?: string | null;
@@ -152,6 +154,8 @@ export function SellerFinanceClient({
   balanceError = null,
   initialBankAccount,
   initialOrders,
+  initialOrdersTotal,
+  completedTotal = null,
   initialPayouts = [],
   initialPayoutsTotal = 0,
   payoutsLoadError = null,
@@ -397,9 +401,14 @@ export function SellerFinanceClient({
     return nonCancelledOrders.filter((o) => !isOrderSettled(o.status));
   }, [nonCancelledOrders, orderFilter]);
 
-  const settledSummary = useMemo(
-    () => summarizeSellerSettledDeductions(nonCancelledOrders),
-    [nonCancelledOrders]
+  const totalEarnedHint = useMemo(
+    () =>
+      resolveSellerTotalEarnedHint({
+        orders: initialOrders,
+        completedTotal,
+        ordersTotal: initialOrdersTotal,
+      }),
+    [initialOrders, completedTotal, initialOrdersTotal]
   );
   const visibleGross = useMemo(
     () => filteredOrders.reduce((s, o) => s + o.subtotal_vnd, 0),
@@ -601,13 +610,10 @@ export function SellerFinanceClient({
                   label: "Tổng thu tích lũy",
                   value: balance ? <Money vnd={totalEarnedVnd} size="lg" /> : EMPTY_DASH,
                   hint:
-                    settledSummary.orderCount > 0 ? (
-                      <span className="tabular-nums">
-                        Chiết khấu &amp; phí ({formatInt(settledSummary.orderCount)} đơn hoàn tất):{" "}
-                        {formatVnd(settledSummary.deductionsVnd)}
-                      </span>
+                    totalEarnedHint.kind === "default" ? (
+                      totalEarnedHint.text
                     ) : (
-                      "Tổng tiền từ các đơn hoàn tất đã ghi sổ"
+                      <span className="tabular-nums">{totalEarnedHint.text}</span>
                     ),
                 },
               ]}

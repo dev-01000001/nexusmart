@@ -18,7 +18,7 @@ type ai12FakeToolExecutor struct {
 	chatConvID string
 }
 
-func (f *ai12FakeToolExecutor) AllowedTools(_ string) []llm.ToolDefinition { return nil }
+func (f *ai12FakeToolExecutor) AllowedTools(_ tools.CallContext) []llm.ToolDefinition { return nil }
 
 func (f *ai12FakeToolExecutor) Execute(_ context.Context, _ tools.CallContext, name string, _ map[string]any) tools.Result {
 	if name == "handoff_to_agent" {

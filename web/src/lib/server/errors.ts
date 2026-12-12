@@ -163,7 +163,12 @@ export async function errorFromResponse(
 
   // Internal failures (5xx / network) never expose the backend code or detail.
   if (kind === "unavailable") {
-    return new GatewayError("unavailable", "UNAVAILABLE", detail, traceId, {
+    const serverDetail =
+      rawCode === "MODERATION_UNAVAILABLE" &&
+      !detail.toUpperCase().includes("MODERATION_UNAVAILABLE")
+        ? `MODERATION_UNAVAILABLE: ${detail}`
+        : detail;
+    return new GatewayError("unavailable", "UNAVAILABLE", serverDetail, traceId, {
       retryAfter,
       diagnostics: {
         method: diagnostics?.method,

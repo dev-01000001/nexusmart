@@ -96,7 +96,7 @@ func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
 		}
 	})
 
-	t.Run("multi-variant without variant specified asks buyer to choose and shows sku_code", func(t *testing.T) {
+	t.Run("multi-variant without variant specified asks buyer to choose without leaking sku_code or UUID", func(t *testing.T) {
 		userPrompt := "Thêm bộ ấm chén gốm mộc vào giỏ hàng"
 		searchRes := `{"ok":true,"data":{"products":[{"id":"prod-1","shop_id":"shop-gom-men-lam","name":"Bộ ấm chén gốm mộc pha trà xanh","min_price_vnd":520000,"in_stock":true,"skus":[{"id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","name":"Size S","price_vnd":520000,"available_stock":8},{"id":"` + skuUUIDL + `","sku_code":"GML-AC01-L","name":"Size L","price_vnd":680000,"available_stock":4}]}]}}`
 		tc1, text1 := runStep([]Message{
@@ -107,23 +107,25 @@ func TestQABuyer12_AddToCartIntentSKUCodeAndMultiTurnFlow(t *testing.T) {
 		if tc1 != nil {
 			t.Fatalf("expected prompt to choose variant instead of blind add_to_cart, got %+v", tc1)
 		}
-		for _, want := range []string{"GML-AC01-S", "GML-AC01-L", "Size S", "Size L"} {
+		for _, want := range []string{"Size S", "Size L", "520.000₫", "680.000₫"} {
 			if !strings.Contains(text1, want) {
 				t.Errorf("expected %q in variant picker text:\n%s", want, text1)
 			}
 		}
-		if strings.Contains(text1, skuUUIDS) || strings.Contains(text1, skuUUIDL) {
-			t.Errorf("must prefer sku_code over raw UUID in variant picker:\n%s", text1)
+		for _, leaked := range []string{skuUUIDS, skuUUIDL, "GML-AC01-S", "GML-AC01-L", "Mã SKU"} {
+			if strings.Contains(text1, leaked) {
+				t.Errorf("L11: must not leak %q in variant picker:\n%s", leaked, text1)
+			}
 		}
 	})
 
-	t.Run("renderAddToCart shows sku_code instead of raw UUID for confirmation and success", func(t *testing.T) {
+	t.Run("renderAddToCart shows product and variant label without leaking sku_code or raw UUID", func(t *testing.T) {
 		confirmPayload := `{"ok":true,"requires_confirmation":true,"data":{"sku_id":"` + skuUUIDS + `","sku_code":"GML-AC01-S","product_name":"Bộ ấm chén gốm mộc","variant_label":"Size S","quantity":1,"price_vnd":520000}}`
 		_, confirmOut := runStep([]Message{
 			{Role: RoleUser, Content: "Thêm mã SKU GML-AC01-S vào giỏ hàng"},
 			{Role: RoleTool, ToolCallID: "c1", ToolName: "add_to_cart", Content: confirmPayload},
 		})
-		if !strings.Contains(confirmOut, "GML-AC01-S") || !strings.Contains(confirmOut, "xác nhận") || strings.Contains(confirmOut, skuUUIDS) {
+		if !strings.Contains(confirmOut, "Bộ ấm chén gốm mộc") || !strings.Contains(confirmOut, "Size S") || !strings.Contains(confirmOut, "xác nhận") || strings.Contains(confirmOut, skuUUIDS) || strings.Contains(confirmOut, "GML-AC01-S") {
 			t.Errorf("unexpected confirmation text:\n%s", confirmOut)
 		}
 

@@ -236,6 +236,10 @@ func (f *fakeBackend) AdminGetQualityStats(_ context.Context, fromTime, toTime *
 		TotalFeedback:         10,
 		HelpfulCount:          8,
 		OverallHelpfulRatePct: 80.0,
+		PromptVersion:         "prompt_v6",
+		Model:                 "mock",
+		Effort:                "low",
+		FallbackModel:         "claude-haiku-5-5",
 		Buckets: []service.QualityStatsBucket{
 			{
 				PromptVersion:  "prompt_v1",
@@ -246,6 +250,86 @@ func (f *fakeBackend) AdminGetQualityStats(_ context.Context, fromTime, toTime *
 				HelpfulRatePct: 80.0,
 			},
 		},
+	}, nil
+}
+
+func (f *fakeBackend) GetAssistantProfile(_ context.Context, cc tools.CallContext) (*service.AssistantProfileRecord, error) {
+	f.lastCC = cc
+	return &service.AssistantProfileRecord{
+		ShopID:      cc.SellerShopID,
+		Enabled:     true,
+		DisplayName: "Trợ lý AI",
+		Tone:        "formal",
+	}, nil
+}
+
+func (f *fakeBackend) UpdateAssistantProfile(_ context.Context, cc tools.CallContext, in service.UpdateAssistantProfileInput) (*service.AssistantProfileRecord, error) {
+	f.lastCC = cc
+	return &service.AssistantProfileRecord{
+		ShopID:              cc.SellerShopID,
+		Enabled:             in.Enabled,
+		DisplayName:         in.DisplayName,
+		Greeting:            in.Greeting,
+		Tone:                in.Tone,
+		StarterPrompts:      in.StarterPrompts,
+		HandoffPresetTopics: in.HandoffPresetTopics,
+		HandoffCustomTopics: in.HandoffCustomTopics,
+		Knowledge:           in.Knowledge,
+		UpdatedAt:           time.Now().UTC(),
+	}, nil
+}
+
+func (f *fakeBackend) GetPublicAssistantProfile(_ context.Context, _ string) (*service.PublicAssistantProfileResult, error) {
+	return &service.PublicAssistantProfileResult{
+		Enabled:        true,
+		DisplayName:    "Trợ lý AI",
+		Greeting:       "Xin chào!",
+		StarterPrompts: []string{"Sản phẩm nổi bật"},
+	}, nil
+}
+
+func (f *fakeBackend) ListAssistantConversations(_ context.Context, cc tools.CallContext, in service.ListShopConversationsInput) (*service.ListShopConversationsResult, error) {
+	f.lastCC = cc
+	return &service.ListShopConversationsResult{
+		Items:    []service.ShopConversationSummaryRecord{},
+		Total:    0,
+		Page:     in.Page,
+		PageSize: in.PageSize,
+	}, nil
+}
+
+func (f *fakeBackend) GetAssistantConversation(_ context.Context, cc tools.CallContext, id string) (*service.GetShopConversationResult, error) {
+	f.lastCC = cc
+	return &service.GetShopConversationResult{
+		Conversation: service.ShopConversationSummaryRecord{ID: id, CustomerLabel: "Khách #abc123"},
+		Messages:     []service.TranscriptMessageRecord{},
+	}, nil
+}
+
+func (f *fakeBackend) UpdateShopHandoffTicket(_ context.Context, cc tools.CallContext, ticketID, status string) (*service.HandoffTicketRecord, error) {
+	f.lastCC = cc
+	return &service.HandoffTicketRecord{
+		ID:     ticketID,
+		ShopID: cc.SellerShopID,
+		Status: status,
+	}, nil
+}
+
+func (f *fakeBackend) AdminListShopAssistantUsage(_ context.Context, _, page, pageSize int32) (*service.AdminListShopAssistantUsageResult, error) {
+	return &service.AdminListShopAssistantUsageResult{
+		Items:                    []service.ShopAssistantUsageRecord{},
+		Total:                    0,
+		Page:                     page,
+		PageSize:                 pageSize,
+		DefaultDailyCostLimitVND: 50000,
+	}, nil
+}
+
+func (f *fakeBackend) AdminUpdateShopAssistantControls(_ context.Context, shopID string, limitVND int64, knowledgeDisabled bool) (*service.AdminShopControlsResult, error) {
+	return &service.AdminShopControlsResult{
+		ShopID:            shopID,
+		DailyCostLimitVND: limitVND,
+		KnowledgeDisabled: knowledgeDisabled,
 	}, nil
 }
 

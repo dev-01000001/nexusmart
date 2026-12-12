@@ -255,3 +255,37 @@ test("mapSellerShellResponse falls back to legacy defaults on partial or total f
   assert.equal(negativeEdge.pendingReturnsCount, 0);
   assert.equal(negativeEdge.unreadChatCount, 0);
 });
+
+test("L8: mapSellerShellResponse prefers unread_conversations_count when backend provides it and falls back to unread_chat_count", () => {
+  const opts = {
+    rootDomain: "nexusmart.localhost",
+    requestHost: "nexusmart.localhost:3300",
+    proto: "http",
+  };
+
+  const withConversationsCount = mapSellerShellResponse(
+    {
+      unread_conversations_count: 4,
+      unread_chat_count: 19,
+    },
+    opts
+  );
+  assert.equal(withConversationsCount.unreadChatCount, 4);
+
+  const zeroConversations = mapSellerShellResponse(
+    {
+      unread_conversations_count: 0,
+      unread_chat_count: 12,
+    },
+    opts
+  );
+  assert.equal(zeroConversations.unreadChatCount, 0);
+
+  const legacyOnly = mapSellerShellResponse(
+    {
+      unread_chat_count: 12,
+    },
+    opts
+  );
+  assert.equal(legacyOnly.unreadChatCount, 12);
+});

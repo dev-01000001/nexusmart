@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { previewFindSelectableId, previewSelectionCss } from "./previewSectionSelect";
 import { stripPreviewJsClass } from "./siteEditorUtils";
 
 export type DevicePreviewWidth = "1440" | "768" | "390";
@@ -15,6 +16,9 @@ export interface SitePreviewFrameProps {
   resetScrollKey?: string;
   viewportHeight?: number;
   onEscape?: () => void;
+  selectableSectionIds?: readonly string[];
+  selectedSectionId?: string | null;
+  onSelectSection?: (sectionId: string) => void;
   children: React.ReactNode;
 }
 
@@ -82,12 +86,19 @@ export function SitePreviewFrame({
   resetScrollKey,
   viewportHeight = 580,
   onEscape,
+  selectableSectionIds,
+  selectedSectionId,
+  onSelectSection,
   children,
 }: SitePreviewFrameProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const onEscapeRef = useRef(onEscape);
   onEscapeRef.current = onEscape;
+  const selectableSectionIdsRef = useRef(selectableSectionIds);
+  selectableSectionIdsRef.current = selectableSectionIds;
+  const onSelectSectionRef = useRef(onSelectSection);
+  onSelectSectionRef.current = onSelectSection;
   const [stageWidth, setStageWidth] = useState<number>(680);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -236,6 +247,25 @@ export function SitePreviewFrame({
         ev.preventDefault();
         ev.stopPropagation();
       }
+      if (
+        ev.type === "click" &&
+        onSelectSectionRef.current &&
+        selectableSectionIdsRef.current &&
+        selectableSectionIdsRef.current.length > 0
+      ) {
+        const ancestorIds: string[] = [];
+        let cur: Element | null = target;
+        while (cur) {
+          if (cur.id) ancestorIds.push(cur.id);
+          cur = cur.parentElement;
+        }
+        const matchedId = previewFindSelectableId(ancestorIds, selectableSectionIdsRef.current);
+        if (matchedId) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onSelectSectionRef.current(matchedId);
+        }
+      }
     };
 
     const onCaptureSubmit = (ev: Event) => {
@@ -267,6 +297,43 @@ export function SitePreviewFrame({
       mirrored.clear();
     };
   }, [mountNode]);
+
+  // Manage <style data-nm-section-select> inside iframe head only when selection props are active
+  useEffect(() => {
+    if (!mountNode) return;
+    const doc = mountNode.ownerDocument;
+    if (!doc || !doc.head) return;
+
+    const existing = doc.head.querySelector<HTMLStyleElement>("style[data-nm-section-select]");
+    const hasSelectionProps =
+      (selectableSectionIds !== undefined && selectableSectionIds.length > 0) ||
+      (typeof selectedSectionId === "string" && selectedSectionId.length > 0);
+
+    if (!hasSelectionProps) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const iframeCss = doc.defaultView?.CSS;
+    const cssEscape =
+      typeof iframeCss?.escape === "function"
+        ? (ident: string) => iframeCss.escape(ident)
+        : (ident: string) => ident.replace(/[^a-zA-Z0-9_-]/g, "\\$&");
+    const cssText = previewSelectionCss(selectedSectionId, selectableSectionIds, cssEscape);
+
+    if (!cssText) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    let styleEl = existing;
+    if (!styleEl) {
+      styleEl = doc.createElement("style");
+      styleEl.setAttribute("data-nm-section-select", "");
+      doc.head.appendChild(styleEl);
+    }
+    styleEl.textContent = cssText;
+  }, [mountNode, selectedSectionId, selectableSectionIds]);
 
   // Reset scroll to top when switching preview page or template
   useEffect(() => {

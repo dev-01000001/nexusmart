@@ -3,7 +3,15 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle, ExternalLink, EyeOff, Globe, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ExternalLink,
+  EyeOff,
+  Globe,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import {
   DetailLayout,
   ErrorState,
@@ -574,6 +582,17 @@ export function SellerSitePageEditorClient({
                   </Button>
                 ) : null}
 
+                {isPublished && savedPage?.slug?.trim() ? (
+                  <Button variant="outline" size="sm" asChild className="w-full">
+                    <Link
+                      href={`/seller/site?tab=navigation&add_page=${encodeURIComponent(savedPage.slug.trim())}`}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Thêm vào menu đầu trang</span>
+                    </Link>
+                  </Button>
+                ) : null}
+
                 {savedPage && !isSystem ? (
                   <div className="border-t border-border pt-2.5">
                     <Button
@@ -595,7 +614,7 @@ export function SellerSitePageEditorClient({
             {/* Page SEO Card */}
             <Card>
               <CardHeader>
-                <CardTitle>Tối ưu tìm kiếm (SEO)</CardTitle>
+                <CardTitle>Tối ưu tìm kiếm</CardTitle>
                 <CardDescription>
                   Tùy chọn ghi đè tiêu đề, mô tả và ảnh chia sẻ riêng cho trang này.
                 </CardDescription>
@@ -604,7 +623,7 @@ export function SellerSitePageEditorClient({
                 <Field className="gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="page-meta-title" className="text-xs font-medium">
-                      Tiêu đề SEO
+                      Tiêu đề tìm kiếm
                     </FieldLabel>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_title).length}/{MAX_PAGE_META_TITLE_RUNES}
@@ -628,7 +647,7 @@ export function SellerSitePageEditorClient({
                 <Field className="gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="page-meta-description" className="text-xs font-medium">
-                      Mô tả SEO
+                      Mô tả tìm kiếm
                     </FieldLabel>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_description).length}/{MAX_PAGE_META_DESC_RUNES}

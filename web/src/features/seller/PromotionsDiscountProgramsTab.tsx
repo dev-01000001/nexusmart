@@ -480,7 +480,7 @@ export function PromotionsDiscountProgramsTab({
                 action={
                   <Button size="sm" onClick={onOpenForm}>
                     <Plus className="size-4" aria-hidden="true" />
-                    <span>Tạo chương trình giảm giá</span>
+                    <span>Tạo chương trình</span>
                   </Button>
                 }
                 className="shadow-none"
@@ -873,7 +873,7 @@ export function PromotionsDiscountProgramsTab({
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                               <Field>
                                 <FieldLabel htmlFor={`dp-price-${idx}`}>
-                                  Giá sau giảm (VND)
+                                  Giá sau giảm (₫)
                                 </FieldLabel>
                                 <Input
                                   id={`dp-price-${idx}`}
@@ -967,7 +967,7 @@ export function PromotionsDiscountProgramsTab({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Bạn có chắc muốn kết thúc chương trình &ldquo;{confirmEndProgram?.name}&rdquo;?
+              Kết thúc chương trình &ldquo;{confirmEndProgram?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Các SKU trong chương trình sẽ quay về giá bán thường ngay lập tức.

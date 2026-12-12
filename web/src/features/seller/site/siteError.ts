@@ -10,7 +10,14 @@ import { GatewayError, SAFE_MESSAGES } from "../../../lib/server/errors.ts";
  * (`unauthenticated`, `forbidden`, `rate_limited`, `unavailable`, `payload_too_large`) preserve
  * their exact HTTP status and safe message so outages/429s/401s are never misclassified as 400 (M-37).
  */
-export function resolveSiteErrorMessage(err: unknown): {
+export interface ResolveSiteErrorOptions {
+  resource?: "site" | "page";
+}
+
+export function resolveSiteErrorMessage(
+  err: unknown,
+  opts?: ResolveSiteErrorOptions
+): {
   status: number;
   code: string;
   message: string;
@@ -70,7 +77,8 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 400,
       code: "DUPLICATE_KEY",
-      message: "Mã JSON chứa khóa bị trùng lặp trong cùng đối tượng. Vui lòng xóa khóa trùng.",
+      message:
+        "Mã cấu hình có hai mục trùng tên trong cùng một nhóm. Vui lòng kiểm tra và xóa mục bị lặp rồi lưu lại.",
     };
   }
   if (
@@ -82,7 +90,8 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 400,
       code: "MAX_DEPTH_EXCEEDED",
-      message: "Cấu hình JSON lồng nhau quá sâu (tối đa 8 cấp). Vui lòng rút gọn cấu trúc.",
+      message:
+        "Mã cấu hình lồng quá nhiều cấp (tối đa 8 cấp). Vui lòng rút gọn bớt các nhóm lồng nhau rồi lưu lại.",
     };
   }
   if (
@@ -108,7 +117,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "SVG_REJECTED",
       message:
-        "Không cho phép sử dụng tệp hoặc mã SVG trong cấu hình website để bảo vệ khách hàng.",
+        "Định dạng ảnh này không được hỗ trợ vì lý do an toàn. Vui lòng chọn ảnh JPEG, PNG hoặc WebP rồi tải lại.",
     };
   }
   if (
@@ -124,7 +133,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "SSRF_REJECTED",
       message:
-        "Đường dẫn ảnh trỏ tới địa chỉ IP hoặc tên miền nội bộ không được phép. Vui lòng dùng đường dẫn /... hoặc https:// công khai.",
+        "Đường dẫn ảnh trỏ tới địa chỉ mạng nội bộ nên không dùng được. Vui lòng chọn Tải ảnh lên để tải ảnh từ máy, hoặc dùng liên kết ảnh công khai bắt đầu bằng https://.",
     };
   }
   if (
@@ -141,7 +150,7 @@ export function resolveSiteErrorMessage(err: unknown): {
       status: 400,
       code: "XSS_REJECTED",
       message:
-        "Nội dung chứa mã HTML/CSS hoặc thuộc tính sự kiện không an toàn. Chỉ chấp nhận văn bản thuần.",
+        "Nội dung chứa mã định dạng hoặc đoạn lệnh không an toàn. Vui lòng chỉ nhập văn bản thuần rồi lưu lại.",
     };
   }
   if (
@@ -250,7 +259,10 @@ export function resolveSiteErrorMessage(err: unknown): {
     return {
       status: 404,
       code: err.code || "NOT_FOUND",
-      message: "Không tìm thấy cấu hình website hoặc phiên bản yêu cầu.",
+      message:
+        opts?.resource === "page"
+          ? "Không tìm thấy trang nội dung này. Có thể trang đã bị xóa; tải lại danh sách trang để xem bản mới nhất."
+          : "Không tìm thấy cấu hình website hoặc phiên bản yêu cầu.",
     };
   }
   return {

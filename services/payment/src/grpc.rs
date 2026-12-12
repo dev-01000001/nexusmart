@@ -1608,6 +1608,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                     shop_id: req.shop_id,
                     fee_vnd: req.fee_vnd,
                     bearer,
+                    buyer_withheld_vnd: req.buyer_withheld_vnd,
                     trace_id: trace_id.clone(),
                 })
                 .await

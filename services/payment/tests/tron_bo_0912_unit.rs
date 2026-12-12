@@ -976,6 +976,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Seller,
         100_000,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -993,6 +994,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Seller,
         70_000,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1007,6 +1009,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Buyer,
         0,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1021,6 +1024,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Buyer,
         0,
         0,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -1035,6 +1039,7 @@ fn test_ship08_return_shipping_fee_ledger_balanced_all_bearers_in_memory() {
         ReturnFeeBearer::Platform,
         0,
         0,
+        false,
         ch,
     )
     .unwrap();
@@ -1093,6 +1098,7 @@ async fn test_ship08_grpc_record_return_shipping_fee_strict_order_service_only()
         shop_id: "shop-1".into(),
         fee_vnd: 30_000,
         bearer: PbReturnFeeBearer::Seller as i32,
+        buyer_withheld_vnd: None,
     };
 
     // 1. ALL end-user JWTs (even admin / super_admin) MUST be rejected with PermissionDenied.

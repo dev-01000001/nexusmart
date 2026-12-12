@@ -10,7 +10,7 @@ import {
   type SellerProductFilterKey,
   type SellerProductTabCounts,
 } from "@/lib/a8-types";
-import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
+import { GatewayError, SAFE_MESSAGES, logServer } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import {
   assertRole,
@@ -38,6 +38,7 @@ import {
   type GwShopShippingSettings,
   type SellerShipmentPayload,
 } from "./sellerApiTypes";
+import { mergeFlashSaleWindows } from "./promotionsHelpers";
 import { normalizeShopViolationsPage, type ShopViolationsPage } from "./sellerKycHelpers";
 import type { SellerAddress } from "./sellerReturns";
 import type { GwSellerShellResponse } from "./sellerShellData";
@@ -408,13 +409,72 @@ export async function loadSellerVouchers(): Promise<LoadResult<GwSellerVoucher[]
   }
 }
 
+const FLASH_SALES_PAGE_SIZE = 50;
+const FLASH_SALES_OPEN_MAX_PAGES = 10;
+
+async function fetchSellerFlashSalesPages(
+  status: "ACTIVE" | "UPCOMING" | "ENDED",
+  maxPages: number
+): Promise<GwFlashSale[]> {
+  const collected: GwFlashSale[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const res = await gw<{
+      flash_sales?: GwFlashSale[];
+      items?: GwFlashSale[];
+      total?: number;
+      page_size?: number;
+    }>("/api/v1/seller/flash-sales", {
+      query: { status, page, page_size: FLASH_SALES_PAGE_SIZE },
+    });
+    const pageItems = (res.flash_sales ?? res.items ?? []).map((fs) =>
+      fs.status ? fs : { ...fs, status }
+    );
+    collected.push(...pageItems);
+    const effectivePageSize =
+      typeof res.page_size === "number" && res.page_size > 0
+        ? res.page_size
+        : FLASH_SALES_PAGE_SIZE;
+    if (pageItems.length === 0 || pageItems.length < effectivePageSize) {
+      break;
+    }
+    if (typeof res.total === "number" && res.total >= 0 && collected.length >= res.total) {
+      break;
+    }
+  }
+  return collected;
+}
+
 export async function loadFlashSales(): Promise<LoadResult<GwFlashSale[]>> {
   try {
-    const res = await gw<{ flash_sales?: GwFlashSale[]; items?: GwFlashSale[] }>(
-      "/api/v1/seller/flash-sales",
-      { query: { page: 1, page_size: 50 } }
-    );
-    return { data: res.flash_sales ?? res.items ?? [], error: null };
+    const [activeRes, upcomingRes, endedRes] = await Promise.allSettled([
+      fetchSellerFlashSalesPages("ACTIVE", FLASH_SALES_OPEN_MAX_PAGES),
+      fetchSellerFlashSalesPages("UPCOMING", FLASH_SALES_OPEN_MAX_PAGES),
+      fetchSellerFlashSalesPages("ENDED", 1),
+    ]);
+
+    if (activeRes.status === "rejected") {
+      throw activeRes.reason;
+    }
+    if (upcomingRes.status === "rejected") {
+      throw upcomingRes.reason;
+    }
+    let endedWindows: GwFlashSale[] = [];
+    if (endedRes.status === "fulfilled") {
+      endedWindows = endedRes.value;
+    } else {
+      const err = endedRes.reason;
+      logServer("warn", "seller_flash_sales_ended_load_failed", {
+        kind: err instanceof GatewayError ? err.kind : "unknown",
+        code: err instanceof GatewayError ? err.code : "",
+        trace_id: err instanceof GatewayError ? err.traceId : "",
+      });
+    }
+    const merged = mergeFlashSaleWindows([
+      ...activeRes.value,
+      ...upcomingRes.value,
+      ...endedWindows,
+    ]);
+    return { data: merged, error: null };
   } catch {
     try {
       const fallback = await gw<{ flash_sales: GwFlashSale[] }>("/api/v1/flash-sales", {

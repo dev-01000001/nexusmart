@@ -19,6 +19,10 @@ var ErrConversationOwnershipMismatch = errors.New("conversation belongs to anoth
 // ErrTicketClosed is returned by UpdateHandoffTicket when the target ticket is already closed (M-24).
 var ErrTicketClosed = errors.New("handoff ticket is closed")
 
+// ErrTicketStatusConflict is returned by UpdateHandoffTicket when OnlyIfStatuses is set
+// and the ticket's current status does not match any allowed status.
+var ErrTicketStatusConflict = errors.New("handoff ticket status precondition not met")
+
 // ErrReplySuggestionOwnershipMismatch is returned when a seller tries to record feedback
 // on a reply suggestion belonging to a different shop.
 var ErrReplySuggestionOwnershipMismatch = errors.New("reply suggestion belongs to another shop")
@@ -31,6 +35,7 @@ type Conversation struct {
 	ID        string    `json:"id"`
 	UserID    string    `json:"user_id"`
 	ShopID    string    `json:"shop_id"`
+	IsPreview bool      `json:"is_preview"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -104,6 +109,7 @@ type HandoffTicket struct {
 	ResolutionNote     string     `json:"resolution_note"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
+	FirstResponseAt    *time.Time `json:"first_response_at,omitempty"`
 	ClosedAt           *time.Time `json:"closed_at,omitempty"`
 }
 
@@ -127,8 +133,10 @@ type UpdateHandoffTicketInput struct {
 	ResolutionNote    string
 	HasResolutionNote bool
 	UpdatedAt         time.Time
+	FirstResponseAt   *time.Time
 	ClosedAt          *time.Time
 	ClearClosedAt     bool
+	OnlyIfStatuses    []string
 }
 
 // Canonical handoff ticket outbox event types (UC-AI12).
@@ -159,6 +167,7 @@ type UsageLog struct {
 	TraceID                  string    `json:"trace_id"`
 	UserID                   string    `json:"user_id"`
 	ShopID                   string    `json:"shop_id"`
+	ConversationID           string    `json:"conversation_id,omitempty"`
 	Endpoint                 string    `json:"endpoint"`
 	Model                    string    `json:"model"`
 	InputTokens              int       `json:"input_tokens"`
@@ -213,6 +222,93 @@ type PolicyDoc struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// ShopAssistantProfile stores per-shop AI assistant storefront configuration and admin controls.
+type ShopAssistantProfile struct {
+	ShopID              string    `json:"shop_id"`
+	Enabled             bool      `json:"enabled"`
+	DisplayName         string    `json:"display_name"`
+	Greeting            string    `json:"greeting"`
+	Tone                string    `json:"tone"`
+	StarterPrompts      []string  `json:"starter_prompts"`
+	HandoffPresetTopics []string  `json:"handoff_preset_topics"`
+	HandoffCustomTopics []string  `json:"handoff_custom_topics"`
+	DailyCostLimitVND   int64     `json:"daily_cost_limit_vnd"`
+	KnowledgeDisabled   bool      `json:"knowledge_disabled"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+// ShopKnowledgeItem stores one seller-authored FAQ item for a shop's AI assistant.
+type ShopKnowledgeItem struct {
+	ID        string    `json:"id"`
+	ShopID    string    `json:"shop_id"`
+	Category  string    `json:"category"`
+	Question  string    `json:"question"`
+	Answer    string    `json:"answer"`
+	Enabled   bool      `json:"enabled"`
+	Position  int       `json:"position"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ListShopConversationsFilter configures seller conversation transcript list queries.
+type ListShopConversationsFilter struct {
+	ShopID   string
+	Filter   string // "" | "handed_off" | "disliked" | "blocked"
+	Since    time.Time
+	Page     int
+	PageSize int
+}
+
+// ShopConversationSummary summarizes one buyer-assistant conversation for the seller console.
+type ShopConversationSummary struct {
+	ID                 string
+	UserID             string
+	ShopID             string
+	FirstQuestion      string
+	MessageCount       int32
+	HandedOff          bool
+	TicketID           string
+	TicketStatus       string
+	ChatConversationID string
+	TicketCreatedAt    time.Time
+	Disliked           bool
+	Blocked            bool
+	StartedAt          time.Time
+	LastMessageAt      time.Time
+}
+
+// ShopConversationStats aggregates seller-level assistant stats over the requested time window.
+type ShopConversationStats struct {
+	Conversations int64
+	HandedOff     int64
+	FeedbackTotal int64
+	Helpful       int64
+	Blocked       int64
+}
+
+// AdminShopUsageFilter configures admin per-shop usage/cost queries.
+type AdminShopUsageFilter struct {
+	Since      time.Time
+	TodayStart time.Time
+	Page       int
+	PageSize   int
+}
+
+// ShopAssistantUsageRow holds aggregated admin usage, cost, and safety stats for one shop.
+type ShopAssistantUsageRow struct {
+	ShopID            string
+	Conversations     int64
+	Requests          int64
+	CostVND           int64
+	TodayCostVND      int64
+	DailyCostLimitVND int64
+	FeedbackTotal     int64
+	DislikedCount     int64
+	Blocked           int64
+	KnowledgeItems    int32
+	KnowledgeDisabled bool
+}
+
 // OutboxProcessOptions supplies lease/retry/error-classification hooks from the NATS relay
 // so internal/store stays decoupled from NATS transport packages (keeping evals/assistant clean).
 type OutboxProcessOptions struct {
@@ -229,6 +325,7 @@ type Store interface {
 	GetConversation(ctx context.Context, id string) (*Conversation, error)
 	SaveMessage(ctx context.Context, msg Message) error
 	ListMessages(ctx context.Context, conversationID string, limit int) ([]Message, error)
+	CountConversationUserMessages(ctx context.Context, conversationID string) (int, error)
 	SaveFeedback(ctx context.Context, fb Feedback) error
 	GetFeedbackQualityStats(ctx context.Context, from, to time.Time) ([]FeedbackQualityBucket, error)
 	UpsertReviews(ctx context.Context, reviews []Review) error
@@ -249,6 +346,13 @@ type Store interface {
 	UpsertPolicyDoc(ctx context.Context, doc PolicyDoc) (saved PolicyDoc, created bool, err error)
 	DeletePolicyDoc(ctx context.Context, slug string) error
 	SaveUsageLog(ctx context.Context, log UsageLog) error
+	GetShopAssistantProfile(ctx context.Context, shopID string) (ShopAssistantProfile, []ShopKnowledgeItem, error)
+	ReplaceShopAssistantProfile(ctx context.Context, profile ShopAssistantProfile, knowledge []ShopKnowledgeItem) (ShopAssistantProfile, []ShopKnowledgeItem, error)
+	ListShopKnowledge(ctx context.Context, shopID string, enabledOnly bool) ([]ShopKnowledgeItem, error)
+	UpdateShopAssistantControls(ctx context.Context, shopID string, dailyCostLimitVND int64, knowledgeDisabled bool, updatedAt time.Time) (ShopAssistantProfile, error)
+	ListShopConversations(ctx context.Context, filter ListShopConversationsFilter) ([]ShopConversationSummary, int, ShopConversationStats, error)
+	GetShopConversationDetail(ctx context.Context, conversationID string) (*Conversation, *ShopConversationSummary, []Message, map[string]string, error)
+	AdminListShopAssistantUsage(ctx context.Context, filter AdminShopUsageFilter) ([]ShopAssistantUsageRow, int, error)
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, subject string) (inserted bool, err error)
 	ProcessPendingOutbox(ctx context.Context, limit int32, opts OutboxProcessOptions, publishFn func(ctx context.Context, ev OutboxEvent) error) (int, error)

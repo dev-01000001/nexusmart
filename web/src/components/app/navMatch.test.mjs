@@ -178,3 +178,43 @@ test("resolveActiveNav ranks longer paths higher and breaks ties in favor of ear
     }
   );
 });
+
+test("resolveActiveNav supports matchHref so query-default items stay active for any tab", () => {
+  const items = [
+    { href: "/seller", match: "exact" },
+    {
+      href: "/seller/orders",
+      children: [{ href: "/seller/returns" }],
+    },
+    {
+      href: "/seller/engagement?tab=reviews",
+      matchHref: "/seller/engagement",
+    },
+  ];
+
+  // /seller/engagement highlights Đánh giá regardless of ?tab value
+  for (const search of ["", "?tab=reviews", "?tab=notifications", "?tab=thong-bao"]) {
+    assert.deepEqual(
+      resolveActiveNav(items, "/seller/engagement", search, "/seller"),
+      {
+        activeHref: "/seller/engagement?tab=reviews",
+        activeChildHref: null,
+      },
+      `search=${search}`
+    );
+  }
+
+  // /seller/returns activates parent /seller/orders and child /seller/returns
+  assert.deepEqual(resolveActiveNav(items, "/seller/returns", "", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: "/seller/returns",
+  });
+  assert.deepEqual(resolveActiveNav(items, "/seller/returns", "?status=PENDING", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: "/seller/returns",
+  });
+  assert.deepEqual(resolveActiveNav(items, "/seller/orders", "?status=CONFIRMED", "/seller"), {
+    activeHref: "/seller/orders",
+    activeChildHref: null,
+  });
+});

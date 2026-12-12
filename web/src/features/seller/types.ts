@@ -56,8 +56,8 @@ export const SELLER_ORDER_STATUS_META: Record<GatewayOrderStatus | string, Statu
   COMPLETED: { label: GATEWAY_ORDER_STATUS_LABELS.COMPLETED, tone: "pos" },
   CANCELLED: { label: GATEWAY_ORDER_STATUS_LABELS.CANCELLED, tone: "neg" },
   RETURN_REQUESTED: { label: GATEWAY_ORDER_STATUS_LABELS.RETURN_REQUESTED, tone: "warn" },
-  RETURN_APPROVED: { label: "Đã duyệt trả hàng", tone: "warn" },
-  RETURN_REJECTED: { label: "Từ chối trả hàng", tone: "neg" },
+  RETURN_APPROVED: { label: "Đã duyệt trả hàng/hoàn tiền", tone: "warn" },
+  RETURN_REJECTED: { label: "Từ chối trả hàng/hoàn tiền", tone: "neg" },
   RETURNING: { label: "Đang hoàn hàng", tone: "warn" },
   RETURNED: { label: GATEWAY_ORDER_STATUS_LABELS.RETURNED, tone: "neg" },
   REFUNDED: { label: "Đã hoàn tiền", tone: "pos" },
@@ -88,8 +88,8 @@ export const CARRIER_OPTIONS: Array<{
     carrierCode: "mock_express",
     carrierLabel: formatCarrierLabel("mock_express"),
     services: [
-      { serviceCode: "STANDARD", serviceLabel: "Gói Tiêu chuẩn" },
-      { serviceCode: "FAST", serviceLabel: "Gói Giao nhanh" },
+      { serviceCode: "STANDARD", serviceLabel: "Gói tiêu chuẩn" },
+      { serviceCode: "FAST", serviceLabel: "Gói giao nhanh" },
     ],
   },
 ];

@@ -93,8 +93,6 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		reg := tools.NewRegistry(nil, nil, gw, guardrail.New(), nil)
 		cfg := config.Load()
 		cfg.CacheTTL = 0
-		cfg.BusinessHourStart = 8
-		cfg.BusinessHourEnd = 22
 		svc := New(Deps{
 			Config:    cfg,
 			LLM:       llm.NewMockProvider(380, 1900),
@@ -108,20 +106,21 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 
 	vnLoc := time.FixedZone("ICT", 7*3600)
 
-	t.Run("authenticated buyer typing 'Tôi cần gặp nhân viên' creates HandoffTicket, emits full tool_result, and shows #HT-... code", func(t *testing.T) {
+	t.Run("authenticated buyer typing 'Tôi cần gặp nhân viên' returns handoff_offer without side effects, and explicit button Handoff creates #HT-... ticket", func(t *testing.T) {
 		gw := &qaBuyer306FakeGW{chatConvID: chatConvID}
 		svc, memStore := newSvc(gw, time.Date(2026, 12, 2, 14, 0, 0, 0, vnLoc))
 
-		var (
-			textBuilder strings.Builder
-			handoffRes  *ToolResultEventData
-		)
-		err := svc.StreamChat(context.Background(), tools.CallContext{
+		cc := tools.CallContext{
 			UserID:    "buyer-06",
 			UserRole:  "buyer",
 			ShopID:    shopID,
 			RawBearer: "Bearer buyer-06-jwt",
-		}, ChatRequest{
+		}
+		var (
+			textBuilder strings.Builder
+			handoffRes  *ToolResultEventData
+		)
+		err := svc.StreamChat(context.Background(), cc, ChatRequest{
 			ShopID: shopID,
 			Messages: []ChatMessage{
 				{Role: "user", Content: "Tôi cần gặp nhân viên"},
@@ -143,31 +142,31 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 		if err != nil {
 			t.Fatalf("StreamChat error: %v", err)
 		}
-		if handoffRes == nil {
-			t.Fatalf("expected tool_result for handoff_to_agent")
+		if handoffRes == nil || !handoffRes.OK || handoffRes.RequiresAuth {
+			t.Fatalf("expected OK=true RequiresAuth=false handoff_offer tool_result, got %+v", handoffRes)
 		}
-		if !handoffRes.OK || handoffRes.RequiresAuth {
-			t.Fatalf("expected OK=true RequiresAuth=false, got %+v", handoffRes)
+		if len(handoffRes.Data) != 1 || handoffRes.Data["handoff_offer"] != true {
+			t.Fatalf("v-10: handoff_to_agent must return exact {handoff_offer: true}, got %+v", handoffRes.Data)
 		}
-
-		// Verify SSE tool_result.Data contains ONLY the 5 buyer-safe fields (no internal ticket_id, shop_id, duplicate conversation_id, or summary).
-		wantKeys := map[string]bool{
-			"ticket_code":           true,
-			"chat_conversation_id":  true,
-			"status":                true,
-			"within_business_hours": true,
-			"estimated_response":    true,
+		if gw.createCalls != 0 {
+			t.Fatalf("v-10: StreamChat handoff_to_agent must NOT call gateway, got %d calls", gw.createCalls)
 		}
-		if len(handoffRes.Data) != len(wantKeys) {
-			t.Fatalf("tool_result.Data keys = %+v, want exact 5 fields", handoffRes.Data)
+		if _, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-06", shopID, time.Date(2026, 12, 2, 13, 0, 0, 0, vnLoc).UTC()); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("v-10: StreamChat handoff_to_agent must NOT save ticket, got err=%v", err)
 		}
-		for k := range handoffRes.Data {
-			if !wantKeys[k] {
-				t.Errorf("unexpected extra field %q in handoff tool_result.Data: %+v", k, handoffRes.Data)
-			}
+		if !strings.Contains(textBuilder.String(), "Chuyển cho nhân viên cửa hàng") {
+			t.Errorf("assistant offer reply must instruct buyer to click button, got %q", textBuilder.String())
 		}
 
-		// Verify HandoffTicket was persisted in store (same as Service.Handoff button).
+		// Explicit button click calls Service.Handoff -> opens chat + saves #HT-... ticket.
+		btnRes, err := svc.Handoff(context.Background(), cc, HandoffRequest{
+			ShopID:   shopID,
+			Reason:   "Tôi cần gặp nhân viên",
+			Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên"}},
+		})
+		if err != nil {
+			t.Fatalf("Service.Handoff error: %v", err)
+		}
 		saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-06", shopID, time.Date(2026, 12, 2, 13, 0, 0, 0, vnLoc).UTC())
 		if err != nil || saved == nil {
 			t.Fatalf("expected persisted HandoffTicket, got ticket=%+v err=%v", saved, err)
@@ -176,111 +175,53 @@ func TestQABuyer306_ChatTextHandoffMatchesButtonTicketFlow(t *testing.T) {
 			t.Fatalf("expected valid UUID saved ticket ID, got %q", saved.ID)
 		}
 		wantTicketCode := expectedTicketCodeFromUUID(saved.ID)
-		gotTicketCode, _ := handoffRes.Data["ticket_code"].(string)
-		if gotTicketCode != wantTicketCode || !qaHandoffTicketCodeRe.MatchString(gotTicketCode) {
-			t.Fatalf("tool_result ticket_code = %q, want %q (data=%+v)", gotTicketCode, wantTicketCode, handoffRes.Data)
+		if btnRes.TicketCode != wantTicketCode || !qaHandoffTicketCodeRe.MatchString(btnRes.TicketCode) {
+			t.Fatalf("Handoff ticket_code = %q, want %q", btnRes.TicketCode, wantTicketCode)
 		}
-		if gotChatConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotChatConv != chatConvID {
-			t.Errorf("tool_result chat_conversation_id = %q, want %q", gotChatConv, chatConvID)
-		}
-		if gotStatus, _ := handoffRes.Data["status"].(string); gotStatus != "connected" {
-			t.Errorf("tool_result status = %q, want connected", gotStatus)
-		}
-		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || !within {
-			t.Errorf("tool_result within_business_hours = %v (ok=%v), want true", handoffRes.Data["within_business_hours"], ok)
-		}
-		if est, _ := handoffRes.Data["estimated_response"].(string); strings.TrimSpace(est) == "" {
-			t.Errorf("tool_result estimated_response must not be empty: %+v", handoffRes.Data)
+		if btnRes.ChatConversationID != chatConvID || btnRes.Status != "connected" || !btnRes.WithinBusinessHours || btnRes.EstimatedResponse != "" {
+			t.Errorf("unexpected HandoffResult: %+v", btnRes)
 		}
 		if saved.UserID != "buyer-06" || saved.ShopID != shopID || saved.ChatConversationID != chatConvID || saved.Status != "connected" || strings.TrimSpace(saved.Summary) == "" {
 			t.Errorf("unexpected persisted HandoffTicket: %+v", saved)
 		}
-
-		// Verify gateway received buyer JWT + shop_id + summary message.
 		if gw.createCalls != 1 || gw.lastBearer != "Bearer buyer-06-jwt" || gw.lastShopID != shopID || strings.TrimSpace(gw.lastInitialMsg) == "" {
 			t.Errorf("unexpected gateway CreateChatConversationWithMessage call: %+v", gw)
 		}
-
-		// Verify assistant reply text shows #HT-... ticket code and never leaks raw UUIDs.
-		reply := textBuilder.String()
-		if !strings.Contains(reply, wantTicketCode) {
-			t.Errorf("assistant reply must include ticket code %q, got %q", wantTicketCode, reply)
-		}
-		if qaHandoffUUIDRe.MatchString(reply) {
-			t.Errorf("assistant reply must not leak raw UUID, got %q", reply)
-		}
-		if strings.Contains(reply, "..") {
-			t.Errorf("assistant reply must not contain double period, got %q", reply)
+		if qaHandoffUUIDRe.MatchString(btnRes.TicketCode) {
+			t.Errorf("ticket_code must not leak raw UUID: %q", btnRes.TicketCode)
 		}
 	})
 
-	t.Run("offline chat fallback still creates #HT-... ticket and leaves chat_conversation_id empty", func(t *testing.T) {
+	t.Run("offline chat fallback via Service.Handoff still creates #HT-... ticket and leaves chat_conversation_id empty", func(t *testing.T) {
 		gw := &qaBuyer306FakeGW{createErr: errors.New("chat unavailable")}
 		svc, memStore := newSvc(gw, time.Date(2026, 12, 2, 23, 30, 0, 0, vnLoc))
 
-		var (
-			textBuilder strings.Builder
-			handoffRes  *ToolResultEventData
-		)
-		err := svc.StreamChat(context.Background(), tools.CallContext{
+		btnRes, err := svc.Handoff(context.Background(), tools.CallContext{
 			UserID:    "buyer-10",
 			UserRole:  "buyer",
 			ShopID:    shopID,
 			RawBearer: "Bearer buyer-10-jwt",
-		}, ChatRequest{
-			ShopID: shopID,
-			Messages: []ChatMessage{
-				{Role: "user", Content: "Tôi cần gặp nhân viên hỗ trợ"},
-			},
-		}, func(ev SSEEvent) error {
-			switch ev.Type {
-			case "token":
-				if tok, ok := ev.Data.(TokenEventData); ok {
-					textBuilder.WriteString(tok.Text)
-				}
-			case "tool_result":
-				if tr, ok := ev.Data.(ToolResultEventData); ok && tr.Name == tools.ToolHandoffToAgent {
-					cp := tr
-					handoffRes = &cp
-				}
-			}
-			return nil
+		}, HandoffRequest{
+			ShopID:   shopID,
+			Reason:   "Tôi cần gặp nhân viên hỗ trợ",
+			Messages: []ChatMessage{{Role: "user", Content: "Tôi cần gặp nhân viên hỗ trợ"}},
 		})
 		if err != nil {
-			t.Fatalf("StreamChat error: %v", err)
-		}
-		if handoffRes == nil || !handoffRes.OK {
-			t.Fatalf("expected OK handoff tool_result, got %+v", handoffRes)
-		}
-		if len(handoffRes.Data) != 5 {
-			t.Fatalf("expected exact 5 slim fields in offline handoff data, got %+v", handoffRes.Data)
+			t.Fatalf("Service.Handoff offline error: %v", err)
 		}
 		saved, err := memStore.FindRecentOpenHandoffTicket(context.Background(), "buyer-10", shopID, time.Date(2026, 12, 2, 22, 30, 0, 0, vnLoc).UTC())
 		if err != nil || saved == nil {
 			t.Fatalf("expected offline HandoffTicket persisted, got ticket=%+v err=%v", saved, err)
 		}
 		wantTicketCode := expectedTicketCodeFromUUID(saved.ID)
-		if gotCode, _ := handoffRes.Data["ticket_code"].(string); gotCode != wantTicketCode {
-			t.Fatalf("offline ticket_code = %q, want %q", gotCode, wantTicketCode)
+		if btnRes.TicketCode != wantTicketCode {
+			t.Fatalf("offline ticket_code = %q, want %q", btnRes.TicketCode, wantTicketCode)
 		}
-		if gotConv, _ := handoffRes.Data["chat_conversation_id"].(string); gotConv != "" {
-			t.Errorf("offline handoff must leave chat_conversation_id empty (never AI conv ID), got %q", gotConv)
+		if btnRes.ChatConversationID != "" || btnRes.ConversationID != "" {
+			t.Errorf("offline handoff must leave chat_conversation_id empty (never AI conv ID), got %+v", btnRes)
 		}
-		if gotStatus, _ := handoffRes.Data["status"].(string); gotStatus != "queued_offline" {
-			t.Errorf("offline status = %q, want queued_offline", gotStatus)
-		}
-		if within, ok := handoffRes.Data["within_business_hours"].(bool); !ok || within {
-			t.Errorf("expected within_business_hours=false at 23:30 VN, got %v (ok=%v)", handoffRes.Data["within_business_hours"], ok)
-		}
-		reply := textBuilder.String()
-		if !strings.Contains(reply, wantTicketCode) {
-			t.Errorf("offline reply must include %q, got %q", wantTicketCode, reply)
-		}
-		if qaHandoffUUIDRe.MatchString(reply) {
-			t.Errorf("offline reply must not leak raw UUID, got %q", reply)
-		}
-		if strings.Contains(reply, "..") {
-			t.Errorf("offline reply must not contain double period, got %q", reply)
+		if btnRes.Status != "queued_offline" || !btnRes.WithinBusinessHours {
+			t.Errorf("unexpected offline status/hours: %+v", btnRes)
 		}
 	})
 
