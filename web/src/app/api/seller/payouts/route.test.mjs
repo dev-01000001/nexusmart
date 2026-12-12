@@ -55,7 +55,8 @@ function jsonResponse(payload, status = 200) {
 test("resolveInsufficientBalancePayoutError formats non-negative integer available_vnd verbatim", () => {
   const res = resolveInsufficientBalancePayoutError(1250000);
   assert.deepEqual(res, {
-    message: "Số tiền rút tối đa hiện là 1.250.000₫, đã trừ các khoản phí còn nợ (nếu có).",
+    message:
+      "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 1.250.000₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
     availableVnd: 1250000,
   });
   assert.equal(res.message.includes("bạn"), false);
@@ -63,7 +64,8 @@ test("resolveInsufficientBalancePayoutError formats non-negative integer availab
 
   const zero = resolveInsufficientBalancePayoutError(0);
   assert.deepEqual(zero, {
-    message: "Số tiền rút tối đa hiện là 0₫, đã trừ các khoản phí còn nợ (nếu có).",
+    message:
+      "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
     availableVnd: 0,
   });
 
@@ -71,7 +73,7 @@ test("resolveInsufficientBalancePayoutError formats non-negative integer availab
   assert.equal(Object.is(negZero.availableVnd, 0), true);
   assert.equal(
     negZero.message,
-    "Số tiền rút tối đa hiện là 0₫, đã trừ các khoản phí còn nợ (nếu có)."
+    "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này."
   );
 });
 
@@ -154,11 +156,12 @@ test("POST /api/seller/payouts returns 409 with formatted max amount and availab
       {
         availableVnd: 1250000,
         expectedMessage:
-          "Số tiền rút tối đa hiện là 1.250.000₫, đã trừ các khoản phí còn nợ (nếu có).",
+          "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 1.250.000₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
       },
       {
         availableVnd: 0,
-        expectedMessage: "Số tiền rút tối đa hiện là 0₫, đã trừ các khoản phí còn nợ (nếu có).",
+        expectedMessage:
+          "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
       },
     ]) {
       globalThis.fetch = async (input) => {

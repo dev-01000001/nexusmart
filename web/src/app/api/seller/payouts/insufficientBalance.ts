@@ -1,7 +1,7 @@
 import { formatVnd } from "../../../../lib/format.ts";
 
 export const INSUFFICIENT_BALANCE_FALLBACK_MESSAGE =
-  "Số dư khả dụng hiện không đủ cho số tiền rút bạn yêu cầu.";
+  "Số dư khả dụng hiện không đủ cho số tiền rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư khả dụng.";
 
 export interface InsufficientBalancePayoutError {
   message: string;
@@ -24,7 +24,7 @@ export function resolveInsufficientBalancePayoutError(
   ) {
     const availableVnd = rawAvailableVnd === 0 ? 0 : rawAvailableVnd;
     return {
-      message: `Số tiền rút tối đa hiện là ${formatVnd(availableVnd)}, đã trừ các khoản phí còn nợ (nếu có).`,
+      message: `Số dư khả dụng không đủ. Cửa hàng rút được tối đa ${formatVnd(availableVnd)} sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.`,
       availableVnd,
     };
   }
