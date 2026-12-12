@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import { MessageCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { deriveAssistantPageContext } from "@/features/assistant/pageContext";
+import {
+  deriveAssistantPageContext,
+  isAboveMobileStickyBar,
+  shouldShowSupportLauncher,
+  type SupportDockMode,
+} from "@/features/assistant/pageContext";
 import {
   OPEN_SITE_CHAT_EVENT,
   applyOpenSiteChatContext,
@@ -55,12 +60,12 @@ export interface SiteSupportDockProps {
   showAssistant: boolean;
 }
 
-type DockMode = "closed" | "chooser" | "assistant" | "chat";
+type DockMode = SupportDockMode;
 
 /**
  * Single unified floating support launcher combining AI Assistant and Shop Chat.
  * Opens a compact choice panel (or goes straight to the single enabled channel),
- * lifts cleanly above the mobile sticky buy bar on PDPs, and handles assistant->chat handoff.
+ * lifts cleanly above the mobile sticky CTA bar on cart/PDPs, and handles assistant->chat handoff.
  */
 export function SiteSupportDock({
   shopId,
@@ -81,12 +86,8 @@ export function SiteSupportDock({
   const chooserRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef(false);
   const assistantPage = useMemo(() => deriveAssistantPageContext(pathname), [pathname]);
-  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
-  const hideOnTransactionalPage = normalizedPath === "/cart" || normalizedPath === "/checkout";
-  const aboveStickyBar =
-    pathname.startsWith("/cart") ||
-    pathname.startsWith("/checkout") ||
-    pathname.startsWith("/products/");
+  const aboveStickyBar = isAboveMobileStickyBar(pathname);
+  const isCartPage = assistantPage.kind === "cart";
 
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);
@@ -159,7 +160,7 @@ export function SiteSupportDock({
   }, [mode, closeDock]);
 
   if (!showChat && !showAssistant) return null;
-  if (hideOnTransactionalPage && mode === "closed") return null;
+  if (!shouldShowSupportLauncher(pathname, mode)) return null;
 
   const handleTriggerClick = () => {
     if (mode !== "closed") {
@@ -182,6 +183,8 @@ export function SiteSupportDock({
     <div
       className={cn(
         "fixed right-3 bottom-4 z-40 flex flex-col items-end justify-end gap-2.5 font-sans text-foreground md:right-5 md:bottom-5",
+        aboveStickyBar && "bottom-22 md:bottom-5",
+        isCartPage && "md:bottom-22 lg:bottom-5",
         mode !== "closed" && "z-50",
         mode === "assistant" && "pointer-events-none sm:top-16"
       )}

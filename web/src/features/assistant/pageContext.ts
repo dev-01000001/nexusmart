@@ -179,3 +179,35 @@ export function getHandoffReasonForPage(page: AssistantPageContext): string {
       return "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng";
   }
 }
+
+export type SupportDockMode = "closed" | "chooser" | "assistant" | "chat";
+
+/**
+ * Determines whether SiteSupportDock should render for the given storefront pathname & mode:
+ * - Always visible when open (`mode !== "closed"`), including after navigating to `/cart` or `/checkout`.
+ * - When closed (`mode === "closed"`), hidden only on `/checkout`; visible on `/cart` so buyers
+ *   can open the assistant directly from the cart page to ask about and apply shop vouchers.
+ */
+export function shouldShowSupportLauncher(
+  rawPathname: string | null | undefined,
+  mode: SupportDockMode
+): boolean {
+  if (mode !== "closed") return true;
+  const path = stripSitePrefixAndQuery(rawPathname ?? "/");
+  return path !== "/checkout";
+}
+
+/**
+ * True on storefront routes that render a fixed mobile bottom CTA bar (`/cart`, `/checkout*`,
+ * `/products/*`), lifting the floating support launcher above the CTA bar.
+ */
+export function isAboveMobileStickyBar(rawPathname: string | null | undefined): boolean {
+  const path = stripSitePrefixAndQuery(rawPathname ?? "/");
+  return (
+    path === "/cart" ||
+    path.startsWith("/cart/") ||
+    path === "/checkout" ||
+    path.startsWith("/checkout/") ||
+    path.startsWith("/products/")
+  );
+}

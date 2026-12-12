@@ -102,3 +102,36 @@ Trong `tests/e2e-web/06_search_chat_assistant.test.mjs`:
   - Shared by all: **103 kB**
 - Token check (`web/src/features/assistant/*.{ts,tsx}`, `web/src/features/site/SiteSupportDock.tsx`): tất cả 6 chỉ số đều = **0**.
 
+---
+
+## 7. Sửa theo Vòng 2 (trên nền commit `7611368e`, chưa commit)
+
+### Thay đổi đã làm
+
+1. **Hiện nút mở hỗ trợ ở `/cart`, chỉ ẩn khi đóng ở `/checkout`**:
+   - Thêm 2 hàm thuần `shouldShowSupportLauncher(pathname, mode)` và `isAboveMobileStickyBar(pathname)` trong `web/src/features/assistant/pageContext.ts` (giữ zero-dependency để không tăng First Load JS).
+   - Cập nhật `web/src/features/site/SiteSupportDock.tsx` dùng `shouldShowSupportLauncher(pathname, mode)`:
+     - Khi dock đang mở (`mode !== "closed"`): vẫn hiển thị khi điều hướng sang `/cart` hoặc `/checkout`.
+     - Khi dock đóng (`mode === "closed"`): chỉ ẩn trên `/checkout` (kể cả `/checkout/`, query string, tiền tố `/s/[host]`); trên `/cart` hiển thị nút hỗ trợ bình thường để khách hỏi và áp mã giảm giá ngay từ giỏ hàng.
+2. **Kiểm tra & nâng nút hỗ trợ khỏi thanh CTA cố định trên `/cart`**:
+   - Thanh CTA cố định ở `CartClient.tsx` (`data-mobile-buybar`, `lg:hidden`) cao 69 px (`border-t` + `py-3` + 2 dòng tổng tiền).
+   - Trên `< 768 px` (390 px): `data-above-sticky="true"` kích hoạt rule unlayered trong `web/src/styles/ui.css` (`bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px))` = 88 px + safe-area, cao hơn thanh CTA 19 px, không che nút Thanh toán và tổng tiền), kết hợp class `bottom-22`.
+   - Trên `768 px–1023 px` (`md` tới `< lg`): bổ sung `isCartPage && "md:bottom-22 lg:bottom-5"` vì thanh CTA giỏ hàng vẫn hiển thị tới `< lg`, tránh chồng nút ở khổ tablet 768 px; từ `lg` trở lên giữ `lg:bottom-5`.
+
+### Test mới vòng 2
+
+- `web/src/features/assistant/assistant.test.mjs`: `Review round 2: shouldShowSupportLauncher hides dock only when closed on /checkout, shows on /cart above sticky CTA bar, and stays visible when already open`
+
+### Kết quả kiểm tra vòng 2
+
+- `cd web && npm run lint`: pass (exit 0)
+- `cd web && npm run format:check`: pass (exit 0, `All matched files use Prettier code style!`)
+- `cd web && npm run test:unit`: pass (`tests 1202`, `suites 55`, `pass 1202`, `fail 0`, `duration_ms 11488.2`)
+- `cd web && npm run check:data`: pass (`ALL 12 DATA INTEGRITY CHECKS PASSED.`)
+- `cd web && NEXT_DIST_DIR=.next-trolychat-b2 lockf /tmp/nm-next-build.lock npm run build`: pass (`Compiled successfully in 20.3s`, `Generating static pages (108/108)`). Đã hoàn nguyên `web/tsconfig.json`, `web/next-env.d.ts` và xóa `web/.next-trolychat-b2`.
+- **First Load JS vòng 2**:
+  - `/s/[host]`: **273 kB** (≤ 296 kB — đạt)
+  - `/s/[host]/products/[slug]`: **279 kB** (≤ 296 kB — đạt)
+  - Shared by all: **103 kB**
+
+

@@ -18,7 +18,9 @@ import {
   deriveAssistantPageContext,
   getHandoffReasonForPage,
   getStarterPromptsForPage,
+  isAboveMobileStickyBar,
   sanitizeAssistantPageContext,
+  shouldShowSupportLauncher,
 } from "./pageContext.ts";
 import {
   extractHandoffToolResult,
@@ -2403,4 +2405,56 @@ test("Review round 1 #4: filterDisplayProductCards hides cards while streaming, 
   // 5. Empty content after stream -> falls back to all 6
   assert.equal(filterDisplayProductCards(cards, "", false).length, 6);
   assert.deepEqual(filterDisplayProductCards([], "Bộ Bút Chì Màu Gỗ 24 Sắc", false), []);
+});
+
+test("Review round 2: shouldShowSupportLauncher hides dock only when closed on /checkout, shows on /cart above sticky CTA bar, and stays visible when already open", () => {
+  // Closed mode: hidden ONLY on /checkout (including trailing slash, query, /s/[host] prefix)
+  assert.equal(shouldShowSupportLauncher("/checkout", "closed"), false);
+  assert.equal(shouldShowSupportLauncher("/checkout/", "closed"), false);
+  assert.equal(shouldShowSupportLauncher("/checkout?step=1", "closed"), false);
+  assert.equal(shouldShowSupportLauncher("/s/nha-co-be/checkout", "closed"), false);
+
+  // Closed mode: visible on /cart and all other storefront pages
+  for (const visiblePath of [
+    "/cart",
+    "/cart/",
+    "/s/nha-co-be/cart",
+    "/",
+    "/products",
+    "/products/bo-but-chi-mau-go-24-sac",
+    "/vouchers",
+    "/orders",
+    "/checkout/pending/pay-1",
+  ]) {
+    assert.equal(
+      shouldShowSupportLauncher(visiblePath, "closed"),
+      true,
+      `expected launcher visible when closed on ${visiblePath}`
+    );
+  }
+
+  // Open modes (chooser / assistant / chat): always stay visible even when navigating to /checkout or /cart
+  for (const openMode of ["chooser", "assistant", "chat"]) {
+    assert.equal(shouldShowSupportLauncher("/checkout", openMode), true);
+    assert.equal(shouldShowSupportLauncher("/cart", openMode), true);
+  }
+
+  // Mobile sticky CTA lift applies on /cart, /checkout*, and /products/*
+  assert.equal(isAboveMobileStickyBar("/cart"), true);
+  assert.equal(isAboveMobileStickyBar("/s/nha-co-be/cart/"), true);
+  assert.equal(isAboveMobileStickyBar("/checkout"), true);
+  assert.equal(isAboveMobileStickyBar("/products/bo-but-chi-mau-go-24-sac"), true);
+  assert.equal(isAboveMobileStickyBar("/"), false);
+  assert.equal(isAboveMobileStickyBar("/products"), false);
+  assert.equal(isAboveMobileStickyBar("/vouchers"), false);
+
+  // Verify SiteSupportDock wires shouldShowSupportLauncher, isAboveMobileStickyBar, data-above-sticky, and mobile/tablet lift on /cart
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
+  const uiCss = readFileSync(resolve(dir, "../../styles/ui.css"), "utf8");
+  assert.ok(dockSrc.includes("shouldShowSupportLauncher(pathname, mode)"));
+  assert.ok(dockSrc.includes("isAboveMobileStickyBar(pathname)"));
+  assert.ok(dockSrc.includes('data-above-sticky={aboveStickyBar ? "true" : undefined}'));
+  assert.ok(dockSrc.includes('isCartPage && "md:bottom-22 lg:bottom-5"'));
+  assert.match(uiCss, /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/);
 });
