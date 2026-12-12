@@ -1,6 +1,6 @@
 # Giọng văn NexusMart
 
-Bản nháp ngày 12/12/2026, **chờ chủ dự án duyệt**. Thuật ngữ, cách viết hoa và chính tả vẫn theo `.agents/briefs/thuat-ngu-chuan/glossary.md`. File này chỉ thêm cách viết câu. Mỗi luật có đúng một ví dụ **Đúng** và một ví dụ **Sai**, đều lấy từ app (file:dòng tính ở commit `2670ec54`). Các trường hợp sai khác nằm ở `de-xuat.md`.
+Chủ dự án duyệt ngày 12/12/2026. Thuật ngữ, cách viết hoa và chính tả vẫn theo `.agents/briefs/thuat-ngu-chuan/glossary.md`. File này chỉ thêm cách viết câu. Mỗi luật có đúng một ví dụ **Đúng** và một ví dụ **Sai**, đều lấy từ app (file:dòng tính ở commit `2670ec54`). Các trường hợp sai khác nằm ở `de-xuat.md`.
 
 ## 1. Ai nói với ai
 
@@ -18,7 +18,7 @@ Bản nháp ngày 12/12/2026, **chờ chủ dự án duyệt**. Thuật ngữ, c
 - Đúng: "Cửa hàng có đơn hàng mới %s (%s, tổng thanh toán %s). Vui lòng chuẩn bị hàng." (`services/notification/internal/service/notification.go:1626`)
 - Sai: "Kiện hàng trả của đơn %s đã về kho của bạn." (`notification.go:2995`). Sửa: "…đã về kho cửa hàng."
 
-**1c. Người mua mua ở website cửa hàng, nên chữ gửi người mua nhắc tên cửa hàng.** Thư về tài khoản (OTP, đổi mật khẩu) mới nhắc NexusMart. Phần thư còn chờ chốt (câu hỏi 1 trong `de-xuat.md`).
+**1c. Người mua mua ở website cửa hàng, nên chữ gửi người mua nhắc tên cửa hàng.** Thư về tài khoản (OTP, đổi mật khẩu) mới nhắc NexusMart. Đã duyệt 12/12 (câu hỏi 1 trong `de-xuat.md`).
 - Đúng: "Các đơn hàng đặt tại ${brandName} sẽ xuất hiện tại đây…" (`web/src/features/account/OrdersClientView.tsx:209`)
 - Sai: "Cảm ơn bạn đã đăng ký tài khoản tại NexusMart." gửi cho người vừa đăng ký ở Xưởng Dệt Bạch Đằng (`services/notification/internal/mailer/mailer.go:134`)
 
@@ -32,7 +32,7 @@ Bản nháp ngày 12/12/2026, **chờ chủ dự án duyệt**. Thuật ngữ, c
 - Đúng: "Khách hàng thấy phí vận chuyển ngay khi nhập địa chỉ." (`web/src/features/platform/PlatformHome.tsx:524`)
 - Sai: "Tùy chỉnh giao diện. Không cần lập trình." (`PlatformHome.tsx:742`)
 
-Trợ lý AI: mức "Trang trọng" (mặc định) theo luật 2a. Mức "Thân thiện" do cửa hàng chọn được dùng "ạ" hoặc "nhé" ở cuối câu, tối đa một lần mỗi câu trả lời. Đây là ngoại lệ, **chờ duyệt** (câu hỏi 5).
+Trợ lý AI: mức "Trang trọng" (mặc định) theo luật 2a. Mức "Thân thiện" do cửa hàng chọn được dùng "ạ" hoặc "nhé" ở cuối câu, tối đa một lần mỗi câu trả lời. Đây là ngoại lệ, đã duyệt 12/12 (câu hỏi 5).
 
 ## 3. Nút
 

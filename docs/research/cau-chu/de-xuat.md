@@ -113,3 +113,15 @@ rg -nP '(?<![\p{L}])((?i:gian hàng|site riêng|site gian|site bán|danh bạ|c�
 3. **Email HTML** (có logo, nút bấm) làm trong vòng này, hay giữ chữ thuần?
 4. **Quyền sửa file:** `error-map.ts`, `errors.ts`, `format.ts` hiện chưa có chủ. `AuthForms.tsx` theo bảng thuộc phiên 4, nhưng `PROMPTS.md` lại giao phiên 5 sửa form đăng nhập và đăng ký. `templateValidator.ts` thuộc phiên 4 nhưng phục vụ trình sửa website của phiên 1. Đề xuất: phiên 5 sửa **chữ** trong `error-map.ts`, `errors.ts`, `format.ts` và `AuthForms.tsx`; còn `templateValidator.ts` giao phiên 1.
 5. **Giọng "Thân thiện" của Trợ lý AI** được dùng "ạ", "nhé" không? Glossary §3 đang cấm hai từ này (luật áp cho chữ của NexusMart). Đề xuất cho phép làm ngoại lệ: câu trả lời của trợ lý ở mức "Thân thiện" là giọng do cửa hàng tự chọn, được dùng "ạ" và "nhé" ở cuối câu, tối đa một lần mỗi câu trả lời. Mức "Trang trọng" (mặc định) và mọi chữ trên giao diện vẫn theo §3. Cùng câu hỏi này: phiên 5 đề xuất đổi "chuyển cho người bán" thành "chuyển cho nhân viên cửa hàng" (§3). Đó là chữ trên trang Trợ lý AI chủ dự án đã duyệt cho phiên 2, nên cần chủ dự án đồng ý.
+
+## 9. Quyết định của chủ dự án (12/12/2026)
+
+Chủ dự án duyệt cả 5 đề xuất:
+
+1. Thư đơn hàng gửi người mua mang tên cửa hàng (bỏ tiền tố "NexusMart - ", tên hiển thị người gửi là tên cửa hàng). Thư tài khoản giữ NexusMart.
+2. Gộp thư theo sự việc: COD 1 thư, VietQR 2 thư (chờ thanh toán, đã xác nhận), hết hạn thanh toán 1 thư, giao COD 1 thư.
+3. Giữ email chữ thuần trong vòng này, theo §5.
+4. Phiên 5 sửa chữ trong `web/src/lib/server/error-map.ts`, `errors.ts`, `web/src/lib/format.ts` và `web/src/features/account/AuthForms.tsx`. `templateValidator.ts` giao phiên 1. Với `format.ts`, giữ `k₫`/`tr₫` cho nhãn trục biểu đồ: glossary ghi ngoại lệ, không sửa code.
+5. Giọng "Thân thiện" của Trợ lý AI được dùng "ạ"/"nhé" như đề xuất. Đổi thành "chuyển cho nhân viên cửa hàng".
+
+Glossary đã cập nhật (mục "Bổ sung đã duyệt 12/12"). `giong-van.md` đã duyệt.
