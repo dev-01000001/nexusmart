@@ -711,23 +711,39 @@ function normalizeProductMatchText(raw: string): string {
  * - While `streaming` is true, returns `[]` so cards do not jump in/out mid-stream.
  * - After streaming finishes, if the reply text mentions at least one card's name
  *   (accent-folded, case-insensitive), keeps only the mentioned cards in their original order.
- * - If no card is mentioned by name, keeps all cards as before.
+ * - Otherwise, if viewing a product detail page (`page.kind === "product"` with `product_slug`)
+ *   and a card matches that slug, keeps only that product's card.
+ * - In all other cases, keeps all cards as before.
  */
 export function filterDisplayProductCards(
   products: ReadonlyArray<AssistantProductCard> | undefined,
   markdownContent: string,
-  streaming = false
+  streaming = false,
+  page?: AssistantPageContext | null
 ): AssistantProductCard[] {
   if (streaming || !products || products.length === 0) return [];
   const normalizedBody = normalizeProductMatchText(markdownContent);
-  if (!normalizedBody) return [...products];
-  const paddedBody = ` ${normalizedBody} `;
-  const mentioned = products.filter((prod) => {
-    const normalizedName = normalizeProductMatchText(prod.name);
-    if (!normalizedName) return false;
-    return paddedBody.includes(` ${normalizedName} `);
-  });
-  return mentioned.length > 0 ? mentioned : [...products];
+  if (normalizedBody) {
+    const paddedBody = ` ${normalizedBody} `;
+    const mentioned = products.filter((prod) => {
+      const normalizedName = normalizeProductMatchText(prod.name);
+      if (!normalizedName) return false;
+      return paddedBody.includes(` ${normalizedName} `);
+    });
+    if (mentioned.length > 0) return mentioned;
+  }
+  const currentSlug =
+    page?.kind === "product" ? (page.product_slug ?? "").trim().toLowerCase() : "";
+  if (currentSlug) {
+    const currentHref = `/products/${currentSlug}`;
+    const matchingCurrent = products.filter(
+      (prod) =>
+        prod.slug.trim().toLowerCase() === currentSlug ||
+        (prod.href.split(/[?#]/)[0] ?? "").toLowerCase() === currentHref
+    );
+    if (matchingCurrent.length > 0) return matchingCurrent;
+  }
+  return [...products];
 }
 
 /**

@@ -134,4 +134,27 @@ Trong `tests/e2e-web/06_search_chat_assistant.test.mjs`:
   - `/s/[host]/products/[slug]`: **279 kB** (≤ 296 kB — đạt)
   - Shared by all: **103 kB**
 
+---
+
+## 8. Sửa theo Vòng 3 (trên nền commit `65cef925`, chưa commit)
+
+### Thay đổi đã làm
+
+- `web/src/features/assistant/assistantTypes.ts`: mở rộng `filterDisplayProductCards(products, markdownContent, streaming, page)` nhận thêm `page?: AssistantPageContext | null`. Khi kết thúc stream và không có thẻ nào được nêu nguyên tên trong nội dung trả lời, nếu đang ở trang chi tiết sản phẩm (`page.kind === "product"` có `product_slug`) và danh sách thẻ có thẻ trùng `slug` (hoặc `/products/<slug>`), chỉ giữ thẻ sản phẩm đang xem; các nhánh khác giữ nguyên (có thẻ được nêu tên → chỉ giữ các thẻ được nêu tên; không ở PDP hoặc không có thẻ khớp slug → giữ toàn bộ).
+- `web/src/features/assistant/SiteAssistantWidget.tsx`: truyền `resolvedPage` vào `filterDisplayProductCards(msg.products, msg.content, Boolean(msg.streaming), resolvedPage)`.
+- `web/src/features/assistant/assistant.test.mjs`: thêm test `Review round 3: filterDisplayProductCards narrows unmentioned PDP replies to current product_slug while preserving mentioned-name and non-PDP branches` phủ đủ 3 nhánh (PDP không nêu tên → giữ thẻ trùng `product_slug`; PDP nêu tên sản phẩm khác → giữ thẻ được nêu tên; không ở PDP / slug không có trong kết quả → giữ tất cả) kèm kiểm wiring trong `SiteAssistantWidget.tsx`.
+
+### Kết quả kiểm tra vòng 3
+
+- `cd web && npm run lint`: pass (exit 0)
+- `cd web && npm run format:check`: pass (exit 0, `All matched files use Prettier code style!`)
+- `cd web && npm run test:unit`: pass (`tests 1203`, `suites 55`, `pass 1203`, `fail 0`, `duration_ms 11167.4`)
+- `cd web && npm run check:data`: pass (`ALL 12 DATA INTEGRITY CHECKS PASSED.`)
+- `cd web && NEXT_DIST_DIR=.next-trolychat-b3 lockf /tmp/nm-next-build.lock npm run build`: pass (`Compiled successfully in 24.5s`, `Generating static pages (108/108)`). Đã hoàn nguyên `web/tsconfig.json`, `web/next-env.d.ts` và xóa `web/.next-trolychat-b3`.
+- **First Load JS vòng 3**:
+  - `/s/[host]`: **273 kB** (≤ 296 kB — đạt)
+  - `/s/[host]/products/[slug]`: **279 kB** (≤ 296 kB — đạt)
+  - Shared by all: **103 kB**
+
+
 

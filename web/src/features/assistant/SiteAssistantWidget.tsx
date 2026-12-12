@@ -1053,7 +1053,12 @@ export function SiteAssistantWidget({
                     : [];
                 const visibleProducts =
                   msg.role === "assistant"
-                    ? filterDisplayProductCards(msg.products, msg.content, Boolean(msg.streaming))
+                    ? filterDisplayProductCards(
+                        msg.products,
+                        msg.content,
+                        Boolean(msg.streaming),
+                        resolvedPage
+                      )
                     : [];
                 return (
                   <div

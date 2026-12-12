@@ -2458,3 +2458,82 @@ test("Review round 2: shouldShowSupportLauncher hides dock only when closed on /
   assert.ok(dockSrc.includes('isCartPage && "md:bottom-22 lg:bottom-5"'));
   assert.match(uiCss, /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/);
 });
+
+test("Review round 3: filterDisplayProductCards narrows unmentioned PDP replies to current product_slug while preserving mentioned-name and non-PDP branches", () => {
+  const pdpCards = [
+    {
+      id: "p-goi",
+      slug: "bo-goi-tua-lung-va-goi-om-me-bau-cotton",
+      name: "Bộ Gối Tựa Lưng Và Gối Ôm Mẹ Bầu Cotton",
+      priceVnd: 490000,
+      href: "/products/bo-goi-tua-lung-va-goi-om-me-bau-cotton",
+    },
+    {
+      id: "p-thu",
+      slug: "thu-bong-tho-tai-dai-cotton",
+      name: "Thú Bông Thỏ Tai Dài Cotton",
+      priceVnd: 195000,
+      href: "/products/thu-bong-tho-tai-dai-cotton",
+    },
+    {
+      id: "p-bat",
+      slug: "bo-bat-an-dam-silicone",
+      name: "Bộ Bát Ăn Dặm Silicone",
+      priceVnd: 230000,
+      href: "/products/bo-bat-an-dam-silicone",
+    },
+  ];
+  const pdpPage = {
+    kind: "product",
+    product_slug: "bo-goi-tua-lung-va-goi-om-me-bau-cotton",
+  };
+
+  // Branch 1: On PDP, reply discusses variants without repeating full product name -> keep ONLY matching product_slug card
+  const pdpUnmentioned = filterDisplayProductCards(
+    pdpCards,
+    "Sản phẩm hiện có 2 phân loại: Hồng phấn và Xanh pastel. Mẹ bầu 7 tháng nên chọn mẫu vỏ cotton thoáng mát.",
+    false,
+    pdpPage
+  );
+  assert.deepEqual(
+    pdpUnmentioned.map((p) => p.slug),
+    ["bo-goi-tua-lung-va-goi-om-me-bau-cotton"]
+  );
+
+  // Branch 2: On PDP, reply explicitly mentions another product by name -> keep ONLY mentioned card(s), do not override with PDP slug
+  const pdpMentionedOther = filterDisplayProductCards(
+    pdpCards,
+    "Ngoài ra bạn có thể tham khảo **Bộ Bát Ăn Dặm Silicone** đang sẵn hàng.",
+    false,
+    pdpPage
+  );
+  assert.deepEqual(
+    pdpMentionedOther.map((p) => p.slug),
+    ["bo-bat-an-dam-silicone"]
+  );
+
+  // Branch 3: Not on PDP (or PDP slug not present in search results) with no product named -> keep all cards as before
+  const nonPdp = filterDisplayProductCards(
+    pdpCards,
+    "Cửa hàng có nhiều mẫu cotton an toàn cho mẹ và bé.",
+    false,
+    { kind: "catalog" }
+  );
+  assert.equal(nonPdp.length, 3);
+
+  const pdpSlugAbsent = filterDisplayProductCards(
+    pdpCards.slice(1),
+    "Cửa hàng có nhiều mẫu cotton an toàn cho mẹ và bé.",
+    false,
+    pdpPage
+  );
+  assert.equal(pdpSlugAbsent.length, 2);
+
+  // Verify SiteAssistantWidget passes resolvedPage to filterDisplayProductCards
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  assert.match(
+    widgetSrc,
+    /filterDisplayProductCards\(\s*msg\.products,\s*msg\.content,\s*Boolean\(msg\.streaming\),\s*resolvedPage\s*\)/
+  );
+});
