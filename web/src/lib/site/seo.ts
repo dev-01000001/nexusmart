@@ -189,3 +189,23 @@ export function buildSiteProductMetadata(opts: {
     pathname,
   });
 }
+
+/**
+ * Shared 404 metadata for storefront pages and segment `not-found.tsx` boundaries so SSR `<head>`
+ * and hydrated Flight payloads emit the exact same `<title>` (`<Trang> · <Tên cửa hàng> · NexusMart`,
+ * falling back to `<Trang> · NexusMart` when the site context is unavailable).
+ */
+export function buildSiteNotFoundMetadata(opts: {
+  heading: string;
+  brandName?: string | null;
+}): Metadata {
+  const heading = opts.heading.trim() || "Không tìm thấy trang";
+  const brandName = opts.brandName?.trim() || "";
+  const title = brandName ? `${heading} · ${brandName} · NexusMart` : `${heading} · NexusMart`;
+  return {
+    title: {
+      absolute: title,
+    },
+    robots: { index: false, follow: false },
+  };
+}

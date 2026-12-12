@@ -4,11 +4,14 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export type ErrorStateHeadingLevel = "h1" | "h2" | "h3";
+
 export interface ErrorStateProps {
   title?: string;
   description: string;
   onRetry?: () => void;
   retryHref?: string;
+  headingAs?: ErrorStateHeadingLevel;
   className?: string;
 }
 
@@ -17,8 +20,11 @@ export function ErrorState({
   description,
   onRetry,
   retryHref,
+  headingAs = "h3",
   className,
 }: ErrorStateProps) {
+  const Heading = headingAs;
+
   return (
     <div
       role="alert"
@@ -30,7 +36,7 @@ export function ErrorState({
       <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-badge-critical-bg text-badge-critical-ink">
         <AlertCircle className="size-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <Heading className="text-sm font-semibold text-foreground">{title}</Heading>
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{description}</p>
       {onRetry ? (
         <div className="mt-4">

@@ -37,6 +37,7 @@ import {
 } from "./types.ts";
 import {
   buildSiteMetadata,
+  buildSiteNotFoundMetadata,
   buildSiteProductMetadata,
   buildSiteRobotsMeta,
   hasSubstantiveSiteContent,
@@ -1151,4 +1152,45 @@ test("SEO helpers enforce noindex for empty/hidden sites and site-own canonical 
     emptyPdpMeta.alternates?.canonical,
     "http://bach-dang.nexusmart.localhost:3300/products/ao-thun-cotton-compact-trang"
   );
+
+  // Storefront 404 metadata always emits an absolute `<Trang> · <Tên cửa hàng> · NexusMart` title
+  // with noindex/nofollow, and falls back to `<Trang> · NexusMart` when brandName is absent.
+  assert.deepEqual(
+    buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy sản phẩm",
+      brandName: "Xưởng Dệt Bạch Đằng",
+    }),
+    {
+      title: { absolute: "Không tìm thấy sản phẩm · Xưởng Dệt Bạch Đằng · NexusMart" },
+      robots: { index: false, follow: false },
+    }
+  );
+  assert.deepEqual(
+    buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy bộ sưu tập",
+      brandName: "Xưởng Dệt Bạch Đằng",
+    }),
+    {
+      title: { absolute: "Không tìm thấy bộ sưu tập · Xưởng Dệt Bạch Đằng · NexusMart" },
+      robots: { index: false, follow: false },
+    }
+  );
+  assert.deepEqual(
+    buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy trang",
+      brandName: "Xưởng Dệt Bạch Đằng",
+    }),
+    {
+      title: { absolute: "Không tìm thấy trang · Xưởng Dệt Bạch Đằng · NexusMart" },
+      robots: { index: false, follow: false },
+    }
+  );
+  assert.deepEqual(buildSiteNotFoundMetadata({ heading: "Không tìm thấy trang" }), {
+    title: { absolute: "Không tìm thấy trang · NexusMart" },
+    robots: { index: false, follow: false },
+  });
+  assert.deepEqual(buildSiteNotFoundMetadata({ heading: "   ", brandName: "  " }), {
+    title: { absolute: "Không tìm thấy trang · NexusMart" },
+    robots: { index: false, follow: false },
+  });
 });

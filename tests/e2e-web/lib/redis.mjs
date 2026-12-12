@@ -59,13 +59,9 @@ function parseHostPort(addr) {
   return { host, port };
 }
 
-/**
- * Deletes Redis gateway rate-limit keys (`rl:*`) over raw TCP RESP2 (zero external deps)
- * so repeated `make e2e-web` runs stay deterministic without weakening default rate limits.
- */
-export async function resetRateLimitKeys(pattern = "rl:*", { timeoutMs = 5000 } = {}) {
+function withRedisConnection(fn, { timeoutMs = 5000 } = {}) {
   const target = parseHostPort(config.redisAddr);
-  if (!target) return 0;
+  if (!target) return Promise.resolve(null);
 
   return new Promise((resolve, reject) => {
     const socket = net.createConnection({ host: target.host, port: target.port });
@@ -127,24 +123,74 @@ export async function resetRateLimitKeys(pattern = "rl:*", { timeoutMs = 5000 } 
 
     socket.once("connect", async () => {
       try {
-        let cursor = "0";
-        let deleted = 0;
-        do {
-          const reply = await send(["SCAN", cursor, "MATCH", pattern, "COUNT", "200"]);
-          if (!Array.isArray(reply) || reply.length !== 2) {
-            throw new Error(`Unexpected Redis SCAN reply: ${JSON.stringify(reply)}`);
-          }
-          cursor = String(reply[0]);
-          const keys = Array.isArray(reply[1]) ? reply[1].filter(Boolean) : [];
-          if (keys.length > 0) {
-            const count = await send(["DEL", ...keys]);
-            if (typeof count === "number") deleted += count;
-          }
-        } while (cursor !== "0");
-        finish(null, deleted);
+        const value = await fn(send);
+        finish(null, value);
       } catch (err) {
         finish(err);
       }
     });
   });
+}
+
+/**
+ * Deletes Redis gateway rate-limit keys (`rl:*`) over raw TCP RESP2 (zero external deps)
+ * so repeated `make e2e-web` runs stay deterministic without weakening default rate limits.
+ */
+export async function resetRateLimitKeys(pattern = "rl:*", { timeoutMs = 5000 } = {}) {
+  const result = await withRedisConnection(
+    async (send) => {
+      let cursor = "0";
+      let deleted = 0;
+      do {
+        const reply = await send(["SCAN", cursor, "MATCH", pattern, "COUNT", "200"]);
+        if (!Array.isArray(reply) || reply.length !== 2) {
+          throw new Error(`Unexpected Redis SCAN reply: ${JSON.stringify(reply)}`);
+        }
+        cursor = String(reply[0]);
+        const keys = Array.isArray(reply[1]) ? reply[1].filter(Boolean) : [];
+        if (keys.length > 0) {
+          const count = await send(["DEL", ...keys]);
+          if (typeof count === "number") deleted += count;
+        }
+      } while (cursor !== "0");
+      return deleted;
+    },
+    { timeoutMs }
+  );
+  return result ?? 0;
+}
+
+/**
+ * Saturates a gateway sliding-window rate-limit ZSET key (e.g. `rl:user:<uid>` in
+ * `services/gateway/internal/middleware/ratelimit.go`) with `count` current-timestamp entries
+ * so the next request against that bucket deterministically hits HTTP 429.
+ */
+export async function saturateRateLimitKey(
+  key,
+  count,
+  { ttlMs = 60_000, timeoutMs = 5000 } = {}
+) {
+  if (!config.redisAddr) {
+    throw new Error("REDIS_ADDR is required to saturate rate-limit keys");
+  }
+  const cleanKey = String(key ?? "").trim();
+  if (!cleanKey) {
+    throw new Error("saturateRateLimitKey requires a non-empty key");
+  }
+  const n = Math.max(1, Math.trunc(Number(count) || 0));
+  const ttl = Math.max(1000, Math.trunc(Number(ttlMs) || 60_000));
+
+  return withRedisConnection(
+    async (send) => {
+      const nowMs = Date.now();
+      const zaddArgs = ["ZADD", cleanKey];
+      for (let i = 0; i < n; i += 1) {
+        zaddArgs.push(String(nowMs), `e2e-rl-${nowMs}-${i}`);
+      }
+      const added = await send(zaddArgs);
+      await send(["PEXPIRE", cleanKey, String(ttl)]);
+      return typeof added === "number" ? added : n;
+    },
+    { timeoutMs }
+  );
 }

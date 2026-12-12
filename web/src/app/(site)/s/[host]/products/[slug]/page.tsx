@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { buildFlashSlots } from "@/lib/catalog-map";
 import { loadPublicSiteProduct, loadShopLiveFlashSales } from "@/lib/server/sites";
-import { buildSiteProductMetadata } from "@/lib/site/seo";
+import { buildSiteNotFoundMetadata, buildSiteProductMetadata } from "@/lib/site/seo";
 import { enrichProductsWithLiveFlashSale } from "@/features/site/homeDiscovery";
 import { SitePdpView } from "@/features/site/SitePdpView";
 import { SiteProductCard } from "@/features/site/SiteProductCard";
@@ -27,10 +27,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     loadPublicSiteProduct(decodedHost, decodedSlug),
   ]);
   if (!ctx || !data) {
-    return {
-      title: "Không tìm thấy sản phẩm",
-      robots: { index: false, follow: false },
-    };
+    return buildSiteNotFoundMetadata({
+      heading: ctx ? "Không tìm thấy sản phẩm" : "Không tìm thấy trang",
+      brandName: ctx?.brandName,
+    });
   }
   if (data.discontinued) {
     return {

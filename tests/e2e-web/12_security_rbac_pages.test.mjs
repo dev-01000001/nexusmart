@@ -1,6 +1,6 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ROOT_HOST, originOf, siteHost } from "./lib/config.mjs";
+import { ROOT_HOST, config, originOf, siteHost } from "./lib/config.mjs";
 import {
   Browser,
   RateLimitBlockError,
@@ -11,7 +11,7 @@ import {
   runAtomicBlockWith429Retry,
   sleep,
 } from "./lib/http.mjs";
-import { resetRateLimitKeys } from "./lib/redis.mjs";
+import { resetRateLimitKeys, saturateRateLimitKey } from "./lib/redis.mjs";
 import {
   SEEDED,
   assertAuthCookieHeaders,
@@ -195,12 +195,19 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
 
     // Role RBAC 404 tab titles vs authorized titles on root host.
     const adminRoot = new Browser("sec-rbac-admin").at(ROOT_HOST);
-    const sellerRoot = new Browser("sec-rbac-seller").at(ROOT_HOST);
+    const sellerBrowser = new Browser("sec-rbac-seller");
+    const sellerRoot = sellerBrowser.at(ROOT_HOST);
     const buyerRoot = new Browser("sec-rbac-buyer").at(ROOT_HOST);
+    let throttledSellerUserId = "";
 
     try {
       await loginOn(adminRoot, demoCredentials.admin.email, demoCredentials.admin.password, "sec-rbac-admin");
-      await loginOn(sellerRoot, demoCredentials.seller.email, demoCredentials.seller.password, "sec-rbac-seller");
+      const sellerSession = await loginOn(
+        sellerRoot,
+        demoCredentials.seller.email,
+        demoCredentials.seller.password,
+        "sec-rbac-seller"
+      );
       await registerBuyer(buyerRoot, "sec-rbac-buyer");
 
       // Case 2: admin opening /seller & /seller/products -> 404 + root 404 title (no seller title leak).
@@ -262,7 +269,46 @@ describe("12. Security, RBAC, CSRF, IDOR, page guards, refresh rotation/grace/de
         adminOk.text.includes(ADMIN_OVERVIEW_TITLE_TAG),
         `admin GET /admin must keep ${ADMIN_OVERVIEW_TITLE_TAG}`
       );
+
+      // Layout session-verification error fallback (HTTP 429 from /api/v1/users/me) must emit
+      // exactly one <h1> containing "Không thể xác minh phiên người bán".
+      const sellerUserId = sellerSession?.user?.id ?? "";
+      const sellerTokens = getAuthCookieValues(sellerBrowser, ROOT_HOST);
+      assert.ok(config.redisAddr, "REDIS_ADDR must be configured to force per-user 429 in e2e-web");
+      assert.ok(sellerUserId, "seller login must return user.id for per-user rate-limit test");
+      assert.ok(sellerTokens.at, "seller browser must hold access token cookie for /users/me probe");
+
+      const probe = await gw("GET", "/api/v1/users/me", {
+        token: sellerTokens.at,
+        retry429: false,
+      });
+      const limitHeader = Number.parseInt(probe.headers.get("x-ratelimit-limit") ?? "", 10);
+      assert.ok(
+        Number.isFinite(limitHeader) && limitHeader > 0,
+        `GET /api/v1/users/me must return positive x-ratelimit-limit header, got "${probe.headers.get("x-ratelimit-limit")}" (status=${probe.status})`
+      );
+
+      const rateLimitKey = `rl:user:${sellerUserId}`;
+      throttledSellerUserId = sellerUserId;
+      await saturateRateLimitKey(rateLimitKey, limitHeader + 5, { ttlMs: 60_000 });
+      const sellerThrottled = await sellerRoot.page("/seller", { retry429: false });
+      expectStatus(sellerThrottled, 200, "seller GET /seller while user rate-limited");
+      const h1Matches = [...sellerThrottled.text.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+      assert.equal(
+        h1Matches.length,
+        1,
+        `rate-limited GET /seller must have exactly 1 <h1>, found ${h1Matches.length}`
+      );
+      assert.ok(
+        h1Matches[0][1].includes("Không thể xác minh phiên người bán"),
+        `rate-limited GET /seller <h1> must contain "Không thể xác minh phiên người bán", got "${h1Matches[0][1]}"`
+      );
+      await resetRateLimitKeys(rateLimitKey);
+      throttledSellerUserId = "";
     } finally {
+      if (throttledSellerUserId) {
+        await resetRateLimitKeys(`rl:user:${throttledSellerUserId}`).catch(() => {});
+      }
       await Promise.allSettled([
         adminRoot.post("/api/auth/logout", {}),
         sellerRoot.post("/api/auth/logout", {}),

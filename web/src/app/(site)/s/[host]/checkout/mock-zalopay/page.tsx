@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SitePageFrame, SitePageHeader } from "@/features/commerce/ui/SitePageFrame";
 import { loadSiteContext } from "@/features/site/siteContext.server";
 import { isMockZaloPayEnabled } from "@/lib/server/config";
+import { buildSiteNotFoundMetadata } from "@/lib/site/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,17 @@ interface PageProps {
   params: Promise<{ host: string }>;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { host } = await params;
+  const ctx = await loadSiteContext(host);
+  if (!isMockZaloPayEnabled() || !ctx) {
+    return buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy trang",
+      brandName: ctx?.brandName,
+    });
+  }
   return {
-    title: "Trang mô phỏng thanh toán",
+    title: `Trang mô phỏng thanh toán · ${ctx.brandName}`,
     robots: { index: false, follow: false },
   };
 }

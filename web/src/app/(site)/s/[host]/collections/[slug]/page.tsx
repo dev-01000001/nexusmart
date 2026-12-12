@@ -9,7 +9,7 @@ import {
   normalizeCollectionSortByQuery,
   safeDecodeSlugParam,
 } from "@/lib/server/collections";
-import { buildSiteMetadata } from "@/lib/site/seo";
+import { buildSiteMetadata, buildSiteNotFoundMetadata } from "@/lib/site/seo";
 import { cn } from "@/lib/utils";
 import { SiteCollectionView } from "@/features/site/SiteCollectionView";
 import { archetypeTitleTone } from "@/features/site/shell/siteStyleVars";
@@ -27,19 +27,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { host, slug } = await params;
   const ctx = await loadSiteContext(host);
   if (!ctx) {
-    return {
-      title: "Không tìm thấy cửa hàng",
-      robots: { index: false, follow: false },
-    };
+    return buildSiteNotFoundMetadata({ heading: "Không tìm thấy trang" });
   }
 
   const decodedSlug = safeDecodeSlugParam(slug);
   const collection = await loadPublicCollectionMeta(ctx.payload.site.shop_id, decodedSlug);
   if (!collection) {
-    return {
-      title: "Không tìm thấy bộ sưu tập",
-      robots: { index: false, follow: false },
-    };
+    return buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy bộ sưu tập",
+      brandName: ctx.brandName,
+    });
   }
 
   const pathname = `/collections/${encodeURIComponent(collection.slug)}`;

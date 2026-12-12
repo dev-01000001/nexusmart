@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { loadPublicSitePageByHostServer } from "@/lib/server/sitePages";
-import { buildSitePageMetadata } from "@/lib/site/seo";
+import { buildSiteNotFoundMetadata, buildSitePageMetadata } from "@/lib/site/seo";
 import { SiteContentBlocks } from "@/features/site/SiteContentBlocks";
 import { loadSiteContext } from "@/features/site/siteContext.server";
 
@@ -23,17 +23,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const slug = normalizeRouteSlug(rawSlug);
   const ctx = await loadSiteContext(host);
   if (!ctx) {
-    return {
-      title: "Không tìm thấy cửa hàng",
-      robots: { index: false, follow: false },
-    };
+    return buildSiteNotFoundMetadata({ heading: "Không tìm thấy trang" });
   }
   const page = await loadPublicSitePageByHostServer(ctx.siteHost, slug);
   if (!page) {
-    return {
-      title: `Không tìm thấy trang · ${ctx.brandName}`,
-      robots: { index: false, follow: false },
-    };
+    return buildSiteNotFoundMetadata({
+      heading: "Không tìm thấy trang",
+      brandName: ctx.brandName,
+    });
   }
   const canonicalPath =
     page.slug === "about"

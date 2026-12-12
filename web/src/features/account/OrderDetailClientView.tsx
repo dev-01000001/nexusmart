@@ -1215,6 +1215,7 @@ function OrderDetailInner({
       <div className={cn(SITE_PAGE_CONTAINER, "space-y-4")}>
         {renderBreadcrumb()}
         <ErrorState
+          headingAs="h1"
           title="Không thể tải chi tiết đơn hàng"
           description={initialError ?? "Vui lòng thử lại sau."}
           retryHref="/orders"

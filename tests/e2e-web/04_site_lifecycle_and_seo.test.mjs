@@ -444,4 +444,87 @@ describe("04. Seller/Admin site lifecycle on root, theme security, suspend (page
     );
     assert.equal(sitemapB.text.includes(SHOP_A_SLUG), false, "Site B /sitemap.xml leaked Shop A product slug!");
   });
+
+  it("storefront 404 pages return 404 with single site-branded <title> and render site shell for unknown paths", async () => {
+    const anonA = new Browser("site-404-a").at(SITE_A_HOST);
+
+    const home = await anonA.page("/");
+    expectStatus(home, 200, `GET ${SITE_A_HOST}/`);
+    const homeTitleMatch = home.text.match(/<title\b[^>]*>([^<]+)<\/title>/i);
+    assert.ok(homeTitleMatch, `GET ${SITE_A_HOST}/ must include <title>`);
+    const brandName = SEEDED.bachDang.shopName;
+    assert.ok(
+      homeTitleMatch[1].includes(brandName),
+      `GET ${SITE_A_HOST}/ title "${homeTitleMatch[1]}" must include "${brandName}"`
+    );
+
+    const cases = [
+      {
+        path: "/products/khong-ton-tai",
+        expectedTitle: `Không tìm thấy sản phẩm · ${brandName} · NexusMart`,
+        isUnknownPath: false,
+      },
+      {
+        path: "/collections/khong-ton-tai",
+        expectedTitle: `Không tìm thấy bộ sưu tập · ${brandName} · NexusMart`,
+        isUnknownPath: false,
+      },
+      {
+        path: "/pages/khong-ton-tai",
+        expectedTitle: `Không tìm thấy trang · ${brandName} · NexusMart`,
+        isUnknownPath: false,
+      },
+      {
+        path: "/khong-ton-tai",
+        expectedTitle: `Không tìm thấy trang · ${brandName} · NexusMart`,
+        isUnknownPath: true,
+      },
+      {
+        path: "/a/b/c",
+        expectedTitle: `Không tìm thấy trang · ${brandName} · NexusMart`,
+        isUnknownPath: true,
+      },
+    ];
+
+    for (const c of cases) {
+      const res = await anonA.page(c.path);
+      assert.equal(res.status, 404, `GET ${SITE_A_HOST}${c.path} must return 404, got ${res.status}`);
+
+      const titleMatches = [...res.text.matchAll(/<title\b[^>]*>([^<]*)<\/title>/gi)];
+      assert.equal(
+        titleMatches.length,
+        1,
+        `GET ${SITE_A_HOST}${c.path} must have exactly 1 <title>, found ${titleMatches.length}`
+      );
+      assert.equal(
+        titleMatches[0][1],
+        c.expectedTitle,
+        `GET ${SITE_A_HOST}${c.path} <title> mismatch`
+      );
+      assert.equal(
+        res.text.includes("Nền tảng tạo website"),
+        false,
+        `GET ${SITE_A_HOST}${c.path} must not contain platform headline`
+      );
+
+      if (c.isUnknownPath) {
+        assert.ok(
+          res.text.includes(brandName),
+          `GET ${SITE_A_HOST}${c.path} must include store name "${brandName}" in HTML`
+        );
+        assert.ok(
+          res.text.includes("Nội dung này không còn tồn tại"),
+          `GET ${SITE_A_HOST}${c.path} must include SiteDeletedContentView content`
+        );
+        // Strip RSC Flight <script> chunks (which always carry root not-found boundary fallback
+        // metadata on every App Router page) and assert the rendered HTML has no platform CTA.
+        const renderedHtml = res.text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+        assert.equal(
+          renderedHtml.includes("Mở cửa hàng"),
+          false,
+          `GET ${SITE_A_HOST}${c.path} must render site 404 shell, not platform 404 ("Mở cửa hàng")`
+        );
+      }
+    }
+  });
 });
