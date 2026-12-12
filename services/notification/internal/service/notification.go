@@ -1614,6 +1614,10 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		} else {
 			body = fmt.Sprintf("Mã giảm giá %s của bạn sắp hết hạn trong 24 giờ tới. Vui lòng sử dụng trước khi hết hiệu lực.", code)
 		}
+		emailSubject := fmt.Sprintf("NexusMart - Mã giảm giá %s sắp hết hạn", code)
+		if shopID != "" {
+			emailSubject = title
+		}
 		return &eventPlan{
 			deliveries: []recipientDelivery{{
 				role:               "user",
@@ -1632,7 +1636,7 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
-					Subject: fmt.Sprintf("NexusMart - Mã giảm giá %s sắp hết hạn", code),
+					Subject: emailSubject,
 					Body:    body + "\n",
 				},
 			}},

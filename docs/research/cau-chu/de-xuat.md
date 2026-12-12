@@ -138,7 +138,7 @@ Chủ dự án duyệt cả 5 đề xuất:
 
 Glossary đã cập nhật (mục "Bổ sung đã duyệt 12/12"). `giong-van.md` đã duyệt.
 
-## 10. Nghiệm thu bước 5 (12/12/2026, nhánh `feat/r2-cau-chu`, 8571c6b8 và c373dc41)
+## 10. Nghiệm thu bước 5 (12/12/2026, nhánh `feat/r2-cau-chu`; gate chạy trên 8571c6b8, các commit sau chỉ đổi chữ và test)
 
 | Việc | Kết quả |
 |---|---|
@@ -152,4 +152,4 @@ Glossary đã cập nhật (mục "Bổ sung đã duyệt 12/12"). `giong-van.md
 | Mailpit, đơn do e2e tạo | VietQR: 2 thư ("Chờ thanh toán", "Đã xác nhận"). Hết hạn thanh toán: chỉ thư hủy, không còn thư "Hết hạn thanh toán". Giao COD: không còn thư "Đã thu tiền". Trả hàng: người mua 1 thư chấp nhận + 1 thư mã vận đơn, người bán 1 thư "Chờ hàng trả về" (trước: 2). 0 thư đơn hàng còn tiền tố "NexusMart - " |
 | Rà bảo mật | Không có lỗ hổng mức cao/trung bình. Tên người gửi lọc CR/LF và mã hóa bằng `net/mail` |
 | Kiến trúc | Không đổi proto, payload event, RPC nội bộ, migration; không đọc DB service khác; `contracts.md` vẫn khớp |
-| Test tái hiện lỗi | Unit test cho L1–L10, C1, C4–C8. Test mới của notification không build trên code cũ (thiếu `FromName`), nên bằng chứng trước/sau về số thư là đếm Mailpit ở trên |
+| Test tái hiện lỗi | Unit test cho L1–L10, C1, C4–C8. Chạy test của notification trên `notification.go`/`sitelink.go` cũ (677f6181): L1, L2, L10 fail đúng lỗi (VietQR 3 thư, COD có thư ở `order.created`, trả hàng 2 thông báo, link mã giảm giá tương đối); code mới xanh. Web: `error-map-cau-chu.test.mjs` fail 9/9 trên code cũ |

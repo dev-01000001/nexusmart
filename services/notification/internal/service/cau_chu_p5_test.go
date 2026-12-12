@@ -496,22 +496,35 @@ func TestCauChuP5_L10_VoucherExpiringAbsoluteOrEmptyLink(t *testing.T) {
 	if repo.notifs[0].Link != wantLink {
 		t.Errorf("L10 shop voucher in-app link = %q, want %q", repo.notifs[0].Link, wantLink)
 	}
+	if mail.sent[0].FromName != "Xưởng Dệt Bạch Đằng" {
+		t.Errorf("L10 shop voucher email FromName = %q, want 'Xưởng Dệt Bạch Đằng'", mail.sent[0].FromName)
+	}
+	if mail.sent[0].Subject != "Mã giảm giá GIAM50K sắp hết hạn" {
+		t.Errorf("L10 shop voucher email Subject = %q, want 'Mã giảm giá GIAM50K sắp hết hạn' (no NexusMart prefix)", mail.sent[0].Subject)
+	}
 	if !strings.Contains(mail.sent[0].Body, wantLink) {
 		t.Errorf("L10 shop voucher email missing link %q: %q", wantLink, mail.sent[0].Body)
 	}
 
-	// Case 2: Voucher without resolvable shop site -> empty link (NEVER relative /account?tab=vouchers).
+	// Case 2: Voucher without resolvable shop site -> empty link (NEVER relative /account?tab=vouchers)
+	// and platform email Subject retains "NexusMart - " prefix.
 	sendJSONEvent(t, svc, "evt-l10-nosite", "promotion.voucher_expiring", map[string]any{
 		"user_id":    "buyer-1",
 		"voucher_id": "vch-nosite-1",
 		"code":       "GIAM20K",
 		"ends_at":    "2026-12-20T16:59:00Z",
 	})
-	if len(repo.notifs) != 2 {
-		t.Fatalf("L10 no-site voucher: want 2nd notif, got %d", len(repo.notifs))
+	if len(repo.notifs) != 2 || len(mail.sent) != 2 {
+		t.Fatalf("L10 no-site voucher: want 2nd notif + 2nd email, got %d / %d", len(repo.notifs), len(mail.sent))
 	}
 	if repo.notifs[1].Link != "" {
 		t.Errorf("L10 no-site voucher link = %q, want empty string (must not use relative /account?tab=vouchers)", repo.notifs[1].Link)
+	}
+	if mail.sent[1].FromName != "" {
+		t.Errorf("L10 platform voucher email FromName = %q, want empty (default NexusMart sender)", mail.sent[1].FromName)
+	}
+	if mail.sent[1].Subject != "NexusMart - Mã giảm giá GIAM20K sắp hết hạn" {
+		t.Errorf("L10 platform voucher email Subject = %q, want 'NexusMart - Mã giảm giá GIAM20K sắp hết hạn'", mail.sent[1].Subject)
 	}
 }
 
