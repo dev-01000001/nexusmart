@@ -578,21 +578,21 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 			t.Fatalf("StreamChat: %v", err)
 		}
 
-		// SSE web payload MUST remain untouched (still carries image_url, slug, shop_id, score).
+		// SSE web payload MUST remain untouched (still carries image_url, slug, shop_id, score, sku_code).
 		sseBytes, _ := json.Marshal(sseToolResult)
-		for _, webField := range []string{"image_url", "ao-thun-compact-cotton-250gsm-den", "Bạch Đằng Store", "score"} {
+		for _, webField := range []string{"image_url", "ao-thun-compact-cotton-250gsm-den", "Bạch Đằng Store", "score", `"sku_code"`, "AT-DEN-M"} {
 			if !strings.Contains(string(sseBytes), webField) {
 				t.Errorf("SSE tool_result lost web field %q: %s", webField, string(sseBytes))
 			}
 		}
 
-		// LLM payload MUST drop UI/redundant fields while keeping all required T2 fields.
-		for _, dropped := range []string{"image_url", `"slug"`, `"shop_name"`, `"category_id"`, `"score"`, `"sku_ids"`, `"default_sku_id"`} {
+		// LLM payload MUST drop UI/redundant/internal fields (including sku_code) while keeping SKU id for add_to_cart.
+		for _, dropped := range []string{"image_url", `"slug"`, `"shop_name"`, `"category_id"`, `"score"`, `"sku_ids"`, `"default_sku_id"`, `"sku_code"`, "AT-DEN-M", "AT-DEN-L", "QS-DEN-M"} {
 			if strings.Contains(capturedToolMsg, dropped) {
 				t.Errorf("compact LLM search_products should drop %s, got: %s", dropped, capturedToolMsg)
 			}
 		}
-		for _, kept := range []string{"prod-bd-ao-thun-01", "Áo Thun Compact Cotton 250gsm Đen", "sku-at-den-m", "AT-DEN-M", "179000", "229000", "available_stock", "in_stock"} {
+		for _, kept := range []string{"prod-bd-ao-thun-01", "Áo Thun Compact Cotton 250gsm Đen", "sku-at-den-m", "179000", "229000", "available_stock", "in_stock"} {
 			if !strings.Contains(capturedToolMsg, kept) {
 				t.Errorf("compact LLM search_products must keep %q, got: %s", kept, capturedToolMsg)
 			}
@@ -702,13 +702,14 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 							"shipping_fee_vnd":   int64(25000),
 							"notes":              "",
 							"items": []map[string]any{
-								{"product_name": "Áo Thun Compact", "sku_code": "AT-DEN-M", "quantity": 2, "unit_price_vnd": int64(179000), "image_url": "https://cdn/img.jpg", "product_slug": "ao-thun"},
+								{"product_name": "Áo Thun Compact", "variant_label": "Đen / M", "sku_code": "AT-DEN-M", "sku_id": "sku-at-den-m", "quantity": 2, "unit_price_vnd": int64(179000), "image_url": "https://cdn/img.jpg", "product_slug": "ao-thun"},
+								{"product_name": "Quần Short Dryfit", "sku_id": "sku-qs-den-m", "quantity": 1, "unit_price_vnd": int64(199000)},
 							},
 						},
 					},
 				},
-				mustKeep: []string{"NM-20261212-0001", "SHIPPING", "PAID", "GHN123456", "358000", "25000", "Áo Thun Compact"},
-				mustDrop: []string{"image_url", "product_slug", "sales_channel", "storefront_shop_id", "order_group_id", `"notes"`},
+				mustKeep: []string{"NM-20261212-0001", "SHIPPING", "PAID", "GHN123456", "358000", "25000", "Áo Thun Compact", "Đen / M", "Quần Short Dryfit"},
+				mustDrop: []string{"image_url", "product_slug", "sales_channel", "storefront_shop_id", "order_group_id", `"notes"`, `"sku_code"`, "AT-DEN-M", "sku-qs-den-m"},
 			},
 			{
 				name: tools.ToolGetOrderStatus + "_needs_selection",
@@ -750,8 +751,8 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 						"message":         "Vui lòng xác nhận thêm 2 sản phẩm vào giỏ hàng của bạn.",
 					},
 				},
-				mustKeep: []string{`"requires_confirmation":true`, "sku-at-den-m", "AT-DEN-M", "prod-bd-ao-thun-01", "Áo Thun Compact", "179000", "25"},
-				mustDrop: []string{`"action"`, `"message"`},
+				mustKeep: []string{`"requires_confirmation":true`, "sku-at-den-m", "prod-bd-ao-thun-01", "Áo Thun Compact", "179000", "25"},
+				mustDrop: []string{`"action"`, `"message"`, `"sku_code"`, "AT-DEN-M"},
 			},
 			{
 				name: tools.ToolAddToCart + "_out_of_stock",
@@ -860,6 +861,116 @@ func TestCompactToolResultForLLM_PreservesRequiredFieldsAndKeepsWebSSERaw(t *tes
 			}
 		}
 	})
+
+	t.Run("compact_json_never_contains_sku_code_key_and_keeps_required_sku_ids", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []struct {
+			name     string
+			res      tools.Result
+			mustKeep []string
+		}{
+			{
+				name: tools.ToolSearchProducts,
+				res: tools.Result{
+					Name: tools.ToolSearchProducts,
+					OK:   true,
+					Data: map[string]any{
+						"products": []retriever.ProductHit{
+							{
+								ID:           "prod-goi-mem",
+								Name:         "Gối mềm 10 hoa",
+								MinPriceVND:  189000,
+								InStock:      true,
+								DefaultSKUID: "sku-goi-10-hoa",
+								SKUs: []retriever.SKUHit{
+									{ID: "sku-goi-10-hoa", SKUCode: "NCB-GM10-HOA", Name: "10 hoa", PriceVND: 189000, AvailableStock: 12},
+								},
+							},
+							{
+								ID:           "prod-no-skus",
+								Name:         "Khăn xô 6 lớp",
+								MinPriceVND:  75000,
+								InStock:      true,
+								DefaultSKUID: "sku-khan-xo-default",
+							},
+						},
+					},
+				},
+				mustKeep: []string{`"id":"sku-goi-10-hoa"`, `"default_sku_id":"sku-khan-xo-default"`, "10 hoa"},
+			},
+			{
+				name: tools.ToolGetOrderStatus,
+				res: tools.Result{
+					Name: tools.ToolGetOrderStatus,
+					OK:   true,
+					Data: map[string]any{
+						"order": map[string]any{
+							"order_code": "NM-20261212-0009",
+							"status":     "SHIPPING",
+							"items": []map[string]any{
+								{"product_name": "Gối mềm 10 hoa", "variant_label": "10 hoa", "sku_code": "NCB-GM10-HOA", "sku_id": "sku-goi-10-hoa", "quantity": 1},
+								{"product_name": "Khăn xô 6 lớp", "sku_id": "sku-khan-xo-default", "quantity": 2},
+							},
+						},
+					},
+				},
+				mustKeep: []string{"NM-20261212-0009", "Gối mềm 10 hoa", "10 hoa"},
+			},
+			{
+				name: tools.ToolAddToCart,
+				res: tools.Result{
+					Name:                 tools.ToolAddToCart,
+					OK:                   true,
+					RequiresConfirmation: true,
+					Data: map[string]any{
+						"sku_id":        "sku-goi-10-hoa",
+						"sku_code":      "NCB-GM10-HOA",
+						"product_id":    "prod-goi-mem",
+						"product_name":  "Gối mềm 10 hoa",
+						"variant_label": "10 hoa",
+						"quantity":      int32(1),
+						"price_vnd":     int64(189000),
+						"alternatives": []retriever.ProductHit{
+							{
+								ID:          "prod-goi-alt",
+								Name:        "Gối mềm trơn",
+								MinPriceVND: 169000,
+								InStock:     true,
+								SKUs:        []retriever.SKUHit{{ID: "sku-goi-tron", SKUCode: "NCB-GM01-TRON", Name: "Trơn", PriceVND: 169000, AvailableStock: 5}},
+							},
+						},
+					},
+				},
+				mustKeep: []string{`"sku_id":"sku-goi-10-hoa"`, `"id":"sku-goi-tron"`, "Gối mềm 10 hoa"},
+			},
+			{
+				name: "get_cart",
+				res: tools.Result{
+					Name: "get_cart",
+					OK:   true,
+					Data: map[string]any{
+						"sku_id":   "sku-goi-10-hoa",
+						"sku_code": "NCB-GM10-HOA",
+						"quantity": int32(1),
+					},
+				},
+				mustKeep: []string{`"sku_id":"sku-goi-10-hoa"`},
+			},
+		}
+
+		for _, tc := range cases {
+			compact := string(compactToolResultForLLM(tc.res))
+			if strings.Contains(compact, `"sku_code"`) || strings.Contains(compact, "NCB-GM10-HOA") || strings.Contains(compact, "NCB-GM01-TRON") {
+				t.Errorf("%s: compact JSON must NOT contain sku_code key or value, got: %s", tc.name, compact)
+			}
+			for _, want := range tc.mustKeep {
+				if !strings.Contains(compact, want) {
+					t.Errorf("%s: compact JSON missing required %q: %s", tc.name, want, compact)
+				}
+			}
+		}
+	})
 }
 
 func TestChatSystemPromptStatic_V4ScopeToolErrorVoucherAndPromptVersion(t *testing.T) {
@@ -896,6 +1007,8 @@ func TestChatSystemPromptStatic_V4ScopeToolErrorVoucherAndPromptVersion(t *testi
 		`nói một câu rằng khách chọn "Áp dụng" trên thẻ`,
 		"số tiền giảm ước tính lớn nhất cho giỏ hàng hiện tại",
 		"estimated_discount_vnd",
+		// Vòng 3g: Rule 8 formatting forbids internal SKU/variant codes and IDs
+		"không nêu mã SKU, mã phiên bản hay ID nội bộ; gọi phiên bản bằng tên hoặc thuộc tính (màu, cỡ...)",
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)

@@ -19,7 +19,6 @@ type llmCompactToolResult struct {
 
 type llmCompactSKU struct {
 	ID             string            `json:"id"`
-	SKUCode        string            `json:"sku_code,omitempty"`
 	Name           string            `json:"name,omitempty"`
 	PriceVND       int64             `json:"price_vnd,omitempty"`
 	AvailableStock int32             `json:"available_stock"`
@@ -150,7 +149,6 @@ func compactProductsForLLM(raw any) []llmCompactProduct {
 			}
 			skus = append(skus, llmCompactSKU{
 				ID:             strings.TrimSpace(s.ID),
-				SKUCode:        strings.TrimSpace(s.SKUCode),
 				Name:           strings.TrimSpace(s.Name),
 				PriceVND:       s.PriceVND,
 				AvailableStock: s.AvailableStock,
@@ -334,9 +332,6 @@ func compactOrderMap(raw map[string]any) map[string]any {
 			if variant := firstNonEmptyString(it, "variant_label", "sku_name", "variant"); variant != "" {
 				ci["variant_label"] = variant
 			}
-			if skuCode := firstNonEmptyString(it, "sku_code", "sku_id"); skuCode != "" {
-				ci["sku_code"] = skuCode
-			}
 			if qty := int64FromAny(it["quantity"]); qty > 0 {
 				ci["quantity"] = qty
 			}
@@ -384,7 +379,7 @@ func toCompactChoiceSlice(raw any) []map[string]any {
 
 func compactAddToCartData(data map[string]any) map[string]any {
 	out := make(map[string]any, 10)
-	for _, key := range []string{"sku_id", "sku_code", "product_id", "product_name", "variant_label"} {
+	for _, key := range []string{"sku_id", "product_id", "product_name", "variant_label"} {
 		if s := stringVal(data[key]); s != "" {
 			out[key] = s
 		}
@@ -495,6 +490,7 @@ var uiOnlyFieldSet = map[string]bool{
 	"href":          true,
 	"cart_url":      true,
 	"score":         true,
+	"sku_code":      true,
 }
 
 func compactGenericMap(in map[string]any) map[string]any {

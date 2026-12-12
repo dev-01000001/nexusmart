@@ -1326,11 +1326,18 @@ func renderSearchProducts(okVal bool, errMsg string, data map[string]any) string
 					break
 				}
 				dispSKU := displaySKULabel(sku.ID, sku.SKUCode)
-				label := sku.Name
+				label := strings.TrimSpace(sku.Name)
 				if label == "" {
 					label = dispSKU
 				}
-				skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+				if label == "" {
+					label = "Mặc định"
+				}
+				if dispSKU != "" {
+					skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+				} else {
+					skuParts = append(skuParts, fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock))
+				}
 			}
 			if len(skuParts) > 0 {
 				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))
@@ -1642,6 +1649,9 @@ func displaySKULabel(skuID, skuCode string) string {
 	if skuCode != "" && (skuID == "" || uuidExtractRe.MatchString(skuID)) {
 		return skuCode
 	}
+	if uuidExtractRe.MatchString(skuID) {
+		return ""
+	}
 	return skuID
 }
 
@@ -1780,11 +1790,18 @@ func (m *MockProvider) handleAddToCartAfterSearch(req ChatRequest, toolMsg Messa
 		if label == "" || strings.EqualFold(label, "default") {
 			label = dispSKU
 		}
+		if label == "" {
+			label = "Mặc định"
+		}
 		price := s.PriceVND
 		if price <= 0 {
 			price = prod.MinPriceVND
 		}
-		fmt.Fprintf(&b, "- %s (Mã SKU: `%s`) — %s (còn %d)\n", label, dispSKU, formatVND(price), s.AvailableStock)
+		if dispSKU != "" {
+			fmt.Fprintf(&b, "- %s (Mã SKU: `%s`) — %s (còn %d)\n", label, dispSKU, formatVND(price), s.AvailableStock)
+		} else {
+			fmt.Fprintf(&b, "- %s — %s (còn %d)\n", label, formatVND(price), s.AvailableStock)
+		}
 	}
 	return nil, strings.TrimSpace(b.String())
 }
@@ -1885,7 +1902,14 @@ func renderAddToCartNoMatchSuggestions(products []mockSearchProduct) string {
 				if label == "" || strings.EqualFold(label, "default") {
 					label = dispSKU
 				}
-				skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+				if label == "" {
+					label = "Mặc định"
+				}
+				if dispSKU != "" {
+					skuParts = append(skuParts, fmt.Sprintf("%s [%s, tồn: %d]", label, dispSKU, sku.AvailableStock))
+				} else {
+					skuParts = append(skuParts, fmt.Sprintf("%s [tồn: %d]", label, sku.AvailableStock))
+				}
 			}
 			if len(skuParts) > 0 {
 				fmt.Fprintf(&b, " | Phân loại: %s", strings.Join(skuParts, ", "))
