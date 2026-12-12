@@ -1209,6 +1209,17 @@ WHERE surcharge_payment_id = $1
   AND surcharge_payment_id <> ''
 LIMIT 1;
 
+-- name: ListAppliedPaidAddressSurchargesByOrderID :many
+SELECT *
+FROM order_address_changes
+WHERE order_id = $1
+  AND needs_surcharge_payment = TRUE
+  AND surcharge_paid = TRUE
+  AND surcharge_amount_vnd > 0
+  AND surcharge_payment_id <> ''
+  AND state IN ('APPLIED', 'COMPLETED')
+ORDER BY created_at ASC, id ASC;
+
 -- name: GetOrderAddressChangeByID :one
 SELECT *
 FROM order_address_changes

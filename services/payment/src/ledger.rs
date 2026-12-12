@@ -538,6 +538,34 @@ pub fn build_post_settlement_refund_tx(
     Ok(draft)
 }
 
+/// Legacy `(order_id, shop_id)` escrow-settle ledger idempotency key used prior to per-allocation
+/// keying (L-34 / IDEM-01). Kept for pre-deploy duplicate protection.
+pub fn legacy_escrow_settle_idempotency_key(order_id: &str, shop_id: &str) -> String {
+    format!("escrow-settle:{order_id}:{shop_id}")
+}
+
+/// Per-allocation escrow-settle ledger idempotency key (L-34 / IDEM-01) so multiple payments
+/// sharing the same `(order_id, shop_id)` (e.g. original payment + prepaid address surcharge)
+/// each post independently without silent `ON CONFLICT DO NOTHING` drops.
+pub fn escrow_settle_idempotency_key(allocation_id: Uuid, order_id: &str, shop_id: &str) -> String {
+    format!("escrow-settle:{allocation_id}:{order_id}:{shop_id}")
+}
+
+/// Legacy `(order_id, shop_id)` escrow-release ledger idempotency key used prior to per-allocation
+/// keying (L-34 / IDEM-01). Kept for pre-deploy duplicate protection.
+pub fn legacy_escrow_release_idempotency_key(order_id: &str, shop_id: &str) -> String {
+    format!("escrow-release:{order_id}:{shop_id}")
+}
+
+/// Per-allocation escrow-release ledger idempotency key (L-34 / IDEM-01).
+pub fn escrow_release_idempotency_key(
+    allocation_id: Uuid,
+    order_id: &str,
+    shop_id: &str,
+) -> String {
+    format!("escrow-release:{allocation_id}:{order_id}:{shop_id}")
+}
+
 /// Order completed -> Debit escrow_liability (P - refunded) + Debit platform_promo_expense (D),
 /// Credit seller_pending:<shop_id>, platform_fee_revenue, shipping_fee_payable.
 #[allow(clippy::too_many_arguments)]
@@ -571,6 +599,62 @@ pub fn build_escrow_settle_tx(
 /// `seller_net_vnd - fee_offset_vnd`, plus `platform_fee_revenue` and `shipping_fee_payable`.
 #[allow(clippy::too_many_arguments)]
 pub fn build_escrow_settle_tx_with_fee_offset(
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    platform_promo_debit_vnd: i64,
+    seller_net_vnd: i64,
+    fee_offset_vnd: i64,
+    commission_vnd: i64,
+    shipping_fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    build_escrow_settle_tx_inner(
+        legacy_escrow_settle_idempotency_key(order_id, shop_id),
+        order_id,
+        shop_id,
+        escrow_debit_vnd,
+        platform_promo_debit_vnd,
+        seller_net_vnd,
+        fee_offset_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        channel,
+    )
+}
+
+/// Allocation-scoped escrow settlement transaction (L-34 / IDEM-01): identical accounting lines
+/// to `build_escrow_settle_tx_with_fee_offset` with a unique per-allocation `idempotency_key`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_escrow_settle_tx_for_allocation(
+    allocation_id: Uuid,
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    platform_promo_debit_vnd: i64,
+    seller_net_vnd: i64,
+    fee_offset_vnd: i64,
+    commission_vnd: i64,
+    shipping_fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    build_escrow_settle_tx_inner(
+        escrow_settle_idempotency_key(allocation_id, order_id, shop_id),
+        order_id,
+        shop_id,
+        escrow_debit_vnd,
+        platform_promo_debit_vnd,
+        seller_net_vnd,
+        fee_offset_vnd,
+        commission_vnd,
+        shipping_fee_vnd,
+        channel,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_escrow_settle_tx_inner(
+    idempotency_key: String,
     order_id: &str,
     shop_id: &str,
     escrow_debit_vnd: i64,
@@ -648,7 +732,7 @@ pub fn build_escrow_settle_tx_with_fee_offset(
     }
 
     let draft = LedgerTransactionDraft {
-        idempotency_key: format!("escrow-settle:{order_id}:{shop_id}"),
+        idempotency_key,
         reference_type: "escrow_settle".to_string(),
         reference_id: order_id.to_string(),
         description: format!("Settle completed order {order_id} escrow for shop {shop_id}"),
@@ -666,8 +750,42 @@ pub fn build_escrow_release_tx(
     seller_net_vnd: i64,
     channel: ChannelAttribution,
 ) -> Result<LedgerTransactionDraft> {
+    build_escrow_release_tx_inner(
+        legacy_escrow_release_idempotency_key(order_id, shop_id),
+        order_id,
+        shop_id,
+        seller_net_vnd,
+        channel,
+    )
+}
+
+/// Allocation-scoped escrow release transaction (L-34 / IDEM-01): identical accounting lines
+/// to `build_escrow_release_tx` with a unique per-allocation `idempotency_key`.
+pub fn build_escrow_release_tx_for_allocation(
+    allocation_id: Uuid,
+    order_id: &str,
+    shop_id: &str,
+    seller_net_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    build_escrow_release_tx_inner(
+        escrow_release_idempotency_key(allocation_id, order_id, shop_id),
+        order_id,
+        shop_id,
+        seller_net_vnd,
+        channel,
+    )
+}
+
+fn build_escrow_release_tx_inner(
+    idempotency_key: String,
+    order_id: &str,
+    shop_id: &str,
+    seller_net_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
     let draft = LedgerTransactionDraft {
-        idempotency_key: format!("escrow-release:{order_id}:{shop_id}"),
+        idempotency_key,
         reference_type: "escrow_release".to_string(),
         reference_id: order_id.to_string(),
         description: format!(
@@ -1102,6 +1220,115 @@ pub fn build_post_settlement_buyer_return_shipping_fee_tx(
     Ok(draft)
 }
 
+/// Generalized buyer-borne return shipping fee transaction combining optional pre-settlement
+/// `escrow_liability` debit, optional post-settlement clawback debits, and optional
+/// `platform_promo_expense` overflow into a single balanced `return-shipping-fee:{return_id}` entry
+/// when an order spans multiple allocations (e.g. original payment + prepaid address surcharge).
+#[allow(clippy::too_many_arguments)]
+pub fn build_combined_buyer_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    seller_from_pending_vnd: i64,
+    seller_from_available_vnd: i64,
+    seller_to_receivable_vnd: i64,
+    commission_reversal_vnd: i64,
+    shipping_reversal_vnd: i64,
+    overflow_expense_vnd: i64,
+    fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    let sid = shop_id.trim();
+    if rid.is_empty() || oid.is_empty() || sid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id, order_id, and shop_id are required".to_string(),
+        ));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+
+    let mut lines = Vec::with_capacity(8);
+    if escrow_debit_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_ESCROW_LIABILITY,
+            AccountType::Liability,
+            None,
+            escrow_debit_vnd,
+        ));
+    }
+    if seller_from_pending_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_pending(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_pending_vnd,
+        ));
+    }
+    if seller_from_available_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_available(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_available_vnd,
+        ));
+    }
+    if seller_to_receivable_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_fee_receivable(sid),
+            AccountType::Asset,
+            Some(sid.to_string()),
+            seller_to_receivable_vnd,
+        ));
+    }
+    if commission_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_FEE_REVENUE,
+            AccountType::Revenue,
+            None,
+            commission_reversal_vnd,
+        ));
+    }
+    if shipping_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_SHIPPING_FEE_PAYABLE,
+            AccountType::Liability,
+            None,
+            shipping_reversal_vnd,
+        ));
+    }
+    if overflow_expense_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_PROMO_EXPENSE,
+            AccountType::Expense,
+            None,
+            overflow_expense_vnd,
+        ));
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, ReturnFeeBearer::Buyer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
 /// Legacy single-step seller payout helper retained for reference ledger tests:
 /// Debit seller_available:<shop_id>, Credit gateway_clearing.
 pub fn build_seller_payout_tx(
@@ -1171,6 +1398,20 @@ pub struct SellerBalance {
 // =============================================================================
 // PostgreSQL Persistence Functions
 // =============================================================================
+
+/// Returns true if a ledger transaction with `idempotency_key` already exists inside `tx`.
+pub async fn has_transaction_key_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    idempotency_key: &str,
+) -> Result<bool> {
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM ledger_transactions WHERE idempotency_key = $1)",
+    )
+    .bind(idempotency_key)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(exists)
+}
 
 /// Posts a double-entry transaction inside an active PostgreSQL transaction.
 /// Returns `Ok(Some(tx_id))` if newly posted, or `Ok(None)` if `idempotency_key` already existed.

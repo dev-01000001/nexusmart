@@ -3036,7 +3036,7 @@ func markMatchingReturnRefundTx(
 	refID := strings.TrimSpace(params.RefundID)
 	var updAmt bool
 	var amt int64
-	if params.AmountVND > 0 {
+	if params.AmountVND > 0 && (rrLocked.RefundAmountVND <= 0 || params.AmountVND > rrLocked.RefundAmountVND) {
 		updAmt = true
 		amt = params.AmountVND
 	}
@@ -3081,8 +3081,38 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 		}
 	}
 
+	effectiveOrderID := strings.TrimSpace(params.OrderID)
+	if strings.HasPrefix(effectiveOrderID, AddressSurchargeRefPrefix) {
+		chID := strings.TrimPrefix(effectiveOrderID, AddressSurchargeRefPrefix)
+		ch, chErr := q.GetOrderAddressChangeByID(ctx, chID)
+		if chErr != nil {
+			if !errors.Is(chErr, pgx.ErrNoRows) {
+				return false, chErr
+			}
+			if pid := strings.TrimSpace(params.PaymentID); pid != "" {
+				ch, chErr = q.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+			}
+		}
+		if chErr != nil {
+			if errors.Is(chErr, pgx.ErrNoRows) {
+				if err := tx.Commit(ctx); err != nil {
+					return false, err
+				}
+				return false, nil
+			}
+			return false, chErr
+		}
+		if !IsAppliedPaidAddressSurcharge(ch) {
+			if err := tx.Commit(ctx); err != nil {
+				return false, err
+			}
+			return false, nil
+		}
+		effectiveOrderID = ch.OrderID
+	}
+
 	if params.PendingOnly {
-		if err := markMatchingReturnRefundTx(ctx, q, params.OrderID, params, false); err != nil {
+		if err := markMatchingReturnRefundTx(ctx, q, effectiveOrderID, params, false); err != nil {
 			return false, err
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -3091,9 +3121,9 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 		return false, nil
 	}
 
-	if params.OrderID != "" {
+	if effectiveOrderID != "" {
 		note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
-		peek, err := q.GetOrderByID(ctx, params.OrderID)
+		peek, err := q.GetOrderByID(ctx, effectiveOrderID)
 		if err == nil {
 			// Lock all orders in the group in deterministic order so we can sync checkout_groups.payment_status safely.
 			groupOrders, gErr := q.ListOrdersByCheckoutGroupForUpdate(ctx, peek.CheckoutGroupID)
@@ -3103,15 +3133,25 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 			var ord db.Order
 			found := false
 			for _, o := range groupOrders {
-				if o.ID == params.OrderID {
+				if o.ID == effectiveOrderID {
 					ord = o
 					found = true
 					break
 				}
 			}
-			// PAY-B6: ignore refund events for a non-current payment_id.
+			// PAY-B6: ignore refund events for a non-current payment_id (while allowing applied paid
+			// address-change surcharge payments whose amount was added to orders.total_payable_vnd).
 			// P2-2: clamp single-order refund delta to remaining payable so duplicate/oversized events never exceed TotalPayableVND.
-			if found && (params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID) {
+			paymentMatches := params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID
+			if found && !paymentMatches && params.PaymentID != "" {
+				ch, chErr := q.GetOrderAddressChangeBySurchargePaymentID(ctx, params.PaymentID)
+				if chErr == nil && ch.OrderID == ord.ID && IsAppliedPaidAddressSurcharge(ch) {
+					paymentMatches = true
+				} else if chErr != nil && !errors.Is(chErr, pgx.ErrNoRows) {
+					return false, chErr
+				}
+			}
+			if found && paymentMatches {
 				avail := max64(0, ord.TotalPayableVND-ord.RefundedVND)
 				delta := min(max64(0, params.AmountVND), avail)
 				newRefunded := ord.RefundedVND + delta

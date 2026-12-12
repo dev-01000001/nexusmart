@@ -307,9 +307,23 @@ const (
 	AddressChangeStateAborted           = "ABORTED"
 )
 
+// AddressSurchargeRefPrefix is the canonical prefix used for prepaid address-change surcharge
+// order_group_id and idempotency_key values (UC-B26).
+const AddressSurchargeRefPrefix = "address-surcharge:"
+
 // IsAddressChangeTerminal reports whether an order_address_changes intent has reached a terminal state.
 func IsAddressChangeTerminal(state string) bool {
 	return state == AddressChangeStateCompleted || state == AddressChangeStateAborted
+}
+
+// IsAppliedPaidAddressSurcharge reports whether ch is a prepaid address-change surcharge whose
+// payment succeeded and whose surcharge amount was applied onto orders.total_payable_vnd.
+func IsAppliedPaidAddressSurcharge(ch db.OrderAddressChange) bool {
+	return ch.NeedsSurchargePayment &&
+		ch.SurchargePaid &&
+		ch.SurchargeAmountVND > 0 &&
+		strings.TrimSpace(ch.SurchargePaymentID) != "" &&
+		(ch.State == AddressChangeStateApplied || ch.State == AddressChangeStateCompleted)
 }
 
 // EscapeILIKEPattern escapes wildcard characters for PostgreSQL ILIKE ... ESCAPE '\'.
@@ -1355,6 +1369,7 @@ type Store interface {
 	GetOrderAddressChangeByOrderAndIdemKey(ctx context.Context, orderID, idemKey string) (*db.OrderAddressChange, error)
 	GetOrderAddressChangeByID(ctx context.Context, id string) (*db.OrderAddressChange, error)
 	GetOrderAddressChangeBySurchargePaymentID(ctx context.Context, paymentID string) (*db.OrderAddressChange, error)
+	ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]db.OrderAddressChange, error)
 	HasOpenOrderAddressChange(ctx context.Context, orderID string) (bool, error)
 	OpenOrderAddressChange(ctx context.Context, params OpenAddressChangeParams) (*OpenAddressChangeResult, error)
 	SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error)

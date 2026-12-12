@@ -18,6 +18,7 @@ import (
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
+	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
@@ -1619,7 +1620,7 @@ func (s *OrderService) initiatePrepaidAddressSurcharge(
 		ExpiresAt:      timestamppb.New(expAt),
 		ShopAllocations: []*paymentv1.ShopAllocation{
 			{
-				OrderId:             surchargeRef,
+				OrderId:             ord.ID,
 				OrderCode:           ord.OrderCode,
 				ShopId:              ord.ShopID,
 				SubtotalVnd:         0,
@@ -1875,4 +1876,281 @@ func (s *OrderService) refundAddressChangeSurchargeBestEffort(ctx context.Contex
 		s.logger.ErrorContext(ctx, "failed to refund prepaid address-change surcharge after abort",
 			"change_id", ch.ID, "order_id", ch.OrderID, "payment_id", ch.SurchargePaymentID, "amount_vnd", ch.SurchargeAmountVND, "error", err)
 	}
+}
+
+// paymentRefundLeg represents one payment-scoped CreateRefund call when an order's payable balance
+// spans the original checkout payment (P1) and one or more applied prepaid address-change surcharges (P2...).
+type paymentRefundLeg struct {
+	PaymentID      string
+	OrderID        string
+	AmountVND      int64
+	IdempotencyKey string
+	IsSurcharge    bool
+}
+
+func surchargeRefsFromChanges(changes []db.OrderAddressChange) []string {
+	if len(changes) == 0 {
+		return nil
+	}
+	refs := make([]string, 0, len(changes))
+	seen := make(map[string]struct{}, len(changes))
+	for _, ch := range changes {
+		if !store.IsAppliedPaidAddressSurcharge(ch) {
+			continue
+		}
+		ref := addressSurchargeRefPrefix + ch.ID
+		if _, dup := seen[ref]; dup {
+			continue
+		}
+		seen[ref] = struct{}{}
+		refs = append(refs, ref)
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return refs
+}
+
+func (s *OrderService) listAppliedPaidSurchargeRefs(ctx context.Context, orderID string) ([]string, error) {
+	changes, err := s.store.ListAppliedPaidAddressSurchargesByOrderID(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	return surchargeRefsFromChanges(changes), nil
+}
+
+func (s *OrderService) isAppliedPaidSurchargePayment(ctx context.Context, orderID, paymentID string) (bool, error) {
+	pid := strings.TrimSpace(paymentID)
+	if pid == "" {
+		return false, nil
+	}
+	ch, err := s.store.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return ch != nil && ch.OrderID == orderID && store.IsAppliedPaidAddressSurcharge(*ch), nil
+}
+
+// resolveOrderIDFromRefundPayload maps a legacy surcharge order_id ("address-surcharge:<ch_id>")
+// back to its real order ID when the surcharge was applied to the order. Returns ("", false, nil)
+// for aborted/unapplied surcharges so callers skip order-level financial side effects.
+func (s *OrderService) resolveOrderIDFromRefundPayload(ctx context.Context, payload events.PaymentRefundedPayload) (string, bool, error) {
+	oid := strings.TrimSpace(payload.OrderID)
+	if !strings.HasPrefix(oid, addressSurchargeRefPrefix) {
+		return oid, oid != "", nil
+	}
+	chID := strings.TrimPrefix(oid, addressSurchargeRefPrefix)
+	ch, err := s.store.GetOrderAddressChangeByID(ctx, chID)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return "", false, err
+		}
+		if pid := strings.TrimSpace(payload.PaymentID); pid != "" {
+			ch, err = s.store.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+		}
+	}
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	if ch == nil || !store.IsAppliedPaidAddressSurcharge(*ch) {
+		return "", false, nil
+	}
+	return ch.OrderID, true, nil
+}
+
+// inspectFullyRefundedPayments queries PaymentService.GetPayment when an order has both applied
+// paid surcharges and already-recorded refunds (`ord.RefundedVND > 0`), so out-of-order settlement
+// retries (e.g. surcharge settled before primary payment) attribute already-refunded balances to
+// the exact payment that settled instead of overflowing or conflicting on idempotency keys.
+func (s *OrderService) inspectFullyRefundedPayments(
+	ctx context.Context,
+	ord db.Order,
+	surcharges []db.OrderAddressChange,
+) map[string]bool {
+	if len(surcharges) == 0 || ord.RefundedVND <= 0 || s.clients.Payment == nil {
+		return nil
+	}
+	out := make(map[string]bool)
+	check := func(pid string) {
+		pid = strings.TrimSpace(pid)
+		if pid == "" {
+			return
+		}
+		resp, err := s.clients.Payment.GetPayment(ctx, &paymentv1.GetPaymentRequest{PaymentId: pid})
+		if err == nil && resp.GetPayment() != nil &&
+			resp.GetPayment().GetStatus() == paymentv1.PaymentStatus_PAYMENT_STATUS_REFUNDED {
+			out[pid] = true
+		}
+	}
+	check(ord.PaymentID)
+	for _, ch := range surcharges {
+		if store.IsAppliedPaidAddressSurcharge(ch) {
+			check(ch.SurchargePaymentID)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// planOrderRefundLegs splits a desired refund target (already <= ord.TotalPayableVND - ord.RefundedVND)
+// across the original order payment P1 and any applied paid surcharge payments P2..Pn so no individual
+// payment's CreateRefund call ever exceeds its own paid allocation cap (L-29 / REF-01).
+//
+// Each surcharge leg passes OrderId = "address-surcharge:<ch_id>", which matches both new surcharge
+// allocations (payment.order_id == "address-surcharge:<ch_id>", alloc.order_id == ord.ID) and legacy
+// pre-fix surcharge allocations (alloc.order_id == "address-surcharge:<ch_id>").
+func planOrderRefundLegs(
+	ord db.Order,
+	surcharges []db.OrderAddressChange,
+	targetRefundVND int64,
+	primaryIdemKey string,
+	fullyRefundedPayments map[string]bool,
+) []paymentRefundLeg {
+	if targetRefundVND <= 0 {
+		return nil
+	}
+	maxOrderRemaining := maxInt64(0, ord.TotalPayableVND-ord.RefundedVND)
+	if targetRefundVND > maxOrderRemaining {
+		targetRefundVND = maxOrderRemaining
+	}
+	if targetRefundVND <= 0 {
+		return nil
+	}
+
+	applied := make([]db.OrderAddressChange, 0, len(surcharges))
+	var totalSurchargeVND int64
+	for _, ch := range surcharges {
+		if !store.IsAppliedPaidAddressSurcharge(ch) {
+			continue
+		}
+		applied = append(applied, ch)
+		totalSurchargeVND += ch.SurchargeAmountVND
+	}
+	if len(applied) == 0 {
+		if strings.TrimSpace(ord.PaymentID) == "" {
+			return nil
+		}
+		return []paymentRefundLeg{
+			{
+				PaymentID:      strings.TrimSpace(ord.PaymentID),
+				OrderID:        ord.ID,
+				AmountVND:      targetRefundVND,
+				IdempotencyKey: primaryIdemKey,
+				IsSurcharge:    false,
+			},
+		}
+	}
+
+	primaryCap := maxInt64(0, ord.TotalPayableVND-totalSurchargeVND)
+	alreadyRefunded := maxInt64(0, ord.RefundedVND)
+
+	// Attribute known fully-refunded payments first so out-of-order settlements never skew caps.
+	primaryConsumed := int64(0)
+	surchargeConsumed := make([]int64, len(applied))
+	if fullyRefundedPayments[strings.TrimSpace(ord.PaymentID)] && primaryCap > 0 {
+		take := min(primaryCap, alreadyRefunded)
+		primaryConsumed = take
+		alreadyRefunded -= take
+	}
+	for i, ch := range applied {
+		if fullyRefundedPayments[strings.TrimSpace(ch.SurchargePaymentID)] && ch.SurchargeAmountVND > 0 {
+			take := min(ch.SurchargeAmountVND, alreadyRefunded)
+			surchargeConsumed[i] = take
+			alreadyRefunded -= take
+		}
+	}
+	// Attribute any remaining previously refunded balance in canonical order: P1 first, then P2..Pn.
+	if alreadyRefunded > 0 && primaryCap > primaryConsumed {
+		take := min(primaryCap-primaryConsumed, alreadyRefunded)
+		primaryConsumed += take
+		alreadyRefunded -= take
+	}
+	for i, ch := range applied {
+		if alreadyRefunded <= 0 {
+			break
+		}
+		remCap := ch.SurchargeAmountVND - surchargeConsumed[i]
+		if remCap > 0 {
+			take := min(remCap, alreadyRefunded)
+			surchargeConsumed[i] += take
+			alreadyRefunded -= take
+		}
+	}
+
+	need := targetRefundVND
+	legs := make([]paymentRefundLeg, 0, 1+len(applied))
+	primaryAvail := maxInt64(0, primaryCap-primaryConsumed)
+	if need > 0 && primaryAvail > 0 && strings.TrimSpace(ord.PaymentID) != "" {
+		amt := min(need, primaryAvail)
+		legs = append(legs, paymentRefundLeg{
+			PaymentID:      strings.TrimSpace(ord.PaymentID),
+			OrderID:        ord.ID,
+			AmountVND:      amt,
+			IdempotencyKey: primaryIdemKey,
+			IsSurcharge:    false,
+		})
+		need -= amt
+	}
+	for i, ch := range applied {
+		if need <= 0 {
+			break
+		}
+		avail := maxInt64(0, ch.SurchargeAmountVND-surchargeConsumed[i])
+		if avail <= 0 {
+			continue
+		}
+		amt := min(need, avail)
+		surPID := strings.TrimSpace(ch.SurchargePaymentID)
+		legs = append(legs, paymentRefundLeg{
+			PaymentID:      surPID,
+			OrderID:        addressSurchargeRefPrefix + ch.ID,
+			AmountVND:      amt,
+			IdempotencyKey: primaryIdemKey + ":" + surPID,
+			IsSurcharge:    true,
+		})
+		need -= amt
+	}
+	return legs
+}
+
+func (s *OrderService) refundOrderAcrossPayments(
+	ctx context.Context,
+	ord db.Order,
+	targetRefundVND int64,
+	reason string,
+	primaryIdemKey string,
+) error {
+	if targetRefundVND <= 0 || s.clients.Payment == nil {
+		return nil
+	}
+	surcharges, err := s.store.ListAppliedPaidAddressSurchargesByOrderID(ctx, ord.ID)
+	if err != nil {
+		return fmt.Errorf("list applied address surcharges for order %s: %w", ord.ID, err)
+	}
+	fullyRefunded := s.inspectFullyRefundedPayments(ctx, ord, surcharges)
+	legs := planOrderRefundLegs(ord, surcharges, targetRefundVND, primaryIdemKey, fullyRefunded)
+	for _, leg := range legs {
+		leg := leg
+		if rErr := clients.RetryIdempotent(ctx, 3, func(c context.Context) error {
+			_, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+				PaymentId:      leg.PaymentID,
+				OrderId:        leg.OrderID,
+				AmountVnd:      leg.AmountVND,
+				Reason:         reason,
+				IdempotencyKey: leg.IdempotencyKey,
+			})
+			return err
+		}); rErr != nil {
+			return rErr
+		}
+	}
+	return nil
 }

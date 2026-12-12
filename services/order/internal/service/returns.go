@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -977,11 +978,15 @@ func (s *OrderService) AdminResolveReturn(ctx context.Context, req *orderv1.Admi
 				params.ClearReturnFee = true
 			}
 		}
+		rejectSurchargeRefs, sErr := s.listAppliedPaidSurchargeRefs(ctx, agg.Request.OrderID)
+		if sErr != nil {
+			return nil, mapStoreError(sErr)
+		}
 		params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_CLOSED
 		params.DeadlineAt = nil
 		params.Note = rejectNote
 		params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
-			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+			return s.buildOrderCompletedOutbox(ord, traceID, traceparent, rejectSurchargeRefs...)
 		}
 	case orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_EXCHANGE:
 		retAgg, exErr := s.executeReturnExchange(
@@ -1155,6 +1160,30 @@ func returnRefundIdempotencyKey(orderID string, attempt int32) string {
 	return statemachine.ReturnRefundIdempotencyKey(orderID, attempt)
 }
 
+func isReturnSurchargeRefundKey(orderID string, attempt int32, idemKey string) bool {
+	prefix := returnRefundIdempotencyKey(orderID, attempt) + ":"
+	return strings.HasPrefix(strings.TrimSpace(idemKey), prefix)
+}
+
+func recordedAmountForRefundID(timeline []db.OrderTimelineEvent, refundID string) (int64, bool) {
+	prefix := store.PaymentRefundTimelinePrefix(refundID)
+	if prefix == "" {
+		return 0, false
+	}
+	for _, ev := range timeline {
+		if ev.ActorID == "payment-service" && ev.ActorRole == "system" && strings.HasPrefix(ev.Note, prefix) {
+			rest := strings.TrimPrefix(ev.Note, prefix)
+			fields := strings.Fields(rest)
+			if len(fields) > 0 {
+				if v, err := strconv.ParseInt(fields[0], 10, 64); err == nil && v > 0 {
+					return v, true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
 // executeRefundingSideEffects runs all idempotent post-commit side effects for a REFUNDING return
 // (conditional RestockOrderItems, CreateRefund, and ReleasePromotionShop) and marks it REFUNDED once all succeed.
 // When ShouldRestock && !RestockDone (seller confirmed returned goods received), stock is restocked immediately
@@ -1203,8 +1232,17 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		}
 	}
 
+	surcharges, sErr := s.store.ListAppliedPaidAddressSurchargesByOrderID(compCtx, ord.ID)
+	if sErr != nil {
+		return nil, fmt.Errorf("list applied address surcharges for return %s (order %s): %w", curRR.ID, ord.ID, sErr)
+	}
+	surchargeRefs := surchargeRefsFromChanges(surcharges)
+	ranAllLegsThisCall := false
+
 	// 2. Refund remaining unrefunded balance P - refunded_vnd (or min(refund_amount_vnd, remaining)
 	// for migrated phase-0b partial returns; applies to both online and delivered COD).
+	// When the order has applied prepaid address-change surcharge payments (UC-B26 / L-29 / REF-01),
+	// split the refund per payment (primary payment P1 up to its remaining cap, surcharge payment(s) for the rest).
 	if !curRR.RefundDone {
 		// F11: Already waiting for two-person checker approval — never create another refund or mark REFUNDED.
 		if strings.EqualFold(curRR.RefundApprovalStatus, "PENDING_APPROVAL") {
@@ -1226,22 +1264,28 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			if s.clients.Payment == nil {
 				return nil, fmt.Errorf("CreateRefund for return %s (order %s): payment client is not configured", curRR.ID, ord.ID)
 			}
-			if strings.TrimSpace(ord.PaymentID) == "" {
+			fullyRefunded := s.inspectFullyRefundedPayments(compCtx, ord, surcharges)
+			baseKey := returnRefundIdempotencyKey(ord.ID, curRR.RefundAttempt)
+			legs := planOrderRefundLegs(ord, surcharges, remaining, baseKey, fullyRefunded)
+			if len(legs) == 0 {
 				return nil, fmt.Errorf("CreateRefund for return %s (order %s): order payment_id is empty for remaining %d VND", curRR.ID, ord.ID, remaining)
 			}
+
+			primaryLeg := legs[0]
 			reqBy := ""
-			if curRR.RequireApprovalIfLarge {
+			requireApproval := curRR.RequireApprovalIfLarge && !primaryLeg.IsSurcharge
+			if requireApproval {
 				reqBy = strings.TrimSpace(curRR.RefundRequestedBy)
 			}
 			var refundObj *paymentv1.Refund
 			if rErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
 				resp, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-					PaymentId:              ord.PaymentID,
-					OrderId:                ord.ID,
-					AmountVnd:              remaining,
+					PaymentId:              primaryLeg.PaymentID,
+					OrderId:                primaryLeg.OrderID,
+					AmountVnd:              primaryLeg.AmountVND,
 					Reason:                 "Order return refund",
-					IdempotencyKey:         returnRefundIdempotencyKey(ord.ID, curRR.RefundAttempt),
-					RequireApprovalIfLarge: curRR.RequireApprovalIfLarge,
+					IdempotencyKey:         primaryLeg.IdempotencyKey,
+					RequireApprovalIfLarge: requireApproval,
 					RequestedBy:            reqBy,
 				})
 				if err != nil {
@@ -1253,13 +1297,13 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 				return nil, fmt.Errorf("CreateRefund for return %s (order %s): %w", curRR.ID, ord.ID, rErr)
 			}
 
-			actualRefunded := remaining
+			primaryActual := primaryLeg.AmountVND
 			refundID := ""
 			refundStatus := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
 			approvalNote := ""
 			if refundObj != nil {
 				if refundObj.GetAmountVnd() > 0 {
-					actualRefunded = refundObj.GetAmountVnd()
+					primaryActual = refundObj.GetAmountVnd()
 				}
 				refundID = strings.TrimSpace(refundObj.GetRefundId())
 				refundStatus = refundObj.GetStatus()
@@ -1269,15 +1313,15 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			switch refundStatus {
 			case paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL:
 				// F11: Persist PENDING_APPROVAL + refund_id so watchdog skips this return and return stays REFUNDING.
-				// If an out-of-order payment.refund_rejected or payment.refunded already settled this return,
-				// UpdateReturnRefundApprovalState returns ErrInvalidReturnTransition and we return the latest state cleanly.
+				// Surcharge leg(s) are deferred until checker approves and primary leg settles.
+				saveTotal := remaining
 				if _, uErr := s.store.UpdateReturnRefundApprovalState(
 					compCtx,
 					curRR.ID,
 					refundID,
 					"PENDING_APPROVAL",
 					false,
-					&actualRefunded,
+					&saveTotal,
 				); uErr != nil {
 					if !errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
 						return nil, fmt.Errorf("record PENDING_APPROVAL refund state for return %s: %w", curRR.ID, uErr)
@@ -1288,11 +1332,66 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 				}
 				return latest, nil
 
-			case paymentv1.RefundStatus_REFUND_STATUS_PENDING, paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW:
-				// qa-order4-06: Refund created in payment_db but money transfer is not yet settled
-				// (e.g. VietQR awaiting buyer bank account + admin SettleRefund, or async ZaloPay).
+			case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
+				// F11: Checker already rejected this refund (e.g. crash recovery replay of idempotent CreateRefund).
+				return s.transitionReturnRefundRejectedLocked(
+					compCtx,
+					curRR,
+					refundID,
+					"payment-service",
+					fallbackStr(approvalNote, "Large refund approval rejected by checker"),
+				)
+
+			case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
+				return nil, fmt.Errorf("CreateRefund for return %s (order %s) returned FAILED status", curRR.ID, ord.ID)
+			}
+
+			// Execute any remaining surcharge legs before persisting RefundID so transient failures
+			// retry cleanly and idempotently on the next watchdog tick.
+			actualRefunded := primaryActual
+			anyPending := refundStatus == paymentv1.RefundStatus_REFUND_STATUS_PENDING ||
+				refundStatus == paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW
+			for _, leg := range legs[1:] {
+				leg := leg
+				var surObj *paymentv1.Refund
+				if rErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
+					resp, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+						PaymentId:              leg.PaymentID,
+						OrderId:                leg.OrderID,
+						AmountVnd:              leg.AmountVND,
+						Reason:                 "Order return refund",
+						IdempotencyKey:         leg.IdempotencyKey,
+						RequireApprovalIfLarge: false,
+					})
+					if err != nil {
+						return err
+					}
+					surObj = resp.GetRefund()
+					return nil
+				}); rErr != nil {
+					return nil, fmt.Errorf("CreateRefund surcharge %s for return %s (order %s): %w", leg.PaymentID, curRR.ID, ord.ID, rErr)
+				}
+				legAmt := leg.AmountVND
+				legSt := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
+				if surObj != nil {
+					if surObj.GetAmountVnd() > 0 {
+						legAmt = surObj.GetAmountVnd()
+					}
+					legSt = surObj.GetStatus()
+				}
+				if legSt == paymentv1.RefundStatus_REFUND_STATUS_FAILED {
+					return nil, fmt.Errorf("CreateRefund surcharge %s for return %s (order %s) returned FAILED status", leg.PaymentID, curRR.ID, ord.ID)
+				}
+				if legSt == paymentv1.RefundStatus_REFUND_STATUS_PENDING || legSt == paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW {
+					anyPending = true
+				}
+				actualRefunded += legAmt
+			}
+
+			if anyPending {
+				// qa-order4-06: At least one refund leg is awaiting bank transfer / async settlement.
 				// Keep return in REFUNDING with refund_id persisted and refund_done=false until
-				// payment.refund_settled arrives (unless an out-of-order settlement already marked refund_done=true).
+				// payment.refund_settled arrives.
 				approvalSt := ""
 				if curRR.RequireApprovalIfLarge {
 					approvalSt = "APPROVED"
@@ -1322,21 +1421,7 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 					}
 					return latest, nil
 				}
-
-			case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
-				// F11: Checker already rejected this refund (e.g. crash recovery replay of idempotent CreateRefund).
-				return s.transitionReturnRefundRejectedLocked(
-					compCtx,
-					curRR,
-					refundID,
-					"payment-service",
-					fallbackStr(approvalNote, "Large refund approval rejected by checker"),
-				)
-
-			case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
-				return nil, fmt.Errorf("CreateRefund for return %s (order %s) returned FAILED status", curRR.ID, ord.ID)
-
-			default:
+			} else {
 				approvalSt := ""
 				if curRR.RequireApprovalIfLarge {
 					approvalSt = "APPROVED"
@@ -1358,6 +1443,7 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 				} else if updated != nil {
 					curRR = *updated
 				}
+				ranAllLegsThisCall = true
 			}
 		} else {
 			if ord.TotalPayableVND == 0 {
@@ -1368,6 +1454,80 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			// never overwrite with 0 when recovering after CreateRefund + payment.refunded already settled the full amount.
 			if updated, uErr := s.store.UpdateReturnSideEffectProgress(compCtx, curRR.ID, true, false, false, refundAmtToSave); uErr == nil && updated != nil {
 				curRR = *updated
+			}
+		}
+	}
+
+	// 2b. When primary refund settled (e.g. after F11 PENDING_APPROVAL approval or async VietQR
+	// settlement arriving before surcharge settlement), ensure every required surcharge refund leg
+	// has been created and settled before finalizing REFUNDING -> REFUNDED (L-29 / REF-01).
+	if !ranAllLegsThisCall && len(surcharges) > 0 && s.clients.Payment != nil {
+		freshOrdAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID)
+		if gErr != nil {
+			return nil, fmt.Errorf("reload order %s for return surcharge check: %w", curRR.OrderID, gErr)
+		}
+		ordAgg = freshOrdAgg
+		ord = freshOrdAgg.Order
+
+		var surTarget int64
+		if !isPartial {
+			surTarget = store.ResolveReturnRefundTarget(ord, curRR, false)
+		} else if curRR.RefundAmountVND > 0 {
+			var totalSur int64
+			for _, ch := range surcharges {
+				if store.IsAppliedPaidAddressSurcharge(ch) {
+					totalSur += ch.SurchargeAmountVND
+				}
+			}
+			primaryCap := maxInt64(0, ord.TotalPayableVND-totalSur)
+			primaryRec, ok := recordedAmountForRefundID(freshOrdAgg.Timeline, curRR.RefundID)
+			if !ok {
+				primaryRec = min(curRR.RefundAmountVND, primaryCap)
+			}
+			surNeededTotal := maxInt64(0, curRR.RefundAmountVND-primaryRec)
+			// Any return that spills into surcharge legs consumes 100% of primaryCap first,
+			// so settled surcharge amount is `max(0, ord.RefundedVND - primaryCap)`.
+			surAlreadySettled := maxInt64(0, ord.RefundedVND-primaryCap)
+			surTarget = maxInt64(0, surNeededTotal-surAlreadySettled)
+		}
+		if surTarget > 0 {
+			fullyRefunded := s.inspectFullyRefundedPayments(compCtx, ord, surcharges)
+			baseKey := returnRefundIdempotencyKey(ord.ID, curRR.RefundAttempt)
+			legs := planOrderRefundLegs(ord, surcharges, surTarget, baseKey, fullyRefunded)
+			for _, leg := range legs {
+				if !leg.IsSurcharge {
+					continue
+				}
+				leg := leg
+				var surObj *paymentv1.Refund
+				if rErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
+					resp, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+						PaymentId:              leg.PaymentID,
+						OrderId:                leg.OrderID,
+						AmountVnd:              leg.AmountVND,
+						Reason:                 "Order return refund",
+						IdempotencyKey:         leg.IdempotencyKey,
+						RequireApprovalIfLarge: false,
+					})
+					if err != nil {
+						return err
+					}
+					surObj = resp.GetRefund()
+					return nil
+				}); rErr != nil {
+					return nil, fmt.Errorf("CreateRefund surcharge %s for return %s (order %s): %w", leg.PaymentID, curRR.ID, ord.ID, rErr)
+				}
+				if surObj != nil {
+					switch surObj.GetStatus() {
+					case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
+						return nil, fmt.Errorf("CreateRefund surcharge %s for return %s (order %s) returned FAILED status", leg.PaymentID, curRR.ID, ord.ID)
+					case paymentv1.RefundStatus_REFUND_STATUS_PENDING, paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW:
+						if reloaded, lErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); lErr == nil {
+							return reloaded, nil
+						}
+						return latest, nil
+					}
+				}
 			}
 		}
 	}
@@ -1427,7 +1587,7 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 		Traceparent:                      traceparent,
 		Now:                              s.nowFn(),
 		BuildPartialCompletedOutboxFn: func(o db.Order, effectiveRefundedVND int64) (db.InsertOutboxEventParams, error) {
-			return s.buildOrderCompletedOutboxWithEffectiveRefunded(o, effectiveRefundedVND, traceID, traceparent)
+			return s.buildOrderCompletedOutboxWithEffectiveRefunded(o, effectiveRefundedVND, traceID, traceparent, surchargeRefs...)
 		},
 	}
 	res, err := s.store.TransitionReturnRequest(compCtx, transitionParams)
@@ -1603,8 +1763,9 @@ func (s *OrderService) onPaymentRefundSettledForReturn(ctx context.Context, payl
 		payloadRefID := strings.TrimSpace(payload.RefundID)
 		if curRR.RefundDone {
 			// Refund already marked done (atomically inside RecordPaymentRefunded TX or earlier attempt);
-			// finish remaining promo/restock/REFUNDED side effects when event matches this return.
+			// finish remaining surcharge/promo/restock/REFUNDED side effects when event matches this return.
 			if statemachine.MatchReturnRefundEvent(curRR.OrderID, curRR.RefundID, curRR.RefundAttempt, payloadRefID, payload.IdempotencyKey) == statemachine.ReturnRefundMatchMatched ||
+				isReturnSurchargeRefundKey(curRR.OrderID, curRR.RefundAttempt, payload.IdempotencyKey) ||
 				strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED") {
 				shouldExecute = true
 				rrSnapshot = curRR
@@ -1632,7 +1793,7 @@ func (s *OrderService) onPaymentRefundSettledForReturn(ctx context.Context, payl
 		compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 		defer cancel()
 		var amtPtr *int64
-		if payload.AmountVND > 0 {
+		if payload.AmountVND > 0 && (curRR.RefundAmountVND <= 0 || payload.AmountVND > curRR.RefundAmountVND) {
 			amt := payload.AmountVND
 			amtPtr = &amt
 		}
@@ -1810,6 +1971,11 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 	curStatus := statemachine.StringToReturnStatus(rr.Status)
 	traceID, traceparent := traceMetaFromContext(ctx)
 
+	deadlineSurchargeRefs, sErr := s.listAppliedPaidSurchargeRefs(ctx, rr.OrderID)
+	if sErr != nil {
+		return sErr
+	}
+
 	params := store.ReturnTransitionParams{
 		ReturnRequestID:        rr.ID,
 		ExpectedStatus:         curStatus,
@@ -1885,7 +2051,7 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 				params.ClearReturnFee = cancelled
 				params.Note = closeNote
 				params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
-					return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+					return s.buildOrderCompletedOutbox(ord, traceID, traceparent, deadlineSurchargeRefs...)
 				}
 			}
 		}
@@ -1900,7 +2066,7 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 		params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_CLOSED
 		params.Note = "Closed automatically: buyer did not escalate rejection within deadline"
 		params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
-			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+			return s.buildOrderCompletedOutbox(ord, traceID, traceparent, deadlineSurchargeRefs...)
 		}
 	case orderv1.ReturnStatus_RETURN_STATUS_RECEIVED:
 		shouldRestock := true
@@ -1917,7 +2083,7 @@ func (s *OrderService) processExpiredReturnDeadline(ctx context.Context, returnI
 		params.TargetStatus = orderv1.ReturnStatus_RETURN_STATUS_CLOSED
 		params.Note = "Closed automatically: buyer did not provide requested evidence within deadline"
 		params.BuildCompletedOutboxFn = func(ord db.Order) (db.InsertOutboxEventParams, error) {
-			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+			return s.buildOrderCompletedOutbox(ord, traceID, traceparent, deadlineSurchargeRefs...)
 		}
 	default:
 		return nil
@@ -2178,6 +2344,10 @@ func (s *OrderService) executeReturnExchange(
 	if itemWeight <= 0 {
 		itemWeight = 500
 	}
+	exSurchargeRefs, sErr := s.listAppliedPaidSurchargeRefs(ctx, agg.Request.OrderID)
+	if sErr != nil {
+		return nil, mapStoreError(sErr)
+	}
 	txParams := store.ReturnExchangeParams{
 		ReturnRequestID:      retID,
 		ExpectedStatus:       expectedStatus,
@@ -2203,7 +2373,7 @@ func (s *OrderService) executeReturnExchange(
 		Traceparent: traceparent,
 		Now:         now,
 		BuildCompletedOutboxFn: func(ord db.Order) (db.InsertOutboxEventParams, error) {
-			return s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+			return s.buildOrderCompletedOutbox(ord, traceID, traceparent, exSurchargeRefs...)
 		},
 	}
 	if isAdmin {

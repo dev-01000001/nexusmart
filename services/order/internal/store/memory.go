@@ -2628,7 +2628,7 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 			if refID := strings.TrimSpace(params.RefundID); refID != "" {
 				rr.RefundID = refID
 			}
-			if params.AmountVND > 0 {
+			if params.AmountVND > 0 && (rr.RefundAmountVND <= 0 || params.AmountVND > rr.RefundAmountVND) {
 				rr.RefundAmountVND = params.AmountVND
 			}
 			rr.UpdatedAt = now
@@ -2652,13 +2652,42 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 			ProcessedAt: now,
 		}
 	}
+	effectiveOrderID := strings.TrimSpace(params.OrderID)
+	if strings.HasPrefix(effectiveOrderID, AddressSurchargeRefPrefix) {
+		chID := strings.TrimPrefix(effectiveOrderID, AddressSurchargeRefPrefix)
+		ch, ok := m.addressChanges[chID]
+		if !ok && strings.TrimSpace(params.PaymentID) != "" {
+			pid := strings.TrimSpace(params.PaymentID)
+			for _, cand := range m.addressChanges {
+				if cand.SurchargePaymentID == pid {
+					ch = cand
+					ok = true
+					break
+				}
+			}
+		}
+		if !ok || !IsAppliedPaidAddressSurcharge(ch) {
+			return false, nil
+		}
+		effectiveOrderID = ch.OrderID
+	}
 	if params.PendingOnly {
-		m.markMatchingReturnRefundLocked(params.OrderID, params, false, now)
+		m.markMatchingReturnRefundLocked(effectiveOrderID, params, false, now)
 		return false, nil
 	}
 	note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
-	if ord, ok := m.orders[params.OrderID]; ok {
-		if params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID {
+	if ord, ok := m.orders[effectiveOrderID]; ok {
+		paymentMatches := params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID
+		if !paymentMatches && strings.TrimSpace(params.PaymentID) != "" {
+			pid := strings.TrimSpace(params.PaymentID)
+			for _, ch := range m.addressChanges {
+				if ch.SurchargePaymentID == pid && ch.OrderID == ord.ID && IsAppliedPaidAddressSurcharge(ch) {
+					paymentMatches = true
+					break
+				}
+			}
+		}
+		if paymentMatches {
 			avail := max64(0, ord.TotalPayableVND-ord.RefundedVND)
 			delta := min(max64(0, params.AmountVND), avail)
 			ord.RefundedVND += delta

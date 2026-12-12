@@ -2726,6 +2726,19 @@ pub fn is_address_surcharge_idempotency_key(key: Option<&str>) -> bool {
         .is_some_and(|k| k.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX))
 }
 
+/// Returns true when `payment` is a prepaid address-change surcharge intent (`address-surcharge:<ch_id>`).
+pub fn is_address_surcharge_payment(payment: &PaymentRecord) -> bool {
+    is_address_surcharge_idempotency_key(payment.idempotency_key.as_deref())
+        || payment
+            .order_id
+            .trim()
+            .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX)
+        || payment
+            .order_group_id
+            .trim()
+            .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX)
+}
+
 /// Returns true when `key` carries the canonical `reconciliation-topup:<item_id>` prefix.
 pub fn is_reconciliation_topup_idempotency_key(key: Option<&str>) -> bool {
     key.map(str::trim)
@@ -3026,6 +3039,32 @@ pub fn validate_refund_cap(
 /// out-of-order cancellation paths never double-refund a sub-order.
 pub fn order_cancel_refund_key(order_id: &str) -> String {
     format!("order-cancel-refund:{}", order_id.trim())
+}
+
+/// Deterministic idempotency key shared by both synchronous `OrderService.CancelOrder`
+/// (`CreateRefund`) and asynchronous `order.cancelled` NATS consumer for prepaid
+/// address-change surcharge payments (`address-surcharge:<ch_id>`), scoped by `payment_id`
+/// so primary and surcharge refunds never collide on the same `(order_id)` (L-29 / REF-01).
+pub fn order_cancel_surcharge_refund_key(order_id: &str, payment_id: Uuid) -> String {
+    format!("order-cancel-refund:{}:{payment_id}", order_id.trim())
+}
+
+/// Returns true when a legacy `(order_id, shop_id)` escrow ledger idempotency key
+/// (`escrow-settle:{order_id}:{shop_id}` / `escrow-release:{order_id}:{shop_id}`) uniquely
+/// identifies this allocation and must suppress re-posting under the per-allocation key if
+/// already present in `ledger_transactions` from pre-deploy data (L-34 / IDEM-01).
+///
+/// New surcharge allocations share the real `order_id` with the original order payment, so
+/// the legacy `(order_id, shop_id)` key belongs to the original payment rather than the
+/// surcharge; returning `false` ensures the surcharge still posts under its per-allocation key.
+pub fn allocation_uses_legacy_escrow_key_guard(
+    is_surcharge_payment: bool,
+    alloc_order_id: &str,
+) -> bool {
+    !is_surcharge_payment
+        || alloc_order_id
+            .trim()
+            .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

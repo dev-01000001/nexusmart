@@ -3343,6 +3343,86 @@ func (q *Queries) IsEventProcessed(ctx context.Context, eventID string) (bool, e
 	return exists, err
 }
 
+const listAppliedPaidAddressSurchargesByOrderID = `-- name: ListAppliedPaidAddressSurchargesByOrderID :many
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+FROM order_address_changes
+WHERE order_id = $1
+  AND needs_surcharge_payment = TRUE
+  AND surcharge_paid = TRUE
+  AND surcharge_amount_vnd > 0
+  AND surcharge_payment_id <> ''
+  AND state IN ('APPLIED', 'COMPLETED')
+ORDER BY created_at ASC, id ASC
+`
+
+func (q *Queries) ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]OrderAddressChange, error) {
+	rows, err := q.db.Query(ctx, listAppliedPaidAddressSurchargesByOrderID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderAddressChange{}
+	for rows.Next() {
+		var i OrderAddressChange
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.BuyerID,
+			&i.IdempotencyKey,
+			&i.RequestHash,
+			&i.NewAddressJSON,
+			&i.CarrierCode,
+			&i.ServiceCode,
+			&i.OldCarrierCode,
+			&i.OldServiceCode,
+			&i.OldTrackingCode,
+			&i.HadShipment,
+			&i.ShipmentCancelled,
+			&i.OldShippingFeeVND,
+			&i.NewShippingFeeVND,
+			&i.AppliedShippingFeeVND,
+			&i.OldTotalPayableVND,
+			&i.NewTotalPayableVND,
+			&i.FeeAdjusted,
+			&i.NeedsCODAdjust,
+			&i.CODAdjusted,
+			&i.State,
+			&i.ShipmentRecreated,
+			&i.ShipmentQueued,
+			&i.ShipmentJobID,
+			&i.NewTrackingCode,
+			&i.OutboxEmitted,
+			&i.Attempts,
+			&i.NextAttemptAt,
+			&i.ClaimedUntil,
+			&i.ClaimToken,
+			&i.AbortCode,
+			&i.LastError,
+			&i.TraceID,
+			&i.Traceparent,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ShipmentUpdatedInPlace,
+			&i.NeedsSurchargePayment,
+			&i.SurchargeAmountVND,
+			&i.SurchargePaymentID,
+			&i.SurchargePaymentMethod,
+			&i.SurchargeQRURL,
+			&i.SurchargeQRCode,
+			&i.SurchargePayURL,
+			&i.SurchargeExpiresAt,
+			&i.SurchargePaid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFinalizedRollupDates = `-- name: ListFinalizedRollupDates :many
 SELECT to_char(report_date, 'YYYY-MM-DD')::text AS report_date
 FROM order_daily_rollup_days

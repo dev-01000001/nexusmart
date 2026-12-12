@@ -436,6 +436,10 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 	} else if hasOpenChange {
 		return nil, mapStoreError(store.ErrAddressChangeInProgress)
 	}
+	cancelSurchargeRefs, sErr := s.listAppliedPaidSurchargeRefs(ctx, agg.Order.ID)
+	if sErr != nil {
+		return nil, mapStoreError(sErr)
+	}
 
 	var (
 		cancelledTracking  string
@@ -487,6 +491,10 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 				ordPaid := statemachine.IsOnlineMethod(ord.PaymentMethod) &&
 					strings.EqualFold(ord.PaymentStatus, "SUCCEEDED") &&
 					ord.TotalPayableVND > 0
+				var sRefs []string
+				if ord.ID == agg.Order.ID {
+					sRefs = cancelSurchargeRefs
+				}
 				payload, _ := json.Marshal(events.OrderCancelledPayload{
 					OrderID:          ord.ID,
 					OrderCode:        ord.OrderCode,
@@ -495,6 +503,7 @@ func (s *OrderService) cancelOrderInternal(ctx context.Context, agg *store.Order
 					StorefrontShopID: ord.StorefrontShopID,
 					Reason:           reason,
 					WasPaid:          ordPaid,
+					SurchargeRefs:    sRefs,
 				})
 				return []db.InsertOutboxEventParams{
 					{
@@ -657,24 +666,16 @@ func (s *OrderService) compensateCancelledOrder(
 	}
 
 	if s.clients.Payment != nil {
-		if wasPaid && prevOrd.PaymentID != "" {
-			// Review-A P0-1: refund only the remaining unrefunded balance.
+		if wasPaid {
+			// Review-A P0-1 + L-29 (REF-01): refund only the remaining unrefunded balance,
+			// split per payment across primary payment P1 and any applied paid surcharge payments.
 			remaining := prevOrd.TotalPayableVND - prevOrd.RefundedVND
 			if remaining > 0 {
-				if err := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
-					_, rErr := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-						PaymentId:      prevOrd.PaymentID,
-						OrderId:        prevOrd.ID,
-						AmountVnd:      remaining,
-						Reason:         reason,
-						IdempotencyKey: "order-cancel-refund:" + prevOrd.ID,
-					})
-					return rErr
-				}); err != nil {
+				if err := s.refundOrderAcrossPayments(compCtx, prevOrd, remaining, reason, "order-cancel-refund:"+prevOrd.ID); err != nil {
 					return fmt.Errorf("create refund on cancelled paid order %s: %w", prevOrd.ID, err)
 				}
 			}
-		} else if !wasPaid && !hasActiveSibling {
+		} else if !hasActiveSibling {
 			if err := cancelPaymentIgnoreTerminal(); err != nil {
 				return fmt.Errorf("cancel payment on cancelled order %s: %w", prevOrd.ID, err)
 			}
@@ -1130,8 +1131,12 @@ func (s *OrderService) completeDeliveredOrder(
 	if err := s.requireCheckoutPaymentInitialized(ctx, ord.CheckoutGroupID); err != nil {
 		return nil, err
 	}
+	surchargeRefs, err := s.listAppliedPaidSurchargeRefs(ctx, ord.ID)
+	if err != nil {
+		return nil, mapStoreError(err)
+	}
 	traceID, traceparent := traceMetaFromContext(ctx)
-	outboxEv, err := s.buildOrderCompletedOutbox(ord, traceID, traceparent)
+	outboxEv, err := s.buildOrderCompletedOutbox(ord, traceID, traceparent, surchargeRefs...)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "%v", err)
 	}

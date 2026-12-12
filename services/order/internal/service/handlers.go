@@ -390,11 +390,17 @@ func (s *OrderService) applySettledPaymentRefund(ctx context.Context, eventID, e
 	}); err != nil {
 		return err
 	}
-	if strings.TrimSpace(payload.OrderID) != "" {
-		if err := s.onPaymentRefundSettledForReturn(ctx, payload, fromSettlement); err != nil {
+	effectiveOrderID, ok, err := s.resolveOrderIDFromRefundPayload(ctx, payload)
+	if err != nil {
+		return err
+	}
+	if ok {
+		resolvedPayload := payload
+		resolvedPayload.OrderID = effectiveOrderID
+		if err := s.onPaymentRefundSettledForReturn(ctx, resolvedPayload, fromSettlement); err != nil {
 			return err
 		}
-		if err := s.clawbackCompletedOrderRewardOnRefund(ctx, payload); err != nil {
+		if err := s.clawbackCompletedOrderRewardOnRefund(ctx, resolvedPayload); err != nil {
 			return err
 		}
 	}
@@ -436,7 +442,13 @@ func (s *OrderService) clawbackCompletedOrderRewardOnRefund(ctx context.Context,
 
 	for _, ord := range candidates {
 		if payload.PaymentID != "" && ord.PaymentID != "" && ord.PaymentID != payload.PaymentID {
-			continue
+			isSur, sErr := s.isAppliedPaidSurchargePayment(ctx, ord.ID, payload.PaymentID)
+			if sErr != nil {
+				return fmt.Errorf("check surcharge payment %s for order %s reward clawback: %w", payload.PaymentID, ord.ID, sErr)
+			}
+			if !isSur {
+				continue
+			}
 		}
 		if statemachine.StringToStatus(ord.Status) != orderv1.OrderStatus_ORDER_STATUS_COMPLETED {
 			continue
@@ -690,22 +702,14 @@ func (s *OrderService) compensateReturnedOrder(
 		}
 	}
 
-	// Review-A P0-1: if order was paid online, refund only the remaining unrefunded balance.
+	// Review-A P0-1 + L-29 (REF-01): if order was paid online, refund only the remaining unrefunded
+	// balance, split per payment across primary payment P1 and any applied paid surcharge payments.
 	wasPaidOnline := statemachine.IsOnlineMethod(ord.PaymentMethod) &&
 		strings.EqualFold(ord.PaymentStatus, "SUCCEEDED") &&
 		ord.TotalPayableVND > 0
 	remaining := ord.TotalPayableVND - ord.RefundedVND
-	if wasPaidOnline && remaining > 0 && ord.PaymentID != "" && s.clients.Payment != nil {
-		if rErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
-			_, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-				PaymentId:      ord.PaymentID,
-				OrderId:        ord.ID,
-				AmountVnd:      remaining,
-				Reason:         "Order returned to seller",
-				IdempotencyKey: "order-return-refund:" + ord.ID,
-			})
-			return err
-		}); rErr != nil {
+	if wasPaidOnline && remaining > 0 && s.clients.Payment != nil {
+		if rErr := s.refundOrderAcrossPayments(compCtx, ord, remaining, "Order returned to seller", "order-return-refund:"+ord.ID); rErr != nil {
 			return fmt.Errorf("create refund for returned order %s: %w", ord.ID, rErr)
 		}
 	}

@@ -335,6 +335,14 @@ func (s *PostgresStore) GetOrderAddressChangeBySurchargePaymentID(ctx context.Co
 	return &row, nil
 }
 
+func (s *PostgresStore) ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]db.OrderAddressChange, error) {
+	oid := strings.TrimSpace(orderID)
+	if oid == "" {
+		return nil, nil
+	}
+	return s.queries.ListAppliedPaidAddressSurchargesByOrderID(ctx, oid)
+}
+
 func (s *PostgresStore) SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
 	now := params.Now
 	if now.IsZero() {

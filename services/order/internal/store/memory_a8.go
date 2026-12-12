@@ -443,6 +443,28 @@ func (m *MemoryStore) GetOrderAddressChangeBySurchargePaymentID(_ context.Contex
 	return nil, ErrNotFound
 }
 
+func (m *MemoryStore) ListAppliedPaidAddressSurchargesByOrderID(_ context.Context, orderID string) ([]db.OrderAddressChange, error) {
+	oid := strings.TrimSpace(orderID)
+	if oid == "" {
+		return nil, nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []db.OrderAddressChange
+	for _, ch := range m.addressChanges {
+		if ch.OrderID == oid && IsAppliedPaidAddressSurcharge(ch) {
+			out = append(out, cloneAddressChange(ch))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
 func (m *MemoryStore) SaveAddressChangeSurchargePayment(_ context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
 	now := params.Now
 	if now.IsZero() {
