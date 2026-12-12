@@ -44,7 +44,7 @@ export function SitePreviewContent({
   skuAttributesById,
   collectionProductsBySlug,
 }: SitePreviewContentProps) {
-  const brandName = config.theme.brand_name?.trim() || shop.name || "Cửa hàng của bạn";
+  const brandName = config.theme.brand_name?.trim() || shop.name || "Tên cửa hàng";
   const primaryProduct = products[0];
 
   const renderCartPreview = () => {

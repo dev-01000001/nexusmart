@@ -53,7 +53,7 @@ export function buildPreviewStorefrontDataset(opts: {
   sellerProducts?: readonly GwSellerProduct[];
 }): PreviewStorefrontDataset {
   const shopId = opts.shopId || "preview-shop";
-  const shopName = opts.shopName.trim() || "Cửa hàng của bạn";
+  const shopName = opts.shopName.trim() || "Tên cửa hàng";
   const shop: SitePublicShopDTO = {
     id: shopId,
     name: shopName,
