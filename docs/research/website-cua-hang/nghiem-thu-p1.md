@@ -62,7 +62,13 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
   - Chạy lại ngay sau đó thì đạt.
 - **Sau khi làm gọn, `test:unit` vẫn 1245/1246, cùng ca thời gian ở load 94.**
   - Lint, format, tsc và build sạch.
-- **Gate đủ (`make lint/test/test-db/e2e/e2e-web` qua `snap-gate.sh`) chưa chạy.** Khoá stack audit đang thuộc phiên `cau-chu`.
+- **`make lint` trên bản chụp `9bbaecc3`: 0.**
+- **`make test` trên bản chụp:**
+  - Go: 122 gói ok, 0 FAIL. Rust: tất cả `test result: ok`.
+  - `test-py` báo 1 lỗi vì bản chụp `git archive` không có `.git`. Test `f18_f21_deploy_rollback_test` gọi `git log`.
+  - Chạy lại `make test-py` trong worktree (checkout git thật, cùng code): 0.
+  - Log ở `.runs/website-cua-hang/gate-9bbaecc3/`.
+- **Phần gate cần stack (`up`, `test-db`, `e2e`, `e2e-web` qua `snap-gate.sh`) chưa chạy.** Khoá stack audit đang thuộc phiên `cau-chu`.
 
 ## 5. Bảo mật và kiến trúc
 
