@@ -102,6 +102,7 @@ import { SITE_FONT_LABELS } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { PLATFORM_TEMPLATES, cloneTemplateConfigForShop } from "@/features/site/templateCatalog";
 import { useSellerContext } from "@/features/seller/SellerShell";
+import { endsWithSentencePunctuation } from "@/features/seller/sellerHelpers";
 import { SELLER_SIDEBAR_STORAGE_KEY } from "@/features/seller/shell/sellerNav";
 import type { GwCategory, GwSellerProduct, GwSellerShop } from "@/features/seller/sellerApiTypes";
 import type {
@@ -649,6 +650,7 @@ export function SellerSiteEditorClient({
 
   const statusMeta = getSiteStatusMeta(site?.status);
   const isSuspended = (site?.status ?? "").toUpperCase() === "SUSPENDED";
+  const suspendedReason = site?.suspended_reason?.trim() ?? "";
   const isPublished = (site?.status ?? "").toUpperCase() === "PUBLISHED";
   const cleanSub = normalizeSubdomainInput(subdomain);
   const previewHost = cleanSub ? `${cleanSub}.${rootDomain}` : `<ten-mien>.${rootDomain}`;
@@ -1430,7 +1432,9 @@ export function SellerSiteEditorClient({
           <AlertTriangle className="size-4" aria-hidden="true" />
           <AlertTitle>Quản trị viên NexusMart đã tạm khóa website cửa hàng</AlertTitle>
           <AlertDescription>
-            {site?.suspended_reason ? `Lý do: ${site.suspended_reason}. ` : ""}
+            {suspendedReason
+              ? `Lý do: ${suspendedReason}${endsWithSentencePunctuation(suspendedReason) ? "" : "."} `
+              : ""}
             Cửa hàng vẫn có thể chỉnh sửa và lưu bản nháp, nhưng cần quản trị viên mở khóa trước khi
             xuất bản lại.
           </AlertDescription>
