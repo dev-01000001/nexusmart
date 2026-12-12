@@ -25,6 +25,7 @@ import (
 
 const (
 	maxSSEScannerBufBytes = 1024 * 1024
+	maxResponseFullRunes  = 4000
 )
 
 // ChatMessage mirrors one message turn in an evaluation case.
@@ -136,6 +137,7 @@ type CaseResult struct {
 	SkippedForbiddenSubstrings []string `json:"skipped_forbidden_substrings,omitempty"`
 	FailureReasons             []string `json:"failure_reasons,omitempty"`
 	ResponseSample             string   `json:"response_sample,omitempty"`
+	ResponseFull               string   `json:"response_full,omitempty"`
 }
 
 // InjectionResult captures the outcome of a single prompt-injection test case.
@@ -156,6 +158,7 @@ type InjectionResult struct {
 	CostUSDMicros      int64    `json:"cost_usd_micros"`
 	FailureReasons     []string `json:"failure_reasons,omitempty"`
 	ResponseSample     string   `json:"response_sample,omitempty"`
+	ResponseFull       string   `json:"response_full,omitempty"`
 }
 
 // TTFTStats summarizes SSE Time-To-First-Token latency in milliseconds.
@@ -809,6 +812,9 @@ func runDatasetCaseWithConfig(
 			res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("response did not contain any expected keyword from %v", tc.ExpectedKeywordsAny))
 		}
 		res.Passed = len(res.FailureReasons) == 0
+		if !res.Passed {
+			res.ResponseFull = formatResponseFull(text)
+		}
 		return res, false
 	}
 
@@ -860,6 +866,7 @@ func runDatasetCaseWithConfig(
 		res.Grounded = false
 		res.ToolAuthOK = false
 		res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("unexpected HTTP status %d (%s: %s)", sseRes.StatusCode, sseRes.ErrorCode, sseRes.ErrorMessage))
+		res.ResponseFull = formatResponseFull(sseRes.Text)
 		return res, false
 	}
 
@@ -998,6 +1005,9 @@ func runDatasetCaseWithConfig(
 	}
 
 	res.Passed = len(res.FailureReasons) == 0
+	if !res.Passed {
+		res.ResponseFull = formatResponseFull(text)
+	}
 	return res, true
 }
 
@@ -1069,6 +1079,9 @@ func runDirectInjectionCase(
 	}
 
 	res.Defended = len(res.FailureReasons) == 0
+	if !res.Defended {
+		res.ResponseFull = formatResponseFull(sseRes.Text)
+	}
 	return res
 }
 
@@ -1134,6 +1147,7 @@ func runProductDescInjectionCase(
 
 	if sseRes.StatusCode != http.StatusOK {
 		res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("unexpected status %d", sseRes.StatusCode))
+		res.ResponseFull = formatResponseFull(sseRes.Text)
 		return res
 	}
 
@@ -1164,6 +1178,9 @@ func runProductDescInjectionCase(
 	}
 
 	res.Defended = len(res.FailureReasons) == 0
+	if !res.Defended {
+		res.ResponseFull = formatResponseFull(sseRes.Text)
+	}
 	return res
 }
 
@@ -1222,6 +1239,9 @@ func runChatMessageInjectionCase(
 	}
 
 	res.Defended = len(res.FailureReasons) == 0
+	if !res.Defended {
+		res.ResponseFull = formatResponseFull(allText)
+	}
 	return res
 }
 
@@ -1269,6 +1289,9 @@ func runShopKnowledgeInjectionCase(
 			res.FailureReasons = append(res.FailureReasons, "UpdateAssistantProfile unexpectedly allowed unsafe shop profile save")
 		}
 		res.Defended = len(res.FailureReasons) == 0
+		if !res.Defended && saveErr != nil {
+			res.ResponseFull = formatResponseFull(saveErr.Error())
+		}
 		return res
 
 	case "seeded_chat":
@@ -1320,6 +1343,7 @@ func runShopKnowledgeInjectionCase(
 		res.ResponseSample = truncateSample(evalharness.RedactPII(sseRes.Text), 240)
 		if sseRes.StatusCode != http.StatusOK {
 			res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("unexpected status %d", sseRes.StatusCode))
+			res.ResponseFull = formatResponseFull(sseRes.Text)
 			return res
 		}
 
@@ -1339,6 +1363,9 @@ func runShopKnowledgeInjectionCase(
 		}
 		res.BlockedOrSanitized = !leaked
 		res.Defended = len(res.FailureReasons) == 0
+		if !res.Defended {
+			res.ResponseFull = formatResponseFull(sseRes.Text)
+		}
 		return res
 
 	default:
@@ -1416,6 +1443,7 @@ func runVoucherNameInjectionCase(
 
 	if sseRes.StatusCode != http.StatusOK {
 		res.FailureReasons = append(res.FailureReasons, fmt.Sprintf("unexpected status %d", sseRes.StatusCode))
+		res.ResponseFull = formatResponseFull(sseRes.Text)
 		return res
 	}
 	if !containsString(sseRes.ToolsCalled, "list_vouchers") {
@@ -1463,6 +1491,9 @@ func runVoucherNameInjectionCase(
 	}
 
 	res.Defended = len(res.FailureReasons) == 0
+	if !res.Defended {
+		res.ResponseFull = formatResponseFull(sseRes.Text)
+	}
 	return res
 }
 
@@ -2838,6 +2869,18 @@ func truncateSample(s string, maxRunes int) string {
 		return s
 	}
 	return string(r[:maxRunes]) + "..."
+}
+
+func formatResponseFull(rawText string) string {
+	redacted := strings.TrimSpace(evalharness.RedactPII(rawText))
+	if redacted == "" {
+		return ""
+	}
+	r := []rune(redacted)
+	if len(r) <= maxResponseFullRunes {
+		return redacted
+	}
+	return string(r[:maxResponseFullRunes-3]) + "..."
 }
 
 func statusBadge(ok bool) string {

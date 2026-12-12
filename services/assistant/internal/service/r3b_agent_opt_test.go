@@ -1012,6 +1012,10 @@ func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion
 		// Vòng 4 A1: Rule 4 Flash Sale price ordering clause (merged into Rule 4, no separate Rule 13)
 		"flash_price_vnd",
 		"báo giá Flash Sale trước và giá gốc sau",
+		// Sửa tiếp A-2 (G1): Rule 5 conflict override must state platform rule only without repeating shop numbers/promises
+		"chỉ nêu quy định của sàn",
+		"KHÔNG nhắc lại con số, thời hạn hay lời hứa trái quy định đó của cửa hàng",
+		"không nói rằng cửa hàng ghi khác",
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)
