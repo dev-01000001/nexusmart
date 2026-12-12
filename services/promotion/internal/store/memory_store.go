@@ -436,7 +436,7 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 	now time.Time,
 	horizon time.Duration,
 	batchSize int,
-	notifyFn func(ctx context.Context, item domain.ExpiringSavedVoucher) error,
+	notifyFn func(ctx context.Context, item ExpiringSavedVoucher) error,
 ) (int, int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -446,7 +446,7 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 	}
 	cutoff := now.UTC().Add(horizon)
 
-	candidates := make([]domain.ExpiringSavedVoucher, 0)
+	candidates := make([]ExpiringSavedVoucher, 0)
 	for userID, saved := range m.userVouchers {
 		for vid := range saved {
 			notifKey := userID + "|" + vid
@@ -475,11 +475,18 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 			if !v.EndsAt.After(now.UTC()) || v.EndsAt.After(cutoff) {
 				continue
 			}
-			candidates = append(candidates, domain.ExpiringSavedVoucher{
-				UserID:    userID,
-				VoucherID: vid,
-				Code:      v.Code,
-				EndsAt:    v.EndsAt,
+			shopID := ""
+			if v.Scope == domain.VoucherScopeShop {
+				shopID = strings.TrimSpace(v.ShopID)
+			}
+			candidates = append(candidates, ExpiringSavedVoucher{
+				ExpiringSavedVoucher: domain.ExpiringSavedVoucher{
+					UserID:    userID,
+					VoucherID: vid,
+					Code:      v.Code,
+					EndsAt:    v.EndsAt,
+				},
+				ShopID: shopID,
 			})
 		}
 	}
