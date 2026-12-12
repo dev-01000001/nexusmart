@@ -307,9 +307,23 @@ const (
 	AddressChangeStateAborted           = "ABORTED"
 )
 
+// AddressSurchargeRefPrefix is the canonical prefix used for prepaid address-change surcharge
+// order_group_id and idempotency_key values (UC-B26).
+const AddressSurchargeRefPrefix = "address-surcharge:"
+
 // IsAddressChangeTerminal reports whether an order_address_changes intent has reached a terminal state.
 func IsAddressChangeTerminal(state string) bool {
 	return state == AddressChangeStateCompleted || state == AddressChangeStateAborted
+}
+
+// IsAppliedPaidAddressSurcharge reports whether ch is a prepaid address-change surcharge whose
+// payment succeeded and whose surcharge amount was applied onto orders.total_payable_vnd.
+func IsAppliedPaidAddressSurcharge(ch db.OrderAddressChange) bool {
+	return ch.NeedsSurchargePayment &&
+		ch.SurchargePaid &&
+		ch.SurchargeAmountVND > 0 &&
+		strings.TrimSpace(ch.SurchargePaymentID) != "" &&
+		(ch.State == AddressChangeStateApplied || ch.State == AddressChangeStateCompleted)
 }
 
 // EscapeILIKEPattern escapes wildcard characters for PostgreSQL ILIKE ... ESCAPE '\'.
@@ -1259,6 +1273,7 @@ type AddressChangeProgressUpdate struct {
 	ShipmentUpdatedInPlace bool
 	CODAdjusted            bool
 	SurchargePaid          bool
+	SurchargePaymentID     string
 	ShipmentRecreated      bool
 	ShipmentQueued         bool
 	ShipmentJobID          string
@@ -1324,6 +1339,22 @@ type FinalizeAddressChangeResult struct {
 	EmittedOutbox             bool
 }
 
+// SaveReturnRefundLegsParams atomically persists/merges frozen refund legs and related return
+// progress fields under return_requests FOR UPDATE so concurrent payment.refund_settled events
+// cannot be overwritten by an in-flight executeRefundingSideEffects call (T27b).
+type SaveReturnRefundLegsParams struct {
+	ReturnRequestID        string
+	ExpectedRefundAttempt  *int32
+	Legs                   []RefundLeg
+	PrimaryRefundID        string
+	UpdateApprovalStatus   bool
+	ApprovalStatus         string
+	RefundAmountVND        *int64
+	AllowAdjustUncreated   bool
+	ForceRefundDoneIfEmpty bool
+	TimelineNote           string
+}
+
 // Store defines the persistence contract for OrderService (Postgres in prod, Memory in unit tests).
 type Store interface {
 	GetCheckoutGroupForIdempotency(ctx context.Context, buyerID, idempotencyKey string) (*CheckoutGroupLookup, error)
@@ -1355,6 +1386,7 @@ type Store interface {
 	GetOrderAddressChangeByOrderAndIdemKey(ctx context.Context, orderID, idemKey string) (*db.OrderAddressChange, error)
 	GetOrderAddressChangeByID(ctx context.Context, id string) (*db.OrderAddressChange, error)
 	GetOrderAddressChangeBySurchargePaymentID(ctx context.Context, paymentID string) (*db.OrderAddressChange, error)
+	ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]db.OrderAddressChange, error)
 	HasOpenOrderAddressChange(ctx context.Context, orderID string) (bool, error)
 	OpenOrderAddressChange(ctx context.Context, params OpenAddressChangeParams) (*OpenAddressChangeResult, error)
 	SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error)
@@ -1362,6 +1394,8 @@ type Store interface {
 	ApplyAddressChangeToOrder(ctx context.Context, params ApplyAddressChangeParams) (*ApplyAddressChangeResult, error)
 	FinalizeAddressChangeShipment(ctx context.Context, params FinalizeAddressChangeShipmentParams) (*FinalizeAddressChangeResult, error)
 	ReleaseAddressChangeWithBackoff(ctx context.Context, id, claimToken string, nextAttemptAt time.Time, lastErr string, now time.Time) error
+	MarkAddressChangeSurchargeRefundDone(ctx context.Context, id, claimToken string, now time.Time) error
+	MarkAbortedAddressChangeSurchargePaid(ctx context.Context, id, surchargePaymentID string, now time.Time) (*db.OrderAddressChange, error)
 	RenewOrderAddressChangeLease(ctx context.Context, id, claimToken string, now time.Time, lease time.Duration) (*db.OrderAddressChange, error)
 	ClaimDueOrderAddressChanges(ctx context.Context, now time.Time, lease time.Duration, claimToken string, limit int32) ([]db.OrderAddressChange, error)
 	ClaimNextDueOrderAddressChange(ctx context.Context, now time.Time, lease time.Duration, claimToken string, excludeIDs []string) (*db.OrderAddressChange, error)
@@ -1378,6 +1412,8 @@ type Store interface {
 	MarkOrderPendingCancelCompensation(ctx context.Context, orderID string) error
 	ClearOrderPendingCancelCompensation(ctx context.Context, orderID string) error
 	ClearOrderPendingReturnCompensation(ctx context.Context, orderID string) error
+	SaveOrderCompensationRefundLegs(ctx context.Context, orderID string, legs []RefundLeg) ([]RefundLeg, error)
+	ReconcileOrderCompensationRefundLegs(ctx context.Context, orderID string, legs []RefundLeg, timelineNote string) ([]RefundLeg, error)
 	TransitionOrderPreparedForShipment(ctx context.Context, params ShipOrderParams) (*OrderAggregate, error)
 	MarkOrderShipmentQueued(ctx context.Context, params QueueShipmentParams) (*QueueShipmentOutcome, error)
 	MarkOrderShipmentJobFailedIfQueued(ctx context.Context, orderID string) (bool, error)
@@ -1399,6 +1435,7 @@ type Store interface {
 	SaveReturnShipmentInfo(ctx context.Context, params SaveReturnShipmentParams) (*ReturnAggregate, bool, error)
 	UpdateReturnSideEffectProgress(ctx context.Context, returnRequestID string, refundDone, promoReleased, restockDone bool, refundAmountVND *int64) (*db.ReturnRequest, error)
 	UpdateReturnRefundApprovalState(ctx context.Context, returnRequestID, refundID, approvalStatus string, refundDone bool, refundAmountVND *int64) (*db.ReturnRequest, error)
+	SaveReturnRefundLegs(ctx context.Context, params SaveReturnRefundLegsParams) (*db.ReturnRequest, error)
 
 	IsEventProcessed(ctx context.Context, eventID string) (bool, error)
 	MarkEventProcessed(ctx context.Context, eventID, eventType string) error

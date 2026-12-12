@@ -2726,6 +2726,19 @@ pub fn is_address_surcharge_idempotency_key(key: Option<&str>) -> bool {
         .is_some_and(|k| k.starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX))
 }
 
+/// Returns true when `payment` is a prepaid address-change surcharge intent (`address-surcharge:<ch_id>`).
+pub fn is_address_surcharge_payment(payment: &PaymentRecord) -> bool {
+    is_address_surcharge_idempotency_key(payment.idempotency_key.as_deref())
+        || payment
+            .order_id
+            .trim()
+            .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX)
+        || payment
+            .order_group_id
+            .trim()
+            .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX)
+}
+
 /// Returns true when `key` carries the canonical `reconciliation-topup:<item_id>` prefix.
 pub fn is_reconciliation_topup_idempotency_key(key: Option<&str>) -> bool {
     key.map(str::trim)
@@ -3026,6 +3039,14 @@ pub fn validate_refund_cap(
 /// out-of-order cancellation paths never double-refund a sub-order.
 pub fn order_cancel_refund_key(order_id: &str) -> String {
     format!("order-cancel-refund:{}", order_id.trim())
+}
+
+/// Deterministic idempotency key shared by both synchronous `OrderService.CancelOrder`
+/// (`CreateRefund`) and asynchronous `order.cancelled` NATS consumer for prepaid
+/// address-change surcharge payments (`address-surcharge:<ch_id>`), scoped by `payment_id`
+/// so primary and surcharge refunds never collide on the same `(order_id)` (L-29 / REF-01).
+pub fn order_cancel_surcharge_refund_key(order_id: &str, payment_id: Uuid) -> String {
+    format!("order-cancel-refund:{}:{payment_id}", order_id.trim())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3358,6 +3379,49 @@ pub fn should_require_large_refund_approval(
     }
     let effective_rolling = rolling_24h_manual_sum_vnd.max(0);
     amount_vnd >= threshold_vnd || effective_rolling.saturating_add(amount_vnd) >= threshold_vnd
+}
+
+/// Computes the effective refund amount used to evaluate F11 large-refund two-person approval
+/// (P2-1): for trusted internal `order-service` calls carrying `operation_total_vnd` across
+/// multiple payment legs (primary P1 + address surcharge P2..Pn), evaluates against
+/// `max(amount_vnd, operation_total_vnd)` so splitting a return across payments cannot bypass F11.
+pub fn effective_large_refund_approval_amount_vnd(
+    amount_vnd: i64,
+    operation_total_vnd: Option<i64>,
+    created_by_service: bool,
+) -> Result<i64> {
+    let Some(op_total) = operation_total_vnd else {
+        return Ok(amount_vnd);
+    };
+    if op_total < 0 {
+        return Err(PaymentError::Validation(
+            "operation_total_vnd must be non-negative".to_string(),
+        ));
+    }
+    if created_by_service && op_total > amount_vnd {
+        Ok(op_total)
+    } else {
+        Ok(amount_vnd)
+    }
+}
+
+/// Reports whether a locked `payment_shop_allocations` row belongs to `match_refs`
+/// (`[order_id, ...surcharge_refs]`) and still has a missing/blank `order_code` that
+/// `settle_order_to_pending_tx` must backfill (T27d P1-3).
+pub fn allocation_needs_order_code_backfill(
+    alloc_order_id: &str,
+    alloc_order_code: Option<&str>,
+    match_refs: &[String],
+) -> bool {
+    match_refs.iter().any(|r| r == alloc_order_id)
+        && alloc_order_code.map(str::trim).is_none_or(str::is_empty)
+}
+
+/// Reports whether a payment's `(method, status)` makes its `'held'` allocations eligible for
+/// escrow settlement in `settle_order_to_pending_tx` (T27f P2-2): excludes legacy pre-0004
+/// `expired`/`superseded`/`failed`/`cancelled` rows locked solely for `order_code` backfill.
+pub fn payment_status_eligible_for_settlement(method: &str, status: &str) -> bool {
+    matches!(status, "succeeded" | "refunded") || (method == "COD" && status == "pending")
 }
 
 /// Validates whether a payment / sub-order allocation has actually collected funds from the buyer

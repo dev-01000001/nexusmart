@@ -94,13 +94,14 @@ type OrderAddressUpdatedPayload struct {
 
 // OrderCancelledPayload matches docs/contracts.md Section 5.
 type OrderCancelledPayload struct {
-	OrderID          string `json:"order_id"`
-	OrderCode        string `json:"order_code"`
-	BuyerID          string `json:"buyer_id"`
-	ShopID           string `json:"shop_id"`
-	StorefrontShopID string `json:"storefront_shop_id,omitempty"`
-	Reason           string `json:"reason"`
-	WasPaid          bool   `json:"was_paid"`
+	OrderID          string   `json:"order_id"`
+	OrderCode        string   `json:"order_code"`
+	BuyerID          string   `json:"buyer_id"`
+	ShopID           string   `json:"shop_id"`
+	StorefrontShopID string   `json:"storefront_shop_id,omitempty"`
+	Reason           string   `json:"reason"`
+	WasPaid          bool     `json:"was_paid"`
+	SurchargeRefs    []string `json:"surcharge_refs,omitempty"`
 }
 
 // OrderShippedPayload matches docs/contracts.md Section 5.
@@ -163,16 +164,17 @@ type OrderReturnUpdatedPayload struct {
 
 // OrderCompletedPayload matches docs/contracts.md Section 5.
 type OrderCompletedPayload struct {
-	OrderID          string `json:"order_id"`
-	OrderCode        string `json:"order_code"`
-	BuyerID          string `json:"buyer_id"`
-	ShopID           string `json:"shop_id"`
-	StorefrontShopID string `json:"storefront_shop_id,omitempty"`
-	SubtotalVND      int64  `json:"subtotal_vnd"`
-	CommissionVND    int64  `json:"commission_vnd"`
-	PaymentFeeVND    int64  `json:"payment_fee_vnd"`
-	TotalPayableVND  int64  `json:"total_payable_vnd"`
-	CoinsReward      int64  `json:"coins_reward"`
+	OrderID          string   `json:"order_id"`
+	OrderCode        string   `json:"order_code"`
+	BuyerID          string   `json:"buyer_id"`
+	ShopID           string   `json:"shop_id"`
+	StorefrontShopID string   `json:"storefront_shop_id,omitempty"`
+	SubtotalVND      int64    `json:"subtotal_vnd"`
+	CommissionVND    int64    `json:"commission_vnd"`
+	PaymentFeeVND    int64    `json:"payment_fee_vnd"`
+	TotalPayableVND  int64    `json:"total_payable_vnd"`
+	CoinsReward      int64    `json:"coins_reward"`
+	SurchargeRefs    []string `json:"surcharge_refs,omitempty"`
 }
 
 // PaymentSucceededPayload matches docs/contracts.md Section 5.

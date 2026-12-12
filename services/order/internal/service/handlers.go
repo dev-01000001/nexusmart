@@ -346,7 +346,29 @@ func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string
 			IsPostSettlement: payload.IsPostSettlement,
 			PendingOnly:      true,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		// T27b P2-1: When checker approves leg 0 of a multi-leg F11 return on VietQR (status=pending),
+		// RecordPaymentRefunded flips refund_approval_status -> APPROVED; trigger executeRefundingSideEffects
+		// immediately if any downstream surcharge leg is still uncreated.
+		effectiveOrderID, ok, rErr := s.resolveOrderIDFromRefundPayload(ctx, payload)
+		if rErr != nil {
+			return rErr
+		}
+		if ok {
+			if retAgg, gErr := s.store.GetReturnRequest(ctx, "", effectiveOrderID); gErr == nil && retAgg != nil {
+				rr := retAgg.Request
+				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+					strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") &&
+					store.HasUncreatedRefundLeg(rr.RefundLegsJSON) {
+					if _, eErr := s.executeRefundingSideEffects(ctx, rr, nil); eErr != nil {
+						return eErr
+					}
+				}
+			}
+		}
+		return nil
 	}
 	return s.applySettledPaymentRefund(ctx, eventID, events.SubjectPaymentRefunded, payload, false)
 }
@@ -390,11 +412,17 @@ func (s *OrderService) applySettledPaymentRefund(ctx context.Context, eventID, e
 	}); err != nil {
 		return err
 	}
-	if strings.TrimSpace(payload.OrderID) != "" {
-		if err := s.onPaymentRefundSettledForReturn(ctx, payload, fromSettlement); err != nil {
+	effectiveOrderID, ok, err := s.resolveOrderIDFromRefundPayload(ctx, payload)
+	if err != nil {
+		return err
+	}
+	if ok {
+		resolvedPayload := payload
+		resolvedPayload.OrderID = effectiveOrderID
+		if err := s.onPaymentRefundSettledForReturn(ctx, resolvedPayload, fromSettlement); err != nil {
 			return err
 		}
-		if err := s.clawbackCompletedOrderRewardOnRefund(ctx, payload); err != nil {
+		if err := s.clawbackCompletedOrderRewardOnRefund(ctx, resolvedPayload); err != nil {
 			return err
 		}
 	}
@@ -436,7 +464,13 @@ func (s *OrderService) clawbackCompletedOrderRewardOnRefund(ctx context.Context,
 
 	for _, ord := range candidates {
 		if payload.PaymentID != "" && ord.PaymentID != "" && ord.PaymentID != payload.PaymentID {
-			continue
+			isSur, sErr := s.isAppliedPaidSurchargePayment(ctx, ord.ID, payload.PaymentID)
+			if sErr != nil {
+				return fmt.Errorf("check surcharge payment %s for order %s reward clawback: %w", payload.PaymentID, ord.ID, sErr)
+			}
+			if !isSur {
+				continue
+			}
 		}
 		if statemachine.StringToStatus(ord.Status) != orderv1.OrderStatus_ORDER_STATUS_COMPLETED {
 			continue
@@ -690,22 +724,14 @@ func (s *OrderService) compensateReturnedOrder(
 		}
 	}
 
-	// Review-A P0-1: if order was paid online, refund only the remaining unrefunded balance.
+	// Review-A P0-1 + L-29 (REF-01): if order was paid online, refund only the remaining unrefunded
+	// balance, split per payment across primary payment P1 and any applied paid surcharge payments.
 	wasPaidOnline := statemachine.IsOnlineMethod(ord.PaymentMethod) &&
 		strings.EqualFold(ord.PaymentStatus, "SUCCEEDED") &&
 		ord.TotalPayableVND > 0
 	remaining := ord.TotalPayableVND - ord.RefundedVND
-	if wasPaidOnline && remaining > 0 && ord.PaymentID != "" && s.clients.Payment != nil {
-		if rErr := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
-			_, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-				PaymentId:      ord.PaymentID,
-				OrderId:        ord.ID,
-				AmountVnd:      remaining,
-				Reason:         "Order returned to seller",
-				IdempotencyKey: "order-return-refund:" + ord.ID,
-			})
-			return err
-		}); rErr != nil {
+	if wasPaidOnline && remaining > 0 && s.clients.Payment != nil {
+		if rErr := s.refundOrderWithFrozenLegs(compCtx, ord, remaining, "Order returned to seller", "order-return-refund:"+ord.ID); rErr != nil {
 			return fmt.Errorf("create refund for returned order %s: %w", ord.ID, rErr)
 		}
 	}

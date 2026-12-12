@@ -1815,6 +1815,7 @@ async fn test_pg_w3b2_f11_two_person_refund_approval_attacks_and_races() {
                 idempotency_key: "idem-f11-saga".into(),
                 require_approval_if_large: false,
                 requested_by: "should-be-ignored".into(),
+                operation_total_vnd: 0,
             },
             &service_jwt(),
         ))
@@ -1840,6 +1841,7 @@ async fn test_pg_w3b2_f11_two_person_refund_approval_attacks_and_races() {
                 idempotency_key: "idem-f11-ret".into(),
                 require_approval_if_large: true,
                 requested_by: "accountant-maker".into(),
+                operation_total_vnd: 0,
             },
             &service_jwt(),
         ))

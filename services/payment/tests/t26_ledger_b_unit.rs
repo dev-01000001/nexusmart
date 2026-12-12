@@ -400,6 +400,7 @@ async fn test_t26_l30_grpc_rejects_negative_buyer_withheld_vnd() {
                 fee_vnd: 30_000,
                 bearer: PbReturnFeeBearer::Buyer as i32,
                 buyer_withheld_vnd: Some(-1),
+                surcharge_refs: vec![],
             },
             "order-service",
         ))

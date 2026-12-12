@@ -650,6 +650,9 @@ type mockPaymentClient struct {
 	onGetPayment         func(req *paymentv1.GetPaymentRequest) (*paymentv1.GetPaymentResponse, error)
 	onCancelPayment      func(req *paymentv1.CancelPaymentRequest) (*paymentv1.CancelPaymentResponse, error)
 	onCreateRefund       func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error)
+	onListRefunds        func(ctx context.Context, req *paymentv1.ListRefundsRequest) (*paymentv1.ListRefundsResponse, error)
+	listRefundsCalls     []*paymentv1.ListRefundsRequest
+	listRefundsErr       error
 	createCalls          []*paymentv1.CreatePaymentRequest
 	createAuth           []authCallSnapshot
 	createCtxErrs        []error
@@ -863,6 +866,21 @@ func (m *mockPaymentClient) CreateRefund(ctx context.Context, req *paymentv1.Cre
 			Status:    paymentv1.RefundStatus_REFUND_STATUS_DONE,
 		},
 	}, nil
+}
+
+func (m *mockPaymentClient) ListRefunds(ctx context.Context, req *paymentv1.ListRefundsRequest, _ ...grpc.CallOption) (*paymentv1.ListRefundsResponse, error) {
+	m.mu.Lock()
+	m.listRefundsCalls = append(m.listRefundsCalls, req)
+	hook := m.onListRefunds
+	lErr := m.listRefundsErr
+	m.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, req)
+	}
+	if lErr != nil {
+		return nil, lErr
+	}
+	return &paymentv1.ListRefundsResponse{}, nil
 }
 
 func (m *mockPaymentClient) GetPaymentMethodConfigs(ctx context.Context, req *paymentv1.GetPaymentMethodConfigsRequest, _ ...grpc.CallOption) (*paymentv1.GetPaymentMethodConfigsResponse, error) {

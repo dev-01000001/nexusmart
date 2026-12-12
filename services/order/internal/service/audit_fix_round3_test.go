@@ -392,6 +392,10 @@ func (c *supersedingPaymentClient) RecordReturnShippingFee(_ context.Context, re
 	}, nil
 }
 
+func (c *supersedingPaymentClient) ListRefunds(_ context.Context, _ *paymentv1.ListRefundsRequest, _ ...grpc.CallOption) (*paymentv1.ListRefundsResponse, error) {
+	return &paymentv1.ListRefundsResponse{}, nil
+}
+
 // TestReview2O_P1_3_MultiReplicaRetryPayment_DifferentKeysSerialized reproduces review2-O P1-3.
 func TestReview2O_P1_3_MultiReplicaRetryPayment_DifferentKeysSerialized(t *testing.T) {
 	buyerCtx := ctxWithUser("buyer-1", "buyer", "")

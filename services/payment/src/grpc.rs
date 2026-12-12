@@ -436,19 +436,27 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
             let payment_id = parse_optional_uuid(&req.payment_id, "payment_id")
                 .map_err(|e| e.to_tonic_status())?;
+            if req.operation_total_vnd < 0 {
+                return Err(Status::invalid_argument("operation_total_vnd must be >= 0"));
+            }
+            let operation_total_vnd =
+                (req.operation_total_vnd > 0).then_some(req.operation_total_vnd);
             let out = self
                 .service
-                .create_refund(CreateRefundInput {
-                    payment_id,
-                    order_id: req.order_id,
-                    amount_vnd: req.amount_vnd,
-                    reason: req.reason,
-                    idempotency_key: req.idempotency_key,
-                    trace_id: trace_id.clone(),
-                    require_approval_if_large,
-                    requested_by,
-                    created_by_service: caller.caller.is_service,
-                })
+                .create_refund_with_operation_total(
+                    CreateRefundInput {
+                        payment_id,
+                        order_id: req.order_id,
+                        amount_vnd: req.amount_vnd,
+                        reason: req.reason,
+                        idempotency_key: req.idempotency_key,
+                        trace_id: trace_id.clone(),
+                        require_approval_if_large,
+                        requested_by,
+                        created_by_service: caller.caller.is_service,
+                    },
+                    operation_total_vnd,
+                )
                 .await
                 .map_err(|e| e.to_tonic_status())?;
 
@@ -653,17 +661,29 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 };
 
             // Staff with `refunds.read` see all matching refunds + full bank details.
+            // Internal `order-service` service token may query refunds scoped strictly to an
+            // explicit `order_id` (required so service tokens cannot enumerate all refunds)
+            // without bank account numbers, so `order` computes per-payment refund remaining caps
+            // authoritatively from `payment_db` (L-29 / P0-1).
             // All other authenticated users (buyer, seller, or staff without `refunds.read` such
             // as `moderator`) are strictly owner-scoped to their own payments in `list_refunds`
             // (`is_admin = false`, masked bank details, 403 on another user's `order_id`).
-            let include_full_bank = caller.has_capability(CAP_REFUNDS_READ);
+            let is_order_service =
+                caller.caller.is_service && caller.caller.service == "order-service";
+            let order_id_filter = non_empty(&req.order_id).map(ToString::to_string);
+            if is_order_service && order_id_filter.is_none() {
+                return Err(Status::invalid_argument(
+                    "order_id is required when ListRefunds is called by order-service",
+                ));
+            }
+            let include_full_bank = !is_order_service && caller.has_capability(CAP_REFUNDS_READ);
             let out = self
                 .service
                 .list_refunds(ListRefundsFilter {
                     caller_user_id: non_empty(&caller.caller.user_id).map(ToString::to_string),
-                    is_admin: include_full_bank,
+                    is_admin: include_full_bank || is_order_service,
                     status: status_filter,
-                    order_id: non_empty(&req.order_id).map(ToString::to_string),
+                    order_id: order_id_filter,
                     order_code: non_empty(&req.order_code).map(ToString::to_string),
                     page: req.page,
                     page_size: req.page_size,
@@ -1603,15 +1623,18 @@ impl PaymentServiceTrait for PaymentGrpcServer {
 
             let out = self
                 .service
-                .record_return_shipping_fee(RecordReturnShippingFeeInput {
-                    return_id: req.return_id,
-                    order_id: req.order_id,
-                    shop_id: req.shop_id,
-                    fee_vnd: req.fee_vnd,
-                    bearer,
-                    buyer_withheld_vnd: req.buyer_withheld_vnd,
-                    trace_id: trace_id.clone(),
-                })
+                .record_return_shipping_fee_with_surcharges(
+                    RecordReturnShippingFeeInput {
+                        return_id: req.return_id,
+                        order_id: req.order_id,
+                        shop_id: req.shop_id,
+                        fee_vnd: req.fee_vnd,
+                        bearer,
+                        buyer_withheld_vnd: req.buyer_withheld_vnd,
+                        trace_id: trace_id.clone(),
+                    },
+                    &req.surcharge_refs,
+                )
                 .await
                 .map_err(|e| e.to_tonic_status())?;
 
@@ -2088,6 +2111,7 @@ fn to_proto_refund(r: RefundRecord, include_bank_account_number: bool) -> Refund
         provider_m_refund_id: r.provider_m_refund_id.unwrap_or_default(),
         provider_status: r.provider_status.unwrap_or_default(),
         order_code: r.order_code.unwrap_or_default(),
+        affects_escrow: Some(r.affects_escrow),
     }
 }
 
@@ -2437,6 +2461,7 @@ mod tests {
                     idempotency_key: "k1".into(),
                     require_approval_if_large: false,
                     requested_by: String::new(),
+                    operation_total_vnd: 0,
                 },
                 "seller",
                 "u-2",
@@ -2647,6 +2672,7 @@ mod tests {
                 idempotency_key: "k1".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             }),
             with_spoofed_metadata(CreateRefundRequest {
                 payment_id: String::new(),
@@ -2656,6 +2682,7 @@ mod tests {
                 idempotency_key: "k1".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             }),
         ] {
             assert_eq!(
@@ -4882,6 +4909,7 @@ mod tests {
                         idempotency_key: "k1".into(),
                         require_approval_if_large: false,
                         requested_by: String::new(),
+                        operation_total_vnd: 0,
                     },
                     role,
                     &uid,
@@ -5016,6 +5044,7 @@ mod tests {
                 idempotency_key: "k-ret-1".into(),
                 require_approval_if_large: true,
                 requested_by: "   ".into(),
+                operation_total_vnd: 0,
             }))
             .await
             .unwrap_err();
@@ -5124,6 +5153,7 @@ mod tests {
                         idempotency_key: bad_key.into(),
                         require_approval_if_large: false,
                         requested_by: String::new(),
+                        operation_total_vnd: 0,
                     },
                     "cskh",
                     "cskh-1",

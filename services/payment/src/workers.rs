@@ -1483,6 +1483,26 @@ fn extract_order_completed_subtotal_vnd(payload: &serde_json::Value) -> Option<i
     payload.get("subtotal_vnd").and_then(|v| v.as_i64())
 }
 
+/// Extracts optional `surcharge_refs` (`["address-surcharge:<ch_id>", ...]`) from `order.completed`
+/// and `order.cancelled` payloads so legacy surcharge allocations stored with synthetic `order_id`
+/// settle and refund alongside new surcharge allocations carrying the real `order_id` (L-29 / ESC-02).
+pub fn extract_order_surcharge_refs(payload: &serde_json::Value) -> Vec<String> {
+    let Some(arr) = payload.get("surcharge_refs").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let Some(raw) = item.as_str() else {
+            continue;
+        };
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !out.iter().any(|s| s == trimmed) {
+            out.push(trimmed.to_string());
+        }
+    }
+    out
+}
+
 #[tonic::async_trait]
 impl OrderEventProcessor for PaymentService {
     async fn process_event(
@@ -1496,22 +1516,31 @@ impl OrderEventProcessor for PaymentService {
             "order.completed" => {
                 let order_code = envelope.payload.get("order_code").and_then(|v| v.as_str());
                 let gross_subtotal_vnd = extract_order_completed_subtotal_vnd(&envelope.payload);
-                self.process_order_completed_event_with_details(
+                let surcharge_refs = extract_order_surcharge_refs(&envelope.payload);
+                self.process_order_completed_event_with_surcharges(
                     &envelope.event_id,
                     order_id,
                     order_code,
                     gross_subtotal_vnd,
+                    &surcharge_refs,
                     trace_id,
                 )
                 .await
                 .map(|_| ())
                 .map_err(anyhow::Error::from)
             }
-            "order.cancelled" => self
-                .process_order_cancelled_event(&envelope.event_id, order_id, trace_id)
+            "order.cancelled" => {
+                let surcharge_refs = extract_order_surcharge_refs(&envelope.payload);
+                self.process_order_cancelled_event_with_surcharges(
+                    &envelope.event_id,
+                    order_id,
+                    &surcharge_refs,
+                    trace_id,
+                )
                 .await
                 .map(|_| ())
-                .map_err(anyhow::Error::from),
+                .map_err(anyhow::Error::from)
+            }
             "order.delivered" => {
                 let tracking_code = envelope
                     .payload
