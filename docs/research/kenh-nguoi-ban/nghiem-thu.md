@@ -1,6 +1,10 @@
 # Phiên 3 – Kênh Người Bán: nghiệm thu bước 5
 
-Nhánh: `feat/r2-kenh-nguoi-ban`. Bản nghiệm thu là `c18ddd8d`: mọi số trong file này đo lại trên build `web/` của commit đó. Build chạy ở cổng 43310, nối vào gateway của stack audit (`127.0.0.1:48080`).
+Nhánh: `feat/r2-kenh-nguoi-ban`.
+
+- Phần lớn số trong file đo trên build `web/` của `c18ddd8d` (cổng 43310).
+- `c8c316bc` chỉ thêm bản sửa C3 (ẩn dòng của tab cũ khi tab mới đang tải), sửa 6 file trong `web/src/features/seller/`. Trên build của `c8c316bc` (cổng 43317) đã đo lại: C3, ô tìm, Làm mới, việc 1 và C9. Kết quả ở mục 2, 3 và 4.
+- Cả hai build nối vào gateway của stack audit (`127.0.0.1:48080`).
 
 Căn cứ: `de-xuat.md` (lỗi L*, cải tiến C*, tiêu chí nghiệm thu) và quyết định của chủ dự án ở mục 10 của file đó.
 
@@ -23,7 +27,7 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 | L5 | 390 px: icon tìm kiếm đè huy hiệu khu vực ở `/seller` và `/admin` | 390 px: huy hiệu ẩn, có chữ cho trình đọc màn hình. Đo 18 trang và tab `/admin`: bản đang chạy trên stack đè cả 18, bản nhánh không đè trang nào. | Đạt |
 | L6 | Đơn đã hủy có mã vận đơn vẫn có nút in | Đơn `NM-20261212-499EE3C3` (đã hủy): 0 nút in. Đơn có vận đơn: nút "In vận đơn" mở "Phiếu vận đơn MOCK-…". | Đạt |
 | L8 | Badge Tin nhắn đếm số tin, bộ lọc đếm hội thoại | Web đọc `unread_conversations_count` của `GET /api/v1/seller/shell` nếu có, không có thì dùng số tin như cũ (có unit test). Phiên 6 đã thêm trường này ở `c70531dc` trên `feat/r2-on-dinh-dong-goi`. | **Chưa đạt trên nhánh này**: chờ nhánh phiên 6 merge rồi đi lại trình duyệt |
-| L14 | Tạo mô tả AI lỗi nhưng bản nháp cũ vẫn bấm "Áp dụng" được | Lần 1 (tên hợp lệ): có bản nháp, 1 nút "Áp dụng vào mô tả". Lần 2 (tên có câu chèn lệnh) trả 400: 0 nút "Áp dụng", có thông báo lỗi. Có unit test. | Đạt. Câu lỗi còn chung chung: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại." |
+| L14 | Tạo mô tả AI lỗi nhưng bản nháp cũ vẫn bấm "Áp dụng" được | Lần 1 (tên hợp lệ): có bản nháp, 1 nút "Áp dụng vào mô tả". Lần 2 (tên có câu chèn lệnh) trả 400: 0 nút "Áp dụng", có thông báo lỗi. Có unit test. | Đạt. Câu lỗi còn chung chung: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.". Câu này đến từ BFF: `error-map.ts` không biết mã `GUARDRAIL_BLOCKED` của assistant nên đổi thành câu chung. Phiên 5 (chủ `error-map.ts`) sửa. |
 | L15 | Media 409 `SHOP_SUSPENDED` bị đổi thành 503 | BFF giữ 409, có câu riêng khi cửa hàng bị khóa. Có unit test. | Đạt ở unit test. Không đi trình duyệt vì phải khóa một shop trên stack dùng chung. |
 | L-20 (phiên 6 chuyển) | Tài chính ghi "10 đơn hoàn tất", báo cáo ghi 56 | Bạch Đằng: "80 đơn hoàn tất" = COMPLETED trong DB. Mẫu 100 đơn không đủ thì không hiện tổng phí tính trên mẫu. Có test tái hiện ca 10/56. | Đạt |
 | Mới: khoá prototype | (tìm ra khi rà bảo mật) `/seller/products?sort=constructor` hoặc `?sort=__proto__` làm trang lỗi render | Cả hai ra trang Sản phẩm bình thường; `sort_by` lạ không còn được chuyển lên gateway. Có unit test cho "constructor", "__proto__", "toString", "hasOwnProperty". | Đạt |
@@ -34,7 +38,7 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 |---|---|---|---|
 | C1 | 390 px: việc cần làm nằm trong 844 px đầu; bấm số thì ra danh sách đã lọc | Khối việc cần làm ở y=172 (390 px) và y=145 (1440 px). "Xem n đơn cần xử lý" dẫn tới `/seller/orders?status=CONFIRMED`. Hướng dẫn thiết lập thu thành 1 dòng. | Đạt |
 | C2 | 390 px: đơn đầu tiên trong màn hình đầu, tab không cắt chữ; 1440 px bộ lọc mở sẵn | Mã đơn đầu tiên ở y=325 (390 px) và y=316 (1440 px); 0 tab bị cắt; 390 px bộ lọc đóng, 1440 px mở. | Đạt |
-| C3 | Tổng các tab bằng tab Tất cả; đơn hủy chỉ ở tab Đã hủy | 82+2+1+80+0+698+64 = 927 = Tất cả. Tab Đã hủy khi tải xong chỉ có "Đã hủy". | Đạt. Ngay sau khi bấm tab, danh sách cũ còn hiện thoáng trong lúc tải: 1 lần ở 390 px, tab Đã hủy còn thấy đơn "Đã xác nhận", 3 giây sau thì đúng. Đây là lỗi hiển thị, không làm thao tác ghi nhắm sai đơn: nút trên mỗi dòng tác động đúng đơn đang hiện (mã và trạng thái hiện trên dòng), nút "Chuẩn bị n đơn" bị khoá trong lúc tải, còn trang Sản phẩm xoá lựa chọn khi đổi tab. Nên hiện skeleton khi đổi tab. |
+| C3 | Tổng các tab bằng tab Tất cả; đơn hủy chỉ ở tab Đã hủy | 82+2+1+80+0+698+64 = 927 = Tất cả. Tab Đã hủy khi tải xong chỉ có "Đã hủy". Lúc đang tải tab mới, các dòng của tab cũ không còn hiện (đo với mạng trễ 1500 ms ở 390 và 1440 px, Bạch Đằng, chỉ đọc). `c18ddd8d`: 20/20 đơn và 8/8 sản phẩm của tab cũ còn hiện thêm khoảng 1 giây sau khi bấm tab. `c8c316bc`: 0 dòng cũ, thay bằng khung chờ có `role="status"`. | Đạt |
 | C4 | Hủy đơn bằng lý do có sẵn mất 3 click; DB và email có lý do | 3 click. `cancel_reason` = "Hết hàng". Email người mua: "Lý do: Hết hàng." (đơn `NM-20261212-5AFFB64E`, do phiên 3 đặt). | Đạt |
 | C5 | Chọn "Tồn thấp nhất" thì SKU tồn ít nhất lên đầu; lựa chọn giữ trên URL | 6 kiểu sắp xếp, giữ trên URL (`?sort=price_asc`). **Không có "Tồn thấp nhất"**: API `sort_by` không hỗ trợ. | Đạt một phần |
 | C6 | Gõ mã đơn trong ⌘K rồi Enter ra đúng đơn | ⌘K hiện "Tìm đơn hàng …" và "Tìm sản phẩm …". Enter ra `?q=NM-20261212-ECD4FF3D`, "Hiển thị 1–1 / 1". | Đạt |
@@ -50,7 +54,7 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 
 | Việc | Trước | Mục tiêu | Sau | Đường đi đã đo |
 |---|---|---|---|---|
-| 1. Xử lý một đơn mới đến khi in vận đơn | 4 | 4 | 4 | "Xem n đơn cần xử lý" → "Tạo vận đơn" (trên dòng) → "Xác nhận tạo vận đơn" → "In vận đơn" (trên cùng dòng), mở "Phiếu vận đơn MOCK-5B1FD7D2A10D". Đơn `NM-20261212-9592F854` do phiên 3 đặt. Dòng vẫn ở tab sau 16 giây polling; đổi tab thì dòng mất. Số trên tab cập nhật ngay (Đã xác nhận 14, Đang chuẩn bị 4). |
+| 1. Xử lý một đơn mới đến khi in vận đơn | 4 | 4 | 4 | "Xem n đơn cần xử lý" → "Tạo vận đơn" (trên dòng) → "Xác nhận tạo vận đơn" → "In vận đơn" (trên cùng dòng). Đo trên `c18ddd8d` với đơn `NM-20261212-9592F854`, mở "Phiếu vận đơn MOCK-5B1FD7D2A10D". Đo lại trên `c8c316bc` với 2 đơn mới `NM-20261212-3B17BE09` và `NM-20261212-1D77C731`: vẫn 4 click, dòng vẫn ở tab sau 16 giây polling, số trên tab cập nhật ngay. Mọi đơn đều do phiên 3 đặt. |
 | 1b. Chuẩn bị hàng loạt các đơn trên trang | 1 | 2 | 2 | Thêm hộp xác nhận theo Q2. |
 | 2. Đăng sản phẩm 2 tuỳ chọn × 2 giá trị | 16 | 16–17 | 16 | 1 (mở form) + 14 trong form + 1 (đăng). Ô danh mục: mở, gõ, chọn = 2 click. |
 | 3. Sửa tồn 1 SKU | 4 | 4 | không đo lại | Luồng này không đổi. |
@@ -58,6 +62,8 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 | 5. Xử lý yêu cầu trả hàng | 3 (+2) | 3 (+2) | không đo lại | Chỉ đổi nhãn "Yêu cầu gửi hàng về". |
 
 Lần đo giữa chừng (bản `2d68ea6d`) việc 1 mất 5 click: sau khi tạo vận đơn, đơn rời khỏi tab "Đã xác nhận", người bán phải chuyển tab mới in được. Lỗi này đã sửa ở `c18ddd8d`.
+
+Sau khi in, bấm sang tab khác rồi quay lại "Đã xác nhận": 1 trong 2 lần đo, đúng lúc vừa quay lại, đơn đã tạo vận đơn còn hiện. Lý do: nếu tab vừa bấm chưa tải xong đã quay lại thì danh sách vẫn là của chính tab "Đã xác nhận", gồm dòng ghim, đến khi tải lại xong. Lần đo kia, ở cả 4 mốc từ 0 đến 6 giây sau khi quay lại, đơn không còn. Tải mới trang thì đơn không có trong tab "Đã xác nhận". DB ghi đơn sang PREPARING 15 giây sau khi tạo, tức lúc tạo vận đơn.
 
 ## 4. Review, bảo mật, `/admin`
 
@@ -69,6 +75,15 @@ Lần đo giữa chừng (bản `2d68ea6d`) việc 1 mất 5 click: sau khi tạ
 - bỏ tiền tố `ORDER_STATUS_`;
 - `IndexTable` bắt buộc truyền `rows`;
 - helper khuyến mãi chuyển vào `features`.
+
+**Kiểm hồi quy của bản sửa C3 trên `c8c316bc`.**
+- Ô tìm: gõ 8 ký tự với mạng trễ 700 ms ở Đơn hàng, Sản phẩm và Mã giảm giá, ở cả 390 và 1440 px. Ô nhập giữ đủ chuỗi và giữ focus, `?q` đúng, 0 request RSC.
+- Làm mới trên cùng tab (mạng trễ 1500 ms): Đơn hàng giữ 20/20 dòng, Sản phẩm giữ 16/16 dòng, không hiện khung chờ.
+- C9 trên shop Sài Gòn: chọn 3 → Ẩn → hộp "Ẩn 3 sản phẩm?" → toast "Đã ẩn 3 sản phẩm." (DB: 3 HIDDEN). Tab "Đang ẩn" → Chọn tất cả → Hiện → toast "Đã hiện 3 sản phẩm." (DB: 6 APPROVED như trước).
+
+**Lỗi phiên 1 báo qua phiên điều phối ("huy hiệu Người bán chạm biểu tượng tìm kiếm ở 390 px").** Đây chính là L5, đã sửa trên nhánh này. Đo ở 390 px trên 5 trang seller, gồm `/seller/site`:
+- Stack đang chạy bản `main`: huy hiệu ở x 88–163 đè nút tìm kiếm ở x 141–181.
+- Build `c8c316bc`: huy hiệu ẩn, nút tìm kiếm ở x 115–155.
 
 **`ponytail-review`.** Đã xoá `findUnmappedOrderStatuses` (chỉ test gọi) và gộp biểu thức `checkedState` bị lặp trong `IndexTable`. Bản thứ 6 của hàm bỏ dấu tiếng Việt chưa gộp, vì 5 bản kia đã có từ trước.
 
@@ -98,10 +113,10 @@ Lần đo giữa chừng (bản `2d68ea6d`) việc 1 mất 5 click: sau khi tạ
 
 ## 5. Gate
 
-| Lệnh | Kết quả trên `c18ddd8d` |
+| Lệnh | Kết quả |
 |---|---|
-| `npm run lint`, `format:check`, `check:data`, `build` | đạt |
-| `npm run test:unit` | 1276/1276 |
+| `npm run lint`, `format:check`, `check:data`, `build` | đạt trên `c18ddd8d`. Trên `c8c316bc`: lint, format:check và build đạt. |
+| `npm run test:unit` | `c18ddd8d`: 1276/1276. `c8c316bc`: agy chạy 1278/1278. Phiên 3 chạy lại 2 file test bị sửa: 28/28. |
 | `make lint`, `make test` | exit 0 (chạy trên worktree lúc `ea028e6b`; từ đó tới `c18ddd8d` chỉ đổi `web/`, `tests/ui-flows` và tài liệu, hai lệnh này không quét các phần đó) |
 | `make test-db`, `make e2e`, `make e2e-web` | snap-gate `knb5`: đang chờ khoá stack, xem mục 7 |
 
@@ -110,11 +125,16 @@ Có một lần `test:unit` lỗi ở `features/assistant/assistant.test.mjs:954
 ## 6. Chưa đạt và việc chuyển đi
 
 - **L8:** backend đã có ở `c70531dc` (phiên 6, chưa merge). Sau khi gộp hai nhánh, cần đi lại trình duyệt để kiểm badge Tin nhắn bằng số hội thoại ở bộ lọc "Chưa đọc".
+
+Phiên điều phối quyết định không giữ merge vì 3 mục dưới. Cả 3 thành việc làm tiếp sau merge, xếp P2:
+
 - **L4b:** tên thật của khung Flash Sale đã kết thúc cần API lấy khung giờ theo ID (phiên 6).
 - **C5:** không có sắp xếp "Tồn thấp nhất", vì API không hỗ trợ.
 - **Chuông thông báo:** chưa có badge.
-- **L14:** câu lỗi còn chung chung. Assistant chưa kiểm từ cấm của quản trị: AI gợi ý được cả chữ "hàng nhái". Phiên 2 nhận F7, cần D11 của phiên 6 merge trước.
-- **C3:** danh sách cũ hiện thoáng khi đổi tab trong lúc tải.
+
+Các mục khác:
+
+- **L14:** câu lỗi chung chung do `error-map.ts` không map `GUARDRAIL_BLOCKED`. Phiên điều phối đã giao phiên 5 thêm mã này để câu tiếng Việt của backend ("Tên sản phẩm chứa nội dung không hợp lệ.") hiện thẳng ra UI. Phiên 3 không sửa. Assistant chưa kiểm từ cấm của quản trị: AI gợi ý được cả chữ "hàng nhái". Phiên 2 nhận F7, cần D11 của phiên 6 merge trước.
 - **Dữ liệu e2e lẫn vào shop:** 11 khung Flash Sale "0 SKU" của e2e hiện trên dải khung giờ của shop Sài Gòn (L11, phiên 6).
 - **Sự cố khi đo:** script đo việc 1 bấm "Chuẩn bị hàng" vào đơn `NM-20261212-2E06B9EF` do e2e-web trong gate của phiên 5 tạo. Phiên 5 xác nhận không cần trả về trạng thái cũ. Sau sự cố, phiên 3 chỉ thao tác trên đơn tự đặt.
 
