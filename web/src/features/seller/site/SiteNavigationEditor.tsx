@@ -1,8 +1,18 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ExternalLink, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Plus, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,11 +51,19 @@ import {
   NAV_LINK_KIND_OPTIONS,
   checkUnsafeText,
   createDefaultFooterColumn,
-  createDefaultHeaderNavigation,
   createDefaultNavigationLink,
   resolveNavigationLinkHref,
   validateExternalNavUrlStrict,
 } from "./siteEditorUtils";
+import {
+  navAddHeaderLink,
+  navDeleteHeaderLink,
+  navEditableHeader,
+  navIsUsingDefaultHeader,
+  navMoveHeaderLink,
+  navUpdateHeaderLink,
+  navVisibleTargetError,
+} from "./navEditorUtils";
 
 const MANUAL_SLUG_VALUE = "__manual_slug__";
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -115,13 +133,18 @@ function NavigationLinkRow({
   onMove,
   onDelete,
 }: NavigationLinkRowProps) {
+  const [targetTouched, setTargetTouched] = useState(false);
+  const [kindSelected, setKindSelected] = useState(false);
+  const skipNextSelectCloseTouchRef = useRef(false);
+
   const labelUnsafe = checkUnsafeText(link.label);
   const labelError = !link.label.trim()
     ? "Vui lòng nhập tên hiển thị."
     : labelUnsafe
       ? `Nội dung bị chặn vì ${labelUnsafe}.`
       : null;
-  const targetError = getLinkTargetError(link);
+  const rawTargetError = getLinkTargetError(link);
+  const targetError = navVisibleTargetError(rawTargetError, link.target, targetTouched);
   const resolved = resolveNavigationLinkHref(link);
 
   const validPages = sitePages.filter((p) => Boolean(p.slug?.trim()));
@@ -130,6 +153,16 @@ function NavigationLinkRow({
     (p): p is GwSellerProduct & { slug: string } =>
       typeof p.slug === "string" && p.slug.trim().length > 0
   );
+
+  const handleTargetSelectOpenChange = (open: boolean) => {
+    if (!open) {
+      if (skipNextSelectCloseTouchRef.current) {
+        skipNextSelectCloseTouchRef.current = false;
+      } else {
+        setTargetTouched(true);
+      }
+    }
+  };
 
   const handleKindChange = (nextKind: SiteNavigationLinkKind) => {
     let nextTarget = "";
@@ -149,6 +182,8 @@ function NavigationLinkRow({
       nextTarget = first?.slug ?? "";
       if (!nextLabel.trim() && first?.name) nextLabel = first.name.slice(0, MAX_NAV_LABEL_RUNES);
     }
+    setKindSelected(true);
+    setTargetTouched(false);
     onChange({
       ...link,
       kind: nextKind,
@@ -173,6 +208,7 @@ function NavigationLinkRow({
           <Select
             value={currentVal}
             disabled={disabled}
+            onOpenChange={handleTargetSelectOpenChange}
             onValueChange={(val) => onChange({ ...link, target: val })}
           >
             <SelectTrigger id={targetInputId} size="sm" className="w-full bg-card">
@@ -211,8 +247,11 @@ function NavigationLinkRow({
             <Select
               value={selectVal}
               disabled={disabled}
+              onOpenChange={handleTargetSelectOpenChange}
               onValueChange={(val) => {
                 if (val === MANUAL_SLUG_VALUE) {
+                  skipNextSelectCloseTouchRef.current = true;
+                  setTargetTouched(false);
                   onChange({ ...link, target: "" });
                   return;
                 }
@@ -248,6 +287,7 @@ function NavigationLinkRow({
               maxLength={80}
               disabled={disabled}
               onChange={(e) => onChange({ ...link, target: e.target.value.toLowerCase() })}
+              onBlur={() => setTargetTouched(true)}
               placeholder="Ví dụ: huong-dan-bao-quan"
               className="h-8 bg-card font-mono text-xs"
             />
@@ -277,8 +317,11 @@ function NavigationLinkRow({
             <Select
               value={selectVal}
               disabled={disabled}
+              onOpenChange={handleTargetSelectOpenChange}
               onValueChange={(val) => {
                 if (val === MANUAL_SLUG_VALUE) {
+                  skipNextSelectCloseTouchRef.current = true;
+                  setTargetTouched(false);
                   onChange({ ...link, target: "" });
                   return;
                 }
@@ -314,6 +357,7 @@ function NavigationLinkRow({
               maxLength={80}
               disabled={disabled}
               onChange={(e) => onChange({ ...link, target: e.target.value.toLowerCase() })}
+              onBlur={() => setTargetTouched(true)}
               placeholder="Ví dụ: gom-tuyen-chon"
               className="h-8 bg-card font-mono text-xs"
             />
@@ -335,8 +379,11 @@ function NavigationLinkRow({
             <Select
               value={selectVal}
               disabled={disabled}
+              onOpenChange={handleTargetSelectOpenChange}
               onValueChange={(val) => {
                 if (val === MANUAL_SLUG_VALUE) {
+                  skipNextSelectCloseTouchRef.current = true;
+                  setTargetTouched(false);
                   onChange({ ...link, target: "" });
                   return;
                 }
@@ -372,6 +419,7 @@ function NavigationLinkRow({
               maxLength={80}
               disabled={disabled}
               onChange={(e) => onChange({ ...link, target: e.target.value.toLowerCase() })}
+              onBlur={() => setTargetTouched(true)}
               placeholder="Nhập slug sản phẩm"
               className="h-8 bg-card font-mono text-xs"
             />
@@ -393,6 +441,7 @@ function NavigationLinkRow({
           maxLength={500}
           disabled={disabled}
           onChange={(e) => onChange({ ...link, target: e.target.value })}
+          onBlur={() => setTargetTouched(true)}
           placeholder="https://example.com"
           className="h-8 bg-card text-xs"
         />
@@ -484,7 +533,24 @@ function NavigationLinkRow({
             disabled={disabled}
             onValueChange={(val) => handleKindChange(val as SiteNavigationLinkKind)}
           >
-            <SelectTrigger id={`${idPrefix}-kind`} size="sm" className="w-full bg-card">
+            <SelectTrigger
+              id={`${idPrefix}-kind`}
+              size="sm"
+              className="w-full bg-card"
+              onBlur={(e) => {
+                if (!kindSelected) return;
+                const nextFocus = e.relatedTarget as HTMLElement | null;
+                if (
+                  nextFocus &&
+                  (nextFocus.id === `${idPrefix}-target` ||
+                    nextFocus.id === `${idPrefix}-target-manual` ||
+                    Boolean(nextFocus.closest('[data-slot="select-content"]')))
+                ) {
+                  return;
+                }
+                setTargetTouched(true);
+              }}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -528,8 +594,11 @@ export function SiteNavigationEditor({
   products,
   disabled = false,
 }: SiteNavigationEditorProps) {
+  const [confirmResetHeader, setConfirmResetHeader] = useState(false);
   const header = navigation?.header ?? [];
   const footerColumns = navigation?.footer_columns ?? [];
+  const isUsingDefaultHeader = navIsUsingDefaultHeader(header);
+  const editableHeader = navEditableHeader(header);
 
   const updateHeader = (nextHeader: SiteNavigationLink[]) => {
     onChange({ header: nextHeader, footer_columns: footerColumns });
@@ -540,18 +609,14 @@ export function SiteNavigationEditor({
   };
 
   const handleAddHeaderLink = () => {
-    if (header.length >= MAX_NAV_HEADER_LINKS) return;
-    const ids = new Set(header.map((item) => item.id));
-    updateHeader([...header, createDefaultNavigationLink(ids, "builtin")]);
+    if (editableHeader.length >= MAX_NAV_HEADER_LINKS) return;
+    updateHeader(navAddHeaderLink(header));
   };
 
   const handleMoveHeaderLink = (idx: number, delta: -1 | 1) => {
-    const target = idx + delta;
-    if (target < 0 || target >= header.length) return;
-    const copy = [...header];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(target, 0, moved);
-    updateHeader(copy);
+    const moved = navMoveHeaderLink(header, idx, delta);
+    if (!moved) return;
+    updateHeader(moved);
   };
 
   const handleAddFooterColumn = () => {
@@ -584,86 +649,89 @@ export function SiteNavigationEditor({
           </CardDescription>
           <CardAction>
             <Badge variant="neutral" className="tabular-nums">
-              {header.length}/{MAX_NAV_HEADER_LINKS} mục
+              {editableHeader.length}/{MAX_NAV_HEADER_LINKS} mục
             </Badge>
           </CardAction>
         </CardHeader>
 
         <CardContent className="space-y-3">
-          {header.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
-              <p className="text-foreground font-medium">Đang dùng menu đầu trang mặc định</p>
-              <p className="mt-1 text-xs leading-relaxed">
-                Website hiện hiển thị sẵn: Sản phẩm, Flash Sale, Mã giảm giá và Giới thiệu. Thêm mục
-                mới để thay thế bằng danh sách điều hướng riêng của cửa hàng.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" size="sm" disabled={disabled} onClick={handleAddHeaderLink}>
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  <span>Thêm mục menu</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() => updateHeader(createDefaultHeaderNavigation())}
-                >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
-                  <span>Khởi tạo từ mặc định</span>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2.5">
-                {header.map((link, idx) => (
-                  <NavigationLinkRow
-                    key={link.id}
-                    idPrefix={`header-nav-${idx}`}
-                    link={link}
-                    index={idx}
-                    total={header.length}
-                    canDelete={true}
-                    sitePages={sitePages}
-                    collections={collections}
-                    products={products}
-                    disabled={disabled}
-                    onChange={(updated) =>
-                      updateHeader(header.map((it, i) => (i === idx ? updated : it)))
-                    }
-                    onMove={(delta) => handleMoveHeaderLink(idx, delta)}
-                    onDelete={() => updateHeader(header.filter((_, i) => i !== idx))}
-                  />
-                ))}
-              </div>
+          {isUsingDefaultHeader ? (
+            <p className="rounded-xl border border-dashed border-border bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              Website đang dùng menu mặc định. Bạn sửa, thêm hay xóa mục nào thì menu này thành menu
+              riêng của cửa hàng.
+            </p>
+          ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled || header.length >= MAX_NAV_HEADER_LINKS}
-                  onClick={handleAddHeaderLink}
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  <span>Thêm mục menu</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() => updateHeader([])}
-                  className="text-muted-foreground"
-                >
-                  Dùng lại menu mặc định
-                </Button>
-              </div>
-            </>
-          )}
+          <div className="space-y-2.5">
+            {editableHeader.map((link, idx) => (
+              <NavigationLinkRow
+                key={link.id}
+                idPrefix={`header-nav-${idx}`}
+                link={link}
+                index={idx}
+                total={editableHeader.length}
+                canDelete={true}
+                sitePages={sitePages}
+                collections={collections}
+                products={products}
+                disabled={disabled}
+                onChange={(updated) => updateHeader(navUpdateHeaderLink(header, idx, updated))}
+                onMove={(delta) => handleMoveHeaderLink(idx, delta)}
+                onDelete={() => updateHeader(navDeleteHeaderLink(header, idx))}
+              />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || editableHeader.length >= MAX_NAV_HEADER_LINKS}
+              onClick={handleAddHeaderLink}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Thêm mục menu</span>
+            </Button>
+            {!isUsingDefaultHeader ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={() => setConfirmResetHeader(true)}
+                className="text-muted-foreground"
+              >
+                Dùng lại menu mặc định
+              </Button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={confirmResetHeader} onOpenChange={setConfirmResetHeader}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Dùng lại menu mặc định?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Các mục menu riêng bạn đã chỉnh trong bản nháp sẽ được đặt lại về trống để website
+              hiển thị lại 4 mục mặc định (Sản phẩm, Flash Sale, Mã giảm giá, Giới thiệu).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={disabled}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={disabled}
+              onClick={() => {
+                updateHeader([]);
+                setConfirmResetHeader(false);
+              }}
+            >
+              Dùng lại menu mặc định
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Footer Columns Card */}
       <Card>

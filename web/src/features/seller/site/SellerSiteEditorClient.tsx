@@ -8,14 +8,17 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Code2,
   ExternalLink,
   Eye,
   EyeOff,
   History,
+  MoreHorizontal,
   Plus,
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   EmptyState,
   ErrorState,
@@ -54,6 +57,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -75,7 +84,8 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import type { Product } from "@/data/products";
+import type { CategoryInfo, Product } from "@/data/products";
+import type { Voucher } from "@/data/vouchers";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTimeVi } from "@/lib/format";
 import type { GatewayCollection, GatewaySitePage } from "@/lib/gateway-types";
@@ -154,6 +164,15 @@ import {
   validateTemplateDraftClient,
 } from "./siteEditorUtils";
 import { buildPreviewStorefrontDataset } from "./previewData";
+import {
+  buildSaveDraftRequestBody,
+  createDraftSnapshot,
+  isDraftDirty,
+  resolveDefaultPreviewDevice,
+  resolveNavigationInterceptTarget,
+  type DraftSnapshot,
+  type EditorTab,
+} from "./siteEditorState";
 import { PreviewToolbar } from "./PreviewToolbar";
 import { SectionEditorPanel } from "./SectionEditorPanel";
 import { SellerSiteDomainsSection } from "./SellerSiteDomainsSection";
@@ -165,8 +184,7 @@ import { TemplateCodeEditorTab } from "./TemplateCodeEditorTab";
 import { TemplateGalleryTab } from "./TemplateGalleryTab";
 import { buildPublicSiteUrl } from "./siteSummary";
 
-export type EditorTab =
-  "templates" | "customize" | "navigation" | "seo" | "code" | "domains" | "versions";
+export type { EditorTab };
 
 const DEFAULT_SELECT_VALUE = "__default__";
 
@@ -191,6 +209,9 @@ export interface SellerSiteEditorClientProps {
   initialCustomizeSection?: "theme" | "sections";
   products: GwSellerProduct[];
   categories: GwCategory[];
+  previewProducts?: Product[];
+  previewCategories?: CategoryInfo[];
+  previewVouchers?: Voucher[];
   collections?: GatewayCollection[];
   sitePages?: GatewaySitePage[];
   collectionProductsBySlug?: Record<string, Product[]>;
@@ -207,10 +228,13 @@ export function SellerSiteEditorClient({
   initialDomains = [],
   initialTemplates,
   domainsLoadError = null,
-  initialTab = "templates",
+  initialTab,
   initialCustomizeSection = "theme",
   products,
   categories,
+  previewProducts = [],
+  previewCategories = [],
+  previewVouchers = [],
   collections = [],
   sitePages = [],
   collectionProductsBySlug,
@@ -272,10 +296,11 @@ export function SellerSiteEditorClient({
     [initialTemplates]
   );
 
+  const resolvedInitialTab: EditorTab = initialTab ?? (initialSite ? "customize" : "templates");
   const [site, setSite] = useState<GwSite | null>(initialSite);
   const [versions, setVersions] = useState<GwSiteVersion[]>(initialVersions);
   const [domains, setDomains] = useState<SiteDomainDTO[]>(initialDomains);
-  const [activeTab, setActiveTab] = useState<EditorTab>(initialTab);
+  const [activeTab, setActiveTab] = useState<EditorTab>(resolvedInitialTab);
   const [openAccordions, setOpenAccordions] = useState<string[]>(() =>
     initialCustomizeSection === "sections" ? ["sections"] : ["colors", "brand-font"]
   );
@@ -285,8 +310,8 @@ export function SellerSiteEditorClient({
   }, [initialDomains]);
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    setActiveTab(resolvedInitialTab);
+  }, [resolvedInitialTab]);
 
   const [subdomain, setSubdomain] = useState<string>(
     initialSite?.subdomain || suggestSubdomainForShop(activeShop)
@@ -294,6 +319,14 @@ export function SellerSiteEditorClient({
   const [config, setConfig] = useState<SiteTemplateConfig>(() => {
     if (initialSite?.draft_config) return initialSite.draft_config;
     return createDefaultTemplateConfig(activeShop?.name ?? "", activeShop?.description ?? "");
+  });
+  const [savedDraft, setSavedDraft] = useState<DraftSnapshot | null>(() => {
+    if (!initialSite) return null;
+    const initSub = initialSite.subdomain || suggestSubdomainForShop(activeShop);
+    const initCfg =
+      initialSite.draft_config ??
+      createDefaultTemplateConfig(activeShop?.name ?? "", activeShop?.description ?? "");
+    return createDraftSnapshot(initSub, initCfg);
   });
 
   const [sectionPageKey, setSectionPageKey] = useState<TemplatePageKey>("home");
@@ -305,17 +338,95 @@ export function SellerSiteEditorClient({
   // Shared live preview state for Customize split workspace
   const [previewPage, setPreviewPage] = useState<TemplatePageKey>("home");
   const [previewDevice, setPreviewDevice] = useState<DevicePreviewWidth>("1440");
+  const userSelectedDeviceRef = useRef(false);
 
-  const [dirty, setDirty] = useState<boolean>(!initialSite);
+  const handlePreviewDeviceChange = (next: DevicePreviewWidth) => {
+    userSelectedDeviceRef.current = true;
+    setPreviewDevice(next);
+  };
+
+  // U10: Default to mobile (390px) preview on narrow screens after mount to avoid hydration mismatch
+  useEffect(() => {
+    if (userSelectedDeviceRef.current) return;
+    const defaultDevice = resolveDefaultPreviewDevice(window.innerWidth);
+    if (defaultDevice !== "1440") {
+      setPreviewDevice(defaultDevice);
+    }
+  }, []);
+
+  const dirty = useMemo(
+    () => isDraftDirty(savedDraft, { subdomain, config }),
+    [savedDraft, subdomain, config]
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState<boolean>(false);
   const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null);
+  const [undoingTemplate, setUndoingTemplate] = useState<boolean>(false);
+  const undoingTemplateRef = useRef<boolean>(false);
+  const applyUndoToastIdRef = useRef<string | number | null>(null);
   const [publishing, setPublishing] = useState<boolean>(false);
   const [publishOpen, setPublishOpen] = useState<boolean>(false);
   const [publishNote, setPublishNote] = useState<string>("");
   const [rollbackTarget, setRollbackTarget] = useState<GwSiteVersion | null>(null);
   const [rollbackNote, setRollbackNote] = useState<string>("");
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = useState<boolean>(false);
+  const [pendingNavigationHref, setPendingNavigationHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (applyUndoToastIdRef.current !== null) {
+        toast.dismiss(applyUndoToastIdRef.current);
+        applyUndoToastIdRef.current = null;
+      }
+    };
+  }, []);
+
+  // B2: Browser reload/close guard when there are unsaved changes
+  useEffect(() => {
+    if (!dirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [dirty]);
+
+  // B2: In-page link navigation guard (capture phase) when there are unsaved changes
+  useEffect(() => {
+    if (!dirty) return;
+    const handleDocumentClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      const nextHref = resolveNavigationInterceptTarget({
+        dirty,
+        href: anchor.getAttribute("href"),
+        currentOrigin: window.location.origin,
+        currentHref: window.location.href,
+        target: anchor.getAttribute("target"),
+        download: anchor.hasAttribute("download"),
+        button: event.button,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        defaultPrevented: event.defaultPrevented,
+      });
+      if (!nextHref) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingNavigationHref(nextHref);
+    };
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => {
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
+  }, [dirty]);
 
   const contrastChecks = useMemo(() => checkThemeContrast(config.theme), [config.theme]);
   const allContrastPass = contrastChecks.every((c) => c.passes);
@@ -335,10 +446,21 @@ export function SellerSiteEditorClient({
         shopId: activeShop?.id || site?.shop_id || "preview-shop",
         shopName: activeShop?.name || site?.shop_name || config.theme.brand_name,
         shopDescription: activeShop?.description || config.theme.tagline,
+        products: previewProducts,
+        categories: previewCategories,
+        vouchers: previewVouchers,
         sellerProducts: products,
-        sellerCategories: categories,
       }),
-    [activeShop, site, config.theme.brand_name, config.theme.tagline, products, categories]
+    [
+      activeShop,
+      site,
+      config.theme.brand_name,
+      config.theme.tagline,
+      previewProducts,
+      previewCategories,
+      previewVouchers,
+      products,
+    ]
   );
 
   const platformOrigin = useMemo(() => {
@@ -390,7 +512,6 @@ export function SellerSiteEditorClient({
       ...prev,
       theme: { ...prev.theme, ...patch },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -399,7 +520,6 @@ export function SellerSiteEditorClient({
       ...prev,
       layout: { ...prev.layout, ...patch },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -411,7 +531,6 @@ export function SellerSiteEditorClient({
         slots: { ...prev.layout.slots, ...patch },
       },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -420,7 +539,6 @@ export function SellerSiteEditorClient({
       ...prev,
       pages: { ...prev.pages, catalog: { ...prev.pages.catalog, ...patch } },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -429,7 +547,6 @@ export function SellerSiteEditorClient({
       ...prev,
       pages: { ...prev.pages, pdp: { ...prev.pages.pdp, ...patch } },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -438,7 +555,6 @@ export function SellerSiteEditorClient({
       ...prev,
       pages: { ...prev.pages, cart: { ...prev.pages.cart, ...patch } },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -447,7 +563,6 @@ export function SellerSiteEditorClient({
       ...prev,
       pages: { ...prev.pages, info: { ...prev.pages.info, ...patch } },
     }));
-    setDirty(true);
     setFormError(null);
   };
 
@@ -455,7 +570,6 @@ export function SellerSiteEditorClient({
     setConfig((prev) =>
       setPageSections(prev, sectionPageKey, updater(getPageSections(prev, sectionPageKey)))
     );
-    setDirty(true);
     setFormError(null);
   };
 
@@ -499,6 +613,41 @@ export function SellerSiteEditorClient({
     });
   };
 
+  const handleUndoApplyTemplate = async (previousSnapshot: DraftSnapshot) => {
+    if (undoingTemplateRef.current) return;
+    undoingTemplateRef.current = true;
+    setUndoingTemplate(true);
+    setFormError(null);
+    try {
+      const body = buildSaveDraftRequestBody(previousSnapshot);
+      const res = await api<{ site: GwSite | null }>("/api/seller/site/draft", {
+        method: "PUT",
+        body,
+      });
+      const restoredSub = res.site?.subdomain || body.subdomain;
+      const restoredCfg = res.site?.draft_config ?? body.config;
+      if (res.site) {
+        setSite(res.site);
+      }
+      setConfig(restoredCfg);
+      setSubdomain(restoredSub);
+      setSectionPageKey("home");
+      setPreviewPage("home");
+      setSelectedSectionId(restoredCfg.sections[0]?.id ?? null);
+      setSavedDraft(createDraftSnapshot(restoredSub, restoredCfg));
+      toast.success("Đã hoàn tác đổi mẫu và khôi phục bản nháp trước đó.");
+      router.refresh();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : "Không thể hoàn tác đổi mẫu. Vui lòng thử lại.";
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      undoingTemplateRef.current = false;
+      setUndoingTemplate(false);
+    }
+  };
+
   const handleApplyTemplate = async (template: PlatformTemplateDTO) => {
     const subErr = validateSubdomainClient(cleanSub);
     if (subErr) {
@@ -506,6 +655,7 @@ export function SellerSiteEditorClient({
       setActiveTab("domains");
       return;
     }
+    const previousSnapshot = createDraftSnapshot(subdomain, config);
     setFormError(null);
     setApplyingTemplateId(template.id);
     try {
@@ -532,15 +682,25 @@ export function SellerSiteEditorClient({
             ...(config.navigation ? { navigation: config.navigation } : {}),
             ...(config.seo ? { seo: config.seo } : {}),
           } as SiteTemplateConfig);
+        const appliedSub = res.site.subdomain || cleanSub;
         setConfig(appliedCfg);
-        setSubdomain(res.site.subdomain || cleanSub);
+        setSubdomain(appliedSub);
         setSectionPageKey("home");
         setPreviewPage("home");
         setSelectedSectionId(appliedCfg.sections[0]?.id ?? null);
-        setDirty(false);
-        showToast(
-          `Đã áp dụng mẫu "${template.name}" vào bản nháp. Website hiện tại vẫn giữ nguyên cho tới khi bạn xuất bản.`
-        );
+        setSavedDraft(createDraftSnapshot(appliedSub, appliedCfg));
+        if (applyUndoToastIdRef.current !== null) {
+          toast.dismiss(applyUndoToastIdRef.current);
+        }
+        applyUndoToastIdRef.current = toast(`Đã áp dụng mẫu "${template.name}" vào bản nháp.`, {
+          duration: 20_000,
+          action: {
+            label: "Hoàn tác đổi mẫu",
+            onClick: () => {
+              void handleUndoApplyTemplate(previousSnapshot);
+            },
+          },
+        });
         router.refresh();
       }
     } catch (err) {
@@ -565,8 +725,8 @@ export function SellerSiteEditorClient({
   };
 
   const saveDraftInternal = async (): Promise<GwSite | null> => {
-    const cleanPayload = buildCleanTemplateConfigPayload(config);
-    const clientErr = validateTemplateDraftClient(cleanSub, cleanPayload);
+    const body = buildSaveDraftRequestBody({ subdomain, config });
+    const clientErr = validateTemplateDraftClient(body.subdomain, body.config);
     if (clientErr) {
       setFormError(clientErr);
       return null;
@@ -576,19 +736,18 @@ export function SellerSiteEditorClient({
     try {
       const res = await api<{ site: GwSite | null }>("/api/seller/site/draft", {
         method: "PUT",
-        body: {
-          subdomain: cleanSub,
-          config: cleanPayload,
-        },
+        body,
       });
+      const persistedSub = res.site?.subdomain || body.subdomain;
+      const persistedCfg = res.site?.draft_config ?? body.config;
       if (res.site) {
         setSite(res.site);
         if (res.site.draft_config) {
           setConfig(res.site.draft_config);
         }
-        setSubdomain(res.site.subdomain || cleanSub);
+        setSubdomain(persistedSub);
       }
-      setDirty(false);
+      setSavedDraft(createDraftSnapshot(persistedSub, persistedCfg));
       return res.site ?? site;
     } catch (err) {
       const msg =
@@ -607,6 +766,40 @@ export function SellerSiteEditorClient({
       showToast("Đã lưu bản nháp website.");
       router.refresh();
     }
+  };
+
+  const handleConfirmDiscard = () => {
+    if (!savedDraft) {
+      setDiscardOpen(false);
+      return;
+    }
+    const restoredCfg = buildCleanTemplateConfigPayload(savedDraft.config);
+    setConfig(restoredCfg);
+    setSubdomain(savedDraft.subdomain);
+    setFormError(null);
+    const nextSecs = getPageSections(restoredCfg, sectionPageKey);
+    if (!nextSecs.some((s) => s.id === selectedSectionId)) {
+      setSelectedSectionId(nextSecs[0]?.id ?? null);
+    }
+    setDiscardOpen(false);
+    showToast("Đã bỏ các thay đổi chưa lưu.");
+  };
+
+  const handleConfirmLeave = () => {
+    const targetHref = pendingNavigationHref;
+    setPendingNavigationHref(null);
+    if (!targetHref) return;
+    try {
+      const targetUrl = new URL(targetHref, window.location.origin);
+      if (targetUrl.pathname === window.location.pathname && savedDraft) {
+        setConfig(buildCleanTemplateConfigPayload(savedDraft.config));
+        setSubdomain(savedDraft.subdomain);
+        setFormError(null);
+      }
+    } catch {
+      // Ignore URL parse error and proceed with navigation
+    }
+    router.push(targetHref);
   };
 
   const handleConfirmPublish = async () => {
@@ -629,6 +822,9 @@ export function SellerSiteEditorClient({
       );
       if (res.site) {
         setSite(res.site);
+        const publishedSub = res.site.subdomain || cleanSub;
+        const publishedCfg = res.site.draft_config ?? config;
+        setSavedDraft(createDraftSnapshot(publishedSub, publishedCfg));
       }
       setPublishNote("");
       setPublishOpen(false);
@@ -663,15 +859,17 @@ export function SellerSiteEditorClient({
       );
       if (res.site) {
         setSite(res.site);
+        const restoredSub = res.site.subdomain || subdomain;
+        const restoredCfg = res.site.draft_config ?? config;
         if (res.site.draft_config) {
           setConfig(res.site.draft_config);
           setSectionPageKey("home");
           setPreviewPage("home");
           setSelectedSectionId(res.site.draft_config.sections[0]?.id ?? null);
         }
-        setSubdomain(res.site.subdomain || subdomain);
+        setSubdomain(restoredSub);
+        setSavedDraft(createDraftSnapshot(restoredSub, restoredCfg));
       }
-      setDirty(false);
       setRollbackNote("");
       setRollbackTarget(null);
       await refreshVersions();
@@ -826,11 +1024,24 @@ export function SellerSiteEditorClient({
             </Button>
           )}
 
+          {dirty && savedDraft ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={savingDraft || publishing || Boolean(applyingTemplateId) || undoingTemplate}
+              onClick={() => setDiscardOpen(true)}
+              className="min-h-10 md:min-h-8"
+            >
+              Bỏ thay đổi
+            </Button>
+          ) : null}
+
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={savingDraft || publishing || Boolean(applyingTemplateId)}
+            disabled={savingDraft || publishing || Boolean(applyingTemplateId) || undoingTemplate}
             onClick={() => void handleSaveDraftClick()}
             className="min-h-10 md:min-h-8"
           >
@@ -840,12 +1051,44 @@ export function SellerSiteEditorClient({
           <Button
             type="button"
             size="sm"
-            disabled={isSuspended || savingDraft || publishing || Boolean(applyingTemplateId)}
+            disabled={
+              isSuspended ||
+              savingDraft ||
+              publishing ||
+              Boolean(applyingTemplateId) ||
+              undoingTemplate
+            }
             onClick={() => setPublishOpen(true)}
             className="min-h-10 md:min-h-8"
           >
             {publishing ? "Đang xuất bản..." : "Xuất bản"}
           </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Thêm thao tác"
+                className="size-10 rounded-full md:size-8"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuItem
+                onSelect={() => setActiveTab("code")}
+                className="flex items-start gap-2.5 py-2"
+              >
+                <Code2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-foreground">Chỉnh sửa mã (nâng cao)</div>
+                  <div className="text-xs text-muted-foreground">Dành cho người rành kỹ thuật</div>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -890,10 +1133,7 @@ export function SellerSiteEditorClient({
             <span>Điều hướng</span>
           </TabsTrigger>
           <TabsTrigger value="seo" className="min-h-10 shrink-0 md:min-h-8">
-            <span>SEO</span>
-          </TabsTrigger>
-          <TabsTrigger value="code" className="min-h-10 shrink-0 md:min-h-8">
-            Mã JSON
+            <span>Tối ưu tìm kiếm</span>
           </TabsTrigger>
           <TabsTrigger value="domains" className="min-h-10 shrink-0 md:min-h-8">
             Tên miền
@@ -1205,8 +1445,12 @@ export function SellerSiteEditorClient({
 
                       <Field className="gap-1.5">
                         <FieldLabel htmlFor="site-banner-url" className="text-xs font-medium">
-                          Ảnh bìa mặc định
+                          Ảnh dự phòng cho các khối
                         </FieldLabel>
+                        <FieldDescription className="text-xs">
+                          Dùng khi khối bộ sưu tập hoặc khối banner chưa có ảnh riêng, và cho trang
+                          Giới thiệu. Ảnh đầu trang chủ đổi trong khối Banner đầu trang ở mục Khối.
+                        </FieldDescription>
                         <div className="flex items-center gap-2">
                           {config.theme.banner_url && !bannerUrlError ? (
                             <img
@@ -2033,8 +2277,14 @@ export function SellerSiteEditorClient({
                   setSelectedSectionId(nextSecs[0]?.id ?? null);
                 }}
                 device={previewDevice}
-                onDeviceChange={setPreviewDevice}
+                onDeviceChange={handlePreviewDeviceChange}
               />
+
+              {previewDataset.products.length === 0 ? (
+                <div className="border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                  Cửa hàng chưa có sản phẩm đang bán nên một số khối sẽ trống trên website.
+                </div>
+              ) : null}
 
               <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
                 <SitePreviewFrame
@@ -2069,7 +2319,6 @@ export function SellerSiteEditorClient({
               navigation={config.navigation}
               onChange={(nextNav) => {
                 setConfig((prev) => ({ ...prev, navigation: nextNav }));
-                setDirty(true);
                 setFormError(null);
               }}
               sitePages={sitePages}
@@ -2085,13 +2334,18 @@ export function SellerSiteEditorClient({
               <div className="border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground">
                 Xem trước trực tiếp thanh điều hướng và chân trang
               </div>
+              {previewDataset.products.length === 0 ? (
+                <div className="border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                  Cửa hàng chưa có sản phẩm đang bán nên một số khối sẽ trống trên website.
+                </div>
+              ) : null}
               <div className="overflow-hidden bg-muted/60 p-3 sm:p-4">
                 <SitePreviewFrame
-                  device="1440"
+                  device={previewDevice}
                   title="Xem trước điều hướng website"
                   hostLabel={activeHostDisplay}
                   showChromeBar={true}
-                  resetScrollKey={`nav:${config.template_id}`}
+                  resetScrollKey={`nav:${config.template_id}:${previewDevice}`}
                   viewportHeight={560}
                 >
                   <SitePreviewContent
@@ -2120,7 +2374,6 @@ export function SellerSiteEditorClient({
             hostDisplay={activeHostDisplay}
             onChange={(nextSeo) => {
               setConfig((prev) => ({ ...prev, seo: nextSeo }));
-              setDirty(true);
               setFormError(null);
             }}
             disabled={savingDraft || publishing}
@@ -2136,7 +2389,6 @@ export function SellerSiteEditorClient({
             platformOrigin={platformOrigin}
             onValidConfigChange={(next) => {
               setConfig(next);
-              setDirty(true);
               setFormError(null);
             }}
             onNotify={(msg) => showToast(msg)}
@@ -2160,7 +2412,6 @@ export function SellerSiteEditorClient({
               error: subdomainError,
               onChange: (nextVal) => {
                 setSubdomain(nextVal);
-                setDirty(true);
                 setFormError(null);
               },
               dirty,
@@ -2415,6 +2666,47 @@ export function SellerSiteEditorClient({
               </AlertDialogFooter>
             </>
           ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Unsaved Changes Leave-Page Confirmation AlertDialog (B2) */}
+      <AlertDialog
+        open={pendingNavigationHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingNavigationHref(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Bạn có thay đổi chưa lưu</AlertDialogTitle>
+            <AlertDialogDescription>
+              Rời trang bây giờ thì các thay đổi chưa lưu sẽ mất.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Ở lại</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleConfirmLeave}>
+              Rời trang, bỏ thay đổi
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Discard Unsaved Changes Confirmation AlertDialog (B2) */}
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Bỏ các thay đổi chưa lưu?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Các chỉnh sửa từ lần lưu nháp gần nhất sẽ bị hủy và đưa về bản đã lưu.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleConfirmDiscard}>
+              Bỏ thay đổi
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

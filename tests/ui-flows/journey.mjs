@@ -3110,16 +3110,16 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
 
         // 4. Switch to SEO tab -> fill meta_title, meta_description, upload og_image_url -> Save draft & Publish.
         seg.cap("[Người bán] Thiết lập SEO trang chủ và xuất bản website");
-        await page.getByRole("tab", { name: /^SEO$/i }).first().click();
+        await page.getByRole("tab", { name: /^Tối ưu tìm kiếm$/i }).first().click();
         const seoTitleInput = page.getByRole("textbox", {
-          name: "Tiêu đề SEO (Meta title)",
+          name: "Tiêu đề tìm kiếm",
           exact: true,
         });
         await seoTitleInput.waitFor({ state: "visible", timeout: 10_000 });
         await seoTitleInput.fill(st.seoMetaTitle);
         await page
           .getByRole("textbox", {
-            name: "Mô tả SEO (Meta description)",
+            name: "Mô tả tìm kiếm",
             exact: true,
           })
           .fill(st.seoMetaDesc);

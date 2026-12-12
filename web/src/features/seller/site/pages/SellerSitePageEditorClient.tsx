@@ -595,7 +595,7 @@ export function SellerSitePageEditorClient({
             {/* Page SEO Card */}
             <Card>
               <CardHeader>
-                <CardTitle>Tối ưu tìm kiếm (SEO)</CardTitle>
+                <CardTitle>Tối ưu tìm kiếm</CardTitle>
                 <CardDescription>
                   Tùy chọn ghi đè tiêu đề, mô tả và ảnh chia sẻ riêng cho trang này.
                 </CardDescription>
@@ -604,7 +604,7 @@ export function SellerSitePageEditorClient({
                 <Field className="gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="page-meta-title" className="text-xs font-medium">
-                      Tiêu đề SEO
+                      Tiêu đề tìm kiếm
                     </FieldLabel>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_title).length}/{MAX_PAGE_META_TITLE_RUNES}
@@ -628,7 +628,7 @@ export function SellerSitePageEditorClient({
                 <Field className="gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <FieldLabel htmlFor="page-meta-description" className="text-xs font-medium">
-                      Mô tả SEO
+                      Mô tả tìm kiếm
                     </FieldLabel>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {Array.from(form.meta_description).length}/{MAX_PAGE_META_DESC_RUNES}
