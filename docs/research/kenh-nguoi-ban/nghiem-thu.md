@@ -4,6 +4,7 @@ Nhánh: `feat/r2-kenh-nguoi-ban`.
 
 - Phần lớn số trong file đo trên build `web/` của `c18ddd8d` (cổng 43310).
 - `c8c316bc` chỉ thêm bản sửa C3 (ẩn dòng của tab cũ khi tab mới đang tải), sửa 6 file trong `web/src/features/seller/`. Trên build của `c8c316bc` (cổng 43317) đã đo lại: C3, ô tìm, Làm mới, việc 1 và C9. Kết quả ở mục 2, 3 và 4.
+- `0f9b1708` vá thêm đường lỗi của C3 (xem dòng C3). Trên build của `0f9b1708` đã đo lại: bài lỗi rồi Thử lại, đổi tab, Làm mới cùng tab và ô tìm ở 390 px.
 - Cả hai build nối vào gateway của stack audit (`127.0.0.1:48080`).
 
 Căn cứ: `de-xuat.md` (lỗi L*, cải tiến C*, tiêu chí nghiệm thu) và quyết định của chủ dự án ở mục 10 của file đó.
@@ -38,7 +39,7 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 |---|---|---|---|
 | C1 | 390 px: việc cần làm nằm trong 844 px đầu; bấm số thì ra danh sách đã lọc | Khối việc cần làm ở y=172 (390 px) và y=145 (1440 px). "Xem n đơn cần xử lý" dẫn tới `/seller/orders?status=CONFIRMED`. Hướng dẫn thiết lập thu thành 1 dòng. | Đạt |
 | C2 | 390 px: đơn đầu tiên trong màn hình đầu, tab không cắt chữ; 1440 px bộ lọc mở sẵn | Mã đơn đầu tiên ở y=325 (390 px) và y=316 (1440 px); 0 tab bị cắt; 390 px bộ lọc đóng, 1440 px mở. | Đạt |
-| C3 | Tổng các tab bằng tab Tất cả; đơn hủy chỉ ở tab Đã hủy | 82+2+1+80+0+698+64 = 927 = Tất cả. Tab Đã hủy khi tải xong chỉ có "Đã hủy". Lúc đang tải tab mới, các dòng của tab cũ không còn hiện (đo với mạng trễ 1500 ms ở 390 và 1440 px, Bạch Đằng, chỉ đọc). `c18ddd8d`: 20/20 đơn và 8/8 sản phẩm của tab cũ còn hiện thêm khoảng 1 giây sau khi bấm tab. `c8c316bc`: 0 dòng cũ, thay bằng khung chờ có `role="status"`. | Đạt |
+| C3 | Tổng các tab bằng tab Tất cả; đơn hủy chỉ ở tab Đã hủy | 82+2+1+80+0+698+64 = 927 = Tất cả. Tab Đã hủy khi tải xong chỉ có "Đã hủy". Lúc đang tải tab mới, các dòng của tab cũ không còn hiện (đo với mạng trễ 1500 ms ở 390 và 1440 px, Bạch Đằng, chỉ đọc). `c18ddd8d`: 20/20 đơn và 8/8 sản phẩm của tab cũ còn hiện thêm khoảng 1 giây sau khi bấm tab. `c8c316bc`: 0 dòng cũ, thay bằng khung chờ có `role="status"`. Vá thêm ở `0f9b1708`: tab mới trả lỗi rồi bấm "Thử lại". Bài tái hiện: Playwright `page.route` cho request danh sách của tab mới trả 503 một lần, rồi bấm Thử lại với mạng trễ 1500 ms (`steps/acc/stale-err.mjs`). Trên `c8c316bc`, 20/20 đơn và 8/8 sản phẩm của tab cũ hiện lại dưới tab mới, nút thao tác vẫn bấm được. Trên `0f9b1708`: 0 dòng cũ, ở cả 390 và 1440 px. Luật sửa: chỉ ghi khoá của view khi dữ liệu mới về thành công. Có test nối dây trong 2 file test. | Đạt |
 | C4 | Hủy đơn bằng lý do có sẵn mất 3 click; DB và email có lý do | 3 click. `cancel_reason` = "Hết hàng". Email người mua: "Lý do: Hết hàng." (đơn `NM-20261212-5AFFB64E`, do phiên 3 đặt). | Đạt |
 | C5 | Chọn "Tồn thấp nhất" thì SKU tồn ít nhất lên đầu; lựa chọn giữ trên URL | 6 kiểu sắp xếp, giữ trên URL (`?sort=price_asc`). **Không có "Tồn thấp nhất"**: API `sort_by` không hỗ trợ. | Đạt một phần |
 | C6 | Gõ mã đơn trong ⌘K rồi Enter ra đúng đơn | ⌘K hiện "Tìm đơn hàng …" và "Tìm sản phẩm …". Enter ra `?q=NM-20261212-ECD4FF3D`, "Hiển thị 1–1 / 1". | Đạt |
@@ -84,6 +85,7 @@ Sau khi in, bấm sang tab khác rồi quay lại "Đã xác nhận": 1 trong 2 
 **Lỗi phiên 1 báo qua phiên điều phối ("huy hiệu Người bán chạm biểu tượng tìm kiếm ở 390 px").** Đây chính là L5, đã sửa trên nhánh này. Đo ở 390 px trên 5 trang seller, gồm `/seller/site`:
 - Stack đang chạy bản `main`: huy hiệu ở x 88–163 đè nút tìm kiếm ở x 141–181.
 - Build `c8c316bc`: huy hiệu ẩn, nút tìm kiếm ở x 115–155.
+- Ảnh header 390 px: trước ở `.runs/kenh-nguoi-ban/shots/badge-main-390.png` (chữ "Người bán" dính icon tìm kiếm), sau ở `badge-branch-390.png` (huy hiệu ẩn; icon tìm kiếm và chuông cách đều). Phiên 6 báo cùng lỗi này lần thứ hai.
 
 **`ponytail-review`.** Đã xoá `findUnmappedOrderStatuses` (chỉ test gọi) và gộp biểu thức `checkedState` bị lặp trong `IndexTable`. Bản thứ 6 của hàm bỏ dấu tiếng Việt chưa gộp, vì 5 bản kia đã có từ trước.
 
@@ -116,7 +118,7 @@ Sau khi in, bấm sang tab khác rồi quay lại "Đã xác nhận": 1 trong 2 
 | Lệnh | Kết quả |
 |---|---|
 | `npm run lint`, `format:check`, `check:data`, `build` | đạt trên `c18ddd8d`. Trên `c8c316bc`: lint, format:check và build đạt. |
-| `npm run test:unit` | `c18ddd8d`: 1276/1276. `c8c316bc`: agy chạy 1278/1278. Phiên 3 chạy lại 2 file test bị sửa: 28/28. |
+| `npm run test:unit` | `c18ddd8d`: 1276/1276. `c8c316bc`: agy chạy 1278/1278. `0f9b1708`: 1278/1278, lint, format:check và build đạt. |
 | `make lint`, `make test` | exit 0 (chạy trên worktree lúc `ea028e6b`; từ đó tới `c18ddd8d` chỉ đổi `web/`, `tests/ui-flows` và tài liệu, hai lệnh này không quét các phần đó) |
 | `make test-db`, `make e2e`, `make e2e-web` | chưa chạy trên nhánh này, xem mục 7 |
 
