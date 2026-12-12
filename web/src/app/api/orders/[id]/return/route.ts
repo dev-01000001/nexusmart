@@ -1,4 +1,4 @@
-import { loadCatalogLookups } from "@/lib/catalog";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import type { GatewayReturnRequest } from "@/lib/gateway-types";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
@@ -147,7 +147,7 @@ export const POST = apiRoute<Params>(
       throw err;
     }
     const [catalog, returnRequest] = await Promise.all([
-      loadCatalogLookups(),
+      loadOrderCatalogLookups([res.order], site.shopId),
       res.return_request
         ? Promise.resolve(res.return_request)
         : readOrderReturn(cleanId).catch(() => null),

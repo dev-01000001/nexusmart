@@ -9,8 +9,8 @@ import type {
   GatewayShipment,
   GatewayShipmentEvent,
 } from "@/lib/gateway-types";
-import { buildCatalogLookups, type GwProduct } from "@/lib/catalog-map";
-import { loadCatalogLookups } from "@/lib/catalog";
+import type { GwProduct } from "@/lib/catalog-map";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { ADMIN_ROLES, type Session } from "@/lib/server/session";
@@ -77,18 +77,11 @@ export async function fetchBuyerOrders(opts: {
   }
 
   const shops = opts.siteShop ? [opts.siteShop] : [];
-  const baseLookups =
-    opts.siteProducts && opts.siteProducts.length > 0
-      ? buildCatalogLookups(opts.siteProducts, shops)
-      : (await loadCatalogLookups()).lookups;
-  const skuAttrMap = opts.skuAttributesById;
-  const lookups = skuAttrMap
-    ? {
-        ...baseLookups,
-        skuAttributes: (skuId: string) =>
-          Object.prototype.hasOwnProperty.call(skuAttrMap, skuId) ? skuAttrMap[skuId] : undefined,
-      }
-    : baseLookups;
+  const { lookups } = await loadOrderCatalogLookups(rawItems, shopId, {
+    baseProducts: opts.siteProducts?.length ? opts.siteProducts : undefined,
+    shops,
+    skuAttributesById: opts.skuAttributesById,
+  });
 
   const items = rawItems.map((o) => mapGatewayOrder(o, lookups));
   const total =
@@ -164,18 +157,11 @@ export async function fetchBuyerOrder(
   const raw = assertInStorefront(owned, shopId);
 
   const shops = opts.siteShop ? [opts.siteShop] : [];
-  const baseLookups =
-    opts.siteProducts && opts.siteProducts.length > 0
-      ? buildCatalogLookups(opts.siteProducts, shops)
-      : (await loadCatalogLookups()).lookups;
-  const skuAttrMap = opts.skuAttributesById;
-  const lookups = skuAttrMap
-    ? {
-        ...baseLookups,
-        skuAttributes: (skuId: string) =>
-          Object.prototype.hasOwnProperty.call(skuAttrMap, skuId) ? skuAttrMap[skuId] : undefined,
-      }
-    : baseLookups;
+  const { lookups } = await loadOrderCatalogLookups([raw], shopId, {
+    baseProducts: opts.siteProducts?.length ? opts.siteProducts : undefined,
+    shops,
+    skuAttributesById: opts.skuAttributesById,
+  });
 
   const suggestedProducts = (opts.siteProducts ?? []).slice(0, 4);
   const encodedId = encodeURIComponent(raw.id);
