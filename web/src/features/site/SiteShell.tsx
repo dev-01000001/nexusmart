@@ -4,11 +4,16 @@ import { CalendarOff } from "lucide-react";
 import type { SiteConfig, SiteNavigationLink } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import type { ShopVacationState } from "./shopTrustSignals";
-import { SiteHeaderActions, SiteNav, type ResolvedSiteNavItem } from "./SiteChrome";
+import { SiteHeaderActions, SiteNav } from "./SiteChrome";
 import { SiteSupportDock } from "./SiteSupportDock";
 import { SiteThemeRoot } from "./shell/SiteThemeRoot";
 import { containerWidthClass, SITE_PX } from "./shell/siteStyleVars";
-import { SITE_NAV_ITEMS } from "./siteNav";
+import {
+  DEFAULT_NAV_ITEMS,
+  SITE_NAV_ITEMS,
+  withoutFlashSaleLinks,
+  type ResolvedSiteNavItem,
+} from "./siteNav";
 import type { SiteSectionV2, SiteTemplateConfig } from "./templateTypes";
 import {
   createDefaultLayoutConfig,
@@ -31,6 +36,8 @@ export interface SiteShellProps {
   toaster?: React.ReactNode;
   /** Optional active vacation notice banner shown across the storefront (UC-B21). */
   vacation?: ShopVacationState | null;
+  /** Whether the shop currently has live or upcoming Flash Sales (default true). */
+  hasFlashSale?: boolean;
   children: React.ReactNode;
 }
 
@@ -104,6 +111,7 @@ export function SiteShell({
   previewMode = false,
   toaster,
   vacation = null,
+  hasFlashSale = true,
   children,
 }: SiteShellProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shopName) ?? {
@@ -129,14 +137,32 @@ export function SiteShell({
   const showChatSlot = layout.slots?.chat !== false;
   const showAssistantSlot = layout.slots?.assistant !== false;
 
-  const customHeaderItems = resolveNavLinks(tpl.navigation?.header);
-  const headerNavItems = customHeaderItems.length > 0 ? customHeaderItems : undefined;
+  const rawCustomHeaderItems = resolveNavLinks(tpl.navigation?.header);
+  const hasCustomHeader = rawCustomHeaderItems.length > 0;
+  const filteredCustomHeaderItems = hasFlashSale
+    ? rawCustomHeaderItems
+    : withoutFlashSaleLinks(rawCustomHeaderItems);
+  const defaultHeaderNavItems = hasFlashSale ? undefined : withoutFlashSaleLinks(DEFAULT_NAV_ITEMS);
+  const headerNavItems =
+    filteredCustomHeaderItems.length > 0 ? filteredCustomHeaderItems : defaultHeaderNavItems;
+  const drawerNavItems =
+    filteredCustomHeaderItems.length > 0 ? filteredCustomHeaderItems : undefined;
+  const footerLinks = hasFlashSale ? FOOTER_LINKS : withoutFlashSaleLinks(FOOTER_LINKS);
+  const editorialShopLinks = hasFlashSale
+    ? FOOTER_LINKS.slice(0, 3)
+    : withoutFlashSaleLinks(FOOTER_LINKS.slice(0, 3));
+  const editorialInfoLinks = hasFlashSale
+    ? FOOTER_LINKS.slice(3)
+    : withoutFlashSaleLinks(FOOTER_LINKS.slice(3));
   const customFooterColumns = (tpl.navigation?.footer_columns ?? [])
-    .map((col, idx) => ({
-      key: `footer-col-${idx}`,
-      title: col.title.trim(),
-      links: resolveNavLinks(col.links),
-    }))
+    .map((col, idx) => {
+      const resolvedLinks = resolveNavLinks(col.links);
+      return {
+        key: `footer-col-${idx}`,
+        title: col.title.trim(),
+        links: hasFlashSale ? resolvedLinks : withoutFlashSaleLinks(resolvedLinks),
+      };
+    })
     .filter((col) => col.title.length > 0 && col.links.length > 0);
 
   const containerCls = containerWidthClass(layout.container_width);
@@ -297,7 +323,8 @@ export function SiteShell({
                   shopId={shopId}
                   rootHost={platformOrigin}
                   showSearchSlot={showSearchSlot}
-                  navItems={headerNavItems}
+                  navItems={drawerNavItems}
+                  hasFlashSale={hasFlashSale}
                 />
               )}
             </div>
@@ -347,7 +374,8 @@ export function SiteShell({
                   shopId={shopId}
                   rootHost={platformOrigin}
                   showSearchSlot={showSearchSlot}
-                  navItems={headerNavItems}
+                  navItems={drawerNavItems}
+                  hasFlashSale={hasFlashSale}
                 />
               )}
             </div>
@@ -381,7 +409,7 @@ export function SiteShell({
             )}
           >
             {wrapBrand(renderBrandMark())}
-            {!headerNavItems && anchors.length >= 2 ? (
+            {!hasCustomHeader && anchors.length >= 2 ? (
               <nav
                 className={cn(
                   "items-center gap-x-5 gap-y-2",
@@ -417,7 +445,8 @@ export function SiteShell({
                 shopId={shopId}
                 rootHost={platformOrigin}
                 showSearchSlot={showSearchSlot}
-                navItems={headerNavItems}
+                navItems={drawerNavItems}
+                hasFlashSale={hasFlashSale}
               />
             )}
           </div>
@@ -461,7 +490,8 @@ export function SiteShell({
                 shopId={shopId}
                 rootHost={platformOrigin}
                 showSearchSlot={showSearchSlot}
-                navItems={headerNavItems}
+                navItems={drawerNavItems}
+                hasFlashSale={hasFlashSale}
               />
             )}
           </div>
@@ -499,7 +529,8 @@ export function SiteShell({
               shopId={shopId}
               rootHost={platformOrigin}
               showSearchSlot={showSearchSlot}
-              navItems={headerNavItems}
+              navItems={drawerNavItems}
+              hasFlashSale={hasFlashSale}
             />
           )}
         </div>
@@ -619,7 +650,7 @@ export function SiteShell({
               {tagline && <p className={footerTaglineCls}>{tagline}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-              {FOOTER_LINKS.map(footerLink)}
+              {footerLinks.map(footerLink)}
               {BUYER_LINKS.slice(0, 2).map(footerLink)}
             </div>
           </div>
@@ -638,7 +669,7 @@ export function SiteShell({
             <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3.5">
               <p className={footerBrandNameCls}>{brandName}</p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-                {FOOTER_LINKS.map(footerLink)}
+                {footerLinks.map(footerLink)}
                 {BUYER_LINKS.map(footerLink)}
               </div>
             </div>
@@ -664,7 +695,7 @@ export function SiteShell({
               {brandName}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5">
-              {FOOTER_LINKS.map(footerLink)}
+              {footerLinks.map(footerLink)}
               {BUYER_LINKS.slice(0, 3).map(footerLink)}
             </div>
           </div>
@@ -693,11 +724,11 @@ export function SiteShell({
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-2">
               <p className={footerColTitleCls}>Cửa hàng</p>
-              {FOOTER_LINKS.slice(0, 3).map(footerLink)}
+              {editorialShopLinks.map(footerLink)}
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-2">
               <p className={footerColTitleCls}>Thông tin</p>
-              {FOOTER_LINKS.slice(3).map(footerLink)}
+              {editorialInfoLinks.map(footerLink)}
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-4">
               <p className={footerColTitleCls}>Khách hàng</p>
@@ -727,7 +758,7 @@ export function SiteShell({
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-3">
               <p className={footerColTitleCls}>Cửa hàng</p>
-              {FOOTER_LINKS.map(footerLink)}
+              {footerLinks.map(footerLink)}
             </div>
             <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-4">
               <p className={footerColTitleCls}>Đơn hàng</p>
@@ -759,7 +790,7 @@ export function SiteShell({
           </div>
           <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-3">
             <p className={footerColTitleCls}>Cửa hàng</p>
-            {FOOTER_LINKS.map(footerLink)}
+            {footerLinks.map(footerLink)}
           </div>
           <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-4">
             <p className={footerColTitleCls}>Khách hàng</p>

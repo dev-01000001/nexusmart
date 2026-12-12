@@ -11,12 +11,14 @@ export interface EditorHistoryState<T> {
   future: T[];
   lastCoalesceKey: string | null;
   lastPushAt: number | null;
+  presentTag: string | null;
 }
 
 export interface PushHistoryOptions {
   coalesceKey?: string;
   now?: number;
   maxSteps?: number;
+  tag?: string;
 }
 
 export function createEditorHistory<T>(present: T): EditorHistoryState<T> {
@@ -26,6 +28,7 @@ export function createEditorHistory<T>(present: T): EditorHistoryState<T> {
     future: [],
     lastCoalesceKey: null,
     lastPushAt: null,
+    presentTag: null,
   };
 }
 
@@ -61,6 +64,7 @@ export function pushHistory<T>(
       future: [],
       lastCoalesceKey: coalesceKey,
       lastPushAt: now,
+      presentTag: null,
     };
   }
 
@@ -74,6 +78,7 @@ export function pushHistory<T>(
     future: [],
     lastCoalesceKey: coalesceKey,
     lastPushAt: coalesceKey ? now : null,
+    presentTag: opts.tag ?? null,
   };
 }
 
@@ -91,6 +96,7 @@ export function undoHistory<T>(
     future: nextFuture,
     lastCoalesceKey: null,
     lastPushAt: null,
+    presentTag: null,
   };
 }
 
@@ -109,6 +115,7 @@ export function redoHistory<T>(
     future: restFuture,
     lastCoalesceKey: null,
     lastPushAt: null,
+    presentTag: null,
   };
 }
 
@@ -140,8 +147,10 @@ export type EditorHistoryAction<T> =
       next: T | ((prev: T) => T);
       coalesceKey?: string;
       now?: number;
+      tag?: string;
     }
   | { type: "undo" }
+  | { type: "undoIfTag"; tag: string }
   | { type: "redo" }
   | { type: "reset"; present: T }
   | { type: "replacePresent"; present: T };
@@ -159,10 +168,13 @@ export function editorHistoryReducer<T>(
       return pushHistory(state, nextValue, {
         coalesceKey: action.coalesceKey,
         now: action.now,
+        tag: action.tag,
       });
     }
     case "undo":
       return undoHistory(state);
+    case "undoIfTag":
+      return state.presentTag === action.tag ? undoHistory(state) : state;
     case "redo":
       return redoHistory(state);
     case "reset":

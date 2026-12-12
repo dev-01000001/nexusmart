@@ -12,9 +12,21 @@ import { useStore } from "@/context/StoreContext";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { normalizeBuyerNotificationsResponse } from "@/features/account/accountTypes";
-import { SITE_NAV_ITEMS, stripInternalSitePrefix, type SiteNavKey } from "./siteNav";
+import {
+  DEFAULT_NAV_ITEMS,
+  SITE_NAV_ITEMS,
+  stripInternalSitePrefix,
+  type ResolvedSiteNavItem,
+  type SiteNavKey,
+} from "./siteNav";
 
-export { SITE_NAV_ITEMS, stripInternalSitePrefix, type SiteNavKey };
+export {
+  DEFAULT_NAV_ITEMS,
+  SITE_NAV_ITEMS,
+  stripInternalSitePrefix,
+  type ResolvedSiteNavItem,
+  type SiteNavKey,
+};
 
 const SiteMobileDrawer = dynamic(
   () => import("./shell/SiteMobileDrawer").then((mod) => mod.SiteMobileDrawer),
@@ -40,22 +52,6 @@ const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 export function useSitePathname(): string {
   return stripInternalSitePrefix(usePathname());
 }
-
-export interface ResolvedSiteNavItem {
-  id: string;
-  label: string;
-  href: string;
-  external?: boolean;
-  openInNewTab?: boolean;
-}
-
-const DEFAULT_NAV_ITEMS: ReadonlyArray<ResolvedSiteNavItem> = SITE_NAV_ITEMS.map((item) => ({
-  id: item.key,
-  label: item.label,
-  href: item.href,
-  external: false,
-  openInNewTab: false,
-}));
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -134,6 +130,8 @@ export interface SiteHeaderActionsProps {
   showSearchSlot?: boolean;
   /** Optional custom header navigation items resolved from `ConfigV2.navigation.header`. */
   navItems?: ReadonlyArray<ResolvedSiteNavItem>;
+  /** Whether the shop currently has live or upcoming Flash Sales (default true). */
+  hasFlashSale?: boolean;
 }
 
 /**
@@ -146,6 +144,7 @@ export function SiteHeaderActions({
   rootHost,
   showSearchSlot = true,
   navItems,
+  hasFlashSale = true,
 }: SiteHeaderActionsProps) {
   const pathname = useSitePathname();
   const { user, isAuthenticated } = useSession();
@@ -359,6 +358,7 @@ export function SiteHeaderActions({
           brandName={brandName}
           shopId={shopId}
           showSearchSlot={showSearchSlot}
+          hasFlashSale={hasFlashSale}
         />
       )}
 
@@ -380,6 +380,7 @@ export function SiteHeaderActions({
           isAuthenticated={Boolean(isAuthenticated && user)}
           loginHref={loginHref}
           navItems={navItems}
+          hasFlashSale={hasFlashSale}
         />
       )}
     </>

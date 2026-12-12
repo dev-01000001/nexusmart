@@ -353,8 +353,11 @@ export function renderHeroSection(
         data-section-variant={variant || "atelier"}
         data-surface="bg"
       >
-        <div className="relative grid min-h-115 w-full items-end overflow-hidden bg-muted md:min-h-144 lg:min-h-160">
-          <figure className="absolute inset-0 z-1 size-full" data-reveal="clip">
+        <div className="relative grid w-full overflow-hidden bg-muted md:min-h-144 md:items-end lg:min-h-160">
+          <figure
+            className="relative z-1 aspect-[4/3] w-full overflow-hidden md:absolute md:inset-0 md:aspect-auto md:size-full"
+            data-reveal="clip"
+          >
             <img
               src={craftHeroImg}
               alt={titleText}

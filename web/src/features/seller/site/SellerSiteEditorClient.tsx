@@ -352,15 +352,18 @@ export function SellerSiteEditorClient({
     createEditorHistory
   );
   const config = configHistory.present;
+  const presentTagRef = useRef<string | null>(configHistory.presentTag);
+  presentTagRef.current = configHistory.presentTag;
   const canUndo = canUndoHistory(configHistory);
   const canRedo = canRedoHistory(configHistory);
 
   const pushConfig = useCallback(
     (
       next: SiteTemplateConfig | ((prev: SiteTemplateConfig) => SiteTemplateConfig),
-      coalesceKey?: string
+      coalesceKey?: string,
+      tag?: string
     ) => {
-      dispatchHistory({ type: "push", next, coalesceKey, now: Date.now() });
+      dispatchHistory({ type: "push", next, coalesceKey, tag, now: Date.now() });
     },
     []
   );
@@ -765,12 +768,14 @@ export function SellerSiteEditorClient({
 
   const updateActivePageSections = (
     updater: (prev: SiteSectionV2[]) => SiteSectionV2[],
-    coalesceKey?: string
+    coalesceKey?: string,
+    tag?: string
   ) => {
     pushConfig(
       (prev) =>
         setPageSections(prev, sectionPageKey, updater(getPageSections(prev, sectionPageKey))),
-      coalesceKey
+      coalesceKey,
+      tag
     );
     setFormError(null);
   };
@@ -815,13 +820,18 @@ export function SellerSiteEditorClient({
     const targetSec = activePageSections.find((s) => s.id === id);
     if (!targetSec) return;
     const label = getSectionHeadingPreview(targetSec);
-    updateActivePageSections((prev) => {
-      const next = prev.filter((s) => s.id !== id);
-      if (selectedSectionId === id) {
-        setSelectedSectionId(next[0]?.id ?? null);
-      }
-      return next;
-    });
+    const tag = `delete:${id}:${Date.now()}`;
+    updateActivePageSections(
+      (prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        if (selectedSectionId === id) {
+          setSelectedSectionId(next[0]?.id ?? null);
+        }
+        return next;
+      },
+      undefined,
+      tag
+    );
     if (deleteSectionToastIdRef.current !== null) {
       toast.dismiss(deleteSectionToastIdRef.current);
     }
@@ -830,7 +840,13 @@ export function SellerSiteEditorClient({
       action: {
         label: "Hoàn tác",
         onClick: () => {
-          dispatchHistory({ type: "undo" });
+          if (presentTagRef.current !== tag) {
+            toast(
+              "Không hoàn tác được vì bạn đã sửa thêm sau khi xóa khối. Dùng nút Hoàn tác trên thanh công cụ để quay lại từng bước."
+            );
+            return;
+          }
+          dispatchHistory({ type: "undoIfTag", tag });
           setSelectedSectionId(id);
           setFormError(null);
         },
