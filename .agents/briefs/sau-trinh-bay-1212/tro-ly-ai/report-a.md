@@ -557,3 +557,31 @@ buf lint
 ok  	github.com/nexusmart/core/pkg/common/auth	5.288s
 ok  	github.com/nexusmart/core/pkg/common/auth/authtest	2.340s
 ```
+
+---
+
+## Sửa tiếp 4
+
+Gia cố lỗi **v-13** trên handler `/readyz` của `services/assistant`.
+
+### 1. Thay đổi đã làm
+
+- **`services/assistant/internal/httpserver/server.go` (`/readyz`):** bỏ khóa `"error": err.Error()` khỏi body HTTP 503 để tránh lộ `host:port` nội bộ; body 503 chỉ trả `{"status":"not_ready","service":svcName}`, còn lỗi chi tiết được ghi ở mức `WARN` qua `log.WarnContext(req.Context(), "readiness check failed", slog.String("service", svcName), slog.String("error", err.Error()))` (`pkg/common/logger` tự gắn `trace_id`/`span_id` từ context OTel).
+- **`services/assistant/internal/httpserver/server_test.go`:** thêm `TestReadyzHidesInternalErrorAndLogsWarn` kiểm `ReadyCheck` trả lỗi chứa `"10.0.0.5:5432"` → status 503, body JSON chỉ gồm `status` và `service` (không chứa `"10.0.0.5:5432"` và không có khóa `"error"`), đồng thời log `WARN` có ghi chi tiết lỗi.
+
+### 2. File đã sửa
+
+- `services/assistant/internal/httpserver/server.go`
+- `services/assistant/internal/httpserver/server_test.go`
+- `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/report-a.md`
+
+### 3. Kết quả lệnh kiểm
+
+`cd services/assistant && gofmt -l . && go vet ./... && go test -race -count=1 ./internal/httpserver/... && golangci-lint run ./...`
+```text
+=== RUN   TestReadyzHidesInternalErrorAndLogsWarn
+--- PASS: TestReadyzHidesInternalErrorAndLogsWarn (0.00s)
+PASS
+ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	2.344s
+(gofmt -l . rỗng; go vet và golangci-lint exit 0, 0 cảnh báo)
+```

@@ -92,10 +92,13 @@ func New(cfg Config) http.Handler {
 	r.Get("/readyz", func(w http.ResponseWriter, req *http.Request) {
 		if cfg.ReadyCheck != nil {
 			if err := cfg.ReadyCheck(req.Context()); err != nil {
+				log.WarnContext(req.Context(), "readiness check failed",
+					slog.String("service", svcName),
+					slog.String("error", err.Error()),
+				)
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 					"status":  "not_ready",
 					"service": svcName,
-					"error":   err.Error(),
 				})
 				return
 			}
