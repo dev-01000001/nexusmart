@@ -2219,7 +2219,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
             props: {
               title: "Triết lý dệt may bền bỉ từ năm 2019",
               body: ensureSampleShopLabel(
-                "Xưởng Dệt Bạch Đằng đặt tại Hải Phòng, chủ động từ khâu dệt kim tròn đến cắt rập và hoàn thiện. Chúng tôi tập trung vào hai dòng sản phẩm cốt lõi là áo thun Cotton Compact 220gsm và đồ lót sợi gỗ sồi Modal may phẳng Flatlock, để mỗi đường kim mũi chỉ đều đồng đều qua từng đợt sản xuất. Khách hàng nhận giao tiêu chuẩn liên tỉnh 1 đến 3 ngày cùng chính sách đổi size hai chiều tận nhà trong 45 ngày."
+                "Xưởng Dệt Bạch Đằng đặt tại Hải Phòng, chủ động từ khâu dệt kim tròn đến cắt rập và hoàn thiện. Chúng tôi tập trung vào hai dòng sản phẩm cốt lõi là áo thun Cotton Compact 220gsm và đồ lót sợi gỗ sồi Modal may phẳng Flatlock, để mỗi đường kim mũi chỉ đều đồng đều qua từng đợt sản xuất. Khách hàng nhận giao tiêu chuẩn liên tỉnh 1 đến 3 ngày cùng chính sách đổi size hai chiều tận nhà trong 7 ngày."
               ),
               align: "left",
             },
@@ -2232,7 +2232,7 @@ export function buildShowcaseSiteSpecs(productByStaticId) {
               title: "Cam kết bán hàng và hậu mãi",
               items: [
                 {
-                  heading: "Đổi trả miễn phí 45 ngày",
+                  heading: "Đổi trả miễn phí 7 ngày",
                   detail:
                     "Hỗ trợ đổi size hai chiều tận nơi với bưu tá nhận và giao lại trong một lượt cho sản phẩm còn nguyên tem mác.",
                 },
@@ -2940,7 +2940,7 @@ export async function seedChatSampleData({
           {
             keywords: ["đổi trả", "đổi size", "bảo hành", "hoàn tiền"],
             reply:
-              "Xưởng hỗ trợ đổi size miễn phí hai chiều tận nhà trong 45 ngày khi sản phẩm còn nguyên tem mác và chưa qua giặt tẩy.",
+              "Xưởng hỗ trợ đổi size miễn phí hai chiều tận nhà trong 7 ngày khi sản phẩm còn nguyên tem mác và chưa qua giặt tẩy.",
           },
           {
             keywords: ["giao hàng", "ship", "vận chuyển", "bao lâu"],
