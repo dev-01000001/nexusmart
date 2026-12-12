@@ -38,13 +38,28 @@ Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng lu�
 4. **DỪNG, chờ chủ dự án duyệt.** Gửi bản tóm tắt dài tối đa một trang: các lỗi tìm thấy, 5–10 thay đổi đáng làm nhất, ảnh hiện trạng, các câu hỏi cần chủ dự án quyết. Chưa được duyệt thì không giao agy viết code.
 5. **Thực hiện.** Viết brief vào `.agents/briefs/sau-trinh-bay-1212/<khu>/` (xem brief cũ làm mẫu). Nếu phần việc tách được thì chạy nhiều swarm theo mục "Chạy nhiều swarm song song" trong `CLAUDE.md`. Review bằng các skill QA, rồi nghiệm thu theo mục "Yêu cầu của giảng viên". Báo cáo trước/sau, kể cả phần chưa đạt.
 
+## Tài khoản NexusMart (phiên tự đăng nhập, không hỏi lại)
+
+- **Stack audit** (`http://nexusmart.localhost:43000`): mọi thao tác làm đổi dữ liệu (đặt đơn, sửa website, duyệt, hoàn tiền) đều làm ở đây.
+  - Admin: `admin@nexusmart.local` / `AdminDevPassword123!`.
+  - Người mua: `buyer@nexusmart.local` / `BuyerDemo123!`.
+  - 14 người bán: `<shop>@shop-mau.nexusmart.invalid` / `SellerDemo123!`.
+
+  Nguồn: `docs/DEMO.md` và `tools/seed/README.md`. Nếu đăng nhập không được thì chạy seed theo luật khoá stack.
+- **Prod** (`https://nexusmartai.store`): chỉ dùng để xem bản giảng viên đã thấy, **chỉ được xem**. Không đặt đơn, không gửi chat, không sửa hay xuất bản website, không bấm duyệt hay từ chối gì. Không đụng 5 đơn COD demo và hội thoại của `tra-ca-phe-cao-nguyen`.
+  - Mật khẩu nằm ngoài repo:
+    - `~/nexusmart-prod/demo-accounts/admin.json`
+    - `~/nexusmart-prod/demo-buyer.json`
+    - `~/nexusmart-prod/demo-accounts/demo-accounts.json` (14 người bán, JSON `{ email: mật khẩu }`)
+  - Đọc mật khẩu từ các file đó lúc cần dùng. Không chép mật khẩu vào file trong repo, vào commit, vào log, vào brief gửi agy hay vào ảnh chụp.
+
 ## Xem các trang phải đăng nhập (Chrome)
 
 Chủ dự án đã đồng ý (12/12) đăng nhập sẵn trong Chrome một **store dùng thử Shopify** và **tài khoản Shopee Kênh Người Bán**. Manager xem các trang này bằng Claude in Chrome, theo các luật sau:
 
 - Đọc skill `anthropic-skills:chrome-browser` trước khi dùng.
 - Mỗi phiên tự mở tab mới, không dùng tab của phiên khác.
-- Không tự đăng nhập. Nếu thấy chưa đăng nhập thì hỏi chủ dự án.
+- Nếu Chrome chưa đăng nhập Shopify hoặc Shopee thì dùng nguồn công khai và làm tiếp, không đứng chờ. Không tự tạo tài khoản và không đoán mật khẩu.
 - **Store dùng thử Shopify:** được bấm thử để xem cách hoạt động, ví dụ mở thư viện section, đổi cài đặt trong theme editor, mở các trang cài đặt. Không bấm Lưu hay Xuất bản. Không cài app, không nhập thông tin thanh toán, không mua gói. Muốn đổi ngôn ngữ tài khoản sang tiếng Việt thì hỏi trước.
 - **Shopee Kênh Người Bán:** đây là tài khoản thật, **chỉ được xem**. Không bấm bất cứ thứ gì làm đổi dữ liệu, không gửi tin nhắn, không sửa sản phẩm hay đơn.
 - agy không dùng được Chrome. Phần cần đăng nhập thì manager tự xem rồi ghi vào `docs/research/<khu>/<nen-tang>-tan-mat.md`, kèm ảnh chụp trong `.runs/<khu>/shots/`.
