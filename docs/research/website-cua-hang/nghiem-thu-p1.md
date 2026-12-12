@@ -6,9 +6,9 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
 
 - **Trước:** stack audit `:43000`, chạy main cũ `7d005f2c`.
 - **Sau:** bản build của nhánh, chạy `next start` ở `:43901` và nối vào **cùng gateway audit** `:48080`.
-- Hai bên dùng chung một backend và dữ liệu, chỉ khác phần web.
+- Hai bên dùng chung một backend và dữ liệu, chỉ khác phần web. Riêng lần chạy lại sau làm gọn code: backend là bản phiên 6 vừa dựng lại (khoá `on-dinh-dong-goi`), không còn là `7d005f2c`.
 - **Cách đi luồng:** Playwright trên Chrome thật, khổ 390 px (mobile, cảm ứng) và 1440 px.
-  - Kịch bản lưu ở `/private/tmp/claude-501/s/043642831979/scratchpad/walk.mjs` (bản nháp của phiên, không commit).
+  - Kịch bản ở `.runs/website-cua-hang/scripts/` (ngoài git): `walk.mjs` đi luồng, `mkdelivered.mjs` tạo đơn DELIVERED, `mkflash.mjs` tạo đợt Flash Sale ngắn, `cancel.mjs` huỷ đơn kiểm thử.
   - Ảnh chụp ở `.runs/website-cua-hang/shots/s5-{truoc,sau}-w{390,1440}-*.png`.
 - **Tài khoản:**
   - người mua thử nghiệm `r2web.ha1212@example.com`;
@@ -34,9 +34,10 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
 
 | Luồng | 1440 px | 390 px |
 |---|---|---|
-| SKU giảm giá của shop (-12%) + mã `BACHDANG20` + COD | Lần bấm đầu đặt được. Không có cảnh báo giả. Tổng đơn 348.140₫ = số trên nút | Đặt được, tổng 393.500₫ = số trên nút. Lần này không còn giá giảm vì đã dùng hết giới hạn 2 suất/khách ở lần 1440, đúng luật |
+| SKU giảm giá của shop (-12%) + mã `BACHDANG20` + COD | Lần bấm đầu đặt được. Không có cảnh báo giả. Tổng đơn 348.140₫ = số trên nút | Đặt được, tổng 393.500₫ = số trên nút. Lần này không áp giá giảm của shop, có lẽ vì đã dùng hết giới hạn 2 suất/khách ở lần 1440 (chưa kiểm số đã dùng). **Giá giảm của shop chỉ đã thử ở 1440 px.** |
 | Flash Sale (đợt 25 phút tạo trên audit, polo đen M, 199.000₫) | Mua ngay SL 2 hai lần → ×2 | Mua ngay SL 2 hai lần → ×2. Đặt được ngay lần đầu, đơn ×2 giá 199.000₫, có `flash_sale_item_id`, không cảnh báo giả |
 | Flash Sale, khách → đăng nhập | `/checkout` ×2 | `/checkout` ×2, tổng 432.000₫ = 2×199.000 + 34.000 |
+| Bấm Back sau Mua ngay → đăng nhập → `/checkout` | Back 1 lần → trang sản phẩm sạch, đứng yên sau 3,5 giây, giỏ giữ ×2, không bị đẩy lại sang thanh toán. Back 2 lần → trang đăng nhập, đứng yên | Chỉ chạy ở 1440, logic không phụ thuộc khổ màn hình |
 | Bấm Back sau khi đăng nhập theo ý định "thêm vào giỏ" | Back 1 lần → trang đăng nhập. Back 2 lần → trang sản phẩm sạch. Giỏ giữ ×1, **không thêm lần hai** | Như 1440 |
 | URL ý định sai (`?intent=invalid&sku=khong-ton-tai&qty=-2`) | — | URL tự gọn về `/products/<slug>`, giỏ không đổi |
 | Link `?sku=` thường (không có `intent`) | — | Giữ nguyên `?sku=`, chọn sẵn đúng phân loại |
@@ -53,7 +54,8 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
   - Chạy lại với SKU còn hàng thì đạt.
 - **`npm run test:unit` 1245/1246.**
   - Ca lỗi là `assistant.test.mjs:954`, kiểm thời gian chạy dưới 500 ms. Lúc đó máy có load average 278 (6 phiên chạy song song): đo được 1110 ms, và 532 ms khi load 42.
-  - Nhánh này không sửa gì trong `features/assistant/`. Cùng file đó trên main chạy xanh vào lúc tải thấp hơn.
+  - `git diff origin/main 9bbaecc3 -- web/src/features/assistant web/src/lib` rỗng: code giống hệt main.
+  - Cùng file đó trên main ở load ~42 chạy 38/38. Đây là các mẫu đo thời gian đơn lẻ, dao động theo tải.
   - Không tính là xanh. Phải chạy lại khi máy rảnh.
 - **Lần chạy lại sau làm gọn, ba kịch bản L2, L5 và hồi quy ở 1440 px fail lúc 16:49–16:50 UTC.**
   - Nguyên nhân: phiên 6 dựng lại stack audit (khoá `on-dinh-dong-goi`). Web báo `ECONNREFUSED` tới gateway.
@@ -89,7 +91,11 @@ Ngày 12/12/2026. Nhánh `feat/r2-website-cua-hang`. Chỉ sửa `web/`. Không 
 | L2 | `checkoutCartDrift.test.mjs`: "evaluateCheckoutCartBeforeSubmit blocks submit on drift…" (dòng hiển thị ×1, giỏ server ×3 → không cho gửi) và "preview subtotal drift reproduces audit jump (736.000 -> 915.000)" (đúng con số thấy trên audit ở bước 1) |
 | L5 | `orderReturnExchangeB09.test.mjs`: "L5: buyer return reason starts empty and gates step 1 advancement". `returnRequestSummary.test.mjs`: "L5: COD order… matches post-submit refund amount, fee rule, and bank destination" |
 
-## 7. Còn lại
+## 7. Gộp
+
+- `git merge-tree` của nhánh này với `origin/main`, với `origin/feat/r2-cau-chu` (phiên 5) và với `origin/feat/r2-on-dinh-dong-goi` (phiên 6): 0 xung đột, 0 file sửa chung.
+
+## 8. Còn lại
 
 - **L14:** chờ API `user_used_count` / `user_remaining` của phiên 6 (`c335a656`) vào main.
 - **P2 L6–L12** và các câu chữ bàn giao từ phiên 5 và phiên 6: làm sau.
