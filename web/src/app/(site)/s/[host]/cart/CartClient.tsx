@@ -794,9 +794,11 @@ export function CartClient({
                 <AlertTriangle className="size-4" aria-hidden="true" />
                 <AlertTitle>Sản phẩm không còn khả dụng</AlertTitle>
                 <AlertDescription className="text-badge-warning-ink">
-                  Có <strong className="font-semibold tabular-nums">{unavailableCount}</strong> sản
-                  phẩm không còn khả dụng và sẽ không được tính vào đơn thanh toán. Bạn có thể xóa
-                  các mục này khỏi giỏ hàng.
+                  <p>
+                    Có <strong className="font-semibold tabular-nums">{unavailableCount}</strong>{" "}
+                    sản phẩm không còn khả dụng và sẽ không được tính vào đơn thanh toán. Bạn có thể
+                    xóa các mục này khỏi giỏ hàng.
+                  </p>
                 </AlertDescription>
               </Alert>
             )}

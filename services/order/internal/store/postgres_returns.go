@@ -279,6 +279,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		nextDeadline = params.DeadlineAt
 	}
 	nextRefundAmt := rr.RefundAmountVND
+	nextBuyerFeeWithheld := rr.BuyerFeeWithheldVND
 	hasUnrefundedPartialRemainder := false
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
 		var isPartial bool
@@ -293,7 +294,14 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		rrForCalc := rr
 		rrForCalc.ReturnFeeBearer = nextBearer
 		grossTarget := ResolveReturnGrossRefundTarget(ord, rrForCalc, isPartial)
-		nextRefundAmt = ResolveReturnRefundTarget(ord, rrForCalc, isPartial)
+		buyerWithheld := BuyerReturnFeeDeductionVND(grossTarget, rrForCalc)
+		nextRefundAmt = grossTarget - buyerWithheld
+		if strings.EqualFold(strings.TrimSpace(nextBearer), "BUYER") {
+			w := buyerWithheld
+			nextBuyerFeeWithheld = &w
+		} else {
+			nextBuyerFeeWithheld = nil
+		}
 		hasUnrefundedPartialRemainder = isPartial && grossTarget < rem
 	}
 
@@ -447,6 +455,10 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		if rr.RefundDone || rr.PromoReleased || rr.RestockDone {
 			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
 		}
+		if rr.BuyerFeeWithheldVND != nil {
+			nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
+			nextBuyerFeeWithheld = nil
+		}
 		ordCur := statemachine.StringToStatus(ord.Status)
 		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
 			if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
@@ -478,6 +490,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	nextFeeVND := rr.ReturnFeeVND
 	if params.ClearReturnFee {
 		nextFeeVND = 0
+		nextBuyerFeeWithheld = nil
 	}
 	eventNote := params.Note
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_AWAITING_SHIPMENT {
@@ -492,6 +505,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		nextTrackingCode = ""
 		nextLabelURL = ""
 		nextFeeVND = 0
+		nextBuyerFeeWithheld = nil
 		nextShipmentTerminal = false
 		nextExtCount = 0
 		nextEscTransit = false
@@ -528,6 +542,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		ReplacementOrderID:          nextReplacementOrderID,
 		EvidenceKeysJSON:            nextEvidenceKeys,
 		SellerEvidenceKeysJSON:      nextSellerEvKeys,
+		BuyerFeeWithheldVND:         nextBuyerFeeWithheld,
 	})
 	if err != nil {
 		return nil, err

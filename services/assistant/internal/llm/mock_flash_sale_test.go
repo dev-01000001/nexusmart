@@ -51,13 +51,18 @@ func TestMockProviderRenderSearchProducts_FlashSaleAndRegularSKUs(t *testing.T) 
 	if flashIdx < 0 || origIdx < 0 || flashIdx >= origIdx {
 		t.Fatalf("expected Flash Sale price before original price, got: %s", got)
 	}
-	if !strings.Contains(got, "Đen / M [sku-sale, tồn: 10] (Flash Sale: 149.000₫, giá gốc: 199.000₫)") {
-		t.Errorf("expected sale SKU bracket preserved with Flash Sale pricing, got: %s", got)
+	if !strings.Contains(got, "Đen / M (Flash Sale: 149.000₫, giá gốc: 199.000₫)") {
+		t.Errorf("expected sale variant with Flash Sale pricing without raw SKU/stock brackets, got: %s", got)
 	}
-	if !strings.Contains(got, "Trắng / L [sku-reg, tồn: 8] (229.000₫)") {
-		t.Errorf("expected non-sale sibling SKU to display regular price, got: %s", got)
+	if !strings.Contains(got, "Trắng / L (229.000₫)") {
+		t.Errorf("expected non-sale sibling variant to display regular price, got: %s", got)
 	}
-	if !strings.Contains(got, "**Áo Polo Pique** (Mã: `prod-2`) — Giá: 299.000₫ (Còn hàng) | Phân loại: Xanh / M [sku-polo, tồn: 5]") {
-		t.Errorf("expected non-sale product formatting unchanged, got: %s", got)
+	if !strings.Contains(got, "**Áo Polo Pique** — Giá: 299.000₫ (Còn hàng) | Phân loại: Xanh / M") {
+		t.Errorf("expected non-sale product formatting without internal IDs/stock, got: %s", got)
+	}
+	for _, forbidden := range []string{"sku-sale", "sku-reg", "sku-polo", "prod-2", "tồn:", "mã SKU"} {
+		if strings.Contains(got, forbidden) {
+			t.Errorf("L11: output must not leak %q, got: %s", forbidden, got)
+		}
 	}
 }

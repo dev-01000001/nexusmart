@@ -488,27 +488,24 @@ func TestStreamChatPostToolSeparatorWithStreamingBuffers(t *testing.T) {
 			t.Fatalf("StreamChat: %v", err)
 		}
 
-		want := "Để tra cứu chính sách đổi trả.\n\nThông tin chính sách đổi trả như sau. Khách hàng được đổi trả trong 7 ngày kể từ ngày nhận hàng."
+		want := "Thông tin chính sách đổi trả như sau. Khách hàng được đổi trả trong 7 ngày kể từ ngày nhận hàng."
 		if streamed.String() != want {
-			t.Fatalf("streamed text mismatch:\ngot:  %q\nwant: %q", streamed.String(), want)
+			t.Fatalf("F1 streamed text mismatch (tool-round filler must be dropped):\ngot:  %q\nwant: %q", streamed.String(), want)
 		}
 
-		// Verify separator token is emitted immediately after tool_result and before post-tool text.
+		// Verify NO token event is emitted before tool_result, and final answer tokens follow tool_result.
 		toolResultIdx := -1
-		sepTokenIdx := -1
+		firstTokIdx := -1
 		for i, ev := range events {
 			if ev.Type == "tool_result" && toolResultIdx < 0 {
 				toolResultIdx = i
 			}
-			if toolResultIdx >= 0 && i > toolResultIdx && ev.Type == "token" && sepTokenIdx < 0 {
-				sepTokenIdx = i
-				if gotTok := ev.Data.(TokenEventData).Text; gotTok != "\n\n" {
-					t.Fatalf("first token after tool_result = %q, want %q", gotTok, "\n\n")
-				}
+			if ev.Type == "token" && firstTokIdx < 0 {
+				firstTokIdx = i
 			}
 		}
-		if toolResultIdx < 0 || sepTokenIdx < 0 {
-			t.Fatalf("expected tool_result followed by separator token, got events=%+v", events)
+		if toolResultIdx < 0 || firstTokIdx < 0 || firstTokIdx < toolResultIdx {
+			t.Fatalf("F1: expected final tokens only AFTER tool_result, got toolResultIdx=%d firstTokIdx=%d", toolResultIdx, firstTokIdx)
 		}
 
 		// Persisted assistant message must match streamed text byte-for-byte.
@@ -556,9 +553,9 @@ func TestStreamChatPostToolSeparatorWithStreamingBuffers(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("StreamChat: %v", err)
 		}
-		want := "Đang kiểm tra:\nKhách hàng được đổi trả trong 7 ngày."
+		want := "Khách hàng được đổi trả trong 7 ngày."
 		if streamed.String() != want {
-			t.Fatalf("got %q, want %q", streamed.String(), want)
+			t.Fatalf("F1: tool-round text must be dropped, got %q, want %q", streamed.String(), want)
 		}
 	})
 
@@ -641,9 +638,9 @@ func TestStreamChatPostToolSeparatorWithStreamingBuffers(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("StreamChat: %v", err)
 		}
-		want := "Để tôi kiểm tra mã giảm giá.\n\nMã NHACOBE10 giảm tối đa 40.000₫ cho đơn từ 250.000₫."
+		want := "Mã NHACOBE10 giảm tối đa 40.000₫ cho đơn từ 250.000₫."
 		if streamed.String() != want {
-			t.Fatalf("got %q, want %q", streamed.String(), want)
+			t.Fatalf("F1: expected only grounded post-tool sentence, got %q, want %q", streamed.String(), want)
 		}
 	})
 
@@ -685,9 +682,12 @@ func TestStreamChatPostToolSeparatorWithStreamingBuffers(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("StreamChat: %v", err)
 		}
-		want := "Để tôi kiểm tra mã giảm giá."
-		if streamed.String() != want {
-			t.Fatalf("expected no dangling separator, got %q, want %q", streamed.String(), want)
+		got := streamed.String()
+		if strings.Contains(got, "Để tôi kiểm tra mã giảm giá.") || strings.Contains(got, "99.000₫") {
+			t.Fatalf("F1: must drop tool-round filler and ungrounded price, got %q", got)
+		}
+		if !strings.Contains(got, "chưa có sản phẩm phù hợp") {
+			t.Fatalf("expected safe empty fallback when all post-tool sentences blocked, got %q", got)
 		}
 	})
 
@@ -735,11 +735,11 @@ func TestStreamChatPostToolSeparatorWithStreamingBuffers(t *testing.T) {
 			t.Fatalf("StreamChat: %v", err)
 		}
 		got := streamed.String()
-		if strings.Contains(got, "secretvalue1234567890abcd") {
-			t.Fatalf("secret leaked in post-tool stream: %q", got)
+		if strings.Contains(got, "secretvalue1234567890abcd") || strings.Contains(got, "Kiểm tra thông tin.") {
+			t.Fatalf("secret or tool-round filler leaked in post-tool stream: %q", got)
 		}
-		if !strings.HasPrefix(got, "Kiểm tra thông tin.\n\nChính sách bảo mật ") {
-			t.Fatalf("expected clean \\n\\n separator after redaction, got %q", got)
+		if !strings.HasPrefix(got, "Chính sách bảo mật ") {
+			t.Fatalf("expected post-tool answer directly without filler, got %q", got)
 		}
 		if !strings.Contains(got, "[REDACTED]") || !strings.HasSuffix(got, "Vui lòng bảo mật tài khoản.") {
 			t.Fatalf("expected redacted token and intact trailing sentence, got %q", got)

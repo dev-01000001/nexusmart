@@ -19,24 +19,32 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AssistantService_Handoff_FullMethodName                       = "/nexusmart.assistant.v1.AssistantService/Handoff"
-	AssistantService_SellerReport_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/SellerReport"
-	AssistantService_DescribeProduct_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
-	AssistantService_SuggestReply_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
-	AssistantService_GetReviewSummary_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
-	AssistantService_RefreshReviewSummary_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
-	AssistantService_SubmitFeedback_FullMethodName                = "/nexusmart.assistant.v1.AssistantService/SubmitFeedback"
-	AssistantService_ListHandoffTickets_FullMethodName            = "/nexusmart.assistant.v1.AssistantService/ListHandoffTickets"
-	AssistantService_UpdateHandoffTicket_FullMethodName           = "/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket"
-	AssistantService_GetShopSettings_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/GetShopSettings"
-	AssistantService_UpdateShopSettings_FullMethodName            = "/nexusmart.assistant.v1.AssistantService/UpdateShopSettings"
-	AssistantService_RecordReplySuggestionFeedback_FullMethodName = "/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback"
-	AssistantService_GetReplySuggestionStats_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats"
-	AssistantService_GetSupportTicket_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/GetSupportTicket"
-	AssistantService_AdminListPolicyDocs_FullMethodName           = "/nexusmart.assistant.v1.AssistantService/AdminListPolicyDocs"
-	AssistantService_AdminUpsertPolicyDoc_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminUpsertPolicyDoc"
-	AssistantService_AdminDeletePolicyDoc_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminDeletePolicyDoc"
-	AssistantService_AdminGetQualityStats_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/AdminGetQualityStats"
+	AssistantService_Handoff_FullMethodName                          = "/nexusmart.assistant.v1.AssistantService/Handoff"
+	AssistantService_SellerReport_FullMethodName                     = "/nexusmart.assistant.v1.AssistantService/SellerReport"
+	AssistantService_DescribeProduct_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/DescribeProduct"
+	AssistantService_SuggestReply_FullMethodName                     = "/nexusmart.assistant.v1.AssistantService/SuggestReply"
+	AssistantService_GetReviewSummary_FullMethodName                 = "/nexusmart.assistant.v1.AssistantService/GetReviewSummary"
+	AssistantService_RefreshReviewSummary_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/RefreshReviewSummary"
+	AssistantService_SubmitFeedback_FullMethodName                   = "/nexusmart.assistant.v1.AssistantService/SubmitFeedback"
+	AssistantService_ListHandoffTickets_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/ListHandoffTickets"
+	AssistantService_UpdateHandoffTicket_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/UpdateHandoffTicket"
+	AssistantService_GetShopSettings_FullMethodName                  = "/nexusmart.assistant.v1.AssistantService/GetShopSettings"
+	AssistantService_UpdateShopSettings_FullMethodName               = "/nexusmart.assistant.v1.AssistantService/UpdateShopSettings"
+	AssistantService_RecordReplySuggestionFeedback_FullMethodName    = "/nexusmart.assistant.v1.AssistantService/RecordReplySuggestionFeedback"
+	AssistantService_GetReplySuggestionStats_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/GetReplySuggestionStats"
+	AssistantService_GetSupportTicket_FullMethodName                 = "/nexusmart.assistant.v1.AssistantService/GetSupportTicket"
+	AssistantService_AdminListPolicyDocs_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/AdminListPolicyDocs"
+	AssistantService_AdminUpsertPolicyDoc_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/AdminUpsertPolicyDoc"
+	AssistantService_AdminDeletePolicyDoc_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/AdminDeletePolicyDoc"
+	AssistantService_AdminGetQualityStats_FullMethodName             = "/nexusmart.assistant.v1.AssistantService/AdminGetQualityStats"
+	AssistantService_GetAssistantProfile_FullMethodName              = "/nexusmart.assistant.v1.AssistantService/GetAssistantProfile"
+	AssistantService_UpdateAssistantProfile_FullMethodName           = "/nexusmart.assistant.v1.AssistantService/UpdateAssistantProfile"
+	AssistantService_GetPublicAssistantProfile_FullMethodName        = "/nexusmart.assistant.v1.AssistantService/GetPublicAssistantProfile"
+	AssistantService_ListAssistantConversations_FullMethodName       = "/nexusmart.assistant.v1.AssistantService/ListAssistantConversations"
+	AssistantService_GetAssistantConversation_FullMethodName         = "/nexusmart.assistant.v1.AssistantService/GetAssistantConversation"
+	AssistantService_UpdateShopHandoffTicket_FullMethodName          = "/nexusmart.assistant.v1.AssistantService/UpdateShopHandoffTicket"
+	AssistantService_AdminListShopAssistantUsage_FullMethodName      = "/nexusmart.assistant.v1.AssistantService/AdminListShopAssistantUsage"
+	AssistantService_AdminUpdateShopAssistantControls_FullMethodName = "/nexusmart.assistant.v1.AssistantService/AdminUpdateShopAssistantControls"
 )
 
 // AssistantServiceClient is the client API for AssistantService service.
@@ -61,6 +69,14 @@ type AssistantServiceClient interface {
 	AdminUpsertPolicyDoc(ctx context.Context, in *AdminUpsertPolicyDocRequest, opts ...grpc.CallOption) (*AdminUpsertPolicyDocResponse, error)
 	AdminDeletePolicyDoc(ctx context.Context, in *AdminDeletePolicyDocRequest, opts ...grpc.CallOption) (*AdminDeletePolicyDocResponse, error)
 	AdminGetQualityStats(ctx context.Context, in *AdminGetQualityStatsRequest, opts ...grpc.CallOption) (*AdminGetQualityStatsResponse, error)
+	GetAssistantProfile(ctx context.Context, in *GetAssistantProfileRequest, opts ...grpc.CallOption) (*GetAssistantProfileResponse, error)
+	UpdateAssistantProfile(ctx context.Context, in *UpdateAssistantProfileRequest, opts ...grpc.CallOption) (*UpdateAssistantProfileResponse, error)
+	GetPublicAssistantProfile(ctx context.Context, in *GetPublicAssistantProfileRequest, opts ...grpc.CallOption) (*GetPublicAssistantProfileResponse, error)
+	ListAssistantConversations(ctx context.Context, in *ListAssistantConversationsRequest, opts ...grpc.CallOption) (*ListAssistantConversationsResponse, error)
+	GetAssistantConversation(ctx context.Context, in *GetAssistantConversationRequest, opts ...grpc.CallOption) (*GetAssistantConversationResponse, error)
+	UpdateShopHandoffTicket(ctx context.Context, in *UpdateShopHandoffTicketRequest, opts ...grpc.CallOption) (*UpdateShopHandoffTicketResponse, error)
+	AdminListShopAssistantUsage(ctx context.Context, in *AdminListShopAssistantUsageRequest, opts ...grpc.CallOption) (*AdminListShopAssistantUsageResponse, error)
+	AdminUpdateShopAssistantControls(ctx context.Context, in *AdminUpdateShopAssistantControlsRequest, opts ...grpc.CallOption) (*AdminUpdateShopAssistantControlsResponse, error)
 }
 
 type assistantServiceClient struct {
@@ -251,6 +267,86 @@ func (c *assistantServiceClient) AdminGetQualityStats(ctx context.Context, in *A
 	return out, nil
 }
 
+func (c *assistantServiceClient) GetAssistantProfile(ctx context.Context, in *GetAssistantProfileRequest, opts ...grpc.CallOption) (*GetAssistantProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAssistantProfileResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetAssistantProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) UpdateAssistantProfile(ctx context.Context, in *UpdateAssistantProfileRequest, opts ...grpc.CallOption) (*UpdateAssistantProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateAssistantProfileResponse)
+	err := c.cc.Invoke(ctx, AssistantService_UpdateAssistantProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetPublicAssistantProfile(ctx context.Context, in *GetPublicAssistantProfileRequest, opts ...grpc.CallOption) (*GetPublicAssistantProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPublicAssistantProfileResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetPublicAssistantProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) ListAssistantConversations(ctx context.Context, in *ListAssistantConversationsRequest, opts ...grpc.CallOption) (*ListAssistantConversationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAssistantConversationsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_ListAssistantConversations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) GetAssistantConversation(ctx context.Context, in *GetAssistantConversationRequest, opts ...grpc.CallOption) (*GetAssistantConversationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAssistantConversationResponse)
+	err := c.cc.Invoke(ctx, AssistantService_GetAssistantConversation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) UpdateShopHandoffTicket(ctx context.Context, in *UpdateShopHandoffTicketRequest, opts ...grpc.CallOption) (*UpdateShopHandoffTicketResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShopHandoffTicketResponse)
+	err := c.cc.Invoke(ctx, AssistantService_UpdateShopHandoffTicket_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminListShopAssistantUsage(ctx context.Context, in *AdminListShopAssistantUsageRequest, opts ...grpc.CallOption) (*AdminListShopAssistantUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminListShopAssistantUsageResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminListShopAssistantUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *assistantServiceClient) AdminUpdateShopAssistantControls(ctx context.Context, in *AdminUpdateShopAssistantControlsRequest, opts ...grpc.CallOption) (*AdminUpdateShopAssistantControlsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminUpdateShopAssistantControlsResponse)
+	err := c.cc.Invoke(ctx, AssistantService_AdminUpdateShopAssistantControls_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AssistantServiceServer is the server API for AssistantService service.
 // All implementations must embed UnimplementedAssistantServiceServer
 // for forward compatibility.
@@ -273,6 +369,14 @@ type AssistantServiceServer interface {
 	AdminUpsertPolicyDoc(context.Context, *AdminUpsertPolicyDocRequest) (*AdminUpsertPolicyDocResponse, error)
 	AdminDeletePolicyDoc(context.Context, *AdminDeletePolicyDocRequest) (*AdminDeletePolicyDocResponse, error)
 	AdminGetQualityStats(context.Context, *AdminGetQualityStatsRequest) (*AdminGetQualityStatsResponse, error)
+	GetAssistantProfile(context.Context, *GetAssistantProfileRequest) (*GetAssistantProfileResponse, error)
+	UpdateAssistantProfile(context.Context, *UpdateAssistantProfileRequest) (*UpdateAssistantProfileResponse, error)
+	GetPublicAssistantProfile(context.Context, *GetPublicAssistantProfileRequest) (*GetPublicAssistantProfileResponse, error)
+	ListAssistantConversations(context.Context, *ListAssistantConversationsRequest) (*ListAssistantConversationsResponse, error)
+	GetAssistantConversation(context.Context, *GetAssistantConversationRequest) (*GetAssistantConversationResponse, error)
+	UpdateShopHandoffTicket(context.Context, *UpdateShopHandoffTicketRequest) (*UpdateShopHandoffTicketResponse, error)
+	AdminListShopAssistantUsage(context.Context, *AdminListShopAssistantUsageRequest) (*AdminListShopAssistantUsageResponse, error)
+	AdminUpdateShopAssistantControls(context.Context, *AdminUpdateShopAssistantControlsRequest) (*AdminUpdateShopAssistantControlsResponse, error)
 	mustEmbedUnimplementedAssistantServiceServer()
 }
 
@@ -336,6 +440,30 @@ func (UnimplementedAssistantServiceServer) AdminDeletePolicyDoc(context.Context,
 }
 func (UnimplementedAssistantServiceServer) AdminGetQualityStats(context.Context, *AdminGetQualityStatsRequest) (*AdminGetQualityStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AdminGetQualityStats not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetAssistantProfile(context.Context, *GetAssistantProfileRequest) (*GetAssistantProfileResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetAssistantProfile not implemented")
+}
+func (UnimplementedAssistantServiceServer) UpdateAssistantProfile(context.Context, *UpdateAssistantProfileRequest) (*UpdateAssistantProfileResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateAssistantProfile not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetPublicAssistantProfile(context.Context, *GetPublicAssistantProfileRequest) (*GetPublicAssistantProfileResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetPublicAssistantProfile not implemented")
+}
+func (UnimplementedAssistantServiceServer) ListAssistantConversations(context.Context, *ListAssistantConversationsRequest) (*ListAssistantConversationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAssistantConversations not implemented")
+}
+func (UnimplementedAssistantServiceServer) GetAssistantConversation(context.Context, *GetAssistantConversationRequest) (*GetAssistantConversationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetAssistantConversation not implemented")
+}
+func (UnimplementedAssistantServiceServer) UpdateShopHandoffTicket(context.Context, *UpdateShopHandoffTicketRequest) (*UpdateShopHandoffTicketResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShopHandoffTicket not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminListShopAssistantUsage(context.Context, *AdminListShopAssistantUsageRequest) (*AdminListShopAssistantUsageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminListShopAssistantUsage not implemented")
+}
+func (UnimplementedAssistantServiceServer) AdminUpdateShopAssistantControls(context.Context, *AdminUpdateShopAssistantControlsRequest) (*AdminUpdateShopAssistantControlsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AdminUpdateShopAssistantControls not implemented")
 }
 func (UnimplementedAssistantServiceServer) mustEmbedUnimplementedAssistantServiceServer() {}
 func (UnimplementedAssistantServiceServer) testEmbeddedByValue()                          {}
@@ -682,6 +810,150 @@ func _AssistantService_AdminGetQualityStats_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AssistantService_GetAssistantProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAssistantProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetAssistantProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetAssistantProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetAssistantProfile(ctx, req.(*GetAssistantProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_UpdateAssistantProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAssistantProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).UpdateAssistantProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_UpdateAssistantProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).UpdateAssistantProfile(ctx, req.(*UpdateAssistantProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetPublicAssistantProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPublicAssistantProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetPublicAssistantProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetPublicAssistantProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetPublicAssistantProfile(ctx, req.(*GetPublicAssistantProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_ListAssistantConversations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAssistantConversationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).ListAssistantConversations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_ListAssistantConversations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).ListAssistantConversations(ctx, req.(*ListAssistantConversationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_GetAssistantConversation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAssistantConversationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).GetAssistantConversation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_GetAssistantConversation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).GetAssistantConversation(ctx, req.(*GetAssistantConversationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_UpdateShopHandoffTicket_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShopHandoffTicketRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).UpdateShopHandoffTicket(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_UpdateShopHandoffTicket_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).UpdateShopHandoffTicket(ctx, req.(*UpdateShopHandoffTicketRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminListShopAssistantUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminListShopAssistantUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminListShopAssistantUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminListShopAssistantUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminListShopAssistantUsage(ctx, req.(*AdminListShopAssistantUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AssistantService_AdminUpdateShopAssistantControls_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminUpdateShopAssistantControlsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AssistantServiceServer).AdminUpdateShopAssistantControls(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AssistantService_AdminUpdateShopAssistantControls_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AssistantServiceServer).AdminUpdateShopAssistantControls(ctx, req.(*AdminUpdateShopAssistantControlsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AssistantService_ServiceDesc is the grpc.ServiceDesc for AssistantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -760,6 +1032,38 @@ var AssistantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AdminGetQualityStats",
 			Handler:    _AssistantService_AdminGetQualityStats_Handler,
+		},
+		{
+			MethodName: "GetAssistantProfile",
+			Handler:    _AssistantService_GetAssistantProfile_Handler,
+		},
+		{
+			MethodName: "UpdateAssistantProfile",
+			Handler:    _AssistantService_UpdateAssistantProfile_Handler,
+		},
+		{
+			MethodName: "GetPublicAssistantProfile",
+			Handler:    _AssistantService_GetPublicAssistantProfile_Handler,
+		},
+		{
+			MethodName: "ListAssistantConversations",
+			Handler:    _AssistantService_ListAssistantConversations_Handler,
+		},
+		{
+			MethodName: "GetAssistantConversation",
+			Handler:    _AssistantService_GetAssistantConversation_Handler,
+		},
+		{
+			MethodName: "UpdateShopHandoffTicket",
+			Handler:    _AssistantService_UpdateShopHandoffTicket_Handler,
+		},
+		{
+			MethodName: "AdminListShopAssistantUsage",
+			Handler:    _AssistantService_AdminListShopAssistantUsage_Handler,
+		},
+		{
+			MethodName: "AdminUpdateShopAssistantControls",
+			Handler:    _AssistantService_AdminUpdateShopAssistantControls_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

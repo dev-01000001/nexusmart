@@ -12,6 +12,12 @@ import {
   type SupportDockMode,
 } from "@/features/assistant/pageContext";
 import {
+  fetchPublicAssistantProfile,
+  resolveAssistantDisplayName,
+  resolveEffectiveSupportChannels,
+  type PublicAssistantProfile,
+} from "@/features/assistant/publicProfile";
+import {
   OPEN_SITE_CHAT_EVENT,
   applyOpenSiteChatContext,
   pruneSiteChatContextForPath,
@@ -79,6 +85,7 @@ export function SiteSupportDock({
   const [mode, setMode] = useState<DockMode>("closed");
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
+  const [assistantProfile, setAssistantProfile] = useState<PublicAssistantProfile | null>(null);
   const [handoffConversationId, setHandoffConversationId] = useState<string | null>(null);
   const [chatContext, setChatContext] = useState<ActiveSiteChatContext | null>(null);
   const pathnameRef = useRef(pathname);
@@ -91,11 +98,48 @@ export function SiteSupportDock({
   const isCartPage = assistantPage.kind === "cart";
   const dockDesktopSide = getSupportDockDesktopSide(pathname);
 
+  useEffect(() => {
+    if (!showAssistant) {
+      setAssistantProfile(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchPublicAssistantProfile(shopId).then((profile) => {
+      if (!cancelled) setAssistantProfile(profile);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shopId, showAssistant]);
+
+  const channels = resolveEffectiveSupportChannels({
+    showChat,
+    showAssistant,
+    profileEnabled: assistantProfile?.enabled ?? true,
+  });
+  const effectiveShowAssistant = channels.showAssistant;
+  const effectiveShowChat = channels.showChat;
+  const assistantLabel = resolveAssistantDisplayName(assistantProfile);
+
   const openMode = useCallback((next: Exclude<DockMode, "closed">) => {
     if (next === "assistant") setAssistantMounted(true);
     if (next === "chat") setChatMounted(true);
     setMode(next);
   }, []);
+
+  const handleOpenShopChat = useCallback(() => {
+    if (effectiveShowChat) {
+      openMode("chat");
+    }
+  }, [effectiveShowChat, openMode]);
+
+  useEffect(() => {
+    if (!effectiveShowAssistant && mode === "assistant") {
+      setMode("closed");
+    } else if (!effectiveShowAssistant && !effectiveShowChat && mode !== "closed") {
+      setMode("closed");
+    }
+  }, [effectiveShowAssistant, effectiveShowChat, mode]);
 
   const closeDock = useCallback(
     (restoreFocus = true) => {
@@ -161,7 +205,7 @@ export function SiteSupportDock({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mode, closeDock]);
 
-  if (!showChat && !showAssistant) return null;
+  if (!channels.showDock) return null;
   if (!shouldShowSupportLauncher(pathname, mode)) return null;
 
   const handleTriggerClick = () => {
@@ -169,9 +213,9 @@ export function SiteSupportDock({
       closeDock(true);
       return;
     }
-    if (showAssistant && showChat) {
+    if (effectiveShowAssistant && effectiveShowChat) {
       openMode("chooser");
-    } else if (showAssistant) {
+    } else if (effectiveShowAssistant) {
       openMode("assistant");
     } else {
       openMode("chat");
@@ -179,7 +223,11 @@ export function SiteSupportDock({
   };
 
   const singleLabel =
-    showAssistant && showChat ? "Hỗ trợ" : showAssistant ? "Trợ lý AI" : "Nhắn tin";
+    effectiveShowAssistant && effectiveShowChat
+      ? "Hỗ trợ"
+      : effectiveShowAssistant
+        ? assistantLabel
+        : "Nhắn tin";
 
   return (
     <div
@@ -221,7 +269,7 @@ export function SiteSupportDock({
           </header>
 
           <div className="flex flex-col gap-1.5 p-2.5">
-            {showAssistant && (
+            {effectiveShowAssistant && (
               <button
                 type="button"
                 onClick={() => openMode("assistant")}
@@ -234,7 +282,9 @@ export function SiteSupportDock({
                   <Sparkles className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm leading-tight font-semibold">Trợ lý AI</span>
+                  <span className="truncate text-sm leading-tight font-semibold">
+                    {assistantLabel}
+                  </span>
                   <span className="text-sm leading-snug text-muted-foreground">
                     Tư vấn sản phẩm, phân loại, tra cứu đơn hàng
                   </span>
@@ -242,7 +292,7 @@ export function SiteSupportDock({
               </button>
             )}
 
-            {showChat && (
+            {effectiveShowChat && (
               <button
                 type="button"
                 onClick={() => openMode("chat")}
@@ -257,7 +307,7 @@ export function SiteSupportDock({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm leading-tight font-semibold">Nhắn tin cửa hàng</span>
                   <span className="text-sm leading-snug text-muted-foreground">
-                    Trao đổi trực tiếp với nhân viên
+                    Trao đổi trực tiếp với nhân viên cửa hàng
                   </span>
                 </span>
               </button>
@@ -266,7 +316,7 @@ export function SiteSupportDock({
         </section>
       )}
 
-      {assistantMounted && showAssistant && (
+      {assistantMounted && effectiveShowAssistant && (
         <div
           className={cn(
             "pointer-events-auto",
@@ -284,11 +334,13 @@ export function SiteSupportDock({
             embedded
             active={mode === "assistant"}
             onClose={closeDock}
+            onOpenShopChat={effectiveShowChat ? handleOpenShopChat : undefined}
+            publicProfile={assistantProfile}
           />
         </div>
       )}
 
-      {chatMounted && showChat && (
+      {chatMounted && effectiveShowChat && (
         <div
           className="animate-in fade-in slide-in-from-bottom-2 duration-200"
           hidden={mode !== "chat"}
@@ -324,7 +376,7 @@ export function SiteSupportDock({
       >
         {mode !== "closed" ? (
           <X className="size-4" aria-hidden="true" />
-        ) : showAssistant && !showChat ? (
+        ) : effectiveShowAssistant && !effectiveShowChat ? (
           <Sparkles className="size-4" aria-hidden="true" />
         ) : (
           <MessageCircle className="size-4" aria-hidden="true" />

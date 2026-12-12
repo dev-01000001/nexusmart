@@ -51,6 +51,7 @@ func TestMapGRPCError_TronBo0912CanonicalCodes(t *testing.T) {
 		{codes.FailedPrecondition, "SHOP_ON_VACATION", http.StatusConflict},
 		{codes.FailedPrecondition, "SHOP_NOT_ACTIVE", http.StatusConflict},
 		{codes.FailedPrecondition, "EXCHANGE_OUT_OF_STOCK", http.StatusConflict},
+		{codes.FailedPrecondition, "EXCHANGE_PRICE_HIGHER", http.StatusConflict},
 		{codes.FailedPrecondition, "VOUCHER_NEW_USER_ONLY", http.StatusConflict},
 		{codes.FailedPrecondition, "FLASH_SALE_NOT_ACTIVE", http.StatusConflict},
 		{codes.FailedPrecondition, "FLASH_SALE_ADMISSION_REQUIRED", http.StatusConflict},
@@ -62,6 +63,9 @@ func TestMapGRPCError_TronBo0912CanonicalCodes(t *testing.T) {
 
 		// Unimplemented -> 501
 		{codes.Unimplemented, "UNSUPPORTED", http.StatusNotImplemented},
+
+		// Unavailable -> 503 (whitelisted safe domain code only)
+		{codes.Unavailable, "MODERATION_UNAVAILABLE", http.StatusServiceUnavailable},
 	}
 
 	for _, tc := range cases {
@@ -95,5 +99,9 @@ func TestMapGRPCError_TronBo0912CanonicalCodes(t *testing.T) {
 	gotHTTP, gotCode, _ := MapGRPCError(status.Error(codes.FailedPrecondition, "OAUTH_DISABLED_EXTRA: nope"))
 	if gotHTTP != http.StatusConflict || gotCode != "FAILED_PRECONDITION" {
 		t.Fatalf("unexpected prefix false-match: got (%d, %q)", gotHTTP, gotCode)
+	}
+	gotHTTP2, gotCode2, gotMsg2 := MapGRPCError(status.Error(codes.Unavailable, "MODERATION_UNAVAILABLE_EXTRA: dial tcp 10.0.0.5:50052"))
+	if gotHTTP2 != http.StatusServiceUnavailable || gotCode2 != "UNAVAILABLE" || gotMsg2 != "service temporarily unavailable" {
+		t.Fatalf("unexpected Unavailable false-match: got (%d, %q, %q)", gotHTTP2, gotCode2, gotMsg2)
 	}
 }

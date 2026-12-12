@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -416,5 +417,51 @@ func TestHTTPServer_ChatDecodesPageContext(t *testing.T) {
 	}
 	if gotPage == nil || gotPage.Kind != "product" || gotPage.ProductSlug != "bo-but-chi-mau-go-24-sac" {
 		t.Fatalf("expected decoded PageContext, got %+v", gotPage)
+	}
+}
+
+func TestReadyzHidesInternalErrorAndLogsWarn(t *testing.T) {
+	var logBuf bytes.Buffer
+	handler := New(Config{
+		ServiceName: "assistant-test",
+		Logger:      logger.New("assistant-test", logger.WithWriter(&logBuf)),
+		ReadyCheck: func(context.Context) error {
+			return errors.New("dial tcp 10.0.0.5:5432: connect: connection refused")
+		},
+	})
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/readyz")
+	if err != nil {
+		t.Fatalf("GET /readyz: %v", err)
+	}
+	defer resp.Body.Close()
+
+	rawBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read /readyz body: %v", err)
+	}
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("GET /readyz status = %d, want 503 (body=%s)", resp.StatusCode, string(rawBody))
+	}
+	if strings.Contains(string(rawBody), "10.0.0.5:5432") || strings.Contains(string(rawBody), "connection refused") {
+		t.Fatalf("v-13 violation: /readyz body leaked internal host/port error: %s", string(rawBody))
+	}
+
+	var body map[string]any
+	if err := json.Unmarshal(rawBody, &body); err != nil {
+		t.Fatalf("decode /readyz JSON: %v (raw=%s)", err, string(rawBody))
+	}
+	if _, hasErr := body["error"]; hasErr {
+		t.Fatalf("v-13 violation: /readyz body must not contain \"error\" key, got %+v", body)
+	}
+	if len(body) != 2 || body["status"] != "not_ready" || body["service"] != "assistant-test" {
+		t.Fatalf("unexpected /readyz 503 payload: %+v", body)
+	}
+
+	logOut := logBuf.String()
+	if !strings.Contains(logOut, "WARN") || !strings.Contains(logOut, "readiness check failed") || !strings.Contains(logOut, "10.0.0.5:5432") {
+		t.Fatalf("expected WARN log containing internal readiness error details, got:\n%s", logOut)
 	}
 }

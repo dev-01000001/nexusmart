@@ -206,3 +206,55 @@ test("POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After 
     globalThis.fetch = origFetch;
   }
 });
+
+test("v-10: POST /api/assistant/handoff caps reason at 500 chars, passes ticket_code, and uses glossary copy on 503", async () => {
+  const origFetch = globalThis.fetch;
+  let captured = null;
+  let failUpstream = false;
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes("/api/v1/sites/by-host")) {
+      return new Response(
+        JSON.stringify({
+          site: { id: "site-gom", shop_id: "shop-gom", status: "PUBLISHED" },
+          shop: { status: "ACTIVE" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/assistant/handoff")) {
+      captured = JSON.parse(String(init?.body ?? "{}"));
+      if (failUpstream) {
+        return new Response("upstream down", { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          ticket_id: "123e4567-e89b-12d3-a456-4266141740ab",
+          ticket_code: "#HT-141740AB",
+          conversation_id: "chat-conv-2",
+          summary: "Khách hỏi đơn hàng.",
+          status: "open",
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  };
+
+  try {
+    const longReason = "ă".repeat(650);
+    const okRes = await POST(makeReq({ reason: longReason }));
+    assert.equal(okRes.status, 200);
+    assert.equal(Array.from(captured.reason).length, 500);
+    const okBody = await okRes.json();
+    assert.equal(okBody.ticket_code, "#HT-141740AB");
+
+    failUpstream = true;
+    const errRes = await POST(makeReq({ reason: "Cần gặp nhân viên" }));
+    assert.equal(errRes.status, 503);
+    const errBody = await errRes.json();
+    assert.match(errBody.error.message, /nhân viên cửa hàng/i);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

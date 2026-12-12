@@ -807,11 +807,12 @@ pub fn return_shipping_fee_tx_description(
 /// - `SELLER`: Debit `seller_pending:<shop_id>` (up to positive pending balance) and
 ///   `seller_available:<shop_id>` (remainder, creating wallet debt if needed) /
 ///   Credit `shipping_fee_payable`.
-/// - `SELLER`: Debit `seller_pending:<shop_id>` up to `seller_pending_balance_vnd.max(0)`, then
-///   `seller_available:<shop_id>` up to `seller_available_balance_vnd.max(0)`, then
+/// - `SELLER`: Debit `seller_available:<shop_id>` first when `prefer_available_first` is `true`
+///   (order allocation was already `released`), then `seller_pending:<shop_id>`, then
 ///   `seller_fee_receivable:<shop_id>` (`ASSET`, automatically offset from future order settlements)
-///   for any shortfall so neither `seller_pending` nor `seller_available` ever goes negative /
-///   Credit `shipping_fee_payable`.
+///   for any shortfall so neither `seller_pending` nor `seller_available` ever goes negative
+///   (when `prefer_available_first` is `false`, drains `seller_pending` first, then
+///   `seller_available`, then `seller_fee_receivable`) / Credit `shipping_fee_payable`.
 /// - `BUYER`: Debit `escrow_liability` (NEVER `refund_payable`: buyer refund is already net of
 ///   the return shipping fee, so the withheld fee remains in `escrow_liability`) /
 ///   Credit `shipping_fee_payable`.
@@ -825,6 +826,7 @@ pub fn build_return_shipping_fee_tx(
     bearer: ReturnFeeBearer,
     seller_pending_balance_vnd: i64,
     seller_available_balance_vnd: i64,
+    prefer_available_first: bool,
     channel: ChannelAttribution,
 ) -> Result<LedgerTransactionDraft> {
     let rid = return_id.trim();
@@ -852,10 +854,13 @@ pub fn build_return_shipping_fee_tx(
                     "shop_id is required when bearer is SELLER".to_string(),
                 ));
             }
-            let from_pending = seller_pending_balance_vnd.max(0).min(fee_vnd);
-            let after_pending = fee_vnd - from_pending;
-            let from_available = seller_available_balance_vnd.max(0).min(after_pending);
-            let to_receivable = after_pending - from_available;
+            let (from_pending, from_available, to_receivable) =
+                crate::domain::split_seller_clawback_with_receivable(
+                    seller_pending_balance_vnd,
+                    seller_available_balance_vnd,
+                    fee_vnd,
+                    prefer_available_first,
+                );
             if from_pending > 0 {
                 lines.push(LedgerLine::debit(
                     account_seller_pending(sid),
@@ -917,16 +922,17 @@ pub fn build_return_shipping_fee_tx(
     Ok(draft)
 }
 
-/// Buyer-borne return shipping fee ledger posting against held escrow (UC-SHIP08):
-/// Debits `escrow_liability` up to `escrow_available_vnd` (the portion withheld from the buyer's
-/// refund) and debits `platform_promo_expense` for any unrecoverable overflow when `fee_vnd`
-/// exceeds available order escrow, crediting `shipping_fee_payable` for the full carrier fee.
-/// NEVER debits `refund_payable`.
+/// Buyer-borne return shipping fee ledger posting against held escrow (UC-SHIP08 / L-30):
+/// Debits `escrow_liability` up to `min(escrow_available_vnd, buyer_withheld_vnd)` when
+/// `buyer_withheld_vnd` is present (or `escrow_available_vnd` when absent) and debits
+/// `platform_promo_expense` for any unrecoverable overflow, crediting `shipping_fee_payable`
+/// for the full carrier fee. NEVER debits `refund_payable`.
 pub fn build_buyer_return_shipping_fee_tx(
     return_id: &str,
     order_id: &str,
     fee_vnd: i64,
     escrow_available_vnd: i64,
+    buyer_withheld_vnd: Option<i64>,
     channel: ChannelAttribution,
 ) -> Result<(LedgerTransactionDraft, i64)> {
     let rid = return_id.trim();
@@ -944,7 +950,18 @@ pub fn build_buyer_return_shipping_fee_tx(
             "fee_vnd must be a positive integer VND".to_string(),
         ));
     }
-    let from_escrow = escrow_available_vnd.max(0).min(fee_vnd);
+    if let Some(withheld) = buyer_withheld_vnd {
+        if withheld < 0 {
+            return Err(PaymentError::Validation(
+                "buyer_withheld_vnd must be a non-negative integer VND".to_string(),
+            ));
+        }
+    }
+    let effective_cap = crate::domain::effective_buyer_return_fee_escrow_cap(
+        escrow_available_vnd,
+        buyer_withheld_vnd,
+    );
+    let from_escrow = effective_cap.min(fee_vnd);
     let overflow = fee_vnd - from_escrow;
 
     let mut lines = Vec::with_capacity(3);
@@ -2366,7 +2383,7 @@ mod tests {
         assert_eq!(ledger.seller_balance("shop-1").available_vnd, 337_575);
 
         // Post-settlement refund clawback of 37,575 VND (drains available, leaves escrow at 0)
-        let (from_p, from_a) = compute_post_settlement_clawback(0, 337_575, 37_575).unwrap();
+        let (from_p, from_a) = compute_post_settlement_clawback(0, 337_575, 37_575, true).unwrap();
         let rf_post = Uuid::new_v4();
         assert!(ledger
             .post(
@@ -2740,6 +2757,7 @@ mod tests {
             120_000,
             h08_ledger.seller_balance("shop-h08").pending_vnd,
             h08_ledger.seller_balance("shop-h08").available_vnd,
+            "pending_release",
         )
         .unwrap();
         let rf_h08 = Uuid::new_v4();
@@ -2788,7 +2806,8 @@ mod tests {
         use crate::domain::{
             validate_payout_decision_actor, validate_payout_decision_input,
             validate_payout_idempotency_match, validate_payout_request_input,
-            DecideSellerPayoutInput, PayoutDecision, RequestSellerPayoutInput, SellerPayoutRecord,
+            validate_seller_payout_balance, DecideSellerPayoutInput, PayoutDecision,
+            RequestSellerPayoutInput, SellerPayoutRecord,
         };
         use chrono::Utc;
 
@@ -2834,12 +2853,8 @@ mod tests {
                     ));
                 }
                 let avail = self.ledger.seller_balance(shop).available_vnd;
-                if input.amount_vnd > avail {
-                    return Err(PaymentError::InsufficientBalance {
-                        available_vnd: avail,
-                        requested_vnd: input.amount_vnd,
-                    });
-                }
+                let fee_receivable = self.ledger.balance_of(&account_seller_fee_receivable(shop));
+                validate_seller_payout_balance(avail, fee_receivable, input.amount_vnd)?;
 
                 let payout = SellerPayoutRecord {
                     id: Uuid::new_v4(),

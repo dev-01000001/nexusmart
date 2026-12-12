@@ -43,7 +43,7 @@ test("C6: buildSellerSearchCommandItems encodes special characters, spaces, and 
   assert.equal(new URL(`https://example.local${items[1].href}`).searchParams.get("q"), expectedTrimmed);
 });
 
-test("Q1 menu & command items: labels updated, old keywords preserved, and Báo cáo AI untouched", () => {
+test("Q1 menu & command items: labels updated, old keywords preserved, and Trợ lý AI uses /seller/assistant", () => {
   const items = buildSellerCommandItems({ hasOperationalShop: true });
   const byHref = new Map(items.map((it) => [it.href, it]));
 
@@ -70,13 +70,22 @@ test("Q1 menu & command items: labels updated, old keywords preserved, and Báo 
   assert.equal(seo?.label, "Tối ưu tìm kiếm trang chủ");
   assert.ok(seo?.keywords?.includes("seo trang chu"));
 
-  // Báo cáo AI must remain untouched (Phase 2 owns renaming it)
-  const aiReports = byHref.get("/seller/ai-reports");
-  assert.deepEqual(aiReports, {
-    label: "Báo cáo AI",
+  // Trợ lý AI replaces /seller/ai-reports in command palette while keeping legacy keywords
+  assert.equal(byHref.has("/seller/ai-reports"), false);
+  const assistant = byHref.get("/seller/assistant");
+  assert.deepEqual(assistant, {
+    label: "Trợ lý AI",
     group: "Cửa hàng",
-    href: "/seller/ai-reports",
-    keywords: ["bao cao ai", "phan tich", "doanh thu", "tro ly"],
+    href: "/seller/assistant",
+    keywords: [
+      "tro ly ai",
+      "cau hoi thuong gap",
+      "chatbot",
+      "bao cao ai",
+      "phan tich",
+      "doanh thu",
+      "tro ly",
+    ],
   });
 });
 
@@ -85,9 +94,10 @@ test("sellerNav & AppShell wiring: Q1 sidebar structure, L5 mobile badge, C6 & C
   const appShellSrc = readFileSync(resolve(__dirname, "../../../components/app/AppShell.tsx"), "utf8");
   const sellerShellSrc = readFileSync(resolve(__dirname, "../SellerShell.tsx"), "utf8");
 
-  // Báo cáo AI untouched in sellerNav.ts
-  assert.ok(navSrc.includes('href: "/seller/ai-reports"'));
-  assert.ok(navSrc.includes('label: "Báo cáo AI"'));
+  // Trợ lý AI uses /seller/assistant in sellerNav.ts (no /seller/ai-reports)
+  assert.equal(navSrc.includes("/seller/ai-reports"), false);
+  assert.ok(navSrc.includes('href: "/seller/assistant"'));
+  assert.ok(navSrc.includes('label: "Trợ lý AI"'));
 
   // SEO trang chủ replaced in menu
   assert.equal(navSrc.includes("SEO trang chủ"), false);

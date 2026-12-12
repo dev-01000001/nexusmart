@@ -80,8 +80,8 @@ export function buildSellerNavGroups({
 
   storeItems.push(
     {
-      href: "/seller/ai-reports",
-      label: "Báo cáo AI",
+      href: "/seller/assistant",
+      label: "Trợ lý AI",
       icon: Sparkles,
     },
     {

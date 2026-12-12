@@ -673,6 +673,7 @@ SET status = $2,
     replacement_order_id = $27,
     evidence_keys_json = $28,
     seller_evidence_keys_json = $29,
+    buyer_fee_withheld_vnd = $30,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;

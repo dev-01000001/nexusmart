@@ -1059,6 +1059,12 @@ func (a *w3b2AssistantClient) AdminDeletePolicyDoc(_ context.Context, _ *assista
 func (a *w3b2AssistantClient) AdminGetQualityStats(_ context.Context, _ *assistantv1.AdminGetQualityStatsRequest, _ ...grpc.CallOption) (*assistantv1.AdminGetQualityStatsResponse, error) {
 	return &assistantv1.AdminGetQualityStatsResponse{Buckets: []*assistantv1.QualityStatsBucket{}}, nil
 }
+func (a *w3b2AssistantClient) AdminListShopAssistantUsage(_ context.Context, _ *assistantv1.AdminListShopAssistantUsageRequest, _ ...grpc.CallOption) (*assistantv1.AdminListShopAssistantUsageResponse, error) {
+	return &assistantv1.AdminListShopAssistantUsageResponse{Items: []*assistantv1.ShopAssistantUsage{}, DefaultDailyCostLimitVnd: 50000}, nil
+}
+func (a *w3b2AssistantClient) AdminUpdateShopAssistantControls(_ context.Context, in *assistantv1.AdminUpdateShopAssistantControlsRequest, _ ...grpc.CallOption) (*assistantv1.AdminUpdateShopAssistantControlsResponse, error) {
+	return &assistantv1.AdminUpdateShopAssistantControlsResponse{ShopId: in.GetShopId(), DailyCostLimitVnd: in.GetDailyCostLimitVnd(), KnowledgeDisabled: in.GetKnowledgeDisabled()}, nil
+}
 
 type w3b2ChatClient struct {
 	chatv1.ChatServiceClient
@@ -1198,6 +1204,8 @@ func TestW3B2_AdminRBACMatrixExhaustiveAllRoutesAndRoles(t *testing.T) {
 		{http.MethodPut, "/api/v1/admin/assistant/policies/{slug}", "/api/v1/admin/assistant/policies/doi-tra", auth.CapAssistantPoliciesWrite, "", `{"title":"Chinh sach doi tra","body_markdown":"# Doi tra"}`, nil},
 		{http.MethodDelete, "/api/v1/admin/assistant/policies/{slug}", "/api/v1/admin/assistant/policies/doi-tra", auth.CapAssistantPoliciesWrite, "", "", nil},
 		{http.MethodGet, "/api/v1/admin/assistant/quality-stats", "/api/v1/admin/assistant/quality-stats", auth.CapSupportTicketsRead, "", "", nil},
+		{http.MethodGet, "/api/v1/admin/assistant/shop-usage", "/api/v1/admin/assistant/shop-usage", auth.CapAssistantPoliciesRead, "", "", nil},
+		{http.MethodPatch, "/api/v1/admin/assistant/shops/{shop_id}/controls", "/api/v1/admin/assistant/shops/shop-1/controls", auth.CapAssistantPoliciesWrite, "", `{"daily_cost_limit_vnd":50000,"knowledge_disabled":false}`, nil},
 	}
 
 	// 1. Verify EVERY /api/v1/admin/* route registered in chi router is present in the test matrix.

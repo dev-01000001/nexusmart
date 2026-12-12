@@ -24,9 +24,23 @@ interface UpstreamHandoffResponse {
   conversation_id?: string;
   summary?: string;
   ticket_id?: string;
+  ticket_code?: string;
   status?: string;
   within_business_hours?: boolean;
   estimated_response?: string;
+}
+
+const DEFAULT_HANDOFF_REASON = "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng.";
+const MAX_HANDOFF_REASON_RUNES = 500;
+
+function trimHandoffReason(raw: unknown): string {
+  if (typeof raw !== "string") return DEFAULT_HANDOFF_REASON;
+  const trimmed = raw.trim();
+  if (!trimmed) return DEFAULT_HANDOFF_REASON;
+  const chars = Array.from(trimmed);
+  return chars.length <= MAX_HANDOFF_REASON_RUNES
+    ? trimmed
+    : chars.slice(0, MAX_HANDOFF_REASON_RUNES).join("").trim() || DEFAULT_HANDOFF_REASON;
 }
 
 export const POST = apiRoute(
@@ -44,10 +58,7 @@ export const POST = apiRoute(
       messages = validated.messages;
     }
 
-    const reason =
-      typeof body.reason === "string"
-        ? body.reason.trim().slice(0, 500)
-        : "Khách hàng yêu cầu trao đổi trực tiếp với nhân viên cửa hàng.";
+    const reason = trimHandoffReason(body.reason);
     const conversationId =
       typeof body.conversation_id === "string" ? body.conversation_id.trim().slice(0, 120) : "";
 
@@ -72,6 +83,7 @@ export const POST = apiRoute(
         conversation_id: data.conversation_id ?? "",
         summary: data.summary ?? "",
         ticket_id: data.ticket_id ?? undefined,
+        ticket_code: data.ticket_code ?? undefined,
         status: data.status ?? undefined,
         within_business_hours: data.within_business_hours,
         estimated_response: data.estimated_response ?? undefined,
@@ -84,7 +96,7 @@ export const POST = apiRoute(
       unauthenticated: "Vui lòng đăng nhập để kết nối trò chuyện với nhân viên cửa hàng.",
       rate_limited: HANDOFF_RATE_LIMITED_MESSAGE,
       unavailable:
-        "Không thể chuyển tiếp sang nhân viên. Bạn có thể mở khung trò chuyện ở góc dưới để nhắn trực tiếp.",
+        "Không thể chuyển cho nhân viên cửa hàng lúc này. Bạn có thể mở mục Tin nhắn ở góc dưới để nhắn trực tiếp.",
     },
   }
 );

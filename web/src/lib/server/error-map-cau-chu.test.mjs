@@ -440,7 +440,7 @@ test("Generic 409 copy, technical-jargon cleanup, and glossary 12/12 compliance 
   assert.doesNotMatch(zeroStockApprove.message, /phân loại SKU/);
 });
 
-test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and plain Vietnamese 400 forms safely", async () => {
+test("L14: Seller AI assistant GUARDRAIL_BLOCKED requires code/prefix and ignores unprefixed 400 text", async () => {
   const cases = [
     [
       "Tên sản phẩm chứa nội dung không hợp lệ.",
@@ -482,14 +482,16 @@ test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and pla
     assert.equal(withPrefix.specific, true);
     assert.equal(withPrefix.message, expectedMsg);
 
-    // (b) Plain Vietnamese message from gRPC InvalidArgument without prefix
+    // (b) Plain Vietnamese message from gRPC InvalidArgument without prefix does not match guardrail copy
     const plainVi = sanitizeGatewayError(400, {
       error: { code: "INVALID_ARGUMENT", message: backendMsg },
     });
     assert.equal(plainVi.status, 400);
     assert.equal(plainVi.code, "INVALID_ARGUMENT");
-    assert.equal(plainVi.specific, true);
-    assert.equal(plainVi.message, expectedMsg);
+    assert.equal(plainVi.specific, false);
+    assert.notEqual(plainVi.message, expectedMsg);
+    assert.notEqual(plainVi.message, backendMsg);
+    assert.equal(plainVi.message, "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.");
   }
 
   // Prefixed GUARDRAIL_BLOCKED with unknown/adversarial trailing text -> default copy, never echoes raw text
@@ -505,7 +507,7 @@ test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and pla
   assert.equal(weird.message, "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.");
   assert.doesNotMatch(weird.message, /ignore|previous|instructions|<script>/i);
 
-  // Plain Vietnamese form (b) only applies to 400/INVALID_ARGUMENT
+  // Unprefixed non-400 conflict does not trigger guardrail mapping
   const non400 = sanitizeGatewayError(409, {
     error: { code: "CONFLICT", message: "Tên sản phẩm chứa nội dung không hợp lệ." },
   });
@@ -523,7 +525,7 @@ test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and pla
     JSON.stringify({
       error: {
         code: "INVALID_ARGUMENT",
-        message: "Tên sản phẩm chứa nội dung không hợp lệ.",
+        message: "GUARDRAIL_BLOCKED: Tên sản phẩm chứa nội dung không hợp lệ.",
       },
     }),
     { status: 400, headers: { "Content-Type": "application/json" } }
@@ -532,6 +534,7 @@ test("L14: Seller AI assistant GUARDRAIL_BLOCKED maps both prefixed/code and pla
   const bffRes = errorResponse(gwErr, describeProductMessages);
   assert.equal(bffRes.status, 400);
   const bffBody = await bffRes.json();
+  assert.equal(bffBody.error.code, "GUARDRAIL_BLOCKED");
   assert.equal(
     bffBody.error.message,
     "Tên sản phẩm có nội dung không được phép. Vui lòng sửa tên rồi thử lại."

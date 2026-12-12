@@ -118,7 +118,7 @@ fn test_r2_ship08_buyer_fee_never_debits_refund_payable_all_orderings() {
         let refund_accrual = build_refund_tx(rf_id, pid, 175_000, "return refund", ch.clone());
         let refund_settle = build_refund_settle_tx(rf_id, 175_000, ch.clone());
         let (fee_tx, from_escrow) =
-            build_buyer_return_shipping_fee_tx("ret-1", "ord-1", 25_000, 25_000, ch.clone())
+            build_buyer_return_shipping_fee_tx("ret-1", "ord-1", 25_000, 25_000, None, ch.clone())
                 .unwrap();
         assert_eq!(from_escrow, 25_000);
 
@@ -139,6 +139,7 @@ fn test_r2_ship08_buyer_fee_never_debits_refund_payable_all_orderings() {
                     "ord-1",
                     25_000,
                     200_000,
+                    None,
                     ch.clone(),
                 )
                 .unwrap();
@@ -188,7 +189,8 @@ fn test_r2_ship08_buyer_fee_exceeds_escrow_caps_escrow_to_zero_with_expense_over
         .post(&build_vietqr_confirm_tx(pid, 20_000, ch.clone()))
         .unwrap();
     let (fee_tx, from_escrow) =
-        build_buyer_return_shipping_fee_tx("ret-small", "ord-small", 25_000, 20_000, ch).unwrap();
+        build_buyer_return_shipping_fee_tx("ret-small", "ord-small", 25_000, 20_000, None, ch)
+            .unwrap();
     assert_eq!(from_escrow, 20_000);
     ledger.post(&fee_tx).unwrap();
 
@@ -225,9 +227,15 @@ fn test_r2_ship08_partial_return_buyer_fee_and_post_settlement_clawback_balanced
         ledger
             .post(&build_refund_settle_tx(rf_id, 75_000, ch.clone()))
             .unwrap();
-        let (fee_tx, from_escrow) =
-            build_buyer_return_shipping_fee_tx("ret-p1", "ord-p1", 25_000, 225_000, ch.clone())
-                .unwrap();
+        let (fee_tx, from_escrow) = build_buyer_return_shipping_fee_tx(
+            "ret-p1",
+            "ord-p1",
+            25_000,
+            225_000,
+            None,
+            ch.clone(),
+        )
+        .unwrap();
         assert_eq!(from_escrow, 25_000);
         ledger.post(&fee_tx).unwrap();
 
@@ -313,6 +321,7 @@ fn test_r2_ship08_partial_return_buyer_fee_and_post_settlement_clawback_balanced
             25_000,
             168_000,
             0,
+            "pending_release",
         )
         .unwrap();
         let fee_tx = build_post_settlement_buyer_return_shipping_fee_tx(
@@ -387,6 +396,7 @@ fn test_r2_ship08_seller_and_platform_bearers_regression() {
         ReturnFeeBearer::Seller,
         10_000,
         5_000,
+        false,
         ch.clone(),
     )
     .unwrap();
@@ -398,6 +408,7 @@ fn test_r2_ship08_seller_and_platform_bearers_regression() {
         ReturnFeeBearer::Platform,
         0,
         0,
+        false,
         ch,
     )
     .unwrap();
@@ -431,6 +442,7 @@ fn test_r2_ship08_seller_fee_receivable_never_negative_and_auto_offset() {
             ReturnFeeBearer::Seller,
             0,
             0,
+            false,
             ch.clone(),
         )
         .unwrap();

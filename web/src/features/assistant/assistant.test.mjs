@@ -21,18 +21,29 @@ import {
   getStarterPromptsForPage,
   getSupportDockDesktopSide,
   isAboveMobileStickyBar,
+  resolveStarterPromptsForPage,
   sanitizeAssistantPageContext,
   shouldShowSupportLauncher,
 } from "./pageContext.ts";
 import {
-  extractHandoffToolResult,
+  clearPublicAssistantProfileCache,
+  fetchPublicAssistantProfile,
+  normalizePublicAssistantProfile,
+  resolveAssistantDisplayName,
+  resolveEffectiveSupportChannels,
+} from "./publicProfile.ts";
+import {
+  buildBuyerAssistantChatPayload,
+  executeBuyerHandoffOnce,
   formatBuyerHandoffReceipt,
   formatCartFailureReason,
-  hasPendingCartConfirmation,
+  formatHandoffCompletedMessage,
+  isHandoffOfferToolResult,
   isNearTranscriptBottom,
   prepareAssistantRetryTurn,
   reconcilePendingCartActionsAfterToolResult,
   resolveCartCardsAfterToolResult,
+  resolveHandoffOfferButtonState,
 } from "./buyerChatRequest.ts";
 import {
   extractToolCardData,
@@ -41,6 +52,7 @@ import {
   formatAssistantVoucherEligibility,
   getAssistantOrderStatusLabel,
   getToolActivityLabel,
+  isShopChatFallbackErrorCode,
   normalizeDescribeProduct,
   normalizeReviewSummary,
   normalizeSellerReport,
@@ -951,29 +963,111 @@ test("renderAssistantMarkdown allows only real site internal links, preserves UU
   assert.match(invalidPolicyHtml, /Đường dẫn lạ hoặc Trang lạ\./);
 });
 
-test("renderAssistantMarkdown runs in linear time (< 500ms) on 20,000-char adversarial ReDoS inputs", () => {
-  const n = 20_000;
+/**
+ * Measures the minimum synchronous CPU time (in ms) over `runs` invocations using
+ * `process.cpuUsage()` so OS scheduler preemption under heavy host load does not
+ * distort complexity-scaling checks. Stops early if every run so far exceeds `safetyLimitMs`.
+ */
+function measureMinCpuMs(fn, runs = 5, safetyLimitMs = 5_000) {
+  let best = Infinity;
+  for (let i = 0; i < runs; i++) {
+    const start = process.cpuUsage();
+    fn();
+    const diff = process.cpuUsage(start);
+    const ms = (diff.user + diff.system) / 1000;
+    if (ms < best) best = ms;
+    if (best >= safetyLimitMs) break;
+  }
+  return best;
+}
+
+/**
+ * Measures O(n) vs O(n^2) scaling by comparing min-of-runs CPU time at `n` and `4n`.
+ * Linear algorithms scale by ~4x; quadratic algorithms scale by ~16x.
+ * Guards against tiny denominators by doubling `n` while `t(n) < minBaseMs` (up to `maxN`)
+ * and flooring the denominator with `Math.max(tN, 1)`.
+ */
+function measureScalingRatio(
+  buildInput,
+  fn,
+  { baseN = 5_000, maxN = 20_000, minBaseMs = 2, runs = 5, safetyLimitMs = 5_000 } = {}
+) {
+  const warmInput = buildInput(Math.min(baseN, 2_000));
+  for (let i = 0; i < 3; i++) fn(warmInput);
+
+  let n = baseN;
+  let inputN = buildInput(n);
+  let tN = measureMinCpuMs(() => fn(inputN), runs, safetyLimitMs);
+  while (tN < minBaseMs && n * 2 <= maxN) {
+    n *= 2;
+    inputN = buildInput(n);
+    tN = measureMinCpuMs(() => fn(inputN), runs, safetyLimitMs);
+  }
+
+  if (tN >= safetyLimitMs) {
+    return { n, tN, t4N: tN, ratio: Infinity };
+  }
+
+  const input4N = buildInput(n * 4);
+  const t4N = measureMinCpuMs(() => fn(input4N), runs, safetyLimitMs);
+  const ratio = t4N / Math.max(tN, 1);
+  return { n, tN, t4N, ratio };
+}
+
+test("measureScalingRatio catches quadratic O(n^2) growth (ratio > 10)", () => {
+  let sink = 0;
+  const quadraticWork = (s) => {
+    let acc = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ci = s.charCodeAt(i);
+      for (let j = i; j < s.length; j++) {
+        acc = (acc + (ci ^ s.charCodeAt(j))) | 0;
+      }
+    }
+    sink = (sink + acc) | 0;
+    return acc;
+  };
+
+  const { n, tN, t4N, ratio } = measureScalingRatio((size) => "a".repeat(size), quadraticWork, {
+    baseN: 500,
+    maxN: 8_000,
+  });
+  assert.equal(typeof sink, "number");
+  assert.ok(
+    ratio > 10,
+    `Expected quadratic helper self-test to report ratio > 10, got t(${n})=${tN.toFixed(2)}ms, t(${n * 4})=${t4N.toFixed(2)}ms, ratio=${ratio.toFixed(2)}`
+  );
+});
+
+test("renderAssistantMarkdown scales linearly (t(4n)/t(n) < 10) on adversarial ReDoS inputs", () => {
   const cases = [
-    ["unclosed link", `[x](${"a".repeat(n)}`],
-    ["unclosed bold", `**${"a".repeat(n)}`],
-    ["unclosed backtick", `\`${"a".repeat(n)}`],
-    ["open brackets", "[".repeat(n)],
-    ["open paren spaces", `(${" ".repeat(n)}`],
-    ["partial id label", `(mã: ${"a".repeat(n)}`],
-    ["partial id spaces", `(mã: ${" ".repeat(n)}z`],
-    ["repeated bullet star", "* ".repeat(n / 2)],
-    ["repeated trailing stars", `${"*".repeat(n)}a`],
-    ["repeated bold token", "**a".repeat(Math.ceil(n / 3)).slice(0, n)],
+    ["unclosed link", (n) => `[x](${"a".repeat(n)}`],
+    ["unclosed bold", (n) => `**${"a".repeat(n)}`],
+    ["unclosed backtick", (n) => `\`${"a".repeat(n)}`],
+    ["open brackets", (n) => "[".repeat(n)],
+    ["open paren spaces", (n) => `(${" ".repeat(n)}`],
+    ["partial id label", (n) => `(mã: ${"a".repeat(n)}`],
+    ["partial id spaces", (n) => `(mã: ${" ".repeat(n)}z`],
+    ["repeated bullet star", (n) => "* ".repeat(Math.floor(n / 2))],
+    ["repeated trailing stars", (n) => `${"*".repeat(n)}a`],
+    ["repeated bold token", (n) => "**a".repeat(Math.ceil(n / 3)).slice(0, n)],
   ];
 
-  for (const [name, sample] of cases) {
+  const safetyLimitMs = 5_000;
+  for (const [name, buildSample] of cases) {
     for (const streaming of [true, false]) {
-      const t0 = performance.now();
-      renderAssistantMarkdown(sample, { stripUuids: true, streaming });
-      const elapsedMs = performance.now() - t0;
+      const { n, tN, t4N, ratio } = measureScalingRatio(
+        buildSample,
+        (sample) => renderAssistantMarkdown(sample, { stripUuids: true, streaming }),
+        { safetyLimitMs }
+      );
       assert.ok(
-        elapsedMs < 500,
-        `ReDoS check failed for "${name}" (streaming=${streaming}): ${elapsedMs.toFixed(1)}ms`
+        tN < safetyLimitMs && t4N < safetyLimitMs,
+        `ReDoS safety limit exceeded for "${name}" (streaming=${streaming}): t(${n})=${tN.toFixed(1)}ms, t(${n * 4})=${t4N.toFixed(1)}ms`
+      );
+      assert.ok(
+        ratio < 10,
+        `Super-linear scaling detected for "${name}" (streaming=${streaming}): t(${n})=${tN.toFixed(2)}ms, t(${n * 4})=${t4N.toFixed(2)}ms, ratio=${ratio.toFixed(2)}`
       );
     }
   }
@@ -1024,11 +1118,11 @@ test("renderAssistantMarkdown strips unclosed ** and streaming partial markers w
   }
 });
 
-test("SiteAssistantWidget & SellerAiReportClient share renderAssistantMarkdown safely without dangerouslySetInnerHTML", () => {
+test("SiteAssistantWidget & seller AI reports share renderAssistantMarkdown safely without dangerouslySetInnerHTML", () => {
   const dir = fileURLToPath(new URL(".", import.meta.url));
   const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
   const sellerReportSrc = readFileSync(
-    resolve(dir, "../../app/(seller)/seller/ai-reports/SellerAiReportClient.tsx"),
+    resolve(dir, "../seller/assistant/AssistantReportsPanel.tsx"),
     "utf8"
   );
 
@@ -1116,144 +1210,190 @@ test("AI13: validateAssistantFeedbackInput enforces required fields, types, and 
   }
 });
 
-test("extractHandoffToolResult builds receipt from SSE handoff_to_agent tool_result reusing formatBuyerHandoffReceipt", () => {
+test("v-10: handoff_to_agent tool_result only surfaces handoff_offer button, triggers /api/assistant/handoff once, and stays locked in preview", async () => {
   const events = [];
   const parser = createSseParser((ev) => events.push(ev));
-  const ticketUuid = "123e4567-e89b-12d3-a456-4266141740ab";
 
   parser.feed(
     [
       `event: tool_result\ndata: ${JSON.stringify({
-        id: "tc_handoff_1",
+        id: "tc_handoff_offer",
+        name: "handoff_to_agent",
+        ok: true,
+        data: { handoff_offer: true },
+      })}\n\n`,
+      `event: tool_result\ndata: ${JSON.stringify({
+        id: "tc_handoff_legacy",
         name: "handoff_to_agent",
         ok: true,
         data: {
-          ticket_id: ticketUuid,
+          ticket_id: "123e4567-e89b-12d3-a456-4266141740ab",
           ticket_code: "#HT-141740AB",
-          conversation_id: "chat-conv-42",
-          chat_conversation_id: "chat-conv-42",
-          shop_id: "shop-gom",
-          summary: "Khách muốn gặp nhân viên để hỏi đổi size.",
           status: "open",
-          within_business_hours: true,
-          estimated_response: "Trong khoảng 5–15 phút (giờ hỗ trợ 08:00–22:00)",
         },
       })}\n\n`,
       `event: tool_result\ndata: ${JSON.stringify({
-        id: "tc_handoff_2",
+        id: "tc_handoff_unauth",
         name: "handoff_to_agent",
         ok: false,
         requires_auth: true,
-        error: "Bạn cần đăng nhập để kết nối với nhân viên hỗ trợ.",
+        error: "Bạn cần đăng nhập.",
       })}\n\n`,
     ].join("")
   );
   parser.flush();
 
-  assert.equal(events.length, 2);
+  assert.equal(events.length, 3);
+  assert.equal(isHandoffOfferToolResult(events[0]), true);
+  // Legacy ticket_code/status payload without handoff_offer: true MUST NOT trigger offer or auto-receipt
+  assert.equal(isHandoffOfferToolResult(events[1]), false);
+  assert.equal(isHandoffOfferToolResult(events[2]), false);
+  assert.equal(
+    isHandoffOfferToolResult({ name: "search_products", ok: true, data: { handoff_offer: true } }),
+    false
+  );
+  assert.equal(
+    isHandoffOfferToolResult({
+      name: "handoff_to_agent",
+      ok: true,
+      data: { handoff_offer: false },
+    }),
+    false
+  );
 
-  const online = extractHandoffToolResult(events[0]);
-  assert.ok(online && online.kind === "receipt");
+  // Ready state on storefront
   assert.deepEqual(
-    online.receipt,
-    formatBuyerHandoffReceipt({
-      ticket_id: ticketUuid,
-      ticket_code: "#HT-141740AB",
-      conversation_id: "chat-conv-42",
-      chat_conversation_id: "chat-conv-42",
-      summary: "Khách muốn gặp nhân viên để hỏi đổi size.",
-      status: "open",
-      within_business_hours: true,
-      estimated_response: "Trong khoảng 5–15 phút (giờ hỗ trợ 08:00–22:00)",
-    })
+    resolveHandoffOfferButtonState({ isPreview: false, handoffBusy: false, handoffReceipt: null }),
+    { label: "Chuyển cho nhân viên cửa hàng", disabled: false, helperText: null }
   );
-  assert.equal(online.receipt.ticketCode, "#HT-141740AB");
-  assert.equal(online.receipt.chatConversationId, "chat-conv-42");
-  assert.equal(online.receipt.isOfflineQueue, false);
-  assert.match(online.receipt.title, /kết nối nhân viên/i);
 
-  const unauth = extractHandoffToolResult(events[1]);
-  assert.deepEqual(unauth, { kind: "requires_auth" });
+  // Preview mode: button renders but is locked with storefront-only note
+  assert.deepEqual(
+    resolveHandoffOfferButtonState({ isPreview: true, handoffBusy: false, handoffReceipt: null }),
+    {
+      label: "Chuyển cho nhân viên cửa hàng",
+      disabled: true,
+      helperText: "Chỉ hoạt động trên website cửa hàng.",
+    }
+  );
 
-  // Offline queue without chat_conversation_id still produces a receipt without chat button target.
-  const offline = extractHandoffToolResult({
-    name: "handoff_to_agent",
-    ok: true,
-    data: {
-      ticket_id: ticketUuid,
-      ticket_code: "",
-      conversation_id: "",
-      chat_conversation_id: "",
-      summary: "Hỏi đổi trả buổi tối.",
-      status: "queued_offline",
-      within_business_hours: false,
-      estimated_response: "Ngoài giờ hỗ trợ (08:00–22:00). Nhân viên phản hồi từ 08:00 hôm sau.",
+  // Clicking the handoff button invokes /api/assistant/handoff at most ONCE (even under rapid double-click + post-complete repeat)
+  const inFlightRef = { current: false };
+  let completedReceipt = null;
+  let handoffCalls = 0;
+
+  // Preview click -> blocked, 0 calls
+  const previewOutcome = await executeBuyerHandoffOnce({
+    isPreview: true,
+    isAuthenticated: true,
+    inFlightRef,
+    completedReceipt,
+    sendRequest: async () => {
+      handoffCalls += 1;
+      return {};
     },
   });
-  assert.ok(offline && offline.kind === "receipt");
-  assert.equal(offline.receipt.ticketCode, "#HT-141740AB");
-  assert.equal(offline.receipt.chatConversationId, "");
-  assert.equal(offline.receipt.isOfflineQueue, true);
-  assert.match(offline.receipt.title, /ngoài giờ/i);
+  assert.deepEqual(previewOutcome, { kind: "blocked_preview" });
+  assert.equal(handoffCalls, 0);
 
-  // Prefers chat_conversation_id over conversation_id and sanitizes unsafe ticket_code / control chars.
-  const preferred = extractHandoffToolResult({
-    name: "handoff_to_agent",
-    ok: true,
-    data: {
-      ticket_id: ticketUuid,
-      ticket_code: "<script>alert(1)</script>",
-      conversation_id: "ai-conv-fallback",
-      chat_conversation_id: "chat-conv-99",
-      status: "open",
-      within_business_hours: true,
+  // Unauthenticated click -> requires_auth, 0 calls
+  const guestOutcome = await executeBuyerHandoffOnce({
+    isPreview: false,
+    isAuthenticated: false,
+    inFlightRef,
+    completedReceipt,
+    sendRequest: async () => {
+      handoffCalls += 1;
+      return {};
     },
   });
-  assert.ok(preferred && preferred.kind === "receipt");
-  assert.equal(preferred.receipt.ticketCode, "#HT-141740AB");
-  assert.equal(preferred.receipt.chatConversationId, "chat-conv-99");
+  assert.deepEqual(guestOutcome, { kind: "requires_auth" });
+  assert.equal(handoffCalls, 0);
 
-  const unsafeConv = extractHandoffToolResult({
-    name: "handoff_to_agent",
-    ok: true,
-    data: {
-      ticket_code: "#HT-ABCD1234",
-      chat_conversation_id: "bad\nconv",
-      conversation_id: "also\rbad",
-      status: "open",
+  // Concurrent double-click on storefront -> exactly 1 API call
+  let releaseFetch;
+  const firstPromise = executeBuyerHandoffOnce({
+    isPreview: false,
+    isAuthenticated: true,
+    inFlightRef,
+    completedReceipt,
+    sendRequest: async () => {
+      handoffCalls += 1;
+      await new Promise((r) => {
+        releaseFetch = r;
+      });
+      return {
+        ticket_id: "123e4567-e89b-12d3-a456-4266141740ab",
+        conversation_id: "chat-conv-42",
+        status: "open",
+        within_business_hours: true,
+      };
     },
   });
-  assert.ok(unsafeConv && unsafeConv.kind === "receipt");
-  assert.equal(unsafeConv.receipt.chatConversationId, "");
+  const secondConcurrent = await executeBuyerHandoffOnce({
+    isPreview: false,
+    isAuthenticated: true,
+    inFlightRef,
+    completedReceipt,
+    sendRequest: async () => {
+      handoffCalls += 1;
+      return {};
+    },
+  });
+  assert.deepEqual(secondConcurrent, { kind: "already_handled" });
+  releaseFetch();
+  const firstOutcome = await firstPromise;
+  assert.equal(firstOutcome.kind, "ok");
+  assert.equal(handoffCalls, 1);
 
-  // Non-handoff tools, non-auth errors, and empty payloads return null.
-  assert.equal(
-    extractHandoffToolResult({
-      name: "search_products",
-      ok: true,
-      data: { ticket_code: "#HT-11111111", chat_conversation_id: "chat-1" },
-    }),
-    null
-  );
-  assert.equal(
-    extractHandoffToolResult({
-      name: "handoff_to_agent",
-      ok: false,
-      error: "Lỗi tạm thời",
-    }),
-    null
-  );
-  assert.equal(
-    extractHandoffToolResult({
-      name: "handoff_to_agent",
-      ok: true,
-      data: {},
-    }),
-    null
-  );
+  if (firstOutcome.kind === "ok") {
+    completedReceipt = firstOutcome.receipt;
+    assert.equal(completedReceipt.ticketCode, "#HT-141740AB");
+    assert.equal(
+      formatHandoffCompletedMessage(completedReceipt.ticketCode),
+      "Đã chuyển cho nhân viên cửa hàng (phiếu #HT-141740AB). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn."
+    );
+    assert.deepEqual(
+      resolveHandoffOfferButtonState({
+        isPreview: false,
+        handoffBusy: false,
+        handoffReceipt: completedReceipt,
+      }),
+      {
+        label: "Chuyển cho nhân viên cửa hàng",
+        disabled: true,
+        helperText:
+          "Đã chuyển cho nhân viên cửa hàng (phiếu #HT-141740AB). Cửa hàng sẽ trả lời bạn trong mục Tin nhắn.",
+      }
+    );
+  }
+
+  // Subsequent click after completion -> already_handled, still 1 call total
+  const afterComplete = await executeBuyerHandoffOnce({
+    isPreview: false,
+    isAuthenticated: true,
+    inFlightRef,
+    completedReceipt,
+    sendRequest: async () => {
+      handoffCalls += 1;
+      return {};
+    },
+  });
+  assert.deepEqual(afterComplete, { kind: "already_handled" });
+  assert.equal(handoffCalls, 1);
+
+  // formatBuyerHandoffReceipt still formats HTTP /api/assistant/handoff responses cleanly
+  const offline = formatBuyerHandoffReceipt({
+    ticket_id: "123e4567-e89b-12d3-a456-4266141740ab",
+    summary: "Hỏi đổi trả buổi tối.",
+    status: "queued_offline",
+    within_business_hours: false,
+  });
+  assert.equal(offline.ticketCode, "#HT-141740AB");
+  assert.equal(offline.isOfflineQueue, true);
 });
 
-test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart cards to error on failed add_to_cart and keeps success behavior", () => {
+test("run8 #3: reconcilePendingCartActionsAfterToolResult keeps pending cards untouched on non-added tool results and updates on cartAdded", () => {
   const pendingMessages = [
     {
       id: "u1",
@@ -1276,61 +1416,7 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart car
     },
   ];
 
-  // 1. Confirmed turn + out of stock / 409 failure -> transitions pending card to error with short Vietnamese reason
-  const oosMessages = reconcilePendingCartActionsAfterToolResult(
-    pendingMessages,
-    {
-      name: "add_to_cart",
-      ok: false,
-      error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ",
-    },
-    { cartAdded: false, wasConfirmedTurn: true }
-  );
-  assert.equal(oosMessages[1].pendingCartActions[0].status, "error");
-  assert.equal(
-    oosMessages[1].pendingCartActions[0].statusMessage,
-    "Sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ."
-  );
-  assert.equal(oosMessages[1].pendingCartActions[0].requiresAuth, false);
-  // No longer considered pending for subsequent "có" turns
-  assert.equal(hasPendingCartConfirmation(oosMessages), false);
-
-  // 2. Confirmed turn + 503 / technical error -> transitions pending card to error with safe Vietnamese fallback
-  const unavailableMessages = reconcilePendingCartActionsAfterToolResult(
-    pendingMessages,
-    {
-      name: "add_to_cart",
-      ok: false,
-      error: "HTTP 503 grpc unavailable",
-    },
-    { cartAdded: false, wasConfirmedTurn: true }
-  );
-  assert.equal(unavailableMessages[1].pendingCartActions[0].status, "error");
-  assert.equal(
-    unavailableMessages[1].pendingCartActions[0].statusMessage,
-    "Không thể thêm sản phẩm vào giỏ hàng lúc này."
-  );
-
-  // 3. Confirmed turn + 401 requires_auth -> transitions pending card to error with requiresAuth=true and Vietnamese login hint
-  const unauthMessages = reconcilePendingCartActionsAfterToolResult(
-    pendingMessages,
-    {
-      name: "add_to_cart",
-      ok: false,
-      requiresAuth: true,
-      error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-    },
-    { cartAdded: false, wasConfirmedTurn: true }
-  );
-  assert.equal(unauthMessages[1].pendingCartActions[0].status, "error");
-  assert.equal(unauthMessages[1].pendingCartActions[0].requiresAuth, true);
-  assert.equal(
-    unauthMessages[1].pendingCartActions[0].statusMessage,
-    "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-  );
-
-  // 4. Non-confirmed turn (e.g. user asked to add product B which is out of stock while product A is pending):
-  // MUST keep pending card A untouched because server did not consume pending A.
+  // 1. Failed add_to_cart (cartAdded: false) leaves existing pending card untouched (no server-side confirmation turn)
   const otherProductFail = reconcilePendingCartActionsAfterToolResult(
     pendingMessages,
     {
@@ -1338,41 +1424,26 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart car
       ok: false,
       error: "Sản phẩm B hiện đã hết hàng, không thể thêm vào giỏ hàng.",
     },
-    { cartAdded: false, wasConfirmedTurn: false }
+    { cartAdded: false }
   );
   assert.equal(otherProductFail, pendingMessages);
   assert.equal(otherProductFail[1].pendingCartActions[0].status, "pending");
-  assert.equal(hasPendingCartConfirmation(otherProductFail), true);
 
-  // Default (omitted wasConfirmedTurn) also fails closed and leaves pending untouched
-  assert.equal(
-    reconcilePendingCartActionsAfterToolResult(
-      pendingMessages,
-      {
-        name: "add_to_cart",
-        ok: false,
-        error: "Sản phẩm B hiện đã hết hàng.",
-      },
-      { cartAdded: false }
-    ),
-    pendingMessages
-  );
-
-  // 5. Success keeps exact existing transition ("added")
+  // 2. Success (cartAdded: true) transitions matching pending card to "added"
   const addedMessages = reconcilePendingCartActionsAfterToolResult(
     pendingMessages,
     { name: "add_to_cart", ok: true, data: { cart: {} } },
-    { cartAdded: true, wasConfirmedTurn: true }
+    { cartAdded: true }
   );
   assert.equal(addedMessages[1].pendingCartActions[0].status, "added");
   assert.equal(addedMessages[1].pendingCartActions[0].statusMessage, "Đã thêm vào giỏ hàng.");
 
-  // 6. Unrelated tool failure or new requiresConfirmation leaves pending messages untouched by reference
+  // 3. Unrelated tool failure or new requiresConfirmation leaves pending messages untouched by reference
   assert.equal(
     reconcilePendingCartActionsAfterToolResult(
       pendingMessages,
       { name: "search_products", ok: false, error: "Lỗi tìm kiếm" },
-      { cartAdded: false, wasConfirmedTurn: true }
+      { cartAdded: false }
     ),
     pendingMessages
   );
@@ -1380,12 +1451,12 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart car
     reconcilePendingCartActionsAfterToolResult(
       pendingMessages,
       { name: "add_to_cart", ok: false, requiresConfirmation: true },
-      { cartAdded: false, wasConfirmedTurn: true }
+      { cartAdded: false }
     ),
     pendingMessages
   );
 
-  // 7. formatCartFailureReason handles empty/technical/Vietnamese inputs cleanly
+  // 4. formatCartFailureReason handles empty/technical/Vietnamese inputs cleanly
   assert.equal(formatCartFailureReason(""), "Không thể thêm sản phẩm vào giỏ hàng lúc này.");
   assert.equal(
     formatCartFailureReason("", true),
@@ -1397,7 +1468,7 @@ test("run8 #3: reconcilePendingCartActionsAfterToolResult moves pending cart car
   );
 });
 
-test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/product cards on confirmed turn when a prior pending card was updated, and keeps cards when no pending card exists", () => {
+test("round 18: resolveCartCardsAfterToolResult preserves extracted product/cart cards and reconciles prior pending cards", () => {
   const addedCard = {
     id: "cart-2",
     skuId: "sku-at02-b4",
@@ -1423,7 +1494,6 @@ test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/produc
     data: { sku_id: "sku-at02-b4", quantity: 1, cart: {} },
   };
 
-  // 1. Confirmed turn WITH a prior pending card -> updates prior card to "added" and suppresses duplicate cards on current reply
   const messagesWithPending = [
     { id: "u1", role: "user", content: "Thêm mã SKU GML-AT02-B4 vào giỏ" },
     {
@@ -1446,78 +1516,55 @@ test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/produc
     { id: "a2", role: "assistant", content: "" },
   ];
 
-  const confirmedWithPending = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
+  // 1. When cartAdded is true, updates prior pending card while keeping extracted cards (no confirmed-turn suppression)
+  const addedWithPending = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
     cartAdded: true,
-    wasConfirmedTurn: true,
     extractedProducts,
     extractedPendingCartActions: [addedCard],
   });
-  assert.equal(confirmedWithPending.messages[1].pendingCartActions[0].status, "added");
+  assert.equal(addedWithPending.messages[1].pendingCartActions[0].status, "added");
   assert.equal(
-    confirmedWithPending.messages[1].pendingCartActions[0].statusMessage,
+    addedWithPending.messages[1].pendingCartActions[0].statusMessage,
     "Đã thêm vào giỏ hàng."
   );
-  assert.deepEqual(confirmedWithPending.cartActionsForCurrentTurn, []);
-  assert.deepEqual(confirmedWithPending.productsForCurrentTurn, []);
+  assert.deepEqual(addedWithPending.cartActionsForCurrentTurn, [addedCard]);
+  assert.deepEqual(addedWithPending.productsForCurrentTurn, extractedProducts);
 
-  // Clamped-to-stock message from server is preserved on the updated prior card
+  // Clamped-to-stock message is preserved on the updated prior card
   const clampedCard = {
     ...addedCard,
     statusMessage: "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng.",
   };
-  const confirmedClamped = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
+  const addedClamped = resolveCartCardsAfterToolResult(messagesWithPending, addOkEvent, {
     cartAdded: true,
-    wasConfirmedTurn: true,
     extractedProducts,
     extractedPendingCartActions: [clampedCard],
   });
   assert.equal(
-    confirmedClamped.messages[1].pendingCartActions[0].statusMessage,
+    addedClamped.messages[1].pendingCartActions[0].statusMessage,
     "Đã thêm số lượng tối đa còn sẵn vào giỏ hàng."
   );
-  assert.deepEqual(confirmedClamped.cartActionsForCurrentTurn, []);
 
-  // 2. Confirmed turn WITHOUT any prior pending card (e.g. page reloaded mid-flow) -> keeps result card on current reply
+  // 2. Without prior pending card -> keeps result card on current reply
   const messagesNoPending = [
     { id: "u2", role: "user", content: "có" },
     { id: "a2", role: "assistant", content: "" },
   ];
-  const confirmedWithoutPending = resolveCartCardsAfterToolResult(messagesNoPending, addOkEvent, {
+  const withoutPending = resolveCartCardsAfterToolResult(messagesNoPending, addOkEvent, {
     cartAdded: true,
-    wasConfirmedTurn: true,
     extractedProducts,
     extractedPendingCartActions: [addedCard],
   });
-  assert.equal(confirmedWithoutPending.messages, messagesNoPending);
-  assert.deepEqual(confirmedWithoutPending.cartActionsForCurrentTurn, [addedCard]);
-  assert.deepEqual(confirmedWithoutPending.productsForCurrentTurn, extractedProducts);
+  assert.equal(withoutPending.messages, messagesNoPending);
+  assert.deepEqual(withoutPending.cartActionsForCurrentTurn, [addedCard]);
+  assert.deepEqual(withoutPending.productsForCurrentTurn, extractedProducts);
 
-  // 3. Prior pending card already dismissed/added -> no pending card updated -> keeps result card on current reply
-  const messagesAlreadyResolved = [
-    {
-      id: "a1",
-      role: "assistant",
-      content: "Xác nhận",
-      pendingCartActions: [{ ...addedCard, status: "dismissed" }],
-    },
-    { id: "a2", role: "assistant", content: "" },
-  ];
-  const alreadyResolved = resolveCartCardsAfterToolResult(messagesAlreadyResolved, addOkEvent, {
-    cartAdded: true,
-    wasConfirmedTurn: true,
-    extractedProducts,
-    extractedPendingCartActions: [addedCard],
-  });
-  assert.deepEqual(alreadyResolved.cartActionsForCurrentTurn, [addedCard]);
-  assert.deepEqual(alreadyResolved.productsForCurrentTurn, extractedProducts);
-
-  // 4. Non-confirmed turn (e.g. search_products or unconfirmed add_to_cart) never suppresses cards
+  // 3. Unrelated tool (e.g. search_products) preserves extracted cards
   const searchTurn = resolveCartCardsAfterToolResult(
     messagesWithPending,
     { name: "search_products", ok: true, data: {} },
     {
       cartAdded: false,
-      wasConfirmedTurn: false,
       extractedProducts,
       extractedPendingCartActions: [],
     }
@@ -1525,7 +1572,7 @@ test("round 18: resolveCartCardsAfterToolResult suppresses duplicate cart/produc
   assert.deepEqual(searchTurn.productsForCurrentTurn, extractedProducts);
 });
 
-test("run9 #3(a): clamped-to-stock confirmed add_to_cart updates prior pending card quantity to data.quantity and clarifies clamp in statusMessage", () => {
+test("run9 #3(a): clamped-to-stock add_to_cart updates prior pending card quantity to data.quantity and clarifies clamp in statusMessage", () => {
   const messagesWithQty5 = [
     { id: "u1", role: "user", content: "Thêm 5 ấm trà vào giỏ" },
     {
@@ -1574,7 +1621,6 @@ test("run9 #3(a): clamped-to-stock confirmed add_to_cart updates prior pending c
 
   const result = resolveCartCardsAfterToolResult(messagesWithQty5, clampedEvent, {
     cartAdded: true,
-    wasConfirmedTurn: true,
     extractedProducts: [],
     extractedPendingCartActions: extractedAdded,
   });
@@ -1584,11 +1630,11 @@ test("run9 #3(a): clamped-to-stock confirmed add_to_cart updates prior pending c
   assert.equal(updated.quantity, 2);
   assert.match(updated.statusMessage ?? "", /2/);
   assert.match(updated.statusMessage ?? "", /tối đa|tồn kho/i);
-  assert.deepEqual(result.cartActionsForCurrentTurn, []);
+  assert.deepEqual(result.cartActionsForCurrentTurn, extractedAdded);
   assert.deepEqual(result.productsForCurrentTurn, []);
 });
 
-test("run9 #3(b): only newest pending card matching sku_id (fallback newest) gets added/error while older pending cards expire", () => {
+test("run9 #3(b): only newest pending card matching sku_id gets added while older pending cards expire, and a new pending card expires prior ones", () => {
   const twoPendingMessages = [
     { id: "u1", role: "user", content: "Thêm SKU A" },
     {
@@ -1624,8 +1670,8 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
     { id: "a3", role: "assistant", content: "" },
   ];
 
-  // 1. Confirmed add_to_cart succeeds for sku-B -> ONLY B becomes "added", A becomes "expired"
-  const confirmedB = resolveCartCardsAfterToolResult(
+  // 1. add_to_cart succeeds for sku-B -> ONLY B becomes "added", A becomes "expired"
+  const addedB = resolveCartCardsAfterToolResult(
     twoPendingMessages,
     {
       name: "add_to_cart",
@@ -1634,7 +1680,6 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
     },
     {
       cartAdded: true,
-      wasConfirmedTurn: true,
       extractedProducts: [],
       extractedPendingCartActions: [
         {
@@ -1648,30 +1693,12 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
       ],
     }
   );
-  assert.equal(confirmedB.messages[1].pendingCartActions[0].status, "expired");
-  assert.match(confirmedB.messages[1].pendingCartActions[0].statusMessage ?? "", /hết hiệu lực/i);
-  assert.equal(confirmedB.messages[3].pendingCartActions[0].status, "added");
-  assert.equal(confirmedB.messages[3].pendingCartActions[0].quantity, 2);
-  assert.deepEqual(confirmedB.cartActionsForCurrentTurn, []);
-  assert.equal(hasPendingCartConfirmation(confirmedB.messages), false);
+  assert.equal(addedB.messages[1].pendingCartActions[0].status, "expired");
+  assert.match(addedB.messages[1].pendingCartActions[0].statusMessage ?? "", /hết hiệu lực/i);
+  assert.equal(addedB.messages[3].pendingCartActions[0].status, "added");
+  assert.equal(addedB.messages[3].pendingCartActions[0].quantity, 2);
 
-  // 2. Confirmed add_to_cart fails without data.sku_id -> fallback newest (B) gets error, older A becomes "expired" (NOT B's error)
-  const failedB = reconcilePendingCartActionsAfterToolResult(
-    twoPendingMessages,
-    {
-      name: "add_to_cart",
-      ok: false,
-      error: "sản phẩm tạm hết hàng hoặc không đủ tồn kho để thêm vào giỏ",
-    },
-    { cartAdded: false, wasConfirmedTurn: true }
-  );
-  assert.equal(failedB[1].pendingCartActions[0].status, "expired");
-  assert.equal(failedB[1].pendingCartActions[0].statusMessage?.includes("hết hàng"), false);
-  assert.equal(failedB[3].pendingCartActions[0].status, "error");
-  assert.match(failedB[3].pendingCartActions[0].statusMessage ?? "", /hết hàng/i);
-  assert.equal(hasPendingCartConfirmation(failedB), false);
-
-  // 3. Explicit data.sku_id matching older sku-A picks sku-A and expires sku-B
+  // 2. Explicit data.sku_id matching older sku-A picks sku-A and expires sku-B
   const matchedA = reconcilePendingCartActionsAfterToolResult(
     twoPendingMessages,
     {
@@ -1679,12 +1706,12 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
       ok: true,
       data: { sku_id: "sku-A", quantity: 1, cart: {} },
     },
-    { cartAdded: true, wasConfirmedTurn: true }
+    { cartAdded: true }
   );
   assert.equal(matchedA[1].pendingCartActions[0].status, "added");
   assert.equal(matchedA[3].pendingCartActions[0].status, "expired");
 
-  // 4. Non-matching data.sku_id must NOT mutate unrelated pending cards (neither added nor error)
+  // 3. Non-matching data.sku_id must NOT mutate unrelated pending cards
   const unmatchedOk = resolveCartCardsAfterToolResult(
     twoPendingMessages,
     {
@@ -1694,7 +1721,6 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
     },
     {
       cartAdded: true,
-      wasConfirmedTurn: true,
       extractedProducts: [],
       extractedPendingCartActions: [
         {
@@ -1714,21 +1740,7 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
   assert.equal(unmatchedOk.cartActionsForCurrentTurn.length, 1);
   assert.equal(unmatchedOk.cartActionsForCurrentTurn[0].skuId, "sku-C");
 
-  const unmatchedErr = reconcilePendingCartActionsAfterToolResult(
-    twoPendingMessages,
-    {
-      name: "add_to_cart",
-      ok: false,
-      error: "sản phẩm tạm hết hàng",
-      data: { sku_id: "sku-C" },
-    },
-    { cartAdded: false, wasConfirmedTurn: true }
-  );
-  assert.equal(unmatchedErr, twoPendingMessages);
-  assert.equal(unmatchedErr[1].pendingCartActions[0].status, "pending");
-  assert.equal(unmatchedErr[3].pendingCartActions[0].status, "pending");
-
-  // 5. Turn 2 receiving a new pending card B immediately expires Turn 1's older pending card A while keeping B for current turn
+  // 4. Turn 2 receiving a new pending card B immediately expires Turn 1's older pending card A while keeping B for current turn
   const turn1Only = twoPendingMessages.slice(0, 2);
   const newPendingB = {
     id: "cart-b-new",
@@ -1747,7 +1759,6 @@ test("run9 #3(b): only newest pending card matching sku_id (fallback newest) get
     },
     {
       cartAdded: false,
-      wasConfirmedTurn: false,
       extractedProducts: [],
       extractedPendingCartActions: [newPendingB],
     }
@@ -1890,10 +1901,9 @@ test("H1: deriveAssistantPageContext maps all storefront paths accurately and sa
   assert.deepEqual(sanitizeAssistantPageContext("cart"), { kind: "other" });
   assert.deepEqual(sanitizeAssistantPageContext([]), { kind: "other" });
   assert.deepEqual(sanitizeAssistantPageContext({ kind: "unknown" }), { kind: "other" });
-  assert.deepEqual(
-    sanitizeAssistantPageContext({ kind: "cart", product_slug: "valid-slug" }),
-    { kind: "cart" }
-  );
+  assert.deepEqual(sanitizeAssistantPageContext({ kind: "cart", product_slug: "valid-slug" }), {
+    kind: "cart",
+  });
   assert.deepEqual(
     sanitizeAssistantPageContext({ kind: "product", product_slug: "valid-slug-24" }),
     { kind: "product", product_slug: "valid-slug-24" }
@@ -1942,17 +1952,17 @@ test("Brief items 3 & 9: starter prompts and handoff reasons vary cleanly by pag
 
   assert.match(getHandoffReasonForPage({ kind: "cart" }), /giỏ hàng/i);
   assert.match(getHandoffReasonForPage({ kind: "checkout" }), /thanh toán/i);
-  assert.match(getHandoffReasonForPage({ kind: "product", product_slug: "bo-but-chi" }), /sản phẩm/i);
+  assert.match(
+    getHandoffReasonForPage({ kind: "product", product_slug: "bo-but-chi" }),
+    /sản phẩm/i
+  );
   assert.match(getHandoffReasonForPage({ kind: "orders" }), /đơn hàng/i);
   assert.match(getHandoffReasonForPage({ kind: "account" }), /tài khoản/i);
   assert.match(getHandoffReasonForPage({ kind: "home" }), /nhân viên/i);
 });
 
 test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), works with formatVoucherHeadline, and formats condition & eligibility", () => {
-  assert.equal(
-    getToolActivityLabel("list_vouchers"),
-    "Đang kiểm tra mã giảm giá của cửa hàng..."
-  );
+  assert.equal(getToolActivityLabel("list_vouchers"), "Đang kiểm tra mã giảm giá của cửa hàng...");
 
   // Mock H2 list_vouchers response with 5 vouchers -> capped at 4 in exact server order
   const extracted = extractToolCardData({
@@ -2071,7 +2081,10 @@ test("H2/H3: extractToolCardData parses list_vouchers (max 4, server order), wor
     "Bạn đã dùng hết lượt áp dụng mã này."
   );
   assert.equal(
-    formatAssistantVoucherEligibility({ shortfall_vnd: 0, ineligible_reason: "Chỉ áp dụng cho khách mới." }),
+    formatAssistantVoucherEligibility({
+      shortfall_vnd: 0,
+      ineligible_reason: "Chỉ áp dụng cho khách mới.",
+    }),
     "Chỉ áp dụng cho khách mới."
   );
 
@@ -2103,14 +2116,14 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
   assert.equal(headingHtml.includes("###"), false);
   assert.equal(headingHtml.includes("6b57d22d"), false);
   assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Tiêu đề 1<\/p>/);
-  assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Chính sách áp dụng mã giảm giá<\/p>/);
+  assert.match(
+    headingHtml,
+    /<p class="[^"]*font-semibold[^"]*">🔗 Chính sách áp dụng mã giảm giá<\/p>/
+  );
   assert.match(headingHtml, /<p class="[^"]*font-semibold[^"]*">Ghi chú nhỏ<\/p>/);
 
   // Streaming partial heading suppresses raw ### flicker
-  assert.equal(
-    renderToStaticMarkup(renderAssistantMarkdown("### ", { streaming: true })),
-    ""
-  );
+  assert.equal(renderToStaticMarkup(renderAssistantMarkdown("### ", { streaming: true })), "");
 
   // 2. Horizontal rules ---, ***, ___
   const hrHtml = renderToStaticMarkup(
@@ -2130,7 +2143,10 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
       ].join("\n")
     )
   );
-  assert.match(bqHtml, /<blockquote class="[^"]*border-l-2[^"]*pl-3[^"]*text-muted-foreground[^"]*">/);
+  assert.match(
+    bqHtml,
+    /<blockquote class="[^"]*border-l-2[^"]*pl-3[^"]*text-muted-foreground[^"]*">/
+  );
   assert.match(bqHtml, /<strong>Lưu ý:<\/strong> Không áp dụng đồng thời nhiều mã giảm giá\./);
   assert.match(bqHtml, /<a href="\/policies#info-policies">Chính sách<\/a>/);
   assert.match(bqHtml, /hoặc Link xấu\.<\/blockquote>/);
@@ -2139,7 +2155,9 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
 
   // 4. Ordered lists
   const olHtml = renderToStaticMarkup(
-    renderAssistantMarkdown(["1. Chọn sản phẩm vào giỏ", "2. Nhấn **Áp dụng** trên thẻ mã"].join("\n"))
+    renderAssistantMarkdown(
+      ["1. Chọn sản phẩm vào giỏ", "2. Nhấn **Áp dụng** trên thẻ mã"].join("\n")
+    )
   );
   assert.match(
     olHtml,
@@ -2162,13 +2180,28 @@ test("Brief item 10: renderAssistantMarkdown supports headings, horizontal rules
   const excerptHtml = renderToStaticMarkup(
     renderAssistantMarkdown(contractExcerpt, { stripUuids: true })
   );
-  assert.match(excerptHtml, /<p class="[^"]*font-semibold[^"]*">🔗 Phương thức hỗ trợ tại Nhà Có Bé<\/p>/);
+  assert.match(
+    excerptHtml,
+    /<p class="[^"]*font-semibold[^"]*">🔗 Phương thức hỗ trợ tại Nhà Có Bé<\/p>/
+  );
   assert.match(excerptHtml, /<hr\b/);
-  assert.match(excerptHtml, /<div class="[^"]*overflow-x-auto[^"]*"><table class="[^"]*text-xs[^"]*">/);
-  assert.match(excerptHtml, /<thead><tr><th[^>]*><strong>Phương thức thanh toán<\/strong><\/th><th[^>]*>COD<\/th><\/tr><\/thead>/);
-  assert.match(excerptHtml, /<tbody><tr><td[^>]*>VietQR<\/td><td[^>]*>Chuyển khoản qua mã QR<\/td><\/tr>/);
+  assert.match(
+    excerptHtml,
+    /<div class="[^"]*overflow-x-auto[^"]*"><table class="[^"]*text-xs[^"]*">/
+  );
+  assert.match(
+    excerptHtml,
+    /<thead><tr><th[^>]*><strong>Phương thức thanh toán<\/strong><\/th><th[^>]*>COD<\/th><\/tr><\/thead>/
+  );
+  assert.match(
+    excerptHtml,
+    /<tbody><tr><td[^>]*>VietQR<\/td><td[^>]*>Chuyển khoản qua mã QR<\/td><\/tr>/
+  );
   assert.match(excerptHtml, /<a href="\/policies#info-policies">Xem chính sách<\/a>/);
-  assert.match(excerptHtml, /<blockquote[^>]*><strong>Lưu ý:<\/strong> Đơn hàng COD thanh toán khi nhận hàng\.<\/blockquote>/);
+  assert.match(
+    excerptHtml,
+    /<blockquote[^>]*><strong>Lưu ý:<\/strong> Đơn hàng COD thanh toán khi nhận hàng\.<\/blockquote>/
+  );
   assert.equal(excerptHtml.includes("|---|"), false);
   assert.equal(excerptHtml.includes("###"), false);
   assert.equal(excerptHtml.includes("6b57d22d"), false);
@@ -2208,8 +2241,7 @@ test("Brief item 8d: filterDisplayCitations sanitizes links, deduplicates, and d
   ]);
 
   // Body already links to /policies/returns#... (rewritten to /policies#info-policies) -> citations with same href dropped -> empty!
-  const bodyWithPolicyLink =
-    "Xem chi tiết tại [Chính sách đổi trả](/policies/returns#dieu-kien).";
+  const bodyWithPolicyLink = "Xem chi tiết tại [Chính sách đổi trả](/policies/returns#dieu-kien).";
   assert.deepEqual(
     [...extractAssistantMarkdownLinkHrefs(bodyWithPolicyLink)],
     ["/policies#info-policies"]
@@ -2234,7 +2266,9 @@ test("Brief items 4 & 11: prepareAssistantRetryTurn avoids duplicate user messag
       id: "a1",
       role: "assistant",
       content: "Bạn xác nhận thêm vào giỏ?",
-      pendingCartActions: [{ id: "c1", skuId: "sku-1", productName: "Ấm trà", quantity: 1, status: "pending" }],
+      pendingCartActions: [
+        { id: "c1", skuId: "sku-1", productName: "Ấm trà", quantity: 1, status: "pending" },
+      ],
     },
     { id: "u2", role: "user", content: "Đồng ý" },
     { id: "a2", role: "assistant", content: "", error: "Không thể kết nối" },
@@ -2249,16 +2283,30 @@ test("Brief items 4 & 11: prepareAssistantRetryTurn avoids duplicate user messag
     retry.priorMessages.map((m) => m.id),
     ["u1", "a1"]
   );
-  assert.equal(hasPendingCartConfirmation(retry.priorMessages), true);
 
   assert.equal(prepareAssistantRetryTurn(conv, "missing-id"), null);
-  assert.equal(prepareAssistantRetryTurn([{ id: "a0", role: "assistant", content: "", error: "err" }], "a0"), null);
+  assert.equal(
+    prepareAssistantRetryTurn([{ id: "a0", role: "assistant", content: "", error: "err" }], "a0"),
+    null
+  );
 
   // Auto-scroll threshold: <= 80px sticks to bottom, > 80px does not yank user
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }), true);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 520, clientHeight: 400 }), true);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 519, clientHeight: 400 }), false);
-  assert.equal(isNearTranscriptBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }), true);
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }),
+    true
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 520, clientHeight: 400 }),
+    true
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 1000, scrollTop: 519, clientHeight: 400 }),
+    false
+  );
+  assert.equal(
+    isNearTranscriptBottom({ scrollHeight: 300, scrollTop: 0, clientHeight: 400 }),
+    true
+  );
 });
 
 test("Brief items 1-11: SiteAssistantWidget & SiteSupportDock static UI/UX and logic invariants", () => {
@@ -2360,11 +2408,41 @@ test("Review round 1 #1: resolveAssistantRateLimitCode & sanitizeAssistantError 
 
 test("Review round 1 #4: filterDisplayProductCards hides cards while streaming, filters to mentioned cards accent-insensitively, and falls back to all when none mentioned", () => {
   const cards = [
-    { id: "p1", slug: "bo-but-chi-mau-go-24-sac", name: "Bộ Bút Chì Màu Gỗ 24 Sắc", priceVnd: 120000, href: "/products/bo-but-chi-mau-go-24-sac" },
-    { id: "p2", slug: "xep-hinh-go-50-chi-tiet", name: "Xếp Hình Gỗ 50 Chi Tiết", priceVnd: 240000, href: "/products/xep-hinh-go-50-chi-tiet" },
-    { id: "p3", slug: "binh-nuoc-ong-hut", name: "Bình Nước Ống Hút", priceVnd: 185000, href: "/products/binh-nuoc-ong-hut" },
-    { id: "p4", slug: "khan-sua-organic", name: "Khăn Sữa Organic", priceVnd: 95000, href: "/products/khan-sua-organic" },
-    { id: "p5", slug: "yem-an-dam-silicone", name: "Yếm Ăn Dặm Silicone", priceVnd: 89000, href: "/products/yem-an-dam-silicone" },
+    {
+      id: "p1",
+      slug: "bo-but-chi-mau-go-24-sac",
+      name: "Bộ Bút Chì Màu Gỗ 24 Sắc",
+      priceVnd: 120000,
+      href: "/products/bo-but-chi-mau-go-24-sac",
+    },
+    {
+      id: "p2",
+      slug: "xep-hinh-go-50-chi-tiet",
+      name: "Xếp Hình Gỗ 50 Chi Tiết",
+      priceVnd: 240000,
+      href: "/products/xep-hinh-go-50-chi-tiet",
+    },
+    {
+      id: "p3",
+      slug: "binh-nuoc-ong-hut",
+      name: "Bình Nước Ống Hút",
+      priceVnd: 185000,
+      href: "/products/binh-nuoc-ong-hut",
+    },
+    {
+      id: "p4",
+      slug: "khan-sua-organic",
+      name: "Khăn Sữa Organic",
+      priceVnd: 95000,
+      href: "/products/khan-sua-organic",
+    },
+    {
+      id: "p5",
+      slug: "yem-an-dam-silicone",
+      name: "Yếm Ăn Dặm Silicone",
+      priceVnd: 89000,
+      href: "/products/yem-an-dam-silicone",
+    },
     { id: "p6", slug: "ao", name: "Áo", priceVnd: 150000, href: "/products/ao" },
   ];
 
@@ -2458,7 +2536,10 @@ test("Review round 2: shouldShowSupportLauncher hides dock only when closed on /
   assert.ok(dockSrc.includes("isAboveMobileStickyBar(pathname)"));
   assert.ok(dockSrc.includes('data-above-sticky={aboveStickyBar ? "true" : undefined}'));
   assert.ok(dockSrc.includes('isCartPage && "md:bottom-22 lg:bottom-5"'));
-  assert.match(uiCss, /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/);
+  assert.match(
+    uiCss,
+    /\[data-ui="site-support-dock"\]\[data-above-sticky="true"\]\s*\{[^}]*bottom:\s*calc\(5\.5rem/
+  );
 });
 
 test("Review round 3: filterDisplayProductCards narrows unmentioned PDP replies to current product_slug while preserving mentioned-name and non-PDP branches", () => {
@@ -2773,4 +2854,178 @@ test("Review round 4b: parseProductCard overlays lowest in-stock Flash Sale SKU 
   assert.ok(widgetSrc.includes("text-muted-foreground line-through"));
   assert.ok(widgetSrc.includes("prod.isFlashSale"));
   assert.match(widgetSrc, /<Badge variant="warning"[^>]*>\s*Flash Sale\s*<\/Badge>/);
+});
+
+test("R2 Swarm C: resolveStarterPromptsForPage uses shop starter_prompts only on home page and preserves contextual prompts elsewhere", () => {
+  const custom = ["Áo khoác chống nước nào tốt?", "Giao hỏa tốc nội thành không?"];
+
+  // Home page with custom starter_prompts -> uses custom prompts
+  assert.deepEqual(resolveStarterPromptsForPage("home", custom), custom);
+
+  // Home page with empty / blank starter_prompts -> falls back to default home prompts
+  assert.deepEqual(resolveStarterPromptsForPage("home", []), getStarterPromptsForPage("home"));
+  assert.deepEqual(resolveStarterPromptsForPage("home", ["   "]), getStarterPromptsForPage("home"));
+
+  // Non-home pages always preserve contextual prompts from pageContext.ts
+  for (const kind of ["product", "cart", "checkout", "orders", "catalog", "account", "other"]) {
+    assert.deepEqual(
+      resolveStarterPromptsForPage(kind, custom),
+      getStarterPromptsForPage(kind),
+      `expected contextual prompts for page kind=${kind}`
+    );
+  }
+});
+
+test("R2 Swarm C: maps ASSISTANT_DISABLED, SHOP_BUDGET_EXCEEDED, and CONVERSATION_LIMIT to exact contract copy and chat fallback flag", () => {
+  assert.equal(
+    sanitizeAssistantError("ASSISTANT_DISABLED"),
+    "Cửa hàng chưa bật Trợ lý AI. Bạn có thể nhắn tin cho cửa hàng."
+  );
+  assert.equal(
+    sanitizeAssistantError("SHOP_BUDGET_EXCEEDED"),
+    "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng."
+  );
+  assert.equal(
+    sanitizeAssistantError("CONVERSATION_LIMIT"),
+    "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."
+  );
+
+  assert.equal(resolveAssistantRateLimitCode("SHOP_BUDGET_EXCEEDED"), "SHOP_BUDGET_EXCEEDED");
+  assert.equal(resolveAssistantRateLimitCode("CONVERSATION_LIMIT"), "CONVERSATION_LIMIT");
+  assert.equal(
+    resolveAssistantRateLimitCode(
+      "RESOURCE_EXHAUSTED",
+      "SHOP_BUDGET_EXCEEDED: shop hit daily limit"
+    ),
+    "SHOP_BUDGET_EXCEEDED"
+  );
+  assert.equal(
+    resolveAssistantRateLimitCode("RATE_LIMITED", "CONVERSATION_LIMIT reached"),
+    "CONVERSATION_LIMIT"
+  );
+
+  assert.equal(isShopChatFallbackErrorCode("ASSISTANT_DISABLED"), true);
+  assert.equal(isShopChatFallbackErrorCode("SHOP_BUDGET_EXCEEDED"), true);
+  assert.equal(isShopChatFallbackErrorCode("CONVERSATION_LIMIT"), true);
+  assert.equal(isShopChatFallbackErrorCode("RATE_LIMITED"), false);
+  assert.equal(isShopChatFallbackErrorCode(null), false);
+});
+
+test("R2 Swarm C: preview mode payload, public profile deduplication, dock channel gating, and plain-text / terminology invariants", async () => {
+  // 1. Chat body includes preview ONLY when mode="preview"
+  assert.equal(
+    "preview" in
+      buildBuyerAssistantChatPayload({
+        messages: [{ role: "user", content: "Xin chào" }],
+        mode: "site",
+      }),
+    false
+  );
+  assert.equal(
+    buildBuyerAssistantChatPayload({
+      messages: [{ role: "user", content: "Xin chào" }],
+      mode: "preview",
+    }).preview,
+    true
+  );
+
+  // 2. Dock hides assistant when profile.enabled = false (and hides whole dock when chat also disabled)
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: true, profileEnabled: false }),
+    { showChat: true, showAssistant: false, showDock: true }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({
+      showChat: false,
+      showAssistant: true,
+      profileEnabled: false,
+    }),
+    { showChat: false, showAssistant: false, showDock: false }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: false, profileEnabled: true }),
+    { showChat: true, showAssistant: false, showDock: true }
+  );
+  assert.deepEqual(
+    resolveEffectiveSupportChannels({ showChat: true, showAssistant: true, profileEnabled: true }),
+    { showChat: true, showAssistant: true, showDock: true }
+  );
+
+  // 3. Public profile normalizer & shared single-fetch cache
+  const normalized = normalizePublicAssistantProfile({
+    enabled: false,
+    display_name: "  Trợ lý Xưởng Gốm  ",
+    greeting: "Chào mừng đến cửa hàng!",
+    starter_prompts: ["  Gợi ý quà tặng ", "Gợi ý quà tặng", "Đổi trả", "3", "4", "5"],
+  });
+  assert.equal(normalized.enabled, false);
+  assert.equal(normalized.displayName, "Trợ lý Xưởng Gốm");
+  assert.equal(normalized.greeting, "Chào mừng đến cửa hàng!");
+  assert.equal(normalized.starterPrompts.length, 4);
+  assert.equal(resolveAssistantDisplayName(normalized), "Trợ lý Xưởng Gốm");
+  assert.equal(resolveAssistantDisplayName({ displayName: "" }), "Trợ lý AI");
+
+  clearPublicAssistantProfileCache();
+  const origFetch = globalThis.fetch;
+  let fetchCount = 0;
+  globalThis.fetch = async () => {
+    fetchCount += 1;
+    return new Response(
+      JSON.stringify({
+        enabled: true,
+        display_name: "Bé Gốm",
+        greeting: "Hỏi gì cũng đáp.",
+        starter_prompts: ["Gợi ý bình hoa"],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
+  };
+  try {
+    const [p1, p2] = await Promise.all([
+      fetchPublicAssistantProfile("shop-cache-1"),
+      fetchPublicAssistantProfile("shop-cache-1"),
+    ]);
+    assert.equal(fetchCount, 1);
+    assert.equal(p1.displayName, "Bé Gốm");
+    assert.equal(p2.displayName, "Bé Gốm");
+
+    // Preview mode bypasses cache to read latest settings
+    await fetchPublicAssistantProfile("shop-cache-1", { bypassCache: true });
+    assert.equal(fetchCount, 2);
+
+    // Fetch error falls back to defaults without blocking widget
+    clearPublicAssistantProfileCache();
+    globalThis.fetch = async () => {
+      throw new Error("network down");
+    };
+    const fallback = await fetchPublicAssistantProfile("shop-err-1");
+    assert.equal(fallback.enabled, true);
+    assert.equal(fallback.displayName, "");
+  } finally {
+    globalThis.fetch = origFetch;
+    clearPublicAssistantProfileCache();
+  }
+
+  // 4. Static invariants on SiteAssistantWidget & SiteSupportDock
+  const dir = fileURLToPath(new URL(".", import.meta.url));
+  const widgetSrc = readFileSync(resolve(dir, "SiteAssistantWidget.tsx"), "utf8");
+  const dockSrc = readFileSync(resolve(dir, "../site/SiteSupportDock.tsx"), "utf8");
+
+  assert.ok(
+    widgetSrc.includes("Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời.")
+  );
+  assert.ok(widgetSrc.includes("Chạy thử"));
+  assert.ok(widgetSrc.includes("Nhắn tin cho cửa hàng"));
+  assert.ok(widgetSrc.includes("min-h-120"));
+  assert.ok(widgetSrc.includes("isHandoffOfferToolResult"));
+  assert.ok(widgetSrc.includes("resolveHandoffOfferButtonState"));
+  assert.ok(widgetSrc.includes("executeBuyerHandoffOnce"));
+  assert.equal(widgetSrc.includes("extractHandoffToolResult"), false);
+  assert.equal(widgetSrc.includes("isConfirmedTurn"), false);
+  assert.equal(widgetSrc.includes("dangerouslySetInnerHTML"), false);
+  assert.equal(widgetSrc.includes("nhân viên hỗ trợ"), false);
+  assert.equal(dockSrc.includes("nhân viên hỗ trợ"), false);
+  assert.equal(dockSrc.includes("assistantTypes"), false);
+  assert.ok(dockSrc.includes("resolveEffectiveSupportChannels"));
+  assert.ok(dockSrc.includes("onOpenShopChat"));
 });

@@ -31,7 +31,16 @@ export const GET = apiRoute(
         "/api/v1/admin/assistant/quality-stats",
         { query }
       );
-      return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(
+        {
+          ...data,
+          prompt_version: typeof data.prompt_version === "string" ? data.prompt_version : "",
+          model: typeof data.model === "string" ? data.model : "",
+          effort: typeof data.effort === "string" ? data.effort : "",
+          fallback_model: typeof data.fallback_model === "string" ? data.fallback_model : "",
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
     } catch (err) {
       if (
         err instanceof GatewayError &&

@@ -10,6 +10,7 @@ type Chunk struct {
 	Section  string  `json:"section"`
 	Citation string  `json:"citation"`
 	Content  string  `json:"content"`
+	Source   string  `json:"source,omitempty"` // "platform" | "shop_policy" | "shop_faq"
 	Score    float64 `json:"score,omitempty"`
 }
 

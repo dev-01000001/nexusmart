@@ -169,6 +169,11 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		nextGoodsRecv = *params.GoodsReceived
 	}
 	nextRefundAmt := rr.RefundAmountVND
+	var nextBuyerFeeWithheld *int64
+	if rr.BuyerFeeWithheldVND != nil {
+		v := *rr.BuyerFeeWithheldVND
+		nextBuyerFeeWithheld = &v
+	}
 	hasUnrefundedPartialRemainder := false
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
 		_, isPartial := SelectReturnItems(m.items[ord.ID], rr.ItemsJSON)
@@ -178,7 +183,14 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 			rrForCalc.ReturnFeeBearer = *params.ReturnFeeBearer
 		}
 		grossTarget := ResolveReturnGrossRefundTarget(ord, rrForCalc, isPartial)
-		nextRefundAmt = ResolveReturnRefundTarget(ord, rrForCalc, isPartial)
+		buyerWithheld := BuyerReturnFeeDeductionVND(grossTarget, rrForCalc)
+		nextRefundAmt = grossTarget - buyerWithheld
+		if strings.EqualFold(strings.TrimSpace(rrForCalc.ReturnFeeBearer), "BUYER") {
+			w := buyerWithheld
+			nextBuyerFeeWithheld = &w
+		} else {
+			nextBuyerFeeWithheld = nil
+		}
 		hasUnrefundedPartialRemainder = isPartial && grossTarget < rem
 	}
 
@@ -318,6 +330,10 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		if rr.RefundDone || rr.PromoReleased || rr.RestockDone {
 			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
 		}
+		if rr.BuyerFeeWithheldVND != nil {
+			nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
+			nextBuyerFeeWithheld = nil
+		}
 		ordCur := statemachine.StringToStatus(ord.Status)
 		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
 			if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
@@ -375,6 +391,7 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 	}
 	if params.ClearReturnFee {
 		rr.ReturnFeeVND = 0
+		nextBuyerFeeWithheld = nil
 	}
 	if params.GoodsReceived != nil {
 		rr.GoodsReceived = *params.GoodsReceived
@@ -421,14 +438,14 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		rr.ReturnTrackingCode = ""
 		rr.ReturnLabelURL = ""
 		rr.ReturnFeeVND = 0
+		nextBuyerFeeWithheld = nil
 		rr.ReturnShipmentTerminal = false
 		rr.DeadlineExtensionCount = 0
 		rr.EscalatedFromTransitTimeout = false
 		rr.EscalatedFromCancelFailure = false
 	}
-	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
-		rr.RefundAmountVND = nextRefundAmt
-	}
+	rr.RefundAmountVND = nextRefundAmt
+	rr.BuyerFeeWithheldVND = nextBuyerFeeWithheld
 	rr.UpdatedAt = now
 	m.returnRequests[rr.ID] = rr
 

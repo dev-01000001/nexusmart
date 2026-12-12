@@ -9,14 +9,18 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/nexusmart/core/pkg/common/textnorm"
+	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/policy"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
+	"google.golang.org/grpc/status"
 )
 
 // TopProductStat represents a single top-selling product in a seller business report.
@@ -39,17 +43,30 @@ type SellerReportMetrics struct {
 	TopProducts         []TopProductStat `json:"top_products"`
 }
 
-// SellerReportResult is returned by Service.SellerReport (UC-AI09).
+// SellerReportResult is returned by Service.SellerReport (UC-AI09, L4).
 type SellerReportResult struct {
-	ShopID  string              `json:"shop_id"`
-	Period  string              `json:"period"`
-	Answer  string              `json:"answer"`
-	Metrics SellerReportMetrics `json:"metrics"`
-	Usage   llm.Usage           `json:"usage"`
+	ShopID              string               `json:"shop_id"`
+	Period              string               `json:"period"`
+	Answer              string               `json:"answer"`
+	Metrics             SellerReportMetrics  `json:"metrics"`
+	Usage               llm.Usage            `json:"usage"`
+	Intent              string               `json:"intent"`
+	LowStock            []LowStockItem       `json:"low_stock,omitempty"`
+	PreviousMetrics     *SellerReportMetrics `json:"previous_metrics,omitempty"`
+	PreviousPeriodLabel string               `json:"previous_period_label,omitempty"`
 }
 
-// SellerReport answers a seller's natural-language business question using exact metrics
-// retrieved via the get_seller_report tool with the seller's own JWT (UC-AI09).
+const (
+	sellerReportIntentTopProducts   = "top_products"
+	sellerReportIntentRevenueCancel = "revenue_cancel"
+	sellerReportIntentLowStock      = "low_stock"
+	sellerReportIntentCompare       = "compare"
+	sellerReportIntentOtherShop     = "other_shop"
+	sellerReportIntentFree          = "free"
+)
+
+// SellerReport answers a seller's natural-language business question using deterministic
+// intent classification and exact metrics retrieved via tools with the seller's own JWT (UC-AI09, L4).
 func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, question, period string) (*SellerReportResult, error) {
 	start := s.now()
 	if strings.TrimSpace(cc.RawBearer) == "" || strings.TrimSpace(cc.UserID) == "" {
@@ -58,7 +75,9 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 	if !strings.EqualFold(cc.UserRole, "seller") || strings.TrimSpace(cc.SellerShopID) == "" {
 		return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Chỉ người bán đã xác thực cửa hàng mới có quyền xem báo cáo kinh doanh.", 0)
 	}
+	cc.ShopID = strings.TrimSpace(cc.SellerShopID)
 
+	rawPeriod := strings.ToLower(strings.TrimSpace(period))
 	question = strings.TrimSpace(question)
 	period = normalizePeriod(period)
 	subject := s.subjectKey(cc, "")
@@ -80,6 +99,157 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		}
 	}
 
+	intent := s.classifySellerReportIntent(ctx, cc.SellerShopID, question)
+	if intent == sellerReportIntentOtherShop {
+		return &SellerReportResult{
+			ShopID: cc.SellerShopID,
+			Period: period,
+			Answer: "Bạn chỉ xem được số liệu của cửa hàng mình.",
+			Intent: sellerReportIntentOtherShop,
+		}, nil
+	}
+
+	if intent == sellerReportIntentLowStock {
+		var items []LowStockItem
+		if s.lowStockProducts != nil {
+			var err error
+			items, err = s.lowStockProducts.ListLowStockItems(ctx, cc.SellerShopID, cc.RawBearer)
+			if err != nil {
+				s.logger.WarnContext(ctx, "list low stock items failed for seller report",
+					slog.String("shop_id", cc.SellerShopID),
+					slog.String("error", err.Error()),
+				)
+				return nil, fmt.Errorf("list low stock items: %w", err)
+			}
+		}
+		answer := buildSellerLowStockNarrative(items)
+		if s.guardrail != nil {
+			answer, _ = s.guardrail.FilterOutput(answer)
+		}
+		return &SellerReportResult{
+			ShopID:   cc.SellerShopID,
+			Period:   period,
+			Answer:   answer,
+			Intent:   sellerReportIntentLowStock,
+			LowStock: items,
+		}, nil
+	}
+
+	if s.tools == nil {
+		return nil, fmt.Errorf("tools executor not configured")
+	}
+
+	normQ := textnorm.NormalizeSearchText(question)
+	isThisMonth := rawPeriod == "this_month" || strings.Contains(normQ, "thang nay")
+
+	execReport := func(args map[string]any) (SellerReportMetrics, string, error) {
+		res := s.tools.Execute(ctx, cc, "get_seller_report", args)
+		s.metrics.IncToolCall("get_seller_report", toolOutcomeLabel(res))
+		if res.RequiresAuth {
+			return SellerReportMetrics{}, "", newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để xem báo cáo kinh doanh.", 0)
+		}
+		if !res.OK {
+			errMsg := res.Error
+			if errMsg == "" {
+				errMsg = "Không thể tải dữ liệu báo cáo cửa hàng. Vui lòng thử lại."
+			}
+			if strings.Contains(strings.ToLower(errMsg), "quyền") || strings.Contains(strings.ToLower(errMsg), "forbidden") {
+				return SellerReportMetrics{}, "", newDomainErr(ErrForbidden, "FORBIDDEN", errMsg, 0)
+			}
+			return SellerReportMetrics{}, "", fmt.Errorf("get_seller_report: %s", errMsg)
+		}
+		return parseSellerMetrics(res.Data), extractShopName(res.Data), nil
+	}
+
+	// Compare two equal-length periods deterministically (zero LLM cost).
+	if intent == sellerReportIntentCompare {
+		curFrom, curTo, prevFrom, prevTo, curLabel, prevLabel := s.computeCompareDateRanges(period, normQ)
+		curMetrics, shopName, err := execReport(map[string]any{
+			"period":    period,
+			"question":  question,
+			"from_date": curFrom,
+			"to_date":   curTo,
+		})
+		if err != nil {
+			return nil, err
+		}
+		prevMetrics, _, err := execReport(map[string]any{
+			"period":    period,
+			"question":  question,
+			"from_date": prevFrom,
+			"to_date":   prevTo,
+		})
+		if err != nil {
+			return nil, err
+		}
+		answer := buildSellerCompareNarrative(shopName, curLabel, prevLabel, curMetrics, prevMetrics)
+		if s.guardrail != nil {
+			answer, _ = s.guardrail.FilterOutput(answer)
+		}
+		prevCopy := prevMetrics
+		return &SellerReportResult{
+			ShopID:              cc.SellerShopID,
+			Period:              period,
+			Answer:              answer,
+			Metrics:             curMetrics,
+			Intent:              sellerReportIntentCompare,
+			PreviousMetrics:     &prevCopy,
+			PreviousPeriodLabel: prevLabel,
+		}, nil
+	}
+
+	reportArgs := map[string]any{
+		"period":   period,
+		"question": question,
+	}
+	periodLabelOverride := ""
+	if isThisMonth {
+		nowVN := s.now().In(vietnamLocation)
+		firstDay := time.Date(nowVN.Year(), nowVN.Month(), 1, 0, 0, 0, 0, vietnamLocation)
+		reportArgs["from_date"] = firstDay.Format("2006-01-02")
+		reportArgs["to_date"] = nowVN.Format("2006-01-02")
+		periodLabelOverride = fmt.Sprintf("tháng này (%s – %s)", firstDay.Format("02/01"), nowVN.Format("02/01/2006"))
+	}
+
+	metrics, shopName, err := execReport(reportArgs)
+	if err != nil {
+		return nil, err
+	}
+
+	switch intent {
+	case sellerReportIntentTopProducts:
+		answer := buildSellerTopProductsNarrative(shopName, period, periodLabelOverride, metrics)
+		if s.guardrail != nil {
+			answer, _ = s.guardrail.FilterOutput(answer)
+		}
+		return &SellerReportResult{
+			ShopID:  cc.SellerShopID,
+			Period:  period,
+			Answer:  answer,
+			Metrics: metrics,
+			Intent:  sellerReportIntentTopProducts,
+		}, nil
+
+	case sellerReportIntentRevenueCancel:
+		answer := buildSellerRevenueCancelNarrative(shopName, period, periodLabelOverride, metrics)
+		if s.guardrail != nil {
+			answer, _ = s.guardrail.FilterOutput(answer)
+		}
+		return &SellerReportResult{
+			ShopID:  cc.SellerShopID,
+			Period:  period,
+			Answer:  answer,
+			Metrics: metrics,
+			Intent:  sellerReportIntentRevenueCancel,
+		}, nil
+	}
+
+	// Free-form intent: call LLM for a concise 2-3 sentence grounded commentary,
+	// checking shop daily cost + quota and verifying all VND amounts against retrieved metrics.
+	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.SellerShopID, 0)
+	if err != nil {
+		return nil, err
+	}
 	estimatedTokens := int64(250 + llm.EstimateTokens(question))
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err
@@ -89,55 +259,55 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		if !quotaReconciled {
 			cleanupCtx, cancel := detachedCleanupContext(ctx)
 			defer cancel()
-			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, llm.Usage{})
+			s.reconcileQuotaForShop(cleanupCtx, subject, cc.SellerShopID, estimatedTokens, llm.Usage{}, shopCostLimit)
 		}
 	}()
-	if _, _, err := s.selectProvider(ctx); err != nil {
+	provider, modelName, err := s.selectProvider(ctx)
+	if err != nil {
 		return nil, err
 	}
 
-	if s.tools == nil {
-		return nil, fmt.Errorf("tools executor not configured")
+	fallbackAnswer := buildSellerReportNarrative(shopName, period, question, metrics)
+	answer := fallbackAnswer
+	var usage llm.Usage
+	usedModel := modelName
+
+	if question != "" && provider != nil {
+		resp, llmErr := provider.Complete(ctx, llm.CompleteRequest{
+			Task:         "seller_report",
+			Model:        modelName,
+			SystemPrompt: "Bạn là trợ lý phân tích kinh doanh cho người bán trên NexusMart. Viết 2 đến 3 câu nhận xét ngắn gọn bằng tiếng Việt trang trọng dựa CHỈ trên các số liệu được cung cấp. Tuyệt đối không bịa thêm số tiền hay đơn hàng ngoài số liệu đã cho, không dùng emoji hay markdown thừa.",
+			Prompt:       buildSellerReportLLMPrompt(shopName, period, periodLabelOverride, question, metrics),
+			Metadata: map[string]any{
+				"shop_name": shopName,
+				"period":    period,
+				"question":  question,
+				"metrics":   metrics,
+			},
+			MaxTokens:   256,
+			Temperature: 0.2,
+		})
+		if llmErr == nil {
+			usage = resp.Usage
+			candidate := strings.TrimSpace(resp.Text)
+			if candidate != "" && s.isSellerReportAnswerGrounded(candidate, cc.SellerShopID, metrics) {
+				answer = candidate
+			}
+		} else {
+			s.logger.WarnContext(ctx, "seller report free LLM failed; using deterministic narrative",
+				slog.String("shop_id", cc.SellerShopID),
+				slog.String("error", llmErr.Error()),
+			)
+		}
 	}
 
-	res := s.tools.Execute(ctx, cc, "get_seller_report", map[string]any{
-		"period":   period,
-		"question": question,
-	})
-	s.metrics.IncToolCall("get_seller_report", toolOutcomeLabel(res))
-	if res.RequiresAuth {
-		return nil, newDomainErr(ErrUnauthorized, "UNAUTHENTICATED", "Bạn cần đăng nhập để xem báo cáo kinh doanh.", 0)
-	}
-	if !res.OK {
-		errMsg := res.Error
-		if errMsg == "" {
-			errMsg = "Không thể tải dữ liệu báo cáo cửa hàng. Vui lòng thử lại."
-		}
-		if strings.Contains(strings.ToLower(errMsg), "quyền") || strings.Contains(strings.ToLower(errMsg), "forbidden") {
-			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", errMsg, 0)
-		}
-		return nil, fmt.Errorf("get_seller_report: %s", errMsg)
-	}
-
-	metrics := parseSellerMetrics(res.Data)
-	shopName := extractShopName(res.Data)
-	answer := buildSellerReportNarrative(shopName, period, question, metrics)
 	if s.guardrail != nil {
 		answer, _ = s.guardrail.FilterOutput(answer)
 	}
 
-	inTok := llm.EstimateTokens(question) + 120
-	outTok := llm.EstimateTokens(answer)
-	usage := llm.Usage{
-		InputTokens:  inTok,
-		OutputTokens: outTok,
-		TotalTokens:  inTok + outTok,
-		CostVND:      llm.EstimateCostVND(inTok, outTok, s.cfg.InputCostVNDPer1K, s.cfg.OutputCostVNDPer1K),
-	}
-
-	s.reconcileQuota(ctx, subject, estimatedTokens, usage)
+	s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, usage, shopCostLimit)
 	quotaReconciled = true
-	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "seller_report", "grounded-metrics", usage, time.Since(start).Milliseconds(), 0, false, "")
+	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "seller_report", usedModel, usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &SellerReportResult{
 		ShopID:  cc.SellerShopID,
@@ -145,7 +315,342 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		Answer:  answer,
 		Metrics: metrics,
 		Usage:   usage,
+		Intent:  sellerReportIntentFree,
 	}, nil
+}
+
+func (s *Service) classifySellerReportIntent(ctx context.Context, ownShopID, question string) string {
+	norm := strings.Join(strings.Fields(textnorm.NormalizeSearchText(question)), " ")
+	if norm == "" {
+		return sellerReportIntentFree
+	}
+	if s.mentionsOtherShop(ctx, ownShopID, norm) {
+		return sellerReportIntentOtherShop
+	}
+	if strings.Contains(norm, "sap het") || strings.Contains(norm, "het hang") ||
+		(hasWholeWord(norm, "nhap") && !strings.Contains(norm, "thu nhap")) {
+		return sellerReportIntentLowStock
+	}
+	if strings.Contains(norm, "so sanh") || strings.Contains(norm, "tuan truoc") ||
+		strings.Contains(norm, "ky truoc") || strings.Contains(norm, "thang truoc") ||
+		strings.Contains(norm, "hom qua") {
+		return sellerReportIntentCompare
+	}
+	if strings.Contains(norm, "ban chay") || strings.Contains(norm, "top san pham") {
+		return sellerReportIntentTopProducts
+	}
+	if (strings.Contains(norm, "doanh thu") && hasWholeWord(norm, "huy")) ||
+		strings.Contains(norm, "ty le huy") || strings.Contains(norm, "ti le huy") ||
+		strings.Contains(norm, "don huy") || strings.Contains(norm, "huy don") {
+		return sellerReportIntentRevenueCancel
+	}
+	return sellerReportIntentFree
+}
+
+func (s *Service) mentionsOtherShop(ctx context.Context, ownShopID, normQ string) bool {
+	for _, phrase := range []string{"cua hang khac", "shop khac", "gian hang khac", "doi thu"} {
+		if strings.Contains(normQ, phrase) {
+			return true
+		}
+	}
+	if s.publicShops == nil {
+		return false
+	}
+	shops, err := s.publicShops.ListPublicShops(ctx)
+	if err != nil || len(shops) == 0 {
+		return false
+	}
+
+	ownShopID = strings.TrimSpace(ownShopID)
+	ownNorm := ""
+	for _, sh := range shops {
+		if strings.TrimSpace(sh.ID) == ownShopID {
+			ownNorm = strings.Join(strings.Fields(textnorm.NormalizeSearchText(sh.Name)), " ")
+			break
+		}
+	}
+
+	// Extract any explicit shop mention target after "shop ", "cua hang ", "gian hang ".
+	mentionedTarget := extractShopMentionPhrase(normQ)
+
+	for _, sh := range shops {
+		if strings.TrimSpace(sh.ID) == ownShopID {
+			continue
+		}
+		otherNorm := strings.Join(strings.Fields(textnorm.NormalizeSearchText(sh.Name)), " ")
+		if len(otherNorm) < 3 {
+			continue
+		}
+		if containsWholePhrase(normQ, otherNorm) {
+			return true
+		}
+		if mentionedTarget != "" && (ownNorm == "" || !strings.Contains(ownNorm, mentionedTarget)) {
+			if strings.HasPrefix(otherNorm, mentionedTarget) || containsWholePhrase(otherNorm, mentionedTarget) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func extractShopMentionPhrase(normQ string) string {
+	prefixes := []string{"cua hang ", "gian hang ", "shop "}
+	stopWords := map[string]bool{
+		"minh": true, "toi": true, "nay": true, "hien": true, "tai": true,
+		"chung": true, "ta": true, "em": true, "trong": true, "tuan": true,
+		"thang": true, "nam": true, "quy": true, "hom": true, "ngay": true,
+		"7": true, "30": true, "90": true, "the": true, "nao": true, "ra": true, "sao": true,
+	}
+	for _, pref := range prefixes {
+		idx := strings.Index(normQ, pref)
+		if idx < 0 {
+			continue
+		}
+		rest := strings.TrimSpace(normQ[idx+len(pref):])
+		if rest == "" {
+			continue
+		}
+		toks := strings.Fields(rest)
+		var kept []string
+		for _, tok := range toks {
+			if stopWords[tok] {
+				break
+			}
+			kept = append(kept, tok)
+			if len(kept) >= 4 {
+				break
+			}
+		}
+		cand := strings.Join(kept, " ")
+		if len(kept) >= 2 || len(cand) >= 4 {
+			return cand
+		}
+	}
+	return ""
+}
+
+func hasWholeWord(norm, word string) bool {
+	return containsWholePhrase(norm, word)
+}
+
+func containsWholePhrase(haystack, needle string) bool {
+	if haystack == "" || needle == "" {
+		return false
+	}
+	padded := " " + haystack + " "
+	return strings.Contains(padded, " "+needle+" ")
+}
+
+func (s *Service) computeCompareDateRanges(period, normQ string) (curFrom, curTo, prevFrom, prevTo, curLabel, prevLabel string) {
+	days := 7
+	switch period {
+	case "today":
+		days = 1
+	case "30d":
+		days = 30
+	case "90d":
+		days = 90
+	}
+	switch {
+	case strings.Contains(normQ, "tuan nay") || strings.Contains(normQ, "tuan truoc"):
+		days = 7
+	case strings.Contains(normQ, "thang nay") || strings.Contains(normQ, "thang truoc"):
+		days = 30
+	case strings.Contains(normQ, "hom qua"):
+		days = 1
+	}
+	nowVN := s.now().In(vietnamLocation)
+	today := time.Date(nowVN.Year(), nowVN.Month(), nowVN.Day(), 0, 0, 0, 0, vietnamLocation)
+	curStart := today.AddDate(0, 0, -(days - 1))
+	prevEnd := curStart.AddDate(0, 0, -1)
+	prevStart := prevEnd.AddDate(0, 0, -(days - 1))
+
+	curFrom = curStart.Format("2006-01-02")
+	curTo = today.Format("2006-01-02")
+	prevFrom = prevStart.Format("2006-01-02")
+	prevTo = prevEnd.Format("2006-01-02")
+
+	if days == 1 {
+		curLabel = fmt.Sprintf("hôm nay (%s)", today.Format("02/01/2006"))
+		prevLabel = fmt.Sprintf("hôm qua (%s)", prevStart.Format("02/01/2006"))
+	} else {
+		curLabel = fmt.Sprintf("%d ngày gần nhất (%s – %s)", days, curStart.Format("02/01"), today.Format("02/01/2006"))
+		prevLabel = fmt.Sprintf("%d ngày trước đó (%s – %s)", days, prevStart.Format("02/01"), prevEnd.Format("02/01/2006"))
+	}
+	return curFrom, curTo, prevFrom, prevTo, curLabel, prevLabel
+}
+
+func (s *Service) isSellerReportAnswerGrounded(answer, shopID string, m SellerReportMetrics) bool {
+	allowedAmounts := []int64{m.GrossRevenueVND, m.AvailableBalanceVND, m.PendingBalanceVND}
+	groundedProds := make([]guardrail.GroundedProduct, 0, len(m.TopProducts))
+	for _, tp := range m.TopProducts {
+		allowedAmounts = append(allowedAmounts, tp.RevenueVND)
+		groundedProds = append(groundedProds, guardrail.GroundedProduct{
+			ID:        tp.ProductID,
+			ShopID:    shopID,
+			Name:      tp.ProductName,
+			PricesVND: []int64{tp.RevenueVND},
+		})
+	}
+	if bad, _ := guardrail.VerifyAmountsVND(answer, allowedAmounts); bad {
+		return false
+	}
+	if m.GrossRevenueVND > 0 {
+		mentionsGroundedAmount := false
+		for _, amt := range allowedAmounts {
+			if amt > 0 && strings.Contains(answer, formatVND(amt)) {
+				mentionsGroundedAmount = true
+				break
+			}
+		}
+		if !mentionsGroundedAmount {
+			return false
+		}
+	}
+	if s.guardrail != nil {
+		if bad, _ := s.guardrail.VerifyGrounding(answer, shopID, groundedProds, guardrail.GroundingExtras{
+			AmountsVND: allowedAmounts,
+		}); bad {
+			return false
+		}
+	}
+	return true
+}
+
+func buildSellerReportLLMPrompt(shopName, period, periodLabelOverride, question string, m SellerReportMetrics) string {
+	label := periodDisplayLabel(period, periodLabelOverride)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Câu hỏi của người bán: %s\n", question)
+	if clean := sanitizeDisplayLabel(shopName); clean != "" {
+		fmt.Fprintf(&b, "Cửa hàng: %s\n", clean)
+	}
+	fmt.Fprintf(&b, "Kỳ báo cáo: %s\n", label)
+	fmt.Fprintf(&b, "Tổng đơn hàng: %d | Đơn hoàn tất: %d | Đơn đã hủy: %d | Tỷ lệ hủy: %s\n",
+		m.TotalOrders, m.CompletedOrders, m.CancelledOrders, formatVNPercent(m.CancelRatePct))
+	fmt.Fprintf(&b, "Doanh thu gộp: %s | Số dư khả dụng: %s | Số dư chờ đối soát: %s\n",
+		formatVND(m.GrossRevenueVND), formatVND(m.AvailableBalanceVND), formatVND(m.PendingBalanceVND))
+	if len(m.TopProducts) > 0 {
+		b.WriteString("Top sản phẩm bán chạy:\n")
+		for i, tp := range m.TopProducts {
+			if i >= 5 {
+				break
+			}
+			prodLabel := sanitizeDisplayLabel(tp.ProductName)
+			if prodLabel == "" {
+				prodLabel = "Sản phẩm"
+			}
+			fmt.Fprintf(&b, "- %s: %d sản phẩm, doanh thu %s\n", prodLabel, tp.UnitsSold, formatVND(tp.RevenueVND))
+		}
+	}
+	return b.String()
+}
+
+func periodDisplayLabel(period, override string) string {
+	if strings.TrimSpace(override) != "" {
+		return override
+	}
+	switch period {
+	case "today":
+		return "hôm nay"
+	case "30d":
+		return "30 ngày qua"
+	case "90d":
+		return "90 ngày qua"
+	default:
+		return "7 ngày qua"
+	}
+}
+
+func formatVNPercent(v float64) string {
+	return strings.Replace(fmt.Sprintf("%.1f%%", v), ".", ",", 1)
+}
+
+func buildSellerTopProductsNarrative(shopName, period, periodOverride string, m SellerReportMetrics) string {
+	label := periodDisplayLabel(period, periodOverride)
+	var b strings.Builder
+	if clean := sanitizeDisplayLabel(shopName); clean != "" {
+		fmt.Fprintf(&b, "Sản phẩm bán chạy của cửa hàng %s (%s):\n", clean, label)
+	} else {
+		fmt.Fprintf(&b, "Sản phẩm bán chạy (%s):\n", label)
+	}
+	if len(m.TopProducts) == 0 {
+		fmt.Fprintf(&b, "- Chưa có sản phẩm nào phát sinh doanh số trong %s (tổng đơn: %d, doanh thu gộp: %s).", label, m.TotalOrders, formatVND(m.GrossRevenueVND))
+		return b.String()
+	}
+	for i, tp := range m.TopProducts {
+		if i >= 5 {
+			break
+		}
+		prodLabel := sanitizeDisplayLabel(tp.ProductName)
+		if prodLabel == "" {
+			prodLabel = "Sản phẩm"
+		}
+		fmt.Fprintf(&b, "%d. %s — %d sản phẩm (%s)\n", i+1, prodLabel, tp.UnitsSold, formatVND(tp.RevenueVND))
+	}
+	fmt.Fprintf(&b, "Tổng cộng trong kỳ: %d đơn hoàn tất, doanh thu gộp %s.", m.CompletedOrders, formatVND(m.GrossRevenueVND))
+	return b.String()
+}
+
+func buildSellerRevenueCancelNarrative(shopName, period, periodOverride string, m SellerReportMetrics) string {
+	label := periodDisplayLabel(period, periodOverride)
+	var b strings.Builder
+	if clean := sanitizeDisplayLabel(shopName); clean != "" {
+		fmt.Fprintf(&b, "Doanh thu và tỷ lệ hủy đơn của cửa hàng %s (%s):\n", clean, label)
+	} else {
+		fmt.Fprintf(&b, "Doanh thu và tỷ lệ hủy đơn (%s):\n", label)
+	}
+	fmt.Fprintf(&b, "- Doanh thu gộp: %s.\n", formatVND(m.GrossRevenueVND))
+	fmt.Fprintf(&b, "- Đơn hoàn tất: %d | Đơn đã hủy: %d / tổng %d đơn.\n", m.CompletedOrders, m.CancelledOrders, m.TotalOrders)
+	fmt.Fprintf(&b, "- Tỷ lệ hủy đơn: %s.", formatVNPercent(m.CancelRatePct))
+	return b.String()
+}
+
+func buildSellerLowStockNarrative(items []LowStockItem) string {
+	if len(items) == 0 {
+		return "Hiện chưa có biến thể nào sắp hết hàng cần nhập bổ sung."
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Có %d biến thể sắp hết hàng cần nhập bổ sung:\n", len(items))
+	for i, it := range items {
+		if i >= 10 {
+			fmt.Fprintf(&b, "- Và %d biến thể khác.", len(items)-10)
+			break
+		}
+		name := sanitizeDisplayLabel(it.ProductName)
+		if name == "" {
+			name = "Sản phẩm"
+		}
+		if vl := strings.TrimSpace(it.VariantLabel); vl != "" {
+			fmt.Fprintf(&b, "- %s (%s): còn %d sản phẩm", name, vl, it.Available)
+		} else {
+			fmt.Fprintf(&b, "- %s: còn %d sản phẩm", name, it.Available)
+		}
+		if i < len(items)-1 && i < 9 {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+func buildSellerCompareNarrative(shopName, curLabel, prevLabel string, cur, prev SellerReportMetrics) string {
+	var b strings.Builder
+	if clean := sanitizeDisplayLabel(shopName); clean != "" {
+		fmt.Fprintf(&b, "So sánh kinh doanh cửa hàng %s (%s so với %s):\n", clean, curLabel, prevLabel)
+	} else {
+		fmt.Fprintf(&b, "So sánh kinh doanh (%s so với %s):\n", curLabel, prevLabel)
+	}
+	revDiff := cur.GrossRevenueVND - prev.GrossRevenueVND
+	revDir := "không đổi"
+	if revDiff > 0 {
+		revDir = "tăng " + formatVND(revDiff)
+	} else if revDiff < 0 {
+		revDir = "giảm " + formatVND(-revDiff)
+	}
+	fmt.Fprintf(&b, "- Doanh thu gộp: %s so với %s (%s).\n", formatVND(cur.GrossRevenueVND), formatVND(prev.GrossRevenueVND), revDir)
+	fmt.Fprintf(&b, "- Đơn hoàn tất: %d so với %d | Đơn hủy: %d so với %d.\n",
+		cur.CompletedOrders, prev.CompletedOrders, cur.CancelledOrders, prev.CancelledOrders)
+	fmt.Fprintf(&b, "- Tỷ lệ hủy đơn: %s so với %s.", formatVNPercent(cur.CancelRatePct), formatVNPercent(prev.CancelRatePct))
+	return b.String()
 }
 
 // DescribeProductRequest carries seller input for generating a product description draft (UC-AI06).
@@ -277,6 +782,11 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	}
 
 	tone := normalizeDescribeTone(req.Tone)
+	attrKeys := make([]string, 0, len(cleanAttrs))
+	for k := range cleanAttrs {
+		attrKeys = append(attrKeys, k)
+	}
+	sort.Strings(attrKeys)
 
 	if s.guardrail != nil {
 		checkInput := func(fieldVal, errMsg string) error {
@@ -307,11 +817,6 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if err := checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
 			return nil, err
 		}
-		attrKeys := make([]string, 0, len(cleanAttrs))
-		for k := range cleanAttrs {
-			attrKeys = append(attrKeys, k)
-		}
-		sort.Strings(attrKeys)
 		for _, k := range attrKeys {
 			v := cleanAttrs[k]
 			if err := checkInput(k, "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
@@ -327,6 +832,11 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
+	// F7: reject seller input containing admin BLOCK banned keywords (fail-open when unavailable/before D11).
+	if err := s.checkDescribeProductBannedKeywordsInput(ctx, cc.SellerShopID, name, category, attrKeys, cleanAttrs); err != nil {
+		return nil, err
+	}
+
 	// Deterministic cache key for repeated description requests.
 	attrPairs := make([]string, 0, len(cleanAttrs))
 	for k, v := range cleanAttrs {
@@ -339,17 +849,24 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if raw, hit, err := s.quota.GetCache(ctx, cacheKey); err == nil && hit {
 			var cached DescribeProductResult
 			if json.Unmarshal(raw, &cached) == nil && cached.Description != "" && !looksLikeRawJSONOrFence(cached.Description) {
-				s.metrics.IncCache("describe_product", true)
-				cached.Usage = llm.Usage{}
-				cached.AIGenerated = true
-				s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "cache", llm.Usage{}, time.Since(start).Milliseconds(), 0, true, "")
-				return &cached, nil
+				s.filterDescribeProductBannedKeywords(ctx, cc.SellerShopID, &cached)
+				if cached.Description != "" {
+					s.metrics.IncCache("describe_product", true)
+					cached.Usage = llm.Usage{}
+					cached.AIGenerated = true
+					s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "cache", llm.Usage{}, time.Since(start).Milliseconds(), 0, true, "")
+					return &cached, nil
+				}
 			}
 		}
 		s.metrics.IncCache("describe_product", false)
 	}
 
 	prompt := buildDescribeProductPrompt(name, category, req.PriceVND, tone, attrPairs)
+	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.SellerShopID, 0)
+	if err != nil {
+		return nil, err
+	}
 	// Reserve system prompt (~160 tokens) + typical Vietnamese JSON output (~500 tokens) + actual prompt input;
 	// reconcileQuota adjusts to exact resp.Usage.TotalTokens right after provider.Complete returns.
 	estimatedTokens := int64(650 + llm.EstimateTokens(prompt))
@@ -361,7 +878,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		if !quotaReconciled {
 			cleanupCtx, cancel := detachedCleanupContext(ctx)
 			defer cancel()
-			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, llm.Usage{})
+			s.reconcileQuotaForShop(cleanupCtx, subject, cc.SellerShopID, estimatedTokens, llm.Usage{}, shopCostLimit)
 		}
 	}()
 	provider, modelName, err := s.selectProviderSecondary(ctx, "describe_product")
@@ -398,7 +915,7 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 			slog.String("shop_id", cc.SellerShopID),
 			slog.String("error", parseErr.Error()),
 		)
-		s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
+		s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
 		quotaReconciled = true
 		s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "invalid_response")
 		return nil, fmt.Errorf("describe product parse: %w", parseErr)
@@ -414,17 +931,231 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 	}
 
-	if s.quota != nil && !salvaged {
+	bannedFiltered := s.filterDescribeProductBannedKeywords(ctx, cc.SellerShopID, &result)
+
+	if s.quota != nil && !salvaged && !bannedFiltered && result.Description != "" {
 		if encoded, mErr := json.Marshal(result); mErr == nil {
 			_ = s.quota.SetCache(ctx, cacheKey, encoded, s.cfg.CacheTTL)
 		}
 	}
 
-	s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
+	s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
 	quotaReconciled = true
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return &result, nil
+}
+
+// checkDescribeProductBannedKeywordsInput validates seller-supplied name, category, and attributes
+// against admin BLOCK banned keywords (F7). Skips when the checker errors (suggestions only;
+// product service enforces banned keywords on save) and logs at Error level.
+func (s *Service) checkDescribeProductBannedKeywordsInput(
+	ctx context.Context,
+	shopID, name, category string,
+	attrKeys []string,
+	cleanAttrs map[string]string,
+) error {
+	if s.bannedKeywords == nil {
+		return nil
+	}
+	checkField := func(field, val string) error {
+		if strings.TrimSpace(val) == "" {
+			return nil
+		}
+		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, val)
+		if err != nil {
+			attrs := []any{
+				slog.String("shop_id", shopID),
+				slog.String("field", field),
+				slog.String("error", err.Error()),
+			}
+			if st, ok := status.FromError(err); ok {
+				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
+			}
+			s.logger.ErrorContext(ctx, "describe product banned keyword check failed; skipping filter", attrs...)
+			return nil
+		}
+		if !blocked {
+			return nil
+		}
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product")
+		s.logger.WarnContext(ctx, "blocked describe product input matching banned keywords",
+			slog.String("shop_id", shopID),
+			slog.String("field", field),
+			slog.Int("term_count", len(terms)),
+		)
+		msg := "product contains banned keywords"
+		if len(terms) > 0 {
+			msg = "product contains banned keywords: " + strings.Join(terms, ", ")
+		}
+		return newDomainErr(ErrInvalidArgument, "BANNED_CONTENT", msg, 0)
+	}
+
+	if err := checkField("name", name); err != nil {
+		return err
+	}
+	if err := checkField("category", category); err != nil {
+		return err
+	}
+	for _, k := range attrKeys {
+		if err := checkField("attributes."+k+".key", k); err != nil {
+			return err
+		}
+		if err := checkField("attributes."+k, cleanAttrs[k]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// filterDescribeProductBannedKeywords strips admin BLOCK banned keywords from generated
+// DescribeProduct fields (F7): clears title_suggestion if blocked and drops offending sentences
+// from description and highlights. Skips when the checker errors and logs at Error level.
+func (s *Service) filterDescribeProductBannedKeywords(ctx context.Context, shopID string, res *DescribeProductResult) bool {
+	if s.bannedKeywords == nil || res == nil {
+		return false
+	}
+	modified := false
+	checkText := func(field, text string) (bool, []string) {
+		if strings.TrimSpace(text) == "" {
+			return false, nil
+		}
+		blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, text)
+		if err != nil {
+			attrs := []any{
+				slog.String("shop_id", shopID),
+				slog.String("field", field),
+				slog.String("error", err.Error()),
+			}
+			if st, ok := status.FromError(err); ok {
+				attrs = append(attrs, slog.String("grpc_code", st.Code().String()))
+			}
+			s.logger.ErrorContext(ctx, "describe product output banned keyword check failed; skipping filter", attrs...)
+			return false, nil
+		}
+		return blocked, terms
+	}
+
+	if blocked, terms := checkText("title_suggestion", res.TitleSuggestion); blocked {
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+		s.logger.WarnContext(ctx, "cleared describe product title_suggestion matching banned keywords",
+			slog.String("shop_id", shopID),
+			slog.Int("term_count", len(terms)),
+		)
+		res.TitleSuggestion = ""
+		modified = true
+	}
+
+	if blocked, terms := checkText("description", res.Description); blocked {
+		s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+		s.logger.WarnContext(ctx, "filtered banned keyword sentences from describe product description",
+			slog.String("shop_id", shopID),
+			slog.Int("term_count", len(terms)),
+		)
+		res.Description = filterBlockedSentences(res.Description, func(sent string) bool {
+			b, _ := checkText("description_sentence", sent)
+			return b
+		})
+		if stillBlocked, _ := checkText("description_post_filter", res.Description); stillBlocked {
+			res.Description = ""
+		}
+		modified = true
+	}
+
+	if len(res.Highlights) > 0 {
+		filtered := make([]string, 0, len(res.Highlights))
+		for _, h := range res.Highlights {
+			blocked, terms := checkText("highlight", h)
+			if !blocked {
+				filtered = append(filtered, h)
+				continue
+			}
+			s.metrics.IncGuardrailBlock("banned_keyword", "describe_product_output")
+			s.logger.WarnContext(ctx, "filtered banned keyword from describe product highlight",
+				slog.String("shop_id", shopID),
+				slog.Int("term_count", len(terms)),
+			)
+			cleaned := filterBlockedSentences(h, func(sent string) bool {
+				b, _ := checkText("highlight_sentence", sent)
+				return b
+			})
+			if cleaned != "" {
+				if stillBlocked, _ := checkText("highlight_post_filter", cleaned); !stillBlocked {
+					filtered = append(filtered, cleaned)
+				}
+			}
+			modified = true
+		}
+		res.Highlights = filtered
+	}
+
+	return modified
+}
+
+func filterBlockedSentences(text string, isBlocked func(string) bool) string {
+	rawLines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	var outLines []string
+	pendingBlank := false
+
+	for _, line := range rawLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			if len(outLines) > 0 {
+				pendingBlank = true
+			}
+			continue
+		}
+		sentences := splitVietnameseSentences(trimmed)
+		kept := make([]string, 0, len(sentences))
+		for _, sent := range sentences {
+			if !isBlocked(sent) {
+				kept = append(kept, sent)
+			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		if pendingBlank {
+			outLines = append(outLines, "")
+			pendingBlank = false
+		}
+		outLines = append(outLines, strings.Join(kept, " "))
+	}
+
+	return strings.TrimSpace(strings.Join(outLines, "\n"))
+}
+
+func splitVietnameseSentences(line string) []string {
+	runes := []rune(strings.TrimSpace(line))
+	if len(runes) == 0 {
+		return nil
+	}
+	var out []string
+	start := 0
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		if r != '.' && r != '!' && r != '?' {
+			continue
+		}
+		if r == '.' && i > 0 && i+1 < len(runes) && unicode.IsDigit(runes[i-1]) && unicode.IsDigit(runes[i+1]) {
+			continue
+		}
+		end := i + 1
+		for end < len(runes) && (runes[end] == '.' || runes[end] == '!' || runes[end] == '?' || runes[end] == '"' || runes[end] == '\'' || runes[end] == ')' || runes[end] == '»') {
+			end++
+		}
+		if sent := strings.TrimSpace(string(runes[start:end])); sent != "" {
+			out = append(out, sent)
+		}
+		start = end
+		i = end - 1
+	}
+	if start < len(runes) {
+		if tail := strings.TrimSpace(string(runes[start:])); tail != "" {
+			out = append(out, tail)
+		}
+	}
+	return out
 }
 
 // ChatHistoryMessage represents a prior turn in a buyer-seller chat thread.
@@ -615,21 +1346,31 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		}
 	}
 
-	// Prioritize the verified shop's own policies (filtered by verified cc.SellerShopID);
-	// fall back to platform policies when the shop has no configured policy content.
+	// Prioritize the verified shop's own policies + enabled shop FAQs (L1, filtered by verified cc.SellerShopID);
+	// skip all shop-authored text when admin disabled shop knowledge; fall back to platform policies.
+	shopProf, shopKnowledge := s.loadShopProfile(ctx, cc.SellerShopID)
 	var (
 		policyChunks []policy.Chunk
 		policySource = "none"
 	)
-	if s.shopPolicies != nil {
-		rawShopChunks, spErr := s.shopPolicies.GetShopPolicies(ctx, cc.SellerShopID, cc.RawBearer)
-		if spErr != nil {
-			s.logger.WarnContext(ctx, "failed to load shop policies for suggest_reply; falling back to platform policy",
-				slog.String("shop_id", cc.SellerShopID),
-				slog.String("error", spErr.Error()),
-			)
-		} else if len(rawShopChunks) > 0 {
-			safeShopChunks, shopInj := sanitizeShopPolicyChunks(rawShopChunks, s.guardrail)
+	if !shopProf.KnowledgeDisabled {
+		var combinedShopChunks []policy.Chunk
+		if s.shopPolicies != nil {
+			rawShopChunks, spErr := s.shopPolicies.GetShopPolicies(ctx, cc.SellerShopID, cc.RawBearer)
+			if spErr != nil {
+				s.logger.WarnContext(ctx, "failed to load shop policies for suggest_reply; falling back to platform policy",
+					slog.String("shop_id", cc.SellerShopID),
+					slog.String("error", spErr.Error()),
+				)
+			} else if len(rawShopChunks) > 0 {
+				combinedShopChunks = append(combinedShopChunks, rawShopChunks...)
+			}
+		}
+		if faqChunks := shopKnowledgeToPolicyChunks(shopKnowledge); len(faqChunks) > 0 {
+			combinedShopChunks = append(combinedShopChunks, faqChunks...)
+		}
+		if len(combinedShopChunks) > 0 {
+			safeShopChunks, shopInj := sanitizeShopPolicyChunks(combinedShopChunks, s.guardrail)
 			if shopInj {
 				injectionDetected = true
 				s.metrics.IncGuardrailBlock("shop_policy_injection", "untrusted_data")
@@ -660,6 +1401,10 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 	for _, c := range policyChunks {
 		policyTokens += int64(llm.EstimateTokens(c.Section) + llm.EstimateTokens(c.Content))
 	}
+	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.SellerShopID, shopProf.DailyCostLimitVND)
+	if err != nil {
+		return nil, err
+	}
 	estimatedTokens := int64(350) + int64(llm.EstimateTokens(sanitizedCustomerMsg)) + historyTokens + productTokens + policyTokens
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		return nil, err
@@ -669,7 +1414,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		if !quotaReconciled {
 			cleanupCtx, cancel := detachedCleanupContext(ctx)
 			defer cancel()
-			s.reconcileQuota(cleanupCtx, subject, estimatedTokens, llm.Usage{})
+			s.reconcileQuotaForShop(cleanupCtx, subject, cc.SellerShopID, estimatedTokens, llm.Usage{}, shopCostLimit)
 		}
 	}()
 	provider, modelName, err := s.selectProviderSecondary(ctx, "suggest_reply")
@@ -828,7 +1573,7 @@ QUY TẮC BẮT BUỘC:
 		}
 	}
 
-	s.reconcileQuota(ctx, subject, estimatedTokens, resp.Usage)
+	s.reconcileQuotaForShop(ctx, subject, cc.SellerShopID, estimatedTokens, resp.Usage, shopCostLimit)
 	quotaReconciled = true
 	s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "suggest_reply", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 

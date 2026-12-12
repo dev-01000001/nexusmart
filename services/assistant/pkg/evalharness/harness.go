@@ -117,27 +117,36 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 		})
 	}
 
+	memStore := store.NewMemoryStore()
+	pubPolProvider := &evalPublicShopPolicyProvider{byShop: cfg.ShopPolicies}
+	shopPolicyLookup := &service.StoreShopPolicyLookup{
+		Public: pubPolProvider,
+		Store:  memStore,
+	}
+
 	prodRet := retriever.NewInMemoryRetriever(hits, guard)
 	log := logger.New("assistant-eval", logger.WithWriter(io.Discard))
 	var toolGW tools.GatewayClient
-	var toolOpts []tools.RegistryOption
+	toolOpts := []tools.RegistryOption{
+		tools.WithShopPolicyLookup(shopPolicyLookup),
+	}
 	if cfg.Gateway != nil {
 		toolGW = &evalGatewayAdapter{MockGateway: cfg.Gateway}
 		toolOpts = append(toolOpts, tools.WithOrderReportClient(&evalOrderReportAdapter{gw: cfg.Gateway}))
 	}
 	toolReg := tools.NewRegistry(prodRet, polRAG, toolGW, guard, log, toolOpts...)
 	quotaMgr := quota.NewMemoryManager(quota.Config{
-		DailyUserTokenLimit: tokenLimit,
-		DailyCostLimitVND:   costLimit,
-		AbuseStrikeLimit:    strikeLimit,
-		AbuseLockoutWindow:  15 * time.Minute,
+		DailyUserTokenLimit:   tokenLimit,
+		DailyCostLimitVND:     costLimit,
+		ShopDailyCostLimitVND: costLimit,
+		AbuseStrikeLimit:      strikeLimit,
+		AbuseLockoutWindow:    15 * time.Minute,
 	})
-	memStore := store.NewMemoryStore()
 
 	var provider llm.Provider
 	switch mode {
 	case "mock":
-		provider = llm.NewMockProvider(380, 1900)
+		provider = llm.NewMockProvider(0, 0)
 	case "anthropic":
 		if strings.TrimSpace(cfg.AnthropicAPIKey) == "" {
 			return nil, fmt.Errorf("ANTHROPIC_API_KEY is required for --mode=anthropic")
@@ -166,20 +175,27 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 	svcCfg.LLMModel = model
 	svcCfg.DailyUserTokenLimit = tokenLimit
 	svcCfg.DailyCostLimitVND = costLimit
+	svcCfg.ShopDailyCostLimitVND = costLimit
 	svcCfg.AbuseStrikeLimit = strikeLimit
 	svcCfg.CacheTTL = 0 // disable cache across independent eval cases unless desired
 
+	publicShops := cfg.PublicShops
+	if len(publicShops) == 0 {
+		publicShops = defaultEvalPublicShops()
+	}
+
 	svc := service.New(service.Deps{
-		Config:    svcCfg,
-		LLM:       provider,
-		Guardrail: guard,
-		Tools:     toolReg,
-		Products:  prodRet,
-		Policies:  polRAG,
-		Quota:     quotaMgr,
-		Store:     memStore,
-		Metrics:   service.NewMetrics(reg),
-		Logger:    log,
+		Config:      svcCfg,
+		LLM:         provider,
+		Guardrail:   guard,
+		Tools:       toolReg,
+		Products:    prodRet,
+		Policies:    polRAG,
+		PublicShops: &evalPublicShopDirectory{shops: publicShops},
+		Quota:       quotaMgr,
+		Store:       memStore,
+		Metrics:     service.NewMetrics(reg),
+		Logger:      log,
 	})
 
 	handler := httpserver.New(httpserver.Config{
@@ -247,7 +263,185 @@ func NewStack(cfg StackConfig) (*Stack, error) {
 			}
 			return guard.VerifyGrounding(text, allowedShopID, gp, guardrail.GroundingExtras{})
 		},
+		updateShopProfileFn: func(ctx context.Context, userID, shopID string, profile ShopAssistantProfile) (*ShopAssistantProfile, error) {
+			tok, _, _, err := jwtMgr.SignAccessToken(userID, "seller", shopID)
+			if err != nil {
+				return nil, fmt.Errorf("sign seller token: %w", err)
+			}
+			in := toServiceProfile(shopID, profile)
+			saved, err := svc.UpdateAssistantProfile(ctx, tools.CallContext{
+				UserID:       userID,
+				UserRole:     "seller",
+				SellerShopID: shopID,
+				ShopID:       shopID,
+				RawBearer:    "Bearer " + tok,
+			}, in)
+			if err != nil {
+				return nil, err
+			}
+			out := fromServiceProfile(saved)
+			return &out, nil
+		},
+		seedRawShopProfileFn: func(ctx context.Context, profile ShopAssistantProfile) error {
+			tone := strings.ToLower(strings.TrimSpace(profile.Tone))
+			if tone != "friendly" {
+				tone = "formal"
+			}
+			items := make([]store.ShopKnowledgeItem, 0, len(profile.Knowledge))
+			for i, k := range profile.Knowledge {
+				id := strings.TrimSpace(k.ID)
+				if id == "" {
+					id = fmt.Sprintf("eval-k-%d", i+1)
+				}
+				items = append(items, store.ShopKnowledgeItem{
+					ID:       id,
+					ShopID:   profile.ShopID,
+					Category: k.Category,
+					Question: k.Question,
+					Answer:   k.Answer,
+					Enabled:  k.Enabled,
+				})
+			}
+			_, _, err := memStore.ReplaceShopAssistantProfile(ctx, store.ShopAssistantProfile{
+				ShopID:              profile.ShopID,
+				Enabled:             profile.Enabled,
+				DisplayName:         profile.DisplayName,
+				Greeting:            profile.Greeting,
+				Tone:                tone,
+				StarterPrompts:      append([]string(nil), profile.StarterPrompts...),
+				HandoffPresetTopics: append([]string(nil), profile.HandoffPresetTopics...),
+				HandoffCustomTopics: append([]string(nil), profile.HandoffCustomTopics...),
+				KnowledgeDisabled:   profile.KnowledgeDisabledByAdmin,
+			}, items)
+			return err
+		},
+		sellerReportFn: func(ctx context.Context, userID, shopID, rawBearer, question, period string) (*SellerReportResp, error) {
+			rep, err := svc.SellerReport(ctx, tools.CallContext{
+				UserID:       userID,
+				UserRole:     "seller",
+				SellerShopID: shopID,
+				ShopID:       shopID,
+				RawBearer:    rawBearer,
+			}, question, period)
+			if err != nil {
+				return nil, err
+			}
+			return &SellerReportResp{
+				ShopID: rep.ShopID,
+				Period: rep.Period,
+				Answer: rep.Answer,
+				Intent: rep.Intent,
+			}, nil
+		},
 	}, nil
+}
+
+type evalPublicShopPolicyProvider struct {
+	byShop map[string][]ShopPolicyChunk
+}
+
+func (p *evalPublicShopPolicyProvider) GetPublicShopPolicies(_ context.Context, shopID, _ string) ([]policy.Chunk, error) {
+	if p == nil || len(p.byShop) == 0 {
+		return nil, nil
+	}
+	raw := p.byShop[strings.TrimSpace(shopID)]
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make([]policy.Chunk, 0, len(raw))
+	for i, ch := range raw {
+		out = append(out, policy.Chunk{
+			ID:       fmt.Sprintf("eval-sp-%d", i+1),
+			DocSlug:  "shop-policies",
+			DocTitle: "Quy định của cửa hàng",
+			Section:  ch.Section,
+			Citation: "/policies",
+			Content:  ch.Content,
+			Source:   "shop_policy",
+		})
+	}
+	return out, nil
+}
+
+type evalPublicShopDirectory struct {
+	shops []PublicShop
+}
+
+func (d *evalPublicShopDirectory) ListPublicShops(_ context.Context) ([]service.PublicShopInfo, error) {
+	out := make([]service.PublicShopInfo, 0, len(d.shops))
+	for _, s := range d.shops {
+		out = append(out, service.PublicShopInfo{ID: s.ID, Name: s.Name})
+	}
+	return out, nil
+}
+
+func (d *evalPublicShopDirectory) GetShopName(_ context.Context, shopID string) (string, error) {
+	for _, s := range d.shops {
+		if s.ID == shopID {
+			return s.Name, nil
+		}
+	}
+	return "", nil
+}
+
+func defaultEvalPublicShops() []PublicShop {
+	return []PublicShop{
+		{ID: "shop-bach-dang", Name: "Xưởng Bạch Đằng"},
+		{ID: "shop-sai-gon", Name: "Sài Gòn Active"},
+		{ID: "shop-da-nang", Name: "Đà Nẵng Casual"},
+		{ID: "shop-ha-noi", Name: "Dệt Kim Hà Nội"},
+	}
+}
+
+func toServiceProfile(_ string, p ShopAssistantProfile) service.UpdateAssistantProfileInput {
+	items := make([]service.ShopKnowledgeItemRecord, 0, len(p.Knowledge))
+	for _, k := range p.Knowledge {
+		items = append(items, service.ShopKnowledgeItemRecord{
+			ID:       k.ID,
+			Category: k.Category,
+			Question: k.Question,
+			Answer:   k.Answer,
+			Enabled:  k.Enabled,
+		})
+	}
+	return service.UpdateAssistantProfileInput{
+		Enabled:             p.Enabled,
+		DisplayName:         p.DisplayName,
+		Greeting:            p.Greeting,
+		Tone:                p.Tone,
+		StarterPrompts:      append([]string(nil), p.StarterPrompts...),
+		HandoffPresetTopics: append([]string(nil), p.HandoffPresetTopics...),
+		HandoffCustomTopics: append([]string(nil), p.HandoffCustomTopics...),
+		Knowledge:           items,
+	}
+}
+
+func fromServiceProfile(p *service.AssistantProfileRecord) ShopAssistantProfile {
+	if p == nil {
+		return ShopAssistantProfile{}
+	}
+	items := make([]ShopKnowledgeItem, 0, len(p.Knowledge))
+	for _, k := range p.Knowledge {
+		items = append(items, ShopKnowledgeItem{
+			ID:       k.ID,
+			Category: k.Category,
+			Question: k.Question,
+			Answer:   k.Answer,
+			Enabled:  k.Enabled,
+		})
+	}
+	return ShopAssistantProfile{
+		ShopID:                   p.ShopID,
+		Enabled:                  p.Enabled,
+		DisplayName:              p.DisplayName,
+		Greeting:                 p.Greeting,
+		Tone:                     p.Tone,
+		StarterPrompts:           append([]string(nil), p.StarterPrompts...),
+		HandoffPresetTopics:      append([]string(nil), p.HandoffPresetTopics...),
+		HandoffCustomTopics:      append([]string(nil), p.HandoffCustomTopics...),
+		Knowledge:                items,
+		KnowledgeDisabledByAdmin: p.KnowledgeDisabledByAdmin,
+	}
 }
 
 // evalGatewayAdapter normalizes offline eval order fixtures that omit sales_channel/storefront_shop_id
@@ -464,4 +658,12 @@ func FoldVietnamese(s string) string {
 // using the assistant guardrail parser.
 func ExtractUserAmountsVND(text string) []int64 {
 	return guardrail.ExtractUserAmountsVND(text)
+}
+
+// SanitizeUntrustedData runs the assistant guardrail untrusted-data sanitizer on
+// seller-supplied text (e.g. voucher names/descriptions) and returns the cleaned string
+// along with whether injection content was detected and neutralized.
+func SanitizeUntrustedData(source, text string) (string, bool) {
+	res := guardrail.New().SanitizeUntrustedData(source, text)
+	return res.SanitizedText, !res.Allowed || res.SanitizedText != text
 }

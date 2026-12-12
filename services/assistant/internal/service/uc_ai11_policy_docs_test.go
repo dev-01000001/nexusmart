@@ -40,13 +40,18 @@ func TestUCAI11_PolicyDocCRUDImmediateRAGReloadAndFallback(t *testing.T) {
 		Store:     st,
 	})
 
-	// Initial list is empty with non-zero rag_reloaded_at.
+	// Initial list includes all 6 embedded builtin docs with source="builtin" and non-zero rag_reloaded_at (L5).
 	list0, err := svc.AdminListPolicyDocs(ctx)
 	if err != nil {
 		t.Fatalf("AdminListPolicyDocs(0): %v", err)
 	}
-	if len(list0.Docs) != 0 || list0.RAGReloadedAt.IsZero() {
-		t.Fatalf("unexpected initial list: %+v", list0)
+	if len(list0.Docs) != 6 || list0.RAGReloadedAt.IsZero() {
+		t.Fatalf("unexpected initial list (want 6 builtin docs): len=%d reloaded=%v", len(list0.Docs), list0.RAGReloadedAt)
+	}
+	for _, d := range list0.Docs {
+		if d.Source != "builtin" {
+			t.Fatalf("expected initial doc %q source=builtin, got %q", d.Slug, d.Source)
+		}
 	}
 
 	// Create override for embedded "shipping" -> immediate RAG reload!
@@ -85,19 +90,36 @@ func TestUCAI11_PolicyDocCRUDImmediateRAGReloadAndFallback(t *testing.T) {
 		t.Fatalf("expected immediate RAG update to 99.000₫, got chunks=%+v err=%v", chunks2, err)
 	}
 
-	// List returns the DB doc.
+	// List returns all 6 docs with "shipping" marked builtin_overridden (L5).
 	list1, err := svc.AdminListPolicyDocs(ctx)
-	if err != nil || len(list1.Docs) != 1 || list1.Docs[0].Slug != "shipping" {
-		t.Fatalf("AdminListPolicyDocs(1): %+v err=%v", list1, err)
+	if err != nil || len(list1.Docs) != 6 {
+		t.Fatalf("AdminListPolicyDocs(1): len=%d err=%v", len(list1.Docs), err)
+	}
+	foundOverridden := false
+	for _, d := range list1.Docs {
+		if d.Slug == "shipping" {
+			foundOverridden = true
+			if d.Source != "builtin_overridden" || !strings.Contains(d.BodyMarkdown, "99.000₫") {
+				t.Fatalf("expected shipping doc builtin_overridden with updated body, got %+v", d)
+			}
+		}
+	}
+	if !foundOverridden {
+		t.Fatalf("expected shipping doc in list1")
 	}
 
-	// Delete DB doc -> immediate RAG reload reverts to embedded shipping.md.
+	// Delete DB override -> immediate RAG reload reverts to embedded shipping.md.
 	delRes, err := svc.AdminDeletePolicyDoc(ctx, "shipping")
 	if err != nil || !delRes.OK || !delRes.RAGReloaded {
 		t.Fatalf("AdminDeletePolicyDoc: res=%+v err=%v", delRes, err)
 	}
-	if _, err := svc.AdminDeletePolicyDoc(ctx, "shipping"); !errors.Is(err, ErrNotFound) || ErrorCode(err) != "POLICY_DOC_NOT_FOUND" {
-		t.Fatalf("second delete: want POLICY_DOC_NOT_FOUND, got err=%v code=%s", err, ErrorCode(err))
+	// Second delete on an un-overridden builtin doc -> ErrFailedPrecondition (L5).
+	if _, err := svc.AdminDeletePolicyDoc(ctx, "shipping"); !errors.Is(err, ErrFailedPrecondition) || ErrorCode(err) != "CANNOT_DELETE_BUILTIN_POLICY" {
+		t.Fatalf("second delete of builtin: want CANNOT_DELETE_BUILTIN_POLICY, got err=%v code=%s", err, ErrorCode(err))
+	}
+	// Delete of unknown non-builtin slug -> POLICY_DOC_NOT_FOUND.
+	if _, err := svc.AdminDeletePolicyDoc(ctx, "nonexistent-custom-policy"); !errors.Is(err, ErrNotFound) || ErrorCode(err) != "POLICY_DOC_NOT_FOUND" {
+		t.Fatalf("delete nonexistent custom: want POLICY_DOC_NOT_FOUND, got err=%v code=%s", err, ErrorCode(err))
 	}
 
 	chunks3, err := rag.Search(ctx, "đơn vị vận chuyển GHN GHTK", 3)
@@ -194,10 +216,15 @@ func TestUCAI11_PolicyDocValidationSizeAndGuardrailBlocks(t *testing.T) {
 		})
 	}
 
-	// Ensure none of the blocked docs were persisted.
+	// Ensure none of the blocked docs were persisted (only the 6 builtin docs remain).
 	list, err := svc.AdminListPolicyDocs(ctx)
-	if err != nil || len(list.Docs) != 0 {
-		t.Fatalf("blocked docs must not be saved, got %+v err=%v", list, err)
+	if err != nil || len(list.Docs) != 6 {
+		t.Fatalf("blocked docs must not be saved (want only 6 builtins), got len=%d err=%v", len(list.Docs), err)
+	}
+	for _, d := range list.Docs {
+		if d.Slug == "bad-doc" || d.Source != "builtin" {
+			t.Fatalf("unexpected non-builtin doc persisted: %+v", d)
+		}
 	}
 }
 

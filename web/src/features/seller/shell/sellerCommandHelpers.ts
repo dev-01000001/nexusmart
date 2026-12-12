@@ -147,10 +147,18 @@ export function buildSellerCommandItems({
       ],
     },
     {
-      label: "Báo cáo AI",
+      label: "Trợ lý AI",
       group: "Cửa hàng",
-      href: "/seller/ai-reports",
-      keywords: ["bao cao ai", "phan tich", "doanh thu", "tro ly"],
+      href: "/seller/assistant",
+      keywords: [
+        "tro ly ai",
+        "cau hoi thuong gap",
+        "chatbot",
+        "bao cao ai",
+        "phan tich",
+        "doanh thu",
+        "tro ly",
+      ],
     },
     {
       label: "Cài đặt",

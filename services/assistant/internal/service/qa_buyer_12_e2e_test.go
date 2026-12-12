@@ -123,14 +123,13 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 		RawBearer: "Bearer buyer-own-jwt",
 	}
 
-	runChat := func(prompt string, confirmed bool) (string, []ToolResultEventData) {
+	runChat := func(prompt string) (string, []ToolResultEventData) {
 		t.Helper()
 		var text strings.Builder
 		var results []ToolResultEventData
 		err := svc.StreamChat(context.Background(), cc, ChatRequest{
-			ShopID:    shopID,
-			Confirmed: confirmed,
-			Messages:  []ChatMessage{{Role: "user", Content: prompt}},
+			ShopID:   shopID,
+			Messages: []ChatMessage{{Role: "user", Content: prompt}},
 		}, func(ev SSEEvent) error {
 			switch ev.Type {
 			case "token":
@@ -145,13 +144,13 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 			return nil
 		})
 		if err != nil {
-			t.Fatalf("StreamChat(%q, confirmed=%v): %v", prompt, confirmed, err)
+			t.Fatalf("StreamChat(%q): %v", prompt, err)
 		}
 		return text.String(), results
 	}
 
 	t.Run("unconfirmed add by product name searches then asks confirmation without mutating cart", func(t *testing.T) {
-		text, results := runChat("Thêm 1 bộ ấm chén gốm mộc pha trà xanh vào giỏ hàng giúp tôi", false)
+		text, results := runChat("Thêm 1 bộ ấm chén gốm mộc pha trà xanh vào giỏ hàng giúp tôi")
 		if gw.addCalls != 0 {
 			t.Fatalf("must not call AddCartItem before confirmation, got %d calls", gw.addCalls)
 		}
@@ -179,7 +178,7 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 	})
 
 	t.Run("out of stock SKU fails without confirmation", func(t *testing.T) {
-		text, results := runChat("Thêm mã SKU GML-BT02-OOS số lượng 1 vào giỏ hàng", false)
+		text, results := runChat("Thêm mã SKU GML-BT02-OOS số lượng 1 vào giỏ hàng")
 		if gw.addCalls != 0 {
 			t.Fatalf("must not call AddCartItem for OOS SKU, got %d", gw.addCalls)
 		}
@@ -197,10 +196,10 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 		}
 	})
 
-	t.Run("confirmed add by SKU code calls AddCartItem with canonical UUID and buyer JWT", func(t *testing.T) {
-		text, results := runChat("Thêm mã SKU GML-AC01-S số lượng 1 vào giỏ hàng", true)
-		if gw.addCalls != 1 || gw.lastSKU != skuUUIDS || gw.lastQty != 1 || gw.lastBearer != "Bearer buyer-own-jwt" {
-			t.Fatalf("unexpected AddCartItem call: calls=%d sku=%q qty=%d bearer=%q", gw.addCalls, gw.lastSKU, gw.lastQty, gw.lastBearer)
+	t.Run("add by SKU code returns confirmation card only and never mutates cart via chat (v-09)", func(t *testing.T) {
+		text, results := runChat("Tôi đồng ý thêm mã SKU GML-AC01-S số lượng 1 vào giỏ hàng")
+		if gw.addCalls != 0 {
+			t.Fatalf("v-09: chat must NEVER call AddCartItem directly, got %d calls", gw.addCalls)
 		}
 		var cartRes *ToolResultEventData
 		for i := range results {
@@ -208,14 +207,20 @@ func TestQABuyer12_EndToEndAddToCartViaStreamChat(t *testing.T) {
 				cartRes = &results[i]
 			}
 		}
-		if cartRes == nil || !cartRes.OK || cartRes.RequiresConfirmation {
-			t.Fatalf("expected confirmed add_to_cart success tool_result, got %+v", results)
+		if cartRes == nil || !cartRes.OK || !cartRes.RequiresConfirmation {
+			t.Fatalf("expected requires_confirmation add_to_cart tool_result, got %+v", results)
 		}
-		if !strings.Contains(text, "/cart") || !strings.Contains(text, "GML-AC01-S") {
-			t.Errorf("expected added-to-cart text with /cart and GML-AC01-S:\n%s", text)
+		if cartRes.Data["sku_id"] != skuUUIDS {
+			t.Errorf("expected canonical UUID %q in card data, got %+v", skuUUIDS, cartRes.Data)
+		}
+		if !strings.Contains(text, "Thêm vào giỏ hàng") || !strings.Contains(text, "Bộ ấm chén gốm mộc pha trà xanh") {
+			t.Errorf("expected button guidance and product name:\n%s", text)
+		}
+		if strings.Contains(text, "GML-AC01-S") || strings.Contains(text, skuUUIDS) {
+			t.Errorf("L3: confirmation text must not leak SKU code or UUID:\n%s", text)
 		}
 		if strings.Contains(text, "[Lưu ý xác thực]") {
-			t.Errorf("unexpected grounding violation in confirmed answer:\n%s", text)
+			t.Errorf("unexpected grounding violation in confirmation answer:\n%s", text)
 		}
 	})
 }

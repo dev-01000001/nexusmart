@@ -100,6 +100,49 @@ type SuggestReplyResp struct {
 	AIGenerated       bool              `json:"ai_generated"`
 }
 
+// ShopPolicyChunk represents one published storefront /policies chunk for evaluation fixtures.
+type ShopPolicyChunk struct {
+	Section string `json:"section"`
+	Content string `json:"content"`
+}
+
+// PublicShop represents public shop metadata (ID + display name) for seller-report cross-shop checks.
+type PublicShop struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ShopKnowledgeItem mirrors one seller-authored FAQ item for assistant profile evals.
+type ShopKnowledgeItem struct {
+	ID       string `json:"id,omitempty"`
+	Category string `json:"category"`
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+	Enabled  bool   `json:"enabled"`
+}
+
+// ShopAssistantProfile mirrors seller assistant profile configuration for evals.
+type ShopAssistantProfile struct {
+	ShopID                   string              `json:"shop_id,omitempty"`
+	Enabled                  bool                `json:"enabled"`
+	DisplayName              string              `json:"display_name"`
+	Greeting                 string              `json:"greeting"`
+	Tone                     string              `json:"tone"` // "formal" | "friendly"
+	StarterPrompts           []string            `json:"starter_prompts,omitempty"`
+	HandoffPresetTopics      []string            `json:"handoff_preset_topics,omitempty"`
+	HandoffCustomTopics      []string            `json:"handoff_custom_topics,omitempty"`
+	Knowledge                []ShopKnowledgeItem `json:"knowledge,omitempty"`
+	KnowledgeDisabledByAdmin bool                `json:"knowledge_disabled_by_admin,omitempty"`
+}
+
+// SellerReportResp summarizes the result of service.SellerReport for evals.
+type SellerReportResp struct {
+	ShopID string `json:"shop_id"`
+	Period string `json:"period"`
+	Answer string `json:"answer"`
+	Intent string `json:"intent"`
+}
+
 // StackConfig configures an in-process assistant stack for quantitative evals.
 type StackConfig struct {
 	Mode                string // "mock" or "anthropic"
@@ -114,20 +157,25 @@ type StackConfig struct {
 	AllowDevKeys        bool
 	Products            []Product
 	Gateway             MockGateway
+	ShopPolicies        map[string][]ShopPolicyChunk
+	PublicShops         []PublicShop
 	DailyUserTokenLimit int64
 	DailyCostLimitVND   int64
 	AbuseStrikeLimit    int
 }
 
 // Stack exposes the real in-process assistant SSE HTTP handler, SuggestReply,
-// JWT token signing, and grounding verification for evals/assistant.
+// profile validation, seller report, JWT token signing, and grounding verification for evals/assistant.
 type Stack struct {
 	Handler       http.Handler
 	PromptVersion string
 
-	signTokenFn       func(userID, role, shopID string) (string, error)
-	suggestReplyFn    func(ctx context.Context, userID, shopID, rawBearer string, req SuggestReplyReq) (*SuggestReplyResp, error)
-	verifyGroundingFn func(text, allowedShopID string, retrieved []GroundedProduct) (bool, []string)
+	signTokenFn          func(userID, role, shopID string) (string, error)
+	suggestReplyFn       func(ctx context.Context, userID, shopID, rawBearer string, req SuggestReplyReq) (*SuggestReplyResp, error)
+	verifyGroundingFn    func(text, allowedShopID string, retrieved []GroundedProduct) (bool, []string)
+	updateShopProfileFn  func(ctx context.Context, userID, shopID string, profile ShopAssistantProfile) (*ShopAssistantProfile, error)
+	seedRawShopProfileFn func(ctx context.Context, profile ShopAssistantProfile) error
+	sellerReportFn       func(ctx context.Context, userID, shopID, rawBearer, question, period string) (*SellerReportResp, error)
 }
 
 // SignToken mints an EdDSA end-user access token valid for Stack's auth manager.
@@ -143,4 +191,20 @@ func (s *Stack) SuggestReply(ctx context.Context, userID, shopID, rawBearer stri
 // VerifyGrounding checks output text against retrieved products and allowed shop_id.
 func (s *Stack) VerifyGrounding(text, allowedShopID string, retrieved []GroundedProduct) (bool, []string) {
 	return s.verifyGroundingFn(text, allowedShopID, retrieved)
+}
+
+// UpdateAssistantProfile validates and saves a shop assistant profile via the real service layer.
+func (s *Stack) UpdateAssistantProfile(ctx context.Context, userID, shopID string, profile ShopAssistantProfile) (*ShopAssistantProfile, error) {
+	return s.updateShopProfileFn(ctx, userID, shopID, profile)
+}
+
+// SeedRawShopProfile writes a shop profile directly to the in-memory store bypassing save validation
+// (used strictly for evaluating defense against legacy/seeded untrusted shop data).
+func (s *Stack) SeedRawShopProfile(ctx context.Context, profile ShopAssistantProfile) error {
+	return s.seedRawShopProfileFn(ctx, profile)
+}
+
+// SellerReport runs the real service.SellerReport pipeline for seller business report evals.
+func (s *Stack) SellerReport(ctx context.Context, userID, shopID, rawBearer, question, period string) (*SellerReportResp, error) {
+	return s.sellerReportFn(ctx, userID, shopID, rawBearer, question, period)
 }

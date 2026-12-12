@@ -1990,8 +1990,10 @@ func (s *OrderService) ScanRefundingReturns(ctx context.Context) (int, error) {
 	return handled, nil
 }
 
-// validateExchangeSKU verifies that exchangeSKUID is an active SKU in the same shop and belonging to
-// a product present in the original order, returning its info and total quantity to replace.
+// validateExchangeSKU verifies that exchangeSKUID is an active SKU in the same shop, belongs to
+// a product present in the original order, does not exceed the price of the originally purchased
+// variant(s), and (when checkStock is true) has sufficient stock, returning its info and total
+// quantity to replace.
 func (s *OrderService) validateExchangeSKU(
 	ctx context.Context,
 	ordAgg *store.OrderAggregate,
@@ -2001,19 +2003,34 @@ func (s *OrderService) validateExchangeSKU(
 	if s.clients.Product == nil {
 		return nil, 0, status.Error(codes.Unavailable, "product service client is not configured")
 	}
+	skuIDs := make([]string, 0, 1+len(ordAgg.Items))
+	seen := make(map[string]struct{}, 1+len(ordAgg.Items))
+	skuIDs = append(skuIDs, exchangeSKUID)
+	seen[exchangeSKUID] = struct{}{}
+	for _, it := range ordAgg.Items {
+		id := strings.TrimSpace(it.SKUID)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		skuIDs = append(skuIDs, id)
+	}
 	skuResp, err := s.clients.Product.GetSKUsBatch(ctx, &productv1.GetSKUsBatchRequest{
-		SkuIds: []string{exchangeSKUID},
+		SkuIds: skuIDs,
 	})
 	if err != nil {
 		return nil, 0, wrapDownstreamError("validate exchange sku", err)
 	}
-	var targetSKU *productv1.SKU
+	skuByID := make(map[string]*productv1.SKU, len(skuResp.GetSkus()))
 	for _, sk := range skuResp.GetSkus() {
-		if sk.GetId() == exchangeSKUID {
-			targetSKU = sk
-			break
+		if sk != nil && sk.GetId() != "" {
+			skuByID[sk.GetId()] = sk
 		}
 	}
+	targetSKU := skuByID[exchangeSKUID]
 	if targetSKU == nil || !targetSKU.GetIsActive() {
 		return nil, 0, status.Error(codes.InvalidArgument, "Mã SKU đổi hàng không tồn tại hoặc đã ngừng kinh doanh.")
 	}
@@ -2021,13 +2038,29 @@ func (s *OrderService) validateExchangeSKU(
 		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng cửa hàng với đơn hàng gốc.")
 	}
 	var qty int32
+	var totalAllowedVND int64
 	for _, it := range ordAgg.Items {
-		if it.ProductID == targetSKU.GetProductId() {
-			qty += it.Quantity
+		if it.ProductID != targetSKU.GetProductId() || it.Quantity <= 0 {
+			continue
 		}
+		qty += it.Quantity
+		itemCapVND := it.UnitPriceVND
+		if origSKU := skuByID[strings.TrimSpace(it.SKUID)]; origSKU != nil &&
+			origSKU.GetProductId() == targetSKU.GetProductId() &&
+			origSKU.GetShopId() == ordAgg.Order.ShopID &&
+			origSKU.GetPriceVnd() > itemCapVND {
+			itemCapVND = origSKU.GetPriceVnd()
+		}
+		if itemCapVND < 0 {
+			itemCapVND = 0
+		}
+		totalAllowedVND += itemCapVND * int64(it.Quantity)
 	}
 	if qty <= 0 {
 		return nil, 0, status.Error(codes.InvalidArgument, "SKU đổi hàng phải thuộc cùng sản phẩm với đơn hàng gốc.")
+	}
+	if targetSKU.GetPriceVnd() > totalAllowedVND/int64(qty) {
+		return nil, 0, status.Error(codes.FailedPrecondition, "EXCHANGE_PRICE_HIGHER: Phân loại muốn đổi có giá cao hơn phân loại đã mua. Vui lòng chọn phân loại cùng giá hoặc chuyển sang trả hàng/hoàn tiền.")
 	}
 	if checkStock && targetSKU.GetAvailableStock() < qty {
 		return nil, 0, status.Error(codes.FailedPrecondition, "EXCHANGE_OUT_OF_STOCK: Sản phẩm cần đổi đã hết hàng. Vui lòng chuyển sang hoàn tiền.")
@@ -2242,13 +2275,37 @@ func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr d
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 
+	var buyerWithheldPtr *int64
+	if effectiveBearer == paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER {
+		if rr.BuyerFeeWithheldVND != nil {
+			w := min(maxInt64(0, *rr.BuyerFeeWithheldVND), rr.ReturnFeeVND)
+			buyerWithheldPtr = &w
+		} else {
+			var ord db.Order
+			var ordItems []db.OrderItem
+			if rr.RefundAmountVND == 0 {
+				ordAgg, oErr := s.store.GetOrderWithDetails(compCtx, rr.OrderID)
+				if oErr != nil {
+					s.logger.WarnContext(ctx, "GetOrderWithDetails failed before RecordReturnShippingFee; watchdog will retry",
+						"return_request_id", rr.ID, "order_id", rr.OrderID, "error", oErr)
+					return false
+				}
+				ord = ordAgg.Order
+				ordItems = ordAgg.Items
+			}
+			w := store.ResolveBuyerReturnFeeWithheldVND(ord, ordItems, rr)
+			buyerWithheldPtr = &w
+		}
+	}
+
 	err := clients.RetryIdempotent(compCtx, 3, func(callCtx context.Context) error {
 		_, callErr := s.clients.Payment.RecordReturnShippingFee(callCtx, &paymentv1.RecordReturnShippingFeeRequest{
-			ReturnId: rr.ID,
-			OrderId:  rr.OrderID,
-			ShopId:   rr.ShopID,
-			FeeVnd:   rr.ReturnFeeVND,
-			Bearer:   effectiveBearer,
+			ReturnId:         rr.ID,
+			OrderId:          rr.OrderID,
+			ShopId:           rr.ShopID,
+			FeeVnd:           rr.ReturnFeeVND,
+			Bearer:           effectiveBearer,
+			BuyerWithheldVnd: buyerWithheldPtr,
 		})
 		return callErr
 	})

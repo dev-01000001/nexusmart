@@ -28,6 +28,7 @@ sql:
           refund_id: "RefundID"
           refund_amount_vnd: "RefundAmountVND"
           return_fee_vnd: "ReturnFeeVND"
+          buyer_fee_withheld_vnd: "BuyerFeeWithheldVND"
           sku_id: "SKUID"
           sku_name: "SKUName"
           commission_rate_bps: "CommissionRateBPS"
@@ -82,4 +83,8 @@ sql:
             go_type:
               import: "time"
               type: "Time"
+              pointer: true
+          - column: "return_requests.buyer_fee_withheld_vnd"
+            go_type:
+              type: "int64"
               pointer: true

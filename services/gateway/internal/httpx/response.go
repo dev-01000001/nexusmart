@@ -209,6 +209,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"SUPPORT_TICKET_CLOSED",
 			"SUPPORT_TICKET_NO_CONVERSATION",
 			"EXCHANGE_OUT_OF_STOCK",
+			"EXCHANGE_PRICE_HIGHER",
 			"VOUCHER_NEW_USER_ONLY",
 			"FLASH_SALE_NOT_ACTIVE",
 			"FLASH_SALE_ADMISSION_REQUIRED",
@@ -233,6 +234,9 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.DeadlineExceeded:
 		return http.StatusGatewayTimeout, "DEADLINE_EXCEEDED", "upstream service timed out"
 	case codes.Unavailable:
+		if code := extractDomainCode(msg, "MODERATION_UNAVAILABLE"); code != "" {
+			return http.StatusServiceUnavailable, code, msg
+		}
 		return http.StatusServiceUnavailable, "UNAVAILABLE", "service temporarily unavailable"
 	case codes.Unimplemented:
 		if code := extractDomainCode(msg, "UNSUPPORTED"); code != "" {

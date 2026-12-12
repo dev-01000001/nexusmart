@@ -16,13 +16,17 @@ import type { AssistantSseEvent } from "./sseParser.ts";
 
 // ---- Public component prop contracts (aligned with docs/reports/g-web.md) ----
 
+export type AssistantWidgetMode = "site" | "preview";
+
 export interface SiteAssistantWidgetProps {
   shopId: string;
   brandName: string;
+  mode?: AssistantWidgetMode;
   page?: AssistantPageContext;
   defaultOpen?: boolean;
   offsetBottomPx?: number;
   className?: string;
+  onOpenShopChat?: () => void;
 }
 
 export interface ProductReviewSummaryProps {
@@ -106,10 +110,12 @@ export interface AssistantMessage {
   orders?: AssistantOrderCard[];
   citations?: AssistantCitation[];
   requiresAuthPrompt?: boolean;
+  handoffOffer?: boolean;
   feedback?: "helpful" | "unhelpful" | null;
   feedbackStatus?: "idle" | "sending" | "sent" | "error";
   feedbackError?: string | null;
   error?: string | null;
+  errorCode?: string | null;
 }
 
 export interface ExtractedToolCardData {
@@ -261,6 +267,8 @@ const VIETNAMESE_DIACRITIC_RE =
 
 export const ALLOWED_ASSISTANT_429_CODES: ReadonlySet<string> = new Set([
   "BUDGET_EXCEEDED",
+  "SHOP_BUDGET_EXCEEDED",
+  "CONVERSATION_LIMIT",
   "QUOTA_EXCEEDED",
   "USER_QUOTA_EXCEEDED",
   "TOKEN_QUOTA_EXCEEDED",
@@ -270,19 +278,33 @@ export const ALLOWED_ASSISTANT_429_CODES: ReadonlySet<string> = new Set([
   "RATE_LIMITED",
 ]);
 
+/** Error codes that offer a direct "Nhắn tin cho cửa hàng" CTA when shop chat is available. */
+export const SHOP_CHAT_FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([
+  "ASSISTANT_DISABLED",
+  "SHOP_BUDGET_EXCEEDED",
+  "CONVERSATION_LIMIT",
+]);
+
+export function isShopChatFallbackErrorCode(code?: string | null): boolean {
+  const normalized = (code ?? "").trim().toUpperCase();
+  return normalized.length > 0 && SHOP_CHAT_FALLBACK_ERROR_CODES.has(normalized);
+}
+
 /**
  * Resolves an upstream HTTP 429 error code for assistant BFF routes:
- * - Preserves allowlisted specific codes (`BUDGET_EXCEEDED`, `QUOTA_EXCEEDED`,
- *   `USER_QUOTA_EXCEEDED`, `TOKEN_QUOTA_EXCEEDED`, `DAILY_QUOTA_EXCEEDED`, `ABUSE_LOCKED`,
- *   `HANDOFF_IN_PROGRESS`).
+ * - Preserves allowlisted specific codes (`BUDGET_EXCEEDED`, `SHOP_BUDGET_EXCEEDED`,
+ *   `CONVERSATION_LIMIT`, `QUOTA_EXCEEDED`, `USER_QUOTA_EXCEEDED`, `TOKEN_QUOTA_EXCEEDED`,
+ *   `DAILY_QUOTA_EXCEEDED`, `ABUSE_LOCKED`, `HANDOFF_IN_PROGRESS`).
  * - Upgrades generic `RESOURCE_EXHAUSTED` / `RATE_LIMITED` when server-only upstream detail
- *   identifies a budget, daily token quota, abuse lock, or in-flight handoff condition.
+ *   identifies a shop budget, conversation limit, budget, daily token quota, abuse lock, or in-flight handoff condition.
  * - Normalizes any other/unknown 429 code safely to `RATE_LIMITED`.
  */
 export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: string): string {
   const upper = (rawCode ?? "").trim().toUpperCase();
   if (
     upper === "BUDGET_EXCEEDED" ||
+    upper === "SHOP_BUDGET_EXCEEDED" ||
+    upper === "CONVERSATION_LIMIT" ||
     upper === "QUOTA_EXCEEDED" ||
     upper === "USER_QUOTA_EXCEEDED" ||
     upper === "TOKEN_QUOTA_EXCEEDED" ||
@@ -304,6 +326,19 @@ export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: stri
       return "ABUSE_LOCKED";
     }
     if (
+      detailLower.includes("shop_budget_exceeded") ||
+      detailLower.includes("trợ lý ai của cửa hàng tạm ngưng trong hôm nay") ||
+      detailLower.includes("trợ lý ai của cửa hàng tạm ngừng trong hôm nay")
+    ) {
+      return "SHOP_BUDGET_EXCEEDED";
+    }
+    if (
+      detailLower.includes("conversation_limit") ||
+      detailLower.includes("cuộc trò chuyện đã dài")
+    ) {
+      return "CONVERSATION_LIMIT";
+    }
+    if (
       detailLower.includes("budget_exceeded") ||
       detailLower.includes("daily cost budget") ||
       detailLower.includes("giới hạn ngân sách")
@@ -322,7 +357,8 @@ export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: stri
     }
     if (
       detailLower.includes("handoff_in_progress") ||
-      detailLower.includes("yêu cầu kết nối nhân viên hỗ trợ đang được xử lý")
+      detailLower.includes("yêu cầu kết nối nhân viên hỗ trợ đang được xử lý") ||
+      detailLower.includes("yêu cầu kết nối nhân viên cửa hàng đang được xử lý")
     ) {
       return "HANDOFF_IN_PROGRESS";
     }
@@ -333,6 +369,15 @@ export function resolveAssistantRateLimitCode(rawCode?: string, rawDetail?: stri
 
 export function sanitizeAssistantError(code?: string, rawMessage?: string): string {
   const normalizedCode = (code ?? "").trim().toUpperCase();
+  if (normalizedCode === "ASSISTANT_DISABLED") {
+    return "Cửa hàng chưa bật Trợ lý AI. Bạn có thể nhắn tin cho cửa hàng.";
+  }
+  if (normalizedCode === "SHOP_BUDGET_EXCEEDED") {
+    return "Trợ lý AI của cửa hàng tạm ngừng trong hôm nay. Bạn có thể nhắn tin cho cửa hàng.";
+  }
+  if (normalizedCode === "CONVERSATION_LIMIT") {
+    return "Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới.";
+  }
   if (
     normalizedCode === "RATE_LIMITED" ||
     normalizedCode === "RATE_LIMIT_EXCEEDED" ||
@@ -355,7 +400,7 @@ export function sanitizeAssistantError(code?: string, rawMessage?: string): stri
     return "Tính năng Trợ lý AI đang tạm khóa do có nhiều yêu cầu vi phạm chính sách. Vui lòng thử lại sau hoặc nhắn trực tiếp với nhân viên cửa hàng.";
   }
   if (normalizedCode === "HANDOFF_IN_PROGRESS") {
-    return "Yêu cầu kết nối nhân viên đang được xử lý. Vui lòng chờ giây lát.";
+    return "Yêu cầu kết nối nhân viên cửa hàng đang được xử lý. Vui lòng chờ giây lát.";
   }
   if (normalizedCode === "UNAUTHENTICATED" || normalizedCode === "UNAUTHORIZED") {
     return "Vui lòng đăng nhập để sử dụng thao tác liên quan đến tài khoản và đơn hàng.";

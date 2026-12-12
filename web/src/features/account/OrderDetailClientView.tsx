@@ -2676,12 +2676,14 @@ function OrderDetailInner({
                       {addrPreviewCls === "prepaid_surcharge_required" && (
                         <Alert className="border-border bg-badge-warning-bg/50">
                           <AlertDescription className="text-foreground">
-                            Đơn hàng đã thanh toán trước. Phí vận chuyển mới tăng thêm{" "}
-                            <strong className="tabular-nums">
-                              {formatVnd(addrPreview.fee_delta_vnd)}
-                            </strong>
-                            . Địa chỉ cũ vẫn được giữ nguyên cho tới khi bạn hoàn tất thanh toán
-                            khoản phụ phí này.
+                            <p>
+                              Đơn hàng đã thanh toán trước. Phí vận chuyển mới tăng thêm{" "}
+                              <strong className="tabular-nums">
+                                {formatVnd(addrPreview.fee_delta_vnd)}
+                              </strong>
+                              . Địa chỉ cũ vẫn được giữ nguyên cho tới khi bạn hoàn tất thanh toán
+                              khoản phụ phí này.
+                            </p>
                           </AlertDescription>
                         </Alert>
                       )}
