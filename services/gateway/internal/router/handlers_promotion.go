@@ -54,6 +54,8 @@ type flashSaleItemDTO struct {
 	TotalSlots       int32  `json:"total_slots"`
 	RemainingSlots   int32  `json:"remaining_slots"`
 	PerUserLimit     int32  `json:"per_user_limit"`
+	UserUsedCount    *int32 `json:"user_used_count,omitempty"`
+	UserRemaining    *int32 `json:"user_remaining,omitempty"`
 	Status           string `json:"status"`
 	RejectionReason  string `json:"rejection_reason"`
 	CreatedAt        string `json:"created_at,omitempty"`
@@ -195,6 +197,16 @@ func mapFlashSaleItem(it *promotionv1.FlashSaleItem) *flashSaleItemDTO {
 	if it == nil {
 		return nil
 	}
+	var userUsedCount *int32
+	if it.UserUsedCount != nil {
+		v := it.GetUserUsedCount()
+		userUsedCount = &v
+	}
+	var userRemaining *int32
+	if it.UserRemaining != nil {
+		v := it.GetUserRemaining()
+		userRemaining = &v
+	}
 	return &flashSaleItemDTO{
 		ID:               it.GetId(),
 		FlashSaleID:      it.GetFlashSaleId(),
@@ -205,6 +217,8 @@ func mapFlashSaleItem(it *promotionv1.FlashSaleItem) *flashSaleItemDTO {
 		TotalSlots:       it.GetTotalSlots(),
 		RemainingSlots:   it.GetRemainingSlots(),
 		PerUserLimit:     it.GetPerUserLimit(),
+		UserUsedCount:    userUsedCount,
+		UserRemaining:    userRemaining,
 		Status:           flashSaleItemStatusString(it.GetStatus()),
 		RejectionReason:  it.GetRejectionReason(),
 		CreatedAt:        httpx.FormatTimestamp(it.GetCreatedAt()),
