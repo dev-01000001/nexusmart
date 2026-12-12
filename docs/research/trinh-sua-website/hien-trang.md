@@ -107,7 +107,9 @@ Chỉ đọc, không đổi dữ liệu.
 
 ## 4. Chỗ người bán dễ kẹt hoặc hiểu sai
 
-1. **Hai chỗ đổi banner.** "Ảnh bìa mặc định" (theme `banner_url`) không đổi gì ở hero trang chủ; hero dùng ảnh riêng của khối hero (`26-cover-vs-hero-1440`, `SellerSiteEditorClient.tsx:1208`). Người bán sửa đúng chỗ ở trên cùng nhưng không thấy gì thay đổi.
+1. **Hai chỗ đổi banner.** "Ảnh bìa mặc định" (theme `banner_url`, `SellerSiteEditorClient.tsx:1208`) không đổi gì ở hero trang chủ; hero dùng ảnh riêng của khối hero (`26-cover-vs-hero-1440`). Người bán sửa ô nằm trên cùng mà trang chủ không đổi.
+   - Đọc code thì ảnh này chỉ là **ảnh dự phòng** cho khối bộ sưu tập và khối banner chưa có ảnh riêng (`web/src/features/site/SiteRenderer.tsx:332-336`, `:527-530`) và cho trang Giới thiệu (`SiteInfoView.tsx:99-101`).
+   - Tên ô không nói điều này. Không phải lỗi, nhưng rất dễ hiểu sai.
 2. **Danh sách khối nằm cuối một cột accordion.** Phải mở "Khối & thành phần (5 trang)", chọn trang, rồi cuộn xuống. Cài đặt của khối hiện ngay dưới danh sách nên danh sách bị đẩy lên. Bấm vào khung xem trước không chọn được khối.
 3. **Lộ chi tiết kỹ thuật:**
    - ID khối (`dn-hero`);
@@ -164,6 +166,7 @@ Chỉ đọc, không đổi dữ liệu.
 | B3 | P1 (mất dữ liệu) | Đổi mẫu thay toàn bộ khối, màu, font và ảnh bìa trong bản nháp; hộp xác nhận không cảnh báo |
 | B4 | P1 | Xem trước dùng mã giảm giá mẫu và sản phẩm dự phòng, khác website thật |
 | B5 | P2 | Thông báo `404` cho trang nội dung lại nói "cấu hình website hoặc phiên bản" |
+| B6 | P1 | Menu mặc định đang hiển thị mà bấm "Thêm mục menu" thì 4 mục mặc định biến mất, không cảnh báo |
 
 ### B1. Website đang hiển thị không nhận bản mới
 
@@ -181,8 +184,20 @@ Chỉ đọc, không đổi dữ liệu.
   - Bằng chứng phân biệt: một mục cache khác (`/by-host/pages` của Bạch Đằng) ghi lúc 08:14Z, cũ hơn mức lệch, vẫn được làm mới khi có request (mtime chuyển 14:40:38Z). Các mục ghi lúc 14:21Z và 14:24Z thì không.
 - **Chưa xác định:** vì sao `revalidateTag` gọi ngay lúc xuất bản cũng không có tác dụng.
   - Nghi vấn: `next/dist/server/lib/incremental-cache/file-system-cache.js:83` chỉ ghi thời điểm vô hiệu hóa của một tag ở lần đầu (`if (!tagsManifest.has(tag)) tagsManifest.set(tag, Date.now())`), nên từ lần xuất bản thứ hai trở đi trong cùng một tiến trình, tag không còn được làm mới.
-  - Nhưng bài E2E web 04 (`tests/e2e-web/04_site_lifecycle_and_seo.test.mjs:52-160`: xuất bản v1 → v2 → khôi phục trên cùng một host mới) vẫn qua ở gate `g-r4` (97/97). Hai điều này mâu thuẫn, nên nghi vấn chưa được xác nhận.
+  - Nhưng bài E2E web 04 (`tests/e2e-web/04_site_lifecycle_and_seo.test.mjs`) đi đúng kịch bản này và vẫn qua ở gate `g-r4` (97/97):
+    - chờ v1 tối đa 5 giây (`:108-114`);
+    - kiểm v2 **ngay** sau khi xuất bản, không chờ (`:148-151`);
+    - kiểm khôi phục **ngay**, không chờ (`:160-163`);
+    - cả ba bước trên cùng một host, tức cùng một tag bị vô hiệu hóa 3 lần.
+
+    Nếu điều kiện `.has()` chặn các lần sau thì bài 04 phải hỏng ở bước v2. Nghi vấn này vì thế **không khớp với bằng chứng**.
+  - Khác biệt duy nhất nhìn thấy được:
+    - gate chạy xong khoảng 07:49Z trên tiến trình web cũ;
+    - tiến trình web tôi thử đã chạy từ 08:13Z, đi qua giấc ngủ của Mac, đồng hồ đơn điệu chậm khoảng 5 giờ.
+
+    Giả thuyết mạnh nhất: cả hai đường làm mới (theo thời gian và theo tag) đều hỏng vì đồng hồ lệch. Chưa chứng minh.
   - Không đọc thêm vì không được khởi động lại hay sửa container web dùng chung.
+  - Bước 5 phải tái hiện trước khi sửa, theo `superpowers:systematic-debugging`: chạy lại chuỗi của bài 04 trên một tiến trình web đã chạy lâu, có lệch đồng hồ.
 - **Phạm vi:**
   - Chắc chắn xảy ra trên stack audit chạy trên Mac (Docker Desktop, máy ngủ), tức đúng môi trường dùng để demo.
   - **Chưa kiểm prod** (Linux chạy liên tục, đồng hồ không lệch kiểu này). Không được đụng prod nên không khẳng định prod bị lỗi.
@@ -231,6 +246,16 @@ Chỉ đọc, không đổi dữ liệu.
 - **Tái hiện:** gỡ xuất bản trang nội dung không thuộc cửa hàng mình, hoặc trang đã bị xóa.
 - **Thực tế:** "Không tìm thấy cấu hình website hoặc phiên bản yêu cầu." (`web/src/features/seller/site/siteError.ts:253`).
 - **Mong đợi:** "Không tìm thấy trang nội dung này."
+
+### B6. Thêm mục menu làm mất menu mặc định
+
+- **Tái hiện:** Đà Nẵng (`navigation` đang trống, website hiện menu mặc định Sản phẩm, Flash Sale, Mã giảm giá, Giới thiệu). Vào tab Điều hướng, bấm "Thêm mục menu".
+- **Thực tế:**
+  - Danh sách trong editor đang trống (`SiteNavigationEditor.tsx:593`). Bấm thêm (`:542`, `:601`) tạo menu chỉ gồm một mục mới.
+  - Khung xem trước của tab hiện đầu trang chỉ còn mục đó (`15-nav-add-item-1440`). Tôi không xuất bản.
+  - Muốn giữ 4 mục mặc định phải bấm "Khởi tạo từ mặc định" trước; nút này không có lời giải thích.
+- **Mong đợi:** editor hiện sẵn 4 mục mặc định như những mục sửa được; thêm mục mới thì nối vào sau.
+- **File:** `web/src/features/seller/site/SiteNavigationEditor.tsx:542-613`.
 
 ## 8. Dữ liệu còn lại trên stack audit
 

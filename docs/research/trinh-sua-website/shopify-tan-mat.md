@@ -66,7 +66,7 @@ Ký hiệu nguồn:
   - danh sách **chia nhóm** (Banners: Hero, Hero: Bottom aligned, Hero: Marquee, Large logo, Layered slideshow, Slideshow: Full frame, Slideshow: Inset, Split showcase; Collections: Collection links: Spotlight, Collection links: Text…).
 - **[thấy]** Rê chuột lên một mục thì hiện **ảnh minh họa** của phần đó bên phải.
 - **[mã]** Một loại phần có nhiều **preset**: `hero` có 3 preset (Hero, Hero marquee, Hero bottom aligned). Đó là các mục "Hero: …" trong danh sách.
-- **[thấy]** Phần mới được chèn **đúng chỗ nút "+ Thêm phần" vừa bấm**, ở đây là cuối nhóm Mẫu. **Chưa thấy** nút chèn giữa hai phần khi rê chuột trên xem trước.
+- **Chưa thấy** phần mới được chèn vào đâu: tôi chỉ mở danh sách rồi đóng (Escape), không thêm phần nào. Vì nút "+ Thêm phần" nằm cuối mỗi nhóm (Header, Mẫu, Footer), có lẽ phần mới vào cuối nhóm đó. Đây là suy đoán. Cũng **chưa thấy** nút chèn giữa hai phần khi rê chuột trên xem trước.
 
 ## 4. Ẩn, hoàn tác, trạng thái chưa lưu (`sh12`)
 
@@ -121,10 +121,19 @@ Ký hiệu nguồn:
   - mục "Khám phá chủ đề" bên dưới;
   - trạng thái cửa hàng "Riêng tư", nút "Xem trước cửa hàng".
 - **[thấy]** "Xem hoạt động" mở "**Nhật ký hoạt động của cửa hàng**", lọc theo tài nguyên Chủ đề. Nhật ký đang **trống** vì chưa lưu lần nào, nên **chưa thấy** nhật ký có nút khôi phục hay không.
-- **[thấy]** Editor của theme đang hoạt động chỉ có một nút "Lưu", không có bước nháp → xuất bản riêng.
-  - Theo tài liệu của agy, Lưu trên theme đang hoạt động là lên website ngay; muốn thử an toàn thì nhân bản theme.
-  - Không thấy danh sách phiên bản để khôi phục.
-- So với NexusMart: NexusMart có **nháp → xuất bản → danh sách phiên bản → khôi phục**. Đây là điểm NexusMart hơn, nên giữ.
+- **[thấy] Nút "Lưu" có mũi tên mở menu** (`sh20`). Mũi tên mờ khi chưa có thay đổi; tôi ẩn thử Hero để nút sáng, mở menu xem, rồi hoàn tác. Menu có một mục **"Lưu vào đợt triển khai"**, kèm lời giải thích: "Chuẩn bị các thay đổi này cho những đợt ra mắt sắp tới, sự kiện có thời hạn hoặc thử nghiệm A/B. Ra mắt đồng thời với các chương trình giảm giá, danh mục và bản cập nhật trang thanh toán." Cùng chỗ có liên kết "Tìm hiểu thêm".
+  - Như vậy, Shopify **có** cách gom thay đổi lại để ra mắt sau, gần với nháp → xuất bản của NexusMart và có thêm hẹn giờ, thử A/B. Tôi không bấm vào nên **chưa thấy** giao diện của "đợt triển khai".
+  - Nút "Lưu" thường trên theme đang hoạt động: theo tài liệu của agy là lên website ngay. Chưa kiểm vì không được bấm Lưu.
+- **Chưa thấy** danh sách phiên bản để khôi phục bằng một thao tác:
+  - nhật ký hoạt động đang trống nên không biết dòng nhật ký có nút khôi phục không;
+  - chưa mở giao diện "đợt triển khai".
+- **So với NexusMart:**
+  - NexusMart có **nháp → xuất bản → danh sách phiên bản → khôi phục**. Nên giữ.
+  - **Không khẳng định** NexusMart hơn Shopify ở điểm này, vì chưa xem hết đợt triển khai và nhật ký.
+- **[thấy] Chọn trang** ở thanh trên cùng (`sh21`):
+  - một danh sách có ô "Tìm kiếm cửa hàng trực tuyến";
+  - các mục: Trang chủ, Sản phẩm ›, Bộ sưu tập ›, Danh sách bộ sưu tập, Thẻ quà tặng, Giỏ hàng, Thanh toán và tài khoản khách hàng, Trang ›, Blog ›, Bài đăng trên blog ›, Tìm kiếm, Mật khẩu.
+  - Ở NexusMart, phần tương ứng nằm sâu trong accordion "Khối & thành phần (5 trang)".
 
 ## 9. Menu (`sh16` đến `sh19`)
 
@@ -150,9 +159,9 @@ Ký hiệu nguồn:
 | 1 | Đổi logo | khoảng 5: Cài đặt chủ đề → Logo and favicon → Chọn → chọn ảnh → Lưu | [ước]: đã thấy nhóm "Logo and favicon" nhưng chưa mở |
 | 2 | Đổi banner trang chủ | khoảng 4: bấm hero trên xem trước → Chọn → chọn ảnh → Lưu | [thấy] tới nút Chọn |
 | 3 | Đổi màu và font | khoảng 7–8: Cài đặt chủ đề → Color palette → ô màu → chọn màu → Typography → ô font → chọn font → Lưu | [thấy] tới bộ chọn màu và các ô font |
-| 4 | Thêm 1 phần, ẩn 1 phần, đưa phần mới lên đầu | khoảng 5–6: Thêm phần → chọn → bấm mắt → kéo thả → Lưu | Thêm và ẩn [thấy]; kéo thả **chưa thử** |
+| 4 | Thêm 1 phần, ẩn 1 phần, đưa phần mới lên đầu | khoảng 5–6: Thêm phần → chọn → bấm mắt → kéo thả → Lưu | Danh sách Thêm phần [thấy] nhưng chưa chèn thật; ẩn [thấy]; kéo thả **chưa thử** |
 | 5 | Thêm mục menu tới một trang | khoảng 9: Nội dung → Menu → Menu chính → Thêm mục menu → Liên kết → Trang › → chọn trang → ✓ → Lưu, cộng gõ nhãn | [thấy] tới danh sách chọn liên kết |
-| 6 | Xem trên điện thoại, xuất bản, khôi phục | 1 + 1, **không khôi phục được bằng một thao tác** (không có danh sách phiên bản) | Điện thoại [thấy]; Lưu và khôi phục [ước] từ giao diện đã thấy |
+| 6 | Xem trên điện thoại, xuất bản, khôi phục | Điện thoại 1, Lưu 1, **khôi phục: chưa thấy cách làm bằng một thao tác** | Điện thoại [thấy]; Lưu [ước]; đợt triển khai và nhật ký chưa xem hết |
 
 ## 11. Điều rút ra cho NexusMart
 
@@ -164,4 +173,4 @@ Chi tiết đề xuất ở `de-xuat.md`.
 4. **Thư viện thêm khối** có tìm kiếm, chia nhóm, ảnh minh họa, và chèn đúng chỗ.
 5. **Sửa mã đưa vào menu phụ** thay vì để cùng hàng với các tab chính.
 6. **Thanh "Thay đổi chưa lưu · Bỏ · Lưu"** để người bán luôn biết mình còn thay đổi chưa lưu. Đây cũng là cách chặn lỗi mất bản nháp B2.
-7. **Giữ** nháp → xuất bản → phiên bản → khôi phục của NexusMart, vì Shopify không có.
+7. **Giữ** nháp → xuất bản → phiên bản → khôi phục của NexusMart. Shopify có "Lưu vào đợt triển khai" (hẹn giờ, thử A/B) nhưng chưa thấy danh sách phiên bản để khôi phục bằng một thao tác.
