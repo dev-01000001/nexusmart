@@ -535,7 +535,7 @@ func TestW3A_D8_ListProducts_BySKUIDs(t *testing.T) {
 		t.Fatalf("exact 200 sku_ids: got total=%d len=%d err=%v", resp200.GetTotal(), len(resp200.GetProducts()), err)
 	}
 
-	// 2. Public-only enforcement (even for admin & owning seller!): non-public products and deactivated SKUs excluded.
+	// 2. Public-only enforcement for anonymous & owning seller; admin with products.read sees non-public products too.
 	mixedIDs := []string{
 		p1SkuA.GetId(),
 		p1SkuB.GetId(), // same product as p1SkuA -> must deduplicate to 1 product!
@@ -548,7 +548,6 @@ func TestW3A_D8_ListProducts_BySKUIDs(t *testing.T) {
 	}
 	for label, callerCtx := range map[string]context.Context{
 		"anonymous": context.Background(),
-		"admin":     adminCtx,
 		"seller":    sellerCtx,
 	} {
 		resp, lErr := srv.ListProducts(callerCtx, &productv1.ListProductsRequest{
@@ -570,10 +569,28 @@ func TestW3A_D8_ListProducts_BySKUIDs(t *testing.T) {
 		}
 	}
 
-	// Deactivated SKU alone must NOT match its parent product.
+	// Admin with CapProductsRead sees non-public (PENDING/REJECTED/HIDDEN) products too, still excluding soft-deleted.
+	adminMixed, err := srv.ListProducts(adminCtx, &productv1.ListProductsRequest{
+		ShopId: "shop-d8",
+		SkuIds: mixedIDs,
+		SortBy: "price_asc",
+	})
+	if err != nil {
+		t.Fatalf("admin ListProducts(sku_ids): %v", err)
+	}
+	if adminMixed.GetTotal() != 6 || len(adminMixed.GetProducts()) != 6 {
+		t.Fatalf("admin ListProducts(sku_ids): want 6 non-deleted products, got total=%d len=%d",
+			adminMixed.GetTotal(), len(adminMixed.GetProducts()))
+	}
+
+	// Deactivated SKU alone must NOT match its parent product for anonymous callers, but MUST match for admin.
 	offResp, err := srv.ListProducts(context.Background(), &productv1.ListProductsRequest{SkuIds: []string{p1SkuOff.GetId()}})
 	if err != nil || offResp.GetTotal() != 0 || len(offResp.GetProducts()) != 0 {
 		t.Fatalf("deactivated sku_id must not match product: got total=%d len=%d err=%v", offResp.GetTotal(), len(offResp.GetProducts()), err)
+	}
+	adminOffResp, err := srv.ListProducts(adminCtx, &productv1.ListProductsRequest{SkuIds: []string{p1SkuOff.GetId()}})
+	if err != nil || adminOffResp.GetTotal() != 1 || len(adminOffResp.GetProducts()) != 1 {
+		t.Fatalf("admin deactivated sku_id must match parent product: got total=%d len=%d err=%v", adminOffResp.GetTotal(), len(adminOffResp.GetProducts()), err)
 	}
 
 	// Unknown sku_id returns empty list, NOT all products.

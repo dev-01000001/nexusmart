@@ -355,7 +355,7 @@ const countProductsBySKUIDs = `-- name: CountProductsBySKUIDs :one
 WITH RECURSIVE cat_tree AS (
     SELECT c.id
     FROM categories c
-    WHERE $1::text <> '' AND c.id = $1::text
+    WHERE $2::text <> '' AND c.id = $2::text
     UNION
     SELECT child.id
     FROM categories child
@@ -364,39 +364,39 @@ WITH RECURSIVE cat_tree AS (
 matched_products AS (
     SELECT DISTINCT s.product_id
     FROM skus s
-    WHERE s.id = ANY($8::text[])
-      AND s.status <> 'INACTIVE'
+    WHERE s.id = ANY($9::text[])
+      AND (NOT $1::bool OR s.status <> 'INACTIVE')
 )
 SELECT COUNT(*)::bigint AS cnt
 FROM matched_products mp
 JOIN products p ON p.id = mp.product_id
 WHERE p.deleted_at IS NULL
-  AND p.status IN ('APPROVED', 'OUT_OF_STOCK')
-  AND p.shop_suspended = FALSE
-  AND ($1::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
-  AND ($2::text = '' OR p.search_text LIKE '%' || $2::text || '%' ESCAPE '\')
-  AND ($3::text = '' OR p.shop_id = $3::text)
-  AND ($4::text = '' OR p.status = $4::text)
+  AND (NOT $1::bool OR (p.status IN ('APPROVED', 'OUT_OF_STOCK') AND p.shop_suspended = FALSE))
+  AND ($2::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
+  AND ($3::text = '' OR p.search_text LIKE '%' || $3::text || '%' ESCAPE '\')
+  AND ($4::text = '' OR p.shop_id = $4::text)
+  AND ($5::text = '' OR p.status = $5::text)
   AND (
-    ($5::bigint <= 0 AND $6::bigint <= 0)
+    ($6::bigint <= 0 AND $7::bigint <= 0)
     OR EXISTS (
       SELECT 1 FROM skus s
       WHERE s.product_id = p.id
         AND s.status <> 'INACTIVE'
-        AND ($5::bigint <= 0 OR s.price_vnd >= $5::bigint)
-        AND ($6::bigint <= 0 OR s.price_vnd <= $6::bigint)
+        AND ($6::bigint <= 0 OR s.price_vnd >= $6::bigint)
+        AND ($7::bigint <= 0 OR s.price_vnd <= $7::bigint)
     )
   )
   AND (
-    $7::int <= 0
+    $8::int <= 0
     OR (
       p.review_count > 0
-      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= $7::int
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= $8::int
     )
   )
 `
 
 type CountProductsBySKUIDsParams struct {
+	PublicOnly    bool
 	CategoryID    string
 	Keyword       string
 	ShopID        string
@@ -409,6 +409,7 @@ type CountProductsBySKUIDsParams struct {
 
 func (q *Queries) CountProductsBySKUIDs(ctx context.Context, arg CountProductsBySKUIDsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countProductsBySKUIDs,
+		arg.PublicOnly,
 		arg.CategoryID,
 		arg.Keyword,
 		arg.ShopID,
@@ -2939,7 +2940,7 @@ const listProductsBySKUIDs = `-- name: ListProductsBySKUIDs :many
 WITH RECURSIVE cat_tree AS (
     SELECT c.id
     FROM categories c
-    WHERE $1::text <> '' AND c.id = $1::text
+    WHERE $2::text <> '' AND c.id = $2::text
     UNION
     SELECT child.id
     FROM categories child
@@ -2948,8 +2949,8 @@ WITH RECURSIVE cat_tree AS (
 matched_products AS (
     SELECT DISTINCT s.product_id
     FROM skus s
-    WHERE s.id = ANY($11::text[])
-      AND s.status <> 'INACTIVE'
+    WHERE s.id = ANY($12::text[])
+      AND (NOT $1::bool OR s.status <> 'INACTIVE')
 )
 SELECT p.id, p.shop_id, p.category_id, p.name, p.description, p.images, p.status,
        p.rejection_reason, p.min_price_vnd, p.max_price_vnd, p.deleted_at, p.created_at, p.updated_at,
@@ -2957,45 +2958,45 @@ SELECT p.id, p.shop_id, p.category_id, p.name, p.description, p.images, p.status
 FROM matched_products mp
 JOIN products p ON p.id = mp.product_id
 WHERE p.deleted_at IS NULL
-  AND p.status IN ('APPROVED', 'OUT_OF_STOCK')
-  AND p.shop_suspended = FALSE
-  AND ($1::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
-  AND ($2::text = '' OR p.search_text LIKE '%' || $2::text || '%' ESCAPE '\')
-  AND ($3::text = '' OR p.shop_id = $3::text)
-  AND ($4::text = '' OR p.status = $4::text)
+  AND (NOT $1::bool OR (p.status IN ('APPROVED', 'OUT_OF_STOCK') AND p.shop_suspended = FALSE))
+  AND ($2::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
+  AND ($3::text = '' OR p.search_text LIKE '%' || $3::text || '%' ESCAPE '\')
+  AND ($4::text = '' OR p.shop_id = $4::text)
+  AND ($5::text = '' OR p.status = $5::text)
   AND (
-    ($5::bigint <= 0 AND $6::bigint <= 0)
+    ($6::bigint <= 0 AND $7::bigint <= 0)
     OR EXISTS (
       SELECT 1 FROM skus s
       WHERE s.product_id = p.id
         AND s.status <> 'INACTIVE'
-        AND ($5::bigint <= 0 OR s.price_vnd >= $5::bigint)
-        AND ($6::bigint <= 0 OR s.price_vnd <= $6::bigint)
+        AND ($6::bigint <= 0 OR s.price_vnd >= $6::bigint)
+        AND ($7::bigint <= 0 OR s.price_vnd <= $7::bigint)
     )
   )
   AND (
-    $7::int <= 0
+    $8::int <= 0
     OR (
       p.review_count > 0
-      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= $7::int
+      AND LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) >= $8::int
     )
   )
 ORDER BY
-  CASE WHEN $8::text = 'price_asc' THEN p.min_price_vnd END ASC,
-  CASE WHEN $8::text = 'price_desc' THEN p.max_price_vnd END DESC,
-  CASE WHEN $8::text = 'rating_desc' THEN
+  CASE WHEN $9::text = 'price_asc' THEN p.min_price_vnd END ASC,
+  CASE WHEN $9::text = 'price_desc' THEN p.max_price_vnd END DESC,
+  CASE WHEN $9::text = 'rating_desc' THEN
     CASE WHEN p.review_count > 0 THEN LEAST(500, (p.rating_sum * 100 + p.review_count / 2) / p.review_count) ELSE 0 END
   END DESC,
-  CASE WHEN $8::text = 'rating_desc' THEN p.review_count END DESC,
-  CASE WHEN $8::text = 'name_asc' THEN p.name END ASC,
-  CASE WHEN $8::text = 'oldest' THEN p.created_at END ASC,
+  CASE WHEN $9::text = 'rating_desc' THEN p.review_count END DESC,
+  CASE WHEN $9::text = 'name_asc' THEN p.name END ASC,
+  CASE WHEN $9::text = 'oldest' THEN p.created_at END ASC,
   p.created_at DESC,
   p.id DESC
-LIMIT $10::int
-OFFSET $9::int
+LIMIT $11::int
+OFFSET $10::int
 `
 
 type ListProductsBySKUIDsParams struct {
+	PublicOnly    bool
 	CategoryID    string
 	Keyword       string
 	ShopID        string
@@ -3011,6 +3012,7 @@ type ListProductsBySKUIDsParams struct {
 
 func (q *Queries) ListProductsBySKUIDs(ctx context.Context, arg ListProductsBySKUIDsParams) ([]Product, error) {
 	rows, err := q.db.Query(ctx, listProductsBySKUIDs,
+		arg.PublicOnly,
 		arg.CategoryID,
 		arg.Keyword,
 		arg.ShopID,

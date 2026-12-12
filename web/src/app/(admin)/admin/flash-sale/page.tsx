@@ -79,11 +79,16 @@ export default async function AdminFlashSalePage() {
       : Promise.resolve(null),
   ]);
 
+  const mergedFlashSales = mergeFlashSaleItems(flashSalesRes.items, flashItemsRes.items);
+  const allMergedItems = mergedFlashSales.flatMap((fs) => fs.items ?? []);
   const enrichedFlashItems =
-    flashItemsRes.items.length > 0
-      ? await enrichAdminFlashSaleItemsServer(flashItemsRes.items)
-      : flashItemsRes.items;
-  const initialFlashSales = mergeFlashSaleItems(flashSalesRes.items, enrichedFlashItems);
+    allMergedItems.length > 0
+      ? await enrichAdminFlashSaleItemsServer(allMergedItems)
+      : allMergedItems;
+  const initialFlashSales =
+    enrichedFlashItems.length > 0
+      ? mergeFlashSaleItems(mergedFlashSales, enrichedFlashItems)
+      : mergedFlashSales;
 
   const shopNames: Record<string, string> = {};
   for (const shop of shopsRes?.items ?? []) {

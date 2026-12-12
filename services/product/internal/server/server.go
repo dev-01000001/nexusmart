@@ -1657,14 +1657,12 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 
 	publicOnly := true
 	matchSKUCode := false
-	if len(skuIDs) == 0 {
-		if claims, ok := auth.ClaimsFromContext(ctx); ok {
-			if auth.HasCapability(claims, auth.CapProductsRead) {
-				publicOnly = false
-			} else if auth.HasRole(claims, auth.RoleSeller) && shopID != "" && claims.ShopID == shopID {
-				publicOnly = false
-				matchSKUCode = true
-			}
+	if claims, ok := auth.ClaimsFromContext(ctx); ok {
+		if auth.HasCapability(claims, auth.CapProductsRead) {
+			publicOnly = false
+		} else if len(skuIDs) == 0 && auth.HasRole(claims, auth.RoleSeller) && shopID != "" && claims.ShopID == shopID {
+			publicOnly = false
+			matchSKUCode = true
 		}
 	}
 
@@ -1707,16 +1705,36 @@ func (s *Server) ListProducts(ctx context.Context, req *productv1.ListProductsRe
 	}
 
 	prodIDs := make([]string, len(prods))
+	prodIDSet := make(map[string]struct{}, len(prods))
 	for i, p := range prods {
 		prodIDs[i] = p.ID
+		prodIDSet[p.ID] = struct{}{}
 	}
 	allSKUs, err := s.store.ListSKUsByProductIDs(ctx, prodIDs)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "load skus for products: %v", err)
 	}
 	skusByProd := make(map[string][]store.SKU, len(prods))
+	seenSKUs := make(map[string]struct{}, len(allSKUs))
 	for _, sk := range allSKUs {
 		skusByProd[sk.ProductID] = append(skusByProd[sk.ProductID], sk)
+		seenSKUs[sk.ID] = struct{}{}
+	}
+	if !publicOnly && len(skuIDs) > 0 {
+		extraSKUs, bErr := s.store.GetSKUsBatch(ctx, skuIDs)
+		if bErr != nil {
+			return nil, status.Errorf(codes.Internal, "load requested skus: %v", bErr)
+		}
+		for _, sk := range extraSKUs {
+			if _, inPage := prodIDSet[sk.ProductID]; !inPage {
+				continue
+			}
+			if _, already := seenSKUs[sk.ID]; already {
+				continue
+			}
+			seenSKUs[sk.ID] = struct{}{}
+			skusByProd[sk.ProductID] = append(skusByProd[sk.ProductID], sk)
+		}
 	}
 
 	out := make([]*productv1.Product, 0, len(prods))

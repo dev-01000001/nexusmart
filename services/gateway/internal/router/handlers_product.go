@@ -1005,6 +1005,11 @@ func (h *handler) handleAdminListProducts(w http.ResponseWriter, r *http.Request
 		return
 	}
 	q := r.URL.Query()
+	skuIDs, skuErr := parseSKUIDsQuery(q)
+	if skuErr != "" {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", skuErr)
+		return
+	}
 	ctx, cancel := h.clients.OutgoingContext(r.Context())
 	defer cancel()
 
@@ -1015,6 +1020,7 @@ func (h *handler) handleAdminListProducts(w http.ResponseWriter, r *http.Request
 		Status:      parseProductStatus(q.Get("status")),
 		MinPriceVnd: httpx.ParseInt64Query(r, "min_price_vnd", 0),
 		MaxPriceVnd: httpx.ParseInt64Query(r, "max_price_vnd", 0),
+		SkuIds:      skuIDs,
 		SortBy:      normalizeProductSortQuery(q.Get("sort_by")),
 		Page:        page,
 		PageSize:    pageSize,

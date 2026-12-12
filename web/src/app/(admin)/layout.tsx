@@ -5,9 +5,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { UiScope } from "@/components/ui/ui-scope";
 import { ADMIN_STAFF_ROLES, roleHasCapability } from "@/lib/admin-rbac";
 import type { GatewayAdminApprovalsResponse, GatewayLedgerSummary } from "@/lib/gateway-types";
-import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
+import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { requireRole, resolveProtectedLayoutMetadata, type Session } from "@/lib/server/session";
+import { resolveAdminSessionError } from "@/features/admin/adminSessionError";
 import { AdminShell } from "@/features/admin/AdminShell";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     session = await requireRole(...ADMIN_STAFF_ROLES);
   } catch (err) {
     if (err instanceof GatewayError) {
+      const errorCopy = resolveAdminSessionError(err);
       return (
         <UiScope className="flex min-h-svh items-center justify-center bg-background p-6 text-sm text-foreground">
           <main className="w-full max-w-md space-y-4">
@@ -36,8 +38,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Trang quản trị NexusMart
             </h1>
             <ErrorState
-              title="Không thể xác minh phiên quản trị"
-              description={SAFE_MESSAGES[err.kind]}
+              title={errorCopy.title}
+              description={errorCopy.description}
               retryHref="/admin"
             />
           </main>
