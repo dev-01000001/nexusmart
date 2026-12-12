@@ -19,12 +19,21 @@ func NewMock(cnameTarget string) *MockClient {
 	}
 }
 
-func (m *MockClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, error) {
+// ReservedHosts returns the configured CNAME target host so its leading label
+// cannot be claimed as a tenant subdomain.
+func (m *MockClient) ReservedHosts() []string {
+	if m.cnameTarget == "" {
+		return nil
+	}
+	return []string{m.cnameTarget}
+}
+
+func (m *MockClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return "", false, err
 	}
 	h := strings.ToLower(strings.TrimSpace(host))
-	return "mock-dns-" + h, nil
+	return "mock-dns-" + h, true, nil
 }
 
 func (m *MockClient) DeleteDNSRecord(ctx context.Context, _ string) error {

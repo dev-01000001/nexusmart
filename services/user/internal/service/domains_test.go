@@ -54,7 +54,14 @@ func newSpyCFClient(cnameTarget string) *spyCFClient {
 	return &spyCFClient{base: cloudflare.NewMock(cnameTarget)}
 }
 
-func (s *spyCFClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, error) {
+func (s *spyCFClient) ReservedHosts() []string {
+	if p, ok := s.base.(cfReservedHostProvider); ok {
+		return p.ReservedHosts()
+	}
+	return nil
+}
+
+func (s *spyCFClient) EnsureSubdomainRecord(ctx context.Context, host string) (string, bool, error) {
 	s.mu.Lock()
 	s.ensureSubdomainCalls = append(s.ensureSubdomainCalls, host)
 	err := s.ensureSubdomainErr
@@ -64,7 +71,7 @@ func (s *spyCFClient) EnsureSubdomainRecord(ctx context.Context, host string) (s
 		cb(host)
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	return s.base.EnsureSubdomainRecord(ctx, host)
 }
@@ -1734,7 +1741,7 @@ func TestDomains_PollerAndCheckHandleLive404AsFailedNoLoop(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"success":false,"errors":[{"code":1436,"message":"Not found"}]}`))
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/dns_records"):
-			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-live-1"}]}`))
+			_, _ = w.Write([]byte(`{"success":true,"errors":[],"result":[{"id":"dns-live-1","type":"CNAME","name":"live-404.nexusmart.vn","content":"origin.nexusmart.vn"}]}`))
 		default:
 			http.NotFound(w, r)
 		}
