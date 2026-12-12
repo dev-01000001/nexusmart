@@ -42,8 +42,10 @@ export interface GwOptions {
   forwardRefreshTokenHeader?: boolean;
   timeoutMs?: number;
   /**
-   * Public, cacheable read: implies auth "none", reads no cookies/headers so the page can stay
-   * static/ISR. Seconds, or false = cache forever until revalidateTag.
+   * Public, cacheable read for long-lived reference data: only `false` (cache until
+   * `revalidateTag`) or values `>= 3600` seconds enable Next.js fetch cache (implying
+   * `auth: "none"` and reading no cookies/headers so the page can stay static/ISR). Values
+   * `< 3600` fall back to `cache: "no-store"` (pass `auth: "none"` explicitly for public reads).
    */
   revalidate?: number | false;
   tags?: string[];
@@ -59,7 +61,14 @@ export interface GwOptions {
  */
 export async function gw<T>(path: string, opts: GwOptions = {}): Promise<T> {
   const method = opts.method ?? "GET";
-  const cacheable = opts.cache !== "no-store" && opts.revalidate !== undefined;
+  // ponytail: Next 15.5 computes fetch-cache age with monotonic performance.now() against
+  // wall-clock Date.now() lastModified, which goes negative and keeps short-TTL storefront
+  // entries stale for hours after host/VM sleep. Only keep Next fetch cache for long-lived
+  // reference data (`revalidate === false` or `>= 3600`s); upgrade path is a custom Next cache
+  // handler that computes age with Date.now().
+  const cacheable =
+    opts.cache !== "no-store" &&
+    (opts.revalidate === false || (typeof opts.revalidate === "number" && opts.revalidate >= 3600));
   const reqHeaders: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) reqHeaders["Content-Type"] = "application/json";
   if (opts.idempotencyKey) reqHeaders["Idempotency-Key"] = opts.idempotencyKey;

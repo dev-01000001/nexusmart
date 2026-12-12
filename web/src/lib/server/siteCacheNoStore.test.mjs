@@ -1,6 +1,6 @@
 // Run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/server/siteCacheNoStore.test.mjs
-// Verifies L-14 / v-33: site/config/page by-host loaders bypass Next Data Cache (`cache: "no-store"`),
-// deduplicate within a single render via React `cache()`, keep catalog/voucher/discount caching intact,
+// Verifies L-14 / L-14b / v-33: site/config/page by-host loaders bypass Next Data Cache (`cache: "no-store"`),
+// deduplicate within a single render via React `cache()`, bypass short-TTL catalog/voucher/discount fetch cache,
 // and share a bounded (<= 5s TTL) `publishedSiteHostCache` singleton across middleware and route bundles.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -376,7 +376,7 @@ test("L-14: fetchPublishedSiteByShop uses cache: no-store and omits Next fetch c
   }
 });
 
-test("L-14: loadShopSiteRenderData keeps Next fetch cache for products, vouchers, discounts, categories, and flash sales", async () => {
+test("L-14b: loadShopSiteRenderData bypasses Next fetch cache (cache: no-store) for products, vouchers, discounts, categories, and flash sales", async () => {
   const origFetch = globalThis.fetch;
   const calls = [];
   globalThis.__nmL14TestHeaders = new Headers({ host: HOST });
@@ -407,12 +407,7 @@ test("L-14: loadShopSiteRenderData keeps Next fetch cache for products, vouchers
     ]) {
       const call = calls.find((c) => c.url.pathname === expectedPath);
       assert.ok(call, `Expected call to ${expectedPath}`);
-      assert.equal(
-        call.init?.next?.revalidate,
-        30,
-        `${expectedPath} must keep next.revalidate = 30`
-      );
-      assert.notEqual(call.init?.cache, "no-store", `${expectedPath} must keep caching`);
+      assertNoNextFetchCache(call, `L-14b loadShopSiteRenderData ${expectedPath}`);
     }
   } finally {
     globalThis.fetch = origFetch;
