@@ -60,6 +60,7 @@ use nexusmart_payment::zalopay::{
 fn build_lazy_grpc_server(cfg: Config) -> PaymentGrpcServer {
     let pool = PgPoolOptions::new()
         .max_connections(1)
+        .acquire_timeout(Duration::from_millis(150))
         .connect_lazy(&cfg.database_url)
         .expect("lazy pool");
     let svc = PaymentService::new(pool, cfg, Metrics::new());
@@ -1274,12 +1275,15 @@ async fn test_b26_address_surcharge_validation_and_grpc_buyer_vs_service_rules()
         "concurrent pending surcharge must be rejected"
     );
 
-    // 3. gRPC CreatePayment: service token MUST reject address-surcharge:*; buyer JWT validates prefix.
+    // 3. T17 v-14 Option A gRPC CreatePayment: order-service validates address-surcharge:*
+    //    (requiring order_group_id == idempotency_key), while buyer JWTs are always PermissionDenied.
     let mut cfg = Config::from_env();
+    cfg.database_url = "postgres://unit:unit@127.0.0.1:1/unit_test_db".into();
     common::apply_test_auth_config(&mut cfg);
     let server = build_lazy_grpc_server(cfg);
 
-    let svc_surcharge_err = server
+    // Mismatched order_group_id != idempotency_key fails fast with InvalidArgument.
+    let svc_mismatch_err = server
         .create_payment(with_service_auth(
             CreatePaymentRequest {
                 order_group_id: "grp-1".into(),
@@ -1299,16 +1303,16 @@ async fn test_b26_address_surcharge_validation_and_grpc_buyer_vs_service_rules()
         .await
         .unwrap_err();
     assert_eq!(
-        svc_surcharge_err.code(),
+        svc_mismatch_err.code(),
         tonic::Code::InvalidArgument,
-        "service token must not create address-surcharge payments"
+        "address-surcharge must require order_group_id == idempotency_key"
     );
 
-    // Buyer JWT with malformed surcharge prefix fails fast with InvalidArgument.
-    let bad_buyer_err = server
-        .create_payment(with_user_auth(
+    // Malformed surcharge prefix from order-service fails fast with InvalidArgument.
+    let bad_svc_err = server
+        .create_payment(with_service_auth(
             CreatePaymentRequest {
-                order_group_id: "grp-1".into(),
+                order_group_id: "address-surcharge:".into(),
                 order_id: "ord-1".into(),
                 user_id: "buyer-1".into(),
                 amount_vnd: 15_000,
@@ -1320,20 +1324,18 @@ async fn test_b26_address_surcharge_validation_and_grpc_buyer_vs_service_rules()
                 sales_channel: "STOREFRONT".into(),
                 storefront_shop_id: "shop-1".into(),
             },
-            "buyer",
-            "buyer-1",
-            None,
+            "order-service",
         ))
         .await
         .unwrap_err();
-    assert_eq!(bad_buyer_err.code(), tonic::Code::InvalidArgument);
+    assert_eq!(bad_svc_err.code(), tonic::Code::InvalidArgument);
 
-    // Wrong buyer cannot create surcharge for another buyer's payment.
-    let idor_err = server
-        .create_payment(with_user_auth(
+    // Valid Option A surcharge from order-service passes auth & validation (reaches lazy DB).
+    let ok_svc_err = server
+        .create_payment(with_service_auth(
             CreatePaymentRequest {
-                order_group_id: "grp-1".into(),
-                order_id: "ord-1".into(),
+                order_group_id: "address-surcharge:intent-1".into(),
+                order_id: "address-surcharge:intent-1".into(),
                 user_id: "buyer-1".into(),
                 amount_vnd: 15_000,
                 method: PbPaymentMethod::Vietqr as i32,
@@ -1344,13 +1346,45 @@ async fn test_b26_address_surcharge_validation_and_grpc_buyer_vs_service_rules()
                 sales_channel: "STOREFRONT".into(),
                 storefront_shop_id: "shop-1".into(),
             },
-            "buyer",
-            "buyer-2",
-            None,
+            "order-service",
         ))
         .await
         .unwrap_err();
-    assert_eq!(idor_err.code(), tonic::Code::PermissionDenied);
+    assert!(
+        !matches!(
+            ok_svc_err.code(),
+            tonic::Code::Unauthenticated
+                | tonic::Code::PermissionDenied
+                | tonic::Code::InvalidArgument
+        ),
+        "valid order-service address-surcharge must pass auth & validation, got {ok_svc_err:?}"
+    );
+
+    // End-user buyer JWTs (both owner and another buyer) are denied CreatePayment directly.
+    for buyer_uid in ["buyer-1", "buyer-2"] {
+        let buyer_err = server
+            .create_payment(with_user_auth(
+                CreatePaymentRequest {
+                    order_group_id: "address-surcharge:intent-1".into(),
+                    order_id: "address-surcharge:intent-1".into(),
+                    user_id: "buyer-1".into(),
+                    amount_vnd: 15_000,
+                    method: PbPaymentMethod::Vietqr as i32,
+                    shop_allocations: vec![],
+                    expires_at: None,
+                    idempotency_key: "address-surcharge:intent-1".into(),
+                    supersede_previous: false,
+                    sales_channel: "STOREFRONT".into(),
+                    storefront_shop_id: "shop-1".into(),
+                },
+                "buyer",
+                buyer_uid,
+                None,
+            ))
+            .await
+            .unwrap_err();
+        assert_eq!(buyer_err.code(), tonic::Code::PermissionDenied);
+    }
 }
 
 #[tokio::test]
@@ -1770,12 +1804,14 @@ async fn test_b26_address_pending_supersede_domain_and_grpc_rules() {
         Err(PaymentError::Validation(_))
     ));
 
-    // 4. gRPC CreatePayment: service token rejected (PermissionDenied); buyer malformed key rejected (InvalidArgument).
+    // 4. T17 v-14 Option A gRPC CreatePayment: order-service validates address-pending-supersede:*
+    //    (requires supersede_previous=true and online method); buyer JWTs are always PermissionDenied.
     let mut cfg = Config::from_env();
+    cfg.database_url = "postgres://unit:unit@127.0.0.1:1/unit_test_db".into();
     common::apply_test_auth_config(&mut cfg);
     let server = build_lazy_grpc_server(cfg);
 
-    let svc_err = server
+    let svc_ok_err = server
         .create_payment(with_service_auth(
             CreatePaymentRequest {
                 order_group_id: "grp-b26".into(),
@@ -1794,10 +1830,16 @@ async fn test_b26_address_pending_supersede_domain_and_grpc_rules() {
         ))
         .await
         .unwrap_err();
-    assert_eq!(svc_err.code(), tonic::Code::PermissionDenied);
+    assert!(
+        !matches!(
+            svc_ok_err.code(),
+            tonic::Code::Unauthenticated | tonic::Code::PermissionDenied | tonic::Code::InvalidArgument
+        ),
+        "valid order-service address-pending-supersede must pass auth & validation, got {svc_ok_err:?}"
+    );
 
     let bad_flag_err = server
-        .create_payment(with_user_auth(
+        .create_payment(with_service_auth(
             CreatePaymentRequest {
                 order_group_id: "grp-b26".into(),
                 order_id: "grp-b26".into(),
@@ -1811,34 +1853,34 @@ async fn test_b26_address_pending_supersede_domain_and_grpc_rules() {
                 sales_channel: "STOREFRONT".into(),
                 storefront_shop_id: "shop-1".into(),
             },
-            "buyer",
-            "buyer-1",
-            None,
+            "order-service",
         ))
         .await
         .unwrap_err();
     assert_eq!(bad_flag_err.code(), tonic::Code::InvalidArgument);
 
-    let idor_err = server
-        .create_payment(with_user_auth(
-            CreatePaymentRequest {
-                order_group_id: "grp-b26".into(),
-                order_id: "grp-b26".into(),
-                user_id: "buyer-1".into(),
-                amount_vnd: 225_000,
-                method: PbPaymentMethod::Vietqr as i32,
-                shop_allocations: vec![],
-                expires_at: None,
-                idempotency_key: "address-pending-supersede:chg-1".into(),
-                supersede_previous: true,
-                sales_channel: "STOREFRONT".into(),
-                storefront_shop_id: "shop-1".into(),
-            },
-            "buyer",
-            "buyer-2",
-            None,
-        ))
-        .await
-        .unwrap_err();
-    assert_eq!(idor_err.code(), tonic::Code::PermissionDenied);
+    for buyer_uid in ["buyer-1", "buyer-2"] {
+        let buyer_err = server
+            .create_payment(with_user_auth(
+                CreatePaymentRequest {
+                    order_group_id: "grp-b26".into(),
+                    order_id: "grp-b26".into(),
+                    user_id: "buyer-1".into(),
+                    amount_vnd: 225_000,
+                    method: PbPaymentMethod::Vietqr as i32,
+                    shop_allocations: vec![],
+                    expires_at: None,
+                    idempotency_key: "address-pending-supersede:chg-1".into(),
+                    supersede_previous: true,
+                    sales_channel: "STOREFRONT".into(),
+                    storefront_shop_id: "shop-1".into(),
+                },
+                "buyer",
+                buyer_uid,
+                None,
+            ))
+            .await
+            .unwrap_err();
+        assert_eq!(buyer_err.code(), tonic::Code::PermissionDenied);
+    }
 }

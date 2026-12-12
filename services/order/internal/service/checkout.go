@@ -595,9 +595,10 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 	if payReqErr != nil {
 		payErr = payReqErr
 	} else {
-		// P2 M6: Run CreatePayment with detachedCallerContext (keeps buyer JWT metadata while insulating
-		// payment initialization from client disconnect after orders have already been persisted).
-		payCtx, payCancel := detachedCallerContext(ctx, s.cfg.GRPCCallTimeout)
+		// P2 M6 + T17 v-14: Run CreatePayment with detachedCompensationContext (uses order-service
+		// internal service token while insulating payment initialization from client disconnect
+		// after orders have already been persisted).
+		payCtx, payCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 		defer payCancel()
 		payResp, payErr = s.clients.Payment.CreatePayment(payCtx, payReq)
 	}

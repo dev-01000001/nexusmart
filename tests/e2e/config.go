@@ -43,12 +43,13 @@ type Config struct {
 	OTelPromURL    string
 	OTelHealthURL  string
 
-	NATSURL         string
-	RedisAddr       string
-	RedisPassword   string
-	UserDatabaseURL string
-	MailpitURL      string
-	SiteRootDomain  string
+	NATSURL          string
+	RedisAddr        string
+	RedisPassword    string
+	UserDatabaseURL  string
+	OrderDatabaseURL string
+	MailpitURL       string
+	SiteRootDomain   string
 
 	AdminEmail            string
 	AdminPassword         string
@@ -121,12 +122,13 @@ func LoadConfig() Config {
 		OTelPromURL:    envOr("OTEL_PROM_URL", "http://localhost:8889/metrics"),
 		OTelHealthURL:  envOr("OTEL_HEALTH_URL", "http://localhost:13133/"),
 
-		NATSURL:         envOr("NATS_URL", "nats://localhost:4222"),
-		RedisAddr:       defaultRedisAddr(gatewayURL),
-		RedisPassword:   strings.TrimSpace(os.Getenv("REDIS_PASSWORD")),
-		UserDatabaseURL: defaultUserDatabaseURL(gatewayURL),
-		MailpitURL:      envOr("MAILPIT_URL", "http://localhost:8025"),
-		SiteRootDomain:  strings.ToLower(envOr("SITE_ROOT_DOMAIN", "nexusmart.localhost")),
+		NATSURL:          envOr("NATS_URL", "nats://localhost:4222"),
+		RedisAddr:        defaultRedisAddr(gatewayURL),
+		RedisPassword:    strings.TrimSpace(os.Getenv("REDIS_PASSWORD")),
+		UserDatabaseURL:  defaultUserDatabaseURL(gatewayURL),
+		OrderDatabaseURL: defaultOrderDatabaseURL(gatewayURL),
+		MailpitURL:       envOr("MAILPIT_URL", "http://localhost:8025"),
+		SiteRootDomain:   strings.ToLower(envOr("SITE_ROOT_DOMAIN", "nexusmart.localhost")),
 
 		AdminEmail:             envOrMulti([]string{"ADMIN_EMAIL", "ADMIN_BOOTSTRAP_EMAIL"}, "admin@nexusmart.local"),
 		AdminPassword:          envOrMulti([]string{"ADMIN_PASSWORD", "ADMIN_BOOTSTRAP_PASSWORD"}, "AdminDevPassword123!"),
@@ -254,7 +256,15 @@ func defaultRedisAddr(gatewayURL string) string {
 }
 
 func defaultUserDatabaseURL(gatewayURL string) string {
-	if v := strings.TrimSpace(os.Getenv("USER_DATABASE_URL")); v != "" {
+	return defaultServiceDatabaseURL("USER_DATABASE_URL", "user_db", gatewayURL)
+}
+
+func defaultOrderDatabaseURL(gatewayURL string) string {
+	return defaultServiceDatabaseURL("ORDER_DATABASE_URL", "order_db", gatewayURL)
+}
+
+func defaultServiceDatabaseURL(envKey, dbName, gatewayURL string) string {
+	if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
 		return v
 	}
 	host := "localhost:5432"
@@ -263,5 +273,5 @@ func defaultUserDatabaseURL(gatewayURL string) string {
 	}
 	user := envOr("POSTGRES_USER", "nexusmart")
 	pass := envOr("POSTGRES_PASSWORD", "nexusmart_dev_password")
-	return fmt.Sprintf("postgres://%s:%s@%s/user_db?sslmode=disable", url.QueryEscape(user), url.QueryEscape(pass), host)
+	return fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=disable", url.QueryEscape(user), url.QueryEscape(pass), host, dbName)
 }

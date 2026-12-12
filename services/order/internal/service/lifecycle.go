@@ -1531,10 +1531,11 @@ func (s *OrderService) retryPaymentByMethod(
 			createPayReq.ExpiresAt = timestamppb.New(*plan.ExpiresAt)
 		}
 
-		// Item F (#6): run CreatePayment with detachedCallerContext (keeps buyer JWT while insulating
-		// from client disconnect, matching CreateCheckout). On ambiguous errors, probe GetPayment(order_group_id)
-		// before returning error so a committed replacement payment is recovered instead of orphaned.
-		payCtx, payCancel := detachedCallerContext(ctx, s.cfg.GRPCCallTimeout)
+		// Item F (#6) + T17 v-14: run CreatePayment with detachedCompensationContext (uses order-service
+		// internal service token while insulating from client disconnect, matching CreateCheckout).
+		// On ambiguous errors, probe GetPayment(order_group_id) before returning error so a committed
+		// replacement payment is recovered instead of orphaned.
+		payCtx, payCancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 		payResp, pErr := s.clients.Payment.CreatePayment(payCtx, createPayReq)
 		payCancel()
 		if pErr != nil {

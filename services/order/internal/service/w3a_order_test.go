@@ -38,7 +38,8 @@ func boolPtr(v bool) *bool { return &v }
 //     (clients.InternalServiceName == "order-service", role == auth.ServiceRole, rawToken == ""),
 //     NOT forwarding the buyer JWT.
 //   - Request carries verified buyer user_id.
-//   - Other user-scoped calls (CreatePayment, GetAddress for buyer) keep the buyer JWT.
+//   - CreatePayment also uses order-service's internal service token (T17 v-14), while user-scoped
+//     calls such as buyer GetAddress preserve the buyer JWT.
 func TestW3A_1_D3_ReservePromotionUsesOrderServiceToken(t *testing.T) {
 	h := newTestHarness()
 	h.promo.breakdown = &promotionv1.DiscountBreakdown{
@@ -74,9 +75,9 @@ func TestW3A_1_D3_ReservePromotionUsesOrderServiceToken(t *testing.T) {
 		t.Fatalf("D3 violation: ReservePromotion user_id = %q, want buyer-1", h.promo.reserveReqs[0].GetUserId())
 	}
 
-	// Verify buyer JWT is preserved on CreatePayment and buyer GetAddress.
-	if len(h.payment.createAuth) != 1 || h.payment.createAuth[0].service != "" || h.payment.createAuth[0].rawToken != "Bearer buyer-secret-jwt" {
-		t.Fatalf("CreatePayment must keep buyer JWT, got %+v", h.payment.createAuth)
+	// Verify CreatePayment uses order-service token (T17 v-14) while buyer GetAddress keeps buyer JWT.
+	if len(h.payment.createAuth) != 1 || h.payment.createAuth[0].service != clients.InternalServiceName || h.payment.createAuth[0].rawToken != "" {
+		t.Fatalf("CreatePayment must use order-service token with empty raw buyer JWT, got %+v", h.payment.createAuth)
 	}
 	buyerAddrAuth := h.user.getAddressAuth["addr-buyer-1"]
 	if buyerAddrAuth.role != "buyer" || buyerAddrAuth.rawToken != "Bearer buyer-secret-jwt" {

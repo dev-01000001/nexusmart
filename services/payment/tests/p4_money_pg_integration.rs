@@ -1597,7 +1597,15 @@ async fn test_pg_p4_item_l_cancel_payment_owner_rbac() {
         .await
         .unwrap();
 
-    for role in ["cskh", "accountant", "ops", "moderator"] {
+    // T17 v-14: CancelPayment is strictly restricted to order-service; reject staff, admin, and even owning buyer.
+    for (role, uid) in [
+        ("buyer", "buyer-owner-l"),
+        ("admin", "admin-l"),
+        ("cskh", "staff-cskh"),
+        ("accountant", "staff-accountant"),
+        ("ops", "staff-ops"),
+        ("moderator", "staff-moderator"),
+    ] {
         let err = grpc
             .cancel_payment(grpc_req_with_token(
                 pb::CancelPaymentRequest {
@@ -1606,30 +1614,30 @@ async fn test_pg_p4_item_l_cancel_payment_owner_rbac() {
                     reason: "unauthorized cancel".into(),
                     expiry_watchdog: false,
                 },
-                &user_jwt(role, &format!("staff-{role}")),
+                &user_jwt(role, uid),
             ))
             .await
             .unwrap_err();
         assert_eq!(
             err.code(),
             tonic::Code::PermissionDenied,
-            "Item L: role={role} must be denied CancelPayment on another user's payment"
+            "Item L + T17 v-14: role={role} uid={uid} must be denied CancelPayment"
         );
     }
 
-    // Owner can cancel their own payment
+    // order-service can cancel the payment
     let ok = grpc
         .cancel_payment(grpc_req_with_token(
             pb::CancelPaymentRequest {
                 payment_id: p.payment.id.to_string(),
                 order_group_id: String::new(),
-                reason: "buyer cancel".into(),
+                reason: "order-service cancel".into(),
                 expiry_watchdog: false,
             },
-            &user_jwt("buyer", "buyer-owner-l"),
+            &service_jwt("order-service"),
         ))
         .await
-        .expect("owner must be allowed to cancel own payment");
+        .expect("order-service must be allowed to cancel payment");
     assert_eq!(
         ok.into_inner().payment.unwrap().status,
         pb::PaymentStatus::Cancelled as i32

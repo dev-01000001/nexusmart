@@ -919,6 +919,7 @@ services:
       GATEWAY_URL: http://gateway:8080
       REDIS_ADDR: ${REDIS_ADDR:-redis:6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ORDER_DATABASE_URL: postgres://${POSTGRES_USER:-nexusmart}:${POSTGRES_PASSWORD:-nexusmart_dev_password}@postgres:5432/order_db?sslmode=disable
       USER_HTTP_URL: http://user:8081
       PRODUCT_HTTP_URL: http://product:8082
       CART_HTTP_URL: http://cart:8083
