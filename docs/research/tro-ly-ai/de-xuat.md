@@ -9,7 +9,9 @@ Mức tin cậy của từng nguồn:
 - **Shopify**: đọc trực tiếp trên help.shopify.com.
 - **Gorgias** (Playground, giọng điệu, chuyển người) và **Intercom** (Guidance có danh mục, mẫu, theo giờ làm việc, bản nháp): đọc trực tiếp các trang chính.
 - **Shopee, Sapo, Haravan, Tidio**: chỉ có báo cáo agy. Riêng Shopee, URL gốc trả 404, và một nguồn phụ trái với báo cáo ở điểm tỉ lệ phản hồi. Mọi con số của 4 nền tảng này coi là `inferred`.
-- **Trang cần đăng nhập** (admin Shopify dùng thử, Kênh Người Bán Shopee): chưa xem tận mắt, xem mục Câu hỏi.
+- **Trang cần đăng nhập**: xem tận mắt ở [`shopify-tan-mat.md`](shopify-tan-mat.md) và [`shopee-tan-mat.md`](shopee-tan-mat.md).
+  - Shopify: xem được Chính sách và Sidekick. Inbox cần gói trả phí nên không xem được màn cài đặt tác nhân AI.
+  - Shopee: tài khoản chưa mở shop, mọi trang chuyển về trang đăng ký người bán.
 
 ## 1. Lỗi (P0, làm trước mọi cải tiến)
 
@@ -42,7 +44,7 @@ Cột "Shopee/khác" là `inferred` nếu không ghi khác.
 
 | Hạng mục | Shopify (observed) | Shopee / nền tảng khác | NexusMart hiện tại | Đề xuất | Công sức | Rủi ro hồi quy | Tiêu chí nghiệm thu | Ưu tiên |
 |---|---|---|---|---|---|---|---|---|
-| **Bật/tắt trên website** | 3 chế độ: tất cả / chỉ khi nhân viên vắng / không bao giờ | Shopee: công tắc + lịch 24/7, ban đêm, cuối tuần. Tidio: luôn bật / chỉ khi offline. | Công tắc `layout.slots.assistant` trong trình sửa website, phải xuất bản site mới có hiệu lực | Công tắc "Hiện trợ lý trên website" ngay đầu trang, có hiệu lực ngay (lưu ở `assistant`; `SiteSupportDock` ẩn lựa chọn "Trợ lý AI" khi tắt). Chế độ "chỉ ngoài giờ làm việc" để P2. | S | Hai công tắc (site và trợ lý) có thể lệch nhau, nên nhờ phiên 1 đổi công tắc trong trình sửa thành đường dẫn (D3) | Bật/tắt ≤ 2 click từ menu; website đổi ngay sau khi tải lại | P1 |
+| **Bật/tắt trên website** | 3 chế độ: tất cả / chỉ khi nhân viên vắng / không bao giờ | Shopee: công tắc + lịch 24/7, ban đêm, cuối tuần. Tidio: luôn bật / chỉ khi offline. | Công tắc `layout.slots.assistant` trong trình sửa website, phải xuất bản site mới có hiệu lực | Công tắc "Hiện trợ lý trên website" ngay đầu trang, có hiệu lực ngay (lưu ở `assistant`; `SiteSupportDock` ẩn lựa chọn "Trợ lý AI" khi tắt). Chế độ "chỉ ngoài giờ làm việc" để P2. Riêng Sidekick của Shopify khuyên bắt đầu ở chế độ này rồi mới mở rộng, nên chủ dự án có thể nâng lên P1. | S | Hai công tắc (site và trợ lý) có thể lệch nhau, nên nhờ phiên 1 đổi công tắc trong trình sửa thành đường dẫn (D3) | Bật/tắt ≤ 2 click từ menu; website đổi ngay sau khi tải lại | P1 |
 | **Tên, lời chào** | Persona do hệ thống soạn, người bán sửa. Lời chào ở theme editor; để trống thì tự sinh theo tên cửa hàng. | Tidio: tên ≤ 20 ký tự, mặc định "Lyro". Gorgias: lời chào ≤ 600. Shopee: tin tự động ≤ 600. | Cố định "Trợ lý AI" và "Hỏi nhanh tại {tên}" | Tên trợ lý ≤ 30 ký tự (mặc định "Trợ lý AI"); nhãn "AI" trên widget **luôn hiện**, người bán không gỡ được (giống Shopify). Lời chào ≤ 300 ký tự. Cả hai qua guardrail, lọc từ cấm, chặn tên giả danh ("NexusMart", "quản trị", "nhân viên"). | S | Chữ trên widget đổi; e2e-web so chữ thì sửa | Đổi lời chào và xem lại trên website ≤ 4 click; tên chứa "NexusMart" bị từ chối kèm lý do | P1 |
 | **Giọng điệu** | Persona viết tự do (giọng, phong cách phục vụ), không ghi đè được cài đặt và an toàn | Intercom: 5 mức + độ dài 3 mức. Gorgias, Tidio: vài mức có sẵn + tuỳ chỉnh. Haravan: xưng hô theo vùng miền. | Cố định trang trọng (quy tắc 1 của prompt cấm "nhé, nha, ạ") | **Hỏi chủ dự án.** Đề xuất 2 mức có sẵn: "Trang trọng" (mặc định, như hiện nay) và "Thân thiện" (cho dùng "ạ", "nhé" theo hướng dẫn giọng văn của phiên 5). Không cho viết persona tự do ở vòng này. | S | Đổi quy tắc 1 của prompt, nên chạy lại toàn bộ eval | Eval 100 ca vẫn đạt với cả 2 mức | P1 (chờ duyệt) |
 | **Kiến thức của cửa hàng** | Dữ kiện nằm ở sản phẩm, `Settings > Policies`, trang công khai, Knowledge Base FAQ; persona không phải nguồn dữ kiện | Shopee: Hỏi-Đáp 3 nhóm, câu hỏi 80 / trả lời 500 ký tự. Tidio: Q&A tay + quét web. Gorgias: Guidance ≤ 100 mục. Sapo: 6 tình huống mặc định + FAQ. | Chỉ tài liệu chung của sàn (L1) | (1) Tự dùng khối chính sách đã xuất bản trên website (L1). (2) "Câu hỏi thường gặp cho trợ lý": tối đa 30 mục, câu hỏi ≤ 150, trả lời ≤ 1.000 ký tự, nhóm Giao hàng / Đổi trả / Bảng size / Khác, bật/tắt từng mục. Lưu ở `assistant_db` (migration `000006`). Kiểm guardrail và từ cấm **khi lưu** (từ chối kèm lý do) và khi đọc. Đưa vào model trong thẻ `<untrusted_shop_knowledge>`, sau điểm cache. Quy định sàn thắng khi trái nhau. | M | Prompt dài hơn, chi phí token tăng, cache phần tĩnh vẫn giữ. Rủi ro chèn lệnh, nên thêm ca eval. | Thêm 1 câu hỏi ≤ 4 click; trợ lý trả lời theo câu đó ngay lần hỏi kế tiếp; câu có chèn lệnh bị từ chối khi lưu | P1 |
@@ -72,6 +74,7 @@ Cột "Shopee/khác" là `inferred` nếu không ghi khác.
 - **Tính phí theo lượt hoặc theo điểm (Sapo, Haravan, Tidio)**: chỉ đặt hạn mức chống lạm dụng.
 - **Chế tài tỉ lệ phản hồi kiểu Shopee, kênh MXH (Sapo, Haravan)**: không hợp website cửa hàng độc lập.
 - **Sidekick / trợ lý quản trị đa bước**: ngoài phạm vi.
+- **Quy tắc đổi trả có cấu trúc theo cửa hàng (Shopify "Quy tắc trả lại và hủy")**: để sau. Vòng này thời hạn đổi trả theo quy định chung của sàn (7 ngày), trợ lý nêu quy định sàn khi văn bản của cửa hàng nói khác.
 
 ## 6. Đề xuất cho phần dùng chung (file phiên khác sở hữu)
 
