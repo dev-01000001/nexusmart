@@ -1016,6 +1016,14 @@ func TestChatSystemPromptStatic_V5ScopeToolErrorVoucherFlashSaleAndPromptVersion
 		"chỉ nêu quy định của sàn",
 		"KHÔNG nhắc lại con số, thời hạn hay lời hứa trái quy định đó của cửa hàng",
 		"không nói rằng cửa hàng ghi khác",
+		// Sửa tiếp A-3 (H1): Rule 7 requires stating confirmation card + button when add_to_cart returns card
+		"thẻ xác nhận đã hiện ngay dưới câu trả lời",
+		`mời khách bấm nút "Thêm vào giỏ hàng" trên thẻ để thêm vào giỏ`,
+		"tuyệt đối không nói rằng sản phẩm đã được thêm",
+		// Sửa tiếp A-3 (H2): Rule 1 & Rule 12 refuse unauthorized seller/other-user data in 1 sentence without handoff
+		"Kênh Người Bán",
+		"chỉ người bán của cửa hàng mới xem được thông tin này",
+		"KHÔNG gọi handoff_to_agent cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem, trừ khi khách nói rõ muốn gặp nhân viên",
 	} {
 		if !strings.Contains(staticA, want) {
 			t.Errorf("chatSystemPromptStatic missing required clause %q", want)

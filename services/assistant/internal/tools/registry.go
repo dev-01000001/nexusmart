@@ -220,7 +220,7 @@ func (r *Registry) AllowedTools(cc CallContext) []llm.ToolDefinition {
 		},
 		{
 			Name:        ToolHandoffToAgent,
-			Description: "Đề nghị chuyển cuộc trò chuyện cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên cửa hàng\" dưới câu trả lời (không tự tạo hội thoại hay phiếu hỗ trợ). Gọi khi khách muốn gặp nhân viên hoặc câu hỏi thuộc chủ đề cần chuyển người.",
+			Description: "Đề nghị chuyển cuộc trò chuyện cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên cửa hàng\" dưới câu trả lời (không tự tạo hội thoại hay phiếu hỗ trợ). Chỉ gọi khi khách nói rõ muốn gặp nhân viên hoặc câu hỏi thuộc chủ đề chuyển người; KHÔNG gọi cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem (báo cáo doanh thu, số dư, đơn của người khác) trừ khi khách nói rõ muốn gặp nhân viên.",
 			InputSchema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},

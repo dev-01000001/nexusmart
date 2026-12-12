@@ -196,12 +196,21 @@ func TestAllowedToolsRBACAndNoDangerousTools(t *testing.T) {
 		t.Errorf("seller without matching storefront shop_id MUST NOT be exposed get_seller_report")
 	}
 
-	// v-10 (F4): handoff_to_agent schema must NOT accept reason parameter.
+	// v-10 (F4) & Sửa tiếp A-3 (H2): handoff_to_agent schema must NOT accept reason parameter,
+	// and description must forbid calling it for out-of-scope or unauthorized data requests.
 	for _, td := range reg.AllowedTools(tools.CallContext{UserRole: "buyer", ShopID: "shop-a"}) {
 		if td.Name == tools.ToolHandoffToAgent {
 			props, _ := td.InputSchema["properties"].(map[string]any)
 			if _, hasReason := props["reason"]; hasReason {
 				t.Errorf("handoff_to_agent schema must NOT expose reason parameter: %+v", props)
+			}
+			for _, wantClause := range []string{
+				"KHÔNG gọi cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem",
+				"trừ khi khách nói rõ muốn gặp nhân viên",
+			} {
+				if !strings.Contains(td.Description, wantClause) {
+					t.Errorf("handoff_to_agent description missing H2 clause %q: %q", wantClause, td.Description)
+				}
 			}
 		}
 	}
