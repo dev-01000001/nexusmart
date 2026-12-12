@@ -51,6 +51,7 @@ import {
   getShopStatusMeta,
 } from "./types.ts";
 import { isoToVnLocalInput, resolveSubmitVnDatetimeLocal } from "../admin/adminMeta.ts";
+import { endsWithSentencePunctuation } from "./sellerHelpers.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -895,5 +896,27 @@ test("qa-order4-10: countSellerGmvOrders matches SQL GMV filter (excludes PENDIN
       orders_by_status: [],
     }),
     55
+  );
+});
+
+test("endsWithSentencePunctuation prevents duplicate periods after rejection reasons", () => {
+  assert.equal(endsWithSentencePunctuation("x"), false);
+  assert.equal(endsWithSentencePunctuation("x."), true);
+  assert.equal(endsWithSentencePunctuation("x. "), true);
+  assert.equal(endsWithSentencePunctuation("x…"), true);
+  assert.equal(endsWithSentencePunctuation("x!"), true);
+  assert.equal(endsWithSentencePunctuation("x?"), true);
+  assert.equal(endsWithSentencePunctuation(""), false);
+  assert.equal(endsWithSentencePunctuation("   "), false);
+
+  const productFormSrc = readFileSync(resolve(__dirname, "ProductFormView.tsx"), "utf8");
+  assert.equal(
+    productFormSrc.includes("</strong>. Chỉnh sửa"),
+    false,
+    "ProductFormView must not unconditionally append a period after rejection_reason"
+  );
+  assert.ok(
+    productFormSrc.includes("endsWithSentencePunctuation("),
+    "ProductFormView must guard the trailing period with endsWithSentencePunctuation"
   );
 });
