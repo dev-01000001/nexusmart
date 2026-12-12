@@ -53,7 +53,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 | P2 | `GET /api/shops/locations` có đăng nhập nhưng trả `Cache-Control: public, max-age=300` kèm `Set-Cookie` xoay vòng (v-32) | Nếu proxy hay CDN lưu cache thì lộ cookie phiên | 4 hoặc 6 (BFF) |
 | P2 | Trợ lý trả báo cáo tài chính của cửa hàng mình khi người bán hỏi trên website cửa hàng khác (v-10). `add_to_cart` tự xác nhận (v-09) | Người bán và người mua | 2 |
 | P2 | Cấm lọc IP của chat bỏ sót NAT64 và vài dải đặc biệt, không giới hạn cổng, và lộ thông tin DNS nội bộ (v-11) | SSRF từ người mua | 6 |
-| P2 | `/metrics` và `/readyz` mở ra ngoài. `/api/metrics` tin `X-Forwarded-For` giả được (v-13, v-36) | Lộ thông tin nội bộ | 6 |
+| P2 | `/metrics` và `/readyz` mở ra ngoài. `/api/metrics` tin `X-Forwarded-For` giả được (v-13, v-36). Prod không có `METRICS_TOKEN` mà lại đặt `TRUST_PROXY_HEADERS=true`, nên v-36 dễ với tới hơn | Lộ thông tin nội bộ | 6 |
 
 **B. Lệch mô hình tin cậy nội bộ.** Chỉ với được khi đã vào mạng nội bộ. Sửa để đúng luật số 10 của `AGENTS.md`. Đây cũng là mục 3 và 4 còn mở của báo cáo 0A.
 
@@ -88,7 +88,7 @@ Cột "Ưu tiên" dưới đây là tôi xếp để quyết định sửa trư�
 
 **E. Đầu mối critic chưa audit.** Ghi `deferred` trong ledger. Bước 5 kiểm trước khi chốt bản:
 
-- Đổi hàng (`services/order/internal/service/returns.go` `validateExchangeSKU`, khoảng dòng 1976–2017) không so giá SKU mới với SKU đã mua trước khi tạo đơn thay thế 0₫. Nếu đúng thì người mua đổi được sang SKU đắt hơn mà không trả thêm. **Có thể P1.**
+- Đổi hàng (`services/order/internal/service/returns.go` `validateExchangeSKU`, khoảng dòng 1976–2017) không so giá SKU mới với SKU đã mua trước khi tạo đơn thay thế 0₫. Người mua chọn SKU muốn đổi, nhưng người bán phải chấp nhận (`returns.go:2062-2087`), nên người mua không tự làm được một mình. Cần xem UI của người bán có hiện chênh giá không. Tạm xếp P2.
 - Gateway nhận `sales_channel=MARKETPLACE` gửi tường minh, nên gọi API thẳng thì dùng được voucher sàn và xu mà STOREFRONT cấm.
 - Sổ cái, escrow, payout và đối soát COD của payment chưa được audit theo góc logic nghiệp vụ.
 - Web Push: thiếu dải IP chặn, `ips[0]` gây panic khi DNS trả rỗng, và circuit breaker dùng chung cho mọi cửa hàng.

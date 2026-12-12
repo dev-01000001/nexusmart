@@ -4,7 +4,7 @@
 
 | Phần | Hiện trạng | Thiếu |
 |---|---|---|
-| Chạy bằng compose | `make up` build 13 service và web từ mã nguồn (15 khối `build:`, không có `image:`). `make demo-reset` = `down -v` → `up --wait` → `seed` | Không gắn phiên bản cho image. Lần đầu build mất khoảng 17 phút. Stack chạy tốn khoảng 3,5 GB RAM (đo trên stack audit) |
+| Chạy bằng compose | `make up` build 13 service và web từ mã nguồn (15 khối `build:`, không có `image:`). `make demo-reset` = `down -v` → `up --wait` → `seed` | Không gắn phiên bản cho image. Lần đầu build mất khoảng 17 phút. Stack chạy tốn khoảng 3,7 GB RAM cho 30 container, tính cả bộ observability (đo trên stack audit) |
 | File `.env` | `.env.example` có khoá dev (`ALLOW_DEV_KEYS`), mock thanh toán và vận chuyển | Chưa thử trên một bản clone sạch |
 | Dữ liệu mẫu | `tools/seed/seed.mjs` có 3 lớp (Nền / Trưng bày / Hoạt động), idempotent | Ảnh sản phẩm lấy từ `tools/seed/.cache/images` (23 MB), thư mục này bị gitignore. Người chấm clone về sẽ không có ảnh. e2e làm bẩn dữ liệu mẫu (`loi.md` L-09) |
 | Helm/K8s | 14 chart trong `deploy/helm` (tag `0.1.0`), `deploy/k8s` có `deploy.sh`, `rollback.sh`, `create-secrets.sh`, CNPG, cấu hình kind | Tag chưa khớp phiên bản phát hành |
