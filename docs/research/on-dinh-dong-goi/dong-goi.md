@@ -24,7 +24,7 @@
    - Sau đó `up --wait`, rồi seed hai lớp Nền và Trưng bày.
    - In ra URL và tài khoản.
    - Có hai cách lấy image, cần chủ dự án chọn:
-     - (a) Build từ mã nguồn: khoảng 17 phút, không cần mạng ngoài trừ khi tải base image.
+     - (a) Build từ mã nguồn: khoảng 17 phút. **Cần mạng ngoài:** ngoài base image, `next/font/google` tải 5 font từ Google Fonts lúc `npm run build`. Gate 12/12 23:44 đã đỏ vì `ETIMEDOUT` khi máy tải cao (Be Vietnam Pro, IBM Plex Sans, Plus Jakarta Sans, Work Sans). Máy chấm mạng yếu hoặc không có mạng sẽ không build được web. Cách bỏ phụ thuộc: chuyển sang `next/font/local` với file font trong repo (kiểm giấy phép OFL), việc của phiên sở hữu `web/src/styles` hoặc layout site.
      - (b) File `docker-compose.release.yml` kéo image đã build sẵn, từ GHCR hoặc từ file `docker save` kèm theo.
 3. **Dữ liệu demo sạch.**
    - Đưa ảnh seed vào repo (cần kiểm giấy phép ảnh), hoặc để seed dùng ảnh thay thế khi thiếu thư mục cache.
