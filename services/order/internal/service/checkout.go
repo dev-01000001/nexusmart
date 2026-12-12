@@ -427,8 +427,9 @@ func (s *OrderService) CreateCheckout(ctx context.Context, req *orderv1.CreateCh
 		}
 	}
 
-	// Saga Step 1: Reserve Stock (atomic optimistic locking, idempotent by checkoutGroupID).
-	if _, err := s.clients.Product.ReserveStock(ctx, &productv1.ReserveStockRequest{
+	// Saga Step 1: Reserve Stock (atomic optimistic locking, idempotent by checkoutGroupID)
+	// using order-service's internal service token (v-07).
+	if _, err := s.clients.Product.ReserveStock(clients.WithInternalAdminContext(ctx), &productv1.ReserveStockRequest{
 		OrderId: checkoutGroupID,
 		Items:   allStockItems,
 	}); err != nil {

@@ -61,7 +61,7 @@ func TestW2B_Round3_ReleaseStockTombstoneSemantics(t *testing.T) {
 	}
 
 	// 4. Late ReserveStock after tombstone is still rejected and leaves reserved_stock == 0.
-	if _, err := srv.ReserveStock(ctxWithRole("buyer-r3-tomb", "buyer", ""), &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(svcCtx, &productv1.ReserveStockRequest{
 		OrderId: orderID,
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 2}},
 	}); status.Code(err) != codes.FailedPrecondition {
@@ -87,25 +87,25 @@ func TestW2B_Round3_ReleaseAndConfirmStock_RequireServiceOrAdmin(t *testing.T) {
 	})
 	skuID := prod.GetSkus()[0].GetId()
 
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(svcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-r3-auth-rel",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 2}},
 	}); err != nil {
 		t.Fatalf("ReserveStock rel: %v", err)
 	}
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(svcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-r3-auth-conf",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 2}},
 	}); err != nil {
 		t.Fatalf("ReserveStock conf: %v", err)
 	}
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(svcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-r3-auth-admin-rel",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
 	}); err != nil {
 		t.Fatalf("ReserveStock admin rel: %v", err)
 	}
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(svcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-r3-auth-admin-conf",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 1}},
 	}); err != nil {

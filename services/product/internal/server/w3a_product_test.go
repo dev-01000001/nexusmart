@@ -100,7 +100,7 @@ func TestW3A_D2_GetSKUsBatch_RedactionMatrix(t *testing.T) {
 	skuDeactivated := findSKUByCode(t, activeAndInactiveResp.GetProduct().GetSkus(), "D2-INACT")
 
 	// Reserve 2 units on active SKU so reserved_stock is non-zero in assertions.
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 		OrderId: "ord-d2-res-act",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuActive.GetId(), Quantity: 2}},
 	}); err != nil {

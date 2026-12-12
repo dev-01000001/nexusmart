@@ -420,7 +420,7 @@ func TestW3B3_B1_SearchOutboxSync_AllTransitions(t *testing.T) {
 	}
 
 	// 6b. ConfirmStock drains 3 -> 0 (APPROVED -> OUT_OF_STOCK) -> 1 product.upserted.
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 		OrderId: "ord-drain-1", Items: []*productv1.StockReservationItem{{SkuId: sku.GetId(), Quantity: 3}},
 	}); err != nil {
 		t.Fatalf("ReserveStock 3: %v", err)

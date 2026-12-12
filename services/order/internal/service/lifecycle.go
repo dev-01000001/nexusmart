@@ -913,9 +913,9 @@ func (s *OrderService) SellerShipOrder(ctx context.Context, req *orderv1.SellerS
 		return nil, status.Error(codes.FailedPrecondition, "Yêu cầu tạo vận đơn đã quá hạn. Vui lòng thử lại.")
 	}
 
-	// Always call CreateShipment (idempotent on shipping side: returns live shipment or creates
-	// a replacement if a previous shipment was cancelled during a partial cancel failure).
-	shipResp, err := s.clients.Shipping.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{
+	// Always call CreateShipment using order-service's internal service token (v-16; idempotent on
+	// shipping side: returns live shipment or creates a replacement if a previous shipment was cancelled).
+	shipResp, err := s.clients.Shipping.CreateShipment(clients.WithInternalAdminContext(ctx), &shippingv1.CreateShipmentRequest{
 		OrderId:      agg.Order.ID,
 		OrderCode:    agg.Order.OrderCode,
 		ShopId:       agg.Order.ShopID,

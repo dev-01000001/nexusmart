@@ -23,7 +23,7 @@ import (
 const (
 	internalServiceRPC = "/nexusmart.product.v1.ProductService/ReleaseStock"
 	restockServiceRPC  = "/nexusmart.product.v1.ProductService/RestockOrderItems"
-	internalUserRPC    = "/nexusmart.product.v1.ProductService/ReserveStock"
+	internalUserRPC    = "/nexusmart.product.v1.ProductService/UpdateStock"
 	publicRPC          = "/nexusmart.product.v1.ProductService/GetProduct"
 )
 
@@ -226,6 +226,7 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.user.v1.UserService/RecordShopViolation":         {"product-service", "order-service", "promotion-service"},
 		"/nexusmart.user.v1.UserService/GetShopBankAccountForPayout": {"payment-service"},
 		"/nexusmart.user.v1.UserService/GetShopInternal":             {"order-service", "shipping-service", "notification-service", "search-service"},
+		"/nexusmart.product.v1.ProductService/ReserveStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ReleaseStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/ConfirmStock":          {"order-service"},
 		"/nexusmart.product.v1.ProductService/RestockOrderItems":     {"order-service"},
@@ -321,7 +322,6 @@ func TestGRPCInterceptorContractAllowlist(t *testing.T) {
 		"/nexusmart.product.v1.ProductService/DeleteProduct",
 		"/nexusmart.product.v1.ProductService/AdminReviewProduct",
 		"/nexusmart.product.v1.ProductService/UpdateStock",
-		"/nexusmart.product.v1.ProductService/ReserveStock",
 		"/nexusmart.product.v1.ProductService/CreateReview",
 		"/nexusmart.product.v1.ProductService/ListOrderReviews",
 		"/nexusmart.product.v1.ProductService/CreateBannedKeyword",

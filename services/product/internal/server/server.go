@@ -1907,11 +1907,8 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "authentication required")
 	}
-	if strings.TrimSpace(claims.Service) != "" {
-		return nil, status.Error(codes.PermissionDenied, "service token not allowed on ReserveStock")
-	}
-	if strings.TrimSpace(claims.UserID()) == "" {
-		return nil, status.Error(codes.Unauthenticated, "authentication required")
+	if claims.Service != "order-service" {
+		return nil, status.Error(codes.PermissionDenied, "only order-service may reserve stock")
 	}
 	orderID := strings.TrimSpace(req.GetOrderId())
 	if orderID == "" {
@@ -2019,6 +2016,7 @@ func (s *Server) ReserveStock(ctx context.Context, req *productv1.ReserveStockRe
 					ReservedBefore: sku.ReservedStock,
 					ReservedAfter:  updated.ReservedStock,
 					Reason:         "order stock reservation",
+					ActorID:        claims.Service,
 				}); histErr != nil {
 					return histErr
 				}

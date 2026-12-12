@@ -583,7 +583,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 		if err != nil || relResp.GetReleased() || relResp.GetAlreadyReleased() {
 			t.Fatalf("early ReleaseStock (1st tombstone): want Released=false AlreadyReleased=false, got resp=%+v err=%v", relResp, err)
 		}
-		if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+		if _, err := srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 			OrderId: earlyOrder,
 			Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 4}},
 		}); status.Code(err) != codes.FailedPrecondition {
@@ -610,7 +610,7 @@ func TestPGStore_W2BIntegration(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				<-start
-				_, _ = srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+				_, _ = srv.ReserveStock(ctxWithService("order-service"), &productv1.ReserveStockRequest{
 					OrderId: raceOrd,
 					Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 3}},
 				})

@@ -155,7 +155,7 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 		t.Fatalf("G3: shipment address fields not persisted: %+v", savedSh)
 	}
 
-	// Seller wrong shop & unauthorized staff/buyer remain denied.
+	// All end-user roles (seller, cskh, ops) are denied on CreateShipment (v-16: order-service only).
 	if _, err := client.CreateShipment(signUser("seller-2", auth.RoleSeller, "shop-2"), &shippingv1.CreateShipmentRequest{
 		OrderId: "ord-g3-wrong-shop", ShopId: "shop-1", CarrierCode: carrier.CodeMockExpress, WeightGrams: 500,
 	}); status.Code(err) != codes.PermissionDenied {
@@ -168,13 +168,13 @@ func TestShippingGRPC_W3B3_G3_CreateShipmentServiceTokenAuth(t *testing.T) {
 	}
 	if _, err := client.CreateShipment(signUser("ops-1", auth.RoleOps, ""), &shippingv1.CreateShipmentRequest{
 		OrderId: "ord-g3-ops", ShopId: "shop-1", CarrierCode: carrier.CodeMockExpress, WeightGrams: 500,
-	}); err != nil {
-		t.Fatalf("ops (orders.review.resolve) expected allow, got %v", err)
+	}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("ops code=%v, want PermissionDenied", status.Code(err))
 	}
 }
 
 func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
-	sellerCtx := ctxWithRole("seller-1", auth.RoleSeller, "shop-1")
+	orderSvcCtx := ctxWithService("order-service")
 
 	t.Run("MockCarrier_EnqueuesWithoutSyncCarrierCall_AndIdempotentAndAlreadyExisted", func(t *testing.T) {
 		repo := newStubRepo()
@@ -199,7 +199,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 			},
 		}
 
-		resp1, err := srv.CreateShipment(sellerCtx, req)
+		resp1, err := srv.CreateShipment(orderSvcCtx, req)
 		if err != nil {
 			t.Fatalf("G4 enqueue_only CreateShipment failed: %v", err)
 		}
@@ -224,7 +224,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		}
 
 		// Idempotent replay while queued returns same job_id without calling carrier.
-		resp2, err := srv.CreateShipment(sellerCtx, req)
+		resp2, err := srv.CreateShipment(orderSvcCtx, req)
 		if err != nil || !resp2.GetQueued() || resp2.GetJobId() != resp1.GetJobId() {
 			t.Fatalf("G4 enqueue_only replay want same job_id=%s, got resp=%+v err=%v", resp1.GetJobId(), resp2, err)
 		}
@@ -233,7 +233,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		}
 
 		// When an active shipment already exists, enqueue_only returns already_existed=true and 0 new jobs.
-		syncResp, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		syncResp, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-existing",
 			ShopId:      "shop-1",
 			CarrierCode: carrier.CodeMockExpress,
@@ -243,7 +243,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 			t.Fatalf("seed existing shipment: resp=%+v err=%v", syncResp, err)
 		}
 		jobsBefore := len(repo.jobs)
-		enqExisting, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		enqExisting, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-existing",
 			ShopId:      "shop-1",
 			CarrierCode: carrier.CodeMockExpress,
@@ -281,7 +281,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		srv := New(svc)
 
 		// Missing GHN mapping on unsupported offshore ward (26732 Con Dao) fails immediately with FailedPrecondition, 0 jobs, 0 HTTP calls.
-		_, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		_, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-ghn-nomap",
 			ShopId:      "shop-1",
 			CarrierCode: carrier.CodeGHN,
@@ -311,7 +311,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		})
 		svcNoTok := service.NewShippingService(repo, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), ghnNoTok), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 		srvNoTok := New(svcNoTok)
-		_, err = srvNoTok.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		_, err = srvNoTok.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-ghn-nomap-notok",
 			ShopId:      "shop-1",
 			CarrierCode: carrier.CodeGHN,
@@ -329,7 +329,7 @@ func TestShippingGRPC_W3B3_G4_CreateShipmentEnqueueOnly(t *testing.T) {
 		}
 
 		// Valid GHN-mapped ward (26740 Ben Nghe, HCMC) in GHN sandbox enqueues with 0 HTTP calls synchronously.
-		respOK, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+		respOK, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 			OrderId:     "ord-g4-ghn-mapped",
 			ShopId:      "shop-1",
 			CarrierCode: carrier.CodeGHN,
@@ -356,12 +356,9 @@ func TestShippingGRPC_CreateShipment_ForwardsOrderCode(t *testing.T) {
 	agg := carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), carrier.NewMockExpressAdapter())
 	svc := service.NewShippingService(repo, agg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv := New(svc)
-	sellerCtx := auth.WithClaims(context.Background(), &auth.Claims{
-		Role:   auth.RoleSeller,
-		ShopID: "shop-1",
-	})
+	orderSvcCtx := ctxWithService("order-service")
 
-	resp, err := srv.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+	resp, err := srv.CreateShipment(orderSvcCtx, &shippingv1.CreateShipmentRequest{
 		OrderId:     "ord-grpc-oc-1",
 		OrderCode:   "NM-20261202-GRPC0001",
 		ShopId:      "shop-1",

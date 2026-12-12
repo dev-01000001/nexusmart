@@ -134,13 +134,10 @@ func (s *trustDownstreamStub) CreateReturnShipment(ctx context.Context, req *shi
 }
 
 func (s *trustDownstreamStub) CreateShipment(ctx context.Context, req *shippingv1.CreateShipmentRequest) (*shippingv1.CreateShipmentResponse, error) {
-	c, ok := auth.ClaimsFromContext(ctx)
-	if !ok || c.Service != "" {
-		return nil, status.Error(codes.PermissionDenied, "end-user JWT required")
+	// v-16: Shipping.CreateShipment accepts ONLY order-service's internal service token.
+	if err := s.requireServiceClaims(ctx, "Shipping.CreateShipment"); err != nil {
+		return nil, err
 	}
-	s.mu.Lock()
-	s.seenUserMethods["Shipping.CreateShipment"]++
-	s.mu.Unlock()
 	return &shippingv1.CreateShipmentResponse{
 		Shipment: &shippingv1.Shipment{
 			ShipmentId:   "shp-fwd-trust-1",
@@ -189,8 +186,9 @@ func (s *trustDownstreamStub) GetSKUsBatch(ctx context.Context, _ *productv1.Get
 }
 
 func (s *trustDownstreamStub) ReserveStock(ctx context.Context, _ *productv1.ReserveStockRequest) (*productv1.ReserveStockResponse, error) {
-	if c, ok := auth.ClaimsFromContext(ctx); !ok || c.Service != "" {
-		return nil, status.Error(codes.PermissionDenied, "end-user JWT required")
+	// v-07: Product.ReserveStock accepts ONLY order-service's internal service token.
+	if err := s.requireServiceClaims(ctx, "Product.ReserveStock"); err != nil {
+		return nil, err
 	}
 	return &productv1.ReserveStockResponse{Reserved: true}, nil
 }
@@ -490,33 +488,41 @@ func TestGRPCTrust_OrderJobsAndConsumersRealAuthInterceptor(t *testing.T) {
 			}
 		}
 
-		// Public RPC (User.GetShop) and user-only false RPCs MUST reject service tokens with PermissionDenied.
+		// Public RPC (User.GetShop) MUST reject service tokens with PermissionDenied.
 		if _, e := rawUser.GetShop(goodSvcCtx, &userv1.GetShopRequest{ShopId: "shop-1"}); status.Code(e) != codes.PermissionDenied {
 			t.Fatalf("User.GetShop with service token: got %v, want PermissionDenied", e)
 		}
-		if _, e := rawShip.CreateShipment(goodSvcCtx, &shippingv1.CreateShipmentRequest{OrderId: "o1"}); status.Code(e) != codes.PermissionDenied {
-			t.Fatalf("Shipping.CreateShipment with service token: got %v, want PermissionDenied", e)
-		}
-		if _, e := rawProd.ReserveStock(goodSvcCtx, &productv1.ReserveStockRequest{OrderId: "g1"}); status.Code(e) != codes.PermissionDenied {
-			t.Fatalf("Product.ReserveStock with service token: got %v, want PermissionDenied", e)
-		}
 
-		// D3: Promotion.ReservePromotion MUST accept order-service token (with user_id),
-		// and reject buyer JWT, admin JWT, and other service tokens with PermissionDenied.
+		// D3 / v-07 / v-16: Promotion.ReservePromotion, Product.ReserveStock, and Shipping.CreateShipment
+		// MUST accept order-service token and reject buyer/seller/admin JWTs and other service tokens with PermissionDenied.
 		buyerTok, _, _, _ := users.SignAccessToken("buyer-1", "buyer", "")
+		sellerTok, _, _, _ := users.SignAccessToken("seller-1", "seller", "shop-1")
 		adminTok, _, _, _ := users.SignAccessToken("admin-1", "admin", "")
 		otherSvcTok, _ := authtest.SignServiceToken("order-trust-service-key", "payment-service", auth.ServiceTokenTTL)
 		for label, ctx := range map[string]context.Context{
 			"buyer JWT":           auth.InjectOutgoingGRPC(context.Background(), buyerTok),
+			"seller JWT":          auth.InjectOutgoingGRPC(context.Background(), sellerTok),
 			"admin JWT":           auth.InjectOutgoingGRPC(context.Background(), adminTok),
 			"other service token": auth.InjectOutgoingGRPC(context.Background(), otherSvcTok),
 		} {
 			if _, e := rawPromo.ReservePromotion(ctx, &promotionv1.ReservePromotionRequest{OrderId: "g1", UserId: "buyer-1"}); status.Code(e) != codes.PermissionDenied {
 				t.Fatalf("Promotion.ReservePromotion with %s: got %v, want PermissionDenied", label, e)
 			}
+			if _, e := rawProd.ReserveStock(ctx, &productv1.ReserveStockRequest{OrderId: "g1"}); status.Code(e) != codes.PermissionDenied {
+				t.Fatalf("Product.ReserveStock with %s: got %v, want PermissionDenied", label, e)
+			}
+			if _, e := rawShip.CreateShipment(ctx, &shippingv1.CreateShipmentRequest{OrderId: "o1", ShopId: "shop-1"}); status.Code(e) != codes.PermissionDenied {
+				t.Fatalf("Shipping.CreateShipment with %s: got %v, want PermissionDenied", label, e)
+			}
 		}
 		if _, e := rawPromo.ReservePromotion(goodSvcCtx, &promotionv1.ReservePromotionRequest{OrderId: "g1", UserId: "buyer-1"}); e != nil {
 			t.Fatalf("Promotion.ReservePromotion with order-service token: got %v, want nil", e)
+		}
+		if _, e := rawProd.ReserveStock(goodSvcCtx, &productv1.ReserveStockRequest{OrderId: "g1"}); e != nil {
+			t.Fatalf("Product.ReserveStock with order-service token: got %v, want nil", e)
+		}
+		if _, e := rawShip.CreateShipment(goodSvcCtx, &shippingv1.CreateShipmentRequest{OrderId: "o1", ShopId: "shop-1"}); e != nil {
+			t.Fatalf("Shipping.CreateShipment with order-service token: got %v, want nil", e)
 		}
 		// User.GetShopInternal MUST reject end-user JWTs and accept service tokens.
 		for label, uCtx := range map[string]context.Context{

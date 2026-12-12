@@ -2113,8 +2113,8 @@ func (s *OrderService) executeReturnExchange(
 	replacementOrderID := uuid.NewString()
 	replacementOrderCode := generateOrderCode(now)
 
-	// Reserve replacement SKU stock using caller's verified end-user JWT (Product.ReserveStock rejects service tokens).
-	if _, rErr := s.clients.Product.ReserveStock(ctx, &productv1.ReserveStockRequest{
+	// Reserve replacement SKU stock using order-service's internal service token (v-07).
+	if _, rErr := s.clients.Product.ReserveStock(clients.WithInternalAdminContext(ctx), &productv1.ReserveStockRequest{
 		OrderId: replacementGroupID,
 		Items: []*productv1.StockReservationItem{
 			{
