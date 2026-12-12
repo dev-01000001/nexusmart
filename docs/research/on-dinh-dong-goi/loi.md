@@ -1,0 +1,61 @@
+# Lỗi tìm được khi rà toàn luồng (phiên 6, bước 2)
+
+- **Stack audit:** bản chụp `7d005f2c` (gate `g-r4`).
+- **Code đọc:** `main` 2670ec54, đã có các bản sửa b84650e2 và ece3af9c. Hai bản sửa này chưa lên stack, nên lỗi nào đã sửa trên `main` thì ghi chú "đã sửa trên main".
+- **Mức độ:**
+  - P0: sai tiền, lộ dữ liệu người khác, hoặc chặn luồng mua chính.
+  - P1: gate đỏ, hoặc một chức năng chính của admin hay người bán hỏng.
+  - P2: luồng phụ sai, thông báo sai, số liệu lệch.
+  - P3: tài liệu, công cụ, chữ.
+- **Cột "Phiên":** phiên sở hữu file sửa theo `COMMON.md`. Lỗi trong file của phiên 1–5 sẽ chuyển qua chủ dự án.
+
+## Gate
+
+| Gate | Bản | Kết quả |
+|---|---|---|
+| `g-r4` (có từ trước) | 7d005f2c | up=0, testdb=2, e2e=2, e2eweb=0. Ba bài đỏ, xem L-02, L-03, L-04 |
+| `r2-s6-main-testdb` | main 2670ec54 | **testdb đỏ** ở chat (L-01). order 790, product 276, promotion 283, shipping 195, user 302, notification 198 bài xanh. **assistant không chạy** (L-05) |
+| `up e2e e2eweb` trên main | main | **Chưa chạy.** Stack audit đang dùng chung: các phiên 1–4 còn đi luồng trên bản 7d005f2c. Nếu đổi stack giữa chừng, báo cáo hiện trạng của các phiên đó sẽ lệch bản. Chạy khi các phiên dừng ở bước 4, hoặc ngay đầu bước 5 |
+
+## Lỗi
+
+| Mã | Mức | Lỗi | Tái hiện | Mong đợi | Thực tế | Chỗ code | Phiên |
+|---|---|---|---|---|---|---|---|
+| L-14 | **P0** | Người bán xuất bản, khôi phục, xuất bản lại hoặc xoá trang, nhưng website cửa hàng vẫn hiện bản cũ hơn 140 giây (phiên 1 báo, mã B1) | Stack audit, host da-nang: xuất bản bản mới rồi mở website | Website đổi trong ≤ 5 giây | Gateway `/api/v1/sites/by-host` trả bản mới ngay, web vẫn trả bản cũ. Mục fetch-cache không được ghi lại. Bài e2e 04 vẫn qua trên tiến trình web mới | `web/src/lib/server/domains.ts:60-70` (dùng chung, chưa phiên nào sở hữu), `web/src/features/site/siteContext.server.ts:45,149-150` (phiên 4). Hai nghi vấn chưa kiểm: đồng hồ đơn điệu của VM Docker lệch khoảng 5 giờ sau khi Mac ngủ nên nhánh làm mới sau 30 giây không chạy; `revalidateTag` không có tác dụng. Chi tiết ở nhánh `feat/r2-trinh-sua-website`, `hien-trang.md` §7 và `de-xuat.md` (7567d530). Bằng chứng phiên 6 chụp lúc 15:05Z từ tiến trình web còn tái hiện được, lưu ở `.runs/on-dinh-dong-goi/b1-evidence/`: container chạy từ 08:13Z, tức khoảng 24.750 s theo giờ thật, nhưng giờ khởi động tiến trình trong VM chỉ khoảng 11.200 s, nên đồng hồ của VM lệch khoảng 3,8 giờ. Có đúng một tiến trình `next-server`, không phải lỗi nhiều worker. Mục `by-host` của da-nang trong fetch-cache được ghi lần cuối lúc 14:21:25Z. Đã chép cả 92 mục fetch-cache. **Tiêu chí nghiệm thu (phiên 1 sửa):** (1) lấy site theo host và cấu hình site không còn đi qua fetch cache của Next, kiểm bằng unit test, và sau khi xuất bản thư mục fetch-cache không có mục tag `site-host:`; (2) cùng host, xuất bản 2 lần, khôi phục, xoá trang: mỗi bước hiện trong ≤ 5 s; (3) bài e2e-web 04 có vòng hai; (4) p95 của `/` tăng không quá 20% | 6 (`domains.ts`), báo phiên 4 nếu phải sửa `siteContext.server.ts` |
+| L-01 | P1 | Test tích hợp chat đỏ trên `main` | `make test-db` trên 2670ec54 | Xanh | `TestChatIntegrationPostgresRedisAndTwoInstances`: "expected greeting auto-reply" | `services/chat/internal/integration/chat_integration_test.go:376`. Đỏ từ b84650e2 (luật chỉ chào khi mở hội thoại, migration chat 000005): đổi `chat.go` mà chưa sửa test. Cần xác định test cũ hay code sai | 6 |
+| L-02 | P1 | Admin bấm "Chạy đối soát" cho ngày nhiều giao dịch bị 504 | Đối soát ngày có vài trăm giao dịch VietQR, hoặc chạy khi máy bận (e2e `20_payment_ops_test.go:2436` ở `g-r4`) | 200 | 504 `DEADLINE_EXCEEDED` sau 10 s | Gateway dùng timeout gRPC chung 10 s (`services/gateway/internal/router/handlers_payment.go:1068`). Payment mở một transaction cho mỗi giao dịch, kể cả giao dịch đã khớp (`services/payment/src/service.rs:9863-10241`). Phân tích ở `agy-test-do.md` §2 | 6 |
+| L-09 | P1 | e2e ghi dữ liệu vào cửa hàng mẫu và để rác lại trên stack | Chạy `make e2e` rồi mở Bạch Đằng | Dữ liệu mẫu sạch | Có sản phẩm "… thử nghiệm 83369", mã `WALK*`, danh mục "W2B SoftDel…" (thành mặc định ở form thêm sản phẩm), cửa hàng `NexusShop-seller1-*`, 13.374 mục chờ kiểm duyệt. Bạch Đằng có 584 đơn trong 7 ngày, 72% huỷ. Trợ lý AI và báo cáo đọc phải dữ liệu này | `tests/e2e/*` dùng cửa hàng mẫu. Không có bước dọn | 6 |
+| L-15 | P1 | Người bán xác nhận đã nhận hàng trả về, nhưng tồn kho chỉ được cộng lại sau khi admin chi hoàn tiền, có khi vài ngày sau. Áp dụng cho trả hàng COD và VietQR | Trả hàng → người bán "Đã nhận hàng trả về" → xem tồn SKU | Cộng tồn ngay khi người bán nhận hàng | Chưa cộng, vì refund còn `pending` | `services/order/internal/service/returns.go:1263-1296`: nhánh `REFUND_STATUS_PENDING` trả về sớm, không tới bước cộng tồn ở dòng 1376. Tôi đã đọc và xác nhận. Chưa có test nào phủ trường hợp này | 6 |
+| L-16 | P1 | Đối soát VietQR chọn "Hoàn tiền": người mua nhận ngay thư "Đã hoàn tiền" trong khi refund còn `pending`, rồi nhận thêm thư thứ hai khi tiền thật sự chuyển (phiên 5 báo, mã L8) | Admin xử lý hàng đợi đối soát với `action=REFUND` | Báo "đang xử lý hoàn tiền", chỉ báo "đã hoàn tiền" khi có `refund_settled` | Báo "đã hoàn tiền" ngay | `services/notification/internal/service/notification.go:2420-2458` (agy xác nhận, mục 1). Logic do phiên 6 sửa, chữ do phiên 5 | 6 + 5 |
+| L-17 | P1 | Khiếu nại trả hàng chuyển `ESCALATED`, hoặc phiếu hỗ trợ chưa ai nhận: không quản trị viên nào được báo (phiên 5 báo, mã L9) | Người mua khiếu nại sau khi người bán từ chối | Nhân viên có quyền `returns.resolve` được báo | Chỉ người mua và người bán được báo | `notification.go:2843-2886`, `1358-1425`, `services/notification/internal/userclient/client.go` (agy xác nhận, mục 2). Phiên 5 đang sửa phần chọn người nhận, nên làm sau khi phiên 5 merge | 6 |
+| L-18 | P1 | SMTP lỗi rồi thử lại thì Web Push của sự kiện đó mất luôn | Bật cả 3 kênh, SMTP lỗi một lần | Vẫn nhận push | Không nhận | `notification.go:498`: điều kiện `insertedNotif` sai khi thử lại. Tôi đã đọc và xác nhận | 6 |
+| L-03 | P2 | Dựng lại chỉ mục tìm kiếm cho khoảng 23.000 sản phẩm mất hơn 5 phút | e2e `47_search_b1_w3b3_test.go:990` | Xong trong 5 phút | `indexed=22000`, còn RUNNING | Mỗi dòng một `SELECT … FOR UPDATE` (`services/search/internal/indexer/indexer.go:1550`). Mỗi lô 200 lại chờ Meilisearch commit trong khi PG transaction còn mở (`indexer.go:1645`). Xem `agy-test-do.md` §3 | 6 |
+| L-05 | P2 | `make test-db` dừng ở service đỏ đầu tiên, các service sau không chạy | Một service đỏ | Chạy hết rồi mới báo | Lần chạy trên main bỏ qua assistant | `scripts/test-db.sh:374` | 6 |
+| L-06 | P2 | Hộp chi hoàn tiền ghi ô ghi chú là "(tùy chọn)", nhưng không ghi chú thì bị từ chối, và lỗi trả về sai mã | Tranh chấp 96d16817: hoàn tiền → kế toán duyệt → "Đánh dấu đã chuyển" nhập mã FT, để trống ghi chú | Lưu được, hoặc ô ghi chú ghi là bắt buộc | 409 `ALREADY_EXISTS` "Vui lòng cung cấp tài khoản ngân hàng nhận hoàn tiền hoặc ghi chú chuyển khoản thủ công". Hộp không hiện tài khoản người mua | `services/payment/src/service.rs:5341` trả `Conflict`, lẽ ra là `FailedPrecondition`. Nhãn ô ghi chú ở `web/src/features/admin/AdminReconciliationClient.tsx:1046-1056,4060-4064` (agy kiểm, `agy-chuyen-giao.md` mục 10) | 6 |
+| L-07 | P2 | Trang Flash Sale của admin đếm 28 "chờ duyệt", nhưng cả 28 đều thuộc khung đã kết thúc và không duyệt được. Các dòng của Bạch Đằng không có tên sản phẩm | `/admin/flash-sale` | Chỉ đếm khung chưa kết thúc. Có tên sản phẩm | Như mô tả | `web/src/app/(admin)/admin/flash-sale/AdminFlashSaleClient.tsx:677-687,697`, `services/promotion/internal/store/store.go:1344-1368` (`agy-chuyen-giao.md` mục 11) | 6 |
+| L-08 | P2 | Trang chủ website cửa hàng báo React #418 (lệch hydrate) ở khổ 390 | Mở `bep-nho-tien-ich.nexusmart.localhost:43000` ở 390 px | Không lỗi console | `Minified React error #418` | `web/src/app/(site)` | 4 |
+| L-10 | P2 | Trên stack audit, mọi lượt truy cập qua BFF dùng chung một hạn mức 6000/phút, nên nhiều phiên cùng chạy là gặp 429 | 3–4 phiên Playwright chạy cùng lúc | Mỗi khách một hạn mức | 429 ở `/api/search/suggest` (phiên 4, K4) | Web container không gửi `X-Forwarded-For`, nên gateway rơi vào bucket BFF (`RATE_LIMIT_BFF_PER_MIN`). Prod đi qua cloudflared nên vẫn tách theo khách. Tài liệu ghi mạng `bff` là `172.31.250.0/28`, stack audit dùng `172.31.253.0/28` | 6 |
+| L-19 | P2 | Mã lỗi nghiệp vụ bị che thành câu chung hoặc câu sai | Hàng chờ Flash Sale đầy; hoàn tiền vượt số đã trả; cửa hàng chặn người mua nhắn tin; vượt giới hạn giỏ; voucher chỉ cho khách mới; giá không hợp lệ | Câu báo đúng lỗi | `FLASH_SALE_QUEUE_FULL` hiện "thao tác quá nhanh". `REFUND_EXCEEDS_PAID` không bao giờ khớp. `BUYER_BLOCKED_BY_SHOP`, `CART_LIMIT_EXCEEDED`, `VOUCHER_NEW_USER_ONLY`, `INVALID_PRICE` hiện câu chung | `services/gateway/internal/httpx/response.go:179-225`, `services/payment/src/error.rs:139`, `web/src/lib/server/error-map.ts`. Phần `web/src/features/commerce/*` thuộc phiên 4 (agy xác nhận, mục 4–7) | 6 + 4 |
+| L-20 | P2 | `/seller/finance` ghi "10 đơn hoàn tất" trong khi báo cáo ghi 56 (D9 của phiên 2) | Cửa hàng có hơn 100 đơn | Cùng một con số | Trang tài chính chỉ đếm trong 100 đơn tạo gần nhất | `web/src/app/(seller)/seller/finance/page.tsx:26` (`loadSellerOrders(100)`), `SellerFinanceClient.tsx:400-403,604-608`. Tôi đã đọc và xác nhận | 3 |
+| L-21 | P2 | Tạo vận đơn trả hàng phát thêm một event `AWAITING_SHIPMENT→AWAITING_SHIPMENT`, nên người mua nhận thư trùng (phiên 5 báo, mã L1, chưa kiểm) | Người bán chấp nhận trả hàng | Một event, một thư | Hai event | `services/order/internal/store/postgres_returns.go:677` | 6 |
+| L-22 | P2 | Gặp 429, trang quản trị hiện tiêu đề "Không thể xác minh phiên quản trị". `/admin` ở khổ 390 gọi `/api/admin/shops/names` dồn dập (phiên 5 báo, mã L7. Phiên 6 đã đo phần gọi dồn dập: một lần mở `/admin` ở 390 gọi `/api/admin/shops/names` 14 lần trong 20 s) | Mở `/admin` ở 390 khi stack đang bận | Báo "đang quá tải, thử lại" | Báo lỗi phiên | `web/src/app/(admin)/layout.tsx:39` và 4 trang khác; vòng gọi ở `web/src/features/admin/useAdminShopNames.ts:40` | 6 |
+| L-04 | P3 | Test DLQ của promotion lúc đỏ lúc xanh | `g-r4` testdb | Xanh | delta=0 | Lỗi của test: vòng chờ chỉ đợi sink DB, chưa đợi sink NATS (`services/promotion/internal/events/consumer_internal_test.go:531-558`). Chạy lại thì xanh | 6 |
+| L-11 | P3 | `docs/DEMO.md` cũ | Làm theo DEMO.md | Đúng cổng, đúng cửa hàng | Ghi cổng 3300/28080 (audit dùng 43000/48080), ghi 4 người bán (thực tế 14), ghi "Sài Gòn Activewear" (nay là "Kho Basic Sài Gòn") | `docs/DEMO.md` | 6 |
+| L-12 | P3 | `tests/ui-flows/routes/seller.txt` trỏ tới một đơn và một sản phẩm không còn trong DB | Chạy quét route người bán | Route có thật | 404 | `tests/ui-flows/routes/seller.txt` (phiên 3 báo) | 6 |
+| L-13 | P3 | Script quét giao diện ghi cứng đường dẫn Playwright Linux `/home/tai/...` | Chạy trên Mac | Chạy được | Phải đặt biến `PLAYWRIGHT_MODULE` | `tests/ui-flows` (phiên 4 báo) | 6 |
+| L-23 | P3 | Mô tả SEO của "Kho Đại Lý NexusMart" có chữ "kiểm thử", hiện công khai | Mở `/shops` | Không có chữ kiểm thử | Có | `tools/seed/seed.mjs:419-425` | 6 |
+
+## Đã kiểm, không phải lỗi
+
+- **Outbox:** 0 bản ghi chưa phát ở mọi service.
+- **DLQ:** `NEXUSMART_DLQ` có 300 tin. `dead_letter_events`: promotion 30, payment 90, shipping 30, notification 150. Tất cả là tin hỏng do e2e cố ý bơm vào (envelope sai, `w3b43-pay-missing-oi*`). Mốc thời gian đều ≤ 08:05 UTC, không có tin mới, không consumer nào tồn đọng. Khi dọn dữ liệu demo (L-09) thì xoá luôn.
+- **Sổ cái payment:**
+  - 0 giao dịch lệch.
+  - 20.321 bút toán, tổng Nợ = tổng Có = 2.769.047.499₫.
+- **Đơn hàng và thanh toán:**
+  - 30 đơn VietQR bị huỷ không có dòng thanh toán. Đây là test bù trừ saga, đúng thiết kế.
+  - 10 đơn COD `COMPLETED` còn thanh toán nhóm `pending`. Đó là đơn MARKETPLACE nhiều shop, có đơn cùng nhóm chưa giao. Đúng thiết kế, không ảnh hưởng STOREFRONT.
+- **Log:**
+  - Mọi dòng log của request đều có `trace_id`. Job nền của payment và promotion không có, chấp nhận được.
+  - Không thấy email, số điện thoại hay JWT lộ trong log của 13 service.
+- **Bấm "Đã nhận được hàng" không có hộp xác nhận:** đã sửa trên main (b84650e2).
