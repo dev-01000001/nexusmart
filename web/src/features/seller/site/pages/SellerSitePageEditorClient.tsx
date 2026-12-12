@@ -3,7 +3,15 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle, ExternalLink, EyeOff, Globe, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ExternalLink,
+  EyeOff,
+  Globe,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import {
   DetailLayout,
   ErrorState,
@@ -571,6 +579,17 @@ export function SellerSitePageEditorClient({
                       <ExternalLink className="size-3.5" aria-hidden="true" />
                       <span>Xem trên website</span>
                     </a>
+                  </Button>
+                ) : null}
+
+                {isPublished && savedPage?.slug?.trim() ? (
+                  <Button variant="outline" size="sm" asChild className="w-full">
+                    <Link
+                      href={`/seller/site?tab=navigation&add_page=${encodeURIComponent(savedPage.slug.trim())}`}
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Thêm vào menu đầu trang</span>
+                    </Link>
                   </Button>
                 ) : null}
 

@@ -59,6 +59,21 @@ export function resolveDropTargetIndex(
 }
 
 /**
+ * Computes the adjacent section id to select after deleting `id`:
+ * returns the next section's id, or the previous section's id when deleting the last item,
+ * or `null` when no sections remain or `id` is not found.
+ */
+export function adjacentSectionIdAfterDelete(
+  sections: ReadonlyArray<{ id: string }>,
+  id: string
+): string | null {
+  const idx = sections.findIndex((sec) => sec.id === id);
+  if (idx < 0 || sections.length <= 1) return null;
+  if (idx + 1 < sections.length) return sections[idx + 1].id;
+  return sections[idx - 1].id;
+}
+
+/**
  * Computes the insertion index for the generic "Thêm khối" button (U7):
  * immediately after the currently selected section, or at the end when none is selected.
  */

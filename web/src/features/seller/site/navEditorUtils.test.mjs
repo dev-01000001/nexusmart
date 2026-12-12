@@ -8,15 +8,24 @@ import {
   ANCHOR_MINIMAL_HEADER_NAV_NOTE,
   DEFAULT_HEADER_NAV_NOTE,
   navAddHeaderLink,
+  navAvailablePagesForHeader,
+  navCreatePageHeaderLink,
   navDefaultHeaderNote,
   navDeleteHeaderLink,
   navEditableHeader,
+  navHasHeaderPageTarget,
   navIsUsingDefaultHeader,
   navMoveHeaderLink,
+  navPlanAddPageToHeader,
   navUpdateHeaderLink,
+  navVisibleLabelError,
   navVisibleTargetError,
 } from "./navEditorUtils.ts";
-import { MAX_NAV_HEADER_LINKS, createDefaultHeaderNavigation } from "./siteEditorUtils.ts";
+import {
+  MAX_NAV_HEADER_LINKS,
+  MAX_NAV_LABEL_RUNES,
+  createDefaultHeaderNavigation,
+} from "./siteEditorUtils.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -167,4 +176,82 @@ test("B6: SiteNavigationEditor wires default-preserving helpers, headerStyle pro
     "must remove 'Khởi tạo từ mặc định' button"
   );
   assert.ok(src.includes("<AlertDialog"), "must confirm reset to default menu with AlertDialog");
+});
+
+test("G3a: navCreatePageHeaderLink & navPlanAddPageToHeader keep default menu when empty, avoid duplicates, and truncate long labels", () => {
+  const longTitle =
+    "Hướng dẫn bảo quản sản phẩm thủ công mỹ nghệ cao cấp trong điều kiện thời tiết ẩm";
+  assert.ok(Array.from(longTitle).length > MAX_NAV_LABEL_RUNES);
+
+  const pages = [
+    { id: "p1", slug: "huong-dan-bao-quan", title: longTitle },
+    { id: "p2", slug: "chinh-sach-doi-tra", title: "Chính sách đổi trả" },
+    { id: "p3", slug: "   ", title: "Trang không có slug" },
+  ];
+
+  // Empty header -> keeps 4 default items and appends the new page link (5 total)
+  const plan = navPlanAddPageToHeader([], pages, "huong-dan-bao-quan");
+  assert.equal(plan.status, "added");
+  assert.equal(plan.nextHeader.length, 5);
+  assert.deepEqual(
+    plan.nextHeader.slice(0, 4).map((x) => x.label),
+    ["Sản phẩm", "Flash Sale", "Mã giảm giá", "Giới thiệu"]
+  );
+  assert.equal(plan.link.kind, "page");
+  assert.equal(plan.link.target, "huong-dan-bao-quan");
+  assert.equal(plan.link.id, "nav-5");
+  assert.ok(Array.from(plan.link.label).length <= MAX_NAV_LABEL_RUNES);
+  assert.equal(
+    plan.link.label,
+    Array.from(longTitle).slice(0, MAX_NAV_LABEL_RUNES).join("").trim()
+  );
+
+  // Duplicate page is blocked and excluded from available pages
+  assert.equal(navHasHeaderPageTarget(plan.nextHeader, "huong-dan-bao-quan"), true);
+  assert.deepEqual(
+    navAvailablePagesForHeader(pages, plan.nextHeader).map((p) => p.slug),
+    ["chinh-sach-doi-tra"]
+  );
+  const dup = navPlanAddPageToHeader(plan.nextHeader, pages, "huong-dan-bao-quan");
+  assert.equal(dup.status, "duplicate");
+
+  // Missing page returns not_found
+  assert.equal(navPlanAddPageToHeader(plan.nextHeader, pages, "khong-ton-tai").status, "not_found");
+
+  // Full menu returns full
+  const fullHeader = Array.from({ length: MAX_NAV_HEADER_LINKS }, (_, idx) => ({
+    id: `nav-${idx + 1}`,
+    label: `Mục ${idx + 1}`,
+    kind: "builtin",
+    target: "/products",
+  }));
+  const fullPlan = navPlanAddPageToHeader(fullHeader, pages, "chinh-sach-doi-tra");
+  assert.equal(fullPlan.status, "full");
+  if (fullPlan.status === "full") {
+    assert.equal(fullPlan.maxLinks, MAX_NAV_HEADER_LINKS);
+  }
+
+  // navCreatePageHeaderLink avoids existing ID collisions
+  const linkWithCollision = navCreatePageHeaderLink(
+    [
+      { id: "nav-1", label: "A", kind: "builtin", target: "/products" },
+      { id: "nav-3", label: "B", kind: "builtin", target: "/about" },
+    ],
+    { slug: "chinh-sach-doi-tra", title: "Chính sách đổi trả" }
+  );
+  assert.equal(linkWithCollision.id, "nav-4");
+});
+
+test("G3b: navVisibleLabelError hides empty-label error until blurred, shows over-length immediately", () => {
+  const emptyErr = "Vui lòng nhập tên hiển thị.";
+  assert.equal(navVisibleLabelError(emptyErr, "", false), null);
+  assert.equal(navVisibleLabelError(emptyErr, "   ", false), null);
+  assert.equal(navVisibleLabelError(emptyErr, "", true), emptyErr);
+
+  const tooLongErr = `Tên hiển thị tối đa ${MAX_NAV_LABEL_RUNES} ký tự.`;
+  assert.equal(
+    navVisibleLabelError(tooLongErr, "a".repeat(MAX_NAV_LABEL_RUNES + 1), false),
+    tooLongErr
+  );
+  assert.equal(navVisibleLabelError(null, "Trang chủ", true), null);
 });

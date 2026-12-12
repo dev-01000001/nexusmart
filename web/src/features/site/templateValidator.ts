@@ -100,23 +100,23 @@ const SHOP_MEDIA_FILE_RE = /^[0-9a-f]{64}\.(jpg|png|webp)$/;
 
 // Explicit save-time XSS, style injection, and SVG payload patterns.
 const UNSAFE_TEXT_PATTERNS: ReadonlyArray<{ re: RegExp; reason: string }> = [
-  { re: /<\s*\/?\s*script\b/i, reason: "chứa thẻ <script> không được phép" },
-  { re: /<\s*\/?\s*style\b/i, reason: "chứa thẻ <style> không được phép" },
-  { re: /<\s*\/?\s*svg\b/i, reason: "chứa thẻ <svg> không được phép" },
+  { re: /<\s*\/?\s*script\b/i, reason: "chứa đoạn lệnh không an toàn" },
+  { re: /<\s*\/?\s*style\b/i, reason: "chứa mã định dạng không được phép" },
+  { re: /<\s*\/?\s*svg\b/i, reason: "chứa mã đồ họa nhúng không được phép" },
   {
     re: /<\s*\/?\s*(iframe|object|embed|link|meta)\b/i,
-    reason: "chứa thẻ HTML nhúng không an toàn",
+    reason: "chứa mã nhúng không an toàn",
   },
-  { re: /\bon[a-z]{2,20}\s*=/i, reason: "chứa thuộc tính sự kiện HTML (on*=)" },
+  { re: /\bon[a-z]{2,20}\s*=/i, reason: "chứa mã xử lý sự kiện không an toàn" },
   {
     re: /\b(javascript|vbscript)\s*:/i,
-    reason: "chứa giao thức thực thi mã (javascript:/vbscript:)",
+    reason: "chứa liên kết thực thi mã không an toàn",
   },
-  { re: /\bdata\s*:/i, reason: "chứa URI data: không được phép" },
-  { re: /\bexpression\s*\(/i, reason: "chứa biểu thức CSS expression()" },
-  { re: /\burl\s*\(/i, reason: "chứa hàm CSS url()" },
-  { re: /@import\b/i, reason: "chứa chỉ thị CSS @import" },
-  { re: /-moz-binding\b/i, reason: "chứa thuộc tính CSS không an toàn" },
+  { re: /\bdata\s*:/i, reason: "chứa dữ liệu nhúng trực tiếp không được phép" },
+  { re: /\bexpression\s*\(/i, reason: "chứa biểu thức định dạng không an toàn" },
+  { re: /\burl\s*\(/i, reason: "chứa liên kết định dạng không được phép" },
+  { re: /@import\b/i, reason: "chứa lệnh nhúng định dạng không được phép" },
+  { re: /-moz-binding\b/i, reason: "chứa thuộc tính định dạng không an toàn" },
 ];
 
 export interface SourceLoc {
@@ -171,7 +171,7 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
           line: 1,
           column: 1,
           code: "CONFIG_TOO_LARGE",
-          message: `Cấu hình vượt quá giới hạn ${MAX_CONFIG_BYTES} byte (${byteLen} byte).`,
+          message: `Mã cấu hình vượt quá giới hạn tối đa ${Math.round(MAX_CONFIG_BYTES / 1024)} KB (hiện khoảng ${Math.ceil(byteLen / 1024)} KB). Vui lòng rút gọn bớt nội dung rồi lưu lại.`,
         },
       ],
     };
@@ -203,11 +203,21 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         return out;
       }
       if (ch < 0x20) {
-        fail(path, "JSON_SYNTAX", "Ký tự điều khiển chưa thoát trong chuỗi JSON.");
+        fail(
+          path,
+          "JSON_SYNTAX",
+          "Chuỗi văn bản trong mã cấu hình chứa ký tự điều khiển không hợp lệ. Vui lòng xóa ký tự xuống dòng hoặc ký tự đặc biệt thừa."
+        );
       }
       if (ch === 92) {
         pos++;
-        if (pos >= len) fail(path, "JSON_SYNTAX", "Chuỗi JSON kết thúc đột ngột sau dấu \\.");
+        if (pos >= len) {
+          fail(
+            path,
+            "JSON_SYNTAX",
+            "Chuỗi văn bản trong mã cấu hình kết thúc đột ngột sau dấu \\. Vui lòng hoàn thiện ký tự sau dấu \\ và đóng dấu ngoặc kép."
+          );
+        }
         const esc = src[pos++];
         switch (esc) {
           case '"':
@@ -250,24 +260,46 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         out += src[pos++];
       }
     }
-    fail(path, "JSON_SYNTAX", "Chuỗi JSON chưa được đóng bằng dấu ngoặc kép.", start);
+    fail(
+      path,
+      "JSON_SYNTAX",
+      'Chuỗi văn bản trong mã cấu hình chưa đóng dấu ngoặc kép. Vui lòng thêm dấu " ở cuối chuỗi.',
+      start
+    );
   }
 
   function parseNumber(path: string): number {
     const start = pos;
     if (src[pos] === "-") pos++;
-    if (pos >= len) fail(path, "JSON_SYNTAX", "Số JSON không hợp lệ.", start);
+    if (pos >= len) {
+      fail(
+        path,
+        "JSON_SYNTAX",
+        "Giá trị số trong mã cấu hình không hợp lệ. Vui lòng nhập một số đúng định dạng.",
+        start
+      );
+    }
     if (src[pos] === "0") {
       pos++;
     } else if (src[pos] >= "1" && src[pos] <= "9") {
       while (pos < len && src[pos] >= "0" && src[pos] <= "9") pos++;
     } else {
-      fail(path, "JSON_SYNTAX", "Số JSON không hợp lệ.", start);
+      fail(
+        path,
+        "JSON_SYNTAX",
+        "Giá trị số trong mã cấu hình không hợp lệ. Vui lòng nhập một số đúng định dạng.",
+        start
+      );
     }
     if (src[pos] === ".") {
       pos++;
       if (pos >= len || src[pos] < "0" || src[pos] > "9") {
-        fail(path, "JSON_SYNTAX", "Phần thập phân của số JSON không hợp lệ.", start);
+        fail(
+          path,
+          "JSON_SYNTAX",
+          "Phần thập phân của giá trị số trong mã cấu hình không hợp lệ. Vui lòng nhập chữ số sau dấu chấm.",
+          start
+        );
       }
       while (pos < len && src[pos] >= "0" && src[pos] <= "9") pos++;
     }
@@ -275,7 +307,12 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
       pos++;
       if (src[pos] === "+" || src[pos] === "-") pos++;
       if (pos >= len || src[pos] < "0" || src[pos] > "9") {
-        fail(path, "JSON_SYNTAX", "Số mũ JSON không hợp lệ.", start);
+        fail(
+          path,
+          "JSON_SYNTAX",
+          "Giá trị số dạng lũy thừa trong mã cấu hình không hợp lệ. Vui lòng kiểm tra và nhập lại số hợp lệ.",
+          start
+        );
       }
       while (pos < len && src[pos] >= "0" && src[pos] <= "9") pos++;
     }
@@ -286,7 +323,13 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
 
   function parseValue(path: string, depth: number): unknown {
     skipWs();
-    if (pos >= len) fail(path, "JSON_SYNTAX", "Nội dung JSON kết thúc sớm.");
+    if (pos >= len) {
+      fail(
+        path,
+        "JSON_SYNTAX",
+        "Mã cấu hình bị thiếu nội dung ở cuối. Vui lòng kiểm tra và bổ sung phần còn thiếu."
+      );
+    }
     const start = pos;
     locations.set(path, offsetToLoc(src, start));
     const ch = src[pos];
@@ -297,7 +340,7 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         fail(
           path,
           "MAX_DEPTH_EXCEEDED",
-          `Độ sâu lồng nhau JSON vượt quá giới hạn tối đa ${MAX_JSON_DEPTH}.`,
+          `Mã cấu hình lồng quá nhiều cấp (tối đa ${MAX_JSON_DEPTH} cấp). Vui lòng rút gọn bớt các nhóm lồng nhau.`,
           start
         );
       }
@@ -313,7 +356,11 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         skipWs();
         const keyStart = pos;
         if (src[pos] !== '"') {
-          fail(path, "JSON_SYNTAX", "Tên khóa trong đối tượng JSON phải nằm trong dấu ngoặc kép.");
+          fail(
+            path,
+            "JSON_SYNTAX",
+            'Tên mục trong mã cấu hình phải nằm trong dấu ngoặc kép. Vui lòng bọc tên mục bằng dấu "...".'
+          );
         }
         const key = parseString(path);
         const childPath = path === "$" ? key : `${path}.${key}`;
@@ -324,7 +371,7 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
             line: loc.line,
             column: loc.column,
             code: "DUPLICATE_KEY",
-            message: `Khóa "${key}" bị trùng lặp trong cùng đối tượng JSON.`,
+            message: `Mục "${key}" bị trùng lặp trong cùng một nhóm của mã cấu hình. Vui lòng xóa mục bị lặp.`,
           });
         }
         seenKeys.add(key);
@@ -343,7 +390,11 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
           pos++;
           return obj;
         }
-        fail(path, "JSON_SYNTAX", "Thiếu dấu ',' hoặc '}' trong đối tượng JSON.");
+        fail(
+          path,
+          "JSON_SYNTAX",
+          "Thiếu dấu ',' hoặc '}' trong một nhóm của mã cấu hình. Vui lòng bổ sung dấu ngăn cách hoặc dấu đóng ngoặc."
+        );
       }
     }
 
@@ -353,7 +404,7 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         fail(
           path,
           "MAX_DEPTH_EXCEEDED",
-          `Độ sâu lồng nhau JSON vượt quá giới hạn tối đa ${MAX_JSON_DEPTH}.`,
+          `Mã cấu hình lồng quá nhiều cấp (tối đa ${MAX_JSON_DEPTH} cấp). Vui lòng rút gọn bớt các nhóm lồng nhau.`,
           start
         );
       }
@@ -378,7 +429,11 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
           pos++;
           return arr;
         }
-        fail(path, "JSON_SYNTAX", "Thiếu dấu ',' hoặc ']' trong mảng JSON.");
+        fail(
+          path,
+          "JSON_SYNTAX",
+          "Thiếu dấu ',' hoặc ']' trong danh sách của mã cấu hình. Vui lòng bổ sung dấu ngăn cách hoặc dấu đóng ngoặc."
+        );
       }
     }
 
@@ -396,7 +451,11 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
       pos += 4;
       return null;
     }
-    fail(path, "JSON_SYNTAX", `Ký tự không hợp lệ "${ch}" trong JSON.`);
+    fail(
+      path,
+      "JSON_SYNTAX",
+      `Ký tự "${ch}" không hợp lệ trong mã cấu hình. Vui lòng xóa hoặc sửa lại cú pháp tại vị trí này.`
+    );
   }
 
   try {
@@ -409,7 +468,7 @@ export function parseJsonWithLocations(src: string): ParsedJsonWithLocations {
         line: loc.line,
         column: loc.column,
         code: "TRAILING_TOKEN",
-        message: "Có dữ liệu thừa sau đối tượng JSON chính.",
+        message: "Có nội dung thừa sau phần kết thúc của mã cấu hình. Vui lòng xóa phần dư ở cuối.",
       });
     }
     return { ok: issues.length === 0, value, locations, issues };
@@ -441,7 +500,7 @@ export function validateExternalNavUrlStrict(raw: unknown): string | null {
       return "Liên kết ngoài chỉ chấp nhận https:// hợp lệ và không chứa thông tin đăng nhập.";
     }
     if (isPrivateOrInternalHost(parsed.hostname)) {
-      return "Liên kết ngoài không được trỏ tới địa chỉ IP hoặc máy chủ nội bộ.";
+      return "Liên kết ngoài không được trỏ tới địa chỉ mạng nội bộ. Vui lòng dùng đường dẫn công khai bắt đầu bằng https://.";
     }
     return null;
   } catch {
@@ -678,7 +737,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     for (const k of Object.keys(obj)) {
       if (!set.has(k)) {
         const childPath = path === "$" ? k : `${path}.${k}`;
-        addIssue(childPath, "UNKNOWN_FIELD", `Trường "${k}" không thuộc schema được phép.`);
+        addIssue(
+          childPath,
+          "UNKNOWN_FIELD",
+          `Mục "${k}" không được hỗ trợ trong mã cấu hình. Vui lòng xóa mục này.`
+        );
       }
     }
   }
@@ -705,7 +768,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     }
     const unsafe = checkUnsafeText(val);
     if (unsafe) {
-      addIssue(path, "XSS_REJECTED", `Nội dung bị từ chối vì ${unsafe}.`);
+      addIssue(
+        path,
+        "XSS_REJECTED",
+        `Nội dung bị từ chối vì ${unsafe}. Vui lòng xóa phần mã này và chỉ nhập văn bản thuần.`
+      );
       return "";
     }
     const trimmed = val.trim();
@@ -776,7 +843,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
   function validateBlock(raw: unknown, path: string): SiteSectionBlock | null {
     if (!isRecord(raw)) {
-      addIssue(path, "INVALID_TYPE", "Mỗi thành phần phải là một đối tượng JSON.");
+      addIssue(
+        path,
+        "INVALID_TYPE",
+        "Mỗi thành phần phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại định dạng."
+      );
       return null;
     }
     checkAllowedKeys(raw, path, ["id", "type", "props"]);
@@ -789,7 +860,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       true
     );
     if (!isRecord(raw.props)) {
-      addIssue(`${path}.props`, "INVALID_TYPE", "block.props phải là một đối tượng JSON.");
+      addIssue(
+        `${path}.props`,
+        "INVALID_TYPE",
+        "Phần nội dung của thành phần phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+      );
       return null;
     }
     const p = raw.props;
@@ -824,7 +899,13 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
         const hrefErr = validateSafeHrefStrict(p.href);
         if (hrefErr) addIssue(`${pp}.href`, "UNSAFE_URL", hrefErr);
         const href = typeof p.href === "string" ? p.href.trim() : "";
-        if (!href) addIssue(`${pp}.href`, "REQUIRED", "Đường dẫn nút CTA là bắt buộc.");
+        if (!href) {
+          addIssue(
+            `${pp}.href`,
+            "REQUIRED",
+            "Thiếu đường dẫn cho nút hành động. Vui lòng nhập đường dẫn nội bộ (/) hoặc liên kết https://."
+          );
+        }
         const style = checkEnum(
           p.style,
           `${pp}.style`,
@@ -880,7 +961,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
   function validateSection(raw: unknown, path: string): SiteSectionV2 | null {
     if (!isRecord(raw)) {
-      addIssue(path, "INVALID_TYPE", "Mỗi khối phải là một đối tượng JSON.");
+      addIssue(
+        path,
+        "INVALID_TYPE",
+        "Mỗi khối nội dung phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại định dạng."
+      );
       return null;
     }
     checkAllowedKeys(raw, path, [
@@ -911,7 +996,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     let settings: SectionSettings | undefined;
     if (raw.settings !== undefined) {
       if (!isRecord(raw.settings)) {
-        addIssue(`${path}.settings`, "INVALID_TYPE", "section.settings phải là đối tượng JSON.");
+        addIssue(
+          `${path}.settings`,
+          "INVALID_TYPE",
+          "Phần tùy chỉnh hiển thị của khối phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+        );
       } else {
         const sp = `${path}.settings`;
         checkAllowedKeys(raw.settings, sp, ["surface", "padding", "columns", "align", "max_items"]);
@@ -928,7 +1017,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     let blocks: SiteSectionBlock[] | undefined;
     if (raw.blocks !== undefined) {
       if (!Array.isArray(raw.blocks)) {
-        addIssue(`${path}.blocks`, "INVALID_TYPE", "section.blocks phải là một mảng.");
+        addIssue(
+          `${path}.blocks`,
+          "INVALID_TYPE",
+          "Danh sách thành phần của khối phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
+        );
       } else {
         if (raw.blocks.length > MAX_BLOCKS_PER_SECTION) {
           addIssue(
@@ -946,7 +1039,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     }
 
     if (!isRecord(raw.props)) {
-      addIssue(`${path}.props`, "INVALID_TYPE", "section.props phải là một đối tượng JSON.");
+      addIssue(
+        `${path}.props`,
+        "INVALID_TYPE",
+        "Phần nội dung của khối phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+      );
       return null;
     }
     const p = raw.props;
@@ -991,7 +1088,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
         const product_ids: string[] = [];
         if (p.product_ids !== undefined) {
           if (!Array.isArray(p.product_ids)) {
-            addIssue(`${pp}.product_ids`, "INVALID_TYPE", "product_ids phải là mảng chuỗi.");
+            addIssue(
+              `${pp}.product_ids`,
+              "INVALID_TYPE",
+              "Danh sách mã sản phẩm nổi bật phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
+            );
           } else {
             if (p.product_ids.length > 12) {
               addIssue(`${pp}.product_ids`, "TOO_MANY_ITEMS", "Chọn tối đa 12 sản phẩm.");
@@ -1084,7 +1185,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
         checkAllowedKeys(p, pp, ["title", "items"]);
         const items: Array<{ heading: string; detail: string }> = [];
         if (!Array.isArray(p.items)) {
-          addIssue(`${pp}.items`, "INVALID_TYPE", "policies.items phải là mảng.");
+          addIssue(
+            `${pp}.items`,
+            "INVALID_TYPE",
+            "Danh sách mục chính sách phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
+          );
         } else {
           if (p.items.length < 1 || p.items.length > 8) {
             addIssue(`${pp}.items`, "INVALID_LENGTH", "Cần từ 1 đến 8 mục chính sách.");
@@ -1093,7 +1198,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
             const it = p.items[i];
             const ip = `${pp}.items[${i}]`;
             if (!isRecord(it)) {
-              addIssue(ip, "INVALID_TYPE", "Mỗi mục chính sách phải là đối tượng JSON.");
+              addIssue(
+                ip,
+                "INVALID_TYPE",
+                "Mỗi mục chính sách phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+              );
               continue;
             }
             checkAllowedKeys(it, ip, ["heading", "detail"]);
@@ -1175,7 +1284,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   function validateSectionList(raw: unknown, path: string, maxLen: number): SiteSectionV2[] {
     if (raw === undefined) return [];
     if (!Array.isArray(raw)) {
-      addIssue(path, "INVALID_TYPE", "sections phải là một mảng.");
+      addIssue(
+        path,
+        "INVALID_TYPE",
+        "Danh sách khối nội dung phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
+      );
       return [];
     }
     if (raw.length > maxLen) {
@@ -1190,7 +1303,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   }
 
   if (!isRecord(rootVal)) {
-    addIssue("$", "INVALID_TYPE", "Cấu hình giao diện phải là đối tượng JSON.");
+    addIssue(
+      "$",
+      "INVALID_TYPE",
+      "Mã cấu hình giao diện phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+    );
     return { ok: false, config: null, issues };
   }
 
@@ -1200,7 +1317,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     addIssue(
       "schema_version",
       "UNSUPPORTED_VERSION",
-      "schema_version phải là 2 (hoặc bỏ trống cho v1)."
+      "Phiên bản mã cấu hình không được hỗ trợ. Vui lòng đặt giá trị là 2 hoặc bỏ trống."
     );
   }
 
@@ -1226,7 +1343,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       addIssue(
         "template_id",
         "INVALID_TEMPLATE_ID",
-        "template_id chỉ gồm chữ thường, số và dấu gạch nối."
+        "Mã mẫu giao diện chỉ gồm chữ thường không dấu, số và dấu gạch ngang (-). Vui lòng nhập lại."
       );
     }
     templateId = rawTid || "custom";
@@ -1235,7 +1352,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   // Validate theme
   let theme: SiteThemeV2 = { ...DEFAULT_SITE_THEME };
   if (!isRecord(rootVal.theme)) {
-    addIssue("theme", "REQUIRED", "Khối theme là bắt buộc.");
+    addIssue(
+      "theme",
+      "REQUIRED",
+      "Thiếu phần cài đặt màu sắc và thương hiệu trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+    );
   } else {
     const rt = rootVal.theme;
     const allowedThemeKeys = isV1
@@ -1270,7 +1391,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     const checkColor = (key: string): string => {
       const v = typeof rt[key] === "string" ? (rt[key] as string).trim() : "";
       if (!isValidHexColor(v)) {
-        addIssue(`theme.${key}`, "INVALID_COLOR", `theme.${key} phải có định dạng màu #RRGGBB.`);
+        addIssue(
+          `theme.${key}`,
+          "INVALID_COLOR",
+          "Mã màu không đúng định dạng 6 ký tự (ví dụ: #1F3038). Vui lòng nhập lại mã màu hợp lệ."
+        );
         return "#000000";
       }
       return v.toUpperCase();
@@ -1352,7 +1477,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   let layout: SiteLayoutConfig = createDefaultLayoutConfig();
   if (!isV1) {
     if (!isRecord(rootVal.layout)) {
-      addIssue("layout", "REQUIRED", "Khối layout là bắt buộc ở schema v2.");
+      addIssue(
+        "layout",
+        "REQUIRED",
+        "Thiếu phần bố cục giao diện trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+      );
     } else {
       const rl = rootVal.layout;
       checkAllowedKeys(rl, "layout", [
@@ -1368,7 +1497,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       let slots = { search: true, chat: true, assistant: true };
       if (rl.slots !== undefined) {
         if (!isRecord(rl.slots)) {
-          addIssue("layout.slots", "INVALID_TYPE", "layout.slots phải là đối tượng JSON.");
+          addIssue(
+            "layout.slots",
+            "INVALID_TYPE",
+            "Phần bật/tắt tiện ích (tìm kiếm, tin nhắn, trợ lý AI) phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+          );
         } else {
           checkAllowedKeys(rl.slots, "layout.slots", ["search", "chat", "assistant"]);
           slots = {
@@ -1431,7 +1564,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       addIssue(
         "pages",
         "REQUIRED",
-        "Khối pages (catalog, pdp, cart, info) là bắt buộc ở schema v2."
+        "Thiếu cấu hình các trang (danh mục, trang sản phẩm, giỏ hàng, thông tin) trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
       );
     } else {
       const rp = rootVal.pages;
@@ -1439,7 +1572,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
       let catalog: CatalogPageConfig = pages.catalog;
       if (!isRecord(rp.catalog)) {
-        addIssue("pages.catalog", "REQUIRED", "pages.catalog là bắt buộc.");
+        addIssue(
+          "pages.catalog",
+          "REQUIRED",
+          "Thiếu cấu hình trang danh mục trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+        );
       } else {
         const c = rp.catalog;
         checkAllowedKeys(c, "pages.catalog", [
@@ -1472,7 +1609,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
       let pdp: PdpPageConfig = pages.pdp;
       if (!isRecord(rp.pdp)) {
-        addIssue("pages.pdp", "REQUIRED", "pages.pdp là bắt buộc.");
+        addIssue(
+          "pages.pdp",
+          "REQUIRED",
+          "Thiếu cấu hình trang sản phẩm trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+        );
       } else {
         const d = rp.pdp;
         checkAllowedKeys(d, "pages.pdp", [
@@ -1509,7 +1650,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
       let cart: CartPageConfig = pages.cart;
       if (!isRecord(rp.cart)) {
-        addIssue("pages.cart", "REQUIRED", "pages.cart là bắt buộc.");
+        addIssue(
+          "pages.cart",
+          "REQUIRED",
+          "Thiếu cấu hình trang giỏ hàng trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+        );
       } else {
         const ct = rp.cart;
         checkAllowedKeys(ct, "pages.cart", [
@@ -1536,7 +1681,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
 
       let info: InfoPageConfig = pages.info;
       if (!isRecord(rp.info)) {
-        addIssue("pages.info", "REQUIRED", "pages.info là bắt buộc.");
+        addIssue(
+          "pages.info",
+          "REQUIRED",
+          "Thiếu cấu hình trang thông tin trong mã cấu hình. Vui lòng bổ sung hoặc chọn lại một mẫu giao diện."
+        );
       } else {
         const inf = rp.info;
         checkAllowedKeys(inf, "pages.info", [
@@ -1575,7 +1724,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
     seenIds: Set<string>
   ): SiteNavigationLink | null {
     if (!isRecord(raw)) {
-      addIssue(path, "INVALID_TYPE", "Mỗi mục điều hướng phải là một đối tượng JSON.");
+      addIssue(
+        path,
+        "INVALID_TYPE",
+        "Mỗi mục điều hướng phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+      );
       return null;
     }
     checkAllowedKeys(raw, path, ["id", "label", "kind", "target", "open_in_new_tab"]);
@@ -1630,7 +1783,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
             addIssue(
               `${path}.target`,
               "INVALID_TARGET",
-              `Đường dẫn (slug) cần dài 1–${MAX_NAV_SLUG_LENGTH} ký tự gồm chữ thường, số và dấu gạch ngang.`
+              `Đường dẫn trang cần dài 1–${MAX_NAV_SLUG_LENGTH} ký tự, chỉ gồm chữ thường không dấu, số và dấu gạch ngang (-). Vui lòng nhập lại.`
             );
           } else {
             target = trimmedTarget;
@@ -1661,7 +1814,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   let navigation: SiteNavigationConfig | undefined;
   if (!isV1 && rootVal.navigation !== undefined && rootVal.navigation !== null) {
     if (!isRecord(rootVal.navigation)) {
-      addIssue("navigation", "INVALID_TYPE", "Khối navigation phải là một đối tượng JSON.");
+      addIssue(
+        "navigation",
+        "INVALID_TYPE",
+        "Phần cấu hình điều hướng phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+      );
     } else {
       const rn = rootVal.navigation;
       checkAllowedKeys(rn, "navigation", ["header", "footer_columns"]);
@@ -1669,7 +1826,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
       const header: SiteNavigationLink[] = [];
       if (rn.header !== undefined && rn.header !== null) {
         if (!Array.isArray(rn.header)) {
-          addIssue("navigation.header", "INVALID_TYPE", "navigation.header phải là một mảng.");
+          addIssue(
+            "navigation.header",
+            "INVALID_TYPE",
+            "Danh sách menu đầu trang phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
+          );
         } else {
           if (rn.header.length > MAX_NAV_HEADER_LINKS) {
             addIssue(
@@ -1692,7 +1853,7 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
           addIssue(
             "navigation.footer_columns",
             "INVALID_TYPE",
-            "navigation.footer_columns phải là một mảng."
+            "Danh sách cột chân trang phải được bọc trong dấu [...]. Vui lòng kiểm tra lại."
           );
         } else {
           if (rn.footer_columns.length > MAX_NAV_FOOTER_COLUMNS) {
@@ -1707,7 +1868,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
             const rawCol = rn.footer_columns[i];
             const colPath = `navigation.footer_columns[${i}]`;
             if (!isRecord(rawCol)) {
-              addIssue(colPath, "INVALID_TYPE", "Mỗi cột chân trang phải là đối tượng JSON.");
+              addIssue(
+                colPath,
+                "INVALID_TYPE",
+                "Mỗi cột chân trang phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+              );
               continue;
             }
             checkAllowedKeys(rawCol, colPath, ["id", "title", "links"]);
@@ -1776,7 +1941,11 @@ export function validateSiteTemplateJson(input: string | unknown): TemplateValid
   let seo: SiteSeoConfig | undefined;
   if (!isV1 && rootVal.seo !== undefined && rootVal.seo !== null) {
     if (!isRecord(rootVal.seo)) {
-      addIssue("seo", "INVALID_TYPE", "Khối seo phải là một đối tượng JSON.");
+      addIssue(
+        "seo",
+        "INVALID_TYPE",
+        "Phần cài đặt tối ưu tìm kiếm phải là một nhóm cấu hình hợp lệ (bọc trong dấu {...}). Vui lòng kiểm tra lại."
+      );
     } else {
       const rs = rootVal.seo;
       checkAllowedKeys(rs, "seo", ["meta_title", "meta_description", "og_image_url"]);

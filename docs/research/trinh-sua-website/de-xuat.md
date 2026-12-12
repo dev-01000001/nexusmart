@@ -159,3 +159,12 @@ Các file dưới đây không thuộc phiên 1.
 | Từ ngữ (U16) | `.agents/briefs/thuat-ngu-chuan/glossary.md` | Phiên 5 | Mật độ, Bố cục 4 trang phụ, Meta title, OG Image, Mã JSON. |
 | Công tắc trợ lý AI (U19, D3) | Điều kiện hiện widget | Phiên 2 | Phiên 1 chỉ đổi giao diện trong editor. |
 | Phiên 4 chờ phiên 1 merge khi sửa phần render khối | `web/src/features/site/SiteRenderer.tsx` | Phiên 4 | U2 thêm `data-section-id` vào `SiteRenderer` (file phiên 1 sở hữu). |
+
+## 7. Việc sau khi phát hành
+
+Phiên điều phối quyết ngày 13/12: chưa làm hai việc dưới đây trong vòng này. Lý do: giảng viên yêu cầu đóng gói sớm, và hai việc này thay đổi lớn, dễ gây lỗi hồi quy.
+
+| Việc | Phạm vi | Điều kiện để bắt đầu |
+|---|---|---|
+| U3: bố cục 3 cột | Như dòng U3 ở mục 2: danh sách khối, xem trước và cài đặt cùng hiện ở ≥ 1280 px; dạng Sheet ở 390 px. File `SellerSiteEditorClient.tsx` khoảng 3.100 dòng, nên chia nhiều bước. Mỗi bước chụp ảnh đối chiếu ở 390, 768 và 1440 px. | Bản phát hành đã ổn định trên prod. Kịch bản `tests/ui-flows` của trình sửa đã đủ để bắt lỗi hồi quy. |
+| B3 bản đầy đủ: giữ nội dung khi đổi mẫu | Như dòng B3 ở mục 1: khối cùng loại giữ chữ, ảnh và sản phẩm đã chọn; thêm tùy chọn "Giữ màu và font hiện tại". Sửa `ApplyTemplateToConfigForShop` ở `services/user`, có `go test` cho từng cặp mẫu. | Chủ dự án chọn bản đầy đủ. Bản tối thiểu (hộp cảnh báo, nút "Hoàn tác đổi mẫu") đã có. |

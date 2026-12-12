@@ -58,12 +58,16 @@ import {
 } from "./siteEditorUtils";
 import {
   navAddHeaderLink,
+  navAvailablePagesForHeader,
+  navCreatePageHeaderLink,
   navDefaultHeaderNote,
   navDeleteHeaderLink,
   navEditableHeader,
+  navHasHeaderPageTarget,
   navIsUsingDefaultHeader,
   navMoveHeaderLink,
   navUpdateHeaderLink,
+  navVisibleLabelError,
   navVisibleTargetError,
 } from "./navEditorUtils";
 
@@ -136,16 +140,20 @@ function NavigationLinkRow({
   onMove,
   onDelete,
 }: NavigationLinkRowProps) {
+  const [labelTouched, setLabelTouched] = useState(false);
   const [targetTouched, setTargetTouched] = useState(false);
   const [kindSelected, setKindSelected] = useState(false);
   const skipNextSelectCloseTouchRef = useRef(false);
 
   const labelUnsafe = checkUnsafeText(link.label);
-  const labelError = !link.label.trim()
+  const rawLabelError = !link.label.trim()
     ? "Vui lòng nhập tên hiển thị."
-    : labelUnsafe
-      ? `Nội dung bị chặn vì ${labelUnsafe}.`
-      : null;
+    : Array.from(link.label).length > MAX_NAV_LABEL_RUNES
+      ? `Tên hiển thị tối đa ${MAX_NAV_LABEL_RUNES} ký tự.`
+      : labelUnsafe
+        ? `Nội dung bị chặn vì ${labelUnsafe}.`
+        : null;
+  const labelError = navVisibleLabelError(rawLabelError, link.label, labelTouched);
   const rawTargetError = getLinkTargetError(link);
   const targetError = navVisibleTargetError(rawTargetError, link.target, targetTouched);
   const resolved = resolveNavigationLinkHref(link);
@@ -521,6 +529,7 @@ function NavigationLinkRow({
             maxLength={MAX_NAV_LABEL_RUNES}
             disabled={disabled}
             onChange={(e) => onChange({ ...link, label: e.target.value })}
+            onBlur={() => setLabelTouched(true)}
             placeholder="Ví dụ: Bộ sưu tập"
             className="h-8 bg-card text-sm"
           />
@@ -603,6 +612,7 @@ export function SiteNavigationEditor({
   const footerColumns = navigation?.footer_columns ?? [];
   const isUsingDefaultHeader = navIsUsingDefaultHeader(header);
   const editableHeader = navEditableHeader(header);
+  const availablePagesForHeader = navAvailablePagesForHeader(sitePages, header);
 
   const updateHeader = (nextHeader: SiteNavigationLink[]) => {
     onChange({ header: nextHeader, footer_columns: footerColumns });
@@ -615,6 +625,17 @@ export function SiteNavigationEditor({
   const handleAddHeaderLink = () => {
     if (editableHeader.length >= MAX_NAV_HEADER_LINKS) return;
     updateHeader(navAddHeaderLink(header));
+  };
+
+  const handleQuickAddHeaderPage = (slug: string) => {
+    if (editableHeader.length >= MAX_NAV_HEADER_LINKS) return;
+    const picked = availablePagesForHeader.find((p) => p.slug === slug);
+    if (!picked || navHasHeaderPageTarget(header, picked.slug)) return;
+    const link = navCreatePageHeaderLink(header, {
+      slug: picked.slug,
+      title: picked.title,
+    });
+    updateHeader(navAddHeaderLink(header, link));
   };
 
   const handleMoveHeaderLink = (idx: number, delta: -1 | 1) => {
@@ -686,16 +707,37 @@ export function SiteNavigationEditor({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled || editableHeader.length >= MAX_NAV_HEADER_LINKS}
-              onClick={handleAddHeaderLink}
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              <span>Thêm mục menu</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled || editableHeader.length >= MAX_NAV_HEADER_LINKS}
+                onClick={handleAddHeaderLink}
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Thêm mục menu</span>
+              </Button>
+              {availablePagesForHeader.length > 0 &&
+              editableHeader.length < MAX_NAV_HEADER_LINKS ? (
+                <Select value="" disabled={disabled} onValueChange={handleQuickAddHeaderPage}>
+                  <SelectTrigger
+                    size="sm"
+                    aria-label="Thêm trang nội dung vào menu"
+                    className="max-w-full bg-card"
+                  >
+                    <SelectValue placeholder="Thêm trang nội dung vào menu" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availablePagesForHeader.map((p) => (
+                      <SelectItem key={p.id} value={p.slug}>
+                        {p.title} ({p.slug}){pageStatusSuffix(p.status)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </div>
             {!isUsingDefaultHeader ? (
               <Button
                 type="button"

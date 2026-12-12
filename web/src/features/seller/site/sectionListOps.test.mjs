@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  adjacentSectionIdAfterDelete,
   getSectionTypeDisableReason,
   insertSectionAt,
   moveSection,
@@ -129,4 +130,20 @@ test("U7: getSectionTypeDisableReason enforces page max, total max, and allowed 
     allowedTypes: ["banner", "text"],
   });
   assert.ok(disallowed && disallowed.includes("Không hỗ trợ"));
+});
+
+test("G1: adjacentSectionIdAfterDelete selects next, or previous at end, or null when empty/missing", () => {
+  const sections = [{ id: "hero-1" }, { id: "featured-1" }, { id: "banner-1" }];
+
+  // Middle -> next section
+  assert.equal(adjacentSectionIdAfterDelete(sections, "featured-1"), "banner-1");
+  // Last -> previous section
+  assert.equal(adjacentSectionIdAfterDelete(sections, "banner-1"), "featured-1");
+  // First -> next section
+  assert.equal(adjacentSectionIdAfterDelete(sections, "hero-1"), "featured-1");
+  // Only one section -> null
+  assert.equal(adjacentSectionIdAfterDelete([{ id: "only-1" }], "only-1"), null);
+  // Missing id -> null
+  assert.equal(adjacentSectionIdAfterDelete(sections, "missing-id"), null);
+  assert.equal(adjacentSectionIdAfterDelete([], "hero-1"), null);
 });

@@ -5,15 +5,16 @@ import type { SiteNavigationLink } from "../../../lib/site/types.ts";
 import type { SiteHeaderStyle } from "../../site/templateTypes.ts";
 import {
   MAX_NAV_HEADER_LINKS,
+  MAX_NAV_LABEL_RUNES,
   createDefaultHeaderNavigation,
   createDefaultNavigationLink,
 } from "./siteEditorUtils.ts";
 
 export const DEFAULT_HEADER_NAV_NOTE =
-  "Website đang dùng menu mặc định. Bạn sửa, thêm hay xóa mục nào thì menu này thành menu riêng của cửa hàng.";
+  "Website đang dùng menu mặc định. Sửa, thêm hay xóa mục nào thì menu này thành menu riêng của cửa hàng.";
 
 export const ANCHOR_MINIMAL_HEADER_NAV_NOTE =
-  "Kiểu đầu trang Điều hướng neo một trang tự tạo liên kết tới các khối trên trang chủ (khi có từ 2 khối hỗ trợ trở lên) lúc xem trên máy tính, còn trên điện thoại hiện 4 mục dưới đây. Bạn sửa, thêm hay xóa mục nào thì cả hai nơi sẽ dùng menu riêng này.";
+  "Kiểu đầu trang Điều hướng neo một trang tự tạo liên kết tới các khối trên trang chủ (khi có từ 2 khối hỗ trợ trở lên) lúc xem trên máy tính, còn trên điện thoại hiện 4 mục dưới đây. Sửa, thêm hay xóa mục nào thì cả hai nơi sẽ dùng menu riêng này.";
 
 /**
  * Returns the helper notice shown above the default header links when `navigation.header` is empty.
@@ -111,6 +112,117 @@ export function navDeleteHeaderLink(
   const base = navEditableHeader(header);
   if (index < 0 || index >= base.length) return base;
   return base.filter((_, idx) => idx !== index);
+}
+
+/**
+ * Returns true when the header already contains a `kind: "page"` link targeting `slug`.
+ */
+export function navHasHeaderPageTarget(
+  header: readonly SiteNavigationLink[] | undefined,
+  slug: string
+): boolean {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanSlug) return false;
+  return navEditableHeader(header).some(
+    (item) => item.kind === "page" && item.target.trim().toLowerCase() === cleanSlug
+  );
+}
+
+/**
+ * Filters `sitePages` to those with a non-empty slug that are not yet linked in the header
+ * as a `kind: "page"` item.
+ */
+export function navAvailablePagesForHeader<T extends { slug?: string | null }>(
+  sitePages: readonly T[],
+  header: readonly SiteNavigationLink[] | undefined
+): T[] {
+  const existingSlugs = new Set(
+    navEditableHeader(header)
+      .filter((item) => item.kind === "page")
+      .map((item) => item.target.trim().toLowerCase())
+  );
+  return sitePages.filter((page) => {
+    const slug = page.slug?.trim();
+    return Boolean(slug) && !existingSlugs.has(slug!.toLowerCase());
+  });
+}
+
+/**
+ * Builds a `kind: "page"` header navigation link using `createDefaultNavigationLink` for ID
+ * generation and truncating `title` to `MAX_NAV_LABEL_RUNES` Unicode runes.
+ */
+export function navCreatePageHeaderLink(
+  header: readonly SiteNavigationLink[] | undefined,
+  page: { slug: string; title: string }
+): SiteNavigationLink {
+  const base = navEditableHeader(header);
+  const ids = new Set(base.map((item) => item.id));
+  const draft = createDefaultNavigationLink(ids, "page");
+  const slug = page.slug.trim();
+  const rawTitle = page.title.trim() || slug || draft.label;
+  const label = Array.from(rawTitle).slice(0, MAX_NAV_LABEL_RUNES).join("").trim() || draft.label;
+  return {
+    ...draft,
+    label,
+    target: slug,
+  };
+}
+
+export type NavAddPagePlan =
+  | { status: "not_found" }
+  | { status: "duplicate"; pageTitle: string }
+  | { status: "full"; maxLinks: number }
+  | {
+      status: "added";
+      nextHeader: SiteNavigationLink[];
+      link: SiteNavigationLink;
+      pageTitle: string;
+    };
+
+/**
+ * Resolves the outcome of adding a content page by `slug` to the header navigation:
+ * preserves the 4 default items when `header` is empty, blocks duplicates and overflow.
+ */
+export function navPlanAddPageToHeader(
+  header: readonly SiteNavigationLink[] | undefined,
+  sitePages: ReadonlyArray<{ slug?: string | null; title?: string | null }>,
+  slug: string
+): NavAddPagePlan {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanSlug) return { status: "not_found" };
+
+  const validPages = sitePages.filter((p) => Boolean(p.slug?.trim()));
+  const matched = validPages.find((p) => p.slug!.trim().toLowerCase() === cleanSlug);
+  if (!matched) return { status: "not_found" };
+
+  const matchedSlug = matched.slug!.trim();
+  const pageTitle = matched.title?.trim() || matchedSlug;
+  const base = navEditableHeader(header);
+
+  if (navHasHeaderPageTarget(base, matchedSlug)) {
+    return { status: "duplicate", pageTitle };
+  }
+  if (base.length >= MAX_NAV_HEADER_LINKS) {
+    return { status: "full", maxLinks: MAX_NAV_HEADER_LINKS };
+  }
+
+  const link = navCreatePageHeaderLink(base, { slug: matchedSlug, title: pageTitle });
+  const nextHeader = navAddHeaderLink(base, link);
+  return { status: "added", nextHeader, link, pageTitle };
+}
+
+/**
+ * Hides the empty-label error until the seller has blurred the label input.
+ * Non-empty errors (over-length or unsafe text) always show immediately.
+ */
+export function navVisibleLabelError(
+  rawError: string | null,
+  label: string,
+  labelTouched: boolean
+): string | null {
+  if (!rawError) return null;
+  if (!label.trim() && !labelTouched) return null;
+  return rawError;
 }
 
 /**

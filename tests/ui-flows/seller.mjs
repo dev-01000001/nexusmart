@@ -448,7 +448,7 @@ export async function buildSellerFlows({ browser, port }) {
 
           await alertDialog.waitFor({ state: "visible", timeout: 8_000 });
           await alertDialog
-            .getByRole("heading", { name: /Bạn có thay đổi chưa lưu/i })
+            .getByRole("heading", { name: /Có thay đổi chưa lưu/i })
             .waitFor({ state: "visible", timeout: 5_000 });
 
           await alertDialog.getByRole("button", { name: /^Ở lại$/i }).click();

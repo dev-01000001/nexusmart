@@ -180,6 +180,7 @@ import {
 } from "./editorHistory";
 import { buildPreviewStorefrontDataset } from "./previewData";
 import {
+  adjacentSectionIdAfterDelete,
   insertSectionAt,
   moveSection,
   resolveDefaultInsertIndex,
@@ -196,6 +197,7 @@ import {
   type EditorTab,
 } from "./siteEditorState";
 import { PreviewToolbar } from "./PreviewToolbar";
+import { navPlanAddPageToHeader } from "./navEditorUtils";
 import { SectionEditorPanel } from "./SectionEditorPanel";
 import { SellerSiteDomainsSection } from "./SellerSiteDomainsSection";
 import { SitePreviewContent } from "./SitePreviewContent";
@@ -229,6 +231,7 @@ export interface SellerSiteEditorClientProps {
   domainsLoadError?: string | null;
   initialTab?: EditorTab;
   initialCustomizeSection?: "theme" | "sections";
+  initialAddPageSlug?: string;
   products: GwSellerProduct[];
   categories: GwCategory[];
   previewProducts?: Product[];
@@ -252,6 +255,7 @@ export function SellerSiteEditorClient({
   domainsLoadError = null,
   initialTab,
   initialCustomizeSection = "theme",
+  initialAddPageSlug,
   products,
   categories,
   previewProducts = [],
@@ -335,6 +339,8 @@ export function SellerSiteEditorClient({
     setActiveTab(resolvedInitialTab);
   }, [resolvedInitialTab]);
 
+  const handledAddPageSlugRef = useRef<string | null>(null);
+
   const [initialBaseline] = useState<{ subdomain: string; config: SiteTemplateConfig }>(() => {
     const initSub = initialSite?.subdomain || suggestSubdomainForShop(activeShop);
     const initCfg =
@@ -409,6 +415,40 @@ export function SellerSiteEditorClient({
       setPreviewDevice(defaultDevice);
     }
   }, []);
+
+  // G3c: One-time shortcut from content page editor (?tab=navigation&add_page=<slug>)
+  useEffect(() => {
+    if (loadError) return;
+    const targetSlug = initialAddPageSlug?.trim();
+    if (!targetSlug) return;
+    if (handledAddPageSlugRef.current === targetSlug) return;
+    handledAddPageSlugRef.current = targetSlug;
+
+    const plan = navPlanAddPageToHeader(config.navigation?.header, sitePages, targetSlug);
+    if (plan.status === "not_found") {
+      toast.error("Không tìm thấy trang nội dung này. Kiểm tra lại trong mục Trang nội dung.");
+    } else if (plan.status === "duplicate") {
+      toast("Trang này đã có trong menu đầu trang.");
+    } else if (plan.status === "full") {
+      toast.error(
+        `Menu đầu trang đã đủ tối đa ${plan.maxLinks} mục. Vui lòng xóa bớt một mục rồi thử lại.`
+      );
+    } else {
+      pushConfig((prev) => ({
+        ...prev,
+        navigation: {
+          header: plan.nextHeader,
+          footer_columns: prev.navigation?.footer_columns ?? [],
+        },
+      }));
+      setFormError(null);
+      toast.success(
+        `Đã thêm “${plan.pageTitle}” vào menu đầu trang. Chọn Xuất bản để cập nhật website.`
+      );
+    }
+    setActiveTab("navigation");
+    router.replace("/seller/site?tab=navigation", { scroll: false });
+  }, [config.navigation?.header, initialAddPageSlug, loadError, pushConfig, router, sitePages]);
 
   // U2 & U7: Scroll section editor panel into view after accordion opens or new section is inserted
   useEffect(() => {
@@ -821,17 +861,14 @@ export function SellerSiteEditorClient({
     if (!targetSec) return;
     const label = getSectionHeadingPreview(targetSec);
     const tag = `delete:${id}:${Date.now()}`;
-    updateActivePageSections(
-      (prev) => {
-        const next = prev.filter((s) => s.id !== id);
-        if (selectedSectionId === id) {
-          setSelectedSectionId(next[0]?.id ?? null);
-        }
-        return next;
-      },
-      undefined,
-      tag
-    );
+    const wasSelected = selectedSectionId === id;
+    const nextSelectedId = wasSelected
+      ? adjacentSectionIdAfterDelete(activePageSections, id)
+      : null;
+    updateActivePageSections((prev) => prev.filter((s) => s.id !== id), undefined, tag);
+    if (wasSelected) {
+      setSelectedSectionId(nextSelectedId);
+    }
     if (deleteSectionToastIdRef.current !== null) {
       toast.dismiss(deleteSectionToastIdRef.current);
     }
@@ -842,7 +879,7 @@ export function SellerSiteEditorClient({
         onClick: () => {
           if (presentTagRef.current !== tag) {
             toast(
-              "Không hoàn tác được vì bạn đã sửa thêm sau khi xóa khối. Dùng nút Hoàn tác trên thanh công cụ để quay lại từng bước."
+              "Không hoàn tác được vì đã có thay đổi khác sau khi xóa khối. Dùng nút Hoàn tác trên thanh công cụ để quay lại từng bước."
             );
             return;
           }
@@ -3074,7 +3111,7 @@ export function SellerSiteEditorClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Bạn có thay đổi chưa lưu</AlertDialogTitle>
+            <AlertDialogTitle>Có thay đổi chưa lưu</AlertDialogTitle>
             <AlertDialogDescription>
               Rời trang bây giờ thì các thay đổi chưa lưu sẽ mất.
             </AlertDialogDescription>

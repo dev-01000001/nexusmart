@@ -367,7 +367,7 @@ test("U5-T1 regression: handleDeleteSection tags history push and guards toast u
   );
   assert.ok(
     block.includes(
-      "Không hoàn tác được vì bạn đã sửa thêm sau khi xóa khối. Dùng nút Hoàn tác trên thanh công cụ để quay lại từng bước."
+      "Không hoàn tác được vì đã có thay đổi khác sau khi xóa khối. Dùng nút Hoàn tác trên thanh công cụ để quay lại từng bước."
     ),
     "handleDeleteSection must notify seller when tag no longer matches"
   );

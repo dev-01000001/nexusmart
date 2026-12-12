@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 interface SellerSitePageProps {
-  searchParams?: Promise<{ tab?: string | string[] }>;
+  searchParams?: Promise<{ tab?: string | string[]; add_page?: string | string[] }>;
 }
 
 export default async function SellerSitePage({ searchParams }: SellerSitePageProps) {
@@ -56,11 +56,11 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
     loadSellerCollectionsServer(),
     loadSellerSitePagesServer(),
     headers(),
-    searchParams ?? Promise.resolve<{ tab?: string | string[] }>({}),
+    searchParams ?? Promise.resolve<{ tab?: string | string[]; add_page?: string | string[] }>({}),
   ]);
 
   const verifiedShopId = session.user.shopId || "";
-  const shopName = siteRes.shop?.name || siteRes.site?.shop_name || "Cửa hàng của bạn";
+  const shopName = siteRes.shop?.name || siteRes.site?.shop_name || "Cửa hàng";
   let previewProducts: Product[] = [];
   let previewCategories: CategoryInfo[] = [];
   let previewVouchers: Voucher[] = [];
@@ -85,6 +85,8 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
   const requestHost = resolveRequestHost(h, "");
   const requestProto = resolveRequestProto(h, `http://${requestHost || "localhost"}`);
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
+  const rawAddPage = Array.isArray(sp.add_page) ? sp.add_page[0] : sp.add_page;
+  const initialAddPageSlug = rawAddPage?.trim() || undefined;
   const { tab: initialTab, customizeSection } = resolveTabQuery(rawTab, Boolean(siteRes.site));
 
   return (
@@ -97,6 +99,7 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
       domainsLoadError={domainsRes.error}
       initialTab={initialTab}
       initialCustomizeSection={customizeSection}
+      initialAddPageSlug={initialAddPageSlug}
       products={productsRes.data?.items ?? []}
       categories={categoriesRes.data ?? []}
       previewProducts={previewProducts}

@@ -119,20 +119,24 @@
 
 1. **Snap-gate chưa chạy** (mục 1). Phải có `testdb = 0` trên đúng sha xin push, nên phải chờ bản sửa chat của phiên 6 vào main.
 2. **Thêm mục menu tới trang nội dung** vẫn khoảng 8 lần bấm. Cần U9: nhãn tự điền, và ô "Thêm vào menu" khi tạo trang.
-3. **Nút Back của trình duyệt** không bị B2 chặn. Mới chặn được tải lại, đóng tab, và bấm liên kết trong trang.
+3. **Nút Back của trình duyệt** không bị B2 chặn. Mới chặn được tải lại, đóng tab, và bấm liên kết trong trang. Phiên điều phối chấp nhận đây là giới hạn đã biết (13/12).
 4. **B6:** xóa hết các mục menu thì website quay về menu mặc định. Đây là quy ước có sẵn: menu rỗng nghĩa là dùng mặc định.
 5. **U2:** khối trên trang Thông tin chưa chọn được bằng cách bấm vào xem trước, vì `SitePreviewContent.tsx:235-248` dựng `<article>` không có `id`.
 6. **Xóa khối:** sau khi xóa, khối đang chọn chuyển về khối đầu trang thay vì khối kề bên. Nút "Thêm khối" khi đó chèn sau khối đầu.
 7. **Kéo thả:** thả dựa vào trạng thái do sự kiện `dragover` đặt. Kéo bằng chuột thật thì chạy đúng. `dragTo` của Playwright chỉ phát một `dragover` nên không thả được.
-8. **Ở 390 px:** hàng tab của trình sửa xuống 2 dòng. Huy hiệu "Người bán" ở đầu trang Kênh Người Bán chạm biểu tượng tìm kiếm; file đó thuộc phần shell chung, không thuộc phiên 1.
+8. **Ở 390 px:** hàng tab của trình sửa xuống 2 dòng. Huy hiệu "Người bán" ở đầu trang Kênh Người Bán chạm biểu tượng tìm kiếm; file đó thuộc phần shell chung, không thuộc phiên 1. Phiên điều phối đã chuyển việc này cho phiên 3.
 9. **W1:** nếu mọi sản phẩm trong đợt đều đã ẩn hoặc xóa, menu vẫn hiện trong khi trang báo rỗng. Có ghi chú `ponytail:` trong `siteFlashNav.server.ts`.
 10. **v-31:**
     - Lời gọi Cloudflare nằm trong transaction, giữ khóa dòng tối đa 15 giây.
     - **Trước khi bật `CF_MODE=live` trên prod, phải kiểm danh sách bản ghi DNS của zone.** Bản ghi đã có sẵn mà không phải CNAME trỏ về origin sẽ bị coi là xung đột (`SUBDOMAIN_TAKEN`).
-11. **Đang giữ, chờ quyết định:**
+11. **Quyết định của phiên điều phối (13/12), không phải chủ dự án trực tiếp:**
+    - Làm trong vòng này, đang giao agy (brief `g-u9-va-sua-nho.md`):
+      - U9;
+      - vùng chọn sang khối kề bên sau khi xóa (mục 6);
+      - `id` cho khối trên trang Thông tin (mục 5);
+      - câu chữ trong `templateValidator.ts` và `siteError.ts` theo glossary và giọng văn của phiên 5.
     - U19 (công tắc trợ lý AI): chờ công tắc của phiên 2 vào main.
-    - Câu chữ trong `templateValidator.ts`: chờ chủ dự án xác nhận trực tiếp.
-    - B3 bản đầy đủ và U3 (bố cục 3 cột): chưa được duyệt cho vòng này.
+    - B3 bản đầy đủ và U3 (bố cục 3 cột): không làm trong vòng này. Đã ghi vào `de-xuat.md` mục 7, "Việc sau khi phát hành".
 
 ## 8. Dữ liệu đã đổi trên stack audit
 

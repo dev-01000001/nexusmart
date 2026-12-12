@@ -85,7 +85,7 @@ test("B5: 5 rewritten messages avoid technical jargon (JSON/SVG/IP/HTML/CSS) and
   );
   assert.equal(
     ssrf.message,
-    "Đường dẫn ảnh trỏ tới địa chỉ mạng nội bộ nên không dùng được. Vui lòng bấm Tải ảnh lên để tải ảnh từ máy, hoặc dùng liên kết ảnh công khai bắt đầu bằng https://."
+    "Đường dẫn ảnh trỏ tới địa chỉ mạng nội bộ nên không dùng được. Vui lòng chọn Tải ảnh lên để tải ảnh từ máy, hoặc dùng liên kết ảnh công khai bắt đầu bằng https://."
   );
 });
 

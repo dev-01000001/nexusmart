@@ -285,7 +285,7 @@ test("B2 regression: SellerSiteEditorClient derives dirty state and guards befor
     "SellerSiteEditorClient must intercept in-page links using resolveNavigationInterceptTarget"
   );
   assert.ok(
-    src.includes("Bạn có thay đổi chưa lưu"),
+    src.includes("Có thay đổi chưa lưu"),
     "SellerSiteEditorClient must render unsaved changes AlertDialog"
   );
 });
