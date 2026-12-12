@@ -52,6 +52,7 @@ import {
   normalizeKycContentType,
   parseKycDocKey,
 } from "./sellerKycHelpers";
+import { normalizeSellerAddressFromBff } from "./sellerPickupAddress";
 import { validateShopRegisterInput } from "./sellerValidation";
 import { formatSellerAddressLine, type SellerAddress } from "./sellerReturns";
 import { useSellerContext } from "./SellerShell";
@@ -275,7 +276,7 @@ export function SellerShopOnboarding({
     setAddrError(null);
     setAddrSaving(true);
     try {
-      const res = await api<{ address: SellerAddress }>("/api/auth/addresses", {
+      const res = await api<{ address?: unknown }>("/api/auth/addresses", {
         method: "POST",
         body: {
           recipient_name: addrRecipient.trim(),
@@ -288,9 +289,10 @@ export function SellerShopOnboarding({
           is_default: addresses.length === 0,
         },
       });
-      if (res.address) {
-        setAddresses((prev) => [res.address, ...prev]);
-        setPickupAddressId(res.address.id);
+      const created = normalizeSellerAddressFromBff(res.address);
+      if (created) {
+        setAddresses((prev) => [created, ...prev]);
+        setPickupAddressId(created.id);
         setShowAddrForm(false);
         setAddrStreet("");
         showToast("Đã thêm địa chỉ kho lấy hàng.");
