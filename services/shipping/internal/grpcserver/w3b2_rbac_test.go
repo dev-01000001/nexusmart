@@ -327,8 +327,8 @@ func TestShippingGRPC_W3B2_ShopSettingsAndCreateShipmentRBACMatrix(t *testing.T)
 
 	// 2. UpdateShopShippingSettings: seller owner + super_admin/admin/ops allowed;
 	// moderator, cskh, accountant, buyer, other seller, service token denied.
-	// CreateShipment (G3): additionally permits strictly claims.Service == "order-service",
-	// while rejecting all other service identities (e.g. product-service).
+	// CreateShipment (v-16): strictly permits claims.Service == "order-service",
+	// rejecting all end-user JWTs (including seller/admin/ops) and other service identities.
 	mutCases := []struct {
 		name            string
 		ctx             context.Context
@@ -337,10 +337,10 @@ func TestShippingGRPC_W3B2_ShopSettingsAndCreateShipmentRBACMatrix(t *testing.T)
 		wantCreateOK    bool
 		wantCreateErr   codes.Code
 	}{
-		{name: "seller_owner", ctx: ctxWithRole("seller-1", auth.RoleSeller, "shop-1"), wantSettingsOK: true, wantCreateOK: true},
-		{name: "super_admin", ctx: ctxWithRole("sa-1", auth.RoleSuperAdmin, ""), wantSettingsOK: true, wantCreateOK: true},
-		{name: "admin", ctx: ctxWithRole("adm-1", auth.RoleAdmin, ""), wantSettingsOK: true, wantCreateOK: true},
-		{name: "ops", ctx: ctxWithRole("ops-1", auth.RoleOps, ""), wantSettingsOK: true, wantCreateOK: true},
+		{name: "seller_owner", ctx: ctxWithRole("seller-1", auth.RoleSeller, "shop-1"), wantSettingsOK: true, wantCreateErr: codes.PermissionDenied},
+		{name: "super_admin", ctx: ctxWithRole("sa-1", auth.RoleSuperAdmin, ""), wantSettingsOK: true, wantCreateErr: codes.PermissionDenied},
+		{name: "admin", ctx: ctxWithRole("adm-1", auth.RoleAdmin, ""), wantSettingsOK: true, wantCreateErr: codes.PermissionDenied},
+		{name: "ops", ctx: ctxWithRole("ops-1", auth.RoleOps, ""), wantSettingsOK: true, wantCreateErr: codes.PermissionDenied},
 		{name: "moderator", ctx: ctxWithRole("mod-1", auth.RoleModerator, ""), wantSettingsErr: codes.PermissionDenied, wantCreateErr: codes.PermissionDenied},
 		{name: "cskh", ctx: ctxWithRole("cskh-1", auth.RoleCSKH, ""), wantSettingsErr: codes.PermissionDenied, wantCreateErr: codes.PermissionDenied},
 		{name: "accountant", ctx: ctxWithRole("acc-1", auth.RoleAccountant, ""), wantSettingsErr: codes.PermissionDenied, wantCreateErr: codes.PermissionDenied},

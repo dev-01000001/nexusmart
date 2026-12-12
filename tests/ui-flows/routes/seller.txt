@@ -1,14 +1,19 @@
-# Seller portal — đủ 16 trang /seller/** (chạy với --login seller trên host gốc)
-# Order ID và Product ID lấy từ dữ liệu seed thật của seller@nexusmart.local (Xưởng Dệt Bạch Đằng)
+# Seller portal — 21 trang /seller/** (đối chiếu .runs/kenh-nguoi-ban/routes.txt; chạy bằng .agents/tools/ui-shots.mjs --routes-file tests/ui-flows/routes/seller.txt --login seller)
+# Placeholder ({order}, {product}, {collection}, {customer}) được thay bằng ID đầu tiên từ BFF list API của phiên đăng nhập.
 /seller
 /seller/orders
-/seller/orders/0b978ed5-2a02-45df-887b-7a1cea9c76c8
+/seller/orders/{order}
 /seller/products
 /seller/products/new
-/seller/products/773a9474-156c-4d89-8bff-7a66296410e5
+/seller/products/{product}
+/seller/products/collections
+/seller/products/collections/new
+/seller/products/collections/{collection}
 /seller/returns
 /seller/promotions
 /seller/chat
+/seller/customers
+/seller/customers/{customer}
 /seller/engagement
 /seller/site
 /seller/site/preview

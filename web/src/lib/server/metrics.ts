@@ -334,11 +334,12 @@ export interface MetricsAuthRequest {
 
 /**
  * Authorizes GET /api/metrics requests.
- * Allowed ONLY when:
- *   1. `METRICS_TOKEN` env is configured AND `Authorization: Bearer <METRICS_TOKEN>` matches, OR
- *   2. Request has NO `cf-connecting-ip` header, NO external IP in `x-forwarded-for`/`x-real-ip`,
- *      AND a verified internal source IP (127.0.0.0/8, 10/8, 172.16/12, 192.168/16, ::1).
- * Fails closed (returns false -> 404) whenever source address is missing or external.
+ * - When `METRICS_TOKEN` env is configured, ONLY a matching `Authorization: Bearer <METRICS_TOKEN>`
+ *   is authorized (never falls back to IP checks).
+ * - When `METRICS_TOKEN` is empty/unset, allowed ONLY when the request has NO `cf-connecting-ip`
+ *   header, NO external IP in `x-forwarded-for`/`x-real-ip`, AND a verified internal source IP
+ *   (127.0.0.0/8, 10/8, 172.16/12, 192.168/16, ::1).
+ * Fails closed (returns false -> 404) whenever authentication fails or source address is missing/external.
  */
 export function isMetricsRequestAuthorized(
   req: MetricsAuthRequest,
@@ -348,9 +349,7 @@ export function isMetricsRequestAuthorized(
   const configuredToken = (env.METRICS_TOKEN ?? "").trim();
   if (configuredToken) {
     const provided = extractBearerToken(req.headers.get("authorization"));
-    if (provided && constantTimeTokenEq(provided, configuredToken)) {
-      return true;
-    }
+    return Boolean(provided && constantTimeTokenEq(provided, configuredToken));
   }
 
   // Cloudflare CDN header always indicates external proxied traffic.

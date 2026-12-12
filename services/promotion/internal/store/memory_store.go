@@ -436,7 +436,7 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 	now time.Time,
 	horizon time.Duration,
 	batchSize int,
-	notifyFn func(ctx context.Context, item domain.ExpiringSavedVoucher) error,
+	notifyFn func(ctx context.Context, item ExpiringSavedVoucher) error,
 ) (int, int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -446,7 +446,7 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 	}
 	cutoff := now.UTC().Add(horizon)
 
-	candidates := make([]domain.ExpiringSavedVoucher, 0)
+	candidates := make([]ExpiringSavedVoucher, 0)
 	for userID, saved := range m.userVouchers {
 		for vid := range saved {
 			notifKey := userID + "|" + vid
@@ -475,11 +475,18 @@ func (m *MemoryStore) ProcessExpiringSavedVouchers(
 			if !v.EndsAt.After(now.UTC()) || v.EndsAt.After(cutoff) {
 				continue
 			}
-			candidates = append(candidates, domain.ExpiringSavedVoucher{
-				UserID:    userID,
-				VoucherID: vid,
-				Code:      v.Code,
-				EndsAt:    v.EndsAt,
+			shopID := ""
+			if v.Scope == domain.VoucherScopeShop {
+				shopID = strings.TrimSpace(v.ShopID)
+			}
+			candidates = append(candidates, ExpiringSavedVoucher{
+				ExpiringSavedVoucher: domain.ExpiringSavedVoucher{
+					UserID:    userID,
+					VoucherID: vid,
+					Code:      v.Code,
+					EndsAt:    v.EndsAt,
+				},
+				ShopID: shopID,
 			})
 		}
 	}
@@ -748,7 +755,7 @@ func (m *MemoryStore) ListFlashSales(_ context.Context, now time.Time, includeUp
 				continue
 			}
 		}
-		cp := m.attachApprovedFlashItemsLocked(fs, true)
+		cp := m.attachApprovedFlashItemsLocked(fs, true, "")
 		out = append(out, cp)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -761,6 +768,14 @@ func (m *MemoryStore) ListFlashSales(_ context.Context, now time.Time, includeUp
 }
 
 func (m *MemoryStore) ListAllFlashSales(_ context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return m.listAllFlashSales(now, statusFilter, "", page, pageSize)
+}
+
+func (m *MemoryStore) ListAllFlashSalesForShop(_ context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return m.listAllFlashSales(now, statusFilter, strings.TrimSpace(shopID), page, pageSize)
+}
+
+func (m *MemoryStore) listAllFlashSales(now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -785,7 +800,7 @@ func (m *MemoryStore) ListAllFlashSales(_ context.Context, now time.Time, status
 				continue
 			}
 		}
-		filtered = append(filtered, m.attachApprovedFlashItemsLocked(fs, false))
+		filtered = append(filtered, m.attachApprovedFlashItemsLocked(fs, false, shopID))
 	}
 	sort.Slice(filtered, func(i, j int) bool {
 		if !filtered[i].StartsAt.Equal(filtered[j].StartsAt) {
@@ -806,12 +821,15 @@ func (m *MemoryStore) ListAllFlashSales(_ context.Context, now time.Time, status
 	return filtered[start:end], total, nil
 }
 
-func (m *MemoryStore) attachApprovedFlashItemsLocked(fs domain.FlashSale, excludeSuspended bool) domain.FlashSale {
+func (m *MemoryStore) attachApprovedFlashItemsLocked(fs domain.FlashSale, excludeSuspended bool, shopID string) domain.FlashSale {
 	cp := fs
 	cp.CategoryIDs = append([]string(nil), fs.CategoryIDs...)
 	cp.Items = nil
 	for _, item := range m.flashItems {
 		if item.FlashSaleID == fs.ID && item.Status == domain.FlashStatusApproved {
+			if shopID != "" && item.ShopID != shopID {
+				continue
+			}
 			if excludeSuspended && m.isShopSuspendedLocked(item.ShopID) {
 				continue
 			}

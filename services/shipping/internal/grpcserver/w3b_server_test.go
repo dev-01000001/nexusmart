@@ -193,7 +193,7 @@ func TestShippingGRPC_W3B_E18_CreateShipmentQueueAndRBAC(t *testing.T) {
 	svcCtx := ctxWithService("order-service")
 	otherSvcCtx := ctxWithService("product-service")
 
-	// 1. Non-order-service token remains strictly rejected on CreateShipment (G3: only seller/orders.review.resolve/order-service).
+	// 1. Non-order-service token and seller JWT are strictly rejected on CreateShipment (v-16: order-service only).
 	repo := newStubRepo()
 	c503 := &failingCreateCarrier{
 		Carrier:   carrier.NewMockExpressAdapter(),
@@ -212,9 +212,12 @@ func TestShippingGRPC_W3B_E18_CreateShipmentQueueAndRBAC(t *testing.T) {
 	if _, err := srv.CreateShipment(otherSvcCtx, req); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("E18/G3: non-order-service token must remain PermissionDenied on CreateShipment, got %v", err)
 	}
+	if _, err := srv.CreateShipment(sellerCtx, req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("v-16: seller JWT must be PermissionDenied on CreateShipment, got %v", err)
+	}
 
 	// 2. Transient 503 persists job and returns queued=true, job_id != "".
-	resp1, err := srv.CreateShipment(sellerCtx, req)
+	resp1, err := srv.CreateShipment(svcCtx, req)
 	if err != nil {
 		t.Fatalf("E18: transient 503 CreateShipment must queue and return nil error, got %v", err)
 	}
@@ -223,7 +226,7 @@ func TestShippingGRPC_W3B_E18_CreateShipmentQueueAndRBAC(t *testing.T) {
 	}
 
 	// 3. Repeated CreateShipment while queued is idempotent (same job_id).
-	resp2, err := srv.CreateShipment(sellerCtx, req)
+	resp2, err := srv.CreateShipment(svcCtx, req)
 	if err != nil || !resp2.GetQueued() || resp2.GetJobId() != resp1.GetJobId() {
 		t.Fatalf("E18: repeated CreateShipment while queued must return same job_id=%s, got resp=%+v err=%v", resp1.GetJobId(), resp2, err)
 	}
@@ -235,7 +238,7 @@ func TestShippingGRPC_W3B_E18_CreateShipmentQueueAndRBAC(t *testing.T) {
 		createErr: &carrier.NonRetryableError{Err: errors.New("400 bad address")},
 	}
 	srv4xx := New(service.NewShippingService(repo4xx, carrier.NewAggregator(slog.New(slog.NewTextHandler(io.Discard, nil)), c4xx), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
-	if _, err := srv4xx.CreateShipment(sellerCtx, &shippingv1.CreateShipmentRequest{
+	if _, err := srv4xx.CreateShipment(svcCtx, &shippingv1.CreateShipmentRequest{
 		OrderId: "ord-e18-4xx", ShopId: "shop-1", CarrierCode: carrier.CodeMockExpress, WeightGrams: 500,
 	}); status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("E18: 4xx rejection must return FailedPrecondition immediately, got %v", err)

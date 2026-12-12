@@ -54,6 +54,13 @@ const flashItemSelectColumns = `fsi.id, fsi.flash_sale_id, fsi.shop_id, fsi.sku_
 	fsi.total_slots, fsi.remaining_slots, fsi.per_user_limit, fsi.status, fsi.rejection_reason,
 	fsi.approved_by, fs.status, fsi.stock_released_at, fs.starts_at, fs.ends_at, fsi.created_at, fsi.updated_at`
 
+// ExpiringSavedVoucher represents a user's saved voucher nearing expiration,
+// carrying ShopID when the voucher has SHOP scope (empty for platform vouchers).
+type ExpiringSavedVoucher struct {
+	domain.ExpiringSavedVoucher
+	ShopID string
+}
+
 // Store defines the persistence contract for the promotion service.
 type Store interface {
 	Migrate(ctx context.Context) error
@@ -75,7 +82,7 @@ type Store interface {
 	SyncUserUsageRedis(ctx context.Context, kind, targetID, userID string, skipLocked bool, syncFn func(ctx context.Context, usedQty int32) error) (synced bool, err error)
 	SaveUserVoucher(ctx context.Context, userID, voucherID string) (alreadySaved bool, err error)
 	GetUserSavedVoucherIDs(ctx context.Context, userID string) (map[string]bool, error)
-	ProcessExpiringSavedVouchers(ctx context.Context, now time.Time, horizon time.Duration, batchSize int, notifyFn func(ctx context.Context, item domain.ExpiringSavedVoucher) error) (sent int, scanned int, err error)
+	ProcessExpiringSavedVouchers(ctx context.Context, now time.Time, horizon time.Duration, batchSize int, notifyFn func(ctx context.Context, item ExpiringSavedVoucher) error) (sent int, scanned int, err error)
 
 	// Flash sales
 	CreateFlashSale(ctx context.Context, fs domain.FlashSale) (*domain.FlashSale, error)
@@ -86,6 +93,7 @@ type Store interface {
 	SyncFlashItemRedis(ctx context.Context, itemID string, skipLocked bool, syncFn func(ctx context.Context, item *domain.FlashSaleItem) error) (synced bool, err error)
 	ListFlashSales(ctx context.Context, now time.Time, includeUpcoming bool) ([]domain.FlashSale, error)
 	ListAllFlashSales(ctx context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error)
+	ListAllFlashSalesForShop(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error)
 	ListFlashSaleItems(ctx context.Context, statusFilter, flashSaleID, shopID string, page, pageSize int32) ([]domain.FlashSaleItem, int64, error)
 	ListAllFlashSaleItemsByCampaign(ctx context.Context, flashSaleID string) ([]domain.FlashSaleItem, error)
 	ListApprovedFlashSaleItems(ctx context.Context) ([]domain.FlashSaleItem, error)
@@ -774,7 +782,7 @@ func (s *PostgresStore) ProcessExpiringSavedVouchers(
 	now time.Time,
 	horizon time.Duration,
 	batchSize int,
-	notifyFn func(ctx context.Context, item domain.ExpiringSavedVoucher) error,
+	notifyFn func(ctx context.Context, item ExpiringSavedVoucher) error,
 ) (int, int, error) {
 	if batchSize <= 0 {
 		batchSize = 100
@@ -788,7 +796,8 @@ func (s *PostgresStore) ProcessExpiringSavedVouchers(
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	const q = `
-		SELECT uv.user_id, uv.voucher_id, v.code, v.ends_at
+		SELECT uv.user_id, uv.voucher_id, v.code, v.ends_at,
+		       CASE WHEN v.scope = 'SHOP' THEN BTRIM(v.shop_id) ELSE '' END AS shop_id
 		FROM user_vouchers uv
 		JOIN vouchers v ON v.id = uv.voucher_id
 		LEFT JOIN promotion_user_usage puu
@@ -817,10 +826,10 @@ func (s *PostgresStore) ProcessExpiringSavedVouchers(
 	if err != nil {
 		return 0, 0, fmt.Errorf("query expiring saved vouchers: %w", err)
 	}
-	items := make([]domain.ExpiringSavedVoucher, 0)
+	items := make([]ExpiringSavedVoucher, 0)
 	for rows.Next() {
-		var it domain.ExpiringSavedVoucher
-		if scanErr := rows.Scan(&it.UserID, &it.VoucherID, &it.Code, &it.EndsAt); scanErr != nil {
+		var it ExpiringSavedVoucher
+		if scanErr := rows.Scan(&it.UserID, &it.VoucherID, &it.Code, &it.EndsAt, &it.ShopID); scanErr != nil {
 			rows.Close()
 			return 0, 0, fmt.Errorf("scan expiring saved voucher: %w", scanErr)
 		}
@@ -1217,13 +1226,21 @@ func (s *PostgresStore) ListFlashSales(ctx context.Context, now time.Time, inclu
 		return sales, nil
 	}
 
-	if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, true); err != nil {
+	if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, true, ""); err != nil {
 		return nil, err
 	}
 	return sales, nil
 }
 
 func (s *PostgresStore) ListAllFlashSales(ctx context.Context, now time.Time, statusFilter string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return s.listAllFlashSales(ctx, now, statusFilter, "", page, pageSize)
+}
+
+func (s *PostgresStore) ListAllFlashSalesForShop(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
+	return s.listAllFlashSales(ctx, now, statusFilter, strings.TrimSpace(shopID), page, pageSize)
+}
+
+func (s *PostgresStore) listAllFlashSales(ctx context.Context, now time.Time, statusFilter, shopID string, page, pageSize int32) ([]domain.FlashSale, int64, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -1285,7 +1302,7 @@ func (s *PostgresStore) ListAllFlashSales(ctx context.Context, now time.Time, st
 		return nil, 0, fmt.Errorf("iterate all flash sales: %w", err)
 	}
 	if len(saleIDs) > 0 {
-		if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, false); err != nil {
+		if err := s.attachApprovedFlashItems(ctx, sales, saleIdx, saleIDs, false, shopID); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -1298,6 +1315,7 @@ func (s *PostgresStore) attachApprovedFlashItems(
 	saleIdx map[string]int,
 	saleIDs []string,
 	excludeSuspended bool,
+	shopID string,
 ) error {
 	itemsQ := `
 		SELECT ` + flashItemSelectColumns + `
@@ -1305,6 +1323,12 @@ func (s *PostgresStore) attachApprovedFlashItems(
 		JOIN flash_sales fs ON fs.id = fsi.flash_sale_id
 		WHERE fsi.flash_sale_id = ANY($1)
 		  AND fsi.status = 'APPROVED'`
+	args := []any{saleIDs}
+	if shopID != "" {
+		itemsQ += `
+		  AND fsi.shop_id = $2`
+		args = append(args, shopID)
+	}
 	if excludeSuspended {
 		itemsQ += `
 		  AND NOT EXISTS (
@@ -1315,7 +1339,7 @@ func (s *PostgresStore) attachApprovedFlashItems(
 	itemsQ += `
 		ORDER BY fsi.created_at ASC, fsi.id ASC
 	`
-	itemRows, err := s.pool.Query(ctx, itemsQ, saleIDs)
+	itemRows, err := s.pool.Query(ctx, itemsQ, args...)
 	if err != nil {
 		return fmt.Errorf("list flash sale items: %w", err)
 	}

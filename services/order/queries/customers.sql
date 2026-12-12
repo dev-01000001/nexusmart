@@ -15,6 +15,7 @@ WITH agg AS (
            MAX(created_at)::timestamptz AS last_order_at
     FROM orders
     WHERE orders.shop_id = sqlc.arg(shop_id)::text
+      AND (COALESCE(cardinality(sqlc.arg(buyer_ids)::text[]), 0) = 0 OR orders.buyer_id = ANY(sqlc.arg(buyer_ids)::text[]))
     GROUP BY buyer_id
 ), latest AS (
     SELECT DISTINCT ON (buyer_id) buyer_id,
@@ -24,6 +25,7 @@ WITH agg AS (
            shipping_address_json
     FROM orders
     WHERE orders.shop_id = sqlc.arg(shop_id)::text
+      AND (COALESCE(cardinality(sqlc.arg(buyer_ids)::text[]), 0) = 0 OR orders.buyer_id = ANY(sqlc.arg(buyer_ids)::text[]))
     ORDER BY buyer_id, created_at DESC, id DESC
 )
 SELECT agg.buyer_id,
@@ -71,11 +73,13 @@ WITH agg AS (
                FILTER (WHERE status NOT IN ('PENDING', 'CANCELLED', 'RETURNED')), 0)::bigint AS total_spent_vnd
     FROM orders
     WHERE orders.shop_id = sqlc.arg(shop_id)::text
+      AND (COALESCE(cardinality(sqlc.arg(buyer_ids)::text[]), 0) = 0 OR orders.buyer_id = ANY(sqlc.arg(buyer_ids)::text[]))
     GROUP BY buyer_id
 ), latest AS (
     SELECT DISTINCT ON (buyer_id) buyer_id, shipping_address_json
     FROM orders
     WHERE orders.shop_id = sqlc.arg(shop_id)::text
+      AND (COALESCE(cardinality(sqlc.arg(buyer_ids)::text[]), 0) = 0 OR orders.buyer_id = ANY(sqlc.arg(buyer_ids)::text[]))
     ORDER BY buyer_id, created_at DESC, id DESC
 )
 SELECT COUNT(*)::bigint

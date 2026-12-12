@@ -469,14 +469,13 @@ matched_products AS (
     SELECT DISTINCT s.product_id
     FROM skus s
     WHERE s.id = ANY(sqlc.arg(sku_ids)::text[])
-      AND s.status <> 'INACTIVE'
+      AND (NOT sqlc.arg(public_only)::bool OR s.status <> 'INACTIVE')
 )
 SELECT COUNT(*)::bigint AS cnt
 FROM matched_products mp
 JOIN products p ON p.id = mp.product_id
 WHERE p.deleted_at IS NULL
-  AND p.status IN ('APPROVED', 'OUT_OF_STOCK')
-  AND p.shop_suspended = FALSE
+  AND (NOT sqlc.arg(public_only)::bool OR (p.status IN ('APPROVED', 'OUT_OF_STOCK') AND p.shop_suspended = FALSE))
   AND (sqlc.arg(category_id)::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
   AND (sqlc.arg(keyword)::text = '' OR p.search_text LIKE '%' || sqlc.arg(keyword)::text || '%' ESCAPE '\')
   AND (sqlc.arg(shop_id)::text = '' OR p.shop_id = sqlc.arg(shop_id)::text)
@@ -513,7 +512,7 @@ matched_products AS (
     SELECT DISTINCT s.product_id
     FROM skus s
     WHERE s.id = ANY(sqlc.arg(sku_ids)::text[])
-      AND s.status <> 'INACTIVE'
+      AND (NOT sqlc.arg(public_only)::bool OR s.status <> 'INACTIVE')
 )
 SELECT p.id, p.shop_id, p.category_id, p.name, p.description, p.images, p.status,
        p.rejection_reason, p.min_price_vnd, p.max_price_vnd, p.deleted_at, p.created_at, p.updated_at,
@@ -521,8 +520,7 @@ SELECT p.id, p.shop_id, p.category_id, p.name, p.description, p.images, p.status
 FROM matched_products mp
 JOIN products p ON p.id = mp.product_id
 WHERE p.deleted_at IS NULL
-  AND p.status IN ('APPROVED', 'OUT_OF_STOCK')
-  AND p.shop_suspended = FALSE
+  AND (NOT sqlc.arg(public_only)::bool OR (p.status IN ('APPROVED', 'OUT_OF_STOCK') AND p.shop_suspended = FALSE))
   AND (sqlc.arg(category_id)::text = '' OR p.category_id IN (SELECT id FROM cat_tree))
   AND (sqlc.arg(keyword)::text = '' OR p.search_text LIKE '%' || sqlc.arg(keyword)::text || '%' ESCAPE '\')
   AND (sqlc.arg(shop_id)::text = '' OR p.shop_id = sqlc.arg(shop_id)::text)

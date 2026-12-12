@@ -8,6 +8,7 @@ import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { requireRole, type Session } from "@/lib/server/session";
 import { AdminConfigClient } from "@/features/admin/AdminConfigClient";
+import { resolveAdminSessionError } from "@/features/admin/adminSessionError";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,13 @@ export default async function AdminConfigPage() {
     session = await requireRole(...ADMIN_STAFF_ROLES);
   } catch (err) {
     if (err instanceof GatewayError) {
+      const errorCopy = resolveAdminSessionError(err);
       return (
         <div className="space-y-5">
           <PageHeader title="Cài đặt nền tảng" />
           <ErrorState
-            title="Không thể xác minh phiên quản trị"
-            description={SAFE_MESSAGES[err.kind]}
+            title={errorCopy.title}
+            description={errorCopy.description}
             retryHref="/admin/settings"
           />
         </div>

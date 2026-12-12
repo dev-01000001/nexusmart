@@ -184,6 +184,7 @@ func (m *MemStore) ListConversations(_ context.Context, filter ListConversations
 
 	matched := make([]Conversation, 0)
 	var totalUnread int64
+	var unreadConversations int64
 	for _, c := range m.convsByID {
 		var viewerRole string
 		switch scope {
@@ -216,6 +217,9 @@ func (m *MemStore) ListConversations(_ context.Context, filter ListConversations
 		cp := copyConversation(c)
 		cp.UnreadCount = m.countUnreadLocked(c, viewerRole)
 		totalUnread += cp.UnreadCount
+		if cp.UnreadCount > 0 {
+			unreadConversations++
+		}
 		matched = append(matched, cp)
 	}
 
@@ -238,9 +242,10 @@ func (m *MemStore) ListConversations(_ context.Context, filter ListConversations
 	start := int((page - 1) * pageSize)
 	if start >= len(matched) {
 		return ListConversationsResult{
-			Conversations: []Conversation{},
-			Total:         total,
-			TotalUnread:   totalUnread,
+			Conversations:       []Conversation{},
+			Total:               total,
+			TotalUnread:         totalUnread,
+			UnreadConversations: unreadConversations,
 		}, nil
 	}
 	end := start + int(pageSize)
@@ -248,9 +253,10 @@ func (m *MemStore) ListConversations(_ context.Context, filter ListConversations
 		end = len(matched)
 	}
 	return ListConversationsResult{
-		Conversations: matched[start:end],
-		Total:         total,
-		TotalUnread:   totalUnread,
+		Conversations:       matched[start:end],
+		Total:               total,
+		TotalUnread:         totalUnread,
+		UnreadConversations: unreadConversations,
 	}, nil
 }
 

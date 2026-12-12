@@ -405,6 +405,113 @@ func (s *NotificationService) resolveTopupPaymentURL(
 	return s.siteLinks.siteTopupPaymentURL(host, topupPaymentID, targetOrderID)
 }
 
+func commonOrderShopID(parts []store.OrderParticipant) string {
+	common := ""
+	for _, part := range parts {
+		sid := strings.TrimSpace(part.ShopID)
+		if sid == "" {
+			continue
+		}
+		if common == "" {
+			common = sid
+		} else if common != sid {
+			return ""
+		}
+	}
+	return common
+}
+
+// resolveOrderShopID finds the single shop ID associated with an order or checkout group
+// (preferring storefront_shop_id, falling back to shop_id) for buyer sender-name and copy resolution.
+func (s *NotificationService) resolveOrderShopID(ctx context.Context, orderID, orderGroupID, explicitShopID string) string {
+	if sid := strings.TrimSpace(explicitShopID); sid != "" {
+		return sid
+	}
+	orderID = strings.TrimSpace(orderID)
+	orderGroupID = strings.TrimSpace(orderGroupID)
+	if orderID != "" {
+		if part, found, err := s.repo.GetOrderParticipant(ctx, orderID); err == nil && found {
+			if sid := firstNonEmpty(part.StorefrontShopID, part.ShopID); sid != "" {
+				return sid
+			}
+		}
+	}
+	groupLookup := firstNonEmpty(orderGroupID, orderID)
+	if groupLookup != "" {
+		if parts, err := s.repo.ListOrderParticipantsByGroup(ctx, groupLookup); err == nil {
+			switch len(parts) {
+			case 1:
+				return firstNonEmpty(parts[0].StorefrontShopID, parts[0].ShopID)
+			case 0:
+			default:
+				return firstNonEmpty(commonStorefrontShopID(parts), commonOrderShopID(parts))
+			}
+		}
+	}
+	return ""
+}
+
+// resolveVoucherURL returns the absolute storefront voucher link
+// ("<scheme>://<subdomain>.<RootDomain>[:port]/account?tab=vouchers"), or "" when the shop site
+// cannot be resolved (L10: never emit a relative /account?tab=vouchers link).
+func (s *NotificationService) resolveVoucherURL(ctx context.Context, shopID string) string {
+	shopID = strings.TrimSpace(shopID)
+	if s.siteResolver == nil || shopID == "" {
+		return ""
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, s.siteLinks.LookupTimeout)
+	defer cancel()
+	subdomain, err := s.siteResolver.GetSiteSubdomain(lookupCtx, shopID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to resolve site subdomain for voucher link",
+			slog.String("shop_id", shopID),
+			slog.String("error", err.Error()),
+		)
+		return ""
+	}
+	host := s.siteLinks.platformHost(subdomain)
+	base := s.siteLinks.sitePathURL(host, "/account", "")
+	if base == "" {
+		return ""
+	}
+	return base + "?tab=vouchers"
+}
+
+// sellerAbsoluteURL builds an absolute Seller Center link rooted at WEB_BASE_URL (C2).
+func (s *NotificationService) sellerAbsoluteURL(path string) string {
+	base := strings.TrimRight(strings.TrimSpace(s.webBaseURL), "/")
+	path = strings.TrimSpace(path)
+	if base == "" || path == "" {
+		return ""
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return base + path
+}
+
+// applyDeliveryVoucherLink sets the voucher in-app link (empty if unresolved) and appends it to email.
+func applyDeliveryVoucherLink(d *recipientDelivery, link string) {
+	if d.inApp != nil {
+		d.inApp.Link = link
+	}
+	if d.email != nil && link != "" {
+		d.email.Body += "Xem mã giảm giá của bạn: " + link + "\n"
+	}
+}
+
+// applyDeliverySellerLink appends a single absolute Seller Center link to a seller email body (C2).
+func applyDeliverySellerLink(d *recipientDelivery, link string) {
+	if d.email == nil || link == "" {
+		return
+	}
+	label := strings.TrimSpace(d.sellerEmailLinkLabel)
+	if label == "" {
+		label = "Xem chi tiết"
+	}
+	d.email.Body += label + ": " + link + "\n"
+}
+
 // applyDeliveryTopupLink sets the buyer in-app link and appends the top-up payment link to email (UC-A14).
 func applyDeliveryTopupLink(d *recipientDelivery, link string) {
 	if d.inApp != nil {

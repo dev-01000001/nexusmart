@@ -116,8 +116,8 @@ func TestQAOrder4_06_PendingRefundSuppressedAndSettledNotifiesOnce(t *testing.T)
 		t.Fatalf("expected 1 in-app + 1 email on ZaloPay refund_settled, got notifs=%d mails=%d",
 			len(repo.notifs)-beforeN, len(mail.sent)-beforeM)
 	}
-	if !strings.Contains(repo.notifs[beforeN].Body, "ví ZaloPay") || strings.Contains(repo.notifs[beforeN].Body, "chuyển khoản") {
-		t.Errorf("ZaloPay settled body should mention ví ZaloPay, got %q", repo.notifs[beforeN].Body)
+	if !strings.Contains(repo.notifs[beforeN].Body, "Ví ZaloPay") || strings.Contains(repo.notifs[beforeN].Body, "chuyển khoản") {
+		t.Errorf("ZaloPay settled body should mention Ví ZaloPay, got %q", repo.notifs[beforeN].Body)
 	}
 }
 
@@ -163,8 +163,8 @@ func TestQAOrder4_07_RefundOnlySuppressesWarehouseReturnWording(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ProcessEvent(order.returned physical): %v", err)
 	}
-	if len(repo.notifs)-beforeN != 1 || !strings.Contains(repo.notifs[beforeN].Title, "hoàn về kho") {
-		t.Fatalf("physical order.returned must still send 'hoàn về kho', got %+v", repo.notifs[beforeN:])
+	if len(repo.notifs)-beforeN != 1 || !strings.Contains(repo.notifs[beforeN].Title, "đã được hoàn trả về cửa hàng") || strings.Contains(repo.notifs[beforeN].Title+repo.notifs[beforeN].Body, "hoàn về kho") {
+		t.Fatalf("physical order.returned must say 'đã được hoàn trả về cửa hàng' without warehouse jargon, got %+v", repo.notifs[beforeN:])
 	}
 
 	// 3. order.return_updated(REFUNDING & REFUNDED) with refund_only=true uses "hoàn tiền không cần trả hàng".
@@ -300,7 +300,7 @@ func TestQAOrder4_05_StorefrontOrderCompletedNeverPromisesCoins(t *testing.T) {
 		t.Fatalf("ProcessEvent(MARKETPLACE): %v", err)
 	}
 	for _, text := range []string{repo.notifs[beforeN].Body, mail.sent[beforeM].Body} {
-		if !strings.Contains(text, "2.650 Xu thưởng") {
+		if !strings.Contains(text, "2.650 xu thưởng") {
 			t.Errorf("MARKETPLACE order.completed must still mention reward coins, got %q", text)
 		}
 	}
@@ -764,7 +764,7 @@ func TestManager09_SameCreatedAtOrderBySeqDesc(t *testing.T) {
 		"order_code":        "NM-20261202-CODSEQ",
 		"buyer_id":          "buyer-1",
 		"shop_id":           "shop-1",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 250000,
 	})
 	if _, err := svc.ProcessEvent(ctx, "order.created", Envelope{
@@ -782,7 +782,7 @@ func TestManager09_SameCreatedAtOrderBySeqDesc(t *testing.T) {
 		"order_code":        "NM-20261202-CODSEQ",
 		"buyer_id":          "buyer-1",
 		"shop_id":           "shop-1",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 250000,
 	})
 	if _, err := svc.ProcessEvent(ctx, "order.confirmed", Envelope{

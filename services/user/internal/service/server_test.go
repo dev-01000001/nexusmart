@@ -3587,7 +3587,10 @@ type memSecurity struct {
 	revokedJTIs          map[string]bool
 	revokedBefore        map[string]int64
 	revokedBeforeTTL     map[string]time.Duration
+	tokenSessions        map[string]memTokenSession
 	loginHandoffs        map[string]memLoginHandoff
+	saveTokenSessErr     error
+	getTokenSessErr      error
 	saveHandoffErr       error
 	consumeHandoffErr    error
 	nowFn                func() time.Time
@@ -3623,6 +3626,7 @@ func newMemSecurity() *memSecurity {
 		revokedJTIs:      make(map[string]bool),
 		revokedBefore:    make(map[string]int64),
 		revokedBeforeTTL: make(map[string]time.Duration),
+		tokenSessions:    make(map[string]memTokenSession),
 		loginHandoffs:    make(map[string]memLoginHandoff),
 	}
 }
@@ -3962,13 +3966,56 @@ func (s *memSecurity) IsTokenRevoked(_ context.Context, userID, jti string, issu
 	return false, nil
 }
 
-type memLoginHandoff struct {
-	userID     string
-	targetHost string
-	expiresAt  time.Time
+type memTokenSession struct {
+	userID    string
+	sessionID string
+	expiresAt time.Time
 }
 
-func (s *memSecurity) SaveLoginHandoff(_ context.Context, codeHash, userID, targetHost string, ttl time.Duration) error {
+func (s *memSecurity) SaveTokenSession(_ context.Context, jti, userID, sessionID string, ttl time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.saveTokenSessErr != nil {
+		return s.saveTokenSessErr
+	}
+	if s.tokenSessions == nil {
+		s.tokenSessions = make(map[string]memTokenSession)
+	}
+	if ttl <= 0 {
+		ttl = 15 * time.Minute
+	}
+	s.tokenSessions[strings.TrimSpace(jti)] = memTokenSession{
+		userID:    strings.TrimSpace(userID),
+		sessionID: strings.TrimSpace(sessionID),
+		expiresAt: s.now().Add(ttl),
+	}
+	return nil
+}
+
+func (s *memSecurity) GetTokenSession(_ context.Context, jti string) (string, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.getTokenSessErr != nil {
+		return "", "", s.getTokenSessErr
+	}
+	k := strings.TrimSpace(jti)
+	rec, ok := s.tokenSessions[k]
+	if !ok {
+		return "", "", security.ErrTokenSessionNotFound
+	}
+	if !s.now().Before(rec.expiresAt) {
+		delete(s.tokenSessions, k)
+		return "", "", security.ErrTokenSessionNotFound
+	}
+	return rec.userID, rec.sessionID, nil
+}
+
+type memLoginHandoff struct {
+	rec       security.LoginHandoffRecord
+	expiresAt time.Time
+}
+
+func (s *memSecurity) SaveLoginHandoff(_ context.Context, codeHash string, rec security.LoginHandoffRecord, ttl time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.saveHandoffErr != nil {
@@ -3978,28 +4025,27 @@ func (s *memSecurity) SaveLoginHandoff(_ context.Context, codeHash, userID, targ
 		s.loginHandoffs = make(map[string]memLoginHandoff)
 	}
 	s.loginHandoffs[codeHash] = memLoginHandoff{
-		userID:     userID,
-		targetHost: targetHost,
-		expiresAt:  s.now().Add(ttl),
+		rec:       rec,
+		expiresAt: s.now().Add(ttl),
 	}
 	return nil
 }
 
-func (s *memSecurity) ConsumeLoginHandoff(_ context.Context, codeHash string) (string, string, error) {
+func (s *memSecurity) ConsumeLoginHandoff(_ context.Context, codeHash string) (security.LoginHandoffRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.consumeHandoffErr != nil {
-		return "", "", s.consumeHandoffErr
+		return security.LoginHandoffRecord{}, s.consumeHandoffErr
 	}
-	rec, ok := s.loginHandoffs[codeHash]
+	entry, ok := s.loginHandoffs[codeHash]
 	if !ok {
-		return "", "", security.ErrLoginHandoffNotFound
+		return security.LoginHandoffRecord{}, security.ErrLoginHandoffNotFound
 	}
 	delete(s.loginHandoffs, codeHash)
-	if !s.now().Before(rec.expiresAt) {
-		return "", "", security.ErrLoginHandoffNotFound
+	if !s.now().Before(entry.expiresAt) {
+		return security.LoginHandoffRecord{}, security.ErrLoginHandoffNotFound
 	}
-	return rec.userID, rec.targetHost, nil
+	return entry.rec, nil
 }
 
 func (s *memSecurity) Ping(_ context.Context) error { return nil }

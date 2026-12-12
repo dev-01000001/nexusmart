@@ -164,9 +164,10 @@ type ListConversationsFilter struct {
 
 // ListConversationsResult returns paginated conversations and aggregate counts.
 type ListConversationsResult struct {
-	Conversations []Conversation
-	Total         int64
-	TotalUnread   int64
+	Conversations       []Conversation
+	Total               int64
+	TotalUnread         int64
+	UnreadConversations int64
 }
 
 // OutboxEvent represents a persisted transactional outbox record for NATS JetStream relay.

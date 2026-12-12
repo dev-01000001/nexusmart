@@ -596,13 +596,13 @@ func TestOrderShipmentUserLookupAndPreferenceGuard(t *testing.T) {
 		t.Fatalf("expected order_email=false and promotion_in_app=false to be saved, got %+v", saved)
 	}
 
-	// order.created: creates in-app notification (UC-B23), suppresses order email (order_email=false), caches order_participants.
+	// order.created (VietQR): creates in-app notification (UC-B23), suppresses order email (order_email=false), caches order_participants.
 	orderPayload, _ := json.Marshal(map[string]any{
 		"order_id":          "ord-55",
 		"order_code":        "NM-2026-0055",
 		"buyer_id":          "buyer-9",
 		"shop_id":           "shop-2",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 320000,
 	})
 	if _, err := svc.ProcessEvent(context.Background(), "order.created", Envelope{
@@ -682,7 +682,7 @@ func TestTransientEmailErrorRetriesWithoutDuplicateNotificationOrTxIO(t *testing
 		"order_code":        "NM-RETRY-1",
 		"buyer_id":          "user-retry",
 		"shop_id":           "shop-1",
-		"payment_method":    "COD",
+		"payment_method":    "VIETQR",
 		"total_payable_vnd": 150000,
 	})
 	env := Envelope{EventID: "evt-retry-1", EventType: "order.created", Payload: payload}
@@ -722,7 +722,7 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 	}}
 	svc := NewNotificationService(repo, mail, resolver, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
-	// 1. COD order.created: must say "Đặt hàng thành công, thanh toán khi nhận hàng", formatted VND, no raw COD/VND.
+	// 1. L2: COD order.created caches order_participants and sends 0 buyer notices; order.confirmed sends the single buyer confirmation.
 	codOrderPayload, _ := json.Marshal(map[string]any{
 		"checkout_group_id": "grp-cod-1",
 		"order_id":          "ord-cod-1",
@@ -739,26 +739,33 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("COD order.created failed: %v", err)
 	}
+	if _, err := svc.ProcessEvent(context.Background(), "order.confirmed", Envelope{
+		EventID:   "evt-cod-confirmed-1",
+		EventType: "order.confirmed",
+		Payload:   codOrderPayload,
+	}); err != nil {
+		t.Fatalf("COD order.confirmed failed: %v", err)
+	}
 
 	codNotifs, _, _, _ := svc.ListNotifications(context.Background(), "buyer-cod", "", false, 1, 20)
 	if len(codNotifs) != 1 {
 		t.Fatalf("expected 1 COD notification, got %d", len(codNotifs))
 	}
 	codText := codNotifs[0].Title + " | " + codNotifs[0].Body
-	if !strings.Contains(codText, "Đã đặt hàng (thanh toán khi nhận hàng)") {
-		t.Errorf("PRM-B5: COD order.created must announce COD order placement cleanly, got %q", codText)
+	if !strings.Contains(codText, "Đã xác nhận đơn hàng NM-20261123-COD1") || !strings.Contains(codText, "thanh toán khi nhận hàng") {
+		t.Errorf("PRM-B5/L2: COD order.confirmed must announce COD order confirmation cleanly, got %q", codText)
 	}
 	if strings.Contains(codText, "qua COD thành công") || strings.Contains(codText, "256500 VND") {
-		t.Errorf("PRM-B5/B7: COD order.created must not use raw enum/money, got %q", codText)
+		t.Errorf("PRM-B5/B7: COD order.confirmed must not use raw enum/money, got %q", codText)
 	}
 	if !strings.Contains(codNotifs[0].Body, "256.500₫") {
 		t.Errorf("PRM-B7: expected formatted currency 256.500₫ in COD body, got %q", codNotifs[0].Body)
 	}
-	if len(mail.sent) != 1 || strings.Contains(mail.sent[0].Subject, "Order Created") {
-		t.Errorf("PRM-B7: COD order.created email subject must be Vietnamese, got %+v", mail.sent)
+	if len(mail.sent) != 1 || mail.sent[0].Subject != "Đã xác nhận đơn hàng NM-20261123-COD1" {
+		t.Errorf("PRM-B7/L2: COD order.confirmed email subject mismatch, got %+v", mail.sent)
 	}
 
-	// 2. COD payment.succeeded (emitted after delivery & cash collection): must announce cash collected.
+	// 2. L2: COD delivery sends order.delivered; COD payment.succeeded must NOT send a duplicate buyer email/notification.
 	codPayPayload, _ := json.Marshal(map[string]any{
 		"payment_id":     "pay-cod-1",
 		"order_group_id": "grp-cod-1",
@@ -775,27 +782,12 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("COD payment.succeeded failed: %v", err)
 	}
-
 	codNotifs, _, _, _ = svc.ListNotifications(context.Background(), "buyer-cod", "", false, 1, 20)
-	if len(codNotifs) != 2 {
-		t.Fatalf("expected 2 COD notifications, got %d", len(codNotifs))
-	}
-	codPaid := codNotifs[1]
-	codPaidText := codPaid.Title + " | " + codPaid.Body
-	if !strings.Contains(strings.ToLower(codPaidText), "thu tiền") {
-		t.Errorf("PRM-B5: COD payment.succeeded must report cash collected ('thu tiền'), got %q", codPaidText)
-	}
-	if strings.Contains(codPaidText, "qua COD thành công") || strings.Contains(codPaidText, "256500 VND") {
-		t.Errorf("PRM-B5/B7: COD payment.succeeded must not say 'qua COD thành công' or raw VND, got %q", codPaidText)
-	}
-	if !strings.Contains(codPaid.Body, "256.500₫") {
-		t.Errorf("PRM-B7: expected 256.500₫ in COD payment.succeeded body, got %q", codPaid.Body)
-	}
-	if strings.Contains(mail.sent[1].Subject, "Payment Succeeded") || !strings.Contains(mail.sent[1].Subject, "256.500₫") {
-		t.Errorf("PRM-B5/B7: COD payment.succeeded email subject must be Vietnamese with 256.500₫, got %q", mail.sent[1].Subject)
+	if len(codNotifs) != 1 || len(mail.sent) != 1 {
+		t.Fatalf("L2: COD payment.succeeded must not send duplicate buyer notice/email, got notifs=%d mails=%d", len(codNotifs), len(mail.sent))
 	}
 
-	// 3. VIETQR order.created & payment.succeeded: must use Vietnamese label "chuyển khoản VietQR" and formatted VND.
+	// 3. L2: VIETQR order.created + payment.succeeded + order.confirmed sends 2 buyer notices (awaiting payment + confirmed), 0 from payment.succeeded.
 	qrOrderPayload, _ := json.Marshal(map[string]any{
 		"checkout_group_id": "grp-qr-1",
 		"order_id":          "ord-qr-1",
@@ -828,19 +820,26 @@ func TestCODVsVietQRNotificationContentAndSubjects(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("VIETQR payment.succeeded failed: %v", err)
 	}
+	if _, err := svc.ProcessEvent(context.Background(), "order.confirmed", Envelope{
+		EventID:   "evt-qr-confirmed-1",
+		EventType: "order.confirmed",
+		Payload:   qrOrderPayload,
+	}); err != nil {
+		t.Fatalf("VIETQR order.confirmed failed: %v", err)
+	}
 
 	qrNotifs, _, _, _ := svc.ListNotifications(context.Background(), "buyer-vietqr", "", false, 1, 20)
 	if len(qrNotifs) != 2 {
-		t.Fatalf("expected 2 VIETQR notifications, got %d", len(qrNotifs))
+		t.Fatalf("expected 2 VIETQR notifications (created + confirmed), got %d", len(qrNotifs))
 	}
 	if strings.Contains(qrNotifs[0].Body, "VIETQR") || !strings.Contains(qrNotifs[0].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[0].Body, "1.250.000₫") {
 		t.Errorf("PRM-B7: VIETQR order.created must localize method & currency, got %q", qrNotifs[0].Body)
 	}
-	if qrNotifs[1].Title != "Đã thanh toán đơn hàng" || strings.Contains(qrNotifs[1].Body, "VIETQR") || !strings.Contains(qrNotifs[1].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[1].Body, "1.250.000₫") {
-		t.Errorf("PRM-B7: VIETQR payment.succeeded must localize method & currency, got title=%q body=%q", qrNotifs[1].Title, qrNotifs[1].Body)
+	if qrNotifs[1].Title != "Đã xác nhận đơn hàng NM-20261123-QR1" || strings.Contains(qrNotifs[1].Body, "VIETQR") || !strings.Contains(qrNotifs[1].Body, "chuyển khoản VietQR") || !strings.Contains(qrNotifs[1].Body, "1.250.000₫") {
+		t.Errorf("PRM-B7/L2: VIETQR order.confirmed must localize method & paid amount, got title=%q body=%q", qrNotifs[1].Title, qrNotifs[1].Body)
 	}
-	if strings.Contains(mail.sent[3].Subject, "Payment Succeeded") || !strings.Contains(mail.sent[3].Subject, "1.250.000₫") {
-		t.Errorf("PRM-B7: VIETQR payment.succeeded subject must be Vietnamese with 1.250.000₫, got %q", mail.sent[3].Subject)
+	if len(mail.sent) != 3 || mail.sent[2].Subject != "Đã xác nhận đơn hàng NM-20261123-QR1" {
+		t.Errorf("PRM-B7/L2: VIETQR confirmed subject mismatch, got %+v", mail.sent)
 	}
 }
 
@@ -953,7 +952,7 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"total_payable_vnd": 256500,
 			},
 			forbidden: []string{"Order Confirmed", "256500 VND", "COD"},
-			required:  []string{"Xác nhận đơn hàng NM-12", "thanh toán khi nhận hàng", "256.500₫"},
+			required:  []string{"Đã xác nhận đơn hàng NM-12", "thanh toán khi nhận hàng", "256.500₫"},
 		},
 		{
 			eventID:   "evt-confirmed-vietqr",
@@ -967,7 +966,7 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"total_payable_vnd": 350000,
 			},
 			forbidden: []string{"Order Confirmed", "350000 VND", "VIETQR"},
-			required:  []string{"Xác nhận đơn hàng NM-13", "chuyển khoản VietQR", "350.000₫"},
+			required:  []string{"Đã xác nhận đơn hàng NM-13", "chuyển khoản VietQR", "350.000₫"},
 		},
 		{
 			eventID:   "evt-cancelled",
@@ -979,8 +978,8 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"shop_id":    "shop-1",
 				"reason":     "Payment expired after timeout",
 			},
-			forbidden: []string{"Order Cancelled", "Payment expired after timeout"},
-			required:  []string{"Hủy đơn hàng NM-14", "Quá thời hạn thanh toán"},
+			forbidden: []string{"Order Cancelled", "Payment expired after timeout", "Hủy đơn hàng NM-14", "của cửa hàng đã hủy"},
+			required:  []string{"Đơn hàng NM-14 đã hủy", "Quá thời hạn thanh toán"},
 		},
 		{
 			eventID:   "evt-delivered",
@@ -1006,7 +1005,7 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 				"coins_reward": 2000,
 			},
 			forbidden: []string{"Order Completed", "2000 xu"},
-			required:  []string{"Đơn hàng NM-16 đã hoàn tất", "2.000 Xu"},
+			required:  []string{"Đơn hàng NM-16 đã hoàn tất", "2.000 xu thưởng"},
 		},
 		{
 			eventID:   "evt-completed-zero",
@@ -1022,17 +1021,17 @@ func TestVietnameseEmailsAndNoRawEnumsAcrossEvents(t *testing.T) {
 			required:  []string{"Đơn hàng NM-17 đã hoàn tất"},
 		},
 		{
-			eventID:   "evt-pay-expired",
+			eventID:   "evt-pay-expired-surcharge",
 			eventType: "payment.expired",
 			payload: map[string]any{
 				"payment_id":     "pay-18",
-				"order_group_id": "grp-18",
-				"order_id":       "grp-18",
+				"order_group_id": "address-surcharge:chg-18",
+				"order_id":       "address-surcharge:chg-18",
 				"user_id":        "buyer-1",
 				"reason":         "payment_timeout_expired",
 			},
 			forbidden: []string{"Payment Expired", "pay-18"},
-			required:  []string{"Thanh toán đã hết hạn", "Phiên thanh toán đã hết hạn"},
+			required:  []string{"Hết hạn thanh toán phụ phí vận chuyển", "đã hết hạn"},
 		},
 	}
 
@@ -1093,15 +1092,15 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		return repo.notifs[len(repo.notifs)-1]
 	}
 
-	// 1. user.registered -> /register (not /verify-otp)
+	// 1. L3: user.registered -> empty link (no /register after user verifies and logs in)
 	nReg := mustSend("evt-link-reg", "user.registered", map[string]any{
 		"user_id":   "u-link-1",
 		"email":     "link@nexusmart.local",
 		"full_name": "Link Buyer",
 		"otp":       "112233",
 	})
-	if nReg.Link != "/register" {
-		t.Errorf("PRM-B6/USR-B9: user.registered link = %q, want /register", nReg.Link)
+	if nReg.Link != "" {
+		t.Errorf("L3: user.registered link = %q, want empty", nReg.Link)
 	}
 
 	// 2. user.shop_reviewed APPROVE/REJECT/REQUEST_INFO -> /seller (SellerShopOnboarding handles PENDING/REQUEST_INFO/REJECTED resubmission on /seller).
@@ -1127,7 +1126,7 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 
 	const siteBase = "https://shop-1.nexusmart.vn"
 
-	// 3. Single-shop checkout: order.created -> <site>/orders/<order_id>, then payment.succeeded carrying checkout_group_id -> MUST resolve to <site>/orders/<order_id>!
+	// 3. Single-shop checkout: order.created -> <site>/orders/<order_id>, then payment.failed carrying checkout_group_id -> MUST resolve to <site>/orders/<order_id>!
 	nSingleOrder := mustSend("evt-link-single-ord", "order.created", map[string]any{
 		"checkout_group_id":  "grp-single-1",
 		"order_id":           "ord-real-1",
@@ -1141,20 +1140,18 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 	if nSingleOrder.Link != siteBase+"/orders/ord-real-1" {
 		t.Errorf("PRM-B6: order.created link = %q, want %s/orders/ord-real-1", nSingleOrder.Link, siteBase)
 	}
-	nSinglePay := mustSend("evt-link-single-pay", "payment.succeeded", map[string]any{
+	nSinglePay := mustSend("evt-link-single-pay", "payment.failed", map[string]any{
 		"payment_id":     "pay-single-1",
 		"order_group_id": "grp-single-1",
 		"order_id":       "grp-single-1",
 		"user_id":        "u-link-1",
-		"amount_vnd":     200000,
-		"method":         "VIETQR",
-		"provider_tx_id": "TX-1",
+		"reason":         "insufficient_funds",
 	})
 	if nSinglePay.Link != siteBase+"/orders/ord-real-1" {
-		t.Errorf("ORD-B10/PRM-B6: single-shop payment.succeeded link = %q, want %s/orders/ord-real-1 (must resolve order_id, not checkout_group_id)", nSinglePay.Link, siteBase)
+		t.Errorf("ORD-B10/PRM-B6: single-shop payment.failed link = %q, want %s/orders/ord-real-1 (must resolve order_id, not checkout_group_id)", nSinglePay.Link, siteBase)
 	}
 
-	// 4. Multi-shop checkout: payment.succeeded carrying checkout_group_id -> <site>/orders (never /orders/<checkout_group_id>).
+	// 4. Multi-shop checkout: payment.failed carrying checkout_group_id -> <site>/orders (never /orders/<checkout_group_id>).
 	_ = mustSend("evt-link-multi-1", "order.created", map[string]any{
 		"checkout_group_id":  "grp-multi-1",
 		"order_id":           "ord-multi-1",
@@ -1175,17 +1172,15 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		"payment_method":     "VIETQR",
 		"total_payable_vnd":  150000,
 	})
-	nMultiPay := mustSend("evt-link-multi-pay", "payment.succeeded", map[string]any{
+	nMultiPay := mustSend("evt-link-multi-pay", "payment.failed", map[string]any{
 		"payment_id":     "pay-multi-1",
 		"order_group_id": "grp-multi-1",
 		"order_id":       "grp-multi-1",
 		"user_id":        "u-link-1",
-		"amount_vnd":     250000,
-		"method":         "VIETQR",
-		"provider_tx_id": "TX-MULTI",
+		"reason":         "insufficient_funds",
 	})
 	if nMultiPay.Link != siteBase+"/orders" {
-		t.Errorf("ORD-B10/PRM-B6: multi-shop payment.succeeded link = %q, want %s/orders", nMultiPay.Link, siteBase)
+		t.Errorf("ORD-B10/PRM-B6: multi-shop payment.failed link = %q, want %s/orders", nMultiPay.Link, siteBase)
 	}
 
 	// 5. Unseen group race: payment.failed with order_id == order_group_id -> <site>/orders (never /orders/<group_id>).
@@ -1201,18 +1196,16 @@ func TestInAppLinksPointToRealWebRoutesAndUseOrderID(t *testing.T) {
 		t.Errorf("ORD-B10: payment.failed for unseen checkout_group_id link = %q, want %s/orders", nRace.Link, siteBase)
 	}
 
-	// 6. Per-sub-order COD payment.succeeded (distinct order_id != order_group_id) -> <site>/orders/<order_id>.
-	nSubCOD := mustSend("evt-link-sub-cod", "payment.succeeded", map[string]any{
-		"payment_id":     "pay-cod-multi",
+	// 6. Per-sub-order payment.failed (distinct order_id != order_group_id) -> <site>/orders/<order_id>.
+	nSubPay := mustSend("evt-link-sub-pay", "payment.failed", map[string]any{
+		"payment_id":     "pay-sub-multi",
 		"order_group_id": "grp-multi-1",
 		"order_id":       "ord-multi-2",
 		"user_id":        "u-link-1",
-		"amount_vnd":     150000,
-		"method":         "COD",
-		"provider_tx_id": "COD-M2",
+		"reason":         "insufficient_funds",
 	})
-	if nSubCOD.Link != siteBase+"/orders/ord-multi-2" {
-		t.Errorf("ORD-B10: per-sub-order COD payment.succeeded link = %q, want %s/orders/ord-multi-2", nSubCOD.Link, siteBase)
+	if nSubPay.Link != siteBase+"/orders/ord-multi-2" {
+		t.Errorf("ORD-B10: per-sub-order payment.failed link = %q, want %s/orders/ord-multi-2", nSubPay.Link, siteBase)
 	}
 
 	// 7. Per-sub-order payment.refunded -> <site>/orders/<order_id>.

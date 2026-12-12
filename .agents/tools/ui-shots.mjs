@@ -16,9 +16,9 @@
 // number of <h1>. Exit code 1 if any check fails. Wrap calls in: flock /tmp/nm-web-browser.lock node .agents/tools/ui-shots.mjs …
 import fs from "node:fs";
 import path from "node:path";
+import { loadPlaywright, substituteRoutePlaceholders } from "../../tests/ui-flows/lib.mjs";
 
-const PW = process.env.PLAYWRIGHT_MODULE || "/home/tai/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs";
-const { chromium } = await import(PW);
+const { chromium } = await loadPlaywright();
 
 const argv = process.argv.slice(2);
 const opt = (name, def) => {
@@ -79,6 +79,77 @@ if (login !== "none") {
   }
 }
 
+const PLACEHOLDER_SOURCES = {
+  seller: {
+    order: ["/api/seller/orders?page=1&page_size=1", (d) => d?.items?.[0]?.id],
+    product: ["/api/seller/products?page=1&page_size=1", (d) => d?.items?.[0]?.id],
+    collection: ["/api/seller/collections?page=1&page_size=1", (d) => d?.items?.[0]?.id],
+    customer: ["/api/seller/customers?page=1&page_size=1", (d) => d?.items?.[0]?.buyer_id],
+    site_page: ["/api/seller/site/pages?page=1&page_size=1", (d) => d?.pages?.[0]?.id],
+  },
+  site: {
+    order: ["/api/orders?page=1&page_size=20", (d) => d?.items?.[0]?.id],
+    payment: [
+      "/api/orders?page=1&page_size=20",
+      (d) => {
+        const items = d?.items ?? [];
+        const it =
+          items.find((x) => String(x?.paymentStatusRaw ?? x?.payment_status ?? "").toUpperCase() === "PENDING" && (x?.paymentId || x?.payment_id)) ||
+          items.find((x) => x?.paymentId || x?.payment_id);
+        return it?.paymentId || it?.payment_id;
+      },
+    ],
+    product: ["/api/products?page=1&page_size=1", (d) => d?.items?.[0]?.slug || d?.items?.[0]?.id],
+    collection: ["/api/collections?page=1&page_size=1", (d) => d?.items?.[0]?.slug || d?.items?.[0]?.id],
+  },
+};
+
+let resolvedRoutes = routes;
+const neededKeys = [...new Set(routes.flatMap((r) => [...r.matchAll(/\{(\w+)\}/g)].map((m) => m[1])))];
+if (neededKeys.length > 0) {
+  const scope = site ? "site" : "seller";
+  const sources = PLACEHOLDER_SOURCES[scope];
+  if (!page.url().startsWith("http")) {
+    await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
+  }
+  const apiCache = new Map();
+  const ids = {};
+  for (const key of neededKeys) {
+    const entry = sources[key];
+    if (!entry) {
+      console.warn(`[ui-shots] Không có API BFF cho placeholder "{${key}}" (${scope}).`);
+      continue;
+    }
+    const [apiPath, pick] = entry;
+    if (!apiCache.has(apiPath)) {
+      const res = await page
+        .evaluate(async (url) => {
+          const r = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
+          const data = r.ok ? await r.json().catch(() => null) : null;
+          return { ok: r.ok && data !== null, status: r.status, data };
+        }, apiPath)
+        .catch((e) => ({ ok: false, status: 0, data: null, err: e.message }));
+      apiCache.set(apiPath, res);
+    }
+    const res = apiCache.get(apiPath);
+    const val = res?.ok ? pick(res.data) : null;
+    if (typeof val === "string" && val.trim()) {
+      ids[key] = val.trim();
+    } else {
+      console.warn(`[ui-shots] Không lấy được "{${key}}" từ ${apiPath} (status=${res?.status ?? 0}).`);
+    }
+  }
+  resolvedRoutes = [];
+  for (const route of routes) {
+    const next = substituteRoutePlaceholders(route, ids);
+    if (next === null) {
+      console.warn(`[ui-shots] Bỏ qua route "${route}" do thiếu ID placeholder.`);
+    } else {
+      resolvedRoutes.push(next);
+    }
+  }
+}
+
 let current = "";
 const problems = [];
 const lines = [];
@@ -91,7 +162,7 @@ page.on("response", (r) => r.status() === 429 && (saw429 = true));
 const throttled = async () =>
   saw429 || (await page.evaluate(() => document.body?.innerText.includes("Bạn thao tác hơi nhanh")).catch(() => false));
 
-for (const route of routes) {
+for (const route of resolvedRoutes) {
   const slug = (site ? `${site}-` : "") + (route.replace(/^\/|\/$/g, "").replace(/[^\w-]+/g, "_") || "home");
   for (const w of widths) {
     current = `${route} @${w}`;

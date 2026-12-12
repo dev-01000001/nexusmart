@@ -113,7 +113,6 @@ func TestOutboxEvents_AllSubjectsMonotonicVersionAndTracePropagation(t *testing.
 
 	adminCtx := ctxWithRole("admin-1", "admin", "")
 	sellerCtx := ctxWithRole("seller-1", "seller", "shop-1")
-	buyerCtx := ctxWithRole("buyer-1", "buyer", "")
 	orderSvcCtx := ctxWithService("order-service")
 
 	catResp, err := srv.CreateCategory(adminCtx, &productv1.CreateCategoryRequest{
@@ -186,14 +185,14 @@ func TestOutboxEvents_AllSubjectsMonotonicVersionAndTracePropagation(t *testing.
 	}
 
 	// 5. ReserveStock -> product.stock_changed; idempotent retry -> NO duplicate event.
-	res1, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	res1, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-rel-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 3}},
 	})
 	if err != nil || res1.AlreadyReserved {
 		t.Fatalf("ReserveStock 1st: resp=%+v err=%v", res1, err)
 	}
-	res1Dup, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	res1Dup, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-rel-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 3}},
 	})
@@ -216,7 +215,7 @@ func TestOutboxEvents_AllSubjectsMonotonicVersionAndTracePropagation(t *testing.
 	}
 
 	// 7. ReserveStock + ConfirmStock -> product.stock_changed each; idempotent ConfirmStock -> NO event.
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-conf-1",
 		Items:   []*productv1.StockReservationItem{{SkuId: skuID, Quantity: 2}},
 	}); err != nil {
@@ -338,7 +337,7 @@ func TestOutboxEvents_DeduplicatesPerProductInBatchStockOps(t *testing.T) {
 	st := store.NewMemoryStore()
 	srv := New(st, nil)
 	adminCtx := ctxWithRole("admin-1", "admin", "")
-	buyerCtx := ctxWithRole("buyer-1", "buyer", "")
+	orderSvcCtx := ctxWithService("order-service")
 
 	_, prodA := setupApprovedProduct(t, srv, "shop-a", []*productv1.SKUInput{
 		{SkuCode: "A-1", Name: "Red", PriceVnd: 100000, Stock: 10},
@@ -351,7 +350,7 @@ func TestOutboxEvents_DeduplicatesPerProductInBatchStockOps(t *testing.T) {
 	baseCount := len(st.OutboxEvents())
 
 	// Reserve 2 SKUs from prodA + 1 SKU from prodB -> must emit exactly 2 stock_changed events (deduped per product_id).
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-multi-1",
 		Items: []*productv1.StockReservationItem{
 			{SkuId: prodA.Skus[0].Id, Quantity: 1},
@@ -389,7 +388,7 @@ func TestOutboxEvents_DeduplicatesPerProductInBatchStockOps(t *testing.T) {
 	}
 
 	// Reserve + Confirm on multi-SKU order -> ConfirmStock emits exactly 2 deduped stock_changed events.
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-multi-2",
 		Items: []*productv1.StockReservationItem{
 			{SkuId: prodA.Skus[0].Id, Quantity: 1},
@@ -419,7 +418,7 @@ func TestOutboxEvents_RollbackLeavesZeroOutboxRows(t *testing.T) {
 	adminCtx := ctxWithRole("admin-1", "admin", "")
 	sellerCtx := ctxWithRole("seller-1", "seller", "shop-1")
 	otherSellerCtx := ctxWithRole("seller-2", "seller", "shop-2")
-	buyerCtx := ctxWithRole("buyer-1", "buyer", "")
+	orderSvcCtx := ctxWithService("order-service")
 
 	cat, prod := setupApprovedProduct(t, srv, "shop-1", []*productv1.SKUInput{
 		{SkuCode: "RB-1", Name: "SKU 1", PriceVnd: 100000, Stock: 5},
@@ -465,7 +464,7 @@ func TestOutboxEvents_RollbackLeavesZeroOutboxRows(t *testing.T) {
 	}
 
 	// 5. ReserveStock failing on second SKU (insufficient stock) -> entire tx rolls back, 0 new events.
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-rollback-1",
 		Items: []*productv1.StockReservationItem{
 			{SkuId: prod.Skus[0].Id, Quantity: 2},
@@ -492,7 +491,7 @@ func TestOutboxEvents_RollbackLeavesZeroOutboxRows(t *testing.T) {
 	}
 	defer func() { st.BeforeReserveWrite = nil }()
 
-	if _, err := srv.ReserveStock(buyerCtx, &productv1.ReserveStockRequest{
+	if _, err := srv.ReserveStock(orderSvcCtx, &productv1.ReserveStockRequest{
 		OrderId: "ord-retry-clean",
 		Items:   []*productv1.StockReservationItem{{SkuId: prod.Skus[0].Id, Quantity: 1}},
 	}); err != nil {

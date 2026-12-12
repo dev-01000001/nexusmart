@@ -1,5 +1,5 @@
 # Storefront site — đủ 21 trang của (site)/s/[host] + 4 tab /account?tab=...
-# Mặc định dùng slug/order_id/payment_id thật của site bach-dang (chạy với --site bach-dang --login buyer).
+# Mặc định dùng slug sản phẩm của site bach-dang; placeholder {order}, {payment} được thay bằng ID đầu tiên từ /api/orders của phiên người mua (--site bach-dang --login buyer).
 # Các site seed khác có file riêng site-{sai-gon,da-nang,ha-noi}.txt do cô lập tenant theo Host.
 /
 /products
@@ -9,10 +9,10 @@
 /vouchers
 /cart
 /checkout
-/checkout/pending/c8aebbe0-c317-4f81-a7d0-0e2c220dbd52
+/checkout/pending/{payment}
 /checkout/mock-zalopay
 /orders
-/orders/d07e5930-9a57-45fe-90f6-f304f85916b2
+/orders/{order}
 /track-order
 /account
 /account?tab=overview

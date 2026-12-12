@@ -557,16 +557,20 @@ func (u *w3bUserClient) WriteAuditLog(_ context.Context, in *userv1.WriteAuditLo
 
 type w3bPaymentClient struct {
 	paymentv1.PaymentServiceClient
-	mu                 sync.Mutex
-	importCalls        int
-	importDelay        time.Duration
-	listRunsDelay      time.Duration
-	importRespOverride *paymentv1.ImportCodReconciliationResponse
-	lastImportReq      *paymentv1.ImportCodReconciliationRequest
-	lastImportMD       metadata.MD
-	lastImportDeadline time.Time
-	lastListRunsReq    *paymentv1.ListReconciliationRunsRequest
-	lastListQueueReq   *paymentv1.ListReconciliationQueueRequest
+	mu                    sync.Mutex
+	importCalls           int
+	importDelay           time.Duration
+	reconcileDelay        time.Duration
+	listRunsDelay         time.Duration
+	importRespOverride    *paymentv1.ImportCodReconciliationResponse
+	lastImportReq         *paymentv1.ImportCodReconciliationRequest
+	lastImportMD          metadata.MD
+	lastImportDeadline    time.Time
+	lastReconcileReq      *paymentv1.RunReconciliationRequest
+	lastReconcileMD       metadata.MD
+	lastReconcileDeadline time.Time
+	lastListRunsReq       *paymentv1.ListReconciliationRunsRequest
+	lastListQueueReq      *paymentv1.ListReconciliationQueueRequest
 }
 
 func (p *w3bPaymentClient) ImportCodReconciliation(ctx context.Context, in *paymentv1.ImportCodReconciliationRequest, _ ...grpc.CallOption) (*paymentv1.ImportCodReconciliationResponse, error) {
@@ -637,6 +641,29 @@ func (p *w3bPaymentClient) ImportCodReconciliation(ctx context.Context, in *paym
 				LineNumber:        4,
 			},
 		},
+	}, nil
+}
+
+func (p *w3bPaymentClient) RunReconciliation(ctx context.Context, in *paymentv1.RunReconciliationRequest, _ ...grpc.CallOption) (*paymentv1.RunReconciliationResponse, error) {
+	md, _ := metadata.FromOutgoingContext(ctx)
+	deadline, _ := ctx.Deadline()
+	p.mu.Lock()
+	p.lastReconcileReq = in
+	p.lastReconcileMD = md.Copy()
+	p.lastReconcileDeadline = deadline
+	delay := p.reconcileDelay
+	p.mu.Unlock()
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return nil, status.FromContextError(ctx.Err()).Err()
+		}
+	}
+	return &paymentv1.RunReconciliationResponse{
+		RunId:        "run-online-1",
+		MatchedCount: 42,
+		SalesChannel: in.GetSalesChannel(),
 	}, nil
 }
 
@@ -1511,6 +1538,110 @@ func TestW3B_CodImportLongTimeoutAndWriteDeadlineThroughMiddleware(t *testing.T)
 	}
 
 	// 2. Another route on the same server still obeys Clients.Timeout (100ms < 300ms delay) -> 504 DEADLINE_EXCEEDED.
+	reqRuns, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/admin/reconciliation/runs", nil)
+	if err != nil {
+		t.Fatalf("new runs request: %v", err)
+	}
+	reqRuns.Header.Set("Authorization", "Bearer "+adminTok)
+	respRuns, err := httpClient.Do(reqRuns)
+	if err != nil {
+		t.Fatalf("GET /admin/reconciliation/runs request error: %v", err)
+	}
+	defer respRuns.Body.Close()
+	runsBody, _ := io.ReadAll(respRuns.Body)
+	if respRuns.StatusCode != http.StatusGatewayTimeout {
+		t.Fatalf("GET /admin/reconciliation/runs must still timeout with 504, got %d (%s)", respRuns.StatusCode, string(runsBody))
+	}
+	if !strings.Contains(string(runsBody), `"code":"DEADLINE_EXCEEDED"`) {
+		t.Fatalf("GET /admin/reconciliation/runs want DEADLINE_EXCEEDED, got %s", string(runsBody))
+	}
+}
+
+func TestAdminReconcilePayments_LongTimeoutAndWriteDeadlineThroughMiddleware(t *testing.T) {
+	authMgr, err := authtest.NewManager("admin-reconcile-timeout-secret", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("auth.NewManager: %v", err)
+	}
+	adminTok, _, _, _ := authMgr.SignAccessToken("admin-reconcile-timeout", "admin", "")
+
+	userMock := &w3bUserClient{}
+	payMock := &w3bPaymentClient{
+		reconcileDelay: 350 * time.Millisecond,
+		listRunsDelay:  350 * time.Millisecond,
+	}
+	reg := prometheus.NewRegistry()
+	red := metrics.NewRED("gateway-reconcile-timeout-test", reg)
+
+	h := New(Dependencies{
+		ServiceName: "gateway-reconcile-timeout-test",
+		Clients: &clients.Clients{
+			User:    userMock,
+			Payment: payMock,
+			Timeout: 80 * time.Millisecond,
+		},
+		AuthManager: authMgr,
+		RED:         red,
+		Logger:      logger.New("gateway-reconcile-timeout-test", logger.WithWriter(io.Discard)),
+	})
+
+	srv := httptest.NewUnstartedServer(h)
+	srv.Config.ReadTimeout = 200 * time.Millisecond
+	srv.Config.WriteTimeout = 200 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+
+	httpClient := &http.Client{Timeout: 5 * time.Second}
+
+	// 1. Online reconciliation takes 350ms (> 80ms Clients.Timeout and > 200ms Server.WriteTimeout):
+	//    must override gRPC timeout to 60s, extend HTTP write deadline via ResponseController through
+	//    all middleware wrappers, forward Authorization & x-client-ip metadata, and return 200 OK.
+	reqReconcile, err := http.NewRequest(
+		http.MethodPost,
+		srv.URL+"/api/v1/admin/payments/reconcile",
+		strings.NewReader(`{"date":"2026-12-11","sales_channel":"STOREFRONT"}`),
+	)
+	if err != nil {
+		t.Fatalf("new reconcile request: %v", err)
+	}
+	reqReconcile.Header.Set("Authorization", "Bearer "+adminTok)
+	reqReconcile.Header.Set("Content-Type", "application/json")
+
+	start := time.Now()
+	respReconcile, err := httpClient.Do(reqReconcile)
+	if err != nil {
+		t.Fatalf("POST /admin/payments/reconcile failed (write deadline not extended?): %v", err)
+	}
+	defer respReconcile.Body.Close()
+	reconcileBody, err := io.ReadAll(respReconcile.Body)
+	if err != nil {
+		t.Fatalf("read reconcile response body: %v", err)
+	}
+	if respReconcile.StatusCode != http.StatusOK {
+		t.Fatalf("POST /admin/payments/reconcile: want 200, got %d (%s)", respReconcile.StatusCode, string(reconcileBody))
+	}
+	if !strings.Contains(string(reconcileBody), `"run_id":"run-online-1"`) {
+		t.Fatalf("unexpected reconcile body: %s", string(reconcileBody))
+	}
+
+	payMock.mu.Lock()
+	gotReq := payMock.lastReconcileReq
+	gotMD := payMock.lastReconcileMD
+	gotDeadline := payMock.lastReconcileDeadline
+	payMock.mu.Unlock()
+	if gotReq.GetDate() != "2026-12-11" || gotReq.GetSalesChannel() != "STOREFRONT" {
+		t.Fatalf("unexpected RunReconciliation request: date=%q sales_channel=%q", gotReq.GetDate(), gotReq.GetSalesChannel())
+	}
+	if vals := gotMD.Get(auth.MDAuthorization); len(vals) == 0 || vals[0] != "Bearer "+adminTok {
+		t.Fatalf("reconcile must forward admin Bearer token, got %v", vals)
+	}
+	if vals := gotMD.Get(clients.MDClientIP); len(vals) == 0 || vals[0] == "" {
+		t.Fatalf("reconcile must forward x-client-ip metadata, got %v", vals)
+	}
+	if remaining := gotDeadline.Sub(start); remaining < 55*time.Second || remaining > 65*time.Second {
+		t.Fatalf("reconcile gRPC deadline = %v from start, want ~60s", remaining)
+	}
+
+	// 2. Other routes on the same server still obey Clients.Timeout (80ms < 350ms delay) -> 504 DEADLINE_EXCEEDED.
 	reqRuns, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/admin/reconciliation/runs", nil)
 	if err != nil {
 		t.Fatalf("new runs request: %v", err)

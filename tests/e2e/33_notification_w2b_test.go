@@ -324,7 +324,8 @@ func TestNotificationW2B(t *testing.T) {
 		notifW2BPublishJetStream(t, "promotion.voucher_expiring", "evt-w2b-vch-a1-"+uuid.NewString(), promoPayloadA)
 		notifW2BPublishJetStream(t, "promotion.voucher_expiring", "evt-w2b-vch-a2-"+uuid.NewString(), promoPayloadA)
 
-		// Publish promotion.voucher_expiring for buyerB + sentinel order.created to prove consumer processed past it.
+		// Publish promotion.voucher_expiring for buyerB + sentinel VIETQR order.created to prove consumer processed past it
+		// (L2 suppresses buyer alerts on COD order.created, whereas prepaid VIETQR with total_payable_vnd > 0 emits "Chờ thanh toán đơn hàng ...").
 		notifW2BPublishJetStream(t, "promotion.voucher_expiring", "evt-w2b-vch-b1-"+uuid.NewString(), map[string]any{
 			"user_id":    buyerB.UserID,
 			"voucher_id": voucherID,
@@ -338,7 +339,7 @@ func TestNotificationW2B(t *testing.T) {
 			"order_code":        "NM-SENTINEL-" + env.runID,
 			"buyer_id":          buyerB.UserID,
 			"shop_id":           "shop-sentinel",
-			"payment_method":    "COD",
+			"payment_method":    "VIETQR",
 			"total_payable_vnd": 100000,
 		})
 
@@ -346,13 +347,16 @@ func TestNotificationW2B(t *testing.T) {
 		promoNotif := notifW2BWaitNotification(t, env, buyerA.AccessToken, "buyerA PROMOTION voucher expiring notification", func(n NotificationDTO) bool {
 			return n.Category == "PROMOTION" && strings.Contains(n.Title+" "+n.Body, voucherCode)
 		})
-		if promoNotif.Link != "/account?tab=vouchers" {
-			t.Errorf("voucher expiring link = %q, want /account?tab=vouchers", promoNotif.Link)
+		// L10: promotion.voucher_expiring never uses relative /account?tab=vouchers; without a resolvable
+		// storefront shop_id the link is empty "", otherwise an absolute storefront URL starting with "http".
+		if promoNotif.Link == "/account?tab=vouchers" || (promoNotif.Link != "" && !strings.HasPrefix(promoNotif.Link, "http")) {
+			t.Errorf("voucher expiring link = %q, want empty or absolute http(s) URL (never /account?tab=vouchers)", promoNotif.Link)
 		}
 		if _, err := env.mailpit.WaitForEmail(env.ctx(t), buyerA.Email, voucherCode, env.cfg.PollTimeout); err != nil {
 			t.Fatalf("buyerA voucher expiring email missing in Mailpit: %v", err)
 		}
-		// Per merged sitelink.go, order.created without storefront_shop_id/published site carries empty buyer link "".
+		// Per sitelink.go and L2, prepaid VIETQR order.created without storefront_shop_id/published site
+		// emits the buyer "Chờ thanh toán đơn hàng ..." notification with empty link "".
 		notifW2BWaitNotification(t, env, buyerB.AccessToken, "buyerB sentinel order notification", func(n NotificationDTO) bool {
 			return n.Category == "ORDER" && n.Link == "" && strings.Contains(n.Title+" "+n.Body, "NM-SENTINEL-"+env.runID)
 		})
