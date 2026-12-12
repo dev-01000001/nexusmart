@@ -1488,7 +1488,7 @@ func (s *OrderService) applyPendingAddressWithSupersede(
 			payReq.ExpiresAt = timestamppb.New(*expiresAt)
 		}
 
-		payResp, pErr := s.clients.Payment.CreatePayment(ctx, payReq)
+		payResp, pErr := s.clients.Payment.CreatePayment(clients.WithInternalAdminContext(ctx), payReq)
 		if pErr != nil {
 			abortIntent(extractAddressAbortCode(pErr, "ADDRESS_PAYMENT_SUPERSEDE_FAILED"), status.Convert(pErr).Message())
 			return wrapDownstreamError("supersede pending payment on address change", pErr)
@@ -1609,7 +1609,7 @@ func (s *OrderService) initiatePrepaidAddressSurcharge(
 	expAt := now.Add(expiry)
 	surchargeRef := addressSurchargeRefPrefix + ch.ID
 
-	payResp, pErr := s.clients.Payment.CreatePayment(ctx, &paymentv1.CreatePaymentRequest{
+	payResp, pErr := s.clients.Payment.CreatePayment(clients.WithInternalAdminContext(ctx), &paymentv1.CreatePaymentRequest{
 		OrderGroupId:   surchargeRef,
 		OrderId:        surchargeRef,
 		UserId:         caller.UserID,

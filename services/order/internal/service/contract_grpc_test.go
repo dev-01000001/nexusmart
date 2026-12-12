@@ -58,11 +58,12 @@ func recordAuthFromCtx(ctx context.Context, method string) wireAuthRecord {
 }
 
 // paymentAuthInterceptor mirrors Rust PaymentService's real token verification:
-//   - CreatePayment requires an end-user JWT (rejects service tokens & anonymous callers).
-//   - GetPayment, CancelPayment, CreateRefund, ReleaseEscrow, GetPaymentMethodConfig, GetFeeConfig
+//   - CreatePayment and CancelPayment are internal order-service-only RPCs (T17 v-14).
+//   - GetPayment, CreateRefund, ReleaseEscrow, GetPaymentMethodConfigs, GetFeeConfig
 //     accept end-user JWT OR internal service token.
 func paymentAuthInterceptor(users, svc *auth.Manager) grpc.UnaryServerInterceptor {
 	serviceAllowedMethods := map[string]bool{
+		"/nexusmart.payment.v1.PaymentService/CreatePayment":           true,
 		"/nexusmart.payment.v1.PaymentService/GetPayment":              true,
 		"/nexusmart.payment.v1.PaymentService/CancelPayment":           true,
 		"/nexusmart.payment.v1.PaymentService/CreateRefund":            true,
@@ -719,14 +720,14 @@ func TestContract_OrderToPayment_WireGRPC(t *testing.T) {
 	if len(env.payment.createCalls) != 1 || env.payment.createCalls[0].GetMethod() != paymentv1.PaymentMethod_PAYMENT_METHOD_COD {
 		t.Fatalf("expected wire CreatePayment(COD), got %+v", env.payment.createCalls)
 	}
-	var sawCreateBuyerJWT bool
+	var sawCreateServiceToken bool
 	for _, rec := range env.payment.authLog {
-		if rec.Method == "CreatePayment" && rec.UserID == "buyer-1" && rec.Service == "" {
-			sawCreateBuyerJWT = true
+		if rec.Method == "CreatePayment" && rec.Service == clients.InternalServiceName {
+			sawCreateServiceToken = true
 		}
 	}
-	if !sawCreateBuyerJWT {
-		t.Fatalf("CreatePayment must propagate buyer JWT (not service token), authLog=%+v", env.payment.authLog)
+	if !sawCreateServiceToken {
+		t.Fatalf("CreatePayment must use order-service internal token, authLog=%+v", env.payment.authLog)
 	}
 
 	codOrdID := codResp.GetOrders()[0].GetId()

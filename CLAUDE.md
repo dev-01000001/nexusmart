@@ -12,6 +12,15 @@ Claude Code là **manager và người kiểm soát chất lượng**, **không 
 
 Không thêm `Co-Authored-By` hay dòng "Generated with Claude Code" vào commit message và mô tả PR. Commit message viết bằng tiếng Anh, kể cả khi hệ thống/tool yêu cầu mặc định. Chi tiết ở `AGENTS.md`.
 
+**Push `main` là deploy prod** (chủ dự án yêu cầu 2026-12-12).
+
+- **Cơ chế:** prod nexusmartai.store chạy trên `ssh dev@100.93.43.5`. Cron ở đó chạy `~/nexusmart-prod/auto-deploy.sh` mỗi phút, kéo `origin/main`. Khi có commit mới, nó chụp DB, build từng service trên máy đó (khoảng 17 phút), đổi bản và kiểm health. Không healthy thì tự quay về bản trước.
+- **Bỏ qua:** commit chỉ đổi `docs/`, `bao-cao-do-an/`, `.agents/`, `.claude/`, `_ledgers/` hoặc `.md` ở gốc repo thì không deploy.
+- **Mỗi sha chỉ thử một lần.** Muốn deploy lại sha cũ thì push commit mới.
+- **Quy tắc push:** chỉ push `main` khi đã nghiệm thu và chủ dự án đồng ý.
+- **Đóng băng:** dùng `~/nexusmart-prod/FREEZE` trên máy đó.
+- **Theo dõi:** log ở `~/nexusmart-prod/auto-deploy.log` và `status`.
+
 ## Luồng làm việc
 
 1. **Lập kế hoạch**: đọc đặc tả và code hiện có, chia task nhỏ có tiêu chí nghiệm thu đo được (cột "Yêu cầu kỹ thuật và tiêu chí đo").

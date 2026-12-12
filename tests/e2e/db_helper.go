@@ -36,3 +36,44 @@ func SetDomainCreatedAtOffset(ctx context.Context, databaseURL, domainID string,
 	}
 	return nil
 }
+
+// MarkCheckoutGroupFailedForTest transitions a checkout_groups row in order_db to FAILED
+// (clearing response_snapshot_json, pending_stock_confirm, and needs_cleanup) so E2E tests
+// can deterministically exercise D11(iii) persisted-orders FAILED replay rejection after
+// PaymentService.CreatePayment became strictly order-service-only (T17 v-14).
+func MarkCheckoutGroupFailedForTest(ctx context.Context, databaseURL, checkoutGroupID, paymentStatus string) error {
+	dsn := strings.TrimSpace(databaseURL)
+	if dsn == "" {
+		return fmt.Errorf("order database URL is empty")
+	}
+	statusVal := strings.TrimSpace(paymentStatus)
+	if statusVal == "" {
+		statusVal = "FAILED"
+	}
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("connect order_db: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+
+	tag, err := conn.Exec(
+		ctx,
+		`UPDATE checkout_groups
+		 SET status = 'FAILED',
+		     payment_status = $2,
+		     response_snapshot_json = NULL,
+		     pending_stock_confirm = FALSE,
+		     needs_cleanup = FALSE,
+		     updated_at = NOW()
+		 WHERE id = $1`,
+		checkoutGroupID,
+		statusVal,
+	)
+	if err != nil {
+		return fmt.Errorf("mark checkout_group %s FAILED: %w", checkoutGroupID, err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("mark checkout_group %s FAILED: expected 1 row affected, got %d", checkoutGroupID, tag.RowsAffected())
+	}
+	return nil
+}

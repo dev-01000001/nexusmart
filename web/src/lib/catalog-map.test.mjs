@@ -1,7 +1,12 @@
 // Run: cd web && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/catalog-map.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildCategoryProductCounts, buildCategoryTreeFromFacetCounts } from "./catalog-map.ts";
+import {
+  buildCategoryProductCounts,
+  buildCategoryTreeFromFacetCounts,
+  markFlashProducts,
+  mergeProducts,
+} from "./catalog-map.ts";
 
 /**
  * 3-level category tree (parent -> child -> grandchild):
@@ -175,4 +180,95 @@ test("buildCategoryTreeFromFacetCounts retains activeSlug chain and strips dangl
   );
   assert.equal(res.counts["phu-kien"], undefined);
   assert.equal(res.counts["thoi-trang"], 2);
+});
+
+test("mergeProducts resets static isFlashSale and markFlashProducts derives it from live slots", () => {
+  const staticContentProduct = {
+    id: "prod-static-flash",
+    slug: "ao-thun-co-tron-static",
+    name: "Áo thun cổ tròn",
+    shortName: "Áo thun",
+    categorySlug: "ao-thun",
+    categoryName: "Áo thun",
+    shopId: "shop-content",
+    gender: "unisex",
+    price: 199000,
+    image: "/banners/fabric-closeup.jpg",
+    gallery: ["/banners/fabric-closeup.jpg"],
+    colors: [
+      { code: "trang", name: "Trắng", hex: "#ffffff", image: "/banners/fabric-closeup.jpg" },
+    ],
+    sizes: ["M"],
+    skus: [{ skuCode: "SKU-FLASH-01", colorCode: "trang", size: "M", stock: 10, price: 199000 }],
+    fabric: "Cotton",
+    gsm: 220,
+    fit: "Regular",
+    origin: "Việt Nam",
+    careGuide: [],
+    highlights: [],
+    description: "Sản phẩm mẫu có cờ flash sale tĩnh.",
+    sizeChart: [],
+    isFlashSale: true,
+  };
+
+  const gwProduct = {
+    id: "gw-prod-1",
+    shop_id: "gw-shop-1",
+    category_id: "gw-cat-1",
+    name: "Áo thun cổ tròn",
+    slug: "ao-thun-co-tron-static",
+    status: "APPROVED",
+    skus: [
+      {
+        id: "gw-sku-1",
+        sku_code: "SKU-FLASH-01",
+        price_vnd: 199000,
+        available_stock: 15,
+        is_active: true,
+      },
+    ],
+  };
+
+  const ctx = {
+    content: [staticContentProduct],
+    categories: {
+      slugById: new Map([["gw-cat-1", "ao-thun"]]),
+      categories: [{ slug: "ao-thun", name: "Áo thun", description: "", featuredImage: "" }],
+    },
+    shopIdByBackend: new Map([["gw-shop-1", "shop-content"]]),
+  };
+
+  const merged = mergeProducts([gwProduct], ctx);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].id, staticContentProduct.id);
+  assert.equal(merged[0].isFlashSale, false);
+
+  const makeSlot = (status) => ({
+    id: `slot-${status}`,
+    label: "20:00",
+    startTime: "20:00",
+    endTime: "23:59",
+    status,
+    statusLabel: status === "live" ? "Đang diễn ra" : "Đã kết thúc",
+    items: [
+      {
+        id: "fs-item-1",
+        productId: merged[0].id,
+        flashPrice: 149000,
+        originalPrice: 199000,
+        totalQuota: 50,
+        remainingQuota: 20,
+        limitPerBuyer: 2,
+      },
+    ],
+  });
+
+  const withLive = markFlashProducts(merged, [makeSlot("live")]);
+  assert.equal(withLive[0].isFlashSale, true);
+
+  const withEnded = markFlashProducts(merged, [makeSlot("ended")]);
+  assert.equal(withEnded[0].isFlashSale, false);
+
+  const withEmpty = markFlashProducts(merged, []);
+  assert.equal(withEmpty[0].isFlashSale, false);
 });

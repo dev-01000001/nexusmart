@@ -20,6 +20,26 @@ Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng lu�
   5. Lỗi đã sửa thì có test tái hiện.
 - **Merge:** muốn merge vào `main` thì nhánh phải xanh gate và chủ dự án đồng ý. Sau mỗi lần merge, phiên 6 chạy lại gate trên `main`. Khi phiên 6 chốt bản phát hành thì chỉ nhận sửa lỗi, không nhận thay đổi giao diện mới.
 
+## Điều phối (từ 13/12/2026 01:05)
+
+Chủ dự án giao phiên Claude Code tên **"UI/UX trang bán hàng"** điều phối cả 6 phiên và duyệt thay mình, không cần hỏi lại chủ dự án. Mọi chỗ trong tài liệu này ghi "chờ chủ dự án duyệt" hay "hỏi chủ dự án" nay đều hiểu là gửi `SendMessage` tới phiên đó.
+
+- **Tự quyết, không cần hỏi:** việc nằm trong kế hoạch đã duyệt ở bước 4, chia swarm, thứ tự sửa lỗi trong phần của mình, nhường khoá stack.
+- **Phải hỏi phiên điều phối:**
+  - mở rộng phạm vi ngoài `de-xuat.md` đã duyệt, hoặc nới hợp đồng UI;
+  - tranh chấp file với phiên khác;
+  - đổi `.env` hoặc dữ liệu prod;
+  - mọi việc khó đảo ngược;
+  - **push `main`**.
+- **Push `main` là deploy prod.** Trước khi push, gửi phiên điều phối:
+  - sha muốn push (phải là fast-forward của `origin/main` hiện tại);
+  - đường dẫn file `rc` của gate đầy đủ chạy trên đúng sha đó (up, testdb, e2e, e2eweb, cùng lint và test);
+  - tóm tắt kết quả đi trình duyệt ở 390 px và 1440 px;
+  - migration mới, nếu có;
+  - biến `.env` prod cần thêm, nếu có.
+
+  Chỉ push khi phiên điều phối trả lời "được push". Sau khi push, theo dõi `~/nexusmart-prod/auto-deploy.log` trên `dev@100.93.43.5` (chỉ đọc) đến khi deploy healthy hoặc tự quay về bản cũ, rồi báo lại kết quả. Mỗi lúc chỉ một deploy: phiên sau chỉ push khi deploy trước đã healthy.
+
 ## Năm bước của mỗi phiên
 
 1. **Hiện trạng.** Tự đi các luồng của phần mình trên stack audit (`http://nexusmart.localhost:43000`, tài khoản mẫu ở `docs/DEMO.md`) bằng Playwright ở 1440 px và 390 px. Ghi `docs/research/<khu>/hien-trang.md`: từng route, việc người dùng cần làm, số bước và số click, chỗ vướng, chữ khó hiểu, lỗi console và lỗi mạng, và mục "Lỗi" (cách tái hiện, kết quả mong đợi, kết quả thực tế, file:dòng nghi ngờ, mức độ). Lưu ảnh vào `.runs/<khu>/shots/`. Ghi luôn commit mà stack đang chạy. Nên làm bước này sớm, trước khi phiên khác nạp nhánh mới lên stack.
@@ -38,13 +58,28 @@ Giảng viên yêu cầu **đóng gói sản phẩm sớm**: đi kỹ từng lu�
 4. **DỪNG, chờ chủ dự án duyệt.** Gửi bản tóm tắt dài tối đa một trang: các lỗi tìm thấy, 5–10 thay đổi đáng làm nhất, ảnh hiện trạng, các câu hỏi cần chủ dự án quyết. Chưa được duyệt thì không giao agy viết code.
 5. **Thực hiện.** Viết brief vào `.agents/briefs/sau-trinh-bay-1212/<khu>/` (xem brief cũ làm mẫu). Nếu phần việc tách được thì chạy nhiều swarm theo mục "Chạy nhiều swarm song song" trong `CLAUDE.md`. Review bằng các skill QA, rồi nghiệm thu theo mục "Yêu cầu của giảng viên". Báo cáo trước/sau, kể cả phần chưa đạt.
 
+## Tài khoản NexusMart (phiên tự đăng nhập, không hỏi lại)
+
+- **Stack audit** (`http://nexusmart.localhost:43000`): mọi thao tác làm đổi dữ liệu (đặt đơn, sửa website, duyệt, hoàn tiền) đều làm ở đây.
+  - Admin: `admin@nexusmart.local` / `AdminDevPassword123!`.
+  - Người mua: `buyer@nexusmart.local` / `BuyerDemo123!`.
+  - 14 người bán: `<shop>@shop-mau.nexusmart.invalid` / `SellerDemo123!`.
+
+  Nguồn: `docs/DEMO.md` và `tools/seed/README.md`. Nếu đăng nhập không được thì chạy seed theo luật khoá stack.
+- **Prod** (`https://nexusmartai.store`): chỉ dùng để xem bản giảng viên đã thấy, **chỉ được xem**. Không đặt đơn, không gửi chat, không sửa hay xuất bản website, không bấm duyệt hay từ chối gì. Không đụng 5 đơn COD demo và hội thoại của `tra-ca-phe-cao-nguyen`.
+  - Mật khẩu nằm ngoài repo:
+    - `~/nexusmart-prod/demo-accounts/admin.json`
+    - `~/nexusmart-prod/demo-buyer.json`
+    - `~/nexusmart-prod/demo-accounts/demo-accounts.json` (14 người bán, JSON `{ email: mật khẩu }`)
+  - Đọc mật khẩu từ các file đó lúc cần dùng. Không chép mật khẩu vào file trong repo, vào commit, vào log, vào brief gửi agy hay vào ảnh chụp.
+
 ## Xem các trang phải đăng nhập (Chrome)
 
 Chủ dự án đã đồng ý (12/12) đăng nhập sẵn trong Chrome một **store dùng thử Shopify** và **tài khoản Shopee Kênh Người Bán**. Manager xem các trang này bằng Claude in Chrome, theo các luật sau:
 
 - Đọc skill `anthropic-skills:chrome-browser` trước khi dùng.
 - Mỗi phiên tự mở tab mới, không dùng tab của phiên khác.
-- Không tự đăng nhập. Nếu thấy chưa đăng nhập thì hỏi chủ dự án.
+- Nếu Chrome chưa đăng nhập Shopify hoặc Shopee thì dùng nguồn công khai và làm tiếp, không đứng chờ. Không tự tạo tài khoản và không đoán mật khẩu.
 - **Store dùng thử Shopify:** được bấm thử để xem cách hoạt động, ví dụ mở thư viện section, đổi cài đặt trong theme editor, mở các trang cài đặt. Không bấm Lưu hay Xuất bản. Không cài app, không nhập thông tin thanh toán, không mua gói. Muốn đổi ngôn ngữ tài khoản sang tiếng Việt thì hỏi trước.
 - **Shopee Kênh Người Bán:** đây là tài khoản thật, **chỉ được xem**. Không bấm bất cứ thứ gì làm đổi dữ liệu, không gửi tin nhắn, không sửa sản phẩm hay đơn.
 - agy không dùng được Chrome. Phần cần đăng nhập thì manager tự xem rồi ghi vào `docs/research/<khu>/<nen-tang>-tan-mat.md`, kèm ảnh chụp trong `.runs/<khu>/shots/`.
@@ -90,3 +125,18 @@ Mặc định giữ `.agents/briefs/ui-unify/contract.md`. Nếu nghiên cứu c
 - Shopee: `banhang.shopee.vn/edu` (Kênh Người Bán: trang trí shop, chat và trả lời tự động, sản phẩm, đơn hàng), `shopee.vn` (luồng người mua), `help.shopee.vn`, và tài khoản người bán trong Chrome (chỉ xem).
 - Việt Nam: `help.sapo.vn`, `support.haravan.com` hoặc trang hướng dẫn của Haravan, trang tính năng chatbot AI của Sapo và Haravan nếu có.
 - UX chung: Baymard Institute (trang sản phẩm, giỏ hàng, thanh toán, di động), Nielsen Norman Group.
+
+## Mã nguồn công khai của Shopify (`shopify.github.io`, `github.com/Shopify`)
+
+Đọc trên GitHub bằng `gh api` hoặc trình duyệt. Không chép repo vào NexusMart. Giấy phép khác nhau theo từng repo:
+
+| Repo | Giấy phép | Được làm gì |
+|---|---|---|
+| `Shopify/dawn`, `Shopify/horizon` | Chỉ công khai mã nguồn; chỉ được dùng để làm theme cho Shopify | **Chỉ đọc để học**: schema của section và block (`sections/*.liquid`, phần `{% schema %}`), các kiểu cài đặt, `config/settings_schema.json` (color schemes, chữ), cách chia template JSON. Không chép code, chữ hay hình. |
+| `Shopify/polaris-react-archive` | Đã lưu trữ; giấy phép cấm dùng cho app độc lập trông giống Shopify admin | Không dùng code và icon. Chỉ học mẫu tương tác từ hướng dẫn công khai của Polaris. |
+| `Shopify/product-taxonomy` | MIT | Có bản tiếng Việt (`dist/vi`): cây danh mục, thuộc tính, giá trị thuộc tính, **lý do trả hàng**. Dùng được dữ liệu, giữ ghi chú MIT. Hợp với phiên 3 (form sản phẩm, lý do trả hàng) và phiên 5 (thuật ngữ). |
+| `Shopify/hydrogen` | MIT | Học logic chọn biến thể, giỏ hàng cập nhật lạc quan (optimistic), SEO cho storefront. Phiên 4 tham khảo. |
+| `Shopify/theme-tools` | MIT | Danh sách đầy đủ các kiểu cài đặt mà theme editor hỗ trợ (`image_picker`, `color_scheme`, `collection`...). Phiên 1 tham khảo. |
+| `Shopify/toxiproxy` | MIT | Công cụ giả lỗi mạng giữa các service. `tools/chaos` đã dùng `tc netem`. Chỉ đề xuất thêm toxiproxy khi phiên 6 thấy netem không đủ, và phải qua `evaluate-oss` cùng ADR (luật 11 trong `AGENTS.md`). |
+
+Không dùng: `liquid` (NexusMart dùng JSON và React), `draggable` (đã lưu trữ), các thư viện Ruby và React Native.
