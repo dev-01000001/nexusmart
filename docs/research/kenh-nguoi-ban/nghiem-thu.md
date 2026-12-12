@@ -22,7 +22,7 @@ Dữ liệu trên stack thay đổi liên tục vì các phiên khác cũng ki�
 | L4 | SKU của khung cũ ghi "Khung giờ #id", "Sắp diễn ra", "Còn 2 suất" | Không còn tên "#id". Khung cũ ghi "Khung giờ đã kết thúc". Khung R2 đã kết thúc ghi "Đã kết thúc · Đã bán 1/3". | Đạt. Tên thật của khung cũ cần backend (L4b, phiên 6). |
 | L5 | 390 px: icon tìm kiếm đè huy hiệu khu vực ở `/seller` và `/admin` | 390 px: huy hiệu ẩn, có chữ cho trình đọc màn hình. Đo 18 trang và tab `/admin`: bản đang chạy trên stack đè cả 18, bản nhánh không đè trang nào. | Đạt |
 | L6 | Đơn đã hủy có mã vận đơn vẫn có nút in | Đơn `NM-20261212-499EE3C3` (đã hủy): 0 nút in. Đơn có vận đơn: nút "In vận đơn" mở "Phiếu vận đơn MOCK-…". | Đạt |
-| L8 | Badge Tin nhắn đếm số tin, bộ lọc đếm hội thoại | Backend chỉ trả `total_unread` (số tin). Web đã sẵn sàng nhận `unread_conversations_count`. | **Chưa đạt**, cần backend (phiên 6) |
+| L8 | Badge Tin nhắn đếm số tin, bộ lọc đếm hội thoại | Web đọc `unread_conversations_count` của `GET /api/v1/seller/shell` nếu có, không có thì dùng số tin như cũ (có unit test). Phiên 6 đã thêm trường này ở `c70531dc` trên `feat/r2-on-dinh-dong-goi`. | **Chưa đạt trên nhánh này**: chờ nhánh phiên 6 merge rồi đi lại trình duyệt |
 | L14 | Tạo mô tả AI lỗi nhưng bản nháp cũ vẫn bấm "Áp dụng" được | Lần 1 (tên hợp lệ): có bản nháp, 1 nút "Áp dụng vào mô tả". Lần 2 (tên có câu chèn lệnh) trả 400: 0 nút "Áp dụng", có thông báo lỗi. Có unit test. | Đạt. Câu lỗi còn chung chung: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại." |
 | L15 | Media 409 `SHOP_SUSPENDED` bị đổi thành 503 | BFF giữ 409, có câu riêng khi cửa hàng bị khóa. Có unit test. | Đạt ở unit test. Không đi trình duyệt vì phải khóa một shop trên stack dùng chung. |
 | L-20 (phiên 6 chuyển) | Tài chính ghi "10 đơn hoàn tất", báo cáo ghi 56 | Bạch Đằng: "80 đơn hoàn tất" = COMPLETED trong DB. Mẫu 100 đơn không đủ thì không hiện tổng phí tính trên mẫu. Có test tái hiện ca 10/56. | Đạt |
@@ -109,7 +109,7 @@ Có một lần `test:unit` lỗi ở `features/assistant/assistant.test.mjs:954
 
 ## 6. Chưa đạt và việc chuyển đi
 
-- **L8:** badge Tin nhắn cần backend trả số hội thoại chưa đọc (phiên 6).
+- **L8:** backend đã có ở `c70531dc` (phiên 6, chưa merge). Sau khi gộp hai nhánh, cần đi lại trình duyệt để kiểm badge Tin nhắn bằng số hội thoại ở bộ lọc "Chưa đọc".
 - **L4b:** tên thật của khung Flash Sale đã kết thúc cần API lấy khung giờ theo ID (phiên 6).
 - **C5:** không có sắp xếp "Tồn thấp nhất", vì API không hỗ trợ.
 - **Chuông thông báo:** chưa có badge.
