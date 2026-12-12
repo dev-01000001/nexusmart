@@ -215,3 +215,108 @@ export function applyOptimisticCartSelection(
     selected_subtotal_vnd: selectedSubtotalVnd,
   };
 }
+
+export interface BuyNowSelectionPlan {
+  /** Other SKUs in this shop's cart that need to be deselected (`selected: false`). */
+  deselectSkuIds: string[];
+  /** Target SKU IDs that need to be explicitly selected (`selected: true`). */
+  selectSkuIds: string[];
+}
+
+const DEFAULT_BUY_NOW_SELECTION_ERROR =
+  "Không thể cập nhật giỏ hàng để mua ngay. Vui lòng thử lại.";
+
+/**
+ * Compute which SKUs must be deselected and/or selected so a "Mua ngay" checkout
+ * includes ONLY `targetSkuId` while leaving every other cart line intact (unselected).
+ *
+ * Callers MUST NOT send an empty `sku_ids` array to `PATCH /api/cart/selection`,
+ * because the cart service interprets empty `sku_ids` as "all items in this shop".
+ */
+export function buildBuyNowSelectionPlan(
+  cart: Pick<GwCart, "shop_groups"> | null | undefined,
+  targetSkuId: string
+): BuyNowSelectionPlan {
+  const cleanTarget = targetSkuId.trim();
+  if (!cleanTarget) {
+    return { deselectSkuIds: [], selectSkuIds: [] };
+  }
+
+  const deselectSkuIds: string[] = [];
+  const seenDeselect = new Set<string>();
+  let targetAlreadySelected = false;
+
+  for (const group of cart?.shop_groups ?? []) {
+    for (const item of group.items ?? []) {
+      const id = item.sku_id?.trim();
+      if (!id) continue;
+      if (id === cleanTarget) {
+        if (item.selected === true && !item.unavailable) {
+          targetAlreadySelected = true;
+        }
+        continue;
+      }
+      if (item.selected !== false && !seenDeselect.has(id)) {
+        seenDeselect.add(id);
+        deselectSkuIds.push(id);
+      }
+    }
+  }
+
+  return {
+    deselectSkuIds,
+    selectSkuIds: targetAlreadySelected ? [] : [cleanTarget],
+  };
+}
+
+export interface BuyNowSelectionMutationResult {
+  ok: boolean;
+  unauthenticated?: boolean;
+  message?: string;
+}
+
+export interface BuyNowSelectionOutcome {
+  ok: boolean;
+  unauthenticated?: boolean;
+  message?: string;
+  /** True when the underlying `setCartSelection` already returned (and toasted) an error message. */
+  notified?: boolean;
+}
+
+/**
+ * Narrow the current shop cart selection to ONLY `targetSkuId` after `addToCart`.
+ * Uses explicit non-empty `skuIds` lists so empty arrays never trigger a shop-wide toggle.
+ */
+export async function selectOnlyBuyNowSku(
+  cart: Pick<GwCart, "shop_groups"> | null | undefined,
+  targetSkuId: string,
+  setCartSelection: (skuIds: string[], selected: boolean) => Promise<BuyNowSelectionMutationResult>
+): Promise<BuyNowSelectionOutcome> {
+  const plan = buildBuyNowSelectionPlan(cart, targetSkuId);
+
+  if (plan.deselectSkuIds.length > 0) {
+    const deselectRes = await setCartSelection(plan.deselectSkuIds, false);
+    if (!deselectRes.ok) {
+      return {
+        ok: false,
+        unauthenticated: deselectRes.unauthenticated,
+        message: deselectRes.message || DEFAULT_BUY_NOW_SELECTION_ERROR,
+        notified: Boolean(deselectRes.message),
+      };
+    }
+  }
+
+  if (plan.selectSkuIds.length > 0) {
+    const selectRes = await setCartSelection(plan.selectSkuIds, true);
+    if (!selectRes.ok) {
+      return {
+        ok: false,
+        unauthenticated: selectRes.unauthenticated,
+        message: selectRes.message || DEFAULT_BUY_NOW_SELECTION_ERROR,
+        notified: Boolean(selectRes.message),
+      };
+    }
+  }
+
+  return { ok: true };
+}
