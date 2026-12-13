@@ -17,7 +17,7 @@ use nexusmart_payment::config::{AppEnv, Config, VietQrMode, ZaloPayConfig};
 use nexusmart_payment::domain::{
     order_cancel_refund_key, order_cancel_surcharge_refund_key, CreatePaymentInput,
     CreateRefundInput, ListRefundsFilter, ListSellerLedgerFilter, PaymentMethod,
-    RecordReturnShippingFeeInput, ReturnFeeBearer, ShopAllocationInput,
+    RecordReturnShippingFeeInput, ReturnFeeBearer, SettleRefundInput, ShopAllocationInput,
 };
 use nexusmart_payment::error::PaymentError;
 use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceTrait;
@@ -1241,6 +1241,135 @@ async fn pg_t27f_p2_2_legacy_expired_and_superseded_held_alloc_backfills_order_c
     );
     assert_eq!(acct_bal(&svc, ACCOUNT_PLATFORM_FEE_REVENUE).await, 9_000);
     assert_eq!(acct_bal(&svc, ACCOUNT_SHIPPING_FEE_PAYABLE).await, 20_000);
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
+
+    db.cleanup().await;
+}
+
+/// T27i: Replaying `address-surcharge-refund:<id>` on a surcharge payment `P2` (20,000 VND) that
+/// already has a `completed` full refund of 20,000 VND MUST:
+/// - Return `already_existed = true` with the original `refund_id` (no `RefundExceedsPaid`, no extra
+///   row in `refunds`);
+/// - Reject a replay using the same `idempotency_key` with a different amount (15,000 VND) with
+///   `PaymentError::Conflict("idempotency_key already used with different refund amount")`
+///   (gRPC `AlreadyExists` / HTTP 409 `CONFLICT`) without inserting any new row.
+#[tokio::test]
+async fn pg_t27i_legacy_aborted_surcharge_refund_replay_and_amount_mismatch() {
+    let Some(db) = TestDb::setup("pg_t27i_aborted_replay").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    let ch_id = "ch-t27i-aborted-1";
+    let sur_ref = format!("address-surcharge:{ch_id}");
+    let idem_key = format!("address-surcharge-refund:{ch_id}");
+    let p2_id = create_paid_surcharge(&svc, &sur_ref, "shop-t27i", 20_000, true).await;
+
+    // 1. Seed legacy refund of 20,000 VND and settle it to `completed` (P2 is now 100% refunded).
+    let r_old = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p2_id),
+            order_id: sur_ref.clone(),
+            amount_vnd: 20_000,
+            reason: "legacy aborted surcharge refund".to_string(),
+            idempotency_key: idem_key.clone(),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27i-orig".to_string(),
+        })
+        .await
+        .unwrap();
+    assert!(!r_old.already_existed);
+    assert_eq!(r_old.refund.amount_vnd, 20_000);
+
+    let settled = svc
+        .settle_refund(SettleRefundInput {
+            refund_id: r_old.refund.id,
+            provider_refund_id: "FT-T27I-001".to_string(),
+            note: "legacy manual bank transfer".to_string(),
+            idempotency_key: format!("settle-t27i-{}", Uuid::new_v4()),
+            trace_id: "tr-t27i-settle".to_string(),
+        })
+        .await
+        .unwrap();
+    assert!(!settled.already_settled);
+    assert_eq!(settled.refund.status, "completed");
+
+    let pay_status: String = sqlx::query_scalar("SELECT status FROM payments WHERE id = $1")
+        .bind(p2_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(pay_status, "refunded");
+
+    // 2. Exact replay after migration 0028 (watchdog re-fires with same 4 params) ->
+    //    MUST return already_existed=true with original refund_id, NOT RefundExceedsPaid!
+    let replay = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p2_id),
+            order_id: sur_ref.clone(),
+            amount_vnd: 20_000,
+            reason: "Address update aborted surcharge refund".to_string(),
+            idempotency_key: idem_key.clone(),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27i-replay".to_string(),
+        })
+        .await
+        .expect("exact replay on already-completed surcharge refund must succeed idempotently");
+    assert!(replay.already_existed);
+    assert_eq!(replay.refund.id, r_old.refund.id);
+    assert_eq!(replay.refund.status, "completed");
+    assert_eq!(replay.refund.amount_vnd, 20_000);
+
+    let refund_rows_after_replay: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM refunds WHERE payment_id = $1")
+            .bind(p2_id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(refund_rows_after_replay, 1);
+
+    // 3. Replay with same idempotency_key but different amount (15,000 != 20,000) ->
+    //    MUST be rejected with PaymentError::Conflict (gRPC AlreadyExists / HTTP 409 CONFLICT).
+    let mismatch_err = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p2_id),
+            order_id: sur_ref.clone(),
+            amount_vnd: 15_000,
+            reason: "mismatched amount replay".to_string(),
+            idempotency_key: idem_key.clone(),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27i-mismatch".to_string(),
+        })
+        .await
+        .expect_err("replaying same idempotency_key with different amount must be rejected");
+    assert!(
+        matches!(
+            mismatch_err,
+            PaymentError::Conflict(ref msg)
+                if msg == "idempotency_key already used with different refund amount"
+        ),
+        "expected Conflict(different refund amount), got {mismatch_err:?}"
+    );
+    assert_eq!(mismatch_err.error_code(), "CONFLICT");
+    assert_eq!(mismatch_err.http_status().as_u16(), 409);
+    assert_eq!(
+        mismatch_err.to_tonic_status().code(),
+        tonic::Code::AlreadyExists
+    );
+
+    let refund_rows_after_mismatch: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM refunds WHERE payment_id = $1")
+            .bind(p2_id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(refund_rows_after_mismatch, 1);
     assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
 
     db.cleanup().await;

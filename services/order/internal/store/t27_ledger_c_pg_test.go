@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/url"
 	"os"
@@ -17,6 +18,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
+	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/migrations"
 )
 
@@ -262,31 +264,74 @@ func TestPostgres_T27_AppliedSurchargesAndRefundAttribution(t *testing.T) {
 		t.Fatalf("SaveOrderCompensationRefundLegs = (%+v, %v)", savedComp, err)
 	}
 
-	// Create a REFUNDING return on ordAppliedID with 2 legs: leg 0 PENDING (saved RefundID), leg 1 uncreated -> P2-2 must include it in FindRefundingReturnRequests.
+	// Create a REFUNDING return on ordAppliedID (refund_attempt=1, initial stale refund_amount_vnd=150000)
+	// with 2 legs totaling 130000: leg 0 PENDING (saved RefundID), leg 1 uncreated -> P2-2 must include it in
+	// FindRefundingReturnRequests, and P3-5 PG guards must reject mismatched ExpectedRefundAttempt with zero
+	// writes while deriving RefundAmountVND authoritatively from SumRefundLegsVND(merged) = 130000.
 	retID := uuid.NewString()
 	_, err = pool.Exec(ctx, `
 		INSERT INTO return_requests (
 			id, order_id, order_code, buyer_id, shop_id, reason, status,
-			refund_amount_vnd, return_fee_bearer, created_at, updated_at
-		) VALUES ($1, $2, 'NM-T27PG-2', 'buyer-t27-pg', 'shop-1', 'DEFECTIVE: bad', 'REFUNDING', 130000, 'SELLER', $3, $3)
+			refund_amount_vnd, refund_attempt, return_fee_bearer, created_at, updated_at
+		) VALUES ($1, $2, 'NM-T27PG-2', 'buyer-t27-pg', 'shop-1', 'DEFECTIVE: bad', 'REFUNDING', 150000, 1, 'SELLER', $3, $3)
 	`, retID, ordAppliedID, now)
 	if err != nil {
 		t.Fatalf("insert return_requests: %v", err)
 	}
-	amt130k := int64(130000)
-	leg0Key := "order-return-refund:" + ordAppliedID
+	stale150k := int64(150000)
+	curAttempt := int32(1)
+	leg0Key := "order-return-refund:" + ordAppliedID + ":attempt:1"
 	leg1Key := leg0Key + ":pay-sur-app-" + ordAppliedID
 	rrSaved, err := st.SaveReturnRefundLegs(ctx, SaveReturnRefundLegsParams{
-		ReturnRequestID: retID,
+		ReturnRequestID:       retID,
+		ExpectedRefundAttempt: &curAttempt,
 		Legs: []RefundLeg{
 			{PaymentID: "pay-app-" + ordAppliedID, OrderID: ordAppliedID, AmountVND: 120000, IdempotencyKey: leg0Key, RefundID: "rf-pg-r1", Status: "PENDING"},
 			{PaymentID: "pay-sur-app-" + ordAppliedID, OrderID: AddressSurchargeRefPrefix + chApplied, AmountVND: 10000, IdempotencyKey: leg1Key, IsSurcharge: true},
 		},
 		PrimaryRefundID: "rf-pg-r1",
-		RefundAmountVND: &amt130k,
+		RefundAmountVND: &stale150k,
 	})
-	if err != nil || rrSaved.RefundDone || rrSaved.RefundID != "rf-pg-r1" {
-		t.Fatalf("SaveReturnRefundLegs = (%+v, %v)", rrSaved, err)
+	if err != nil || rrSaved.RefundDone || rrSaved.RefundID != "rf-pg-r1" || rrSaved.RefundAmountVND != 130000 {
+		t.Fatalf("SaveReturnRefundLegs = (%+v, %v), want RefundAmountVND=130000 (SumRefundLegsVND, ignoring stale 150000)", rrSaved, err)
+	}
+	reloadedInit, err := st.GetReturnRequest(ctx, retID, "")
+	if err != nil || reloadedInit.Request.RefundAmountVND != 130000 {
+		t.Fatalf("PG DB after initial SaveReturnRefundLegs = (%+v, %v), want RefundAmountVND=130000", reloadedInit, err)
+	}
+
+	// T27h P3-2 (1): Stale ExpectedRefundAttempt (0 != stored 1) MUST fail with ErrInvalidReturnTransition
+	// and write NOTHING to Postgres (legs, RefundAmountVND, RefundApprovalStatus, RefundDone, Events untouched).
+	staleAttempt := int32(0)
+	wrongAmt999k := int64(999999)
+	if _, err := st.SaveReturnRefundLegs(ctx, SaveReturnRefundLegsParams{
+		ReturnRequestID:       retID,
+		ExpectedRefundAttempt: &staleAttempt,
+		Legs: []RefundLeg{
+			{PaymentID: "pay-sur-app-" + ordAppliedID, OrderID: AddressSurchargeRefPrefix + chApplied, AmountVND: 10000, IdempotencyKey: leg1Key, IsSurcharge: true, RefundID: "rf-pg-stale", Status: "PENDING"},
+		},
+		RefundAmountVND:      &wrongAmt999k,
+		UpdateApprovalStatus: true,
+		ApprovalStatus:       "PENDING_APPROVAL",
+		TimelineNote:         "stale attempt must not be written",
+	}); !errors.Is(err, statemachine.ErrInvalidReturnTransition) {
+		t.Fatalf("P3-5 PG attempt mismatch err = %v, want ErrInvalidReturnTransition", err)
+	}
+	afterReject, err := st.GetReturnRequest(ctx, retID, "")
+	if err != nil {
+		t.Fatalf("GetReturnRequest after attempt mismatch: %v", err)
+	}
+	afterRejectLegs := ParseRefundLegs(afterReject.Request.RefundLegsJSON)
+	if afterReject.Request.RefundAmountVND != 130000 ||
+		afterReject.Request.RefundApprovalStatus != "" ||
+		afterReject.Request.RefundDone ||
+		afterReject.Request.RefundAttempt != 1 ||
+		len(afterRejectLegs) != 2 ||
+		afterRejectLegs[1].Status != "" ||
+		afterRejectLegs[1].RefundID != "" ||
+		len(afterReject.Events) != 0 {
+		t.Fatalf("P3-5 PG attempt mismatch mutated DB state: req=%+v legs=%+v events=%+v",
+			afterReject.Request, afterRejectLegs, afterReject.Events)
 	}
 
 	// P2-2: FindRefundingReturnRequests MUST include retID because leg 1 still has status == ""!
@@ -304,14 +349,26 @@ func TestPostgres_T27_AppliedSurchargesAndRefundAttribution(t *testing.T) {
 		t.Fatalf("P2-2 PG: FindRefundingReturnRequests missed %s with uncreated leg 1 (got %v)", retID, dueReturns)
 	}
 
-	// Mark leg 1 PENDING -> now both legs are created (awaiting async settlement) -> FindRefundingReturnRequests skips it.
-	if _, err := st.SaveReturnRefundLegs(ctx, SaveReturnRefundLegsParams{
-		ReturnRequestID: retID,
+	// Mark leg 1 PENDING with matching ExpectedRefundAttempt=1 and a stale caller RefundAmountVND=150000 ->
+	// Postgres MUST persist leg 1 PENDING while keeping authoritative SumRefundLegsVND(merged)=130000!
+	rrLeg1, err := st.SaveReturnRefundLegs(ctx, SaveReturnRefundLegsParams{
+		ReturnRequestID:       retID,
+		ExpectedRefundAttempt: &curAttempt,
 		Legs: []RefundLeg{
 			{PaymentID: "pay-sur-app-" + ordAppliedID, OrderID: AddressSurchargeRefPrefix + chApplied, AmountVND: 10000, IdempotencyKey: leg1Key, IsSurcharge: true, RefundID: "rf-pg-r2", Status: "PENDING"},
 		},
-	}); err != nil {
-		t.Fatalf("SaveReturnRefundLegs leg1 PENDING: %v", err)
+		RefundAmountVND: &stale150k,
+	})
+	if err != nil || rrLeg1.RefundAmountVND != 130000 {
+		t.Fatalf("SaveReturnRefundLegs leg1 PENDING = (%+v, %v), want RefundAmountVND=130000", rrLeg1, err)
+	}
+	reloadedLeg1, err := st.GetReturnRequest(ctx, retID, "")
+	if err != nil || reloadedLeg1.Request.RefundAmountVND != 130000 {
+		t.Fatalf("P3-5 PG stale RefundAmountVND overwrote DB: (%+v, %v), want 130000", reloadedLeg1, err)
+	}
+	reloadedLeg1Parsed := ParseRefundLegs(reloadedLeg1.Request.RefundLegsJSON)
+	if len(reloadedLeg1Parsed) != 2 || reloadedLeg1Parsed[1].Status != "PENDING" || reloadedLeg1Parsed[1].RefundID != "rf-pg-r2" {
+		t.Fatalf("PG leg1 PENDING persisted legs = %+v", reloadedLeg1Parsed)
 	}
 	dueAfterPending, err := st.FindRefundingReturnRequests(ctx, 50)
 	if err != nil {

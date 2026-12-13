@@ -329,3 +329,251 @@ func TestPG_T27d_Upgrade0027To0028_RefundingReturnWithSurcharge(t *testing.T) {
 		})
 	}
 }
+
+// TestPG_T27i_Upgrade0027To0028_LegacyAbortedSurchargeReplay verifies on real PostgreSQL that
+// after upgrading from schema 0027 -> 0028 (which adds `order_address_changes.surcharge_refund_done
+// BOOLEAN NOT NULL DEFAULT FALSE`):
+//   - Case 1 (LegacyAlreadyRefunded): a pre-0028 ABORTED paid surcharge row that was ALREADY refunded
+//     on main (`R_old` with key `address-surcharge-refund:<change_id>` exists in payment) is replayed
+//     exactly once by `ScanPendingAddressChanges` with the exact 4 legacy parameters, creates 0 new
+//     refunds (`already_existed = true`), flips `surcharge_refund_done = TRUE`, and makes 0 calls on
+//     subsequent ticks.
+//   - Case 2 (Control_LegacyRefundFailed): a pre-0028 ABORTED paid surcharge row whose best-effort
+//     refund on main failed (no refund exists in payment yet) creates exactly 1 refund of 20,000 VND
+//     on the first tick, flips `surcharge_refund_done = TRUE`, and makes 0 calls on subsequent ticks.
+func TestPG_T27i_Upgrade0027To0028_LegacyAbortedSurchargeReplay(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("TEST_ORDER_DB_URL"))
+	if adminDSN == "" {
+		t.Skip("TEST_ORDER_DB_URL not set; skipping real Postgres 0027->0028 ABORTED surcharge replay test")
+	}
+
+	for _, tc := range []struct {
+		name              string
+		preSeedLegacyRef  bool
+		wantNewRefunds    int
+		wantReplays       int
+		wantFinalRefCount int
+	}{
+		{
+			name:              "LegacyAlreadyRefunded_ReplaysIdempotentlyWithoutCreatingNewRefund",
+			preSeedLegacyRef:  true,
+			wantNewRefunds:    0,
+			wantReplays:       1,
+			wantFinalRefCount: 1,
+		},
+		{
+			name:              "Control_LegacyRefundFailed_CreatesExactlyOneRefundThenStops",
+			preSeedLegacyRef:  false,
+			wantNewRefunds:    1,
+			wantReplays:       0,
+			wantFinalRefCount: 1,
+		},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+
+			parsed, err := url.Parse(adminDSN)
+			if err != nil {
+				t.Fatalf("parse TEST_ORDER_DB_URL: %v", err)
+			}
+			adminConn, err := pgx.Connect(ctx, adminDSN)
+			if err != nil {
+				t.Fatalf("connect admin postgres: %v", err)
+			}
+			tempDB := "order_mig0028i_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
+			if _, err := adminConn.Exec(ctx, "CREATE DATABASE "+tempDB); err != nil {
+				_ = adminConn.Close(ctx)
+				t.Fatalf("create temp db %s: %v", tempDB, err)
+			}
+			_ = adminConn.Close(ctx)
+
+			testURL := *parsed
+			testURL.Path = "/" + tempDB
+			pool, err := pgxpool.New(ctx, testURL.String())
+			if err != nil {
+				dropTempServiceDB(adminDSN, tempDB)
+				t.Fatalf("open pool %s: %v", tempDB, err)
+			}
+			t.Cleanup(func() {
+				pool.Close()
+				dropTempServiceDB(adminDSN, tempDB)
+			})
+
+			// 1. Apply ONLY migrations 0001..0027 to simulate production right before 0028.
+			if _, err := pool.Exec(ctx, `
+				CREATE TABLE IF NOT EXISTS schema_migrations (
+					filename TEXT PRIMARY KEY,
+					applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+				)
+			`); err != nil {
+				t.Fatalf("create schema_migrations: %v", err)
+			}
+			entries, err := fs.ReadDir(migrations.Files, ".")
+			if err != nil {
+				t.Fatalf("read migrations dir: %v", err)
+			}
+			var pre0028 []string
+			for _, entry := range entries {
+				if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") || entry.Name() >= "0028_" {
+					continue
+				}
+				pre0028 = append(pre0028, entry.Name())
+			}
+			sort.Strings(pre0028)
+			for _, name := range pre0028 {
+				sqlBytes, rErr := migrations.Files.ReadFile(name)
+				if rErr != nil {
+					t.Fatalf("read %s: %v", name, rErr)
+				}
+				if _, eErr := pool.Exec(ctx, string(sqlBytes)); eErr != nil {
+					t.Fatalf("exec %s: %v", name, eErr)
+				}
+				if _, rErr := pool.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1)`, name); rErr != nil {
+					t.Fatalf("record %s: %v", name, rErr)
+				}
+			}
+
+			// 2. Seed pre-0028 order with ABORTED paid address-change surcharge (P2 = 20,000 VND).
+			past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+			ordID := uuid.NewString()
+			grpID := "grp-" + ordID
+			p1ID := "pay-p1-" + ordID[:8]
+			p2ID := "pay-p2-" + ordID[:8]
+			chID := "ch-t27i-" + ordID[:8]
+			surRef := store.AddressSurchargeRefPrefix + chID
+			idemKey := "address-surcharge-refund:" + chID
+			const surchargeVND int64 = 20000
+
+			if _, err := pool.Exec(ctx, `
+				INSERT INTO checkout_groups (id, buyer_id, idempotency_key, status, payment_method, payment_id, payment_status, total_payable_vnd)
+				VALUES ($1, 'buyer-t27i', $1, 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 200000)
+			`, grpID, p1ID); err != nil {
+				t.Fatalf("insert checkout_group: %v", err)
+			}
+			if _, err := pool.Exec(ctx, `
+				INSERT INTO orders (
+					id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method,
+					payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd,
+					shipping_address_json
+				) VALUES ($1, $2, $3, 'buyer-t27i', 'shop-t27i', 'PREPARING', 'VIETQR', $4, 'SUCCEEDED', 180000, 20000, 200000, '{}'::jsonb)
+			`, ordID, "NM-T27I-"+ordID[:6], grpID, p1ID); err != nil {
+				t.Fatalf("insert order: %v", err)
+			}
+			if _, err := pool.Exec(ctx, `
+				INSERT INTO order_address_changes (
+					id, order_id, buyer_id, idempotency_key, request_hash, new_address_json,
+					state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id,
+					surcharge_payment_method, surcharge_paid, next_attempt_at, created_at, updated_at
+				) VALUES ($1, $2, 'buyer-t27i', $1, $1, '{}'::jsonb, 'ABORTED', TRUE, $3, $4, 'VIETQR', TRUE, $5, $5, $5)
+			`, chID, ordID, surchargeVND, p2ID, past); err != nil {
+				t.Fatalf("insert aborted order_address_change: %v", err)
+			}
+
+			// 3. Apply migration 0028 (sets surcharge_refund_done = FALSE on legacy row).
+			if err := db.ApplyMigrations(ctx, pool); err != nil {
+				t.Fatalf("ApplyMigrations(0028): %v", err)
+			}
+
+			pgStore := store.NewPostgresStore(pool)
+			migratedCh, err := pgStore.GetOrderAddressChangeByID(ctx, chID)
+			if err != nil {
+				t.Fatalf("GetOrderAddressChangeByID after 0028: %v", err)
+			}
+			if migratedCh.SurchargeRefundDone {
+				t.Fatalf("expected migrated legacy row surcharge_refund_done=false before watchdog")
+			}
+
+			// 4. Configure fake payment ledger mock (pre-seeded with R_old for Case 1, empty for Case 2).
+			pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+			pm.addPayment(p2ID, surRef, map[string]int64{surRef: surchargeVND})
+			var legacyRefundID string
+			if tc.preSeedLegacyRef {
+				rOldResp, rErr := pm.handleCreateRefund(ctx, &paymentv1.CreateRefundRequest{
+					PaymentId:      p2ID,
+					OrderId:        surRef,
+					AmountVnd:      surchargeVND,
+					Reason:         "legacy main aborted surcharge refund",
+					IdempotencyKey: idemKey,
+				})
+				if rErr != nil {
+					t.Fatalf("seed legacy R_old: %v", rErr)
+				}
+				pm.settle(idemKey)
+				legacyRefundID = rOldResp.GetRefund().GetRefundId()
+			}
+
+			var newRefundsCreated, replaysReturned int
+			var lastRefundID string
+			h := newTestHarness()
+			h.payment.onGetPayment = pm.handleGetPayment
+			h.payment.onListRefunds = pm.handleListRefunds
+			h.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+				resp, cErr := pm.handleCreateRefund(c, req)
+				if cErr != nil {
+					return nil, cErr
+				}
+				if resp.GetAlreadyExisted() {
+					replaysReturned++
+				} else {
+					newRefundsCreated++
+				}
+				lastRefundID = resp.GetRefund().GetRefundId()
+				return resp, nil
+			}
+			svc := NewOrderService(h.svc.cfg, pgStore, h.svc.clients, logger.New("order-pg-t27i", logger.WithWriter(io.Discard)))
+
+			// 5. Tick 1: ScanPendingAddressChanges must call CreateRefund once with exact 4 legacy params.
+			handled1, err := svc.ScanPendingAddressChanges(ctx)
+			if err != nil {
+				t.Fatalf("ScanPendingAddressChanges tick 1: %v", err)
+			}
+			if handled1 != 1 {
+				t.Fatalf("tick 1 handled = %d, want 1", handled1)
+			}
+			if len(h.payment.refundCalls) != 1 {
+				t.Fatalf("tick 1 CreateRefund calls = %d, want 1", len(h.payment.refundCalls))
+			}
+			gotReq := h.payment.refundCalls[0]
+			if gotReq.GetPaymentId() != p2ID ||
+				gotReq.GetOrderId() != surRef ||
+				gotReq.GetAmountVnd() != surchargeVND ||
+				gotReq.GetIdempotencyKey() != idemKey {
+				t.Fatalf("CreateRefund params = (payment_id=%q, order_id=%q, amount=%d, idem=%q), want (%q, %q, %d, %q)",
+					gotReq.GetPaymentId(), gotReq.GetOrderId(), gotReq.GetAmountVnd(), gotReq.GetIdempotencyKey(),
+					p2ID, surRef, surchargeVND, idemKey)
+			}
+			if newRefundsCreated != tc.wantNewRefunds || replaysReturned != tc.wantReplays {
+				t.Fatalf("tick 1 mock counters = (new=%d, replays=%d), want (%d, %d)",
+					newRefundsCreated, replaysReturned, tc.wantNewRefunds, tc.wantReplays)
+			}
+			if len(pm.refunds) != tc.wantFinalRefCount {
+				t.Fatalf("tick 1 total refunds in mock = %d, want %d", len(pm.refunds), tc.wantFinalRefCount)
+			}
+			if tc.preSeedLegacyRef && lastRefundID != legacyRefundID {
+				t.Fatalf("tick 1 replayed refund_id = %q, want legacy %q", lastRefundID, legacyRefundID)
+			}
+			if stored := pm.byIdemKey[idemKey]; stored == nil || stored.GetAmountVnd() != surchargeVND {
+				t.Fatalf("stored refund for %q = %+v, want amount %d", idemKey, stored, surchargeVND)
+			}
+
+			doneCh, err := pgStore.GetOrderAddressChangeByID(ctx, chID)
+			if err != nil {
+				t.Fatalf("GetOrderAddressChangeByID after tick 1: %v", err)
+			}
+			if !doneCh.SurchargeRefundDone {
+				t.Fatalf("expected surcharge_refund_done=true after tick 1")
+			}
+
+			// 6. Tick 2: MUST make 0 additional CreateRefund calls.
+			handled2, err := svc.ScanPendingAddressChanges(ctx)
+			if err != nil {
+				t.Fatalf("ScanPendingAddressChanges tick 2: %v", err)
+			}
+			if handled2 != 0 || len(h.payment.refundCalls) != 1 {
+				t.Fatalf("tick 2 = (handled=%d, totalCalls=%d), want (0, 1)", handled2, len(h.payment.refundCalls))
+			}
+		})
+	}
+}

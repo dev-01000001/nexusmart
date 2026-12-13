@@ -207,6 +207,113 @@ func TestT27f_P1_2_HydrateR1PendingApproval_PreservesSurchargeLegAndTotals(t *te
 		}
 	})
 
+	// T27h P3-1: Isolate the `hydratedInByPayment` / `externalCommitted` term independently from
+	// P2's cap ceiling. Here P2=100k > missingNeed=70k (P1=1,000k, prior manual=50k, R1=950k
+	// PENDING_APPROVAL, buyer return fee=30k):
+	//   - Correct: externalCommitted=50k -> grossCap=1,050k -> orderNetCap=1,020k -> P2=70k.
+	//   - Regressed (`totalCommitted - SumRefundLegsVND(hydrated)`): externalCommitted=0 ->
+	//     grossCap=1,100k -> orderNetCap=1,070k -> missingNeed=120k -> P2=100k (over-refunds 30k!).
+	t.Run("FullReturn_PriorManual50kOnP1_R1PendingApproval950k_BuyerFee30k_LargeP2_IsolatesExternalCommitted", func(t *testing.T) {
+		h := newTestHarness()
+		const ordID, grpID, p1ID, p2ID, chID = "ord-p12-pa-ext", "grp-p12-pa-ext", "pay-p1-p12pae", "pay-p2-p12pae", "ch-p12pae"
+		surRef := store.AddressSurchargeRefPrefix + chID
+		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 1000000, 100000, 1100000)
+
+		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pm.f11Threshold = 900000
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 1000000})
+		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 100000})
+
+		// Prior 50k manual refund settled on P1.
+		manResp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+			PaymentId: p1ID, OrderId: ordID, AmountVnd: 50000, Reason: "manual 50k", IdempotencyKey: "manual-p12pae-50k",
+		})
+		if err != nil {
+			t.Fatalf("seed manual 50k: %v", err)
+		}
+		pm.settle("manual-p12pae-50k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-p12pae-man", events.PaymentRefundedPayload{
+			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 50000, IdempotencyKey: "manual-p12pae-50k",
+		}); err != nil {
+			t.Fatalf("apply manual 50k: %v", err)
+		}
+
+		// R1 (950k) already created in payment_db as PENDING_APPROVAL before crash.
+		r1Key := "order-return-refund:" + ordID
+		r1Resp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+			PaymentId: p1ID, OrderId: ordID, AmountVnd: 950000, Reason: "Order return refund",
+			IdempotencyKey: r1Key, RequireApprovalIfLarge: true, RequestedBy: "admin-maker", OperationTotalVnd: 1020000,
+		})
+		if err != nil {
+			t.Fatalf("seed R1 950k: %v", err)
+		}
+		r1 := r1Resp.GetRefund()
+		if r1.GetStatus() != paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL {
+			t.Fatalf("seeded R1 status = %v, want PENDING_APPROVAL", r1.GetStatus())
+		}
+
+		buyerFee30k := int64(30000)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: "rr-" + ordID, OrderID: ordID, OrderCode: "NM-P12PAE", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Large return F11 with buyer fee and large P2", ItemsJSON: []byte(`[]`), Status: "REFUNDING",
+			GoodsReceived: true, RestockDone: true, RequireApprovalIfLarge: true, RefundRequestedBy: "admin-maker",
+			RefundAmountVND: 1020000, ReturnFeeVND: 30000, ReturnFeeBearer: "BUYER", BuyerFeeWithheldVND: &buyerFee30k,
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		})
+		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onCreateRefund = pm.handleCreateRefund
+		h.payment.onListRefunds = pm.handleListRefunds
+
+		if _, err := h.svc.ScanRefundingReturns(context.Background()); err != nil {
+			t.Fatalf("ScanRefundingReturns: %v", err)
+		}
+		midRR, err := h.store.GetReturnRequest(context.Background(), "rr-"+ordID, "")
+		if err != nil {
+			t.Fatalf("GetReturnRequest mid: %v", err)
+		}
+		legs := store.ParseRefundLegs(midRR.Request.RefundLegsJSON)
+		if len(legs) != 2 || legs[0].PaymentID != p1ID || legs[0].AmountVND != 950000 || legs[1].PaymentID != p2ID || legs[1].AmountVND != 70000 {
+			t.Fatalf("P3-1 externalCommitted isolation: legs = %+v, want [P1:950000 PENDING_APPROVAL, P2:70000 \"\"]", legs)
+		}
+		if midRR.Request.RefundAmountVND != 1020000 || midRR.Request.RefundApprovalStatus != "PENDING_APPROVAL" {
+			t.Fatalf("P3-1 externalCommitted isolation: rr = (amt=%d, approval=%q), want (1020000, PENDING_APPROVAL)",
+				midRR.Request.RefundAmountVND, midRR.Request.RefundApprovalStatus)
+		}
+
+		// Approve R1 -> unlocks P2 for exact 70k (not 100k!) -> settle both -> ord.RefundedVND == 1,070k.
+		r1.Status = paymentv1.RefundStatus_REFUND_STATUS_PENDING
+		if err := h.svc.HandlePaymentRefunded(context.Background(), "ev-p12pae-appr", events.PaymentRefundedPayload{
+			RefundID: r1.GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 950000, IdempotencyKey: r1Key, Status: "pending",
+		}); err != nil {
+			t.Fatalf("approve R1: %v", err)
+		}
+		r2Key := r1Key + ":" + p2ID
+		r2 := pm.byIdemKey[r2Key]
+		if r2 == nil || r2.GetAmountVnd() != 70000 {
+			t.Fatalf("P3-1 externalCommitted isolation: R2 = %+v, want 70000", r2)
+		}
+		pm.settle(r1Key)
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-p12pae-r1", events.PaymentRefundedPayload{
+			RefundID: r1.GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 950000, IdempotencyKey: r1Key,
+		}); err != nil {
+			t.Fatalf("settle R1: %v", err)
+		}
+		pm.settle(r2Key)
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-p12pae-r2", events.PaymentRefundedPayload{
+			RefundID: r2.GetRefundId(), PaymentID: p2ID, OrderID: surRef, AmountVND: 70000, IdempotencyKey: r2Key,
+		}); err != nil {
+			t.Fatalf("settle R2: %v", err)
+		}
+		doneRR, _ := h.store.GetReturnRequest(context.Background(), "rr-"+ordID, "")
+		if doneRR.Request.Status != "REFUNDED" || doneRR.Request.RefundAmountVND != 1020000 {
+			t.Fatalf("final return = (status=%s, amt=%d), want (REFUNDED, 1020000)", doneRR.Request.Status, doneRR.Request.RefundAmountVND)
+		}
+		doneOrd, _ := h.store.GetOrderWithDetails(context.Background(), ordID)
+		if doneOrd.Order.RefundedVND != 1070000 {
+			t.Fatalf("final order.RefundedVND = %d, want 1070000 (50k manual + 950k R1 + 70k R2, 30k buyer fee withheld)", doneOrd.Order.RefundedVND)
+		}
+	})
+
 	t.Run("PartialReturn_1010k_R1PendingApproval_PreservesExact10kP2AndCoinsReward100", func(t *testing.T) {
 		h := newTestHarness()
 		const ordID, grpID, p1ID, p2ID, chID = "ord-p12-pa-part", "grp-p12-pa-part", "pay-p1-p12pap", "pay-p2-p12pap", "ch-p12pap"
