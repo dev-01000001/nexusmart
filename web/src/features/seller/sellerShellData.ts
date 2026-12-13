@@ -33,6 +33,7 @@ export interface GwSellerShellResponse {
   pending_returns_count?: number | null;
   unread_conversations_count?: number | null;
   unread_chat_count?: number | null;
+  unread_notifications_count?: number | null;
   site?: GwSellerShellSite | null;
   degraded?: string[];
 }
@@ -48,6 +49,7 @@ export interface SellerShellMappedData {
   pendingOrdersCount: number;
   pendingReturnsCount: number;
   unreadChatCount: number;
+  unreadNotificationsCount: number;
   site: SellerSiteSummary;
 }
 
@@ -105,6 +107,7 @@ export function mapSellerShellResponse(
             ? { total_unread: payload.unread_chat_count }
             : null
         );
+  const unreadNotificationsCount = normalizeNonNegInt(payload?.unread_notifications_count);
   const site = summarizeSellerSite(
     normalizeShellSiteForSummary(payload?.site, options.rootDomain),
     options.requestHost,
@@ -116,6 +119,7 @@ export function mapSellerShellResponse(
     pendingOrdersCount,
     pendingReturnsCount,
     unreadChatCount,
+    unreadNotificationsCount,
     site,
   };
 }

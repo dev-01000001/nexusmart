@@ -76,6 +76,7 @@ export default async function SellerLayout({ children }: { children: React.React
         pendingOrdersCount={0}
         pendingReturnsCount={0}
         unreadChatCount={0}
+        unreadNotificationsCount={0}
         site={fallbackSite}
       >
         {children}
@@ -110,6 +111,7 @@ export default async function SellerLayout({ children }: { children: React.React
       pendingOrdersCount={shellData.pendingOrdersCount}
       pendingReturnsCount={shellData.pendingReturnsCount}
       unreadChatCount={shellData.unreadChatCount}
+      unreadNotificationsCount={shellData.unreadNotificationsCount}
       site={shellData.site}
     >
       {children}

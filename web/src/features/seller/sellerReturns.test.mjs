@@ -7,12 +7,17 @@ import { fileURLToPath } from "node:url";
 import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_UNREAD_SYNC_EVENT,
+  SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
   buildSellerOwnerContactPayload,
   classifySellerChatMessage,
   clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
   extractSellerChatUnreadSync,
+  extractSellerNotificationsUnreadSync,
+  extractServerNotificationUnreadCount,
+  formatBellAriaLabel,
+  formatBellBadge,
   formatSellerAddressLine,
   formatSellerChatSourceLabel,
   getNotificationCategoryLabel,
@@ -855,4 +860,98 @@ test("manager-05 & manager-19: getSellerChatInitials strips punctuation and form
     label: "Cửa hàng",
     hostHint: "gom-men-lam.nexusmart.localhost",
   });
+});
+
+test("formatBellBadge, formatBellAriaLabel, and notification unread sync extractors validate counts", () => {
+  assert.equal(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT, "nm:seller-notifications-unread-sync");
+
+  assert.equal(formatBellBadge(0), "");
+  assert.equal(formatBellAriaLabel(0), "Thông báo");
+
+  assert.equal(formatBellBadge(5), "5");
+  assert.equal(formatBellAriaLabel(5), "Thông báo, 5 chưa đọc");
+
+  assert.equal(formatBellBadge(99), "99");
+  assert.equal(formatBellAriaLabel(99), "Thông báo, 99 chưa đọc");
+
+  assert.equal(formatBellBadge(100), "99+");
+  assert.equal(formatBellAriaLabel(100), "Thông báo, 100 chưa đọc");
+
+  assert.equal(formatBellBadge(-1), "");
+  assert.equal(formatBellAriaLabel(-1), "Thông báo");
+  assert.equal(formatBellBadge(Number.NaN), "");
+  assert.equal(formatBellAriaLabel(Number.NaN), "Thông báo");
+  assert.equal(formatBellBadge(Number.POSITIVE_INFINITY), "");
+  assert.equal(formatBellAriaLabel(Number.POSITIVE_INFINITY), "Thông báo");
+  assert.equal(formatBellBadge(0.5), "");
+  assert.equal(formatBellAriaLabel(0.5), "Thông báo");
+  assert.equal(formatBellBadge(null), "");
+  assert.equal(formatBellAriaLabel(null), "Thông báo");
+  assert.equal(formatBellBadge(undefined), "");
+  assert.equal(formatBellAriaLabel(undefined), "Thông báo");
+
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 3 }), 3);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 0 }), 0);
+  assert.equal(
+    Object.is(extractSellerNotificationsUnreadSync({ unreadNotifications: -0 }), 0),
+    true
+  );
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: -1 }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 1.5 }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: Number.NaN }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: "3" }), null);
+  assert.equal(extractSellerNotificationsUnreadSync(null), null);
+  assert.equal(extractSellerNotificationsUnreadSync(undefined), null);
+  assert.equal(extractSellerNotificationsUnreadSync({}), null);
+
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 5 }), 5);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 0 }), 0);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: -1 }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 1.5 }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: Number.NaN }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: "3" }), null);
+  assert.equal(extractServerNotificationUnreadCount({ items: [] }), null);
+  assert.equal(extractServerNotificationUnreadCount(null), null);
+  assert.equal(extractServerNotificationUnreadCount([]), null);
+});
+
+test("SellerShell listens to SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT and SellerInteractionClient dispatches server unread_count", () => {
+  const shellSrc = readFileSync(resolve(WEB_SRC, "features/seller/SellerShell.tsx"), "utf8");
+  assert.ok(shellSrc.includes("SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT"));
+  assert.ok(shellSrc.includes("extractSellerNotificationsUnreadSync"));
+  assert.ok(shellSrc.includes("formatBellBadge"));
+  assert.ok(shellSrc.includes("formatBellAriaLabel"));
+  assert.match(shellSrc, /window\.addEventListener\(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
+  assert.match(shellSrc, /window\.removeEventListener\(\s*SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
+  assert.ok(shellSrc.includes("unreadNotificationsCount"));
+
+  const interactionSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/engagement/SellerInteractionClient.tsx"),
+    "utf8"
+  );
+  assert.ok(interactionSrc.includes("SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT"));
+  assert.ok(interactionSrc.includes("extractServerNotificationUnreadCount"));
+  assert.match(
+    interactionSrc,
+    /new CustomEvent(?:<[^>]+>)?\(\s*SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT/
+  );
+  assert.ok(interactionSrc.includes("{ detail: { unreadNotifications } }"));
+
+  const refreshStart = interactionSrc.indexOf("const handleRefreshNotifications = async () =>");
+  const markStart = interactionSrc.indexOf("const handleMarkNotificationRead = async (");
+  const markEnd = interactionSrc.indexOf("return (", markStart);
+  assert.ok(refreshStart > 0 && markStart > refreshStart && markEnd > markStart);
+
+  const refreshBlock = interactionSrc.slice(refreshStart, markStart);
+  const refreshCatch = refreshBlock.indexOf("catch (err)");
+  assert.ok(refreshBlock.slice(0, refreshCatch).includes("dispatchNotificationsUnreadSync("));
+  assert.equal(
+    refreshBlock.slice(refreshCatch).includes("dispatchNotificationsUnreadSync("),
+    false
+  );
+
+  const markBlock = interactionSrc.slice(markStart, markEnd);
+  const markCatch = markBlock.indexOf("catch (err)");
+  assert.ok(markBlock.slice(0, markCatch).includes("dispatchNotificationsUnreadSync("));
+  assert.equal(markBlock.slice(markCatch).includes("dispatchNotificationsUnreadSync("), false);
 });

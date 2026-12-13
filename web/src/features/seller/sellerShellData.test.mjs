@@ -46,6 +46,7 @@ function computeLegacySellerShellProps(input, { rootDomain, requestHost, proto }
     pendingOrdersCount,
     pendingReturnsCount,
     unreadChatCount,
+    unreadNotificationsCount: 0,
     site,
   };
 }
@@ -242,6 +243,7 @@ test("mapSellerShellResponse falls back to legacy defaults on partial or total f
     pendingOrdersCount: 0,
     pendingReturnsCount: 0,
     unreadChatCount: 0,
+    unreadNotificationsCount: 0,
     site: { state: "none", host: "", url: "", suspendedReason: "" },
   });
 
@@ -249,11 +251,13 @@ test("mapSellerShellResponse falls back to legacy defaults on partial or total f
     {
       pending_returns_count: -5,
       unread_chat_count: Number.NaN,
+      unread_notifications_count: -2,
     },
     opts
   );
   assert.equal(negativeEdge.pendingReturnsCount, 0);
   assert.equal(negativeEdge.unreadChatCount, 0);
+  assert.equal(negativeEdge.unreadNotificationsCount, 0);
 });
 
 test("L8: mapSellerShellResponse prefers unread_conversations_count when backend provides it and falls back to unread_chat_count", () => {
@@ -288,4 +292,52 @@ test("L8: mapSellerShellResponse prefers unread_conversations_count when backend
     opts
   );
   assert.equal(legacyOnly.unreadChatCount, 12);
+});
+
+test("mapSellerShellResponse maps unread_notifications_count to non-negative int with safe fallback", () => {
+  const opts = {
+    rootDomain: "nexusmart.localhost",
+    requestHost: "nexusmart.localhost:3300",
+    proto: "http",
+  };
+
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: 5 }, opts).unreadNotificationsCount,
+    5
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: 120 }, opts).unreadNotificationsCount,
+    120
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: 0 }, opts).unreadNotificationsCount,
+    0
+  );
+  assert.equal(mapSellerShellResponse({}, opts).unreadNotificationsCount, 0);
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: null }, opts).unreadNotificationsCount,
+    0
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: -4 }, opts).unreadNotificationsCount,
+    0
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: Number.NaN }, opts)
+      .unreadNotificationsCount,
+    0
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: Number.POSITIVE_INFINITY }, opts)
+      .unreadNotificationsCount,
+    0
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: "7" }, opts).unreadNotificationsCount,
+    0
+  );
+  assert.equal(
+    mapSellerShellResponse({ unread_notifications_count: 3.9 }, opts).unreadNotificationsCount,
+    3
+  );
 });
