@@ -213,9 +213,9 @@ RETURNING *;
 
 -- name: InsertTimelineEvent :one
 INSERT INTO order_timeline_events (
-    id, order_id, from_status, to_status, actor_id, actor_role, note
+    id, order_id, from_status, to_status, actor_id, actor_role, note, created_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, clock_timestamp()
 )
 RETURNING *;
 
