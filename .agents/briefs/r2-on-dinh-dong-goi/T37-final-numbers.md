@@ -29,7 +29,7 @@ Manager ghi các giá trị cụ thể vào prompt. Mỗi số trong tài liệu
    - Thêm mục "Thử trên máy sạch":
      - điều kiện máy;
      - build lạnh 10 phút 24 giây (sha `01f22b28`);
-     - lượt ngắn trên sha phát hành: `make demo` thoát 0 mà không sửa tay file nào, tổng thời gian;
+     - lượt ngắn trên sha phát hành: `make demo` thoát 0 mà không sửa tay file nào, clone 1 phút 18 giây, `make demo` 9 phút 31 giây, tổng 10 phút 49 giây (build có cache), đơn COD đặt được ở khổ 390, RAM lúc cuối khoảng 2,5 GB cho 21 container;
      - RAM;
      - các luồng đã đi trên trình duyệt;
      - trợ lý khi không có khoá.
@@ -42,7 +42,16 @@ Manager ghi các giá trị cụ thể vào prompt. Mỗi số trong tài liệu
    - Điền ngày và sha triển khai.
    - Thêm vào mục thay đổi: 3 lỗi tiền L-33, timeline đơn, nhãn Flash Sale hiển thị ngày kết thúc khi đợt kéo dài nhiều ngày (`f825f524`), `make demo` chạy được trên bản clone sạch (ảnh thay thế, sửa biến gRPC của seed).
    - Mục giới hạn đã biết: L-33 chỉ còn các mục để sau.
-4. **`docs/INSTALL.md`**: thay "ước tính 22–24 phút" bằng tổng thời gian đo được ở lượt ngắn. Ghi rõ lượt đó build có cache, và build lạnh đo riêng là 10 phút 24 giây.
+4. **`docs/INSTALL.md`**
+   - Thay "ước tính 22–24 phút" bằng hai số đo:
+     - build lạnh khoảng 22 phút: clone 1 phút 29 giây + build 10 phút 24 giây + `make demo` khoảng 10 phút, đo trên sha `01f22b28`;
+     - build có cache 10 phút 49 giây, từ lúc clone tới khi `make demo` thoát 0, đo trên sha phát hành.
+   - Thêm một dòng vào mục lỗi hay gặp:
+     - Hiện tượng: trên macOS, ngay sau khi clone, `git status` báo file đặc tả `.xlsx` là untracked.
+     - Nguyên nhân: tên file lưu trong repo dạng Unicode NFD, còn git trên macOS mặc định `core.precomposeunicode=true`.
+     - Ảnh hưởng: vô hại.
+     - Cách xử lý: `git config core.precomposeunicode false` trong thư mục repo. Đã thử: với `true` file hiện untracked, với `false` thì `git status` sạch.
+     - Không đổi tên file.
 5. **`docs/research/on-dinh-dong-goi/loi.md`**: dòng L-33 và dòng T36 ghi "lên prod" kèm sha tàu 6.
 
 ## Báo cáo
