@@ -38,6 +38,8 @@
 | W3 | Ở 390 px, thẻ chữ của hero kiểu atelier che gần hết ảnh (`w3-before-390-atelier.png`) | Ở 390 px, ảnh 4:3 nằm trên, thẻ chữ nằm dưới. Ở 768 và 1440 px vẫn giữ bố cục đè như cũ (`w3-after-{390,768,1440}-atelier.png`). |
 | U5-T1 | (Tìm ra khi nghiệm thu) Xóa khối, sửa thêm một thao tác, rồi bấm "Hoàn tác" trên thông báo xóa: thao tác sau bị hoàn tác nhầm, khối vẫn mất | Nay hiện thông báo "Không hoàn tác được vì bạn đã sửa thêm sau khi xóa khối…" và không đổi gì. Xóa rồi bấm "Hoàn tác" ngay thì khối về đúng chỗ và trạng thái về "Đã đồng bộ". |
 | v-31 | Hai shop cùng giành một subdomain có thể nhận hoặc xóa bản ghi DNS của nhau | Mỗi host chỉ được xử lý một lần một shop (khóa advisory theo host, giữ trong transaction). Bản ghi DNS lạ thì từ chối (`SUBDOMAIN_TAKEN`). Khi rollback hoặc đổi subdomain, chỉ xóa bản ghi do chính lần này tạo, và chỉ khi không còn dòng `domains` nào giữ host đó. Thêm `shops` và `origin` vào danh sách subdomain dành riêng. |
+| G2 | Trên xem trước trang Thông tin, các khối chữ của trang chủ (`<article>`) không có `id` nên không bấm chọn được từ xem trước | Gắn `id` cho khối chữ trang chủ trên xem trước trang Thông tin (bỏ qua khi trùng `id` với khối của trang Thông tin). Bấm vào khối (`article#dn-text`) thì danh sách khối chuyển sang "Trang chủ" và chọn đúng khối; bản xem trước vẫn ở "Thông tin"; viền chọn liền 2 px. Đã kiểm ở 1440 px và 390 px trên `da-nang` (mục 10). |
+| Lỗi ".." | Thông báo tạm khóa website luôn nối thêm dấu chấm sau `suspended_reason`, nên lý do đã có dấu câu cuối bị hiện ".." | Kiểm tra bằng `endsWithSentencePunctuation` trước khi nối dấu chấm. Không thử trên trình duyệt vì phải tạm khóa site; đã kiểm bằng unit test (mục 10). |
 
 ## 3. Cải tiến: trước và sau
 
@@ -88,6 +90,8 @@
 | W2 | `lib/server/collectionsShopDiscount.test.mjs`: khối danh mục và trang danh mục áp giảm giá; gateway giảm giá lỗi thì giữ giá gốc |
 | v-31 | `services/user/internal/service/sites_v31_dns_test.go` và các test cập nhật trong `cloudflare`, `site`. Chạy `go test -race`, xanh. |
 | W3 | Không có unit test (CSS). Đã kiểm trên trình duyệt ở 390, 768 và 1440 px. |
+| G2 | `previewSectionSelect.test.mjs`: 6 test cho chọn khối chữ trang chủ từ xem trước trang Thông tin, ưu tiên `id` khối trang Thông tin khi trùng, trang chủ, trang phụ khác, bỏ qua `id` rỗng và nối mã ở `SitePreviewContent` / `SellerSiteEditorClient`. |
+| Lỗi ".." | `siteEditorState.test.mjs`: 1 test kiểm `SellerSiteEditorClient` dùng `endsWithSentencePunctuation` cho `suspended_reason` và không nối cứng dấu chấm. |
 
 ## 5. Rà bảo mật (tay)
 
@@ -174,11 +178,29 @@ Ngày 13/12, trên stack audit (`:43000`, chạy `3ec51fce`), shop `da-nang`. K�
 - **Ảnh:** `.runs/trinh-sua-website/shots/t2-*.png` ở cây chính.
 - **Ghi chú:** `t2-rollback-dialog-1440.png` chụp lúc hộp còn đang hiện dần nên chữ mờ; tiêu đề và nút của hộp đó đã đọc lại từ DOM.
 
-## 10. Dữ liệu đã đổi trên stack audit
+## 10. Tàu r2-t4: G2 và lỗi ".."
+
+Đi trình duyệt G2 bằng build riêng chạy ở cổng 43311, trỏ vào gateway audit (stack chạy `784df0c4`), shop `da-nang`. Kết quả: **đạt**.
+
+| Bước | Kết quả |
+|---|---|
+| Kiểm web trên `b9796b7f` | `lint`, `format`, `tsc`, `check:data` đều 0; unit 1505/1505; `w2a` 14/14; build 0. |
+| 1440 px, xem trước trang Thông tin | `article#dn-text` có `id`; iframe có 3 `id`, không trùng. Bấm vào khối thì danh sách khối chuyển sang "Trang chủ" và chọn đúng "Giặt mềm enzyme…"; bản xem trước vẫn ở "Thông tin"; viền chọn liền 2 px. |
+| Trang chủ, 1440 px và 390 px | Bấm vào khối (`dn-featured` ở 390 px) thì chọn đúng, có viền 2 px. |
+| 390 px, trang Thông tin | Danh sách khối từ "Thông tin" chuyển sang "Trang chủ" và chọn đúng khối; bản xem trước vẫn ở "Thông tin"; có viền 2 px; không tràn ngang (`scrollWidth` 390). |
+| Trạng thái, console và mạng | Không có thay đổi chưa lưu. Console 0 lỗi; mạng 0 response 4xx/5xx. |
+| Lỗi ".." | Không thử trên trình duyệt, vì phải tạm khóa site, tức là đổi dữ liệu. Có test trong `siteEditorState.test.mjs`, fail trên code cũ và pass sau khi sửa. |
+
+- **Phạm vi:** nhánh `feat/r2-trinh-sua-website-t3` = `b9796b7f`, đã vào `release/r2-t4` bằng commit `a9ef3b3f`. Phiên điều phối review đạt.
+- **Ảnh:** `.runs/trinh-sua-website/shots/t4-g2-info-select-1440.png`, `t4-g2-info-select-390.png` ở cây chính.
+- **Phát hiện:** bản xem trước vẫn hiện "Flash Sale", còn website thật đã ẩn mục này (W1). Sửa ở tàu 5 (brief `k-xem-truoc-flash.md`).
+
+## 11. Dữ liệu đã đổi trên stack audit
 
 - **Shop `da-nang`:** đã xuất bản v3 có thêm mục "Hàng mới", rồi khôi phục về v1. Website hiện đúng như trước khi thử. Danh sách phiên bản giờ có thêm v3.
 - **Bản nháp của `da-nang`:** áp mẫu "Lưới dày hiệu suất" rồi hoàn tác, bản nháp về lại như cũ.
 - **Shop `bach-dang`** (tài khoản người bán thử `seller@nexusmart.local`): thử U9 và xóa khối, rồi bấm Hủy ở hộp xuất bản và "Bỏ thay đổi". Không xuất bản, danh sách phiên bản vẫn chỉ có v1.
 - **Shop `da-nang`, lượt thử trên bản tàu (mục 8):** tạo trang thử, xuất bản v4, khôi phục v1, rồi xóa trang thử. Danh sách phiên bản có thêm v4 (lưu trữ). Website đang chạy v1 và không còn trang nội dung.
 - **Shop `da-nang`, lượt thử trên bản tàu r2-t2 (mục 9):** có thêm v5 (lưu trữ), bản đang chạy là v1.
+- **Shop `da-nang`, lượt thử G2 trên tàu r2-t4 (mục 10):** không lưu và không xuất bản; `da-nang` vẫn chạy v1.
 - Các lần thử khác đều bấm "Bỏ thay đổi", không lưu gì.

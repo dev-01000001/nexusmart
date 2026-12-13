@@ -9,6 +9,7 @@ import { resolveRequestHost, resolveRequestProto } from "@/lib/server/http";
 import { loadSellerSitePagesServer } from "@/lib/server/sitePages";
 import { loadShopSiteRenderData } from "@/lib/server/sites";
 import type { SitePublicShopDTO } from "@/lib/site/types";
+import { loadShopHasFlashSale } from "@/features/site/siteFlashNav.server";
 import {
   loadCategories,
   loadSellerProducts,
@@ -64,6 +65,7 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
   let previewProducts: Product[] = [];
   let previewCategories: CategoryInfo[] = [];
   let previewVouchers: Voucher[] = [];
+  let previewHasFlashSale = true;
 
   if (verifiedShopId && !siteRes.error) {
     const publicShop: SitePublicShopDTO = {
@@ -73,12 +75,16 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
       status: siteRes.shop?.status || "ACTIVE",
     };
     try {
-      const renderData = await loadShopSiteRenderData(publicShop, { uncached: true });
+      const [renderData, hasFlashSale] = await Promise.all([
+        loadShopSiteRenderData(publicShop, { uncached: true }),
+        loadShopHasFlashSale(verifiedShopId),
+      ]);
       previewProducts = renderData?.products ?? [];
       previewCategories = renderData?.categories ?? [];
       previewVouchers = renderData?.vouchers ?? [];
+      previewHasFlashSale = hasFlashSale;
     } catch {
-      // Non-blocking: fall back to empty lists so the editor still opens cleanly
+      // Non-blocking: fall back to empty lists and default flash-sale visibility
     }
   }
 
@@ -105,6 +111,7 @@ export default async function SellerSitePage({ searchParams }: SellerSitePagePro
       previewProducts={previewProducts}
       previewCategories={previewCategories}
       previewVouchers={previewVouchers}
+      previewHasFlashSale={previewHasFlashSale}
       collections={collections}
       sitePages={sitePages}
       rootDomain={siteRes.rootDomain}

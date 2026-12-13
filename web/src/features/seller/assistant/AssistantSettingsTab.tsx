@@ -79,6 +79,7 @@ const HOURS_0_23 = Array.from({ length: 24 }, (_, idx) => idx);
 export interface AssistantSettingsTabProps {
   shopId: string;
   brandName: string;
+  previewSiteUrl?: string;
   onDirtyChange?: (dirty: boolean) => void;
   registerDiscard?: (fn: () => void) => void;
 }
@@ -86,6 +87,7 @@ export interface AssistantSettingsTabProps {
 export function AssistantSettingsTab({
   shopId,
   brandName,
+  previewSiteUrl,
   onDirtyChange,
   registerDiscard,
 }: AssistantSettingsTabProps) {
@@ -1500,6 +1502,7 @@ export function AssistantSettingsTab({
                     mode="preview"
                     shopId={shopId}
                     brandName={brandName}
+                    previewSiteUrl={previewSiteUrl}
                   />
                 </div>
               ) : (

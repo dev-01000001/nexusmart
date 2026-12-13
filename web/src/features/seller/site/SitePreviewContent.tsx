@@ -25,6 +25,7 @@ export interface SitePreviewContentProps {
   platformOrigin: string;
   skuAttributesById?: Record<string, Record<string, string>>;
   collectionProductsBySlug?: Record<string, Product[]>;
+  hasFlashSale?: boolean;
 }
 
 function labelForOption<T extends string>(
@@ -44,6 +45,7 @@ export function SitePreviewContent({
   platformOrigin,
   skuAttributesById,
   collectionProductsBySlug,
+  hasFlashSale,
 }: SitePreviewContentProps) {
   const brandName = config.theme.brand_name?.trim() || shop.name || "Tên cửa hàng";
   const primaryProduct = products[0];
@@ -336,6 +338,7 @@ export function SitePreviewContent({
       shopId={shop.id}
       platformOrigin={platformOrigin}
       previewMode={true}
+      hasFlashSale={hasFlashSale}
     >
       {page === "home" && (
         <SiteRenderer

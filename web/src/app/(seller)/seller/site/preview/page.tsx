@@ -11,6 +11,7 @@ import { loadShopSiteRenderData } from "@/lib/server/sites";
 import { deriveMarketplaceOrigin } from "@/lib/site/host";
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import type { TemplatePageKey } from "@/features/site/templateTypes";
+import { loadShopHasFlashSale } from "@/features/site/siteFlashNav.server";
 import { requireSellerPage } from "@/features/seller/sellerServer";
 import { loadSellerSiteServer } from "@/features/seller/site/siteServer";
 import {
@@ -111,7 +112,10 @@ export default async function SellerSiteDraftPreviewPage({
   };
 
   const draftConfig = site.draft_config ?? createDefaultTemplateConfig(shopName, shop?.description);
-  const renderData = await loadShopSiteRenderData(publicShop, { uncached: true });
+  const [renderData, hasFlashSale] = await Promise.all([
+    loadShopSiteRenderData(publicShop, { uncached: true }),
+    loadShopHasFlashSale(session.user.shopId),
+  ]);
 
   const hdrs = await headers();
   const rawHost = resolveRequestHost(hdrs, `${rootDomain}`);
@@ -138,6 +142,7 @@ export default async function SellerSiteDraftPreviewPage({
       categories={renderData.categories}
       vouchers={renderData.vouchers}
       platformOrigin={platformOrigin}
+      hasFlashSale={hasFlashSale}
     />
   );
 }

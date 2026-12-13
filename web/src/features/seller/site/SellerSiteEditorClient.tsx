@@ -239,6 +239,7 @@ export interface SellerSiteEditorClientProps {
   previewProducts?: Product[];
   previewCategories?: CategoryInfo[];
   previewVouchers?: Voucher[];
+  previewHasFlashSale?: boolean;
   collections?: GatewayCollection[];
   sitePages?: GatewaySitePage[];
   collectionProductsBySlug?: Record<string, Product[]>;
@@ -263,6 +264,7 @@ export function SellerSiteEditorClient({
   previewProducts = [],
   previewCategories = [],
   previewVouchers = [],
+  previewHasFlashSale,
   collections = [],
   sitePages = [],
   collectionProductsBySlug,
@@ -629,6 +631,7 @@ export function SellerSiteEditorClient({
         categories: previewCategories,
         vouchers: previewVouchers,
         sellerProducts: products,
+        hasFlashSale: previewHasFlashSale,
       }),
     [
       activeShop,
@@ -639,6 +642,7 @@ export function SellerSiteEditorClient({
       previewCategories,
       previewVouchers,
       products,
+      previewHasFlashSale,
     ]
   );
 
@@ -2753,6 +2757,7 @@ export function SellerSiteEditorClient({
                     skuAttributesById={previewDataset.skuAttributesById}
                     collectionProductsBySlug={collectionProductsBySlug}
                     platformOrigin={platformOrigin}
+                    hasFlashSale={previewDataset.hasFlashSale}
                   />
                 </SitePreviewFrame>
               </div>
@@ -2807,6 +2812,7 @@ export function SellerSiteEditorClient({
                     skuAttributesById={previewDataset.skuAttributesById}
                     collectionProductsBySlug={collectionProductsBySlug}
                     platformOrigin={platformOrigin}
+                    hasFlashSale={previewDataset.hasFlashSale}
                   />
                 </SitePreviewFrame>
               </div>
