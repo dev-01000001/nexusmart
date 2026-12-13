@@ -207,3 +207,38 @@ Cả 4 lượt chạy (2 shop × 2 khổ) đều Đạt. Lượt đọc được
 - Dấu `..` sau lý do từ chối.
 - Badge Tin nhắn không tăng khi người mua nhắn vào hội thoại đã đọc trong lúc trang Tin nhắn đang mở (chỉ giảm cho đến khi tải lại trang).
 - Mục "Có thể rút" theo `withdrawable_vnd` chờ phiên 6.
+
+## 9. Tàu 3
+
+Commit của phiên 3: `94705027` (mục 8), `0c7e588c` (`AlertTitle`), `86f70574` (dấu câu sau lý do từ chối), `698aaff5` (badge Tin nhắn). Gate trên nhánh xanh: lint, format, tsc, `check:data`, unit 1494/1494, build. Tàu lên `main` ở `784df0c4` ngày 13/12.
+
+| Việc | Trước | Sau (`784df0c4`, 390 & 1440 px) |
+|---|---|---|
+| Badge Tin nhắn khi người mua nhắn vào hội thoại đã đọc lúc trang Tin nhắn đang mở | Nhãn tab lên 1, badge vẫn 0 (script `l8c` FAIL trên bản tàu 2) | Trang Tin nhắn gửi số hội thoại chưa đọc tuyệt đối qua sự kiện `nm:seller-chat-unread-sync`, thanh bên đặt đúng số đó; `l8c` PASS. Bỏ cơ chế trừ dần (`SELLER_CHAT_READ_EVENT`). |
+| `AlertTitle` ở 390 px | Tiêu đề dài bị cắt một dòng (`line-clamp-1`) | Tiêu đề xuống 2 dòng, không mất chữ. |
+| Lý do từ chối sản phẩm | Lý do đã có dấu chấm thì hiện `..` | Chỉ thêm dấu chấm khi lý do chưa kết thúc bằng dấu câu (`endsWithSentencePunctuation`, có unit test). |
+
+Script: `steps/acc/l8c.mjs` (WebSocket giả bằng `routeWebSocket`, DB không đổi), `steps/acc/alert-title.mjs`.
+
+## 10. Tàu 4
+
+Commit của phiên 3: `879d4491`, `929540ff`, `c1c9d3df`, `86e03c98`, `3c69fe33` (vào tàu qua `f47f4a83`, `8b11e1a6`). Gate tàu 4 trên `8b11e1a6` xanh; tàu lên `main` ngày 13/12.
+
+- **Chuông thông báo.** Gateway `GET /api/v1/seller/shell` trả thêm `unread_notifications_count` (loader thứ 6, lỗi thì ghi `notifications` vào `degraded`, có test 3 ca). Badge có ngay khi mở trang. Bạch Đằng: server 3070, badge "99+", aria-label "Thông báo, 3070 chưa đọc". Sài Gòn: 93. Đánh dấu đã đọc (phản hồi giả) giảm còn 3069 và 92. Badge không đè icon chuông hay nút tài khoản: đo va chạm trong header PASS 6/6; bản đầu đè 2–11 px lên nút tài khoản, đã chừa lề theo số ký tự.
+- **"Có thể rút".** Thẻ số dư dùng `withdrawable_vnd` (T31 của phiên 6) cho số hiển thị, kiểm tra sẵn sàng, số mặc định và mức tối đa khi nhập. Số thật: Bạch Đằng 8.599.518₫, Sài Gòn 559.250₫, Đà Nẵng 516.210₫. Không shop nào nợ phí, nên dòng "Đã trừ X phí còn nợ từ số dư khả dụng Y" và Alert "Chưa có số dư có thể rút" được kiểm bằng phản hồi giả: PASS.
+- **Câu trong hộp Rút tiền.** "Số tiền muốn rút (₫)", "Rút tối đa X", và lỗi phía client khi nhập vượt mức: "Số tiền rút vượt quá số dư có thể rút (X). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này." PASS ở 3 shop × 2 khổ, dùng tài khoản ngân hàng VERIFIED giả, chặn POST payouts. Đây là lần đầu câu lỗi vượt mức được xem trên trình duyệt (mục 8 ghi chưa kiểm).
+- **Bỏ "bạn" ở màn mở cửa hàng.** 2 câu khi shop ACTIVE hiển thị đúng. **Chưa xem trên trình duyệt**: 3 câu khi shop PENDING, vì phải tạo shop mới; chỉ có unit test và đối chiếu của phiên 5.
+
+Script: `steps/acc/{t4pass,t4debt,bell-layout}.mjs`. Ảnh: `shots/t4-*.png`.
+
+## 11. Tàu 5
+
+Commit `a20dba0f`, chỉ đổi trang Tài chính:
+
+- Lịch sử rút tiền khi trống: "Khi có số dư có thể rút và tài khoản ngân hàng đã xác minh, chọn Tạo yêu cầu rút tiền để rút về ngân hàng."
+- Hộp Rút tiền khi chưa có ngân hàng: "Cần liên kết tài khoản ngân hàng nhận tiền và xác thực bằng mã OTP trước khi tạo yêu cầu rút tiền."
+- Dòng phụ dưới "Có thể rút": trước đây luôn ghi "Có thể tạo lệnh rút về ngân hàng", kể cả khi số dư 0₫. Nay `resolveWithdrawableHint` chọn theo thứ tự: chưa đồng bộ, còn nợ phí, lớn hơn 0 ("Có thể tạo yêu cầu rút tiền về ngân hàng"), bằng 0 ("Chưa có số dư có thể rút"); unit test phủ đủ 4 nhánh.
+
+Gate nhánh: lint, format, tsc, `check:data` 12/12, unit 1533/1533, build. Gate tàu 5 trên `5101f345` xanh. Trình duyệt trên `5101f345`: 16/16 lượt PASS (Sài Gòn, Đà Nẵng × 390, 1440 × 4 điểm). Số dư > 0 và hộp chưa có ngân hàng là dữ liệu thật. Lịch sử trống và số dư 0 dùng phản hồi giả. Mọi yêu cầu ghi bị chặn (`blocked_writes=0`).
+
+Script: `steps/acc/t5fin.mjs`. Ảnh: `shots/t5-*.png`.
