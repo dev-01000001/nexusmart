@@ -2,6 +2,7 @@
 
 - **Phạm vi báo cáo:** tổng hợp kết quả gate tự động, độ phủ mã nguồn (coverage), kiểm thử tải k6, đối chiếu 100 use case, lượt kiểm trên trình duyệt thật ở 390 px và 1440 px, thử dựng trên máy sạch, cùng danh mục lỗi còn mở.
 - **Mã nguồn đối chiếu hiện tại:** `f3ffa54d` (`origin/main`, bản phát hành `v1.0.0`, ngày `13/12/2026`).
+- **Mốc tàu 7 (v1.0.1):** `85ac4150` (`14/12/2026`), gate xanh toàn bộ (`make e2e` 481 `PASS` / 0 `FAIL` / 1 `SKIP`, `make e2e-web` 97/97, `make test-db` 11/11 service 0 skip, `make lint`/`make test` `rc=0`, web unit 1546/1546); đi trình duyệt L-38, L-39, L-40 ĐẠT ở 390/1440. Các bảng bên dưới là số của `v1.0.0` (`f3ffa54d`).
 - **Tài liệu liên quan:** [RELEASE_NOTES.md](../RELEASE_NOTES.md), [docs/SECURITY_REPORT.md](SECURITY_REPORT.md), [docs/INSTALL.md](INSTALL.md), [docs/research/on-dinh-dong-goi/ma-tran-luong.md](research/on-dinh-dong-goi/ma-tran-luong.md), [docs/research/on-dinh-dong-goi/loi.md](research/on-dinh-dong-goi/loi.md).
 
 ---
