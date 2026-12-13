@@ -39,8 +39,14 @@ test("C6: buildSellerSearchCommandItems encodes special characters, spaces, and 
   assert.equal(items[0].href, `/seller/orders?q=${expectedEncoded}`);
   assert.equal(items[1].label, `Tìm sản phẩm “${expectedTrimmed}”`);
   assert.equal(items[1].href, `/seller/products?q=${expectedEncoded}`);
-  assert.equal(new URL(`https://example.local${items[0].href}`).searchParams.get("q"), expectedTrimmed);
-  assert.equal(new URL(`https://example.local${items[1].href}`).searchParams.get("q"), expectedTrimmed);
+  assert.equal(
+    new URL(`https://example.local${items[0].href}`).searchParams.get("q"),
+    expectedTrimmed
+  );
+  assert.equal(
+    new URL(`https://example.local${items[1].href}`).searchParams.get("q"),
+    expectedTrimmed
+  );
 });
 
 test("Q1 menu & command items: labels updated, old keywords preserved, and Trợ lý AI uses /seller/assistant", () => {
@@ -91,7 +97,10 @@ test("Q1 menu & command items: labels updated, old keywords preserved, and Trợ
 
 test("sellerNav & AppShell wiring: Q1 sidebar structure, L5 mobile badge, C6 & C10 optional props", () => {
   const navSrc = readFileSync(resolve(__dirname, "sellerNav.ts"), "utf8");
-  const appShellSrc = readFileSync(resolve(__dirname, "../../../components/app/AppShell.tsx"), "utf8");
+  const appShellSrc = readFileSync(
+    resolve(__dirname, "../../../components/app/AppShell.tsx"),
+    "utf8"
+  );
   const sellerShellSrc = readFileSync(resolve(__dirname, "../SellerShell.tsx"), "utf8");
 
   // Trợ lý AI uses /seller/assistant in sellerNav.ts (no /seller/ai-reports)
@@ -119,6 +128,7 @@ test("sellerNav & AppShell wiring: Q1 sidebar structure, L5 mobile badge, C6 & C
   assert.ok(appShellSrc.includes("headerActions?: React.ReactNode"));
   assert.ok(appShellSrc.includes("searchActions?: (query: string) => AppCommandItem[]"));
   assert.ok(sellerShellSrc.includes('href="/seller/engagement?tab=notifications"'));
-  assert.ok(sellerShellSrc.includes('aria-label="Thông báo"'));
+  assert.ok(sellerShellSrc.includes("aria-label={bellAriaLabel}"));
+  assert.ok(sellerShellSrc.includes("formatBellAriaLabel"));
   assert.ok(sellerShellSrc.includes("buildSellerSearchCommandItems"));
 });

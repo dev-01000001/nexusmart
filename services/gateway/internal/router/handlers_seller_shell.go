@@ -7,8 +7,10 @@ import (
 	"sync"
 
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
+	notificationv1 "github.com/nexusmart/core/gen/go/nexusmart/notification/v1"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
+	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/services/gateway/internal/httpx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -41,6 +43,7 @@ type sellerShellResponseDTO struct {
 	PendingReturnsCount      int64                 `json:"pending_returns_count"`
 	UnreadChatCount          int64                 `json:"unread_chat_count"`
 	UnreadConversationsCount int64                 `json:"unread_conversations_count"`
+	UnreadNotificationsCount int64                 `json:"unread_notifications_count"`
 	Site                     *sellerShellSiteDTO   `json:"site"`
 	Degraded                 []string              `json:"degraded,omitempty"`
 }
@@ -81,8 +84,9 @@ func (h *handler) logSellerShellDegraded(ctx context.Context, shopID, section st
 }
 
 // handleSellerShell aggregates the Seller Center layout chrome data in a single gateway request
-// (1 rate-limit hit) by fanning out in parallel to the exact 5 gRPC RPCs backing /seller/shop,
-// /seller/orders, /seller/returns, /seller/chat/conversations, and /seller/site under the caller's JWT.
+// (1 rate-limit hit) by fanning out in parallel to the exact 6 gRPC RPCs backing /seller/shop,
+// /seller/orders, /seller/returns, /seller/chat/conversations, /seller/site, and /notifications
+// under the caller's JWT.
 // Partial upstream failures fall back to per-section defaults without failing the shell response.
 func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 	shopID, ok := requireSellerShopID(w, r)
@@ -104,6 +108,8 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 		chatDegraded             bool
 		siteVal                  *sellerShellSiteDTO
 		siteDegraded             bool
+		unreadNotificationsCount int64
+		notificationsDegraded    bool
 	)
 
 	var wg sync.WaitGroup
@@ -253,6 +259,32 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 		siteVal = mapSellerShellSite(resp.GetSite())
 	}()
 
+	// 6. Unread seller notifications count (same RPC as GET /api/v1/notifications?unread_only=true&page=1&page_size=1).
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if h.clients == nil || h.clients.Notification == nil {
+			notificationsDegraded = true
+			h.logSellerShellDegraded(reqCtx, shopID, "notifications", nil)
+			return
+		}
+		ctx, cancel := h.clients.OutgoingContext(reqCtx)
+		defer cancel()
+
+		resp, err := h.clients.Notification.ListNotifications(ctx, &notificationv1.ListNotificationsRequest{
+			UserId:     auth.UserIDFromContext(reqCtx),
+			UnreadOnly: true,
+			Page:       1,
+			PageSize:   1,
+		})
+		if err != nil {
+			notificationsDegraded = true
+			h.logSellerShellDegraded(reqCtx, shopID, "notifications", err)
+			return
+		}
+		unreadNotificationsCount = clampNonNegativeInt64(resp.GetUnreadCount())
+	}()
+
 	wg.Wait()
 
 	var degraded []string
@@ -271,6 +303,9 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 	if siteDegraded {
 		degraded = append(degraded, "site")
 	}
+	if notificationsDegraded {
+		degraded = append(degraded, "notifications")
+	}
 
 	httpx.WriteJSON(w, http.StatusOK, sellerShellResponseDTO{
 		Shop:                     shopVal,
@@ -278,6 +313,7 @@ func (h *handler) handleSellerShell(w http.ResponseWriter, r *http.Request) {
 		PendingReturnsCount:      pendingReturnsCount,
 		UnreadChatCount:          unreadChatCount,
 		UnreadConversationsCount: unreadConversationsCount,
+		UnreadNotificationsCount: unreadNotificationsCount,
 		Site:                     siteVal,
 		Degraded:                 degraded,
 	})
