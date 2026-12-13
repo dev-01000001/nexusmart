@@ -117,7 +117,7 @@ export function validateWithdrawAmountInput(
   if (amount > safeMax) {
     return {
       ok: false,
-      message: `Số tiền rút vượt quá số dư có thể rút (${formatVnd(safeMax)}).`,
+      message: `Số tiền rút vượt quá số dư có thể rút (${formatVnd(safeMax)}). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.`,
     };
   }
   return { ok: true, amountVnd: amount };

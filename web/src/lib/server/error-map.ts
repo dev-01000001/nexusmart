@@ -549,7 +549,7 @@ function resolveSpecificVietnameseMessage(
     return "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.";
   }
   if (code === "INSUFFICIENT_BALANCE" || lower.includes("insufficient_balance")) {
-    return "Số dư khả dụng hiện không đủ cho số tiền rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư khả dụng.";
+    return "Số tiền rút vượt quá số dư có thể rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư có thể rút.";
   }
   if (lower.includes("reason is required when rejecting a payout")) {
     return "Vui lòng nhập lý do khi từ chối yêu cầu rút tiền.";
