@@ -3424,6 +3424,9 @@ pub fn payment_status_eligible_for_settlement(method: &str, status: &str) -> boo
     matches!(status, "succeeded" | "refunded") || (method == "COD" && status == "pending")
 }
 
+const ERR_ALLOCATION_ALREADY_FULLY_REFUNDED: &str =
+    "sub-order allocation is already fully refunded";
+
 /// Validates whether a payment / sub-order allocation has actually collected funds from the buyer
 /// and is eligible for refund (R2 COD + R4).
 pub fn validate_refund_eligibility(
@@ -3446,7 +3449,7 @@ pub fn validate_refund_eligibility(
             }
             Some("refunded") => {
                 return Err(PaymentError::Conflict(
-                    "sub-order allocation is already fully refunded".to_string(),
+                    ERR_ALLOCATION_ALREADY_FULLY_REFUNDED.to_string(),
                 ));
             }
             Some(_) => {
@@ -3475,9 +3478,46 @@ pub fn validate_refund_eligibility(
             "cannot refund uncollected or cancelled sub-order allocation".to_string(),
         )),
         Some("refunded") => Err(PaymentError::Conflict(
-            "sub-order allocation is already fully refunded".to_string(),
+            ERR_ALLOCATION_ALREADY_FULLY_REFUNDED.to_string(),
         )),
         _ => Ok(()),
+    }
+}
+
+/// Validates refund eligibility for `CreateRefund` callers (T39 / L-39).
+///
+/// Wraps [`validate_refund_eligibility`] without altering its signature:
+/// - For end-user callers (`created_by_service == false`), maps an already-`refunded` target
+///   sub-order allocation to `PaymentError::RefundExceedsPaid { remaining_vnd: 0, requested_vnd }`
+///   so gRPC returns `FailedPrecondition("REFUND_EXCEEDS_PAID: ...")` and gateway returns
+///   HTTP 409 `REFUND_EXCEEDS_PAID`.
+/// - For service-token callers (`created_by_service == true`), keeps `PaymentError::Conflict`
+///   (`AlreadyExists`) so `order` treats an already-refunded sub-order as already handled.
+/// - Preserves all other `Conflict` branches (zero-payable payment, uncollected COD,
+///   `awaiting_collection`/`cancelled` allocation, invalid payment status) for all callers.
+pub fn validate_create_refund_eligibility(
+    method: &str,
+    payment_status: &str,
+    payment_amount_vnd: i64,
+    target_escrow_status: Option<&str>,
+    requested_vnd: i64,
+    created_by_service: bool,
+) -> Result<()> {
+    match validate_refund_eligibility(
+        method,
+        payment_status,
+        payment_amount_vnd,
+        target_escrow_status,
+    ) {
+        Err(PaymentError::Conflict(msg))
+            if !created_by_service && msg == ERR_ALLOCATION_ALREADY_FULLY_REFUNDED =>
+        {
+            Err(PaymentError::RefundExceedsPaid {
+                remaining_vnd: 0,
+                requested_vnd,
+            })
+        }
+        other => other,
     }
 }
 
@@ -4591,6 +4631,177 @@ mod tests {
             Err(PaymentError::Conflict(_))
         ));
         assert!(validate_refund_eligibility("VIETQR", "succeeded", 250_000, Some("held")).is_ok());
+    }
+
+    #[test]
+    fn test_create_refund_eligibility_user_on_refunded_allocation_returns_refund_exceeds_paid() {
+        for (method, payment_status) in [
+            ("VIETQR", "succeeded"),
+            ("VIETQR", "refunded"),
+            ("ZALOPAY", "refunded"),
+            ("COD", "pending"),
+            ("COD", "succeeded"),
+            ("COD", "refunded"),
+        ] {
+            let err = validate_create_refund_eligibility(
+                method,
+                payment_status,
+                338_000,
+                Some("refunded"),
+                18_000,
+                false,
+            )
+            .unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    PaymentError::RefundExceedsPaid {
+                        remaining_vnd: 0,
+                        requested_vnd: 18_000,
+                    }
+                ),
+                "user caller ({method}/{payment_status}) expected RefundExceedsPaid(0, 18000), got {err:?}"
+            );
+            assert_eq!(err.error_code(), "REFUND_EXCEEDS_PAID");
+            let st = err.to_tonic_status();
+            assert_eq!(st.code(), tonic::Code::FailedPrecondition);
+            assert!(
+                st.message().starts_with("REFUND_EXCEEDS_PAID: "),
+                "expected REFUND_EXCEEDS_PAID prefix, got {}",
+                st.message()
+            );
+        }
+    }
+
+    #[test]
+    fn test_create_refund_eligibility_service_on_refunded_allocation_keeps_conflict() {
+        for (method, payment_status) in [
+            ("VIETQR", "succeeded"),
+            ("VIETQR", "refunded"),
+            ("ZALOPAY", "refunded"),
+            ("COD", "pending"),
+            ("COD", "succeeded"),
+            ("COD", "refunded"),
+        ] {
+            let err = validate_create_refund_eligibility(
+                method,
+                payment_status,
+                338_000,
+                Some("refunded"),
+                18_000,
+                true,
+            )
+            .unwrap_err();
+            assert!(
+                matches!(err, PaymentError::Conflict(ref msg) if msg == ERR_ALLOCATION_ALREADY_FULLY_REFUNDED),
+                "service caller ({method}/{payment_status}) expected Conflict, got {err:?}"
+            );
+            assert_eq!(err.to_tonic_status().code(), tonic::Code::AlreadyExists);
+        }
+    }
+
+    #[test]
+    fn test_create_refund_eligibility_preserves_other_conflict_branches_for_all_callers() {
+        for created_by_service in [false, true] {
+            // Zero-payable payment (even if allocation status were 'refunded') stays Conflict.
+            for alloc_status in [Some("held"), Some("refunded")] {
+                let err = validate_create_refund_eligibility(
+                    "VIETQR",
+                    "succeeded",
+                    0,
+                    alloc_status,
+                    18_000,
+                    created_by_service,
+                )
+                .unwrap_err();
+                assert!(
+                    matches!(err, PaymentError::Conflict(_)),
+                    "zero-payable (service={created_by_service}, alloc={alloc_status:?}) must stay Conflict, got {err:?}"
+                );
+            }
+
+            // Uncollected COD stays Conflict.
+            for (status, alloc_status) in [
+                ("pending", Some("awaiting_collection")),
+                ("cancelled", Some("cancelled")),
+                ("pending", None),
+            ] {
+                let err = validate_create_refund_eligibility(
+                    "COD",
+                    status,
+                    250_000,
+                    alloc_status,
+                    18_000,
+                    created_by_service,
+                )
+                .unwrap_err();
+                assert!(
+                    matches!(err, PaymentError::Conflict(_)),
+                    "uncollected COD (service={created_by_service}, {status}/{alloc_status:?}) must stay Conflict, got {err:?}"
+                );
+            }
+
+            // Online allocation awaiting_collection / cancelled stays Conflict.
+            for alloc_status in [Some("awaiting_collection"), Some("cancelled")] {
+                let err = validate_create_refund_eligibility(
+                    "VIETQR",
+                    "succeeded",
+                    250_000,
+                    alloc_status,
+                    18_000,
+                    created_by_service,
+                )
+                .unwrap_err();
+                assert!(
+                    matches!(err, PaymentError::Conflict(_)),
+                    "online alloc {alloc_status:?} (service={created_by_service}) must stay Conflict, got {err:?}"
+                );
+            }
+
+            // Online wrong payment status stays Conflict even if allocation status were 'refunded'.
+            for status in ["pending", "cancelled", "expired"] {
+                let err = validate_create_refund_eligibility(
+                    "VIETQR",
+                    status,
+                    250_000,
+                    Some("refunded"),
+                    18_000,
+                    created_by_service,
+                )
+                .unwrap_err();
+                assert!(
+                    matches!(err, PaymentError::Conflict(_)),
+                    "online status {status} (service={created_by_service}) must stay Conflict, got {err:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_create_refund_held_allocation_exceeding_cap_returns_refund_exceeds_paid() {
+        for created_by_service in [false, true] {
+            validate_create_refund_eligibility(
+                "VIETQR",
+                "succeeded",
+                338_000,
+                Some("held"),
+                25_000,
+                created_by_service,
+            )
+            .expect("held allocation remains eligible before cap check");
+        }
+        let err = validate_suborder_refund_cap(338_000, 318_000, Some(338_000), 318_000, 25_000)
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                PaymentError::RefundExceedsPaid {
+                    remaining_vnd: 20_000,
+                    requested_vnd: 25_000,
+                }
+            ),
+            "expected RefundExceedsPaid(20000, 25000), got {err:?}"
+        );
     }
 
     #[test]

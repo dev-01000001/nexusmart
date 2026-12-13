@@ -301,13 +301,39 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 						return nil, err
 					}
 				}
-				m.completeOrderLocked(ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox, now)
+				ord = m.completeOrderLocked(ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox, now)
 			} else {
 				if params.RequirePromoReleasedOnFullReturn && !rr.PromoReleased {
 					return nil, ErrReturnNeedsPromoRelease
 				}
 				if err := markOrderReturnedLocked(params.Note); err != nil {
 					return nil, err
+				}
+			}
+		}
+		// T38 (L-38): When a RETURNED order's return finishes REFUNDED with a buyer-borne return
+		// shipping fee withheld and effective refunded + withheld fee covers TotalPayableVND,
+		// mark orders.payment_status = REFUNDED and sync checkout_groups.payment_status.
+		if statemachine.StringToStatus(ord.Status) == orderv1.OrderStatus_ORDER_STATUS_RETURNED &&
+			!strings.EqualFold(ord.PaymentStatus, "REFUNDED") {
+			rrAfter := rr
+			rrAfter.Status = statemachine.ReturnStatusToString(params.TargetStatus)
+			if ShouldMarkOrderRefundedForReturn(ord, m.timelines[ord.ID], rrAfter) {
+				ord.PaymentStatus = "REFUNDED"
+				ord.UpdatedAt = now
+				m.orders[ord.ID] = ord
+				if g, ok := m.groups[ord.CheckoutGroupID]; ok {
+					var siblings []db.Order
+					for _, sib := range m.orders {
+						if sib.CheckoutGroupID == ord.CheckoutGroupID {
+							siblings = append(siblings, sib)
+						}
+					}
+					if shouldMarkGroupRefunded(siblings, ord.ID, ord.Status, ord.PaymentStatus) {
+						g.PaymentStatus = "REFUNDED"
+						g.UpdatedAt = now
+						m.groups[ord.CheckoutGroupID] = g
+					}
 				}
 			}
 		}

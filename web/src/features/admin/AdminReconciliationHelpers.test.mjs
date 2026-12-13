@@ -9,6 +9,7 @@ import {
   ESCROW_RELEASE_NOT_FOUND_MESSAGE,
   buildAdminMoneyFingerprint,
   buildAdminRefundOrderFilter,
+  canRequestReconciliationTopup,
   computePendingPayoutTotalVnd,
   extractLedgerAccountShopId,
   filterAdminLedgerAccounts,
@@ -971,4 +972,85 @@ test("manager-12: buildAdminRefundOrderFilter routes NM-* codes to order_code an
   assert.deepEqual(buildAdminRefundOrderFilter("   "), {});
   assert.deepEqual(buildAdminRefundOrderFilter(null), {});
   assert.deepEqual(buildAdminRefundOrderFilter(undefined), {});
+});
+
+test("T40: canRequestReconciliationTopup rejects zalopay/cod providers and mirrors server domain rule", () => {
+  const baseUnderpaid = {
+    expected_payment_id: "pay-100",
+    expected_amount_vnd: 198000,
+    actual_amount_vnd: 188000,
+    source_type: "webhook",
+  };
+
+  // ZaloPay and COD providers are NOT eligible for VietQR top-up
+  assert.equal(
+    canRequestReconciliationTopup({ ...baseUnderpaid, provider: "zalopay_mock" }),
+    false
+  );
+  assert.equal(
+    canRequestReconciliationTopup({ ...baseUnderpaid, provider: "zalopay_sandbox" }),
+    false
+  );
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "zalopay" }), false);
+  assert.equal(
+    canRequestReconciliationTopup({ ...baseUnderpaid, provider: "  ZALOPAY_MOCK  " }),
+    false
+  );
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "cod" }), false);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "cod_ghn" }), false);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "  COD  " }), false);
+
+  // VietQR, fallback payment_gateway, and blank/missing provider stay eligible (server checks VIETQR)
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "vietqr_mock" }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "vietqr" }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "VIETQR" }), true);
+  assert.equal(
+    canRequestReconciliationTopup({ ...baseUnderpaid, provider: "  VietQR_Mock  " }),
+    true
+  );
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "sepay" }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "payos" }), true);
+  assert.equal(
+    canRequestReconciliationTopup({ ...baseUnderpaid, provider: "payment_gateway" }),
+    true
+  );
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "" }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: "   " }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid }), true);
+  assert.equal(canRequestReconciliationTopup({ ...baseUnderpaid, provider: undefined }), true);
+
+  // Existing guards (cod_file including carrier codes like ghn, missing payment, no shortfall, null)
+  assert.equal(
+    canRequestReconciliationTopup({
+      ...baseUnderpaid,
+      provider: "ghn",
+      source_type: "cod_file",
+    }),
+    false
+  );
+  assert.equal(
+    canRequestReconciliationTopup({
+      ...baseUnderpaid,
+      provider: "vietqr_mock",
+      source_type: "cod_file",
+    }),
+    false
+  );
+  assert.equal(
+    canRequestReconciliationTopup({
+      ...baseUnderpaid,
+      provider: "vietqr_mock",
+      expected_payment_id: "",
+    }),
+    false
+  );
+  assert.equal(
+    canRequestReconciliationTopup({
+      ...baseUnderpaid,
+      provider: "vietqr_mock",
+      actual_amount_vnd: 198000,
+    }),
+    false
+  );
+  assert.equal(canRequestReconciliationTopup(null), false);
 });

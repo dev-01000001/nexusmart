@@ -38,22 +38,22 @@ use crate::domain::{
     validate_address_pending_supersede_create_payment, validate_address_surcharge_create_payment,
     validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
     validate_and_normalize_credentials, validate_cod_fee_adjustment_replay,
-    validate_cod_reconciliation_rows, validate_group_can_create_payment,
-    validate_payment_idempotency_match, validate_payment_method_eligibility,
-    validate_payout_bank_snapshot_matches, validate_payout_decision_actor,
-    validate_payout_decision_input, validate_payout_idempotency_match,
-    validate_payout_request_input, validate_reconciliation_provider_tx_accountable,
-    validate_record_return_shipping_fee, validate_refund_bank_account, validate_refund_eligibility,
-    validate_refund_idempotency_match, validate_resolve_reconciliation_idempotency_match,
-    validate_seller_payout_balance, validate_set_fee_config,
-    validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
-    validate_supersede_allocation_parity_with_mode, validate_supersede_previous_payments_with_mode,
-    validate_surcharge_group_can_create_payment, validate_update_payment_method_config,
-    vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff, AdjustCodShippingFeeInput,
-    AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo, ChannelAttribution,
-    CodAllocationMatchDecision, CodFeeAdjustmentRecord, CodReconciliationRowInput,
-    CreatePaymentInput, CreateRefundInput, CreateRefundOutput, DecideRefundApprovalInput,
-    DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
+    validate_cod_reconciliation_rows, validate_create_refund_eligibility,
+    validate_group_can_create_payment, validate_payment_idempotency_match,
+    validate_payment_method_eligibility, validate_payout_bank_snapshot_matches,
+    validate_payout_decision_actor, validate_payout_decision_input,
+    validate_payout_idempotency_match, validate_payout_request_input,
+    validate_reconciliation_provider_tx_accountable, validate_record_return_shipping_fee,
+    validate_refund_bank_account, validate_refund_eligibility, validate_refund_idempotency_match,
+    validate_resolve_reconciliation_idempotency_match, validate_seller_payout_balance,
+    validate_set_fee_config, validate_settle_refund_idempotency_match,
+    validate_suborder_refund_cap, validate_supersede_allocation_parity_with_mode,
+    validate_supersede_previous_payments_with_mode, validate_surcharge_group_can_create_payment,
+    validate_update_payment_method_config, vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff,
+    AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo,
+    ChannelAttribution, CodAllocationMatchDecision, CodFeeAdjustmentRecord,
+    CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput, CreateRefundOutput,
+    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
     GetReconciliationRunItemsResult, GroupPaymentSelection, ImportCodReconciliationInput,
     ListReconciliationQueueResult, ListReconciliationRunsFilter, ListReconciliationRunsResult,
     ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter, ListSellerLedgerResult,
@@ -3454,11 +3454,13 @@ impl PaymentService {
             )));
         };
 
-        validate_refund_eligibility(
+        validate_create_refund_eligibility(
             &payment.method,
             &payment.status,
             payment.amount_vnd,
             target_alloc.map(|a| a.escrow_status.as_str()),
+            input.amount_vnd,
+            input.created_by_service,
         )?;
 
         let order_id = if let Some(alloc) = target_alloc {

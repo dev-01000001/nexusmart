@@ -6,7 +6,9 @@ import (
 	"errors"
 	"strings"
 
+	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/services/order/internal/db"
+	"github.com/nexusmart/core/services/order/internal/statemachine"
 )
 
 // ErrReturnNeedsPromoRelease signals that a REFUNDING -> REFUNDED transition for a migrated
@@ -297,6 +299,31 @@ func ComputeEffectiveReturnRefunded(ord db.Order, timeline []db.OrderTimelineEve
 		feeDeducted = min(feeDeducted, max64(0, *rr.BuyerFeeWithheldVND))
 	}
 	return min(total, base+feeDeducted)
+}
+
+// ShouldMarkOrderRefundedForReturn reports whether a REFUNDED return request with a
+// buyer-borne return shipping fee withheld has settled the order's entire TotalPayableVND
+// (effective refunded amount + withheld buyer fee >= TotalPayableVND), so orders.payment_status
+// should transition to "REFUNDED" (T38 / L-38).
+//
+// Returns false for 0-VND orders, returns not in REFUNDED status (e.g. still REFUNDING),
+// SELLER/PLATFORM fee bearers or zero withheld buyer fee (preserving the existing full-refund
+// path), and true partial returns where effective refunded + withheld fee < TotalPayableVND.
+func ShouldMarkOrderRefundedForReturn(ord db.Order, timeline []db.OrderTimelineEvent, rr db.ReturnRequest) bool {
+	if ord.TotalPayableVND <= 0 {
+		return false
+	}
+	if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDED {
+		return false
+	}
+	buyerFee := BuyerReturnFeeDeductionVND(ord.TotalPayableVND, rr)
+	if rr.BuyerFeeWithheldVND != nil {
+		buyerFee = min(buyerFee, max64(0, *rr.BuyerFeeWithheldVND))
+	}
+	if buyerFee <= 0 {
+		return false
+	}
+	return ComputeEffectiveReturnRefunded(ord, timeline, rr) >= ord.TotalPayableVND
 }
 
 // ResolveBuyerReturnFeeWithheldVND returns the buyer-borne return shipping fee amount actually
