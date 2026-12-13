@@ -1375,7 +1375,39 @@ FROM return_requests
 WHERE return_fee_vnd > 0
   AND return_fee_bearer <> ''
   AND return_fee_recorded = FALSE
-  AND status IN ('REFUNDED', 'EXCHANGED', 'CLOSED')
+  AND (
+      status IN ('REFUNDED', 'EXCHANGED', 'CLOSED')
+      OR (
+          status = 'REFUNDING'
+          AND UPPER(BTRIM(return_fee_bearer)) = 'BUYER'
+          AND UPPER(BTRIM(refund_approval_status)) NOT IN ('PENDING_APPROVAL', 'REJECTED')
+          AND (
+              refund_done = TRUE
+              OR (
+                  jsonb_array_length(refund_legs_json) > 0
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM jsonb_array_elements(refund_legs_json) AS leg
+                      WHERE UPPER(BTRIM(COALESCE(leg->>'status', ''))) IN ('', 'FAILED', 'PENDING_APPROVAL', 'REJECTED')
+                  )
+              )
+              OR (
+                  jsonb_array_length(refund_legs_json) = 0
+                  AND BTRIM(refund_id) <> ''
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM order_address_changes c
+                      WHERE c.order_id = return_requests.order_id
+                        AND c.needs_surcharge_payment = TRUE
+                        AND c.surcharge_paid = TRUE
+                        AND c.surcharge_amount_vnd > 0
+                        AND c.surcharge_payment_id <> ''
+                        AND c.state IN ('APPLIED', 'COMPLETED')
+                  )
+              )
+          )
+      )
+  )
 ORDER BY random()
 LIMIT $1::int
 `
@@ -3318,9 +3350,9 @@ func (q *Queries) InsertReturnRequest(ctx context.Context, arg InsertReturnReque
 
 const insertTimelineEvent = `-- name: InsertTimelineEvent :one
 INSERT INTO order_timeline_events (
-    id, order_id, from_status, to_status, actor_id, actor_role, note
+    id, order_id, from_status, to_status, actor_id, actor_role, note, created_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, clock_timestamp()
 )
 RETURNING id, order_id, from_status, to_status, actor_id, actor_role, note, created_at
 `

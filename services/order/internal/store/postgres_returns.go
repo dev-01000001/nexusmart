@@ -453,7 +453,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
 		// F11: Large refund approval was rejected by checker before any refund/promo/restock ran.
 		// Re-escalate the return cleanly and restore order RETURNED -> RETURN_REQUESTED so admin can re-arbitrate.
-		if rr.RefundDone || rr.PromoReleased || rr.RestockDone {
+		if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
 			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
 		}
 		if rr.BuyerFeeWithheldVND != nil {

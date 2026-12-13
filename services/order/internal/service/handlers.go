@@ -359,11 +359,14 @@ func (s *OrderService) HandlePaymentRefunded(ctx context.Context, eventID string
 		if ok {
 			if retAgg, gErr := s.store.GetReturnRequest(ctx, "", effectiveOrderID); gErr == nil && retAgg != nil {
 				rr := retAgg.Request
-				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-					strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") &&
-					store.HasUncreatedRefundLeg(rr.RefundLegsJSON) {
-					if _, eErr := s.executeRefundingSideEffects(ctx, rr, nil); eErr != nil {
-						return eErr
+				if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+					if strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") &&
+						store.HasUncreatedRefundLeg(rr.RefundLegsJSON) {
+						if _, eErr := s.executeRefundingSideEffects(ctx, rr, nil); eErr != nil {
+							return eErr
+						}
+					} else if shouldRecordBuyerFeeInRefunding(rr) && s.allReturnRefundLegsCreatedForBuyerFee(ctx, rr) {
+						s.recordReturnShippingFeeIfNeeded(ctx, rr)
 					}
 				}
 			}
