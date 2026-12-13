@@ -93,6 +93,8 @@ export interface SiteRendererProps {
   shopOnVacation?: boolean;
   /** Optional deterministic clock (ms) for evaluating live Flash Sale slot expiry. */
   nowMs?: number;
+  /** Total public products reported by gateway for this shop. */
+  productTotal?: number | null;
 }
 
 const CRAFT_FILMSTRIP_IMAGES: readonly string[] = [
@@ -1289,6 +1291,7 @@ export function SiteRenderer({
   followerCount = null,
   shopOnVacation = false,
   nowMs,
+  productTotal,
 }: SiteRendererProps) {
   const tpl: SiteTemplateConfig = normalizeSiteTemplateConfig(config, shop.name) ?? {
     schema_version: 2,
@@ -1646,7 +1649,8 @@ export function SiteRenderer({
               products,
               categories,
               !sectionsOverride && idx === firstHeroIndex,
-              previewMode
+              previewMode,
+              productTotal
             );
             break;
           case "featured_products":

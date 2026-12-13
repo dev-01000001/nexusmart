@@ -77,7 +77,8 @@ export function renderHeroSection(
   products: Product[],
   categories: CategoryInfo[],
   isFirstHeading: boolean,
-  previewMode: boolean
+  previewMode: boolean,
+  productTotal?: number | null
 ) {
   const { props, variant, blocks } = section;
   const archetype = tpl.layout.archetype;
@@ -154,6 +155,7 @@ export function renderHeroSection(
             ctaLabel={ctaLabel}
             ctaHref={ctaHref}
             products={products}
+            productTotal={productTotal}
             fallbackImage={heroImg}
             isFirstHeading={isFirstHeading}
             previewMode={previewMode}

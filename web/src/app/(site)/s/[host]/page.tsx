@@ -74,6 +74,7 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
       followerCount={bundle.followerCount}
       shopOnVacation={bundle.vacation.isOnVacation}
       products={products}
+      productTotal={bundle.productTotal}
       vouchers={vouchers}
       categories={categories}
       collectionProductsBySlug={collectionProductsBySlug}

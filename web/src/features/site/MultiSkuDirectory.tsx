@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatInt, resolveProductMaxPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { catalogCountLabel } from "./catalogCountLabel";
 import { SafeActionLink } from "./SafeActionLink";
 import { sanitizeSafeImageUrl } from "./safeImageUrl";
 
@@ -17,6 +18,7 @@ export interface MultiSkuDirectoryProps {
   ctaLabel: string;
   ctaHref: string;
   products: Product[];
+  productTotal?: number | null;
   fallbackImage: string;
   isFirstHeading: boolean;
   previewMode?: boolean;
@@ -33,6 +35,7 @@ export function MultiSkuDirectory({
   ctaLabel,
   ctaHref,
   products,
+  productTotal,
   fallbackImage,
   isFirstHeading,
   previewMode = false,
@@ -47,7 +50,7 @@ export function MultiSkuDirectory({
     sanitizeSafeImageUrl(activeProduct?.image) ||
     fallbackImage;
 
-  const totalSkus = products.reduce((sum, p) => sum + p.skus.length, 0);
+  const countLabel = catalogCountLabel(products, productTotal);
 
   return (
     <div className="flex flex-col gap-5">
@@ -59,9 +62,11 @@ export function MultiSkuDirectory({
           {subtitle?.trim() && <p className="text-base text-muted-foreground">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Badge variant="secondary" className="px-2.5 py-1 text-xs font-semibold tabular-nums">
-            {formatInt(products.length)} sản phẩm · {formatInt(totalSkus)} SKU
-          </Badge>
+          {countLabel && (
+            <Badge variant="secondary" className="px-2.5 py-1 text-xs font-semibold tabular-nums">
+              {countLabel}
+            </Badge>
+          )}
           <SafeActionLink
             href={ctaHref}
             fallbackHref="/products"
