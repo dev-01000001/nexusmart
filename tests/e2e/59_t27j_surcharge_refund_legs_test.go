@@ -217,21 +217,54 @@ func TestE2E_T27j_SurchargeRefundLegsVisibleAndSettleable(t *testing.T) {
 		}
 	}
 
-	// 8. Order payment_status transitions to REFUNDED with full refunded_vnd == expectedTotalPayable.
-	orderDetailPath := fmt.Sprintf("/api/v1/orders/%s", url.PathEscape(ord.ID))
+	// 8a. Poll GET /api/v1/orders/{id} until payment_status transitions to REFUNDED.
 	env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "T27j order payment_status REFUNDED", func() (bool, string) {
-		resp := env.mustDoJSON(t, http.MethodGet, orderDetailPath, buyer.AccessToken, nil, nil, http.StatusOK)
-		var detail struct {
-			Order struct {
-				PaymentStatus string `json:"payment_status"`
-				RefundedVND   int64  `json:"refunded_vnd"`
-			} `json:"order"`
+		o := env.getOrder(t, buyer.AccessToken, ord.ID)
+		return StatusEquals(o.PaymentStatus, "REFUNDED"), fmt.Sprintf("payment_status=%s (want REFUNDED)", o.PaymentStatus)
+	})
+
+	// 8b. Buyer GET /api/v1/orders/{id}/refunds: 2 legs, both DONE, sum == expectedTotalPayable.
+	settledListResp := env.mustDoJSON(t, http.MethodGet, buyerRefundsPath, buyer.AccessToken, nil, nil, http.StatusOK)
+	var settledList payW2RefundListResp
+	if err := DecodeJSON(settledListResp, &settledList); err != nil {
+		t.Fatalf("decode final buyer refunds list: %v", err)
+	}
+	if settledList.Total != 2 || len(settledList.Items) != 2 {
+		t.Fatalf("final buyer refunds got total=%d len=%d, want 2", settledList.Total, len(settledList.Items))
+	}
+	var settledSum int64
+	for _, rf := range settledList.Items {
+		if !StatusEquals(rf.Status, "DONE") {
+			t.Fatalf("final buyer refund leg %s status=%q, want DONE", rf.RefundID, rf.Status)
 		}
-		if err := DecodeJSON(resp, &detail); err != nil {
-			return false, fmt.Sprintf("decode err: %v", err)
+		settledSum += rf.AmountVND
+	}
+	if settledSum != expectedTotalPayable {
+		t.Fatalf("final buyer refund legs sum=%d, want %d", settledSum, expectedTotalPayable)
+	}
+
+	// 8c. Poll GET /api/v1/seller/customers/{buyer.UserID} (paginated, orders_page_size=50) until
+	//     ord.ID reflects full orders.refunded_vnd == expectedTotalPayable.
+	const customerOrdersPageSize int32 = 50
+	customerBasePath := fmt.Sprintf("/api/v1/seller/customers/%s", url.PathEscape(buyer.UserID))
+	env.pollUntil(t, env.cfg.PollTimeout, 250*time.Millisecond, "T27j seller customer detail refunded_vnd", func() (bool, string) {
+		for page := int32(1); ; page++ {
+			path := fmt.Sprintf("%s?orders_page=%d&orders_page_size=%d", customerBasePath, page, customerOrdersPageSize)
+			resp := env.mustDoJSON(t, http.MethodGet, path, seller1.AccessToken, nil, nil, http.StatusOK)
+			var out w2GetShopCustomerResp
+			if err := DecodeJSON(resp, &out); err != nil {
+				return false, fmt.Sprintf("decode page %d err: %v", page, err)
+			}
+			for _, o := range out.Orders {
+				if o.OrderID == ord.ID {
+					return o.RefundedVND == expectedTotalPayable,
+						fmt.Sprintf("order=%s refunded_vnd=%d (want %d)", ord.ID, o.RefundedVND, expectedTotalPayable)
+				}
+			}
+			if len(out.Orders) == 0 || int64(page)*int64(customerOrdersPageSize) >= out.OrdersTotal {
+				return false, fmt.Sprintf("order %s not found across %d page(s) (orders_total=%d)", ord.ID, page, out.OrdersTotal)
+			}
 		}
-		return StatusEquals(detail.Order.PaymentStatus, "REFUNDED") && detail.Order.RefundedVND == expectedTotalPayable,
-			fmt.Sprintf("payment_status=%s refunded_vnd=%d (want REFUNDED, %d)", detail.Order.PaymentStatus, detail.Order.RefundedVND, expectedTotalPayable)
 	})
 	w3b44AssertLedgerBalanced(t, env)
 }
