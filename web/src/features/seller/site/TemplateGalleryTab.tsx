@@ -306,6 +306,7 @@ export function TemplateGalleryTab({
                     vouchers={previewDataset.vouchers}
                     skuAttributesById={previewDataset.skuAttributesById}
                     platformOrigin={platformOrigin}
+                    hasFlashSale={previewDataset.hasFlashSale}
                   />
                 </SitePreviewFrame>
               </div>
