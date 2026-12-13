@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use crate::config::{Config, VietQrMode, ZaloPayMode};
 use crate::domain::{
-    allocation_buyer_payable_vnd, build_payout_decided_event_payload,
-    build_reconciliation_resolved_event_payload_with_context,
+    allocation_buyer_payable_vnd, allocation_needs_order_code_backfill,
+    build_payout_decided_event_payload, build_reconciliation_resolved_event_payload_with_context,
     cod_reconcile_mismatch_provider_tx_id, cod_reconcile_provider_tx_id,
     compute_capped_escrow_release_vnd, compute_post_settlement_buyer_fee_clawback_split,
     compute_post_settlement_refund_split, compute_reconciliation_assign_split,
@@ -21,15 +21,16 @@ use crate::domain::{
     decide_reconciliation_match_action, decide_return_allocation_action,
     decide_zalopay_cancel_final_state, decide_zalopay_expiry_query_error,
     decide_zalopay_watchdog_deferral, decide_zalopay_window_exhausted,
-    effective_buyer_return_fee_escrow_cap, find_cod_carrier_mismatch,
+    effective_large_refund_approval_amount_vnd, find_cod_carrier_mismatch,
     format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
     has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
-    is_address_surcharge_idempotency_key, is_online_method, is_payment_already_cancelled_terminal,
-    is_reconciliation_topup_idempotency_key, is_reconciliation_topup_payment,
-    is_released_escrow_status, late_payment_refund_key, normalize_cod_carrier_code,
-    order_cancel_refund_key, order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
-    plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
-    reconciliation_channel_matches, reconciliation_overpay_key,
+    is_address_surcharge_idempotency_key, is_address_surcharge_payment, is_online_method,
+    is_payment_already_cancelled_terminal, is_reconciliation_topup_idempotency_key,
+    is_reconciliation_topup_payment, is_released_escrow_status, late_payment_refund_key,
+    normalize_cod_carrier_code, order_cancel_refund_key, order_cancel_surcharge_refund_key,
+    order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
+    payment_status_eligible_for_settlement, plan_cod_shipping_fee_adjustment, plan_initial_payment,
+    plan_reconciliation_refund, reconciliation_channel_matches, reconciliation_overpay_key,
     reconciliation_provider_matches_method, reconciliation_refund_key,
     reconciliation_topup_idempotency_key, reconciliation_topup_order_ref,
     resolve_cod_payment_status, select_payment_for_group_action,
@@ -80,12 +81,12 @@ use crate::domain::{
 use crate::error::{PaymentError, Result};
 use crate::ledger::{
     self, build_buyer_return_shipping_fee_tx, build_cod_collect_tx, build_cod_reconcile_tx,
-    build_escrow_release_tx, build_escrow_settle_tx_with_fee_offset, build_late_payment_refund_tx,
-    build_post_settlement_buyer_return_shipping_fee_tx, build_post_settlement_refund_tx,
-    build_reconciliation_refund_tx, build_refund_settle_tx, build_refund_tx,
-    build_return_shipping_fee_tx, build_seller_payout_approve_tx, build_seller_payout_hold_tx,
-    build_seller_payout_reject_tx, build_vietqr_confirm_tx, build_zalopay_confirm_tx,
-    return_shipping_fee_tx_description, LedgerSummary, SellerBalance,
+    build_combined_buyer_return_shipping_fee_tx, build_escrow_release_tx,
+    build_escrow_settle_tx_with_fee_offset, build_late_payment_refund_tx,
+    build_post_settlement_refund_tx, build_reconciliation_refund_tx, build_refund_settle_tx,
+    build_refund_tx, build_return_shipping_fee_tx, build_seller_payout_approve_tx,
+    build_seller_payout_hold_tx, build_seller_payout_reject_tx, build_vietqr_confirm_tx,
+    build_zalopay_confirm_tx, return_shipping_fee_tx_description, LedgerSummary, SellerBalance,
 };
 use crate::metrics::Metrics;
 use crate::secretbox::{mask_credential_last4, SecretBox};
@@ -3296,12 +3297,27 @@ impl PaymentService {
     /// - For `ZALOPAY` payments entering `pending`: persists `provider_m_refund_id` and
     ///   `provider_status = 'pending'` in the DB transaction BEFORE dispatching `/v2/refund` (F4).
     pub async fn create_refund(&self, input: CreateRefundInput) -> Result<CreateRefundOutput> {
-        let mut out = self.create_refund_inner(input).await?;
+        self.create_refund_with_operation_total(input, None).await
+    }
+
+    /// Creates a refund with an optional `operation_total_vnd` across all payment legs of a single
+    /// return refund operation so F11 large-refund two-person approval evaluates against
+    /// `max(amount_vnd, operation_total_vnd)` + rolling 24h manual refunds (P2-1).
+    pub async fn create_refund_with_operation_total(
+        &self,
+        input: CreateRefundInput,
+        operation_total_vnd: Option<i64>,
+    ) -> Result<CreateRefundOutput> {
+        let mut out = self.create_refund_inner(input, operation_total_vnd).await?;
         self.hydrate_refund_order_code(&mut out.refund).await?;
         Ok(out)
     }
 
-    async fn create_refund_inner(&self, input: CreateRefundInput) -> Result<CreateRefundOutput> {
+    async fn create_refund_inner(
+        &self,
+        input: CreateRefundInput,
+        operation_total_vnd: Option<i64>,
+    ) -> Result<CreateRefundOutput> {
         if input.idempotency_key.trim().is_empty() {
             return Err(PaymentError::Validation(
                 "idempotency_key is required for refunds".to_string(),
@@ -3312,6 +3328,16 @@ impl PaymentService {
                 "refund amount_vnd must be positive".to_string(),
             ));
         }
+        if operation_total_vnd.is_some_and(|total| total < 0) {
+            return Err(PaymentError::Validation(
+                "operation_total_vnd must be >= 0".to_string(),
+            ));
+        }
+        let effective_approval_amount_vnd = effective_large_refund_approval_amount_vnd(
+            input.amount_vnd,
+            operation_total_vnd,
+            input.created_by_service,
+        )?;
 
         // F11: `requested_by` is ONLY accepted when `require_approval_if_large == true`;
         // automatic saga calls ignore any caller-supplied `requested_by`.
@@ -3534,7 +3560,7 @@ impl PaymentService {
             .await?;
 
             if should_require_large_refund_approval(
-                input.amount_vnd,
+                effective_approval_amount_vnd,
                 rolling_24h_manual_sum_vnd,
                 self.config.large_refund_approval_vnd,
             ) {
@@ -4990,6 +5016,44 @@ impl PaymentService {
                           WHERE a.payment_id = p.id AND a.order_id = $3
                       )
                   )
+                  OR (
+                      r.order_id = p.order_id
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a
+                          WHERE a.payment_id = p.id AND a.order_id = $3
+                      )
+                      AND (
+                          SELECT COUNT(*)
+                          FROM payment_shop_allocations a2
+                          WHERE a2.payment_id = p.id
+                      ) = 1
+                  )
+                  OR (
+                      -- T27j: Include address-surcharge refund legs belonging to the same order
+                      -- (exact non-empty order_code + shop_id + buyer user_id match, strictly
+                      -- scoped to `address-surcharge:` allocations and non-surcharge `$3` queries
+                      -- so sibling sub-orders or peer surcharge intents are never cross-matched).
+                      r.order_id LIKE 'address-surcharge:%'
+                      AND $3 NOT LIKE 'address-surcharge:%'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a_sur
+                          JOIN payment_shop_allocations a_ord
+                            ON a_ord.order_id = $3
+                           AND a_ord.shop_id = a_sur.shop_id
+                           AND a_ord.order_code IS NOT NULL
+                           AND BTRIM(a_ord.order_code) <> ''
+                           AND LOWER(BTRIM(a_sur.order_code)) = LOWER(BTRIM(a_ord.order_code))
+                          JOIN payments p_ord
+                            ON p_ord.id = a_ord.payment_id
+                           AND p_ord.user_id = p.user_id
+                          WHERE a_sur.payment_id = r.payment_id
+                            AND a_sur.order_id = r.order_id
+                            AND a_sur.order_code IS NOT NULL
+                            AND BTRIM(a_sur.order_code) <> ''
+                      )
+                  )
               )
               AND (
                   $4::TEXT IS NULL
@@ -5054,6 +5118,44 @@ impl PaymentService {
                           SELECT 1
                           FROM payment_shop_allocations a
                           WHERE a.payment_id = p.id AND a.order_id = $3
+                      )
+                  )
+                  OR (
+                      r.order_id = p.order_id
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a
+                          WHERE a.payment_id = p.id AND a.order_id = $3
+                      )
+                      AND (
+                          SELECT COUNT(*)
+                          FROM payment_shop_allocations a2
+                          WHERE a2.payment_id = p.id
+                      ) = 1
+                  )
+                  OR (
+                      -- T27j: Include address-surcharge refund legs belonging to the same order
+                      -- (exact non-empty order_code + shop_id + buyer user_id match, strictly
+                      -- scoped to `address-surcharge:` allocations and non-surcharge `$3` queries
+                      -- so sibling sub-orders or peer surcharge intents are never cross-matched).
+                      r.order_id LIKE 'address-surcharge:%'
+                      AND $3 NOT LIKE 'address-surcharge:%'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a_sur
+                          JOIN payment_shop_allocations a_ord
+                            ON a_ord.order_id = $3
+                           AND a_ord.shop_id = a_sur.shop_id
+                           AND a_ord.order_code IS NOT NULL
+                           AND BTRIM(a_ord.order_code) <> ''
+                           AND LOWER(BTRIM(a_sur.order_code)) = LOWER(BTRIM(a_ord.order_code))
+                          JOIN payments p_ord
+                            ON p_ord.id = a_ord.payment_id
+                           AND p_ord.user_id = p.user_id
+                          WHERE a_sur.payment_id = r.payment_id
+                            AND a_sur.order_id = r.order_id
+                            AND a_sur.order_code IS NOT NULL
+                            AND BTRIM(a_sur.order_code) <> ''
                       )
                   )
               )
@@ -5434,7 +5536,8 @@ impl PaymentService {
     pub async fn settle_order_to_pending(&self, order_id: &str) -> Result<usize> {
         let mut tx = self.pool.begin().await?;
         let settled =
-            settle_order_to_pending_tx(&mut tx, order_id, None, None, &self.metrics).await?;
+            settle_order_to_pending_tx(&mut tx, order_id, None, None, None, &[], &self.metrics)
+                .await?;
         tx.commit().await?;
         Ok(settled)
     }
@@ -6142,6 +6245,19 @@ impl PaymentService {
         &self,
         input: RecordReturnShippingFeeInput,
     ) -> Result<RecordReturnShippingFeeOutput> {
+        self.record_return_shipping_fee_with_surcharges(input, &[])
+            .await
+    }
+
+    /// Records a return shipping fee to the ledger, additionally allowing `ReturnFeeBearer::Buyer`
+    /// to draw withheld fees from explicitly supplied applied paid address-change surcharges
+    /// (`surcharge_refs = ["address-surcharge:<change_id>", ...]`) without ever touching aborted
+    /// or unapplied surcharges (L-29 / P1-1 / P1-2).
+    pub async fn record_return_shipping_fee_with_surcharges(
+        &self,
+        input: RecordReturnShippingFeeInput,
+        surcharge_refs: &[String],
+    ) -> Result<RecordReturnShippingFeeOutput> {
         validate_record_return_shipping_fee(&input)?;
         let return_id = input.return_id.trim();
         let order_id = input.order_id.trim();
@@ -6168,186 +6284,256 @@ impl PaymentService {
             });
         }
 
-        let mut sse_updated: Option<PaymentRecord> = None;
+        let mut sse_updated_list: Vec<PaymentRecord> = Vec::new();
 
         if input.bearer == ReturnFeeBearer::Buyer {
-            // Locate active payment for this sub-order and lock in strict global order:
-            // `payments (ORDER BY id ASC) -> payment_shop_allocations -> ledger_accounts`.
-            let target_meta: Option<(Uuid, String, String)> = sqlx::query_as(
+            let match_refs = build_order_ref_set(order_id, surcharge_refs);
+            // Locate active payment groups for this sub-order (`order_id`) plus any explicitly
+            // supplied applied paid address-change surcharge refs (`surcharge_refs`), and lock
+            // in strict global order: `payments (ORDER BY id ASC) -> payment_shop_allocations
+            // (ORDER BY id ASC) -> ledger_accounts` (L-29 / P1-2).
+            let group_keys: Vec<(String, String)> = sqlx::query_as(
                 r#"
-                SELECT p.id, p.order_id, p.order_group_id
+                SELECT DISTINCT p.order_id, p.order_group_id
                 FROM payment_shop_allocations a
                 JOIN payments p ON p.id = a.payment_id
-                WHERE a.order_id = $1
+                WHERE a.order_id = ANY($1)
                   AND p.status NOT IN ('cancelled', 'expired', 'failed', 'superseded')
-                ORDER BY p.created_at DESC
-                LIMIT 1
                 "#,
             )
-            .bind(order_id)
-            .fetch_optional(&mut *tx)
+            .bind(&match_refs)
+            .fetch_all(&mut *tx)
             .await?;
 
-            let mut buyer_alloc_update: Option<(
-                PaymentRecord,
-                ShopAllocationRecord,
-                i64,
-                i64,
-                i64,
-            )> = None;
-            let draft = if let Some((target_pid, pay_order_id, pay_group_id)) = target_meta {
-                let group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
-                let locked_payment = group.into_iter().find(|p| p.id == target_pid);
-                if let Some(payment) = locked_payment {
-                    let all_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+            let mut buyer_alloc_updates: Vec<(PaymentRecord, ShopAllocationRecord, i64, i64, i64)> =
+                Vec::new();
+            let draft = if !group_keys.is_empty() {
+                let mut active_payments: Vec<PaymentRecord> =
+                    lock_payment_groups_tx(&mut tx, &group_keys)
+                        .await?
+                        .into_iter()
+                        .filter(|p| {
+                            !matches!(
+                                p.status.as_str(),
+                                "cancelled" | "expired" | "failed" | "superseded"
+                            )
+                        })
+                        .collect();
+                // Process primary order payment before any address-surcharge payments so buyer
+                // fee recovery and channel attribution prefer the primary order allocation.
+                active_payments.sort_by(|a, b| {
+                    is_address_surcharge_payment(a)
+                        .cmp(&is_address_surcharge_payment(b))
+                        .then_with(|| a.created_at.cmp(&b.created_at))
+                        .then_with(|| a.id.cmp(&b.id))
+                });
+
+                let active_pids: Vec<Uuid> = active_payments.iter().map(|p| p.id).collect();
+                let all_locked_allocs = if active_pids.is_empty() {
+                    Vec::new()
+                } else {
+                    sqlx::query_as::<_, ShopAllocationRecord>(
                         r#"
                         SELECT *
                         FROM payment_shop_allocations
-                        WHERE payment_id = $1
+                        WHERE payment_id = ANY($1)
                         ORDER BY id ASC
                         FOR UPDATE
                         "#,
                     )
-                    .bind(payment.id)
+                    .bind(&active_pids)
                     .fetch_all(&mut *tx)
-                    .await?;
-                    if let Some(alloc) = all_allocs.iter().find(|a| a.order_id == order_id).cloned()
+                    .await?
+                };
+
+                let mut allocs_by_payment: HashMap<Uuid, Vec<ShopAllocationRecord>> =
+                    HashMap::new();
+                for alloc in all_locked_allocs {
+                    allocs_by_payment
+                        .entry(alloc.payment_id)
+                        .or_default()
+                        .push(alloc);
+                }
+
+                let mut channel_opt: Option<ChannelAttribution> = None;
+                for payment in &active_payments {
+                    if let Some(p_allocs) = allocs_by_payment.get(&payment.id) {
+                        if let Some(alloc) = p_allocs
+                            .iter()
+                            .find(|a| match_refs.iter().any(|r| r == &a.order_id))
+                        {
+                            channel_opt = Some(ChannelAttribution::from_db(
+                                &alloc.sales_channel,
+                                &alloc.storefront_shop_id,
+                            ));
+                            break;
+                        }
+                    }
+                }
+                let channel = channel_opt
+                    .or_else(|| {
+                        active_payments.first().map(|p| {
+                            ChannelAttribution::from_db(&p.sales_channel, &p.storefront_shop_id)
+                        })
+                    })
+                    .unwrap_or_else(ChannelAttribution::marketplace);
+
+                let mut remaining_fee_to_recover = match input.buyer_withheld_vnd {
+                    Some(withheld) => input.fee_vnd.min(withheld.max(0)),
+                    None => input.fee_vnd,
+                };
+                let mut total_escrow_debit_vnd = 0_i64;
+                let mut total_seller_from_pending_vnd = 0_i64;
+                let mut total_seller_from_available_vnd = 0_i64;
+                let mut total_seller_to_receivable_vnd = 0_i64;
+                let mut total_commission_reversal_vnd = 0_i64;
+                let mut total_shipping_reversal_vnd = 0_i64;
+                let mut post_settlement_shop_id: Option<String> = None;
+                let mut locked_seller_balances: HashMap<String, (i64, i64)> = HashMap::new();
+
+                for payment in &active_payments {
+                    if remaining_fee_to_recover <= 0 {
+                        break;
+                    }
+                    let Some(p_allocs) = allocs_by_payment.get(&payment.id) else {
+                        continue;
+                    };
+                    let is_single_alloc = p_allocs.len() == 1;
+                    for alloc in p_allocs
+                        .iter()
+                        .filter(|a| match_refs.iter().any(|r| r == &a.order_id))
                     {
-                        let channel = ChannelAttribution::from_db(
-                            &alloc.sales_channel,
-                            &alloc.storefront_shop_id,
-                        );
-                        let alloc_payable = allocation_buyer_payable_vnd(&alloc)?;
+                        if remaining_fee_to_recover <= 0 {
+                            break;
+                        }
+                        let alloc_payable = allocation_buyer_payable_vnd(alloc)?;
                         let suborder_refunded = sum_suborder_refunded_tx(
                             &mut tx,
                             payment.id,
                             &alloc.order_id,
                             &payment.order_id,
-                            all_allocs.len() == 1,
+                            is_single_alloc,
                         )
                         .await?;
                         let already_consumed =
                             suborder_refunded.saturating_add(alloc.buyer_return_fee_vnd.max(0));
                         let remaining_cap = alloc_payable.saturating_sub(already_consumed).max(0);
-                        let effective_cap = effective_buyer_return_fee_escrow_cap(
-                            remaining_cap,
-                            input.buyer_withheld_vnd,
-                        );
+                        let take_vnd = remaining_fee_to_recover.min(remaining_cap);
+                        if take_vnd <= 0 {
+                            continue;
+                        }
 
                         match alloc.escrow_status.as_str() {
                             "held" => {
-                                let (d, from_escrow) = build_buyer_return_shipping_fee_tx(
-                                    return_id,
-                                    order_id,
-                                    input.fee_vnd,
-                                    remaining_cap,
-                                    input.buyer_withheld_vnd,
-                                    channel,
-                                )?;
-                                buyer_alloc_update = Some((
-                                    payment,
-                                    alloc,
-                                    from_escrow,
+                                total_escrow_debit_vnd =
+                                    total_escrow_debit_vnd.saturating_add(take_vnd);
+                                remaining_fee_to_recover -= take_vnd;
+                                buyer_alloc_updates.push((
+                                    payment.clone(),
+                                    alloc.clone(),
+                                    take_vnd,
                                     already_consumed,
                                     alloc_payable,
                                 ));
-                                d
                             }
                             "pending_release" | "released" => {
-                                let clawback_vnd = input.fee_vnd.min(effective_cap);
-                                let overflow_vnd = input.fee_vnd - clawback_vnd;
-                                if clawback_vnd > 0 {
-                                    let (pending_bal, available_bal, _) =
+                                let (pending_bal, available_bal) = if let Some(&bals) =
+                                    locked_seller_balances.get(&alloc.shop_id)
+                                {
+                                    bals
+                                } else {
+                                    let (p_bal, a_bal, _) =
                                         ledger::lock_and_get_seller_fee_accounts_tx(
                                             &mut tx,
                                             &alloc.shop_id,
                                         )
                                         .await?;
-                                    let split = compute_post_settlement_buyer_fee_clawback_split(
-                                        &alloc.order_id,
-                                        &alloc.shop_id,
-                                        alloc.subtotal_vnd,
-                                        alloc.commission_vnd,
-                                        alloc.shipping_fee_vnd,
-                                        alloc.platform_discount_vnd,
-                                        already_consumed,
-                                        clawback_vnd,
-                                        pending_bal,
-                                        available_bal,
-                                        &alloc.escrow_status,
-                                    )?;
-                                    buyer_alloc_update = Some((
-                                        payment,
-                                        alloc.clone(),
-                                        clawback_vnd,
-                                        already_consumed,
-                                        alloc_payable,
-                                    ));
-                                    build_post_settlement_buyer_return_shipping_fee_tx(
-                                        return_id,
-                                        order_id,
-                                        &alloc.shop_id,
-                                        split.seller_from_pending_vnd,
-                                        split.seller_from_available_vnd,
-                                        split.seller_to_receivable_vnd,
-                                        split.commission_reversal_vnd,
-                                        split.shipping_reversal_vnd,
-                                        overflow_vnd,
-                                        input.fee_vnd,
-                                        channel,
-                                    )?
-                                } else {
-                                    let (d, _) = build_buyer_return_shipping_fee_tx(
-                                        return_id,
-                                        order_id,
-                                        input.fee_vnd,
-                                        0,
-                                        None,
-                                        channel,
-                                    )?;
-                                    d
+                                    locked_seller_balances
+                                        .insert(alloc.shop_id.clone(), (p_bal, a_bal));
+                                    (p_bal, a_bal)
+                                };
+                                let split = compute_post_settlement_buyer_fee_clawback_split(
+                                    &alloc.order_id,
+                                    &alloc.shop_id,
+                                    alloc.subtotal_vnd,
+                                    alloc.commission_vnd,
+                                    alloc.shipping_fee_vnd,
+                                    alloc.platform_discount_vnd,
+                                    already_consumed,
+                                    take_vnd,
+                                    pending_bal,
+                                    available_bal,
+                                    &alloc.escrow_status,
+                                )?;
+                                locked_seller_balances.insert(
+                                    alloc.shop_id.clone(),
+                                    (
+                                        pending_bal.saturating_sub(split.seller_from_pending_vnd),
+                                        available_bal
+                                            .saturating_sub(split.seller_from_available_vnd),
+                                    ),
+                                );
+                                total_seller_from_pending_vnd = total_seller_from_pending_vnd
+                                    .saturating_add(split.seller_from_pending_vnd);
+                                total_seller_from_available_vnd = total_seller_from_available_vnd
+                                    .saturating_add(split.seller_from_available_vnd);
+                                total_seller_to_receivable_vnd = total_seller_to_receivable_vnd
+                                    .saturating_add(split.seller_to_receivable_vnd);
+                                total_commission_reversal_vnd = total_commission_reversal_vnd
+                                    .saturating_add(split.commission_reversal_vnd);
+                                total_shipping_reversal_vnd = total_shipping_reversal_vnd
+                                    .saturating_add(split.shipping_reversal_vnd);
+                                if post_settlement_shop_id.is_none() {
+                                    post_settlement_shop_id = Some(alloc.shop_id.clone());
                                 }
+                                remaining_fee_to_recover -= take_vnd;
+                                buyer_alloc_updates.push((
+                                    payment.clone(),
+                                    alloc.clone(),
+                                    take_vnd,
+                                    already_consumed,
+                                    alloc_payable,
+                                ));
                             }
                             _ => {
                                 // Already refunded / uncollected COD / cancelled: never debit
                                 // escrow_liability or refund_payable below zero.
-                                let (d, _) = build_buyer_return_shipping_fee_tx(
-                                    return_id,
-                                    order_id,
-                                    input.fee_vnd,
-                                    0,
-                                    None,
-                                    channel,
-                                )?;
-                                d
                             }
                         }
-                    } else {
-                        // Payment exists but has no allocation for order_id: never debit
-                        // escrow_liability or refund_payable below zero.
-                        let channel = ChannelAttribution::from_db(
-                            &payment.sales_channel,
-                            &payment.storefront_shop_id,
-                        );
-                        let (d, _) = build_buyer_return_shipping_fee_tx(
-                            return_id,
-                            order_id,
-                            input.fee_vnd,
-                            0,
-                            None,
-                            channel,
-                        )?;
-                        d
                     }
+                }
+
+                let recovered_total = total_escrow_debit_vnd
+                    .saturating_add(total_seller_from_pending_vnd)
+                    .saturating_add(total_seller_from_available_vnd)
+                    .saturating_add(total_seller_to_receivable_vnd)
+                    .saturating_add(total_commission_reversal_vnd)
+                    .saturating_add(total_shipping_reversal_vnd);
+                let overflow_vnd = input.fee_vnd.saturating_sub(recovered_total);
+
+                if let Some(post_shop) = post_settlement_shop_id {
+                    build_combined_buyer_return_shipping_fee_tx(
+                        return_id,
+                        order_id,
+                        &post_shop,
+                        total_escrow_debit_vnd,
+                        total_seller_from_pending_vnd,
+                        total_seller_from_available_vnd,
+                        total_seller_to_receivable_vnd,
+                        total_commission_reversal_vnd,
+                        total_shipping_reversal_vnd,
+                        overflow_vnd,
+                        input.fee_vnd,
+                        channel,
+                    )?
                 } else {
-                    // Payment row missing under lock: never debit escrow_liability below zero.
                     let (d, _) = build_buyer_return_shipping_fee_tx(
                         return_id,
                         order_id,
                         input.fee_vnd,
-                        0,
-                        None,
-                        ChannelAttribution::marketplace(),
+                        total_escrow_debit_vnd,
+                        Some(total_escrow_debit_vnd),
+                        channel,
                     )?;
                     d
                 }
@@ -6366,8 +6552,9 @@ impl PaymentService {
             };
 
             if let Some(tx_id) = ledger::post_transaction(&mut tx, &draft).await? {
-                if let Some((payment, alloc, consumed_delta, already_consumed, alloc_payable)) =
-                    buyer_alloc_update
+                let mut payments_to_sync: Vec<PaymentRecord> = Vec::new();
+                for (payment, alloc, consumed_delta, already_consumed, alloc_payable) in
+                    buyer_alloc_updates
                 {
                     if consumed_delta > 0 {
                         sqlx::query(
@@ -6396,63 +6583,72 @@ impl PaymentService {
                         .bind(alloc.id)
                         .execute(&mut *tx)
                         .await?;
+                        if !payments_to_sync.iter().any(|p| p.id == payment.id) {
+                            payments_to_sync.push(payment);
+                        }
+                    }
+                }
 
-                        if payment.method == "COD" {
-                            sse_updated =
-                                sync_cod_payment_status_tx(&mut tx, payment.id, &payment.status)
-                                    .await?;
-                        } else if payment.status == "succeeded" {
-                            let remaining_active_allocs: i64 = sqlx::query_scalar(
+                for payment in payments_to_sync {
+                    if payment.method == "COD" {
+                        if let Some(u) =
+                            sync_cod_payment_status_tx(&mut tx, payment.id, &payment.status).await?
+                        {
+                            sse_updated_list.push(u);
+                        }
+                    } else if payment.status == "succeeded" {
+                        let remaining_active_allocs: i64 = sqlx::query_scalar(
+                            r#"
+                            SELECT COUNT(*)::BIGINT
+                            FROM payment_shop_allocations
+                            WHERE payment_id = $1
+                              AND escrow_status IN ('awaiting_collection', 'held', 'pending_release')
+                            "#,
+                        )
+                        .bind(payment.id)
+                        .fetch_one(&mut *tx)
+                        .await?;
+                        if remaining_active_allocs == 0 {
+                            let total_refunded: i64 = sqlx::query_scalar(
                                 r#"
-                                SELECT COUNT(*)::BIGINT
-                                FROM payment_shop_allocations
+                                SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
+                                FROM refunds
                                 WHERE payment_id = $1
-                                  AND escrow_status IN ('awaiting_collection', 'held', 'pending_release')
+                                  AND status IN ('pending', 'completed', 'manual_review')
+                                  AND affects_escrow
+                                  AND NOT is_late_payment
                                 "#,
                             )
                             .bind(payment.id)
                             .fetch_one(&mut *tx)
                             .await?;
-                            if remaining_active_allocs == 0 {
-                                let total_refunded: i64 = sqlx::query_scalar(
-                                    r#"
-                                    SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
-                                    FROM refunds
-                                    WHERE payment_id = $1
-                                      AND status IN ('pending', 'completed', 'manual_review')
-                                      AND affects_escrow
-                                      AND NOT is_late_payment
-                                    "#,
+                            let total_buyer_fees: i64 = sqlx::query_scalar(
+                                r#"
+                                SELECT COALESCE(SUM(buyer_return_fee_vnd), 0)::BIGINT
+                                FROM payment_shop_allocations
+                                WHERE payment_id = $1
+                                "#,
+                            )
+                            .bind(payment.id)
+                            .fetch_one(&mut *tx)
+                            .await?;
+                            if total_refunded.saturating_add(total_buyer_fees) >= payment.amount_vnd
+                            {
+                                if let Some(u) = sqlx::query_as::<_, PaymentRecord>(
+                                    "UPDATE payments SET status = 'refunded', updated_at = NOW() WHERE id = $1 RETURNING *",
                                 )
                                 .bind(payment.id)
-                                .fetch_one(&mut *tx)
-                                .await?;
-                                let total_buyer_fees: i64 = sqlx::query_scalar(
-                                    r#"
-                                    SELECT COALESCE(SUM(buyer_return_fee_vnd), 0)::BIGINT
-                                    FROM payment_shop_allocations
-                                    WHERE payment_id = $1
-                                    "#,
-                                )
-                                .bind(payment.id)
-                                .fetch_one(&mut *tx)
-                                .await?;
-                                if total_refunded.saturating_add(total_buyer_fees)
-                                    >= payment.amount_vnd
+                                .fetch_optional(&mut *tx)
+                                .await?
                                 {
-                                    sse_updated = sqlx::query_as::<_, PaymentRecord>(
-                                        "UPDATE payments SET status = 'refunded', updated_at = NOW() WHERE id = $1 RETURNING *",
-                                    )
-                                    .bind(payment.id)
-                                    .fetch_optional(&mut *tx)
-                                    .await?;
+                                    sse_updated_list.push(u);
                                 }
                             }
                         }
                     }
                 }
                 tx.commit().await?;
-                if let Some(ref updated) = sse_updated {
+                for updated in &sse_updated_list {
                     self.emit_sse(updated);
                 }
                 self.metrics.record_ledger_tx("return_shipping_fee");
@@ -11352,8 +11548,15 @@ impl PaymentService {
         order_id: &str,
         trace_id: &str,
     ) -> Result<bool> {
-        self.process_order_completed_event_with_details(event_id, order_id, None, None, trace_id)
-            .await
+        self.process_order_completed_event_with_surcharges(
+            event_id,
+            order_id,
+            None,
+            None,
+            &[],
+            trace_id,
+        )
+        .await
     }
 
     pub async fn process_order_completed_event_with_details(
@@ -11362,6 +11565,30 @@ impl PaymentService {
         order_id: &str,
         order_code: Option<&str>,
         gross_subtotal_vnd: Option<i64>,
+        trace_id: &str,
+    ) -> Result<bool> {
+        self.process_order_completed_event_with_surcharges(
+            event_id,
+            order_id,
+            order_code,
+            gross_subtotal_vnd,
+            &[],
+            trace_id,
+        )
+        .await
+    }
+
+    /// Processes `order.completed`, settling both the primary order allocation and any explicitly
+    /// applied prepaid address-change surcharge allocations passed in `surcharge_refs` in the SAME
+    /// transaction, strictly preserving global lock order
+    /// (`payments -> payment_shop_allocations -> ledger_accounts`, L-29 / ESC-02 / P1-3).
+    pub async fn process_order_completed_event_with_surcharges(
+        &self,
+        event_id: &str,
+        order_id: &str,
+        order_code: Option<&str>,
+        gross_subtotal_vnd: Option<i64>,
+        surcharge_refs: &[String],
         trace_id: &str,
     ) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
@@ -11379,10 +11606,16 @@ impl PaymentService {
             &self.metrics,
         )
         .await?;
-        backfill_allocation_order_code_tx(&mut tx, order_id, order_code).await?;
-        let _ =
-            settle_order_to_pending_tx(&mut tx, order_id, None, gross_subtotal_vnd, &self.metrics)
-                .await?;
+        let _ = settle_order_to_pending_tx(
+            &mut tx,
+            order_id,
+            None,
+            order_code,
+            gross_subtotal_vnd,
+            surcharge_refs,
+            &self.metrics,
+        )
+        .await?;
         tx.commit().await?;
         if let Some(ref u) = cod_sse {
             self.emit_sse(u);
@@ -11638,333 +11871,422 @@ impl PaymentService {
         order_id: &str,
         trace_id: &str,
     ) -> Result<bool> {
+        self.process_order_cancelled_event_with_surcharges(event_id, order_id, &[], trace_id)
+            .await
+    }
+
+    /// Processes `order.cancelled` across BOTH the primary checkout payment group and any
+    /// prepaid address-change surcharge payments (new allocations sharing `a.order_id = order_id`
+    /// plus legacy pre-deploy allocations referenced via `surcharge_refs`) in ONE transaction
+    /// (L-29 / REF-01).
+    pub async fn process_order_cancelled_event_with_surcharges(
+        &self,
+        event_id: &str,
+        order_id: &str,
+        surcharge_refs: &[String],
+        trace_id: &str,
+    ) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
         if !claim_nats_event_tx(&mut tx, event_id, "order.cancelled").await? {
             tx.commit().await?;
             return Ok(false);
         }
 
-        // review2-P P1-3: locate checkout group read-only first, then lock the entire group in
-        // ascending `id` order (`lock_payment_group_tx`). If all visible rows are `superseded`
-        // (Read Committed EPQ race with concurrent `create_payment(supersede_previous=true)`),
-        // re-lock once with a fresh statement snapshot to pick up the newly inserted `P2`, or
-        // return `Conflict` so `processed_nats_events` rolls back and JetStream retries.
-        let group_keys: Option<(String, String)> = sqlx::query_as(
-            r#"
-            SELECT p.order_id, p.order_group_id
-            FROM payments p
-            LEFT JOIN payment_shop_allocations a ON a.payment_id = p.id
-            WHERE p.order_id = $1 OR p.order_group_id = $1 OR a.order_id = $1
-            ORDER BY p.created_at DESC
-            LIMIT 1
-            "#,
-        )
-        .bind(order_id)
-        .fetch_optional(&mut *tx)
-        .await?;
-
-        let Some((pay_order_id, pay_group_id)) = group_keys else {
+        let match_refs = build_order_ref_set(order_id, surcharge_refs);
+        if match_refs.is_empty() {
             tx.commit().await?;
             return Ok(true);
-        };
-
-        let mut group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
-        if select_payment_for_group_action(&group) == GroupPaymentSelection::AllSupersededRetry {
-            group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
         }
-        let payment = match select_payment_for_group_action(&group) {
-            GroupPaymentSelection::Found(idx) => group.swap_remove(idx),
-            GroupPaymentSelection::Empty => {
-                tx.commit().await?;
-                return Ok(true);
+
+        // review2-P P1-3 + L-29: locate ALL matching checkout/surcharge payment groups read-only
+        // first, then lock all groups together in strict global ascending `id` order
+        // (`lock_payment_groups_tx`). If all visible primary-group rows are `superseded` (Read
+        // Committed EPQ race with concurrent `create_payment(supersede_previous=true)`), re-lock
+        // once with a fresh statement snapshot, or return `Conflict` so JetStream retries.
+        let group_keys: Vec<(String, String)> = sqlx::query_as(
+            r#"
+            SELECT DISTINCT p.order_id, p.order_group_id
+            FROM payments p
+            LEFT JOIN payment_shop_allocations a ON a.payment_id = p.id
+            WHERE p.order_id = ANY($1) OR p.order_group_id = ANY($1) OR a.order_id = ANY($1)
+            "#,
+        )
+        .bind(&match_refs)
+        .fetch_all(&mut *tx)
+        .await?;
+
+        if group_keys.is_empty() {
+            tx.commit().await?;
+            return Ok(true);
+        }
+
+        let mut locked_all = lock_payment_groups_tx(&mut tx, &group_keys).await?;
+        let (mut primary_group, mut surcharge_payments): (Vec<PaymentRecord>, Vec<PaymentRecord>) =
+            locked_all
+                .drain(..)
+                .partition(|p| !is_address_surcharge_payment(p));
+
+        if select_payment_for_group_action(&primary_group)
+            == GroupPaymentSelection::AllSupersededRetry
+        {
+            let mut relocked = lock_payment_groups_tx(&mut tx, &group_keys).await?;
+            let (p_grp, s_grp) = relocked
+                .drain(..)
+                .partition(|p| !is_address_surcharge_payment(p));
+            primary_group = p_grp;
+            surcharge_payments = s_grp;
+        }
+
+        let mut targets: Vec<(PaymentRecord, bool)> = Vec::new();
+        match select_payment_for_group_action(&primary_group) {
+            GroupPaymentSelection::Found(idx) => {
+                targets.push((primary_group.swap_remove(idx), false));
             }
+            GroupPaymentSelection::Empty => {}
             GroupPaymentSelection::AllSupersededRetry => {
                 return Err(PaymentError::Conflict(format!(
                     "payment for order {order_id} was concurrently superseded; retrying cancellation"
                 )));
             }
-        };
+        }
 
-        let mut sse_updated: Option<PaymentRecord> = None;
+        surcharge_payments.retain(|p| matches!(p.status.as_str(), "pending" | "succeeded"));
+        surcharge_payments.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        for sp in surcharge_payments {
+            targets.push((sp, true));
+        }
 
-        let mut zalopay_auto_refund_id: Option<Uuid> = None;
-        match payment.status.as_str() {
-            "pending" if payment.method == "COD" => {
-                if payment.order_id == order_id || payment.order_group_id == order_id {
-                    sqlx::query(
-                        r#"
-                        UPDATE payment_shop_allocations
-                        SET escrow_status = 'cancelled'
-                        WHERE payment_id = $1 AND escrow_status = 'awaiting_collection'
-                        "#,
-                    )
-                    .bind(payment.id)
-                    .execute(&mut *tx)
-                    .await?;
-                } else {
-                    sqlx::query(
-                        r#"
-                        UPDATE payment_shop_allocations
-                        SET escrow_status = 'cancelled'
-                        WHERE payment_id = $1
-                          AND order_id = $2
-                          AND escrow_status = 'awaiting_collection'
-                        "#,
-                    )
-                    .bind(payment.id)
-                    .bind(order_id)
-                    .execute(&mut *tx)
-                    .await?;
-                }
+        if targets.is_empty() {
+            tx.commit().await?;
+            return Ok(true);
+        }
 
-                sse_updated =
-                    sync_cod_payment_status_tx(&mut tx, payment.id, &payment.status).await?;
-            }
-            "pending" => {
-                // P0-3: Pending VIETQR collects the whole group as one lump sum (`P1 + P2`), so
-                // cancelling any sub-order cancels the entire pending QR intent immediately so a
-                // racing webhook `SUCCEEDED` triggers `LatePaymentRefund` for the full amount.
-                sqlx::query(
-                    r#"
-                    UPDATE payment_shop_allocations
-                    SET escrow_status = 'cancelled'
-                    WHERE payment_id = $1
-                      AND escrow_status IN ('awaiting_collection', 'held')
-                    "#,
-                )
-                .bind(payment.id)
-                .execute(&mut *tx)
-                .await?;
+        let mut sse_updated_list: Vec<PaymentRecord> = Vec::new();
+        let mut zalopay_auto_refund_ids: Vec<Uuid> = Vec::new();
 
-                let updated = sqlx::query_as::<_, PaymentRecord>(
-                    r#"
-                    UPDATE payments
-                    SET status = 'cancelled', updated_at = NOW()
-                    WHERE id = $1
-                    RETURNING *
-                    "#,
-                )
-                .bind(payment.id)
-                .fetch_one(&mut *tx)
-                .await?;
-                sse_updated = Some(updated);
-            }
-            "succeeded" if payment.amount_vnd == 0 => {
-                // 0 VND fully-subsidized order cancelled: cancel allocation so it cannot settle.
-                sqlx::query(
-                    r#"
-                    UPDATE payment_shop_allocations
-                    SET escrow_status = 'cancelled'
-                    WHERE payment_id = $1 AND order_id = $2 AND escrow_status = 'held'
-                    "#,
-                )
-                .bind(payment.id)
-                .bind(order_id)
-                .execute(&mut *tx)
-                .await?;
+        for (payment, is_surcharge) in targets {
+            let mut payment_sse: Option<PaymentRecord> = None;
 
-                sse_updated =
-                    sync_succeeded_payment_after_alloc_cancel_tx(&mut tx, &payment).await?;
-            }
-            "succeeded" if is_online_method(&payment.method) => {
-                let already_refunded: i64 = sqlx::query_scalar(
-                    r#"
-                    SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
-                    FROM refunds
-                    WHERE payment_id = $1
-                      AND status IN ('pending', 'completed', 'manual_review')
-                      AND affects_escrow
-                      AND NOT is_late_payment
-                    "#,
-                )
-                .bind(payment.id)
-                .fetch_one(&mut *tx)
-                .await?;
-
-                // D10 (N11): Lock allocations FOR UPDATE inside the same transaction so settlement
-                // status cannot race with `order.completed` while deciding pre-settlement auto-refund.
-                let locked_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
-                    r#"
-                    SELECT *
-                    FROM payment_shop_allocations
-                    WHERE payment_id = $1
-                    ORDER BY id ASC
-                    FOR UPDATE
-                    "#,
-                )
-                .bind(payment.id)
-                .fetch_all(&mut *tx)
-                .await?;
-
-                let total_alloc_count = locked_allocs.len() as i64;
-                let mut suborder_held_count: i64 = 0;
-                let mut suborder_alloc_total: i64 = 0;
-                let mut suborder_buyer_return_fees: i64 = 0;
-                let total_buyer_return_fees: i64 = locked_allocs
-                    .iter()
-                    .map(|a| a.buyer_return_fee_vnd.max(0))
-                    .sum();
-                for alloc in &locked_allocs {
-                    if alloc.order_id == order_id && alloc.escrow_status == "held" {
-                        suborder_held_count += 1;
-                        suborder_buyer_return_fees = suborder_buyer_return_fees
-                            .saturating_add(alloc.buyer_return_fee_vnd.max(0));
-                        let payable = allocation_buyer_payable_vnd(alloc)?;
-                        suborder_alloc_total =
-                            suborder_alloc_total.checked_add(payable).ok_or_else(|| {
-                                PaymentError::LedgerInvariant(
-                                    "suborder allocation total overflow".to_string(),
-                                )
-                            })?;
-                    }
-                }
-
-                let suborder_already_refunded = sum_suborder_refunded_tx(
-                    &mut tx,
-                    payment.id,
-                    order_id,
-                    &payment.order_id,
-                    total_alloc_count == 1,
-                )
-                .await?;
-
-                let suborder_remaining_alloc = suborder_alloc_total.saturating_sub(
-                    suborder_already_refunded.saturating_add(suborder_buyer_return_fees),
-                );
-
-                let refund_amount = compute_suborder_refund_amount(
-                    payment.amount_vnd,
-                    already_refunded.saturating_add(total_buyer_return_fees),
-                    total_alloc_count > 0,
-                    suborder_remaining_alloc,
-                );
-
-                if refund_amount == 0 && suborder_held_count > 0 {
-                    // 0 VND buyer-payable sub-order inside a multi-shop payment -> cancel allocation.
-                    sqlx::query(
-                        r#"
-                        UPDATE payment_shop_allocations
-                        SET escrow_status = 'cancelled'
-                        WHERE payment_id = $1 AND order_id = $2 AND escrow_status = 'held'
-                        "#,
-                    )
-                    .bind(payment.id)
-                    .bind(order_id)
-                    .execute(&mut *tx)
-                    .await?;
-
-                    sse_updated =
-                        sync_succeeded_payment_after_alloc_cancel_tx(&mut tx, &payment).await?;
-                } else if refund_amount > 0 {
-                    // Deterministic key matching OrderService.CancelOrder ("order-cancel-refund:<order_id>")
-                    // so sync CreateRefund and async order.cancelled deduplicate regardless of order.
-                    let refund_key = order_cancel_refund_key(order_id);
-                    let refund_id = Uuid::new_v4();
-                    let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY" {
-                        let effective_zalopay = self.effective_zalopay().await?;
-                        let app_id = effective_zalopay.effective_app_id()?;
-                        (
-                            Some(generate_m_refund_id(app_id, refund_id, Utc::now())),
-                            Some(REFUND_PROVIDER_STATUS_PENDING),
-                        )
-                    } else {
-                        (None, None)
-                    };
-                    let inserted_refund = sqlx::query_as::<_, RefundRecord>(
-                        r#"
-                        INSERT INTO refunds (
-                            id, payment_id, order_id, amount_vnd, reason, status, idempotency_key,
-                            provider_m_refund_id, provider_status,
-                            created_by_service, is_late_payment, affects_escrow
-                        )
-                        VALUES ($1, $2, $3, $4, 'order_cancelled_auto_refund', 'pending', $5, $6, $7, TRUE, FALSE, TRUE)
-                        ON CONFLICT (idempotency_key) DO NOTHING
-                        RETURNING *
-                        "#,
-                    )
-                    .bind(refund_id)
-                    .bind(payment.id)
-                    .bind(order_id)
-                    .bind(refund_amount)
-                    .bind(&refund_key)
-                    .bind(provider_m_refund_id.as_deref())
-                    .bind(provider_status)
-                    .fetch_optional(&mut *tx)
-                    .await?;
-
-                    if let Some(refund) = inserted_refund {
-                        if payment.method == "ZALOPAY" {
-                            zalopay_auto_refund_id = Some(refund.id);
-                        }
-                        let channel =
-                            resolve_refund_channel_tx(&mut tx, &payment, order_id).await?;
-                        let draft = build_refund_tx(
-                            refund.id,
-                            payment.id,
-                            refund.amount_vnd,
-                            &refund.reason,
-                            channel,
-                        );
-                        if ledger::post_transaction(&mut tx, &draft).await?.is_some() {
-                            self.metrics.record_ledger_tx("refund");
-                        }
-
-                        // Mark ONLY the cancelled sub-order's allocation as refunded
+            match payment.status.as_str() {
+                "pending" if payment.method == "COD" => {
+                    if payment.order_id == order_id || payment.order_group_id == order_id {
                         sqlx::query(
                             r#"
                             UPDATE payment_shop_allocations
-                            SET escrow_status = 'refunded'
-                            WHERE payment_id = $1 AND order_id = $2 AND escrow_status = 'held'
+                            SET escrow_status = 'cancelled'
+                            WHERE payment_id = $1 AND escrow_status = 'awaiting_collection'
+                            "#,
+                        )
+                        .bind(payment.id)
+                        .execute(&mut *tx)
+                        .await?;
+                    } else {
+                        sqlx::query(
+                            r#"
+                            UPDATE payment_shop_allocations
+                            SET escrow_status = 'cancelled'
+                            WHERE payment_id = $1
+                              AND order_id = $2
+                              AND escrow_status = 'awaiting_collection'
                             "#,
                         )
                         .bind(payment.id)
                         .bind(order_id)
                         .execute(&mut *tx)
                         .await?;
+                    }
 
-                        let remaining_active_allocs: i64 = sqlx::query_scalar(
+                    payment_sse =
+                        sync_cod_payment_status_tx(&mut tx, payment.id, &payment.status).await?;
+                }
+                "pending" => {
+                    // P0-3: Pending VIETQR/ZALOPAY collects the whole group as one lump sum
+                    // (`P1 + P2`), so cancelling any sub-order cancels the entire pending intent
+                    // immediately so a racing webhook `SUCCEEDED` triggers `LatePaymentRefund`.
+                    sqlx::query(
+                        r#"
+                        UPDATE payment_shop_allocations
+                        SET escrow_status = 'cancelled'
+                        WHERE payment_id = $1
+                          AND escrow_status IN ('awaiting_collection', 'held')
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .execute(&mut *tx)
+                    .await?;
+
+                    let updated = sqlx::query_as::<_, PaymentRecord>(
+                        r#"
+                        UPDATE payments
+                        SET status = 'cancelled', updated_at = NOW()
+                        WHERE id = $1
+                        RETURNING *
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                    payment_sse = Some(updated);
+                }
+                "succeeded" if payment.amount_vnd == 0 => {
+                    // 0 VND fully-subsidized order cancelled: cancel allocation so it cannot settle.
+                    sqlx::query(
+                        r#"
+                        UPDATE payment_shop_allocations
+                        SET escrow_status = 'cancelled'
+                        WHERE payment_id = $1
+                          AND (order_id = $2 OR ($3 AND order_id = ANY($4)))
+                          AND escrow_status = 'held'
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .bind(order_id)
+                    .bind(is_surcharge)
+                    .bind(&match_refs)
+                    .execute(&mut *tx)
+                    .await?;
+
+                    payment_sse =
+                        sync_succeeded_payment_after_alloc_cancel_tx(&mut tx, &payment).await?;
+                }
+                "succeeded" if is_online_method(&payment.method) => {
+                    let already_refunded: i64 = sqlx::query_scalar(
+                        r#"
+                        SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
+                        FROM refunds
+                        WHERE payment_id = $1
+                          AND status IN ('pending', 'completed', 'manual_review')
+                          AND affects_escrow
+                          AND NOT is_late_payment
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+
+                    // D10 (N11): Lock allocations FOR UPDATE inside the same transaction so settlement
+                    // status cannot race with `order.completed` while deciding pre-settlement auto-refund.
+                    let locked_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+                        r#"
+                        SELECT *
+                        FROM payment_shop_allocations
+                        WHERE payment_id = $1
+                        ORDER BY id ASC
+                        FOR UPDATE
+                        "#,
+                    )
+                    .bind(payment.id)
+                    .fetch_all(&mut *tx)
+                    .await?;
+
+                    let total_alloc_count = locked_allocs.len() as i64;
+                    let mut suborder_held_count: i64 = 0;
+                    let mut suborder_alloc_total: i64 = 0;
+                    let mut suborder_buyer_return_fees: i64 = 0;
+                    let mut matched_alloc_order_id: Option<String> = None;
+                    let total_buyer_return_fees: i64 = locked_allocs
+                        .iter()
+                        .map(|a| a.buyer_return_fee_vnd.max(0))
+                        .sum();
+                    for alloc in &locked_allocs {
+                        let alloc_matches = if is_surcharge {
+                            match_refs.iter().any(|r| r == &alloc.order_id)
+                                || (total_alloc_count == 1
+                                    && match_refs.iter().any(|r| {
+                                        r == &payment.order_id || r == &payment.order_group_id
+                                    }))
+                        } else {
+                            alloc.order_id == order_id
+                        };
+                        if alloc_matches && alloc.escrow_status == "held" {
+                            if matched_alloc_order_id.is_none() {
+                                matched_alloc_order_id = Some(alloc.order_id.clone());
+                            }
+                            suborder_held_count += 1;
+                            suborder_buyer_return_fees = suborder_buyer_return_fees
+                                .saturating_add(alloc.buyer_return_fee_vnd.max(0));
+                            let payable = allocation_buyer_payable_vnd(alloc)?;
+                            suborder_alloc_total =
+                                suborder_alloc_total.checked_add(payable).ok_or_else(|| {
+                                    PaymentError::LedgerInvariant(
+                                        "suborder allocation total overflow".to_string(),
+                                    )
+                                })?;
+                        }
+                    }
+
+                    let refund_order_id = matched_alloc_order_id.as_deref().unwrap_or(order_id);
+
+                    let suborder_already_refunded = sum_suborder_refunded_tx(
+                        &mut tx,
+                        payment.id,
+                        refund_order_id,
+                        &payment.order_id,
+                        total_alloc_count == 1,
+                    )
+                    .await?;
+
+                    let suborder_remaining_alloc = suborder_alloc_total.saturating_sub(
+                        suborder_already_refunded.saturating_add(suborder_buyer_return_fees),
+                    );
+
+                    let refund_amount = compute_suborder_refund_amount(
+                        payment.amount_vnd,
+                        already_refunded.saturating_add(total_buyer_return_fees),
+                        total_alloc_count > 0,
+                        suborder_remaining_alloc,
+                    );
+
+                    if refund_amount == 0 && suborder_held_count > 0 {
+                        // 0 VND buyer-payable sub-order inside a multi-shop payment -> cancel allocation.
+                        sqlx::query(
                             r#"
-                            SELECT COUNT(*)::BIGINT
-                            FROM payment_shop_allocations
-                            WHERE payment_id = $1
-                              AND escrow_status IN ('awaiting_collection', 'held', 'pending_release')
+                            UPDATE payment_shop_allocations
+                            SET escrow_status = 'cancelled'
+                            WHERE payment_id = $1 AND order_id = $2 AND escrow_status = 'held'
                             "#,
                         )
                         .bind(payment.id)
-                        .fetch_one(&mut *tx)
+                        .bind(refund_order_id)
+                        .execute(&mut *tx)
                         .await?;
 
-                        let remaining_after = payment
-                            .amount_vnd
-                            .saturating_sub(already_refunded.saturating_add(refund.amount_vnd));
+                        payment_sse =
+                            sync_succeeded_payment_after_alloc_cancel_tx(&mut tx, &payment).await?;
+                    } else if refund_amount > 0 {
+                        // Deterministic key matching OrderService.CancelOrder:
+                        // - Primary payment: `"order-cancel-refund:<order_id>"`
+                        // - Address surcharge payment: `"order-cancel-refund:<order_id>:<payment_id>"`
+                        // so sync CreateRefund and async order.cancelled deduplicate regardless of order.
+                        let refund_key = if is_surcharge {
+                            order_cancel_surcharge_refund_key(order_id, payment.id)
+                        } else {
+                            order_cancel_refund_key(order_id)
+                        };
+                        let refund_id = Uuid::new_v4();
+                        let (provider_m_refund_id, provider_status) = if payment.method == "ZALOPAY"
+                        {
+                            let effective_zalopay = self.effective_zalopay().await?;
+                            let app_id = effective_zalopay.effective_app_id()?;
+                            (
+                                Some(generate_m_refund_id(app_id, refund_id, Utc::now())),
+                                Some(REFUND_PROVIDER_STATUS_PENDING),
+                            )
+                        } else {
+                            (None, None)
+                        };
+                        let inserted_refund = sqlx::query_as::<_, RefundRecord>(
+                            r#"
+                            INSERT INTO refunds (
+                                id, payment_id, order_id, amount_vnd, reason, status, idempotency_key,
+                                provider_m_refund_id, provider_status,
+                                created_by_service, is_late_payment, affects_escrow
+                            )
+                            VALUES ($1, $2, $3, $4, 'order_cancelled_auto_refund', 'pending', $5, $6, $7, TRUE, FALSE, TRUE)
+                            ON CONFLICT (idempotency_key) DO NOTHING
+                            RETURNING *
+                            "#,
+                        )
+                        .bind(refund_id)
+                        .bind(payment.id)
+                        .bind(refund_order_id)
+                        .bind(refund_amount)
+                        .bind(&refund_key)
+                        .bind(provider_m_refund_id.as_deref())
+                        .bind(provider_status)
+                        .fetch_optional(&mut *tx)
+                        .await?;
 
-                        if remaining_after == 0 && remaining_active_allocs == 0 {
-                            sse_updated = sqlx::query_as::<_, PaymentRecord>(
-                                "UPDATE payments SET status = 'refunded', updated_at = NOW() WHERE id = $1 RETURNING *",
+                        if let Some(refund) = inserted_refund {
+                            if payment.method == "ZALOPAY" {
+                                zalopay_auto_refund_ids.push(refund.id);
+                            }
+                            let channel =
+                                resolve_refund_channel_tx(&mut tx, &payment, refund_order_id)
+                                    .await?;
+                            let draft = build_refund_tx(
+                                refund.id,
+                                payment.id,
+                                refund.amount_vnd,
+                                &refund.reason,
+                                channel,
+                            );
+                            if ledger::post_transaction(&mut tx, &draft).await?.is_some() {
+                                self.metrics.record_ledger_tx("refund");
+                            }
+
+                            // Mark ONLY the cancelled sub-order's allocation as refunded
+                            sqlx::query(
+                                r#"
+                                UPDATE payment_shop_allocations
+                                SET escrow_status = 'refunded'
+                                WHERE payment_id = $1 AND order_id = $2 AND escrow_status = 'held'
+                                "#,
                             )
                             .bind(payment.id)
-                            .fetch_optional(&mut *tx)
+                            .bind(refund_order_id)
+                            .execute(&mut *tx)
+                            .await?;
+
+                            let remaining_active_allocs: i64 = sqlx::query_scalar(
+                                r#"
+                                SELECT COUNT(*)::BIGINT
+                                FROM payment_shop_allocations
+                                WHERE payment_id = $1
+                                  AND escrow_status IN ('awaiting_collection', 'held', 'pending_release')
+                                "#,
+                            )
+                            .bind(payment.id)
+                            .fetch_one(&mut *tx)
+                            .await?;
+
+                            let remaining_after = payment.amount_vnd.saturating_sub(
+                                already_refunded
+                                    .saturating_add(total_buyer_return_fees)
+                                    .saturating_add(refund.amount_vnd),
+                            );
+
+                            if remaining_after == 0 && remaining_active_allocs == 0 {
+                                payment_sse = sqlx::query_as::<_, PaymentRecord>(
+                                    "UPDATE payments SET status = 'refunded', updated_at = NOW() WHERE id = $1 RETURNING *",
+                                )
+                                .bind(payment.id)
+                                .fetch_optional(&mut *tx)
+                                .await?;
+                            }
+
+                            // Auto-cancel refund only touches `held` (pre-settlement) escrow or legacy
+                            // unsettled payments, verified under `FOR UPDATE` above -> `is_post_settlement = false`.
+                            insert_outbox_event(
+                                &mut tx,
+                                "payment.refunded",
+                                &payment.order_group_id,
+                                trace_id,
+                                build_payment_refunded_payload(
+                                    &refund,
+                                    &payment,
+                                    refund_order_id,
+                                    false,
+                                ),
+                            )
                             .await?;
                         }
-
-                        // Auto-cancel refund only touches `held` (pre-settlement) escrow or legacy
-                        // unsettled payments, verified under `FOR UPDATE` above -> `is_post_settlement = false`.
-                        insert_outbox_event(
-                            &mut tx,
-                            "payment.refunded",
-                            &payment.order_group_id,
-                            trace_id,
-                            build_payment_refunded_payload(&refund, &payment, order_id, false),
-                        )
-                        .await?;
                     }
                 }
+                _ => {}
             }
-            _ => {}
+
+            if let Some(updated) = payment_sse {
+                sse_updated_list.push(updated);
+            }
         }
 
         tx.commit().await?;
-        if let Some(ref updated) = sse_updated {
+        for updated in &sse_updated_list {
             self.emit_sse(updated);
             if updated.status == "cancelled" && !is_reconciliation_topup_payment(updated) {
                 if let Err(err) = self
@@ -11983,7 +12305,7 @@ impl PaymentService {
                 }
             }
         }
-        if let Some(refund_id) = zalopay_auto_refund_id {
+        for refund_id in zalopay_auto_refund_ids {
             let _ = self
                 .dispatch_zalopay_refund_best_effort(refund_id, trace_id)
                 .await;
@@ -12211,6 +12533,62 @@ async fn lock_payment_group_tx(
     .fetch_all(&mut **tx)
     .await?;
     Ok(rows)
+}
+
+/// Locks ALL `payments` rows across one or more `(order_id, order_group_id)` groups in a single
+/// `ORDER BY id ASC FOR UPDATE` query, preserving strict global lock ordering when an order has
+/// both a primary checkout payment and one or more address-change surcharge payments.
+async fn lock_payment_groups_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    group_keys: &[(String, String)],
+) -> Result<Vec<PaymentRecord>> {
+    if group_keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut order_ids: Vec<String> = Vec::with_capacity(group_keys.len());
+    let mut group_ids: Vec<String> = Vec::with_capacity(group_keys.len());
+    for (oid, gid) in group_keys {
+        let oid = oid.trim();
+        if !oid.is_empty() && !order_ids.iter().any(|x| x == oid) {
+            order_ids.push(oid.to_string());
+        }
+        let gid = gid.trim();
+        if !gid.is_empty() && !group_ids.iter().any(|x| x == gid) {
+            group_ids.push(gid.to_string());
+        }
+    }
+    if order_ids.is_empty() && group_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = sqlx::query_as::<_, PaymentRecord>(
+        r#"
+        SELECT * FROM payments
+        WHERE (cardinality($1::TEXT[]) > 0 AND order_id = ANY($1))
+           OR (cardinality($2::TEXT[]) > 0 AND order_group_id = ANY($2))
+        ORDER BY id ASC
+        FOR UPDATE
+        "#,
+    )
+    .bind(&order_ids)
+    .bind(&group_ids)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows)
+}
+
+fn build_order_ref_set(order_id: &str, surcharge_refs: &[String]) -> Vec<String> {
+    let mut refs = Vec::with_capacity(1 + surcharge_refs.len());
+    let primary = order_id.trim();
+    if !primary.is_empty() {
+        refs.push(primary.to_string());
+    }
+    for raw in surcharge_refs {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !refs.iter().any(|r| r == trimmed) {
+            refs.push(trimmed.to_string());
+        }
+    }
+    refs
 }
 
 async fn has_cancelled_allocation_tx(
@@ -14084,8 +14462,9 @@ async fn release_pending_allocation_tx(
 }
 
 /// Persists the short human-readable `order_code` (e.g. `NM-YYYYMMDD-XXXXXXXX`) from incoming
-/// `order.delivered` / `order.completed` events onto `payment_shop_allocations` for all payment
-/// methods (COD, VietQR, ZaloPay) when not already populated (qa-ops-09).
+/// `order.delivered` events onto `payment_shop_allocations` for all payment methods when not
+/// already populated (qa-ops-09), strictly preserving global lock order
+/// (`payments (ORDER BY id ASC) -> payment_shop_allocations (ORDER BY id ASC)` — P1-3).
 async fn backfill_allocation_order_code_tx(
     tx: &mut Transaction<'_, Postgres>,
     order_id: &str,
@@ -14094,15 +14473,46 @@ async fn backfill_allocation_order_code_tx(
     let Some(code) = order_code.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
     };
+    let group_keys: Vec<(String, String)> = sqlx::query_as(
+        r#"
+        SELECT DISTINCT p.order_id, p.order_group_id
+        FROM payment_shop_allocations a
+        JOIN payments p ON p.id = a.payment_id
+        WHERE a.order_id = $1
+          AND (a.order_code IS NULL OR BTRIM(a.order_code) = '')
+        "#,
+    )
+    .bind(order_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    if group_keys.is_empty() {
+        return Ok(());
+    }
+    let _locked_groups = lock_payment_groups_tx(tx, &group_keys).await?;
+    let alloc_ids: Vec<Uuid> = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM payment_shop_allocations
+        WHERE order_id = $1
+          AND (order_code IS NULL OR BTRIM(order_code) = '')
+        ORDER BY id ASC
+        FOR UPDATE
+        "#,
+    )
+    .bind(order_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    if alloc_ids.is_empty() {
+        return Ok(());
+    }
     sqlx::query(
         r#"
         UPDATE payment_shop_allocations
         SET order_code = $2
-        WHERE order_id = $1
-          AND (order_code IS NULL OR BTRIM(order_code) = '')
+        WHERE id = ANY($1)
         "#,
     )
-    .bind(order_id)
+    .bind(&alloc_ids)
     .bind(code)
     .execute(&mut **tx)
     .await?;
@@ -14113,29 +14523,114 @@ async fn settle_order_to_pending_tx(
     tx: &mut Transaction<'_, Postgres>,
     order_id: &str,
     shop_filter: Option<&str>,
+    order_code: Option<&str>,
     gross_subtotal_vnd: Option<i64>,
+    surcharge_refs: &[String],
     metrics: &Metrics,
 ) -> Result<usize> {
-    let held_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+    let match_refs = build_order_ref_set(order_id, surcharge_refs);
+    if match_refs.is_empty() {
+        return Ok(0);
+    }
+    let clean_order_code = order_code.map(str::trim).filter(|s| !s.is_empty());
+
+    // P1-3 / Item D: Lock ALL matching payment groups (`payments ORDER BY id ASC`) BEFORE locking
+    // or updating `payment_shop_allocations` (including `order_code` backfill) to uphold the
+    // global lock order (`payments -> payment_shop_allocations -> ledger_accounts`).
+    let group_keys: Vec<(String, String)> = sqlx::query_as(
+        r#"
+        SELECT DISTINCT p.order_id, p.order_group_id
+        FROM payment_shop_allocations a
+        JOIN payments p ON p.id = a.payment_id
+        WHERE (a.order_id = ANY($1) OR p.order_id = ANY($1) OR p.order_group_id = ANY($1))
+          AND ($2::TEXT IS NULL OR a.shop_id = $2)
+          AND (
+              (
+                  (p.status IN ('succeeded', 'refunded') OR (p.method = 'COD' AND p.status = 'pending'))
+                  AND a.escrow_status = 'held'
+              )
+              OR (
+                  $3::TEXT IS NOT NULL
+                  AND a.order_id = ANY($1)
+                  AND (a.order_code IS NULL OR BTRIM(a.order_code) = '')
+              )
+          )
+        "#,
+    )
+    .bind(&match_refs)
+    .bind(shop_filter)
+    .bind(clean_order_code)
+    .fetch_all(&mut **tx)
+    .await?;
+    if group_keys.is_empty() {
+        return Ok(0);
+    }
+    let locked_groups = lock_payment_groups_tx(tx, &group_keys).await?;
+    let locked_payments_by_id: HashMap<Uuid, &PaymentRecord> =
+        locked_groups.iter().map(|p| (p.id, p)).collect();
+
+    let locked_allocs = sqlx::query_as::<_, ShopAllocationRecord>(
         r#"
         SELECT a.*
         FROM payment_shop_allocations a
         JOIN payments p ON p.id = a.payment_id
-        WHERE (a.order_id = $1 OR p.order_id = $1 OR p.order_group_id = $1)
+        WHERE (a.order_id = ANY($1) OR p.order_id = ANY($1) OR p.order_group_id = ANY($1))
           AND ($2::TEXT IS NULL OR a.shop_id = $2)
-          AND (p.status IN ('succeeded', 'refunded') OR (p.method = 'COD' AND p.status = 'pending'))
-          AND a.escrow_status = 'held'
+          AND (
+              (
+                  (p.status IN ('succeeded', 'refunded') OR (p.method = 'COD' AND p.status = 'pending'))
+                  AND a.escrow_status = 'held'
+              )
+              OR (
+                  $3::TEXT IS NOT NULL
+                  AND a.order_id = ANY($1)
+                  AND (a.order_code IS NULL OR BTRIM(a.order_code) = '')
+              )
+          )
         ORDER BY a.id ASC
         FOR UPDATE OF a
         "#,
     )
-    .bind(order_id)
+    .bind(&match_refs)
     .bind(shop_filter)
+    .bind(clean_order_code)
     .fetch_all(&mut **tx)
     .await?;
 
+    if let Some(code) = clean_order_code {
+        let backfill_ids: Vec<Uuid> = locked_allocs
+            .iter()
+            .filter(|a| {
+                allocation_needs_order_code_backfill(
+                    &a.order_id,
+                    a.order_code.as_deref(),
+                    &match_refs,
+                )
+            })
+            .map(|a| a.id)
+            .collect();
+        if !backfill_ids.is_empty() {
+            sqlx::query(
+                r#"
+                UPDATE payment_shop_allocations
+                SET order_code = $2
+                WHERE id = ANY($1)
+                "#,
+            )
+            .bind(&backfill_ids)
+            .bind(code)
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+
     let mut settled = 0usize;
-    for alloc in held_allocs {
+    for alloc in locked_allocs.into_iter().filter(|a| {
+        a.escrow_status == "held"
+            && locked_payments_by_id
+                .get(&a.payment_id)
+                .is_some_and(|p| payment_status_eligible_for_settlement(&p.method, &p.status))
+    }) {
         let (payment_order_id, alloc_count) =
             fetch_payment_order_meta_tx(tx, alloc.payment_id).await?;
         let suborder_refunded = sum_suborder_refunded_tx(
@@ -14188,10 +14683,10 @@ async fn settle_order_to_pending_tx(
             if alloc.order_id == order_id && gross_subtotal_vnd.is_some() {
                 sqlx::query_scalar::<_, i64>(
                     r#"
-                SELECT COUNT(*)::BIGINT
-                FROM payment_shop_allocations
-                WHERE payment_id = $1 AND order_id = $2
-                "#,
+                    SELECT COUNT(*)::BIGINT
+                    FROM payment_shop_allocations
+                    WHERE payment_id = $1 AND order_id = $2
+                    "#,
                 )
                 .bind(alloc.payment_id)
                 .bind(order_id)

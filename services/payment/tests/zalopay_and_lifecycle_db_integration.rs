@@ -510,6 +510,7 @@ async fn test_pg_zalopay_full_lifecycle_refunds_seller_balance_and_reconciliatio
                 idempotency_key: "refund-zp-released-1".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             },
             "admin",
             "admin-1",

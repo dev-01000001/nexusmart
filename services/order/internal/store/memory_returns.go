@@ -423,6 +423,10 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 	if params.IncrementRefundAttempt {
 		rr.RefundAttempt++
 	}
+	if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
+		rr.RefundLegsJSON = []byte("[]")
+	}
 	if params.UpdateDeadline {
 		rr.DeadlineAt = params.DeadlineAt
 	}
@@ -632,6 +636,91 @@ func (m *MemoryStore) UpdateReturnRefundApprovalState(_ context.Context, returnR
 	rr.UpdatedAt = time.Now().UTC()
 	m.returnRequests[rr.ID] = rr
 	cp := rr
+	return &cp, nil
+}
+
+func (m *MemoryStore) SaveReturnRefundLegs(_ context.Context, params SaveReturnRefundLegsParams) (*db.ReturnRequest, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rr, ok := m.returnRequests[params.ReturnRequestID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+		return nil, fmt.Errorf("%w: cannot save refund legs from return status %s", statemachine.ErrInvalidReturnTransition, rr.Status)
+	}
+	if params.ExpectedRefundAttempt != nil && rr.RefundAttempt != *params.ExpectedRefundAttempt {
+		return nil, fmt.Errorf("%w: refund attempt mismatch (stored=%d, expected=%d)", statemachine.ErrInvalidReturnTransition, rr.RefundAttempt, *params.ExpectedRefundAttempt)
+	}
+	cleanApprovalStatus := strings.TrimSpace(params.ApprovalStatus)
+	if params.UpdateApprovalStatus && strings.EqualFold(cleanApprovalStatus, "PENDING_APPROVAL") &&
+		(rr.RefundDone || strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") || strings.EqualFold(rr.RefundApprovalStatus, "REJECTED")) {
+		return nil, fmt.Errorf("%w: cannot downgrade refund approval status from %q to PENDING_APPROVAL", statemachine.ErrInvalidReturnTransition, rr.RefundApprovalStatus)
+	}
+	var merged []RefundLeg
+	if params.AllowAdjustUncreated {
+		merged = ReconcileUncreatedRefundLegs(ParseRefundLegs(rr.RefundLegsJSON), params.Legs)
+	} else {
+		merged = MergeRefundLegs(ParseRefundLegs(rr.RefundLegsJSON), params.Legs)
+	}
+	encoded, err := MarshalRefundLegs(merged)
+	if err != nil {
+		return nil, err
+	}
+	rr.RefundLegsJSON = append([]byte(nil), encoded...)
+	if AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0) {
+		rr.RefundDone = true
+	}
+	if params.UpdateApprovalStatus {
+		if !strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") || strings.EqualFold(cleanApprovalStatus, "APPROVED") {
+			rr.RefundApprovalStatus = cleanApprovalStatus
+		}
+	}
+	nextRefID := strings.TrimSpace(params.PrimaryRefundID)
+	if nextRefID == "" && len(merged) > 0 {
+		nextRefID = strings.TrimSpace(merged[0].RefundID)
+	}
+	if nextRefID != "" && strings.TrimSpace(rr.RefundID) == "" {
+		rr.RefundID = nextRefID
+	}
+	if params.RefundAmountVND != nil {
+		if len(merged) > 0 {
+			rr.RefundAmountVND = SumRefundLegsVND(merged)
+		} else if params.AllowAdjustUncreated {
+			rr.RefundAmountVND = 0
+		} else {
+			rr.RefundAmountVND = max64(0, *params.RefundAmountVND)
+		}
+	}
+	now := time.Now().UTC()
+	rr.UpdatedAt = now
+	m.returnRequests[rr.ID] = rr
+	if note := strings.TrimSpace(params.TimelineNote); note != "" {
+		m.returnEvents[rr.ID] = append(m.returnEvents[rr.ID], db.ReturnEvent{
+			ID:              uuid.NewString(),
+			ReturnRequestID: rr.ID,
+			FromStatus:      rr.Status,
+			ToStatus:        rr.Status,
+			ActorID:         "order-service",
+			ActorRole:       "system",
+			Note:            note,
+			CreatedAt:       now,
+		})
+		if ord, oOK := m.orders[rr.OrderID]; oOK {
+			m.timelines[ord.ID] = append(m.timelines[ord.ID], db.OrderTimelineEvent{
+				ID:         uuid.NewString(),
+				OrderID:    ord.ID,
+				FromStatus: ord.Status,
+				ToStatus:   ord.Status,
+				ActorID:    "order-service",
+				ActorRole:  "system",
+				Note:       note,
+				CreatedAt:  now,
+			})
+		}
+	}
+	cp := rr
+	cp.RefundLegsJSON = append([]byte(nil), rr.RefundLegsJSON...)
 	return &cp, nil
 }
 
@@ -885,8 +974,19 @@ func (m *MemoryStore) FindRefundingReturnRequests(_ context.Context, limit int32
 	defer m.mu.Unlock()
 	var matched []string
 	for _, rr := range m.returnRequests {
-		if rr.Status == "REFUNDING" && rr.RefundApprovalStatus != "PENDING_APPROVAL" &&
-			(rr.RefundDone || strings.TrimSpace(rr.RefundID) == "") {
+		if rr.Status != "REFUNDING" || rr.RefundApprovalStatus == "PENDING_APPROVAL" {
+			continue
+		}
+		needsUpgradeSurchargeHydrate := false
+		if len(ParseRefundLegs(rr.RefundLegsJSON)) == 0 {
+			for _, ch := range m.addressChanges {
+				if ch.OrderID == rr.OrderID && IsAppliedPaidAddressSurcharge(ch) {
+					needsUpgradeSurchargeHydrate = true
+					break
+				}
+			}
+		}
+		if rr.RefundDone || strings.TrimSpace(rr.RefundID) == "" || HasUncreatedRefundLeg(rr.RefundLegsJSON) || needsUpgradeSurchargeHydrate {
 			matched = append(matched, rr.ID)
 		}
 	}

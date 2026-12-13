@@ -162,8 +162,12 @@ import {
 import { buildReturnConfirmationSummary } from "./returnRequestSummary";
 import {
   createRefundBankEditDraft,
+  getBuyerRefundLegLabel,
+  hasSavedRefundBankAccount,
   resolveRefundBankAccountMode,
   resolveRefundBankName,
+  submitRefundBankAccountForLegs,
+  summarizeBuyerOrderRefunds,
   type RefundBankDraft,
 } from "./refundBankAccountView";
 import {
@@ -501,7 +505,17 @@ function OrderDetailInner({
     message: string;
   } | null>(null);
 
-  // Refunds bank account submission (keyed by refund_id; presence of a draft marks edit mode)
+  // Refunds bank account submission:
+  // - Single shared form applies to all pending VietQR legs without a saved bank account yet (T27j).
+  // - Per-leg `bankFormByRefund` is used only when editing an already-saved leg via "Sửa" (L10).
+  const [sharedBankDraft, setSharedBankDraft] = useState<RefundBankDraft>(() =>
+    createRefundBankEditDraft(null, initialOrder?.buyerName)
+  );
+  const [submittingSharedBank, setSubmittingSharedBank] = useState(false);
+  const [sharedBankFeedback, setSharedBankFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [bankFormByRefund, setBankFormByRefund] = useState<Record<string, RefundBankDraft>>({});
   const [submittingBankRefundId, setSubmittingBankRefundId] = useState<string | null>(null);
   const [bankFeedbackByRefund, setBankFeedbackByRefund] = useState<
@@ -942,6 +956,100 @@ function OrderDetailInner({
     });
   };
 
+  const handleSubmitSharedRefundBankAccount = async (
+    e: React.FormEvent,
+    targetLegs: ReadonlyArray<GatewayRefund>
+  ) => {
+    e.preventDefault();
+    if (!order || submittingSharedBank || targetLegs.length === 0) return;
+    const cleanNum = sharedBankDraft.accountNumber.replace(/\s+/g, "").trim();
+    const cleanName = sharedBankDraft.accountName.trim();
+    if (!validateBankAccountNumber(cleanNum)) {
+      setSharedBankFeedback({
+        ok: false,
+        message: "Số tài khoản ngân hàng cần gồm 6–19 chữ số.",
+      });
+      return;
+    }
+    if (cleanName.length < 2) {
+      setSharedBankFeedback({
+        ok: false,
+        message: "Vui lòng nhập đầy đủ tên chủ tài khoản nhận hoàn tiền.",
+      });
+      return;
+    }
+
+    setSubmittingSharedBank(true);
+    setSharedBankFeedback(null);
+    try {
+      const result = await submitRefundBankAccountForLegs(
+        targetLegs,
+        {
+          bank_code: sharedBankDraft.bankCode,
+          bank_account_number: cleanNum,
+          bank_account_name: cleanName,
+        },
+        async (leg, payload) => {
+          const res = await api<{ refund?: GatewayRefund | null }>(
+            `/api/refunds/${encodeURIComponent(leg.refund_id)}/bank-account`,
+            {
+              method: "POST",
+              body: {
+                order_id: order.id,
+                bank_code: payload.bank_code,
+                bank_account_number: payload.bank_account_number,
+                bank_account_name: payload.bank_account_name,
+              },
+            }
+          );
+          return res.refund;
+        },
+        (err) =>
+          err instanceof ApiError
+            ? err.message
+            : "Không thể lưu tài khoản ngân hàng lúc này. Vui lòng thử lại sau."
+      );
+
+      if (result.succeededIds.length > 0) {
+        if (Object.keys(result.updatedById).length === result.succeededIds.length) {
+          setRefunds((prev) => prev.map((item) => result.updatedById[item.refund_id] ?? item));
+        } else {
+          try {
+            const refreshed = await api<{ items?: GatewayRefund[]; refunds?: GatewayRefund[] }>(
+              `/api/orders/${encodeURIComponent(order.id)}/refunds?page=1&page_size=50`
+            );
+            const nextList = refreshed?.items ?? refreshed?.refunds;
+            if (Array.isArray(nextList)) {
+              setRefunds(nextList);
+            }
+          } catch {
+            setRefunds((prev) => prev.map((item) => result.updatedById[item.refund_id] ?? item));
+          }
+        }
+      }
+
+      if (result.allSucceeded) {
+        setSharedBankDraft((prev) => ({ ...prev, accountNumber: "" }));
+        setSharedBankFeedback(null);
+        showToast(
+          targetLegs.length > 1
+            ? `Đã lưu thông tin tài khoản hoàn tiền cho ${targetLegs.length} lệnh.`
+            : "Đã lưu thông tin tài khoản hoàn tiền."
+        );
+        router.refresh();
+      } else {
+        setSharedBankFeedback({
+          ok: false,
+          message:
+            result.errorMessage ??
+            "Không thể lưu tài khoản ngân hàng cho tất cả lệnh hoàn. Vui lòng thử lại.",
+        });
+      }
+    } finally {
+      setSubmittingSharedBank(false);
+    }
+  };
+
   const handleSubmitRefundBankAccount = async (e: React.FormEvent, rf: GatewayRefund) => {
     e.preventDefault();
     const refundId = rf.refund_id;
@@ -992,7 +1100,7 @@ function OrderDetailInner({
         (item) => item.refund_id === refundId,
         async () => {
           const fallback = await api<{ items?: GatewayRefund[]; refunds?: GatewayRefund[] }>(
-            `/api/orders/${encodeURIComponent(order.id)}/refunds`
+            `/api/orders/${encodeURIComponent(order.id)}/refunds?page=1&page_size=50`
           );
           return fallback?.items ?? fallback?.refunds;
         }
@@ -2043,224 +2151,349 @@ function OrderDetailInner({
       )}
 
       {/* Refunds & Buyer Bank Account */}
-      {refunds.length > 0 && (
-        <Card className="border border-border" aria-label="Tiến trình hoàn tiền">
-          <CardHeader className="border-b border-border pb-4">
-            <CardTitle>Hoàn tiền</CardTitle>
-            <CardAction>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {refunds.length} lệnh
-              </span>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {refunds.map((rf) => {
-              const rfInfo = getRefundStatusInfo(rf.status, rf);
-              const needsBank = canSubmitBuyerRefundBankAccount(rf);
-              const walletRefund = isWalletRefund(rf);
-              const hasAccount = Boolean(
-                (rf.bank_code ?? "").trim() && (rf.bank_account_masked ?? "").trim()
-              );
-              const editing = Object.prototype.hasOwnProperty.call(bankFormByRefund, rf.refund_id);
-              const bankMode = resolveRefundBankAccountMode({ needsBank, hasAccount, editing });
-              const bankName = hasAccount ? resolveRefundBankName(rf.bank_code) : "";
-              const maskedAccount = hasAccount ? (rf.bank_account_masked ?? "").trim() : "";
-              const accountName = (rf.bank_account_name ?? "").trim();
-              const draft =
-                bankFormByRefund[rf.refund_id] ?? createRefundBankEditDraft(rf, order.buyerName);
-              const fb = bankFeedbackByRefund[rf.refund_id];
-
-              return (
-                <article
-                  key={rf.refund_id}
-                  className="space-y-3 rounded-xl border border-border bg-background p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge tone={refundStatusTone(rf.status, rf)}>{rfInfo.label}</StatusBadge>
-                    <Money vnd={rf.amount_vnd} size="md" />
+      {refunds.length > 0 &&
+        (() => {
+          const refundSummary = summarizeBuyerOrderRefunds(refunds);
+          const pendingLegs = refundSummary.pendingBankLegs;
+          return (
+            <Card className="border border-border" aria-label="Tiến trình hoàn tiền">
+              <CardHeader className="border-b border-border pb-4">
+                <CardTitle>Hoàn tiền</CardTitle>
+                <CardAction>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                    <span>{refundSummary.totalCount} lệnh</span>
+                    {refundSummary.activeTotalVnd > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-foreground">
+                          Tổng hoàn {formatVnd(refundSummary.activeTotalVnd)}
+                        </span>
+                      </>
+                    )}
                   </div>
-                  {rf.reason && (
-                    <p className="text-xs text-muted-foreground">
-                      {localizeRefundReason(rf.reason)}
-                    </p>
-                  )}
-                  {walletRefund && !rf.bank_code && (
-                    <p className="text-xs text-muted-foreground">
-                      Khoản hoàn đang được xử lý tự động về ví ZaloPay gốc.
-                    </p>
-                  )}
-
-                  {bankMode === "readonly" && (
-                    <p data-refund-bank-view="readonly" className="text-xs text-muted-foreground">
-                      Tài khoản nhận hoàn: <strong className="text-foreground">{bankName}</strong> ·{" "}
-                      <span className="font-mono tabular-nums">{maskedAccount}</span>
-                      {accountName ? ` (${accountName})` : ""}
-                    </p>
-                  )}
-
-                  {bankMode === "received" && (
-                    <div
-                      data-refund-bank-view="received"
-                      className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"
-                    >
-                      <div className="flex min-w-0 items-start gap-2">
-                        <Check
-                          className="mt-0.5 size-4 shrink-0 text-badge-success-ink"
-                          aria-hidden="true"
+                </CardAction>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {pendingLegs.length > 0 && (
+                  <form
+                    data-refund-bank-view="form"
+                    onSubmit={(e) => void handleSubmitSharedRefundBankAccount(e, pendingLegs)}
+                    className="space-y-3 rounded-xl border border-border bg-background p-4"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        Cung cấp tài khoản ngân hàng nhận hoàn tiền
+                      </p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {pendingLegs.length > 1
+                          ? `Áp dụng cho toàn bộ ${pendingLegs.length} lệnh đang chờ chuyển khoản (${formatVnd(refundSummary.pendingBankTotalVnd)}): ${pendingLegs.map((leg) => getBuyerRefundLegLabel(leg)).join(", ")}.`
+                          : "Thông tin tài khoản sẽ được dùng để chuyển khoản hoàn tiền cho đơn hàng này."}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="refund-bank-shared">Ngân hàng</FieldLabel>
+                        <Select
+                          value={sharedBankDraft.bankCode}
+                          onValueChange={(value) =>
+                            setSharedBankDraft((prev) => ({ ...prev, bankCode: value }))
+                          }
+                          disabled={submittingSharedBank}
+                        >
+                          <SelectTrigger id="refund-bank-shared" className="h-10 w-full bg-card">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {VN_BANK_OPTIONS.map((b) => (
+                              <SelectItem key={b.code} value={b.code}>
+                                {b.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="refund-acct-shared">
+                          Số tài khoản (6–19 chữ số)
+                        </FieldLabel>
+                        <Input
+                          id="refund-acct-shared"
+                          type="text"
+                          inputMode="numeric"
+                          className="h-10 bg-card tabular-nums"
+                          value={sharedBankDraft.accountNumber}
+                          onChange={(e) =>
+                            setSharedBankDraft((prev) => ({
+                              ...prev,
+                              accountNumber: e.target.value.replace(/\D/g, ""),
+                            }))
+                          }
+                          placeholder="0123456789"
+                          disabled={submittingSharedBank}
                         />
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="text-sm text-foreground">
-                            Đã nhận thông tin: <strong>{bankName}</strong>{" "}
-                            <span className="font-mono tabular-nums">{maskedAccount}</span>
-                          </p>
-                          {accountName && (
-                            <p className="text-xs text-muted-foreground">
-                              Chủ tài khoản: {accountName}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                      </Field>
+                      <Field className="sm:col-span-2">
+                        <FieldLabel htmlFor="refund-holder-shared">Tên chủ tài khoản</FieldLabel>
+                        <Input
+                          id="refund-holder-shared"
+                          type="text"
+                          className="h-10 bg-card"
+                          value={sharedBankDraft.accountName}
+                          onChange={(e) =>
+                            setSharedBankDraft((prev) => ({
+                              ...prev,
+                              accountName: e.target.value,
+                            }))
+                          }
+                          placeholder="NGUYEN VAN A"
+                          disabled={submittingSharedBank}
+                        />
+                      </Field>
+                    </div>
+                    {sharedBankFeedback && (
+                      <Alert variant={sharedBankFeedback.ok ? "default" : "destructive"}>
+                        <AlertDescription>{sharedBankFeedback.message}</AlertDescription>
+                      </Alert>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
-                        type="button"
-                        variant="outline"
+                        type="submit"
                         size="sm"
-                        onClick={() => handleStartEditRefundBankAccount(rf)}
+                        disabled={submittingSharedBank}
                         className="min-h-10 sm:min-h-8"
                       >
-                        Sửa
+                        {submittingSharedBank
+                          ? "Đang lưu..."
+                          : pendingLegs.length > 1
+                            ? `Lưu tài khoản cho ${pendingLegs.length} lệnh hoàn`
+                            : "Lưu tài khoản nhận hoàn tiền"}
                       </Button>
                     </div>
-                  )}
+                  </form>
+                )}
 
-                  {bankMode === "form" && (
-                    <form
-                      data-refund-bank-view="form"
-                      onSubmit={(e) => void handleSubmitRefundBankAccount(e, rf)}
-                      className="space-y-3 border-t border-border pt-3"
+                {refundSummary.legs.map((rf) => {
+                  const rfInfo = getRefundStatusInfo(rf.status, rf);
+                  const legLabel = getBuyerRefundLegLabel(rf);
+                  const needsBank = canSubmitBuyerRefundBankAccount(rf);
+                  const walletRefund = isWalletRefund(rf);
+                  const hasAccount = hasSavedRefundBankAccount(rf);
+                  const editing = Object.prototype.hasOwnProperty.call(
+                    bankFormByRefund,
+                    rf.refund_id
+                  );
+                  const bankMode = resolveRefundBankAccountMode({ needsBank, hasAccount, editing });
+                  const bankName = hasAccount ? resolveRefundBankName(rf.bank_code) : "";
+                  const maskedAccount = hasAccount ? (rf.bank_account_masked ?? "").trim() : "";
+                  const accountName = (rf.bank_account_name ?? "").trim();
+                  const draft =
+                    bankFormByRefund[rf.refund_id] ??
+                    createRefundBankEditDraft(rf, order.buyerName);
+                  const fb = bankFeedbackByRefund[rf.refund_id];
+
+                  return (
+                    <article
+                      key={rf.refund_id}
+                      className="space-y-3 rounded-xl border border-border bg-background p-4"
                     >
-                      <div className="space-y-1">
-                        <p className="text-xs font-semibold text-foreground">
-                          {hasAccount
-                            ? "Cập nhật tài khoản ngân hàng nhận hoàn tiền"
-                            : "Cung cấp tài khoản ngân hàng nhận hoàn tiền"}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">{legLabel}</span>
+                          <StatusBadge tone={refundStatusTone(rf.status, rf)}>
+                            {rfInfo.label}
+                          </StatusBadge>
+                        </div>
+                        <Money vnd={rf.amount_vnd} size="md" />
+                      </div>
+                      {rf.reason && (
+                        <p className="text-xs text-muted-foreground">
+                          {localizeRefundReason(rf.reason)}
                         </p>
-                        {hasAccount && (
-                          <p className="text-xs text-muted-foreground">
-                            Tài khoản hiện tại:{" "}
-                            <strong className="text-foreground">{bankName}</strong>{" "}
-                            <span className="font-mono tabular-nums">{maskedAccount}</span>. Vui
-                            lòng nhập lại số tài khoản để cập nhật.
-                          </p>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel htmlFor={`refund-bank-${rf.refund_id}`}>Ngân hàng</FieldLabel>
-                          <Select
-                            value={draft.bankCode}
-                            onValueChange={(value) =>
-                              setBankFormByRefund((prev) => ({
-                                ...prev,
-                                [rf.refund_id]: { ...draft, bankCode: value },
-                              }))
-                            }
-                            disabled={submittingBankRefundId === rf.refund_id}
-                          >
-                            <SelectTrigger
-                              id={`refund-bank-${rf.refund_id}`}
-                              className="h-10 w-full bg-card"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {VN_BANK_OPTIONS.map((b) => (
-                                <SelectItem key={b.code} value={b.code}>
-                                  {b.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor={`refund-acct-${rf.refund_id}`}>
-                            Số tài khoản (6–19 chữ số)
-                          </FieldLabel>
-                          <Input
-                            id={`refund-acct-${rf.refund_id}`}
-                            type="text"
-                            inputMode="numeric"
-                            className="h-10 bg-card tabular-nums"
-                            value={draft.accountNumber}
-                            onChange={(e) =>
-                              setBankFormByRefund((prev) => ({
-                                ...prev,
-                                [rf.refund_id]: {
-                                  ...draft,
-                                  accountNumber: e.target.value.replace(/\D/g, ""),
-                                },
-                              }))
-                            }
-                            placeholder="0123456789"
-                            disabled={submittingBankRefundId === rf.refund_id}
-                          />
-                        </Field>
-                        <Field className="sm:col-span-2">
-                          <FieldLabel htmlFor={`refund-holder-${rf.refund_id}`}>
-                            Tên chủ tài khoản
-                          </FieldLabel>
-                          <Input
-                            id={`refund-holder-${rf.refund_id}`}
-                            type="text"
-                            className="h-10 bg-card"
-                            value={draft.accountName}
-                            onChange={(e) =>
-                              setBankFormByRefund((prev) => ({
-                                ...prev,
-                                [rf.refund_id]: { ...draft, accountName: e.target.value },
-                              }))
-                            }
-                            placeholder="NGUYEN VAN A"
-                            disabled={submittingBankRefundId === rf.refund_id}
-                          />
-                        </Field>
-                      </div>
-                      {fb && (
-                        <Alert variant={fb.ok ? "default" : "destructive"}>
-                          <AlertDescription>{fb.message}</AlertDescription>
-                        </Alert>
                       )}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="submit"
-                          size="sm"
-                          disabled={submittingBankRefundId === rf.refund_id}
-                          className="min-h-10 sm:min-h-8"
+                      {walletRefund && !rf.bank_code && (
+                        <p className="text-xs text-muted-foreground">
+                          Khoản hoàn đang được xử lý tự động về ví ZaloPay gốc.
+                        </p>
+                      )}
+
+                      {needsBank && !hasAccount && (
+                        <p className="text-xs text-muted-foreground">
+                          Đang chờ thông tin tài khoản ngân hàng ở biểu mẫu phía trên.
+                        </p>
+                      )}
+
+                      {bankMode === "readonly" && (
+                        <p
+                          data-refund-bank-view="readonly"
+                          className="text-xs text-muted-foreground"
                         >
-                          {submittingBankRefundId === rf.refund_id
-                            ? "Đang lưu..."
-                            : "Lưu tài khoản nhận hoàn tiền"}
-                        </Button>
-                        {hasAccount && (
+                          Tài khoản nhận hoàn:{" "}
+                          <strong className="text-foreground">{bankName}</strong> ·{" "}
+                          <span className="font-mono tabular-nums">{maskedAccount}</span>
+                          {accountName ? ` (${accountName})` : ""}
+                        </p>
+                      )}
+
+                      {bankMode === "received" && (
+                        <div
+                          data-refund-bank-view="received"
+                          className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"
+                        >
+                          <div className="flex min-w-0 items-start gap-2">
+                            <Check
+                              className="mt-0.5 size-4 shrink-0 text-badge-success-ink"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-sm text-foreground">
+                                Đã nhận thông tin: <strong>{bankName}</strong>{" "}
+                                <span className="font-mono tabular-nums">{maskedAccount}</span>
+                              </p>
+                              {accountName && (
+                                <p className="text-xs text-muted-foreground">
+                                  Chủ tài khoản: {accountName}
+                                </p>
+                              )}
+                            </div>
+                          </div>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={submittingBankRefundId === rf.refund_id}
-                            onClick={() => handleCancelEditRefundBankAccount(rf.refund_id)}
+                            onClick={() => handleStartEditRefundBankAccount(rf)}
                             className="min-h-10 sm:min-h-8"
                           >
-                            Hủy
+                            Sửa
                           </Button>
-                        )}
-                      </div>
-                    </form>
-                  )}
-                </article>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
+                        </div>
+                      )}
+
+                      {bankMode === "form" && hasAccount && (
+                        <form
+                          data-refund-bank-view="form"
+                          onSubmit={(e) => void handleSubmitRefundBankAccount(e, rf)}
+                          className="space-y-3 border-t border-border pt-3"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-xs font-semibold text-foreground">
+                              Cập nhật tài khoản ngân hàng nhận hoàn tiền
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Tài khoản hiện tại:{" "}
+                              <strong className="text-foreground">{bankName}</strong>{" "}
+                              <span className="font-mono tabular-nums">{maskedAccount}</span>. Vui
+                              lòng nhập lại số tài khoản để cập nhật.
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Field>
+                              <FieldLabel htmlFor={`refund-bank-${rf.refund_id}`}>
+                                Ngân hàng
+                              </FieldLabel>
+                              <Select
+                                value={draft.bankCode}
+                                onValueChange={(value) =>
+                                  setBankFormByRefund((prev) => ({
+                                    ...prev,
+                                    [rf.refund_id]: { ...draft, bankCode: value },
+                                  }))
+                                }
+                                disabled={submittingBankRefundId === rf.refund_id}
+                              >
+                                <SelectTrigger
+                                  id={`refund-bank-${rf.refund_id}`}
+                                  className="h-10 w-full bg-card"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {VN_BANK_OPTIONS.map((b) => (
+                                    <SelectItem key={b.code} value={b.code}>
+                                      {b.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </Field>
+                            <Field>
+                              <FieldLabel htmlFor={`refund-acct-${rf.refund_id}`}>
+                                Số tài khoản (6–19 chữ số)
+                              </FieldLabel>
+                              <Input
+                                id={`refund-acct-${rf.refund_id}`}
+                                type="text"
+                                inputMode="numeric"
+                                className="h-10 bg-card tabular-nums"
+                                value={draft.accountNumber}
+                                onChange={(e) =>
+                                  setBankFormByRefund((prev) => ({
+                                    ...prev,
+                                    [rf.refund_id]: {
+                                      ...draft,
+                                      accountNumber: e.target.value.replace(/\D/g, ""),
+                                    },
+                                  }))
+                                }
+                                placeholder="0123456789"
+                                disabled={submittingBankRefundId === rf.refund_id}
+                              />
+                            </Field>
+                            <Field className="sm:col-span-2">
+                              <FieldLabel htmlFor={`refund-holder-${rf.refund_id}`}>
+                                Tên chủ tài khoản
+                              </FieldLabel>
+                              <Input
+                                id={`refund-holder-${rf.refund_id}`}
+                                type="text"
+                                className="h-10 bg-card"
+                                value={draft.accountName}
+                                onChange={(e) =>
+                                  setBankFormByRefund((prev) => ({
+                                    ...prev,
+                                    [rf.refund_id]: { ...draft, accountName: e.target.value },
+                                  }))
+                                }
+                                placeholder="NGUYEN VAN A"
+                                disabled={submittingBankRefundId === rf.refund_id}
+                              />
+                            </Field>
+                          </div>
+                          {fb && (
+                            <Alert variant={fb.ok ? "default" : "destructive"}>
+                              <AlertDescription>{fb.message}</AlertDescription>
+                            </Alert>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="submit"
+                              size="sm"
+                              disabled={submittingBankRefundId === rf.refund_id}
+                              className="min-h-10 sm:min-h-8"
+                            >
+                              {submittingBankRefundId === rf.refund_id
+                                ? "Đang lưu..."
+                                : "Lưu tài khoản nhận hoàn tiền"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={submittingBankRefundId === rf.refund_id}
+                              onClick={() => handleCancelEditRefundBankAccount(rf.refund_id)}
+                              className="min-h-10 sm:min-h-8"
+                            >
+                              Hủy
+                            </Button>
+                          </div>
+                        </form>
+                      )}
+                    </article>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          );
+        })()}
 
       {/* Buyer Product Reviews (ONLY when backendStatus === COMPLETED) */}
       {canReview && (

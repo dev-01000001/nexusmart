@@ -381,17 +381,17 @@ func (s *OrderService) returnInspectDuration() time.Duration {
 	return time.Duration(days) * 24 * time.Hour
 }
 
-func (s *OrderService) buildOrderCompletedOutbox(ord db.Order, traceID, traceparent string) (db.InsertOutboxEventParams, error) {
-	return s.buildOrderCompletedOutboxWithCoins(ord, ComputeOrderRewardCoins(ord, s.cfg.RewardCoinsBPS), traceID, traceparent)
+func (s *OrderService) buildOrderCompletedOutbox(ord db.Order, traceID, traceparent string, surchargeRefs ...string) (db.InsertOutboxEventParams, error) {
+	return s.buildOrderCompletedOutboxWithCoins(ord, ComputeOrderRewardCoins(ord, s.cfg.RewardCoinsBPS), traceID, traceparent, surchargeRefs...)
 }
 
-func (s *OrderService) buildOrderCompletedOutboxWithEffectiveRefunded(ord db.Order, effectiveRefundedVND int64, traceID, traceparent string) (db.InsertOutboxEventParams, error) {
+func (s *OrderService) buildOrderCompletedOutboxWithEffectiveRefunded(ord db.Order, effectiveRefundedVND int64, traceID, traceparent string, surchargeRefs ...string) (db.InsertOutboxEventParams, error) {
 	adjusted := ord
 	adjusted.TotalPayableVND = maxInt64(0, ord.TotalPayableVND-maxInt64(0, effectiveRefundedVND))
-	return s.buildOrderCompletedOutboxWithCoins(ord, ComputeOrderRewardCoins(adjusted, s.cfg.RewardCoinsBPS), traceID, traceparent)
+	return s.buildOrderCompletedOutboxWithCoins(ord, ComputeOrderRewardCoins(adjusted, s.cfg.RewardCoinsBPS), traceID, traceparent, surchargeRefs...)
 }
 
-func (s *OrderService) buildOrderCompletedOutboxWithCoins(ord db.Order, coinsReward int64, traceID, traceparent string) (db.InsertOutboxEventParams, error) {
+func (s *OrderService) buildOrderCompletedOutboxWithCoins(ord db.Order, coinsReward int64, traceID, traceparent string, surchargeRefs ...string) (db.InsertOutboxEventParams, error) {
 	payloadBytes, err := json.Marshal(events.OrderCompletedPayload{
 		OrderID:          ord.ID,
 		OrderCode:        ord.OrderCode,
@@ -403,6 +403,7 @@ func (s *OrderService) buildOrderCompletedOutboxWithCoins(ord db.Order, coinsRew
 		PaymentFeeVND:    ord.PaymentFeeVND,
 		TotalPayableVND:  ord.TotalPayableVND,
 		CoinsReward:      coinsReward,
+		SurchargeRefs:    surchargeRefs,
 	})
 	if err != nil {
 		return db.InsertOutboxEventParams{}, fmt.Errorf("marshal order.completed event: %w", err)

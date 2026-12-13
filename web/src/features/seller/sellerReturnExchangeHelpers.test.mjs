@@ -161,6 +161,41 @@ test("UC-B09: getSellerReturnAmountDisplay hides refund amount for EXCHANGE and 
   assert.equal(refund.detailValue, null);
 });
 
+test("T27j F3: getSellerReturnAmountDisplay deducts buyer return fee pre-REFUNDING and avoids double-deduction in REFUNDING/REFUNDED", () => {
+  // RECEIVED with BUYER fee 26,000 on gross 346,000 -> matches buyer UI at 320,000.
+  const receivedBuyerFee = getSellerReturnAmountDisplay({
+    return_type: "REFUND",
+    status: "RECEIVED",
+    refund_amount_vnd: 346000,
+    return_fee_vnd: 26000,
+    return_fee_bearer: "BUYER",
+  });
+  assert.equal(receivedBuyerFee.isExchange, false);
+  assert.equal(receivedBuyerFee.refundAmountVnd, 320000);
+
+  // REFUNDING already has backend-net-adjusted 320,000 -> must NOT deduct 26,000 twice.
+  const refundingBuyerFee = getSellerReturnAmountDisplay({
+    return_type: "REFUND",
+    status: "REFUNDING",
+    refund_amount_vnd: 320000,
+    return_fee_vnd: 26000,
+    return_fee_bearer: "BUYER",
+  });
+  assert.equal(refundingBuyerFee.isExchange, false);
+  assert.equal(refundingBuyerFee.refundAmountVnd, 320000);
+
+  // RECEIVED with SELLER fee 26,000 -> buyer gets full 346,000.
+  const receivedSellerFee = getSellerReturnAmountDisplay({
+    return_type: "REFUND",
+    status: "RECEIVED",
+    refund_amount_vnd: 346000,
+    return_fee_vnd: 26000,
+    return_fee_bearer: "SELLER",
+  });
+  assert.equal(receivedSellerFee.isExchange, false);
+  assert.equal(receivedSellerFee.refundAmountVnd, 346000);
+});
+
 test("UC-B09: seller exchange copy and toasts use 'đổi hàng' for EXCHANGE and keep REFUND unchanged", () => {
   const exCopy = getSellerReturnCopy({ return_type: "EXCHANGE", status: "PENDING" });
   assert.equal(exCopy.isExchange, true);

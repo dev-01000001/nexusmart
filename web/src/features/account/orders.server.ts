@@ -177,7 +177,8 @@ export async function fetchBuyerOrder(
     }),
     fetchOrderReturnRequest(raw.id),
     gw<{ items?: GatewayRefund[]; refunds?: GatewayRefund[] }>(
-      `/api/v1/orders/${encodedId}/refunds`
+      `/api/v1/orders/${encodedId}/refunds`,
+      { query: { page: 1, page_size: 50 } }
     ),
     statusUpper === "COMPLETED"
       ? gw<{ reviews?: GatewayProductReview[] }>(`/api/v1/orders/${encodedId}/reviews`)

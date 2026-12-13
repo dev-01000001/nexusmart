@@ -3020,10 +3020,76 @@ func markMatchingReturnRefundTx(
 		}
 		return lockErr
 	}
+	if statemachine.StringToReturnStatus(rrLocked.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+		return nil
+	}
+
+	legs := ParseRefundLegs(rrLocked.RefundLegsJSON)
+	if len(legs) > 0 {
+		idx := MatchRefundLegIndex(legs, params.RefundID, params.IdempotencyKey)
+		if idx < 0 && len(legs) == 1 &&
+			statemachine.MatchReturnRefundEvent(
+				rrLocked.OrderID,
+				rrLocked.RefundID,
+				rrLocked.RefundAttempt,
+				params.RefundID,
+				params.IdempotencyKey,
+			) == statemachine.ReturnRefundMatchMatched {
+			idx = 0
+		}
+		if idx < 0 {
+			return nil
+		}
+		refID := strings.TrimSpace(params.RefundID)
+		if refID != "" && strings.TrimSpace(legs[idx].RefundID) == "" {
+			legs[idx].RefundID = refID
+		}
+		if refundDone {
+			legs[idx].Status = "DONE"
+			legs[idx].Settled = true
+		} else if !legs[idx].Settled && refundLegStatusRank("PENDING") > refundLegStatusRank(legs[idx].Status) {
+			legs[idx].Status = "PENDING"
+		}
+		encodedLegs, mErr := MarshalRefundLegs(legs)
+		if mErr != nil {
+			return mErr
+		}
+		nextRefundDone := rrLocked.RefundDone || (refundDone && AllRefundLegsSettled(legs))
+		isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
+		nextApprovalStatus := rrLocked.RefundApprovalStatus
+		if isApprovalGated {
+			nextApprovalStatus = "APPROVED"
+		}
+		updRefID := ""
+		if refID != "" && (strings.TrimSpace(rrLocked.RefundID) == "" || idx == 0) {
+			updRefID = refID
+		}
+		var updAmt bool
+		var amt int64
+		if totalLegs := SumRefundLegsVND(legs); totalLegs > 0 && rrLocked.RefundAmountVND <= 0 {
+			updAmt = true
+			amt = totalLegs
+		}
+		_, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
+			ID:                         rrLocked.ID,
+			RefundDone:                 nextRefundDone,
+			PromoReleased:              rrLocked.PromoReleased,
+			RestockDone:                rrLocked.RestockDone,
+			UpdateRefundAmount:         updAmt,
+			RefundAmountVND:            amt,
+			UpdateRefundID:             updRefID != "",
+			RefundID:                   updRefID,
+			UpdateRefundApprovalStatus: isApprovalGated,
+			RefundApprovalStatus:       nextApprovalStatus,
+			UpdateRefundLegs:           true,
+			RefundLegsJSON:             encodedLegs,
+		})
+		return uErr
+	}
+
 	needsUpdate := !rrLocked.RefundDone ||
 		(refundDone && strings.TrimSpace(rrLocked.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")
-	if statemachine.StringToReturnStatus(rrLocked.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING ||
-		!needsUpdate ||
+	if !needsUpdate ||
 		statemachine.MatchReturnRefundEvent(
 			rrLocked.OrderID,
 			rrLocked.RefundID,
@@ -3036,7 +3102,7 @@ func markMatchingReturnRefundTx(
 	refID := strings.TrimSpace(params.RefundID)
 	var updAmt bool
 	var amt int64
-	if params.AmountVND > 0 {
+	if params.AmountVND > 0 && (rrLocked.RefundAmountVND <= 0 || params.AmountVND > rrLocked.RefundAmountVND) {
 		updAmt = true
 		amt = params.AmountVND
 	}
@@ -3045,9 +3111,18 @@ func markMatchingReturnRefundTx(
 	if isApprovalGated {
 		nextApprovalStatus = "APPROVED"
 	}
+	// T27d P1-2: For an upgrade-window pre-0028 REFUNDING row on an order with applied paid
+	// address surcharge(s) where refund_legs_json is still empty, do NOT flip refund_done=TRUE
+	// on R1 settlement alone — let executeRefundingSideEffects hydrate R1 and refund P2..Pn first.
+	nextRefundDone := refundDone
+	if nextRefundDone {
+		if appliedSurcharges, sErr := q.ListAppliedPaidAddressSurchargesByOrderID(ctx, rrLocked.OrderID); sErr == nil && len(appliedSurcharges) > 0 {
+			nextRefundDone = rrLocked.RefundDone
+		}
+	}
 	_, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
 		ID:                         rrLocked.ID,
-		RefundDone:                 refundDone,
+		RefundDone:                 nextRefundDone,
 		PromoReleased:              rrLocked.PromoReleased,
 		RestockDone:                rrLocked.RestockDone,
 		UpdateRefundAmount:         updAmt,
@@ -3056,8 +3131,68 @@ func markMatchingReturnRefundTx(
 		RefundID:                   refID,
 		UpdateRefundApprovalStatus: isApprovalGated,
 		RefundApprovalStatus:       nextApprovalStatus,
+		UpdateRefundLegs:           false,
+		RefundLegsJSON:             []byte("[]"),
 	})
 	return uErr
+}
+
+func (s *PostgresStore) SaveOrderCompensationRefundLegs(ctx context.Context, orderID string, legs []RefundLeg) ([]RefundLeg, error) {
+	return s.saveOrderCompensationRefundLegs(ctx, orderID, legs, false, "")
+}
+
+func (s *PostgresStore) ReconcileOrderCompensationRefundLegs(ctx context.Context, orderID string, legs []RefundLeg, timelineNote string) ([]RefundLeg, error) {
+	return s.saveOrderCompensationRefundLegs(ctx, orderID, legs, true, timelineNote)
+}
+
+func (s *PostgresStore) saveOrderCompensationRefundLegs(ctx context.Context, orderID string, legs []RefundLeg, allowAdjustUncreated bool, timelineNote string) ([]RefundLeg, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.queries.WithTx(tx)
+	ord, err := q.GetOrderByIDForUpdate(ctx, orderID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	var merged []RefundLeg
+	if allowAdjustUncreated {
+		merged = ReconcileUncreatedRefundLegs(ParseRefundLegs(ord.CompensationRefundLegsJSON), legs)
+	} else {
+		merged = MergeRefundLegs(ParseRefundLegs(ord.CompensationRefundLegsJSON), legs)
+	}
+	encoded, err := MarshalRefundLegs(merged)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := q.UpdateOrderCompensationRefundLegs(ctx, db.UpdateOrderCompensationRefundLegsParams{
+		ID:                         ord.ID,
+		CompensationRefundLegsJSON: encoded,
+	}); err != nil {
+		return nil, err
+	}
+	if note := strings.TrimSpace(timelineNote); note != "" {
+		if _, tErr := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
+			ID:         uuid.NewString(),
+			OrderID:    ord.ID,
+			FromStatus: ord.Status,
+			ToStatus:   ord.Status,
+			ActorID:    "order-service",
+			ActorRole:  "system",
+			Note:       note,
+		}); tErr != nil {
+			return nil, tErr
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return merged, nil
 }
 
 func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params PaymentRefundedParams) (bool, error) {
@@ -3081,8 +3216,38 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 		}
 	}
 
+	effectiveOrderID := strings.TrimSpace(params.OrderID)
+	if strings.HasPrefix(effectiveOrderID, AddressSurchargeRefPrefix) {
+		chID := strings.TrimPrefix(effectiveOrderID, AddressSurchargeRefPrefix)
+		ch, chErr := q.GetOrderAddressChangeByID(ctx, chID)
+		if chErr != nil {
+			if !errors.Is(chErr, pgx.ErrNoRows) {
+				return false, chErr
+			}
+			if pid := strings.TrimSpace(params.PaymentID); pid != "" {
+				ch, chErr = q.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+			}
+		}
+		if chErr != nil {
+			if errors.Is(chErr, pgx.ErrNoRows) {
+				if err := tx.Commit(ctx); err != nil {
+					return false, err
+				}
+				return false, nil
+			}
+			return false, chErr
+		}
+		if !IsAppliedPaidAddressSurcharge(ch) {
+			if err := tx.Commit(ctx); err != nil {
+				return false, err
+			}
+			return false, nil
+		}
+		effectiveOrderID = ch.OrderID
+	}
+
 	if params.PendingOnly {
-		if err := markMatchingReturnRefundTx(ctx, q, params.OrderID, params, false); err != nil {
+		if err := markMatchingReturnRefundTx(ctx, q, effectiveOrderID, params, false); err != nil {
 			return false, err
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -3091,9 +3256,9 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 		return false, nil
 	}
 
-	if params.OrderID != "" {
+	if effectiveOrderID != "" {
 		note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
-		peek, err := q.GetOrderByID(ctx, params.OrderID)
+		peek, err := q.GetOrderByID(ctx, effectiveOrderID)
 		if err == nil {
 			// Lock all orders in the group in deterministic order so we can sync checkout_groups.payment_status safely.
 			groupOrders, gErr := q.ListOrdersByCheckoutGroupForUpdate(ctx, peek.CheckoutGroupID)
@@ -3103,15 +3268,25 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 			var ord db.Order
 			found := false
 			for _, o := range groupOrders {
-				if o.ID == params.OrderID {
+				if o.ID == effectiveOrderID {
 					ord = o
 					found = true
 					break
 				}
 			}
-			// PAY-B6: ignore refund events for a non-current payment_id.
+			// PAY-B6: ignore refund events for a non-current payment_id (while allowing applied paid
+			// address-change surcharge payments whose amount was added to orders.total_payable_vnd).
 			// P2-2: clamp single-order refund delta to remaining payable so duplicate/oversized events never exceed TotalPayableVND.
-			if found && (params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID) {
+			paymentMatches := params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID
+			if found && !paymentMatches && params.PaymentID != "" {
+				ch, chErr := q.GetOrderAddressChangeBySurchargePaymentID(ctx, params.PaymentID)
+				if chErr == nil && ch.OrderID == ord.ID && IsAppliedPaidAddressSurcharge(ch) {
+					paymentMatches = true
+				} else if chErr != nil && !errors.Is(chErr, pgx.ErrNoRows) {
+					return false, chErr
+				}
+			}
+			if found && paymentMatches {
 				avail := max64(0, ord.TotalPayableVND-ord.RefundedVND)
 				delta := min(max64(0, params.AmountVND), avail)
 				newRefunded := ord.RefundedVND + delta

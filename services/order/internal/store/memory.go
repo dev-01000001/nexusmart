@@ -2139,6 +2139,7 @@ func (m *MemoryStore) TransitionOrderReturnRequested(_ context.Context, params R
 		EvidenceKeysJSON:       evKeys,
 		SellerEvidenceURLsJSON: []byte("[]"),
 		SellerEvidenceKeysJSON: []byte("[]"),
+		RefundLegsJSON:         []byte("[]"),
 		Status:                 statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_PENDING),
 		RefundAmountVND:        refundAmt,
 		DeadlineAt:             params.DeadlineAt,
@@ -2608,10 +2609,58 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 		if rr.OrderID != orderID {
 			continue
 		}
+		if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			break
+		}
+		legs := ParseRefundLegs(rr.RefundLegsJSON)
+		if len(legs) > 0 {
+			idx := MatchRefundLegIndex(legs, params.RefundID, params.IdempotencyKey)
+			if idx < 0 && len(legs) == 1 &&
+				statemachine.MatchReturnRefundEvent(
+					rr.OrderID,
+					rr.RefundID,
+					rr.RefundAttempt,
+					params.RefundID,
+					params.IdempotencyKey,
+				) == statemachine.ReturnRefundMatchMatched {
+				idx = 0
+			}
+			if idx < 0 {
+				break
+			}
+			refID := strings.TrimSpace(params.RefundID)
+			if refID != "" && strings.TrimSpace(legs[idx].RefundID) == "" {
+				legs[idx].RefundID = refID
+			}
+			if refundDone {
+				legs[idx].Status = "DONE"
+				legs[idx].Settled = true
+			} else if !legs[idx].Settled && refundLegStatusRank("PENDING") > refundLegStatusRank(legs[idx].Status) {
+				legs[idx].Status = "PENDING"
+			}
+			if encoded, err := MarshalRefundLegs(legs); err == nil {
+				rr.RefundLegsJSON = encoded
+			}
+			if refundDone && AllRefundLegsSettled(legs) {
+				rr.RefundDone = true
+			}
+			if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
+				rr.RefundApprovalStatus = "APPROVED"
+			}
+			if refID != "" && (strings.TrimSpace(rr.RefundID) == "" || idx == 0) {
+				rr.RefundID = refID
+			}
+			if totalLegs := SumRefundLegsVND(legs); totalLegs > 0 && rr.RefundAmountVND <= 0 {
+				rr.RefundAmountVND = totalLegs
+			}
+			rr.UpdatedAt = now
+			m.returnRequests[rrID] = rr
+			break
+		}
+
 		needsUpdate := !rr.RefundDone ||
 			(refundDone && strings.TrimSpace(rr.RefundID) == "" && strings.TrimSpace(params.RefundID) != "")
-		if statemachine.StringToReturnStatus(rr.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-			needsUpdate &&
+		if needsUpdate &&
 			statemachine.MatchReturnRefundEvent(
 				rr.OrderID,
 				rr.RefundID,
@@ -2620,7 +2669,16 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 				params.IdempotencyKey,
 			) == statemachine.ReturnRefundMatchMatched {
 			if refundDone {
-				rr.RefundDone = true
+				hasAppliedSurcharge := false
+				for _, ch := range m.addressChanges {
+					if ch.OrderID == rr.OrderID && IsAppliedPaidAddressSurcharge(ch) {
+						hasAppliedSurcharge = true
+						break
+					}
+				}
+				if !hasAppliedSurcharge {
+					rr.RefundDone = true
+				}
 			}
 			if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
 				rr.RefundApprovalStatus = "APPROVED"
@@ -2628,7 +2686,7 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 			if refID := strings.TrimSpace(params.RefundID); refID != "" {
 				rr.RefundID = refID
 			}
-			if params.AmountVND > 0 {
+			if params.AmountVND > 0 && (rr.RefundAmountVND <= 0 || params.AmountVND > rr.RefundAmountVND) {
 				rr.RefundAmountVND = params.AmountVND
 			}
 			rr.UpdatedAt = now
@@ -2636,6 +2694,50 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 		}
 		break
 	}
+}
+
+func (m *MemoryStore) SaveOrderCompensationRefundLegs(_ context.Context, orderID string, legs []RefundLeg) ([]RefundLeg, error) {
+	return m.saveOrderCompensationRefundLegs(orderID, legs, false, "")
+}
+
+func (m *MemoryStore) ReconcileOrderCompensationRefundLegs(_ context.Context, orderID string, legs []RefundLeg, timelineNote string) ([]RefundLeg, error) {
+	return m.saveOrderCompensationRefundLegs(orderID, legs, true, timelineNote)
+}
+
+func (m *MemoryStore) saveOrderCompensationRefundLegs(orderID string, legs []RefundLeg, allowAdjustUncreated bool, timelineNote string) ([]RefundLeg, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ord, ok := m.orders[orderID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	var merged []RefundLeg
+	if allowAdjustUncreated {
+		merged = ReconcileUncreatedRefundLegs(ParseRefundLegs(ord.CompensationRefundLegsJSON), legs)
+	} else {
+		merged = MergeRefundLegs(ParseRefundLegs(ord.CompensationRefundLegsJSON), legs)
+	}
+	encoded, err := MarshalRefundLegs(merged)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	ord.CompensationRefundLegsJSON = append([]byte(nil), encoded...)
+	ord.UpdatedAt = now
+	m.orders[orderID] = ord
+	if note := strings.TrimSpace(timelineNote); note != "" {
+		m.timelines[ord.ID] = append(m.timelines[ord.ID], db.OrderTimelineEvent{
+			ID:         uuid.NewString(),
+			OrderID:    ord.ID,
+			FromStatus: ord.Status,
+			ToStatus:   ord.Status,
+			ActorID:    "order-service",
+			ActorRole:  "system",
+			Note:       note,
+			CreatedAt:  now,
+		})
+	}
+	return merged, nil
 }
 
 func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRefundedParams) (bool, error) {
@@ -2652,13 +2754,42 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 			ProcessedAt: now,
 		}
 	}
+	effectiveOrderID := strings.TrimSpace(params.OrderID)
+	if strings.HasPrefix(effectiveOrderID, AddressSurchargeRefPrefix) {
+		chID := strings.TrimPrefix(effectiveOrderID, AddressSurchargeRefPrefix)
+		ch, ok := m.addressChanges[chID]
+		if !ok && strings.TrimSpace(params.PaymentID) != "" {
+			pid := strings.TrimSpace(params.PaymentID)
+			for _, cand := range m.addressChanges {
+				if cand.SurchargePaymentID == pid {
+					ch = cand
+					ok = true
+					break
+				}
+			}
+		}
+		if !ok || !IsAppliedPaidAddressSurcharge(ch) {
+			return false, nil
+		}
+		effectiveOrderID = ch.OrderID
+	}
 	if params.PendingOnly {
-		m.markMatchingReturnRefundLocked(params.OrderID, params, false, now)
+		m.markMatchingReturnRefundLocked(effectiveOrderID, params, false, now)
 		return false, nil
 	}
 	note := fmt.Sprintf("Refund %s processed: %d VND (%s)", params.RefundID, params.AmountVND, params.Reason)
-	if ord, ok := m.orders[params.OrderID]; ok {
-		if params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID {
+	if ord, ok := m.orders[effectiveOrderID]; ok {
+		paymentMatches := params.PaymentID == "" || ord.PaymentID == "" || ord.PaymentID == params.PaymentID
+		if !paymentMatches && strings.TrimSpace(params.PaymentID) != "" {
+			pid := strings.TrimSpace(params.PaymentID)
+			for _, ch := range m.addressChanges {
+				if ch.SurchargePaymentID == pid && ch.OrderID == ord.ID && IsAppliedPaidAddressSurcharge(ch) {
+					paymentMatches = true
+					break
+				}
+			}
+		}
+		if paymentMatches {
 			avail := max64(0, ord.TotalPayableVND-ord.RefundedVND)
 			delta := min(max64(0, params.AmountVND), avail)
 			ord.RefundedVND += delta

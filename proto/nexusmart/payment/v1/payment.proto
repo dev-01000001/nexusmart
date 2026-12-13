@@ -126,6 +126,9 @@ message Refund {
   string provider_status = 22;
   // Human-readable order code from matching payment_shop_allocations(payment_id, order_id); empty if unavailable.
   string order_code = 23;
+  // True when this refund draws from order escrow (false for late-payment or non-escrow reconciliation refunds).
+  // Absent on older servers defaults to true.
+  optional bool affects_escrow = 24;
 }
 
 message AccountBalance {
@@ -228,6 +231,11 @@ message CreateRefundRequest {
   // Honoured only on service-token calls with require_approval_if_large=true to record the maker user ID
   // for maker!=checker enforcement (ignored on end-user JWT calls where claims.sub is authoritative).
   string requested_by = 7;
+  // Optional total VND across all payment legs of a single return refund operation (F11 / P2-1).
+  // Honoured only on service-token calls with require_approval_if_large=true: payment evaluates
+  // the large-refund threshold against max(amount_vnd, operation_total_vnd) + 24h rolling manual refunds
+  // so multi-payment returns (primary P1 + address surcharges P2..Pn) cannot split below threshold.
+  int64 operation_total_vnd = 8;
 }
 
 message CreateRefundResponse {
@@ -672,6 +680,10 @@ message RecordReturnShippingFeeRequest {
   // this much and books the rest to platform_promo_expense. Absent preserves
   // previous behaviour (capped only by remaining sub-order escrow).
   optional int64 buyer_withheld_vnd = 6;
+  // Optional applied paid address-change surcharge refs ("address-surcharge:<change_id>") for this order.
+  // When bearer is BUYER, payment recovers the withheld fee across the primary order allocation and these
+  // explicitly applied surcharge allocations (never touching aborted/unapplied surcharges — L-29 / P1-2).
+  repeated string surcharge_refs = 7;
 }
 
 message RecordReturnShippingFeeResponse {
