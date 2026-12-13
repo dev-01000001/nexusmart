@@ -315,3 +315,43 @@ test("S18 loadShopSiteRenderData and loadShopCatalogPage fetch /api/v1/shop-disc
   );
   assert.equal(flashCat?.shopDiscountPreview, undefined);
 });
+
+test("loadShopSiteRenderData returns productTotal from gateway total or null when missing/error", async (t) => {
+  const fixture = makeGatewayFixture();
+  const origFetch = globalThis.fetch;
+  let mode = "with-total";
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") return jsonRes({ categories: fixture.categories });
+    if (url.pathname === "/api/v1/products") {
+      if (mode === "with-total") {
+        return jsonRes({ items: fixture.products, total: 19878 });
+      }
+      if (mode === "no-total") {
+        return jsonRes({ items: fixture.products });
+      }
+      return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+    }
+    if (url.pathname === "/api/v1/vouchers") return jsonRes({ vouchers: [] });
+    if (url.pathname === "/api/v1/flash-sales") return jsonRes({ flash_sales: [] });
+    if (url.pathname === "/api/v1/shop-discounts/active") return jsonRes({ discounts: [] });
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const shopDto = { id: SHOP_ID, name: "Xưởng S18", slug: "xuong-s18", status: "ACTIVE" };
+
+  mode = "with-total";
+  const withTotal = await loadShopSiteRenderData(shopDto, { uncached: true });
+  assert.equal(withTotal.productTotal, 19878);
+
+  mode = "no-total";
+  const noTotal = await loadShopSiteRenderData(shopDto, { uncached: true });
+  assert.equal(noTotal.productTotal, null);
+
+  mode = "error";
+  const onError = await loadShopSiteRenderData(shopDto, { uncached: true });
+  assert.equal(onError.productTotal, null);
+});

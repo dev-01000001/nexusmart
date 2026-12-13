@@ -246,6 +246,7 @@ export interface SiteTemplateBundle {
   shopProfile: Shop | null;
   categories: CategoryInfo[];
   products: Product[];
+  productTotal: number | null;
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
   followerCount: number | null;

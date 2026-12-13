@@ -280,6 +280,7 @@ export interface ShopSiteRenderData {
   shopProfile: Shop | null;
   categories: CategoryInfo[];
   products: Product[];
+  productTotal: number | null;
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
 }
@@ -321,21 +322,30 @@ interface PagedProductsResponse {
 async function fetchShopProductsRaw(
   shopId: string,
   cacheOpts: { revalidate?: number | false; tags?: string[] }
-): Promise<GwProduct[]> {
+): Promise<{ items: GwProduct[]; total: number | null }> {
   const all: GwProduct[] = [];
   const pageSize = 100;
+  let reportedTotal: number | null = null;
   for (let page = 1; page <= 5; page++) {
     const res = await gw<PagedProductsResponse>("/api/v1/products", {
       auth: "none",
       query: { shop_id: shopId, page, page_size: pageSize },
       ...cacheOpts,
     });
+    if (
+      reportedTotal === null &&
+      typeof res.total === "number" &&
+      Number.isInteger(res.total) &&
+      res.total >= 0
+    ) {
+      reportedTotal = res.total;
+    }
     const batch = (res.items ?? []).filter((p) => p.shop_id === shopId);
     all.push(...batch);
     const total = typeof res.total === "number" ? res.total : batch.length;
     if ((res.items ?? []).length < pageSize || all.length >= total) break;
   }
-  return all;
+  return { items: all, total: reportedTotal };
 }
 
 const FLASH_EXTRA_PRODUCTS_TTL_MS = 15_000;
@@ -478,8 +488,9 @@ export async function loadShopSiteRenderData(
   // Defense in depth: strictly filter to products belonging ONLY to `shop.id`
   const rawShopProducts =
     productsRes.status === "fulfilled"
-      ? productsRes.value.filter((p) => p.shop_id === shop.id)
+      ? productsRes.value.items.filter((p) => p.shop_id === shop.id)
       : [];
+  const productTotal = productsRes.status === "fulfilled" ? productsRes.value.total : null;
 
   // Preserve real backend categories for already shop-verified products (custom categories outside static seeds)
   const categoryIndex = extendCategoryIndexForShopProducts(
@@ -550,6 +561,7 @@ export async function loadShopSiteRenderData(
     shopProfile,
     categories,
     products,
+    productTotal,
     vouchers,
     flashSlots,
   };
