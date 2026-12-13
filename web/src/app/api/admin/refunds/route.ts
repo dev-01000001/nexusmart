@@ -87,6 +87,8 @@ export const POST = apiRoute(
     messages: {
       MISSING_IDEMPOTENCY_KEY:
         "Không thể xác thực lệnh hoàn tiền. Vui lòng tải lại trang và thử lại.",
+      REFUND_EXCEEDS_PAID:
+        "Số tiền hoàn vượt quá số tiền còn có thể hoàn của đơn hàng này (đã trừ các khoản đã hoàn và phí trả hàng khách hàng chịu). Vui lòng kiểm tra lại số tiền cần hoàn.",
     },
   }
 );

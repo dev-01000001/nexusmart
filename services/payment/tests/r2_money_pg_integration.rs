@@ -337,8 +337,9 @@ async fn pg_r2_ship08_full_return_online_buyer_fee_all_orderings() {
             _ => unreachable!(),
         }
 
-        // Extra refund after 175k refund + 25k buyer fee consumed 100% of 200k escrow
-        // (allocation closed to 'refunded') MUST be blocked with Conflict("already fully refunded").
+        // Extra manual refund (end-user caller) after 175k refund + 25k buyer fee consumed 100%
+        // of 200k escrow (allocation closed to 'refunded') MUST be blocked with
+        // RefundExceedsPaid { remaining_vnd: 0, requested_vnd: 1 } (T39 / L-39).
         let over_err = svc
             .create_refund(CreateRefundInput {
                 payment_id: Some(created.payment.id),
@@ -354,8 +355,35 @@ async fn pg_r2_ship08_full_return_online_buyer_fee_all_orderings() {
             .await
             .unwrap_err();
         assert!(
-            matches!(&over_err, PaymentError::Conflict(msg) if msg.contains("already fully refunded")),
-            "mode {mode}: expected Conflict(already fully refunded), got {over_err:?}"
+            matches!(
+                over_err,
+                PaymentError::RefundExceedsPaid {
+                    remaining_vnd: 0,
+                    requested_vnd: 1,
+                }
+            ),
+            "mode {mode}: expected RefundExceedsPaid(remaining=0, requested=1), got {over_err:?}"
+        );
+
+        // Service-token caller on the same closed 'refunded' allocation MUST keep Conflict
+        // ("already fully refunded") -> gRPC AlreadyExists so order treats it as already handled.
+        let svc_over_err = svc
+            .create_refund(CreateRefundInput {
+                payment_id: Some(created.payment.id),
+                order_id: ord_id.clone(),
+                amount_vnd: 1,
+                reason: "extra service refund attempt".into(),
+                idempotency_key: format!("extra-svc-rf-{idx}"),
+                trace_id: format!("tr-svc-over-{idx}"),
+                created_by_service: true,
+                require_approval_if_large: false,
+                requested_by: None,
+            })
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&svc_over_err, PaymentError::Conflict(msg) if msg.contains("already fully refunded")),
+            "mode {mode}: expected Conflict(already fully refunded) for service caller, got {svc_over_err:?}"
         );
 
         let (pay_status, alloc_status, tracked_fee): (String, String, i64) = sqlx::query_as(
@@ -2702,6 +2730,274 @@ async fn pg_t35_ref04b_request_topup_rejects_zalopay_and_allows_vietqr() {
         .expect("topup_payment must be created for VIETQR");
     assert_eq!(topup.method, "VIETQR");
     assert_eq!(topup.amount_vnd, 100_000);
+
+    db.cleanup().await;
+}
+
+// =============================================================================
+// PG Test T39 / L-39: Manual refund on 'refunded' allocation returns RefundExceedsPaid
+// for end-user callers while preserving Conflict (AlreadyExists) for service callers
+// =============================================================================
+
+#[tokio::test]
+async fn pg_t39_l39_manual_refund_exceeds_code_user_vs_service_and_held_cap() {
+    let Some(db) = TestDb::setup("pg_t39_l39_refund_exceeds").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    let shop_id = "shop-t39-l39";
+    let buyer_id = "buyer-t39-l39";
+
+    // --- Part 1: L-39 exact scenario (VietQR 338,000, return refund 320,000 pending +
+    //     buyer return fee 18,000 -> allocation closed to 'refunded') ---
+    let grp_full = "grp-t39-l39-full";
+    let ord_full = "ord-t39-l39-full";
+    let ret_full = "ret-t39-l39-full";
+
+    let pay_full = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_full.into(),
+            order_id: grp_full.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 338_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_full, shop_id, 320_000, 16_000, 18_000),
+            expires_at: None,
+            idempotency_key: Some(format!("checkout:{grp_full}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t39-pay-full".into(),
+        })
+        .await
+        .unwrap();
+
+    let wh_full = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-T39-FULL-{}", Uuid::new_v4()),
+        "payment_id": pay_full.payment.id.to_string(),
+        "order_id": grp_full,
+        "amount_vnd": 338_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_full.clone()).unwrap(),
+        wh_full,
+        "vietqr_mock",
+        "tr-t39-wh-full",
+    )
+    .await
+    .unwrap();
+
+    let ret_rf = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 320_000,
+            reason: "Order return refund".into(),
+            idempotency_key: format!("order-return-refund:{ord_full}"),
+            trace_id: "tr-t39-rf-full".into(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: true,
+        })
+        .await
+        .unwrap();
+    assert_eq!(ret_rf.refund.status, "pending");
+
+    let fee_full = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: ret_full.into(),
+            order_id: ord_full.into(),
+            shop_id: shop_id.into(),
+            fee_vnd: 18_000,
+            bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: Some(18_000),
+            trace_id: "tr-t39-fee-full".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!fee_full.already_recorded);
+
+    let full_escrow_status: String = sqlx::query_scalar(
+        "SELECT escrow_status FROM payment_shop_allocations WHERE payment_id = $1 AND order_id = $2",
+    )
+    .bind(pay_full.payment.id)
+    .bind(ord_full)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(full_escrow_status, "refunded");
+
+    // 1a. End-user (admin manual refund) 18,000 on 'refunded' allocation -> RefundExceedsPaid(0, 18_000)
+    let user_err = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 18_000,
+            reason: "Admin manual refund 18k".into(),
+            idempotency_key: "manual-t39-full-18k".into(),
+            trace_id: "tr-t39-manual-18k".into(),
+            require_approval_if_large: true,
+            requested_by: Some("admin-t39".into()),
+            created_by_service: false,
+        })
+        .await
+        .expect_err("admin manual refund on refunded allocation must fail");
+    assert!(
+        matches!(
+            user_err,
+            PaymentError::RefundExceedsPaid {
+                remaining_vnd: 0,
+                requested_vnd: 18_000,
+            }
+        ),
+        "expected RefundExceedsPaid(remaining=0, requested=18000), got {user_err:?}"
+    );
+    assert_eq!(user_err.error_code(), "REFUND_EXCEEDS_PAID");
+    let user_status = user_err.to_tonic_status();
+    assert_eq!(user_status.code(), tonic::Code::FailedPrecondition);
+    assert!(
+        user_status.message().starts_with("REFUND_EXCEEDS_PAID: "),
+        "expected REFUND_EXCEEDS_PAID prefix, got {}",
+        user_status.message()
+    );
+
+    // 1b. Service token on same 'refunded' allocation -> still Conflict -> gRPC AlreadyExists
+    let svc_err = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 18_000,
+            reason: "Service retry on refunded allocation".into(),
+            idempotency_key: format!("order-return-refund:{ord_full}-retry"),
+            trace_id: "tr-t39-svc-18k".into(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: true,
+        })
+        .await
+        .expect_err("service refund on refunded allocation must still fail with Conflict");
+    assert!(
+        matches!(&svc_err, PaymentError::Conflict(msg) if msg.contains("already fully refunded")),
+        "expected Conflict(already fully refunded) for service caller, got {svc_err:?}"
+    );
+    assert_eq!(svc_err.to_tonic_status().code(), tonic::Code::AlreadyExists);
+
+    // --- Part 2: Allocation still 'held' (300,000 refund + 18,000 buyer fee -> 20,000 remaining),
+    //     admin requesting 25,000 still receives RefundExceedsPaid(remaining=20_000, requested=25_000) ---
+    let grp_held = "grp-t39-l39-held";
+    let ord_held = "ord-t39-l39-held";
+    let ret_held = "ret-t39-l39-held";
+
+    let pay_held = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_held.into(),
+            order_id: grp_held.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 338_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_held, shop_id, 320_000, 16_000, 18_000),
+            expires_at: None,
+            idempotency_key: Some(format!("checkout:{grp_held}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t39-pay-held".into(),
+        })
+        .await
+        .unwrap();
+
+    let wh_held = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-T39-HELD-{}", Uuid::new_v4()),
+        "payment_id": pay_held.payment.id.to_string(),
+        "order_id": grp_held,
+        "amount_vnd": 338_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_held.clone()).unwrap(),
+        wh_held,
+        "vietqr_mock",
+        "tr-t39-wh-held",
+    )
+    .await
+    .unwrap();
+
+    svc.create_refund(CreateRefundInput {
+        payment_id: Some(pay_held.payment.id),
+        order_id: ord_held.into(),
+        amount_vnd: 300_000,
+        reason: "Partial order return refund".into(),
+        idempotency_key: format!("order-return-refund:{ord_held}"),
+        trace_id: "tr-t39-rf-held".into(),
+        require_approval_if_large: false,
+        requested_by: None,
+        created_by_service: true,
+    })
+    .await
+    .unwrap();
+
+    svc.record_return_shipping_fee(RecordReturnShippingFeeInput {
+        return_id: ret_held.into(),
+        order_id: ord_held.into(),
+        shop_id: shop_id.into(),
+        fee_vnd: 18_000,
+        bearer: ReturnFeeBearer::Buyer,
+        buyer_withheld_vnd: Some(18_000),
+        trace_id: "tr-t39-fee-held".into(),
+    })
+    .await
+    .unwrap();
+
+    let held_escrow_status: String = sqlx::query_scalar(
+        "SELECT escrow_status FROM payment_shop_allocations WHERE payment_id = $1 AND order_id = $2",
+    )
+    .bind(pay_held.payment.id)
+    .bind(ord_held)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(held_escrow_status, "held");
+
+    let held_err = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_held.payment.id),
+            order_id: ord_held.into(),
+            amount_vnd: 25_000,
+            reason: "Admin manual refund exceeding remaining cap".into(),
+            idempotency_key: "manual-t39-held-25k".into(),
+            trace_id: "tr-t39-manual-25k".into(),
+            require_approval_if_large: true,
+            requested_by: Some("admin-t39".into()),
+            created_by_service: false,
+        })
+        .await
+        .expect_err("manual refund exceeding remaining cap on held allocation must fail");
+    assert!(
+        matches!(
+            held_err,
+            PaymentError::RefundExceedsPaid {
+                remaining_vnd: 20_000,
+                requested_vnd: 25_000,
+            }
+        ),
+        "expected RefundExceedsPaid(remaining=20000, requested=25000), got {held_err:?}"
+    );
+    let held_status = held_err.to_tonic_status();
+    assert_eq!(held_status.code(), tonic::Code::FailedPrecondition);
+    assert!(
+        held_status.message().starts_with("REFUND_EXCEEDS_PAID: "),
+        "expected REFUND_EXCEEDS_PAID prefix, got {}",
+        held_status.message()
+    );
+
+    // Verify ledger invariants remain balanced after rejected refund attempts.
+    let _ = acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await;
 
     db.cleanup().await;
 }

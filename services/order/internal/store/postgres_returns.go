@@ -315,6 +315,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		if ord.TotalPayableVND == 0 {
 			nextOrdPayStatus = "CANCELLED"
 		}
+		prevOrdStatus := ord.Status
 		updatedOrd, err := q.UpdateOrderStatus(ctx, db.UpdateOrderStatusParams{
 			ID:            ord.ID,
 			Status:        statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURNED),
@@ -346,7 +347,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		if _, err := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
 			ID:         uuid.NewString(),
 			OrderID:    ord.ID,
-			FromStatus: ord.Status,
+			FromStatus: prevOrdStatus,
 			ToStatus:   statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURNED),
 			ActorID:    params.ActorID,
 			ActorRole:  params.ActorRole,
@@ -365,7 +366,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 			ShopID:           updatedOrd.ShopID,
 			StorefrontShopID: updatedOrd.StorefrontShopID,
 			PaymentMethod:    updatedOrd.PaymentMethod,
-			FromStatus:       ord.Status,
+			FromStatus:       prevOrdStatus,
 			TotalPayableVND:  updatedOrd.TotalPayableVND,
 			Reason:           note,
 			WasPaid:          wasPaid,
@@ -374,13 +375,17 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		if err != nil {
 			return err
 		}
-		return q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
+		if err := q.InsertOutboxEvent(ctx, db.InsertOutboxEventParams{
 			ID:          uuid.NewString(),
 			EventType:   events.SubjectOrderReturned,
 			TraceID:     params.TraceID,
 			Traceparent: params.Traceparent,
 			PayloadJSON: retPayload,
-		})
+		}); err != nil {
+			return err
+		}
+		ord = updatedOrd
+		return nil
 	}
 
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
@@ -399,12 +404,16 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		if strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") || strings.EqualFold(rr.RefundApprovalStatus, "REJECTED") {
 			return nil, fmt.Errorf("%w: cannot mark return REFUNDED while refund_approval_status is %q", statemachine.ErrInvalidReturnTransition, rr.RefundApprovalStatus)
 		}
+		var timeline []db.OrderTimelineEvent
+		timelineLoaded := false
 		ordCur := statemachine.StringToStatus(ord.Status)
 		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED {
-			timeline, tErr := q.ListOrderTimelineByOrderID(ctx, ord.ID)
+			var tErr error
+			timeline, tErr = q.ListOrderTimelineByOrderID(ctx, ord.ID)
 			if tErr != nil {
 				return nil, tErr
 			}
+			timelineLoaded = true
 			effectiveRefunded := ComputeEffectiveReturnRefunded(ord, timeline, rr)
 			if ord.TotalPayableVND > 0 && effectiveRefunded < ord.TotalPayableVND {
 				if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_COMPLETED); err != nil {
@@ -422,15 +431,59 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 						return nil, err
 					}
 				}
-				if _, err := completeOrderInTx(ctx, q, ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox); err != nil {
+				completedOrd, err := completeOrderInTx(ctx, q, ord, params.ActorID, params.ActorRole, "Đã hoàn tiền phần trả hàng; đơn hàng hoàn tất cho các sản phẩm còn lại.", completedOutbox)
+				if err != nil {
 					return nil, err
 				}
+				ord = completedOrd
 			} else {
 				if params.RequirePromoReleasedOnFullReturn && !rr.PromoReleased {
 					return nil, ErrReturnNeedsPromoRelease
 				}
 				if err := markOrderReturnedInTx(params.Note); err != nil {
 					return nil, err
+				}
+			}
+		}
+		// T38 (L-38): When a RETURNED order's return finishes REFUNDED with a buyer-borne return
+		// shipping fee withheld and effective refunded + withheld fee covers TotalPayableVND,
+		// mark orders.payment_status = REFUNDED and sync checkout_groups.payment_status.
+		if statemachine.StringToStatus(ord.Status) == orderv1.OrderStatus_ORDER_STATUS_RETURNED &&
+			!strings.EqualFold(ord.PaymentStatus, "REFUNDED") {
+			if !timelineLoaded {
+				var tErr error
+				timeline, tErr = q.ListOrderTimelineByOrderID(ctx, ord.ID)
+				if tErr != nil {
+					return nil, tErr
+				}
+			}
+			rrAfter := rr
+			rrAfter.Status = statemachine.ReturnStatusToString(params.TargetStatus)
+			if ShouldMarkOrderRefundedForReturn(ord, timeline, rrAfter) {
+				if err := q.UpdateOrderPaymentStatus(ctx, db.UpdateOrderPaymentStatusParams{
+					ID:            ord.ID,
+					PaymentStatus: "REFUNDED",
+				}); err != nil {
+					return nil, err
+				}
+				ord.PaymentStatus = "REFUNDED"
+				// P3-1(a): serialize checkout_groups payment_status sync via group row lock (orders -> checkout_groups order).
+				if _, gErr := q.GetCheckoutGroupByIDForUpdate(ctx, ord.CheckoutGroupID); gErr == nil {
+					siblings, sErr := q.ListOrdersByCheckoutGroup(ctx, ord.CheckoutGroupID)
+					if sErr != nil {
+						return nil, sErr
+					}
+					if shouldMarkGroupRefunded(siblings, ord.ID, ord.Status, ord.PaymentStatus) {
+						if err := q.UpdateCheckoutGroupPaymentStatus(ctx, db.UpdateCheckoutGroupPaymentStatusParams{
+							ID:            ord.CheckoutGroupID,
+							PaymentStatus: "REFUNDED",
+							PaymentID:     "",
+						}); err != nil {
+							return nil, err
+						}
+					}
+				} else if !errors.Is(gErr, pgx.ErrNoRows) {
+					return nil, gErr
 				}
 			}
 		}

@@ -3195,6 +3195,45 @@ func (s *PostgresStore) saveOrderCompensationRefundLegs(ctx context.Context, ord
 	return merged, nil
 }
 
+// shouldMarkOrderRefundedForReturnTx checks ShouldMarkOrderRefundedForReturn inside a
+// RecordPaymentRefunded transaction when the order already has a REFUNDED return with a
+// buyer-borne return shipping fee withheld (T38 / L-38, order 2b).
+// Caller must already hold the orders row lock (FOR UPDATE) so reading return_requests is serialized.
+func shouldMarkOrderRefundedForReturnTx(
+	ctx context.Context,
+	q *db.Queries,
+	ord db.Order,
+	newRefunded int64,
+	currentRefundNote string,
+) (bool, error) {
+	if ord.TotalPayableVND <= 0 || strings.EqualFold(ord.PaymentStatus, "REFUNDED") {
+		return false, nil
+	}
+	rr, err := q.GetReturnRequestByOrderID(ctx, ord.ID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDED {
+		return false, nil
+	}
+	timeline, err := q.ListOrderTimelineByOrderID(ctx, ord.ID)
+	if err != nil {
+		return false, err
+	}
+	timeline = append(timeline, db.OrderTimelineEvent{
+		OrderID:   ord.ID,
+		ActorID:   "payment-service",
+		ActorRole: "system",
+		Note:      currentRefundNote,
+	})
+	ordAfter := ord
+	ordAfter.RefundedVND = newRefunded
+	return ShouldMarkOrderRefundedForReturn(ordAfter, timeline, rr), nil
+}
+
 func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params PaymentRefundedParams) (bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -3294,6 +3333,14 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 				nextPayStatus := ""
 				if ord.TotalPayableVND > 0 && newRefunded >= ord.TotalPayableVND {
 					nextPayStatus = "REFUNDED"
+				} else {
+					markRefunded, rErr := shouldMarkOrderRefundedForReturnTx(ctx, q, ord, newRefunded, note)
+					if rErr != nil {
+						return false, rErr
+					}
+					if markRefunded {
+						nextPayStatus = "REFUNDED"
+					}
 				}
 				if err := q.UpdateOrderRefunded(ctx, db.UpdateOrderRefundedParams{
 					ID:                    ord.ID,
@@ -3359,6 +3406,13 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 				}
 			}
 			remainingToRecord := params.AmountVND
+			anySubOrderMarkedRefunded := false
+			updatedGroupOrders := make([]db.Order, len(groupOrders))
+			copy(updatedGroupOrders, groupOrders)
+			groupOrderIdx := make(map[string]int, len(updatedGroupOrders))
+			for i, o := range updatedGroupOrders {
+				groupOrderIdx[o.ID] = i
+			}
 			for _, target := range matched {
 				if isFullGroupRefund {
 					delta := max64(0, target.TotalPayableVND-target.RefundedVND)
@@ -3383,6 +3437,14 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 						targetPayStatus := ""
 						if target.TotalPayableVND > 0 && newRef >= target.TotalPayableVND {
 							targetPayStatus = "REFUNDED"
+						} else {
+							markRefunded, rErr := shouldMarkOrderRefundedForReturnTx(ctx, q, target, newRef, note)
+							if rErr != nil {
+								return false, rErr
+							}
+							if markRefunded {
+								targetPayStatus = "REFUNDED"
+							}
 						}
 						if err := q.UpdateOrderRefunded(ctx, db.UpdateOrderRefundedParams{
 							ID:                    target.ID,
@@ -3391,6 +3453,13 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 							PaymentStatus:         targetPayStatus,
 						}); err != nil {
 							return false, err
+						}
+						if targetPayStatus == "REFUNDED" {
+							anySubOrderMarkedRefunded = true
+							if idx, ok := groupOrderIdx[target.ID]; ok {
+								updatedGroupOrders[idx].RefundedVND = newRef
+								updatedGroupOrders[idx].PaymentStatus = "REFUNDED"
+							}
 						}
 					}
 				}
@@ -3402,6 +3471,15 @@ func (s *PostgresStore) RecordPaymentRefunded(ctx context.Context, params Paymen
 					ActorID:    "payment-service",
 					ActorRole:  "system",
 					Note:       note,
+				}); err != nil {
+					return false, err
+				}
+			}
+			if !isFullGroupRefund && anySubOrderMarkedRefunded && shouldMarkGroupRefunded(updatedGroupOrders, "", "", "") {
+				if err := q.UpdateCheckoutGroupPaymentStatus(ctx, db.UpdateCheckoutGroupPaymentStatusParams{
+					ID:            params.OrderID,
+					PaymentStatus: "REFUNDED",
+					PaymentID:     "",
 				}); err != nil {
 					return false, err
 				}

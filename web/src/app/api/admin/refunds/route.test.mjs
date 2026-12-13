@@ -85,7 +85,7 @@ registerHooks({
   },
 });
 
-const { GET } = await import("./route.ts");
+const { GET, POST } = await import("./route.ts");
 
 function jsonRes(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -94,10 +94,23 @@ function jsonRes(body, status = 200) {
   });
 }
 
-function makeNextRequest(rawUrl) {
-  const req = new Request(rawUrl);
+function makeNextRequest(rawUrl, init) {
+  const req = new Request(rawUrl, init);
   Object.defineProperty(req, "nextUrl", { value: new URL(rawUrl) });
   return req;
+}
+
+function makeManualRefundPostRequest(body, idemKey = "manual-refund-t39-001") {
+  return makeNextRequest("http://nexusmart.localhost/api/admin/refunds", {
+    method: "POST",
+    headers: {
+      Host: "nexusmart.localhost",
+      Origin: "http://nexusmart.localhost",
+      "Content-Type": "application/json",
+      "Idempotency-Key": idemKey,
+    },
+    body: JSON.stringify(body),
+  });
 }
 
 function installMockFetch(handler) {
@@ -204,6 +217,80 @@ test("GET /api/admin/refunds rejects invalid or oversized order_code with 400 be
       false,
       "invalid order_code must be rejected before calling gateway"
     );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("POST /api/admin/refunds returns clear Vietnamese message on 409 REFUND_EXCEEDS_PAID", async () => {
+  mockState.role = "admin";
+  const paymentId = "04ac226e-0000-4000-8000-000000000001";
+  const orderId = "132267b9-0bee-4f2d-8123-000000000001";
+  const mock = installMockFetch((url) => {
+    assert.equal(url.pathname, `/api/v1/admin/payments/${paymentId}/refund`);
+    return jsonRes(
+      {
+        error: {
+          code: "REFUND_EXCEEDS_PAID",
+          message: "REFUND_EXCEEDS_PAID: refund exceeds paid amount: remaining=0 requested=18000",
+        },
+      },
+      409
+    );
+  });
+  try {
+    const res = await POST(
+      makeManualRefundPostRequest({
+        payment_id: paymentId,
+        order_id: orderId,
+        amount_vnd: 18000,
+        reason: "Hoàn tiền thủ công kiểm tra hạn mức",
+      })
+    );
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.error.code, "REFUND_EXCEEDS_PAID");
+    assert.equal(
+      body.error.message,
+      "Số tiền hoàn vượt quá số tiền còn có thể hoàn của đơn hàng này (đã trừ các khoản đã hoàn và phí trả hàng khách hàng chịu). Vui lòng kiểm tra lại số tiền cần hoàn."
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("POST /api/admin/refunds keeps generic message for 409 ALREADY_EXISTS", async () => {
+  mockState.role = "admin";
+  const paymentId = "04ac226e-0000-4000-8000-000000000002";
+  const orderId = "132267b9-0bee-4f2d-8123-000000000002";
+  const mock = installMockFetch((url) => {
+    assert.equal(url.pathname, `/api/v1/admin/payments/${paymentId}/refund`);
+    return jsonRes(
+      {
+        error: {
+          code: "ALREADY_EXISTS",
+          message: "cannot refund uncollected COD payment",
+        },
+      },
+      409
+    );
+  });
+  try {
+    const res = await POST(
+      makeManualRefundPostRequest(
+        {
+          payment_id: paymentId,
+          order_id: orderId,
+          amount_vnd: 18000,
+          reason: "Thử trùng khóa idempotency",
+        },
+        "manual-refund-t39-dup"
+      )
+    );
+    assert.equal(res.status, 409);
+    const body = await res.json();
+    assert.equal(body.error.code, "ALREADY_EXISTS");
+    assert.equal(body.error.message, "Thông tin đã tồn tại trong hệ thống. Vui lòng kiểm tra lại.");
   } finally {
     mock.restore();
   }

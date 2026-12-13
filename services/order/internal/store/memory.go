@@ -2740,6 +2740,32 @@ func (m *MemoryStore) saveOrderCompensationRefundLegs(orderID string, legs []Ref
 	return merged, nil
 }
 
+func (m *MemoryStore) shouldMarkOrderRefundedForReturnLocked(ord db.Order, newRefunded int64, currentRefundNote string) bool {
+	if ord.TotalPayableVND <= 0 || strings.EqualFold(ord.PaymentStatus, "REFUNDED") {
+		return false
+	}
+	for _, rr := range m.returnRequests {
+		if rr.OrderID != ord.ID {
+			continue
+		}
+		if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDED {
+			return false
+		}
+		timeline := make([]db.OrderTimelineEvent, len(m.timelines[ord.ID])+1)
+		copy(timeline, m.timelines[ord.ID])
+		timeline[len(m.timelines[ord.ID])] = db.OrderTimelineEvent{
+			OrderID:   ord.ID,
+			ActorID:   "payment-service",
+			ActorRole: "system",
+			Note:      currentRefundNote,
+		}
+		ordAfter := ord
+		ordAfter.RefundedVND = newRefunded
+		return ShouldMarkOrderRefundedForReturn(ordAfter, timeline, rr)
+	}
+	return false
+}
+
 func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRefundedParams) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -2795,6 +2821,8 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 			ord.RefundedVND += delta
 			ord.SettlementRefundedVND = nextSettlementRefundedVND(ord, delta, ord.RefundedVND, params.IsPostSettlement)
 			if ord.TotalPayableVND > 0 && ord.RefundedVND >= ord.TotalPayableVND {
+				ord.PaymentStatus = "REFUNDED"
+			} else if m.shouldMarkOrderRefundedForReturnLocked(ord, ord.RefundedVND, note) {
 				ord.PaymentStatus = "REFUNDED"
 			}
 			ord.UpdatedAt = now
@@ -2861,6 +2889,7 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 		}
 	}
 	remainingToRecord := params.AmountVND
+	anySubOrderMarkedRefunded := false
 	for _, ord := range matched {
 		if isFullGroupRefund {
 			delta := max64(0, ord.TotalPayableVND-ord.RefundedVND)
@@ -2878,6 +2907,10 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 				ord.SettlementRefundedVND = nextSettlementRefundedVND(ord, add, ord.RefundedVND, params.IsPostSettlement)
 				if ord.TotalPayableVND > 0 && ord.RefundedVND >= ord.TotalPayableVND {
 					ord.PaymentStatus = "REFUNDED"
+					anySubOrderMarkedRefunded = true
+				} else if m.shouldMarkOrderRefundedForReturnLocked(ord, ord.RefundedVND, note) {
+					ord.PaymentStatus = "REFUNDED"
+					anySubOrderMarkedRefunded = true
 				}
 				ord.UpdatedAt = now
 				m.orders[ord.ID] = ord
@@ -2893,6 +2926,21 @@ func (m *MemoryStore) RecordPaymentRefunded(_ context.Context, params PaymentRef
 			Note:       note,
 			CreatedAt:  now,
 		})
+	}
+	if !isFullGroupRefund && anySubOrderMarkedRefunded {
+		var groupOrders []db.Order
+		for _, sib := range m.orders {
+			if sib.CheckoutGroupID == params.OrderID {
+				groupOrders = append(groupOrders, sib)
+			}
+		}
+		if shouldMarkGroupRefunded(groupOrders, "", "", "") {
+			if g, ok := m.groups[params.OrderID]; ok {
+				g.PaymentStatus = "REFUNDED"
+				g.UpdatedAt = now
+				m.groups[params.OrderID] = g
+			}
+		}
 	}
 	return false, nil
 }

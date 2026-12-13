@@ -204,13 +204,25 @@ export function computeReconciliationShortfallVnd(
 }
 
 /**
- * Eligible for UC-A14 REQUEST_TOPUP when the item is a non-COD underpayment linked to an expected
- * order payment (`actual_amount_vnd < expected_amount_vnd`).
+ * Mirrors server `reconciliation_provider_matches_method` (`services/payment/src/domain.rs`):
+ * `zalopay*` and `cod*` transfers cannot match a `VIETQR` payment for `REQUEST_TOPUP`.
+ * All other providers (including `payment_gateway` fallback and empty provider) remain eligible
+ * on the UI; the server still verifies `payment.method == "VIETQR"`.
+ */
+function isTopupIneligibleReconciliationProvider(provider: string | null | undefined): boolean {
+  const normalized = (provider ?? "").trim().toLowerCase();
+  return normalized.startsWith("zalopay") || normalized.startsWith("cod");
+}
+
+/**
+ * Eligible for UC-A14 REQUEST_TOPUP when the item is a non-COD, non-ZaloPay underpayment linked to
+ * an expected order payment (`actual_amount_vnd < expected_amount_vnd`).
  */
 export function canRequestReconciliationTopup(
   item:
     | Pick<
         AdminReconciliationQueueItem,
+        | "provider"
         | "expected_payment_id"
         | "expected_amount_vnd"
         | "actual_amount_vnd"
@@ -221,6 +233,7 @@ export function canRequestReconciliationTopup(
     | undefined
 ): boolean {
   if (!item) return false;
+  if (isTopupIneligibleReconciliationProvider(item.provider)) return false;
   if (!(item.expected_payment_id ?? "").trim()) return false;
   if ((item.source_type ?? "").trim().toLowerCase() === "cod_file") return false;
   return computeReconciliationShortfallVnd(item) > 0;
