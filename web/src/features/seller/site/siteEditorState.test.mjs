@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { endsWithSentencePunctuation } from "../sellerHelpers.ts";
 import { createDefaultTemplateConfig } from "./siteEditorUtils.ts";
 import {
   buildSaveDraftRequestBody,
@@ -381,4 +382,27 @@ test("U10: resolveDefaultPreviewDevice chooses 390 below 768px and 1440 at or ab
   assert.equal(resolveDefaultPreviewDevice(767), "390");
   assert.equal(resolveDefaultPreviewDevice(768), "1440");
   assert.equal(resolveDefaultPreviewDevice(1440), "1440");
+});
+
+// --- J: Suspended reason punctuation ---
+
+test("J: SellerSiteEditorClient avoids duplicate period after suspended_reason", () => {
+  const src = readFileSync(resolve(__dirname, "SellerSiteEditorClient.tsx"), "utf8");
+  assert.ok(
+    /import\s*\{[^}]*\bendsWithSentencePunctuation\b[^}]*\}\s*from\s*["'][^"']*sellerHelpers["']/.test(
+      src
+    ),
+    "SellerSiteEditorClient must import endsWithSentencePunctuation from sellerHelpers"
+  );
+  assert.ok(
+    src.includes("endsWithSentencePunctuation("),
+    "SellerSiteEditorClient must call endsWithSentencePunctuation when formatting suspended_reason"
+  );
+  assert.equal(
+    src.includes("`Lý do: ${site.suspended_reason}. `"),
+    false,
+    "SellerSiteEditorClient must not unconditionally append a period after suspended_reason"
+  );
+  assert.equal(endsWithSentencePunctuation("Vi phạm chính sách."), true);
+  assert.equal(endsWithSentencePunctuation("Vi phạm chính sách"), false);
 });

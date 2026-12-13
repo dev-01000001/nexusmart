@@ -161,7 +161,7 @@ test("POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After 
         upstream: { code: "BUDGET_EXCEEDED", message: "budget cap", retryAfter: "3600" },
         wantCode: "BUDGET_EXCEEDED",
         wantRetry: "3600",
-        wantMsg: /ngân sách/i,
+        wantMsg: /giới hạn sử dụng/i,
       },
       {
         upstream: { code: "ABUSE_LOCKED", message: "locked", retryAfter: "900" },
@@ -178,7 +178,8 @@ test("POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After 
       {
         upstream: {
           code: "RESOURCE_EXHAUSTED",
-          message: "Yêu cầu kết nối nhân viên hỗ trợ đang được xử lý. Vui lòng thử lại sau giây lát.",
+          message:
+            "Yêu cầu kết nối nhân viên hỗ trợ đang được xử lý. Vui lòng thử lại sau giây lát.",
           retryAfter: "3",
         },
         wantCode: "HANDOFF_IN_PROGRESS",
@@ -189,7 +190,7 @@ test("POST /api/assistant/handoff preserves allowlisted 429 codes + Retry-After 
         upstream: { code: "UNKNOWN_LIMIT", message: "rate limit", retryAfter: "60" },
         wantCode: "RATE_LIMITED",
         wantRetry: "60",
-        wantMsg: /vừa yêu cầu hỗ trợ/i,
+        wantMsg: /vừa gửi phiếu hỗ trợ/i,
       },
     ];
 

@@ -350,8 +350,8 @@ export function SellerSiteDomainsSection({
   const renderDnsRecords = (records: DomainVerificationRecord[]) => (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Đăng nhập vào trang quản lý nơi bạn đã mua tên miền, mở mục quản lý DNS và thêm đầy đủ các
-        bản ghi bên dưới. Sau khi lưu, quay lại đây và chọn Kiểm tra lại.
+        Đăng nhập trang quản lý của nhà cung cấp tên miền, mở mục quản lý DNS và thêm đầy đủ các bản
+        ghi bên dưới. Sau khi lưu, quay lại đây và chọn Kiểm tra lại.
       </p>
 
       {/* Desktop DNS Table */}
@@ -641,8 +641,8 @@ export function SellerSiteDomainsSection({
         <div className="space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Tên miền riêng</h2>
           <p className="text-sm text-muted-foreground">
-            Kết nối tên miền thương hiệu của riêng bạn qua bản ghi DNS. Khi xác minh hoàn tất, địa
-            chỉ mặc định sẽ tự động chuyển hướng về tên miền riêng.
+            Kết nối tên miền riêng của cửa hàng qua bản ghi DNS. Khi xác minh hoàn tất, địa chỉ mặc
+            định sẽ tự động chuyển hướng về tên miền riêng.
           </p>
         </div>
 
@@ -674,7 +674,7 @@ export function SellerSiteDomainsSection({
             {!site ? (
               <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
                 <p className="text-sm text-muted-foreground">
-                  Bạn cần tạo và lưu cấu hình website cửa hàng trước khi kết nối tên miền riêng.
+                  Cần tạo và lưu cấu hình website cửa hàng trước khi kết nối tên miền riêng.
                 </p>
                 {onSwitchToTheme ? (
                   <Button type="button" size="sm" onClick={onSwitchToTheme}>
@@ -887,7 +887,7 @@ export function SellerSiteDomainsSection({
           {customDomain ? (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Bạn có chắc muốn gỡ tên miền riêng?</AlertDialogTitle>
+                <AlertDialogTitle>Gỡ tên miền riêng?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Sau khi gỡ tên miền <strong>{customDomain.host}</strong>, cửa hàng sẽ quay lại
                   dùng địa chỉ mặc định <strong>{defaultHost}</strong>.

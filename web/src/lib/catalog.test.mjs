@@ -60,7 +60,7 @@ registerHooks({
   },
 });
 
-const { loadCatalogLookups } = await import("./catalog.ts");
+const { fetchShopProductsBySkuIds, loadCatalogLookups } = await import("./catalog.ts");
 const {
   collectCategoryBranchSlugs,
   extendCategoryIndexForShopProducts,
@@ -232,8 +232,14 @@ test("mergeProducts uses backend-resolved category for content-enriched products
   const midCat = categoryIndex.categories.find((c) => c.slug === "ao-khoac");
   assert.equal(leafCat?.parentSlug, "ao-khoac");
   assert.equal(midCat?.parentSlug, "thoi-trang");
-  assert.equal(collectCategoryBranchSlugs(categoryIndex.categories, "ao-khoac").has("ao-khoac-gio"), true);
-  assert.equal(collectCategoryBranchSlugs(categoryIndex.categories, "thoi-trang").has("ao-khoac-gio"), true);
+  assert.equal(
+    collectCategoryBranchSlugs(categoryIndex.categories, "ao-khoac").has("ao-khoac-gio"),
+    true
+  );
+  assert.equal(
+    collectCategoryBranchSlugs(categoryIndex.categories, "thoi-trang").has("ao-khoac-gio"),
+    true
+  );
 });
 
 test("mergeProducts preserves maxPrice when active SKUs have distinct prices", () => {
@@ -347,4 +353,76 @@ test("mergeProducts drops content originalPrice when it does not exceed max vari
     shopIdByBackend: new Map(),
   });
   assert.equal(kept.originalPrice, 299000);
+});
+
+test("fetchShopProductsBySkuIds splits 150 SKUs into 2 shop-scoped batches <=100, drops foreign shops, and ignores failed batches", async () => {
+  const origFetch = globalThis.fetch;
+  const shopId = "shop-batch-1";
+  const makeGwProd = (id, skuId, ownerShopId = shopId) => ({
+    id,
+    shop_id: ownerShopId,
+    category_id: "cat-1",
+    name: `SP ${id}`,
+    slug: id,
+    status: "APPROVED",
+    skus: [{ id: skuId, sku_code: skuId, price_vnd: 100000, available_stock: 5, is_active: true }],
+  });
+
+  try {
+    // 1. 150 unique SKUs (+ duplicates): 2 calls, <=100 each, shop_id on every call, foreign shop dropped
+    const calls = [];
+    globalThis.fetch = async (rawUrl) => {
+      const url = new URL(String(rawUrl));
+      const ids = (url.searchParams.get("sku_ids") ?? "").split(",").filter(Boolean);
+      calls.push({
+        shopId: url.searchParams.get("shop_id"),
+        pageSize: url.searchParams.get("page_size"),
+        count: ids.length,
+      });
+      return jsonRes({
+        items: [
+          makeGwProd(`prod-for-${ids[0]}`, ids[0], shopId),
+          makeGwProd(`foreign-for-${ids[0]}`, ids[0], "shop-other-999"),
+        ],
+        total: 2,
+      });
+    };
+
+    const skuIds = Array.from({ length: 150 }, (_, i) => `sku-b-${String(i).padStart(3, "0")}`);
+    const products = await fetchShopProductsBySkuIds([...skuIds, skuIds[0], skuIds[1]], shopId);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(
+      calls.map((c) => c.count).sort((a, b) => b - a),
+      [100, 50]
+    );
+    for (const c of calls) {
+      assert.equal(c.shopId, shopId);
+      assert.equal(c.pageSize, "100");
+      assert.ok(c.count <= 100);
+    }
+    assert.equal(products.length, 2);
+    assert.ok(products.every((p) => p.shop_id === shopId));
+
+    // 2. Partial batch failure (500 on one batch): does not throw, keeps products from healthy batch
+    let partialIdx = 0;
+    globalThis.fetch = async (rawUrl) => {
+      const url = new URL(String(rawUrl));
+      const ids = (url.searchParams.get("sku_ids") ?? "").split(",").filter(Boolean);
+      partialIdx += 1;
+      if (partialIdx === 1) {
+        return jsonRes({ error: { code: "INTERNAL", message: "boom" } }, 500);
+      }
+      return jsonRes({ items: [makeGwProd(`ok-${ids[0]}`, ids[0], shopId)], total: 1 });
+    };
+
+    const partialSkus = Array.from(
+      { length: 120 },
+      (_, i) => `sku-err-${String(i).padStart(3, "0")}`
+    );
+    const partial = await fetchShopProductsBySkuIds(partialSkus, shopId);
+    assert.equal(partial.length, 1);
+    assert.equal(partial[0].shop_id, shopId);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

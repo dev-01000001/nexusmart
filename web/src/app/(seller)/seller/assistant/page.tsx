@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { loadSellerShop, requireSellerPage } from "@/features/seller/sellerServer";
+import { loadSellerSiteSummaryServer } from "@/features/seller/site/siteServer";
 import {
   SellerAssistantClient,
   type SellerAssistantTab,
@@ -30,9 +31,10 @@ interface SellerAssistantPageProps {
 }
 
 export default async function SellerAssistantPage({ searchParams }: SellerAssistantPageProps) {
-  const [session, shopRes, sp] = await Promise.all([
+  const [session, shopRes, site, sp] = await Promise.all([
     requireSellerPage(),
     loadSellerShop(),
+    loadSellerSiteSummaryServer(),
     searchParams ?? Promise.resolve<{ tab?: string | string[] }>({}),
   ]);
 
@@ -45,6 +47,7 @@ export default async function SellerAssistantPage({ searchParams }: SellerAssist
         initialTab={initialTab}
         shopId={session.user.shopId}
         shopName={shopRes.data?.name || "Cửa hàng"}
+        previewSiteUrl={site.url}
       />
     </SellerSuspense>
   );

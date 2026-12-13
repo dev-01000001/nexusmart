@@ -759,8 +759,8 @@ export function SiteNavigationEditor({
           <AlertDialogHeader>
             <AlertDialogTitle>Dùng lại menu mặc định?</AlertDialogTitle>
             <AlertDialogDescription>
-              Các mục menu riêng bạn đã chỉnh trong bản nháp sẽ được đặt lại về trống để website
-              hiển thị lại 4 mục mặc định (Sản phẩm, Flash Sale, Mã giảm giá, Giới thiệu).
+              Các mục menu đã chỉnh trong bản nháp sẽ được đặt lại về trống để website hiển thị lại
+              4 mục mặc định (Sản phẩm, Flash Sale, Mã giảm giá, Giới thiệu).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

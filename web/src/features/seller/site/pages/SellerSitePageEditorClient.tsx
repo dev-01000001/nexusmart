@@ -370,7 +370,7 @@ export function SellerSitePageEditorClient({
       <SaveBar
         visible={dirty && !isSuspended}
         saving={saving}
-        message="Bạn có thay đổi chưa lưu trong bản nháp trang"
+        message="Có thay đổi chưa lưu trong bản nháp trang"
         onDiscard={handleDiscard}
         onSave={() => void handleSaveDraftClick()}
       />

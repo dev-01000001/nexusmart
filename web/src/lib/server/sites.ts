@@ -35,6 +35,7 @@ import {
   type SiteFlashSaleItem,
   type SiteFlashSaleSlot,
 } from "@/lib/catalog-map";
+import { fetchMissingSkuProducts } from "@/lib/catalog";
 import {
   parseSiteConfig,
   type PublicSitePayload,
@@ -429,7 +430,19 @@ export async function loadShopSiteRenderData(
       shop.id
     );
     if (shopLiveSales.length > 0) {
-      flashSlots = buildFlashSlots(shopLiveSales, products, Date.now());
+      const flashSkuIds = shopLiveSales.flatMap((fs) => (fs.items ?? []).map((it) => it.sku_id));
+      const { products: extraFlash } = await fetchMissingSkuProducts(
+        products,
+        flashSkuIds,
+        shop.id,
+        mergeCtx,
+        { gwCats, cacheOpts }
+      );
+      flashSlots = buildFlashSlots(
+        shopLiveSales,
+        extraFlash.length > 0 ? [...products, ...extraFlash] : products,
+        Date.now()
+      );
       if (flashSlots.length > 0) {
         products = markFlashProducts(products, flashSlots);
       }

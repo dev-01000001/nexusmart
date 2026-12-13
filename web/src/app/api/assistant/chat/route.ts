@@ -32,7 +32,8 @@ export const POST = apiRoute(
       } catch (err) {
         if (err instanceof GatewayError && err.kind === "unauthenticated") {
           throw new GatewayError("forbidden", "SELLER_SESSION_REQUIRED", "", err.traceId, {
-            safeMessage: "Chỉ tài khoản người bán mới được dùng chế độ chạy thử.",
+            safeMessage:
+              "Chỉ tài khoản người bán mới được dùng chế độ chạy thử. Vui lòng đăng nhập bằng tài khoản người bán.",
             safeMessageSpecific: true,
           });
         }
@@ -100,8 +101,8 @@ export const POST = apiRoute(
   {
     messages: {
       INVALID_MESSAGES: "Vui lòng nhập nội dung câu hỏi hợp lệ (tối đa 2.000 ký tự).",
-      INVALID_CONVERSATION_ID: "Mã hội thoại không hợp lệ.",
-      INVALID_PREVIEW: "Trạng thái chạy thử không hợp lệ.",
+      INVALID_CONVERSATION_ID: "Mã hội thoại không hợp lệ. Vui lòng tạo hội thoại mới và thử lại.",
+      INVALID_PREVIEW: "Trạng thái chạy thử không hợp lệ. Vui lòng tải lại trang và thử lại.",
       rate_limited: CHAT_RATE_LIMITED_MESSAGE,
       unavailable:
         "Trợ lý AI đang tạm gián đoạn. Bạn có thể nhắn trực tiếp cho nhân viên cửa hàng.",

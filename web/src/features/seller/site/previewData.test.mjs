@@ -176,3 +176,86 @@ test("R3: SitePreviewContent hides cart voucher row when no real voucher exists 
     "Cart voucher row must only render when a real voucher code exists"
   );
 });
+
+test("K: buildPreviewStorefrontDataset defaults hasFlashSale to true and respects false", () => {
+  const defaultDataset = buildPreviewStorefrontDataset({
+    shopId: "shop-1",
+    shopName: "Cửa hàng thử nghiệm",
+    products: [],
+    categories: [],
+    vouchers: [],
+    sellerProducts: [],
+  });
+  assert.equal(defaultDataset.hasFlashSale, true);
+
+  const noFlashDataset = buildPreviewStorefrontDataset({
+    shopId: "shop-1",
+    shopName: "Cửa hàng thử nghiệm",
+    products: [],
+    categories: [],
+    vouchers: [],
+    sellerProducts: [],
+    hasFlashSale: false,
+  });
+  assert.equal(noFlashDataset.hasFlashSale, false);
+});
+
+test("K: seller site and preview server pages import and call loadShopHasFlashSale", () => {
+  const pageFiles = [
+    "app/(seller)/seller/site/page.tsx",
+    "app/(seller)/seller/site/preview/page.tsx",
+  ];
+  for (const relPath of pageFiles) {
+    const src = readFileSync(resolve(WEB_SRC, relPath), "utf8");
+    assert.ok(
+      /import\s*\{[^}]*\bloadShopHasFlashSale\b[^}]*\}\s*from\s*["']@\/features\/site\/siteFlashNav\.server["']/.test(
+        src
+      ),
+      `${relPath} must import loadShopHasFlashSale from siteFlashNav.server`
+    );
+    assert.ok(
+      src.includes("loadShopHasFlashSale("),
+      `${relPath} must call loadShopHasFlashSale(`
+    );
+  }
+});
+
+test("K: SitePreviewContent forwards hasFlashSale to SiteShell", () => {
+  const src = readFileSync(resolve(__dirname, "SitePreviewContent.tsx"), "utf8");
+  const start = src.indexOf("<SiteShell");
+  const end = src.indexOf(">", start);
+  assert.ok(start > 0 && end > start, "locate <SiteShell> in SitePreviewContent.tsx");
+  const block = src.slice(start, end);
+  assert.ok(
+    block.includes("hasFlashSale={hasFlashSale}"),
+    "SiteShell in SitePreviewContent.tsx must pass hasFlashSale={hasFlashSale}"
+  );
+});
+
+test("K: all 5 SitePreviewContent call sites pass hasFlashSale prop", () => {
+  const expectedByFile = [
+    ["SellerSiteEditorClient.tsx", 2],
+    ["TemplateGalleryTab.tsx", 1],
+    ["TemplateCodeEditorTab.tsx", 1],
+    ["SiteDraftPreviewClient.tsx", 1],
+  ];
+
+  let totalCallSites = 0;
+  for (const [fileName, expectedCount] of expectedByFile) {
+    const src = readFileSync(resolve(__dirname, fileName), "utf8");
+    const matches = src.match(/<SitePreviewContent\b[\s\S]*?\/>/g) ?? [];
+    assert.equal(
+      matches.length,
+      expectedCount,
+      `${fileName} must render <SitePreviewContent ${expectedCount} time(s)`
+    );
+    for (const [idx, block] of matches.entries()) {
+      assert.ok(
+        /\bhasFlashSale=/.test(block),
+        `${fileName} <SitePreviewContent #${idx + 1} must pass hasFlashSale=`
+      );
+    }
+    totalCallSites += matches.length;
+  }
+  assert.equal(totalCallSites, 5);
+});

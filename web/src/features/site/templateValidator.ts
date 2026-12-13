@@ -544,17 +544,17 @@ export function validateShopMediaOwnership(raw: string, shopId: string): string 
   }
   const owner = shopId.trim().toLowerCase();
   if (!path.startsWith("/media/shops/") || !owner || hasQueryOrFragment || /[%?#;]/.test(path)) {
-    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng. Vui lòng chọn ảnh trong thư viện hoặc tải ảnh lên.";
   }
   const rest = path.slice("/media/shops/".length);
   const slashIdx = rest.indexOf("/");
   if (slashIdx <= 0) {
-    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng. Vui lòng chọn ảnh trong thư viện hoặc tải ảnh lên.";
   }
   const mediaShopId = rest.slice(0, slashIdx);
   const filename = rest.slice(slashIdx + 1);
   if (mediaShopId !== owner || !SHOP_MEDIA_FILE_RE.test(filename)) {
-    return "Ảnh phải thuộc thư viện ảnh của cửa hàng bạn.";
+    return "Ảnh phải thuộc thư viện ảnh của cửa hàng. Vui lòng chọn ảnh trong thư viện hoặc tải ảnh lên.";
   }
   return null;
 }

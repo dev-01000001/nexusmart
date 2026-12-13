@@ -139,7 +139,7 @@ func (s *Service) RefreshReviewSummary(ctx context.Context, productID, shopID st
 			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "seller shop claim missing", 0)
 		}
 		if shopID != "" && shopID != sellerShop {
-			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền làm mới tóm tắt đánh giá cho cửa hàng khác.", 0)
+			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Tài khoản này không có quyền làm mới tóm tắt đánh giá cho cửa hàng khác.", 0)
 		}
 		if s.products == nil {
 			return nil, fmt.Errorf("product verifier not configured")
@@ -159,7 +159,7 @@ func (s *Service) RefreshReviewSummary(ctx context.Context, productID, shopID st
 			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy sản phẩm.", 0)
 		}
 		if strings.TrimSpace(prod.ShopID) == "" || prod.ShopID != sellerShop {
-			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền làm mới tóm tắt đánh giá cho sản phẩm của cửa hàng khác.", 0)
+			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Tài khoản này không có quyền làm mới tóm tắt đánh giá cho sản phẩm của cửa hàng khác.", 0)
 		}
 		shopID = prod.ShopID
 	}

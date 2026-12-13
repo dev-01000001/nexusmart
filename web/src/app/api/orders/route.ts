@@ -1,4 +1,4 @@
-import { loadCatalogLookups } from "@/lib/catalog";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
@@ -49,7 +49,7 @@ export const GET = apiRoute(async (req) => {
     );
   }
 
-  const catalog = await loadCatalogLookups();
+  const catalog = await loadOrderCatalogLookups(scoped, site.shopId);
   const items = scoped.map((o) => mapGatewayOrder(o, catalog.lookups));
 
   return Response.json(

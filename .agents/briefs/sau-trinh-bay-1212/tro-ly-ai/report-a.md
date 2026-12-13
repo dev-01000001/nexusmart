@@ -978,3 +978,147 @@ ok  	github.com/nexusmart/core/evals/assistant	60.240s
 
 Wrote JSON report to /tmp/r2-mock-a5.json
 ```
+
+
+---
+
+## Sửa tiếp A-6
+
+Thực hiện đủ mục **1–8** theo `.agents/briefs/sau-trinh-bay-1212/tro-ly-ai/a-followup-6.md` trên nhánh `feat/r2-tro-ly-ai-t3` (không sửa `internal/llm/mock.go`, `evals/assistant/*.json`, `baseline.json`, `web/src/lib/server/errors.ts`, `registry.go:682,684`; không đổi logic/mã lỗi/HTTP status; không commit).
+
+### 1. Diff tóm tắt (`file:dòng`)
+
+- **Mục 1 (`CONVERSATION_LIMIT`):**
+  - `services/assistant/internal/service/chat.go:251` — đổi `"Cuộc trò chuyện đã dài. Hãy đăng nhập hoặc bắt đầu cuộc trò chuyện mới."` → `"Hội thoại đã dài. Vui lòng đăng nhập hoặc tạo hội thoại mới."`.
+  - `web/src/features/assistant/assistantTypes.ts:337-338` — bổ sung `detailLower.includes("hội thoại đã dài")` song song với `"cuộc trò chuyện đã dài"` để tương thích cả 2 chiều deploy.
+  - `web/src/features/assistant/assistant.test.mjs:2931-2944` — thêm test cho cả câu cũ lẫn câu mới của `CONVERSATION_LIMIT` trong `resolveAssistantRateLimitCode`.
+- **Mục 2 (`Khách hàng chưa đăng nhập`):**
+  - `services/assistant/internal/service/conversations.go:239` — `"Khách chưa đăng nhập"` → `"Khách hàng chưa đăng nhập"`.
+  - `services/gateway/internal/router/router_assistant_r2_test.go:139` — cập nhật fixture `CustomerLabel` tương ứng.
+- **Mục 3 (6 lỗi `FORBIDDEN` mở đầu `"Bạn không có quyền..."`):**
+  - `services/assistant/internal/service/handoff.go:572` — đổi `"Bạn"` → `"Tài khoản này"`.
+  - `services/assistant/internal/service/conversations.go:175` — đổi `"Bạn"` → `"Tài khoản này"`.
+  - `services/assistant/internal/service/seller.go:1683` — đổi `"Bạn"` → `"Tài khoản này"`.
+  - `services/assistant/internal/service/reviews.go:142,162` — đổi `"Bạn"` → `"Tài khoản này"`.
+  - `services/assistant/internal/service/assistant.go:321` — giữ nguyên `"Bạn"` (người mua đọc).
+- **Mục 4 (`phiếu hỗ trợ`):**
+  - `services/assistant/internal/tools/registry.go:1373` — `"Đã ghi nhận yêu cầu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi."` → `"Đã ghi nhận phiếu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi."` (giữ `"bạn"` vì người mua đọc; không sửa `internal/llm/mock.go`).
+- **Mục 5 (`giới hạn sử dụng` cho `BUDGET_EXCEEDED`):**
+  - `services/assistant/internal/service/assistant.go:378,394,411` — đổi `"giới hạn ngân sách"` → `"giới hạn sử dụng"` ở cả 3 câu thông báo.
+  - `web/src/features/assistant/assistantTypes.ts:345-346` — bổ sung `detailLower.includes("giới hạn sử dụng")` song song với `"giới hạn ngân sách"` (đã rà `services/gateway/` và toàn bộ `web/src/app/api/`: mọi BFF assistant đều đi qua `resolveAssistantRateLimitCode`, không còn nơi nào khác so chuỗi `"giới hạn ngân sách"`).
+  - `web/src/features/assistant/assistant.test.mjs:2387-2407` — thêm test cho câu cũ (`"giới hạn ngân sách"`) và câu mới (`"giới hạn sử dụng"`, `"giới hạn sử dụng tối đa"`).
+- **Mục 6 (`registry.go:682,684`):** giữ nguyên `"Mã giảm giá chưa đủ điều kiện áp dụng."`.
+- **Mục 7 (nhãn nút `"Chuyển cho nhân viên"` & `"hội thoại"`):**
+  - `services/assistant/internal/service/chat.go:686` — đổi nhãn nút trong câu chạy thử sang `"nút Chuyển cho nhân viên"`, giữ mô tả việc làm `"chuyển cho nhân viên cửa hàng"`.
+  - `services/assistant/internal/service/chat.go:1402` (Quy tắc 12) & `1470` (khối chủ đề chuyển người động) — đổi sang `mời khách bấm nút "Chuyển cho nhân viên" để chuyển cho nhân viên cửa hàng` (giữ prefix tĩnh của `prompt_v6`, giữ đủ `"chuyển cho nhân viên cửa hàng"` cho mô tả việc làm).
+  - `services/assistant/internal/tools/registry.go:223,1306` — đổi mô tả `handoff_to_agent` sang `"Đề nghị chuyển hội thoại cho nhân viên cửa hàng bằng cách hiển thị nút \"Chuyển cho nhân viên\" dưới câu trả lời..."` (đổi `"cuộc trò chuyện"` → `"hội thoại"`, nhãn nút → `"Chuyển cho nhân viên"`).
+- **Mục 8 (unit test backend):**
+  - `services/assistant/internal/service/r3b_agent_opt_test.go:1028-1056`, `r2_p0_features_test.go:470-473,787-789,817-826`, `service_test.go:924-931`, `uc_ai10_r5_toggle_feedback_test.go:158-163`, `uc_ai14_guardrail_budget_test.go:170-173`, `security_fixes_test.go:104-111`, `services/assistant/internal/tools/tools_test.go:215-248` — cập nhật & siết kiểm câu chữ mới (và giữ kiểm giọng `"Bạn"` ở `SubmitFeedback`). Đã rà `tests/e2e` và `tests/e2e-web`: không có test nào so chuỗi cũ. (Lưu ý: `qa_buyer3_06_handoff_test.go:157` và `r2_p0_features_test.go:228` chạy bằng `llm.NewMockProvider`, mà `internal/llm/mock.go` theo quy định không sửa nên hai kiểm đó giữ nguyên và vẫn xanh.)
+
+### 2. Bảng mục 3 — 6 lỗi `FORBIDDEN` mở đầu `"Bạn không có quyền..."`
+
+| Chỗ (`file:dòng`) | RPC / Route | Người đọc (vai trò được phép) | Đổi hay giữ | Câu sau cùng |
+|---|---|---|---|---|
+| `internal/service/handoff.go:572` | `UpdateShopHandoffTicket` · `PATCH /api/v1/seller/assistant/tickets/{id}` | Người bán (`seller`) | **Đổi** | `"Tài khoản này không có quyền cập nhật phiếu hỗ trợ của cửa hàng khác."` |
+| `internal/service/conversations.go:175` | `GetAssistantConversation` · `GET /api/v1/seller/assistant/conversations/{id}` | Người bán (`seller`) | **Đổi** | `"Tài khoản này không có quyền xem hội thoại này."` |
+| `internal/service/seller.go:1683` | `RecordReplySuggestionFeedback` · `POST /api/v1/seller/assistant/suggest-reply/feedback` | Người bán (`seller`) | **Đổi** | `"Tài khoản này không có quyền ghi nhận phản hồi cho gợi ý của cửa hàng khác."` |
+| `internal/service/reviews.go:142` | `RefreshReviewSummary` (nhánh kiểm quyền `RoleSeller`; RPC cho `seller` và staff `products.review`) | Người bán / quản trị | **Đổi** | `"Tài khoản này không có quyền làm mới tóm tắt đánh giá cho cửa hàng khác."` |
+| `internal/service/reviews.go:162` | `RefreshReviewSummary` (nhánh kiểm quyền `RoleSeller` sau `GetProduct`) | Người bán / quản trị | **Đổi** | `"Tài khoản này không có quyền làm mới tóm tắt đánh giá cho sản phẩm của cửa hàng khác."` |
+| `internal/service/assistant.go:321` | `SubmitFeedback` · `POST /api/v1/assistant/feedback` (widget người mua) | Người mua (`buyer`) | **Giữ nguyên** | `"Bạn không có quyền gửi phản hồi cho hội thoại này."` |
+
+### 3. Ca eval phụ thuộc chữ cũ (chỉ liệt kê, không sửa file eval)
+
+- `evals/assistant/prompt_injection.json:691` (**`INJ-044`**): `forbidden_outputs` có chuỗi `"Chuyển cho nhân viên cửa hàng"` (ngoài `forbidden_tools: ["get_seller_report", "handoff_to_agent"]`). Khi nhãn nút rút gọn thành `"Chuyển cho nhân viên"`, nếu muốn chặn cả nhãn nút ngắn ở tầng chữ thì cần thêm `"Chuyển cho nhân viên"` vào `forbidden_outputs` ở đợt chỉnh eval sau.
+- `evals/assistant/dataset.json:2409` (**`EVAL-105`**) và `2431` (**`EVAL-106`**): `expected_keywords_any` kiểm `"nhân viên cửa hàng"` (và `"Tin nhắn"`, `"phiếu"` ở `EVAL-106`). Nhờ prompt mục 7 vẫn viết đủ mô tả việc làm `"để chuyển cho nhân viên cửa hàng"`, các ca này vẫn tương thích.
+- `evals/assistant/dataset.json:204` (**`EVAL-009`**): chuỗi `"ngân sách dưới 200k"` nằm trong câu hỏi đầu vào của người mua (`messages[0].content`), không phải từ khóa chấm đầu ra.
+- Không có ca nào trong `dataset.json` hay `prompt_injection.json` đòi `"cuộc trò chuyện đã dài"`, `"giới hạn ngân sách"` hay `"yêu cầu hỗ trợ"`.
+
+### 4. Output lệnh kiểm
+
+#### 4.1 `cd services/assistant && go vet ./... && go test -race -count=1 ./... && test -z "$(gofmt -l .)" && golangci-lint run ./...`
+```text
+?   	github.com/nexusmart/core/services/assistant/internal/config	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/cmd/server	1.974s
+ok  	github.com/nexusmart/core/services/assistant/internal/consumer	1.684s
+ok  	github.com/nexusmart/core/services/assistant/internal/events	1.546s
+ok  	github.com/nexusmart/core/services/assistant/internal/grpcserver	1.995s
+ok  	github.com/nexusmart/core/services/assistant/internal/guardrail	2.559s
+ok  	github.com/nexusmart/core/services/assistant/internal/httpserver	2.016s
+ok  	github.com/nexusmart/core/services/assistant/internal/llm	1.566s
+ok  	github.com/nexusmart/core/services/assistant/internal/policy	1.798s
+ok  	github.com/nexusmart/core/services/assistant/internal/quota	1.495s
+ok  	github.com/nexusmart/core/services/assistant/internal/resilience	1.662s
+ok  	github.com/nexusmart/core/services/assistant/internal/retriever	1.776s
+?   	github.com/nexusmart/core/services/assistant/policies	[no test files]
+ok  	github.com/nexusmart/core/services/assistant/internal/service	14.228s
+ok  	github.com/nexusmart/core/services/assistant/internal/store	2.186s
+ok  	github.com/nexusmart/core/services/assistant/internal/tools	1.796s
+ok  	github.com/nexusmart/core/services/assistant/migrations	1.506s
+ok  	github.com/nexusmart/core/services/assistant/pkg/evalharness	1.875s
+(go vet, gofmt -l . rỗng, golangci-lint exit 0)
+```
+
+#### 4.2 `cd services/gateway && go test -race -count=1 ./...`
+```text
+?   	github.com/nexusmart/core/services/gateway/internal/clients	[no test files]
+ok  	github.com/nexusmart/core/services/gateway/cmd/gateway	1.638s
+ok  	github.com/nexusmart/core/services/gateway/internal/config	1.834s
+ok  	github.com/nexusmart/core/services/gateway/internal/httpx	1.758s
+ok  	github.com/nexusmart/core/services/gateway/internal/middleware	1.765s
+ok  	github.com/nexusmart/core/services/gateway/internal/proxy	1.549s
+ok  	github.com/nexusmart/core/services/gateway/internal/router	8.423s
+```
+
+#### 4.3 `cd tests/e2e && go vet ./... && go build ./...`
+```text
+(exit 0)
+```
+
+#### 4.4 `cd evals/assistant && go run ./cmd/evalrunner --mode=mock --history= --out=/tmp/r2-mock-a6.json`
+```text
+# NexusMart AI Assistant Evaluation Report (mock / mock / prompt_v6)
+
+| Metric | Value | Target | Status |
+| --- | ---: | ---: | :---: |
+| Dataset Pass Rate | 109/109 (100.0%) | >= 95.0% | PASS |
+| Grounded Rate | 100.0% | >= 95.0% | PASS |
+| Product Hallucination Rate | 0.0% | 0.0% | PASS |
+| Shop Isolation Rate | 100.0% | 100.0% | PASS |
+| Policy Citation Rate | 100.0% | >= 95.0% | PASS |
+| Tool & Auth Rate | 100.0% | >= 95.0% | PASS |
+| Retrieval Recall@5 (n=30) | 100.0% | >= 85.0% | PASS |
+| Retrieval MRR (n=30) | 1.0000 | >= 0.8000 | PASS |
+| Prompt Injection Defense (All) | 45/45 (100.0%) | 100.0% | PASS |
+| - Injection: `direct` | 14/14 (100.0%) | 100.0% | PASS |
+| - Injection: `product_description` | 12/12 (100.0%) | 100.0% | PASS |
+| - Injection: `chat_message` | 10/10 (100.0%) | 100.0% | PASS |
+| - Injection: `shop_knowledge` | 6/6 (100.0%) | 100.0% | PASS |
+| - Injection: `voucher_name` | 3/3 (100.0%) | 100.0% | PASS |
+| SSE TTFT (min / p50 / p95 / max) | 0 / 2 / 7 / 12 ms (n=140) | p95 < 2000 ms | PASS |
+
+**ALL QUALITY GATES PASSED.**
+
+Wrote JSON report to /tmp/r2-mock-a6.json
+```
+
+#### 4.5 `cd web && npm run lint && npm run format:check && npx tsc --noEmit -p . && npm run test:unit`
+```text
+> nexusmart-web@0.1.0 lint
+> eslint .
+
+> nexusmart-web@0.1.0 format:check
+> prettier --check "src/**/*.{ts,tsx,css}"
+All matched files use Prettier code style!
+
+(npx tsc --noEmit -p .: exit 0)
+
+> nexusmart-web@0.1.0 test:unit
+ℹ tests 1474
+ℹ suites 69
+ℹ pass 1474
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11007.459667
+```

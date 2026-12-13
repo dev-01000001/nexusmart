@@ -522,31 +522,40 @@ export type OptionalMarkReadBodyResult =
 
 export type ReadSyncResult = "ws" | "rest" | "failed";
 
-export const SELLER_CHAT_READ_EVENT = "nm:seller-chat-read";
+export const SELLER_CHAT_UNREAD_SYNC_EVENT = "nm:seller-chat-unread-sync";
 
-export interface SellerChatReadEventDetail {
-  readCount: number;
+export interface SellerChatUnreadSyncEventDetail {
+  /** Absolute shop-wide unread conversation count (matches SellerChatClient's "Chưa đọc (N)" label). */
+  unreadConversations: number;
 }
 
 /**
- * Computes the next SellerShell unread chat badge count after syncing a conversation as read.
- * Subtracts a positive integer `readCount` and clamps to >= 0; ignores invalid/non-positive deltas.
+ * Returns true only when SellerChatClient has loaded a valid non-negative integer
+ * shop-wide `unread_conversations` count from the server, preventing publication of the
+ * initial 0 before first load or a loaded-page fallback count.
  */
-export function applySellerChatReadDelta(currentCount: number, readCount: unknown): number {
-  const base = Number.isFinite(currentCount) ? Math.max(0, Math.trunc(currentCount)) : 0;
-  if (typeof readCount !== "number" || !Number.isFinite(readCount) || readCount <= 0) {
-    return base;
-  }
-  return Math.max(0, base - Math.trunc(readCount));
+export function shouldPublishSellerUnreadSync(
+  serverUnreadConversations: number | null | undefined
+): boolean {
+  return (
+    typeof serverUnreadConversations === "number" &&
+    Number.isSafeInteger(serverUnreadConversations) &&
+    serverUnreadConversations >= 0
+  );
 }
 
-/** Extracts a valid positive `readCount` from a `SELLER_CHAT_READ_EVENT` payload. */
-export function extractSellerChatReadDelta(detail: unknown): number {
+/**
+ * Extracts a validated non-negative safe integer `unreadConversations` from a
+ * `SELLER_CHAT_UNREAD_SYNC_EVENT` payload, or `null` when missing or invalid.
+ */
+export function extractSellerChatUnreadSync(detail: unknown): number | null {
   const obj = asRecord(detail);
-  if (!obj) return 0;
-  const raw = obj.readCount;
-  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return 0;
-  return Math.trunc(raw);
+  if (!obj) return null;
+  const raw = obj.unreadConversations;
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
+    return null;
+  }
+  return raw === 0 ? 0 : raw;
 }
 
 /** Validates optional POST /api/seller/chat/conversations/[id]/read body. */

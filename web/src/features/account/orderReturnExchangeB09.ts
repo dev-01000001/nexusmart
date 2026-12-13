@@ -1,5 +1,4 @@
 // UC-B09 return/exchange helpers and private evidence key/file validation.
-import type { Product } from "../../data/products";
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
 import type { OrderView } from "./orderView";
 
@@ -74,6 +73,24 @@ export interface UploadedEvidenceItem {
   downloadPath: string;
   contentType?: string;
   bytes?: number;
+}
+
+export interface ExchangeSourceSku {
+  id?: string | null;
+  sku_code?: string | null;
+  name?: string | null;
+  attributes?: Record<string, string> | null;
+  price_vnd?: number | null;
+  available_stock?: number | null;
+  is_active?: boolean | null;
+}
+
+export interface ExchangeSourceProduct {
+  id?: string | null;
+  shop_id?: string | null;
+  name?: string | null;
+  status?: string | null;
+  skus?: ReadonlyArray<ExchangeSourceSku | null | undefined> | null;
 }
 
 export interface ExchangeSkuOption {
@@ -307,55 +324,60 @@ export function mapEvidenceUploadError(status: number, code?: string): string {
 
 export function buildExchangeSkuOptionsForOrder(
   order: Pick<OrderView, "items" | "itemSkuIds"> | null | undefined,
-  siteProducts: readonly Product[],
-  skuAttributesById?: Record<string, Record<string, string>>
+  products: ReadonlyArray<ExchangeSourceProduct | null | undefined>
 ): ExchangeSkuOption[] {
   if (!order || !Array.isArray(order.items) || order.items.length === 0) return [];
-  const productIds = new Set(order.items.map((it) => it.productId).filter(Boolean));
-  const currentSkuIds = new Set(Object.values(order.itemSkuIds ?? {}).filter(Boolean));
+  const productIds = new Set(order.items.map((it) => (it.productId ?? "").trim()).filter(Boolean));
+  if (productIds.size === 0) return [];
+  const currentSkuIds = new Set(
+    Object.values(order.itemSkuIds ?? {})
+      .map((id) => (id ?? "").trim())
+      .filter(Boolean)
+  );
 
   const seenSkuIds = new Set<string>();
   const options: ExchangeSkuOption[] = [];
 
-  for (const product of siteProducts) {
-    const prodBackendId = product.backendId || product.id;
-    if (!productIds.has(prodBackendId) && !productIds.has(product.id)) continue;
+  for (const product of products) {
+    if (!product) continue;
+    const prodId = (product.id ?? "").trim();
+    if (!prodId || !productIds.has(prodId)) continue;
+    if (product.status && product.status !== "APPROVED" && product.status !== "OUT_OF_STOCK") {
+      continue;
+    }
+
+    const productName = (product.name ?? "").trim();
 
     for (const sku of product.skus ?? []) {
-      const skuId = (sku.skuId ?? "").trim();
+      if (!sku) continue;
+      const skuId = (sku.id ?? "").trim();
       if (!skuId || seenSkuIds.has(skuId)) continue;
-      if ((sku.stock ?? 0) <= 0) continue;
+      if (sku.is_active === false) continue;
+
+      const availableStock = sku.available_stock ?? 0;
+      if (availableStock <= 0) continue;
       seenSkuIds.add(skuId);
 
-      const color = product.colors.find((c) => c.code === sku.colorCode);
-      const attrs = skuAttributesById?.[skuId];
-      const inferredAttrs =
-        attrs ??
-        (color && color.code !== "mac-dinh"
-          ? {
-              color: color.name,
-              ...(sku.size ? { size: sku.size } : {}),
-            }
-          : sku.size
-            ? { size: sku.size }
-            : undefined);
-      const variantLabel = formatVariantLabel({
-        attributes: inferredAttrs,
-        skuName: sku.skuCode,
-        fallback: sku.skuCode,
-      });
+      const skuCode = (sku.sku_code ?? "").trim();
+      const variantLabel =
+        formatVariantLabel({
+          attributes: sku.attributes,
+          skuName: sku.name,
+          fallback: skuCode || "Mặc định",
+        }) || "Mặc định";
+      const priceVnd = sku.price_vnd ?? 0;
       const isCurrentSku = currentSkuIds.has(skuId);
+      const baseLabel =
+        productIds.size > 1 && productName ? `${productName} · ${variantLabel}` : variantLabel;
+
       options.push({
         skuId,
-        skuCode: sku.skuCode,
-        productId: prodBackendId,
-        productName: product.name,
-        label:
-          productIds.size > 1
-            ? `${product.name} · ${variantLabel}${isCurrentSku ? " (Phân loại đang mua)" : ""}`
-            : `${variantLabel}${isCurrentSku ? " (Phân loại đang mua)" : ""}`,
-        stock: sku.stock,
-        priceVnd: sku.price,
+        skuCode,
+        productId: prodId,
+        productName,
+        label: `${baseLabel}${isCurrentSku ? " (Phân loại đang mua)" : ""}`,
+        stock: availableStock,
+        priceVnd,
         isCurrentSku,
       });
     }

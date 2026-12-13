@@ -1048,7 +1048,7 @@ export function SectionEditorPanel({
               </div>
               {products.length === 0 ? (
                 <FieldDescription className="text-xs">
-                  Cửa hàng chưa có sản phẩm nào. Sản phẩm bạn thêm sẽ hiển thị tại đây.
+                  Cửa hàng chưa có sản phẩm nào. Sản phẩm được thêm sẽ hiển thị tại đây.
                 </FieldDescription>
               ) : (
                 <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-muted/35 p-2">

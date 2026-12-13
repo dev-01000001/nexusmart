@@ -586,8 +586,8 @@ export function SellerSitePagesListClient({
               <AlertDialogHeader>
                 <AlertDialogTitle>Xóa trang &quot;{deleteTarget.title}&quot;?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Trang nội dung và toàn bộ khối bên trong sẽ bị xóa vĩnh viễn khỏi website. Nếu bạn
-                  chỉ muốn tạm ngừng hiển thị, hãy chọn thao tác Ẩn trang.
+                  Trang nội dung và toàn bộ khối bên trong sẽ bị xóa vĩnh viễn khỏi website. Nếu chỉ
+                  muốn tạm ngừng hiển thị, vui lòng chọn Ẩn trang.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -45,7 +45,7 @@ import { cn } from "@/lib/utils";
 import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import {
-  SELLER_CHAT_READ_EVENT,
+  SELLER_CHAT_UNREAD_SYNC_EVENT,
   classifySellerChatMessage,
   clearConversationUnreadInList,
   extractLatestProductContextFromMessages,
@@ -53,8 +53,9 @@ import {
   getSellerChatInitials,
   markSellerConversationRead,
   shouldClearUnreadAfterReadSync,
+  shouldPublishSellerUnreadSync,
   type ReadSyncResult,
-  type SellerChatReadEventDetail,
+  type SellerChatUnreadSyncEventDetail,
 } from "@/features/seller/sellerReturns";
 import {
   applySellerWsReadReceipt,
@@ -73,6 +74,7 @@ import {
 import type { GwSellerVoucher } from "@/features/seller/sellerApiTypes";
 import {
   buildVoucherMessagePayload,
+  countLoadedUnreadConversations,
   filterActiveShopVouchers,
   formatAvgResponseTimeVi,
   formatVoucherDiscountLabel,
@@ -83,7 +85,9 @@ import {
   MAX_QUICK_REPLY_TITLE_RUNES,
   normalizeQuickReplies,
   normalizeShopResponseStats,
+  parseUnreadConversationsCount,
   parseVoucherCard,
+  resolveSellerUnreadConversationLabelCount,
   validateBlockBuyerInput,
   validateQuickReplies,
   validateSellerOutgoingMessage,
@@ -124,6 +128,7 @@ interface ConversationsApiResponse {
   conversations?: unknown[];
   total?: number;
   total_unread?: number;
+  unread_conversations?: number;
 }
 
 interface MessagesApiResponse {
@@ -166,6 +171,13 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   const shopDisplayName = shop?.name ?? "Cửa hàng";
 
   const [conversations, setConversations] = useState<ChatConversationDTO[]>([]);
+  const [unreadSnapshot, setUnreadSnapshot] = useState<{
+    serverUnreadConversations: number | null;
+    baselineLoadedUnread: number;
+  }>({
+    serverUnreadConversations: null,
+    baselineLoadedUnread: 0,
+  });
   const [unrepliedConversations, setUnrepliedConversations] = useState<ChatConversationDTO[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
@@ -266,8 +278,14 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
               Date.parse(a.last_message_at || a.updated_at || "")
           );
       const list = normalizeList(allSettled.value.conversations);
+      const serverUnread = parseUnreadConversationsCount(allSettled.value.unread_conversations);
+      const baselineLoadedUnread = countLoadedUnreadConversations(list);
       conversationsRef.current = list;
       setConversations(list);
+      setUnreadSnapshot({
+        serverUnreadConversations: serverUnread ?? null,
+        baselineLoadedUnread,
+      });
       setBuyerReadSeqByConv((prev) => mergeBuyerReadCursorsFromConversations(prev, list));
       for (const conv of list) {
         if (typeof conv.seller_last_read_seq === "number") {
@@ -316,28 +334,14 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
     []
   );
 
-  const clearConversationUnread = useCallback((convId: string, overrideReadCount?: number) => {
-    const currentConv = conversationsRef.current.find((c) => c.id === convId);
-    const currentUnread =
-      currentConv && currentConv.unread_count > 0 ? currentConv.unread_count : 0;
-    const clearedCount =
-      overrideReadCount !== undefined ? Math.max(0, Math.trunc(overrideReadCount)) : currentUnread;
-    if (currentUnread > 0) {
-      conversationsRef.current = clearConversationUnreadInList(conversationsRef.current, convId);
-    }
+  const clearConversationUnread = useCallback((convId: string) => {
+    conversationsRef.current = clearConversationUnreadInList(conversationsRef.current, convId);
     setConversations((prev) => clearConversationUnreadInList(prev, convId));
     setUnrepliedConversations((prev) => clearConversationUnreadInList(prev, convId));
-    if (clearedCount > 0 && typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent<SellerChatReadEventDetail>(SELLER_CHAT_READ_EVENT, {
-          detail: { readCount: clearedCount },
-        })
-      );
-    }
   }, []);
 
   const syncAndClearUnread = useCallback(
-    async (convId: string, lastReadSeq?: number, messageId?: string, preWsUnread = 0) => {
+    async (convId: string, lastReadSeq?: number, messageId?: string) => {
       const result = await syncConversationRead(convId, lastReadSeq, messageId);
       if (shouldClearUnreadAfterReadSync(result, true)) {
         if (typeof lastReadSeq === "number" && lastReadSeq > 0) {
@@ -346,7 +350,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             lastReadSeq
           );
         }
-        clearConversationUnread(convId, preWsUnread);
+        clearConversationUnread(convId);
       }
     },
     [clearConversationUnread, syncConversationRead]
@@ -542,8 +546,6 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
         }));
         const active = selectedIdRef.current === convId;
         const actor = classifySellerChatMessage(ev.message, currentSellerId);
-        const prevConv = conversationsRef.current.find((c) => c.id === convId);
-        const preWsUnread = prevConv && prevConv.unread_count > 0 ? prevConv.unread_count : 0;
         setConversations((prev) => {
           const exists = prev.some((c) => c.id === convId);
           if (!exists) {
@@ -593,7 +595,7 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
             .catch(() => null);
         }
         if (active && actor === "buyer") {
-          void syncAndClearUnread(convId, ev.message.seq, ev.message.id, preWsUnread);
+          void syncAndClearUnread(convId, ev.message.seq, ev.message.id);
         }
       } else if (ev.type === "read") {
         const convId = ev.conversation_id;
@@ -660,9 +662,24 @@ function SellerChatContent({ sellerUserId }: SellerChatClientProps) {
   ]);
 
   const unreadTotal = useMemo(
-    () => conversations.reduce((sum, c) => sum + (c.unread_count > 0 ? 1 : 0), 0),
-    [conversations]
+    () =>
+      resolveSellerUnreadConversationLabelCount({
+        serverUnreadConversations: unreadSnapshot.serverUnreadConversations,
+        baselineLoadedUnread: unreadSnapshot.baselineLoadedUnread,
+        conversations,
+      }),
+    [unreadSnapshot, conversations]
   );
+
+  useEffect(() => {
+    if (!shouldPublishSellerUnreadSync(unreadSnapshot.serverUnreadConversations)) return;
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent<SellerChatUnreadSyncEventDetail>(SELLER_CHAT_UNREAD_SYNC_EVENT, {
+        detail: { unreadConversations: unreadTotal },
+      })
+    );
+  }, [unreadTotal, unreadSnapshot.serverUnreadConversations]);
 
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();

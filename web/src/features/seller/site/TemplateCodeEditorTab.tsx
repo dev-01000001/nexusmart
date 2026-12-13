@@ -385,6 +385,7 @@ export function TemplateCodeEditorTab({
               vouchers={previewDataset.vouchers}
               skuAttributesById={previewDataset.skuAttributesById}
               platformOrigin={platformOrigin}
+              hasFlashSale={previewDataset.hasFlashSale}
             />
           </SitePreviewFrame>
         </div>
