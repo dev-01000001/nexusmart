@@ -558,6 +558,76 @@ export function extractSellerChatUnreadSync(detail: unknown): number | null {
   return raw === 0 ? 0 : raw;
 }
 
+export const SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT = "nm:seller-notifications-unread-sync";
+
+export interface SellerNotificationsUnreadSyncEventDetail {
+  /** Absolute user-wide unread notifications count from the server. */
+  unreadNotifications: number;
+}
+
+/**
+ * Extracts a validated non-negative safe integer `unreadNotifications` from a
+ * `SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT` payload, or `null` when missing or invalid.
+ */
+export function extractSellerNotificationsUnreadSync(detail: unknown): number | null {
+  const obj = asRecord(detail);
+  if (!obj) return null;
+  const raw = obj.unreadNotifications;
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
+    return null;
+  }
+  return raw === 0 ? 0 : raw;
+}
+
+/**
+ * Extracts an explicit server `unread_count` from a notifications API response,
+ * returning `null` when absent or invalid so callers never publish a fallback count.
+ */
+export function extractServerNotificationUnreadCount(payload: unknown): number | null {
+  const obj = asRecord(payload);
+  if (!obj) return null;
+  const raw = obj.unread_count;
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
+    return null;
+  }
+  return raw === 0 ? 0 : raw;
+}
+
+function normalizeBellUnreadCount(count: unknown): number {
+  if (typeof count !== "number" || !Number.isFinite(count)) return 0;
+  const n = Math.trunc(count);
+  return n > 0 ? n : 0;
+}
+
+/**
+ * Formats the topbar notification bell count badge:
+ * `""` for 0 or invalid counts, `"99+"` above 99, otherwise the integer string.
+ */
+export function formatBellBadge(count: number | null | undefined): string {
+  const n = normalizeBellUnreadCount(count);
+  if (n === 0) return "";
+  return n > 99 ? "99+" : String(n);
+}
+
+/**
+ * Builds the accessible label for the Seller Center notification bell:
+ * `"Thông báo"` when 0/invalid, otherwise `"Thông báo, N chưa đọc"` with the exact count.
+ */
+export function formatBellAriaLabel(count: number | null | undefined): string {
+  const n = normalizeBellUnreadCount(count);
+  return n === 0 ? "Thông báo" : `Thông báo, ${n} chưa đọc`;
+}
+
+/**
+ * Reserves horizontal room to the right of the topbar bell button when a 2+ character
+ * badge (`"91"`, `"99+"`) extends past the button edge toward the account menu trigger.
+ */
+export function bellBadgeReserveClass(label: string): string {
+  if (label.length >= 3) return "mr-4";
+  if (label.length === 2) return "mr-2";
+  return "";
+}
+
 /** Validates optional POST /api/seller/chat/conversations/[id]/read body. */
 export function validateMarkReadPayload(raw: unknown): MarkReadValidation {
   if (raw === undefined || raw === null) {

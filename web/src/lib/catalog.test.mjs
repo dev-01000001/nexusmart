@@ -389,7 +389,11 @@ test("fetchShopProductsBySkuIds splits 150 SKUs into 2 shop-scoped batches <=100
     };
 
     const skuIds = Array.from({ length: 150 }, (_, i) => `sku-b-${String(i).padStart(3, "0")}`);
-    const products = await fetchShopProductsBySkuIds([...skuIds, skuIds[0], skuIds[1]], shopId);
+    const { products, complete } = await fetchShopProductsBySkuIds(
+      [...skuIds, skuIds[0], skuIds[1]],
+      shopId
+    );
+    assert.equal(complete, true);
     assert.equal(calls.length, 2);
     assert.deepEqual(
       calls.map((c) => c.count).sort((a, b) => b - a),
@@ -419,7 +423,11 @@ test("fetchShopProductsBySkuIds splits 150 SKUs into 2 shop-scoped batches <=100
       { length: 120 },
       (_, i) => `sku-err-${String(i).padStart(3, "0")}`
     );
-    const partial = await fetchShopProductsBySkuIds(partialSkus, shopId);
+    const { products: partial, complete: partialComplete } = await fetchShopProductsBySkuIds(
+      partialSkus,
+      shopId
+    );
+    assert.equal(partialComplete, false);
     assert.equal(partial.length, 1);
     assert.equal(partial[0].shop_id, shopId);
   } finally {

@@ -95,7 +95,9 @@ import {
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
   resolveSellerTotalEarnedHint,
+  resolveWithdrawableVnd,
   validateWithdrawAmountInput,
+  withdrawableShortfallVnd,
 } from "./SellerFinancePayoutHelpers";
 import {
   EMPTY_DASH,
@@ -424,6 +426,8 @@ export function SellerFinanceClient({
   );
 
   const availableVnd = balance?.available_vnd ?? 0;
+  const withdrawableVnd = resolveWithdrawableVnd(balance);
+  const withdrawableShortfall = withdrawableShortfallVnd(balance);
   const pendingVnd = balance?.pending_vnd ?? 0;
   const payoutPendingVnd = balance?.payout_pending_vnd ?? 0;
   const totalEarnedVnd = balance?.total_earned_vnd ?? 0;
@@ -446,16 +450,16 @@ export function SellerFinanceClient({
       evaluateSellerPayoutReadiness({
         bankAccountStatus: bankAccount?.status,
         isPayoutLocked,
-        availableVnd,
+        availableVnd: withdrawableVnd,
         payoutPendingVnd,
         hasPendingPayoutRow,
       }),
-    [bankAccount?.status, isPayoutLocked, availableVnd, payoutPendingVnd, hasPendingPayoutRow]
+    [bankAccount?.status, isPayoutLocked, withdrawableVnd, payoutPendingVnd, hasPendingPayoutRow]
   );
 
   const openWithdrawDialog = () => {
     withdrawIdemKeyRef.current = mintClientPayoutIdempotencyKey();
-    setWithdrawAmountRaw(availableVnd > 0 ? String(availableVnd) : "");
+    setWithdrawAmountRaw(withdrawableVnd > 0 ? String(withdrawableVnd) : "");
     setWithdrawError(null);
     setWithdrawOpen(true);
   };
@@ -463,7 +467,7 @@ export function SellerFinanceClient({
   const handleSubmitWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     if (withdrawSubmitting || !payoutReadiness.ready) return;
-    const validation = validateWithdrawAmountInput(withdrawAmountRaw, availableVnd);
+    const validation = validateWithdrawAmountInput(withdrawAmountRaw, withdrawableVnd);
     if (!validation.ok) {
       setWithdrawError(validation.message);
       return;
@@ -592,11 +596,17 @@ export function SellerFinanceClient({
                   hint: "Đơn hoàn tất đang giữ tiền 72 giờ trước khi mở rút",
                 },
                 {
-                  label: "Khả dụng",
-                  value: balance ? <Money vnd={availableVnd} size="lg" /> : EMPTY_DASH,
-                  hint: balance
-                    ? "Có thể tạo lệnh rút về ngân hàng"
-                    : "Chờ đồng bộ từ dịch vụ thanh toán",
+                  label: "Có thể rút",
+                  value: balance ? <Money vnd={withdrawableVnd} size="lg" /> : EMPTY_DASH,
+                  hint: !balance ? (
+                    "Chờ đồng bộ từ dịch vụ thanh toán"
+                  ) : withdrawableShortfall > 0 ? (
+                    <span className="tabular-nums">
+                      {`Đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}`}
+                    </span>
+                  ) : (
+                    "Có thể tạo lệnh rút về ngân hàng"
+                  ),
                 },
                 {
                   label: "Đang rút",
@@ -1555,11 +1565,20 @@ export function SellerFinanceClient({
                   ) : (
                     <Alert>
                       <Wallet className="size-4" aria-hidden="true" />
-                      <AlertTitle>Chưa có số dư khả dụng để rút</AlertTitle>
+                      <AlertTitle>Chưa có số dư có thể rút</AlertTitle>
                       <AlertDescription>
-                        Số dư khả dụng hiện tại là{" "}
-                        <strong className="font-medium text-foreground tabular-nums">0₫</strong>.
-                        Doanh thu sẽ chuyển sang khả dụng sau khi đơn hàng hoàn tất chu kỳ đối soát.
+                        {withdrawableShortfall > 0 ? (
+                          <span className="tabular-nums">
+                            {`Số dư có thể rút hiện tại là 0₫ (đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}).`}
+                          </span>
+                        ) : (
+                          <>
+                            Số dư có thể rút hiện tại là{" "}
+                            <strong className="font-medium text-foreground tabular-nums">0₫</strong>
+                            . Doanh thu của đơn hàng sẽ được cộng vào số dư khả dụng sau khi hoàn
+                            thành chu kỳ đối soát.
+                          </>
+                        )}
                       </AlertDescription>
                     </Alert>
                   )}
@@ -1595,18 +1614,16 @@ export function SellerFinanceClient({
                   <FieldGroup className="gap-3">
                     <Field data-invalid={Boolean(withdrawError) || undefined}>
                       <div className="flex items-center justify-between gap-2">
-                        <FieldLabel htmlFor="withdraw-amount-vnd">
-                          Số tiền muốn rút (VND)
-                        </FieldLabel>
+                        <FieldLabel htmlFor="withdraw-amount-vnd">Số tiền muốn rút (₫)</FieldLabel>
                         <button
                           type="button"
-                          className="text-xs font-medium text-brand hover:underline"
+                          className="text-xs font-medium text-brand hover:underline tabular-nums"
                           onClick={() => {
-                            setWithdrawAmountRaw(String(availableVnd));
+                            setWithdrawAmountRaw(String(withdrawableVnd));
                             setWithdrawError(null);
                           }}
                         >
-                          Khả dụng: {formatVnd(availableVnd)}
+                          Rút tối đa {formatVnd(withdrawableVnd)}
                         </button>
                       </div>
                       <Input

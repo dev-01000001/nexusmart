@@ -192,6 +192,7 @@ export interface GwSellerBalance {
   shop_id: string;
   pending_vnd: number;
   available_vnd: number;
+  withdrawable_vnd?: number;
   total_earned_vnd?: number;
   total_paid_out_vnd?: number;
 }

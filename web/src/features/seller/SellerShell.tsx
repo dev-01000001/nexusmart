@@ -12,12 +12,21 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { formatDateTimeVi } from "@/lib/format";
 import type { SessionUser } from "@/lib/server/session";
+import { cn } from "@/lib/utils";
 import {
   getShopStatusLabel,
   resolvePresentationShopKey,
   type GwSellerShop,
 } from "./sellerApiTypes";
-import { SELLER_CHAT_UNREAD_SYNC_EVENT, extractSellerChatUnreadSync } from "./sellerReturns";
+import {
+  SELLER_CHAT_UNREAD_SYNC_EVENT,
+  SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+  bellBadgeReserveClass,
+  extractSellerChatUnreadSync,
+  extractSellerNotificationsUnreadSync,
+  formatBellAriaLabel,
+  formatBellBadge,
+} from "./sellerReturns";
 import { isSellerRouteAllowedWhenSuspended } from "./sellerValidation";
 import { SellerMobileNav } from "./shell/SellerMobileNav";
 import {
@@ -35,6 +44,7 @@ interface SellerContextValue {
   presentationShopKey: string;
   site: SellerSiteSummary;
   unreadChatCount: number;
+  unreadNotificationsCount: number;
   showToast: (message: string) => void;
 }
 
@@ -56,6 +66,7 @@ export interface SellerShellProps {
   pendingOrdersCount: number;
   pendingReturnsCount?: number;
   unreadChatCount?: number;
+  unreadNotificationsCount?: number;
   site: SellerSiteSummary;
   children: React.ReactNode;
 }
@@ -68,6 +79,7 @@ export function SellerShell({
   pendingOrdersCount,
   pendingReturnsCount = 0,
   unreadChatCount = 0,
+  unreadNotificationsCount = 0,
   site,
   children,
 }: SellerShellProps) {
@@ -92,6 +104,32 @@ export function SellerShell({
     };
     window.addEventListener(SELLER_CHAT_UNREAD_SYNC_EVENT, onUnreadSync);
     return () => window.removeEventListener(SELLER_CHAT_UNREAD_SYNC_EVENT, onUnreadSync);
+  }, []);
+
+  const [liveUnreadNotificationsCount, setLiveUnreadNotificationsCount] = useState<number>(() =>
+    Number.isFinite(unreadNotificationsCount)
+      ? Math.max(0, Math.trunc(unreadNotificationsCount))
+      : 0
+  );
+
+  // Fresh SSR unreadNotificationsCount from layout overrides any client-side synced count
+  useEffect(() => {
+    setLiveUnreadNotificationsCount(
+      Number.isFinite(unreadNotificationsCount)
+        ? Math.max(0, Math.trunc(unreadNotificationsCount))
+        : 0
+    );
+  }, [unreadNotificationsCount]);
+
+  useEffect(() => {
+    const onNotificationsUnreadSync = (event: Event) => {
+      const nextCount = extractSellerNotificationsUnreadSync((event as CustomEvent).detail);
+      if (nextCount === null) return;
+      setLiveUnreadNotificationsCount(nextCount);
+    };
+    window.addEventListener(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT, onNotificationsUnreadSync);
+    return () =>
+      window.removeEventListener(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT, onNotificationsUnreadSync);
   }, []);
 
   const presentationShopKey = resolvePresentationShopKey(shop?.name);
@@ -195,10 +233,22 @@ export function SellerShell({
       presentationShopKey,
       site,
       unreadChatCount: liveUnreadChatCount,
+      unreadNotificationsCount: liveUnreadNotificationsCount,
       showToast,
     }),
-    [user, shop, presentationShopKey, site, liveUnreadChatCount, showToast]
+    [
+      user,
+      shop,
+      presentationShopKey,
+      site,
+      liveUnreadChatCount,
+      liveUnreadNotificationsCount,
+      showToast,
+    ]
   );
+
+  const bellBadge = formatBellBadge(liveUnreadNotificationsCount);
+  const bellAriaLabel = formatBellAriaLabel(liveUnreadNotificationsCount);
 
   return (
     <SellerContext.Provider value={contextValue}>
@@ -215,10 +265,23 @@ export function SellerShell({
               variant="ghost"
               size="icon-sm"
               asChild
-              className="size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8"
+              className={cn(
+                "size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8",
+                bellBadgeReserveClass(bellBadge)
+              )}
             >
-              <Link href="/seller/engagement?tab=notifications" aria-label="Thông báo">
-                <Bell className="size-4" aria-hidden="true" />
+              <Link href="/seller/engagement?tab=notifications" aria-label={bellAriaLabel}>
+                <span className="relative inline-flex items-center justify-center">
+                  <Bell className="size-4" aria-hidden="true" />
+                  {bellBadge ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-2 left-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs leading-4 font-semibold text-brand-foreground tabular-nums"
+                    >
+                      {bellBadge}
+                    </span>
+                  ) : null}
+                </span>
               </Link>
             </Button>
           ) : undefined

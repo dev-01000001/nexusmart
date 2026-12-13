@@ -68,6 +68,7 @@ registerHooks({
 });
 
 const {
+  buildShopFlashSlots,
   fetchPublishedSiteByHost,
   filterShopLiveFlashSales,
   loadPublicSiteProduct,
@@ -760,6 +761,414 @@ test("loadShopSiteRenderData includes off-top-500 flash product in flashSlots wi
       data.products.map((p) => p.id),
       ["prod-top-1"]
     );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+function makeTestProduct(id, skuId, shopId, price = 199000) {
+  return {
+    id,
+    backendId: id,
+    slug: id,
+    name: id,
+    shortName: id,
+    categorySlug: "ao-thun",
+    categoryName: "Áo thun",
+    shopId,
+    gender: "unisex",
+    price,
+    image: "/media/top-1.webp",
+    gallery: ["/media/top-1.webp"],
+    colors: [],
+    sizes: ["M"],
+    skus: [{ skuId, skuCode: skuId, colorCode: "den", size: "M", stock: 10, price }],
+    fabric: "",
+    gsm: 0,
+    fit: "",
+    origin: "",
+    careGuide: [],
+    highlights: [],
+    description: "",
+    sizeChart: [],
+  };
+}
+
+test("buildShopFlashSlots supplements off-top-500 flash product, caches within 15s TTL, and refetches after TTL", async () => {
+  const origFetch = globalThis.fetch;
+  const shopId = "shop-home-flash";
+  const nowMs = Date.parse("2026-11-26T07:59:55Z");
+  const skuLookupUrls = [];
+  const products = [makeTestProduct("prod-in-500", "sku-in-500", shopId)];
+  const sales = [
+    {
+      id: "fs-home-1",
+      name: "Flash 12h",
+      starts_at: "2026-11-26T05:00:00Z",
+      ends_at: "2026-11-26T08:00:00Z",
+      status: "ACTIVE",
+      items: [
+        {
+          id: "fsi-in",
+          shop_id: shopId,
+          sku_id: "sku-in-500",
+          flash_price_vnd: 150000,
+          original_price_vnd: 199000,
+          total_slots: 10,
+          remaining_slots: 4,
+          per_user_limit: 2,
+          status: "APPROVED",
+        },
+        {
+          id: "fsi-off",
+          shop_id: shopId,
+          sku_id: "sku-off-500",
+          flash_price_vnd: 690000,
+          original_price_vnd: 890000,
+          total_slots: 20,
+          remaining_slots: 7,
+          per_user_limit: 2,
+          status: "APPROVED",
+        },
+      ],
+    },
+  ];
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({
+        categories: [{ id: "cat-home-flash", name: "Gia dụng", slug: "gia-dung" }],
+      });
+    }
+    if (url.pathname === "/api/v1/products" && url.searchParams.get("sku_ids")) {
+      skuLookupUrls.push(url);
+      assert.equal(url.searchParams.get("shop_id"), shopId);
+      assert.equal(url.searchParams.get("sku_ids"), "sku-off-500");
+      return jsonRes({
+        items: [
+          {
+            id: "prod-off-500",
+            shop_id: shopId,
+            category_id: "cat-home-flash",
+            name: "Nồi áp suất ngoài 500",
+            slug: "noi-ap-suat-ngoai-500",
+            images: ["/media/noi-501.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-off-500",
+                sku_code: "OFF-500",
+                price_vnd: 890000,
+                available_stock: 9,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 1,
+      });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  try {
+    const mergeCtx = { content: [], shopIdByBackend: new Map([[shopId, shopId]]) };
+    const first = await buildShopFlashSlots({ sales, products, shopId, mergeCtx, nowMs });
+    assert.equal(skuLookupUrls.length, 1);
+    assert.equal(first.length, 1);
+    assert.equal(first[0].status, "live");
+    assert.deepEqual(
+      first[0].items.map((it) => it.productId),
+      ["prod-in-500", "prod-off-500"]
+    );
+    assert.equal(first[0].items[1].flashPrice, 690000);
+    assert.equal(products.length, 1, "input products array must not be mutated");
+
+    // (a) Second call within 15s TTL reuses cached extra products (1 call total) while rebuilding slot for nowMs
+    const cached = await buildShopFlashSlots({
+      sales,
+      products,
+      shopId,
+      mergeCtx,
+      nowMs: nowMs + 6_000,
+    });
+    assert.equal(skuLookupUrls.length, 1);
+    assert.equal(cached[0].status, "ended");
+    assert.deepEqual(
+      cached[0].items.map((it) => it.productId),
+      ["prod-in-500", "prod-off-500"]
+    );
+
+    // (b) Call after TTL (nowMs + 15_001) refetches from gateway
+    const refetched = await buildShopFlashSlots({
+      sales,
+      products,
+      shopId,
+      mergeCtx,
+      nowMs: nowMs + 15_001,
+    });
+    assert.equal(skuLookupUrls.length, 2);
+    assert.deepEqual(
+      refetched[0].items.map((it) => it.productId),
+      ["prod-in-500", "prod-off-500"]
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("buildShopFlashSlots makes zero sku_ids calls when all flash items already exist in products", async () => {
+  const origFetch = globalThis.fetch;
+  const shopId = "shop-home-flash-hit";
+  const nowMs = Date.parse("2026-11-26T06:00:00Z");
+  const fetchUrls = [];
+  const products = [makeTestProduct("prod-in-500", "sku-in-500", shopId)];
+  const sales = [
+    {
+      id: "fs-home-hit",
+      name: "Flash 12h",
+      starts_at: "2026-11-26T05:00:00Z",
+      ends_at: "2026-11-26T08:00:00Z",
+      status: "ACTIVE",
+      items: [
+        {
+          id: "fsi-in",
+          shop_id: shopId,
+          sku_id: "sku-in-500",
+          flash_price_vnd: 150000,
+          original_price_vnd: 199000,
+          total_slots: 10,
+          remaining_slots: 4,
+          per_user_limit: 2,
+          status: "APPROVED",
+        },
+      ],
+    },
+  ];
+
+  globalThis.fetch = async (rawUrl) => {
+    fetchUrls.push(String(rawUrl));
+    return jsonRes({ error: { code: "UNEXPECTED" } }, 500);
+  };
+
+  try {
+    const slots = await buildShopFlashSlots({
+      sales,
+      products,
+      shopId,
+      mergeCtx: { content: [], shopIdByBackend: new Map([[shopId, shopId]]) },
+      nowMs,
+    });
+    assert.equal(fetchUrls.length, 0);
+    assert.equal(slots.length, 1);
+    assert.equal(slots[0].items.length, 1);
+    assert.equal(slots[0].items[0].productId, "prod-in-500");
+    assert.equal(slots[0].items[0].flashPrice, 150000);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("buildShopFlashSlots retries within TTL when a sku_ids batch fails", async () => {
+  const origFetch = globalThis.fetch;
+  const shopId = "shop-home-flash-err";
+  const nowMs = Date.parse("2026-11-26T06:00:00Z");
+  let skuCalls = 0;
+  let shouldFail = true;
+  const sales = [
+    {
+      id: "fs-home-err",
+      name: "Flash lỗi",
+      starts_at: "2026-11-26T05:00:00Z",
+      ends_at: "2026-11-26T08:00:00Z",
+      status: "ACTIVE",
+      items: [
+        {
+          id: "fsi-err",
+          shop_id: shopId,
+          sku_id: "sku-err-500",
+          flash_price_vnd: 450000,
+          original_price_vnd: 590000,
+          total_slots: 10,
+          remaining_slots: 5,
+          per_user_limit: 1,
+          status: "APPROVED",
+        },
+      ],
+    },
+  ];
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({
+        categories: [{ id: "cat-home-flash", name: "Gia dụng", slug: "gia-dung" }],
+      });
+    }
+    if (url.pathname === "/api/v1/products" && url.searchParams.get("sku_ids")) {
+      skuCalls += 1;
+      if (shouldFail) {
+        return jsonRes({ error: { code: "INTERNAL", message: "boom" } }, 500);
+      }
+      return jsonRes({
+        items: [
+          {
+            id: "prod-err-500",
+            shop_id: shopId,
+            category_id: "cat-home-flash",
+            name: "Sản phẩm hồi phục",
+            slug: "san-pham-hoi-phuc",
+            images: ["/media/ok.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-err-500",
+                sku_code: "ERR-500",
+                price_vnd: 590000,
+                available_stock: 5,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 1,
+      });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  try {
+    const mergeCtx = { content: [], shopIdByBackend: new Map([[shopId, shopId]]) };
+    const first = await buildShopFlashSlots({ sales, products: [], shopId, mergeCtx, nowMs });
+    assert.equal(skuCalls, 1);
+    assert.deepEqual(first, []);
+
+    // Still within 15s TTL: must retry because first attempt was incomplete
+    shouldFail = false;
+    const second = await buildShopFlashSlots({
+      sales,
+      products: [],
+      shopId,
+      mergeCtx,
+      nowMs: nowMs + 1_000,
+    });
+    assert.equal(skuCalls, 2);
+    assert.equal(second.length, 1);
+    assert.equal(second[0].items[0].productId, "prod-err-500");
+
+    // Now cached after complete lookup
+    await buildShopFlashSlots({
+      sales,
+      products: [],
+      shopId,
+      mergeCtx,
+      nowMs: nowMs + 2_000,
+    });
+    assert.equal(skuCalls, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("buildShopFlashSlots isolates cached flash products across different shops", async () => {
+  const origFetch = globalThis.fetch;
+  const shopA = "shop-flash-iso-a";
+  const shopB = "shop-flash-iso-b";
+  const nowMs = Date.parse("2026-11-26T06:00:00Z");
+  let skuCalls = 0;
+  const makeSales = (shopId) => [
+    {
+      id: `fs-${shopId}`,
+      name: "Flash 12h",
+      starts_at: "2026-11-26T05:00:00Z",
+      ends_at: "2026-11-26T08:00:00Z",
+      status: "ACTIVE",
+      items: [
+        {
+          id: `fsi-${shopId}`,
+          shop_id: shopId,
+          sku_id: "sku-iso-500",
+          flash_price_vnd: 250000,
+          original_price_vnd: 350000,
+          total_slots: 10,
+          remaining_slots: 6,
+          per_user_limit: 2,
+          status: "APPROVED",
+        },
+      ],
+    },
+  ];
+
+  globalThis.fetch = async (rawUrl) => {
+    const url = new URL(String(rawUrl));
+    if (url.pathname === "/api/v1/categories") {
+      return jsonRes({
+        categories: [{ id: "cat-home-flash", name: "Gia dụng", slug: "gia-dung" }],
+      });
+    }
+    if (url.pathname === "/api/v1/products" && url.searchParams.get("sku_ids")) {
+      skuCalls += 1;
+      const reqShop = url.searchParams.get("shop_id");
+      return jsonRes({
+        items: [
+          {
+            id: `prod-${reqShop}`,
+            shop_id: reqShop,
+            category_id: "cat-home-flash",
+            name: `SP ${reqShop}`,
+            slug: `sp-${reqShop}`,
+            images: ["/media/iso.webp"],
+            status: "APPROVED",
+            skus: [
+              {
+                id: "sku-iso-500",
+                sku_code: `ISO-${reqShop}`,
+                price_vnd: 350000,
+                available_stock: 8,
+                is_active: true,
+              },
+            ],
+          },
+        ],
+        total: 1,
+      });
+    }
+    return jsonRes({ error: { code: "NOT_FOUND" } }, 404);
+  };
+
+  try {
+    const slotsA = await buildShopFlashSlots({
+      sales: makeSales(shopA),
+      products: [],
+      shopId: shopA,
+      mergeCtx: { content: [], shopIdByBackend: new Map([[shopA, shopA]]) },
+      nowMs,
+    });
+    assert.equal(skuCalls, 1);
+    assert.equal(slotsA[0].items[0].productId, `prod-${shopA}`);
+
+    // Different shop with identical sku_id key must NOT reuse shopA's cached result
+    const slotsB = await buildShopFlashSlots({
+      sales: makeSales(shopB),
+      products: [],
+      shopId: shopB,
+      mergeCtx: { content: [], shopIdByBackend: new Map([[shopB, shopB]]) },
+      nowMs,
+    });
+    assert.equal(skuCalls, 2);
+    assert.equal(slotsB[0].items[0].productId, `prod-${shopB}`);
+
+    // shopA's cache entry remains intact and isolated
+    const slotsA2 = await buildShopFlashSlots({
+      sales: makeSales(shopA),
+      products: [],
+      shopId: shopA,
+      mergeCtx: { content: [], shopIdByBackend: new Map([[shopA, shopA]]) },
+      nowMs: nowMs + 1_000,
+    });
+    assert.equal(skuCalls, 2);
+    assert.equal(slotsA2[0].items[0].productId, `prod-${shopA}`);
   } finally {
     globalThis.fetch = origFetch;
   }

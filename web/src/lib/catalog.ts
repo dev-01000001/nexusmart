@@ -165,17 +165,17 @@ export const loadCatalogLookups = cache(async (): Promise<CatalogLookupsData> =>
 
 /**
  * Looks up public products for a single shop by SKU IDs in parallel chunks of 100.
- * Failed chunks are ignored without throwing, and products from other shops are dropped.
+ * Failed chunks are ignored without throwing (`complete: false`), and products from other shops are dropped.
  */
 export async function fetchShopProductsBySkuIds(
   skuIds: readonly string[],
   shopId: string,
   cacheOpts?: Pick<GwOptions, "revalidate" | "tags" | "cache">
-): Promise<GwProduct[]> {
+): Promise<{ products: GwProduct[]; complete: boolean }> {
   const cleanShopId = shopId.trim();
-  if (!cleanShopId) return [];
+  if (!cleanShopId) return { products: [], complete: true };
   const unique = [...new Set(skuIds.map((id) => id.trim()).filter(Boolean))];
-  if (unique.length === 0) return [];
+  if (unique.length === 0) return { products: [], complete: true };
 
   const chunks: string[][] = [];
   for (let i = 0; i < unique.length; i += SKU_BATCH_SIZE) {
@@ -198,15 +198,19 @@ export async function fetchShopProductsBySkuIds(
   );
 
   const byId = new Map<string, GwProduct>();
+  let complete = true;
   for (const result of settled) {
-    if (result.status !== "fulfilled") continue;
+    if (result.status !== "fulfilled") {
+      complete = false;
+      continue;
+    }
     for (const p of result.value.items ?? []) {
       if (p.shop_id === cleanShopId && !byId.has(p.id)) {
         byId.set(p.id, p);
       }
     }
   }
-  return [...byId.values()];
+  return { products: [...byId.values()], complete };
 }
 
 /**
@@ -221,7 +225,7 @@ export async function fetchMissingSkuProducts(
     gwCats?: GwCategory[];
     cacheOpts?: Pick<GwOptions, "revalidate" | "tags" | "cache">;
   }
-): Promise<{ products: Product[]; raw: GwProduct[] }> {
+): Promise<{ products: Product[]; raw: GwProduct[]; complete: boolean }> {
   const knownSkuIds = new Set<string>();
   for (const p of baseProducts) {
     for (const s of p.skus) {
@@ -231,10 +235,14 @@ export async function fetchMissingSkuProducts(
   const missing = skuIds
     .map((id) => (id ?? "").trim())
     .filter((id) => id !== "" && !knownSkuIds.has(id));
-  if (missing.length === 0) return { products: [], raw: [] };
+  if (missing.length === 0) return { products: [], raw: [], complete: true };
 
-  const raw = await fetchShopProductsBySkuIds(missing, shopId, opts?.cacheOpts);
-  if (raw.length === 0) return { products: [], raw: [] };
+  const { products: raw, complete } = await fetchShopProductsBySkuIds(
+    missing,
+    shopId,
+    opts?.cacheOpts
+  );
+  if (raw.length === 0) return { products: [], raw: [], complete };
 
   const gwCats = opts?.gwCats ?? (await fetchCategoriesRaw().catch(() => [] as GwCategory[]));
   const categories = extendCategoryIndexForShopProducts(
@@ -245,6 +253,7 @@ export async function fetchMissingSkuProducts(
   return {
     products: mergeProducts(raw, { ...mergeCtx, categories }),
     raw,
+    complete,
   };
 }
 

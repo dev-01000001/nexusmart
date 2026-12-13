@@ -44,12 +44,15 @@ import { SellerSuspense } from "@/features/seller/SellerStateGuard";
 import { useSellerContext } from "@/features/seller/SellerShell";
 import { getSellerProductStatusMeta, type GwSellerProduct } from "@/features/seller/sellerApiTypes";
 import {
+  SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+  extractServerNotificationUnreadCount,
   getNotificationCategoryLabel,
   normalizeProductReviewSummary,
   normalizeSellerNotifications,
   parseUiStateParam,
   summarizeNotifications,
   type SellerNotification,
+  type SellerNotificationsUnreadSyncEventDetail,
   type SellerProductReviewSummary,
 } from "@/features/seller/sellerReturns";
 import {
@@ -267,6 +270,16 @@ function SellerInteractionContent({
     }
   };
 
+  const dispatchNotificationsUnreadSync = (unreadNotifications: number) => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent<SellerNotificationsUnreadSyncEventDetail>(
+        SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+        { detail: { unreadNotifications } }
+      )
+    );
+  };
+
   const handleRefreshNotifications = async () => {
     if (notifBusy) return;
     setNotifBusy(true);
@@ -275,6 +288,10 @@ function SellerInteractionContent({
       const raw = await api<unknown>("/api/seller/notifications?page=1&page_size=50");
       const normalized = normalizeSellerNotifications(raw);
       setNotifications(normalized.items);
+      const serverUnread = extractServerNotificationUnreadCount(raw);
+      if (serverUnread !== null) {
+        dispatchNotificationsUnreadSync(serverUnread);
+      }
       showToast("Đã làm mới thông báo.");
     } catch (err) {
       setNotifError(
@@ -289,14 +306,21 @@ function SellerInteractionContent({
     if (notifBusy) return;
     setNotifBusy(true);
     try {
-      await api<{ updated_count: number; unread_count: number }>("/api/seller/notifications/read", {
-        method: "POST",
-        body: markAll ? { mark_all: true } : { notification_ids: ids },
-      });
+      const res = await api<{ updated_count: number; unread_count: number }>(
+        "/api/seller/notifications/read",
+        {
+          method: "POST",
+          body: markAll ? { mark_all: true } : { notification_ids: ids },
+        }
+      );
       const idSet = new Set(ids);
       setNotifications((prev) =>
         prev.map((n) => (markAll || idSet.has(n.id) ? { ...n, is_read: true } : n))
       );
+      const serverUnread = extractServerNotificationUnreadCount(res);
+      if (serverUnread !== null) {
+        dispatchNotificationsUnreadSync(serverUnread);
+      }
       showToast(markAll ? "Đã đánh dấu tất cả là đã đọc." : "Đã đánh dấu đã đọc.");
     } catch (err) {
       showToast(
