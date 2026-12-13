@@ -62,6 +62,7 @@ Luồng B (người mua chịu phí) đã chạy hết trên UI và đúng: mộ
 
 - **Được sửa:** `services/payment/`, `services/order/`, `services/gateway/` (chỉ nếu cần), `web/src/features/account/`, `web/src/features/seller/` (F3), `web/src/app/api/refunds/` (chỉ nếu cần), `tests/e2e/`, `docs/contracts.md` (ghi rõ `ListRefunds(order_id)` có trả leg phụ phí).
 - **Cấm:**
+  - `web/src/features/seller/SellerFinanceClient.tsx`, `SellerFinancePayoutHelpers.ts`, `SellerFinancePayoutHelpers.test.mjs`, của phiên 3 (tàu 5); F3 chỉ sửa file trả hàng (`sellerReturns.ts`, `SellerReturnsClient.tsx` và test của chúng);
   - `web/src/app/(site)/`, của phiên 4;
   - `web/src/lib/server/error-map.ts`, của phiên 5;
   - sửa migration đã có;
