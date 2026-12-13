@@ -327,7 +327,7 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		m.completeOrderLocked(ord, params.ActorID, params.ActorRole, params.Note, completedOutbox, now)
 	} else if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
 		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
-		if rr.RefundDone || rr.PromoReleased || rr.RestockDone {
+		if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
 			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
 		}
 		if rr.BuyerFeeWithheldVND != nil {
@@ -1008,15 +1008,49 @@ func (m *MemoryStore) MarkReturnFeeRecorded(_ context.Context, returnRequestID s
 	return nil
 }
 
+func (m *MemoryStore) hasAppliedPaidAddressSurchargeLocked(orderID string) bool {
+	for _, ch := range m.addressChanges {
+		if ch.OrderID == orderID && IsAppliedPaidAddressSurcharge(ch) {
+			return true
+		}
+	}
+	return false
+}
+
+func allRefundLegsCreatedForFeeRecord(rr db.ReturnRequest, hasAppliedPaidSurcharge bool) bool {
+	if rr.RefundDone {
+		return true
+	}
+	legs := ParseRefundLegs(rr.RefundLegsJSON)
+	if len(legs) > 0 {
+		for _, leg := range legs {
+			switch strings.ToUpper(strings.TrimSpace(leg.Status)) {
+			case "", "FAILED", "PENDING_APPROVAL", "REJECTED":
+				return false
+			}
+		}
+		return true
+	}
+	return strings.TrimSpace(rr.RefundID) != "" && !hasAppliedPaidSurcharge
+}
+
 func (m *MemoryStore) FindReturnsPendingFeeRecord(_ context.Context, limit int32) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var matched []string
 	for _, rr := range m.returnRequests {
-		if (rr.Status == "REFUNDED" || rr.Status == "EXCHANGED" || rr.Status == "CLOSED") &&
-			rr.ReturnFeeVND > 0 &&
-			strings.TrimSpace(rr.ReturnFeeBearer) != "" &&
-			!rr.ReturnFeeRecorded {
+		if rr.ReturnFeeVND <= 0 || strings.TrimSpace(rr.ReturnFeeBearer) == "" || rr.ReturnFeeRecorded {
+			continue
+		}
+		eligible := rr.Status == "REFUNDED" || rr.Status == "EXCHANGED" || rr.Status == "CLOSED"
+		if !eligible && rr.Status == "REFUNDING" &&
+			strings.EqualFold(strings.TrimSpace(rr.ReturnFeeBearer), "BUYER") &&
+			!strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "PENDING_APPROVAL") &&
+			!strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "REJECTED") &&
+			allRefundLegsCreatedForFeeRecord(rr, m.hasAppliedPaidAddressSurchargeLocked(rr.OrderID)) {
+			eligible = true
+		}
+		if eligible {
 			matched = append(matched, rr.ID)
 		}
 	}

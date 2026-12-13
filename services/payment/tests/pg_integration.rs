@@ -7974,3 +7974,219 @@ async fn pg_manager_12_refund_order_code_persisted_returned_and_filtered() {
 
     db.cleanup().await;
 }
+
+// =============================================================================
+// T35 COD-02: Late `order.delivered` MUST NOT overwrite `tracking_code` or
+// `carrier_code` on a COD allocation already reconciled via CSV
+// (`cod_reconciled_at IS NOT NULL`), so re-importing the same CSV classifies as
+// `already_reconciled` with 0 `cod_missing_local` queue items. Unreconciled
+// allocations (`cod_reconciled_at IS NULL`) keep the existing update behavior.
+// =============================================================================
+
+#[tokio::test]
+async fn test_pg_t35_cod02_late_order_delivered_does_not_overwrite_reconciled_tracking() {
+    let Some(db) = TestDb::setup("pg_t35_cod02_late_delivered", 8).await else {
+        return;
+    };
+    let svc = db.service();
+    let today = vn_today(Utc::now());
+
+    // 1. Create COD payment 220,000 VND with order_code, collect WITHOUT tracking_code
+    //    (e.g. `order.completed` arrived before `order.delivered`).
+    let grp_id = format!("grp-t35-cod02-{}", Uuid::new_v4());
+    let ord_id = format!("ord-t35-cod02-{}", Uuid::new_v4());
+    let order_code = "NM-20261213-COD02A";
+    let shop_id = "shop-t35-cod02";
+
+    svc.create_payment(CreatePaymentInput {
+        order_group_id: grp_id.clone(),
+        order_id: grp_id.clone(),
+        user_id: "buyer-t35-cod02".into(),
+        amount_vnd: 220_000,
+        method: PaymentMethod::Cod,
+        shop_allocations: vec![ShopAllocationInput {
+            order_id: Some(ord_id.clone()),
+            order_code: Some(order_code.into()),
+            shop_id: shop_id.into(),
+            subtotal_vnd: 200_000,
+            commission_vnd: 10_000,
+            shipping_fee_vnd: 20_000,
+            platform_discount_vnd: 0,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+        }],
+        expires_at: None,
+        idempotency_key: Some(format!("checkout:{grp_id}")),
+        supersede_previous: false,
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: shop_id.into(),
+        trace_id: "tr-t35-cod02-create".into(),
+    })
+    .await
+    .unwrap();
+
+    // Collect COD without tracking_code/carrier_code.
+    svc.process_order_completed_event(
+        &format!("evt-comp-cod02-{}", Uuid::new_v4()),
+        &ord_id,
+        "tr-t35-cod02-comp",
+    )
+    .await
+    .unwrap();
+
+    let (trk_before, car_before): (String, String) = sqlx::query_as(
+        "SELECT COALESCE(tracking_code, ''), COALESCE(carrier_code, '') FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(&ord_id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(trk_before, "");
+    assert_eq!(car_before, "");
+
+    // 2. Import CSV matching by order_code with TRK-CSV-1 / ghn.
+    let csv_rows = vec![CodReconciliationRowInput {
+        line_number: 1,
+        tracking_code: "TRK-CSV-1".into(),
+        cod_amount_vnd: 220_000,
+        delivered_at: "2026-12-13T08:00:00Z".into(),
+        order_code: order_code.into(),
+    }];
+    let rep1 = svc
+        .import_cod_reconciliation(ImportCodReconciliationInput {
+            carrier_code: "ghn".into(),
+            file_name: "ghn_cod02.csv".into(),
+            file_sha256: "sha256-t35-cod02-samefile".into(),
+            run_date: today,
+            created_by: "acc-t35".into(),
+            rows: csv_rows.clone(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(rep1.run.matched_count, 1);
+    assert_eq!(rep1.run.missing_local_count, 0);
+    assert_eq!(rep1.items[0].classification, "matched");
+
+    // 3. Late `order.delivered` arrives with DIFFERENT tracking ("TRK-OLD") and carrier ("ghtk").
+    svc.process_order_delivered_event_with_shipping(
+        &format!("evt-del-late-cod02-{}", Uuid::new_v4()),
+        &ord_id,
+        Some("TRK-OLD"),
+        Some("ghtk"),
+        Some(order_code),
+        "tr-t35-cod02-late-del",
+    )
+    .await
+    .unwrap();
+
+    // 4. Re-import the EXACT same CSV -> MUST be `already_reconciled`, 0 `cod_missing_local`,
+    //    and both `tracking_code` ("TRK-CSV-1") and `carrier_code` ("ghn") preserved!
+    let rep2 = svc
+        .import_cod_reconciliation(ImportCodReconciliationInput {
+            carrier_code: "ghn".into(),
+            file_name: "ghn_cod02.csv".into(),
+            file_sha256: "sha256-t35-cod02-samefile".into(),
+            run_date: today,
+            created_by: "acc-t35".into(),
+            rows: csv_rows,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        rep2.items[0].classification, "already_reconciled",
+        "re-import of same CSV after late order.delivered must classify as already_reconciled"
+    );
+    assert_eq!(rep2.run.already_reconciled_count, 1);
+    assert_eq!(rep2.run.missing_local_count, 0);
+
+    let missing_local_queue_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM reconciliation_queue WHERE source_type = 'cod_file' AND reason = 'cod_missing_local'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        missing_local_queue_cnt, 0,
+        "re-importing reconciled COD CSV must enqueue 0 cod_missing_local rows"
+    );
+
+    let (trk_after, car_after): (String, String) = sqlx::query_as(
+        "SELECT COALESCE(tracking_code, ''), COALESCE(carrier_code, '') FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(&ord_id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        trk_after, "TRK-CSV-1",
+        "reconciled tracking_code must be preserved"
+    );
+    assert_eq!(
+        car_after, "ghn",
+        "reconciled carrier_code must be preserved"
+    );
+
+    // 5. Control: UNRECONCILED COD allocation (`cod_reconciled_at IS NULL`) STILL updates
+    //    tracking_code and carrier_code when a later `order.delivered` event arrives.
+    let grp_unrec = format!("grp-t35-cod02-unrec-{}", Uuid::new_v4());
+    let ord_unrec = format!("ord-t35-cod02-unrec-{}", Uuid::new_v4());
+    svc.create_payment(CreatePaymentInput {
+        order_group_id: grp_unrec.clone(),
+        order_id: grp_unrec.clone(),
+        user_id: "buyer-t35-cod02".into(),
+        amount_vnd: 150_000,
+        method: PaymentMethod::Cod,
+        shop_allocations: vec![ShopAllocationInput {
+            order_id: Some(ord_unrec.clone()),
+            order_code: Some("NM-20261213-COD02B".into()),
+            shop_id: shop_id.into(),
+            subtotal_vnd: 150_000,
+            commission_vnd: 7_500,
+            shipping_fee_vnd: 0,
+            platform_discount_vnd: 0,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+        }],
+        expires_at: None,
+        idempotency_key: Some(format!("checkout:{grp_unrec}")),
+        supersede_previous: false,
+        sales_channel: "STOREFRONT".into(),
+        storefront_shop_id: shop_id.into(),
+        trace_id: "tr-t35-cod02-unrec-create".into(),
+    })
+    .await
+    .unwrap();
+
+    svc.process_order_delivered_event_with_shipping(
+        &format!("evt-del-unrec-1-{}", Uuid::new_v4()),
+        &ord_unrec,
+        Some("TRK-UNREC-1"),
+        Some("ghn"),
+        Some("NM-20261213-COD02B"),
+        "tr-t35-cod02-unrec-1",
+    )
+    .await
+    .unwrap();
+    svc.process_order_delivered_event_with_shipping(
+        &format!("evt-del-unrec-2-{}", Uuid::new_v4()),
+        &ord_unrec,
+        Some("TRK-UNREC-2"),
+        Some("ghtk"),
+        Some("NM-20261213-COD02B"),
+        "tr-t35-cod02-unrec-2",
+    )
+    .await
+    .unwrap();
+
+    let (trk_unrec, car_unrec): (String, String) = sqlx::query_as(
+        "SELECT COALESCE(tracking_code, ''), COALESCE(carrier_code, '') FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(&ord_unrec)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(trk_unrec, "TRK-UNREC-2");
+    assert_eq!(car_unrec, "ghtk");
+
+    db.cleanup().await;
+}

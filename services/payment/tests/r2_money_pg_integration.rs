@@ -2153,3 +2153,555 @@ async fn pg_r7_ship08_buyer_fee_without_payment_row_keeps_escrow_non_negative() 
 
     db.cleanup().await;
 }
+
+// =============================================================================
+// PG Test 14 (T35 REF-03): Proves on real Postgres that:
+//   (1) Recording BUYER return shipping fee immediately while return refund is PENDING
+//       reserves buyer_return_fee_vnd and blocks an intervening manual CreateRefund from
+//       exceeding (collected - buyer_return_fee_vnd), keeping platform_promo_expense == 0;
+//   (2) RecordReturnShippingFee is strictly idempotent by return_id: repeated calls (e.g.
+//       REFUNDING -> REFUNDED or watchdog retry) create exactly ONE shipping_fee_payable
+//       ledger entry and deduct buyer_return_fee_vnd cap exactly once;
+//   (3) Settling the pending return refund afterwards succeeds cleanly with balanced ledger;
+//   (4) Same cap protection & idempotency holds for partial return with buyer_withheld_vnd.
+// =============================================================================
+
+#[tokio::test]
+async fn pg_t35_ref03_buyer_fee_at_refunding_blocks_manual_refund_and_is_idempotent() {
+    let Some(db) = TestDb::setup("pg_t35_ref03_buyer_fee_cap").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    // --- Part A: Full return on VietQR 100,000 VND, BUYER fee 30,000 VND ---
+    let ord_full = "ord-t35-ref03-full";
+    let grp_full = "grp-t35-ref03-full";
+    let ret_full = "ret-t35-ref03-full";
+    let shop_id = "shop-t35-ref03";
+    let buyer_id = "buyer-t35-ref03";
+
+    let pay_full = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_full.into(),
+            order_id: grp_full.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 100_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_full, shop_id, 100_000, 5_000, 0),
+            expires_at: None,
+            idempotency_key: Some(format!("checkout:{grp_full}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t35-ref03-pay-full".into(),
+        })
+        .await
+        .unwrap();
+
+    let wh_full = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-T35-REF03-FULL-{}", Uuid::new_v4()),
+        "payment_id": pay_full.payment.id.to_string(),
+        "order_id": grp_full,
+        "amount_vnd": 100_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_full.clone()).unwrap(),
+        wh_full,
+        "vietqr_mock",
+        "tr-t35-ref03-wh-full",
+    )
+    .await
+    .unwrap();
+
+    // 1. Order creates return refund 70,000 (stays PENDING awaiting VietQR bank transfer).
+    let ret_refund = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 70_000,
+            reason: "Order return refund".into(),
+            idempotency_key: format!("order-return-refund:{ord_full}"),
+            trace_id: "tr-t35-ref03-refund-full".into(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: true,
+        })
+        .await
+        .unwrap();
+    assert_eq!(ret_refund.refund.status, "pending");
+
+    // 2. Order immediately records BUYER return shipping fee (30,000) while still in REFUNDING.
+    let fee_out_1 = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: ret_full.into(),
+            order_id: ord_full.into(),
+            shop_id: shop_id.into(),
+            fee_vnd: 30_000,
+            bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: Some(30_000),
+            trace_id: "tr-t35-ref03-fee-1".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!fee_out_1.already_recorded);
+
+    // 3. Original bug scenario: admin attempts manual CreateRefund(30,000) and (1) during
+    //    the transfer wait window -> MUST BE BLOCKED (allocation is already closed as 'refunded'
+    //    once 70,000 refund + 30,000 buyer_return_fee_vnd == 100,000).
+    let manual_err_30k = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 30_000,
+            reason: "Admin manual refund during wait window".into(),
+            idempotency_key: "admin-manual-refund-full-30k".into(),
+            trace_id: "tr-t35-ref03-manual-30k".into(),
+            require_approval_if_large: false,
+            requested_by: Some("admin-1".into()),
+            created_by_service: false,
+        })
+        .await
+        .expect_err("manual refund 30,000 MUST be blocked once BUYER return fee is recorded");
+    assert!(
+        matches!(
+            manual_err_30k,
+            PaymentError::Conflict(_)
+                | PaymentError::RefundExceedsPaid {
+                    remaining_vnd: 0,
+                    ..
+                }
+        ),
+        "expected Conflict(already fully refunded) or RefundExceedsPaid(remaining=0), got {manual_err_30k:?}"
+    );
+
+    let manual_err_1 = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_full.payment.id),
+            order_id: ord_full.into(),
+            amount_vnd: 1,
+            reason: "Admin manual 1 VND probe".into(),
+            idempotency_key: "admin-manual-refund-full-1".into(),
+            trace_id: "tr-t35-ref03-manual-1".into(),
+            require_approval_if_large: false,
+            requested_by: Some("admin-1".into()),
+            created_by_service: false,
+        })
+        .await
+        .expect_err("even 1 VND manual refund MUST be blocked when cap is fully consumed");
+    assert!(
+        matches!(
+            manual_err_1,
+            PaymentError::Conflict(_)
+                | PaymentError::RefundExceedsPaid {
+                    remaining_vnd: 0,
+                    ..
+                }
+        ),
+        "expected Conflict or RefundExceedsPaid(remaining=0), got {manual_err_1:?}"
+    );
+
+    let total_refunded_full: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT FROM refunds WHERE payment_id = $1 AND status IN ('pending', 'completed', 'manual_review')",
+    )
+    .bind(pay_full.payment.id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        total_refunded_full, 70_000,
+        "total refunds must never exceed (collected 100,000 - buyer_return_fee 30,000)"
+    );
+
+    // 4. Idempotency proof: re-calling RecordReturnShippingFee with same return_id (e.g. watchdog
+    //    or REFUNDED transition retry) returns already_recorded=true with same tx_id, exactly 1
+    //    shipping_fee_payable entry in ledger_entries, and buyer_return_fee_vnd deducted only once.
+    let fee_out_2 = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: ret_full.into(),
+            order_id: ord_full.into(),
+            shop_id: shop_id.into(),
+            fee_vnd: 30_000,
+            bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: Some(30_000),
+            trace_id: "tr-t35-ref03-fee-2".into(),
+        })
+        .await
+        .unwrap();
+    assert!(fee_out_2.already_recorded);
+    assert_eq!(
+        fee_out_2.ledger_transaction_id,
+        fee_out_1.ledger_transaction_id
+    );
+
+    let fee_entry_count: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)::BIGINT
+        FROM ledger_entries e
+        JOIN ledger_transactions t ON t.id = e.transaction_id
+        WHERE e.account_id = $1
+          AND t.idempotency_key = $2
+        "#,
+    )
+    .bind(ACCOUNT_SHIPPING_FEE_PAYABLE)
+    .bind(format!("return-shipping-fee:{ret_full}"))
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        fee_entry_count, 1,
+        "must have exactly 1 shipping_fee_payable ledger entry for return {ret_full}"
+    );
+
+    let buyer_fee_recorded_vnd: i64 = sqlx::query_scalar(
+        "SELECT buyer_return_fee_vnd FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(ord_full)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        buyer_fee_recorded_vnd, 30_000,
+        "buyer_return_fee_vnd cap must be deducted exactly once"
+    );
+
+    // 5. Accountant settles the pending 70,000 return refund -> succeeds cleanly, 0 platform loss.
+    settle_manual_refund(&svc, ret_refund.refund.id, buyer_id, "t35-ref03-full").await;
+
+    assert_eq!(acct_bal(&svc, ACCOUNT_ESCROW_LIABILITY).await, 0);
+    assert_eq!(acct_bal(&svc, ACCOUNT_REFUND_PAYABLE).await, 0);
+    assert_eq!(acct_bal(&svc, ACCOUNT_SHIPPING_FEE_PAYABLE).await, 30_000);
+    assert_eq!(acct_bal(&svc, ACCOUNT_PLATFORM_PROMO_EXPENSE).await, 0);
+
+    // --- Part B: Partial return cap + idempotency (100,000 paid, 40,000 refund + 20,000 BUYER fee) ---
+    let ord_part = "ord-t35-ref03-part";
+    let grp_part = "grp-t35-ref03-part";
+    let ret_part = "ret-t35-ref03-part";
+
+    let pay_part = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_part.into(),
+            order_id: grp_part.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 100_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_part, shop_id, 100_000, 5_000, 0),
+            expires_at: None,
+            idempotency_key: Some(format!("checkout:{grp_part}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t35-ref03-pay-part".into(),
+        })
+        .await
+        .unwrap();
+
+    let wh_part = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("TX-T35-REF03-PART-{}", Uuid::new_v4()),
+        "payment_id": pay_part.payment.id.to_string(),
+        "order_id": grp_part,
+        "amount_vnd": 100_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    svc.process_verified_webhook(
+        serde_json::from_value(wh_part.clone()).unwrap(),
+        wh_part,
+        "vietqr_mock",
+        "tr-t35-ref03-wh-part",
+    )
+    .await
+    .unwrap();
+
+    let part_refund = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_part.payment.id),
+            order_id: ord_part.into(),
+            amount_vnd: 40_000,
+            reason: "Partial order return refund".into(),
+            idempotency_key: format!("order-return-refund:{ord_part}"),
+            trace_id: "tr-t35-ref03-refund-part".into(),
+            require_approval_if_large: false,
+            requested_by: None,
+            created_by_service: true,
+        })
+        .await
+        .unwrap();
+    assert_eq!(part_refund.refund.status, "pending");
+
+    let part_fee_1 = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: ret_part.into(),
+            order_id: ord_part.into(),
+            shop_id: shop_id.into(),
+            fee_vnd: 20_000,
+            bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: Some(20_000),
+            trace_id: "tr-t35-ref03-part-fee-1".into(),
+        })
+        .await
+        .unwrap();
+    assert!(!part_fee_1.already_recorded);
+
+    // Repeat call is idempotent -> cap stays 40,000 (100,000 - 40,000 - 20,000), NOT 20,000!
+    let part_fee_2 = svc
+        .record_return_shipping_fee(RecordReturnShippingFeeInput {
+            return_id: ret_part.into(),
+            order_id: ord_part.into(),
+            shop_id: shop_id.into(),
+            fee_vnd: 20_000,
+            bearer: ReturnFeeBearer::Buyer,
+            buyer_withheld_vnd: Some(20_000),
+            trace_id: "tr-t35-ref03-part-fee-2".into(),
+        })
+        .await
+        .unwrap();
+    assert!(part_fee_2.already_recorded);
+    assert_eq!(
+        part_fee_2.ledger_transaction_id,
+        part_fee_1.ledger_transaction_id
+    );
+
+    let part_fee_entries: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)::BIGINT
+        FROM ledger_entries e
+        JOIN ledger_transactions t ON t.id = e.transaction_id
+        WHERE e.account_id = $1
+          AND t.idempotency_key = $2
+        "#,
+    )
+    .bind(ACCOUNT_SHIPPING_FEE_PAYABLE)
+    .bind(format!("return-shipping-fee:{ret_part}"))
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(part_fee_entries, 1);
+
+    // Manual refund exceeding remaining cap (40,000) is blocked!
+    let part_manual_err = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(pay_part.payment.id),
+            order_id: ord_part.into(),
+            amount_vnd: 40_001,
+            reason: "Manual refund exceeding remaining cap".into(),
+            idempotency_key: "admin-manual-refund-part-over".into(),
+            trace_id: "tr-t35-ref03-part-over".into(),
+            require_approval_if_large: false,
+            requested_by: Some("admin-1".into()),
+            created_by_service: false,
+        })
+        .await
+        .expect_err("manual refund exceeding (collected - pending_refund - buyer_fee) must fail");
+    assert!(
+        matches!(
+            part_manual_err,
+            PaymentError::RefundExceedsPaid {
+                remaining_vnd: 40_000,
+                requested_vnd: 40_001
+            }
+        ),
+        "expected RefundExceedsPaid(remaining=40000, requested=40001), got {part_manual_err:?}"
+    );
+
+    let part_buyer_fee: i64 = sqlx::query_scalar(
+        "SELECT buyer_return_fee_vnd FROM payment_shop_allocations WHERE order_id = $1",
+    )
+    .bind(ord_part)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(part_buyer_fee, 20_000);
+    assert_eq!(acct_bal(&svc, ACCOUNT_PLATFORM_PROMO_EXPENSE).await, 0);
+    assert_eq!(
+        acct_bal(&svc, ACCOUNT_SHIPPING_FEE_PAYABLE).await,
+        30_000 + 20_000
+    );
+
+    db.cleanup().await;
+}
+
+// =============================================================================
+// PG Test 15 (T35 REF-04(b)): REQUEST_TOPUP MUST ONLY apply to VIETQR payments.
+//   - Underpaid ZALOPAY payment (500,000 expected, 400,000 received, provider='zalopay'):
+//     REQUEST_TOPUP MUST fail with PaymentError::ReconciliationTopupNotApplicable,
+//     HTTP 409 / error_code RECONCILIATION_TOPUP_NOT_APPLICABLE, and tonic FailedPrecondition
+//     prefixed with "RECONCILIATION_TOPUP_NOT_APPLICABLE:", without creating a VietQR top-up
+//     payment or mutating the queue item.
+//   - Underpaid VIETQR payment (500,000 expected, 400,000 received): REQUEST_TOPUP still works.
+// =============================================================================
+
+#[tokio::test]
+async fn pg_t35_ref04b_request_topup_rejects_zalopay_and_allows_vietqr() {
+    let Some(db) = TestDb::setup("pg_t35_ref04b_topup_zalopay").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+
+    // 1. ZALOPAY payment 500,000 with underpaid reconciliation item (provider='zalopay', 400,000).
+    let grp_zp = "grp-t35-ref04b-zp";
+    let ord_zp = "ord-t35-ref04b-zp";
+    let shop_id = "shop-t35-ref04b";
+    let buyer_id = "buyer-t35-ref04b";
+
+    let zp_pay = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_zp.into(),
+            order_id: grp_zp.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::ZaloPay,
+            shop_allocations: single_alloc(ord_zp, shop_id, 500_000, 25_000, 0),
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("checkout:{grp_zp}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t35-ref04b-zp-create".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(zp_pay.payment.method, "ZALOPAY");
+
+    let zp_item_id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO reconciliation_queue (
+            provider, provider_tx_id, expected_payment_id, order_ref,
+            expected_amount_vnd, actual_amount_vnd, reason, resolution_status, source_type
+        )
+        VALUES ('zalopay', $1, $2, $3, 500000, 400000, 'amount_mismatch', 'pending', 'webhook')
+        RETURNING id
+        "#,
+    )
+    .bind(format!("ZP-TX-UNDER-{}", Uuid::new_v4()))
+    .bind(zp_pay.payment.id)
+    .bind(grp_zp)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+
+    let err = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: zp_item_id,
+            action: ReconciliationActionKind::RequestTopup,
+            payment_id: Some(zp_pay.payment.id),
+            note: "Attempt VietQR top-up against ZaloPay payment".into(),
+            idempotency_key: "idem-t35-ref04b-zp-topup".into(),
+            trace_id: "tr-t35-ref04b-zp-topup".into(),
+            resolved_by: "acc-t35".into(),
+        })
+        .await
+        .expect_err("REQUEST_TOPUP MUST reject ZALOPAY payments");
+
+    assert!(
+        matches!(err, PaymentError::ReconciliationTopupNotApplicable(_)),
+        "expected PaymentError::ReconciliationTopupNotApplicable, got {err:?}"
+    );
+    assert_eq!(err.http_status(), axum::http::StatusCode::CONFLICT);
+    assert_eq!(err.error_code(), "RECONCILIATION_TOPUP_NOT_APPLICABLE");
+    let grpc_st = err.to_tonic_status();
+    assert_eq!(grpc_st.code(), tonic::Code::FailedPrecondition);
+    assert!(
+        grpc_st
+            .message()
+            .starts_with("RECONCILIATION_TOPUP_NOT_APPLICABLE:"),
+        "gRPC status message must keep RECONCILIATION_TOPUP_NOT_APPLICABLE: prefix, got {:?}",
+        grpc_st.message()
+    );
+
+    // Queue item must remain untouched in 'pending' and NO synthetic top-up payment created.
+    let (item_status, topup_pid): (String, Option<Uuid>) = sqlx::query_as(
+        "SELECT resolution_status, topup_payment_id FROM reconciliation_queue WHERE id = $1",
+    )
+    .bind(zp_item_id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(item_status, "pending");
+    assert_eq!(topup_pid, None);
+
+    let topup_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::BIGINT FROM payments WHERE order_id LIKE 'reconciliation-topup:%'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        topup_count, 0,
+        "no synthetic top-up payment may be created for ZALOPAY"
+    );
+
+    // 2. Control: VIETQR payment 500,000 with underpaid item (400,000) STILL supports REQUEST_TOPUP.
+    let grp_vq = "grp-t35-ref04b-vq";
+    let ord_vq = "ord-t35-ref04b-vq";
+    let vq_pay = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_vq.into(),
+            order_id: grp_vq.into(),
+            user_id: buyer_id.into(),
+            amount_vnd: 500_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: single_alloc(ord_vq, shop_id, 500_000, 25_000, 0),
+            expires_at: Some(Utc::now() + ChronoDuration::minutes(15)),
+            idempotency_key: Some(format!("checkout:{grp_vq}")),
+            supersede_previous: false,
+            sales_channel: "STOREFRONT".into(),
+            storefront_shop_id: shop_id.into(),
+            trace_id: "tr-t35-ref04b-vq-create".into(),
+        })
+        .await
+        .unwrap();
+
+    let wh_vq_under = json!({
+        "provider": "vietqr_mock",
+        "provider_tx_id": format!("VQ-TX-UNDER-{}", Uuid::new_v4()),
+        "payment_id": vq_pay.payment.id.to_string(),
+        "order_id": grp_vq,
+        "amount_vnd": 400_000,
+        "status": "SUCCEEDED",
+        "occurred_at": Utc::now().to_rfc3339(),
+    });
+    let wh_res = svc
+        .process_verified_webhook(
+            serde_json::from_value(wh_vq_under.clone()).unwrap(),
+            wh_vq_under,
+            "vietqr_mock",
+            "tr-t35-ref04b-vq-under",
+        )
+        .await
+        .unwrap();
+    assert_eq!(wh_res.status, "queued_for_reconciliation:amount_mismatch");
+
+    let vq_item_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM reconciliation_queue WHERE expected_payment_id = $1 AND resolution_status = 'pending'",
+    )
+    .bind(vq_pay.payment.id)
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+
+    let vq_resolved = svc
+        .resolve_reconciliation_item(ResolveReconciliationInput {
+            item_id: vq_item_id,
+            action: ReconciliationActionKind::RequestTopup,
+            payment_id: Some(vq_pay.payment.id),
+            note: "Chuyển bù 100.000đ cho đơn VietQR".into(),
+            idempotency_key: "idem-t35-ref04b-vq-topup".into(),
+            trace_id: "tr-t35-ref04b-vq-topup".into(),
+            resolved_by: "acc-t35".into(),
+        })
+        .await
+        .expect("VIETQR underpayment MUST still allow REQUEST_TOPUP");
+    assert_eq!(vq_resolved.item.resolution_status, "awaiting_topup");
+    assert_eq!(vq_resolved.item.shortfall_vnd, 100_000);
+    let topup = vq_resolved
+        .topup_payment
+        .expect("topup_payment must be created for VIETQR");
+    assert_eq!(topup.method, "VIETQR");
+    assert_eq!(topup.amount_vnd, 100_000);
+
+    db.cleanup().await;
+}

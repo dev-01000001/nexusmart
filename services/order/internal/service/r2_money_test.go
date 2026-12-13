@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +11,8 @@ import (
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
+	"github.com/nexusmart/core/services/order/internal/statemachine"
+	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -586,4 +589,480 @@ func TestR2Money_A14_ExpiryWatchdogDefersWhenPaymentAwaitingTopup(t *testing.T) 
 	if relPromo != 0 {
 		t.Fatalf("promotions must NOT be released while awaiting top-up, got %d calls", relPromo)
 	}
+}
+
+func TestT35_REF03_BuyerReturnShippingFeeRecordedAtRefunding(t *testing.T) {
+	seedDeliveredReturn := func(h *testHarness, suffix, method, bearer string, totalPayable, feeVND int64, requireApproval bool) (string, string) {
+		now := time.Now().UTC()
+		ordID := "ord-t35-ref03-" + suffix
+		grpID := "grp-t35-ref03-" + suffix
+		retID := "rr-t35-ref03-" + suffix
+		payID := "pay-t35-ref03-" + suffix
+		h.store.SeedLegacyOrder(
+			db.CheckoutGroup{
+				ID: grpID, BuyerID: "buyer-1", Status: "COMPLETED", PaymentMethod: method,
+				PaymentID: payID, PaymentStatus: "SUCCEEDED", TotalPayableVND: totalPayable,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
+			},
+			db.Order{
+				ID: ordID, OrderCode: "NM-T35-" + suffix, CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
+				Status: "RETURN_REQUESTED", PaymentMethod: method, PaymentID: payID, PaymentStatus: "SUCCEEDED",
+				SubtotalVND: totalPayable, TotalPayableVND: totalPayable, RefundedVND: 0,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
+			},
+			[]db.OrderItem{
+				{ID: "it-" + suffix, OrderID: ordID, SKUID: "sku-1", ProductID: "prod-1", ProductName: "Item", UnitPriceVND: totalPayable, EffectiveUnitPriceVND: totalPayable, Quantity: 1, LineTotalVND: totalPayable},
+			},
+		)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID:                     retID,
+			OrderID:                ordID,
+			OrderCode:              "NM-T35-" + suffix,
+			BuyerID:                "buyer-1",
+			ShopID:                 "shop-1",
+			Reason:                 "Đổi ý",
+			Status:                 "RECEIVED",
+			GoodsReceived:          true,
+			RefundAmountVND:        totalPayable,
+			ReturnFeeVND:           feeVND,
+			ReturnFeeBearer:        bearer,
+			RequireApprovalIfLarge: requireApproval,
+			CreatedAt:              now,
+			UpdatedAt:              now,
+		})
+		return ordID, retID
+	}
+
+	t.Run("VietQR_PendingRefund_RecordsBuyerFeeAtRefunding_OnceAcrossSettlement", func(t *testing.T) {
+		h := newTestHarness()
+		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+		ordID, retID := seedDeliveredReturn(h, "vietqr", "VIETQR", "BUYER", 100000, 30000, false)
+
+		var callOrder []string
+		h.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			callOrder = append(callOrder, "CreateRefund")
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-vietqr-pending-1",
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+		h.payment.onRecordReturnFee = func(_ context.Context, req *paymentv1.RecordReturnShippingFeeRequest) (*paymentv1.RecordReturnShippingFeeResponse, error) {
+			callOrder = append(callOrder, "RecordReturnShippingFee")
+			return &paymentv1.RecordReturnShippingFeeResponse{LedgerTransactionId: "ltx-" + req.GetReturnId()}, nil
+		}
+
+		resp, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{
+			ReturnRequestId: retID,
+		})
+		if err != nil {
+			t.Fatalf("ConfirmReturnReceived: %v", err)
+		}
+		// Return MUST remain REFUNDING while VietQR transfer is PENDING, yet BUYER fee MUST already be recorded.
+		if resp.GetReturnRequest().GetStatus() != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			t.Fatalf("status = %v, want REFUNDING while refund is PENDING", resp.GetReturnRequest().GetStatus())
+		}
+		if resp.GetReturnRequest().GetRefundAmountVnd() != 70000 {
+			t.Fatalf("refund_amount_vnd = %d, want 70000", resp.GetReturnRequest().GetRefundAmountVnd())
+		}
+		if len(h.payment.refundCalls) != 1 || h.payment.refundCalls[0].GetAmountVnd() != 70000 {
+			t.Fatalf("CreateRefund calls = %+v, want 1 call of 70000", h.payment.refundCalls)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 1 {
+			t.Fatalf("RecordReturnShippingFee calls at REFUNDING = %d, want 1", len(h.payment.recordReturnFeeCalls))
+		}
+		feeCall := h.payment.recordReturnFeeCalls[0]
+		if feeCall.GetReturnId() != retID || feeCall.GetFeeVnd() != 30000 ||
+			feeCall.GetBearer() != paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_BUYER ||
+			feeCall.BuyerWithheldVnd == nil || *feeCall.BuyerWithheldVnd != 30000 {
+			t.Fatalf("RecordReturnShippingFee = %+v, want (ret=%s, fee=30000, BUYER, withheld=30000)", feeCall, retID)
+		}
+		if len(callOrder) != 2 || callOrder[0] != "CreateRefund" || callOrder[1] != "RecordReturnShippingFee" {
+			t.Fatalf("call order = %v, want [CreateRefund RecordReturnShippingFee]", callOrder)
+		}
+		persisted, err := h.store.GetReturnRequest(context.Background(), retID, "")
+		if err != nil || !persisted.Request.ReturnFeeRecorded {
+			t.Fatalf("persisted return_fee_recorded = %v (err=%v), want true", persisted.Request.ReturnFeeRecorded, err)
+		}
+
+		// Watchdog scan must NOT duplicate the call.
+		if handled, err := h.svc.ScanPendingReturnShippingFees(context.Background()); err != nil || handled != 0 {
+			t.Fatalf("ScanPendingReturnShippingFees after recorded = (%d, %v), want (0, nil)", handled, err)
+		}
+
+		// Settle the pending VietQR refund -> REFUNDING transitions to REFUNDED with STILL only 1 fee call total.
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-settle-vietqr-1", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-vietqr",
+			OrderID:        ordID,
+			RefundID:       "ref-vietqr-pending-1",
+			IdempotencyKey: "order-return-refund:" + ordID,
+			AmountVND:      70000,
+			Status:         "completed",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled: %v", err)
+		}
+		after, err := h.store.GetReturnRequest(context.Background(), retID, "")
+		if err != nil {
+			t.Fatalf("GetReturnRequest after settle: %v", err)
+		}
+		if after.Request.Status != "REFUNDED" {
+			t.Fatalf("status after settle = %q, want REFUNDED", after.Request.Status)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 1 {
+			t.Fatalf("total RecordReturnShippingFee calls after REFUNDED = %d, want 1", len(h.payment.recordReturnFeeCalls))
+		}
+	})
+
+	t.Run("COD_PendingRefund_RecordsBuyerFeeAtRefunding", func(t *testing.T) {
+		h := newTestHarness()
+		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+		ordID, retID := seedDeliveredReturn(h, "cod", "COD", "BUYER", 150000, 25000, false)
+
+		h.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-cod-pending-1",
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+
+		resp, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{
+			ReturnRequestId: retID,
+		})
+		if err != nil {
+			t.Fatalf("ConfirmReturnReceived(COD): %v", err)
+		}
+		if resp.GetReturnRequest().GetStatus() != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			t.Fatalf("COD status = %v, want REFUNDING", resp.GetReturnRequest().GetStatus())
+		}
+		if len(h.payment.recordReturnFeeCalls) != 1 || h.payment.recordReturnFeeCalls[0].GetFeeVnd() != 25000 {
+			t.Fatalf("COD RecordReturnShippingFee at REFUNDING = %+v, want 1 call of 25000", h.payment.recordReturnFeeCalls)
+		}
+
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-settle-cod-1", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-cod",
+			OrderID:        ordID,
+			RefundID:       "ref-cod-pending-1",
+			IdempotencyKey: "order-return-refund:" + ordID,
+			AmountVND:      125000,
+			Status:         "completed",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled(COD): %v", err)
+		}
+		after, _ := h.store.GetReturnRequest(context.Background(), retID, "")
+		if after.Request.Status != "REFUNDED" || len(h.payment.recordReturnFeeCalls) != 1 {
+			t.Fatalf("COD after settle: status=%q feeCalls=%d, want REFUNDED & 1", after.Request.Status, len(h.payment.recordReturnFeeCalls))
+		}
+	})
+
+	t.Run("LegacyPre0028Row_RefundingWithRefundID_RecordsBuyerFee", func(t *testing.T) {
+		h := newTestHarness()
+		now := time.Now().UTC()
+		ordID := "ord-t35-legacy"
+		retID := "rr-t35-legacy"
+		h.store.SeedLegacyOrder(
+			db.CheckoutGroup{
+				ID: "grp-t35-legacy", BuyerID: "buyer-1", Status: "COMPLETED", PaymentMethod: "VIETQR",
+				PaymentID: "pay-t35-legacy", PaymentStatus: "SUCCEEDED", TotalPayableVND: 100000,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
+			},
+			db.Order{
+				ID: ordID, OrderCode: "NM-T35-LEG", CheckoutGroupID: "grp-t35-legacy", BuyerID: "buyer-1", ShopID: "shop-1",
+				Status: "RETURNED", PaymentMethod: "VIETQR", PaymentID: "pay-t35-legacy", PaymentStatus: "SUCCEEDED",
+				SubtotalVND: 100000, TotalPayableVND: 100000, RefundedVND: 0,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
+			},
+			[]db.OrderItem{
+				{ID: "it-leg", OrderID: ordID, SKUID: "sku-1", ProductID: "prod-1", ProductName: "Item", UnitPriceVND: 100000, EffectiveUnitPriceVND: 100000, Quantity: 1, LineTotalVND: 100000},
+			},
+		)
+		withheld := int64(30000)
+		h.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID:                  retID,
+			OrderID:             ordID,
+			OrderCode:           "NM-T35-LEG",
+			BuyerID:             "buyer-1",
+			ShopID:              "shop-1",
+			Status:              "REFUNDING",
+			RefundID:            "ref-legacy-pending-1",
+			RefundAmountVND:     70000,
+			ReturnFeeVND:        30000,
+			ReturnFeeBearer:     "BUYER",
+			BuyerFeeWithheldVND: &withheld,
+			RefundDone:          false,
+			RestockDone:         true,
+			RefundLegsJSON:      []byte("[]"),
+			CreatedAt:           now,
+			UpdatedAt:           now,
+		})
+
+		agg, err := h.svc.executeRefundingSideEffects(context.Background(), db.ReturnRequest{ID: retID}, nil)
+		if err != nil {
+			t.Fatalf("executeRefundingSideEffects(legacy): %v", err)
+		}
+		if agg.Request.Status != "REFUNDING" || !agg.Request.ReturnFeeRecorded {
+			t.Fatalf("legacy row = (status=%q, feeRecorded=%v), want (REFUNDING, true)", agg.Request.Status, agg.Request.ReturnFeeRecorded)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 1 || h.payment.recordReturnFeeCalls[0].GetFeeVnd() != 30000 {
+			t.Fatalf("legacy RecordReturnShippingFee calls = %+v, want 1 call of 30000", h.payment.recordReturnFeeCalls)
+		}
+	})
+
+	t.Run("TransientFailureAtRefunding_WatchdogRetriesRefundingAndRefunded", func(t *testing.T) {
+		h := newTestHarness()
+		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+		ordID1, retID1 := seedDeliveredReturn(h, "wd-rfg", "VIETQR", "BUYER", 100000, 30000, false)
+		_, retID2 := seedDeliveredReturn(h, "wd-rfd", "VIETQR", "BUYER", 100000, 20000, false)
+
+		h.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			st := paymentv1.RefundStatus_REFUND_STATUS_PENDING
+			if req.GetOrderId() != ordID1 {
+				st = paymentv1.RefundStatus_REFUND_STATUS_DONE
+			}
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-" + req.GetOrderId(),
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         st,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+		// Inject transient failure for both returns during immediate execution.
+		h.payment.recordReturnFeeErr = status.Error(codes.Unavailable, "payment temporarily unavailable")
+
+		resp1, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID1})
+		if err != nil || resp1.GetReturnRequest().GetStatus() != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			t.Fatalf("ConfirmReturnReceived(rfg): status=%v err=%v", resp1.GetReturnRequest().GetStatus(), err)
+		}
+		resp2, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID2})
+		if err != nil || resp2.GetReturnRequest().GetStatus() != orderv1.ReturnStatus_RETURN_STATUS_REFUNDED {
+			t.Fatalf("ConfirmReturnReceived(rfd): status=%v err=%v", resp2.GetReturnRequest().GetStatus(), err)
+		}
+
+		// Clear transient error and verify watchdog scans BOTH REFUNDING and REFUNDED rows.
+		h.payment.mu.Lock()
+		h.payment.recordReturnFeeErr = nil
+		h.payment.recordReturnFeeCalls = nil
+		h.payment.mu.Unlock()
+
+		handled, err := h.svc.ScanPendingReturnShippingFees(context.Background())
+		if err != nil {
+			t.Fatalf("ScanPendingReturnShippingFees: %v", err)
+		}
+		if handled != 2 {
+			t.Fatalf("ScanPendingReturnShippingFees handled = %d, want 2 (1 REFUNDING + 1 REFUNDED)", handled)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 2 {
+			t.Fatalf("watchdog RecordReturnShippingFee calls = %d, want 2", len(h.payment.recordReturnFeeCalls))
+		}
+
+		// Second watchdog tick must be a no-op (0 handled, 0 extra calls).
+		handled2, err := h.svc.ScanPendingReturnShippingFees(context.Background())
+		if err != nil || handled2 != 0 || len(h.payment.recordReturnFeeCalls) != 2 {
+			t.Fatalf("second watchdog tick = (%d, %v, calls=%d), want (0, nil, 2)", handled2, err, len(h.payment.recordReturnFeeCalls))
+		}
+
+		// Settling retID1 to REFUNDED must NOT trigger a duplicate RecordReturnShippingFee.
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-settle-wd-rfg", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-wd-rfg",
+			OrderID:        ordID1,
+			RefundID:       "ref-" + ordID1,
+			IdempotencyKey: "order-return-refund:" + ordID1,
+			AmountVND:      70000,
+			Status:         "completed",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled(wd-rfg): %v", err)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 2 {
+			t.Fatalf("RecordReturnShippingFee calls after settle = %d, want 2 (no duplicate)", len(h.payment.recordReturnFeeCalls))
+		}
+	})
+
+	t.Run("SellerBearer_PendingRefund_BehaviorUnchanged", func(t *testing.T) {
+		h := newTestHarness()
+		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
+		ordID, retID := seedDeliveredReturn(h, "seller-unchanged", "VIETQR", "SELLER", 100000, 30000, false)
+
+		h.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-seller-pending-1",
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         paymentv1.RefundStatus_REFUND_STATUS_PENDING,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+
+		resp, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID})
+		if err != nil {
+			t.Fatalf("ConfirmReturnReceived(SELLER): %v", err)
+		}
+		if resp.GetReturnRequest().GetStatus() != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			t.Fatalf("SELLER status = %v, want REFUNDING", resp.GetReturnRequest().GetStatus())
+		}
+		if len(h.payment.recordReturnFeeCalls) != 0 {
+			t.Fatalf("SELLER fee must NOT be recorded at REFUNDING, got %+v", h.payment.recordReturnFeeCalls)
+		}
+		if handled, err := h.svc.ScanPendingReturnShippingFees(context.Background()); err != nil || handled != 0 {
+			t.Fatalf("watchdog must NOT record SELLER fee at REFUNDING: handled=%d err=%v", handled, err)
+		}
+
+		// Settle refund -> REFUNDED -> SELLER fee recorded now.
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-settle-seller-1", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-seller-unchanged",
+			OrderID:        ordID,
+			RefundID:       "ref-seller-pending-1",
+			IdempotencyKey: "order-return-refund:" + ordID,
+			AmountVND:      100000,
+			Status:         "completed",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled(SELLER): %v", err)
+		}
+		if len(h.payment.recordReturnFeeCalls) != 1 ||
+			h.payment.recordReturnFeeCalls[0].GetBearer() != paymentv1.ReturnFeeBearer_RETURN_FEE_BEARER_SELLER ||
+			h.payment.recordReturnFeeCalls[0].GetFeeVnd() != 30000 {
+			t.Fatalf("SELLER RecordReturnShippingFee after REFUNDED = %+v, want 1 SELLER 30000 call", h.payment.recordReturnFeeCalls)
+		}
+	})
+
+	t.Run("F11_PendingApproval_DeferredUntilApproved_AndRejectedEscalatesWithoutFee", func(t *testing.T) {
+		// Case A: Checker rejects -> REFUNDING -> ESCALATED with 0 RecordReturnShippingFee calls.
+		hRej := newTestHarness()
+		adminCtx := ctxWithUser("admin-1", "admin", "")
+		ordRej, retRej := seedDeliveredReturn(hRej, "f11-rej", "VIETQR", "BUYER", 500000, 30000, false)
+		hRej.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retRej, OrderID: ordRej, OrderCode: "NM-T35-f11-rej", BuyerID: "buyer-1", ShopID: "shop-1",
+			Status: "ESCALATED", GoodsReceived: true, RefundAmountVND: 500000, ReturnFeeVND: 30000, ReturnFeeBearer: "BUYER",
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		})
+		hRej.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-f11-rej-1",
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+		if _, err := hRej.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retRej,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			ReturnFeeBearer: "BUYER",
+			Note:            "Large return buyer fee",
+		}); err != nil {
+			t.Fatalf("AdminResolveReturn(f11-rej): %v", err)
+		}
+		if len(hRej.payment.recordReturnFeeCalls) != 0 {
+			t.Fatalf("PENDING_APPROVAL must NOT record BUYER fee early, got %+v", hRej.payment.recordReturnFeeCalls)
+		}
+		if handled, err := hRej.svc.ScanPendingReturnShippingFees(context.Background()); err != nil || handled != 0 {
+			t.Fatalf("watchdog must skip PENDING_APPROVAL: handled=%d err=%v", handled, err)
+		}
+		if err := hRej.svc.HandlePaymentRefundRejected(context.Background(), "ev-f11-rej-1", events.PaymentRefundRejectedPayload{
+			PaymentID:      "pay-t35-ref03-f11-rej",
+			OrderID:        ordRej,
+			RefundID:       "ref-f11-rej-1",
+			IdempotencyKey: "order-return-refund:" + ordRej,
+			RejectedBy:     "checker-1",
+			Reason:         "mismatch",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundRejected: %v", err)
+		}
+		afterRej, _ := hRej.store.GetReturnRequest(context.Background(), retRej, "")
+		if afterRej.Request.Status != "ESCALATED" || afterRej.Request.ReturnFeeRecorded || len(hRej.payment.recordReturnFeeCalls) != 0 {
+			t.Fatalf("after F11 rejection: status=%q feeRecorded=%v calls=%d, want (ESCALATED, false, 0)",
+				afterRej.Request.Status, afterRej.Request.ReturnFeeRecorded, len(hRej.payment.recordReturnFeeCalls))
+		}
+
+		// Case B: Checker approves (payment.refunded status=pending) -> fee recorded immediately while REFUNDING, once.
+		hApp := newTestHarness()
+		ordApp, retApp := seedDeliveredReturn(hApp, "f11-app", "VIETQR", "BUYER", 500000, 30000, false)
+		hApp.store.SeedReturnRequestForTest(db.ReturnRequest{
+			ID: retApp, OrderID: ordApp, OrderCode: "NM-T35-f11-app", BuyerID: "buyer-1", ShopID: "shop-1",
+			Status: "ESCALATED", GoodsReceived: true, RefundAmountVND: 500000, ReturnFeeVND: 30000, ReturnFeeBearer: "BUYER",
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		})
+		hApp.payment.onCreateRefund = func(_ context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
+			return &paymentv1.CreateRefundResponse{
+				Refund: &paymentv1.Refund{
+					RefundId:       "ref-f11-app-1",
+					PaymentId:      req.GetPaymentId(),
+					OrderId:        req.GetOrderId(),
+					AmountVnd:      req.GetAmountVnd(),
+					Status:         paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL,
+					IdempotencyKey: req.GetIdempotencyKey(),
+				},
+			}, nil
+		}
+		if _, err := hApp.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
+			ReturnRequestId: retApp,
+			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
+			ReturnFeeBearer: "BUYER",
+			Note:            "Large return buyer fee",
+		}); err != nil {
+			t.Fatalf("AdminResolveReturn(f11-app): %v", err)
+		}
+		if len(hApp.payment.recordReturnFeeCalls) != 0 {
+			t.Fatalf("PENDING_APPROVAL must NOT record BUYER fee before approval, got %d", len(hApp.payment.recordReturnFeeCalls))
+		}
+		if err := hApp.svc.HandlePaymentRefunded(context.Background(), "ev-f11-app-pending", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-f11-app",
+			OrderID:        ordApp,
+			RefundID:       "ref-f11-app-1",
+			IdempotencyKey: "order-return-refund:" + ordApp,
+			AmountVND:      470000,
+			Status:         "pending",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefunded(pending after approval): %v", err)
+		}
+		if len(hApp.payment.recordReturnFeeCalls) != 1 {
+			t.Fatalf("after checker approval (status=pending), RecordReturnShippingFee calls = %d, want 1", len(hApp.payment.recordReturnFeeCalls))
+		}
+		// Defense-in-depth: MemoryStore rejects REFUNDING -> ESCALATED once ReturnFeeRecorded is true.
+		if _, err := hApp.store.TransitionReturnRequest(context.Background(), store.ReturnTransitionParams{
+			ReturnRequestID: retApp,
+			ExpectedStatus:  orderv1.ReturnStatus_RETURN_STATUS_REFUNDING,
+			TargetStatus:    orderv1.ReturnStatus_RETURN_STATUS_ESCALATED,
+			ActorID:         "payment-service",
+			ActorRole:       "system",
+			Note:            "invalid late reject",
+			Now:             time.Now().UTC(),
+		}); !errors.Is(err, statemachine.ErrInvalidReturnTransition) {
+			t.Fatalf("MemoryStore REFUNDING->ESCALATED with ReturnFeeRecorded=true err = %v, want ErrInvalidReturnTransition", err)
+		}
+		// Settlement to REFUNDED must NOT call RecordReturnShippingFee again.
+		if err := hApp.svc.HandlePaymentRefundSettled(context.Background(), "ev-f11-app-settle", events.PaymentRefundedPayload{
+			PaymentID:      "pay-t35-ref03-f11-app",
+			OrderID:        ordApp,
+			RefundID:       "ref-f11-app-1",
+			IdempotencyKey: "order-return-refund:" + ordApp,
+			AmountVND:      470000,
+			Status:         "completed",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled(f11-app): %v", err)
+		}
+		afterApp, _ := hApp.store.GetReturnRequest(context.Background(), retApp, "")
+		if afterApp.Request.Status != "REFUNDED" || len(hApp.payment.recordReturnFeeCalls) != 1 {
+			t.Fatalf("after F11 settle: status=%q calls=%d, want (REFUNDED, 1)", afterApp.Request.Status, len(hApp.payment.recordReturnFeeCalls))
+		}
+	})
 }

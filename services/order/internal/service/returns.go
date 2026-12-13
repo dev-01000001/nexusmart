@@ -1384,6 +1384,15 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 				// Legacy pre-0028 single-payment return row that already persisted RefundID without
 				// refund_legs_json: still waiting for bank/async settlement unless already marked RefundDone.
 				if strings.TrimSpace(curRR.RefundID) != "" {
+					if shouldRecordBuyerFeeInRefunding(curRR) {
+						if s.recordReturnShippingFeeIfNeeded(ctx, curRR) {
+							curRR.ReturnFeeRecorded = true
+							latest.Request = curRR
+						}
+					}
+					if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+						return reloaded, nil
+					}
 					return latest, nil
 				}
 
@@ -1722,7 +1731,16 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			}
 
 			// Do NOT advance to promo release or REFUNDED until EVERY leg has settled (P0-1A / P1-4).
+			// REF-03: All refund legs have now been created and approval is not pending; record any
+			// BUYER-borne return shipping fee immediately so payment_db reserves buyer_return_fee_vnd
+			// before manual refunds can race during the VietQR/COD settlement wait window.
 			if !curRR.RefundDone {
+				if shouldRecordBuyerFeeInRefunding(curRR) {
+					if s.recordReturnShippingFeeIfNeeded(ctx, curRR) {
+						curRR.ReturnFeeRecorded = true
+						latest.Request = curRR
+					}
+				}
 				if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
 					return reloaded, nil
 				}
@@ -1822,7 +1840,7 @@ func (s *OrderService) transitionReturnRefundRejectedLocked(
 	curRR db.ReturnRequest,
 	refundID, actorID, reason string,
 ) (*store.ReturnAggregate, error) {
-	if curRR.RefundDone || curRR.PromoReleased || curRR.RestockDone {
+	if curRR.RefundDone || curRR.PromoReleased || curRR.RestockDone || curRR.ReturnFeeRecorded {
 		return s.store.GetReturnRequest(ctx, curRR.ID, "")
 	}
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
@@ -2703,6 +2721,35 @@ func (s *OrderService) executeReturnExchange(
 	return res.Return, nil
 }
 
+func shouldRecordBuyerFeeInRefunding(rr db.ReturnRequest) bool {
+	return strings.EqualFold(strings.TrimSpace(rr.ReturnFeeBearer), feeBearerBuyer) &&
+		rr.ReturnFeeVND > 0 &&
+		!rr.ReturnFeeRecorded &&
+		!strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "PENDING_APPROVAL") &&
+		!strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "REJECTED")
+}
+
+func (s *OrderService) allReturnRefundLegsCreatedForBuyerFee(ctx context.Context, rr db.ReturnRequest) bool {
+	if rr.RefundDone {
+		return true
+	}
+	legs := store.ParseRefundLegs(rr.RefundLegsJSON)
+	if len(legs) > 0 {
+		for _, leg := range legs {
+			switch strings.ToUpper(strings.TrimSpace(leg.Status)) {
+			case "", "FAILED", "PENDING_APPROVAL", "REJECTED":
+				return false
+			}
+		}
+		return true
+	}
+	if strings.TrimSpace(rr.RefundID) == "" {
+		return false
+	}
+	surcharges, err := s.store.ListAppliedPaidAddressSurchargesByOrderID(ctx, rr.OrderID)
+	return err == nil && len(surcharges) == 0
+}
+
 // recordReturnShippingFeeIfNeeded calls Payment.RecordReturnShippingFee idempotently by return_id
 // when a completed return has return_fee_vnd > 0 (SHIP08). Errors are logged and retried by watchdog;
 // they never block refund/return completion.
@@ -2715,6 +2762,11 @@ func (s *OrderService) recordReturnShippingFeeIfNeeded(ctx context.Context, rr d
 		return false
 	}
 	st := statemachine.StringToReturnStatus(rr.Status)
+	if st == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
+		(strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "PENDING_APPROVAL") ||
+			strings.EqualFold(strings.TrimSpace(rr.RefundApprovalStatus), "REJECTED")) {
+		return false
+	}
 	isRefundOutcome := st == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING ||
 		st == orderv1.ReturnStatus_RETURN_STATUS_REFUNDED
 	effectiveBearer := bearerEnum

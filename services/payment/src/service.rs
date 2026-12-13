@@ -7267,14 +7267,14 @@ impl PaymentService {
                         .to_string(),
                 ));
             }
-            if !is_online_method(&peek_payment.method)
+            if !peek_payment.method.trim().eq_ignore_ascii_case("VIETQR")
                 || !reconciliation_provider_matches_method(
                     &peek_item.provider,
                     &peek_payment.method,
                 )
             {
                 return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
-                    "cannot request top-up for provider '{}' against payment {} with method '{}'",
+                    "cannot request VietQR top-up for provider '{}' against payment {} with method '{}' (only VIETQR payments support REQUEST_TOPUP; use REFUND for underpaid non-VIETQR transfers)",
                     peek_item.provider, peek_payment.id, peek_payment.method
                 )));
             }
@@ -7516,11 +7516,11 @@ impl PaymentService {
                             .to_string(),
                     ));
                 }
-                if !is_online_method(&locked.method)
+                if !locked.method.trim().eq_ignore_ascii_case("VIETQR")
                     || !reconciliation_provider_matches_method(&item.provider, &locked.method)
                 {
                     return Err(PaymentError::ReconciliationTopupNotApplicable(format!(
-                        "cannot request top-up for '{}' transfer against payment {} with method '{}'",
+                        "cannot request VietQR top-up for '{}' transfer against payment {} with method '{}' (only VIETQR payments support REQUEST_TOPUP; use REFUND for underpaid non-VIETQR transfers)",
                         item.provider, locked.id, locked.method
                     )));
                 }
@@ -12911,8 +12911,14 @@ async fn collect_cod_order_allocations_tx(
             sqlx::query(
                 r#"
                 UPDATE payment_shop_allocations
-                SET tracking_code = COALESCE(NULLIF(BTRIM($6), ''), tracking_code),
-                    carrier_code = COALESCE(NULLIF(BTRIM($7), ''), carrier_code),
+                SET tracking_code = CASE
+                        WHEN cod_reconciled_at IS NOT NULL THEN COALESCE(NULLIF(BTRIM(tracking_code), ''), NULLIF(BTRIM($6), ''))
+                        ELSE COALESCE(NULLIF(BTRIM($6), ''), tracking_code)
+                    END,
+                    carrier_code = CASE
+                        WHEN cod_reconciled_at IS NOT NULL THEN COALESCE(NULLIF(BTRIM(carrier_code), ''), NULLIF(BTRIM($7), ''))
+                        ELSE COALESCE(NULLIF(BTRIM($7), ''), carrier_code)
+                    END,
                     order_code = COALESCE(NULLIF(BTRIM(order_code), ''), NULLIF(BTRIM($8), ''))
                 WHERE payment_id = $1
                   AND (order_id = $2 OR $2 = $3 OR $2 = $4)

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
+	"github.com/nexusmart/core/services/order/internal/statemachine"
 )
 
 // TestPostgresR2Money_SHIP08_BuyerReturnFeeDeductionFullAndPartial verifies PostgresStore
@@ -481,5 +483,222 @@ func TestPostgresR7_SHIP08_ClearReturnFeeOnPrePickupCancel(t *testing.T) {
 	if outCarrier.Return.Request.Status != "ESCALATED" || outCarrier.Return.Request.ReturnFeeVND != 0 {
 		t.Fatalf("carrier-cancelled return = (status=%q, fee=%d), want (ESCALATED, 0)",
 			outCarrier.Return.Request.Status, outCarrier.Return.Request.ReturnFeeVND)
+	}
+}
+
+// TestPostgresT35_REF03_FindReturnsPendingFeeRecord_RefundingBuyer verifies on real Postgres that
+// FindReturnsPendingFeeRecord includes REFUNDING + BUYER rows whose refund legs are all created and
+// not PENDING_APPROVAL/REJECTED (plus legacy pre-0028 single-payment rows), while excluding
+// SELLER-borne REFUNDING rows, uncreated legs, PENDING_APPROVAL rows, already-recorded rows, and
+// preserving REFUNDED rows. Also verifies REFUNDING -> ESCALATED is rejected once return_fee_recorded=TRUE.
+func TestPostgresT35_REF03_FindReturnsPendingFeeRecord_RefundingBuyer(t *testing.T) {
+	st, pool := openTempPostgresStore(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 13, 15, 0, 0, 0, time.UTC)
+
+	addrBytes, _ := json.Marshal(&orderv1.OrderAddressSnapshot{
+		RecipientName:  "Nguyen Van A",
+		RecipientPhone: "0901234567",
+		ProvinceCode:   "79",
+		ProvinceName:   "TP. Ho Chi Minh",
+		WardCode:       "26734",
+		WardName:       "Ben Nghe",
+		StreetAddress:  "10 Le Loi",
+	})
+
+	type seedSpec struct {
+		suffix         string
+		status         string
+		bearer         string
+		feeVND         int64
+		feeRecorded    bool
+		approvalStatus string
+		refundID       string
+		refundDone     bool
+		legsJSON       string
+	}
+	seed := func(sp seedSpec) string {
+		grpID := uuid.NewString()
+		ordID := uuid.NewString()
+		retID := uuid.NewString()
+		if _, err := st.CreateCheckoutGroup(ctx, db.CreateCheckoutGroupParams{
+			ID:               grpID,
+			BuyerID:          "buyer-ref03-" + sp.suffix,
+			IdempotencyKey:   "idem-ref03-" + sp.suffix,
+			RequestHash:      "hash-ref03-" + sp.suffix,
+			Status:           "IN_PROGRESS",
+			PaymentMethod:    "VIETQR",
+			TotalPayableVND:  100000,
+			SalesChannel:     "STOREFRONT",
+			StorefrontShopID: "shop-ref03",
+		}); err != nil {
+			t.Fatalf("CreateCheckoutGroup %s: %v", sp.suffix, err)
+		}
+		if _, err := st.PersistCheckoutBatch(ctx, CheckoutBatch{
+			CheckoutGroupID: grpID,
+			Now:             now,
+			Orders: []NewOrderRecord{{
+				Order: db.InsertOrderParams{
+					ID:                  ordID,
+					OrderCode:           "NM-REF03-" + sp.suffix,
+					CheckoutGroupID:     grpID,
+					BuyerID:             "buyer-ref03-" + sp.suffix,
+					ShopID:              "shop-ref03",
+					Status:              "DELIVERED",
+					PaymentMethod:       "VIETQR",
+					PaymentID:           "pay-ref03-" + sp.suffix,
+					PaymentStatus:       "SUCCEEDED",
+					SubtotalVND:         100000,
+					ShippingFeeVND:      0,
+					CommissionVND:       5000,
+					TotalPayableVND:     100000,
+					CarrierCode:         "ghn",
+					ServiceCode:         "standard",
+					ShippingAddressJSON: addrBytes,
+					SalesChannel:        "STOREFRONT",
+					StorefrontShopID:    "shop-ref03",
+				},
+				Items: []db.InsertOrderItemParams{{
+					ID:                    uuid.NewString(),
+					OrderID:               ordID,
+					SKUID:                 "sku-ref03-" + sp.suffix,
+					ProductID:             "prod-ref03",
+					ProductName:           "Item REF03",
+					SKUName:               "M",
+					UnitPriceVND:          100000,
+					EffectiveUnitPriceVND: 100000,
+					Quantity:              1,
+					LineTotalVND:          100000,
+					WeightGrams:           250,
+				}},
+			}},
+		}); err != nil {
+			t.Fatalf("PersistCheckoutBatch %s: %v", sp.suffix, err)
+		}
+		if _, _, err := st.TransitionOrderReturnRequested(ctx, ReturnRequestParams{
+			OrderID:          ordID,
+			BuyerID:          "buyer-ref03-" + sp.suffix,
+			ShopID:           "shop-ref03",
+			ReturnRequestID:  retID,
+			ReturnType:       "REFUND",
+			Reason:           "Đổi ý",
+			EvidenceURLsJSON: []byte("[]"),
+			EvidenceKeysJSON: []byte("[]"),
+			RefundAmountVND:  70000,
+			ActorID:          "buyer-ref03-" + sp.suffix,
+			ActorRole:        "buyer",
+		}); err != nil {
+			t.Fatalf("TransitionOrderReturnRequested %s: %v", sp.suffix, err)
+		}
+		legs := sp.legsJSON
+		if legs == "" {
+			legs = "[]"
+		}
+		if _, err := pool.Exec(ctx, `
+			UPDATE return_requests
+			SET status = $2,
+			    return_fee_bearer = $3,
+			    return_fee_vnd = $4,
+			    return_fee_recorded = $5,
+			    refund_approval_status = $6,
+			    refund_id = $7,
+			    refund_done = $8,
+			    refund_legs_json = $9::jsonb
+			WHERE id = $1
+		`, retID, sp.status, sp.bearer, sp.feeVND, sp.feeRecorded, sp.approvalStatus, sp.refundID, sp.refundDone, legs); err != nil {
+			t.Fatalf("seed return_requests %s: %v", sp.suffix, err)
+		}
+		return retID
+	}
+
+	pendingLeg := `[{"payment_id":"pay-1","order_id":"ord-1","amount_vnd":70000,"idempotency_key":"k1","refund_id":"ref-1","status":"PENDING","settled":false}]`
+	uncreatedLeg := `[{"payment_id":"pay-1","order_id":"ord-1","amount_vnd":50000,"idempotency_key":"k1","refund_id":"ref-1","status":"PENDING","settled":false},{"payment_id":"pay-2","order_id":"sur-1","amount_vnd":20000,"idempotency_key":"k2","refund_id":"","status":"","settled":false}]`
+	pendingApprovalLeg := `[{"payment_id":"pay-1","order_id":"ord-1","amount_vnd":70000,"idempotency_key":"k1","refund_id":"ref-1","status":"PENDING_APPROVAL","settled":false}]`
+
+	// Eligible rows
+	retRefundingBuyerLegs := seed(seedSpec{
+		suffix: "RFG-BUYER-LEGS", status: "REFUNDING", bearer: "BUYER", feeVND: 30000,
+		refundID: "ref-1", legsJSON: pendingLeg,
+	})
+	retRefundingBuyerLegacy := seed(seedSpec{
+		suffix: "RFG-BUYER-LEG", status: "REFUNDING", bearer: "BUYER", feeVND: 25000,
+		refundID: "ref-legacy-1", legsJSON: "[]",
+	})
+	retRefundedBuyer := seed(seedSpec{
+		suffix: "RFD-BUYER", status: "REFUNDED", bearer: "BUYER", feeVND: 30000,
+		refundID: "ref-2", refundDone: true,
+	})
+	retRefundedSeller := seed(seedSpec{
+		suffix: "RFD-SELLER", status: "REFUNDED", bearer: "SELLER", feeVND: 30000,
+		refundID: "ref-3", refundDone: true,
+	})
+
+	// Ineligible rows
+	retRefundingSeller := seed(seedSpec{
+		suffix: "RFG-SELLER", status: "REFUNDING", bearer: "SELLER", feeVND: 30000,
+		refundID: "ref-4", legsJSON: pendingLeg,
+	})
+	retRefundingPendingApproval := seed(seedSpec{
+		suffix: "RFG-PA", status: "REFUNDING", bearer: "BUYER", feeVND: 30000,
+		approvalStatus: "PENDING_APPROVAL", refundID: "ref-5", legsJSON: pendingApprovalLeg,
+	})
+	retRefundingUncreatedLeg := seed(seedSpec{
+		suffix: "RFG-UNCR", status: "REFUNDING", bearer: "BUYER", feeVND: 30000,
+		refundID: "ref-6", legsJSON: uncreatedLeg,
+	})
+	retRefundingNoLegsYet := seed(seedSpec{
+		suffix: "RFG-NONE", status: "REFUNDING", bearer: "BUYER", feeVND: 30000,
+		refundID: "", legsJSON: "[]",
+	})
+	retRefundingAlreadyRecorded := seed(seedSpec{
+		suffix: "RFG-DONE-FEE", status: "REFUNDING", bearer: "BUYER", feeVND: 30000,
+		feeRecorded: true, refundID: "ref-7", legsJSON: pendingLeg,
+	})
+
+	ids, err := st.FindReturnsPendingFeeRecord(ctx, 50)
+	if err != nil {
+		t.Fatalf("FindReturnsPendingFeeRecord: %v", err)
+	}
+	found := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		found[id] = true
+	}
+
+	wantIncluded := map[string]string{
+		"REFUNDING+BUYER (legs created)": retRefundingBuyerLegs,
+		"REFUNDING+BUYER (legacy row)":   retRefundingBuyerLegacy,
+		"REFUNDED+BUYER":                 retRefundedBuyer,
+		"REFUNDED+SELLER":                retRefundedSeller,
+	}
+	for label, id := range wantIncluded {
+		if !found[id] {
+			t.Errorf("FindReturnsPendingFeeRecord MUST include %s (%s), got=%v", label, id, ids)
+		}
+	}
+
+	wantExcluded := map[string]string{
+		"REFUNDING+SELLER":           retRefundingSeller,
+		"REFUNDING+PENDING_APPROVAL": retRefundingPendingApproval,
+		"REFUNDING+uncreated leg":    retRefundingUncreatedLeg,
+		"REFUNDING+no legs yet":      retRefundingNoLegsYet,
+		"REFUNDING+already recorded": retRefundingAlreadyRecorded,
+	}
+	for label, id := range wantExcluded {
+		if found[id] {
+			t.Errorf("FindReturnsPendingFeeRecord MUST NOT include %s (%s), got=%v", label, id, ids)
+		}
+	}
+
+	// Defense-in-depth: REFUNDING -> ESCALATED must be rejected when return_fee_recorded = TRUE.
+	if _, err := st.TransitionReturnRequest(ctx, ReturnTransitionParams{
+		ReturnRequestID: retRefundingAlreadyRecorded,
+		ExpectedStatus:  orderv1.ReturnStatus_RETURN_STATUS_REFUNDING,
+		TargetStatus:    orderv1.ReturnStatus_RETURN_STATUS_ESCALATED,
+		ActorID:         "payment-service",
+		ActorRole:       "system",
+		Note:            "late rejection attempt after fee recorded",
+		Now:             now,
+	}); !errors.Is(err, statemachine.ErrInvalidReturnTransition) {
+		t.Fatalf("TransitionReturnRequest(REFUNDING->ESCALATED with return_fee_recorded=true) err = %v, want ErrInvalidReturnTransition", err)
 	}
 }
