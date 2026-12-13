@@ -96,6 +96,27 @@ export function withdrawableShortfallVnd(
   return Math.max(0, available - withdrawable);
 }
 
+/**
+ * Resolves the hint line under "Có thể rút" on `/seller/finance`.
+ */
+export function resolveWithdrawableHint(input: {
+  hasBalance: boolean;
+  withdrawableVnd: number;
+  shortfallVnd: number;
+  availableVnd: number;
+}): string {
+  if (!input.hasBalance) {
+    return "Chờ đồng bộ từ dịch vụ thanh toán";
+  }
+  if (input.shortfallVnd > 0) {
+    return `Đã trừ ${formatVnd(input.shortfallVnd)} phí còn nợ từ số dư khả dụng ${formatVnd(input.availableVnd)}`;
+  }
+  if (input.withdrawableVnd > 0) {
+    return "Có thể tạo yêu cầu rút tiền về ngân hàng";
+  }
+  return "Chưa có số dư có thể rút";
+}
+
 export function validateWithdrawAmountInput(
   raw: string,
   withdrawableVnd: number
