@@ -5,6 +5,7 @@ import { assertSession } from "@/lib/server/session";
 import { requireRequestSite } from "@/lib/server/sites";
 import { verifySiteRefundAccess } from "@/lib/server/storefront";
 import { validateBankAccountNumber } from "@/features/account/orderMeta";
+import { bindSurchargeRefundToVerifiedOrder } from "@/features/account/refundBankAccountView";
 import type { GwOrder } from "@/features/account/orderView";
 import type { GatewayRefund } from "@/lib/gateway-types";
 
@@ -40,13 +41,19 @@ export const POST = apiRoute<RouteCtx>(
     }
 
     const orderId = typeof body?.order_id === "string" ? body.order_id.trim() : "";
+    let verifiedOrderCode = "";
     await verifySiteRefundAccess({
       refundId: cleanId,
       orderId,
       shopId: site.shopId,
       session,
-      fetchOrder: (oid) =>
-        gw<{ order?: GwOrder | null }>(`/api/v1/orders/${encodeURIComponent(oid)}`),
+      fetchOrder: async (oid) => {
+        const res = await gw<{ order?: GwOrder | null }>(
+          `/api/v1/orders/${encodeURIComponent(oid)}`
+        );
+        verifiedOrderCode = (res?.order?.order_code ?? "").trim();
+        return res;
+      },
       fetchOrderRefunds: async (oid) => {
         const collected: GatewayRefund[] = [];
         const pageSize = 100;
@@ -59,7 +66,9 @@ export const POST = apiRoute<RouteCtx>(
             query: { page, page_size: pageSize },
           });
           const batch = res.items ?? res.refunds ?? [];
-          collected.push(...batch);
+          for (const item of batch) {
+            collected.push(bindSurchargeRefundToVerifiedOrder(item, oid, verifiedOrderCode));
+          }
           const total = typeof res.total === "number" ? res.total : batch.length;
           if (batch.length < pageSize || collected.length >= total) break;
         }

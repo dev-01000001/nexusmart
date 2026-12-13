@@ -6,8 +6,11 @@ use nexusmart_payment::domain::{
 use nexusmart_payment::error::PaymentError;
 use nexusmart_payment::ledger::{
     account_seller_available, account_seller_fee_receivable, account_seller_pending,
-    build_return_shipping_fee_tx,
+    build_escrow_release_tx, build_escrow_settle_tx, build_return_shipping_fee_tx,
+    build_seller_payout_hold_tx, build_seller_payout_reject_tx, build_vietqr_confirm_tx,
+    InMemoryLedger,
 };
+use uuid::Uuid;
 
 /// L-32 (ESC-01): Post-settlement clawback for a `released` allocation must drain
 /// `seller_available` first and only fall back to `seller_pending` for any remainder,
@@ -287,4 +290,126 @@ fn test_l31_pay01_payout_balance_nets_seller_fee_receivable() {
         500_000
     );
     assert_eq!(compute_withdrawable_seller_balance_vnd(-5_000, 0), 0);
+}
+
+/// T31: `SellerBalance.withdrawable_vnd` must equal `max(0, available_vnd - fee_receivable_vnd)`:
+/// - no fee debt -> `withdrawable_vnd == available_vnd`;
+/// - available 190,000 with fee debt 30,000 -> `available_vnd = 190_000`, `withdrawable_vnd = 160_000`;
+/// - fee debt exceeding available -> `withdrawable_vnd = 0`.
+#[test]
+fn test_t31_seller_balance_withdrawable_vnd_nets_fee_receivable() {
+    let mut ledger = InMemoryLedger::default();
+
+    // Case 1 & 2: shop with available 190,000 -> no debt first, then 30,000 fee receivable debt.
+    let shop = "shop-t31-unit";
+    let ch = ChannelAttribution::storefront(shop).unwrap();
+    let pay_id = Uuid::new_v4();
+    ledger
+        .post(&build_vietqr_confirm_tx(pay_id, 200_000, ch.clone()))
+        .unwrap();
+    ledger
+        .post(
+            &build_escrow_settle_tx(
+                "ord-t31-1",
+                shop,
+                200_000,
+                0,
+                190_000,
+                10_000,
+                0,
+                ch.clone(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    ledger
+        .post(&build_escrow_release_tx("ord-t31-1", shop, 190_000, ch.clone()).unwrap())
+        .unwrap();
+
+    // No debt -> withdrawable_vnd == available_vnd == 190,000.
+    let bal_no_debt = ledger.seller_balance(shop);
+    assert_eq!(bal_no_debt.available_vnd, 190_000);
+    assert_eq!(bal_no_debt.withdrawable_vnd, 190_000);
+
+    // Hold full 190,000 for payout, record 30,000 SELLER return fee while available=0, then reject payout.
+    let po_id = Uuid::new_v4();
+    ledger
+        .post(&build_seller_payout_hold_tx(po_id, shop, 190_000, ch.clone()).unwrap())
+        .unwrap();
+    ledger
+        .post(
+            &build_return_shipping_fee_tx(
+                "ret-t31-1",
+                "ord-t31-1",
+                shop,
+                30_000,
+                ReturnFeeBearer::Seller,
+                0,
+                0,
+                false,
+                ch.clone(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    ledger
+        .post(&build_seller_payout_reject_tx(po_id, shop, 190_000, ch).unwrap())
+        .unwrap();
+
+    let bal_with_debt = ledger.seller_balance(shop);
+    assert_eq!(bal_with_debt.available_vnd, 190_000);
+    assert_eq!(bal_with_debt.withdrawable_vnd, 160_000);
+
+    // Case 3: fee debt (220,000) > available (190,000) -> withdrawable_vnd = 0.
+    let shop_over = "shop-t31-overdebt";
+    let ch_over = ChannelAttribution::storefront(shop_over).unwrap();
+    let pay_over = Uuid::new_v4();
+    ledger
+        .post(&build_vietqr_confirm_tx(pay_over, 200_000, ch_over.clone()))
+        .unwrap();
+    ledger
+        .post(
+            &build_escrow_settle_tx(
+                "ord-t31-2",
+                shop_over,
+                200_000,
+                0,
+                190_000,
+                10_000,
+                0,
+                ch_over.clone(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    ledger
+        .post(&build_escrow_release_tx("ord-t31-2", shop_over, 190_000, ch_over.clone()).unwrap())
+        .unwrap();
+    let po_over = Uuid::new_v4();
+    ledger
+        .post(&build_seller_payout_hold_tx(po_over, shop_over, 190_000, ch_over.clone()).unwrap())
+        .unwrap();
+    ledger
+        .post(
+            &build_return_shipping_fee_tx(
+                "ret-t31-2",
+                "ord-t31-2",
+                shop_over,
+                220_000,
+                ReturnFeeBearer::Seller,
+                0,
+                0,
+                false,
+                ch_over.clone(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    ledger
+        .post(&build_seller_payout_reject_tx(po_over, shop_over, 190_000, ch_over).unwrap())
+        .unwrap();
+
+    let bal_overdebt = ledger.seller_balance(shop_over);
+    assert_eq!(bal_overdebt.available_vnd, 190_000);
+    assert_eq!(bal_overdebt.withdrawable_vnd, 0);
 }

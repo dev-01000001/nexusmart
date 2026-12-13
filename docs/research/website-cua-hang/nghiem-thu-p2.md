@@ -72,7 +72,7 @@ Ghi chú về số đo L12:
 - `npx tsc --noEmit -p .`: 0 lỗi.
 - `npm run test:unit`: 1265/1265 pass, chạy lại trên `11279c1a`.
 - `NEXT_DIST_DIR=.next-p2 npm run build`: rc 0.
-- Gate đầy đủ (`make lint`, `make test`, up, testdb, e2e, e2eweb): **chưa chạy**. Sẽ chạy trên commit merge sau khi main có nhánh phiên 6 và phiên 5. Theo luật điều phối, testdb phải bằng 0.
+- Gate đầy đủ: chạy trên đầu tàu `release/r2-t1` @ `f1b7e1f8` (có P2 qua merge `082f9c61`), do phiên điều phối chạy. Kết quả: testdb PASS(11), e2e 0 FAIL, e2e-web 97/97, lint/test/web unit 0.
 
 ## 6. Bảo mật và kiến trúc
 
@@ -89,10 +89,17 @@ Ghi chú về số đo L12:
 - `main`, `feat/r2-on-dinh-dong-goi`, `feat/r2-cau-chu`, `feat/r2-trinh-sua-website`, `feat/r2-tro-ly-ai`: 0 xung đột.
 - `feat/r2-kenh-nguoi-ban`: 1 xung đột ở `web/scripts/w2a-web.test.mjs`, test 7, vì cả hai cùng sửa phần kiểm chữ phiếu vận đơn. Đã báo phiên 3 cách gộp: giữ nhánh `OrderDetailClientView` của P2 đứng trước nhánh `else` của họ.
 
-## 8. Còn lại
+## 8. Đi lại trên đầu tàu và lên prod
 
-- **Đi lại hồi quy trên bản build cuối.** Sau lần sửa cuối của E (bỏ dòng xám "Vui lòng chọn kích cỡ." cạnh ô số lượng), chưa build lại, chưa đi lại `l9` và các kịch bản P1 (`walk.mjs`: l13, l3, l4buy, l2, reg).
-  - Lý do: phiên 6 đang dựng lại stack audit cho gate merge (`odg-m1`).
-  - Sẽ làm khi stack trả về.
-- **Dọn code thừa:** prop `initialShipmentEvents` của `OrderDetailClientView` không còn dùng, nhưng `orders/[id]/page.tsx` vẫn truyền vào và vẫn tải sự kiện vận chuyển. Bỏ được trong một đợt sau. Việc này phải sửa phần tải dữ liệu, nằm ngoài danh sách file của P2.
-- **Gate và push:** gate đầy đủ trên commit merge, rồi push `main` theo quy trình ở mục "Điều phối" của `COMMON.md`.
+- Lượt trình duyệt trên `f1b7e1f8` (bản build chạy với stack audit), khổ 390 và 1440: **đạt**.
+  - P2: L6–L10 và L12.
+  - Hồi quy P1: L13, L3, L4 (mua ngay và đăng ký có OTP), L2, Back, tham số sai, `?sku=`, flash sale. Đơn flash ghi `flash_sale_item_id` trong `order_items`.
+  - Console: 0 lỗi. Mạng: 0 lỗi 4xx/5xx.
+  - Lần đầu, kịch bản Back rồi mua lại ở khổ 390 bị timeout. Nguyên nhân là hai đơn thử L2 giữ 6/7 tồn của SKU nên không tăng được số lượng. Huỷ hai đơn rồi chạy lại thì đạt.
+  - Đã huỷ đơn thử và kết thúc khung flash. Ảnh: `.runs/website-cua-hang/shots/{p2,s5}-t1-*`.
+- Phiên điều phối nghiệm thu và push `main` lúc 02:37 ngày 13/12. Phiên điều phối báo chủ dự án đã nhắn họ cho gộp tất cả và tự deploy.
+
+## 9. Còn lại
+
+- **Dọn code thừa:** prop `initialShipmentEvents` của `OrderDetailClientView` không còn dùng, nhưng `orders/[id]/page.tsx` vẫn truyền vào và vẫn tải sự kiện vận chuyển. Bỏ được trong một đợt sau.
+- **Tàu 2:** nhánh `feat/r2-website-cua-hang-t2` sửa chữ bị tách dòng trong `AlertDescription` ở 3 chỗ phía người mua, trong đó có hộp phụ phí khi đổi địa chỉ đơn trả trước. Lượt trình duyệt cho hộp này làm sau gate tàu 2.

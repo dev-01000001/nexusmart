@@ -22,6 +22,10 @@ func (r *ai12ShopResolver) GetShopOwner(_ context.Context, shopID string) (strin
 	return r.ownerByShop[shopID], "Shop " + shopID, nil
 }
 
+func (r *ai12ShopResolver) ListStaffByCapability(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
+}
+
 func (r *ai12ShopResolver) GetSiteSubdomain(_ context.Context, shopID string) (string, error) {
 	return r.subdomainByShop[shopID], nil
 }

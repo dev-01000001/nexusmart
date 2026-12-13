@@ -1,9 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { buildFlashSlots } from "@/lib/catalog-map";
+import { PRODUCTS } from "@/data/products";
 import { loadPublicCollectionProductsBySlug } from "@/lib/server/collections";
-import { loadShopLiveFlashSales } from "@/lib/server/sites";
+import { buildShopFlashSlots, loadShopLiveFlashSales } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
 import { SiteRenderer } from "@/features/site/SiteRenderer";
 import {
@@ -51,8 +51,18 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
       loadShopRatingSummary(payload.site.shop_id),
       loadShopResponseStats(payload.site.shop_id),
     ]);
+  const shopIdByBackend = new Map<string, string>();
+  if (bundle.shopProfile) {
+    shopIdByBackend.set(payload.site.shop_id, bundle.shopProfile.id);
+  }
   const liveFlashSlots = liveFlash.ok
-    ? buildFlashSlots(liveFlash.sales, products, nowMs)
+    ? await buildShopFlashSlots({
+        sales: liveFlash.sales,
+        products,
+        shopId: payload.site.shop_id,
+        mergeCtx: { content: PRODUCTS, shopIdByBackend },
+        nowMs,
+      })
     : flashSlots;
 
   return (

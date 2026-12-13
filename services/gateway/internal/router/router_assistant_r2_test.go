@@ -136,7 +136,7 @@ func (f *fakeR2AssistantClient) GetAssistantConversation(ctx context.Context, in
 	return &assistantv1.GetAssistantConversationResponse{
 		Conversation: &assistantv1.AssistantConversationSummary{
 			Id:            in.GetConversationId(),
-			CustomerLabel: "Khách chưa đăng nhập",
+			CustomerLabel: "Khách hàng chưa đăng nhập",
 			FirstQuestion: "Xin chào",
 			MessageCount:  2,
 			StartedAt:     ts,

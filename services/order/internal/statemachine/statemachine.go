@@ -197,6 +197,47 @@ func ReturnRefundIdempotencyKey(orderID string, attempt int32) string {
 	return fmt.Sprintf("order-return-refund:%s:r%d", orderID, attempt)
 }
 
+func isReturnAttemptToken(s string) bool {
+	if len(s) < 2 || (s[0] != 'r' && s[0] != 'R') {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// IsReturnSurchargeRefundIdempotencyKey reports whether key is a surcharge-leg idempotency key
+// (`<ReturnRefundIdempotencyKey(orderID, attempt)>:<payment_id>`) belonging strictly to the given
+// return refund attempt (never misclassifying `:r<n>` retry attempt keys on attempt 0).
+func IsReturnSurchargeRefundIdempotencyKey(orderID string, attempt int32, key string) bool {
+	if strings.TrimSpace(orderID) == "" {
+		return false
+	}
+	base := ReturnRefundIdempotencyKey(orderID, attempt)
+	suffix, ok := strings.CutPrefix(strings.TrimSpace(key), base+":")
+	if !ok || suffix == "" || strings.Contains(suffix, ":") {
+		return false
+	}
+	if attempt <= 0 && isReturnAttemptToken(suffix) {
+		return false
+	}
+	return true
+}
+
+// IsReturnRefundIdempotencyKeyForAttempt reports whether key matches either the primary leg or
+// a surcharge leg idempotency key for (orderID, attempt).
+func IsReturnRefundIdempotencyKeyForAttempt(orderID string, attempt int32, key string) bool {
+	clean := strings.TrimSpace(key)
+	if clean == "" || strings.TrimSpace(orderID) == "" {
+		return false
+	}
+	return clean == ReturnRefundIdempotencyKey(orderID, attempt) ||
+		IsReturnSurchargeRefundIdempotencyKey(orderID, attempt, clean)
+}
+
 // ReturnRefundMatchResult classifies how a payment.refunded / payment.refund_rejected event correlates to a return request.
 type ReturnRefundMatchResult int
 
@@ -211,18 +252,22 @@ const (
 )
 
 // MatchReturnRefundEvent matches a payment refund event against a REFUNDING return request strictly by
-// saved refund_id (when persisted) or by idempotency_key == ReturnRefundIdempotencyKey(orderID, refundAttempt)
-// (when refund_id has not been persisted yet). Never guesses by amount_vnd or payment_id.
+// saved refund_id (when persisted) or by idempotency_key matching ReturnRefundIdempotencyKey(orderID, refundAttempt)
+// (including surcharge-scoped leg keys `<baseKey>:<payment_id>` for the same attempt).
+// Never guesses by amount_vnd or payment_id.
 func MatchReturnRefundEvent(orderID, savedRefundID string, refundAttempt int32, eventRefundID, eventIdempotencyKey string) ReturnRefundMatchResult {
 	savedRef := strings.TrimSpace(savedRefundID)
 	evRef := strings.TrimSpace(eventRefundID)
 	evKey := strings.TrimSpace(eventIdempotencyKey)
 
 	if savedRef != "" {
+		if evRef != "" && evRef == savedRef {
+			return ReturnRefundMatchMatched
+		}
+		if evKey != "" && IsReturnSurchargeRefundIdempotencyKey(orderID, refundAttempt, evKey) {
+			return ReturnRefundMatchMatched
+		}
 		if evRef != "" {
-			if evRef == savedRef {
-				return ReturnRefundMatchMatched
-			}
 			return ReturnRefundMatchNone
 		}
 		if evKey == "" {
@@ -234,7 +279,7 @@ func MatchReturnRefundEvent(orderID, savedRefundID string, refundAttempt int32, 
 	if evKey == "" {
 		return ReturnRefundMatchMissingKeys
 	}
-	if evKey == ReturnRefundIdempotencyKey(orderID, refundAttempt) {
+	if IsReturnRefundIdempotencyKeyForAttempt(orderID, refundAttempt, evKey) {
 		return ReturnRefundMatchMatched
 	}
 	return ReturnRefundMatchNone

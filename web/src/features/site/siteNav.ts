@@ -23,6 +23,14 @@ export const DEFAULT_NAV_ITEMS: ReadonlyArray<ResolvedSiteNavItem> = SITE_NAV_IT
   openInNewTab: false,
 }));
 
+export const POLICIES_NAV_ITEM: ResolvedSiteNavItem = {
+  id: "policies",
+  label: "Chính sách",
+  href: "/policies",
+  external: false,
+  openInNewTab: false,
+};
+
 /**
  * Strips the internal `/s/<host>` rewrite prefix so storefront paths stay visible-relative (`/`..).
  */
@@ -30,6 +38,11 @@ export function stripInternalSitePrefix(rawPath: string | null | undefined): str
   const path = rawPath || "/";
   const m = path.match(/^\/s\/[^/]+(\/.*)?$/);
   return m ? m[1] || "/" : path;
+}
+
+function normalizeInternalNavPath(href: string | undefined): string {
+  const rawPath = (href ?? "").trim().split(/[?#]/, 1)[0] ?? "";
+  return rawPath.replace(/\/+$/, "");
 }
 
 /**
@@ -41,8 +54,20 @@ export function withoutFlashSaleLinks<T extends { href: string; external?: boole
 ): T[] {
   return items.filter((item) => {
     if (item.external) return true;
-    const rawPath = (item.href ?? "").trim().split(/[?#]/, 1)[0] ?? "";
-    const normalized = rawPath.replace(/\/+$/, "");
-    return normalized !== "/flash-sale";
+    return normalizeInternalNavPath(item.href) !== "/flash-sale";
   });
+}
+
+/**
+ * Appends `POLICIES_NAV_ITEM` when no internal item targets `/policies` (after stripping
+ * `?query`, `#hash`, and trailing slashes). Returns the list unchanged if one already exists.
+ */
+export function withPoliciesLink(
+  items: ReadonlyArray<ResolvedSiteNavItem>
+): ReadonlyArray<ResolvedSiteNavItem> {
+  const hasPolicies = items.some(
+    (item) => !item.external && normalizeInternalNavPath(item.href) === "/policies"
+  );
+  if (hasPolicies) return items;
+  return [...items, POLICIES_NAV_ITEM];
 }

@@ -18,6 +18,7 @@ import (
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/services/order/internal/clients"
 	"github.com/nexusmart/core/services/order/internal/db"
+	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/internal/statemachine"
 	"github.com/nexusmart/core/services/order/internal/store"
 	"google.golang.org/grpc/codes"
@@ -573,6 +574,25 @@ func (s *OrderService) driveAddressChange(
 		inPlaceLabelURL     string
 	)
 
+	// Step 0a: Durable retry of aborted-but-paid prepaid address-change surcharge refund (T27b P1-1).
+	if ch.State == store.AddressChangeStateAborted && ch.SurchargePaid && !ch.SurchargeRefundDone {
+		reason := "Address update aborted surcharge refund"
+		if strings.TrimSpace(ch.LastError) != "" {
+			reason = "Address update aborted: " + strings.TrimSpace(ch.LastError)
+		}
+		if err := s.refundAddressChangeSurcharge(ctx, ch, reason); err != nil {
+			s.releaseAddressChangeRetry(ctx, ch, "aborted surcharge refund failed: "+err.Error())
+			return ch, nil, err
+		}
+		doneCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+		defer cancel()
+		if err := s.store.MarkAddressChangeSurchargeRefundDone(doneCtx, ch.ID, ch.ClaimToken, s.nowFn()); err != nil {
+			return ch, nil, err
+		}
+		ch.SurchargeRefundDone = true
+		return ch, nil, nil
+	}
+
 	// Step 0 (UC-B26 prepaid surcharge watchdog/recovery): probe PaymentService for expired or uninitialized surcharge intents.
 	if ch.State == store.AddressChangeStateAwaitingSurcharge {
 		nextCh, cont, sErr := s.reconcileAwaitingSurchargeChange(ctx, ch)
@@ -653,7 +673,7 @@ func (s *OrderService) driveAddressChange(
 						return ch, nil, aErr
 					}
 					if aborted.SurchargePaid {
-						s.refundAddressChangeSurchargeBestEffort(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
+						_ = s.tryRefundAbortedAddressSurcharge(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
 					}
 					return *aborted, nil, abortedAddressChangeError(*aborted)
 				}
@@ -688,7 +708,7 @@ func (s *OrderService) driveAddressChange(
 							return ch, nil, aErr
 						}
 						if aborted.SurchargePaid {
-							s.refundAddressChangeSurchargeBestEffort(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
+							_ = s.tryRefundAbortedAddressSurcharge(ctx, *aborted, "Address update aborted: carrier already picked up shipment")
 						}
 						return *aborted, nil, abortedAddressChangeError(*aborted)
 					}
@@ -812,7 +832,7 @@ func (s *OrderService) driveAddressChange(
 		latestAgg = applyRes.Order
 		if applyRes.Aborted {
 			if ch.SurchargePaid {
-				s.refundAddressChangeSurchargeBestEffort(ctx, ch, "Address update aborted after order transitioned to "+applyRes.AbortedStatus)
+				_ = s.tryRefundAbortedAddressSurcharge(ctx, ch, "Address update aborted after order transitioned to "+applyRes.AbortedStatus)
 			}
 			return ch, nil, abortedAddressChangeError(ch)
 		}
@@ -1094,7 +1114,8 @@ func (s *OrderService) ScanPendingAddressChanges(ctx context.Context) (int, erro
 
 		finalCh, _, driveErr := s.driveAddressChange(ctx, *ch, nil)
 		if driveErr != nil {
-			if store.IsAddressChangeTerminal(finalCh.State) {
+			abortedPendingRefund := finalCh.State == store.AddressChangeStateAborted && finalCh.SurchargePaid && !finalCh.SurchargeRefundDone
+			if store.IsAddressChangeTerminal(finalCh.State) && !abortedPendingRefund {
 				handled++
 				continue
 			}
@@ -1756,7 +1777,7 @@ func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Con
 			return nil
 		}
 		if ch.State == store.AddressChangeStateAborted {
-			return s.refundAddressChangeSurcharge(ctx, ch, "Late payment succeeded for aborted address-change surcharge")
+			return s.handleLatePaidAbortedSurcharge(ctx, ch, in.PaymentID)
 		}
 		claimToken := "surcharge:" + uuid.NewString()
 		claimed, err := s.store.ClaimOrderAddressChangeByID(ctx, ch.ID, claimToken, s.nowFn(), s.addrChangeLease())
@@ -1768,7 +1789,7 @@ func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Con
 						return nil
 					}
 					if latest.State == store.AddressChangeStateAborted {
-						return s.refundAddressChangeSurcharge(ctx, *latest, "Late payment succeeded for aborted address-change surcharge")
+						return s.handleLatePaidAbortedSurcharge(ctx, *latest, in.PaymentID)
 					}
 				}
 				return fmt.Errorf("address change %s currently leased; retry event", ch.ID)
@@ -1788,6 +1809,7 @@ func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Con
 			ShipmentUpdatedInPlace: claimed.ShipmentUpdatedInPlace,
 			CODAdjusted:            claimed.CODAdjusted,
 			SurchargePaid:          true,
+			SurchargePaymentID:     strings.TrimSpace(in.PaymentID),
 			ShipmentRecreated:      claimed.ShipmentRecreated,
 			ShipmentQueued:         claimed.ShipmentQueued,
 			ShipmentJobID:          claimed.ShipmentJobID,
@@ -1851,8 +1873,11 @@ func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Con
 
 func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.OrderAddressChange, reason string) error {
 	pid := strings.TrimSpace(ch.SurchargePaymentID)
-	if pid == "" || ch.SurchargeAmountVND <= 0 || s.clients.Payment == nil {
+	if pid == "" || ch.SurchargeAmountVND <= 0 {
 		return nil
+	}
+	if s.clients.Payment == nil {
+		return status.Error(codes.Unavailable, "payment service unavailable")
 	}
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
@@ -1870,9 +1895,566 @@ func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.O
 	})
 }
 
-func (s *OrderService) refundAddressChangeSurchargeBestEffort(ctx context.Context, ch db.OrderAddressChange, reason string) {
-	if err := s.refundAddressChangeSurcharge(ctx, ch, reason); err != nil {
-		s.logger.ErrorContext(ctx, "failed to refund prepaid address-change surcharge after abort",
-			"change_id", ch.ID, "order_id", ch.OrderID, "payment_id", ch.SurchargePaymentID, "amount_vnd", ch.SurchargeAmountVND, "error", err)
+// tryRefundAbortedAddressSurcharge attempts an immediate idempotent refund of an aborted-but-paid
+// prepaid surcharge, marking surcharge_refund_done=true on success and scheduling durable watchdog
+// backoff retry on transient failure (T27b P1-1).
+func (s *OrderService) tryRefundAbortedAddressSurcharge(ctx context.Context, ch db.OrderAddressChange, reason string) error {
+	if ch.SurchargeRefundDone || !ch.SurchargePaid || strings.TrimSpace(ch.SurchargePaymentID) == "" || ch.SurchargeAmountVND <= 0 {
+		return nil
 	}
+	if err := s.refundAddressChangeSurcharge(ctx, ch, reason); err != nil {
+		s.logger.ErrorContext(ctx, "failed to refund prepaid address-change surcharge after abort; watchdog will retry",
+			"change_id", ch.ID, "order_id", ch.OrderID, "payment_id", ch.SurchargePaymentID, "amount_vnd", ch.SurchargeAmountVND, "error", err)
+		s.releaseAddressChangeRetry(ctx, ch, "aborted surcharge refund failed: "+err.Error())
+		return err
+	}
+	doneCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+	defer cancel()
+	if mErr := s.store.MarkAddressChangeSurchargeRefundDone(doneCtx, ch.ID, ch.ClaimToken, s.nowFn()); mErr != nil {
+		s.logger.WarnContext(ctx, "failed to mark aborted surcharge refund done; watchdog retry is idempotent",
+			"change_id", ch.ID, "order_id", ch.OrderID, "error", mErr)
+	}
+	return nil
+}
+
+// handleLatePaidAbortedSurcharge records surcharge_paid=true (and persists surcharge_payment_id
+// if missing after a pre-save crash — T27d P2-1) on an already-ABORTED change before attempting
+// the refund so both NATS retry and ScanPendingAddressChanges back it up (T27b P1-1).
+func (s *OrderService) handleLatePaidAbortedSurcharge(ctx context.Context, ch db.OrderAddressChange, paymentID string) error {
+	if ch.SurchargeRefundDone {
+		return nil
+	}
+	markCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
+	defer cancel()
+	updated, err := s.store.MarkAbortedAddressChangeSurchargePaid(markCtx, ch.ID, strings.TrimSpace(paymentID), s.nowFn())
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	if updated.SurchargeRefundDone {
+		return nil
+	}
+	return s.tryRefundAbortedAddressSurcharge(ctx, *updated, "Late payment succeeded for aborted address-change surcharge")
+}
+
+func surchargeRefsFromChanges(changes []db.OrderAddressChange) []string {
+	if len(changes) == 0 {
+		return nil
+	}
+	refs := make([]string, 0, len(changes))
+	seen := make(map[string]struct{}, len(changes))
+	for _, ch := range changes {
+		if !store.IsAppliedPaidAddressSurcharge(ch) {
+			continue
+		}
+		ref := addressSurchargeRefPrefix + ch.ID
+		if _, dup := seen[ref]; dup {
+			continue
+		}
+		seen[ref] = struct{}{}
+		refs = append(refs, ref)
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return refs
+}
+
+func (s *OrderService) listAppliedPaidSurchargeRefs(ctx context.Context, orderID string) ([]string, error) {
+	changes, err := s.store.ListAppliedPaidAddressSurchargesByOrderID(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	return surchargeRefsFromChanges(changes), nil
+}
+
+func (s *OrderService) isAppliedPaidSurchargePayment(ctx context.Context, orderID, paymentID string) (bool, error) {
+	pid := strings.TrimSpace(paymentID)
+	if pid == "" {
+		return false, nil
+	}
+	ch, err := s.store.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return ch != nil && ch.OrderID == orderID && store.IsAppliedPaidAddressSurcharge(*ch), nil
+}
+
+// resolveOrderIDFromRefundRef maps a surcharge order_id ("address-surcharge:<ch_id>") back to its
+// real order ID when the surcharge was applied to the order. Returns ("", false, nil) for
+// aborted/unapplied surcharges so callers skip order-level financial side effects.
+func (s *OrderService) resolveOrderIDFromRefundRef(ctx context.Context, orderID, paymentID string) (string, bool, error) {
+	oid := strings.TrimSpace(orderID)
+	if !strings.HasPrefix(oid, addressSurchargeRefPrefix) {
+		return oid, oid != "", nil
+	}
+	chID := strings.TrimPrefix(oid, addressSurchargeRefPrefix)
+	ch, err := s.store.GetOrderAddressChangeByID(ctx, chID)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			return "", false, err
+		}
+		if pid := strings.TrimSpace(paymentID); pid != "" {
+			ch, err = s.store.GetOrderAddressChangeBySurchargePaymentID(ctx, pid)
+		}
+	}
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	if ch == nil || !store.IsAppliedPaidAddressSurcharge(*ch) {
+		return "", false, nil
+	}
+	return ch.OrderID, true, nil
+}
+
+func (s *OrderService) resolveOrderIDFromRefundPayload(ctx context.Context, payload events.PaymentRefundedPayload) (string, bool, error) {
+	return s.resolveOrderIDFromRefundRef(ctx, payload.OrderID, payload.PaymentID)
+}
+
+type committedOrderRefunds struct {
+	ByPayment map[string]int64
+	ByIdemKey map[string]*paymentv1.Refund
+}
+
+func protoRefundStatusToLegState(st paymentv1.RefundStatus) (string, bool) {
+	switch st {
+	case paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL:
+		return "PENDING_APPROVAL", false
+	case paymentv1.RefundStatus_REFUND_STATUS_PENDING:
+		return "PENDING", false
+	case paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW:
+		return "MANUAL_REVIEW", false
+	case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
+		return "FAILED", false
+	case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
+		return "REJECTED", false
+	default:
+		// REFUND_STATUS_DONE or UNSPECIFIED (minimal unit mocks).
+		return "DONE", true
+	}
+}
+
+// fetchCommittedRefundsForOrder queries PaymentService.ListRefunds authoritatively for the primary
+// order_id and every applied paid surcharge ref (`address-surcharge:<ch_id>`), counting all
+// non-FAILED, non-REJECTED, escrow-affecting, non-late refunds (including PENDING/MANUAL_REVIEW)
+// so per-payment remaining caps match payment_db exactly (T27b Item B / P0-1). Fails closed on error.
+func (s *OrderService) fetchCommittedRefundsForOrder(
+	ctx context.Context,
+	ord db.Order,
+	appliedSurcharges []db.OrderAddressChange,
+) (*committedOrderRefunds, error) {
+	if s.clients.Payment == nil {
+		return nil, status.Error(codes.Unavailable, "payment client is not configured")
+	}
+	out := &committedOrderRefunds{
+		ByPayment: make(map[string]int64),
+		ByIdemKey: make(map[string]*paymentv1.Refund),
+	}
+	seen := make(map[string]struct{})
+	queryOrderIDs := make([]string, 0, 1+len(appliedSurcharges))
+	if oid := strings.TrimSpace(ord.ID); oid != "" {
+		queryOrderIDs = append(queryOrderIDs, oid)
+	}
+	for _, ch := range appliedSurcharges {
+		if !store.IsAppliedPaidAddressSurcharge(ch) {
+			continue
+		}
+		queryOrderIDs = append(queryOrderIDs, addressSurchargeRefPrefix+ch.ID)
+	}
+
+	const pageSize int32 = 100
+	for _, qOrderID := range queryOrderIDs {
+		for page := int32(1); ; page++ {
+			var resp *paymentv1.ListRefundsResponse
+			if err := clients.RetryIdempotent(ctx, 3, func(c context.Context) error {
+				r, callErr := s.clients.Payment.ListRefunds(c, &paymentv1.ListRefundsRequest{
+					OrderId:  qOrderID,
+					Page:     page,
+					PageSize: pageSize,
+				})
+				if callErr != nil {
+					return callErr
+				}
+				resp = r
+				return nil
+			}); err != nil {
+				return nil, fmt.Errorf("ListRefunds(order_id=%s, page=%d): %w", qOrderID, page, err)
+			}
+			refunds := resp.GetRefunds()
+			for _, r := range refunds {
+				if r == nil || r.GetIsLatePayment() {
+					continue
+				}
+				if r.AffectsEscrow != nil && !r.GetAffectsEscrow() {
+					continue
+				}
+				st := r.GetStatus()
+				if st == paymentv1.RefundStatus_REFUND_STATUS_FAILED || st == paymentv1.RefundStatus_REFUND_STATUS_REJECTED {
+					continue
+				}
+				dedupKey := strings.TrimSpace(r.GetRefundId())
+				if dedupKey == "" {
+					dedupKey = strings.TrimSpace(r.GetPaymentId()) + ":" + strings.TrimSpace(r.GetIdempotencyKey())
+				}
+				if _, dup := seen[dedupKey]; dup {
+					continue
+				}
+				seen[dedupKey] = struct{}{}
+
+				if key := strings.TrimSpace(r.GetIdempotencyKey()); key != "" {
+					out.ByIdemKey[key] = r
+				}
+				// Matches payment_db's cap query: pending, manual_review, and completed/done consume cap.
+				if st != paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL && r.GetAmountVnd() > 0 {
+					pid := strings.TrimSpace(r.GetPaymentId())
+					if pid != "" {
+						out.ByPayment[pid] += r.GetAmountVnd()
+					}
+				}
+			}
+			if len(refunds) == 0 || int64(page)*int64(pageSize) >= resp.GetTotal() {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// planFrozenOrderRefundLegs computes the exact frozen per-payment refund legs for an order from
+// authoritative ListRefunds balances (when applied surcharges exist) without ever guessing from
+// aggregate orders.refunded_vnd or payments.status (T27b Item B / P0-1 / P1-4).
+func planFrozenOrderRefundLegs(
+	ord db.Order,
+	surcharges []db.OrderAddressChange,
+	targetRefundVND int64,
+	primaryIdemKey string,
+	committed *committedOrderRefunds,
+) []store.RefundLeg {
+	if targetRefundVND <= 0 {
+		return nil
+	}
+	applied := make([]db.OrderAddressChange, 0, len(surcharges))
+	var totalSurchargeVND int64
+	for _, ch := range surcharges {
+		if !store.IsAppliedPaidAddressSurcharge(ch) {
+			continue
+		}
+		applied = append(applied, ch)
+		totalSurchargeVND += ch.SurchargeAmountVND
+	}
+	if len(applied) == 0 {
+		pid := strings.TrimSpace(ord.PaymentID)
+		if pid == "" {
+			return nil
+		}
+		maxRem := maxInt64(0, ord.TotalPayableVND-ord.RefundedVND)
+		amt := min(targetRefundVND, maxRem)
+		if amt <= 0 {
+			return nil
+		}
+		return []store.RefundLeg{
+			{
+				PaymentID:      pid,
+				OrderID:        ord.ID,
+				AmountVND:      amt,
+				IdempotencyKey: primaryIdemKey,
+				IsSurcharge:    false,
+			},
+		}
+	}
+
+	committedByPayment := map[string]int64{}
+	if committed != nil && committed.ByPayment != nil {
+		committedByPayment = committed.ByPayment
+	}
+
+	primaryCap := maxInt64(0, ord.TotalPayableVND-totalSurchargeVND)
+	primaryPID := strings.TrimSpace(ord.PaymentID)
+	primaryAvail := maxInt64(0, primaryCap-committedByPayment[primaryPID])
+
+	need := targetRefundVND
+	legs := make([]store.RefundLeg, 0, 1+len(applied))
+	if need > 0 && primaryAvail > 0 && primaryPID != "" {
+		amt := min(need, primaryAvail)
+		legs = append(legs, store.RefundLeg{
+			PaymentID:      primaryPID,
+			OrderID:        ord.ID,
+			AmountVND:      amt,
+			IdempotencyKey: primaryIdemKey,
+			IsSurcharge:    false,
+		})
+		need -= amt
+	}
+	for _, ch := range applied {
+		if need <= 0 {
+			break
+		}
+		surPID := strings.TrimSpace(ch.SurchargePaymentID)
+		if surPID == "" {
+			continue
+		}
+		avail := maxInt64(0, ch.SurchargeAmountVND-committedByPayment[surPID])
+		if avail <= 0 {
+			continue
+		}
+		amt := min(need, avail)
+		legs = append(legs, store.RefundLeg{
+			PaymentID:      surPID,
+			OrderID:        addressSurchargeRefPrefix + ch.ID,
+			AmountVND:      amt,
+			IdempotencyKey: primaryIdemKey + ":" + surPID,
+			IsSurcharge:    true,
+		})
+		need -= amt
+	}
+	return legs
+}
+
+func isRefundExceedsPaidErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	st, ok := status.FromError(err)
+	if !ok || st.Code() != codes.FailedPrecondition {
+		return false
+	}
+	msg := strings.ToLower(st.Message())
+	return strings.Contains(msg, "refund_exceeds_paid") ||
+		strings.Contains(msg, "refundexceedspaid") ||
+		strings.Contains(msg, "refund exceeds paid")
+}
+
+// recomputeUncreatedLegAmount checks authoritative ListRefunds state for an uncreated frozen leg
+// that just hit RefundExceedsPaid (T27d P1-1). If the leg's idempotency_key already exists in
+// payment_db, returns existingRefund without altering its amount; otherwise computes the reduced
+// remaining cap for that payment (clamped to [0, leg.AmountVND]).
+func recomputeUncreatedLegAmount(
+	ord db.Order,
+	surcharges []db.OrderAddressChange,
+	leg store.RefundLeg,
+	committed *committedOrderRefunds,
+) (int64, *paymentv1.Refund) {
+	if committed != nil && committed.ByIdemKey != nil {
+		if existing, ok := committed.ByIdemKey[strings.TrimSpace(leg.IdempotencyKey)]; ok && existing != nil {
+			return leg.AmountVND, existing
+		}
+	}
+	var capVND int64
+	if !leg.IsSurcharge {
+		var totalSur int64
+		for _, ch := range surcharges {
+			if store.IsAppliedPaidAddressSurcharge(ch) {
+				totalSur += ch.SurchargeAmountVND
+			}
+		}
+		capVND = maxInt64(0, ord.TotalPayableVND-totalSur)
+	} else {
+		pid := strings.TrimSpace(leg.PaymentID)
+		oid := strings.TrimSpace(leg.OrderID)
+		for _, ch := range surcharges {
+			if !store.IsAppliedPaidAddressSurcharge(ch) {
+				continue
+			}
+			if (pid != "" && strings.TrimSpace(ch.SurchargePaymentID) == pid) ||
+				(oid != "" && addressSurchargeRefPrefix+ch.ID == oid) {
+				capVND = ch.SurchargeAmountVND
+				break
+			}
+		}
+	}
+	var already int64
+	if committed != nil && committed.ByPayment != nil {
+		already = committed.ByPayment[strings.TrimSpace(leg.PaymentID)]
+	}
+	avail := maxInt64(0, capVND-already)
+	return min(leg.AmountVND, avail), nil
+}
+
+func formatRefundLegReductionNote(leg store.RefundLeg, oldAmt, newAmt int64) string {
+	if newAmt <= 0 {
+		return fmt.Sprintf(
+			"Điều chỉnh chân hoàn tiền cho thanh toán %s từ %d VND xuống 0 VND (đã hoàn hết hạn mức trước đó).",
+			leg.PaymentID, oldAmt,
+		)
+	}
+	return fmt.Sprintf(
+		"Điều chỉnh chân hoàn tiền cho thanh toán %s từ %d VND xuống %d VND do đã có hoàn tiền khác trước đó.",
+		leg.PaymentID, oldAmt, newAmt,
+	)
+}
+
+// refundOrderWithFrozenLegs executes cancel or failed-delivery refund compensation using frozen
+// persisted legs on orders.compensation_refund_legs_json so retries replay identical
+// (payment_id, order_id, amount_vnd, idempotency_key) tuples with zero 409 conflicts (T27b P0-1B/C),
+// while adjusting ONLY uncreated legs if a concurrent manual refund triggers RefundExceedsPaid (T27d P1-1).
+func (s *OrderService) refundOrderWithFrozenLegs(
+	ctx context.Context,
+	ord db.Order,
+	targetRefundVND int64,
+	reason string,
+	primaryIdemKey string,
+) error {
+	if s.clients.Payment == nil {
+		return nil
+	}
+	// Reload latest order row so compensation_refund_legs_json reflects any legs already frozen on a prior attempt.
+	if freshAgg, err := s.store.GetOrderWithDetails(ctx, ord.ID); err == nil && freshAgg != nil {
+		ord = freshAgg.Order
+	}
+
+	var surcharges []db.OrderAddressChange
+	surchargesLoaded := false
+	loadSurcharges := func() ([]db.OrderAddressChange, error) {
+		if surchargesLoaded {
+			return surcharges, nil
+		}
+		list, err := s.store.ListAppliedPaidAddressSurchargesByOrderID(ctx, ord.ID)
+		if err != nil {
+			return nil, fmt.Errorf("list applied address surcharges for order %s: %w", ord.ID, err)
+		}
+		surcharges = list
+		surchargesLoaded = true
+		return surcharges, nil
+	}
+
+	legs := store.ParseRefundLegs(ord.CompensationRefundLegsJSON)
+	hasPersistedLegs := len(legs) > 0
+	if !hasPersistedLegs {
+		if targetRefundVND <= 0 {
+			return nil
+		}
+		surList, err := loadSurcharges()
+		if err != nil {
+			return err
+		}
+		var committed *committedOrderRefunds
+		if len(surList) > 0 {
+			committed, err = s.fetchCommittedRefundsForOrder(ctx, ord, surList)
+			if err != nil {
+				return fmt.Errorf("fetch committed refunds for order %s: %w", ord.ID, err)
+			}
+		}
+		legs = planFrozenOrderRefundLegs(ord, surList, targetRefundVND, primaryIdemKey, committed)
+		if len(legs) == 0 {
+			return nil
+		}
+		if len(surList) > 0 {
+			saved, sErr := s.store.SaveOrderCompensationRefundLegs(ctx, ord.ID, legs)
+			if sErr != nil {
+				return fmt.Errorf("persist frozen compensation refund legs for order %s: %w", ord.ID, sErr)
+			}
+			legs = saved
+			hasPersistedLegs = true
+		}
+	}
+
+	for i := 0; i < len(legs); i++ {
+		leg := legs[i]
+		st := strings.ToUpper(strings.TrimSpace(leg.Status))
+		if leg.Settled || st == "DONE" || st == "PENDING" || st == "MANUAL_REVIEW" {
+			continue
+		}
+		callCreate := func(reqLeg store.RefundLeg) (*paymentv1.Refund, error) {
+			var out *paymentv1.Refund
+			err := clients.RetryIdempotent(ctx, 3, func(c context.Context) error {
+				resp, cErr := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+					PaymentId:      reqLeg.PaymentID,
+					OrderId:        reqLeg.OrderID,
+					AmountVnd:      reqLeg.AmountVND,
+					Reason:         reason,
+					IdempotencyKey: reqLeg.IdempotencyKey,
+				})
+				if cErr != nil {
+					return cErr
+				}
+				out = resp.GetRefund()
+				return nil
+			})
+			return out, err
+		}
+
+		refundObj, rErr := callCreate(leg)
+		if rErr != nil {
+			// T27d P1-1: Only an uncreated leg (RefundID == "" and key absent in ListRefunds)
+			// may be recomputed when a concurrent manual refund caused RefundExceedsPaid.
+			if isRefundExceedsPaidErr(rErr) && strings.TrimSpace(leg.RefundID) == "" {
+				surList, sErr := loadSurcharges()
+				if sErr != nil {
+					return rErr
+				}
+				committed, fErr := s.fetchCommittedRefundsForOrder(ctx, ord, surList)
+				if fErr != nil {
+					return rErr
+				}
+				newAmt, existingRef := recomputeUncreatedLegAmount(ord, surList, leg, committed)
+				if existingRef != nil {
+					refundObj = existingRef
+					rErr = nil
+				} else if newAmt < leg.AmountVND {
+					oldAmt := leg.AmountVND
+					note := formatRefundLegReductionNote(leg, oldAmt, newAmt)
+					updatedLegs := make([]store.RefundLeg, 0, len(legs))
+					for j, l := range legs {
+						if j == i {
+							if newAmt > 0 {
+								l.AmountVND = newAmt
+								updatedLegs = append(updatedLegs, l)
+							}
+							continue
+						}
+						updatedLegs = append(updatedLegs, l)
+					}
+					if hasPersistedLegs {
+						reconciled, recErr := s.store.ReconcileOrderCompensationRefundLegs(ctx, ord.ID, updatedLegs, note)
+						if recErr != nil {
+							return fmt.Errorf("reconcile compensation refund legs for order %s: %w", ord.ID, recErr)
+						}
+						legs = reconciled
+					} else {
+						legs = updatedLegs
+					}
+					if newAmt <= 0 {
+						i--
+						continue
+					}
+					leg.AmountVND = newAmt
+					refundObj, rErr = callCreate(leg)
+				}
+			}
+			if rErr != nil {
+				return rErr
+			}
+		}
+		legSt := "DONE"
+		legSettled := true
+		if refundObj != nil {
+			if refID := strings.TrimSpace(refundObj.GetRefundId()); refID != "" {
+				leg.RefundID = refID
+			}
+			legSt, legSettled = protoRefundStatusToLegState(refundObj.GetStatus())
+		}
+		if legSt == "FAILED" {
+			return fmt.Errorf("CreateRefund for order %s payment %s returned FAILED status", ord.ID, leg.PaymentID)
+		}
+		leg.Status = legSt
+		leg.Settled = legSettled
+		legs[i] = leg
+		if hasPersistedLegs {
+			if saved, sErr := s.store.SaveOrderCompensationRefundLegs(ctx, ord.ID, []store.RefundLeg{leg}); sErr != nil {
+				s.logger.WarnContext(ctx, "failed to persist compensation refund leg progress; retry is idempotent",
+					"order_id", ord.ID, "payment_id", leg.PaymentID, "idempotency_key", leg.IdempotencyKey, "error", sErr)
+			} else {
+				legs = saved
+			}
+		}
+	}
+	return nil
 }

@@ -109,6 +109,7 @@ type Querier interface {
 	InvalidateUserPasswordResets(ctx context.Context, arg InvalidateUserPasswordResetsParams) error
 	IsShopFollowedByUser(ctx context.Context, arg IsShopFollowedByUserParams) (bool, error)
 	ListActiveSiteTemplates(ctx context.Context) ([]SiteTemplate, error)
+	ListActiveUserIDsByRoles(ctx context.Context, arg ListActiveUserIDsByRolesParams) ([]string, error)
 	ListActiveUserSessions(ctx context.Context, userID string) ([]RefreshToken, error)
 	ListAddressesByUserID(ctx context.Context, userID string) ([]Address, error)
 	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]AuditLog, error)

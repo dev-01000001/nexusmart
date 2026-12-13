@@ -1896,7 +1896,9 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 
 		// Prove seller cannot withdraw ord2's held 95k before the 72h hold expires:
 		// verify a shop bank account (matching owner name -> VERIFIED immediately, no 24h lock),
-		// then request 190001 VND (1 VND over available) => 409 INSUFFICIENT_BALANCE with available_vnd=190000.
+		// verify GET /api/v1/seller/balance exposes withdrawable_vnd == 190000 == available_vnd,
+		// request 190001 VND (1 VND over withdrawable) => 409 INSUFFICIENT_BALANCE with available_vnd=190000,
+		// then request exact withdrawable_vnd (190000) => 201 and verify updated balances.
 		seenMail := usrW2BSnapshotMailpitIDs(t, env)
 		rawAcc := "19037766552401"
 		addResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/bank-account", seller.AccessToken, nil, usrW2BAddBankAccountReq{
@@ -1920,6 +1922,11 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 			t.Fatalf("P2-4: expected immediately VERIFIED bank account with no lock, got %+v", verOut.BankAccount)
 		}
 
+		balBeforePayout := payW2GetSellerBalance(t, env, seller)
+		if balBeforePayout.AvailableVND != 190000 || balBeforePayout.WithdrawableVND != 190000 || balBeforePayout.WithdrawableVND != balBeforePayout.AvailableVND {
+			t.Fatalf("P2-4: expected withdrawable_vnd == 190000 == available_vnd before payout, got %+v", balBeforePayout)
+		}
+
 		insuffResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/payouts", seller.AccessToken, map[string]string{
 			"Idempotency-Key": "r2-p24-payout-insuff-" + uuid.NewString(),
 		}, map[string]any{
@@ -1941,6 +1948,25 @@ func TestE2E_PaymentOps_Review2Independent(t *testing.T) {
 		if balFinal.GetPendingVnd() != 95000 || balFinal.GetAvailableVnd() != 190000 {
 			t.Fatalf("P2-4: rejected payout must leave ord2's 95k in pending_vnd=95000 and available_vnd=190000, got pending=%d available=%d",
 				balFinal.GetPendingVnd(), balFinal.GetAvailableVnd())
+		}
+
+		exactResp := env.mustDoJSON(t, http.MethodPost, "/api/v1/seller/payouts", seller.AccessToken, map[string]string{
+			"Idempotency-Key": "r2-p24-payout-exact-" + uuid.NewString(),
+		}, map[string]any{
+			"amount_vnd": balBeforePayout.WithdrawableVND,
+		}, http.StatusCreated)
+		var exactOut payoutWrapResp
+		if err := DecodeJSON(exactResp, &exactOut); err != nil {
+			t.Fatalf("decode exact withdrawable payout response: %v", err)
+		}
+		if exactOut.Payout.ID == "" || exactOut.Payout.AmountVND != 190000 || !StatusEquals(exactOut.Payout.Status, "PENDING") {
+			t.Fatalf("P2-4: expected 201 PENDING payout of 190000, got %+v", exactOut.Payout)
+		}
+
+		balAfterExact := payW2GetSellerBalance(t, env, seller)
+		if balAfterExact.AvailableVND != 0 || balAfterExact.PayoutPendingVND != 190000 || balAfterExact.WithdrawableVND != 0 || balAfterExact.PendingVND != 95000 {
+			t.Fatalf("P2-4: after withdrawing exact withdrawable_vnd=190000 expected available=0 payout_pending=190000 withdrawable=0 pending=95000, got %+v",
+				balAfterExact)
 		}
 	})
 

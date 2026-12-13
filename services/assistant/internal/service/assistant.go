@@ -375,7 +375,7 @@ func (s *Service) selectProviderForFeature(ctx context.Context, feature string, 
 				return nil, "", newDomainErr(
 					ErrBudgetExceeded,
 					"BUDGET_EXCEEDED",
-					"Tính năng phụ tạm thời tắt do hệ thống Trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau.",
+					"Tính năng phụ tạm thời tắt do hệ thống Trợ lý AI đã đạt giới hạn sử dụng ngày hôm nay. Vui lòng thử lại sau.",
 					dec.RetryAfterSec,
 				)
 			}
@@ -391,7 +391,7 @@ func (s *Service) selectProviderForFeature(ctx context.Context, feature string, 
 					return nil, "", newDomainErr(
 						ErrBudgetExceeded,
 						"BUDGET_EXCEEDED",
-						"Hệ thống Trợ lý AI đã đạt giới hạn ngân sách tối đa ngày hôm nay. Vui lòng thử lại sau.",
+						"Hệ thống Trợ lý AI đã đạt giới hạn sử dụng tối đa ngày hôm nay. Vui lòng thử lại sau.",
 						dec.RetryAfterSec,
 					)
 				}
@@ -408,7 +408,7 @@ func (s *Service) selectProviderForFeature(ctx context.Context, feature string, 
 			return nil, "", newDomainErr(
 				ErrBudgetExceeded,
 				"BUDGET_EXCEEDED",
-				"Hệ thống Trợ lý AI đã đạt giới hạn ngân sách ngày hôm nay. Vui lòng thử lại sau.",
+				"Hệ thống Trợ lý AI đã đạt giới hạn sử dụng ngày hôm nay. Vui lòng thử lại sau.",
 				dec.RetryAfterSec,
 			)
 		}

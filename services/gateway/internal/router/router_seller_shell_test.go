@@ -12,6 +12,7 @@ import (
 	"time"
 
 	chatv1 "github.com/nexusmart/core/gen/go/nexusmart/chat/v1"
+	notificationv1 "github.com/nexusmart/core/gen/go/nexusmart/notification/v1"
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	userv1 "github.com/nexusmart/core/gen/go/nexusmart/user/v1"
 	"github.com/nexusmart/core/pkg/common/auth"
@@ -118,6 +119,26 @@ func (f *shellTestChatClient) ListConversations(ctx context.Context, in *chatv1.
 	return f.resp, nil
 }
 
+type shellTestNotificationClient struct {
+	notificationv1.NotificationServiceClient
+	mu      sync.Mutex
+	resp    *notificationv1.ListNotificationsResponse
+	err     error
+	lastReq *notificationv1.ListNotificationsRequest
+	lastMD  metadata.MD
+}
+
+func (f *shellTestNotificationClient) ListNotifications(ctx context.Context, in *notificationv1.ListNotificationsRequest, _ ...grpc.CallOption) (*notificationv1.ListNotificationsResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lastReq = in
+	f.lastMD, _ = metadata.FromOutgoingContext(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.resp, nil
+}
+
 type shellTestRateLimiter struct {
 	mu     sync.Mutex
 	counts map[string]int
@@ -160,6 +181,8 @@ type shellTestHarness struct {
 	user    *shellTestUserClient
 	order   *shellTestOrderClient
 	chat    *shellTestChatClient
+	notif   *shellTestNotificationClient
+	clients *clients.Clients
 	rl      *shellTestRateLimiter
 }
 
@@ -226,18 +249,26 @@ func newShellTestHarness(t *testing.T, userLimit int) *shellTestHarness {
 			TotalUnread: 7,
 		},
 	}
+	notifMock := &shellTestNotificationClient{
+		resp: &notificationv1.ListNotificationsResponse{
+			UnreadCount: 5,
+			Total:       5,
+		},
+	}
 
 	restoreChat := setChatTestUpstream(chatMock, "")
 	t.Cleanup(restoreChat)
 
 	rl := newShellTestRateLimiter()
+	cliSet := &clients.Clients{
+		User:         userMock,
+		Order:        orderMock,
+		Notification: notifMock,
+		Timeout:      5 * time.Second,
+	}
 	h := New(Dependencies{
-		ServiceName: "gateway-test",
-		Clients: &clients.Clients{
-			User:    userMock,
-			Order:   orderMock,
-			Timeout: 5 * time.Second,
-		},
+		ServiceName:         "gateway-test",
+		Clients:             cliSet,
 		AuthManager:         authMgr,
 		RateLimiter:         rl,
 		RateLimitIPPerMin:   1000,
@@ -251,6 +282,8 @@ func newShellTestHarness(t *testing.T, userLimit int) *shellTestHarness {
 		user:    userMock,
 		order:   orderMock,
 		chat:    chatMock,
+		notif:   notifMock,
+		clients: cliSet,
 		rl:      rl,
 	}
 }
@@ -308,7 +341,7 @@ func TestSellerShellUsesClaimsShopIDForwardsUserJWTAndMatchesShopDTO(t *testing.
 		t.Fatalf("GET /seller/shell: want 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
 
-	// Verify all 5 upstream RPC requests used JWT shop_id and forwarded the caller's Bearer token.
+	// Verify all 6 upstream RPC requests used JWT claims and forwarded the caller's Bearer token.
 	wantAuth := "Bearer " + sellerTok
 	checkAuthMD := func(name string, md metadata.MD) {
 		t.Helper()
@@ -355,6 +388,15 @@ func TestSellerShellUsesClaimsShopIDForwardsUserJWTAndMatchesShopDTO(t *testing.
 	}
 	checkAuthMD("Chat.ListConversations", h.chat.lastMD)
 
+	if h.notif.lastReq == nil ||
+		h.notif.lastReq.GetUserId() != "seller-a" ||
+		!h.notif.lastReq.GetUnreadOnly() ||
+		h.notif.lastReq.GetPage() != 1 ||
+		h.notif.lastReq.GetPageSize() != 1 {
+		t.Fatalf("Notification.ListNotifications req mismatch: %+v", h.notif.lastReq)
+	}
+	checkAuthMD("Notification.ListNotifications", h.notif.lastMD)
+
 	// Verify response JSON payload and shop parity with GET /api/v1/seller/shop.
 	var shellBody map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &shellBody); err != nil {
@@ -392,6 +434,9 @@ func TestSellerShellUsesClaimsShopIDForwardsUserJWTAndMatchesShopDTO(t *testing.
 	if typed.UnreadChatCount != 7 {
 		t.Fatalf("want unread_chat_count=7, got %d", typed.UnreadChatCount)
 	}
+	if typed.UnreadNotificationsCount != 5 {
+		t.Fatalf("want unread_notifications_count=5, got %d", typed.UnreadNotificationsCount)
+	}
 	if typed.Site == nil ||
 		typed.Site.ID != "site-a" ||
 		typed.Site.ShopID != "shop-a" ||
@@ -419,8 +464,8 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.Shop != nil {
 					t.Fatalf("expected nil shop on error, got %+v", got.Shop)
 				}
-				if got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.Site == nil {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.UnreadNotificationsCount != 5 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
@@ -434,8 +479,8 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.Orders != nil {
 					t.Fatalf("expected nil orders on error, got %+v", got.Orders)
 				}
-				if got.Shop == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.Site == nil {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Shop == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.UnreadNotificationsCount != 5 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
@@ -449,8 +494,8 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.PendingReturnsCount != 0 {
 					t.Fatalf("expected pending_returns_count=0 on error, got %d", got.PendingReturnsCount)
 				}
-				if got.Shop == nil || got.Orders == nil || got.UnreadChatCount != 7 || got.Site == nil {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Shop == nil || got.Orders == nil || got.UnreadChatCount != 7 || got.UnreadNotificationsCount != 5 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
@@ -464,8 +509,8 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.UnreadChatCount != 0 {
 					t.Fatalf("expected unread_chat_count=0 on error, got %d", got.UnreadChatCount)
 				}
-				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.Site == nil {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadNotificationsCount != 5 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
@@ -479,8 +524,8 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.Site != nil {
 					t.Fatalf("expected nil site on error, got %+v", got.Site)
 				}
-				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.UnreadNotificationsCount != 5 {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
@@ -494,23 +539,54 @@ func TestSellerShellPartialFailureReturnsRemainingFields(t *testing.T) {
 				if got.Site != nil {
 					t.Fatalf("expected nil site on NotFound, got %+v", got.Site)
 				}
-				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 {
-					t.Fatalf("expected remaining 4 sections populated, got %+v", got)
+				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.UnreadNotificationsCount != 5 {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
 				}
 			},
 		},
 		{
-			name: "all_five_fail_gracefully",
+			name: "notifications_unavailable",
+			mutate: func(h *shellTestHarness) {
+				h.notif.err = status.Error(codes.Unavailable, "notification down")
+			},
+			wantDegraded: []string{"notifications"},
+			check: func(t *testing.T, got sellerShellResponseDTO) {
+				if got.UnreadNotificationsCount != 0 {
+					t.Fatalf("expected unread_notifications_count=0 on error, got %d", got.UnreadNotificationsCount)
+				}
+				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
+				}
+			},
+		},
+		{
+			name: "notifications_nil_client",
+			mutate: func(h *shellTestHarness) {
+				h.clients.Notification = nil
+			},
+			wantDegraded: []string{"notifications"},
+			check: func(t *testing.T, got sellerShellResponseDTO) {
+				if got.UnreadNotificationsCount != 0 {
+					t.Fatalf("expected unread_notifications_count=0 when client is nil, got %d", got.UnreadNotificationsCount)
+				}
+				if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.Site == nil {
+					t.Fatalf("expected remaining 5 sections populated, got %+v", got)
+				}
+			},
+		},
+		{
+			name: "all_six_fail_gracefully",
 			mutate: func(h *shellTestHarness) {
 				h.user.shopErr = status.Error(codes.Unavailable, "down")
 				h.order.ordersErr = status.Error(codes.Unavailable, "down")
 				h.order.returnsErr = status.Error(codes.Unavailable, "down")
 				h.chat.err = status.Error(codes.Unavailable, "down")
 				h.user.siteErr = status.Error(codes.Unavailable, "down")
+				h.notif.err = status.Error(codes.Unavailable, "down")
 			},
-			wantDegraded: []string{"shop", "orders", "returns", "chat", "site"},
+			wantDegraded: []string{"shop", "orders", "returns", "chat", "site", "notifications"},
 			check: func(t *testing.T, got sellerShellResponseDTO) {
-				if got.Shop != nil || got.Orders != nil || got.PendingReturnsCount != 0 || got.UnreadChatCount != 0 || got.Site != nil {
+				if got.Shop != nil || got.Orders != nil || got.PendingReturnsCount != 0 || got.UnreadChatCount != 0 || got.UnreadNotificationsCount != 0 || got.Site != nil {
 					t.Fatalf("expected all default values when all upstreams fail, got %+v", got)
 				}
 			},
@@ -562,5 +638,97 @@ func TestSellerShellCountsAsSingleRateLimitRequest(t *testing.T) {
 	}
 	if got := h.rl.count("rl:user:seller-rl"); got != 3 {
 		t.Fatalf("expected exactly 1 per-user rate limit hit per /seller/shell call (3 total), got %d", got)
+	}
+}
+
+func TestSellerShellNotificationsUnreadCount(t *testing.T) {
+	cases := []struct {
+		name             string
+		unreadCount      int64
+		notifErr         error
+		wantCount        int64
+		wantDegraded     []string
+		wantRequestCheck bool
+	}{
+		{
+			name:             "positive_unread_count",
+			unreadCount:      5,
+			wantCount:        5,
+			wantDegraded:     nil,
+			wantRequestCheck: true,
+		},
+		{
+			name:             "upstream_error_degrades_only_notifications",
+			notifErr:         status.Error(codes.Unavailable, "notification down"),
+			wantCount:        0,
+			wantDegraded:     []string{"notifications"},
+			wantRequestCheck: true,
+		},
+		{
+			name:             "zero_unread_count",
+			unreadCount:      0,
+			wantCount:        0,
+			wantDegraded:     nil,
+			wantRequestCheck: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newShellTestHarness(t, 180)
+			h.notif.resp = &notificationv1.ListNotificationsResponse{
+				UnreadCount: tc.unreadCount,
+				Total:       tc.unreadCount,
+			}
+			h.notif.err = tc.notifErr
+
+			tok, _, _, err := h.authMgr.SignAccessToken("seller-a", "seller", "shop-a")
+			if err != nil {
+				t.Fatalf("SignAccessToken: %v", err)
+			}
+
+			rec := h.doGet("/api/v1/seller/shell", tok)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /seller/shell: want 200, got %d (%s)", rec.Code, rec.Body.String())
+			}
+
+			if tc.wantRequestCheck {
+				if h.notif.lastReq == nil {
+					t.Fatalf("expected Notification.ListNotifications to be called")
+				}
+				if h.notif.lastReq.GetUserId() != "seller-a" {
+					t.Fatalf("want user_id=seller-a, got %q", h.notif.lastReq.GetUserId())
+				}
+				if !h.notif.lastReq.GetUnreadOnly() {
+					t.Fatalf("want unread_only=true, got false")
+				}
+				if h.notif.lastReq.GetPage() != 1 || h.notif.lastReq.GetPageSize() != 1 {
+					t.Fatalf("want page=1, page_size=1, got page=%d page_size=%d",
+						h.notif.lastReq.GetPage(), h.notif.lastReq.GetPageSize())
+				}
+			}
+
+			var raw map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+				t.Fatalf("decode raw json: %v", err)
+			}
+			if gotNum, ok := raw["unread_notifications_count"].(float64); !ok || int64(gotNum) != tc.wantCount {
+				t.Fatalf("raw JSON unread_notifications_count: want %d, got %#v", tc.wantCount, raw["unread_notifications_count"])
+			}
+
+			var got sellerShellResponseDTO
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("decode sellerShellResponseDTO: %v", err)
+			}
+			if got.UnreadNotificationsCount != tc.wantCount {
+				t.Fatalf("UnreadNotificationsCount: want %d, got %d", tc.wantCount, got.UnreadNotificationsCount)
+			}
+			if !reflect.DeepEqual(got.Degraded, tc.wantDegraded) {
+				t.Fatalf("Degraded: want %v, got %v", tc.wantDegraded, got.Degraded)
+			}
+			if got.Shop == nil || got.Orders == nil || got.PendingReturnsCount != 3 || got.UnreadChatCount != 7 || got.Site == nil {
+				t.Fatalf("expected other sections to remain populated, got %+v", got)
+			}
+		})
 	}
 }

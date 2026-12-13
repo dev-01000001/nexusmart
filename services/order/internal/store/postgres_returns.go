@@ -280,6 +280,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	}
 	nextRefundAmt := rr.RefundAmountVND
 	nextBuyerFeeWithheld := rr.BuyerFeeWithheldVND
+	clearRefundLegs := false
 	hasUnrefundedPartialRemainder := false
 	if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
 		var isPartial bool
@@ -459,6 +460,8 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 			nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
 			nextBuyerFeeWithheld = nil
 		}
+		// Clear frozen legs from the rejected attempt so the next attempt re-plans cleanly with `:r<attempt>` keys.
+		clearRefundLegs = true
 		ordCur := statemachine.StringToStatus(ord.Status)
 		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
 			if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
@@ -543,6 +546,7 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		EvidenceKeysJSON:            nextEvidenceKeys,
 		SellerEvidenceKeysJSON:      nextSellerEvKeys,
 		BuyerFeeWithheldVND:         nextBuyerFeeWithheld,
+		ClearRefundLegs:             clearRefundLegs,
 	})
 	if err != nil {
 		return nil, err
@@ -772,6 +776,8 @@ func (s *PostgresStore) UpdateReturnSideEffectProgress(ctx context.Context, retu
 		RefundID:                   rr.RefundID,
 		UpdateRefundApprovalStatus: false,
 		RefundApprovalStatus:       rr.RefundApprovalStatus,
+		UpdateRefundLegs:           false,
+		RefundLegsJSON:             []byte("[]"),
 	})
 	if err != nil {
 		return nil, err
@@ -827,9 +833,124 @@ func (s *PostgresStore) UpdateReturnRefundApprovalState(ctx context.Context, ret
 		RefundID:                   nextRefundID,
 		UpdateRefundApprovalStatus: true,
 		RefundApprovalStatus:       cleanApprovalStatus,
+		UpdateRefundLegs:           false,
+		RefundLegsJSON:             []byte("[]"),
 	})
 	if err != nil {
 		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &updated, nil
+}
+
+func (s *PostgresStore) SaveReturnRefundLegs(ctx context.Context, params SaveReturnRefundLegsParams) (*db.ReturnRequest, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.queries.WithTx(tx)
+	rr, err := q.GetReturnRequestByIDForUpdate(ctx, params.ReturnRequestID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if statemachine.StringToReturnStatus(rr.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+		return nil, fmt.Errorf("%w: cannot save refund legs from return status %s", statemachine.ErrInvalidReturnTransition, rr.Status)
+	}
+	if params.ExpectedRefundAttempt != nil && rr.RefundAttempt != *params.ExpectedRefundAttempt {
+		return nil, fmt.Errorf("%w: refund attempt mismatch (stored=%d, expected=%d)", statemachine.ErrInvalidReturnTransition, rr.RefundAttempt, *params.ExpectedRefundAttempt)
+	}
+	cleanApprovalStatus := strings.TrimSpace(params.ApprovalStatus)
+	if params.UpdateApprovalStatus && strings.EqualFold(cleanApprovalStatus, "PENDING_APPROVAL") &&
+		(rr.RefundDone || strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") || strings.EqualFold(rr.RefundApprovalStatus, "REJECTED")) {
+		return nil, fmt.Errorf("%w: cannot downgrade refund approval status from %q to PENDING_APPROVAL", statemachine.ErrInvalidReturnTransition, rr.RefundApprovalStatus)
+	}
+	var merged []RefundLeg
+	if params.AllowAdjustUncreated {
+		merged = ReconcileUncreatedRefundLegs(ParseRefundLegs(rr.RefundLegsJSON), params.Legs)
+	} else {
+		merged = MergeRefundLegs(ParseRefundLegs(rr.RefundLegsJSON), params.Legs)
+	}
+	encoded, err := MarshalRefundLegs(merged)
+	if err != nil {
+		return nil, err
+	}
+	nextRefundDone := rr.RefundDone || AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0)
+	nextApprovalStatus := rr.RefundApprovalStatus
+	updApproval := false
+	if params.UpdateApprovalStatus {
+		if !strings.EqualFold(rr.RefundApprovalStatus, "APPROVED") || strings.EqualFold(cleanApprovalStatus, "APPROVED") {
+			nextApprovalStatus = cleanApprovalStatus
+			updApproval = true
+		}
+	}
+	nextRefID := strings.TrimSpace(params.PrimaryRefundID)
+	if nextRefID == "" && len(merged) > 0 {
+		nextRefID = strings.TrimSpace(merged[0].RefundID)
+	}
+	updRefID := nextRefID != "" && strings.TrimSpace(rr.RefundID) == ""
+	var updAmt bool
+	var amt int64
+	if params.RefundAmountVND != nil {
+		updAmt = true
+		if len(merged) > 0 {
+			// T27f P3-5: Always derive RefundAmountVND from authoritative merged legs under the row lock
+			// so a stale pod cannot overwrite a reduced leg total with an older caller-side totalOpVND.
+			amt = SumRefundLegsVND(merged)
+		} else if params.AllowAdjustUncreated {
+			amt = 0
+		} else {
+			amt = max64(0, *params.RefundAmountVND)
+		}
+	}
+	updated, err := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
+		ID:                         rr.ID,
+		RefundDone:                 nextRefundDone,
+		PromoReleased:              rr.PromoReleased,
+		RestockDone:                rr.RestockDone,
+		UpdateRefundAmount:         updAmt,
+		RefundAmountVND:            amt,
+		UpdateRefundID:             updRefID,
+		RefundID:                   nextRefID,
+		UpdateRefundApprovalStatus: updApproval,
+		RefundApprovalStatus:       nextApprovalStatus,
+		UpdateRefundLegs:           true,
+		RefundLegsJSON:             encoded,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if note := strings.TrimSpace(params.TimelineNote); note != "" {
+		if _, rErr := q.InsertReturnEvent(ctx, db.InsertReturnEventParams{
+			ID:              uuid.NewString(),
+			ReturnRequestID: rr.ID,
+			FromStatus:      rr.Status,
+			ToStatus:        updated.Status,
+			ActorID:         "order-service",
+			ActorRole:       "system",
+			Note:            note,
+		}); rErr != nil {
+			return nil, rErr
+		}
+		if ord, oErr := q.GetOrderByID(ctx, rr.OrderID); oErr == nil {
+			if _, tErr := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
+				ID:         uuid.NewString(),
+				OrderID:    ord.ID,
+				FromStatus: ord.Status,
+				ToStatus:   ord.Status,
+				ActorID:    "order-service",
+				ActorRole:  "system",
+				Note:       note,
+			}); tErr != nil {
+				return nil, tErr
+			}
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
@@ -1046,6 +1167,8 @@ func (s *PostgresStore) ApplyReturnShipmentUpdate(ctx context.Context, params Re
 		ReplacementOrderID:          rr.ReplacementOrderID,
 		EvidenceKeysJSON:            fallbackJSONBytes(rr.EvidenceKeysJSON),
 		SellerEvidenceKeysJSON:      fallbackJSONBytes(rr.SellerEvidenceKeysJSON),
+		BuyerFeeWithheldVND:         rr.BuyerFeeWithheldVND,
+		ClearRefundLegs:             false,
 	})
 	if err != nil {
 		return nil, err

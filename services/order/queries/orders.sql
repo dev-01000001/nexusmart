@@ -674,6 +674,7 @@ SET status = $2,
     evidence_keys_json = $28,
     seller_evidence_keys_json = $29,
     buyer_fee_withheld_vnd = $30,
+    refund_legs_json = CASE WHEN sqlc.arg(clear_refund_legs)::bool THEN '[]'::jsonb ELSE refund_legs_json END,
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -710,6 +711,14 @@ SET refund_done = $2,
     refund_amount_vnd = CASE WHEN sqlc.arg(update_refund_amount)::bool THEN sqlc.arg(refund_amount_vnd)::bigint ELSE refund_amount_vnd END,
     refund_id = CASE WHEN sqlc.arg(update_refund_id)::bool THEN sqlc.arg(refund_id)::text ELSE refund_id END,
     refund_approval_status = CASE WHEN sqlc.arg(update_refund_approval_status)::bool THEN sqlc.arg(refund_approval_status)::text ELSE refund_approval_status END,
+    refund_legs_json = CASE WHEN sqlc.arg(update_refund_legs)::bool THEN COALESCE(NULLIF(sqlc.arg(refund_legs_json)::jsonb, 'null'::jsonb), '[]'::jsonb) ELSE refund_legs_json END,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateOrderCompensationRefundLegs :one
+UPDATE orders
+SET compensation_refund_legs_json = COALESCE(NULLIF(sqlc.arg(compensation_refund_legs_json)::jsonb, 'null'::jsonb), '[]'::jsonb),
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -909,14 +918,37 @@ ORDER BY random()
 LIMIT sqlc.arg(batch_limit)::int;
 
 -- ponytail: P2-1 + ORDER BY random(); downstream CreateRefund/ReleasePromotionShop/RestockOrderItems are idempotent.
--- F11 + qa-order4-06: Skip rows awaiting checker approval (PENDING_APPROVAL) or bank/async settlement
--- (refund_id already persisted with refund_done = FALSE) so watchdog does not re-call CreateRefund every tick.
+-- F11 + qa-order4-06 + T27b P2-2: Skip rows awaiting checker approval (PENDING_APPROVAL) or bank/async settlement
+-- when all planned legs have already been created, while STILL picking up rows with any uncreated/failed leg in
+-- refund_legs_json (e.g. R1 PENDING saved refund_id while R2 CreateRefund failed transiently, or checker approved
+-- leg 0 and unlocked surcharge legs 1..N).
 -- name: FindRefundingReturnRequests :many
 SELECT id
 FROM return_requests
 WHERE status = 'REFUNDING'
   AND refund_approval_status <> 'PENDING_APPROVAL'
-  AND (refund_done = TRUE OR refund_id = '')
+  AND (
+      refund_done = TRUE
+      OR refund_id = ''
+      OR EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(refund_legs_json) AS leg
+          WHERE COALESCE(leg->>'status', '') IN ('', 'FAILED')
+      )
+      OR (
+          jsonb_array_length(refund_legs_json) = 0
+          AND EXISTS (
+              SELECT 1
+              FROM order_address_changes c
+              WHERE c.order_id = return_requests.order_id
+                AND c.needs_surcharge_payment = TRUE
+                AND c.surcharge_paid = TRUE
+                AND c.surcharge_amount_vnd > 0
+                AND c.surcharge_payment_id <> ''
+                AND c.state IN ('APPLIED', 'COMPLETED')
+          )
+      )
+  )
 ORDER BY random()
 LIMIT sqlc.arg(batch_limit)::int;
 
@@ -1209,6 +1241,17 @@ WHERE surcharge_payment_id = $1
   AND surcharge_payment_id <> ''
 LIMIT 1;
 
+-- name: ListAppliedPaidAddressSurchargesByOrderID :many
+SELECT *
+FROM order_address_changes
+WHERE order_id = $1
+  AND needs_surcharge_payment = TRUE
+  AND surcharge_paid = TRUE
+  AND surcharge_amount_vnd > 0
+  AND surcharge_payment_id <> ''
+  AND state IN ('APPLIED', 'COMPLETED')
+ORDER BY created_at ASC, id ASC;
+
 -- name: GetOrderAddressChangeByID :one
 SELECT *
 FROM order_address_changes
@@ -1266,6 +1309,10 @@ SET state = $2,
     shipment_updated_in_place = $4,
     cod_adjusted = $5,
     surcharge_paid = $6,
+    surcharge_payment_id = CASE
+        WHEN surcharge_payment_id = '' AND sqlc.arg(surcharge_payment_id)::text <> '' THEN sqlc.arg(surcharge_payment_id)::text
+        ELSE surcharge_payment_id
+    END,
     shipment_recreated = $7,
     shipment_queued = $8,
     shipment_job_id = $9,
@@ -1311,7 +1358,33 @@ SET attempts = attempts + 1,
     updated_at = $4
 WHERE id = $1
   AND claim_token = sqlc.arg(expected_claim_token)::text
-  AND state NOT IN ('COMPLETED', 'ABORTED');
+  AND (
+      state NOT IN ('COMPLETED', 'ABORTED')
+      OR (state = 'ABORTED' AND surcharge_paid = TRUE AND surcharge_refund_done = FALSE)
+  );
+
+-- name: MarkOrderAddressChangeSurchargeRefundDone :execrows
+UPDATE order_address_changes
+SET surcharge_refund_done = TRUE,
+    claimed_until = NULL,
+    claim_token = '',
+    updated_at = $2
+WHERE id = $1
+  AND state = 'ABORTED'
+  AND (sqlc.arg(expected_claim_token)::text = '' OR claim_token = sqlc.arg(expected_claim_token)::text);
+
+-- name: MarkAbortedOrderAddressChangeSurchargePaid :one
+UPDATE order_address_changes
+SET surcharge_paid = TRUE,
+    surcharge_payment_id = CASE
+        WHEN surcharge_payment_id = '' AND sqlc.arg(surcharge_payment_id)::text <> '' THEN sqlc.arg(surcharge_payment_id)::text
+        ELSE surcharge_payment_id
+    END,
+    next_attempt_at = CASE WHEN surcharge_refund_done THEN next_attempt_at ELSE $2 END,
+    updated_at = $2
+WHERE id = $1
+  AND state = 'ABORTED'
+RETURNING *;
 
 -- name: RenewOrderAddressChangeLease :one
 UPDATE order_address_changes
@@ -1319,7 +1392,10 @@ SET claimed_until = $2,
     updated_at = $3
 WHERE id = $1
   AND claim_token = sqlc.arg(expected_claim_token)::text
-  AND state NOT IN ('COMPLETED', 'ABORTED')
+  AND (
+      state NOT IN ('COMPLETED', 'ABORTED')
+      OR (state = 'ABORTED' AND surcharge_paid = TRUE AND surcharge_refund_done = FALSE)
+  )
 RETURNING *;
 
 -- name: ClaimOrderAddressChangeByID :one
@@ -1336,12 +1412,23 @@ RETURNING *;
 WITH due AS (
     SELECT id
     FROM order_address_changes
-    WHERE state NOT IN ('COMPLETED', 'ABORTED')
-      AND (
-          state <> 'AWAITING_SURCHARGE_PAYMENT'
-          OR surcharge_payment_id = ''
-          OR (surcharge_expires_at IS NOT NULL AND surcharge_expires_at <= sqlc.arg(now)::timestamptz)
-      )
+    WHERE (
+        (
+            state NOT IN ('COMPLETED', 'ABORTED')
+            AND (
+                state <> 'AWAITING_SURCHARGE_PAYMENT'
+                OR surcharge_payment_id = ''
+                OR (surcharge_expires_at IS NOT NULL AND surcharge_expires_at <= sqlc.arg(now)::timestamptz)
+            )
+        )
+        OR (
+            state = 'ABORTED'
+            AND surcharge_paid = TRUE
+            AND surcharge_refund_done = FALSE
+            AND surcharge_payment_id <> ''
+            AND surcharge_amount_vnd > 0
+        )
+    )
       AND next_attempt_at <= sqlc.arg(now)::timestamptz
       AND (claimed_until IS NULL OR claimed_until <= sqlc.arg(now)::timestamptz)
       AND (cardinality(sqlc.arg(exclude_ids)::text[]) = 0 OR NOT (id = ANY(sqlc.arg(exclude_ids)::text[])))

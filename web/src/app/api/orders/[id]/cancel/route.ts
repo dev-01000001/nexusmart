@@ -1,4 +1,4 @@
-import { loadCatalogLookups } from "@/lib/catalog";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute, readOptionalJson } from "@/lib/server/http";
@@ -38,7 +38,7 @@ export const POST = apiRoute<Params>(
         body: { reason },
       }
     );
-    const catalog = await loadCatalogLookups();
+    const catalog = await loadOrderCatalogLookups([res.order], site.shopId);
 
     return Response.json(
       { order: mapGatewayOrder(res.order, catalog.lookups) },

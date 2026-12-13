@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setupRouteTestLoader } from "../../test-utils/routeLoader.mjs";
 import {
   BUYER_RETURN_REASONS,
   INITIAL_BUYER_RETURN_REASON,
@@ -16,6 +17,25 @@ import {
 import { getReturnLifecycleProgress, getReturnStatusInfo } from "./orderMeta.ts";
 
 const SHA = "b".repeat(64);
+setupRouteTestLoader();
+
+const gwSku = (id, available_stock, extra = {}) => ({
+  id,
+  sku_code: id.toUpperCase(),
+  price_vnd: 250000,
+  available_stock,
+  is_active: true,
+  ...extra,
+});
+
+const gwProduct = (id, skus, extra = {}) => ({
+  id,
+  shop_id: "shop-1",
+  name: "Áo thun Cotton",
+  status: "APPROVED",
+  skus,
+  ...extra,
+});
 
 test("B09 pure exchange SKU options, evidence key validation, and EXCHANGED lifecycle", () => {
   const options = buildExchangeSkuOptionsForOrder(
@@ -24,38 +44,11 @@ test("B09 pure exchange SKU options, evidence key validation, and EXCHANGED life
       itemSkuIds: { "SKU-M": "sku-m" },
     },
     [
-      {
-        id: "prod-1",
-        backendId: "prod-1",
-        name: "Áo thun Cotton",
-        colors: [{ code: "den", name: "Đen", hex: "#000", image: "" }],
-        skus: [
-          {
-            skuId: "sku-m",
-            skuCode: "SKU-M",
-            colorCode: "den",
-            size: "M",
-            stock: 3,
-            price: 250000,
-          },
-          {
-            skuId: "sku-l",
-            skuCode: "SKU-L",
-            colorCode: "den",
-            size: "L",
-            stock: 5,
-            price: 250000,
-          },
-          {
-            skuId: "sku-xl",
-            skuCode: "SKU-XL",
-            colorCode: "den",
-            size: "XL",
-            stock: 0,
-            price: 250000,
-          },
-        ],
-      },
+      gwProduct("prod-1", [
+        gwSku("sku-m", 3, { attributes: { color: "Đen", size: "M" } }),
+        gwSku("sku-l", 5, { attributes: { color: "Đen", size: "L" } }),
+        gwSku("sku-xl", 0, { attributes: { color: "Đen", size: "XL" } }),
+      ]),
     ]
   );
 
@@ -166,4 +159,124 @@ test("L5: buyer return reason starts empty and gates step 1 advancement", () => 
   assert.equal(isBuyerReturnReasonSelected(BUYER_RETURN_REASONS[0]), true);
   assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: INITIAL_BUYER_RETURN_REASON }), false);
   assert.equal(canAdvanceReturnWizardStep({ step: 1, reason: BUYER_RETURN_REASONS[0] }), true);
+});
+
+test("H-doi-hang: gateway product outside bundle builds in-stock options and filters inactive/zero/non-sellable", () => {
+  const options = buildExchangeSkuOptionsForOrder(
+    {
+      items: [
+        { productId: "prod-18900" },
+        { productId: "prod-oos" },
+        { productId: "prod-hidden" },
+        { productId: "prod-rejected" },
+        { productId: "prod-pending" },
+      ],
+      itemSkuIds: { "SKU-A": "sku-a" },
+    },
+    [
+      gwProduct(
+        "prod-18900",
+        [
+          gwSku("sku-a", 0, { attributes: { color: "Đen", size: "M" }, price_vnd: 390000 }),
+          gwSku("sku-b", 12, { attributes: { color: "Xanh navy", size: "L" }, price_vnd: 390000 }),
+          gwSku("sku-c", 4, { name: "Hộp 2 chiếc", attributes: {}, price_vnd: 410000 }),
+          gwSku("sku-d", 2, { name: "Default", attributes: {}, price_vnd: 420000 }),
+          gwSku("sku-off", 9, { is_active: false }),
+        ],
+        { name: "Áo khoác gió", shop_id: "shop-kho-dai-ly" }
+      ),
+      gwProduct("prod-oos", [gwSku("sku-oos", 2, { name: "Nắp đen", price_vnd: 45000 })], {
+        name: "Nắp thay thế",
+        status: "OUT_OF_STOCK",
+      }),
+      gwProduct("prod-hidden", [gwSku("sku-hid", 5)], { status: "HIDDEN" }),
+      gwProduct("prod-rejected", [gwSku("sku-rej", 5)], { status: "REJECTED" }),
+      gwProduct("prod-pending", [gwSku("sku-pen", 5)], { status: "PENDING" }),
+    ]
+  );
+
+  assert.deepEqual(
+    options.map((o) => ({ skuId: o.skuId, label: o.label, stock: o.stock, priceVnd: o.priceVnd })),
+    [
+      {
+        skuId: "sku-b",
+        label: "Áo khoác gió · Màu sắc: Xanh navy · Kích cỡ: L",
+        stock: 12,
+        priceVnd: 390000,
+      },
+      { skuId: "sku-c", label: "Áo khoác gió · Hộp 2 chiếc", stock: 4, priceVnd: 410000 },
+      { skuId: "sku-d", label: "Áo khoác gió · SKU-D", stock: 2, priceVnd: 420000 },
+      { skuId: "sku-oos", label: "Nắp thay thế · Nắp đen", stock: 2, priceVnd: 45000 },
+    ]
+  );
+});
+
+test("H-doi-hang: current SKU sorts last with '(Phân loại đang mua)' on single and multi-product orders", () => {
+  const single = buildExchangeSkuOptionsForOrder(
+    { items: [{ productId: "prod-1" }], itemSkuIds: { "SKU-M": "sku-m" } },
+    [
+      gwProduct(
+        "prod-1",
+        [
+          gwSku("sku-m", 4, { attributes: { color: "Be", size: "M" } }),
+          gwSku("sku-l", 9, { attributes: { color: "Be", size: "L" } }),
+        ],
+        { name: "Quần kaki" }
+      ),
+    ]
+  );
+  assert.deepEqual(
+    single.map((o) => ({ skuId: o.skuId, isCurrentSku: o.isCurrentSku, label: o.label })),
+    [
+      { skuId: "sku-l", isCurrentSku: false, label: "Màu sắc: Be · Kích cỡ: L" },
+      {
+        skuId: "sku-m",
+        isCurrentSku: true,
+        label: "Màu sắc: Be · Kích cỡ: M (Phân loại đang mua)",
+      },
+    ]
+  );
+
+  const multi = buildExchangeSkuOptionsForOrder(
+    { items: [{ productId: "prod-1" }, { productId: "prod-2" }], itemSkuIds: { "SKU-M": "sku-m" } },
+    [
+      gwProduct("prod-1", [gwSku("sku-m", 4, { attributes: { size: "M" } })], {
+        name: "Quần kaki",
+      }),
+      gwProduct("prod-2", [gwSku("sku-belt", 7, { attributes: { color: "Nâu" } })], {
+        name: "Thắt lưng da",
+      }),
+    ]
+  );
+  assert.deepEqual(
+    multi.map((o) => ({ skuId: o.skuId, label: o.label })),
+    [
+      { skuId: "sku-belt", label: "Thắt lưng da · Màu sắc: Nâu" },
+      { skuId: "sku-m", label: "Quần kaki · Kích cỡ: M (Phân loại đang mua)" },
+    ]
+  );
+});
+
+test("H-doi-hang loader: tolerates not_found, deduplicates IDs, and filters foreign shops", async () => {
+  const { fetchOrderExchangeProducts } = await import("./orders.server.ts");
+  const { GatewayError } = await import("@/lib/server/errors");
+
+  const calledIds = [];
+  const p1 = gwProduct("prod-1", [gwSku("sku-1", 12)], { shop_id: "shop-kho-dai-ly" });
+  const pForeign = gwProduct("prod-3", [gwSku("sku-3", 5)], { shop_id: "shop-khac" });
+
+  const loaded = await fetchOrderExchangeProducts(
+    ["prod-1", "prod-2", "prod-1", "prod-3", " "],
+    "shop-kho-dai-ly",
+    async (id) => {
+      calledIds.push(id);
+      if (id === "prod-1") return p1;
+      if (id === "prod-2") throw new GatewayError("not_found");
+      if (id === "prod-3") return pForeign;
+      return null;
+    }
+  );
+
+  assert.deepEqual(calledIds, ["prod-1", "prod-2", "prod-3"]);
+  assert.deepEqual(loaded, [p1]);
 });

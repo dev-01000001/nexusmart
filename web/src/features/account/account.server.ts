@@ -2,7 +2,8 @@
 import type { Product } from "@/data/products";
 import type { Shop } from "@/data/shops";
 import { VOUCHERS, type Voucher } from "@/data/vouchers";
-import { buildCatalogLookups, mergeVouchers, type GwVoucher } from "@/lib/catalog-map";
+import { mergeVouchers, type GwVoucher } from "@/lib/catalog-map";
+import { loadOrderCatalogLookups } from "@/lib/catalog";
 import type {
   GatewayNotificationPreferences,
   GatewayNotificationsResponse,
@@ -101,10 +102,12 @@ export async function fetchAccountPageData(
   };
 
   const shops = siteShop ? [siteShop] : [];
-  const lookups = buildCatalogLookups(siteProducts, shops);
-
   const addresses = (addrRes.addresses ?? []).map(mapGatewayAddress);
   const rawOrders = (ordersRes.items ?? []).filter((o) => belongsToStorefront(o, shopId));
+  const { lookups } = await loadOrderCatalogLookups(rawOrders, shopId, {
+    baseProducts: siteProducts,
+    shops,
+  });
   const orders = rawOrders.map((o) => mapGatewayOrder(o, lookups));
   const provinces = provRes.provinces ?? [];
 

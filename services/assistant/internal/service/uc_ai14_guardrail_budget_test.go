@@ -168,8 +168,8 @@ func TestUCAI14_DailyBudgetFallbackModelAndDisableSecondaryFeaturesFirst(t *test
 		t.Fatalf("expected preserved summary, got %+v", preserved)
 	}
 	_, err = svc.RefreshReviewSummary(ctx, "prod-new-no-cache", "shop-1", reviews)
-	if !errors.Is(err, ErrBudgetExceeded) {
-		t.Fatalf("expected RefreshReviewSummary without prior summary to return ErrBudgetExceeded, got %v", err)
+	if !errors.Is(err, ErrBudgetExceeded) || !strings.Contains(err.Error(), "giới hạn sử dụng") || strings.Contains(err.Error(), "ngân sách") {
+		t.Fatalf("expected RefreshReviewSummary without prior summary to return ErrBudgetExceeded with A-6 wording, got %v", err)
 	}
 	if fallback.completeCalls != 0 || primary.completeCalls != 0 {
 		t.Fatalf("no LLM Complete calls should occur for disabled secondary features, got primary=%d fallback=%d", primary.completeCalls, fallback.completeCalls)

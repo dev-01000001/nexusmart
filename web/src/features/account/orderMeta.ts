@@ -503,8 +503,14 @@ export function localizeRefundReason(raw: string | null | undefined): string {
   if (lower === "buyer_cancelled") return "Khách hàng hủy đơn hàng";
   if (lower === "seller_cancelled") return "Cửa hàng hủy đơn hàng";
   if (lower === "admin_cancelled") return "Quản trị viên hủy đơn hàng";
+  if (
+    lower === "address update aborted surcharge refund" ||
+    lower.startsWith("address update aborted:")
+  ) {
+    return "Hoàn phụ phí đổi địa chỉ do yêu cầu đổi địa chỉ bị hủy";
+  }
 
-  return trimmed;
+  return trimmed.replace(/address-surcharge:[a-z0-9_-]+/gi, "phụ phí đổi địa chỉ");
 }
 
 const BUYER_UPDATED_ADDRESS_NOTE_RE =
@@ -1407,21 +1413,25 @@ export function resolveBuyerReturnRefundSummary(
         isNetFinalized: true,
       };
     }
-    const activeRefund = (refunds ?? []).find((r) => {
+    let activeRefundTotal = 0;
+    for (const r of refunds ?? []) {
       const st = normalizeEnumSuffix(r?.status ?? undefined, "REFUND_STATUS_");
-      return (
+      if (
         st !== "FAILED" &&
         st !== "REJECTED" &&
         typeof r?.amount_vnd === "number" &&
+        Number.isFinite(r.amount_vnd) &&
         r.amount_vnd > 0
-      );
-    });
-    if (activeRefund && typeof activeRefund.amount_vnd === "number") {
+      ) {
+        activeRefundTotal += Math.trunc(r.amount_vnd);
+      }
+    }
+    if (activeRefundTotal > 0) {
       return {
         buyerPaysReturnFee,
         returnFeeVnd,
         returnFeeBearer,
-        netRefundAmountVnd: Math.trunc(activeRefund.amount_vnd),
+        netRefundAmountVnd: activeRefundTotal,
         isNetFinalized: true,
       };
     }
@@ -1673,21 +1683,19 @@ export function getShopStatusInfo(status: string, rejectionReason?: string): Sta
           label: "Yêu cầu bổ sung",
           tone: "warn",
           description:
-            "Quản trị viên yêu cầu bạn bổ sung hoặc chỉnh sửa hồ sơ cửa hàng trước khi xét duyệt lại.",
+            "Quản trị viên yêu cầu bổ sung hoặc chỉnh sửa hồ sơ cửa hàng. Vui lòng cập nhật hồ sơ để được xét duyệt lại.",
         };
       }
       return {
         label: "Chờ duyệt",
         tone: "warn",
-        description:
-          "Hồ sơ đăng ký cửa hàng của bạn đã được gửi và đang chờ quản trị viên xét duyệt.",
+        description: "Hồ sơ đăng ký cửa hàng đã được gửi và đang chờ quản trị viên xét duyệt.",
       };
     case "ACTIVE":
       return {
         label: "Đang hoạt động",
         tone: "pos",
-        description:
-          "Cửa hàng của bạn đã được duyệt. Bạn có thể vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
+        description: "Cửa hàng đã được duyệt. Vào Kênh Người Bán để quản lý sản phẩm và đơn hàng.",
       };
     case "REJECTED":
       return {

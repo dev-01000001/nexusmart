@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Row, Transaction};
 use uuid::Uuid;
 
-use crate::domain::{ChannelAttribution, ReturnFeeBearer, SalesChannel};
+use crate::domain::{
+    compute_withdrawable_seller_balance_vnd, ChannelAttribution, ReturnFeeBearer, SalesChannel,
+};
 use crate::error::{PaymentError, Result};
 
 // Canonical system ledger account codes
@@ -1102,6 +1104,127 @@ pub fn build_post_settlement_buyer_return_shipping_fee_tx(
     Ok(draft)
 }
 
+/// Generalized buyer-borne return shipping fee transaction combining optional pre-settlement
+/// `escrow_liability` debit, optional post-settlement clawback debits, and optional
+/// `platform_promo_expense` overflow into a single balanced `return-shipping-fee:{return_id}` entry
+/// when an order spans multiple allocations (e.g. original payment + prepaid address surcharge).
+#[allow(clippy::too_many_arguments)]
+pub fn build_combined_buyer_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    seller_from_pending_vnd: i64,
+    seller_from_available_vnd: i64,
+    seller_to_receivable_vnd: i64,
+    commission_reversal_vnd: i64,
+    shipping_reversal_vnd: i64,
+    overflow_expense_vnd: i64,
+    fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    let sid = shop_id.trim();
+    if rid.is_empty() || oid.is_empty() || sid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id, order_id, and shop_id are required".to_string(),
+        ));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+    if escrow_debit_vnd < 0
+        || seller_from_pending_vnd < 0
+        || seller_from_available_vnd < 0
+        || seller_to_receivable_vnd < 0
+        || commission_reversal_vnd < 0
+        || shipping_reversal_vnd < 0
+        || overflow_expense_vnd < 0
+    {
+        return Err(PaymentError::Validation(
+            "combined buyer return shipping fee debit components must be non-negative".to_string(),
+        ));
+    }
+
+    let mut lines = Vec::with_capacity(8);
+    if escrow_debit_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_ESCROW_LIABILITY,
+            AccountType::Liability,
+            None,
+            escrow_debit_vnd,
+        ));
+    }
+    if seller_from_pending_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_pending(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_pending_vnd,
+        ));
+    }
+    if seller_from_available_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_available(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_available_vnd,
+        ));
+    }
+    if seller_to_receivable_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_fee_receivable(sid),
+            AccountType::Asset,
+            Some(sid.to_string()),
+            seller_to_receivable_vnd,
+        ));
+    }
+    if commission_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_FEE_REVENUE,
+            AccountType::Revenue,
+            None,
+            commission_reversal_vnd,
+        ));
+    }
+    if shipping_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_SHIPPING_FEE_PAYABLE,
+            AccountType::Liability,
+            None,
+            shipping_reversal_vnd,
+        ));
+    }
+    if overflow_expense_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_PROMO_EXPENSE,
+            AccountType::Expense,
+            None,
+            overflow_expense_vnd,
+        ));
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, ReturnFeeBearer::Buyer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
 /// Legacy single-step seller payout helper retained for reference ledger tests:
 /// Debit seller_available:<shop_id>, Credit gateway_clearing.
 pub fn build_seller_payout_tx(
@@ -1166,6 +1289,7 @@ pub struct SellerBalance {
     pub available_vnd: i64,
     pub total_earned_vnd: i64,
     pub payout_pending_vnd: i64,
+    pub withdrawable_vnd: i64,
 }
 
 // =============================================================================
@@ -1346,10 +1470,13 @@ pub async fn get_ledger_summary(
     })
 }
 
-/// Computes ledger-backed pending, available, and net total earned VND balances for a shop (UC-S17 / PAY-B12).
+/// Computes ledger-backed pending, available, withdrawable, and net total earned VND balances for a shop (UC-S17 / PAY-B12).
 /// `total_earned_vnd` equals total settled credits into `seller_pending:<shop>` minus any
 /// post-settlement refund clawbacks (`reference_type = 'refund'`) debited from seller accounts;
 /// releases to available and payouts do not reduce `total_earned_vnd`.
+/// `withdrawable_vnd` nets `seller_fee_receivable:<shop>` (`ASSET`, `debit_vnd - credit_vnd`)
+/// against `available_vnd` via `compute_withdrawable_seller_balance_vnd`, read-only without locks
+/// or lazy account creation.
 pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBalance> {
     let pending_acct = account_seller_pending(shop_id);
     let available_acct = account_seller_available(shop_id);
@@ -1362,6 +1489,7 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
             COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS pending_vnd,
             COALESCE(SUM(CASE WHEN e.account_id = $2 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS available_vnd,
             COALESCE(SUM(CASE WHEN e.account_id = $3 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS payout_pending_vnd,
+            COALESCE(SUM(CASE WHEN e.account_id = $4 THEN e.debit_vnd - e.credit_vnd ELSE 0 END), 0)::BIGINT AS fee_receivable_vnd,
             (
                 COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.credit_vnd ELSE 0 END), 0)
                 + COALESCE(SUM(CASE WHEN lt.reference_type = 'escrow_settle' AND e.account_id = $4 THEN e.credit_vnd ELSE 0 END), 0)
@@ -1382,7 +1510,10 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
     let pending_vnd: i64 = row.try_get("pending_vnd")?;
     let available_vnd: i64 = row.try_get("available_vnd")?;
     let payout_pending_vnd: i64 = row.try_get("payout_pending_vnd")?;
+    let fee_receivable_vnd: i64 = row.try_get("fee_receivable_vnd")?;
     let total_earned_vnd: i64 = row.try_get("total_earned_vnd")?;
+    let withdrawable_vnd =
+        compute_withdrawable_seller_balance_vnd(available_vnd, fee_receivable_vnd);
 
     Ok(SellerBalance {
         shop_id: shop_id.to_string(),
@@ -1390,6 +1521,7 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
         available_vnd,
         total_earned_vnd,
         payout_pending_vnd,
+        withdrawable_vnd,
     })
 }
 
@@ -1656,6 +1788,7 @@ impl InMemoryLedger {
         let pending_vnd = self.balance_of(&pending_acct);
         let available_vnd = self.balance_of(&available_acct);
         let payout_pending_vnd = self.balance_of(&payout_hold_acct);
+        let fee_receivable_vnd = self.balance_of(&fee_receivable_acct);
         let mut settled_credits = 0_i64;
         let mut refund_clawbacks = 0_i64;
         for tx in &self.transactions {
@@ -1679,6 +1812,10 @@ impl InMemoryLedger {
             available_vnd,
             total_earned_vnd: settled_credits - refund_clawbacks,
             payout_pending_vnd,
+            withdrawable_vnd: compute_withdrawable_seller_balance_vnd(
+                available_vnd,
+                fee_receivable_vnd,
+            ),
         }
     }
 

@@ -27,6 +27,7 @@ export interface SiteDraftPreviewClientProps {
   categories: CategoryInfo[];
   vouchers: Voucher[];
   platformOrigin: string;
+  hasFlashSale?: boolean;
 }
 
 export function SiteDraftPreviewClient({
@@ -40,6 +41,7 @@ export function SiteDraftPreviewClient({
   categories,
   vouchers,
   platformOrigin,
+  hasFlashSale,
 }: SiteDraftPreviewClientProps) {
   const [device, setDevice] = useState<DevicePreviewWidth>("1440");
   const userSelectedDeviceRef = useRef(false);
@@ -106,6 +108,7 @@ export function SiteDraftPreviewClient({
               categories={categories}
               vouchers={vouchers}
               platformOrigin={platformOrigin}
+              hasFlashSale={hasFlashSale}
             />
           </SitePreviewFrame>
         </div>

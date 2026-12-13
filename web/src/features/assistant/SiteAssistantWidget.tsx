@@ -25,7 +25,11 @@ import { ApiError, api } from "@/lib/api";
 import { formatPriceRangeVnd, formatVnd } from "@/lib/format";
 import { sanitizeSafeUrl } from "@/lib/site/theme";
 import { cn } from "@/lib/utils";
-import { filterDisplayCitations, renderAssistantMarkdown } from "./assistantMarkdown";
+import {
+  filterDisplayCitations,
+  renderAssistantMarkdown,
+  type AssistantLinkComponent,
+} from "./assistantMarkdown";
 import {
   extractToolCardData,
   filterDisplayProductCards,
@@ -66,6 +70,7 @@ import {
   getHandoffReasonForPage,
   resolveStarterPromptsForPage,
 } from "./pageContext";
+import { resolvePreviewHref } from "./previewLinks";
 import {
   DEFAULT_PUBLIC_ASSISTANT_PROFILE,
   fetchPublicAssistantProfile,
@@ -83,6 +88,31 @@ export interface SiteAssistantWidgetComponentProps extends SiteAssistantWidgetPr
   onClose?: () => void;
   /** Pre-fetched public assistant profile shared from SiteSupportDock to avoid duplicate fetches. */
   publicProfile?: PublicAssistantProfile | null;
+  /** Absolute public URL of the published storefront site (used only in mode="preview"). */
+  previewSiteUrl?: string;
+}
+
+function createPreviewLink(previewSiteUrl: string): AssistantLinkComponent {
+  function PreviewLink({
+    href,
+    className,
+    children,
+  }: {
+    href: string;
+    className?: string;
+    children?: React.ReactNode;
+  }) {
+    const resolved = resolvePreviewHref(href, previewSiteUrl);
+    if (!resolved) {
+      return <span className={className}>{children}</span>;
+    }
+    return (
+      <a href={resolved} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return PreviewLink;
 }
 
 interface VoucherCardActionState {
@@ -206,6 +236,7 @@ export function SiteAssistantWidget({
   onClose,
   onOpenShopChat,
   publicProfile: providedPublicProfile,
+  previewSiteUrl,
 }: SiteAssistantWidgetComponentProps) {
   const pathname = usePathname();
   const { isAuthenticated } = useSession();
@@ -213,6 +244,11 @@ export function SiteAssistantWidget({
 
   const isPreview = mode === "preview";
   const isInline = embedded || isPreview;
+  const PreviewLink = useMemo<AssistantLinkComponent | null>(
+    () => (isPreview ? createPreviewLink(previewSiteUrl ?? "") : null),
+    [isPreview, previewSiteUrl]
+  );
+  const AssistantLink: AssistantLinkComponent = PreviewLink ?? Link;
 
   const [open, setOpen] = useState(isInline ? true : defaultOpen);
   const [fetchedProfile, setFetchedProfile] = useState<PublicAssistantProfile | null>(null);
@@ -656,6 +692,13 @@ export function SiteAssistantWidget({
   const handleApplyVoucher = useCallback(
     async (messageId: string, voucher: AssistantVoucherCard) => {
       const key = `${messageId}:${voucher.id}`;
+      if (isPreview) {
+        setVoucherStates((prev) => ({
+          ...prev,
+          [key]: { status: "error", message: "Chạy thử không áp dụng mã giảm giá." },
+        }));
+        return;
+      }
       if (!isAuthenticated) {
         setVoucherStates((prev) => ({
           ...prev,
@@ -688,7 +731,9 @@ export function SiteAssistantWidget({
             ...prev,
             [key]: {
               status: "error",
-              message: (res.reason ?? "").trim() || `Mã ${voucher.code} chưa đủ điều kiện áp dụng.`,
+              message:
+                (res.reason ?? "").trim() ||
+                `Mã ${voucher.code} chưa đủ điều kiện áp dụng. Vui lòng kiểm tra điều kiện hoặc chọn mã giảm giá khác.`,
             },
           }));
         }
@@ -712,7 +757,7 @@ export function SiteAssistantWidget({
         }
       }
     },
-    [isAuthenticated, setSelectedVoucher]
+    [isAuthenticated, isPreview, setSelectedVoucher]
   );
 
   const handleClearVoucher = useCallback(
@@ -754,6 +799,15 @@ export function SiteAssistantWidget({
         );
       };
 
+      if (isPreview) {
+        updateAction({
+          status: "error",
+          requiresAuth: false,
+          statusMessage: "Chạy thử không thêm sản phẩm vào giỏ hàng.",
+        });
+        return;
+      }
+
       updateAction({ status: "adding", statusMessage: undefined, requiresAuth: false });
 
       const result = await addToCart({
@@ -781,7 +835,7 @@ export function SiteAssistantWidget({
         });
       }
     },
-    [addToCart]
+    [addToCart, isPreview]
   );
 
   const handleDismissCartAction = useCallback((messageId: string, actionId: string) => {
@@ -1077,7 +1131,7 @@ export function SiteAssistantWidget({
                     disabled={handoffBusy || Boolean(handoffReceipt)}
                   >
                     <MessageCircle className="size-3.5" aria-hidden="true" />
-                    <span>{handoffBusy ? "Đang chuyển..." : "Gặp nhân viên"}</span>
+                    <span>{handoffBusy ? "Đang chuyển..." : "Chuyển cho nhân viên"}</span>
                   </Button>
                   <Button
                     type="button"
@@ -1170,7 +1224,7 @@ export function SiteAssistantWidget({
                             {renderAssistantMarkdown(msg.content, {
                               stripUuids: true,
                               streaming: Boolean(msg.streaming),
-                              LinkComponent: Link,
+                              LinkComponent: AssistantLink,
                               classNames: {
                                 paragraph: "m-0 leading-relaxed",
                                 heading: "m-0 text-sm font-semibold text-foreground",
@@ -1251,7 +1305,7 @@ export function SiteAssistantWidget({
                                   onClick={resetConversation}
                                   disabled={streaming}
                                 >
-                                  Cuộc trò chuyện mới
+                                  Tạo hội thoại mới
                                 </Button>
                               </>
                             )}
@@ -1291,7 +1345,7 @@ export function SiteAssistantWidget({
                           {visibleProducts.map((prod) => {
                             const safeImg = sanitizeSafeUrl(prod.image);
                             return (
-                              <Link
+                              <AssistantLink
                                 key={prod.id}
                                 href={prod.href}
                                 className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2 transition-colors hover:bg-accent/50"
@@ -1342,7 +1396,7 @@ export function SiteAssistantWidget({
                                     )}
                                   </div>
                                 </div>
-                              </Link>
+                              </AssistantLink>
                             );
                           })}
                         </div>
@@ -1403,12 +1457,12 @@ export function SiteAssistantWidget({
                                           </span>
                                         )}
                                       {vState?.status === "applied" && showCartLinkAfterVoucher && (
-                                        <Link
+                                        <AssistantLink
                                           href="/cart"
                                           className="font-semibold text-brand hover:underline"
                                         >
                                           Xem giỏ hàng
-                                        </Link>
+                                        </AssistantLink>
                                       )}
                                     </div>
                                     <Button
@@ -1478,12 +1532,12 @@ export function SiteAssistantWidget({
                                     {formatVnd(order.totalVnd)}
                                   </span>
                                 )}
-                                <Link
+                                <AssistantLink
                                   href={order.href}
                                   className="font-medium text-brand hover:underline"
                                 >
                                   Xem chi tiết
-                                </Link>
+                                </AssistantLink>
                               </div>
                             </div>
                           ))}
@@ -1528,12 +1582,12 @@ export function SiteAssistantWidget({
                                   <span className="font-medium text-badge-success-ink">
                                     {action.statusMessage ?? "Đã thêm vào giỏ hàng."}
                                   </span>
-                                  <Link
+                                  <AssistantLink
                                     href="/cart"
                                     className="font-semibold text-brand hover:underline"
                                   >
                                     Xem giỏ hàng
-                                  </Link>
+                                  </AssistantLink>
                                 </div>
                               ) : action.status === "error" ? (
                                 <div
@@ -1542,7 +1596,7 @@ export function SiteAssistantWidget({
                                 >
                                   <span className="font-medium text-destructive">
                                     {action.statusMessage ??
-                                      "Không thể thêm sản phẩm vào giỏ hàng lúc này."}
+                                      "Không thể thêm sản phẩm vào giỏ hàng lúc này. Vui lòng thử lại sau."}
                                   </span>
                                   {action.requiresAuth && (
                                     <Link
@@ -1609,12 +1663,12 @@ export function SiteAssistantWidget({
                           {visibleCitations.map((cit, citIdx) => (
                             <React.Fragment key={`${cit.href}-${cit.title}`}>
                               {citIdx > 0 && <span aria-hidden="true"> · </span>}
-                              <Link
+                              <AssistantLink
                                 href={cit.href}
                                 className="font-medium text-brand underline underline-offset-2 hover:opacity-80"
                               >
                                 {cit.title}
-                              </Link>
+                              </AssistantLink>
                             </React.Fragment>
                           ))}
                         </p>
@@ -1785,7 +1839,7 @@ export function SiteAssistantWidget({
                 onKeyDown={handleKeyDown}
                 placeholder="Nhập câu hỏi..."
                 maxLength={2000}
-                aria-label="Nhập câu hỏi cho trợ lý mua sắm"
+                aria-label="Nhập câu hỏi cho Trợ lý AI"
               />
               {streaming ? (
                 <Button
@@ -1811,7 +1865,7 @@ export function SiteAssistantWidget({
               )}
             </form>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Cửa hàng có thể xem lại cuộc trò chuyện này để cải thiện câu trả lời.
+              Cửa hàng có thể xem lại hội thoại này để cải thiện câu trả lời.
             </p>
           </footer>
         </section>
@@ -1826,7 +1880,7 @@ export function SiteAssistantWidget({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="site-assistant-panel"
-          aria-label={open ? "Thu gọn trợ lý mua sắm" : `Mở trợ lý mua sắm ${brandName}`}
+          aria-label={open ? "Thu gọn Trợ lý AI" : `Mở Trợ lý AI của ${brandName}`}
           className={cn("pointer-events-auto shadow-overlay", open && "max-sm:hidden")}
         >
           <Sparkles className="size-4" aria-hidden="true" />

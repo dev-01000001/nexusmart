@@ -66,7 +66,8 @@ export const PUT = apiRoute(
   },
   {
     messages: {
-      BANNED_CONTENT: "offline_message: Nội dung chứa từ khóa không được phép trên nền tảng.",
+      BANNED_CONTENT:
+        "offline_message: Nội dung chứa từ khóa không được phép trên nền tảng. Vui lòng chỉnh sửa và thử lại.",
       unavailable: "Không thể lưu cài đặt giờ làm việc lúc này. Vui lòng thử lại sau.",
     },
   }

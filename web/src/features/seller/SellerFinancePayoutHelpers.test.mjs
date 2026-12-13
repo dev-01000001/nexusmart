@@ -14,8 +14,10 @@ import {
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
   resolveSellerTotalEarnedHint,
+  resolveWithdrawableVnd,
   summarizeSellerSettledDeductions,
   validateWithdrawAmountInput,
+  withdrawableShortfallVnd,
 } from "./SellerFinancePayoutHelpers.ts";
 
 test("parseWithdrawAmountVnd accepts positive integers and rejects decimals/negatives/empty", () => {
@@ -358,4 +360,100 @@ test("L-20: resolveSellerTotalEarnedHint hides partial fee sum when 100-order sa
   assert.ok(pageSrc.includes("loadSellerOrders(100, 1, true)"));
   assert.ok(pageSrc.includes("extractCompletedOrderCount("));
   assert.ok(clientSrc.includes("resolveSellerTotalEarnedHint("));
+});
+
+test("resolveWithdrawableVnd prefers non-negative safe integer withdrawable_vnd and falls back to available_vnd", () => {
+  assert.equal(
+    resolveWithdrawableVnd({ available_vnd: 1_000_000, withdrawable_vnd: 750_000 }),
+    750_000
+  );
+  assert.equal(resolveWithdrawableVnd({ available_vnd: 1_000_000 }), 1_000_000);
+  assert.equal(resolveWithdrawableVnd({ available_vnd: 300_000, withdrawable_vnd: 0 }), 0);
+  assert.equal(
+    Object.is(resolveWithdrawableVnd({ available_vnd: 300_000, withdrawable_vnd: -0 }), 0),
+    true
+  );
+  assert.equal(
+    resolveWithdrawableVnd({ available_vnd: 1_000_000, withdrawable_vnd: -1 }),
+    1_000_000
+  );
+  assert.equal(
+    resolveWithdrawableVnd({ available_vnd: 1_000_000, withdrawable_vnd: 1.5 }),
+    1_000_000
+  );
+  assert.equal(
+    resolveWithdrawableVnd({ available_vnd: 1_000_000, withdrawable_vnd: "750000" }),
+    1_000_000
+  );
+  assert.equal(
+    resolveWithdrawableVnd({ available_vnd: 1_000_000, withdrawable_vnd: Number.NaN }),
+    1_000_000
+  );
+  assert.equal(resolveWithdrawableVnd(null), 0);
+  assert.equal(resolveWithdrawableVnd(undefined), 0);
+});
+
+test("withdrawableShortfallVnd returns fee-deduction shortfall or 0 when missing/equal", () => {
+  assert.equal(
+    withdrawableShortfallVnd({ available_vnd: 1_000_000, withdrawable_vnd: 750_000 }),
+    250_000
+  );
+  assert.equal(withdrawableShortfallVnd({ available_vnd: 1_000_000 }), 0);
+  assert.equal(
+    withdrawableShortfallVnd({ available_vnd: 1_000_000, withdrawable_vnd: 1_000_000 }),
+    0
+  );
+  assert.equal(withdrawableShortfallVnd({ available_vnd: 300_000, withdrawable_vnd: 0 }), 300_000);
+  assert.equal(withdrawableShortfallVnd({ available_vnd: 1_000_000, withdrawable_vnd: -100 }), 0);
+  assert.equal(withdrawableShortfallVnd(null), 0);
+  assert.equal(withdrawableShortfallVnd(undefined), 0);
+});
+
+test("evaluateSellerPayoutReadiness blocks withdrawal when resolved withdrawable_vnd is 0 despite positive available_vnd", () => {
+  const withdrawableZero = resolveWithdrawableVnd({
+    available_vnd: 300_000,
+    withdrawable_vnd: 0,
+  });
+  assert.equal(withdrawableZero, 0);
+  assert.deepEqual(
+    evaluateSellerPayoutReadiness({
+      bankAccountStatus: "VERIFIED",
+      isPayoutLocked: false,
+      availableVnd: withdrawableZero,
+      payoutPendingVnd: 0,
+      hasPendingPayoutRow: false,
+    }),
+    { ready: false, reason: "zero_balance" }
+  );
+
+  const withdrawablePositive = resolveWithdrawableVnd({
+    available_vnd: 1_000_000,
+    withdrawable_vnd: 750_000,
+  });
+  assert.deepEqual(
+    evaluateSellerPayoutReadiness({
+      bankAccountStatus: "VERIFIED",
+      isPayoutLocked: false,
+      availableVnd: withdrawablePositive,
+      payoutPendingVnd: 0,
+      hasPendingPayoutRow: false,
+    }),
+    { ready: true }
+  );
+});
+
+test("SellerFinanceClient wires withdrawableVnd to payout validation and displays Có thể rút", () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const clientSrc = readFileSync(resolve(dir, "SellerFinanceClient.tsx"), "utf8");
+  assert.ok(clientSrc.includes("resolveWithdrawableVnd(balance)"));
+  assert.ok(clientSrc.includes("withdrawableShortfallVnd(balance)"));
+  assert.ok(clientSrc.includes("availableVnd: withdrawableVnd"));
+  assert.ok(clientSrc.includes("validateWithdrawAmountInput(withdrawAmountRaw, withdrawableVnd)"));
+  assert.ok(clientSrc.includes('label: "Có thể rút"'));
+  assert.ok(clientSrc.includes("Rút tối đa {formatVnd(withdrawableVnd)}"));
+  assert.ok(
+    clientSrc.includes(
+      "Đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}"
+    )
+  );
 });

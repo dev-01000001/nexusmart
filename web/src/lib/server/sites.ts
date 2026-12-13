@@ -16,6 +16,7 @@ import {
   buildCategoryProductCounts,
   buildCategoryTreeFromFacetCounts,
   buildFlashSlots,
+  createTtlCache,
   extendCategoryIndexForShopProducts,
   getCategoryAncestors,
   markFlashProducts,
@@ -34,7 +35,9 @@ import {
   type ProductMergeContext,
   type SiteFlashSaleItem,
   type SiteFlashSaleSlot,
+  type TtlCache,
 } from "@/lib/catalog-map";
+import { fetchMissingSkuProducts } from "@/lib/catalog";
 import {
   parseSiteConfig,
   type PublicSitePayload,
@@ -56,7 +59,7 @@ import {
 } from "@/features/site/catalog/catalogHelpers";
 import { GATEWAY_TIMEOUT_MS, GATEWAY_URL, getSiteRootDomain } from "./config";
 import { GatewayError, logServer } from "./errors";
-import { gw } from "./gateway";
+import { gw, type GwOptions } from "./gateway";
 import { resolveForwardedClientIp, resolveRequestHost } from "./http";
 import { lookupPublishedSiteHost, publishedSiteHostCache } from "./siteLookup";
 import {
@@ -335,6 +338,78 @@ async function fetchShopProductsRaw(
   return all;
 }
 
+const FLASH_EXTRA_PRODUCTS_TTL_MS = 15_000;
+
+interface FlashExtraProductsCacheEntry {
+  key: string;
+  cache: TtlCache<{ products: Product[]; complete: boolean }>;
+}
+
+const flashExtraProductsCacheByShop = new Map<string, FlashExtraProductsCacheEntry>();
+
+export interface BuildShopFlashSlotsInput {
+  sales: GwFlashSale[];
+  products: Product[];
+  shopId: string;
+  mergeCtx: Omit<ProductMergeContext, "categories"> & { categories?: CategoryIndex };
+  cacheOpts?: Pick<GwOptions, "revalidate" | "tags" | "cache">;
+  gwCats?: GwCategory[];
+  nowMs?: number;
+}
+
+/**
+ * Builds shop-scoped Flash Sale slots by supplementing `products` with any missing flash SKU
+ * products via `/api/v1/products?sku_ids=...` without mutating `products`. Caches only the
+ * per-shop extra product lookup for 15s (invalidated when flash SKU list changes or a batch
+ * fails); slots are always rebuilt against `nowMs`.
+ */
+export async function buildShopFlashSlots({
+  sales,
+  products,
+  shopId,
+  mergeCtx,
+  cacheOpts,
+  gwCats,
+  nowMs = Date.now(),
+}: BuildShopFlashSlotsInput): Promise<SiteFlashSaleSlot[]> {
+  if (sales.length === 0) return [];
+  const cleanShopId = shopId.trim();
+  const flashSkuIds = [
+    ...new Set(
+      sales.flatMap((fs) => (fs.items ?? []).map((it) => (it.sku_id ?? "").trim())).filter(Boolean)
+    ),
+  ].sort();
+  if (!cleanShopId || flashSkuIds.length === 0) {
+    return buildFlashSlots(sales, products, nowMs);
+  }
+  const key = flashSkuIds.join(",");
+  let entry = flashExtraProductsCacheByShop.get(cleanShopId);
+  if (!entry || entry.key !== key) {
+    entry = {
+      key,
+      cache: createTtlCache<{ products: Product[]; complete: boolean }>(
+        FLASH_EXTRA_PRODUCTS_TTL_MS
+      ),
+    };
+    flashExtraProductsCacheByShop.set(cleanShopId, entry);
+  }
+  const { products: extraFlash, complete } = await entry.cache.get(async () => {
+    const res = await fetchMissingSkuProducts(products, flashSkuIds, cleanShopId, mergeCtx, {
+      gwCats,
+      cacheOpts,
+    });
+    return { products: res.products, complete: res.complete };
+  }, nowMs);
+  if (!complete) {
+    entry.cache.clear();
+  }
+  return buildFlashSlots(
+    sales,
+    extraFlash.length > 0 ? [...products, ...extraFlash] : products,
+    nowMs
+  );
+}
+
 /**
  * Load ONLY a single shop's products, categories, flash prices, and `SHOP`-scoped vouchers.
  * Never returns products or vouchers belonging to another shop.
@@ -429,7 +504,14 @@ export async function loadShopSiteRenderData(
       shop.id
     );
     if (shopLiveSales.length > 0) {
-      flashSlots = buildFlashSlots(shopLiveSales, products, Date.now());
+      flashSlots = await buildShopFlashSlots({
+        sales: shopLiveSales,
+        products,
+        shopId: shop.id,
+        mergeCtx,
+        cacheOpts,
+        gwCats,
+      });
       if (flashSlots.length > 0) {
         products = markFlashProducts(products, flashSlots);
       }

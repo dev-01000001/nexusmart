@@ -50,6 +50,7 @@ func (m *payoutMockPaymentClient) GetSellerBalance(_ context.Context, in *paymen
 		AvailableVnd:     250000,
 		TotalEarnedVnd:   500000,
 		PayoutPendingVnd: 150000,
+		WithdrawableVnd:  220000,
 	}, nil
 }
 
@@ -213,7 +214,7 @@ func TestSellerAndAdminPayoutRoutesAndPermissions(t *testing.T) {
 		return rec
 	}
 
-	// 1. GET /api/v1/seller/balance returns payout_pending_vnd
+	// 1. GET /api/v1/seller/balance returns payout_pending_vnd and withdrawable_vnd
 	recBal := do(http.MethodGet, "/api/v1/seller/balance", sellerATok, "", nil)
 	if recBal.Code != http.StatusOK {
 		t.Fatalf("GET /seller/balance: want 200, got %d (%s)", recBal.Code, recBal.Body.String())
@@ -224,12 +225,13 @@ func TestSellerAndAdminPayoutRoutesAndPermissions(t *testing.T) {
 		AvailableVND     int64  `json:"available_vnd"`
 		TotalEarnedVND   int64  `json:"total_earned_vnd"`
 		PayoutPendingVND int64  `json:"payout_pending_vnd"`
+		WithdrawableVND  *int64 `json:"withdrawable_vnd"`
 	}
 	if err := json.Unmarshal(recBal.Body.Bytes(), &balBody); err != nil {
 		t.Fatalf("decode balance: %v", err)
 	}
-	if balBody.ShopID != "shop-a" || balBody.PayoutPendingVND != 150000 {
-		t.Fatalf("unexpected balance payload: %+v", balBody)
+	if balBody.ShopID != "shop-a" || balBody.PayoutPendingVND != 150000 || balBody.WithdrawableVND == nil || *balBody.WithdrawableVND != 220000 {
+		t.Fatalf("unexpected balance payload: %+v (raw: %s)", balBody, recBal.Body.String())
 	}
 
 	// 2. GET /api/v1/seller/payouts — seller always scoped to JWT shop_id; buyer/admin/no-shop denied
@@ -368,5 +370,114 @@ func TestSellerAndAdminPayoutRoutesAndPermissions(t *testing.T) {
 	}
 	if len(userMock.auditReqs) != auditsBefore {
 		t.Fatalf("maker-checker conflict must not write audit log: before=%d after=%d", auditsBefore, len(userMock.auditReqs))
+	}
+}
+
+func TestHandleSellerBalanceWithdrawableVND(t *testing.T) {
+	mgr, err := authtest.NewManager("balance-withdrawable-test-secret", 15*time.Minute)
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	payMock := &payoutMockPaymentClient{}
+	h := New(Dependencies{
+		ServiceName: "gateway-test",
+		Clients: &clients.Clients{
+			Payment: payMock,
+			Timeout: 5 * time.Second,
+		},
+		AuthManager: mgr,
+		Logger:      logger.New("gateway-test", logger.WithWriter(io.Discard)),
+	})
+
+	tok, _, _, err := mgr.SignAccessToken("seller-t31", auth.RoleSeller, "shop-t31")
+	if err != nil {
+		t.Fatalf("SignAccessToken: %v", err)
+	}
+
+	cases := []struct {
+		name             string
+		grpcResp         *paymentv1.GetSellerBalanceResponse
+		wantAvailable    int64
+		wantWithdrawable int64
+	}{
+		{
+			name: "with_fee_debt_nets_withdrawable",
+			grpcResp: &paymentv1.GetSellerBalanceResponse{
+				ShopId:           "shop-t31",
+				PendingVnd:       50000,
+				AvailableVnd:     190000,
+				TotalEarnedVnd:   500000,
+				PayoutPendingVnd: 0,
+				WithdrawableVnd:  160000,
+			},
+			wantAvailable:    190000,
+			wantWithdrawable: 160000,
+		},
+		{
+			name: "no_fee_debt_equals_available",
+			grpcResp: &paymentv1.GetSellerBalanceResponse{
+				ShopId:           "shop-t31",
+				PendingVnd:       0,
+				AvailableVnd:     190000,
+				TotalEarnedVnd:   190000,
+				PayoutPendingVnd: 0,
+				WithdrawableVnd:  190000,
+			},
+			wantAvailable:    190000,
+			wantWithdrawable: 190000,
+		},
+		{
+			name: "debt_exceeds_available_floors_at_zero",
+			grpcResp: &paymentv1.GetSellerBalanceResponse{
+				ShopId:           "shop-t31",
+				PendingVnd:       0,
+				AvailableVnd:     190000,
+				TotalEarnedVnd:   190000,
+				PayoutPendingVnd: 0,
+				WithdrawableVnd:  0,
+			},
+			wantAvailable:    190000,
+			wantWithdrawable: 0,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			payMock.mu.Lock()
+			payMock.balanceResp = tc.grpcResp
+			payMock.mu.Unlock()
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/seller/balance", nil)
+			req.Header.Set("Authorization", "Bearer "+tok)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /api/v1/seller/balance: want 200, got %d (%s)", rec.Code, rec.Body.String())
+			}
+
+			var raw map[string]json.RawMessage
+			if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+				t.Fatalf("decode raw map: %v", err)
+			}
+			if _, present := raw["withdrawable_vnd"]; !present {
+				t.Fatalf("JSON response missing withdrawable_vnd key: %s", rec.Body.String())
+			}
+
+			var got struct {
+				ShopID           string `json:"shop_id"`
+				PendingVND       int64  `json:"pending_vnd"`
+				AvailableVND     int64  `json:"available_vnd"`
+				TotalEarnedVND   int64  `json:"total_earned_vnd"`
+				PayoutPendingVND int64  `json:"payout_pending_vnd"`
+				WithdrawableVND  int64  `json:"withdrawable_vnd"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("decode typed balance: %v", err)
+			}
+			if got.ShopID != "shop-t31" || got.AvailableVND != tc.wantAvailable || got.WithdrawableVND != tc.wantWithdrawable {
+				t.Fatalf("got %+v, want available=%d withdrawable=%d", got, tc.wantAvailable, tc.wantWithdrawable)
+			}
+		})
 	}
 }

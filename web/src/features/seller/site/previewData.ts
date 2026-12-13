@@ -41,6 +41,7 @@ export interface PreviewStorefrontDataset {
   categories: CategoryInfo[];
   vouchers: Voucher[];
   skuAttributesById: Record<string, Record<string, string>>;
+  hasFlashSale: boolean;
 }
 
 export function buildPreviewStorefrontDataset(opts: {
@@ -51,9 +52,10 @@ export function buildPreviewStorefrontDataset(opts: {
   categories: readonly CategoryInfo[];
   vouchers: readonly Voucher[];
   sellerProducts?: readonly GwSellerProduct[];
+  hasFlashSale?: boolean;
 }): PreviewStorefrontDataset {
   const shopId = opts.shopId || "preview-shop";
-  const shopName = opts.shopName.trim() || "Cửa hàng của bạn";
+  const shopName = opts.shopName.trim() || "Tên cửa hàng";
   const shop: SitePublicShopDTO = {
     id: shopId,
     name: shopName,
@@ -67,5 +69,6 @@ export function buildPreviewStorefrontDataset(opts: {
     categories: [...opts.categories],
     vouchers: [...opts.vouchers],
     skuAttributesById: buildSkuAttributesById(opts.sellerProducts ?? []),
+    hasFlashSale: opts.hasFlashSale ?? true,
   };
 }

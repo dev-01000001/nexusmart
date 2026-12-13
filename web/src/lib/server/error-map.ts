@@ -232,8 +232,7 @@ function resolveSpecificVietnameseMessage(
 
   // Seller AI assistant guardrail blocks (services/assistant/internal/service/seller.go)
   const isGuardrailCode = code === "GUARDRAIL_BLOCKED" || /^guardrail_blocked\b/.test(lower.trim());
-  const isGuardrailText = status === 400 || code === "INVALID_ARGUMENT";
-  if (isGuardrailCode || isGuardrailText) {
+  if (isGuardrailCode) {
     if (lower.includes("vượt ngoài phạm vi báo cáo")) {
       return "Câu hỏi nằm ngoài phạm vi báo cáo của cửa hàng. Vui lòng hỏi về doanh thu, đơn hàng hoặc sản phẩm của cửa hàng.";
     }
@@ -251,9 +250,7 @@ function resolveSpecificVietnameseMessage(
         return "Giá trị thuộc tính có nội dung không được phép. Vui lòng sửa lại rồi thử lại.";
       }
     }
-    if (isGuardrailCode) {
-      return "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.";
-    }
+    return "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.";
   }
 
   // Auth, lock reason, password reset & OTP domain mappings (services/user)
@@ -552,7 +549,7 @@ function resolveSpecificVietnameseMessage(
     return "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.";
   }
   if (code === "INSUFFICIENT_BALANCE" || lower.includes("insufficient_balance")) {
-    return "Số dư khả dụng hiện không đủ cho số tiền rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư khả dụng.";
+    return "Số tiền rút vượt quá số dư có thể rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư có thể rút.";
   }
   if (lower.includes("reason is required when rejecting a payout")) {
     return "Vui lòng nhập lý do khi từ chối yêu cầu rút tiền.";

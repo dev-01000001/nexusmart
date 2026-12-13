@@ -213,14 +213,36 @@ func TestAllowedToolsRBACAndNoDangerousTools(t *testing.T) {
 				t.Errorf("handoff_to_agent schema must NOT expose reason parameter: %+v", props)
 			}
 			for _, wantClause := range []string{
+				"Đề nghị chuyển hội thoại cho nhân viên cửa hàng",
+				`nút "Chuyển cho nhân viên"`,
 				"KHÔNG gọi cho yêu cầu ngoài phạm vi hay yêu cầu xem dữ liệu không có quyền xem",
 				"trừ khi khách nói rõ muốn gặp nhân viên",
 			} {
 				if !strings.Contains(td.Description, wantClause) {
-					t.Errorf("handoff_to_agent description missing H2 clause %q: %q", wantClause, td.Description)
+					t.Errorf("handoff_to_agent description missing clause %q: %q", wantClause, td.Description)
+				}
+			}
+			for _, unwanted := range []string{
+				"cuộc trò chuyện",
+				`nút "Chuyển cho nhân viên cửa hàng"`,
+			} {
+				if strings.Contains(td.Description, unwanted) {
+					t.Errorf("handoff_to_agent description must not contain %q: %q", unwanted, td.Description)
 				}
 			}
 		}
+	}
+
+	// Sửa tiếp A-6 (#4): OpenHandoffChat without gateway returns "phiếu hỗ trợ" (keeping "bạn" for buyer).
+	regNoGW := tools.NewRegistry(nil, nil, nil, guardrail.New(), nil)
+	hoRes := regNoGW.OpenHandoffChat(context.Background(), tools.CallContext{
+		UserID:    "buyer-1",
+		UserRole:  "buyer",
+		ShopID:    "shop-a",
+		RawBearer: "Bearer tok",
+	}, "Cần hỗ trợ", "")
+	if !hoRes.OK || hoRes.Data["message"] != "Đã ghi nhận phiếu hỗ trợ của bạn. Nhân viên cửa hàng sẽ sớm phản hồi." {
+		t.Errorf("A-6 (#4): OpenHandoffChat offline message = %+v", hoRes.Data)
 	}
 
 	// Forbidden tools must NEVER be exposed to any role.

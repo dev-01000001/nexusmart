@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ROOT_HOST, config, siteHost, withPort } from "./config.mjs";
-import { Browser, expectStatus, gw, normalizeStatus, pollUntil, uid } from "./http.mjs";
+import { Browser, expectStatus, getBffError, gw, normalizeStatus, pollUntil, uid } from "./http.mjs";
 import { deliverShipmentViaWebhook } from "./bank.mjs";
 import {
   snapshotMailpitIds,
@@ -84,12 +84,35 @@ export const demoCredentials = {
   },
 };
 
-let seq = 0;
+const PHONE_CONFLICT_MAX_RETRIES = 3;
 
 export function uniquePhone() {
-  seq += 1;
-  const raw = (Date.now() * 17 + Math.floor(Math.random() * 1_000_000) + seq * 9973) % 80_000_000;
-  return `09${String(raw + 10_000_000).padStart(8, "0")}`;
+  return `09${randomInt(10_000_000, 90_000_000)}`;
+}
+
+function nextUniquePhone(previous) {
+  let phone = uniquePhone();
+  while (phone === previous) {
+    phone = uniquePhone();
+  }
+  return phone;
+}
+
+/**
+ * True only when HTTP 409 ALREADY_EXISTS specifically reports a duplicate phone number
+ * (either BFF Vietnamese message or raw gateway English message), never duplicate email.
+ */
+function isDuplicatePhoneConflict(res) {
+  if (res?.status !== 409) return false;
+  const { code, message } = getBffError(res);
+  if (code.toUpperCase() !== "ALREADY_EXISTS") return false;
+  const lower = message.toLowerCase();
+  if (lower.includes("email")) return false;
+  return (
+    lower.includes("phone is already registered") ||
+    lower.includes("phone is already in use") ||
+    lower.includes("số điện thoại này đã được sử dụng")
+  );
 }
 
 export function uniqueEmail(prefix = "buyer") {
@@ -218,7 +241,15 @@ export async function verifyBuyerPhone(client, buyer) {
  */
 export async function registerBuyer(client, prefix = "buyer", opts = {}) {
   const creds = uniqueBuyerInput(prefix, opts);
-  const regRes = await client.post("/api/auth/register", creds);
+  let regRes = await client.post("/api/auth/register", creds);
+  for (
+    let retry = 0;
+    retry < PHONE_CONFLICT_MAX_RETRIES && isDuplicatePhoneConflict(regRes);
+    retry += 1
+  ) {
+    creds.phone = nextUniquePhone(creds.phone);
+    regRes = await client.post("/api/auth/register", creds);
+  }
   const reg = expectStatus(regRes, 201, `POST ${client.host}/api/auth/register (${prefix})`);
   assert.ok(reg.userId, "register must return userId");
   assertNoTokenLeak(regRes.text, `register (${prefix})`);
@@ -632,17 +663,30 @@ export async function shipOrderToDelivered({
  */
 export async function createAndActivateStaff(superAdminRoot, role, label, rootHost = ROOT_HOST) {
   const email = uniqueEmail(`staff-${label}`);
-  const phone = uniquePhone();
+  let phone = uniquePhone();
   const fullName = `Nhân viên E2E ${label}`;
   const password = `StaffE2E!${uid().slice(-6)}Aa1`;
   const seenIds = await snapshotMailpitIds(email);
 
-  const createRes = await superAdminRoot.post("/api/admin/staff", {
+  let createRes = await superAdminRoot.post("/api/admin/staff", {
     full_name: fullName,
     email,
     phone,
     role,
   });
+  for (
+    let retry = 0;
+    retry < PHONE_CONFLICT_MAX_RETRIES && isDuplicatePhoneConflict(createRes);
+    retry += 1
+  ) {
+    phone = nextUniquePhone(phone);
+    createRes = await superAdminRoot.post("/api/admin/staff", {
+      full_name: fullName,
+      email,
+      phone,
+      role,
+    });
+  }
   const created = expectStatus(createRes, 201, `POST /api/admin/staff (${role})`);
   assert.equal(created.password_reset_sent, true, `expected password_reset_sent=true: ${createRes.text}`);
   assert.equal(normalizeStatus(created.user?.role), role.toUpperCase());

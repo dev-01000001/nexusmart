@@ -55,10 +55,12 @@ export default async function SiteMockZaloPayPage({ params }: PageProps) {
           <Alert className="border-badge-warning-ink/25 bg-badge-warning-bg text-badge-warning-ink">
             <AlertTriangle className="size-4" aria-hidden="true" />
             <AlertDescription className="text-badge-warning-ink">
-              <strong className="font-semibold">
-                Trang mô phỏng, không phải trang ZaloPay thật.
-              </strong>{" "}
-              Không nhập mật khẩu, mã OTP hay thông tin thẻ ngân hàng trên trang này.
+              <p>
+                <strong className="font-semibold">
+                  Trang mô phỏng, không phải trang ZaloPay thật.
+                </strong>{" "}
+                Không nhập mật khẩu, mã OTP hay thông tin thẻ ngân hàng trên trang này.
+              </p>
             </AlertDescription>
           </Alert>
 

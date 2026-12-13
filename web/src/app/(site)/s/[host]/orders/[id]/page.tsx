@@ -5,7 +5,7 @@ import { GatewayError, SAFE_MESSAGES } from "@/lib/server/errors";
 import { loginPath, requireSession } from "@/lib/server/session";
 import { loadPublicSitePageBundle } from "@/lib/server/sites";
 import { buildSiteMetadata } from "@/lib/site/seo";
-import { fetchBuyerOrder } from "@/features/account/orders.server";
+import { fetchBuyerOrder, fetchOrderExchangeProducts } from "@/features/account/orders.server";
 import { OrderDetailClientView } from "@/features/account/OrderDetailClientView";
 import {
   buildOrderDetailNextPath,
@@ -61,11 +61,11 @@ export default async function SiteOrderDetailPage({ params, searchParams }: Page
       siteShop: bundle.shopProfile,
       skuAttributesById,
     });
-    const exchangeOptions = buildExchangeSkuOptionsForOrder(
-      res.order,
-      bundle.products,
-      skuAttributesById
+    const exchangeProducts = await fetchOrderExchangeProducts(
+      res.order.items.map((item) => item.productId),
+      shopId
     );
+    const exchangeOptions = buildExchangeSkuOptionsForOrder(res.order, exchangeProducts);
     return (
       <OrderDetailClientView
         brandName={brandName}

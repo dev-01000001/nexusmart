@@ -1376,6 +1376,33 @@ func (m *memStore) CountUsers(ctx context.Context, arg db.CountUsersParams) (int
 	return int64(len(list)), err
 }
 
+func (m *memStore) ListActiveUserIDsByRoles(_ context.Context, arg db.ListActiveUserIDsByRolesParams) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(arg.Roles) == 0 || arg.MaxRows <= 0 {
+		return []string{}, nil
+	}
+	allowed := make(map[string]bool, len(arg.Roles))
+	for _, r := range arg.Roles {
+		allowed[r] = true
+	}
+	ids := make([]string, 0)
+	for _, u := range m.users {
+		if u.Status != StatusActive {
+			continue
+		}
+		if !allowed[u.Role] {
+			continue
+		}
+		ids = append(ids, u.ID)
+	}
+	sort.Strings(ids)
+	if len(ids) > int(arg.MaxRows) {
+		ids = ids[:arg.MaxRows]
+	}
+	return ids, nil
+}
+
 func (m *memStore) CreateRefreshToken(_ context.Context, arg db.CreateRefreshTokenParams) (db.RefreshToken, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

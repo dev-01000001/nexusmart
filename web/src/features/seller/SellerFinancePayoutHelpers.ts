@@ -2,7 +2,11 @@
 // Zero I/O, zero DOM — safe for client components, route handlers, and Node unit tests.
 
 import { formatInt, formatVnd } from "../../lib/format.ts";
-import { computeSellerOrderDeductions, type GwSellerOrder } from "./sellerApiTypes.ts";
+import {
+  computeSellerOrderDeductions,
+  type GwSellerBalance,
+  type GwSellerOrder,
+} from "./sellerApiTypes.ts";
 
 export type SellerPayoutStatusTone = "attention" | "success" | "critical" | "neutral";
 
@@ -50,9 +54,51 @@ export function parseWithdrawAmountVnd(raw: string): number | null {
 export type WithdrawValidationResult =
   { ok: true; amountVnd: number } | { ok: false; message: string };
 
+function normalizeNonNegSafeInt(value: unknown): number | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return value === 0 ? 0 : value;
+  }
+  return null;
+}
+
+export type SellerBalanceWithdrawableLike = Partial<
+  Pick<GwSellerBalance, "available_vnd" | "withdrawable_vnd">
+>;
+
+/**
+ * Resolves the effective payout cap in integer VND from `GET /api/v1/seller/balance`.
+ * Uses server-computed `withdrawable_vnd` (`max(0, available_vnd - seller_fee_receivable)`)
+ * when it is a non-negative safe integer; falls back to `available_vnd` for older gateways
+ * that omit the field, and returns `0` when `balance` is absent.
+ */
+export function resolveWithdrawableVnd(
+  balance: SellerBalanceWithdrawableLike | null | undefined
+): number {
+  if (!balance) return 0;
+  const withdrawable = normalizeNonNegSafeInt(balance.withdrawable_vnd);
+  if (withdrawable !== null) {
+    return withdrawable;
+  }
+  return normalizeNonNegSafeInt(balance.available_vnd) ?? 0;
+}
+
+/**
+ * Computes the fee-deduction shortfall `max(0, available_vnd - withdrawable_vnd)` in integer VND.
+ * Returns `0` when `balance` is absent, when `withdrawable_vnd` is missing/invalid, or when
+ * `withdrawable_vnd >= available_vnd`.
+ */
+export function withdrawableShortfallVnd(
+  balance: SellerBalanceWithdrawableLike | null | undefined
+): number {
+  if (!balance) return 0;
+  const available = normalizeNonNegSafeInt(balance.available_vnd) ?? 0;
+  const withdrawable = resolveWithdrawableVnd(balance);
+  return Math.max(0, available - withdrawable);
+}
+
 export function validateWithdrawAmountInput(
   raw: string,
-  availableVnd: number
+  withdrawableVnd: number
 ): WithdrawValidationResult {
   const amount = parseWithdrawAmountVnd(raw);
   if (amount === null) {
@@ -61,17 +107,17 @@ export function validateWithdrawAmountInput(
       message: "Vui lòng nhập số tiền rút là số nguyên lớn hơn 0₫.",
     };
   }
-  const safeAvailable = Number.isFinite(availableVnd) ? Math.max(0, Math.trunc(availableVnd)) : 0;
-  if (safeAvailable <= 0) {
+  const safeMax = Number.isFinite(withdrawableVnd) ? Math.max(0, Math.trunc(withdrawableVnd)) : 0;
+  if (safeMax <= 0) {
     return {
       ok: false,
-      message: "Số dư khả dụng hiện bằng 0₫ nên chưa thể tạo yêu cầu rút tiền.",
+      message: "Số dư có thể rút hiện bằng 0₫ nên chưa thể tạo yêu cầu rút tiền.",
     };
   }
-  if (amount > safeAvailable) {
+  if (amount > safeMax) {
     return {
       ok: false,
-      message: `Số tiền rút vượt quá số dư khả dụng (${formatVnd(safeAvailable)}).`,
+      message: `Số tiền rút vượt quá số dư có thể rút (${formatVnd(safeMax)}). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.`,
     };
   }
   return { ok: true, amountVnd: amount };

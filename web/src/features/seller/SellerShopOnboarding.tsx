@@ -493,7 +493,7 @@ export function SellerShopOnboarding({
         title={isActive ? "Cửa hàng đã được duyệt" : shop ? "Hồ sơ cửa hàng" : "Mở cửa hàng"}
         subtitle={
           isActive
-            ? "Cửa hàng của bạn đã sẵn sàng hoạt động trên NexusMart."
+            ? "Cửa hàng đã sẵn sàng hoạt động trên NexusMart."
             : "Hoàn tất thông tin cửa hàng và địa chỉ kho lấy hàng để quản trị viên duyệt mở bán."
         }
         badges={
@@ -540,8 +540,8 @@ export function SellerShopOnboarding({
               <AlertTitle>Cửa hàng đã được duyệt</AlertTitle>
               <AlertDescription className="space-y-3 text-foreground">
                 <p>
-                  Cửa hàng <strong>{shop.name}</strong> đã được kích hoạt. Bạn có thể bắt đầu đăng
-                  bán sản phẩm, thiết lập website cửa hàng và xử lý đơn hàng ngay bây giờ.
+                  Cửa hàng <strong>{shop.name}</strong> đã được kích hoạt. Có thể bắt đầu đăng bán
+                  sản phẩm, thiết lập website cửa hàng và xử lý đơn hàng ngay bây giờ.
                 </p>
                 <div>
                   {user.role === "seller" && user.shopId ? (
@@ -589,8 +589,7 @@ export function SellerShopOnboarding({
               {isPlainPending ? (
                 <p className="text-sm text-muted-foreground">
                   Hồ sơ mở cửa hàng đã được ghi nhận và đang chờ quản trị viên xét duyệt. Trang sẽ
-                  tự động cập nhật khi cửa hàng được duyệt, hoặc bạn có thể chọn Kiểm tra lại trạng
-                  thái.
+                  tự động cập nhật khi cửa hàng được duyệt, hoặc chọn Kiểm tra lại trạng thái.
                 </p>
               ) : null}
               {isActive ? (

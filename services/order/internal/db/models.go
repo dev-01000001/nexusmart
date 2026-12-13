@@ -112,6 +112,7 @@ type Order struct {
 	PickupWardCode                  string     `json:"pickup_ward_code"`
 	ReplacementForOrderID           string     `json:"replacement_for_order_id"`
 	PendingAddressChangePaymentID   string     `json:"pending_address_change_payment_id"`
+	CompensationRefundLegsJSON      []byte     `json:"compensation_refund_legs_json"`
 }
 
 type OrderAddressChange struct {
@@ -162,6 +163,7 @@ type OrderAddressChange struct {
 	SurchargePayURL        string     `json:"surcharge_pay_url"`
 	SurchargeExpiresAt     *time.Time `json:"surcharge_expires_at"`
 	SurchargePaid          bool       `json:"surcharge_paid"`
+	SurchargeRefundDone    bool       `json:"surcharge_refund_done"`
 }
 
 type OrderDailyRollup struct {
@@ -301,6 +303,7 @@ type ReturnRequest struct {
 	SellerEvidenceKeysJSON      []byte     `json:"seller_evidence_keys_json"`
 	ReturnFeeRecorded           bool       `json:"return_fee_recorded"`
 	BuyerFeeWithheldVND         *int64     `json:"buyer_fee_withheld_vnd"`
+	RefundLegsJSON              []byte     `json:"refund_legs_json"`
 }
 
 type ShopCustomerNote struct {

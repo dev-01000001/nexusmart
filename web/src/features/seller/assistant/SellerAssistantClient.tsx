@@ -39,12 +39,14 @@ export interface SellerAssistantClientProps {
   initialTab: SellerAssistantTab;
   shopId: string;
   shopName: string;
+  previewSiteUrl?: string;
 }
 
 export function SellerAssistantClient({
   initialTab,
   shopId,
   shopName,
+  previewSiteUrl,
 }: SellerAssistantClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -183,6 +185,7 @@ export function SellerAssistantClient({
           <AssistantSettingsTab
             shopId={effectiveShopId}
             brandName={effectiveShopName}
+            previewSiteUrl={previewSiteUrl}
             onDirtyChange={setSettingsDirty}
             registerDiscard={(fn) => {
               discardSettingsRef.current = fn;
@@ -207,16 +210,16 @@ export function SellerAssistantClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Thay đổi chưa được lưu</AlertDialogTitle>
+            <AlertDialogTitle>Rời khỏi mục Cài đặt?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chỉnh sửa chưa lưu ở tab Cài đặt Trợ lý AI. Nếu rời đi ngay bây giờ, các thay
-              đổi này sẽ bị hủy.
+              Mục Cài đặt Trợ lý AI có thay đổi chưa lưu. Nếu rời đi lúc này, toàn bộ thay đổi sẽ bị
+              mất và không thể hoàn tác.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Ở lại trang</AlertDialogCancel>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleConfirmLeave}>
-              Rời đi không lưu
+              Rời khỏi
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

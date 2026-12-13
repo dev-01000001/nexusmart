@@ -102,12 +102,23 @@ const claimDueOrderAddressChanges = `-- name: ClaimDueOrderAddressChanges :many
 WITH due AS (
     SELECT id
     FROM order_address_changes
-    WHERE state NOT IN ('COMPLETED', 'ABORTED')
-      AND (
-          state <> 'AWAITING_SURCHARGE_PAYMENT'
-          OR surcharge_payment_id = ''
-          OR (surcharge_expires_at IS NOT NULL AND surcharge_expires_at <= $1::timestamptz)
-      )
+    WHERE (
+        (
+            state NOT IN ('COMPLETED', 'ABORTED')
+            AND (
+                state <> 'AWAITING_SURCHARGE_PAYMENT'
+                OR surcharge_payment_id = ''
+                OR (surcharge_expires_at IS NOT NULL AND surcharge_expires_at <= $1::timestamptz)
+            )
+        )
+        OR (
+            state = 'ABORTED'
+            AND surcharge_paid = TRUE
+            AND surcharge_refund_done = FALSE
+            AND surcharge_payment_id <> ''
+            AND surcharge_amount_vnd > 0
+        )
+    )
       AND next_attempt_at <= $1::timestamptz
       AND (claimed_until IS NULL OR claimed_until <= $1::timestamptz)
       AND (cardinality($4::text[]) = 0 OR NOT (id = ANY($4::text[])))
@@ -121,7 +132,7 @@ SET claimed_until = $1::timestamptz + ($2::bigint * INTERVAL '1 millisecond'),
     updated_at = $1::timestamptz
 FROM due
 WHERE c.id = due.id
-RETURNING c.id, c.order_id, c.buyer_id, c.idempotency_key, c.request_hash, c.new_address_json, c.carrier_code, c.service_code, c.old_carrier_code, c.old_service_code, c.old_tracking_code, c.had_shipment, c.shipment_cancelled, c.old_shipping_fee_vnd, c.new_shipping_fee_vnd, c.applied_shipping_fee_vnd, c.old_total_payable_vnd, c.new_total_payable_vnd, c.fee_adjusted, c.needs_cod_adjust, c.cod_adjusted, c.state, c.shipment_recreated, c.shipment_queued, c.shipment_job_id, c.new_tracking_code, c.outbox_emitted, c.attempts, c.next_attempt_at, c.claimed_until, c.claim_token, c.abort_code, c.last_error, c.trace_id, c.traceparent, c.created_at, c.updated_at, c.shipment_updated_in_place, c.needs_surcharge_payment, c.surcharge_amount_vnd, c.surcharge_payment_id, c.surcharge_payment_method, c.surcharge_qr_url, c.surcharge_qr_code, c.surcharge_pay_url, c.surcharge_expires_at, c.surcharge_paid
+RETURNING c.id, c.order_id, c.buyer_id, c.idempotency_key, c.request_hash, c.new_address_json, c.carrier_code, c.service_code, c.old_carrier_code, c.old_service_code, c.old_tracking_code, c.had_shipment, c.shipment_cancelled, c.old_shipping_fee_vnd, c.new_shipping_fee_vnd, c.applied_shipping_fee_vnd, c.old_total_payable_vnd, c.new_total_payable_vnd, c.fee_adjusted, c.needs_cod_adjust, c.cod_adjusted, c.state, c.shipment_recreated, c.shipment_queued, c.shipment_job_id, c.new_tracking_code, c.outbox_emitted, c.attempts, c.next_attempt_at, c.claimed_until, c.claim_token, c.abort_code, c.last_error, c.trace_id, c.traceparent, c.created_at, c.updated_at, c.shipment_updated_in_place, c.needs_surcharge_payment, c.surcharge_amount_vnd, c.surcharge_payment_id, c.surcharge_payment_method, c.surcharge_qr_url, c.surcharge_qr_code, c.surcharge_pay_url, c.surcharge_expires_at, c.surcharge_paid, c.surcharge_refund_done
 `
 
 type ClaimDueOrderAddressChangesParams struct {
@@ -195,6 +206,7 @@ func (q *Queries) ClaimDueOrderAddressChanges(ctx context.Context, arg ClaimDueO
 			&i.SurchargePayURL,
 			&i.SurchargeExpiresAt,
 			&i.SurchargePaid,
+			&i.SurchargeRefundDone,
 		); err != nil {
 			return nil, err
 		}
@@ -214,7 +226,7 @@ SET claimed_until = $2,
 WHERE id = $1
   AND state NOT IN ('COMPLETED', 'ABORTED')
   AND (claimed_until IS NULL OR claimed_until <= $4)
-RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 `
 
 type ClaimOrderAddressChangeByIDParams struct {
@@ -280,6 +292,7 @@ func (q *Queries) ClaimOrderAddressChangeByID(ctx context.Context, arg ClaimOrde
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
@@ -382,7 +395,7 @@ SET orphan_shipment_needs_manual_review = FALSE,
     updated_at = NOW()
 WHERE id = $1
   AND orphan_shipment_needs_manual_review = TRUE
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 func (q *Queries) ClearOrderOrphanShipmentManualReview(ctx context.Context, id string) (Order, error) {
@@ -438,6 +451,7 @@ func (q *Queries) ClearOrderOrphanShipmentManualReview(ctx context.Context, id s
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -840,7 +854,7 @@ SET deadline_at = $2,
     deadline_extension_count = deadline_extension_count + 1,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 `
 
 type ExtendReturnRequestDeadlineParams struct {
@@ -898,6 +912,7 @@ func (q *Queries) ExtendReturnRequestDeadline(ctx context.Context, arg ExtendRet
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
@@ -1273,14 +1288,37 @@ SELECT id
 FROM return_requests
 WHERE status = 'REFUNDING'
   AND refund_approval_status <> 'PENDING_APPROVAL'
-  AND (refund_done = TRUE OR refund_id = '')
+  AND (
+      refund_done = TRUE
+      OR refund_id = ''
+      OR EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(refund_legs_json) AS leg
+          WHERE COALESCE(leg->>'status', '') IN ('', 'FAILED')
+      )
+      OR (
+          jsonb_array_length(refund_legs_json) = 0
+          AND EXISTS (
+              SELECT 1
+              FROM order_address_changes c
+              WHERE c.order_id = return_requests.order_id
+                AND c.needs_surcharge_payment = TRUE
+                AND c.surcharge_paid = TRUE
+                AND c.surcharge_amount_vnd > 0
+                AND c.surcharge_payment_id <> ''
+                AND c.state IN ('APPLIED', 'COMPLETED')
+          )
+      )
+  )
 ORDER BY random()
 LIMIT $1::int
 `
 
 // ponytail: P2-1 + ORDER BY random(); downstream CreateRefund/ReleasePromotionShop/RestockOrderItems are idempotent.
-// F11 + qa-order4-06: Skip rows awaiting checker approval (PENDING_APPROVAL) or bank/async settlement
-// (refund_id already persisted with refund_done = FALSE) so watchdog does not re-call CreateRefund every tick.
+// F11 + qa-order4-06 + T27b P2-2: Skip rows awaiting checker approval (PENDING_APPROVAL) or bank/async settlement
+// when all planned legs have already been created, while STILL picking up rows with any uncreated/failed leg in
+// refund_legs_json (e.g. R1 PENDING saved refund_id while R2 CreateRefund failed transiently, or checker approved
+// leg 0 and unlocked surcharge legs 1..N).
 func (q *Queries) FindRefundingReturnRequests(ctx context.Context, batchLimit int32) ([]string, error) {
 	rows, err := q.db.Query(ctx, findRefundingReturnRequests, batchLimit)
 	if err != nil {
@@ -1739,7 +1777,7 @@ func (q *Queries) GetFlashSaleOrderSummaryStats(ctx context.Context, flashSaleIt
 }
 
 const getOpenOrderAddressChangeByOrderID = `-- name: GetOpenOrderAddressChangeByOrderID :one
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE order_id = $1
   AND state NOT IN ('COMPLETED', 'ABORTED')
@@ -1797,12 +1835,13 @@ func (q *Queries) GetOpenOrderAddressChangeByOrderID(ctx context.Context, orderI
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
 
 const getOrderAddressChangeByID = `-- name: GetOrderAddressChangeByID :one
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE id = $1
 `
@@ -1858,12 +1897,13 @@ func (q *Queries) GetOrderAddressChangeByID(ctx context.Context, id string) (Ord
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
 
 const getOrderAddressChangeByIDForUpdate = `-- name: GetOrderAddressChangeByIDForUpdate :one
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE id = $1
 FOR UPDATE
@@ -1920,12 +1960,13 @@ func (q *Queries) GetOrderAddressChangeByIDForUpdate(ctx context.Context, id str
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
 
 const getOrderAddressChangeByOrderAndIdemKey = `-- name: GetOrderAddressChangeByOrderAndIdemKey :one
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE order_id = $1
   AND idempotency_key = $2
@@ -1989,12 +2030,13 @@ func (q *Queries) GetOrderAddressChangeByOrderAndIdemKey(ctx context.Context, ar
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
 
 const getOrderAddressChangeBySurchargePaymentID = `-- name: GetOrderAddressChangeBySurchargePaymentID :one
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE surcharge_payment_id = $1
   AND surcharge_payment_id <> ''
@@ -2052,12 +2094,13 @@ func (q *Queries) GetOrderAddressChangeBySurchargePaymentID(ctx context.Context,
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
 
 const getOrderByCode = `-- name: GetOrderByCode :one
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE order_code = $1
 `
@@ -2115,12 +2158,13 @@ func (q *Queries) GetOrderByCode(ctx context.Context, orderCode string) (Order, 
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
 
 const getOrderByID = `-- name: GetOrderByID :one
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE id = $1
 `
@@ -2178,12 +2222,13 @@ func (q *Queries) GetOrderByID(ctx context.Context, id string) (Order, error) {
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
 
 const getOrderByIDForUpdate = `-- name: GetOrderByIDForUpdate :one
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE id = $1
 FOR UPDATE
@@ -2242,6 +2287,7 @@ func (q *Queries) GetOrderByIDForUpdate(ctx context.Context, id string) (Order, 
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -2306,7 +2352,7 @@ func (q *Queries) GetPickingListByOrderIDs(ctx context.Context, arg GetPickingLi
 }
 
 const getReturnRequestByID = `-- name: GetReturnRequestByID :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 FROM return_requests
 WHERE id = $1
 `
@@ -2361,12 +2407,13 @@ func (q *Queries) GetReturnRequestByID(ctx context.Context, id string) (ReturnRe
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
 
 const getReturnRequestByIDForUpdate = `-- name: GetReturnRequestByIDForUpdate :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 FROM return_requests
 WHERE id = $1
 FOR UPDATE
@@ -2422,12 +2469,13 @@ func (q *Queries) GetReturnRequestByIDForUpdate(ctx context.Context, id string) 
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
 
 const getReturnRequestByOrderID = `-- name: GetReturnRequestByOrderID :one
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 FROM return_requests
 WHERE order_id = $1
 `
@@ -2482,6 +2530,7 @@ func (q *Queries) GetReturnRequestByOrderID(ctx context.Context, orderID string)
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
@@ -2606,7 +2655,7 @@ INSERT INTO orders (
     $33, $34,
     $35
 )
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type InsertOrderParams struct {
@@ -2736,6 +2785,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -2767,7 +2817,7 @@ INSERT INTO order_address_changes (
     $32, $33, $34, $35,
     $36, $37, $38, $39
 )
-RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 `
 
 type InsertOrderAddressChangeParams struct {
@@ -2904,6 +2954,7 @@ func (q *Queries) InsertOrderAddressChange(ctx context.Context, arg InsertOrderA
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
@@ -3177,7 +3228,7 @@ INSERT INTO return_requests (
     $8, $9, $10,
     $11, $12, $13
 )
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 `
 
 type InsertReturnRequestParams struct {
@@ -3260,6 +3311,7 @@ func (q *Queries) InsertReturnRequest(ctx context.Context, arg InsertReturnReque
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
@@ -3343,6 +3395,87 @@ func (q *Queries) IsEventProcessed(ctx context.Context, eventID string) (bool, e
 	return exists, err
 }
 
+const listAppliedPaidAddressSurchargesByOrderID = `-- name: ListAppliedPaidAddressSurchargesByOrderID :many
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
+FROM order_address_changes
+WHERE order_id = $1
+  AND needs_surcharge_payment = TRUE
+  AND surcharge_paid = TRUE
+  AND surcharge_amount_vnd > 0
+  AND surcharge_payment_id <> ''
+  AND state IN ('APPLIED', 'COMPLETED')
+ORDER BY created_at ASC, id ASC
+`
+
+func (q *Queries) ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]OrderAddressChange, error) {
+	rows, err := q.db.Query(ctx, listAppliedPaidAddressSurchargesByOrderID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderAddressChange{}
+	for rows.Next() {
+		var i OrderAddressChange
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.BuyerID,
+			&i.IdempotencyKey,
+			&i.RequestHash,
+			&i.NewAddressJSON,
+			&i.CarrierCode,
+			&i.ServiceCode,
+			&i.OldCarrierCode,
+			&i.OldServiceCode,
+			&i.OldTrackingCode,
+			&i.HadShipment,
+			&i.ShipmentCancelled,
+			&i.OldShippingFeeVND,
+			&i.NewShippingFeeVND,
+			&i.AppliedShippingFeeVND,
+			&i.OldTotalPayableVND,
+			&i.NewTotalPayableVND,
+			&i.FeeAdjusted,
+			&i.NeedsCODAdjust,
+			&i.CODAdjusted,
+			&i.State,
+			&i.ShipmentRecreated,
+			&i.ShipmentQueued,
+			&i.ShipmentJobID,
+			&i.NewTrackingCode,
+			&i.OutboxEmitted,
+			&i.Attempts,
+			&i.NextAttemptAt,
+			&i.ClaimedUntil,
+			&i.ClaimToken,
+			&i.AbortCode,
+			&i.LastError,
+			&i.TraceID,
+			&i.Traceparent,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ShipmentUpdatedInPlace,
+			&i.NeedsSurchargePayment,
+			&i.SurchargeAmountVND,
+			&i.SurchargePaymentID,
+			&i.SurchargePaymentMethod,
+			&i.SurchargeQRURL,
+			&i.SurchargeQRCode,
+			&i.SurchargePayURL,
+			&i.SurchargeExpiresAt,
+			&i.SurchargePaid,
+			&i.SurchargeRefundDone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFinalizedRollupDates = `-- name: ListFinalizedRollupDates :many
 SELECT to_char(report_date, 'YYYY-MM-DD')::text AS report_date
 FROM order_daily_rollup_days
@@ -3378,7 +3511,7 @@ func (q *Queries) ListFinalizedRollupDates(ctx context.Context, arg ListFinalize
 }
 
 const listOpenOrderAddressChangesByOrderIDs = `-- name: ListOpenOrderAddressChangesByOrderIDs :many
-SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+SELECT id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 FROM order_address_changes
 WHERE order_id = ANY($1::text[])
   AND state NOT IN ('COMPLETED', 'ABORTED')
@@ -3441,6 +3574,7 @@ func (q *Queries) ListOpenOrderAddressChangesByOrderIDs(ctx context.Context, ord
 			&i.SurchargePayURL,
 			&i.SurchargeExpiresAt,
 			&i.SurchargePaid,
+			&i.SurchargeRefundDone,
 		); err != nil {
 			return nil, err
 		}
@@ -3532,7 +3666,7 @@ func (q *Queries) ListOrderTimelineByOrderID(ctx context.Context, orderID string
 }
 
 const listOrdersByCheckoutGroup = `-- name: ListOrdersByCheckoutGroup :many
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE checkout_group_id = $1
 ORDER BY shop_id ASC, created_at ASC
@@ -3597,6 +3731,7 @@ func (q *Queries) ListOrdersByCheckoutGroup(ctx context.Context, checkoutGroupID
 			&i.PickupWardCode,
 			&i.ReplacementForOrderID,
 			&i.PendingAddressChangePaymentID,
+			&i.CompensationRefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -3609,7 +3744,7 @@ func (q *Queries) ListOrdersByCheckoutGroup(ctx context.Context, checkoutGroupID
 }
 
 const listOrdersByCheckoutGroupForUpdate = `-- name: ListOrdersByCheckoutGroupForUpdate :many
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE checkout_group_id = $1
 ORDER BY shop_id ASC, created_at ASC, id ASC
@@ -3675,6 +3810,7 @@ func (q *Queries) ListOrdersByCheckoutGroupForUpdate(ctx context.Context, checko
 			&i.PickupWardCode,
 			&i.ReplacementForOrderID,
 			&i.PendingAddressChangePaymentID,
+			&i.CompensationRefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -3687,7 +3823,7 @@ func (q *Queries) ListOrdersByCheckoutGroupForUpdate(ctx context.Context, checko
 }
 
 const listOrdersByIDs = `-- name: ListOrdersByIDs :many
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE id = ANY($1::text[])
 `
@@ -3751,6 +3887,7 @@ func (q *Queries) ListOrdersByIDs(ctx context.Context, ids []string) ([]Order, e
 			&i.PickupWardCode,
 			&i.ReplacementForOrderID,
 			&i.PendingAddressChangePaymentID,
+			&i.CompensationRefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -3763,7 +3900,7 @@ func (q *Queries) ListOrdersByIDs(ctx context.Context, ids []string) ([]Order, e
 }
 
 const listOrdersFiltered = `-- name: ListOrdersFiltered :many
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE ($1::text = '' OR buyer_id = $1::text)
   AND ($2::text = '' OR shop_id = $2::text)
@@ -3891,6 +4028,7 @@ func (q *Queries) ListOrdersFiltered(ctx context.Context, arg ListOrdersFiltered
 			&i.PickupWardCode,
 			&i.ReplacementForOrderID,
 			&i.PendingAddressChangePaymentID,
+			&i.CompensationRefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -3903,7 +4041,7 @@ func (q *Queries) ListOrdersFiltered(ctx context.Context, arg ListOrdersFiltered
 }
 
 const listOrdersNeedingManualReview = `-- name: ListOrdersNeedingManualReview :many
-SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+SELECT id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 FROM orders
 WHERE orphan_shipment_needs_manual_review = TRUE
 ORDER BY updated_at ASC, id ASC
@@ -3975,6 +4113,7 @@ func (q *Queries) ListOrdersNeedingManualReview(ctx context.Context, arg ListOrd
 			&i.PickupWardCode,
 			&i.ReplacementForOrderID,
 			&i.PendingAddressChangePaymentID,
+			&i.CompensationRefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -4023,7 +4162,7 @@ func (q *Queries) ListReturnEventsByRequestID(ctx context.Context, returnRequest
 }
 
 const listReturnRequestsFiltered = `-- name: ListReturnRequestsFiltered :many
-SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+SELECT id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 FROM return_requests
 WHERE ($1::text = '' OR buyer_id = $1::text)
   AND ($2::text = '' OR shop_id = $2::text)
@@ -4102,6 +4241,7 @@ func (q *Queries) ListReturnRequestsFiltered(ctx context.Context, arg ListReturn
 			&i.SellerEvidenceKeysJSON,
 			&i.ReturnFeeRecorded,
 			&i.BuyerFeeWithheldVND,
+			&i.RefundLegsJSON,
 		); err != nil {
 			return nil, err
 		}
@@ -4145,6 +4285,82 @@ func (q *Queries) ListReturnSummariesByOrderIDs(ctx context.Context, orderIds []
 	return items, nil
 }
 
+const markAbortedOrderAddressChangeSurchargePaid = `-- name: MarkAbortedOrderAddressChangeSurchargePaid :one
+UPDATE order_address_changes
+SET surcharge_paid = TRUE,
+    surcharge_payment_id = CASE
+        WHEN surcharge_payment_id = '' AND $3::text <> '' THEN $3::text
+        ELSE surcharge_payment_id
+    END,
+    next_attempt_at = CASE WHEN surcharge_refund_done THEN next_attempt_at ELSE $2 END,
+    updated_at = $2
+WHERE id = $1
+  AND state = 'ABORTED'
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
+`
+
+type MarkAbortedOrderAddressChangeSurchargePaidParams struct {
+	ID                 string    `json:"id"`
+	UpdatedAt          time.Time `json:"updated_at"`
+	SurchargePaymentID string    `json:"surcharge_payment_id"`
+}
+
+func (q *Queries) MarkAbortedOrderAddressChangeSurchargePaid(ctx context.Context, arg MarkAbortedOrderAddressChangeSurchargePaidParams) (OrderAddressChange, error) {
+	row := q.db.QueryRow(ctx, markAbortedOrderAddressChangeSurchargePaid, arg.ID, arg.UpdatedAt, arg.SurchargePaymentID)
+	var i OrderAddressChange
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.BuyerID,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.NewAddressJSON,
+		&i.CarrierCode,
+		&i.ServiceCode,
+		&i.OldCarrierCode,
+		&i.OldServiceCode,
+		&i.OldTrackingCode,
+		&i.HadShipment,
+		&i.ShipmentCancelled,
+		&i.OldShippingFeeVND,
+		&i.NewShippingFeeVND,
+		&i.AppliedShippingFeeVND,
+		&i.OldTotalPayableVND,
+		&i.NewTotalPayableVND,
+		&i.FeeAdjusted,
+		&i.NeedsCODAdjust,
+		&i.CODAdjusted,
+		&i.State,
+		&i.ShipmentRecreated,
+		&i.ShipmentQueued,
+		&i.ShipmentJobID,
+		&i.NewTrackingCode,
+		&i.OutboxEmitted,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.ClaimedUntil,
+		&i.ClaimToken,
+		&i.AbortCode,
+		&i.LastError,
+		&i.TraceID,
+		&i.Traceparent,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ShipmentUpdatedInPlace,
+		&i.NeedsSurchargePayment,
+		&i.SurchargeAmountVND,
+		&i.SurchargePaymentID,
+		&i.SurchargePaymentMethod,
+		&i.SurchargeQRURL,
+		&i.SurchargeQRCode,
+		&i.SurchargePayURL,
+		&i.SurchargeExpiresAt,
+		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
+	)
+	return i, err
+}
+
 const markCheckoutGroupNeedsCleanup = `-- name: MarkCheckoutGroupNeedsCleanup :exec
 UPDATE checkout_groups
 SET needs_cleanup = TRUE,
@@ -4162,6 +4378,31 @@ type MarkCheckoutGroupNeedsCleanupParams struct {
 func (q *Queries) MarkCheckoutGroupNeedsCleanup(ctx context.Context, arg MarkCheckoutGroupNeedsCleanupParams) error {
 	_, err := q.db.Exec(ctx, markCheckoutGroupNeedsCleanup, arg.ID, arg.Reason)
 	return err
+}
+
+const markOrderAddressChangeSurchargeRefundDone = `-- name: MarkOrderAddressChangeSurchargeRefundDone :execrows
+UPDATE order_address_changes
+SET surcharge_refund_done = TRUE,
+    claimed_until = NULL,
+    claim_token = '',
+    updated_at = $2
+WHERE id = $1
+  AND state = 'ABORTED'
+  AND ($3::text = '' OR claim_token = $3::text)
+`
+
+type MarkOrderAddressChangeSurchargeRefundDoneParams struct {
+	ID                 string    `json:"id"`
+	UpdatedAt          time.Time `json:"updated_at"`
+	ExpectedClaimToken string    `json:"expected_claim_token"`
+}
+
+func (q *Queries) MarkOrderAddressChangeSurchargeRefundDone(ctx context.Context, arg MarkOrderAddressChangeSurchargeRefundDoneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markOrderAddressChangeSurchargeRefundDone, arg.ID, arg.UpdatedAt, arg.ExpectedClaimToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markOrderOrphanShipmentManualReview = `-- name: MarkOrderOrphanShipmentManualReview :exec
@@ -4280,7 +4521,10 @@ SET attempts = attempts + 1,
     updated_at = $4
 WHERE id = $1
   AND claim_token = $5::text
-  AND state NOT IN ('COMPLETED', 'ABORTED')
+  AND (
+      state NOT IN ('COMPLETED', 'ABORTED')
+      OR (state = 'ABORTED' AND surcharge_paid = TRUE AND surcharge_refund_done = FALSE)
+  )
 `
 
 type ReleaseOrderAddressChangeWithBackoffParams struct {
@@ -4333,8 +4577,11 @@ SET claimed_until = $2,
     updated_at = $3
 WHERE id = $1
   AND claim_token = $4::text
-  AND state NOT IN ('COMPLETED', 'ABORTED')
-RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+  AND (
+      state NOT IN ('COMPLETED', 'ABORTED')
+      OR (state = 'ABORTED' AND surcharge_paid = TRUE AND surcharge_refund_done = FALSE)
+  )
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 `
 
 type RenewOrderAddressChangeLeaseParams struct {
@@ -4400,6 +4647,7 @@ func (q *Queries) RenewOrderAddressChangeLease(ctx context.Context, arg RenewOrd
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
@@ -5028,7 +5276,7 @@ SET surcharge_payment_id = $2,
     updated_at = $8
 WHERE id = $1
   AND claim_token = $10::text
-RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 `
 
 type SetOrderAddressChangeSurchargePaymentParams struct {
@@ -5106,6 +5354,7 @@ func (q *Queries) SetOrderAddressChangeSurchargePayment(ctx context.Context, arg
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
 	)
 	return i, err
 }
@@ -5195,7 +5444,7 @@ SET shipment_job_status = 'FAILED',
 WHERE id = $1
   AND tracking_code = ''
   AND status IN ('CONFIRMED', 'PREPARING')
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 func (q *Queries) SetOrderShipmentJobFailed(ctx context.Context, id string) (Order, error) {
@@ -5251,6 +5500,7 @@ func (q *Queries) SetOrderShipmentJobFailed(ctx context.Context, id string) (Ord
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5263,7 +5513,7 @@ SET shipment_job_status = 'QUEUED',
     pending_shipment_cancel_token = '',
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 func (q *Queries) SetOrderShipmentQueued(ctx context.Context, id string) (Order, error) {
@@ -5319,6 +5569,7 @@ func (q *Queries) SetOrderShipmentQueued(ctx context.Context, id string) (Order,
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5460,7 +5711,7 @@ SET shipping_address_json = $2,
     pending_address_change_payment_id = '',
     updated_at = $7
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderAddressAndFeesParams struct {
@@ -5534,6 +5785,7 @@ func (q *Queries) UpdateOrderAddressAndFees(ctx context.Context, arg UpdateOrder
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5550,7 +5802,7 @@ SET shipping_address_json = $2,
     pending_address_change_payment_id = '',
     updated_at = $7
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderAddressAndFeesKeepShipmentParams struct {
@@ -5628,6 +5880,7 @@ func (q *Queries) UpdateOrderAddressAndFeesKeepShipment(ctx context.Context, arg
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5639,6 +5892,10 @@ SET state = $2,
     shipment_updated_in_place = $4,
     cod_adjusted = $5,
     surcharge_paid = $6,
+    surcharge_payment_id = CASE
+        WHEN surcharge_payment_id = '' AND $17::text <> '' THEN $17::text
+        ELSE surcharge_payment_id
+    END,
     shipment_recreated = $7,
     shipment_queued = $8,
     shipment_job_id = $9,
@@ -5650,8 +5907,8 @@ SET state = $2,
     claim_token = $15,
     updated_at = $16
 WHERE id = $1
-  AND claim_token = $17::text
-RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid
+  AND claim_token = $18::text
+RETURNING id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, carrier_code, service_code, old_carrier_code, old_service_code, old_tracking_code, had_shipment, shipment_cancelled, old_shipping_fee_vnd, new_shipping_fee_vnd, applied_shipping_fee_vnd, old_total_payable_vnd, new_total_payable_vnd, fee_adjusted, needs_cod_adjust, cod_adjusted, state, shipment_recreated, shipment_queued, shipment_job_id, new_tracking_code, outbox_emitted, attempts, next_attempt_at, claimed_until, claim_token, abort_code, last_error, trace_id, traceparent, created_at, updated_at, shipment_updated_in_place, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_qr_url, surcharge_qr_code, surcharge_pay_url, surcharge_expires_at, surcharge_paid, surcharge_refund_done
 `
 
 type UpdateOrderAddressChangeStateParams struct {
@@ -5671,6 +5928,7 @@ type UpdateOrderAddressChangeStateParams struct {
 	ClaimedUntil           *time.Time `json:"claimed_until"`
 	ClaimToken             string     `json:"claim_token"`
 	UpdatedAt              time.Time  `json:"updated_at"`
+	SurchargePaymentID     string     `json:"surcharge_payment_id"`
 	ExpectedClaimToken     string     `json:"expected_claim_token"`
 }
 
@@ -5692,6 +5950,7 @@ func (q *Queries) UpdateOrderAddressChangeState(ctx context.Context, arg UpdateO
 		arg.ClaimedUntil,
 		arg.ClaimToken,
 		arg.UpdatedAt,
+		arg.SurchargePaymentID,
 		arg.ExpectedClaimToken,
 	)
 	var i OrderAddressChange
@@ -5743,6 +6002,78 @@ func (q *Queries) UpdateOrderAddressChangeState(ctx context.Context, arg UpdateO
 		&i.SurchargePayURL,
 		&i.SurchargeExpiresAt,
 		&i.SurchargePaid,
+		&i.SurchargeRefundDone,
+	)
+	return i, err
+}
+
+const updateOrderCompensationRefundLegs = `-- name: UpdateOrderCompensationRefundLegs :one
+UPDATE orders
+SET compensation_refund_legs_json = COALESCE(NULLIF($2::jsonb, 'null'::jsonb), '[]'::jsonb),
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
+`
+
+type UpdateOrderCompensationRefundLegsParams struct {
+	ID                         string `json:"id"`
+	CompensationRefundLegsJSON []byte `json:"compensation_refund_legs_json"`
+}
+
+func (q *Queries) UpdateOrderCompensationRefundLegs(ctx context.Context, arg UpdateOrderCompensationRefundLegsParams) (Order, error) {
+	row := q.db.QueryRow(ctx, updateOrderCompensationRefundLegs, arg.ID, arg.CompensationRefundLegsJSON)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.OrderCode,
+		&i.CheckoutGroupID,
+		&i.BuyerID,
+		&i.ShopID,
+		&i.Status,
+		&i.PaymentMethod,
+		&i.PaymentID,
+		&i.PaymentStatus,
+		&i.SubtotalVND,
+		&i.FlashSaleDiscountVND,
+		&i.ShopVoucherDiscountVND,
+		&i.PlatformVoucherDiscountVND,
+		&i.FreeshipDiscountVND,
+		&i.CoinsDiscountVND,
+		&i.ShippingFeeVND,
+		&i.CommissionVND,
+		&i.TotalPayableVND,
+		&i.CarrierCode,
+		&i.ServiceCode,
+		&i.TrackingCode,
+		&i.LabelURL,
+		&i.CancelReason,
+		&i.ShippingAddressJSON,
+		&i.PaymentExpiresAt,
+		&i.DeliveredAt,
+		&i.CompletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SalesChannel,
+		&i.StorefrontShopID,
+		&i.RefundedVND,
+		&i.ConfirmedAt,
+		&i.PendingShipmentCancel,
+		&i.PendingCancelCompensation,
+		&i.OrphanShipmentNeedsManualReview,
+		&i.PendingReturnCompensation,
+		&i.PendingShipmentCancelAt,
+		&i.PendingShipmentCancelToken,
+		&i.ShopProgramDiscountVND,
+		&i.ShopFreeshipDiscountVND,
+		&i.PaymentFeeVND,
+		&i.PaymentFeeBPS,
+		&i.SettlementRefundedVND,
+		&i.ShipmentJobStatus,
+		&i.PickupProvinceCode,
+		&i.PickupWardCode,
+		&i.ReplacementForOrderID,
+		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5754,7 +6085,7 @@ SET status = 'COMPLETED',
     settlement_refunded_vnd = refunded_vnd,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 func (q *Queries) UpdateOrderCompleted(ctx context.Context, id string) (Order, error) {
@@ -5810,6 +6141,7 @@ func (q *Queries) UpdateOrderCompleted(ctx context.Context, id string) (Order, e
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5823,7 +6155,7 @@ SET status = 'DELIVERED',
     delivered_at = NOW(),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderDeliveredParams struct {
@@ -5885,6 +6217,7 @@ func (q *Queries) UpdateOrderDelivered(ctx context.Context, arg UpdateOrderDeliv
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5897,7 +6230,7 @@ SET payment_id = $2,
     updated_at = $5
 WHERE id = $1
   AND status = 'PENDING'
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderPaymentFeeAndIDForPendingAddressParams struct {
@@ -5967,6 +6300,7 @@ func (q *Queries) UpdateOrderPaymentFeeAndIDForPendingAddress(ctx context.Contex
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -5984,7 +6318,7 @@ SET payment_method = $2,
     updated_at = NOW()
 WHERE id = $1
   AND status = 'PENDING'
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderPaymentOnRetryParams struct {
@@ -6060,6 +6394,7 @@ func (q *Queries) UpdateOrderPaymentOnRetry(ctx context.Context, arg UpdateOrder
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -6094,7 +6429,7 @@ SET status = 'PREPARING',
     pending_shipment_cancel_token = '',
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderPreparingWithShipmentParams struct {
@@ -6164,6 +6499,7 @@ func (q *Queries) UpdateOrderPreparingWithShipment(ctx context.Context, arg Upda
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -6203,7 +6539,7 @@ SET status = 'SHIPPING',
     shipment_job_status = '',
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderShippedFromWebhookParams struct {
@@ -6271,6 +6607,7 @@ func (q *Queries) UpdateOrderShippedFromWebhook(ctx context.Context, arg UpdateO
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -6286,7 +6623,7 @@ SET carrier_code = CASE WHEN carrier_code = '' OR LOWER(carrier_code) = 'fallbac
     pending_shipment_cancel_token = '',
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderShippingLabelParams struct {
@@ -6354,6 +6691,7 @@ func (q *Queries) UpdateOrderShippingLabel(ctx context.Context, arg UpdateOrderS
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -6368,7 +6706,7 @@ SET status = $2,
     shipment_job_status = CASE WHEN $2 IN ('CANCELLED', 'RETURNED', 'SHIPPING', 'DELIVERED', 'COMPLETED') THEN '' ELSE shipment_job_status END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id
+RETURNING id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, flash_sale_discount_vnd, shop_voucher_discount_vnd, platform_voucher_discount_vnd, freeship_discount_vnd, coins_discount_vnd, shipping_fee_vnd, commission_vnd, total_payable_vnd, carrier_code, service_code, tracking_code, label_url, cancel_reason, shipping_address_json, payment_expires_at, delivered_at, completed_at, created_at, updated_at, sales_channel, storefront_shop_id, refunded_vnd, confirmed_at, pending_shipment_cancel, pending_cancel_compensation, orphan_shipment_needs_manual_review, pending_return_compensation, pending_shipment_cancel_at, pending_shipment_cancel_token, shop_program_discount_vnd, shop_freeship_discount_vnd, payment_fee_vnd, payment_fee_bps, settlement_refunded_vnd, shipment_job_status, pickup_province_code, pickup_ward_code, replacement_for_order_id, pending_address_change_payment_id, compensation_refund_legs_json
 `
 
 type UpdateOrderStatusParams struct {
@@ -6438,6 +6776,7 @@ func (q *Queries) UpdateOrderStatus(ctx context.Context, arg UpdateOrderStatusPa
 		&i.PickupWardCode,
 		&i.ReplacementForOrderID,
 		&i.PendingAddressChangePaymentID,
+		&i.CompensationRefundLegsJSON,
 	)
 	return i, err
 }
@@ -6467,9 +6806,10 @@ SET refund_done = $2,
     refund_amount_vnd = CASE WHEN $5::bool THEN $6::bigint ELSE refund_amount_vnd END,
     refund_id = CASE WHEN $7::bool THEN $8::text ELSE refund_id END,
     refund_approval_status = CASE WHEN $9::bool THEN $10::text ELSE refund_approval_status END,
+    refund_legs_json = CASE WHEN $11::bool THEN COALESCE(NULLIF($12::jsonb, 'null'::jsonb), '[]'::jsonb) ELSE refund_legs_json END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 `
 
 type UpdateReturnRequestSideEffectsParams struct {
@@ -6483,6 +6823,8 @@ type UpdateReturnRequestSideEffectsParams struct {
 	RefundID                   string `json:"refund_id"`
 	UpdateRefundApprovalStatus bool   `json:"update_refund_approval_status"`
 	RefundApprovalStatus       string `json:"refund_approval_status"`
+	UpdateRefundLegs           bool   `json:"update_refund_legs"`
+	RefundLegsJSON             []byte `json:"refund_legs_json"`
 }
 
 func (q *Queries) UpdateReturnRequestSideEffects(ctx context.Context, arg UpdateReturnRequestSideEffectsParams) (ReturnRequest, error) {
@@ -6497,6 +6839,8 @@ func (q *Queries) UpdateReturnRequestSideEffects(ctx context.Context, arg Update
 		arg.RefundID,
 		arg.UpdateRefundApprovalStatus,
 		arg.RefundApprovalStatus,
+		arg.UpdateRefundLegs,
+		arg.RefundLegsJSON,
 	)
 	var i ReturnRequest
 	err := row.Scan(
@@ -6546,6 +6890,7 @@ func (q *Queries) UpdateReturnRequestSideEffects(ctx context.Context, arg Update
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
@@ -6581,9 +6926,10 @@ SET status = $2,
     evidence_keys_json = $28,
     seller_evidence_keys_json = $29,
     buyer_fee_withheld_vnd = $30,
+    refund_legs_json = CASE WHEN $31::bool THEN '[]'::jsonb ELSE refund_legs_json END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 `
 
 type UpdateReturnRequestStateParams struct {
@@ -6617,6 +6963,7 @@ type UpdateReturnRequestStateParams struct {
 	EvidenceKeysJSON            []byte     `json:"evidence_keys_json"`
 	SellerEvidenceKeysJSON      []byte     `json:"seller_evidence_keys_json"`
 	BuyerFeeWithheldVND         *int64     `json:"buyer_fee_withheld_vnd"`
+	ClearRefundLegs             bool       `json:"clear_refund_legs"`
 }
 
 func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturnRequestStateParams) (ReturnRequest, error) {
@@ -6651,6 +6998,7 @@ func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturn
 		arg.EvidenceKeysJSON,
 		arg.SellerEvidenceKeysJSON,
 		arg.BuyerFeeWithheldVND,
+		arg.ClearRefundLegs,
 	)
 	var i ReturnRequest
 	err := row.Scan(
@@ -6700,6 +7048,7 @@ func (q *Queries) UpdateReturnRequestState(ctx context.Context, arg UpdateReturn
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }
@@ -6716,7 +7065,7 @@ SET return_tracking_code = $2,
     escalated_from_cancel_failure = FALSE,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd
+RETURNING id, order_id, buyer_id, reason, evidence_urls_json, status, created_at, updated_at, shop_id, items_json, seller_note, reverse_tracking_code, reverse_label_url, refund_amount_vnd, refund_id, order_code, seller_response, seller_evidence_urls_json, dispute_reason, admin_note, return_tracking_code, return_label_url, return_fee_vnd, return_fee_bearer, goods_received, should_restock, refund_done, promo_released, restock_done, deadline_at, return_shipment_terminal, previous_return_trackings_json, deadline_extension_count, escalated_from_transit_timeout, escalated_from_cancel_failure, require_approval_if_large, refund_requested_by, refund_approval_status, refund_attempt, return_type, exchange_sku_id, replacement_order_id, evidence_keys_json, seller_evidence_keys_json, return_fee_recorded, buyer_fee_withheld_vnd, refund_legs_json
 `
 
 type UpdateReturnShipmentInfoParams struct {
@@ -6783,6 +7132,7 @@ func (q *Queries) UpdateReturnShipmentInfo(ctx context.Context, arg UpdateReturn
 		&i.SellerEvidenceKeysJSON,
 		&i.ReturnFeeRecorded,
 		&i.BuyerFeeWithheldVND,
+		&i.RefundLegsJSON,
 	)
 	return i, err
 }

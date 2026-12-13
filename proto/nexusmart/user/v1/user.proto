@@ -1273,6 +1273,15 @@ message RedeemLoginHandoffResponse {
   User user = 4;
 }
 
+// Lists active internal staff user IDs whose role holds the requested capability (internal notification-service RPC).
+message ListStaffByCapabilityRequest {
+  string capability = 1;
+}
+
+message ListStaffByCapabilityResponse {
+  repeated string user_ids = 1;
+}
+
 service UserService {
   rpc Register(RegisterRequest) returns (RegisterResponse);
   rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
@@ -1357,4 +1366,5 @@ service UserService {
   rpc LoginWithGoogle(LoginWithGoogleRequest) returns (LoginWithGoogleResponse);
   rpc CreateLoginHandoff(CreateLoginHandoffRequest) returns (CreateLoginHandoffResponse);
   rpc RedeemLoginHandoff(RedeemLoginHandoffRequest) returns (RedeemLoginHandoffResponse);
+  rpc ListStaffByCapability(ListStaffByCapabilityRequest) returns (ListStaffByCapabilityResponse);
 }

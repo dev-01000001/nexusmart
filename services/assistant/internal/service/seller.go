@@ -1680,7 +1680,7 @@ func (s *Service) RecordReplySuggestionFeedback(ctx context.Context, cc tools.Ca
 		case errors.Is(err, store.ErrNotFound):
 			return nil, newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy gợi ý trả lời.", 0)
 		case errors.Is(err, store.ErrReplySuggestionOwnershipMismatch):
-			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền ghi nhận phản hồi cho gợi ý của cửa hàng khác.", 0)
+			return nil, newDomainErr(ErrForbidden, "FORBIDDEN", "Tài khoản này không có quyền ghi nhận phản hồi cho gợi ý của cửa hàng khác.", 0)
 		default:
 			return nil, fmt.Errorf("record reply suggestion outcome: %w", err)
 		}

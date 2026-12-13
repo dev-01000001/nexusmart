@@ -6,14 +6,19 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
-  SELLER_CHAT_READ_EVENT,
-  applySellerChatReadDelta,
+  SELLER_CHAT_UNREAD_SYNC_EVENT,
+  SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+  bellBadgeReserveClass,
   buildSellerOwnerContactPayload,
   classifySellerChatMessage,
   clearConversationUnreadInList,
   countPendingReturns,
   extractLatestProductContextFromMessages,
-  extractSellerChatReadDelta,
+  extractSellerChatUnreadSync,
+  extractSellerNotificationsUnreadSync,
+  extractServerNotificationUnreadCount,
+  formatBellAriaLabel,
+  formatBellBadge,
   formatSellerAddressLine,
   formatSellerChatSourceLabel,
   getNotificationCategoryLabel,
@@ -28,6 +33,7 @@ import {
   normalizeSellerReturns,
   parseOptionalMarkReadBody,
   shouldClearUnreadAfterReadSync,
+  shouldPublishSellerUnreadSync,
   summarizeNotifications,
   validateMarkReadPayload,
   validateRejectReason,
@@ -470,36 +476,74 @@ test("SellerOrderDetailClient passes order.payment_method into getTimelineEventT
   assert.ok(detailSrc.includes("getTimelineEventTitle(ev, order.payment_method)"));
 });
 
-test("applySellerChatReadDelta clamps unread badge non-negative and SellerChatClient syncs SellerShell via CustomEvent", () => {
-  assert.equal(SELLER_CHAT_READ_EVENT, "nm:seller-chat-read");
-  assert.equal(applySellerChatReadDelta(1, 1), 0);
-  assert.equal(applySellerChatReadDelta(5, 2), 3);
-  assert.equal(applySellerChatReadDelta(1, 4), 0);
-  assert.equal(applySellerChatReadDelta(0, 2), 0);
-  assert.equal(applySellerChatReadDelta(3, 0), 3);
-  assert.equal(applySellerChatReadDelta(3, -2), 3);
-  assert.equal(applySellerChatReadDelta(3, Number.NaN), 3);
-  assert.equal(applySellerChatReadDelta(3, undefined), 3);
-  assert.equal(applySellerChatReadDelta(-1, 1), 0);
+test("shouldPublishSellerUnreadSync and extractSellerChatUnreadSync validate absolute unread sync payloads", () => {
+  assert.equal(SELLER_CHAT_UNREAD_SYNC_EVENT, "nm:seller-chat-unread-sync");
 
-  assert.equal(extractSellerChatReadDelta({ readCount: 2 }), 2);
-  assert.equal(extractSellerChatReadDelta({ readCount: 2.9 }), 2);
-  assert.equal(extractSellerChatReadDelta({ readCount: 0 }), 0);
-  assert.equal(extractSellerChatReadDelta({ readCount: -1 }), 0);
-  assert.equal(extractSellerChatReadDelta(null), 0);
-  assert.equal(extractSellerChatReadDelta({}), 0);
+  assert.equal(shouldPublishSellerUnreadSync(null), false);
+  assert.equal(shouldPublishSellerUnreadSync(undefined), false);
+  assert.equal(shouldPublishSellerUnreadSync(0), true);
+  assert.equal(shouldPublishSellerUnreadSync(74), true);
+  assert.equal(shouldPublishSellerUnreadSync(-1), false);
+  assert.equal(shouldPublishSellerUnreadSync(1.5), false);
+  assert.equal(shouldPublishSellerUnreadSync(Number.NaN), false);
+  assert.equal(shouldPublishSellerUnreadSync(Number.POSITIVE_INFINITY), false);
 
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: 3 }), 3);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: 0 }), 0);
+  assert.equal(Object.is(extractSellerChatUnreadSync({ unreadConversations: -0 }), 0), true);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: -1 }), null);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: 1.5 }), null);
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: Number.NaN }), null);
+  assert.equal(
+    extractSellerChatUnreadSync({ unreadConversations: Number.POSITIVE_INFINITY }),
+    null
+  );
+  assert.equal(extractSellerChatUnreadSync({ unreadConversations: "3" }), null);
+  assert.equal(extractSellerChatUnreadSync(null), null);
+  assert.equal(extractSellerChatUnreadSync(undefined), null);
+  assert.equal(extractSellerChatUnreadSync({}), null);
+});
+
+test("SellerChatClient publishes absolute unreadTotal behind server-count guard and SellerShell syncs from SELLER_CHAT_UNREAD_SYNC_EVENT", () => {
   const chatSrc = readFileSync(
     resolve(WEB_SRC, "app/(seller)/seller/chat/SellerChatClient.tsx"),
     "utf8"
   );
-  assert.ok(chatSrc.includes("SELLER_CHAT_READ_EVENT"));
-  assert.match(chatSrc, /new CustomEvent(?:<[^>]+>)?\(SELLER_CHAT_READ_EVENT/);
+  assert.equal(chatSrc.includes("SELLER_CHAT_READ_EVENT"), false);
+  assert.equal(chatSrc.includes("sellerChatReadBadgeDelta"), false);
+  assert.equal(chatSrc.includes("nm:seller-chat-read"), false);
+
+  const unreadTotalIdx = chatSrc.indexOf("const unreadTotal = useMemo(");
+  const filteredIdx = chatSrc.indexOf("const filteredConversations = useMemo(", unreadTotalIdx);
+  assert.ok(unreadTotalIdx > 0 && filteredIdx > unreadTotalIdx, "locate unreadTotal sync effect");
+  const syncBlock = chatSrc.slice(unreadTotalIdx, filteredIdx);
+  const guardIdx = syncBlock.indexOf(
+    "if (!shouldPublishSellerUnreadSync(unreadSnapshot.serverUnreadConversations)) return;"
+  );
+  const dispatchIdx = syncBlock.indexOf("window.dispatchEvent(");
+  assert.ok(guardIdx > 0, "sync effect must guard on shouldPublishSellerUnreadSync");
+  assert.ok(
+    dispatchIdx > guardIdx,
+    "SELLER_CHAT_UNREAD_SYNC_EVENT dispatch must run only after the server-count guard"
+  );
+  assert.match(syncBlock, /new CustomEvent(?:<[^>]+>)?\(SELLER_CHAT_UNREAD_SYNC_EVENT/);
+  assert.ok(syncBlock.includes("detail: { unreadConversations: unreadTotal }"));
+  assert.ok(syncBlock.includes("[unreadTotal, unreadSnapshot.serverUnreadConversations]"));
+  assert.equal(
+    chatSrc.match(/window\.dispatchEvent\(/g)?.length ?? 0,
+    1,
+    "SellerChatClient must only dispatch window events via the guarded unread sync effect"
+  );
 
   const shellSrc = readFileSync(resolve(WEB_SRC, "features/seller/SellerShell.tsx"), "utf8");
-  assert.ok(shellSrc.includes("SELLER_CHAT_READ_EVENT"));
-  assert.ok(shellSrc.includes("applySellerChatReadDelta"));
+  assert.ok(shellSrc.includes("SELLER_CHAT_UNREAD_SYNC_EVENT"));
+  assert.ok(shellSrc.includes("extractSellerChatUnreadSync"));
+  assert.match(shellSrc, /window\.addEventListener\(SELLER_CHAT_UNREAD_SYNC_EVENT,/);
+  assert.match(shellSrc, /window\.removeEventListener\(SELLER_CHAT_UNREAD_SYNC_EVENT,/);
   assert.ok(shellSrc.includes("setLiveUnreadChatCount(Math.max(0, Math.trunc(unreadChatCount)))"));
+  assert.equal(shellSrc.includes("applySellerChatReadDelta"), false);
+  assert.equal(shellSrc.includes("extractSellerChatReadDelta"), false);
+  assert.equal(shellSrc.includes("SELLER_CHAT_READ_EVENT"), false);
 });
 
 test("qa-ops-15: formatSellerAddressLine avoids duplicating ward/province when street already contains them", () => {
@@ -817,4 +861,104 @@ test("manager-05 & manager-19: getSellerChatInitials strips punctuation and form
     label: "Cửa hàng",
     hostHint: "gom-men-lam.nexusmart.localhost",
   });
+});
+
+test("formatBellBadge, formatBellAriaLabel, and notification unread sync extractors validate counts", () => {
+  assert.equal(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT, "nm:seller-notifications-unread-sync");
+
+  assert.equal(formatBellBadge(0), "");
+  assert.equal(formatBellAriaLabel(0), "Thông báo");
+
+  assert.equal(formatBellBadge(5), "5");
+  assert.equal(formatBellAriaLabel(5), "Thông báo, 5 chưa đọc");
+
+  assert.equal(formatBellBadge(99), "99");
+  assert.equal(formatBellAriaLabel(99), "Thông báo, 99 chưa đọc");
+
+  assert.equal(formatBellBadge(100), "99+");
+  assert.equal(formatBellAriaLabel(100), "Thông báo, 100 chưa đọc");
+
+  assert.equal(formatBellBadge(-1), "");
+  assert.equal(formatBellAriaLabel(-1), "Thông báo");
+  assert.equal(formatBellBadge(Number.NaN), "");
+  assert.equal(formatBellAriaLabel(Number.NaN), "Thông báo");
+  assert.equal(formatBellBadge(Number.POSITIVE_INFINITY), "");
+  assert.equal(formatBellAriaLabel(Number.POSITIVE_INFINITY), "Thông báo");
+  assert.equal(formatBellBadge(0.5), "");
+  assert.equal(formatBellAriaLabel(0.5), "Thông báo");
+  assert.equal(formatBellBadge(null), "");
+  assert.equal(formatBellAriaLabel(null), "Thông báo");
+  assert.equal(formatBellBadge(undefined), "");
+  assert.equal(formatBellAriaLabel(undefined), "Thông báo");
+
+  assert.equal(bellBadgeReserveClass(""), "");
+  assert.equal(bellBadgeReserveClass("5"), "");
+  assert.equal(bellBadgeReserveClass("91"), "mr-2");
+  assert.equal(bellBadgeReserveClass("99+"), "mr-4");
+
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 3 }), 3);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 0 }), 0);
+  assert.equal(
+    Object.is(extractSellerNotificationsUnreadSync({ unreadNotifications: -0 }), 0),
+    true
+  );
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: -1 }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 1.5 }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: Number.NaN }), null);
+  assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: "3" }), null);
+  assert.equal(extractSellerNotificationsUnreadSync(null), null);
+  assert.equal(extractSellerNotificationsUnreadSync(undefined), null);
+  assert.equal(extractSellerNotificationsUnreadSync({}), null);
+
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 5 }), 5);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 0 }), 0);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: -1 }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: 1.5 }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: Number.NaN }), null);
+  assert.equal(extractServerNotificationUnreadCount({ unread_count: "3" }), null);
+  assert.equal(extractServerNotificationUnreadCount({ items: [] }), null);
+  assert.equal(extractServerNotificationUnreadCount(null), null);
+  assert.equal(extractServerNotificationUnreadCount([]), null);
+});
+
+test("SellerShell listens to SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT and SellerInteractionClient dispatches server unread_count", () => {
+  const shellSrc = readFileSync(resolve(WEB_SRC, "features/seller/SellerShell.tsx"), "utf8");
+  assert.ok(shellSrc.includes("SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT"));
+  assert.ok(shellSrc.includes("extractSellerNotificationsUnreadSync"));
+  assert.ok(shellSrc.includes("formatBellBadge"));
+  assert.ok(shellSrc.includes("formatBellAriaLabel"));
+  assert.ok(shellSrc.includes("bellBadgeReserveClass"));
+  assert.match(shellSrc, /window\.addEventListener\(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
+  assert.match(shellSrc, /window\.removeEventListener\(\s*SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
+  assert.ok(shellSrc.includes("unreadNotificationsCount"));
+
+  const interactionSrc = readFileSync(
+    resolve(WEB_SRC, "app/(seller)/seller/engagement/SellerInteractionClient.tsx"),
+    "utf8"
+  );
+  assert.ok(interactionSrc.includes("SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT"));
+  assert.ok(interactionSrc.includes("extractServerNotificationUnreadCount"));
+  assert.match(
+    interactionSrc,
+    /new CustomEvent(?:<[^>]+>)?\(\s*SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT/
+  );
+  assert.ok(interactionSrc.includes("{ detail: { unreadNotifications } }"));
+
+  const refreshStart = interactionSrc.indexOf("const handleRefreshNotifications = async () =>");
+  const markStart = interactionSrc.indexOf("const handleMarkNotificationRead = async (");
+  const markEnd = interactionSrc.indexOf("return (", markStart);
+  assert.ok(refreshStart > 0 && markStart > refreshStart && markEnd > markStart);
+
+  const refreshBlock = interactionSrc.slice(refreshStart, markStart);
+  const refreshCatch = refreshBlock.indexOf("catch (err)");
+  assert.ok(refreshBlock.slice(0, refreshCatch).includes("dispatchNotificationsUnreadSync("));
+  assert.equal(
+    refreshBlock.slice(refreshCatch).includes("dispatchNotificationsUnreadSync("),
+    false
+  );
+
+  const markBlock = interactionSrc.slice(markStart, markEnd);
+  const markCatch = markBlock.indexOf("catch (err)");
+  assert.ok(markBlock.slice(0, markCatch).includes("dispatchNotificationsUnreadSync("));
+  assert.equal(markBlock.slice(markCatch).includes("dispatchNotificationsUnreadSync("), false);
 });

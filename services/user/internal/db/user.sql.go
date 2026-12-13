@@ -2186,6 +2186,40 @@ func (q *Queries) IsShopFollowedByUser(ctx context.Context, arg IsShopFollowedBy
 	return following, err
 }
 
+const listActiveUserIDsByRoles = `-- name: ListActiveUserIDsByRoles :many
+SELECT id
+FROM users
+WHERE status = 'ACTIVE'
+  AND role = ANY($1::text[])
+ORDER BY id ASC
+LIMIT $2::int
+`
+
+type ListActiveUserIDsByRolesParams struct {
+	Roles   []string `json:"roles"`
+	MaxRows int32    `json:"max_rows"`
+}
+
+func (q *Queries) ListActiveUserIDsByRoles(ctx context.Context, arg ListActiveUserIDsByRolesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActiveUserIDsByRoles, arg.Roles, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveUserSessions = `-- name: ListActiveUserSessions :many
 SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at FROM refresh_tokens
 WHERE user_id = $1

@@ -1099,6 +1099,7 @@ async fn test_ship08_grpc_record_return_shipping_fee_strict_order_service_only()
         fee_vnd: 30_000,
         bearer: PbReturnFeeBearer::Seller as i32,
         buyer_withheld_vnd: None,
+        surcharge_refs: vec![],
     };
 
     // 1. ALL end-user JWTs (even admin / super_admin) MUST be rejected with PermissionDenied.
