@@ -803,3 +803,172 @@ test("qa-ops4-02: selectRelatedSiteProducts excludes current product by slug, id
     []
   );
 });
+
+test("selectHomeLiveFlashSale matches off-top-500 products from extraProducts while preferring products on duplicates", () => {
+  const nowMs = Date.parse("2026-12-02T10:00:00+07:00");
+  const extraOnlyProduct = makeProduct({
+    id: "p-501",
+    backendId: "be-501",
+    slug: "noi-ap-suat-501",
+    name: "Nồi áp suất ngoài 500",
+    price: 890000,
+    skus: [
+      { skuId: "sku-501", skuCode: "S-501", colorCode: "W", size: "M", stock: 9, price: 890000 },
+    ],
+  });
+  const otherTopProduct = makeProduct({
+    id: "p-top-1",
+    backendId: "be-top-1",
+    slug: "ao-top-1",
+    name: "Áo trong 500",
+    price: 250000,
+    skus: [
+      { skuId: "sku-top-1", skuCode: "T-1", colorCode: "W", size: "M", stock: 5, price: 250000 },
+    ],
+  });
+  const offTopSlot = [
+    {
+      id: "slot-off-500",
+      label: "09:00",
+      startTime: "09:00",
+      endTime: "12:00",
+      startsAt: "2026-12-02T09:00:00+07:00",
+      endsAt: "2026-12-02T12:00:00+07:00",
+      status: "live",
+      statusLabel: "Đang diễn ra",
+      items: [
+        {
+          id: "fsi-501",
+          productId: "p-501",
+          flashPrice: 690000,
+          originalPrice: 890000,
+          totalQuota: 20,
+          remainingQuota: 7,
+          limitPerBuyer: 2,
+          skuDetailsBySku: {
+            "sku-501": {
+              id: "fsi-501",
+              skuId: "sku-501",
+              flashPrice: 690000,
+              originalPrice: 890000,
+              totalQuota: 20,
+              remainingQuota: 7,
+              limitPerBuyer: 2,
+            },
+          },
+        },
+      ],
+    },
+  ];
+
+  // Without extraProducts: returns null as before
+  assert.equal(selectHomeLiveFlashSale(offTopSlot, [otherTopProduct], nowMs, 4), null);
+
+  // With extraProducts: returns the off-top-500 product card (both when products is non-empty and empty)
+  const withExtra = selectHomeLiveFlashSale(offTopSlot, [otherTopProduct], nowMs, 4, [
+    extraOnlyProduct,
+  ]);
+  assert.ok(withExtra);
+  assert.equal(withExtra.items.length, 1);
+  assert.equal(withExtra.items[0].product.id, "p-501");
+  assert.equal(withExtra.items[0].flashPrice, 690000);
+
+  const withEmptyBase = selectHomeLiveFlashSale(offTopSlot, [], nowMs, 4, [extraOnlyProduct]);
+  assert.ok(withEmptyBase);
+  assert.equal(withEmptyBase.items.length, 1);
+  assert.equal(withEmptyBase.items[0].product.id, "p-501");
+
+  // Duplicate in both products (with shop discount) and extraProducts: only 1 card, keeps version from products
+  const discountedInProducts = makeProduct({
+    id: "p-dup",
+    backendId: "be-dup",
+    slug: "ao-dup",
+    name: "Áo đã giảm shop",
+    price: 220000,
+    shopDiscountPreview: {
+      discountedPrice: 220000,
+      originalPrice: 300000,
+      isPartial: false,
+      minEffectivePrice: 220000,
+    },
+    skus: [
+      { skuId: "sku-dup", skuCode: "DUP", colorCode: "W", size: "M", stock: 8, price: 220000 },
+    ],
+  });
+  const rawInExtra = makeProduct({
+    id: "p-dup",
+    backendId: "be-dup",
+    slug: "ao-dup",
+    name: "Áo bản thô",
+    price: 300000,
+    skus: [
+      { skuId: "sku-dup", skuCode: "DUP", colorCode: "W", size: "M", stock: 8, price: 300000 },
+    ],
+  });
+  const aliasInExtra = makeProduct({
+    id: "p-dup-alias",
+    backendId: "be-dup",
+    slug: "ao-dup",
+    name: "Áo trùng backendId",
+    price: 300000,
+    skus: [
+      { skuId: "sku-dup", skuCode: "DUP", colorCode: "W", size: "M", stock: 8, price: 300000 },
+    ],
+  });
+  const dupSlot = [
+    {
+      ...offTopSlot[0],
+      id: "slot-dup",
+      items: [
+        {
+          id: "fsi-dup-1",
+          productId: "p-dup",
+          flashPrice: 149000,
+          originalPrice: 300000,
+          totalQuota: 10,
+          remainingQuota: 4,
+          limitPerBuyer: 2,
+          skuDetailsBySku: {
+            "sku-dup": {
+              id: "fsi-dup-1",
+              skuId: "sku-dup",
+              flashPrice: 149000,
+              originalPrice: 300000,
+              totalQuota: 10,
+              remainingQuota: 4,
+              limitPerBuyer: 2,
+            },
+          },
+        },
+        {
+          id: "fsi-dup-2",
+          productId: "p-dup-alias",
+          flashPrice: 149000,
+          originalPrice: 300000,
+          totalQuota: 10,
+          remainingQuota: 4,
+          limitPerBuyer: 2,
+          skuDetailsBySku: {
+            "sku-dup": {
+              id: "fsi-dup-2",
+              skuId: "sku-dup",
+              flashPrice: 149000,
+              originalPrice: 300000,
+              totalQuota: 10,
+              remainingQuota: 4,
+              limitPerBuyer: 2,
+            },
+          },
+        },
+      ],
+    },
+  ];
+  const deduped = selectHomeLiveFlashSale(dupSlot, [discountedInProducts], nowMs, 4, [
+    rawInExtra,
+    aliasInExtra,
+  ]);
+  assert.ok(deduped);
+  assert.equal(deduped.items.length, 1);
+  assert.equal(deduped.items[0].product, discountedInProducts);
+  assert.equal(deduped.items[0].originalPrice, 220000);
+});

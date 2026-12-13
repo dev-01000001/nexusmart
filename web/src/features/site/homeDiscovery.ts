@@ -673,11 +673,19 @@ export function selectHomeLiveFlashSale(
   slots: readonly SiteFlashSaleSlot[] | null | undefined,
   products: readonly Product[],
   nowMs = Date.now(),
-  limit = 4
+  limit = 4,
+  extraProducts: readonly Product[] = []
 ): HomeLiveFlashSaleSectionData | null {
-  if (!slots || slots.length === 0 || products.length === 0) return null;
+  if (!slots || slots.length === 0 || (products.length === 0 && extraProducts.length === 0)) {
+    return null;
+  }
   const productById = new Map<string, Product>();
   for (const p of products) {
+    productById.set(p.id, p);
+    if (p.backendId) productById.set(p.backendId, p);
+  }
+  for (const p of extraProducts) {
+    if (productById.has(p.id) || (p.backendId && productById.has(p.backendId))) continue;
     productById.set(p.id, p);
     if (p.backendId) productById.set(p.backendId, p);
   }

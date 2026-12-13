@@ -55,7 +55,7 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
   if (bundle.shopProfile) {
     shopIdByBackend.set(payload.site.shop_id, bundle.shopProfile.id);
   }
-  const liveFlashSlots = liveFlash.ok
+  const { slots, extraProducts } = liveFlash.ok
     ? await buildShopFlashSlots({
         sales: liveFlash.sales,
         products,
@@ -63,7 +63,7 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
         mergeCtx: { content: PRODUCTS, shopIdByBackend },
         nowMs,
       })
-    : flashSlots;
+    : { slots: flashSlots, extraProducts: [] };
 
   return (
     <SiteRenderer
@@ -78,7 +78,8 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
       vouchers={vouchers}
       categories={categories}
       collectionProductsBySlug={collectionProductsBySlug}
-      liveFlashSlots={liveFlashSlots}
+      liveFlashSlots={slots}
+      flashProducts={extraProducts}
       showTodayRecommendations
       nowMs={nowMs}
       seo={templateConfig.seo ?? payload.config.seo}
