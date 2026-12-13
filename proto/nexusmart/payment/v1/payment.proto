@@ -259,6 +259,7 @@ message GetSellerBalanceResponse {
   int64 available_vnd = 3;
   int64 total_earned_vnd = 4;
   int64 payout_pending_vnd = 5;
+  int64 withdrawable_vnd = 6;
 }
 
 message ReleaseEscrowRequest {

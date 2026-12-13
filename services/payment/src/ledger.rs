@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Row, Transaction};
 use uuid::Uuid;
 
-use crate::domain::{ChannelAttribution, ReturnFeeBearer, SalesChannel};
+use crate::domain::{
+    compute_withdrawable_seller_balance_vnd, ChannelAttribution, ReturnFeeBearer, SalesChannel,
+};
 use crate::error::{PaymentError, Result};
 
 // Canonical system ledger account codes
@@ -1166,6 +1168,7 @@ pub struct SellerBalance {
     pub available_vnd: i64,
     pub total_earned_vnd: i64,
     pub payout_pending_vnd: i64,
+    pub withdrawable_vnd: i64,
 }
 
 // =============================================================================
@@ -1346,10 +1349,13 @@ pub async fn get_ledger_summary(
     })
 }
 
-/// Computes ledger-backed pending, available, and net total earned VND balances for a shop (UC-S17 / PAY-B12).
+/// Computes ledger-backed pending, available, withdrawable, and net total earned VND balances for a shop (UC-S17 / PAY-B12).
 /// `total_earned_vnd` equals total settled credits into `seller_pending:<shop>` minus any
 /// post-settlement refund clawbacks (`reference_type = 'refund'`) debited from seller accounts;
 /// releases to available and payouts do not reduce `total_earned_vnd`.
+/// `withdrawable_vnd` nets `seller_fee_receivable:<shop>` (`ASSET`, `debit_vnd - credit_vnd`)
+/// against `available_vnd` via `compute_withdrawable_seller_balance_vnd`, read-only without locks
+/// or lazy account creation.
 pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBalance> {
     let pending_acct = account_seller_pending(shop_id);
     let available_acct = account_seller_available(shop_id);
@@ -1362,6 +1368,7 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
             COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS pending_vnd,
             COALESCE(SUM(CASE WHEN e.account_id = $2 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS available_vnd,
             COALESCE(SUM(CASE WHEN e.account_id = $3 THEN e.credit_vnd - e.debit_vnd ELSE 0 END), 0)::BIGINT AS payout_pending_vnd,
+            COALESCE(SUM(CASE WHEN e.account_id = $4 THEN e.debit_vnd - e.credit_vnd ELSE 0 END), 0)::BIGINT AS fee_receivable_vnd,
             (
                 COALESCE(SUM(CASE WHEN e.account_id = $1 THEN e.credit_vnd ELSE 0 END), 0)
                 + COALESCE(SUM(CASE WHEN lt.reference_type = 'escrow_settle' AND e.account_id = $4 THEN e.credit_vnd ELSE 0 END), 0)
@@ -1382,7 +1389,10 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
     let pending_vnd: i64 = row.try_get("pending_vnd")?;
     let available_vnd: i64 = row.try_get("available_vnd")?;
     let payout_pending_vnd: i64 = row.try_get("payout_pending_vnd")?;
+    let fee_receivable_vnd: i64 = row.try_get("fee_receivable_vnd")?;
     let total_earned_vnd: i64 = row.try_get("total_earned_vnd")?;
+    let withdrawable_vnd =
+        compute_withdrawable_seller_balance_vnd(available_vnd, fee_receivable_vnd);
 
     Ok(SellerBalance {
         shop_id: shop_id.to_string(),
@@ -1390,6 +1400,7 @@ pub async fn get_seller_balance(pool: &PgPool, shop_id: &str) -> Result<SellerBa
         available_vnd,
         total_earned_vnd,
         payout_pending_vnd,
+        withdrawable_vnd,
     })
 }
 
@@ -1656,6 +1667,7 @@ impl InMemoryLedger {
         let pending_vnd = self.balance_of(&pending_acct);
         let available_vnd = self.balance_of(&available_acct);
         let payout_pending_vnd = self.balance_of(&payout_hold_acct);
+        let fee_receivable_vnd = self.balance_of(&fee_receivable_acct);
         let mut settled_credits = 0_i64;
         let mut refund_clawbacks = 0_i64;
         for tx in &self.transactions {
@@ -1679,6 +1691,10 @@ impl InMemoryLedger {
             available_vnd,
             total_earned_vnd: settled_credits - refund_clawbacks,
             payout_pending_vnd,
+            withdrawable_vnd: compute_withdrawable_seller_balance_vnd(
+                available_vnd,
+                fee_receivable_vnd,
+            ),
         }
     }
 

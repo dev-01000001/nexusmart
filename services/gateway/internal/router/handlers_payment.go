@@ -746,6 +746,7 @@ func (h *handler) handleSellerBalance(w http.ResponseWriter, r *http.Request) {
 		"available_vnd":      resp.GetAvailableVnd(),
 		"total_earned_vnd":   resp.GetTotalEarnedVnd(),
 		"payout_pending_vnd": resp.GetPayoutPendingVnd(),
+		"withdrawable_vnd":   resp.GetWithdrawableVnd(),
 	})
 }
 

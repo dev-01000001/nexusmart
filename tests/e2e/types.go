@@ -720,10 +720,12 @@ type RefundResponse struct {
 }
 
 type SellerBalanceResponse struct {
-	ShopID         string `json:"shop_id"`
-	PendingVND     int64  `json:"pending_vnd"`
-	AvailableVND   int64  `json:"available_vnd"`
-	TotalEarnedVND int64  `json:"total_earned_vnd"`
+	ShopID           string `json:"shop_id"`
+	PendingVND       int64  `json:"pending_vnd"`
+	AvailableVND     int64  `json:"available_vnd"`
+	TotalEarnedVND   int64  `json:"total_earned_vnd"`
+	PayoutPendingVND int64  `json:"payout_pending_vnd"`
+	WithdrawableVND  int64  `json:"withdrawable_vnd"`
 }
 
 type AccountBalanceDTO struct {

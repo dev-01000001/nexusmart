@@ -540,6 +540,7 @@ impl PaymentServiceTrait for PaymentGrpcServer {
                 available_vnd: bal.available_vnd,
                 total_earned_vnd: bal.total_earned_vnd,
                 payout_pending_vnd: bal.payout_pending_vnd,
+                withdrawable_vnd: bal.withdrawable_vnd,
             }))
         }
         .instrument(span.clone())

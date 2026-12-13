@@ -20,6 +20,9 @@ use nexusmart_payment::domain::{
     ReturnFeeBearer, ShopAllocationInput,
 };
 use nexusmart_payment::error::PaymentError;
+use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceGrpc;
+use nexusmart_payment::grpc::pb::GetSellerBalanceRequest;
+use nexusmart_payment::grpc::PaymentGrpcServer;
 use nexusmart_payment::ledger::{
     account_seller_available, account_seller_fee_receivable, account_seller_payout_hold,
     account_seller_pending,
@@ -28,6 +31,7 @@ use nexusmart_payment::metrics::Metrics;
 use nexusmart_payment::service::PaymentService;
 use nexusmart_payment::user_bank::StaticPayoutBankProvider;
 use nexusmart_payment::webhook_security::IncomingWebhookPayload;
+use tonic::metadata::MetadataValue;
 
 static EXT_INIT: OnceCell<()> = OnceCell::const_new();
 
@@ -623,6 +627,207 @@ async fn pg_t25_pay01_payout_nets_seller_fee_receivable() {
         acct_bal(&svc, &account_seller_fee_receivable(&shop_id)).await,
         35_000
     );
+
+    db.cleanup().await;
+}
+
+/// T31: `get_seller_balance` (SQL + gRPC) must return `withdrawable_vnd = max(0, available_vnd - fee_receivable_vnd)`
+/// without locking or lazily creating `seller_fee_receivable:<shop>`:
+/// - no fee debt -> `withdrawable_vnd == available_vnd` (190,000);
+/// - available 190,000 + fee receivable 30,000 -> `available_vnd = 190_000`, `withdrawable_vnd = 160_000`;
+/// - fee receivable (220,000) > available (190,000) -> `available_vnd = 190_000`, `withdrawable_vnd = 0`.
+#[tokio::test]
+async fn pg_t31_seller_balance_withdrawable_vnd_nets_fee_receivable() {
+    let Some(db) =
+        TestDb::setup("pg_t31_seller_balance_withdrawable_vnd_nets_fee_receivable").await
+    else {
+        return;
+    };
+
+    let svc = db.service(5_000_000);
+    let grpc = PaymentGrpcServer::new(svc.clone(), common::test_auth());
+
+    let seller_balance_grpc = |shop_id: &str| {
+        let tok = common::sign_user_jwt(json!({
+            "sub": format!("seller-{shop_id}"),
+            "role": "seller",
+            "shop_id": shop_id,
+            "exp": Utc::now().timestamp() + 300,
+        }));
+        let mut req = tonic::Request::new(GetSellerBalanceRequest {
+            shop_id: shop_id.to_string(),
+        });
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(format!("Bearer {tok}")).unwrap(),
+        );
+        req
+    };
+
+    // 0. Read-only guarantee on a brand-new shop with zero entries: all balances are 0
+    // and get_seller_balance must not create any ledger_accounts row containing shop_id.
+    let shop_empty = format!("shop-t31-empty-{}", Uuid::new_v4());
+    let bal_empty = svc
+        .get_seller_balance(&shop_empty)
+        .await
+        .expect("get_seller_balance empty shop");
+    assert_eq!(bal_empty.pending_vnd, 0);
+    assert_eq!(bal_empty.available_vnd, 0);
+    assert_eq!(bal_empty.total_earned_vnd, 0);
+    assert_eq!(bal_empty.payout_pending_vnd, 0);
+    assert_eq!(bal_empty.withdrawable_vnd, 0);
+
+    let grpc_empty = grpc
+        .get_seller_balance(seller_balance_grpc(&shop_empty))
+        .await
+        .expect("grpc get_seller_balance empty shop")
+        .into_inner();
+    assert_eq!(grpc_empty.pending_vnd, 0);
+    assert_eq!(grpc_empty.available_vnd, 0);
+    assert_eq!(grpc_empty.total_earned_vnd, 0);
+    assert_eq!(grpc_empty.payout_pending_vnd, 0);
+    assert_eq!(grpc_empty.withdrawable_vnd, 0);
+
+    let empty_acct_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::BIGINT FROM ledger_accounts WHERE id LIKE $1")
+            .bind(format!("%{shop_empty}%"))
+            .fetch_one(&db.pool)
+            .await
+            .expect("count ledger_accounts for empty shop");
+    assert_eq!(
+        empty_acct_count, 0,
+        "get_seller_balance must be read-only and never create ledger_accounts rows"
+    );
+
+    // 1. No fee debt: available = 190,000 (subtotal 200,000 - commission 10,000), receivable balance = 0.
+    let shop_id = format!("shop-t31-{}", Uuid::new_v4());
+    let (_pay_id, ord_id) = setup_settled_vietqr_order(&svc, &shop_id, 200_000, 10_000, 0).await;
+    let rel = svc
+        .release_escrow(&ord_id, Some(&shop_id))
+        .await
+        .expect("release escrow");
+    assert_eq!(rel.released_amount_vnd, 190_000);
+
+    let bal_no_debt = svc
+        .get_seller_balance(&shop_id)
+        .await
+        .expect("get_seller_balance no debt");
+    assert_eq!(bal_no_debt.available_vnd, 190_000);
+    assert_eq!(bal_no_debt.withdrawable_vnd, 190_000);
+
+    let grpc_no_debt = grpc
+        .get_seller_balance(seller_balance_grpc(&shop_id))
+        .await
+        .expect("grpc get_seller_balance no debt")
+        .into_inner();
+    assert_eq!(grpc_no_debt.available_vnd, 190_000);
+    assert_eq!(grpc_no_debt.withdrawable_vnd, 190_000);
+
+    // 2. Create 30,000 seller_fee_receivable while available is held in a pending payout, then reject payout.
+    let payout1 = svc
+        .request_seller_payout(RequestSellerPayoutInput {
+            shop_id: shop_id.clone(),
+            amount_vnd: 190_000,
+            idempotency_key: format!("payout-t31-1-{}", Uuid::new_v4()),
+            requested_by_user_id: "seller-t31".to_string(),
+        })
+        .await
+        .expect("request full payout");
+    svc.record_return_shipping_fee(RecordReturnShippingFeeInput {
+        return_id: format!("ret-t31-30k-{}", Uuid::new_v4()),
+        order_id: format!("ord-ret-t31-30k-{}", Uuid::new_v4()),
+        shop_id: shop_id.clone(),
+        fee_vnd: 30_000,
+        bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
+        trace_id: "tr-t31-30k".to_string(),
+    })
+    .await
+    .expect("record 30k seller return shipping fee");
+    svc.decide_seller_payout(DecideSellerPayoutInput {
+        payout_id: payout1.id,
+        decision: PayoutDecision::Reject,
+        reason: "restore available for withdrawable balance check".to_string(),
+        decided_by_user_id: "admin-checker".to_string(),
+    })
+    .await
+    .expect("reject payout #1");
+
+    assert_eq!(
+        acct_bal(&svc, &account_seller_fee_receivable(&shop_id)).await,
+        30_000
+    );
+    let bal_with_debt = svc
+        .get_seller_balance(&shop_id)
+        .await
+        .expect("get_seller_balance with 30k debt");
+    assert_eq!(bal_with_debt.available_vnd, 190_000);
+    assert_eq!(bal_with_debt.withdrawable_vnd, 160_000);
+
+    let grpc_with_debt = grpc
+        .get_seller_balance(seller_balance_grpc(&shop_id))
+        .await
+        .expect("grpc get_seller_balance with 30k debt")
+        .into_inner();
+    assert_eq!(grpc_with_debt.available_vnd, 190_000);
+    assert_eq!(grpc_with_debt.withdrawable_vnd, 160_000);
+
+    // 3. Fee debt (220,000) > available (190,000) -> withdrawable_vnd floors at 0.
+    let shop_over = format!("shop-t31-over-{}", Uuid::new_v4());
+    let (_pay_over, ord_over) =
+        setup_settled_vietqr_order(&svc, &shop_over, 200_000, 10_000, 0).await;
+    svc.release_escrow(&ord_over, Some(&shop_over))
+        .await
+        .expect("release escrow overdebt shop");
+    let payout_over = svc
+        .request_seller_payout(RequestSellerPayoutInput {
+            shop_id: shop_over.clone(),
+            amount_vnd: 190_000,
+            idempotency_key: format!("payout-t31-over-{}", Uuid::new_v4()),
+            requested_by_user_id: "seller-t31-over".to_string(),
+        })
+        .await
+        .expect("request payout overdebt shop");
+    svc.record_return_shipping_fee(RecordReturnShippingFeeInput {
+        return_id: format!("ret-t31-220k-{}", Uuid::new_v4()),
+        order_id: format!("ord-ret-t31-220k-{}", Uuid::new_v4()),
+        shop_id: shop_over.clone(),
+        fee_vnd: 220_000,
+        bearer: ReturnFeeBearer::Seller,
+        buyer_withheld_vnd: None,
+        trace_id: "tr-t31-220k".to_string(),
+    })
+    .await
+    .expect("record 220k seller return shipping fee");
+    svc.decide_seller_payout(DecideSellerPayoutInput {
+        payout_id: payout_over.id,
+        decision: PayoutDecision::Reject,
+        reason: "restore available while debt exceeds available".to_string(),
+        decided_by_user_id: "admin-checker".to_string(),
+    })
+    .await
+    .expect("reject overdebt payout");
+
+    assert_eq!(
+        acct_bal(&svc, &account_seller_fee_receivable(&shop_over)).await,
+        220_000
+    );
+    let bal_over = svc
+        .get_seller_balance(&shop_over)
+        .await
+        .expect("get_seller_balance overdebt");
+    assert_eq!(bal_over.available_vnd, 190_000);
+    assert_eq!(bal_over.withdrawable_vnd, 0);
+
+    let grpc_over = grpc
+        .get_seller_balance(seller_balance_grpc(&shop_over))
+        .await
+        .expect("grpc get_seller_balance overdebt")
+        .into_inner();
+    assert_eq!(grpc_over.available_vnd, 190_000);
+    assert_eq!(grpc_over.withdrawable_vnd, 0);
+
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
 
     db.cleanup().await;
 }
