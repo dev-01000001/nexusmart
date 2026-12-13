@@ -23,9 +23,19 @@ Danh sách đối chiếu trực tiếp từ `Makefile` (`demo`, `seed`, `demo-r
 
 ### Tài nguyên khuyến nghị và số liệu thực tế
 
-- **RAM khuyến nghị:** Máy có **từ 8 GB RAM trống trở lên** để build mượt các service Rust (`payment`, `aiops`) và Next.js (`web`).
-- **RAM thực tế của `make demo` (21 container mặc định):** `<!-- đo trên máy sạch -->` _(chờ manager đo và điền sau bài thử trên máy sạch; tham khảo stack đủ 30 container gồm observability: ~3,7 GB RAM)_.
-- **Thời gian từ lúc clone đến lúc chạy được (`git clone` → `make demo` xong):** `<!-- đo trên máy sạch -->` _(chờ manager đo và điền sau bài thử trên máy sạch; lần build đầu từ mã nguồn tham khảo khoảng 17 phút tùy băng thông và CPU)_.
+- **RAM khuyến nghị:** Docker Desktop cấp cho VM ít nhất **6 GB RAM**, máy có **từ 8 GB RAM trống** trở lên để build mượt các service Rust (`payment`, `aiops`) và Next.js (`web`).
+- **Điều kiện đo trên máy sạch (sha `01f22b28`):** Mac M2 Pro 32 GB, Docker Desktop (engine `29.7.2`), VM 10 CPU / 19,5 GiB; build lạnh bằng `docker compose build --no-cache` với base image đã có sẵn trong máy.
+- **RAM thực tế của `make demo` (`docker stats`, 21 container mặc định):**
+  - 1 phút sau `up`: khoảng **1,1 GB**.
+  - Lúc nạp catalog: **2,0–2,6 GB**.
+  - Ổn định 3–6 phút sau seed: **2,6–2,8 GB** (Meilisearch và Postgres còn đang index); cao nhất ghi được **2,77 GB**; riêng Postgres khoảng **920 MB**.
+  - *(Tham khảo stack đủ 30 container gồm observability: ~**3,7 GB RAM**.)*
+- **Thời gian từ lúc clone đến lúc chạy được** (ước tính **22–24 phút** trong điều kiện đo trên):
+  - `git clone`: **1 phút 29 giây** (`.git` **226 MB**).
+  - Build lạnh 13 image (`docker compose build --no-cache`, base image đã có sẵn trong máy): **10 phút 24 giây**, không lỗi mạng.
+  - `make demo`: `up --wait` khoảng **1 phút**; seed đủ ba lớp khoảng **7 phút** (lần đo ở sha `01f22b28` dừng ở `catalog-gen` do lỗi `PRODUCT_GRPC_ADDR`, đã sửa trong bản này (xem Mục 7, lỗi số 5); sau khi tránh lỗi, chạy lại `make seed` hết **4 phút 28 giây**, gồm **19.878** sản phẩm catalog qua container `e2e`, khoảng **280 sp/s**, có tải Go module).
+  - Trong quá trình seed, script gặp **36 lần** HTTP `429` (rate limit admin users và seller media), tự chờ tối đa **55 giây** mỗi lần.
+- **Kiểm tra trình duyệt trên stack sạch (khung hình `390` và `1440`):** mua COD qua giao diện; người bán bấm **Chuẩn bị hàng**, **Tạo vận đơn**, **Xác nhận tạo vận đơn**; quản trị `/admin`; website cửa hàng đa ngành hiển thị ảnh thay thế — **0 lỗi console**, **0 phản hồi 4xx/5xx**.
 - **Ổ đĩa:** Khuyến nghị còn trống **15–20 GB** cho base image, build cache (Go, Rust, Node), 15 image build từ mã nguồn và các volume dữ liệu (PostgreSQL, pgvector, Meilisearch, Redis, NATS, SeaweedFS).
 
 ---
@@ -43,7 +53,7 @@ Lần build đầu tiên từ mã nguồn cần kết nối Internet ổn địn
 ### Lúc seed (`make seed`)
 
 - **Ảnh dữ liệu mẫu:** Bản clone sạch ở hồ sơ `dev` mặc định **không cần mạng ngoài** vì tự sinh ảnh thay thế PNG tại chỗ (xem Mục 6). Chỉ khi muốn tải ảnh thật bằng `tools/seed/fetch-images.mjs` mới cần mạng ngoài (Pixabay API / Openverse).
-- **Nạp 20.000 sản phẩm tìm kiếm (`SEED_CATALOG_COUNT=20000`):** Khi chạy qua container `e2e`, lần đầu cần kéo image `golang:1.22-alpine` và tải Go modules của `tools/catalog-gen` nếu chưa có cache. (Có thể đặt `SEED_CATALOG_COUNT=0` để bỏ qua bước này.)
+- **Nạp 20.000 sản phẩm tìm kiếm (`SEED_CATALOG_COUNT=20000`):** `catalog-gen` chạy qua container `e2e` tải Go module (`proxy.golang.org`) khi chưa có `GOMODCACHE` (và kéo image `golang:1.22-alpine` nếu chưa có), nên `make seed` cũng cần mạng ngoài. Đặt `SEED_CATALOG_COUNT=0` để bỏ bước này.
 
 > Sau khi đã build image và nạp dữ liệu mẫu xong, toàn bộ hệ thống mặc định chạy ở chế độ mock (`LLM_MODE=mock`, `EMBEDDING_MODE=mock`, `VIETQR_MODE=mock`, `ZALOPAY_MODE=mock`, `GHN_MODE=mock`, `GHTK_MODE=mock`, `CF_MODE=mock`, `SMS_MODE=mock`, `AIOPS_DRY_RUN=true`) nên có thể trình diễn không cần Internet và không cần API key trả phí.
 
@@ -145,14 +155,17 @@ make demo-reset
      - Một tệp cửa hàng trong `tools/seed/data/shops/*.json` tham chiếu khoá ảnh chưa có trong `tools/seed/data/images.json` — xem mục `manifest=[...]` ở dòng `[abort]` để bổ sung.
 5. **`catalog-gen ... dial tcp [::1]:50052: connect: connection refused` (lỗi đã sửa từ bản này):**
    - Trước bản này, `tools/seed/seed.mjs` đọc nhầm biến `PRODUCT_GRPC_ADDR=localhost:50052` trong `.env` nên chạy `go run ./cmd/catalog-gen` trên máy host thay vì container `e2e`, trong khi cổng gRPC `50052` không mở ra host. Từ bản này lỗi đã được sửa (`seed.mjs` chạy mặc định qua `docker compose --profile e2e` và chỉ chạy trực tiếp trên host khi đặt rõ `SEED_CATALOG_HOST_GRPC_ADDR`). Nếu vẫn gặp lỗi trên nhánh cũ, hãy cập nhật mã nguồn mới nhất hoặc bỏ `SEED_CATALOG_HOST_GRPC_ADDR` khi chạy qua Docker Compose.
+6. **`make seed` in `[429] Rate limited ... waiting NNNNms`:**
+   - Khi thấy thông báo này, seed đang tự chờ rồi thử lại (tối đa 6 lần, mỗi lần chờ tới khoảng 55 giây). Đây là hành vi bình thường, không cần làm gì, seed vẫn chạy xong.
 
 ---
 
 ## 8. Trợ lý AI khi không có khoá
 
-<!-- manager kiểm trên stack -->
+Hành vi của `services/assistant` đối chiếu trực tiếp từ mã nguồn, `.env.example` và kết quả kiểm tra thực tế trên stack sạch:
 
-Hành vi của `services/assistant` đối chiếu trực tiếp từ mã nguồn và `.env.example`:
+- **Kết quả kiểm tra thực tế trên stack sạch (`LLM_MODE=mock` mặc định):**
+  - Khi hỏi `"Tư vấn giúp tôi áo thun chạy bộ size M"` trên website cửa hàng `sai-gon`, Trợ lý AI trả lời: `"Dưới đây là các sản phẩm phù hợp hiện có tại cửa hàng:"`, kèm **3 sản phẩm thật** của cửa hàng (giá, giá Flash Sale, phân loại, còn hàng), tiếp theo là `"Nếu bạn muốn thêm sản phẩm vào giỏ hàng, hãy cho biết tên sản phẩm, phân loại và số lượng mong muốn."` và **3 thẻ sản phẩm**.
 
 - **Cấu hình mặc định sau `make demo` (`LLM_MODE=mock`, `EMBEDDING_MODE=mock`):**
   - `.env.example:332,338` đặt `LLM_MODE=mock` và `ANTHROPIC_API_KEY=sandbox-anthropic-api-key-placeholder`; `.env.example:245,249` đặt `EMBEDDING_MODE=mock` và `EMBEDDING_API_KEY=` (rỗng). Khi bỏ trống biến môi trường, `services/assistant/internal/config/config.go:109,114,120-121` cũng mặc định `LLM_MODE=mock`, `EMBEDDING_MODE=mock` và khoá rỗng.
