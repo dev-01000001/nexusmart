@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { formatDateTimeVi } from "@/lib/format";
 import type { SessionUser } from "@/lib/server/session";
+import { cn } from "@/lib/utils";
 import {
   getShopStatusLabel,
   resolvePresentationShopKey,
@@ -20,6 +21,7 @@ import {
 import {
   SELLER_CHAT_UNREAD_SYNC_EVENT,
   SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+  bellBadgeReserveClass,
   extractSellerChatUnreadSync,
   extractSellerNotificationsUnreadSync,
   formatBellAriaLabel,
@@ -263,7 +265,10 @@ export function SellerShell({
               variant="ghost"
               size="icon-sm"
               asChild
-              className="size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8"
+              className={cn(
+                "size-10 shrink-0 text-topbar-foreground hover:bg-topbar-input hover:text-white md:size-8",
+                bellBadgeReserveClass(bellBadge)
+              )}
             >
               <Link href="/seller/engagement?tab=notifications" aria-label={bellAriaLabel}>
                 <span className="relative inline-flex items-center justify-center">
@@ -271,7 +276,7 @@ export function SellerShell({
                   {bellBadge ? (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs leading-4 font-semibold text-brand-foreground tabular-nums"
+                      className="pointer-events-none absolute -top-2 left-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-xs leading-4 font-semibold text-brand-foreground tabular-nums"
                     >
                       {bellBadge}
                     </span>

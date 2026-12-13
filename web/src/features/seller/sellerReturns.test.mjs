@@ -8,6 +8,7 @@ import { readBoundedBody } from "../../lib/server/proxy-security.ts";
 import {
   SELLER_CHAT_UNREAD_SYNC_EVENT,
   SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,
+  bellBadgeReserveClass,
   buildSellerOwnerContactPayload,
   classifySellerChatMessage,
   clearConversationUnreadInList,
@@ -890,6 +891,11 @@ test("formatBellBadge, formatBellAriaLabel, and notification unread sync extract
   assert.equal(formatBellBadge(undefined), "");
   assert.equal(formatBellAriaLabel(undefined), "Thông báo");
 
+  assert.equal(bellBadgeReserveClass(""), "");
+  assert.equal(bellBadgeReserveClass("5"), "");
+  assert.equal(bellBadgeReserveClass("91"), "mr-2");
+  assert.equal(bellBadgeReserveClass("99+"), "mr-4");
+
   assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 3 }), 3);
   assert.equal(extractSellerNotificationsUnreadSync({ unreadNotifications: 0 }), 0);
   assert.equal(
@@ -921,6 +927,7 @@ test("SellerShell listens to SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT and SellerIn
   assert.ok(shellSrc.includes("extractSellerNotificationsUnreadSync"));
   assert.ok(shellSrc.includes("formatBellBadge"));
   assert.ok(shellSrc.includes("formatBellAriaLabel"));
+  assert.ok(shellSrc.includes("bellBadgeReserveClass"));
   assert.match(shellSrc, /window\.addEventListener\(SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
   assert.match(shellSrc, /window\.removeEventListener\(\s*SELLER_NOTIFICATIONS_UNREAD_SYNC_EVENT,/);
   assert.ok(shellSrc.includes("unreadNotificationsCount"));

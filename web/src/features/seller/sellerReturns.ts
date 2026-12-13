@@ -618,6 +618,16 @@ export function formatBellAriaLabel(count: number | null | undefined): string {
   return n === 0 ? "Thông báo" : `Thông báo, ${n} chưa đọc`;
 }
 
+/**
+ * Reserves horizontal room to the right of the topbar bell button when a 2+ character
+ * badge (`"91"`, `"99+"`) extends past the button edge toward the account menu trigger.
+ */
+export function bellBadgeReserveClass(label: string): string {
+  if (label.length >= 3) return "mr-4";
+  if (label.length === 2) return "mr-2";
+  return "";
+}
+
 /** Validates optional POST /api/seller/chat/conversations/[id]/read body. */
 export function validateMarkReadPayload(raw: unknown): MarkReadValidation {
   if (raw === undefined || raw === null) {
