@@ -7,7 +7,6 @@ import type {
   GatewayRefund,
   GatewayReturnRequest,
   GatewayShipment,
-  GatewayShipmentEvent,
 } from "@/lib/gateway-types";
 import type { GwProduct } from "@/lib/catalog-map";
 import { loadOrderCatalogLookups } from "@/lib/catalog";
@@ -127,7 +126,6 @@ export interface BuyerOrderDetailResult {
   suggestedProducts: Product[];
   shop?: Shop;
   shipment: GatewayShipment | null;
-  shipmentEvents: GatewayShipmentEvent[];
   returnShipment: GatewayShipment | null;
   returnRequest: GatewayReturnRequest | null;
   refunds: GatewayRefund[];
@@ -169,9 +167,7 @@ export async function fetchBuyerOrder(
   const canEditAddr = canBuyerUpdateOrderAddressB26(raw);
 
   const [shipRes, retShipRes, retRes, refundsRes, reviewsRes, addrRes] = await Promise.allSettled([
-    gw<{ shipment?: GatewayShipment | null; events?: GatewayShipmentEvent[] }>(
-      `/api/v1/shipping/shipments/${encodedId}`
-    ),
+    gw<{ shipment?: GatewayShipment | null }>(`/api/v1/shipping/shipments/${encodedId}`),
     gw<{ shipment?: GatewayShipment | null }>(`/api/v1/shipping/shipments/${encodedId}`, {
       query: { direction: "RETURN" },
     }),
@@ -196,7 +192,6 @@ export async function fetchBuyerOrder(
     suggestedProducts,
     shop: opts.siteShop ?? undefined,
     shipment: shipRes.status === "fulfilled" ? (shipRes.value.shipment ?? null) : null,
-    shipmentEvents: shipRes.status === "fulfilled" ? (shipRes.value.events ?? []) : [],
     returnShipment: retShipRes.status === "fulfilled" ? (retShipRes.value.shipment ?? null) : null,
     returnRequest,
     refunds:

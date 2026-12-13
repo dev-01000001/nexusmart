@@ -95,6 +95,7 @@ import {
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
   resolveSellerTotalEarnedHint,
+  resolveWithdrawableHint,
   resolveWithdrawableVnd,
   validateWithdrawAmountInput,
   withdrawableShortfallVnd,
@@ -428,6 +429,12 @@ export function SellerFinanceClient({
   const availableVnd = balance?.available_vnd ?? 0;
   const withdrawableVnd = resolveWithdrawableVnd(balance);
   const withdrawableShortfall = withdrawableShortfallVnd(balance);
+  const withdrawableHint = resolveWithdrawableHint({
+    hasBalance: Boolean(balance),
+    withdrawableVnd,
+    shortfallVnd: withdrawableShortfall,
+    availableVnd,
+  });
   const pendingVnd = balance?.pending_vnd ?? 0;
   const payoutPendingVnd = balance?.payout_pending_vnd ?? 0;
   const totalEarnedVnd = balance?.total_earned_vnd ?? 0;
@@ -598,15 +605,12 @@ export function SellerFinanceClient({
                 {
                   label: "Có thể rút",
                   value: balance ? <Money vnd={withdrawableVnd} size="lg" /> : EMPTY_DASH,
-                  hint: !balance ? (
-                    "Chờ đồng bộ từ dịch vụ thanh toán"
-                  ) : withdrawableShortfall > 0 ? (
-                    <span className="tabular-nums">
-                      {`Đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}`}
-                    </span>
-                  ) : (
-                    "Có thể tạo lệnh rút về ngân hàng"
-                  ),
+                  hint:
+                    balance && withdrawableShortfall > 0 ? (
+                      <span className="tabular-nums">{withdrawableHint}</span>
+                    ) : (
+                      withdrawableHint
+                    ),
                 },
                 {
                   label: "Đang rút",
@@ -737,7 +741,7 @@ export function SellerFinanceClient({
                       <EmptyState
                         icon={Banknote}
                         title="Chưa có yêu cầu rút tiền nào"
-                        description="Khi có số dư khả dụng và tài khoản ngân hàng đã xác minh, bạn có thể tạo yêu cầu rút tiền về ngân hàng."
+                        description="Khi có số dư có thể rút và tài khoản ngân hàng đã xác minh, chọn Tạo yêu cầu rút tiền để rút về ngân hàng."
                         className="shadow-none"
                       />
                     </div>
@@ -1508,7 +1512,7 @@ export function SellerFinanceClient({
                       <AlertDescription className="space-y-2">
                         <p>
                           {payoutReadiness.reason === "no_bank"
-                            ? "Bạn cần liên kết và xác thực OTP tài khoản ngân hàng nhận tiền trước khi tạo yêu cầu rút tiền."
+                            ? "Cần liên kết tài khoản ngân hàng nhận tiền và xác thực bằng mã OTP trước khi tạo yêu cầu rút tiền."
                             : "Tài khoản ngân hàng hiện chưa ở trạng thái đã xác minh. Vui lòng hoàn tất xác thực OTP hoặc chờ quản trị viên duyệt."}
                         </p>
                         <div className="flex flex-wrap gap-2 pt-1">

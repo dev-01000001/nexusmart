@@ -23,7 +23,6 @@ import type {
   GatewayRefund,
   GatewayReturnRequest,
   GatewayShipment,
-  GatewayShipmentEvent,
 } from "@/lib/gateway-types";
 import { ApiError, api } from "@/lib/api";
 import {
@@ -308,7 +307,6 @@ export interface OrderDetailClientViewProps {
   initialOrder: OrderView | null;
   suggestedProducts: Product[];
   initialShipment?: GatewayShipment | null;
-  initialShipmentEvents?: GatewayShipmentEvent[];
   initialReturnShipment?: GatewayShipment | null;
   initialReturnRequest?: GatewayReturnRequest | null;
   initialRefunds?: GatewayRefund[];

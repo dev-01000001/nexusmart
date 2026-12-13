@@ -14,6 +14,7 @@ import {
   mintClientPayoutIdempotencyKey,
   parseWithdrawAmountVnd,
   resolveSellerTotalEarnedHint,
+  resolveWithdrawableHint,
   resolveWithdrawableVnd,
   summarizeSellerSettledDeductions,
   validateWithdrawAmountInput,
@@ -442,18 +443,66 @@ test("evaluateSellerPayoutReadiness blocks withdrawal when resolved withdrawable
   );
 });
 
+test("resolveWithdrawableHint covers missing balance, fee shortfall, positive balance, and zero balance", () => {
+  assert.equal(
+    resolveWithdrawableHint({
+      hasBalance: false,
+      withdrawableVnd: 0,
+      shortfallVnd: 0,
+      availableVnd: 0,
+    }),
+    "Chờ đồng bộ từ dịch vụ thanh toán"
+  );
+
+  assert.equal(
+    resolveWithdrawableHint({
+      hasBalance: true,
+      withdrawableVnd: 750_000,
+      shortfallVnd: 250_000,
+      availableVnd: 1_000_000,
+    }),
+    "Đã trừ 250.000₫ phí còn nợ từ số dư khả dụng 1.000.000₫"
+  );
+
+  assert.equal(
+    resolveWithdrawableHint({
+      hasBalance: true,
+      withdrawableVnd: 0,
+      shortfallVnd: 300_000,
+      availableVnd: 300_000,
+    }),
+    "Đã trừ 300.000₫ phí còn nợ từ số dư khả dụng 300.000₫"
+  );
+
+  assert.equal(
+    resolveWithdrawableHint({
+      hasBalance: true,
+      withdrawableVnd: 500_000,
+      shortfallVnd: 0,
+      availableVnd: 500_000,
+    }),
+    "Có thể tạo yêu cầu rút tiền về ngân hàng"
+  );
+
+  const zeroNoDebtHint = resolveWithdrawableHint({
+    hasBalance: true,
+    withdrawableVnd: 0,
+    shortfallVnd: 0,
+    availableVnd: 0,
+  });
+  assert.equal(zeroNoDebtHint, "Chưa có số dư có thể rút");
+  assert.equal(zeroNoDebtHint.includes("Có thể tạo"), false);
+});
+
 test("SellerFinanceClient wires withdrawableVnd to payout validation and displays Có thể rút", () => {
   const dir = dirname(fileURLToPath(import.meta.url));
   const clientSrc = readFileSync(resolve(dir, "SellerFinanceClient.tsx"), "utf8");
   assert.ok(clientSrc.includes("resolveWithdrawableVnd(balance)"));
   assert.ok(clientSrc.includes("withdrawableShortfallVnd(balance)"));
+  assert.ok(clientSrc.includes("resolveWithdrawableHint("));
   assert.ok(clientSrc.includes("availableVnd: withdrawableVnd"));
   assert.ok(clientSrc.includes("validateWithdrawAmountInput(withdrawAmountRaw, withdrawableVnd)"));
   assert.ok(clientSrc.includes('label: "Có thể rút"'));
   assert.ok(clientSrc.includes("Rút tối đa {formatVnd(withdrawableVnd)}"));
-  assert.ok(
-    clientSrc.includes(
-      "Đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}"
-    )
-  );
+  assert.ok(clientSrc.includes('<span className="tabular-nums">{withdrawableHint}</span>'));
 });
