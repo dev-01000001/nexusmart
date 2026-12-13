@@ -18,6 +18,7 @@ use nexusmart_payment::domain::{
     order_cancel_refund_key, order_cancel_surcharge_refund_key, CreatePaymentInput,
     CreateRefundInput, ListRefundsFilter, ListSellerLedgerFilter, PaymentMethod,
     RecordReturnShippingFeeInput, ReturnFeeBearer, SettleRefundInput, ShopAllocationInput,
+    SubmitRefundBankAccountInput,
 };
 use nexusmart_payment::error::PaymentError;
 use nexusmart_payment::grpc::pb::payment_service_server::PaymentService as PaymentServiceTrait;
@@ -1370,6 +1371,413 @@ async fn pg_t27i_legacy_aborted_surcharge_refund_replay_and_amount_mismatch() {
             .await
             .unwrap();
     assert_eq!(refund_rows_after_mismatch, 1);
+    assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
+
+    db.cleanup().await;
+}
+
+fn with_user_auth<T>(msg: T, user_id: &str, role: &str, shop_id: Option<&str>) -> Request<T> {
+    let exp = (Utc::now() + chrono::Duration::minutes(5)).timestamp();
+    let mut claims = json!({
+        "sub": user_id,
+        "role": role,
+        "exp": exp,
+    });
+    if let Some(sid) = shop_id {
+        claims["shop_id"] = json!(sid);
+    }
+    let token = common::sign_user_jwt(claims);
+    let mut req = Request::new(msg);
+    req.metadata_mut().insert(
+        "authorization",
+        MetadataValue::try_from(format!("Bearer {token}")).unwrap(),
+    );
+    req
+}
+
+/// T27j: `list_refunds(order_id)` MUST return primary AND address-surcharge refund legs belonging
+/// to that order (matched strictly by shared non-empty `order_code` + same `shop_id` + same buyer
+/// `user_id`, scoped to `address-surcharge:%` allocations), while preserving object-level authz,
+/// sibling isolation, pagination `total`, and `status` filtering.
+#[tokio::test]
+async fn pg_t27j_list_refunds_includes_surcharge_legs_with_object_authz_and_status_filter() {
+    let Some(db) = TestDb::setup("pg_t27j_list_refunds").await else {
+        return;
+    };
+    let svc = PaymentService::new(db.pool.clone(), db.base_config(), Metrics::new());
+    let grpc = PaymentGrpcServer::new(svc.clone(), common::test_auth());
+
+    let buyer_a = "buyer-t27j-a";
+    let buyer_b = "buyer-t27j-b";
+    let shop_a = "shop-t27j-a";
+    let shop_b = "shop-t27j-b";
+
+    let ord_a = "ord-t27j-a";
+    let ord_a_code = "NM-20261213-T27J01";
+    let ord_b = "ord-t27j-sibling";
+    let ord_b_code = "NM-20261213-T27J02";
+    let grp_ab = "grp-t27j-ab";
+
+    // 1. Multi-shop payment P1 covering ord_a (338,000 VND, shop_a) and sibling ord_b (100,000 VND, shop_b).
+    let p1 = svc
+        .create_payment(CreatePaymentInput {
+            order_group_id: grp_ab.to_string(),
+            order_id: grp_ab.to_string(),
+            user_id: buyer_a.to_string(),
+            amount_vnd: 438_000,
+            method: PaymentMethod::VietQr,
+            shop_allocations: vec![
+                ShopAllocationInput {
+                    order_id: Some(ord_a.to_string()),
+                    order_code: Some(ord_a_code.to_string()),
+                    shop_id: shop_a.to_string(),
+                    subtotal_vnd: 318_000,
+                    commission_vnd: 15_900,
+                    shipping_fee_vnd: 20_000,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+                ShopAllocationInput {
+                    order_id: Some(ord_b.to_string()),
+                    order_code: Some(ord_b_code.to_string()),
+                    shop_id: shop_b.to_string(),
+                    subtotal_vnd: 90_000,
+                    commission_vnd: 4_500,
+                    shipping_fee_vnd: 10_000,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                },
+            ],
+            expires_at: None,
+            idempotency_key: Some("checkout:grp-t27j-ab".to_string()),
+            supersede_previous: false,
+            sales_channel: "MARKETPLACE".to_string(),
+            storefront_shop_id: String::new(),
+            trace_id: "tr-t27j-p1".to_string(),
+        })
+        .await
+        .unwrap();
+    confirm_vietqr(&svc, p1.payment.id, grp_ab, 438_000).await;
+
+    // 2. Two address-surcharge payments on ord_a sharing ord_a's exact `order_code` (as order-service sends).
+    let sur_1 = "address-surcharge:ch-t27j-1";
+    let sur_2 = "address-surcharge:ch-t27j-2";
+    let mut sur_ids = Vec::new();
+    for (sur_ref, amt) in [(sur_1, 8_000_i64), (sur_2, 5_000_i64)] {
+        let p_sur = svc
+            .create_payment(CreatePaymentInput {
+                order_group_id: sur_ref.to_string(),
+                order_id: sur_ref.to_string(),
+                user_id: buyer_a.to_string(),
+                amount_vnd: amt,
+                method: PaymentMethod::VietQr,
+                shop_allocations: vec![ShopAllocationInput {
+                    order_id: Some(sur_ref.to_string()),
+                    order_code: Some(ord_a_code.to_string()),
+                    shop_id: shop_a.to_string(),
+                    subtotal_vnd: 0,
+                    commission_vnd: 0,
+                    shipping_fee_vnd: amt,
+                    platform_discount_vnd: 0,
+                    sales_channel: "MARKETPLACE".to_string(),
+                    storefront_shop_id: String::new(),
+                }],
+                expires_at: None,
+                idempotency_key: Some(sur_ref.to_string()),
+                supersede_previous: false,
+                sales_channel: "MARKETPLACE".to_string(),
+                storefront_shop_id: String::new(),
+                trace_id: format!("tr-t27j-{sur_ref}"),
+            })
+            .await
+            .unwrap();
+        confirm_vietqr(&svc, p_sur.payment.id, sur_ref, amt).await;
+        sur_ids.push(p_sur.payment.id);
+    }
+    let p2_id = sur_ids[0];
+    let p3_id = sur_ids[1];
+
+    // 3. Create refunds for ord_a (P1=338k, P2=8k, P3=5k) AND sibling ord_b (100k).
+    let r_p1 = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p1.payment.id),
+            order_id: ord_a.to_string(),
+            amount_vnd: 338_000,
+            reason: "order_cancelled_auto_refund".to_string(),
+            idempotency_key: order_cancel_refund_key(ord_a),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27j-r1".to_string(),
+        })
+        .await
+        .unwrap();
+    let r_p2 = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p2_id),
+            order_id: sur_1.to_string(),
+            amount_vnd: 8_000,
+            reason: "order_cancelled_auto_refund".to_string(),
+            idempotency_key: order_cancel_surcharge_refund_key(ord_a, p2_id),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27j-r2".to_string(),
+        })
+        .await
+        .unwrap();
+    let r_p3 = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p3_id),
+            order_id: sur_2.to_string(),
+            amount_vnd: 5_000,
+            reason: "order_cancelled_auto_refund".to_string(),
+            idempotency_key: order_cancel_surcharge_refund_key(ord_a, p3_id),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27j-r3".to_string(),
+        })
+        .await
+        .unwrap();
+    let _r_sib = svc
+        .create_refund(CreateRefundInput {
+            payment_id: Some(p1.payment.id),
+            order_id: ord_b.to_string(),
+            amount_vnd: 100_000,
+            reason: "order_cancelled_auto_refund".to_string(),
+            idempotency_key: order_cancel_refund_key(ord_b),
+            created_by_service: true,
+            require_approval_if_large: false,
+            requested_by: None,
+            trace_id: "tr-t27j-rsib".to_string(),
+        })
+        .await
+        .unwrap();
+
+    // 4. Buyer A (owner) sees ALL 3 legs of ord_a (338k + 8k + 5k = 351k), total=3, NEVER sibling ord_b.
+    let buyer_a_list = grpc
+        .list_refunds(with_user_auth(
+            ListRefundsRequest {
+                status: 0,
+                order_id: ord_a.to_string(),
+                order_code: String::new(),
+                page: 1,
+                page_size: 20,
+            },
+            buyer_a,
+            "buyer",
+            None,
+        ))
+        .await
+        .expect("buyer A ListRefunds(ord_a)")
+        .into_inner();
+    assert_eq!(buyer_a_list.total, 3);
+    assert_eq!(buyer_a_list.refunds.len(), 3);
+    let buyer_a_sum: i64 = buyer_a_list.refunds.iter().map(|r| r.amount_vnd).sum();
+    assert_eq!(buyer_a_sum, 351_000);
+    assert!(buyer_a_list
+        .refunds
+        .iter()
+        .all(|r| r.order_code == ord_a_code && r.order_id != ord_b));
+
+    // Pagination check: page_size=2 -> page 1 has 2 items (total=3), page 2 has 1 item (total=3).
+    let page1 = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: None,
+            order_id: Some(ord_a.to_string()),
+            order_code: None,
+            page: 1,
+            page_size: 2,
+        })
+        .await
+        .unwrap();
+    let page2 = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: None,
+            order_id: Some(ord_a.to_string()),
+            order_code: None,
+            page: 2,
+            page_size: 2,
+        })
+        .await
+        .unwrap();
+    assert_eq!(page1.total, 3);
+    assert_eq!(page1.refunds.len(), 2);
+    assert_eq!(page2.total, 3);
+    assert_eq!(page2.refunds.len(), 1);
+
+    // Direct query by `address-surcharge:ch-t27j-1` returns ONLY sur_1 (total=1, NOT sur_2!).
+    let sur1_only = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: None,
+            order_id: Some(sur_1.to_string()),
+            order_code: None,
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .unwrap();
+    assert_eq!(sur1_only.total, 1);
+    assert_eq!(sur1_only.refunds[0].id, r_p2.refund.id);
+
+    // Sibling ord_b sees ONLY its own 100k refund (NEVER ord_a's surcharges).
+    let sib_list = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: None,
+            order_id: Some(ord_b.to_string()),
+            order_code: None,
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .unwrap();
+    assert_eq!(sib_list.total, 1);
+    assert_eq!(sib_list.refunds[0].amount_vnd, 100_000);
+
+    // 5. Object-level authz: Buyer B, Seller of another shop, Seller of same shop, and Moderator
+    //    (staff without refunds.read) MUST receive PermissionDenied when querying by ord_a OR by sur_1!
+    for (uid, role, sid) in [
+        (buyer_b, "buyer", None),
+        ("seller-other", "seller", Some("shop-other")),
+        ("seller-a", "seller", Some(shop_a)),
+        ("mod-1", "moderator", None),
+    ] {
+        for q_oid in [ord_a, sur_1] {
+            let err = grpc
+                .list_refunds(with_user_auth(
+                    ListRefundsRequest {
+                        status: 0,
+                        order_id: q_oid.to_string(),
+                        order_code: String::new(),
+                        page: 1,
+                        page_size: 20,
+                    },
+                    uid,
+                    role,
+                    sid,
+                ))
+                .await
+                .expect_err("non-owner without refunds.read must be denied");
+            assert_eq!(
+                err.code(),
+                tonic::Code::PermissionDenied,
+                "caller ({uid}/{role}) querying {q_oid} expected PermissionDenied, got {err:?}"
+            );
+        }
+    }
+
+    // 6. Buyer A submits bank account for EVERY leg -> buyer sees masked only, admin sees full bank
+    //    account on all 3 legs, and admin settles R1 without a manual note!
+    for rf_id in [r_p1.refund.id, r_p2.refund.id, r_p3.refund.id] {
+        let updated = svc
+            .submit_refund_bank_account(SubmitRefundBankAccountInput {
+                refund_id: rf_id,
+                caller_user_id: buyer_a.to_string(),
+                bank_code: "VCB".to_string(),
+                bank_account_number: "012345678901".to_string(),
+                bank_account_name: "NGUYEN VAN A".to_string(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(updated.bank_code.as_deref(), Some("VCB"));
+        assert_eq!(updated.bank_account_masked.as_deref(), Some("****8901"));
+    }
+
+    let admin_list = grpc
+        .list_refunds(with_user_auth(
+            ListRefundsRequest {
+                status: 0,
+                order_id: ord_a.to_string(),
+                order_code: String::new(),
+                page: 1,
+                page_size: 20,
+            },
+            "admin-1",
+            "admin",
+            None,
+        ))
+        .await
+        .expect("admin ListRefunds(ord_a)")
+        .into_inner();
+    assert_eq!(admin_list.total, 3);
+    assert!(admin_list
+        .refunds
+        .iter()
+        .all(|r| r.bank_account_number == "012345678901"));
+
+    // 7. Settle ONLY R1 (with empty note -> succeeds because bank account was submitted!),
+    //    then verify status filter (`completed` vs `pending`).
+    let settled_r1 = svc
+        .settle_refund(SettleRefundInput {
+            refund_id: r_p1.refund.id,
+            provider_refund_id: "FT-T27J-R1".to_string(),
+            note: String::new(),
+            idempotency_key: format!("settle-t27j-r1-{}", Uuid::new_v4()),
+            trace_id: "tr-t27j-settle-r1".to_string(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(settled_r1.refund.status, "completed");
+
+    let done_only = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: Some("completed".to_string()),
+            order_id: Some(ord_a.to_string()),
+            order_code: None,
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .unwrap();
+    assert_eq!(done_only.total, 1);
+    assert_eq!(done_only.refunds[0].id, r_p1.refund.id);
+
+    let pending_only = svc
+        .list_refunds(ListRefundsFilter {
+            caller_user_id: Some(buyer_a.to_string()),
+            is_admin: false,
+            status: Some("pending".to_string()),
+            order_id: Some(ord_a.to_string()),
+            order_code: None,
+            page: 1,
+            page_size: 20,
+        })
+        .await
+        .unwrap();
+    assert_eq!(pending_only.total, 2);
+    let pending_sum: i64 = pending_only.refunds.iter().map(|r| r.amount_vnd).sum();
+    assert_eq!(pending_sum, 13_000);
+
+    // Settle surcharge legs R2 & R3 with empty note -> both succeed without manual note!
+    for (rf_id, ref_code) in [
+        (r_p2.refund.id, "FT-T27J-R2"),
+        (r_p3.refund.id, "FT-T27J-R3"),
+    ] {
+        let s = svc
+            .settle_refund(SettleRefundInput {
+                refund_id: rf_id,
+                provider_refund_id: ref_code.to_string(),
+                note: String::new(),
+                idempotency_key: format!("settle-t27j-{rf_id}"),
+                trace_id: format!("tr-t27j-settle-{rf_id}"),
+            })
+            .await
+            .unwrap();
+        assert_eq!(s.refund.status, "completed");
+    }
     assert!(svc.get_ledger_summary(None).await.unwrap().is_balanced);
 
     db.cleanup().await;

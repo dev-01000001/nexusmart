@@ -2,6 +2,7 @@
 // Zero React/Next runtime imports so unit tests can import directly under node --test.
 
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
+import { resolveBuyerReturnRefundSummary } from "../account/orderMeta.ts";
 import { isValidResourceId, validateEvidenceUrls } from "./sellerValidation.ts";
 
 export type SellerReturnDecision = "ACCEPT_REFUND" | "ACCEPT_RETURN" | "EXCHANGE" | "REJECT";
@@ -97,11 +98,15 @@ export type SellerReturnAmountDisplay =
 /**
  * Resolves how money/type is presented for a seller return request.
  * EXCHANGE creates a 0-VND replacement order with no refund, so it never returns a refund amount.
+ * REFUND shares `resolveBuyerReturnRefundSummary` so pre-REFUNDING deducts buyer-borne return
+ * shipping fee identically to buyer UI and REFUNDING/REFUNDED never double-deducts (T27j F3).
  */
 export function getSellerReturnAmountDisplay(ret: {
   return_type?: string | null;
   status?: string | null;
   refund_amount_vnd?: number | null;
+  return_fee_vnd?: number | null;
+  return_fee_bearer?: string | null;
 }): SellerReturnAmountDisplay {
   if (isSellerExchangeReturn(ret)) {
     return {
@@ -113,8 +118,8 @@ export function getSellerReturnAmountDisplay(ret: {
       detailValue: "Đổi sang phân loại khác, không hoàn tiền",
     };
   }
-  const raw = Number(ret.refund_amount_vnd ?? 0);
-  const refundAmountVnd = Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
+  const summary = resolveBuyerReturnRefundSummary(ret);
+  const refundAmountVnd = summary.netRefundAmountVnd ?? 0;
   return {
     isExchange: false,
     refundAmountVnd,

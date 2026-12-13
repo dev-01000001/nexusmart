@@ -503,8 +503,14 @@ export function localizeRefundReason(raw: string | null | undefined): string {
   if (lower === "buyer_cancelled") return "Khách hàng hủy đơn hàng";
   if (lower === "seller_cancelled") return "Cửa hàng hủy đơn hàng";
   if (lower === "admin_cancelled") return "Quản trị viên hủy đơn hàng";
+  if (
+    lower === "address update aborted surcharge refund" ||
+    lower.startsWith("address update aborted:")
+  ) {
+    return "Hoàn phụ phí đổi địa chỉ do yêu cầu đổi địa chỉ bị hủy";
+  }
 
-  return trimmed;
+  return trimmed.replace(/address-surcharge:[a-z0-9_-]+/gi, "phụ phí đổi địa chỉ");
 }
 
 const BUYER_UPDATED_ADDRESS_NOTE_RE =
@@ -1407,21 +1413,25 @@ export function resolveBuyerReturnRefundSummary(
         isNetFinalized: true,
       };
     }
-    const activeRefund = (refunds ?? []).find((r) => {
+    let activeRefundTotal = 0;
+    for (const r of refunds ?? []) {
       const st = normalizeEnumSuffix(r?.status ?? undefined, "REFUND_STATUS_");
-      return (
+      if (
         st !== "FAILED" &&
         st !== "REJECTED" &&
         typeof r?.amount_vnd === "number" &&
+        Number.isFinite(r.amount_vnd) &&
         r.amount_vnd > 0
-      );
-    });
-    if (activeRefund && typeof activeRefund.amount_vnd === "number") {
+      ) {
+        activeRefundTotal += Math.trunc(r.amount_vnd);
+      }
+    }
+    if (activeRefundTotal > 0) {
       return {
         buyerPaysReturnFee,
         returnFeeVnd,
         returnFeeBearer,
-        netRefundAmountVnd: Math.trunc(activeRefund.amount_vnd),
+        netRefundAmountVnd: activeRefundTotal,
         isNetFinalized: true,
       };
     }

@@ -5029,6 +5029,31 @@ impl PaymentService {
                           WHERE a2.payment_id = p.id
                       ) = 1
                   )
+                  OR (
+                      -- T27j: Include address-surcharge refund legs belonging to the same order
+                      -- (exact non-empty order_code + shop_id + buyer user_id match, strictly
+                      -- scoped to `address-surcharge:` allocations and non-surcharge `$3` queries
+                      -- so sibling sub-orders or peer surcharge intents are never cross-matched).
+                      r.order_id LIKE 'address-surcharge:%'
+                      AND $3 NOT LIKE 'address-surcharge:%'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a_sur
+                          JOIN payment_shop_allocations a_ord
+                            ON a_ord.order_id = $3
+                           AND a_ord.shop_id = a_sur.shop_id
+                           AND a_ord.order_code IS NOT NULL
+                           AND BTRIM(a_ord.order_code) <> ''
+                           AND LOWER(BTRIM(a_sur.order_code)) = LOWER(BTRIM(a_ord.order_code))
+                          JOIN payments p_ord
+                            ON p_ord.id = a_ord.payment_id
+                           AND p_ord.user_id = p.user_id
+                          WHERE a_sur.payment_id = r.payment_id
+                            AND a_sur.order_id = r.order_id
+                            AND a_sur.order_code IS NOT NULL
+                            AND BTRIM(a_sur.order_code) <> ''
+                      )
+                  )
               )
               AND (
                   $4::TEXT IS NULL
@@ -5107,6 +5132,31 @@ impl PaymentService {
                           FROM payment_shop_allocations a2
                           WHERE a2.payment_id = p.id
                       ) = 1
+                  )
+                  OR (
+                      -- T27j: Include address-surcharge refund legs belonging to the same order
+                      -- (exact non-empty order_code + shop_id + buyer user_id match, strictly
+                      -- scoped to `address-surcharge:` allocations and non-surcharge `$3` queries
+                      -- so sibling sub-orders or peer surcharge intents are never cross-matched).
+                      r.order_id LIKE 'address-surcharge:%'
+                      AND $3 NOT LIKE 'address-surcharge:%'
+                      AND EXISTS (
+                          SELECT 1
+                          FROM payment_shop_allocations a_sur
+                          JOIN payment_shop_allocations a_ord
+                            ON a_ord.order_id = $3
+                           AND a_ord.shop_id = a_sur.shop_id
+                           AND a_ord.order_code IS NOT NULL
+                           AND BTRIM(a_ord.order_code) <> ''
+                           AND LOWER(BTRIM(a_sur.order_code)) = LOWER(BTRIM(a_ord.order_code))
+                          JOIN payments p_ord
+                            ON p_ord.id = a_ord.payment_id
+                           AND p_ord.user_id = p.user_id
+                          WHERE a_sur.payment_id = r.payment_id
+                            AND a_sur.order_id = r.order_id
+                            AND a_sur.order_code IS NOT NULL
+                            AND BTRIM(a_sur.order_code) <> ''
+                      )
                   )
               )
               AND (
