@@ -24,18 +24,17 @@ Danh sách đối chiếu trực tiếp từ `Makefile` (`demo`, `seed`, `demo-r
 ### Tài nguyên khuyến nghị và số liệu thực tế
 
 - **RAM khuyến nghị:** Docker Desktop cấp cho VM ít nhất **6 GB RAM**, máy có **từ 8 GB RAM trống** trở lên để build mượt các service Rust (`payment`, `aiops`) và Next.js (`web`).
-- **Điều kiện đo trên máy sạch (sha `01f22b28`):** Mac M2 Pro 32 GB, Docker Desktop (engine `29.7.2`), VM 10 CPU / 19,5 GiB; build lạnh bằng `docker compose build --no-cache` với base image đã có sẵn trong máy.
+- **Điều kiện đo trên máy sạch:** Mac M2 Pro 32 GB, Docker Desktop (engine `29.7.2`), VM 10 CPU / 19,5 GiB; đo trên bản build lạnh `01f22b28` (`docker compose build --no-cache`, base image đã có sẵn trong máy) và lượt ngắn trên bản phát hành `f3ffa54d` (build có cache).
 - **RAM thực tế của `make demo` (`docker stats`, 21 container mặc định):**
-  - 1 phút sau `up`: khoảng **1,1 GB**.
-  - Lúc nạp catalog: **2,0–2,6 GB**.
-  - Ổn định 3–6 phút sau seed: **2,6–2,8 GB** (Meilisearch và Postgres còn đang index); cao nhất ghi được **2,77 GB**; riêng Postgres khoảng **920 MB**.
+  - 1 phút sau `up`: khoảng **1,1 GB** (`01f22b28`).
+  - Lúc nạp catalog: **2,0–2,6 GB** (`01f22b28`).
+  - Lúc cuối lượt `f3ffa54d`: khoảng **2,5 GB** (`2.513 MiB` cho 21 container; riêng Postgres `906,4 MiB`, Meilisearch `349,9 MiB`, `web` `287,3 MiB`).
+  - Đỉnh lần build lạnh `01f22b28` (3–6 phút sau seed khi Meilisearch và Postgres đang index): **2,77 GB** (`2.767 MiB`; riêng Postgres `926 MiB`).
   - *(Tham khảo stack đủ 30 container gồm observability: ~**3,7 GB RAM**.)*
-- **Thời gian từ lúc clone đến lúc chạy được** (ước tính **22–24 phút** trong điều kiện đo trên):
-  - `git clone`: **1 phút 29 giây** (`.git` **226 MB**).
-  - Build lạnh 13 image (`docker compose build --no-cache`, base image đã có sẵn trong máy): **10 phút 24 giây**, không lỗi mạng.
-  - `make demo`: `up --wait` khoảng **1 phút**; seed đủ ba lớp khoảng **7 phút** (lần đo ở sha `01f22b28` dừng ở `catalog-gen` do lỗi `PRODUCT_GRPC_ADDR`, đã sửa trong bản này (xem Mục 7, lỗi số 5); sau khi tránh lỗi, chạy lại `make seed` hết **4 phút 28 giây**, gồm **19.878** sản phẩm catalog qua container `e2e`, khoảng **280 sp/s**, có tải Go module).
-  - Trong quá trình seed, script gặp **36 lần** HTTP `429` (rate limit admin users và seller media), tự chờ tối đa **55 giây** mỗi lần.
-- **Kiểm tra trình duyệt trên stack sạch (khung hình `390` và `1440`):** mua COD qua giao diện; người bán bấm **Chuẩn bị hàng**, **Tạo vận đơn**, **Xác nhận tạo vận đơn**; quản trị `/admin`; website cửa hàng đa ngành hiển thị ảnh thay thế — **0 lỗi console**, **0 phản hồi 4xx/5xx**.
+- **Thời gian từ lúc clone đến lúc chạy được** (hai mốc đo thực tế trong điều kiện máy trên):
+  - **Build lạnh khoảng 22 phút** (đo trên sha `01f22b28`): `git clone` **1 phút 29 giây** (`.git` **226 MB**) + build lạnh 13 image (`docker compose build --no-cache`, base image đã có sẵn trong máy) **10 phút 24 giây** + `make demo` khoảng **10 phút** (nạp **19.878** sản phẩm catalog qua container `e2e`; lượt `01f22b28` từng dừng ở lỗi `PRODUCT_GRPC_ADDR` đã sửa trong bản này ở Mục 7 mục 5, sau khi bỏ qua lỗi chạy lại `make seed` hết **4 phút 28 giây**).
+  - **Build có cache 10 phút 49 giây** (đo trên sha phát hành `f3ffa54d`): `git clone` **1 phút 18 giây** (`23:38:48 → 23:40:06`) + `make demo` **9 phút 31 giây** (`23:40:06 → 23:49:37`, thoát mã `0`), **không sửa tay tệp mã nguồn nào** (`git diff` rỗng; `.env` sao chép từ `.env.example`, chỉ đổi 4 cổng bận theo Mục 7.1). Trong lượt này seed nạp **19.878** sản phẩm catalog qua container `e2e` trong `1m8,839s` (`288,8 sp/s`, tổng 20.000 sản phẩm), gặp **42 lần** HTTP `429` tự chờ và thử lại thành công, đồng thời in cảnh báo dùng **258 ảnh thay thế** PNG một màu.
+- **Kiểm tra trình duyệt trên stack sạch (khung hình `390` và `1440`):** trang chủ; mua COD qua giao diện (`NM-20261213-D0078840`, `NM-20261213-0040E671` ở `1440`/`390` trên `01f22b28`, và `NM-20261213-EFF54258` ở `390` trên `f3ffa54d`); người bán bấm **Chuẩn bị hàng** và **Tạo vận đơn**; quản trị `/admin` (Tổng quan); website cửa hàng ngành `do-go-dong-ky` hiển thị đủ **14 ảnh thay thế**, **0 ảnh hỏng**; trợ lý AI không có khoá trả lời bằng sản phẩm thật — **0 lỗi console**, **0 phản hồi 4xx/5xx**.
 - **Ổ đĩa:** Khuyến nghị còn trống **15–20 GB** cho base image, build cache (Go, Rust, Node), 15 image build từ mã nguồn và các volume dữ liệu (PostgreSQL, pgvector, Meilisearch, Redis, NATS, SeaweedFS).
 
 ---
@@ -157,6 +156,14 @@ make demo-reset
    - Trước bản này, `tools/seed/seed.mjs` đọc nhầm biến `PRODUCT_GRPC_ADDR=localhost:50052` trong `.env` nên chạy `go run ./cmd/catalog-gen` trên máy host thay vì container `e2e`, trong khi cổng gRPC `50052` không mở ra host. Từ bản này lỗi đã được sửa (`seed.mjs` chạy mặc định qua `docker compose --profile e2e` và chỉ chạy trực tiếp trên host khi đặt rõ `SEED_CATALOG_HOST_GRPC_ADDR`). Nếu vẫn gặp lỗi trên nhánh cũ, hãy cập nhật mã nguồn mới nhất hoặc bỏ `SEED_CATALOG_HOST_GRPC_ADDR` khi chạy qua Docker Compose.
 6. **`make seed` in `[429] Rate limited ... waiting NNNNms`:**
    - Khi thấy thông báo này, seed đang tự chờ rồi thử lại (tối đa 6 lần, mỗi lần chờ tới khoảng 55 giây). Đây là hành vi bình thường, không cần làm gì, seed vẫn chạy xong.
+7. **Trên macOS, ngay sau khi clone, `git status` báo file đặc tả `.xlsx` là untracked:**
+   - **Nguyên nhân:** tên file đặc tả (`NexusMart – Phân công và lộ trình 6 tháng.xlsx`) được lưu trong repo ở dạng Unicode NFD, còn git trên macOS mặc định `core.precomposeunicode=true`.
+   - **Ảnh hưởng:** vô hại (không làm thay đổi mã nguồn và không ảnh hưởng tới quá trình build hay `make demo`).
+   - **Cách xử lý:** chạy lệnh sau trong thư mục repo (không đổi tên file):
+     ```bash
+     git config core.precomposeunicode false
+     ```
+     Đã thử nghiệm: với `core.precomposeunicode=true` file hiện là untracked; sau khi đặt `false` thì `git status` sạch.
 
 ---
 

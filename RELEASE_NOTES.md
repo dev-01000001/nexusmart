@@ -1,8 +1,8 @@
 # Ghi chú phát hành NexusMart v1.0.0
 
 - **Phiên bản:** `v1.0.0`
-- **Ngày phát hành:** <!-- điền ngày gắn tag v1.0.0 -->
-- **Mã nguồn đối chiếu (SHA):** `5101f345` *(nhánh `main` sau tàu 5; cập nhật sang SHA tàu 6 khi điều phối gắn tag `v1.0.0`)*
+- **Ngày phát hành:** `13/12/2026`
+- **Mã nguồn đối chiếu (SHA):** `f3ffa54d` *(nhánh `main` sau tàu 6, ngày `13/12/2026`)*
 - **Bộ nộp:**
   - Kho mã nguồn kèm tag `v1.0.0`
   - Môi trường chạy thật: `https://nexusmartai.store`
@@ -31,14 +31,18 @@ Hệ thống gồm 13 service backend (11 Go, 2 Rust), 10 cơ sở dữ liệu P
 
 ## 2. Thay đổi trong vòng ổn định sau buổi trình bày 12/12
 
-Từ bản triển khai ngày 12/12 (`ece3af9c`) đến `5101f345`, 6 phiên làm việc song song đã gom thay đổi qua 5 tàu phát hành (`r2-t1`..`r2-t5`) và chuyến riêng `T27`/`T27j`:
+Từ bản triển khai ngày 12/12 (`ece3af9c`) đến `f3ffa54d`, 6 phiên làm việc song song đã gom thay đổi qua 6 tàu phát hành (`r2-t1`..`r2-t6`) và chuyến riêng hoàn phụ phí đổi địa chỉ:
 
 ### An toàn tiền, sổ cái và hoàn tiền
 
 - **Hoàn phụ phí đổi địa chỉ (`L-29`, `7e4ead88`, `da0f0989`):** đơn trả trước đã đóng thêm phụ phí đổi địa chỉ (`address-surcharge:<change_id>`) được đóng băng kế hoạch hoàn tiền theo từng giao dịch thanh toán (`refund_legs_json`, `compensation_refund_legs_json`), hoàn đúng từng khoản thay vì gộp vào giao dịch gốc gây `REFUND_EXCEEDS_PAID`. Phụ phí được quyết toán khi đơn hoàn tất; phụ phí của yêu cầu đổi địa chỉ đã hủy (`ABORTED`) được watchdog hoàn lại đến khi xong (`surcharge_refund_done`). Ngưỡng phê duyệt 2 người cho khoản hoàn lớn tính trên tổng thao tác (`operation_total_vnd`).
 - **Hiển thị đủ mọi lệnh hoàn cho người mua (`L-37`, `4c5cd549`, `7742bf7c`):** `ListRefunds(order_id)` trả đầy đủ cả lệnh hoàn phụ phí khớp đúng đơn hàng, cửa hàng và người mua, giữ nguyên phân quyền theo đối tượng. Trang chi tiết đơn của người mua liệt kê từng lệnh hoàn và cho nhập một tài khoản ngân hàng nhận tiền áp dụng cho mọi lệnh đang chờ; hộp thoại trả hàng của người bán trước `REFUNDING` thống nhất trừ phí trả hàng do khách hàng chịu.
 - **Trả hàng một phần và phí trả hàng (`L-30`, `60d91245`):** khi phí trả hàng do khách hàng chịu vượt giá trị món trả, sổ cái chỉ trừ ký quỹ tối đa bằng phần đã giữ lại của khách (`buyer_fee_withheld_vnd`), phần chênh hạch toán về nền tảng thay vì trừ vào tiền món giữ lại của người bán.
-- **Thứ tự trừ hoàn tiền sau quyết toán và rút tiền trừ nợ phí (`L-31`, `L-32`, `359270a7`; `T31`, `f02097bf`, `c1c9d3df`, `3c69fe33`, `a20dba0f`):** hoàn tiền sau quyết toán cho đơn đã giải ngân (`released`) trừ `seller_available` trước `seller_pending`; yêu cầu rút tiền khóa đồng thời `seller_fee_receivable` và chặn rút vượt `available - fee_receivable`; `GetSellerBalance` trả thêm `withdrawable_vnd` và trang Tài chính Kênh Người Bán hiển thị, giới hạn rút theo số dư có thể rút.
+- **Khóa phí trả hàng khi `REFUNDING`, giới hạn chuyển bù `VIETQR` và giữ mã vận đơn COD đã đối soát (`L-33`, `dc518e70`):**
+  - `REF-03`: ghi nhận phí vận chuyển hoàn hàng do người mua chịu ngay khi yêu cầu trả hàng chuyển sang `REFUNDING` (sau khi mọi lệnh hoàn đã tạo và không chờ duyệt hai người), khóa mức hoàn tối đa trước khi lệnh hoàn VietQR/COD tất toán, đồng thời giữ tính idempotent theo `return_id`.
+  - `REF-04(b)`: chỉ cho phép hành động chuyển bù (`REQUEST_TOPUP`) đối với thanh toán `VIETQR`, từ chối `ZALOPAY` bằng mã `RECONCILIATION_TOPUP_NOT_APPLICABLE`.
+  - `COD-02`: sự kiện `order.delivered` đến muộn không ghi đè `tracking_code` và `carrier_code` trên phân bổ COD đã đối soát CSV (`cod_reconciled_at IS NOT NULL`).
+- **Thứ tự trừ hoàn tiền sau quyết toán và rút tiền trừ nợ phí (`L-31`, `L-32`, `359270a7`; `withdrawable_vnd`, `f02097bf`, `c1c9d3df`, `3c69fe33`, `a20dba0f`):** hoàn tiền sau quyết toán cho đơn đã giải ngân (`released`) trừ `seller_available` trước `seller_pending`; yêu cầu rút tiền khóa đồng thời `seller_fee_receivable` và chặn rút vượt `available - fee_receivable`; `GetSellerBalance` trả thêm `withdrawable_vnd` và trang Tài chính Kênh Người Bán hiển thị, giới hạn rút theo số dư có thể rút.
 - **Đối soát, tất toán và đổi hàng (`L-02`, `L-06`, `945843b8`; `E-02`, `f6b2fd9b`):** gom lô ghi nhận các giao dịch trực tuyến đã khớp khi chạy đối soát (kèm ngân sách timeout 60 giây tại gateway, khắc phục lỗi 504); trả mã `FAILED_PRECONDITION` đúng chuẩn khi tất toán hoàn tiền thiếu tài khoản và ghi chú; chặn đổi sang phân loại có giá cao hơn phân loại đã mua (`409 EXCHANGE_PRICE_HIGHER`).
 
 ### Bảo mật và phân quyền
@@ -51,11 +55,11 @@ Từ bản triển khai ngày 12/12 (`ece3af9c`) đến `5101f345`, 6 phiên là
 
 - **Cache website cửa hàng (`L-14`, `L-14b` — `c8a4e6dd`, `3bedb313`):** bỏ Next fetch cache cho tra cứu website theo host và dữ liệu thương mại ngắn hạn để tránh hiển thị bản cũ sau khi xuất bản hoặc sau khi máy chủ tạm ngủ.
 - **Tồn kho, thông báo và tìm kiếm (`L-15`, `L-18`, `L-21`, `L-26`, `3d190c47`; `L-16`, `8571c6b8`; `L-17`, `8a42705d`, `9f3002c4`; `L-03`, `b50f6b79`; `L-27`, `c335a656`):** cộng lại tồn kho ngay khi người bán xác nhận đã nhận hàng trả về; giữ gửi Web Push khi SMTP thử lại; gộp sự kiện trả hàng tránh gửi hai email trùng; tách email "Đang hoàn tiền" và "Đã hoàn tiền" khi đối soát VietQR; thông báo tới nhân viên quản trị có quyền phù hợp khi có khiếu nại trả hàng `ESCALATED` hoặc phiếu hỗ trợ chưa có người nhận (thêm `UserService.ListStaffByCapability`); tăng tốc dựng lại chỉ mục tìm kiếm với lô 500 và khóa một truy vấn; bổ sung `user_used_count`/`user_remaining` cho Flash Sale.
-- **Quản trị, Tin nhắn và hạ tầng kiểm thử (`L-01`, `L-04`, `L-05`, `L-07`, `L-19`, `L-22`, `L-24`, `L-28`, `T30`):** sửa bài test lời chào tự động theo luật 24 giờ (`eadaf8f6`); `scripts/test-db.sh` chạy hết 11 service rồi tổng hợp kết quả (`a3600fbd`); trang quản trị phân biệt lỗi quá tải 429/503 với lỗi phiên, chỉ đếm và duyệt suất Flash Sale chưa kết thúc (`ff0a2b5e`); ánh xạ rõ các mã lỗi nghiệp vụ (`713d3fa5`); hiển thị tên khách hàng trong danh sách Tin nhắn (`5fd1f7d5`) và đếm huy hiệu theo số hội thoại chưa đọc (`c70531dc`); chống trùng số điện thoại trong `e2e-web` (`c786dd2a`).
+- **Quản trị, Tin nhắn, dòng thời gian đơn và đóng gói chạy sạch (`L-01`, `L-04`, `L-05`, `L-07`, `L-19`, `L-22`, `L-24`, `L-28`):** sửa bài test lời chào tự động theo luật 24 giờ (`eadaf8f6`); `scripts/test-db.sh` chạy hết 11 service rồi tổng hợp kết quả (`a3600fbd`); trang quản trị phân biệt lỗi quá tải 429/503 với lỗi phiên, chỉ đếm và duyệt suất Flash Sale chưa kết thúc (`ff0a2b5e`); ánh xạ rõ các mã lỗi nghiệp vụ (`713d3fa5`); hiển thị tên khách hàng trong danh sách Tin nhắn (`5fd1f7d5`) và đếm huy hiệu theo số hội thoại chưa đọc (`c70531dc`); chống trùng số điện thoại trong `e2e-web` (`c786dd2a`); dùng `clock_timestamp()` trong `InsertTimelineEvent` (`329c69c3`) để các bước bắc cầu `PREPARING → SHIPPING → DELIVERED/RETURNED` trong cùng transaction luôn hiển thị đúng thứ tự ở cả người mua, người bán và quản trị; hoàn thiện `make demo` chạy trọn vẹn trên bản clone sạch không cần sửa tay tệp nào nhờ tự sinh ảnh thay thế PNG một màu ở hồ sơ `dev` (`4357a211`) và sửa `tools/seed/seed.mjs` dùng biến `SEED_CATALOG_HOST_GRPC_ADDR` thay vì đọc nhầm `PRODUCT_GRPC_ADDR` (`934a6040`).
 
 ### Cải thiện giao diện, luồng người dùng và câu chữ
 
-- **Website cửa hàng:** sửa Mua ngay cộng dồn số lượng, đồng bộ tạm tính giỏ hàng, giữ ý định mua qua đăng nhập/đăng ký OTP, chặn đặt hàng khi giỏ thay đổi ở tab khác, hiển thị rõ số tiền hoàn dự kiến trên phiếu trả hàng, đơn giản hóa trang chi tiết đơn (một dòng thời gian, nút "In / Lưu PDF", trạng thái gọn cho tài khoản nhận hoàn), hướng dẫn rõ khi đổi phân loại hết kích cỡ, thanh trạng thái tải khi chuyển trang, tải đủ phân loại đổi hàng và khung Flash Sale trên cửa hàng danh mục lớn (`L-35`, `d6b0949d`, `7b9733a4`, `3b665699`, `8147d536`).
+- **Website cửa hàng:** sửa Mua ngay cộng dồn số lượng, đồng bộ tạm tính giỏ hàng, giữ ý định mua qua đăng nhập/đăng ký OTP, chặn đặt hàng khi giỏ thay đổi ở tab khác, hiển thị rõ số tiền hoàn dự kiến trên phiếu trả hàng, đơn giản hóa trang chi tiết đơn (một dòng thời gian, nút "In / Lưu PDF", trạng thái gọn cho tài khoản nhận hoàn), hướng dẫn rõ khi đổi phân loại hết kích cỡ, thanh trạng thái tải khi chuyển trang, tải đủ phân loại đổi hàng và khung Flash Sale trên cửa hàng danh mục lớn (`L-35`, `d6b0949d`, `7b9733a4`, `3b665699`, `8147d536`), và hiển thị kèm ngày kết thúc trên nhãn Flash Sale trang chủ (kể cả khung xem trước) khi đợt kéo dài nhiều ngày (`f825f524`).
 - **Kênh Người Bán:** gom menu còn 12 mục, đưa việc cần làm lên đầu trang, tách rõ các tab đơn hàng và ẩn dòng tab cũ khi đang tải, thêm xác nhận khi chuẩn bị hàng loạt, hủy đơn theo lý do có sẵn, ô chọn Danh mục có tìm kiếm, ẩn/hiện hàng loạt sản phẩm, sửa đếm đơn hoàn tất trên trang Tài chính (`L-20`), đồng bộ huy hiệu Tin nhắn/chuông thông báo và sửa tràn giao diện ở 390 px.
 - **Thiết kế website:** mở thẳng tab Tùy chỉnh khi đã có website, chọn khối trực tiếp trên khung xem trước, hoàn tác/làm lại 50 bước, kéo thả sắp xếp khối, hộp chọn khối có hình phác, cảnh báo rời trang khi chưa lưu và hoàn tác đổi mẫu, hiển thị dữ liệu thật khi xem trước, ẩn mục Flash Sale khi không có đợt, áp giảm giá cửa hàng trên bộ sưu tập và chỉnh bố cục hero ở 390 px.
 - **Trợ lý AI:** trang cài đặt riêng của cửa hàng (bật/tắt, tên, lời chào, mức giọng Trang trọng/Thân thiện, tối đa 30 câu hỏi thường gặp, chủ đề luôn chuyển nhân viên, khung hỏi thử không tạo phiếu thật, lịch sử hội thoại 30 ngày), bổ sung chính sách đã xuất bản của cửa hàng vào RAG, dùng giờ làm việc của `chat`, cập nhật trạng thái phiếu khi người bán trả lời, nâng cấp Báo cáo AI theo ý định câu hỏi, không trừ ngân sách ngày ở chế độ mock và hiển thị đủ 6 tài liệu chính sách gốc trên Trang quản trị.
@@ -65,7 +69,7 @@ Từ bản triển khai ngày 12/12 (`ece3af9c`) đến `5101f345`, 6 phiên là
 
 ## 3. Migration mới so với bản trình bày 12/12 (`ece3af9c`)
 
-Kiểm tra bằng `git log --diff-filter=A` trên `services/*/migrations` và `services/promotion/internal/store/migrations` từ commit `ece3af9c` đến `5101f345`: có **3 tệp migration mới**, tất cả đều forward-only và tương thích ngược khi khởi động:
+Kiểm tra bằng `git log --diff-filter=A` trên `services/*/migrations` và `services/promotion/internal/store/migrations` từ commit `ece3af9c` đến `f3ffa54d`: có **3 tệp migration mới**, tất cả đều forward-only và tương thích ngược khi khởi động:
 
 | Service | Tệp migration | Commit | Tóm tắt thay đổi schema |
 |---|---|---|---|
@@ -101,13 +105,17 @@ Theo `docs/spec.md:39` ("Use case mức Thấp chỉ đặc tả, không bắt b
 
 ### 4.3. Các mục để sau bản phát hành
 
-- **Nhóm lỗi biên sổ cái/đối soát `L-33` (T24):** để sau `v1.0.0` gồm `PAY-03` (trạng thái chi hộ thất bại khi nối ngân hàng thật), `COD-03` (đối soát COD trên đơn đã hủy), `IDEM-02` (race đồng thời khi xác nhận bù VietQR `REQUEST_TOPUP`), cùng các mục biên `REF-03`, `REF-04`, `ESC-03`, `PAY-02`, `COD-01`/`FEE-02`, `COD-02` và biên P3 (`FEE-01`, `FEE-03`, `IDEM-03`). Chi tiết hiện trạng từng mục xem [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md) mục 5.
+- **Nhóm lỗi biên sổ cái/đối soát `L-33` (sửa một phần ở `dc518e70`):** 3 mục thuộc đường chạy thật trên prod (`REF-03`, `REF-04(b)`, `COD-02`) đã được sửa; các mục còn lại để sau `v1.0.0` gồm `PAY-03` (trạng thái chi hộ thất bại khi nối ngân hàng thật), `COD-03` (đối soát COD trên đơn đã hủy), `IDEM-02` (race đồng thời khi xác nhận bù VietQR `REQUEST_TOPUP`), `ESC-03` (`hold_hours = 0`), `REF-04(a)` và `PAY-02` (chỉ kênh `MARKETPLACE`), `COD-01`/`FEE-02` (chỉ khi phí COD `> 0 bps`), cùng 3 mục biên P3 (`FEE-01`, `FEE-03`, `IDEM-03`). Chi tiết hiện trạng từng mục xem [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md) mục 5.4.
 - **Các mục kỹ thuật còn mở trong [docs/research/on-dinh-dong-goi/loi.md](docs/research/on-dinh-dong-goi/loi.md):**
   - `L-09` (một phần): chạy `make e2e` để lại dữ liệu kiểm thử trên cửa hàng mẫu; môi trường demo sạch cần dựng mới và chỉ chạy `make seed`.
   - `L-25` (P3): khung Flash Sale đã kết thúc trên giao diện Kênh Người Bán hiển thị "Khung giờ đã kết thúc" thay vì tên khung cũ.
   - `L-36` (P3): một số bài kiểm thử tích hợp phụ thuộc đồng hồ thực (`payment` watchdog, `order`/`shipping` outbox lease) có thể không ổn định khi máy chịu tải CPU rất cao; chạy lại khi máy rảnh đều đạt.
 - **Các hạng mục bảo mật mức P2/P3 còn mở:** thu hồi `jti` ở tầng gRPC nội bộ, SSE thanh toán và phiên thiết bị khác (`v-06`, `v-15`, `v-18`, `v-21`); tách tài khoản PostgreSQL không có quyền `SUPERUSER` theo từng service (`v-02`); bật xác thực, TLS và ACL theo subject trên NATS nội bộ (`ARCH-01`); bật xác thực `/metrics` của gateway và đồng bộ `METRICS_TOKEN` với Prometheus (`v-13`, `v-36`); xem đầy đủ tại [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md).
 - **Tải đồng thời 200 VU đặt hàng (`PLT-07`):** trên một replica Docker Compose không áp giới hạn tần suất, độ trễ vượt ngưỡng đặc tả; triển khai chịu tải cao cần chạy đa replica với HPA Kubernetes (chi tiết tại [docs/TEST_REPORT.md](docs/TEST_REPORT.md)).
+
+### 4.4. Sự cố vận hành khi phát hành
+
+Trong khoảng **23:16–23:59 ngày 13/12/2026**, máy `pve2` (máy chạy prod cũ) được bật lại khiến container `cloudflared` cũ trên đó tự khởi động theo restart policy và nối vào tunnel prod `9af59fc4`. Lưu lượng bị chia khoảng 50/50 giữa prod và bản cũ trên `pve2`, làm trang gặp lỗi `404` khi tải các chunk JS. Lượt kiểm tra nhanh (smoke) sau khi triển khai bản này đã phát hiện lỗi và sự cố được xử lý lúc **23:59** bằng cách dừng container `cloudflared` trên `pve2` và đặt `restart=no`. Trong khoảng thời gian đó, `pve2` không nhận đơn hàng, tài khoản hay token mới nào. Việc còn lại thuộc chủ dự án là xóa hoặc đổi thông tin xác thực (credentials) của tunnel trên `pve2`.
 
 ---
 

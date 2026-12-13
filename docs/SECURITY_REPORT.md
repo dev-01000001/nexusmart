@@ -1,9 +1,9 @@
 # Báo cáo bảo mật NexusMart
 
-- **Mã nguồn đối chiếu:** commit `5101f345` (`origin/main`, đã gộp đầy đủ các đợt tàu 1–5 và chuyến T27/T27j).
-- **Tài liệu nguồn:** `docs/SECURITY_0A_REPORT.md`, `docs/research/on-dinh-dong-goi/kien-truc-bao-mat.md`, `docs/research/on-dinh-dong-goi/loi.md`, các báo cáo triển khai bước 5 và kiểm chứng trực tiếp mã nguồn tại `5101f345`.
+- **Mã nguồn đối chiếu:** commit `f3ffa54d` (`origin/main`, đã gộp đầy đủ các đợt tàu 1–6).
+- **Tài liệu nguồn:** `docs/SECURITY_0A_REPORT.md`, `docs/research/on-dinh-dong-goi/kien-truc-bao-mat.md`, `docs/research/on-dinh-dong-goi/loi.md`, các báo cáo triển khai bước 5 và kiểm chứng trực tiếp mã nguồn tại `f3ffa54d`.
 - **Quy ước trạng thái phát hành:** kiểm tra tổ tiên bằng `git merge-base --is-ancestor <commit> origin/main`:
-  - **Đã lên prod:** commit đã là tổ tiên của `origin/main` (`5101f345`).
+  - **Đã lên prod:** commit đã là tổ tiên của `origin/main` (`f3ffa54d`).
   - **Sửa một phần:** đã có commit trên `origin/main` đóng phần rủi ro chính nhưng còn phần tồn đọng ghi ở mục 5.
   - **Chưa sửa:** chưa có commit sửa trong mã nguồn hiện tại.
   - **Đóng (không sửa) / Giữ theo thiết kế:** đã xác minh trong mã nguồn hoặc được chủ dự án chốt giữ nguyên hành vi.
@@ -17,7 +17,7 @@
 1. **Rà mã nguồn tĩnh theo quy trình skill `security-audit` (profile `quick`):** thực hiện trên nhánh `main` gốc trước bước sửa, gồm 10 lượt tìm kiếm ứng viên (hunter), 1 lượt phản biện (critic) và 37 lượt kiểm chứng độc lập (verifier) khác tác giả tìm ra ứng viên. Do môi trường rà ban đầu không có sandbox chạy mã động, 37 ứng viên ban đầu ở trạng thái `needs_validation`.
 2. **Kiểm toán logic nghiệp vụ thanh toán và sổ cái (T24):** đọc toàn bộ mã nguồn `services/payment` (25 migration và các tệp nghiệp vụ) cùng các điểm gọi từ `order`, `shipping`, `user` để đối chiếu 7 bất biến tiền tệ (ghi sổ kép, hoàn tiền, ký quỹ, rút tiền, đối soát COD, phí/hoa hồng, idempotency).
 3. **Đối chiếu kiến trúc 13 service:** kiểm tra tách biệt cơ sở dữ liệu, danh sách RPC nội bộ, outbox, consumer idempotent, DLQ, kiểu tiền `int64` VND và cô lập container.
-4. **Xác nhận bằng kiểm thử viết trước khi sửa (TDD):** ở bước sửa lỗi, mỗi mục đã sửa đều có test tái hiện chạy đỏ trước khi sửa và chạy xanh sau khi sửa; bản báo cáo này kiểm lại từng điểm kiểm soát trực tiếp trên mã nguồn tại `5101f345`.
+4. **Xác nhận bằng kiểm thử viết trước khi sửa (TDD):** ở bước sửa lỗi, mỗi mục đã sửa đều có test tái hiện chạy đỏ trước khi sửa và chạy xanh sau khi sửa; bản báo cáo này kiểm lại từng điểm kiểm soát trực tiếp trên mã nguồn tại `f3ffa54d`.
 
 ### Các nhóm bảo mật đã rà
 
@@ -49,7 +49,7 @@
 
 ### Phân quyền theo đối tượng cho `ListRefunds` theo `order_id` (T27j)
 
-Ở chuyến T27j (`4c5cd549`, `7742bf7c`, đều là tổ tiên của `origin/main` `5101f345`), `PaymentService.ListRefunds` theo `order_id` được mở rộng để trả thêm các lệnh hoàn phụ phí đổi địa chỉ (`r.order_id LIKE 'address-surcharge:%'`) của cùng đơn hàng mà vẫn giữ nguyên phân quyền theo đối tượng:
+Ở chuyến T27j (`4c5cd549`, `7742bf7c`, đều là tổ tiên của `origin/main` `f3ffa54d`), `PaymentService.ListRefunds` theo `order_id` được mở rộng để trả thêm các lệnh hoàn phụ phí đổi địa chỉ (`r.order_id LIKE 'address-surcharge:%'`) của cùng đơn hàng mà vẫn giữ nguyên phân quyền theo đối tượng:
 
 - **Khớp chặt theo khóa tự nhiên của đơn gốc:** cả câu đếm `total` lẫn câu lấy danh sách (`services/payment/src/service.rs:5032-5056,5136-5160`) chỉ ghép lệnh phụ phí khi `$3 NOT LIKE 'address-surcharge:%'` và tồn tại cặp phân bổ `(a_sur, a_ord)` trùng đồng thời `order_code` không rỗng, `shop_id` và `p_ord.user_id = p.user_id` (không khớp chéo đơn con anh em hay phụ phí khác).
 - **Giữ nguyên ranh giới phân quyền:** với caller không có quyền `refunds.read`, `list_refunds` luôn áp `owner_filter` (`p.user_id = $1`) và chặn sớm bằng `PaymentError::Forbidden` (`PermissionDenied` / `403`) nếu `order_id` hoặc `order_code` thuộc về người dùng khác (`services/payment/src/service.rs:4937-4998`, `services/payment/src/grpc.rs:664-692`). Riêng token nội bộ `order-service` bắt buộc phải truyền `order_id` cụ thể (không thể liệt kê toàn bộ danh sách hoàn tiền) và luôn nhận `include_full_bank = false`. Ở web BFF, `POST /api/refunds/[id]/bank-account` gắn lệnh phụ phí về đơn đã xác minh theo `order_code` trước khi kiểm tra quyền truy cập của website cửa hàng qua `verifySiteRefundAccess` (`web/src/app/api/refunds/[id]/bank-account/route.ts:45-77`).
@@ -59,7 +59,7 @@
 
 ## 3. Đối chiếu 5 mục còn mở của báo cáo 0A §5
 
-Đối chiếu trực tiếp 5 rủi ro còn lại ghi ở `docs/SECURITY_0A_REPORT.md` §5 với trạng thái mã nguồn tại `5101f345`:
+Đối chiếu trực tiếp 5 rủi ro còn lại ghi ở `docs/SECURITY_0A_REPORT.md` §5 với trạng thái mã nguồn tại `f3ffa54d`:
 
 | # | Mục còn mở trong báo cáo 0A §5 | Trạng thái hiện nay | Kiểm soát trong mã nguồn (`file:dòng`) |
 |---|---|---|---|
@@ -75,17 +75,17 @@
 
 ### Số lỗ hổng đã sửa theo mức độ
 
-Số liệu dưới đây được đếm trực tiếp từ 47 dòng trong bảng phát hiện bên dưới tại `origin/main` (`5101f345`, gồm 37 ứng viên `v-01` đến `v-37`, 1 mục kiến trúc `ARCH-01`, 3 đầu mối nhóm E `E-01` đến `E-03` và 6 mục sổ cái/an toàn tiền `L-29` đến `L-34`). Mức `P0`–`P3` thể hiện mức ưu tiên xử lý theo tác động nghiệp vụ và khả năng tiếp cận; các mục chỉ kích hoạt khi bật tích hợp bên thứ ba thật được xếp `P2` (chặn bật chế độ thật).
+Số liệu dưới đây được đếm trực tiếp từ 47 dòng trong bảng phát hiện bên dưới tại `origin/main` (`f3ffa54d`, gồm 37 ứng viên `v-01` đến `v-37`, 1 mục kiến trúc `ARCH-01`, 3 đầu mối nhóm E `E-01` đến `E-03` và 6 mục sổ cái/an toàn tiền `L-29` đến `L-34`). Mức `P0`–`P3` thể hiện mức ưu tiên xử lý theo tác động nghiệp vụ và khả năng tiếp cận; các mục chỉ kích hoạt khi bật tích hợp bên thứ ba thật được xếp `P2` (chặn bật chế độ thật).
 
 | Mức độ | Tổng phát hiện | Đã sửa hoàn toàn (Đã lên prod) | Sửa một phần (Đã lên prod) | Đóng / Giữ theo thiết kế | Chưa sửa |
 |---|---:|---:|---:|---:|---:|
 | **P0** | 3 | 3 | 0 | 0 | 0 |
 | **P1** | 5 | 4 | 0 | 1 | 0 |
-| **P2** | 26 | 11 | 2 | 0 | 13 |
+| **P2** | 26 | 11 | 3 | 0 | 12 |
 | **P3** | 13 | 0 | 1 | 1 | 11 |
-| **Tổng cộng** | **47** | **18** | **3** | **2** | **24** |
+| **Tổng cộng** | **47** | **18** | **4** | **2** | **23** |
 
-Tóm tắt theo mức độ tại `5101f345`: **100% mục P0 (3/3)** và **100% mục P1 (5/5, gồm 4 đã sửa và 1 đã xác minh đóng)** đã được đóng trên `origin/main`. Trong 24 mục chưa sửa còn lại (13 P2, 11 P3), có 6 mục P2 chỉ kích hoạt khi bật tích hợp bên thứ ba thật (hiện đang chạy mock/tắt trên prod).
+Tóm tắt theo mức độ tại `f3ffa54d`: **100% mục P0 (3/3)** và **100% mục P1 (5/5, gồm 4 đã sửa và 1 đã xác minh đóng)** đã được đóng trên `origin/main`. Trong 23 mục chưa sửa còn lại (12 P2, 11 P3), có 6 mục P2 chỉ kích hoạt khi bật tích hợp bên thứ ba thật (hiện đang chạy mock/tắt trên prod).
 
 ### Danh sách chi tiết phát hiện
 
@@ -134,18 +134,18 @@ Tóm tắt theo mức độ tại `5101f345`: **100% mục P0 (3/3)** và **100%
 | `E-03` | P3 | Gateway vẫn nhận `sales_channel=MARKETPLACE` khi gọi API trực tiếp (web BFF không gửi), cho phép dùng mã giảm giá nền tảng/xu của chính người gọi. | Giữ theo thiết kế | — | `services/gateway/internal/router/sales_channel.go:18-40`; `services/gateway/internal/router/handlers_order.go:575` |
 | `L-29` | P0 | Đơn thanh toán trực tuyến có phụ phí đổi địa chỉ (`address-surcharge:*`): hoàn tiền từng gộp vào payment gốc gây `RefundExceedsPaid`, phụ phí không quyết toán khi hoàn tất (`REF-01`, `ESC-02`); nay đóng băng kế hoạch hoàn từng giao dịch, quyết toán phụ phí khi hoàn tất, watchdog hoàn phụ phí `ABORTED`, duyệt lớn theo tổng thao tác và trả đủ mọi lệnh hoàn cho người mua kèm phân quyền đối tượng (`L-37`/T27j). | Đã lên prod | `7e4ead88`, `da0f0989`, `4c5cd549`, `7742bf7c` | `services/order/migrations/0028_order_refund_legs_and_surcharge_refund.sql`; `services/order/internal/service/address_update.go:1901,2049,2298`; `services/order/internal/service/returns.go:1381,2766-2777`; `services/payment/src/grpc.rs:439-458,641-695`; `services/payment/src/service.rs:3309,4912-5191,6256,11585`; `services/payment/tests/pg_t27_ledger_c_integration.rs:1403-1784` |
 | `L-30` | P0 | Trả hàng một phần có phí trả hàng do khách hàng chịu lớn hơn giá trị món trả từng trừ nhầm vào tiền món giữ lại của người bán (`REF-02`); nay giới hạn theo `buyer_withheld_vnd`, phần vượt hạch toán về nền tảng. | Đã lên prod | `60d91245` | `proto/nexusmart/payment/v1/payment.proto:673`; `services/order/migrations/0027_return_buyer_fee_withheld.sql`; `services/order/internal/store/return_partial.go:270-310`; `services/order/internal/service/returns.go:2761-2775`; `services/payment/src/domain.rs:1187-1212`; `services/payment/src/ledger.rs:940-965`; `services/payment/src/grpc.rs:1633`; `services/payment/src/service.rs:6256-6295` |
-| `L-31` | P0 | Yêu cầu rút tiền của người bán từng không trừ nợ `seller_fee_receivable:<shop>` (`PAY-01`); nay khóa đồng thời tài khoản nợ, chặn rút vượt `available - fee_receivable` và hiển thị/giới hạn theo `withdrawable_vnd` trên API và Kênh Người Bán (T31). | Đã lên prod | `359270a7`, `f02097bf`, `c1c9d3df`, `3c69fe33`, `a20dba0f` | `services/payment/src/domain.rs:1481-1505`; `services/payment/src/ledger.rs:1531`; `services/payment/src/service.rs:5868-5942,6790`; `services/payment/src/grpc.rs:551` |
+| `L-31` | P0 | Yêu cầu rút tiền của người bán từng không trừ nợ `seller_fee_receivable:<shop>` (`PAY-01`); nay khóa đồng thời tài khoản nợ, chặn rút vượt `available - fee_receivable` và hiển thị/giới hạn theo `withdrawable_vnd` trên API và Kênh Người Bán. | Đã lên prod | `359270a7`, `f02097bf`, `c1c9d3df`, `3c69fe33`, `a20dba0f` | `services/payment/src/domain.rs:1481-1505`; `services/payment/src/ledger.rs:1531`; `services/payment/src/service.rs:5868-5942,6790`; `services/payment/src/grpc.rs:551` |
 | `L-32` | P1 | Hoàn tiền sau quyết toán cho đơn đã `released` từng trừ `seller_pending` (tiền giữ 72 giờ của đơn khác) trước `seller_available` (`ESC-01`); nay trừ `seller_available` trước. | Đã lên prod | `359270a7` | `services/payment/src/domain.rs:3526,3732`; `services/payment/src/ledger.rs:823-865`; `services/payment/src/service.rs:3631,3735,4145,6720-6738` |
-| `L-33` | P2 | Nhóm 9 lỗi biên sổ cái/đối soát mức P2 từ T24 (`REF-03`, `REF-04`, `ESC-03`, `PAY-02`, `PAY-03`, `COD-01`/`FEE-02`, `COD-02`, `COD-03`, `IDEM-02`; 1/2 mục `REF-04` đã đóng kèm ở `7e4ead88`, còn lại để sau bản phát hành). | Chưa sửa | — | `services/payment/src/service.rs` (phân loại chi tiết theo T32) |
+| `L-33` | P2 | Nhóm 9 lỗi biên sổ cái/đối soát mức P2: đã sửa 3 mục thuộc đường chạy thật trên prod gồm `REF-03` (ghi phí trả hàng người mua chịu ngay khi chuyển `REFUNDING` để khóa mức hoàn tối đa trước khi tất toán), `REF-04(b)` (chỉ cho phép chuyển bù `REQUEST_TOPUP` với thanh toán `VIETQR`, từ chối `ZALOPAY`) và `COD-02` (`order.delivered` đến muộn không ghi đè `tracking_code`/`carrier_code` đã đối soát CSV); các mục còn lại (`PAY-03`, `COD-03`, `IDEM-02`, `ESC-03`, `REF-04(a)`, `PAY-02`, `COD-01`/`FEE-02` cùng 3 mục biên P3 `FEE-01`, `FEE-03`, `IDEM-03`) để sau bản phát hành `v1.0.0`. | Sửa một phần (Đã lên prod) | `dc518e70` | `services/order/internal/service/returns.go:1387-1392,1738-1743,1843,2724-2751`; `services/order/internal/service/handlers.go:368-370`; `services/order/queries/orders.sql:688-728`; `services/payment/src/service.rs:7270-7280,7519-7526,12914-12921`; kiểm thử PG thật: `services/order/internal/store/r2_money_pg_test.go:494`, `services/payment/tests/r2_money_pg_integration.rs:2170,2538`, `services/payment/tests/pg_integration.rs:7987` |
 | `L-34` | P1 | Khóa idempotency `escrow-settle:{order_id}:{shop_id}` và `escrow-release:{order_id}:{shop_id}` không chứa `payment_id` (`IDEM-01`); đã xác minh không có đường tạo hai phân bổ hoạt động trùng `(order_id, shop_id)` vì phụ phí giữ `order_id` tổng hợp riêng. | Đóng (không sửa) | — | `services/payment/migrations/0023_reconciliation_online_providers_and_surcharge.sql:22-48`; `services/payment/src/ledger.rs:653,672`; `services/payment/src/service.rs:2406-2407` |
 
-*Ghi chú bổ sung đã lên `origin/main` (`5101f345`):* ngoài 47 mục trong bảng trên, hệ thống còn có các bản gia cố bảo mật đã lên prod gồm: bắt buộc `SERVICE_JWT_PRIVATE_KEY` cho `services/assistant` (`39ea971b`, `d5b4519d`, `services/assistant/cmd/server/main.go:588`), fail-closed khi không kiểm tra được từ khóa cấm lúc lưu hồ sơ Trợ lý AI (`services/assistant/internal/service/profile.go:278-294`), bổ sung allowlist hẹp `UserService.ListStaffByCapability` chỉ cho `notification-service` (`8a42705d`, `9f3002c4`, `pkg/common/auth/auth.go:51`), và kiểm soát phân quyền theo đối tượng cho `ListRefunds` T27j (`4c5cd549`, `7742bf7c`, xem mục 2).
+*Ghi chú bổ sung đã lên `origin/main` (`f3ffa54d`):* ngoài 47 mục trong bảng trên, hệ thống còn có các bản gia cố bảo mật đã lên prod gồm: bắt buộc `SERVICE_JWT_PRIVATE_KEY` cho `services/assistant` (`39ea971b`, `d5b4519d`, `services/assistant/cmd/server/main.go:588`), fail-closed khi không kiểm tra được từ khóa cấm lúc lưu hồ sơ Trợ lý AI (`services/assistant/internal/service/profile.go:278-294`), bổ sung allowlist hẹp `UserService.ListStaffByCapability` chỉ cho `notification-service` (`8a42705d`, `9f3002c4`, `pkg/common/auth/auth.go:51`), và kiểm soát phân quyền theo đối tượng cho `ListRefunds` T27j (`4c5cd549`, `7742bf7c`, xem mục 2).
 
 ---
 
 ## 5. Phần còn mở
 
-Tại `origin/main` (`5101f345`), có **0 mục P0** và **0 mục P1** còn mở (`L-29` đã sửa hoàn toàn qua T27/T27j `7e4ead88`, `da0f0989`, `4c5cd549`, `7742bf7c`; `L-30` ở `60d91245`; `L-31`/`L-32` ở `359270a7` kèm `withdrawable_vnd` ở `f02097bf`, `c1c9d3df`). Các mục còn mở đều ở mức **P2** và **P3**:
+Tại `origin/main` (`f3ffa54d`), có **0 mục P0** và **0 mục P1** còn mở (`L-29` đã sửa hoàn toàn ở `7e4ead88`, `da0f0989`, `4c5cd549`, `7742bf7c`; `L-30` ở `60d91245`; `L-31`/`L-32` ở `359270a7` kèm `withdrawable_vnd` ở `f02097bf`, `c1c9d3df`). Các mục còn mở đều ở mức **P2** và **P3**:
 
 ### 5.1. Thu hồi token `jti` ở tầng downstream và phiên thiết bị (`v-06`, `v-15`, `v-18`, `v-21`)
 
@@ -186,10 +186,14 @@ Tại `origin/main` (`5101f345`), có **0 mục P0** và **0 mục P1** còn m�
   - *Lý do chưa đóng hẳn:* `/metrics` và `/readyz` trên gateway chưa đặt xác thực ở tầng router (`services/gateway/internal/router/router.go:118-123`); môi trường vận hành chưa đặt `METRICS_TOKEN` vì cấu hình scrape của Prometheus (`deploy/observability/prometheus/prometheus.yml:28-79`) và annotation Helm (`deploy/helm/web/templates/deployment.yaml:24-28`) chưa gửi Bearer token.
   - *Giảm thiểu hiện có:* `/readyz` đã bỏ lỗi thô trên mọi service (`de054d96`, `4aebfbfc`, đều đã lên prod); `/api/metrics` trên `web` chặn lưu lượng ngoài Cloudflare qua `cf-connecting-ip` (`web/src/lib/server/metrics.ts:356-359`). Lưu ý rằng phạm vi lộ `/metrics` và `/readyz` của gateway ra internet chưa xác nhận được bằng tệp cấu hình tunnel trong container do hạn chế quyền đọc.
   - *Việc cần làm:* tách cổng ops riêng hoặc yêu cầu Bearer token trên `/metrics` của gateway; bật `METRICS_TOKEN` đồng bộ với cấu hình `bearer_token` / `ServiceMonitor` của Prometheus; kiểm tra trực tiếp quy tắc định tuyến tunnel để chắc chắn `/metrics` và `/readyz` không lộ ra internet.
-- **`L-33` (P2 — 9 lỗi biên sổ cái/đối soát T24):**
-  - *Lý do chưa sửa:* tác động nhỏ hơn nhóm P0/P1 hoặc chỉ xảy ra ở điều kiện biên (như `PAYMENT_SELLER_HOLD_HOURS = 0`, `fee_bps > 0` cho COD, hay ngân hàng chi hộ thật); để sau bản phát hành (1/2 mục `REF-04` trên `process_order_cancelled_event` đã đóng kèm ở `7e4ead88`).
+- **`L-33` (P2 — sửa một phần, commit `dc518e70`):**
+  - *Đã sửa và lên prod (`dc518e70`):*
+    - `REF-03`: ghi nhận phí trả hàng người mua chịu ngay khi chuyển sang `REFUNDING` (khi mọi lệnh hoàn đã tạo và không chờ duyệt hai người), khóa mức hoàn tối đa trước khi lệnh hoàn VietQR/COD tất toán.
+    - `REF-04(b)`: chỉ cho phép hành động chuyển bù `REQUEST_TOPUP` đối với thanh toán `VIETQR`, từ chối `ZALOPAY` bằng mã lỗi `RECONCILIATION_TOPUP_NOT_APPLICABLE`.
+    - `COD-02`: sự kiện `order.delivered` đến muộn không ghi đè `tracking_code`/`carrier_code` trên phân bổ COD đã đối soát CSV (`cod_reconciled_at IS NOT NULL`).
+  - *Các mục còn lại để sau bản phát hành `v1.0.0`:* `PAY-03` (trạng thái giải ngân thất bại khi nối ngân hàng chi hộ thật), `COD-03` (đối soát COD trên đơn đã hủy), `IDEM-02` (race đồng thời khi xác nhận chuyển bù VietQR), `ESC-03` (chỉ khi `PAYMENT_SELLER_HOLD_HOURS = 0`), `REF-04(a)` và `PAY-02` (chỉ trên kênh `MARKETPLACE`), `COD-01`/`FEE-02` (chỉ khi phí COD `> 0 bps`), cùng 3 mục biên P3 `FEE-01` (tràn `int64` ở ngưỡng `> 4,6×10¹⁵₫`), `FEE-03` (lệch làm tròn `< 1₫` mỗi dòng SKU) và `IDEM-03` (chỉ khi `payment` chạy từ 2 replica trở lên).
   - *Giảm thiểu hiện có:* production dùng `PAYMENT_SELLER_HOLD_HOURS = 72`, mức phí COD mặc định `0 bps`, chi hộ ngân hàng đang chạy `MOCKBANK-*`, và `web` chỉ tạo đơn trên kênh `STOREFRONT`.
-  - *Việc cần làm:* xử lý lần lượt `REF-03`, `REF-04` (phần còn lại), `ESC-03`, `COD-01`/`FEE-02`, `COD-02`, `COD-03`, `PAY-02`, `IDEM-02`; riêng `PAY-03` (trạng thái `PROCESSING`/`FAILED` và bù trừ khi chi hộ thất bại) phải hoàn thành trước khi nối ngân hàng chi hộ thật.
+  - *Việc cần làm:* xử lý lần lượt `COD-03`, `IDEM-02`, `ESC-03`, `REF-04(a)`, `PAY-02`; sửa `COD-01`/`FEE-02` trước khi bật phí COD `> 0 bps`; và hoàn thành `PAY-03` (trạng thái `PROCESSING`/`FAILED` và bù trừ khi chi hộ thất bại) trước khi nối ngân hàng chi hộ thật.
 
 ### 5.5. Các mục P3 và phần dư để sau bản phát hành
 
