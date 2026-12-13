@@ -450,7 +450,7 @@ test("SellerFinanceClient wires withdrawableVnd to payout validation and display
   assert.ok(clientSrc.includes("availableVnd: withdrawableVnd"));
   assert.ok(clientSrc.includes("validateWithdrawAmountInput(withdrawAmountRaw, withdrawableVnd)"));
   assert.ok(clientSrc.includes('label: "Có thể rút"'));
-  assert.ok(clientSrc.includes("Có thể rút: {formatVnd(withdrawableVnd)}"));
+  assert.ok(clientSrc.includes("Rút tối đa {formatVnd(withdrawableVnd)}"));
   assert.ok(
     clientSrc.includes(
       "Đã trừ ${formatVnd(withdrawableShortfall)} phí còn nợ từ số dư khả dụng ${formatVnd(availableVnd)}"

@@ -56,7 +56,7 @@ test("resolveInsufficientBalancePayoutError formats non-negative integer availab
   const res = resolveInsufficientBalancePayoutError(1250000);
   assert.deepEqual(res, {
     message:
-      "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 1.250.000₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
+      "Số tiền rút vượt quá số dư có thể rút (1.250.000₫). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.",
     availableVnd: 1250000,
   });
   assert.equal(res.message.includes("bạn"), false);
@@ -65,7 +65,7 @@ test("resolveInsufficientBalancePayoutError formats non-negative integer availab
   const zero = resolveInsufficientBalancePayoutError(0);
   assert.deepEqual(zero, {
     message:
-      "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
+      "Số tiền rút vượt quá số dư có thể rút (0₫). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.",
     availableVnd: 0,
   });
 
@@ -73,7 +73,7 @@ test("resolveInsufficientBalancePayoutError formats non-negative integer availab
   assert.equal(Object.is(negZero.availableVnd, 0), true);
   assert.equal(
     negZero.message,
-    "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này."
+    "Số tiền rút vượt quá số dư có thể rút (0₫). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này."
   );
 });
 
@@ -156,12 +156,12 @@ test("POST /api/seller/payouts returns 409 with formatted max amount and availab
       {
         availableVnd: 1250000,
         expectedMessage:
-          "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 1.250.000₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
+          "Số tiền rút vượt quá số dư có thể rút (1.250.000₫). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.",
       },
       {
         availableVnd: 0,
         expectedMessage:
-          "Số dư khả dụng không đủ. Cửa hàng rút được tối đa 0₫ sau khi trừ các khoản phí còn nợ (nếu có). Vui lòng nhập số tiền không vượt quá mức này.",
+          "Số tiền rút vượt quá số dư có thể rút (0₫). Vui lòng nhập số tiền nhỏ hơn hoặc bằng mức này.",
       },
     ]) {
       globalThis.fetch = async (input) => {

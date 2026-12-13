@@ -1575,8 +1575,8 @@ export function SellerFinanceClient({
                           <>
                             Số dư có thể rút hiện tại là{" "}
                             <strong className="font-medium text-foreground tabular-nums">0₫</strong>
-                            . Doanh thu sẽ chuyển sang khả dụng sau khi đơn hàng hoàn tất chu kỳ đối
-                            soát.
+                            . Doanh thu của đơn hàng sẽ được cộng vào số dư khả dụng sau khi hoàn
+                            thành chu kỳ đối soát.
                           </>
                         )}
                       </AlertDescription>
@@ -1614,9 +1614,7 @@ export function SellerFinanceClient({
                   <FieldGroup className="gap-3">
                     <Field data-invalid={Boolean(withdrawError) || undefined}>
                       <div className="flex items-center justify-between gap-2">
-                        <FieldLabel htmlFor="withdraw-amount-vnd">
-                          Số tiền muốn rút (VND)
-                        </FieldLabel>
+                        <FieldLabel htmlFor="withdraw-amount-vnd">Số tiền muốn rút (₫)</FieldLabel>
                         <button
                           type="button"
                           className="text-xs font-medium text-brand hover:underline tabular-nums"
@@ -1625,7 +1623,7 @@ export function SellerFinanceClient({
                             setWithdrawError(null);
                           }}
                         >
-                          Có thể rút: {formatVnd(withdrawableVnd)}
+                          Rút tối đa {formatVnd(withdrawableVnd)}
                         </button>
                       </div>
                       <Input
