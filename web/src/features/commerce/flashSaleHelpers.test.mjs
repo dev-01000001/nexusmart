@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  formatSlotWindowLabel,
   formatUpcomingFlashOpenLabel,
   resolveFlashBuyNextStep,
   validateFlashBuyAttempt,
@@ -65,4 +66,66 @@ test("UC-B16: formatUpcomingFlashOpenLabel formats same-day and future-day VN op
     "Mở bán lúc 09:00, 03/12"
   );
   assert.equal(formatUpcomingFlashOpenLabel({ startTime: "12:00" }, nowMs), "Mở bán lúc 12:00");
+});
+
+test("formatSlotWindowLabel: formats live, upcoming, and ended slots across VN day boundaries", () => {
+  // 1. Live, same day: 21:00-22:00 on 13/12, nowMs = 21:30 13/12
+  assert.equal(
+    formatSlotWindowLabel(
+      {
+        status: "live",
+        startTime: "21:00",
+        endTime: "22:00",
+        startsAt: "2026-12-13T21:00:00+07:00",
+        endsAt: "2026-12-13T22:00:00+07:00",
+      },
+      Date.parse("2026-12-13T21:30:00+07:00")
+    ),
+    "21:00 đến 22:00"
+  );
+
+  // 2. Live, ends on a different day: 21:00 13/12 -> 22:00 12/01/2027, nowMs = 22:46 13/12
+  assert.equal(
+    formatSlotWindowLabel(
+      {
+        status: "live",
+        startTime: "21:00",
+        endTime: "22:00",
+        startsAt: "2026-12-13T21:00:00+07:00",
+        endsAt: "2027-01-12T22:00:00+07:00",
+      },
+      Date.parse("2026-12-13T22:46:00+07:00")
+    ),
+    "đến 22:00, 12/01"
+  );
+
+  // 3. Upcoming, different day: 21:00-22:00 on 15/12, nowMs = 10:00 13/12
+  assert.equal(
+    formatSlotWindowLabel(
+      {
+        status: "upcoming",
+        startTime: "21:00",
+        endTime: "22:00",
+        startsAt: "2026-12-15T21:00:00+07:00",
+        endsAt: "2026-12-15T22:00:00+07:00",
+      },
+      Date.parse("2026-12-13T10:00:00+07:00")
+    ),
+    "mở lúc 21:00, 15/12"
+  );
+
+  // 4. Ended, same day: 21:00-22:00 on 13/12, nowMs = 23:00 13/12
+  assert.equal(
+    formatSlotWindowLabel(
+      {
+        status: "ended",
+        startTime: "21:00",
+        endTime: "22:00",
+        startsAt: "2026-12-13T21:00:00+07:00",
+        endsAt: "2026-12-13T22:00:00+07:00",
+      },
+      Date.parse("2026-12-13T23:00:00+07:00")
+    ),
+    "21:00 đến 22:00"
+  );
 });

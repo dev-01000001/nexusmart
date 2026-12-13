@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import type { CategoryInfo, Product } from "@/data/products";
 import type { Voucher } from "@/data/vouchers";
+import { formatSlotWindowLabel } from "@/features/commerce/flashSaleHelpers";
 import { collectCategoryBranchSlugs, type SiteFlashSaleSlot } from "@/lib/catalog-map";
 import { formatDiscountPercent, formatInt, formatVnd } from "@/lib/format";
 import { formatVariantLabel } from "@/lib/formatVariant";
@@ -1387,8 +1388,7 @@ export function SiteRenderer({
   const renderHomeLiveFlashSection = () => {
     if (!homeLiveFlash) return null;
     const { slot, items } = homeLiveFlash;
-    const slotWindow =
-      slot.startTime && slot.endTime ? `${slot.startTime}–${slot.endTime}` : slot.label;
+    const slotWindow = formatSlotWindowLabel(slot, effectiveNowMs);
     return (
       <section
         data-section-type="home_flash_sale"

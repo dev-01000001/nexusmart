@@ -12,6 +12,43 @@ export function vnShortDate(ms: number): string {
   return `${String(p.day).padStart(2, "0")}/${String(p.month).padStart(2, "0")}`;
 }
 
+export function formatSlotWindowLabel(
+  slot: {
+    status: "live" | "upcoming" | "ended";
+    startTime: string;
+    endTime: string;
+    startsAt?: string;
+    endsAt?: string;
+  },
+  nowMs: number
+): string {
+  const startMs = slot.startsAt ? Date.parse(slot.startsAt) : Number.NaN;
+  const endMs = slot.endsAt ? Date.parse(slot.endsAt) : Number.NaN;
+  const hasStart = Number.isFinite(startMs);
+  const hasEnd = Number.isFinite(endMs);
+  const crossDay = hasStart && hasEnd && vnDayKey(startMs) !== vnDayKey(endMs);
+
+  if (slot.status === "live") {
+    if (hasEnd && (vnDayKey(endMs) !== vnDayKey(nowMs) || crossDay)) {
+      return `đến ${slot.endTime}, ${vnShortDate(endMs)}`;
+    }
+    return `${slot.startTime} đến ${slot.endTime}`;
+  }
+  if (slot.status === "upcoming") {
+    if (hasStart && vnDayKey(startMs) !== vnDayKey(nowMs)) {
+      return `mở lúc ${slot.startTime}, ${vnShortDate(startMs)}`;
+    }
+    if (hasEnd && crossDay) {
+      return `${slot.startTime} đến ${slot.endTime}, ${vnShortDate(endMs)}`;
+    }
+    return `${slot.startTime} đến ${slot.endTime}`;
+  }
+  if (hasEnd && (vnDayKey(endMs) !== vnDayKey(nowMs) || crossDay)) {
+    return `kết thúc ${slot.endTime}, ${vnShortDate(endMs)}`;
+  }
+  return `${slot.startTime} đến ${slot.endTime}`;
+}
+
 /**
  * Formats an honest opening-time label for an upcoming Flash Sale slot
  * (replaces the removed local-only "Nhắc tôi" button).
