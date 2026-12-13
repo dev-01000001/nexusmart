@@ -3804,3 +3804,91 @@ test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1
     rmSync(workDir, { recursive: true, force: true });
   }
 });
+
+test("T33b: seedLargeCatalog ignores PRODUCT_GRPC_ADDR and only uses direct-go-run when SEED_CATALOG_HOST_GRPC_ADDR is set", async () => {
+  const { seedLargeCatalog } = await import(`./seed.mjs?t33b=${Date.now()}`);
+  const origProductGrpc = process.env.PRODUCT_GRPC_ADDR;
+  const origSeedHostGrpc = process.env.SEED_CATALOG_HOST_GRPC_ADDR;
+
+  const makeMockApi = () => {
+    let calls = 0;
+    return async (method, path) => {
+      assert.equal(method, "GET");
+      calls += 1;
+      const st = new URL(path, "http://127.0.0.1").searchParams.get("status");
+      if (st === "APPROVED") {
+        return { status: 200, ok: true, data: { items: [], total: calls > 2 ? 100 : 10 } };
+      }
+      return { status: 200, ok: true, data: { items: [], total: 0 } };
+    };
+  };
+
+  try {
+    // Case 1: PRODUCT_GRPC_ADDR set (as loaded from .env.example) + Docker Compose available
+    // -> must ignore PRODUCT_GRPC_ADDR and pick docker-compose-e2e.
+    process.env.PRODUCT_GRPC_ADDR = "localhost:50052";
+    delete process.env.SEED_CATALOG_HOST_GRPC_ADDR;
+
+    const dockerCalls = [];
+    const resCompose = await seedLargeCatalog({
+      adminToken: "admin-tok",
+      catalogSeller: { email: "seller-catalog@nexusmart.local", password: "SellerDemo123!" },
+      catalogSellerToken: "tok-cat",
+      targetCount: 100,
+      apiFn: makeMockApi(),
+      buildPoolFn: async () => ({
+        pool: { "cotton-compact": ["/products/a.jpg"] },
+        poolFilePath: join(process.cwd(), "tools/seed/.cache/catalog-image-pool.json"),
+        leafCount: 1,
+        urlCount: 1,
+        uploadedCount: 0,
+        fallbackImages: [],
+      }),
+      hasDockerComposeFn: () => true,
+      spawnFn: (cmd, args) => {
+        dockerCalls.push({ cmd, args });
+        return { status: 0, stdout: "ok\n", stderr: "" };
+      },
+    });
+
+    assert.equal(resCompose.runner, "docker-compose-e2e");
+    assert.equal(dockerCalls.length, 1);
+    assert.equal(dockerCalls[0].cmd, "docker");
+    assert.ok(dockerCalls[0].args.includes("--product-grpc-addr=product:50052"));
+
+    // Case 2: SEED_CATALOG_HOST_GRPC_ADDR explicitly set -> runs direct-go-run against that host addr.
+    process.env.SEED_CATALOG_HOST_GRPC_ADDR = "127.0.0.1:50052";
+
+    const hostCalls = [];
+    const resDirect = await seedLargeCatalog({
+      adminToken: "admin-tok",
+      catalogSeller: { email: "seller-catalog@nexusmart.local", password: "SellerDemo123!" },
+      catalogSellerToken: "tok-cat",
+      targetCount: 100,
+      apiFn: makeMockApi(),
+      buildPoolFn: async () => ({
+        pool: { "cotton-compact": ["/products/a.jpg"] },
+        poolFilePath: "/tmp/pool.json",
+        leafCount: 1,
+        urlCount: 1,
+        uploadedCount: 0,
+        fallbackImages: [],
+      }),
+      hasDockerComposeFn: () => true,
+      spawnFn: (cmd, args) => {
+        hostCalls.push({ cmd, args });
+        return { status: 0, stdout: "ok\n", stderr: "" };
+      },
+    });
+
+    assert.equal(resDirect.runner, "direct-go-run");
+    assert.equal(hostCalls.length, 1);
+    assert.equal(hostCalls[0].cmd, "go");
+    assert.ok(hostCalls[0].args.includes("--product-grpc-addr=127.0.0.1:50052"));
+  } finally {
+    if (origProductGrpc === undefined) delete process.env.PRODUCT_GRPC_ADDR;
+    else process.env.PRODUCT_GRPC_ADDR = origProductGrpc;
+    if (origSeedHostGrpc === undefined) delete process.env.SEED_CATALOG_HOST_GRPC_ADDR;
+    else process.env.SEED_CATALOG_HOST_GRPC_ADDR = origSeedHostGrpc;
+  }
+});

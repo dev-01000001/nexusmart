@@ -143,6 +143,8 @@ make demo-reset
    - Lỗi chỉ xảy ra khi:
      - Chạy với `SEED_PROFILE=prod` mà chưa có đủ ảnh thật trong `SEED_IMAGE_DIR` — tải cache ảnh bằng `tools/seed/fetch-images.mjs` (cần `PIXABAY_API_KEY` và `ffmpeg`) theo Mục 6 trước khi chạy seed prod; hoặc
      - Một tệp cửa hàng trong `tools/seed/data/shops/*.json` tham chiếu khoá ảnh chưa có trong `tools/seed/data/images.json` — xem mục `manifest=[...]` ở dòng `[abort]` để bổ sung.
+5. **`catalog-gen ... dial tcp [::1]:50052: connect: connection refused` (lỗi đã sửa từ bản này):**
+   - Trước bản này, `tools/seed/seed.mjs` đọc nhầm biến `PRODUCT_GRPC_ADDR=localhost:50052` trong `.env` nên chạy `go run ./cmd/catalog-gen` trên máy host thay vì container `e2e`, trong khi cổng gRPC `50052` không mở ra host. Từ bản này lỗi đã được sửa (`seed.mjs` chạy mặc định qua `docker compose --profile e2e` và chỉ chạy trực tiếp trên host khi đặt rõ `SEED_CATALOG_HOST_GRPC_ADDR`). Nếu vẫn gặp lỗi trên nhánh cũ, hãy cập nhật mã nguồn mới nhất hoặc bỏ `SEED_CATALOG_HOST_GRPC_ADDR` khi chạy qua Docker Compose.
 
 ---
 

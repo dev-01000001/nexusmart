@@ -3650,7 +3650,7 @@ export async function seedLargeCatalog({
 
   const remaining = targetCount - existingTotal;
   const catalogSeed = existingTotal > 18 ? 20261121 + existingTotal : 20261121;
-  const explicitHostGRPC = envStr("PRODUCT_GRPC_ADDR");
+  const explicitHostGRPC = envStr("SEED_CATALOG_HOST_GRPC_ADDR");
   const useDockerCompose = !explicitHostGRPC && hasDockerComposeFn();
 
   const poolArg = useDockerCompose
