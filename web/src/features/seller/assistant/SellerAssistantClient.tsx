@@ -39,12 +39,14 @@ export interface SellerAssistantClientProps {
   initialTab: SellerAssistantTab;
   shopId: string;
   shopName: string;
+  previewSiteUrl?: string;
 }
 
 export function SellerAssistantClient({
   initialTab,
   shopId,
   shopName,
+  previewSiteUrl,
 }: SellerAssistantClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -183,6 +185,7 @@ export function SellerAssistantClient({
           <AssistantSettingsTab
             shopId={effectiveShopId}
             brandName={effectiveShopName}
+            previewSiteUrl={previewSiteUrl}
             onDirtyChange={setSettingsDirty}
             registerDiscard={(fn) => {
               discardSettingsRef.current = fn;
