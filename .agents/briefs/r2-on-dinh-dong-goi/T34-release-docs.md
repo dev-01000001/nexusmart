@@ -33,6 +33,12 @@ Nhánh `feat/r2-on-dinh-dong-goi`, worktree `/Users/Apple/Document/nexusmart-on-
    - testdb 11/11 (order 923, payment 331), 0 skip.
 
    Đối chiếu số này với log và ghi đúng số đọc được.
+
+   Mỗi dòng ghi sha mà log đó chạy trên:
+   - Backend (lint, test, e2e, testdb) lấy từ `gate-tau-t27j*`, sha `7742bf7c`.
+   - Web (unit, lint, format, e2eweb, up) lấy từ `gate-tau-r2-t5/` (file `rc` ghi `sha=5101f345`). Tàu 5 chỉ đổi web.
+
+   Đặt một chú thích ngay dưới bảng: số cuối sẽ thay bằng gate của tàu 6.
 2. **Coverage.** Không tự chạy `make coverage`: lệnh này dựng Postgres tạm qua `scripts/test-db.sh`, chỉ manager được chạy. Manager đo và để log ở `/Users/Apple/Document/nexusmart/.runs/on-dinh-dong-goi/agy/coverage.log`, kèm sha đo ở dòng đầu. Nếu file chưa có lúc viết thì để bảng trống, đánh dấu `<!-- chờ coverage.log -->`.
    - Ghi coverage của order, payment, promotion, shipping.
    - So với mục tiêu 60% và với số cũ ở `docs/FINAL_REPORT.md:122` (order 65,9%, payment 85,25%, promotion 68,5%, shipping 62,9%).
