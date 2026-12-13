@@ -876,13 +876,17 @@ test("buildShopFlashSlots supplements off-top-500 flash product, caches within 1
     const mergeCtx = { content: [], shopIdByBackend: new Map([[shopId, shopId]]) };
     const first = await buildShopFlashSlots({ sales, products, shopId, mergeCtx, nowMs });
     assert.equal(skuLookupUrls.length, 1);
-    assert.equal(first.length, 1);
-    assert.equal(first[0].status, "live");
+    assert.equal(first.slots.length, 1);
+    assert.equal(first.slots[0].status, "live");
     assert.deepEqual(
-      first[0].items.map((it) => it.productId),
+      first.slots[0].items.map((it) => it.productId),
       ["prod-in-500", "prod-off-500"]
     );
-    assert.equal(first[0].items[1].flashPrice, 690000);
+    assert.equal(first.slots[0].items[1].flashPrice, 690000);
+    assert.deepEqual(
+      first.extraProducts.map((p) => p.id),
+      ["prod-off-500"]
+    );
     assert.equal(products.length, 1, "input products array must not be mutated");
 
     // (a) Second call within 15s TTL reuses cached extra products (1 call total) while rebuilding slot for nowMs
@@ -894,10 +898,14 @@ test("buildShopFlashSlots supplements off-top-500 flash product, caches within 1
       nowMs: nowMs + 6_000,
     });
     assert.equal(skuLookupUrls.length, 1);
-    assert.equal(cached[0].status, "ended");
+    assert.equal(cached.slots[0].status, "ended");
     assert.deepEqual(
-      cached[0].items.map((it) => it.productId),
+      cached.slots[0].items.map((it) => it.productId),
       ["prod-in-500", "prod-off-500"]
+    );
+    assert.deepEqual(
+      cached.extraProducts.map((p) => p.id),
+      ["prod-off-500"]
     );
 
     // (b) Call after TTL (nowMs + 15_001) refetches from gateway
@@ -910,8 +918,12 @@ test("buildShopFlashSlots supplements off-top-500 flash product, caches within 1
     });
     assert.equal(skuLookupUrls.length, 2);
     assert.deepEqual(
-      refetched[0].items.map((it) => it.productId),
+      refetched.slots[0].items.map((it) => it.productId),
       ["prod-in-500", "prod-off-500"]
+    );
+    assert.deepEqual(
+      refetched.extraProducts.map((p) => p.id),
+      ["prod-off-500"]
     );
   } finally {
     globalThis.fetch = origFetch;
@@ -953,7 +965,7 @@ test("buildShopFlashSlots makes zero sku_ids calls when all flash items already 
   };
 
   try {
-    const slots = await buildShopFlashSlots({
+    const { slots, extraProducts } = await buildShopFlashSlots({
       sales,
       products,
       shopId,
@@ -965,6 +977,7 @@ test("buildShopFlashSlots makes zero sku_ids calls when all flash items already 
     assert.equal(slots[0].items.length, 1);
     assert.equal(slots[0].items[0].productId, "prod-in-500");
     assert.equal(slots[0].items[0].flashPrice, 150000);
+    assert.deepEqual(extraProducts, []);
   } finally {
     globalThis.fetch = origFetch;
   }
@@ -1042,7 +1055,8 @@ test("buildShopFlashSlots retries within TTL when a sku_ids batch fails", async 
     const mergeCtx = { content: [], shopIdByBackend: new Map([[shopId, shopId]]) };
     const first = await buildShopFlashSlots({ sales, products: [], shopId, mergeCtx, nowMs });
     assert.equal(skuCalls, 1);
-    assert.deepEqual(first, []);
+    assert.deepEqual(first.slots, []);
+    assert.deepEqual(first.extraProducts, []);
 
     // Still within 15s TTL: must retry because first attempt was incomplete
     shouldFail = false;
@@ -1054,8 +1068,12 @@ test("buildShopFlashSlots retries within TTL when a sku_ids batch fails", async 
       nowMs: nowMs + 1_000,
     });
     assert.equal(skuCalls, 2);
-    assert.equal(second.length, 1);
-    assert.equal(second[0].items[0].productId, "prod-err-500");
+    assert.equal(second.slots.length, 1);
+    assert.equal(second.slots[0].items[0].productId, "prod-err-500");
+    assert.deepEqual(
+      second.extraProducts.map((p) => p.id),
+      ["prod-err-500"]
+    );
 
     // Now cached after complete lookup
     await buildShopFlashSlots({
@@ -1138,7 +1156,7 @@ test("buildShopFlashSlots isolates cached flash products across different shops"
   };
 
   try {
-    const slotsA = await buildShopFlashSlots({
+    const { slots: slotsA } = await buildShopFlashSlots({
       sales: makeSales(shopA),
       products: [],
       shopId: shopA,
@@ -1149,7 +1167,7 @@ test("buildShopFlashSlots isolates cached flash products across different shops"
     assert.equal(slotsA[0].items[0].productId, `prod-${shopA}`);
 
     // Different shop with identical sku_id key must NOT reuse shopA's cached result
-    const slotsB = await buildShopFlashSlots({
+    const { slots: slotsB } = await buildShopFlashSlots({
       sales: makeSales(shopB),
       products: [],
       shopId: shopB,
@@ -1160,7 +1178,7 @@ test("buildShopFlashSlots isolates cached flash products across different shops"
     assert.equal(slotsB[0].items[0].productId, `prod-${shopB}`);
 
     // shopA's cache entry remains intact and isolated
-    const slotsA2 = await buildShopFlashSlots({
+    const { slots: slotsA2 } = await buildShopFlashSlots({
       sales: makeSales(shopA),
       products: [],
       shopId: shopA,

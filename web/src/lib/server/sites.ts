@@ -381,8 +381,8 @@ export async function buildShopFlashSlots({
   cacheOpts,
   gwCats,
   nowMs = Date.now(),
-}: BuildShopFlashSlotsInput): Promise<SiteFlashSaleSlot[]> {
-  if (sales.length === 0) return [];
+}: BuildShopFlashSlotsInput): Promise<{ slots: SiteFlashSaleSlot[]; extraProducts: Product[] }> {
+  if (sales.length === 0) return { slots: [], extraProducts: [] };
   const cleanShopId = shopId.trim();
   const flashSkuIds = [
     ...new Set(
@@ -390,7 +390,7 @@ export async function buildShopFlashSlots({
     ),
   ].sort();
   if (!cleanShopId || flashSkuIds.length === 0) {
-    return buildFlashSlots(sales, products, nowMs);
+    return { slots: buildFlashSlots(sales, products, nowMs), extraProducts: [] };
   }
   const key = flashSkuIds.join(",");
   let entry = flashExtraProductsCacheByShop.get(cleanShopId);
@@ -413,11 +413,14 @@ export async function buildShopFlashSlots({
   if (!complete) {
     entry.cache.clear();
   }
-  return buildFlashSlots(
-    sales,
-    extraFlash.length > 0 ? [...products, ...extraFlash] : products,
-    nowMs
-  );
+  return {
+    slots: buildFlashSlots(
+      sales,
+      extraFlash.length > 0 ? [...products, ...extraFlash] : products,
+      nowMs
+    ),
+    extraProducts: extraFlash,
+  };
 }
 
 /**
@@ -515,7 +518,7 @@ export async function loadShopSiteRenderData(
       shop.id
     );
     if (shopLiveSales.length > 0) {
-      flashSlots = await buildShopFlashSlots({
+      const { slots } = await buildShopFlashSlots({
         sales: shopLiveSales,
         products,
         shopId: shop.id,
@@ -523,6 +526,7 @@ export async function loadShopSiteRenderData(
         cacheOpts,
         gwCats,
       });
+      flashSlots = slots;
       if (flashSlots.length > 0) {
         products = markFlashProducts(products, flashSlots);
       }

@@ -82,6 +82,8 @@ export interface SiteRendererProps {
   seo?: SiteSeoConfig;
   /** Live Flash Sale slots strictly for this shop (homepage renders section only when live items exist). */
   liveFlashSlots?: SiteFlashSaleSlot[];
+  /** Extra flash products fetched outside the initial catalog window for homepage flash cards. */
+  flashProducts?: Product[];
   /** Render the "Gợi ý hôm nay" block from this shop's catalog on the site homepage. */
   showTodayRecommendations?: boolean;
   /** Optional shop rating summary (UC-B21); omitted/null hides rating chip gracefully. */
@@ -1286,6 +1288,7 @@ export function SiteRenderer({
   sectionsOverride,
   collectionProductsBySlug,
   liveFlashSlots,
+  flashProducts,
   showTodayRecommendations = false,
   shopRatingSummary = null,
   shopResponseStats = null,
@@ -1373,7 +1376,7 @@ export function SiteRenderer({
       : collectionProductsBySlug;
 
   const homeLiveFlash = !sectionsOverride
-    ? selectHomeLiveFlashSale(liveFlashSlots, effectiveProducts, effectiveNowMs, 4)
+    ? selectHomeLiveFlashSale(liveFlashSlots, effectiveProducts, effectiveNowMs, 4, flashProducts)
     : null;
   const flashProductIds = new Set((homeLiveFlash?.items ?? []).map((x) => x.product.id));
   const todayRecommendations =
