@@ -52,12 +52,221 @@ func BuyerReturnFeeDeductionVND(grossTargetVND int64, rr db.ReturnRequest) int64
 	return min(grossTargetVND, rr.ReturnFeeVND)
 }
 
+// RefundLeg persists one frozen payment-scoped CreateRefund leg for a multi-payment refund
+// operation (primary checkout payment P1 + any applied paid address-change surcharge(s) P2..Pn).
+type RefundLeg struct {
+	PaymentID      string `json:"payment_id"`
+	OrderID        string `json:"order_id"`
+	AmountVND      int64  `json:"amount_vnd"`
+	IdempotencyKey string `json:"idempotency_key"`
+	IsSurcharge    bool   `json:"is_surcharge,omitempty"`
+	RefundID       string `json:"refund_id,omitempty"`
+	Status         string `json:"status,omitempty"`
+	Settled        bool   `json:"settled,omitempty"`
+}
+
+// ParseRefundLegs decodes persisted refund_legs_json / compensation_refund_legs_json.
+func ParseRefundLegs(raw []byte) []RefundLeg {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("[]")) || bytes.Equal(trimmed, []byte("null")) {
+		return nil
+	}
+	var legs []RefundLeg
+	if err := json.Unmarshal(trimmed, &legs); err != nil || len(legs) == 0 {
+		return nil
+	}
+	return legs
+}
+
+// MarshalRefundLegs encodes refund legs to canonical JSONB bytes ("[]" when empty).
+func MarshalRefundLegs(legs []RefundLeg) ([]byte, error) {
+	if len(legs) == 0 {
+		return []byte("[]"), nil
+	}
+	return json.Marshal(legs)
+}
+
+// AllRefundLegsSettled reports whether legs is non-empty and every leg has settled.
+func AllRefundLegsSettled(legs []RefundLeg) bool {
+	if len(legs) == 0 {
+		return false
+	}
+	for _, leg := range legs {
+		if !leg.Settled {
+			return false
+		}
+	}
+	return true
+}
+
+// HasUncreatedRefundLeg reports whether persisted legs JSON contains any leg whose CreateRefund
+// has not yet succeeded (status == "" or "FAILED"), used by FindRefundingReturnRequests (P2-2).
+func HasUncreatedRefundLeg(raw []byte) bool {
+	for _, leg := range ParseRefundLegs(raw) {
+		st := strings.ToUpper(strings.TrimSpace(leg.Status))
+		if st == "" || st == "FAILED" {
+			return true
+		}
+	}
+	return false
+}
+
+// SumRefundLegsVND returns the sum of positive AmountVND across legs.
+func SumRefundLegsVND(legs []RefundLeg) int64 {
+	var total int64
+	for _, leg := range legs {
+		if leg.AmountVND > 0 {
+			total += leg.AmountVND
+		}
+	}
+	return total
+}
+
+// MatchRefundLegIndex locates the leg matching refundID or idempotencyKey (-1 if none matches).
+func MatchRefundLegIndex(legs []RefundLeg, refundID, idempotencyKey string) int {
+	refID := strings.TrimSpace(refundID)
+	idemKey := strings.TrimSpace(idempotencyKey)
+	if refID != "" {
+		for i, leg := range legs {
+			if strings.TrimSpace(leg.RefundID) == refID {
+				return i
+			}
+		}
+	}
+	if idemKey != "" {
+		for i, leg := range legs {
+			if strings.TrimSpace(leg.IdempotencyKey) == idemKey {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+func refundLegStatusRank(st string) int {
+	switch strings.ToUpper(strings.TrimSpace(st)) {
+	case "DONE":
+		return 4
+	case "PENDING", "MANUAL_REVIEW":
+		return 3
+	case "PENDING_APPROVAL":
+		return 2
+	case "FAILED", "REJECTED":
+		return 1
+	default:
+		return 0
+	}
+}
+
+// MergeRefundLegs initializes empty existing legs from incoming, or monotonically merges per-leg
+// progress (RefundID, Status, Settled) by IdempotencyKey without ever downgrading settled legs.
+func MergeRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
+	if len(existing) == 0 {
+		out := make([]RefundLeg, len(incoming))
+		copy(out, incoming)
+		return out
+	}
+	out := make([]RefundLeg, len(existing))
+	copy(out, existing)
+	byKey := make(map[string]int, len(out))
+	for i, leg := range out {
+		if k := strings.TrimSpace(leg.IdempotencyKey); k != "" {
+			byKey[k] = i
+		}
+	}
+	for _, inc := range incoming {
+		idx, ok := byKey[strings.TrimSpace(inc.IdempotencyKey)]
+		if !ok {
+			continue
+		}
+		cur := out[idx]
+		if refID := strings.TrimSpace(inc.RefundID); refID != "" && strings.TrimSpace(cur.RefundID) == "" {
+			cur.RefundID = refID
+		}
+		if inc.Settled {
+			cur.Settled = true
+			cur.Status = "DONE"
+		} else if !cur.Settled && refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
+			cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
+		}
+		out[idx] = cur
+	}
+	return out
+}
+
+// ReconcileUncreatedRefundLegs updates or drops ONLY uncreated legs (RefundID == "" && !Settled
+// && status in {"", "FAILED"}) when CreateRefund hits RefundExceedsPaid after a concurrent manual
+// refund reduced a payment's remaining balance (T27d P1-1). Any leg already created in payment_db
+// (RefundID != "", Settled == true, or PENDING/PENDING_APPROVAL/MANUAL_REVIEW/DONE) is preserved
+// with its exact frozen AmountVND and monotonically merged progress.
+func ReconcileUncreatedRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
+	if len(existing) == 0 {
+		out := make([]RefundLeg, len(incoming))
+		copy(out, incoming)
+		return out
+	}
+	incByKey := make(map[string]RefundLeg, len(incoming))
+	for _, inc := range incoming {
+		if k := strings.TrimSpace(inc.IdempotencyKey); k != "" {
+			incByKey[k] = inc
+		}
+	}
+	seen := make(map[string]struct{}, len(existing)+len(incoming))
+	out := make([]RefundLeg, 0, len(existing))
+	for _, cur := range existing {
+		k := strings.TrimSpace(cur.IdempotencyKey)
+		seen[k] = struct{}{}
+		created := strings.TrimSpace(cur.RefundID) != "" || cur.Settled || refundLegStatusRank(cur.Status) >= 2
+		inc, inIncoming := incByKey[k]
+		if created {
+			if inIncoming {
+				if refID := strings.TrimSpace(inc.RefundID); refID != "" && strings.TrimSpace(cur.RefundID) == "" {
+					cur.RefundID = refID
+				}
+				if inc.Settled {
+					cur.Settled = true
+					cur.Status = "DONE"
+				} else if !cur.Settled && refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
+					cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
+				}
+			}
+			out = append(out, cur)
+			continue
+		}
+		// Uncreated leg: omit if dropped (remaining cap == 0), or shrink AmountVND if reduced.
+		if !inIncoming || inc.AmountVND <= 0 {
+			continue
+		}
+		if inc.AmountVND < cur.AmountVND {
+			cur.AmountVND = inc.AmountVND
+		}
+		if refID := strings.TrimSpace(inc.RefundID); refID != "" {
+			cur.RefundID = refID
+		}
+		if inc.Settled {
+			cur.Settled = true
+			cur.Status = "DONE"
+		} else if refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
+			cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
+		}
+		out = append(out, cur)
+	}
+	for _, inc := range incoming {
+		k := strings.TrimSpace(inc.IdempotencyKey)
+		if _, ok := seen[k]; ok || inc.AmountVND <= 0 {
+			continue
+		}
+		out = append(out, inc)
+	}
+	return out
+}
+
 // ComputeEffectiveReturnRefunded returns the cumulative order payable amount consumed by refunds
 // (plus any buyer-borne return shipping fee actually withheld from the buyer's refund under UC-SHIP08)
 // once rr's own refund is accounted for:
-//   - If RecordPaymentRefunded has already applied rr's own refund (detected by rr.RefundID in
-//     order_timeline_events written atomically with UpdateOrderRefunded), starts from ord.RefundedVND.
-//   - Otherwise, starts from min(ord.TotalPayableVND, ord.RefundedVND + rr.RefundAmountVND).
+//   - When rr.RefundLegsJSON is populated (T27b P1-5), inspects each leg individually against
+//     order_timeline_events and adds only legs not yet recorded in orders.refunded_vnd.
+//   - For legacy pre-0028 rows without RefundLegsJSON, falls back to checking rr.RefundID.
 //   - Adds the buyer-withheld return fee (using rr.BuyerFeeWithheldVND persisted on entry to REFUNDING
 //     when present, falling back to BuyerReturnFeeDeductionVND against remaining unrefunded balance
 //     for legacy pre-0027 rows) so partial-vs-full settlement and reward-coin calculations never
@@ -66,7 +275,18 @@ func ComputeEffectiveReturnRefunded(ord db.Order, timeline []db.OrderTimelineEve
 	total := max64(0, ord.TotalPayableVND)
 	recorded := max64(0, ord.RefundedVND)
 	var base int64
-	if IsReturnRefundRecordedOnOrder(timeline, rr.RefundID) {
+	if legs := ParseRefundLegs(rr.RefundLegsJSON); len(legs) > 0 {
+		var unrecordedVND int64
+		for _, leg := range legs {
+			if leg.AmountVND <= 0 {
+				continue
+			}
+			if !IsReturnRefundRecordedOnOrder(timeline, leg.RefundID) {
+				unrecordedVND += leg.AmountVND
+			}
+		}
+		base = min(total, recorded+unrecordedVND)
+	} else if IsReturnRefundRecordedOnOrder(timeline, rr.RefundID) {
 		base = min(total, recorded)
 	} else {
 		base = min(total, recorded+max64(0, rr.RefundAmountVND))

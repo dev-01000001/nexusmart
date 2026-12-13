@@ -1104,6 +1104,127 @@ pub fn build_post_settlement_buyer_return_shipping_fee_tx(
     Ok(draft)
 }
 
+/// Generalized buyer-borne return shipping fee transaction combining optional pre-settlement
+/// `escrow_liability` debit, optional post-settlement clawback debits, and optional
+/// `platform_promo_expense` overflow into a single balanced `return-shipping-fee:{return_id}` entry
+/// when an order spans multiple allocations (e.g. original payment + prepaid address surcharge).
+#[allow(clippy::too_many_arguments)]
+pub fn build_combined_buyer_return_shipping_fee_tx(
+    return_id: &str,
+    order_id: &str,
+    shop_id: &str,
+    escrow_debit_vnd: i64,
+    seller_from_pending_vnd: i64,
+    seller_from_available_vnd: i64,
+    seller_to_receivable_vnd: i64,
+    commission_reversal_vnd: i64,
+    shipping_reversal_vnd: i64,
+    overflow_expense_vnd: i64,
+    fee_vnd: i64,
+    channel: ChannelAttribution,
+) -> Result<LedgerTransactionDraft> {
+    let rid = return_id.trim();
+    let oid = order_id.trim();
+    let sid = shop_id.trim();
+    if rid.is_empty() || oid.is_empty() || sid.is_empty() {
+        return Err(PaymentError::Validation(
+            "return_id, order_id, and shop_id are required".to_string(),
+        ));
+    }
+    if fee_vnd <= 0 {
+        return Err(PaymentError::Validation(
+            "fee_vnd must be a positive integer VND".to_string(),
+        ));
+    }
+    if escrow_debit_vnd < 0
+        || seller_from_pending_vnd < 0
+        || seller_from_available_vnd < 0
+        || seller_to_receivable_vnd < 0
+        || commission_reversal_vnd < 0
+        || shipping_reversal_vnd < 0
+        || overflow_expense_vnd < 0
+    {
+        return Err(PaymentError::Validation(
+            "combined buyer return shipping fee debit components must be non-negative".to_string(),
+        ));
+    }
+
+    let mut lines = Vec::with_capacity(8);
+    if escrow_debit_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_ESCROW_LIABILITY,
+            AccountType::Liability,
+            None,
+            escrow_debit_vnd,
+        ));
+    }
+    if seller_from_pending_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_pending(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_pending_vnd,
+        ));
+    }
+    if seller_from_available_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_available(sid),
+            AccountType::Liability,
+            Some(sid.to_string()),
+            seller_from_available_vnd,
+        ));
+    }
+    if seller_to_receivable_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            account_seller_fee_receivable(sid),
+            AccountType::Asset,
+            Some(sid.to_string()),
+            seller_to_receivable_vnd,
+        ));
+    }
+    if commission_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_FEE_REVENUE,
+            AccountType::Revenue,
+            None,
+            commission_reversal_vnd,
+        ));
+    }
+    if shipping_reversal_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_SHIPPING_FEE_PAYABLE,
+            AccountType::Liability,
+            None,
+            shipping_reversal_vnd,
+        ));
+    }
+    if overflow_expense_vnd > 0 {
+        lines.push(LedgerLine::debit(
+            ACCOUNT_PLATFORM_PROMO_EXPENSE,
+            AccountType::Expense,
+            None,
+            overflow_expense_vnd,
+        ));
+    }
+    lines.push(LedgerLine::credit(
+        ACCOUNT_SHIPPING_FEE_PAYABLE,
+        AccountType::Liability,
+        None,
+        fee_vnd,
+    ));
+
+    let draft = LedgerTransactionDraft {
+        idempotency_key: format!("return-shipping-fee:{rid}"),
+        reference_type: "return_shipping_fee".to_string(),
+        reference_id: rid.to_string(),
+        description: return_shipping_fee_tx_description(rid, oid, ReturnFeeBearer::Buyer),
+        channel,
+        lines,
+    };
+    draft.validate()?;
+    Ok(draft)
+}
+
 /// Legacy single-step seller payout helper retained for reference ledger tests:
 /// Debit seller_available:<shop_id>, Credit gateway_clearing.
 pub fn build_seller_payout_tx(

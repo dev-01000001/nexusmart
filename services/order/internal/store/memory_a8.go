@@ -443,6 +443,28 @@ func (m *MemoryStore) GetOrderAddressChangeBySurchargePaymentID(_ context.Contex
 	return nil, ErrNotFound
 }
 
+func (m *MemoryStore) ListAppliedPaidAddressSurchargesByOrderID(_ context.Context, orderID string) ([]db.OrderAddressChange, error) {
+	oid := strings.TrimSpace(orderID)
+	if oid == "" {
+		return nil, nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []db.OrderAddressChange
+	for _, ch := range m.addressChanges {
+		if ch.OrderID == oid && IsAppliedPaidAddressSurcharge(ch) {
+			out = append(out, cloneAddressChange(ch))
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
 func (m *MemoryStore) SaveAddressChangeSurchargePayment(_ context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
 	now := params.Now
 	if now.IsZero() {
@@ -680,6 +702,9 @@ func (m *MemoryStore) AdvanceAddressChangeState(_ context.Context, params Addres
 	ch.ShipmentUpdatedInPlace = params.ShipmentUpdatedInPlace
 	ch.CODAdjusted = params.CODAdjusted
 	ch.SurchargePaid = params.SurchargePaid
+	if strings.TrimSpace(ch.SurchargePaymentID) == "" && strings.TrimSpace(params.SurchargePaymentID) != "" {
+		ch.SurchargePaymentID = strings.TrimSpace(params.SurchargePaymentID)
+	}
 	ch.ShipmentRecreated = params.ShipmentRecreated
 	ch.ShipmentQueued = params.ShipmentQueued
 	ch.ShipmentJobID = params.ShipmentJobID
@@ -1115,6 +1140,14 @@ func (m *MemoryStore) FinalizeAddressChangeShipment(_ context.Context, params Fi
 	}, nil
 }
 
+func isAbortedPendingSurchargeRefund(ch db.OrderAddressChange) bool {
+	return ch.State == AddressChangeStateAborted &&
+		ch.SurchargePaid &&
+		!ch.SurchargeRefundDone &&
+		strings.TrimSpace(ch.SurchargePaymentID) != "" &&
+		ch.SurchargeAmountVND > 0
+}
+
 func (m *MemoryStore) ReleaseAddressChangeWithBackoff(_ context.Context, id, claimToken string, nextAttemptAt time.Time, lastErr string, now time.Time) error {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -1122,7 +1155,10 @@ func (m *MemoryStore) ReleaseAddressChangeWithBackoff(_ context.Context, id, cla
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	ch, ok := m.addressChanges[id]
-	if !ok || ch.ClaimToken != claimToken || IsAddressChangeTerminal(ch.State) {
+	if !ok || ch.ClaimToken != claimToken {
+		return nil
+	}
+	if IsAddressChangeTerminal(ch.State) && !isAbortedPendingSurchargeRefund(ch) {
 		return nil
 	}
 	ch.Attempts++
@@ -1135,6 +1171,50 @@ func (m *MemoryStore) ReleaseAddressChangeWithBackoff(_ context.Context, id, cla
 	return nil
 }
 
+func (m *MemoryStore) MarkAddressChangeSurchargeRefundDone(_ context.Context, id, claimToken string, now time.Time) error {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ch, ok := m.addressChanges[id]
+	if !ok || ch.State != AddressChangeStateAborted {
+		return nil
+	}
+	if claimToken != "" && ch.ClaimToken != claimToken {
+		return nil
+	}
+	ch.SurchargeRefundDone = true
+	ch.ClaimedUntil = nil
+	ch.ClaimToken = ""
+	ch.UpdatedAt = now
+	m.addressChanges[id] = ch
+	return nil
+}
+
+func (m *MemoryStore) MarkAbortedAddressChangeSurchargePaid(_ context.Context, id, surchargePaymentID string, now time.Time) (*db.OrderAddressChange, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ch, ok := m.addressChanges[id]
+	if !ok || ch.State != AddressChangeStateAborted {
+		return nil, ErrNotFound
+	}
+	ch.SurchargePaid = true
+	if strings.TrimSpace(ch.SurchargePaymentID) == "" && strings.TrimSpace(surchargePaymentID) != "" {
+		ch.SurchargePaymentID = strings.TrimSpace(surchargePaymentID)
+	}
+	if !ch.SurchargeRefundDone {
+		ch.NextAttemptAt = now
+	}
+	ch.UpdatedAt = now
+	m.addressChanges[id] = ch
+	cp := cloneAddressChange(ch)
+	return &cp, nil
+}
+
 func (m *MemoryStore) RenewOrderAddressChangeLease(_ context.Context, id, claimToken string, now time.Time, lease time.Duration) (*db.OrderAddressChange, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -1145,7 +1225,7 @@ func (m *MemoryStore) RenewOrderAddressChangeLease(_ context.Context, id, claimT
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	ch, ok := m.addressChanges[id]
-	if !ok || ch.ClaimToken != claimToken || IsAddressChangeTerminal(ch.State) {
+	if !ok || ch.ClaimToken != claimToken || (IsAddressChangeTerminal(ch.State) && !isAbortedPendingSurchargeRefund(ch)) {
 		return nil, ErrAddressChangeLostLease
 	}
 	until := now.Add(lease)
@@ -1192,10 +1272,12 @@ func (m *MemoryStore) claimDueOrderAddressChangesFiltered(_ context.Context, now
 
 	var due []db.OrderAddressChange
 	for _, ch := range m.addressChanges {
-		if IsAddressChangeTerminal(ch.State) {
+		abortedRefundDue := isAbortedPendingSurchargeRefund(ch)
+		if IsAddressChangeTerminal(ch.State) && !abortedRefundDue {
 			continue
 		}
-		if ch.State == AddressChangeStateAwaitingSurcharge &&
+		if !abortedRefundDue &&
+			ch.State == AddressChangeStateAwaitingSurcharge &&
 			strings.TrimSpace(ch.SurchargePaymentID) != "" &&
 			(ch.SurchargeExpiresAt == nil || ch.SurchargeExpiresAt.After(now)) {
 			continue

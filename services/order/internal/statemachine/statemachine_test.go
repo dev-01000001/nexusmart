@@ -196,3 +196,33 @@ func TestPaymentMethodHelpers_OnlineAndValid(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchReturnRefundEvent_SurchargeAndAttemptIsolation(t *testing.T) {
+	cases := []struct {
+		name      string
+		orderID   string
+		savedRef  string
+		attempt   int32
+		evRef     string
+		evKey     string
+		wantMatch ReturnRefundMatchResult
+	}{
+		{"attempt0_primary", "ord-1", "", 0, "rf-1", "order-return-refund:ord-1", ReturnRefundMatchMatched},
+		{"attempt0_surcharge", "ord-1", "", 0, "rf-2", "order-return-refund:ord-1:pay-sur-1", ReturnRefundMatchMatched},
+		{"attempt0_rejects_r1_primary", "ord-1", "", 0, "rf-r1", "order-return-refund:ord-1:r1", ReturnRefundMatchNone},
+		{"attempt0_rejects_r1_surcharge", "ord-1", "", 0, "rf-r1s", "order-return-refund:ord-1:r1:pay-sur-1", ReturnRefundMatchNone},
+		{"attempt2_primary", "ord-1", "", 2, "rf-2", "order-return-refund:ord-1:r2", ReturnRefundMatchMatched},
+		{"attempt2_surcharge", "ord-1", "", 2, "rf-2s", "order-return-refund:ord-1:r2:pay-sur-1", ReturnRefundMatchMatched},
+		{"attempt2_rejects_attempt0_surcharge", "ord-1", "", 2, "rf-0s", "order-return-refund:ord-1:pay-sur-1", ReturnRefundMatchNone},
+		{"savedRef_matches_exact_ref", "ord-1", "rf-1", 0, "rf-1", "", ReturnRefundMatchMatched},
+		{"savedRef_matches_surcharge_key_same_attempt", "ord-1", "rf-1", 0, "rf-2", "order-return-refund:ord-1:pay-sur-1", ReturnRefundMatchMatched},
+		{"savedRef_rejects_unrelated_manual_refund", "ord-1", "rf-1", 0, "rf-man", "manual-refund:1", ReturnRefundMatchNone},
+		{"savedRef_rejects_wrong_attempt_r1", "ord-1", "rf-1", 0, "rf-r1", "order-return-refund:ord-1:r1", ReturnRefundMatchNone},
+		{"missing_keys", "ord-1", "", 0, "rf-1", "", ReturnRefundMatchMissingKeys},
+	}
+	for _, tc := range cases {
+		if got := MatchReturnRefundEvent(tc.orderID, tc.savedRef, tc.attempt, tc.evRef, tc.evKey); got != tc.wantMatch {
+			t.Errorf("%s: MatchReturnRefundEvent = %v, want %v", tc.name, got, tc.wantMatch)
+		}
+	}
+}

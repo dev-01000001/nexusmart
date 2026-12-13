@@ -335,6 +335,14 @@ func (s *PostgresStore) GetOrderAddressChangeBySurchargePaymentID(ctx context.Co
 	return &row, nil
 }
 
+func (s *PostgresStore) ListAppliedPaidAddressSurchargesByOrderID(ctx context.Context, orderID string) ([]db.OrderAddressChange, error) {
+	oid := strings.TrimSpace(orderID)
+	if oid == "" {
+		return nil, nil
+	}
+	return s.queries.ListAppliedPaidAddressSurchargesByOrderID(ctx, oid)
+}
+
 func (s *PostgresStore) SaveAddressChangeSurchargePayment(ctx context.Context, params SaveAddressChangeSurchargeParams) (*db.OrderAddressChange, error) {
 	now := params.Now
 	if now.IsZero() {
@@ -705,6 +713,7 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 			ShipmentUpdatedInPlace: params.ShipmentUpdatedInPlace,
 			CODAdjusted:            params.CODAdjusted,
 			SurchargePaid:          params.SurchargePaid,
+			SurchargePaymentID:     strings.TrimSpace(params.SurchargePaymentID),
 			ShipmentRecreated:      params.ShipmentRecreated,
 			ShipmentQueued:         params.ShipmentQueued,
 			ShipmentJobID:          params.ShipmentJobID,
@@ -736,6 +745,7 @@ func (s *PostgresStore) AdvanceAddressChangeState(ctx context.Context, params Ad
 		ShipmentUpdatedInPlace: params.ShipmentUpdatedInPlace,
 		CODAdjusted:            params.CODAdjusted,
 		SurchargePaid:          params.SurchargePaid,
+		SurchargePaymentID:     strings.TrimSpace(params.SurchargePaymentID),
 		ShipmentRecreated:      params.ShipmentRecreated,
 		ShipmentQueued:         params.ShipmentQueued,
 		ShipmentJobID:          params.ShipmentJobID,
@@ -1400,6 +1410,36 @@ func (s *PostgresStore) ReleaseAddressChangeWithBackoff(ctx context.Context, id,
 		ExpectedClaimToken: claimToken,
 	})
 	return err
+}
+
+func (s *PostgresStore) MarkAddressChangeSurchargeRefundDone(ctx context.Context, id, claimToken string, now time.Time) error {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	_, err := s.queries.MarkOrderAddressChangeSurchargeRefundDone(ctx, db.MarkOrderAddressChangeSurchargeRefundDoneParams{
+		ID:                 id,
+		UpdatedAt:          now,
+		ExpectedClaimToken: claimToken,
+	})
+	return err
+}
+
+func (s *PostgresStore) MarkAbortedAddressChangeSurchargePaid(ctx context.Context, id, surchargePaymentID string, now time.Time) (*db.OrderAddressChange, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	row, err := s.queries.MarkAbortedOrderAddressChangeSurchargePaid(ctx, db.MarkAbortedOrderAddressChangeSurchargePaidParams{
+		ID:                 id,
+		UpdatedAt:          now,
+		SurchargePaymentID: strings.TrimSpace(surchargePaymentID),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &row, nil
 }
 
 func (s *PostgresStore) RenewOrderAddressChangeLease(ctx context.Context, id, claimToken string, now time.Time, lease time.Duration) (*db.OrderAddressChange, error) {

@@ -942,6 +942,7 @@ async fn test_pg_p4_item_e_f_j_o_refund_guards_escrow_hold_bank_manual_review_an
                 idempotency_key: "order-return-refund:ord-p4-e".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             },
             &svc_tok,
         ))
@@ -957,6 +958,7 @@ async fn test_pg_p4_item_e_f_j_o_refund_guards_escrow_hold_bank_manual_review_an
                 idempotency_key: "order-return-refund:ord-p4-e".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             },
             &svc_tok,
         ))
@@ -1006,6 +1008,7 @@ async fn test_pg_p4_item_e_f_j_o_refund_guards_escrow_hold_bank_manual_review_an
                 idempotency_key: "order-cancel-refund:ord-p4-ec".into(),
                 require_approval_if_large: false,
                 requested_by: String::new(),
+                operation_total_vnd: 0,
             },
             &svc_tok,
         ))
