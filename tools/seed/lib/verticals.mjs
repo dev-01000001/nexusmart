@@ -596,13 +596,15 @@ export async function ensureOwnedShopAndApprove({
 
 /**
  * Seed a single vertical shop idempotently.
- * Aborts with ZERO API calls if any image key is missing from manifest or cache.
+ * Aborts with ZERO API calls if any image key is missing from manifest (always) or from cache
+ * (strict in prod / when profile !== "dev"; dev profile uses generated solid-color PNG fallbacks).
  */
 export async function seedVerticalShop({
   shopSpec,
   adminToken,
   imagesManifest,
   imageDir,
+  profile,
   categoryBySlug,
   shippingDir,
   existingShops,
@@ -618,12 +620,14 @@ export async function seedVerticalShop({
   siteRootDomain,
   nowMs = Date.now(),
 }) {
+  const allowFallback = profile === "dev";
   // 0. Pre-flight check ALL image keys BEFORE performing any write or API call.
   const imageKeys = collectShopImageKeys(shopSpec);
-  const { missing, missingInManifest, missingFiles } = findMissingImageKeys(
+  const { missing, missingInManifest, missingFiles, fallbackKeys } = findMissingImageKeys(
     imageKeys,
     imagesManifest,
-    imageDir
+    imageDir,
+    { allowFallback }
   );
   if (missing.length > 0) {
     console.error(
@@ -697,9 +701,14 @@ export async function seedVerticalShop({
   }
 
   // 4. Upload all images sequentially for this shop.
+  const fallbackUsedKeys = new Set(fallbackKeys);
   const urlByKey = new Map();
   for (const key of imageKeys) {
-    const url = await uploadImageFn(apiFn, sellerSession.token, key, imageDir);
+    const url = await uploadImageFn(apiFn, sellerSession.token, key, imageDir, {
+      allowFallback,
+      manifest: imagesManifest,
+      onFallback: (k) => fallbackUsedKeys.add(k),
+    });
     urlByKey.set(key, url);
   }
 
@@ -854,12 +863,16 @@ export async function seedVerticalShop({
     }
   }
 
+  const fallbackImages = [...fallbackUsedKeys].sort();
+
   return {
     aborted: false,
     slug: shopSpec.slug,
     sellerCreated,
     shopCreated,
     imagesUploaded: imageKeys.length,
+    fallbackImages,
+    fallbackImageCount: fallbackImages.length,
     products: productStats,
     collections: collectionStats,
     vouchers: voucherStats,
@@ -888,6 +901,7 @@ export async function seedVerticalShops({
   adminToken,
   imagesManifest,
   imageDir,
+  profile,
   categoryBySlug,
   shippingDir,
   existingShops = [],
@@ -917,6 +931,7 @@ export async function seedVerticalShops({
     }
   }
 
+  const fallbackImageKeys = new Set();
   const result = {
     sellers: { created: 0, existing: 0 },
     shops: { created: 0, existing: 0 },
@@ -925,6 +940,8 @@ export async function seedVerticalShops({
     vouchers: { created: 0, existing: 0 },
     sites: { created: 0, existing: 0 },
     imagesUploaded: 0,
+    fallbackImages: [],
+    fallbackImageCount: 0,
     failedShops: [],
     sellerByShopSlug: new Map(),
     sellerByBackendShopId: new Map(),
@@ -936,6 +953,7 @@ export async function seedVerticalShops({
       adminToken,
       imagesManifest,
       imageDir,
+      profile,
       categoryBySlug,
       shippingDir,
       existingShops,
@@ -976,9 +994,13 @@ export async function seedVerticalShops({
     result.sites.created += res.sites.created;
     result.sites.existing += res.sites.existing;
     result.imagesUploaded += res.imagesUploaded;
+    for (const k of res.fallbackImages || []) fallbackImageKeys.add(k);
     result.sellerByShopSlug.set(shopSpec.slug, res.sellerEntry);
     result.sellerByBackendShopId.set(res.sellerEntry.backendShop.id, res.sellerEntry);
   }
+
+  result.fallbackImages = [...fallbackImageKeys].sort();
+  result.fallbackImageCount = result.fallbackImages.length;
 
   return result;
 }

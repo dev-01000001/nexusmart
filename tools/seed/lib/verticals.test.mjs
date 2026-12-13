@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
+import { findMissingImageKeys } from "./media.mjs";
 import {
   collectShopImageKeys,
   ensureShopVouchers,
+  loadImagesManifest,
+  loadVerticalShopSpecs,
   replaceImageTokens,
   seedVerticalShop,
   seedVerticalShops,
 } from "./verticals.mjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function makeFixtureShop(overrides = {}) {
   return {
@@ -1206,4 +1212,275 @@ test("ensureShopVouchers and seedLegacyShopVouchers ignore DELETED vouchers and 
   assert.equal(legRes.existing, 1);
   assert.equal(sellerEntry.voucherByCode.get("LEGDEL")?.id, "v-leg-del-new");
   assert.equal(sellerEntry.voucherByCode.get("LEGRACE")?.id, "v-leg-race-id");
+});
+
+test("T33: empty imageDir in dev profile uses unique fallback PNGs, skips 0 shops, and is idempotent; prod profile aborts with 0 API calls; real cache uses 0 fallbacks", async () => {
+  const emptyDir = mkdtempSync(join(tmpdir(), "nm-vert-empty-"));
+  const cachedDir = mkdtempSync(join(tmpdir(), "nm-vert-cached-"));
+  try {
+    const allKeys = [
+      "gom-men-lam/logo",
+      "gom-men-lam/banner",
+      "gom-men-lam/binh-hoa-1",
+      "gom-men-lam/binh-hoa-2",
+      "gom-men-lam/hero",
+    ];
+    const manifest = {};
+    mkdirSync(join(cachedDir, "gom-men-lam"), { recursive: true });
+    for (let i = 0; i < allKeys.length; i += 1) {
+      const k = allKeys[i];
+      manifest[k] = { source: "pixabay", id: 500 + i };
+      writeFileSync(join(cachedDir, `${k}.webp`), Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`));
+    }
+
+    const shopSpec = makeFixtureShop();
+
+    // 1. Prod profile with empty imageDir -> aborts shop with ZERO API calls, 0 fallbacks.
+    const prodApiCalls = [];
+    const prodRun = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "prod",
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: [],
+      templatesByKey: new Map(),
+      getSellerPassword: async () => "ProdSecretPassword!12345",
+      ensureUserFn: async () => {
+        prodApiCalls.push("ensureUser");
+        throw new Error("must not call ensureUser in prod when images missing");
+      },
+      loginFn: async () => assert.fail("must not login"),
+      ensureDefaultAddressFn: async () => assert.fail("must not create address"),
+      apiFn: async (method, path) => {
+        prodApiCalls.push(`${method} ${path}`);
+        throw new Error(`unexpected prod call: ${method} ${path}`);
+      },
+      siteRootDomain: "nexusmart.localhost",
+    });
+    assert.equal(prodRun.failedShops.length, 1);
+    assert.equal(prodRun.failedShops[0].slug, shopSpec.slug);
+    assert.equal(prodRun.fallbackImageCount, 0);
+    assert.deepEqual(prodApiCalls, []);
+
+    // Helper to build a stateful mock gateway for dev runs.
+    const makeStatefulMock = () => {
+      const shops = [];
+      const productsByShop = new Map();
+      const collectionsByShop = new Map();
+      const sitesByToken = new Map();
+      const createdUsers = new Map();
+      const mediaUploads = [];
+      let publishCalls = 0;
+      let productCreateCalls = 0;
+
+      const ensureUserFn = async (_adminToken, { email, fullName }) => {
+        const existed = createdUsers.has(email);
+        if (!existed) {
+          createdUsers.set(email, { id: "u-gml", email, full_name: fullName, role: "buyer", shop_id: "" });
+        }
+        const user = createdUsers.get(email);
+        return { token: `tok-${user.role}`, user: { ...user }, created: !existed };
+      };
+      const loginFn = async (email) => {
+        const user = createdUsers.get(email);
+        return { token: `tok-${user.role}`, user: { ...user } };
+      };
+      const apiFn = async (method, path, { token, body, rawBody, headers } = {}) => {
+        if (method === "GET" && path.startsWith("/api/v1/admin/shops")) {
+          return { status: 200, ok: true, data: { items: shops, total: shops.length } };
+        }
+        if (method === "POST" && path === "/api/v1/shops/register") {
+          const shop = { id: "shop-gml-dev", owner_user_id: "u-gml", ...body, status: "PENDING" };
+          shops.push(shop);
+          return { status: 201, ok: true, data: { shop } };
+        }
+        if (method === "POST" && path === "/api/v1/admin/shops/shop-gml-dev/review") {
+          shops[0].status = "ACTIVE";
+          createdUsers.get("gom-men-lam@shop-mau.nexusmart.invalid").role = "seller";
+          createdUsers.get("gom-men-lam@shop-mau.nexusmart.invalid").shop_id = "shop-gml-dev";
+          return { status: 200, ok: true, data: { shop: shops[0] } };
+        }
+        if (method === "POST" && path === "/api/v1/seller/media") {
+          const ct = headers?.["Content-Type"];
+          const ext = ct === "image/png" ? "png" : "webp";
+          const hash = crypto.createHash("sha256").update(rawBody).digest("hex");
+          const url = `/media/shops/shop-gml-dev/${hash}.${ext}`;
+          mediaUploads.push({ contentType: ct, bytes: rawBody, url });
+          return { status: 201, ok: true, data: { media: { url } } };
+        }
+        if (method === "GET" && path.startsWith("/api/v1/seller/products")) {
+          const list = productsByShop.get(token) || [];
+          return { status: 200, ok: true, data: { items: list, total: list.length } };
+        }
+        if (method === "POST" && path === "/api/v1/seller/products") {
+          productCreateCalls += 1;
+          const prod = { id: `prod-${productCreateCalls}`, shop_id: "shop-gml-dev", status: "PENDING", ...body };
+          const list = productsByShop.get(token) || [];
+          list.push(prod);
+          productsByShop.set(token, list);
+          return { status: 201, ok: true, data: { product: prod } };
+        }
+        if (method === "POST" && path.startsWith("/api/v1/admin/products/") && path.endsWith("/review")) {
+          const prod = productsByShop.get("tok-seller")[0];
+          prod.status = "APPROVED";
+          return { status: 200, ok: true, data: { product: prod } };
+        }
+        if (method === "GET" && path.startsWith("/api/v1/seller/collections")) {
+          return { status: 200, ok: true, data: { items: collectionsByShop.get(token) || [] } };
+        }
+        if (method === "POST" && path === "/api/v1/seller/collections") {
+          const col = { id: "col-1", ...body, product_count: (body.manual_product_ids || []).length };
+          collectionsByShop.set(token, [col]);
+          return { status: 201, ok: true, data: { collection: col } };
+        }
+        if (method === "GET" && path.startsWith("/api/v1/seller/vouchers")) {
+          return { status: 200, ok: true, data: { vouchers: [] } };
+        }
+        if (method === "GET" && path === "/api/v1/site-templates") {
+          return { status: 200, ok: true, data: { templates: [] } };
+        }
+        if (method === "GET" && path === "/api/v1/seller/site") {
+          const s = sitesByToken.get(token);
+          return s ? { status: 200, ok: true, data: { site: s } } : { status: 404, ok: false, data: null };
+        }
+        if (method === "GET" && path.startsWith("/api/v1/sites/by-host")) {
+          const s = sitesByToken.get("tok-seller");
+          return s?.status === "PUBLISHED"
+            ? { status: 200, ok: true, data: { site: s } }
+            : { status: 404, ok: false, data: null };
+        }
+        if (method === "PUT" && path === "/api/v1/seller/site/draft") {
+          const prev = sitesByToken.get(token) || {};
+          sitesByToken.set(token, { ...prev, subdomain: body.subdomain, config: body.config, status: prev.status || "DRAFT" });
+          return { status: 200, ok: true, data: { site: sitesByToken.get(token) } };
+        }
+        if (method === "POST" && path === "/api/v1/seller/site/publish") {
+          publishCalls += 1;
+          const cur = sitesByToken.get(token);
+          cur.status = "PUBLISHED";
+          cur.primary_host = `${cur.subdomain}.nexusmart.localhost`;
+          return { status: 200, ok: true, data: { site: cur } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      };
+      return {
+        shops,
+        mediaUploads,
+        get publishCalls() { return publishCalls; },
+        get productCreateCalls() { return productCreateCalls; },
+        ensureUserFn,
+        loginFn,
+        apiFn,
+      };
+    };
+
+    // 2. Dev profile with empty imageDir -> succeeds with unique PNG fallbacks and idempotent rerun.
+    const devMock = makeStatefulMock();
+    const devRun1 = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: devMock.shops,
+      templatesByKey: new Map(),
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: devMock.ensureUserFn,
+      loginFn: devMock.loginFn,
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn: devMock.apiFn,
+      siteRootDomain: "nexusmart.localhost",
+    });
+
+    assert.equal(devRun1.failedShops.length, 0);
+    assert.equal(devRun1.shops.created, 1);
+    assert.equal(devRun1.products.created, 1);
+    assert.equal(devRun1.collections.created, 1);
+    assert.equal(devRun1.sites.created, 1);
+    assert.equal(devRun1.fallbackImageCount, allKeys.length);
+    assert.deepEqual(devRun1.fallbackImages, [...allKeys].sort());
+    assert.equal(devMock.mediaUploads.length, allKeys.length);
+    assert.ok(devMock.mediaUploads.every((u) => u.contentType === "image/png"));
+    assert.equal(
+      new Set(devMock.mediaUploads.map((u) => u.url)).size,
+      allKeys.length,
+      "each image key must upload a distinct PNG with a distinct content hash"
+    );
+    assert.deepEqual(readdirSync(emptyDir), [], "fallback generation must not pollute empty imageDir");
+
+    // Rerun dev profile with empty imageDir -> deterministic PNGs keep site/collection idempotent.
+    const devRun2 = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: devMock.shops,
+      templatesByKey: new Map(),
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: devMock.ensureUserFn,
+      loginFn: devMock.loginFn,
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn: devMock.apiFn,
+      siteRootDomain: "nexusmart.localhost",
+    });
+    assert.equal(devRun2.failedShops.length, 0);
+    assert.equal(devRun2.shops.created, 0);
+    assert.equal(devRun2.products.created, 0);
+    assert.equal(devRun2.collections.updated, 0);
+    assert.equal(devRun2.sites.created, 0);
+    assert.equal(devMock.publishCalls, 1);
+    assert.equal(devMock.productCreateCalls, 1);
+
+    // 3. Dev profile with real cache -> uses real WebP files, 0 fallback images used.
+    const cachedMock = makeStatefulMock();
+    const cachedRun = await seedVerticalShops({
+      shopSpecs: [shopSpec],
+      adminToken: "admin-tok",
+      imagesManifest: manifest,
+      imageDir: cachedDir,
+      profile: "dev",
+      categoryBySlug: new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]),
+      shippingDir: {},
+      existingShops: cachedMock.shops,
+      templatesByKey: new Map(),
+      getSellerPassword: async () => "SellerDemo123!",
+      ensureUserFn: cachedMock.ensureUserFn,
+      loginFn: cachedMock.loginFn,
+      ensureDefaultAddressFn: async () => ({ id: "addr-1" }),
+      apiFn: cachedMock.apiFn,
+      siteRootDomain: "nexusmart.localhost",
+    });
+    assert.equal(cachedRun.failedShops.length, 0);
+    assert.equal(cachedRun.fallbackImageCount, 0);
+    assert.deepEqual(cachedRun.fallbackImages, []);
+    assert.equal(cachedMock.mediaUploads.length, allKeys.length);
+    assert.ok(cachedMock.mediaUploads.every((u) => u.contentType === "image/webp"));
+
+    // 4. All 10 real vertical shop specs pass pre-flight check in dev with empty imageDir
+    //    and fail pre-flight check in prod with empty imageDir.
+    const realSpecs = loadVerticalShopSpecs(resolve(__dirname, "../data/shops"));
+    const realManifest = loadImagesManifest(resolve(__dirname, "../data/images.json"));
+    assert.equal(realSpecs.length, 10);
+    for (const spec of realSpecs) {
+      const keys = collectShopImageKeys(spec);
+      const devCheck = findMissingImageKeys(keys, realManifest, emptyDir, { allowFallback: true });
+      assert.deepEqual(devCheck.missing, [], `dev check failed for ${spec.slug}`);
+      assert.equal(devCheck.fallbackKeys.length, keys.length);
+
+      const prodCheck = findMissingImageKeys(keys, realManifest, emptyDir, { allowFallback: false });
+      assert.equal(prodCheck.missing.length, keys.length, `prod check must reject missing cache for ${spec.slug}`);
+      assert.deepEqual(prodCheck.fallbackKeys, []);
+    }
+  } finally {
+    rmSync(emptyDir, { recursive: true, force: true });
+    rmSync(cachedDir, { recursive: true, force: true });
+  }
 });

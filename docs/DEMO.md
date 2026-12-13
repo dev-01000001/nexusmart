@@ -15,7 +15,7 @@ Hướng dẫn cài đặt, yêu cầu máy và xử lý lỗi khi dựng lần 
 make demo
 ```
 
-> **Lưu ý về ảnh dữ liệu mẫu:** 10 cửa hàng đa ngành cần ảnh đã tải sẵn trong `tools/seed/.cache/images` (xem mục **Ảnh dữ liệu mẫu** trong [INSTALL.md](INSTALL.md)). Nếu cần đặt lại dữ liệu sạch từ đầu (xóa toàn bộ volume DB và seed lại), chạy `make demo-reset`. Nếu muốn bỏ qua bước nạp 20.000 sản phẩm tìm kiếm để rút ngắn thời gian chuẩn bị, chạy `SEED_CATALOG_COUNT=0 make demo`.
+> **Lưu ý:** Bản clone sạch chạy `make demo` tự dùng ảnh thay thế PNG cho 10 cửa hàng đa ngành (muốn nạp ảnh thật xem mục **Ảnh dữ liệu mẫu** trong [INSTALL.md](INSTALL.md)). Nếu cần đặt lại dữ liệu sạch từ đầu (xóa toàn bộ volume DB và seed lại), chạy `make demo-reset`. Nếu muốn bỏ qua bước nạp 20.000 sản phẩm tìm kiếm để rút ngắn thời gian chuẩn bị, chạy `SEED_CATALOG_COUNT=0 make demo`.
 
 ### 1.2 Cổng mặc định (theo `.env.example`)
 
@@ -115,7 +115,7 @@ Tất cả tài khoản người bán ở chế độ `SEED_PROFILE=dev` dùng c
 |---|---|---|
 | **00:00 – 02:00** | 1. Tổng quan nền tảng & mô hình đa cửa hàng | 14 website cửa hàng độc lập, cô lập theo host, 8 mẫu giao diện |
 | **02:00 – 05:30** | 2. Người mua đặt đơn COD trên website cửa hàng | Chọn sản phẩm → giỏ hàng → thanh toán COD → nhận mã đơn |
-| **05:30 – 08:30** | 3. Người bán xác nhận và tạo vận đơn giao hàng | Kênh Người Bán → **Chuẩn bị hàng** → **Tạo vận đơn** |
+| **05:30 – 08:30** | 3. Người bán xác nhận và tạo vận đơn giao hàng | Kênh Người Bán → **Chuẩn bị hàng** → **Tạo vận đơn** → **In vận đơn** |
 | **08:30 – 11:30** | 4. Quản trị viên kiểm duyệt sản phẩm & đối soát | Trang quản trị → **Kiểm duyệt sản phẩm** → **Đối soát & sổ cái** |
 | **11:30 – 13:30** | 5. Trợ lý AI trả lời theo ngữ cảnh cửa hàng | Hỏi gợi ý sản phẩm / chính sách trên website cửa hàng qua SSE |
 | **13:30 – 15:00** | 6. Mở rộng tùy chọn & tổng kết | Tìm kiếm tiếng Việt 20.000 sản phẩm, Thiết kế website, Observability & AIOps |
@@ -150,11 +150,11 @@ Tất cả tài khoản người bán ở chế độ `SEED_PROFILE=dev` dùng c
 1. Trên host gốc, mở `http://localhost:3300/login`.
 2. Nhập email `seller@nexusmart.local`, mật khẩu `SellerDemo123!`, chọn **Đăng nhập** → hệ thống đưa vào Kênh Người Bán (`http://localhost:3300/seller`).
 3. Trên thanh điều hướng bên trái, chọn **Đơn hàng** (`http://localhost:3300/seller/orders`).
-4. Chọn tab **Đã xác nhận**, tìm mã đơn COD vừa đặt ở Bước 2, rồi chọn nút **Chuẩn bị hàng** trên dòng đơn (đơn chuyển sang trạng thái **Đang chuẩn bị**).
-5. Chọn tab **Đang chuẩn bị**, tìm lại đơn đó rồi chọn **Tạo vận đơn**:
-   - Chọn đơn vị vận chuyển (ví dụ **Giao Hàng Nhanh (GHN)**) và gói dịch vụ trong khung mở ra.
-   - Chọn **Xác nhận tạo vận đơn** *(hoặc mở **Chi tiết** sang `/seller/orders/<id>` rồi chọn **Tạo vận đơn**)*.
-6. Đơn hàng được gắn mã vận đơn và hiển thị nút **In nhãn** để mở phiếu giao hàng.
+4. Chọn tab **Đã xác nhận**, tìm mã đơn COD vừa đặt ở Bước 2, rồi chọn nút **Chuẩn bị hàng** trên dòng đơn (đơn chuyển sang trạng thái **Đang chuẩn bị** và dòng đơn vẫn được giữ lại ngay trên màn hình hiện tại).
+5. Tạo vận đơn ngay trên dòng đơn **Đã xác nhận** đó:
+   - Chọn nút **Tạo vận đơn**.
+   - Chọn đơn vị vận chuyển (ví dụ **Giao Hàng Nhanh (GHN)**) và gói dịch vụ trong khung mở ra, rồi chọn **Xác nhận tạo vận đơn** *(hoặc mở **Chi tiết** sang `/seller/orders/<id>` để thao tác)*.
+6. Đơn hàng được gắn mã vận đơn và hiển thị nút **In vận đơn** để mở phiếu giao hàng.
    - *Ghi chú trạng thái giao vận:* Ở chế độ mock (`GHN_MODE=mock`, `GHTK_MODE=mock`), đơn chờ webhook từ đơn vị vận chuyển (`POST /webhooks/shipping/ghn`, ký HMAC-SHA256) để chuyển tiếp sang **Đang giao** và **Đã giao**. Có thể mở tab **Đang giao** hoặc **Đã giao / Hoàn tất** để chỉ các đơn mẫu đã hoàn tất chu trình do `make seed` tạo sẵn.
 
 ### Bước 4 (08:30 – 11:30) · Quản trị viên kiểm duyệt sản phẩm & xem đối soát
@@ -191,4 +191,4 @@ Nếu còn thời gian hoặc hội đồng hỏi sâu thêm:
   curl -sS "http://127.0.0.1:8080/api/v1/search?q=ao+thun&page_size=3" | head -c 500 && echo
   ```
 - **Giám sát & AIOps (tùy chọn):** Bật thêm profile `obs` bằng `make obs-up`, mở Grafana `http://127.0.0.1:3400` (`admin` / `nexusmart_obs_dev`) hoặc chạy một kịch bản tiêm lỗi mẫu bằng `python3 tools/chaos/run_chaos.py --scenario stop-order --cooldown 10 --detect-timeout 90`.
-- **Số liệu kiểm thử và báo cáo:** Tham chiếu [EVAL_REPORT.md](EVAL_REPORT.md) và [FINAL_REPORT.md](FINAL_REPORT.md).
+- **Số liệu kiểm thử và báo cáo:** Tham chiếu [TEST_REPORT.md](TEST_REPORT.md), [SECURITY_REPORT.md](SECURITY_REPORT.md), [EVAL_REPORT.md](EVAL_REPORT.md) và [FINAL_REPORT.md](FINAL_REPORT.md).

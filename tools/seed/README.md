@@ -56,7 +56,9 @@ Script tự đọc mặc định từ `.env` ở gốc repo nếu không truyề
 
 - **Chống 429**: `apiRequest` tự động chờ theo header `Retry-After` (nếu thiếu thì backoff `5s → 10s → 20s → 40s → 60s → 60s`), tối đa 6 lần thử lại rồi mới báo lỗi.
 - **Địa chỉ chính xác**: `ShippingDirectory.resolveLocation` không còn fallback sang phường đầu tiên; không khớp tỉnh/phường theo đơn vị hành chính 2025 sẽ ném lỗi kèm gợi ý.
-- **Thiếu ảnh ở shop mới**: trước khi thực hiện bất kỳ thao tác ghi nào cho một shop trong `shops/*.json`, `lib/verticals.mjs` kiểm tra toàn bộ khoá ảnh với `images.json` và `SEED_IMAGE_DIR`; nếu thiếu thì bỏ qua shop đó với 0 lời gọi ghi, tiếp tục các shop hợp lệ khác và kết thúc tiến trình với mã `1`.
+- **Thiếu ảnh ở shop mới**: trước khi thực hiện bất kỳ thao tác ghi nào cho một shop trong `shops/*.json`, `lib/verticals.mjs` kiểm tra toàn bộ khoá ảnh với `images.json` và `SEED_IMAGE_DIR`.
+  - Ở hồ sơ `dev` (mặc định khi `SEED_PROFILE` rỗng): khoá hợp lệ có trong `images.json` nhưng chưa có tệp trong `SEED_IMAGE_DIR` tự dùng ảnh thay thế PNG một màu sinh tại chỗ trong bộ nhớ (không ghi vào `SEED_IMAGE_DIR`, không cần `ffmpeg`/mạng); cuối bước seed in 1 dòng cảnh báo số ảnh thay thế và lệnh `fetch-images.mjs`, kết thúc mã `0`. (Khoá không có trong `images.json` vẫn bị chặn.)
+  - Ở hồ sơ `prod` (`SEED_PROFILE=prod`): không bao giờ dùng ảnh thay thế; thiếu ảnh thì bỏ qua shop đó với 0 lời gọi ghi, tiếp tục các shop hợp lệ khác và kết thúc tiến trình với mã `1`.
 - **So sánh cấu hình site (idempotent)**: `siteConfigsEqual` chuẩn hoá các trường `omitempty` của backend Go (`pages.*.sections: []`, `blocks: []`, `settings: {}`, `open_in_new_tab: false`, mã màu hex) để lần chạy thứ 2 đạt 0 lần xuất bản thừa.
 - **Mount mã nguồn khi chạy prod**: lớp `trung-bay` import `web/src/data/vouchers.ts` (file này import `../lib/format` và `./shops`), nên container prod **bắt buộc phải mount cả thư mục `web/src`** (không chỉ `web/src/data`). Các file chỉ dành cho dev (`web/src/data/orders.ts`, `flash-sale.ts`, `tools/seed/data/activity.json`) vẫn chỉ được nạp ở lớp `hoat-dong`.
 
