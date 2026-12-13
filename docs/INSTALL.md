@@ -1,15 +1,32 @@
-# Hướng dẫn cài đặt và chạy NexusMart (bản nháp)
+# Hướng dẫn cài đặt và chạy NexusMart
 
-Tài liệu ngắn hướng dẫn dựng nhanh toàn bộ hệ thống NexusMart trên máy cục bộ bằng Docker Compose để chạy thử hoặc trình diễn. Kịch bản trình diễn 15 phút và danh sách tài khoản xem tại [DEMO.md](DEMO.md).
+Tài liệu hướng dẫn dựng nhanh toàn bộ hệ thống NexusMart trên máy cục bộ bằng Docker Compose để chạy thử hoặc trình diễn. Kịch bản trình diễn 15 phút và danh sách tài khoản xem tại [DEMO.md](DEMO.md).
 
 ---
 
 ## 1. Yêu cầu máy
 
-- **Docker:** Docker Desktop (macOS / Windows) hoặc Docker Engine + Docker Compose v2 (Linux).
-- **Công cụ trên máy chủ (host):** Node.js **24** (để chạy `tools/seed/seed.mjs` dùng TypeScript type stripping), `make` và `bash`.
-- **RAM:** Toàn bộ stack khi chạy (30 container tính cả bộ observability) tiêu thụ khoảng **3,7 GB RAM** (đo thực tế trên stack audit). Khuyến nghị máy có **từ 8 GB RAM trống trở lên** để build mượt các service Rust (`payment`, `aiops`) và Next.js (`web`).
-- **Ổ đĩa:** Khuyến nghị còn trống khoảng **15–20 GB** cho base image, build cache (Go, Rust, Node), 15 image build từ mã nguồn và các volume dữ liệu (PostgreSQL, pgvector, Meilisearch, Redis, NATS, SeaweedFS).
+### Công cụ bắt buộc trên máy chủ (host)
+
+Danh sách đối chiếu trực tiếp từ `Makefile` (`demo`, `seed`, `demo-reset`) và `tools/seed/`:
+
+- **Git:** `git >= 2.20` (để clone mã nguồn).
+- **Docker và Docker Compose v2:** Docker Desktop (macOS / Windows) hoặc Docker Engine (`>= 24.0`) kèm plugin **Docker Compose v2 (`docker compose >= 2.1.1`)** hỗ trợ cờ `--wait` (`Makefile:89` chạy `docker compose up -d --build --wait`; `tools/seed/seed.mjs:3562,3659` gọi `docker compose --profile e2e run` để chạy `catalog-gen`).
+- **GNU Make:** `make >= 3.81` (chạy `make demo`, `make seed`, `make demo-reset`).
+- **Bash và tiện ích POSIX (`cp`, `printf`):** `bash >= 3.2` (có sẵn trên macOS và Linux; `Makefile:1` khai báo `SHELL := /usr/bin/env bash`, target `demo` dùng `cp`/`printf`, target `seed` dùng `set -euo pipefail` và `source .env`).
+- **Node.js:** **Node.js >= 22.18 (khuyến nghị Node.js 24 LTS)** — target `seed` (`Makefile:119`) chạy trực tiếp `node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON tools/seed/seed.mjs` trên máy chủ; script dùng `module.registerHooks` (`tools/seed/seed.mjs:16,71`, có từ Node 22.15) và nạp trực tiếp các file `.ts` trong `web/src/data/` bằng TypeScript type stripping mặc định (có từ Node 22.18 / 24).
+
+### Công cụ tùy chọn (không bắt buộc cho `make demo`)
+
+- **`ffmpeg`:** chỉ cần khi muốn tải ảnh thật về cache cục bộ bằng `tools/seed/fetch-images.mjs` (không cần khi dùng ảnh thay thế mặc định của `make demo`).
+- **`go`:** không bắt buộc trên máy chủ cho `make demo` vì các service Go build trong Docker và `catalog-gen` chạy trong container `e2e` (`tools/seed/seed.mjs:3552-3559` tự dùng `~/go/pkg/mod` nếu máy chủ không cài `go`).
+
+### Tài nguyên khuyến nghị và số liệu thực tế
+
+- **RAM khuyến nghị:** Máy có **từ 8 GB RAM trống trở lên** để build mượt các service Rust (`payment`, `aiops`) và Next.js (`web`).
+- **RAM thực tế của `make demo` (21 container mặc định):** `<!-- đo trên máy sạch -->` _(chờ manager đo và điền sau bài thử trên máy sạch; tham khảo stack đủ 30 container gồm observability: ~3,7 GB RAM)_.
+- **Thời gian từ lúc clone đến lúc chạy được (`git clone` → `make demo` xong):** `<!-- đo trên máy sạch -->` _(chờ manager đo và điền sau bài thử trên máy sạch; lần build đầu từ mã nguồn tham khảo khoảng 17 phút tùy băng thông và CPU)_.
+- **Ổ đĩa:** Khuyến nghị còn trống **15–20 GB** cho base image, build cache (Go, Rust, Node), 15 image build từ mã nguồn và các volume dữ liệu (PostgreSQL, pgvector, Meilisearch, Redis, NATS, SeaweedFS).
 
 ---
 
@@ -17,16 +34,16 @@ Tài liệu ngắn hướng dẫn dựng nhanh toàn bộ hệ thống NexusMart
 
 ### Lúc build (`docker compose up -d --build`)
 
-Lần build đầu tiên từ mã nguồn mất khoảng **17 phút** và cần kết nối Internet cho:
+Lần build đầu tiên từ mã nguồn cần kết nối Internet ổn định cho:
 
 - **Kéo base image & image hạ tầng:** `golang:1.22-alpine`, `alpine:3.20`, `rust:1-slim-bookworm`, `debian:bookworm-slim`, `node:24-alpine`, `postgres:16-alpine`, `pgvector/pgvector:0.8.7-pg16`, `getmeili/meilisearch:v1.58.0`, `redis:7-alpine`, `nats:2.10-alpine`, `axllent/mailpit:v1.20`, `otel/opentelemetry-collector-contrib:0.108.0`, `chrislusf/seaweedfs:4.55` (và thêm Prometheus, Alertmanager, Loki, Promtail, Tempo, cAdvisor, Grafana nếu bật `make obs-up`).
 - **Tải thư viện phụ thuộc khi biên dịch:** gói `apk` / `apt-get`, Go modules (`go mod download`), Rust crates (`cargo build --release --locked`), và gói npm (`npm ci` trong `web/Dockerfile`).
 - **Tải Google Fonts khi build `web`:** `web/src/lib/fonts.ts` dùng `next/font/google` để tải 5 bộ font (`Inter`, `Work Sans`, `Be Vietnam Pro`, `IBM Plex Sans`, `Plus Jakarta Sans`) trong bước `npm run build`.
 
-### Lúc seed (`make seed` / tải ảnh)
+### Lúc seed (`make seed`)
 
-- **Ảnh dữ liệu mẫu:** Tải ảnh về cache cục bộ bằng `tools/seed/fetch-images.mjs` cần mạng ngoài (Pixabay API / Openverse) — xem chi tiết ở Mục 6.
-- **Nạp 20.000 sản phẩm tìm kiếm (`SEED_CATALOG_COUNT=20000`):** Nếu chạy qua container `e2e`, lần đầu cần image `golang:1.22-alpine` và tải Go modules của `tools/catalog-gen` khi chưa có cache. (Có thể đặt `SEED_CATALOG_COUNT=0` để bỏ qua bước này.)
+- **Ảnh dữ liệu mẫu:** Bản clone sạch ở hồ sơ `dev` mặc định **không cần mạng ngoài** vì tự sinh ảnh thay thế PNG tại chỗ (xem Mục 6). Chỉ khi muốn tải ảnh thật bằng `tools/seed/fetch-images.mjs` mới cần mạng ngoài (Pixabay API / Openverse).
+- **Nạp 20.000 sản phẩm tìm kiếm (`SEED_CATALOG_COUNT=20000`):** Khi chạy qua container `e2e`, lần đầu cần kéo image `golang:1.22-alpine` và tải Go modules của `tools/catalog-gen` nếu chưa có cache. (Có thể đặt `SEED_CATALOG_COUNT=0` để bỏ qua bước này.)
 
 > Sau khi đã build image và nạp dữ liệu mẫu xong, toàn bộ hệ thống mặc định chạy ở chế độ mock (`LLM_MODE=mock`, `EMBEDDING_MODE=mock`, `VIETQR_MODE=mock`, `ZALOPAY_MODE=mock`, `GHN_MODE=mock`, `GHTK_MODE=mock`, `CF_MODE=mock`, `SMS_MODE=mock`, `AIOPS_DRY_RUN=true`) nên có thể trình diễn không cần Internet và không cần API key trả phí.
 
@@ -89,15 +106,17 @@ make demo-reset
 
 ---
 
-## 6. Ảnh dữ liệu mẫu *(chờ chủ dự án chọn cách phát hành ảnh)*
+## 6. Ảnh dữ liệu mẫu
 
-- **Hiện trạng:** Ảnh sản phẩm và giao diện cho 10 cửa hàng đa ngành (`tools/seed/data/shops/*.json`) nằm tại thư mục cache `tools/seed/.cache/images` (khai báo bởi `SEED_IMAGE_DIR`). Thư mục `tools/seed/.cache/` nằm trong `.gitignore` nên bản clone mới không có sẵn các tệp ảnh này.
-- **Cách tải cache ảnh cục bộ:** Manifest 260 khóa ảnh nằm ở `tools/seed/data/images.json`. Cần cài sẵn `ffmpeg` trong `PATH` và cấp `PIXABAY_API_KEY`:
+- **Bản clone sạch (hồ sơ `dev`, mặc định của `make demo` và `make seed`):** Thư mục cache `tools/seed/.cache/images` (khai báo bởi `SEED_IMAGE_DIR`) nằm trong `.gitignore` nên bản clone mới không có sẵn tệp ảnh thật. Khi một khoá ảnh có trong `tools/seed/data/images.json` nhưng thiếu tệp trong `SEED_IMAGE_DIR`, seed tự sinh **ảnh thay thế PNG một màu** trong bộ nhớ (kích thước `1200×600` cho banner/hero và `800×800` cho logo, sản phẩm, bộ sưu tập; màu băm theo cửa hàng và khoá ảnh kèm chữ ký pixel theo khoá để mỗi khoá ra một tệp PNG khác nhau; không ghi tệp giả vào `SEED_IMAGE_DIR`, không cần mạng ngoài hay `ffmpeg`). Toàn bộ 10 cửa hàng đa ngành, sản phẩm kiểm duyệt và pool ảnh 20.000 sản phẩm đều nạp đủ; cuối quá trình seed in một dòng cảnh báo số lượng ảnh dùng bản thay thế kèm lệnh tải ảnh thật, và thoát với mã `0`.
+- **Hồ sơ sản xuất (`SEED_PROFILE=prod`):** Không bao giờ dùng ảnh thay thế. Thiếu ảnh trong `SEED_IMAGE_DIR` sẽ bỏ qua cửa hàng bị thiếu (0 lời gọi ghi) và thoát với mã lỗi `1`.
+- **Cách tải ảnh thật vào cache cục bộ:** Manifest 260 khoá ảnh nằm tại `tools/seed/data/images.json`. Cần cài sẵn `ffmpeg` trong `PATH` và cấp `PIXABAY_API_KEY`:
   ```bash
   PIXABAY_API_KEY=<khóa_api_pixabay> node tools/seed/fetch-images.mjs
   ```
-- **Hành vi khi thiếu ảnh:** Khi chạy `make seed` hoặc `make demo` mà chưa có ảnh trong `tools/seed/.cache/images`, bước kiểm tra trước (`tools/seed/lib/verticals.mjs`) sẽ bỏ qua toàn bộ 10 cửa hàng đa ngành (0 lời gọi ghi) và tiến trình seed **thoát với mã lỗi `1`** (`tools/seed/seed.mjs`).
-- **Trạng thái đóng gói:** Mục này đang **chờ chủ dự án chọn cách phát hành ảnh** (đưa ảnh đã kiểm giấy phép vào kho mã nguồn, phát hành gói nén kèm theo, hay dùng ảnh thay thế khi thiếu cache).
+- **Thứ tự chuyển sang ảnh thật:**
+  - **Trước khi dựng lần đầu:** chạy `fetch-images.mjs` **trước** rồi chạy `make demo`. Khi cache đã có đủ ảnh thật, seed dùng hoàn toàn ảnh WebP cục bộ và không sinh ảnh thay thế.
+  - **Nếu đã chạy `make demo` bằng ảnh thay thế rồi:** luồng seed idempotent chỉ cập nhật lại ảnh bìa bộ sưu tập và giao diện website cửa hàng chứ không ghi đè ảnh của sản phẩm/SKU đã tồn tại (`tools/seed/lib/verticals.mjs:738-740`). Vì vậy sau khi chạy `fetch-images.mjs`, hãy chạy `make demo-reset` để nạp lại toàn bộ sản phẩm, bộ sưu tập và banner bằng ảnh thật.
 
 ---
 
@@ -116,8 +135,30 @@ make demo-reset
      done
      DOCKER_CONFIG="$HOME/.docker-nocreds" make demo
      ```
-3. **Build service `web` lỗi `ETIMEDOUT` khi tải font từ Google Fonts:**
-   - Do `next/font/google` tải 5 bộ font lúc `npm run build`; khi mạng chập chờn hoặc máy tải cao có thể gặp `ETIMEDOUT`.
+3. **Build service `web` lỗi `ETIMEDOUT` khi tải font từ Google Fonts (hoặc lỗi mạng khi build):**
+   - Toàn bộ bước build cần mạng ngoài ổn định để kéo base image, Go modules, Rust crates, gói npm và 5 bộ Google Fonts (`next/font/google` chạy trong `npm run build`). Khi mạng chập chờn hoặc máy tải cao, riêng bước tải Google Fonts rất dễ gặp `ETIMEDOUT`.
    - Chạy lại `docker compose build web` hoặc chạy lại `make demo` khi kết nối ổn định hơn.
-4. **`make seed` / `make demo` thoát mã `1` với thông báo `Vertical shops skipped due to missing images`:**
-   - Thiếu thư mục ảnh cache `tools/seed/.cache/images`. Tải ảnh bằng `tools/seed/fetch-images.mjs` (cần `PIXABAY_API_KEY` và `ffmpeg`) theo Mục 6 rồi chạy lại `make seed`.
+4. **`make seed` thoát mã `1` với thông báo `Vertical shops skipped due to missing images`:**
+   - Ở hồ sơ `dev` mặc định (`make demo` / `make seed`), thiếu `tools/seed/.cache/images` đã tự dùng ảnh thay thế PNG và thoát mã `0` nên sẽ không gặp lỗi này.
+   - Lỗi chỉ xảy ra khi:
+     - Chạy với `SEED_PROFILE=prod` mà chưa có đủ ảnh thật trong `SEED_IMAGE_DIR` — tải cache ảnh bằng `tools/seed/fetch-images.mjs` (cần `PIXABAY_API_KEY` và `ffmpeg`) theo Mục 6 trước khi chạy seed prod; hoặc
+     - Một tệp cửa hàng trong `tools/seed/data/shops/*.json` tham chiếu khoá ảnh chưa có trong `tools/seed/data/images.json` — xem mục `manifest=[...]` ở dòng `[abort]` để bổ sung.
+
+---
+
+## 8. Trợ lý AI khi không có khoá
+
+<!-- manager kiểm trên stack -->
+
+Hành vi của `services/assistant` đối chiếu trực tiếp từ mã nguồn và `.env.example`:
+
+- **Cấu hình mặc định sau `make demo` (`LLM_MODE=mock`, `EMBEDDING_MODE=mock`):**
+  - `.env.example:332,338` đặt `LLM_MODE=mock` và `ANTHROPIC_API_KEY=sandbox-anthropic-api-key-placeholder`; `.env.example:245,249` đặt `EMBEDDING_MODE=mock` và `EMBEDDING_API_KEY=` (rỗng). Khi bỏ trống biến môi trường, `services/assistant/internal/config/config.go:109,114,120-121` cũng mặc định `LLM_MODE=mock`, `EMBEDDING_MODE=mock` và khoá rỗng.
+  - `services/assistant/cmd/server/main.go:386-434` khởi tạo `llm.NewMockProvider(0, 0)` cho cả provider chính và dự phòng; `services/assistant/internal/policy/embedder.go:66-73,82-97` dùng `HashEmbedder` cục bộ 256 chiều cho RAG chính sách.
+  - **Kết quả:** Trợ lý AI **hoạt động bình thường bằng bộ trả lời mẫu tiếng Việt tất định** (`services/assistant/internal/llm/mock.go:20-26,71-150`), không gọi mạng ngoài nhưng vẫn thực thi các tool thật trên backend bằng JWT của người dùng (tìm sản phẩm, tra cứu chính sách, kiểm tra đơn hàng, thêm vào giỏ, chuyển nhân viên cửa hàng).
+- **Khi bật `LLM_MODE=anthropic` nhưng để trống `ANTHROPIC_API_KEY`:**
+  - `services/assistant/cmd/server/main.go:387-396` **không tắt hay dừng service**: chỉ ghi log cảnh báo `"LLM_MODE=anthropic requested without ANTHROPIC_API_KEY; falling back to mock provider"` rồi tự động lùi về `MockProvider` (trả lời mẫu như chế độ `mock`).
+- **Khi bật `LLM_MODE=anthropic` nhưng giữ nguyên chuỗi giữ chỗ trong `.env.example` (`sandbox-anthropic-api-key-placeholder`) hoặc khoá không hợp lệ:**
+  - Vì chuỗi khoá không rỗng, `services/assistant/cmd/server/main.go:397-426` vẫn khởi tạo `AnthropicProvider`. Khi khách hàng nhắn tin, lời gọi Anthropic trả lỗi (ví dụ HTTP 401); `StreamChat` thử lại với model dự phòng (`services/assistant/internal/service/chat.go:574-593`), nếu vẫn lỗi trước khi phát token thì hạ cấp sang `streamKeywordFallback` (`services/assistant/internal/service/chat.go:622-628,901-972`): trả câu `"Trợ lý đang bận, đây là các sản phẩm khớp từ khóa của bạn."` kèm kết quả tìm kiếm sản phẩm theo từ khoá (hoặc thông báo không tìm thấy sản phẩm kèm liên kết `/search`, `services/assistant/internal/service/chat.go:31-33`) với `model="keyword-fallback"`. Các tính năng phụ gọi `Complete` (soạn mô tả sản phẩm `services/assistant/internal/service/seller.go:904-910`, gợi ý trả lời `services/assistant/internal/service/seller.go:1510-1516`, tóm tắt đánh giá khi chưa có bản cũ `services/assistant/internal/service/reviews.go:286-292`) trả lỗi khi gọi Anthropic thất bại; riêng báo cáo AI cho người bán giữ phần tóm tắt số liệu dự phòng (`services/assistant/internal/service/seller.go:270-301`).
+- **Khi bật `EMBEDDING_MODE=openai` nhưng để trống `EMBEDDING_API_KEY`:**
+  - Khác với `LLM_MODE=anthropic`, `NewOpenAIEmbedder` trả lỗi `"EMBEDDING_API_KEY is required when EMBEDDING_MODE=openai"` (`services/assistant/internal/policy/embedder.go:135-139`), khiến `services/assistant/cmd/server/main.go:128-132` thoát với mã `1` ngay lúc khởi động.

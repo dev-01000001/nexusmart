@@ -1031,3 +1031,112 @@ test("activity ignores DELETED vouchers and rejects PAUSED shop voucher before c
   );
   assert.equal(checkoutCalled, false);
 });
+
+test("T33: seedActivity moderation_products uses fallback PNG in dev with empty imageDir and fails in prod", async () => {
+  const emptyDir = mkdtempSync(join(tmpdir(), "nm-act-empty-"));
+  try {
+    const manifest = {
+      "gom-men-lam/lo-men-ran-ngoc": { source: "pixabay", id: 101 },
+    };
+    const modSpec = {
+      buyers: [],
+      orders: [],
+      chats: [],
+      moderation_products: [
+        {
+          shop_slug: "gom-men-lam-bat-trang",
+          status: "PENDING",
+          product: {
+            key: "lo-men-ran-pending",
+            slug: "lo-men-ran-pending",
+            name: "Lọ men rạn chờ duyệt",
+            category_slug: "gom-su-my-nghe",
+            description: "Mô tả sản phẩm chờ duyệt.",
+            images: ["gom-men-lam/lo-men-ran-ngoc"],
+            skus: [
+              {
+                sku_code: "GML-MOD-01",
+                name: "Tiêu chuẩn",
+                price_vnd: 250000,
+                stock: 5,
+                weight_grams: 600,
+                image: "gom-men-lam/lo-men-ran-ngoc",
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const sellerMap = new Map([
+      [
+        "gom-men-lam-bat-trang",
+        {
+          token: "tok-seller",
+          backendShop: { id: "shop-gml" },
+          skuByCode: new Map(),
+          voucherByCode: new Map(),
+        },
+      ],
+    ]);
+    const categoryBySlug = new Map([["gom-su-my-nghe", { id: "cat-1", slug: "gom-su-my-nghe" }]]);
+
+    // 1. Prod profile -> throws missing image key error.
+    await assert.rejects(
+      () =>
+        seedActivity({
+          activitySpec: modSpec,
+          adminToken: "admin-tok",
+          shippingDir: {},
+          sellerByShopSlug: sellerMap,
+          categoryBySlug,
+          imagesManifest: manifest,
+          imageDir: emptyDir,
+          profile: "prod",
+          paymentWebhookSecret: "s1",
+          shippingWebhookSecret: "s2",
+          ensureUserFn: async () => assert.fail("not expected"),
+          ensureDefaultAddressFn: async () => assert.fail("not expected"),
+          ensureBuyerPhoneVerifiedFn: async () => assert.fail("not expected"),
+          listAllSellerProductsFn: async () => [],
+          apiFn: async () => assert.fail("must not upload in prod"),
+        }),
+      /missing image keys/i
+    );
+
+    // 2. Dev profile -> uploads generated PNG fallback and creates product.
+    const uploadedTypes = [];
+    const res = await seedActivity({
+      activitySpec: modSpec,
+      adminToken: "admin-tok",
+      shippingDir: {},
+      sellerByShopSlug: sellerMap,
+      categoryBySlug,
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      paymentWebhookSecret: "s1",
+      shippingWebhookSecret: "s2",
+      ensureUserFn: async () => assert.fail("not expected"),
+      ensureDefaultAddressFn: async () => assert.fail("not expected"),
+      ensureBuyerPhoneVerifiedFn: async () => assert.fail("not expected"),
+      listAllSellerProductsFn: async () => [],
+      apiFn: async (method, path, opts = {}) => {
+        if (method === "POST" && path === "/api/v1/seller/media") {
+          uploadedTypes.push(opts.headers["Content-Type"]);
+          const hash = crypto.createHash("sha256").update(opts.rawBody).digest("hex");
+          return { status: 201, ok: true, data: { media: { url: `/media/shops/shop-gml/${hash}.png` } } };
+        }
+        if (method === "POST" && path === "/api/v1/seller/products") {
+          return { status: 201, ok: true, data: { product: { id: "p-mod-1", status: "PENDING", ...opts.body } } };
+        }
+        throw new Error(`unexpected call: ${method} ${path}`);
+      },
+    });
+    assert.equal(res.moderationProducts.created, 1);
+    assert.equal(res.fallbackImageCount, 1);
+    assert.deepEqual(res.fallbackImages, ["gom-men-lam/lo-men-ran-ngoc"]);
+    assert.deepEqual(uploadedTypes, ["image/png"]);
+  } finally {
+    rmSync(emptyDir, { recursive: true, force: true });
+  }
+});

@@ -3412,12 +3412,16 @@ export async function buildCatalogImagePool({
   legacyProducts = [],
   legacyCategories = [],
   verticalSpecs = [],
+  imagesManifest = null,
   imageDir = SEED_IMAGE_DIR,
+  profile,
   catalogSellerToken,
   poolFilePath = CATALOG_IMAGE_POOL_PATH,
   uploadImageFn = uploadImage,
   apiFn = apiRequest,
 }) {
+  const allowFallback = profile === "dev";
+  const fallbackImageKeys = new Set();
   const urlsByLeaf = new Map();
   const addUrl = (leaf, url) => {
     const cleanLeaf = String(leaf || "").trim();
@@ -3472,13 +3476,21 @@ export async function buildCatalogImagePool({
           continue;
         }
         if (!existsSync(filePath)) {
-          if (!warnedSkippedKeys.has(key)) {
-            warnedSkippedKeys.add(key);
-            console.warn(
-              `  [warn] buildCatalogImagePool: skipping missing cached image "${key}" (leaf=${leafSlug}): ${filePath}`
-            );
+          const inManifest =
+            imagesManifest != null &&
+            typeof imagesManifest === "object" &&
+            Object.prototype.hasOwnProperty.call(imagesManifest, key);
+          if (allowFallback && inManifest) {
+            fallbackImageKeys.add(key);
+          } else {
+            if (!warnedSkippedKeys.has(key)) {
+              warnedSkippedKeys.add(key);
+              console.warn(
+                `  [warn] buildCatalogImagePool: skipping missing cached image "${key}" (leaf=${leafSlug}): ${filePath}`
+              );
+            }
+            continue;
           }
-          continue;
         }
         if (!keysByLeaf.has(leafSlug)) keysByLeaf.set(leafSlug, new Set());
         keysByLeaf.get(leafSlug).add(key);
@@ -3492,7 +3504,11 @@ export async function buildCatalogImagePool({
 
   const uploadedUrlByKey = new Map();
   for (const key of uniqueKeys) {
-    const url = await uploadImageFn(apiFn, catalogSellerToken, key, imageDir);
+    const url = await uploadImageFn(apiFn, catalogSellerToken, key, imageDir, {
+      allowFallback,
+      manifest: imagesManifest,
+      onFallback: (k) => fallbackImageKeys.add(k),
+    });
     uploadedUrlByKey.set(key, url);
   }
   for (const [leafSlug, keySet] of keysByLeaf) {
@@ -3514,12 +3530,16 @@ export async function buildCatalogImagePool({
   mkdirSync(dirname(poolFilePath), { recursive: true });
   writeFileSync(poolFilePath, `${JSON.stringify(pool, null, 2)}\n`, "utf8");
 
+  const fallbackImages = [...fallbackImageKeys].sort();
+
   return {
     pool,
     poolFilePath,
     leafCount: Object.keys(pool).length,
     urlCount,
     uploadedCount: uniqueKeys.length,
+    fallbackImages,
+    fallbackImageCount: fallbackImages.length,
   };
 }
 
@@ -3591,6 +3611,8 @@ export async function seedLargeCatalog({
   legacyProducts = [],
   legacyCategories = [],
   verticalSpecs = [],
+  imagesManifest = null,
+  profile,
   apiFn = apiRequest,
   buildPoolFn = buildCatalogImagePool,
   hasDockerComposeFn = hasDockerCompose,
@@ -3615,7 +3637,9 @@ export async function seedLargeCatalog({
     legacyProducts,
     legacyCategories,
     verticalSpecs,
+    imagesManifest,
     imageDir: SEED_IMAGE_DIR,
+    profile,
     catalogSellerToken,
     poolFilePath: CATALOG_IMAGE_POOL_PATH,
     apiFn,
@@ -3727,6 +3751,7 @@ export async function seedLargeCatalog({
   }
 
   const totalAfter = await countApprovedCatalogProducts(adminToken, apiFn);
+  const fallbackImages = Array.isArray(poolRes?.fallbackImages) ? poolRes.fallbackImages : [];
   return {
     action: "generated",
     runner: runnerMode,
@@ -3734,7 +3759,18 @@ export async function seedLargeCatalog({
     existing: existingTotal,
     requested: remaining,
     total_after: totalAfter,
+    fallbackImages,
+    fallbackImageCount: fallbackImages.length,
   };
+}
+
+export function reportFallbackImagesUsed(fallbackImageKeys, { logger = console.warn } = {}) {
+  const unique = [...new Set(fallbackImageKeys || [])];
+  if (unique.length === 0) return false;
+  logger(
+    `[warn] Đã dùng ${unique.length} ảnh thay thế PNG một màu do thiếu cache ảnh cục bộ (hồ sơ dev). Để dùng ảnh thật, chạy: PIXABAY_API_KEY=<khóa_api> node tools/seed/fetch-images.mjs (và chạy make demo-reset nếu đã seed trước đó).`
+  );
+  return true;
 }
 
 export function reportFailedVerticalShops(verticalResult, { logger = console.error } = {}) {
@@ -4038,6 +4074,7 @@ async function main() {
         adminToken,
         imagesManifest,
         imageDir: SEED_IMAGE_DIR,
+        profile,
         categoryBySlug,
         shippingDir,
         existingShops,
@@ -4106,6 +4143,7 @@ async function main() {
   // 5. Layer Hoạt động (dev ONLY — lazy-imports orders.ts / vouchers.ts / flash-sale.ts).
   let demoOrderResult = null;
   let chatResult = null;
+  let activityResult = null;
   let catalogResult = null;
   let catalogShop = null;
   let DEMO_USER = null;
@@ -4362,7 +4400,7 @@ async function main() {
     if (!activitySpec) {
       console.log(`  [skip] activity.json not found at ${activityPath}; skipping extended activity seed`);
     } else {
-      const activityResult = await seedActivity({
+      activityResult = await seedActivity({
         activitySpec,
         adminToken,
         shippingDir,
@@ -4370,6 +4408,7 @@ async function main() {
         categoryBySlug,
         imagesManifest,
         imageDir: SEED_IMAGE_DIR,
+        profile,
         buyerPassword: BUYER_DEMO_PASSWORD,
         paymentWebhookSecret: PAYMENT_WEBHOOK_SECRET,
         shippingWebhookSecret: SHIPPING_WEBHOOK_SECRET,
@@ -4408,6 +4447,8 @@ async function main() {
       legacyProducts: PRODUCTS,
       legacyCategories: CATEGORIES,
       verticalSpecs,
+      imagesManifest,
+      profile,
     });
   }
 
@@ -4516,6 +4557,13 @@ async function main() {
       `| seller | ${CATALOG_SELLER.email} | ${CATALOG_SHOP_SPEC.name} (shop_id=${catalogShop.id}, no published site) |`
     );
   }
+
+  const allFallbackImageKeys = [
+    ...(verticalResult?.fallbackImages || []),
+    ...(activityResult?.fallbackImages || []),
+    ...(catalogResult?.fallbackImages || []),
+  ];
+  reportFallbackImagesUsed(allFallbackImageKeys);
 
   if (reportFailedVerticalShops(verticalResult)) {
     process.exit(1);

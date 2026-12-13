@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import {
   chmodSync,
@@ -3325,4 +3326,481 @@ test("L-09: seedFlashSales creates fresh live window without overlapping an exis
     existingUpcomingStart,
     "new live window must stop at existing upcoming window start to avoid SKU overlap"
   );
+});
+
+test("T33: reportFallbackImagesUsed logs one warning line with count and fetch-images.mjs only when fallbacks are used", async () => {
+  const { reportFallbackImagesUsed } = await import(`./seed.mjs?t33-report=${Date.now()}`);
+  assert.equal(typeof reportFallbackImagesUsed, "function");
+
+  const emptyLogs = [];
+  assert.equal(reportFallbackImagesUsed([], { logger: (line) => emptyLogs.push(line) }), false);
+  assert.deepEqual(emptyLogs, []);
+
+  const warnLogs = [];
+  const emitted = reportFallbackImagesUsed(
+    ["gom-men-lam/logo", "gom-men-lam/banner", "gom-men-lam/logo"],
+    { logger: (line) => warnLogs.push(line) }
+  );
+  assert.equal(emitted, true);
+  assert.equal(warnLogs.length, 1);
+  assert.match(warnLogs[0], /\b2\b/);
+  assert.match(warnLogs[0], /fetch-images\.mjs/);
+});
+
+test("T33: buildCatalogImagePool uses fallback PNGs in dev when cache is empty and skips in prod", async () => {
+  const { buildCatalogImagePool } = await import(`./seed.mjs?t33-pool=${Date.now()}`);
+  const emptyDir = mkdtempSync(join(tmpdir(), "nm-t33-pool-"));
+  try {
+    const manifest = {
+      "gom-men-lam/binh-1": { source: "pixabay", id: 1 },
+      "gom-men-lam/binh-2": { source: "pixabay", id: 2 },
+    };
+    const verticalSpecs = [
+      {
+        slug: "gom-men-lam-bat-trang",
+        products: [
+          {
+            key: "binh-1",
+            category_slug: "gom-su-my-nghe",
+            images: ["gom-men-lam/binh-1", "gom-men-lam/binh-2"],
+            skus: [{ image: "gom-men-lam/binh-1" }],
+          },
+        ],
+      },
+    ];
+
+    // 1. Prod profile with empty imageDir -> skips missing cached images, 0 uploads, 0 fallbacks.
+    const prodWarnings = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => prodWarnings.push(args.join(" "));
+    let prodRes;
+    try {
+      prodRes = await buildCatalogImagePool({
+        verticalSpecs,
+        imagesManifest: manifest,
+        imageDir: emptyDir,
+        profile: "prod",
+        catalogSellerToken: "tok-cat",
+        poolFilePath: join(emptyDir, "prod-pool.json"),
+        apiFn: async () => assert.fail("prod must not upload fallback images"),
+      });
+    } finally {
+      console.warn = origWarn;
+    }
+    assert.equal(prodRes.uploadedCount, 0);
+    assert.equal(prodRes.fallbackImageCount, 0);
+    assert.ok(prodWarnings.some((w) => w.includes("gom-men-lam/binh-1")));
+
+    // 2. Dev profile with empty imageDir -> generates unique PNG fallbacks, populates leaf pool.
+    const uploaded = [];
+    const devRes = await buildCatalogImagePool({
+      verticalSpecs,
+      imagesManifest: manifest,
+      imageDir: emptyDir,
+      profile: "dev",
+      catalogSellerToken: "tok-cat",
+      poolFilePath: join(emptyDir, "dev-pool.json"),
+      apiFn: async (method, path, opts = {}) => {
+        assert.equal(method, "POST");
+        assert.equal(path, "/api/v1/seller/media");
+        assert.equal(opts.headers["Content-Type"], "image/png");
+        const hash = crypto.createHash("sha256").update(opts.rawBody).digest("hex");
+        const url = `/media/shops/shop-catalog-5/${hash}.png`;
+        uploaded.push({ hash, url });
+        return { status: 201, ok: true, data: { media: { url } } };
+      },
+    });
+    assert.equal(devRes.uploadedCount, 2);
+    assert.equal(devRes.fallbackImageCount, 2);
+    assert.deepEqual(devRes.fallbackImages, ["gom-men-lam/binh-1", "gom-men-lam/binh-2"]);
+    assert.equal(new Set(uploaded.map((u) => u.hash)).size, 2);
+    assert.equal(devRes.pool["gom-su-my-nghe"].length, 2);
+  } finally {
+    rmSync(emptyDir, { recursive: true, force: true });
+  }
+});
+
+test("T33: seed.mjs CLI exits 0 with fallback PNGs in dev (empty cache), exits 1 in prod (empty cache), and uses 0 fallbacks when real cache exists", async () => {
+  const { resolve, dirname } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const seedScriptPath = resolve(dirname(fileURLToPath(import.meta.url)), "seed.mjs");
+  const realCategories = JSON.parse(
+    readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "data/categories.json"), "utf8")
+  );
+  const flatCats = [];
+  let catSeq = 1;
+  const flattenCat = (node, parentId, inheritedRate) => {
+    const id = `cat-${catSeq++}`;
+    const rate = node.commission_rate_bps ?? inheritedRate ?? 500;
+    flatCats.push({ id, slug: node.slug, name: node.name, parent_id: parentId, commission_rate_bps: rate });
+    for (const child of node.children || []) {
+      flattenCat(child, id, rate);
+    }
+  };
+  for (const root of realCategories.roots || []) {
+    flattenCat(root, "", 500);
+  }
+
+  const workDir = mkdtempSync(join(tmpdir(), "nm-t33-cli-"));
+  const dataDir = join(workDir, "data");
+  const shopsDir = join(dataDir, "shops");
+  const emptyImageDir = join(workDir, "empty-images");
+  const cachedImageDir = join(workDir, "cached-images");
+  mkdirSync(shopsDir, { recursive: true });
+  mkdirSync(emptyImageDir, { recursive: true });
+  mkdirSync(join(cachedImageDir, "gom-men-lam"), { recursive: true });
+
+  const fixtureKeys = ["gom-men-lam/logo", "gom-men-lam/banner", "gom-men-lam/binh-men-lam"];
+  const manifest = {};
+  for (let i = 0; i < fixtureKeys.length; i += 1) {
+    manifest[fixtureKeys[i]] = { source: "pixabay", id: 900 + i };
+    writeFileSync(join(cachedImageDir, `${fixtureKeys[i]}.webp`), Buffer.from(`RIFF\x12\x00\x00\x00WEBPVP8-${i}`));
+  }
+  writeFileSync(join(dataDir, "images.json"), JSON.stringify(manifest, null, 2));
+  writeFileSync(
+    join(shopsDir, "01-gom-men-lam.json"),
+    JSON.stringify({
+      slug: "gom-men-lam-bat-trang",
+      name: "Gốm Men Lam Bát Tràng",
+      subdomain: "gom-men-lam",
+      description: "Cửa hàng mẫu minh hoạ nền tảng NexusMart. Gốm thủ công.",
+      tagline: "Gốm thủ công truyền thống",
+      seller: { full_name: "Nguyễn Văn An", phone: "0912345601", email_local: "gom-men-lam" },
+      pickup_address: {
+        recipient_name: "Gốm Men Lam Bát Tràng",
+        phone: "0912345601",
+        province: "Thành phố Hà Nội",
+        ward: "Xã Bát Tràng",
+        street: "Số 15 thôn Giang Cao",
+      },
+      logo_image: "gom-men-lam/logo",
+      banner_image: "gom-men-lam/banner",
+      products: [
+        {
+          key: "binh-men-lam",
+          name: "Bình hoa men lam",
+          category_slug: "gom-su-my-nghe",
+          description: "Bình hoa gốm men lam.",
+          images: ["gom-men-lam/binh-men-lam"],
+          skus: [
+            {
+              sku_code: "GML-T33-01",
+              name: "Tiêu chuẩn",
+              attributes: { "Kích thước": "L" },
+              price_vnd: 350000,
+              stock: 10,
+              weight_grams: 800,
+              image: "gom-men-lam/binh-men-lam",
+            },
+          ],
+        },
+      ],
+      collections: [
+        {
+          slug: "gom-trang-tri",
+          title: "Gốm trang trí",
+          description: "Bộ sưu tập gốm.",
+          cover_image: "gom-men-lam/binh-men-lam",
+          product_keys: ["binh-men-lam"],
+        },
+      ],
+      vouchers: [],
+      site: {
+        template_key: "craft-atelier",
+        config: {
+          theme: { logo_url: "img:gom-men-lam/logo", banner_url: "img:gom-men-lam/banner" },
+          sections: [
+            { id: "hero", type: "hero", visible: true, props: { title: "Gốm", image_url: "img:gom-men-lam/banner" } },
+          ],
+        },
+      },
+    })
+  );
+
+  const provinces = [
+    { code: "HP", name: "Thành phố Hải Phòng" },
+    { code: "SG", name: "Thành phố Hồ Chí Minh" },
+    { code: "DN", name: "Thành phố Đà Nẵng" },
+    { code: "HN", name: "Thành phố Hà Nội" },
+  ];
+  const wardsByProvince = {
+    HP: [{ code: "HP-1", name: "Phường Ngô Quyền" }],
+    SG: [{ code: "SG-1", name: "Phường An Khánh" }],
+    DN: [{ code: "DN-1", name: "Phường Hải Châu" }],
+    HN: [
+      { code: "HN-1", name: "Phường Hai Bà Trưng" },
+      { code: "HN-2", name: "Xã Bát Tràng" },
+    ],
+  };
+
+  function startMockGateway(adminEmail) {
+    const usersByEmail = new Map();
+    const usersByToken = new Map();
+    const shops = [];
+    const addressesByUser = new Map();
+    const productsByShop = new Map();
+    const collectionsByShop = new Map();
+    const vouchersByShop = new Map();
+    const sitesByShop = new Map();
+    const mediaUploads = [];
+    let seq = 1;
+
+    const ensureMockUser = (email, role = "buyer") => {
+      const key = email.toLowerCase();
+      if (!usersByEmail.has(key)) {
+        const u = { id: `u-${seq++}`, email: key, full_name: key, role, shop_id: "" };
+        usersByEmail.set(key, u);
+        usersByToken.set(`tok-${u.id}`, u);
+      }
+      return usersByEmail.get(key);
+    };
+    ensureMockUser(adminEmail, "admin");
+
+    const server = http.createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const rawBody = Buffer.concat(chunks);
+        const parsed = new URL(req.url, "http://127.0.0.1");
+        const path = parsed.pathname;
+        const authHeader = String(req.headers.authorization || "");
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        const caller = usersByToken.get(token) || null;
+        const sendJson = (status, data) => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(data));
+        };
+        const jsonBody = () => (rawBody.length > 0 ? JSON.parse(rawBody.toString("utf8")) : {});
+
+        if (req.method === "POST" && path === "/api/v1/auth/login") {
+          const b = jsonBody();
+          const u = ensureMockUser(b.email, b.email.toLowerCase() === adminEmail.toLowerCase() ? "admin" : "buyer");
+          return sendJson(200, { access_token: `tok-${u.id}`, refresh_token: `rt-${u.id}`, user: u });
+        }
+        if (req.method === "GET" && path === "/api/v1/admin/users") {
+          const q = (parsed.searchParams.get("query") || parsed.searchParams.get("search") || "").trim().toLowerCase();
+          const u = ensureMockUser(q, q === adminEmail.toLowerCase() ? "admin" : "buyer");
+          return sendJson(200, { items: [u], users: [u], total: 1 });
+        }
+        if (req.method === "GET" && path === "/api/v1/shipping/provinces") {
+          return sendJson(200, { provinces });
+        }
+        if (req.method === "GET" && /^\/api\/v1\/shipping\/provinces\/[^/]+\/wards$/.test(path)) {
+          const pc = decodeURIComponent(path.split("/")[5] || "");
+          return sendJson(200, { wards: wardsByProvince[pc] || [] });
+        }
+        if (req.method === "GET" && path === "/api/v1/admin/categories") {
+          return sendJson(200, { categories: flatCats, items: flatCats, total: flatCats.length });
+        }
+        if (req.method === "GET" && path === "/api/v1/admin/shops") {
+          return sendJson(200, { items: shops, total: shops.length });
+        }
+        if (req.method === "GET" && path === "/api/v1/users/me/addresses") {
+          return sendJson(200, { addresses: addressesByUser.get(caller?.id) || [] });
+        }
+        if (req.method === "POST" && path === "/api/v1/users/me/addresses") {
+          const b = jsonBody();
+          const addr = { id: `addr-${seq++}`, is_default: true, ...b };
+          const list = addressesByUser.get(caller.id) || [];
+          list.push(addr);
+          addressesByUser.set(caller.id, list);
+          return sendJson(201, { address: addr });
+        }
+        if (req.method === "POST" && path === "/api/v1/shops/register") {
+          const b = jsonBody();
+          const shop = { id: `shop-${seq++}`, owner_user_id: caller.id, status: "PENDING", ...b };
+          shops.push(shop);
+          return sendJson(201, { shop });
+        }
+        if (req.method === "POST" && /^\/api\/v1\/admin\/shops\/[^/]+\/review$/.test(path)) {
+          const sid = path.split("/")[5];
+          const shop = shops.find((s) => s.id === sid);
+          shop.status = "ACTIVE";
+          const owner = [...usersByEmail.values()].find((u) => u.id === shop.owner_user_id);
+          if (owner) {
+            owner.role = "seller";
+            owner.shop_id = shop.id;
+          }
+          return sendJson(200, { shop });
+        }
+        if (req.method === "POST" && path === "/api/v1/seller/media") {
+          const ct = String(req.headers["content-type"] || "");
+          const ext = ct === "image/png" ? "png" : "webp";
+          const hash = crypto.createHash("sha256").update(rawBody).digest("hex");
+          const url = `/media/shops/${caller.shop_id}/${hash}.${ext}`;
+          mediaUploads.push({ shopId: caller.shop_id, contentType: ct, bytes: rawBody, url });
+          return sendJson(201, { media: { url } });
+        }
+        if (req.method === "GET" && path === "/api/v1/seller/products") {
+          const list = productsByShop.get(caller.shop_id) || [];
+          return sendJson(200, { items: list, total: list.length });
+        }
+        if (req.method === "POST" && path === "/api/v1/seller/products") {
+          const b = jsonBody();
+          const prod = { id: `prod-${seq++}`, shop_id: caller.shop_id, status: "PENDING", ...b };
+          const list = productsByShop.get(caller.shop_id) || [];
+          list.push(prod);
+          productsByShop.set(caller.shop_id, list);
+          return sendJson(201, { product: prod });
+        }
+        if (req.method === "POST" && /^\/api\/v1\/admin\/products\/[^/]+\/review$/.test(path)) {
+          const pid = path.split("/")[5];
+          for (const list of productsByShop.values()) {
+            const p = list.find((x) => x.id === pid);
+            if (p) {
+              p.status = "APPROVED";
+              return sendJson(200, { product: p });
+            }
+          }
+        }
+        if (req.method === "GET" && path === "/api/v1/seller/collections") {
+          return sendJson(200, { items: collectionsByShop.get(caller.shop_id) || [] });
+        }
+        if (req.method === "POST" && path === "/api/v1/seller/collections") {
+          const b = jsonBody();
+          const col = { id: `col-${seq++}`, ...b, product_count: (b.manual_product_ids || []).length };
+          const list = collectionsByShop.get(caller.shop_id) || [];
+          list.push(col);
+          collectionsByShop.set(caller.shop_id, list);
+          return sendJson(201, { collection: col });
+        }
+        if (req.method === "GET" && path === "/api/v1/seller/vouchers") {
+          return sendJson(200, { vouchers: vouchersByShop.get(caller.shop_id) || [] });
+        }
+        if (req.method === "POST" && path === "/api/v1/seller/vouchers") {
+          const b = jsonBody();
+          const v = { id: `v-${seq++}`, status: "ACTIVE", ...b };
+          const list = vouchersByShop.get(caller.shop_id) || [];
+          list.push(v);
+          vouchersByShop.set(caller.shop_id, list);
+          return sendJson(201, { voucher: v });
+        }
+        if (req.method === "GET" && path === "/api/v1/site-templates") {
+          return sendJson(200, { templates: [] });
+        }
+        if (req.method === "GET" && path === "/api/v1/seller/site") {
+          const s = sitesByShop.get(caller.shop_id);
+          return s ? sendJson(200, { site: s }) : sendJson(404, { error: { code: "NOT_FOUND" } });
+        }
+        if (req.method === "GET" && path === "/api/v1/sites/by-host") {
+          const host = (parsed.searchParams.get("host") || "").toLowerCase();
+          const found = [...sitesByShop.values()].find(
+            (s) => s.status === "PUBLISHED" && `${s.subdomain}.nexusmart.localhost` === host
+          );
+          return found ? sendJson(200, { site: found }) : sendJson(404, { error: { code: "NOT_FOUND" } });
+        }
+        if (req.method === "PUT" && path === "/api/v1/seller/site/draft") {
+          const b = jsonBody();
+          const prev = sitesByShop.get(caller.shop_id) || {};
+          const next = { ...prev, subdomain: b.subdomain, config: b.config, status: prev.status || "DRAFT" };
+          sitesByShop.set(caller.shop_id, next);
+          return sendJson(200, { site: next });
+        }
+        if (req.method === "POST" && path === "/api/v1/seller/site/publish") {
+          const cur = sitesByShop.get(caller.shop_id);
+          cur.status = "PUBLISHED";
+          cur.primary_host = `${cur.subdomain}.nexusmart.localhost`;
+          return sendJson(200, { site: cur });
+        }
+        return sendJson(404, { error: { code: "UNHANDLED", message: `${req.method} ${path}` } });
+      });
+    });
+
+    return { server, mediaUploads, shops };
+  }
+
+  const runSeedCli = (envOverrides) =>
+    new Promise((resolvePromise, rejectPromise) => {
+      const child = spawn(
+        process.execPath,
+        ["--no-warnings=MODULE_TYPELESS_PACKAGE_JSON", seedScriptPath],
+        {
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            SEED_LAYERS: "trung-bay",
+            SEED_DATA_DIR: dataDir,
+            ...envOverrides,
+          },
+          stdio: ["ignore", "pipe", "pipe"],
+        }
+      );
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (d) => { stdout += d.toString("utf8"); });
+      child.stderr.on("data", (d) => { stderr += d.toString("utf8"); });
+      child.on("error", rejectPromise);
+      child.on("close", (code) => resolvePromise({ code, stdout, stderr }));
+    });
+
+  try {
+    // Case A: dev profile (SEED_PROFILE empty) + empty imageDir -> exit 0, warning printed, PNG fallbacks uploaded.
+    const gwDev = startMockGateway("admin@nexusmart.local");
+    await new Promise((r) => gwDev.server.listen(0, "127.0.0.1", r));
+    try {
+      const port = gwDev.server.address().port;
+      const resDev = await runSeedCli({
+        SEED_PROFILE: "",
+        SEED_IMAGE_DIR: emptyImageDir,
+        SEED_GATEWAY_URL: `http://127.0.0.1:${port}`,
+        MAILPIT_URL: `http://127.0.0.1:${port}`,
+        ADMIN_BOOTSTRAP_EMAIL: "admin@nexusmart.local",
+        ADMIN_BOOTSTRAP_PASSWORD: "AdminDevPassword123!",
+      });
+      assert.equal(resDev.code, 0, `expected dev exit 0, got ${resDev.code}\nstderr:\n${resDev.stderr}`);
+      assert.match(resDev.stderr, /3 ảnh thay thế PNG/);
+      assert.match(resDev.stderr, /fetch-images\.mjs/);
+      assert.equal(resDev.stderr.includes("Vertical shops skipped"), false);
+      assert.equal(gwDev.mediaUploads.length, 3);
+      assert.ok(gwDev.mediaUploads.every((u) => u.contentType === "image/png"));
+      assert.equal(new Set(gwDev.mediaUploads.map((u) => u.url)).size, 3);
+    } finally {
+      gwDev.server.close();
+    }
+
+    // Case B: prod profile + empty imageDir -> exit 1, skips vertical shop, 0 fallback PNG uploads.
+    const gwProd = startMockGateway("ops-admin@nexusmart.example");
+    await new Promise((r) => gwProd.server.listen(0, "127.0.0.1", r));
+    try {
+      const port = gwProd.server.address().port;
+      const resProd = await runSeedCli({
+        SEED_PROFILE: "prod",
+        SEED_PASSWORDS_FILE: join(workDir, "prod-passwords.json"),
+        SEED_IMAGE_DIR: emptyImageDir,
+        SEED_GATEWAY_URL: `http://127.0.0.1:${port}`,
+        MAILPIT_URL: `http://127.0.0.1:${port}`,
+        ADMIN_BOOTSTRAP_EMAIL: "ops-admin@nexusmart.example",
+        ADMIN_BOOTSTRAP_PASSWORD: "RealProdPassword!98765",
+      });
+      assert.equal(resProd.code, 1, `expected prod exit 1, got ${resProd.code}\nstdout:\n${resProd.stdout}\nstderr:\n${resProd.stderr}`);
+      assert.match(resProd.stderr, /Vertical shops skipped due to missing images/);
+      assert.equal(resProd.stderr.includes("ảnh thay thế"), false);
+      assert.equal(gwProd.mediaUploads.length, 0);
+    } finally {
+      gwProd.server.close();
+    }
+
+    // Case C: dev profile + real cache present -> exit 0, uses real WebP, NO fallback warning.
+    const gwCached = startMockGateway("admin@nexusmart.local");
+    await new Promise((r) => gwCached.server.listen(0, "127.0.0.1", r));
+    try {
+      const port = gwCached.server.address().port;
+      const resCached = await runSeedCli({
+        SEED_PROFILE: "",
+        SEED_IMAGE_DIR: cachedImageDir,
+        SEED_GATEWAY_URL: `http://127.0.0.1:${port}`,
+        MAILPIT_URL: `http://127.0.0.1:${port}`,
+        ADMIN_BOOTSTRAP_EMAIL: "admin@nexusmart.local",
+        ADMIN_BOOTSTRAP_PASSWORD: "AdminDevPassword123!",
+      });
+      assert.equal(resCached.code, 0, `expected cached dev exit 0, got ${resCached.code}\nstderr:\n${resCached.stderr}`);
+      assert.equal(resCached.stderr.includes("ảnh thay thế"), false);
+      assert.equal(gwCached.mediaUploads.length, 3);
+      assert.ok(gwCached.mediaUploads.every((u) => u.contentType === "image/webp"));
+    } finally {
+      gwCached.server.close();
+    }
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
 });

@@ -329,6 +329,7 @@ export async function seedActivity({
   categoryBySlug,
   imagesManifest = {},
   imageDir,
+  profile,
   buyerPassword = "BuyerDemo123!",
   paymentWebhookSecret,
   shippingWebhookSecret,
@@ -920,6 +921,9 @@ export async function seedActivity({
     }
   }
 
+  const allowFallback = profile === "dev";
+  const fallbackImageKeys = new Set();
+
   // 4. Moderation products (PENDING, REJECTED with reason, HIDDEN via APPROVE -> seller HIDDEN).
   const sellerProductsCache = new Map();
   const getSellerProducts = async (slug, sellerEntry) => {
@@ -969,16 +973,23 @@ export async function seedActivity({
       ];
       const keysToUpload = [...new Set(rawImgs.filter((x) => !isDirectUrl(x)).map(stripImgPrefix).filter(Boolean))];
       if (keysToUpload.length > 0) {
-        const { missing } = findMissingImageKeys(keysToUpload, imagesManifest, imageDir);
+        const { missing, fallbackKeys } = findMissingImageKeys(keysToUpload, imagesManifest, imageDir, {
+          allowFallback,
+        });
         if (missing.length > 0) {
           throw new Error(
             `Activity moderation_product "${desiredSlug || prodSpec.name}" missing image keys: ${missing.join(", ")}`
           );
         }
+        for (const k of fallbackKeys) fallbackImageKeys.add(k);
       }
       const urlByKey = new Map();
       for (const key of keysToUpload) {
-        const uploadedUrl = await uploadImageFn(apiFn, sellerEntry.token, key, imageDir);
+        const uploadedUrl = await uploadImageFn(apiFn, sellerEntry.token, key, imageDir, {
+          allowFallback,
+          manifest: imagesManifest,
+          onFallback: (k) => fallbackImageKeys.add(k),
+        });
         urlByKey.set(key, uploadedUrl);
       }
       const resolveImg = (raw) => {
@@ -1046,6 +1057,9 @@ export async function seedActivity({
       backendProd = hideRes.data?.product || { ...backendProd, status: "HIDDEN" };
     }
   }
+
+  result.fallbackImages = [...fallbackImageKeys].sort();
+  result.fallbackImageCount = result.fallbackImages.length;
 
   return result;
 }
