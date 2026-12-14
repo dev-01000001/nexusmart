@@ -216,7 +216,7 @@ Bản đối chiếu là `8e19863c` (`v1.0.1` trên môi trường vận hành).
 | `user` | `R3-svc-02` | P2 | Thêm cột `refresh_tokens.expires_cap_at` (`0021_refresh_token_expires_cap.sql`) giữ nguyên hạn trần theo phiên nguồn cho phiên login handoff qua `RefreshToken` và `ChangePassword` giữ phiên (đăng nhập thường vẫn trượt 7 ngày). | `2102e311` | Unit test `TestRV1412_Handoff*` (`-race`), PG test `TestRV1412_PG_RefreshTokenExpiresCapAt` (`make test-db`). |
 | `user` | `R3-svc-06` | P2 | Bỏ tham số `type=CNAME` khi truy vấn Cloudflare trong `EnsureSubdomainRecord` để phát hiện xung đột bản ghi `A`/`AAAA`/`TXT` có sẵn và trả `409 SUBDOMAIN_TAKEN`. | `2102e311` | Unit test `TestRV1412_EnsureSubdomainRecordDetectsExistingNonCNAMERecord`, `TestRV1412_PublishSiteExistingNonCNAMERecordReturnsSubdomainTaken`. |
 | `search` | `R3-svc-01` | P2 | Gom từng đoạn liên tiếp `refreshFromPGOnly` xen kẽ đúng thứ tự `product_id` tăng dần với `UpsertProductFromReindex` trong `processReindexBatch` để tránh đảo khóa gây deadlock `40P01`. | `b1bccc0a` | Unit test `TestRV1412_ReindexBatchPreservesAscendingRowLockOrder`, PG test `TestRV1412_PG_ReindexBatchConcurrentWritersNoDeadlock` (`make test-db`). |
-| `trợ lý AI` | `R4-ai-01` | P1 | Áp dụng `SanitizeUntrustedData`, chặn ký tự điều khiển trên các trường hồ sơ trợ lý người bán và bọc tên trợ lý trong thẻ `<untrusted_assistant_name>` ở prompt hệ thống. | `500a5c36` | Unit test `TestRV1412_A1_01_*`, eval Trợ lý AI 109/109 và prompt injection 45/45. |
+| `trợ lý AI` | `R4-ai-01` | P1 | Áp dụng `SanitizeUntrustedData`, chặn ký tự điều khiển trên các trường hồ sơ trợ lý người bán và bọc tên trợ lý trong thẻ `<untrusted_assistant_name>` ở prompt hệ thống. | `500a5c36` | Unit test `TestRV1412_A1_01_*`, eval Trợ lý AI (chế độ `mock`) 109/109 và prompt injection 45/45. |
 | `trợ lý AI` | `R4-ai-02` | P1 | Cộng đủ `roundUsage` ngay sau mỗi vòng `StreamChat` (kể cả khi hủy hoặc lỗi giữa chừng) và chỉ gọi fallback khi ngữ cảnh chưa hủy và chưa phát token nào. | `500a5c36` | Unit test `TestRV1412_A1_02_*` (`-race`). |
 | `trợ lý AI` | `R4-ai-03` *(một phần)* | P2 | Chuẩn hóa `h.Sender` trong `SuggestReply` về `"buyer"`/`"seller"` để chặn thoát thẻ `</untrusted_chat_history>` (phần gửi PII sang LLM chờ chủ dự án quyết). | `500a5c36` | Unit test `TestRV1412_A1_03_*` (`-race`). |
 | `trợ lý AI` | `R4-ai-04` | P2 | Luôn lấy host chuẩn từ `GetSiteByShop` thay vì host caller truyền khi nạp bộ nhớ đệm chính sách cửa hàng, không lưu đệm cửa hàng không tồn tại và đặt trần kích thước map. | `500a5c36` | Unit test `TestRV1412_A1_04_*` (`-race`). |
@@ -259,7 +259,7 @@ Gate chạy trên `fix/review-1412`; `717ad7dc` cùng cây với `6702fdfd` (tre
 | `make lint`, `make test`, web `lint` / `format:check` / `tsc` / `test:unit` / `check:data` | `717ad7dc` | `make lint` rc=0; `make test` rc=0 (122 gói Go `ok`, 396 test Rust, 0 fail); web `lint` 0, `format:check` 0, `tsc` 0, `test:unit` 1617/1617, `check:data` 12/12 |
 | ui-flows (Playwright, stack audit `:43000`) | `06970d57` web, `18819cb4` backend | platform 5/5, site 36/36, admin 6/6, seller 13/13, templates 8/8, journey 22/22 (90/90) |
 | Lỗi #418 (`drip-repro`, tải lại trang chủ website) | image web `06970d57` | 0/48 (3 website, 1440 px) và 0/16 (390 px); trước khi vá 6/48 |
-| Eval Trợ lý AI | `28d7f22d` trở đi | 109/109; prompt injection 45/45 |
+| Eval Trợ lý AI (chế độ `mock`) | `28d7f22d` | 109/109; prompt injection 45/45. Sau commit đó `assistant` chỉ đổi câu chữ trong `services/assistant/internal/service/profile.go` (cùng một file test), nên kết quả vẫn áp dụng cho bản cuối. Chưa chạy eval trên model thật (`LLM_MODE=anthropic`) |
 
 **Trình duyệt thật, 1440 và 390 px, console sạch, ĐẠT:**
 
@@ -291,4 +291,12 @@ Gate chạy trên `fix/review-1412`; `717ad7dc` cùng cây với `6702fdfd` (tre
 
 - **`R4-ai-03` (gửi PII sang LLM):** có che dữ liệu cá nhân (số điện thoại, email, CCCD) trong tin nhắn khách hàng ở `StreamChat` và lịch sử `SuggestReply` trước khi gửi sang API LLM bên ngoài không.
 - **Vá React `#418` bằng `postinstall` hay nâng Next 16:** giữ script vá `postinstall` cho React đóng gói trong `next@15.5.29` hay nâng lên Next 16 (hoặc bản 15.x đã có bản vá upstream) để gỡ script vá.
-- **Dọn đĩa máy prod trước khi phát hành:** đĩa máy prod còn 7,9G trống (dùng 99%). `deploy.sh` dọn build cache khi dưới 12G và dừng khi dưới 8G, nhưng `df -BG` làm tròn lên nên 7,9G được đọc là 8G và vẫn qua bước kiểm; bản build khi đó chạy với khoảng trống rất sát, trên cùng ổ với Postgres prod. Cần dọn đĩa trước khi push `main`.
+- **Dọn đĩa máy prod trước khi phát hành** *(đo lúc 02:2x ngày 15/12 trên máy prod)*:
+  - Còn 8044 MiB trống (khoảng 7,86 GiB, dùng 99%). `df -BG` in ra `8G`, nên vượt qua bước kiểm "≥ 8G" của `deploy.sh`.
+  - Build cache đang 0B, nên bước `docker builder prune` (chạy khi dưới 12G) không giải phóng thêm được gì.
+  - Hệ quả: deploy sẽ build lần lượt từng service với dưới 8G trống, trên cùng ổ với Postgres prod.
+    - Nếu trước một service mà còn dưới 8G, `deploy.sh` dừng và khôi phục image cũ.
+    - Nếu đĩa đầy giữa lúc đang build, Postgres prod có thể không ghi được.
+  - Docker báo 5,07GB volume có thể thu hồi; cần xác định chủ của chúng trước khi xóa. Các file lớn nhất không thuộc NexusMart.
+  - Cần chủ dự án dọn đĩa trước khi push `main`.
+- **Eval Trợ lý AI trên model thật (`LLM_MODE=anthropic`):** có chạy eval trên model thật trước khi phát hành không. Lần chạy 13/12 tốn khoảng 0,83 USD; cần dùng khóa API của prod.

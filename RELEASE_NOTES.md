@@ -75,7 +75,7 @@ Gate chạy trên `fix/review-1412`; `717ad7dc` cùng cây với `6702fdfd` (tre
 - **Migration mới:** số migration `0021` (`services/user/migrations/0021_refresh_token_expires_cap.sql`) nối sau `0020` của `main`, không trùng số.
 - **`ui-flows` (Playwright, stack audit `:43000`; `06970d57` web, `18819cb4` backend):** `platform` 5/5, `site` 36/36, `admin` 6/6, `seller` 13/13, `templates` 8/8, `journey` 22/22 (90/90).
 - **Lỗi `#418` (`drip-repro`, tải lại trang chủ website cửa hàng, image web `06970d57`):** 0/48 (3 website, 1440 px) và 0/16 (390 px); trước khi vá 6/48.
-- **Eval Trợ lý AI (`28d7f22d` trở đi):** 109/109; prompt injection 45/45.
+- **Eval Trợ lý AI (chế độ `mock`, `28d7f22d`):** 109/109; prompt injection 45/45. Sau commit đó `assistant` chỉ đổi câu chữ trong `services/assistant/internal/service/profile.go` (cùng một file test), nên kết quả vẫn áp dụng cho bản cuối. Chưa chạy eval trên model thật (`LLM_MODE=anthropic`).
 - **Trình duyệt thật, 1440 và 390 px, console sạch, ĐẠT:**
   - **L-27:** sau khi người mua dùng hết lượt Flash Sale (`per_user_limit=1`), trang sản phẩm báo đã hết lượt, `/flash-sale` có nút "Đã dùng hết lượt", giỏ hàng và thanh toán dùng giá thường.
   - **L-41:** kiểm đúng ca đã báo là đơn `RETURNED` đã hoàn tiền xong (`payment_status=REFUNDED`) và kiểm thêm đơn đã hủy; cả hai đều hiển thị "Thực nhận dự kiến 0₫" ở chi tiết đơn và "Thực nhận 0₫" ở danh sách đơn của người bán (1440 và 390 px).
