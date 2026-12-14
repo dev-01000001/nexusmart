@@ -1,10 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +16,7 @@ import (
 	"github.com/nexusmart/core/services/order/internal/store"
 )
 
-// TestRV1412_PG_S1_MoneySafetyFixes verifies S1-01..S1-05 and PRE-01 end-to-end against real
+// TestRV1412_PG_S1_MoneySafetyFixes verifies S1-01..S1-05 and S4-04 end-to-end against real
 // PostgreSQL (auto-skips only when TEST_ORDER_DB_URL is unset).
 func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 	pgStore, pool := openTempPostgresStoreForService(t)
@@ -47,7 +47,7 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 		return out
 	}
 
-	t.Run("S1_01_PlanningWaitsOnExternalPending_AndTopupClosesPreExistingShortfall", func(t *testing.T) {
+	t.Run("S1_01_PlanningWaitsOnExternalPending_AndPreExistingShortfallRefusesDone", func(t *testing.T) {
 		h := newTestHarness()
 		svc := NewOrderService(h.svc.cfg, pgStore, h.svc.clients, logger.New("order-pg-s1-01", logger.WithWriter(io.Discard)))
 		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
@@ -118,7 +118,8 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 			t.Fatalf("PG S1-01A done status = %s, want REFUNDED", rrDone.Request.Status)
 		}
 
-		// Part B: Pre-existing shrunk settled 220k leg in Postgres + external 100k FAILED -> top-up 100k -> REFUNDED 320k!
+		// Part B: Pre-existing shrunk settled 220k leg in Postgres + external 100k FAILED ->
+		// pure gatekeeper refuses refund_done, stays REFUNDING, creates NO top-up leg, logs ERROR.
 		ordB := "ord-pg-s101b-" + uuid.NewString()[:8]
 		grpB := "grp-" + ordB
 		p1B := "pay-" + ordB
@@ -157,14 +158,16 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 			t.Fatalf("insert item B: %v", err)
 		}
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, restock_done, refund_done, refund_id, refund_amount_vnd, return_fee_vnd, return_fee_bearer, buyer_fee_withheld_vnd, refund_legs_json, created_at, updated_at)
-			VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Buyer mind', '[]'::jsonb, 'REFUNDING', TRUE, TRUE, FALSE, $4, 220000, 18000, 'BUYER', 18000, $5::jsonb, $6, $6)
-		`, retB, ordB, "NM-"+ordB, leg0B.GetRefund().GetRefundId(), string(legsBJSON), now); err != nil {
+			INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, restock_done, return_fee_recorded, refund_done, refund_id, refund_amount_vnd, return_fee_vnd, return_fee_bearer, buyer_fee_withheld_vnd, refund_legs_json, created_at, updated_at)
+			VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Buyer mind', '[]'::jsonb, 'REFUNDING', TRUE, TRUE, TRUE, FALSE, $4, 220000, 18000, 'BUYER', 18000, $5::jsonb, $6, $6)
+		`, retB, ordB, "NM-"+ordB, leg0B.GetRefund().GetRefundId(), string(legsBJSON), now.Add(-25*time.Hour)); err != nil {
 			t.Fatalf("insert return B: %v", err)
 		}
 
 		hB := newTestHarness()
-		svcB := NewOrderService(hB.svc.cfg, pgStore, hB.svc.clients, logger.New("order-pg-s1-01b", logger.WithWriter(io.Discard)))
+		var logBufB bytes.Buffer
+		svcB := NewOrderService(hB.svc.cfg, pgStore, hB.svc.clients, logger.New("order-pg-s1-01b", logger.WithWriter(&logBufB)))
+		svcB.nowFn = func() time.Time { return now }
 		hB.payment.onGetPayment = pmB.handleGetPayment
 		hB.payment.onCreateRefund = pmB.handleCreateRefund
 		hB.payment.onListRefunds = pmB.handleListRefunds
@@ -172,34 +175,17 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 		if _, err := svcB.ScanRefundingReturns(ctx); err != nil {
 			t.Fatalf("ScanRefundingReturns B: %v", err)
 		}
-		rrBMid, _ := pgStore.GetReturnRequest(ctx, retB, "")
-		if rrBMid.Request.Status == "REFUNDED" || rrBMid.Request.RefundDone {
-			t.Fatalf("PG S1-01B P0 BUG: marked REFUNDED with only 220k settled!")
+		rrBAfter, _ := pgStore.GetReturnRequest(ctx, retB, "")
+		if rrBAfter.Request.Status != "REFUNDING" || rrBAfter.Request.RefundDone {
+			t.Fatalf("PG S1-01B gatekeeper: return=(%s, done=%v), want REFUNDING/false", rrBAfter.Request.Status, rrBAfter.Request.RefundDone)
 		}
-		legsB := store.ParseRefundLegs(rrBMid.Request.RefundLegsJSON)
-		if len(legsB) != 2 || legsB[1].AmountVND != 100000 || !strings.HasPrefix(legsB[1].IdempotencyKey, "order-return-refund:"+ordB+":") {
-			t.Fatalf("PG S1-01B: expected 100k top-up leg, got %+v", legsB)
+		legsB := store.ParseRefundLegs(rrBAfter.Request.RefundLegsJSON)
+		if len(legsB) != 1 || legsB[0].AmountVND != 220000 || len(hB.payment.refundCalls) != 0 {
+			t.Fatalf("PG S1-01B: must NOT create top-up legs, legs=%+v calls=%d", legsB, len(hB.payment.refundCalls))
 		}
-		topupRefB := pmB.byIdemKey[legsB[1].IdempotencyKey]
-		pmB.settle(legsB[1].IdempotencyKey)
-		deliverPaymentRefundSettledWire(t, svcB, "ev-pg-s101b-topup", map[string]any{
-			"refund_id": topupRefB.GetRefundId(), "payment_id": p1B, "order_id": ordB, "user_id": "buyer-1",
-			"amount_vnd": 100000, "reason": "Order return refund", "idempotency_key": legsB[1].IdempotencyKey,
-			"method": "BANK_TRANSFER",
-		})
-		rrBDone, _ := pgStore.GetReturnRequest(ctx, retB, "")
-		ordBDone, _ := pgStore.GetOrderWithDetails(ctx, ordB)
-		if rrBDone.Request.Status != "REFUNDED" || ordBDone.Order.RefundedVND != 320000 || ordBDone.Order.PaymentStatus != "REFUNDED" {
-			t.Fatalf("PG S1-01B done: return=%s order=(refunded=%d, pay=%s)", rrBDone.Request.Status, ordBDone.Order.RefundedVND, ordBDone.Order.PaymentStatus)
-		}
-		var refundedB map[string]any
-		for _, m := range loadReturnUpdatedOutboxPG(t, retB) {
-			if m["status"] == "REFUNDED" {
-				refundedB = m
-			}
-		}
-		assertJSONInt64Field(t, refundedB, "refund_amount_vnd", 320000)
-		assertJSONStringField(t, refundedB, "refund_method", "BANK_TRANSFER")
+		assertJSONLogEntry(t, logBufB.String(), "ERROR", []string{retB, ordB, "220000", "320000"})
+		// Row B has updated_at = now - 25h -> ScanRefundingReturns must ALSO emit S4-04 WARN log!
+		assertJSONLogEntry(t, logBufB.String(), "WARN", []string{retB})
 	})
 
 	t.Run("S1_02_AsyncRefundSettledWhileExternalPending", func(t *testing.T) {
@@ -355,7 +341,7 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 		}
 	})
 
-	t.Run("S1_04_S1_05_And_PRE_01", func(t *testing.T) {
+	t.Run("S1_04_S1_05_And_OwnUnsettled", func(t *testing.T) {
 		// S1-04 PG: P1=300k, P2=38k, BUYER 18k -> manual 10k DONE on P2 during leg 0 shrinks leg 1 to 10k.
 		h4 := newTestHarness()
 		svc4 := NewOrderService(h4.svc.cfg, pgStore, h4.svc.clients, logger.New("order-pg-s1-04", logger.WithWriter(io.Discard)))
@@ -446,43 +432,54 @@ func TestRV1412_PG_S1_MoneySafetyFixes(t *testing.T) {
 		assertJSONInt64Field(t, refunded5, "refund_amount_vnd", 0)
 		assertJSONStringField(t, refunded5, "refund_method", "")
 
-		// PRE-01 PG: AdminResolveReturn on 2-leg order passes RequestedBy="admin-1" on both leg 0 and leg 1.
-		hP := newTestHarness()
-		svcP := NewOrderService(hP.svc.cfg, pgStore, hP.svc.clients, logger.New("order-pg-pre-01", logger.WithWriter(io.Discard)))
-		adminCtx := ctxWithUser("admin-1", "admin", "")
-		ordP := "ord-pg-pre01-" + uuid.NewString()[:8]
-		grpP := "grp-" + ordP
-		p1P := "pay-p1-" + ordP
-		p2P := "pay-p2-" + ordP
-		chP := "ch-" + ordP
-		surRefP := store.AddressSurchargeRefPrefix + chP
-		retP := "rr-" + ordP
+		// OwnUnsettled > 0 PG: leg 0 settled in DB while own leg 1 on P2 is PENDING in payment_db ->
+		// pure gatekeeper waits in REFUNDING without flipping refund_done, creating legs, or logging ERROR.
+		hU := newTestHarness()
+		var logBufU bytes.Buffer
+		svcU := NewOrderService(hU.svc.cfg, pgStore, hU.svc.clients, logger.New("order-pg-own-unsettled", logger.WithWriter(&logBufU)))
+		ordU := "ord-pg-unset-" + uuid.NewString()[:8]
+		grpU := "grp-" + ordU
+		p1U := "pay-p1-" + ordU
+		p2U := "pay-p2-" + ordU
+		chU := "ch-" + ordU
+		surRefU := store.AddressSurchargeRefPrefix + chU
+		retU := "rr-" + ordU
 
-		_, _ = pool.Exec(ctx, `INSERT INTO checkout_groups (id, buyer_id, idempotency_key, request_hash, status, payment_method, payment_id, payment_status, total_payable_vnd) VALUES ($1, 'buyer-1', $1, 'h', 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 1900000)`, grpP, p1P)
-		_, _ = pool.Exec(ctx, `INSERT INTO orders (id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd, refunded_vnd, shipping_address_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'RETURN_REQUESTED', 'VIETQR', $4, 'SUCCEEDED', 1900000, 50000, 1950000, 0, '{}'::jsonb, $5, $5)`, ordP, "NM-"+ordP, grpP, p1P, now)
-		_, _ = pool.Exec(ctx, `INSERT INTO order_items (id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd) VALUES ($1, $2, 'SKU-1', 'P-1', 'Item', 'SKU 1', 1900000, 1900000, 1, 1900000)`, "it-"+ordP, ordP)
-		_, _ = pool.Exec(ctx, `INSERT INTO order_address_changes (id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_paid, created_at, updated_at) VALUES ($1, $2, 'buyer-1', $1, $1, '{}'::jsonb, 'COMPLETED', TRUE, 50000, $3, 'VIETQR', TRUE, $4, $4)`, chP, ordP, p2P, now)
-		_, _ = pool.Exec(ctx, `INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, refund_amount_vnd, return_fee_bearer, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Admin dispute', '[]'::jsonb, 'ESCALATED', TRUE, 1950000, 'SELLER', $4, $4)`, retP, ordP, "NM-"+ordP, now)
+		pmU := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+		pmU.addPayment(p1U, grpU, map[string]int64{ordU: 200000})
+		pmU.addPayment(p2U, surRefU, map[string]int64{surRefU: 100000})
+		leg0U, _ := pmU.handleCreateRefund(ctx, &paymentv1.CreateRefundRequest{
+			PaymentId: p1U, OrderId: ordU, AmountVnd: 200000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordU,
+		})
+		pmU.settle("order-return-refund:" + ordU)
+		_, _ = pmU.handleCreateRefund(ctx, &paymentv1.CreateRefundRequest{
+			PaymentId: p2U, OrderId: surRefU, AmountVnd: 100000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordU + ":" + p2U,
+		})
+		legsUJSON, _ := store.MarshalRefundLegs([]store.RefundLeg{{
+			PaymentID: p1U, OrderID: ordU, AmountVND: 200000, IdempotencyKey: "order-return-refund:" + ordU,
+			RefundID: leg0U.GetRefund().GetRefundId(), Status: "DONE", Settled: true,
+		}})
 
-		pmP := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
-		pmP.f11Threshold = 2000000
-		pmP.addPayment(p1P, grpP, map[string]int64{ordP: 1900000})
-		pmP.addPayment(p2P, surRefP, map[string]int64{surRefP: 50000})
-		var capturedP []*paymentv1.CreateRefundRequest
-		hP.payment.onGetPayment = pmP.handleGetPayment
-		hP.payment.onListRefunds = pmP.handleListRefunds
-		hP.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
-			capturedP = append(capturedP, req)
-			return pmP.handleCreateRefund(c, req)
+		_, _ = pool.Exec(ctx, `INSERT INTO checkout_groups (id, buyer_id, idempotency_key, request_hash, status, payment_method, payment_id, payment_status, total_payable_vnd) VALUES ($1, 'buyer-1', $1, 'h', 'COMPLETED', 'VIETQR', $2, 'SUCCEEDED', 200000)`, grpU, p1U)
+		_, _ = pool.Exec(ctx, `INSERT INTO orders (id, order_code, checkout_group_id, buyer_id, shop_id, status, payment_method, payment_id, payment_status, subtotal_vnd, shipping_fee_vnd, total_payable_vnd, refunded_vnd, shipping_address_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'RETURNED', 'VIETQR', $4, 'SUCCEEDED', 200000, 100000, 300000, 200000, '{}'::jsonb, $5, $5)`, ordU, "NM-"+ordU, grpU, p1U, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_items (id, order_id, sku_id, product_id, product_name, sku_name, unit_price_vnd, effective_unit_price_vnd, quantity, line_total_vnd) VALUES ($1, $2, 'SKU-1', 'P-1', 'Item', 'SKU 1', 200000, 200000, 1, 200000)`, "it-"+ordU, ordU)
+		_, _ = pool.Exec(ctx, `INSERT INTO order_address_changes (id, order_id, buyer_id, idempotency_key, request_hash, new_address_json, state, needs_surcharge_payment, surcharge_amount_vnd, surcharge_payment_id, surcharge_payment_method, surcharge_paid, created_at, updated_at) VALUES ($1, $2, 'buyer-1', $1, $1, '{}'::jsonb, 'COMPLETED', TRUE, 100000, $3, 'VIETQR', TRUE, $4, $4)`, chU, ordU, p2U, now)
+		_, _ = pool.Exec(ctx, `INSERT INTO return_requests (id, order_id, order_code, buyer_id, shop_id, reason, items_json, status, goods_received, restock_done, refund_done, refund_id, refund_amount_vnd, return_fee_bearer, refund_legs_json, created_at, updated_at) VALUES ($1, $2, $3, 'buyer-1', 'shop-1', 'Defective', '[]'::jsonb, 'REFUNDING', TRUE, TRUE, FALSE, $4, 300000, 'SELLER', $5::jsonb, $6, $6)`, retU, ordU, "NM-"+ordU, leg0U.GetRefund().GetRefundId(), string(legsUJSON), now)
+
+		hU.payment.onGetPayment = pmU.handleGetPayment
+		hU.payment.onListRefunds = pmU.handleListRefunds
+		hU.payment.onCreateRefund = pmU.handleCreateRefund
+
+		if _, err := svcU.ScanRefundingReturns(ctx); err != nil {
+			t.Fatalf("PG OwnUnsettled ScanRefundingReturns: %v", err)
 		}
-
-		if _, err := svcP.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
-			ReturnRequestId: retP, Decision: orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND, Note: "Approve",
-		}); err != nil {
-			t.Fatalf("PG PRE-01 AdminResolveReturn: %v", err)
+		rrUAfter, _ := pgStore.GetReturnRequest(ctx, retU, "")
+		if rrUAfter.Request.Status != "REFUNDING" || rrUAfter.Request.RefundDone || len(hU.payment.refundCalls) != 0 {
+			t.Fatalf("PG OwnUnsettled: return=(%s, done=%v) calls=%d, want REFUNDING/false/0",
+				rrUAfter.Request.Status, rrUAfter.Request.RefundDone, len(hU.payment.refundCalls))
 		}
-		if len(capturedP) != 2 || capturedP[0].GetRequestedBy() != "admin-1" || capturedP[1].GetRequestedBy() != "admin-1" || !capturedP[0].GetRequireApprovalIfLarge() || capturedP[1].GetRequireApprovalIfLarge() {
-			t.Fatalf("PG PRE-01 BUG: captured = %+v", capturedP)
+		if hasJSONLogLevel(logBufU.String(), "ERROR") {
+			t.Fatalf("PG OwnUnsettled must not emit ERROR log, got:\n%s", logBufU.String())
 		}
 	})
 }

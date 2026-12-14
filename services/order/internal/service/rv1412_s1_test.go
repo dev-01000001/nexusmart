@@ -1,28 +1,31 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	orderv1 "github.com/nexusmart/core/gen/go/nexusmart/order/v1"
 	paymentv1 "github.com/nexusmart/core/gen/go/nexusmart/payment/v1"
+	"github.com/nexusmart/core/pkg/common/logger"
 	"github.com/nexusmart/core/services/order/internal/db"
 	"github.com/nexusmart/core/services/order/internal/events"
 	"github.com/nexusmart/core/services/order/internal/store"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 // TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss verifies S1-01 (P0):
 //   - Planning a return while an external refund is PENDING / MANUAL_REVIEW / PENDING_APPROVAL
 //     creates NO return legs yet; if the external refund later FAILS/REJECTS, watchdog creates the
 //     full 320,000 VND leg (never permanently losing 100,000 VND).
-//   - Even if a pre-existing shrunk settled leg (220,000 VND) exists when external 100,000 VND
-//     FAILS, the shared refund_done invariant detects the 100,000 VND shortfall and creates a
-//     top-up leg with a new idempotency key suffix (or escalates to ESCALATED if top-up cannot
-//     be created) — NEVER transitioning to REFUNDED with 220,000 VND.
+//   - If a pre-existing shrunk settled leg (220,000 VND) exists when external 100,000 VND FAILS,
+//     verifyAndFinalizeReturnRefundDone acts as a pure gatekeeper: refuses to flip refund_done,
+//     emits an ERROR log with return_id/order_id/settled/target, creates no top-up leg, and leaves
+//     the return in REFUNDING.
+//   - If the return still has an unsettled own leg (OwnUnsettled > 0), verifyAndFinalizeReturnRefundDone
+//     waits cleanly without flipping refund_done or emitting a shortfall ERROR log.
 func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.T) {
 	t.Run("PlanningWaitsWhileExternalPending_ThenCreatesFull320kOnFail", func(t *testing.T) {
 		h := newTestHarness()
@@ -180,10 +183,12 @@ func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.
 		}
 	})
 
-	t.Run("PreExistingShrunkSettled220kLeg_External100kFails_Creates100kTopupLeg", func(t *testing.T) {
+	t.Run("PreExistingShrunkSettled220kLeg_External100kFails_RefusesRefundDoneLogsErrorStaysRefunding", func(t *testing.T) {
 		h := newTestHarness()
+		var logBuf bytes.Buffer
+		h.svc.logger = logger.New("order-test-s1-01-shortfall", logger.WithWriter(&logBuf))
 		now := time.Now().UTC()
-		const ordID, grpID, p1ID = "ord-s1-01-topup", "grp-s1-01-topup", "pay-s1-01-topup"
+		const ordID, grpID, p1ID = "ord-s1-01-shortfall", "grp-s1-01-shortfall", "pay-s1-01-shortfall"
 		retID := "rr-" + ordID
 		fee18k := int64(18000)
 
@@ -194,19 +199,18 @@ func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.
 				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
 			},
 			db.Order{
-				ID: ordID, OrderCode: "NM-S1-01-TOPUP", CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
+				ID: ordID, OrderCode: "NM-S1-01-SHORT", CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
 				Status: "RETURNED", PaymentMethod: "VIETQR", PaymentID: p1ID, PaymentStatus: "SUCCEEDED",
 				SubtotalVND: 320000, ShippingFeeVND: 18000, TotalPayableVND: 338000, RefundedVND: 220000,
 				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
 			},
 			[]db.OrderItem{
-				{ID: "it-s1-01t", OrderID: ordID, SKUID: "SKU-1", ProductID: "P-1", ProductName: "Item", UnitPriceVND: 320000, EffectiveUnitPriceVND: 320000, Quantity: 1, LineTotalVND: 320000},
+				{ID: "it-s1-01s", OrderID: ordID, SKUID: "SKU-1", ProductID: "P-1", ProductName: "Item", UnitPriceVND: 320000, EffectiveUnitPriceVND: 320000, Quantity: 1, LineTotalVND: 320000},
 			},
 		)
 
 		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
 		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 338000})
-		// Seed pre-existing settled 220k leg and an external 100k refund that subsequently FAILED.
 		leg0Resp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
 			PaymentId: p1ID, OrderId: ordID, AmountVnd: 220000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordID,
 		})
@@ -215,12 +219,12 @@ func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.
 		}
 		pm.settle("order-return-refund:" + ordID)
 		_, err = pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
-			PaymentId: p1ID, OrderId: ordID, AmountVnd: 100000, Reason: "CSKH manual 100k", IdempotencyKey: "manual-s1-01t-100k",
+			PaymentId: p1ID, OrderId: ordID, AmountVnd: 100000, Reason: "CSKH manual 100k", IdempotencyKey: "manual-s1-01s-100k",
 		})
 		if err != nil {
 			t.Fatalf("seed external 100k: %v", err)
 		}
-		pm.byIdemKey["manual-s1-01t-100k"].Status = paymentv1.RefundStatus_REFUND_STATUS_FAILED
+		pm.byIdemKey["manual-s1-01s-100k"].Status = paymentv1.RefundStatus_REFUND_STATUS_FAILED
 
 		legsJSON, _ := store.MarshalRefundLegs([]store.RefundLeg{{
 			PaymentID:      p1ID,
@@ -233,7 +237,7 @@ func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.
 			RefundMethod:   "BANK_TRANSFER",
 		}})
 		h.store.SeedReturnRequestForTest(db.ReturnRequest{
-			ID: retID, OrderID: ordID, OrderCode: "NM-S1-01-TOPUP", BuyerID: "buyer-1", ShopID: "shop-1",
+			ID: retID, OrderID: ordID, OrderCode: "NM-S1-01-SHORT", BuyerID: "buyer-1", ShopID: "shop-1",
 			Reason: "Buyer changed mind", ItemsJSON: []byte(`[]`), Status: "REFUNDING", GoodsReceived: true,
 			RestockDone: true, RefundDone: false, RefundID: leg0Resp.GetRefund().GetRefundId(),
 			RefundAmountVND: 220000, ReturnFeeVND: 18000, ReturnFeeBearer: "BUYER", BuyerFeeWithheldVND: &fee18k,
@@ -243,114 +247,87 @@ func TestRV1412_S1_01_ExternalPendingThenFailed_NoPermanentMoneyLoss(t *testing.
 		h.payment.onCreateRefund = pm.handleCreateRefund
 		h.payment.onListRefunds = pm.handleListRefunds
 
-		// Watchdog MUST NOT mark REFUNDED with 220k; it MUST create a 100k top-up leg!
+		// Pure gatekeeper: MUST NOT finalize REFUNDED, MUST NOT escalate, MUST NOT create any top-up leg,
+		// MUST keep Status=REFUNDING / RefundDone=false and emit an ERROR log with return_id/order_id/settled/target.
 		if _, err := h.svc.ScanRefundingReturns(context.Background()); err != nil {
 			t.Fatalf("ScanRefundingReturns: %v", err)
 		}
-		rrMid, _ := h.store.GetReturnRequest(context.Background(), retID, "")
-		if rrMid.Request.Status == "REFUNDED" || rrMid.Request.RefundDone {
-			t.Fatalf("S1-01 P0 BUG: finalized REFUNDED with only 220k settled (lost 100k)! rr=%+v", rrMid.Request)
+		rrAfter, _ := h.store.GetReturnRequest(context.Background(), retID, "")
+		if rrAfter.Request.Status != "REFUNDING" || rrAfter.Request.RefundDone {
+			t.Fatalf("S1-01 gatekeeper: return=(%s, done=%v), want REFUNDING/false", rrAfter.Request.Status, rrAfter.Request.RefundDone)
 		}
-		legsAfter := store.ParseRefundLegs(rrMid.Request.RefundLegsJSON)
-		if len(legsAfter) != 2 || legsAfter[1].AmountVND != 100000 || !strings.HasPrefix(legsAfter[1].IdempotencyKey, "order-return-refund:"+ordID+":") {
-			t.Fatalf("S1-01: expected 100k top-up leg appended with new suffix, got %+v", legsAfter)
+		legsAfter := store.ParseRefundLegs(rrAfter.Request.RefundLegsJSON)
+		if len(legsAfter) != 1 || legsAfter[0].AmountVND != 220000 {
+			t.Fatalf("S1-01 gatekeeper: must NOT create top-up legs, got %+v", legsAfter)
 		}
-		topupLeg := legsAfter[1]
-		topupRef := pm.byIdemKey[topupLeg.IdempotencyKey]
-		if topupRef == nil || topupRef.GetAmountVnd() != 100000 {
-			t.Fatalf("S1-01: expected CreateRefund(100000) for top-up key %q, got %+v", topupLeg.IdempotencyKey, topupRef)
+		if len(h.payment.refundCalls) != 0 {
+			t.Fatalf("S1-01 gatekeeper: expected 0 CreateRefund calls, got %d", len(h.payment.refundCalls))
 		}
-
-		// Settle the 100k top-up leg -> buyer receives full 320,000 VND and return becomes REFUNDED!
-		pm.settle(topupLeg.IdempotencyKey)
-		deliverPaymentRefundSettledWire(t, h.svc, "ev-s1-01t-topup-100k", map[string]any{
-			"refund_id": topupRef.GetRefundId(), "payment_id": p1ID, "order_id": ordID, "user_id": "buyer-1",
-			"amount_vnd": 100000, "reason": "Order return refund", "idempotency_key": topupLeg.IdempotencyKey,
-			"method": "BANK_TRANSFER",
-		})
-		rrDone, _ := h.store.GetReturnRequest(context.Background(), retID, "")
-		ordDone, _ := h.store.GetOrderWithDetails(context.Background(), ordID)
-		if rrDone.Request.Status != "REFUNDED" || !rrDone.Request.RefundDone || ordDone.Order.RefundedVND != 320000 || ordDone.Order.PaymentStatus != "REFUNDED" {
-			t.Fatalf("S1-01 top-up done: return=(%s, done=%v) order=(refunded=%d, pay=%s), want REFUNDED/true/(320000, REFUNDED)",
-				rrDone.Request.Status, rrDone.Request.RefundDone, ordDone.Order.RefundedVND, ordDone.Order.PaymentStatus)
-		}
-		var refundedPayload map[string]any
-		for _, ev := range collectReturnUpdatedRawPayloads(t, h.store.OutboxEvents(), retID) {
-			if ev["status"] == "REFUNDED" {
-				refundedPayload = ev
-			}
-		}
-		if refundedPayload == nil {
-			t.Fatalf("missing order.return_updated(REFUNDED)")
-		}
-		assertJSONInt64Field(t, refundedPayload, "refund_amount_vnd", 320000)
-		assertJSONStringField(t, refundedPayload, "refund_method", "BANK_TRANSFER")
+		assertJSONLogEntry(t, logBuf.String(), "ERROR", []string{retID, ordID, "220000", "320000"})
 	})
 
-	t.Run("PreExistingShrunkSettled220kLeg_TopupRejected_EscalatesInsteadOfRefundingShort", func(t *testing.T) {
+	t.Run("OwnUnsettledLegPendingInPayment_WaitsWithoutFinalizingOrErrorLog", func(t *testing.T) {
 		h := newTestHarness()
+		var logBuf bytes.Buffer
+		h.svc.logger = logger.New("order-test-own-unsettled", logger.WithWriter(&logBuf))
 		now := time.Now().UTC()
-		const ordID, grpID, p1ID = "ord-s1-01-esc", "grp-s1-01-esc", "pay-s1-01-esc"
+		const ordID, grpID, p1ID, p2ID, chID = "ord-s1-01-unsettled", "grp-s1-01-unsettled", "pay-p1-unsettled", "pay-p2-unsettled", "ch-unsettled"
+		surRef := store.AddressSurchargeRefPrefix + chID
 		retID := "rr-" + ordID
-		fee18k := int64(18000)
 
-		h.store.SeedLegacyOrder(
-			db.CheckoutGroup{
-				ID: grpID, BuyerID: "buyer-1", Status: "COMPLETED", PaymentMethod: "VIETQR",
-				PaymentID: p1ID, PaymentStatus: "SUCCEEDED", TotalPayableVND: 338000,
-				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
-			},
-			db.Order{
-				ID: ordID, OrderCode: "NM-S1-01-ESC", CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
-				Status: "RETURNED", PaymentMethod: "VIETQR", PaymentID: p1ID, PaymentStatus: "SUCCEEDED",
-				SubtotalVND: 320000, ShippingFeeVND: 18000, TotalPayableVND: 338000, RefundedVND: 220000,
-				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: now, UpdatedAt: now,
-			},
-			[]db.OrderItem{
-				{ID: "it-s1-01e", OrderID: ordID, SKUID: "SKU-1", ProductID: "P-1", ProductName: "Item", UnitPriceVND: 320000, EffectiveUnitPriceVND: 320000, Quantity: 1, LineTotalVND: 320000},
-			},
-		)
+		// Order paid across P1 (200k) + P2 (100k) = 300k.
+		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 200000, 100000, 300000)
 
 		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
-		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 338000})
-		leg0Resp, _ := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
-			PaymentId: p1ID, OrderId: ordID, AmountVnd: 220000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordID,
+		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 200000})
+		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 100000})
+		leg0Resp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+			PaymentId: p1ID, OrderId: ordID, AmountVnd: 200000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordID,
 		})
+		if err != nil {
+			t.Fatalf("seed leg0: %v", err)
+		}
 		pm.settle("order-return-refund:" + ordID)
+		// Own leg 1 on P2 is still PENDING in payment_db while DB refund_legs_json only has leg 0 settled
+		// (simulating stale view / in-flight leg 1 so OwnSettled=200k < 300k AND OwnUnsettled=100k > 0).
+		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+			PaymentId: p2ID, OrderId: surRef, AmountVnd: 100000, Reason: "Order return refund", IdempotencyKey: "order-return-refund:" + ordID + ":" + p2ID,
+		}); err != nil {
+			t.Fatalf("seed pending leg1: %v", err)
+		}
 
 		legsJSON, _ := store.MarshalRefundLegs([]store.RefundLeg{{
 			PaymentID:      p1ID,
 			OrderID:        ordID,
-			AmountVND:      220000,
+			AmountVND:      200000,
 			IdempotencyKey: "order-return-refund:" + ordID,
 			RefundID:       leg0Resp.GetRefund().GetRefundId(),
 			Status:         "DONE",
 			Settled:        true,
 		}})
 		h.store.SeedReturnRequestForTest(db.ReturnRequest{
-			ID: retID, OrderID: ordID, OrderCode: "NM-S1-01-ESC", BuyerID: "buyer-1", ShopID: "shop-1",
-			Reason: "Buyer changed mind", ItemsJSON: []byte(`[]`), Status: "REFUNDING", GoodsReceived: true,
-			RestockDone: true, ReturnFeeRecorded: true, RefundDone: false, RefundID: leg0Resp.GetRefund().GetRefundId(),
-			RefundAmountVND: 220000, ReturnFeeVND: 18000, ReturnFeeBearer: "BUYER", BuyerFeeWithheldVND: &fee18k,
+			ID: retID, OrderID: ordID, OrderCode: "NM-S1-01-UNSET", BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Defective", ItemsJSON: []byte(`[]`), Status: "REFUNDING", GoodsReceived: true,
+			RestockDone: true, RefundDone: false, RefundID: leg0Resp.GetRefund().GetRefundId(),
+			RefundAmountVND: 300000, ReturnFeeBearer: "SELLER",
 			RefundLegsJSON: legsJSON, CreatedAt: now, UpdatedAt: now,
 		})
 		h.payment.onGetPayment = pm.handleGetPayment
+		h.payment.onCreateRefund = pm.handleCreateRefund
 		h.payment.onListRefunds = pm.handleListRefunds
-		h.payment.onCreateRefund = func(_ context.Context, _ *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
-			return nil, status.Error(codes.InvalidArgument, "payment window expired for top-up refund")
-		}
 
 		if _, err := h.svc.ScanRefundingReturns(context.Background()); err != nil {
 			t.Fatalf("ScanRefundingReturns: %v", err)
 		}
 		rrAfter, _ := h.store.GetReturnRequest(context.Background(), retID, "")
-		if rrAfter.Request.Status != "ESCALATED" || rrAfter.Request.RefundDone {
-			t.Fatalf("S1-01 escalate fallback: return=(%s, done=%v), want ESCALATED/false (must NEVER refund short)",
-				rrAfter.Request.Status, rrAfter.Request.RefundDone)
+		if rrAfter.Request.Status != "REFUNDING" || rrAfter.Request.RefundDone {
+			t.Fatalf("OwnUnsettled > 0: return=(%s, done=%v), want REFUNDING/false", rrAfter.Request.Status, rrAfter.Request.RefundDone)
 		}
-		preservedLegs := store.ParseRefundLegs(rrAfter.Request.RefundLegsJSON)
-		if len(preservedLegs) == 0 || preservedLegs[0].AmountVND != 220000 || !preservedLegs[0].Settled {
-			t.Fatalf("S1-01 escalate fallback must preserve already-settled 220k leg, got %+v", preservedLegs)
+		if len(h.payment.refundCalls) != 0 {
+			t.Fatalf("OwnUnsettled > 0: must NOT create duplicate leg, got %d CreateRefund calls", len(h.payment.refundCalls))
+		}
+		if hasJSONLogLevel(logBuf.String(), "ERROR") {
+			t.Fatalf("OwnUnsettled > 0 must wait cleanly without emitting shortfall ERROR log, got logs:\n%s", logBuf.String())
 		}
 	})
 }
@@ -952,146 +929,101 @@ func TestRV1412_S1_05_ZeroLegRefundDoneAlwaysPersistsZeroRefundAmount(t *testing
 	assertJSONStringField(t, refundedPayload, "refund_method", "")
 }
 
-// TestRV1412_PRE_01_AdminReturnPassesRequestedByOnAllLegs verifies PRE-01:
-// admin-decided multi-leg returns pass RequestedBy on EVERY leg (not just leg 0), while keeping
-// RequireApprovalIfLarge only on leg 0, so payment's 24h F11 rolling sum includes surcharge legs.
-func TestRV1412_PRE_01_AdminReturnPassesRequestedByOnAllLegs(t *testing.T) {
-	t.Run("BelowF11Threshold_BothLeg0AndLeg1CarryRequestedBy", func(t *testing.T) {
-		h := newTestHarness()
-		adminCtx := ctxWithUser("admin-1", "admin", "")
-		now := time.Now().UTC()
-		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01a", "grp-pre-01a", "pay-p1-pre01a", "pay-p2-pre01a", "ch-pre01a"
-		surRef := store.AddressSurchargeRefPrefix + chID
-		retID := "rr-" + ordID
+// TestRV1412_S4_04_ScanRefundingReturnsWarnsWhenStuckOver24h verifies S4-04:
+// when a REFUNDING return has stayed unfinished for more than 24h (by updated_at),
+// ScanRefundingReturns emits a WARN log with its ID (and does not emit it for recent rows).
+func TestRV1412_S4_04_ScanRefundingReturnsWarnsWhenStuckOver24h(t *testing.T) {
+	h := newTestHarness()
+	var logBuf bytes.Buffer
+	h.svc.logger = logger.New("order-test-s4-04", logger.WithWriter(&logBuf))
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	h.svc.nowFn = func() time.Time { return now }
 
-		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 1900000, 50000, 1950000)
+	seedWaitingReturn := func(ordID, retID string, updatedAt time.Time, pm *realisticPaymentLedgerMock) {
+		grpID := "grp-" + ordID
+		p1ID := "pay-" + ordID
+		h.store.SeedLegacyOrder(
+			db.CheckoutGroup{
+				ID: grpID, BuyerID: "buyer-1", Status: "COMPLETED", PaymentMethod: "VIETQR",
+				PaymentID: p1ID, PaymentStatus: "SUCCEEDED", TotalPayableVND: 200000,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: updatedAt, UpdatedAt: updatedAt,
+			},
+			db.Order{
+				ID: ordID, OrderCode: "NM-" + strings.ToUpper(ordID), CheckoutGroupID: grpID, BuyerID: "buyer-1", ShopID: "shop-1",
+				Status: "RETURNED", PaymentMethod: "VIETQR", PaymentID: p1ID, PaymentStatus: "SUCCEEDED",
+				SubtotalVND: 200000, TotalPayableVND: 200000, RefundedVND: 0,
+				SalesChannel: SalesChannelStorefront, StorefrontShopID: "shop-1", CreatedAt: updatedAt, UpdatedAt: updatedAt,
+			},
+			[]db.OrderItem{
+				{ID: "it-" + ordID, OrderID: ordID, SKUID: "SKU-1", ProductID: "P-1", ProductName: "Item", UnitPriceVND: 200000, EffectiveUnitPriceVND: 200000, Quantity: 1, LineTotalVND: 200000},
+			},
+		)
 		h.store.SeedReturnRequestForTest(db.ReturnRequest{
-			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01A", BuyerID: "buyer-1", ShopID: "shop-1",
-			Reason: "Dispute resolved by admin", ItemsJSON: []byte(`[]`), Status: "ESCALATED", GoodsReceived: true,
-			RefundAmountVND: 1950000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
+			ID: retID, OrderID: ordID, OrderCode: "NM-" + strings.ToUpper(ordID), BuyerID: "buyer-1", ShopID: "shop-1",
+			Reason: "Stuck waiting external", ItemsJSON: []byte(`[]`), Status: "REFUNDING", GoodsReceived: true,
+			RestockDone: true, RefundDone: false, RefundAmountVND: 200000, ReturnFeeBearer: "SELLER",
+			CreatedAt: updatedAt, UpdatedAt: updatedAt,
 		})
-
-		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
-		pm.f11Threshold = 2000000
-		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 1900000})
-		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 50000})
-		var captured []*paymentv1.CreateRefundRequest
-		h.payment.onGetPayment = pm.handleGetPayment
-		h.payment.onListRefunds = pm.handleListRefunds
-		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
-			captured = append(captured, req)
-			return pm.handleCreateRefund(ctx, req)
-		}
-
-		if _, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
-			ReturnRequestId: retID,
-			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
-			Note:            "Approve refund",
-		}); err != nil {
-			t.Fatalf("AdminResolveReturn: %v", err)
-		}
-		if len(captured) != 2 {
-			t.Fatalf("PRE-01: expected 2 CreateRefund calls, got %d", len(captured))
-		}
-		if !captured[0].GetRequireApprovalIfLarge() || captured[0].GetRequestedBy() != "admin-1" || captured[0].GetOperationTotalVnd() != 1950000 {
-			t.Fatalf("PRE-01 leg 0: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (true, admin-1, 1950000)",
-				captured[0].GetRequireApprovalIfLarge(), captured[0].GetRequestedBy(), captured[0].GetOperationTotalVnd())
-		}
-		if captured[1].GetRequireApprovalIfLarge() || captured[1].GetRequestedBy() != "admin-1" || captured[1].GetOperationTotalVnd() != 0 {
-			t.Fatalf("PRE-01 leg 1: req=(reqApp=%v, reqBy=%q, opTotal=%d), want (false, admin-1, 0)",
-				captured[1].GetRequireApprovalIfLarge(), captured[1].GetRequestedBy(), captured[1].GetOperationTotalVnd())
-		}
-	})
-
-	t.Run("AboveF11Threshold_AfterCheckerApprovesLeg0_Leg1StillCarriesRequestedBy", func(t *testing.T) {
-		h := newTestHarness()
-		adminCtx := ctxWithUser("admin-maker", "admin", "")
-		now := time.Now().UTC()
-		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01b", "grp-pre-01b", "pay-p1-pre01b", "pay-p2-pre01b", "ch-pre01b"
-		surRef := store.AddressSurchargeRefPrefix + chID
-		retID := "rr-" + ordID
-
-		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 1980000, 50000, 2030000)
-		h.store.SeedReturnRequestForTest(db.ReturnRequest{
-			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01B", BuyerID: "buyer-1", ShopID: "shop-1",
-			Reason: "Large dispute", ItemsJSON: []byte(`[]`), Status: "ESCALATED", GoodsReceived: true,
-			RefundAmountVND: 2030000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
-		})
-
-		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
-		pm.f11Threshold = 2000000
-		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 1980000})
-		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 50000})
-		var captured []*paymentv1.CreateRefundRequest
-		h.payment.onGetPayment = pm.handleGetPayment
-		h.payment.onListRefunds = pm.handleListRefunds
-		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
-			captured = append(captured, req)
-			return pm.handleCreateRefund(ctx, req)
-		}
-
-		if _, err := h.svc.AdminResolveReturn(adminCtx, &orderv1.AdminResolveReturnRequest{
-			ReturnRequestId: retID,
-			Decision:        orderv1.ReturnAdminDecision_RETURN_ADMIN_DECISION_REFUND,
-			Note:            "Approve large refund",
-		}); err != nil {
-			t.Fatalf("AdminResolveReturn: %v", err)
-		}
-		r1Key := "order-return-refund:" + ordID
-		r1 := pm.byIdemKey[r1Key]
-		r1.Status = paymentv1.RefundStatus_REFUND_STATUS_PENDING
-		if err := h.svc.HandlePaymentRefunded(context.Background(), "ev-pre01b-appr", events.PaymentRefundedPayload{
-			RefundID: r1.GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 1980000,
-			IdempotencyKey: r1Key, Status: "pending",
-		}); err != nil {
-			t.Fatalf("HandlePaymentRefunded approve: %v", err)
-		}
-		if len(captured) != 2 {
-			t.Fatalf("PRE-01 F11: expected 2 CreateRefund calls, got %d", len(captured))
-		}
-		if captured[1].GetRequireApprovalIfLarge() || captured[1].GetRequestedBy() != "admin-maker" {
-			t.Fatalf("PRE-01 F11 leg 1: req=(reqApp=%v, reqBy=%q), want (false, admin-maker)",
-				captured[1].GetRequireApprovalIfLarge(), captured[1].GetRequestedBy())
-		}
-	})
-
-	t.Run("SellerReturn_KeepsRequestedByEmptyOnAllLegs", func(t *testing.T) {
-		h := newTestHarness()
-		sellerCtx := ctxWithUser("seller-1", "seller", "shop-1")
-		now := time.Now().UTC()
-		const ordID, grpID, p1ID, p2ID, chID = "ord-pre-01c", "grp-pre-01c", "pay-p1-pre01c", "pay-p2-pre01c", "ch-pre01c"
-		surRef := store.AddressSurchargeRefPrefix + chID
-		retID := "rr-" + ordID
-
-		seedOrderWithAppliedSurcharge(t, h, ordID, grpID, p1ID, p2ID, chID, 200000, 15000, 215000)
-		h.store.SeedReturnRequestForTest(db.ReturnRequest{
-			ID: retID, OrderID: ordID, OrderCode: "NM-PRE-01C", BuyerID: "buyer-1", ShopID: "shop-1",
-			Reason: "Seller confirmed", ItemsJSON: []byte(`[]`), Status: "RECEIVED", GoodsReceived: true,
-			RefundAmountVND: 215000, ReturnFeeBearer: "SELLER", CreatedAt: now, UpdatedAt: now,
-		})
-
-		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
 		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 200000})
-		pm.addPayment(p2ID, surRef, map[string]int64{surRef: 15000})
-		var captured []*paymentv1.CreateRefundRequest
-		h.payment.onGetPayment = pm.handleGetPayment
-		h.payment.onListRefunds = pm.handleListRefunds
-		h.payment.onCreateRefund = func(ctx context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
-			captured = append(captured, req)
-			return pm.handleCreateRefund(ctx, req)
+		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+			PaymentId: p1ID, OrderId: ordID, AmountVnd: 50000, Reason: "External PENDING", IdempotencyKey: "manual-" + ordID,
+		}); err != nil {
+			t.Fatalf("seed pending external for %s: %v", ordID, err)
 		}
+	}
 
-		if _, err := h.svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID}); err != nil {
-			t.Fatalf("ConfirmReturnReceived: %v", err)
+	pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
+	seedWaitingReturn("ord-s4-04-old", "rr-s4-04-old", now.Add(-25*time.Hour), pm)
+	seedWaitingReturn("ord-s4-04-new", "rr-s4-04-new", now.Add(-2*time.Hour), pm)
+	h.payment.onGetPayment = pm.handleGetPayment
+	h.payment.onListRefunds = pm.handleListRefunds
+	h.payment.onCreateRefund = pm.handleCreateRefund
+
+	if _, err := h.svc.ScanRefundingReturns(context.Background()); err != nil {
+		t.Fatalf("ScanRefundingReturns: %v", err)
+	}
+	logs := logBuf.String()
+	assertJSONLogEntry(t, logs, "WARN", []string{"rr-s4-04-old"})
+	if hasJSONLogEntry(logs, "WARN", []string{"rr-s4-04-new"}) {
+		t.Fatalf("S4-04: recent REFUNDING row (<24h) must NOT emit stuck WARN log, got logs:\n%s", logs)
+	}
+}
+
+func hasJSONLogLevel(rawLogs, wantLevel string) bool {
+	return hasJSONLogEntry(rawLogs, wantLevel, nil)
+}
+
+func hasJSONLogEntry(rawLogs, wantLevel string, wantSubstrings []string) bool {
+	for _, line := range strings.Split(strings.TrimSpace(rawLogs), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
 		}
-		if len(captured) != 2 {
-			t.Fatalf("expected 2 CreateRefund calls, got %d", len(captured))
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			continue
 		}
-		for i, req := range captured {
-			if req.GetRequestedBy() != "" || req.GetRequireApprovalIfLarge() {
-				t.Fatalf("seller return leg %d must have empty RequestedBy and RequireApprovalIfLarge=false, got (%q, %v)",
-					i, req.GetRequestedBy(), req.GetRequireApprovalIfLarge())
+		lvl, _ := m["level"].(string)
+		if !strings.EqualFold(lvl, wantLevel) {
+			continue
+		}
+		ok := true
+		for _, sub := range wantSubstrings {
+			if !strings.Contains(line, sub) {
+				ok = false
+				break
 			}
 		}
-	})
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+func assertJSONLogEntry(t *testing.T, rawLogs, wantLevel string, wantSubstrings []string) {
+	t.Helper()
+	if !hasJSONLogEntry(rawLogs, wantLevel, wantSubstrings) {
+		t.Fatalf("expected %s log line containing %v, got logs:\n%s", wantLevel, wantSubstrings, rawLogs)
+	}
 }

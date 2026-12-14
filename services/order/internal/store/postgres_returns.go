@@ -519,46 +519,38 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 		}
 	} else if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
 		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
-		if params.EscalateRefundShortfall {
-			// S1-01: Escalate a partially-settled REFUNDING return whose top-up leg cannot be created,
-			// preserving settled refund_legs_json and buyer fee accounting for manual admin resolution.
-			if rr.RefundDone {
-				return nil, fmt.Errorf("%w: cannot escalate REFUNDING return after refund_done is already true", statemachine.ErrInvalidReturnTransition)
+		// F11: Large refund approval was rejected by checker before any refund/promo/restock ran.
+		// Re-escalate the return cleanly and restore order RETURNED -> RETURN_REQUESTED so admin can re-arbitrate.
+		if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
+			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
+		}
+		if rr.BuyerFeeWithheldVND != nil {
+			nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
+			nextBuyerFeeWithheld = nil
+		}
+		// Clear frozen legs from the rejected attempt so the next attempt re-plans cleanly with `:r<attempt>` keys.
+		clearRefundLegs = true
+		ordCur := statemachine.StringToStatus(ord.Status)
+		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
+			if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
+				return nil, err
 			}
-		} else {
-			// F11: Large refund approval was rejected by checker before any refund/promo/restock ran.
-			// Re-escalate the return cleanly and restore order RETURNED -> RETURN_REQUESTED so admin can re-arbitrate.
-			if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
-				return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
+			if _, err := q.UpdateOrderStatus(ctx, db.UpdateOrderStatusParams{
+				ID:     ord.ID,
+				Status: statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED),
+			}); err != nil {
+				return nil, err
 			}
-			if rr.BuyerFeeWithheldVND != nil {
-				nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
-				nextBuyerFeeWithheld = nil
-			}
-			// Clear frozen legs from the rejected attempt so the next attempt re-plans cleanly with `:r<attempt>` keys.
-			clearRefundLegs = true
-			ordCur := statemachine.StringToStatus(ord.Status)
-			if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
-				if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
-					return nil, err
-				}
-				if _, err := q.UpdateOrderStatus(ctx, db.UpdateOrderStatusParams{
-					ID:     ord.ID,
-					Status: statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED),
-				}); err != nil {
-					return nil, err
-				}
-				if _, err := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
-					ID:         uuid.NewString(),
-					OrderID:    ord.ID,
-					FromStatus: ord.Status,
-					ToStatus:   statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED),
-					ActorID:    params.ActorID,
-					ActorRole:  params.ActorRole,
-					Note:       params.Note,
-				}); err != nil {
-					return nil, err
-				}
+			if _, err := q.InsertTimelineEvent(ctx, db.InsertTimelineEventParams{
+				ID:         uuid.NewString(),
+				OrderID:    ord.ID,
+				FromStatus: ord.Status,
+				ToStatus:   statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED),
+				ActorID:    params.ActorID,
+				ActorRole:  params.ActorRole,
+				Note:       params.Note,
+			}); err != nil {
+				return nil, err
 			}
 		}
 	}

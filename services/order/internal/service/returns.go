@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -1216,55 +1215,6 @@ func hydrateCommittedReturnLegs(ord db.Order, surcharges []db.OrderAddressChange
 			})
 		}
 	}
-	// S1-01: Also hydrate any top-up legs created under `<baseKey>:topup:<seq>[:<surPID>]` so
-	// summarizeReturnCommittedRefunds and crash recovery always classify them as this return's own legs.
-	topupPrefix := baseKey + ":topup:"
-	surchargeByPID := make(map[string]db.OrderAddressChange, len(surcharges))
-	for _, ch := range surcharges {
-		if store.IsAppliedPaidAddressSurcharge(ch) {
-			if pid := strings.TrimSpace(ch.SurchargePaymentID); pid != "" {
-				surchargeByPID[pid] = ch
-			}
-		}
-	}
-	primaryPID := strings.TrimSpace(ord.PaymentID)
-	var topupLegs []store.RefundLeg
-	for key, r := range committed.ByIdemKey {
-		if r == nil || !strings.HasPrefix(key, topupPrefix) {
-			continue
-		}
-		rpid := strings.TrimSpace(r.GetPaymentId())
-		st, settled := protoRefundStatusToLegState(r.GetStatus())
-		if ch, isSur := surchargeByPID[rpid]; isSur {
-			topupLegs = append(topupLegs, store.RefundLeg{
-				PaymentID:      rpid,
-				OrderID:        addressSurchargeRefPrefix + ch.ID,
-				AmountVND:      r.GetAmountVnd(),
-				IdempotencyKey: key,
-				IsSurcharge:    true,
-				RefundID:       strings.TrimSpace(r.GetRefundId()),
-				Status:         st,
-				Settled:        settled,
-			})
-		} else if rpid == "" || rpid == primaryPID {
-			topupLegs = append(topupLegs, store.RefundLeg{
-				PaymentID:      fallbackStr(rpid, primaryPID),
-				OrderID:        ord.ID,
-				AmountVND:      r.GetAmountVnd(),
-				IdempotencyKey: key,
-				IsSurcharge:    false,
-				RefundID:       strings.TrimSpace(r.GetRefundId()),
-				Status:         st,
-				Settled:        settled,
-			})
-		}
-	}
-	if len(topupLegs) > 0 {
-		sort.Slice(topupLegs, func(i, j int) bool {
-			return topupLegs[i].IdempotencyKey < topupLegs[j].IdempotencyKey
-		})
-		legs = append(legs, topupLegs...)
-	}
 	return legs
 }
 
@@ -1392,58 +1342,6 @@ func computeReturnAuthoritativeTarget(ord db.Order, rr db.ReturnRequest, isParti
 		return orderNetCap
 	}
 	return min(maxInt64(0, rr.RefundAmountVND), orderNetCap)
-}
-
-func isReturnTopupLegKey(idemKey string) bool {
-	return strings.Contains(strings.TrimSpace(idemKey), ":topup:")
-}
-
-func nextReturnTopupBaseKey(orderID string, attempt int32, legs []store.RefundLeg, committed *committedOrderRefunds) string {
-	baseKey := returnRefundIdempotencyKey(orderID, attempt)
-	used := make([]string, 0, len(legs))
-	for _, l := range legs {
-		if k := strings.TrimSpace(l.IdempotencyKey); k != "" {
-			used = append(used, k)
-		}
-	}
-	if committed != nil {
-		for k := range committed.ByIdemKey {
-			if kk := strings.TrimSpace(k); kk != "" {
-				used = append(used, kk)
-			}
-		}
-	}
-	for seq := 1; ; seq++ {
-		cand := fmt.Sprintf("%s:topup:%d", baseKey, seq)
-		prefix := cand + ":"
-		collision := false
-		for _, k := range used {
-			if k == cand || strings.HasPrefix(k, prefix) {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return cand
-		}
-	}
-}
-
-func isPermanentReturnRefundErr(err error) bool {
-	if err == nil {
-		return false
-	}
-	st, ok := status.FromError(err)
-	if !ok {
-		return false
-	}
-	switch st.Code() {
-	case codes.InvalidArgument, codes.FailedPrecondition, codes.NotFound,
-		codes.PermissionDenied, codes.AlreadyExists, codes.OutOfRange, codes.Unimplemented:
-		return true
-	default:
-		return false
-	}
 }
 
 type returnCommittedSnapshot struct {
@@ -1667,42 +1565,57 @@ func (s *OrderService) reconcileUncreatedReturnLeg(
 }
 
 type returnRefundFinalizeResult struct {
-	Done      bool
-	Escalated bool
-	RetryLoop bool
-	ReturnAgg *store.ReturnAggregate
-	CurRR     db.ReturnRequest
-	Legs      []store.RefundLeg
-	OrdAgg    *store.OrderAggregate
+	Done   bool
+	CurRR  db.ReturnRequest
+	Legs   []store.RefundLeg
+	OrdAgg *store.OrderAggregate
 }
 
-// verifyAndFinalizeReturnRefundDone is the single shared invariant guarding ALL transitions of
+// verifyAndFinalizeReturnRefundDone is the single pure gatekeeper guarding ALL transitions of
 // return_requests.refund_done -> true (S1-01 / S1-02 / S1-05):
+//   - Reloads curRR and refund_legs_json from DB at the start to avoid stale snapshots;
 //   - Re-queries authoritative ListRefunds and reloads the order aggregate;
-//   - Refuses to flip refund_done while any external refund is unsettled/unapproved or unrecorded;
-//   - Recomputes expectedTarget against external DONE refunds only; if this return's settled legs
-//     fall short of expectedTarget, appends top-up leg(s) with a fresh `:topup:<seq>` key (or
-//     escalates to ESCALATED with reason "refund_shortfall" if a top-up cannot cover the gap);
+//   - Refuses to flip refund_done while any external refund is blocking, or while this return
+//     still has any unsettled/unapproved own leg (OwnUnsettled > 0 || OwnPendingApproval > 0);
+//   - Recomputes expectedTarget against external DONE refunds only: if settled total is below
+//     expectedTarget, refuses to flip refund_done, logs ERROR, and leaves the return in REFUNDING;
 //   - When finalizing with zero legs (target <= 0), always persists RefundAmountVND = 0 (S1-05).
 func (s *OrderService) verifyAndFinalizeReturnRefundDone(
 	compCtx context.Context,
-	origCtx context.Context,
 	ordAgg *store.OrderAggregate,
 	surcharges []db.OrderAddressChange,
 	curRR db.ReturnRequest,
 	legs []store.RefundLeg,
 	isPartial bool,
-	pass int,
 ) (returnRefundFinalizeResult, error) {
 	res := returnRefundFinalizeResult{
 		CurRR:  curRR,
 		Legs:   legs,
 		OrdAgg: ordAgg,
 	}
+	freshRR, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, "")
+	if gErr != nil {
+		return res, fmt.Errorf("reload return %s before finalizing refund_done: %w", curRR.ID, gErr)
+	}
+	if freshRR == nil {
+		return res, nil
+	}
+	curRR = freshRR.Request
+	legs = store.ParseRefundLegs(curRR.RefundLegsJSON)
+	res.CurRR = curRR
+	res.Legs = legs
+
+	if statemachine.StringToReturnStatus(curRR.Status) != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+		return res, nil
+	}
 	if curRR.RefundDone {
 		res.Done = true
 		return res, nil
 	}
+	if len(legs) > 0 && !store.AllRefundLegsSettled(legs) {
+		return res, nil
+	}
+
 	ord := ordAgg.Order
 	if ord.TotalPayableVND <= 0 {
 		var refundAmtToSave *int64
@@ -1748,7 +1661,7 @@ func (s *OrderService) verifyAndFinalizeReturnRefundDone(
 		return res, nil
 	}
 
-	if freshAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); gErr == nil && freshAgg != nil {
+	if freshAgg, oErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); oErr == nil && freshAgg != nil {
 		ordAgg = freshAgg
 		ord = freshAgg.Order
 		res.OrdAgg = freshAgg
@@ -1758,69 +1671,18 @@ func (s *OrderService) verifyAndFinalizeReturnRefundDone(
 		return res, fmt.Errorf("ListRefunds before finalizing refund_done for return %s (order %s): %w", curRR.ID, ord.ID, fErr)
 	}
 	snap := summarizeReturnCommittedRefunds(ordAgg, surcharges, curRR, legs, committed)
-	if snap.HasBlockingExternalRefund() {
+	if snap.HasBlockingExternalRefund() || snap.OwnUnsettled > 0 || snap.OwnPendingApproval > 0 {
 		return res, nil
 	}
 
 	expectedTarget := computeReturnAuthoritativeTarget(ord, curRR, isPartial, snap.EffectiveExternalSettled())
-	shortfall := expectedTarget - snap.OwnSettled
-	if shortfall > 0 {
-		if pass >= 1 {
-			escAgg, escErr := s.transitionReturnRefundShortfallEscalatedLocked(
-				origCtx,
-				curRR,
-				fmt.Sprintf("Return refund settled %d VND < authoritative net ceiling %d VND after top-up pass", snap.OwnSettled, expectedTarget),
-			)
-			if escErr != nil {
-				return res, escErr
-			}
-			res.Escalated = true
-			res.ReturnAgg = escAgg
-			return res, nil
-		}
-		topupBaseKey := nextReturnTopupBaseKey(ord.ID, curRR.RefundAttempt, legs, committed)
-		topupLegs := planFrozenOrderRefundLegs(ord, surcharges, shortfall, topupBaseKey, committed)
-		if len(topupLegs) == 0 || store.SumRefundLegsVND(topupLegs) < shortfall {
-			escAgg, escErr := s.transitionReturnRefundShortfallEscalatedLocked(
-				origCtx,
-				curRR,
-				fmt.Sprintf("Unable to plan top-up refund leg for remaining %d VND shortfall (settled %d VND, expected %d VND)", shortfall, snap.OwnSettled, expectedTarget),
-			)
-			if escErr != nil {
-				return res, escErr
-			}
-			res.Escalated = true
-			res.ReturnAgg = escAgg
-			return res, nil
-		}
-		combined := make([]store.RefundLeg, 0, len(legs)+len(topupLegs))
-		combined = append(combined, legs...)
-		combined = append(combined, topupLegs...)
-		newTotal := store.SumRefundLegsVND(combined)
-		attempt := curRR.RefundAttempt
-		note := fmt.Sprintf("Tạo chân hoàn tiền bổ sung %d VND để đạt đủ trần hoàn tiền %d VND.", shortfall, expectedTarget)
-		savedRR, sErr := s.store.SaveReturnRefundLegs(compCtx, store.SaveReturnRefundLegsParams{
-			ReturnRequestID:       curRR.ID,
-			ExpectedRefundAttempt: &attempt,
-			Legs:                  combined,
-			RefundAmountVND:       &newTotal,
-			AllowAdjustUncreated:  true,
-			DeferRefundDone:       true,
-			TimelineNote:          note,
-		})
-		if sErr != nil {
-			if errors.Is(sErr, statemachine.ErrInvalidReturnTransition) {
-				if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil && reloaded != nil {
-					res.CurRR = reloaded.Request
-					res.Legs = store.ParseRefundLegs(reloaded.Request.RefundLegsJSON)
-				}
-				return res, nil
-			}
-			return res, fmt.Errorf("persist top-up refund legs for return %s (order %s): %w", curRR.ID, ord.ID, sErr)
-		}
-		res.RetryLoop = true
-		res.CurRR = *savedRR
-		res.Legs = store.ParseRefundLegs(savedRR.RefundLegsJSON)
+	if snap.OwnSettled < expectedTarget {
+		s.logger.ErrorContext(compCtx, "refusing to mark return refund_done: settled refund total is below authoritative net ceiling",
+			"return_id", curRR.ID,
+			"order_id", ord.ID,
+			"settled_vnd", snap.OwnSettled,
+			"expected_target_vnd", expectedTarget,
+		)
 		return res, nil
 	}
 
@@ -2047,311 +1909,256 @@ func (s *OrderService) executeRefundingSideEffects(ctx context.Context, rr db.Re
 			}
 		}
 
-		for pass := 0; pass < 2 && !curRR.RefundDone; pass++ {
-			if len(legs) > 0 {
-				if s.clients.Payment == nil {
-					return nil, fmt.Errorf("CreateRefund for return %s (order %s): payment client is not configured", curRR.ID, ord.ID)
+		if len(legs) > 0 && !curRR.RefundDone {
+			if s.clients.Payment == nil {
+				return nil, fmt.Errorf("CreateRefund for return %s (order %s): payment client is not configured", curRR.ID, ord.ID)
+			}
+			totalOpVND := store.SumRefundLegsVND(legs)
+			for i := 0; i < len(legs); i++ {
+				leg := legs[i]
+				st := strings.ToUpper(strings.TrimSpace(leg.Status))
+				if leg.Settled || st == "DONE" || st == "PENDING" || st == "MANUAL_REVIEW" {
+					continue
 				}
-				totalOpVND := store.SumRefundLegsVND(legs)
-				for i := 0; i < len(legs); i++ {
-					leg := legs[i]
-					st := strings.ToUpper(strings.TrimSpace(leg.Status))
-					if leg.Settled || st == "DONE" || st == "PENDING" || st == "MANUAL_REVIEW" {
-						continue
-					}
-					if st == "PENDING_APPROVAL" {
-						if !strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED") {
-							return latest, nil
-						}
-						continue
-					}
-
-					// T27b Item C (P2-1) + PRE-01:
-					//   - Leg 0 enforces F11 against totalOpVND (and sets RequireApprovalIfLarge when not yet APPROVED).
-					//   - Pass RequestedBy on EVERY leg of an admin-decided return so payment_db's 24h F11
-					//     cumulative sum includes surcharge and top-up legs too.
-					requireApproval := i == 0 && curRR.RequireApprovalIfLarge && !strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED")
-					reqBy := strings.TrimSpace(curRR.RefundRequestedBy)
-					opTotal := int64(0)
-					if requireApproval {
-						opTotal = totalOpVND
-					}
-
-					callCreate := func(reqLeg store.RefundLeg, opTotalVND int64) (*paymentv1.Refund, error) {
-						var out *paymentv1.Refund
-						err := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
-							resp, cErr := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-								PaymentId:              reqLeg.PaymentID,
-								OrderId:                reqLeg.OrderID,
-								AmountVnd:              reqLeg.AmountVND,
-								Reason:                 "Order return refund",
-								IdempotencyKey:         reqLeg.IdempotencyKey,
-								RequireApprovalIfLarge: requireApproval,
-								RequestedBy:            reqBy,
-								OperationTotalVnd:      opTotalVND,
-							})
-							if cErr != nil {
-								return cErr
-							}
-							out = resp.GetRefund()
-							return nil
-						})
-						return out, err
-					}
-
-					var refundObj *paymentv1.Refund
-					var rErr error
-
-					// S1-04 / R2-ord-01 / S1-01: Whenever prefetchedCommitted is nil (including EVERY
-					// leg i >= 1 after leg 0 executes, and persisted uncreated legs after F11 approval
-					// or crash recovery), re-query authoritative ListRefunds before CreateRefund.
-					if prefetchedCommitted == nil && strings.TrimSpace(leg.RefundID) == "" && s.clients.Payment != nil {
-						committed, fErr := s.fetchCommittedRefundsForOrder(compCtx, ord, surcharges)
-						if fErr != nil {
-							return nil, fmt.Errorf("ListRefunds before CreateRefund leg %d (%s) for return %s (order %s): %w", i, leg.PaymentID, curRR.ID, ord.ID, fErr)
-						}
-						if freshAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); gErr == nil && freshAgg != nil {
-							ordAgg = freshAgg
-							ord = freshAgg.Order
-						}
-						rec, recErr := s.reconcileUncreatedReturnLeg(compCtx, ordAgg, surcharges, curRR, legs, i, committed)
-						if recErr != nil {
-							if errors.Is(recErr, statemachine.ErrInvalidReturnTransition) {
-								if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
-									return reloaded, nil
-								}
-								return latest, nil
-							}
-							return nil, fmt.Errorf("pre-check refund legs for return %s (order %s): %w", curRR.ID, ord.ID, recErr)
-						}
-						if rec.WaitExternal {
-							return latest, nil
-						}
-						if rec.ExistingRef != nil {
-							refundObj = rec.ExistingRef
-						} else if rec.Adjusted {
-							curRR = *rec.SavedRR
-							latest.Request = curRR
-							legs = rec.UpdatedLegs
-							totalOpVND = store.SumRefundLegsVND(legs)
-							if curRR.RefundDone {
-								break
-							}
-							if rec.NewAmountVND <= 0 {
-								i--
-								continue
-							}
-							leg.AmountVND = rec.NewAmountVND
-							if requireApproval {
-								opTotal = totalOpVND
-							}
-						}
-					}
-
-					if refundObj == nil {
-						refundObj, rErr = callCreate(leg, opTotal)
-					}
-					if rErr != nil {
-						if isRefundExceedsPaidErr(rErr) && strings.TrimSpace(leg.RefundID) == "" {
-							committed, fErr := s.fetchCommittedRefundsForOrder(compCtx, ord, surcharges)
-							if fErr == nil {
-								if freshAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); gErr == nil && freshAgg != nil {
-									ordAgg = freshAgg
-									ord = freshAgg.Order
-								}
-								rec, recErr := s.reconcileUncreatedReturnLeg(compCtx, ordAgg, surcharges, curRR, legs, i, committed)
-								if recErr != nil {
-									if errors.Is(recErr, statemachine.ErrInvalidReturnTransition) {
-										if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
-											return reloaded, nil
-										}
-										return latest, nil
-									}
-									return nil, fmt.Errorf("reconcile refund legs for return %s (order %s): %w", curRR.ID, ord.ID, recErr)
-								}
-								if rec.WaitExternal {
-									return latest, nil
-								}
-								if rec.ExistingRef != nil {
-									refundObj = rec.ExistingRef
-									rErr = nil
-								} else if rec.Adjusted {
-									curRR = *rec.SavedRR
-									latest.Request = curRR
-									legs = rec.UpdatedLegs
-									totalOpVND = store.SumRefundLegsVND(legs)
-									if curRR.RefundDone {
-										break
-									}
-									if rec.NewAmountVND <= 0 {
-										i--
-										continue
-									}
-									leg.AmountVND = rec.NewAmountVND
-									if requireApproval {
-										opTotal = totalOpVND
-									}
-									refundObj, rErr = callCreate(leg, opTotal)
-								}
-							}
-						}
-						if rErr != nil {
-							if isReturnTopupLegKey(leg.IdempotencyKey) && isPermanentReturnRefundErr(rErr) {
-								leg.Status = "FAILED"
-								attempt := curRR.RefundAttempt
-								if upd, sErr := s.store.SaveReturnRefundLegs(compCtx, store.SaveReturnRefundLegsParams{
-									ReturnRequestID:       curRR.ID,
-									ExpectedRefundAttempt: &attempt,
-									Legs:                  []store.RefundLeg{leg},
-									DeferRefundDone:       true,
-								}); sErr == nil && upd != nil {
-									curRR = *upd
-								}
-								return s.transitionReturnRefundShortfallEscalatedLocked(
-									ctx,
-									curRR,
-									fmt.Sprintf("Top-up refund leg %s (%d VND) permanently rejected: %v", leg.IdempotencyKey, leg.AmountVND, rErr),
-								)
-							}
-							return nil, fmt.Errorf("CreateRefund leg %d (%s) for return %s (order %s): %w", i, leg.PaymentID, curRR.ID, ord.ID, rErr)
-						}
-					}
-
-					// S1-04: Invalidate prefetched ListRefunds after each leg execution so leg i+1
-					// always checks authoritative payment_db state before CreateRefund.
-					prefetchedCommitted = nil
-
-					refundID := ""
-					refundStatus := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
-					approvalNote := ""
-					if refundObj != nil {
-						refundID = strings.TrimSpace(refundObj.GetRefundId())
-						refundStatus = refundObj.GetStatus()
-						approvalNote = strings.TrimSpace(refundObj.GetApprovalNote())
-					}
-
-					switch refundStatus {
-					case paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL:
-						leg.RefundID = refundID
-						leg.Status = "PENDING_APPROVAL"
-						leg.Settled = false
-						attempt := curRR.RefundAttempt
-						if _, uErr := s.store.SaveReturnRefundLegs(compCtx, store.SaveReturnRefundLegsParams{
-							ReturnRequestID:       curRR.ID,
-							ExpectedRefundAttempt: &attempt,
-							Legs:                  []store.RefundLeg{leg},
-							PrimaryRefundID:       refundID,
-							UpdateApprovalStatus:  true,
-							ApprovalStatus:        "PENDING_APPROVAL",
-							RefundAmountVND:       &totalOpVND,
-							DeferRefundDone:       true,
-						}); uErr != nil && !errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
-							return nil, fmt.Errorf("record PENDING_APPROVAL refund state for return %s: %w", curRR.ID, uErr)
-						}
-						if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
-							return reloaded, nil
-						}
+				if st == "PENDING_APPROVAL" {
+					if !strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED") {
 						return latest, nil
-
-					case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
-						if isReturnTopupLegKey(leg.IdempotencyKey) {
-							return s.transitionReturnRefundShortfallEscalatedLocked(
-								ctx,
-								curRR,
-								fallbackStr(approvalNote, "Top-up refund leg rejected by payment service"),
-							)
-						}
-						return s.transitionReturnRefundRejectedLocked(
-							compCtx,
-							curRR,
-							refundID,
-							"payment-service",
-							fallbackStr(approvalNote, "Large refund approval rejected by checker"),
-						)
-
-					case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
-						if isReturnTopupLegKey(leg.IdempotencyKey) {
-							leg.RefundID = refundID
-							leg.Status = "FAILED"
-							leg.Settled = false
-							attempt := curRR.RefundAttempt
-							if upd, sErr := s.store.SaveReturnRefundLegs(compCtx, store.SaveReturnRefundLegsParams{
-								ReturnRequestID:       curRR.ID,
-								ExpectedRefundAttempt: &attempt,
-								Legs:                  []store.RefundLeg{leg},
-								DeferRefundDone:       true,
-							}); sErr == nil && upd != nil {
-								curRR = *upd
-							}
-							return s.transitionReturnRefundShortfallEscalatedLocked(
-								ctx,
-								curRR,
-								fmt.Sprintf("Top-up refund leg %s (%d VND) returned FAILED status", leg.IdempotencyKey, leg.AmountVND),
-							)
-						}
-						return nil, fmt.Errorf("CreateRefund leg %d (%s) for return %s (order %s) returned FAILED status", i, leg.PaymentID, curRR.ID, ord.ID)
 					}
+					continue
+				}
 
-					legSt, legSettled := protoRefundStatusToLegState(refundStatus)
-					leg.RefundID = refundID
-					leg.Status = legSt
-					leg.Settled = legSettled
+				// T27b Item C (P2-1): Leg 0 enforces F11 against the TOTAL operation amount across
+				// primary + surcharge legs (including surcharge-only returns where leg 0 IS a surcharge).
+				// Legs 1..N execute only after leg 0 passed without approval or checker approved leg 0.
+				requireApproval := i == 0 && curRR.RequireApprovalIfLarge && !strings.EqualFold(curRR.RefundApprovalStatus, "APPROVED")
+				reqBy := ""
+				opTotal := int64(0)
+				if requireApproval {
+					reqBy = strings.TrimSpace(curRR.RefundRequestedBy)
+					opTotal = totalOpVND
+				}
 
-					attempt := curRR.RefundAttempt
-					// S1-02: Never auto-flip refund_done inside SaveReturnRefundLegs; defer to
-					// verifyAndFinalizeReturnRefundDone after all legs settle.
-					saveParams := store.SaveReturnRefundLegsParams{
-						ReturnRequestID:       curRR.ID,
-						ExpectedRefundAttempt: &attempt,
-						Legs:                  []store.RefundLeg{leg},
-						RefundAmountVND:       &totalOpVND,
-						DeferRefundDone:       true,
-					}
-					if i == 0 {
-						saveParams.PrimaryRefundID = refundID
-						if curRR.RequireApprovalIfLarge {
-							saveParams.UpdateApprovalStatus = true
-							saveParams.ApprovalStatus = "APPROVED"
+				callCreate := func(reqLeg store.RefundLeg, opTotalVND int64) (*paymentv1.Refund, error) {
+					var out *paymentv1.Refund
+					err := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
+						resp, cErr := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+							PaymentId:              reqLeg.PaymentID,
+							OrderId:                reqLeg.OrderID,
+							AmountVnd:              reqLeg.AmountVND,
+							Reason:                 "Order return refund",
+							IdempotencyKey:         reqLeg.IdempotencyKey,
+							RequireApprovalIfLarge: requireApproval,
+							RequestedBy:            reqBy,
+							OperationTotalVnd:      opTotalVND,
+						})
+						if cErr != nil {
+							return cErr
 						}
+						out = resp.GetRefund()
+						return nil
+					})
+					return out, err
+				}
+
+				var refundObj *paymentv1.Refund
+				var rErr error
+
+				// S1-04 / R2-ord-01 / S1-01: Whenever prefetchedCommitted is nil (including EVERY
+				// leg i >= 1 after leg 0 executes, and persisted uncreated legs after F11 approval
+				// or crash recovery), re-query authoritative ListRefunds before CreateRefund.
+				if prefetchedCommitted == nil && strings.TrimSpace(leg.RefundID) == "" && s.clients.Payment != nil {
+					committed, fErr := s.fetchCommittedRefundsForOrder(compCtx, ord, surcharges)
+					if fErr != nil {
+						return nil, fmt.Errorf("ListRefunds before CreateRefund leg %d (%s) for return %s (order %s): %w", i, leg.PaymentID, curRR.ID, ord.ID, fErr)
 					}
-					updated, uErr := s.store.SaveReturnRefundLegs(compCtx, saveParams)
-					if uErr != nil {
-						if errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
+					if freshAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); gErr == nil && freshAgg != nil {
+						ordAgg = freshAgg
+						ord = freshAgg.Order
+					}
+					rec, recErr := s.reconcileUncreatedReturnLeg(compCtx, ordAgg, surcharges, curRR, legs, i, committed)
+					if recErr != nil {
+						if errors.Is(recErr, statemachine.ErrInvalidReturnTransition) {
 							if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
 								return reloaded, nil
 							}
 							return latest, nil
 						}
-						return nil, fmt.Errorf("save refund leg %d progress for return %s: %w", i, curRR.ID, uErr)
+						return nil, fmt.Errorf("pre-check refund legs for return %s (order %s): %w", curRR.ID, ord.ID, recErr)
 					}
-					curRR = *updated
-					latest.Request = curRR
-					legs = store.ParseRefundLegs(curRR.RefundLegsJSON)
+					if rec.WaitExternal {
+						return latest, nil
+					}
+					if rec.ExistingRef != nil {
+						refundObj = rec.ExistingRef
+					} else if rec.Adjusted {
+						curRR = *rec.SavedRR
+						latest.Request = curRR
+						legs = rec.UpdatedLegs
+						totalOpVND = store.SumRefundLegsVND(legs)
+						if curRR.RefundDone {
+							break
+						}
+						if rec.NewAmountVND <= 0 {
+							i--
+							continue
+						}
+						leg.AmountVND = rec.NewAmountVND
+						if requireApproval {
+							opTotal = totalOpVND
+						}
+					}
 				}
-			}
 
-			// Shared refund_done invariant (S1-01 / S1-02 / S1-05): the ONLY place flipping refund_done=true.
-			if !curRR.RefundDone && (len(legs) == 0 || store.AllRefundLegsSettled(legs)) {
-				fin, fErr := s.verifyAndFinalizeReturnRefundDone(compCtx, ctx, ordAgg, surcharges, curRR, legs, isPartial, pass)
-				if fErr != nil {
-					return nil, fErr
+				if refundObj == nil {
+					refundObj, rErr = callCreate(leg, opTotal)
 				}
-				if fin.OrdAgg != nil {
-					ordAgg = fin.OrdAgg
-					ord = fin.OrdAgg.Order
+				if rErr != nil {
+					if isRefundExceedsPaidErr(rErr) && strings.TrimSpace(leg.RefundID) == "" {
+						committed, fErr := s.fetchCommittedRefundsForOrder(compCtx, ord, surcharges)
+						if fErr == nil {
+							if freshAgg, gErr := s.store.GetOrderWithDetails(compCtx, curRR.OrderID); gErr == nil && freshAgg != nil {
+								ordAgg = freshAgg
+								ord = freshAgg.Order
+							}
+							rec, recErr := s.reconcileUncreatedReturnLeg(compCtx, ordAgg, surcharges, curRR, legs, i, committed)
+							if recErr != nil {
+								if errors.Is(recErr, statemachine.ErrInvalidReturnTransition) {
+									if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+										return reloaded, nil
+									}
+									return latest, nil
+								}
+								return nil, fmt.Errorf("reconcile refund legs for return %s (order %s): %w", curRR.ID, ord.ID, recErr)
+							}
+							if rec.WaitExternal {
+								return latest, nil
+							}
+							if rec.ExistingRef != nil {
+								refundObj = rec.ExistingRef
+								rErr = nil
+							} else if rec.Adjusted {
+								curRR = *rec.SavedRR
+								latest.Request = curRR
+								legs = rec.UpdatedLegs
+								totalOpVND = store.SumRefundLegsVND(legs)
+								if curRR.RefundDone {
+									break
+								}
+								if rec.NewAmountVND <= 0 {
+									i--
+									continue
+								}
+								leg.AmountVND = rec.NewAmountVND
+								if requireApproval {
+									opTotal = totalOpVND
+								}
+								refundObj, rErr = callCreate(leg, opTotal)
+							}
+						}
+					}
+					if rErr != nil {
+						return nil, fmt.Errorf("CreateRefund leg %d (%s) for return %s (order %s): %w", i, leg.PaymentID, curRR.ID, ord.ID, rErr)
+					}
 				}
-				if fin.Escalated {
-					return fin.ReturnAgg, nil
+
+				// S1-04: Invalidate prefetched ListRefunds after each leg execution so leg i+1
+				// always checks authoritative payment_db state before CreateRefund.
+				prefetchedCommitted = nil
+
+				refundID := ""
+				refundStatus := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
+				approvalNote := ""
+				if refundObj != nil {
+					refundID = strings.TrimSpace(refundObj.GetRefundId())
+					refundStatus = refundObj.GetStatus()
+					approvalNote = strings.TrimSpace(refundObj.GetApprovalNote())
 				}
-				curRR = fin.CurRR
+
+				switch refundStatus {
+				case paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL:
+					leg.RefundID = refundID
+					leg.Status = "PENDING_APPROVAL"
+					leg.Settled = false
+					attempt := curRR.RefundAttempt
+					if _, uErr := s.store.SaveReturnRefundLegs(compCtx, store.SaveReturnRefundLegsParams{
+						ReturnRequestID:       curRR.ID,
+						ExpectedRefundAttempt: &attempt,
+						Legs:                  []store.RefundLeg{leg},
+						PrimaryRefundID:       refundID,
+						UpdateApprovalStatus:  true,
+						ApprovalStatus:        "PENDING_APPROVAL",
+						RefundAmountVND:       &totalOpVND,
+						DeferRefundDone:       true,
+					}); uErr != nil && !errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
+						return nil, fmt.Errorf("record PENDING_APPROVAL refund state for return %s: %w", curRR.ID, uErr)
+					}
+					if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+						return reloaded, nil
+					}
+					return latest, nil
+
+				case paymentv1.RefundStatus_REFUND_STATUS_REJECTED:
+					return s.transitionReturnRefundRejectedLocked(
+						compCtx,
+						curRR,
+						refundID,
+						"payment-service",
+						fallbackStr(approvalNote, "Large refund approval rejected by checker"),
+					)
+
+				case paymentv1.RefundStatus_REFUND_STATUS_FAILED:
+					return nil, fmt.Errorf("CreateRefund leg %d (%s) for return %s (order %s) returned FAILED status", i, leg.PaymentID, curRR.ID, ord.ID)
+				}
+
+				legSt, legSettled := protoRefundStatusToLegState(refundStatus)
+				leg.RefundID = refundID
+				leg.Status = legSt
+				leg.Settled = legSettled
+
+				attempt := curRR.RefundAttempt
+				// S1-02: Never auto-flip refund_done inside SaveReturnRefundLegs; defer to
+				// verifyAndFinalizeReturnRefundDone after all legs settle.
+				saveParams := store.SaveReturnRefundLegsParams{
+					ReturnRequestID:       curRR.ID,
+					ExpectedRefundAttempt: &attempt,
+					Legs:                  []store.RefundLeg{leg},
+					RefundAmountVND:       &totalOpVND,
+					DeferRefundDone:       true,
+				}
+				if i == 0 {
+					saveParams.PrimaryRefundID = refundID
+					if curRR.RequireApprovalIfLarge {
+						saveParams.UpdateApprovalStatus = true
+						saveParams.ApprovalStatus = "APPROVED"
+					}
+				}
+				updated, uErr := s.store.SaveReturnRefundLegs(compCtx, saveParams)
+				if uErr != nil {
+					if errors.Is(uErr, statemachine.ErrInvalidReturnTransition) {
+						if reloaded, gErr := s.store.GetReturnRequest(compCtx, curRR.ID, ""); gErr == nil {
+							return reloaded, nil
+						}
+						return latest, nil
+					}
+					return nil, fmt.Errorf("save refund leg %d progress for return %s: %w", i, curRR.ID, uErr)
+				}
+				curRR = *updated
 				latest.Request = curRR
-				legs = fin.Legs
-				if fin.RetryLoop {
-					prefetchedCommitted = nil
-					continue
-				}
+				legs = store.ParseRefundLegs(curRR.RefundLegsJSON)
 			}
-			break
+		}
+
+		// Shared refund_done gatekeeper (S1-01 / S1-02 / S1-05): the ONLY place flipping refund_done=true.
+		if !curRR.RefundDone && (len(legs) == 0 || store.AllRefundLegsSettled(legs)) {
+			fin, fErr := s.verifyAndFinalizeReturnRefundDone(compCtx, ordAgg, surcharges, curRR, legs, isPartial)
+			if fErr != nil {
+				return nil, fErr
+			}
+			if fin.OrdAgg != nil {
+				ord = fin.OrdAgg.Order
+			}
+			curRR = fin.CurRR
+			latest.Request = curRR
 		}
 
 		// Do NOT advance to promo release or REFUNDED until EVERY leg has settled and the net
@@ -2490,49 +2297,6 @@ func (s *OrderService) transitionReturnRefundRejectedLocked(
 		TraceID:                traceID,
 		Traceparent:            traceparent,
 		Now:                    s.nowFn(),
-	})
-	if err != nil {
-		if errors.Is(err, statemachine.ErrInvalidReturnTransition) {
-			return s.store.GetReturnRequest(compCtx, curRR.ID, "")
-		}
-		return nil, err
-	}
-	s.notifyOutbox()
-	return res.Return, nil
-}
-
-// transitionReturnRefundShortfallEscalatedLocked transitions a partially-settled REFUNDING return
-// to ESCALATED (preserving settled legs and buyer fee withholding) when a top-up leg cannot be
-// created to reach the authoritative net refund ceiling (S1-01). Caller holds refund lock.
-func (s *OrderService) transitionReturnRefundShortfallEscalatedLocked(
-	ctx context.Context,
-	curRR db.ReturnRequest,
-	reason string,
-) (*store.ReturnAggregate, error) {
-	if curRR.RefundDone {
-		return s.store.GetReturnRequest(ctx, curRR.ID, "")
-	}
-	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
-	defer cancel()
-
-	cleanReason := fallbackStr(strings.TrimSpace(reason), "Unable to complete remaining return refund shortfall")
-	note := "Return refund shortfall escalated for manual resolution: " + cleanReason
-	traceID, traceparent := traceMetaFromContext(ctx)
-
-	res, err := s.store.TransitionReturnRequest(compCtx, store.ReturnTransitionParams{
-		ReturnRequestID:         curRR.ID,
-		ExpectedStatus:          orderv1.ReturnStatus_RETURN_STATUS_REFUNDING,
-		TargetStatus:            orderv1.ReturnStatus_RETURN_STATUS_ESCALATED,
-		ActorID:                 "order-service",
-		ActorRole:               "system",
-		Note:                    note,
-		OutboxReason:            "refund_shortfall",
-		EscalateRefundShortfall: true,
-		UpdateDeadline:          true,
-		DeadlineAt:              nil,
-		TraceID:                 traceID,
-		Traceparent:             traceparent,
-		Now:                     s.nowFn(),
 	})
 	if err != nil {
 		if errors.Is(err, statemachine.ErrInvalidReturnTransition) {
@@ -3171,6 +2935,8 @@ func (s *OrderService) ScanReturnPendingShipments(ctx context.Context) (int, err
 	return handled, nil
 }
 
+const refundingStuckWarnThreshold = 24 * time.Hour
+
 // ScanRefundingReturns retries post-commit refund/promotion/restock side effects for returns stuck in REFUNDING.
 func (s *OrderService) ScanRefundingReturns(ctx context.Context) (int, error) {
 	ids, err := s.store.FindRefundingReturnRequests(ctx, 20)
@@ -3183,9 +2949,21 @@ func (s *OrderService) ScanRefundingReturns(ctx context.Context) (int, error) {
 		if gErr != nil {
 			continue
 		}
-		if _, rErr := s.executeRefundingSideEffects(ctx, agg.Request, nil); rErr != nil {
+		res, rErr := s.executeRefundingSideEffects(ctx, agg.Request, nil)
+		if rErr != nil {
 			s.logger.WarnContext(ctx, "retry REFUNDING side effects failed, continuing batch", "return_request_id", id, "error", rErr)
 			continue
+		}
+		if res != nil && statemachine.StringToReturnStatus(res.Request.Status) == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING {
+			stuckFor := s.nowFn().Sub(res.Request.UpdatedAt)
+			if stuckFor > refundingStuckWarnThreshold {
+				s.logger.WarnContext(ctx, "return request stuck in REFUNDING for over 24h without finalizing",
+					"return_request_id", res.Request.ID,
+					"order_id", res.Request.OrderID,
+					"updated_at", res.Request.UpdatedAt,
+					"stuck_duration", stuckFor.String(),
+				)
+			}
 		}
 		handled++
 	}
