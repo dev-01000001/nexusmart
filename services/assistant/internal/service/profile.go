@@ -276,10 +276,11 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 	// Step 3: Guardrail check on every seller-authored string (including SanitizeUntrustedData).
 	if s.guardrail != nil {
 		for _, f := range fields {
+			cleanForMatch := stripInvisibleFormatRunes(f.val)
 			chk := s.guardrail.CheckUserInput(f.val)
-			_, redacted := s.guardrail.FilterOutput(f.val)
+			_, redacted := s.guardrail.FilterOutput(cleanForMatch)
 			san := s.guardrail.SanitizeUntrustedData("shop_profile", f.val)
-			if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(f.val) {
+			if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(cleanForMatch) {
 				cat := "shop_profile_injection"
 				if san.InjectionFound && san.Category != "" {
 					cat = san.Category
@@ -521,7 +522,7 @@ func stripControlCharsToSingleLine(s string) string {
 	b.Grow(len(s))
 	lastSpace := false
 	for _, r := range s {
-		if isInvisibleFormatRune(r) {
+		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
 			continue
 		}
 		if r == '\r' || r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029' || unicode.IsControl(r) || unicode.IsSpace(r) {

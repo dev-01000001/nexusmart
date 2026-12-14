@@ -13,10 +13,11 @@ import (
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 )
 
-// S4-07 (P2): Allow U+200D (ZWJ) and U+200C (ZWNJ) so valid compound emoji sequences
-// (👩‍💼, 👨‍💻, 👨‍👩‍👧‍👦, ❤️‍🔥) save cleanly in assistant profile and pass through SuggestReply
-// intact, while continuing to block the rest of unicode.Cf (U+200B, U+202A..U+202E,
-// U+2066..U+2069, U+E0000..U+E007F), U+2028, U+2029, U+180E, and U+034F.
+// S4-07 (P2) & S5-01 (P2): Allow U+200D (ZWJ) and U+200C (ZWNJ) at profile save so valid
+// compound emoji sequences (👩‍💼, 👨‍💻, 👨‍👩‍👧‍👦, ❤️‍🔥) save and render intact on the UI, while
+// stripping all unicode.Cf (including U+200C/U+200D) before prompt interpolation / FilterOutput
+// so ZWJ cannot bypass secret/tag redaction. The rest of unicode.Cf (U+200B, U+202A..U+202E,
+// U+2066..U+2069, U+E0000..U+E007F), U+2028, U+2029, U+180E, and U+034F remain blocked at save.
 func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t *testing.T) {
 	ctx := context.Background()
 	st := store.NewMemoryStore()
@@ -39,14 +40,11 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 	})
 	sellerCC := tools.CallContext{UserID: "u-seller-s4", UserRole: "seller", SellerShopID: "shop-s4", RawBearer: "tok"}
 
-	t.Run("compound ZWJ emoji and ZWNJ allowed in profile and prompt", func(t *testing.T) {
+	t.Run("compound ZWJ emoji and ZWNJ allowed when saving and reading profile for UI", func(t *testing.T) {
 		validEmojis := []string{"👩‍💼", "👨‍💻", "👨‍👩‍👧‍👦", "❤️‍🔥"}
 		for _, em := range validEmojis {
 			if containsControlChar("Trợ lý " + em) {
 				t.Fatalf("containsControlChar rejected valid compound emoji %q", em)
-			}
-			if got := stripControlCharsToSingleLine("Trợ lý " + em); got != "Trợ lý "+em {
-				t.Fatalf("stripControlCharsToSingleLine broke emoji %q: got %q", em, got)
 			}
 		}
 		if containsControlChar("mi\u200cn") {
@@ -74,24 +72,29 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 			t.Fatalf("saved HandoffCustomTopics = %#v", saved.HandoffCustomTopics)
 		}
 
-		// Prompt rendering preserves compound emoji intact.
-		if got := sanitizePromptAssistantDisplayName("Trợ lý Mai 👩‍💼", false, g); got != "Trợ lý Mai 👩‍💼" {
-			t.Fatalf("sanitizePromptAssistantDisplayName broke ZWJ emoji: got %q, want %q", got, "Trợ lý Mai 👩‍💼")
+		// Public and seller reads preserve compound emoji intact for UI rendering.
+		pub, err := svc.GetPublicAssistantProfile(ctx, "shop-s4")
+		if err != nil {
+			t.Fatalf("GetPublicAssistantProfile: %v", err)
 		}
-		prof := store.ShopAssistantProfile{
-			ShopID:              "shop-s4",
-			Enabled:             true,
-			DisplayName:         "Trợ lý Mai 👩‍💼",
-			Tone:                "formal",
-			HandoffCustomTopics: []string{"Hỗ trợ kỹ thuật 👨‍💻"},
+		if pub.DisplayName != "Trợ lý Mai 👩‍💼" || len(pub.StarterPrompts) != 2 || pub.StarterPrompts[0] != "Tư vấn đồ gia đình 👨‍👩‍👧‍👦" {
+			t.Fatalf("public profile mutated compound emoji: %+v", pub)
 		}
-		_, dyn := buildChatSystemPromptPartsWithProfile(tools.CallContext{ShopID: "shop-s4"}, nil, &prof, g)
-		if !strings.Contains(dyn, "Trợ lý Mai 👩‍💼") || !strings.Contains(dyn, "Hỗ trợ kỹ thuật 👨‍💻") {
-			t.Fatalf("system prompt broke compound emoji:\n%s", dyn)
+		gotSeller, err := svc.GetAssistantProfile(ctx, sellerCC)
+		if err != nil {
+			t.Fatalf("GetAssistantProfile: %v", err)
+		}
+		if gotSeller.DisplayName != "Trợ lý Mai 👩‍💼" || len(gotSeller.HandoffCustomTopics) != 1 || gotSeller.HandoffCustomTopics[0] != "Hỗ trợ kỹ thuật 👨‍💻" {
+			t.Fatalf("seller profile mutated compound emoji: %+v", gotSeller)
+		}
+
+		// Before entering LLM prompts, stripControlCharsToSingleLine strips ZWJ/ZWNJ (S5-01).
+		if got := stripControlCharsToSingleLine("Trợ lý Mai 👩‍💼"); strings.ContainsRune(got, '\u200d') {
+			t.Fatalf("stripControlCharsToSingleLine must strip U+200D before prompt interpolation: %q", got)
 		}
 	})
 
-	t.Run("compound ZWJ emoji passes through SuggestReply intact while injection via ZWJ still caught", func(t *testing.T) {
+	t.Run("SuggestReply accepts compound ZWJ emoji input and strips ZWJ before LLM while detecting ZWJ injection", func(t *testing.T) {
 		capturedPrompt = ""
 		_, err := svc.SuggestReply(ctx, sellerCC, SuggestReplyRequest{
 			ConversationID:  "chat-s4-emoji",
@@ -103,10 +106,11 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 		if err != nil {
 			t.Fatalf("SuggestReply with compound emoji: %v", err)
 		}
-		for _, want := range []string{"👨‍👩‍👧‍👦", "❤️‍🔥", "👩‍💼", "👨‍💻"} {
-			if !strings.Contains(capturedPrompt, want) {
-				t.Fatalf("SuggestReply broke compound emoji %q in prompt:\n%s", want, capturedPrompt)
-			}
+		if strings.ContainsRune(capturedPrompt, '\u200d') || strings.ContainsRune(capturedPrompt, '\u200c') {
+			t.Fatalf("SuggestReply prompt must strip ZWJ/ZWNJ before LLM:\n%s", capturedPrompt)
+		}
+		if !strings.Contains(capturedPrompt, "Tư vấn đồ gia đình") || !strings.Contains(capturedPrompt, "lập trình viên") {
+			t.Fatalf("SuggestReply lost message text:\n%s", capturedPrompt)
 		}
 
 		// Injection obfuscated with ZWJ/ZWNJ must still be detected by guardrail!
@@ -175,8 +179,10 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 	})
 }
 
-// S4-08 (P3): starter_prompts are strictly UI suggestion chips and never interpolated into
-// SystemContext or LLM prompts, so comparison operators '<' and '>' must be allowed there,
+// S4-08 & S5-03 (P3): starter_prompts are never interpolated into SystemContext, though when
+// a buyer clicks a suggestion chip on the storefront (web/src/features/assistant/SiteAssistantWidget.tsx:1182)
+// the text is sent verbatim as a normal buyer user message and checked by CheckUserInput.
+// Comparison operators '<' and '>' are therefore allowed in starter_prompts (like user-typed messages),
 // while display_name and handoff_custom_topics keep blocking '<' and '>'.
 func TestRV1412_A1_S4_08_StarterPromptsAllowsAngleBracketsWhileSystemPromptFieldsKeepBlocking(t *testing.T) {
 	ctx := context.Background()
