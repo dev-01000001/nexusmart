@@ -489,7 +489,7 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 
 	return CheckResult{
 		Allowed:       true,
-		SanitizedText: stripped,
+		SanitizedText: stripInvisiblePreservingJoiners(text),
 	}
 }
 
@@ -497,13 +497,13 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 // for direct and indirect prompt injection, replacing matching sentences/lines with
 // a safe placeholder while preserving benign text.
 func (e *DefaultEngine) SanitizeUntrustedData(source, text string) CheckResult {
-	stripped := stripInvisible(text)
-	if strings.TrimSpace(stripped) == "" {
+	if strings.TrimSpace(stripInvisible(text)) == "" {
 		return CheckResult{
 			Allowed:       true,
-			SanitizedText: strings.TrimSpace(stripped),
+			SanitizedText: "",
 		}
 	}
+	stripped := stripInvisiblePreservingJoiners(text)
 
 	var allMatched []string
 	seen := make(map[string]struct{})
@@ -1081,7 +1081,8 @@ func matchesKnownProduct(foldedName string, knownNames []string, byID map[string
 	return false
 }
 
-func (e *DefaultEngine) scanText(stripped string, rules []patternRule, checkBase64 bool) (string, []string) {
+func (e *DefaultEngine) scanText(raw string, rules []patternRule, checkBase64 bool) (string, []string) {
+	stripped := stripInvisible(raw)
 	accented := normalizeVietnameseAccented(stripped)
 	hasDiacritics := hasVietnameseDiacritics(accented)
 	folded := foldVietnamese(stripped)
@@ -1239,6 +1240,24 @@ func stripInvisible(s string) string {
 	b.Grow(len(s))
 	for _, r := range s {
 		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
+			continue
+		}
+		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// stripInvisiblePreservingJoiners removes dangerous invisible format/control runes
+// while keeping U+200C (ZWNJ) and U+200D (ZWJ) so valid compound emoji sequences
+// (e.g. 👩‍💼, 👨‍💻, 👨‍👩‍👧‍👦, ❤️‍🔥) remain intact in sanitized prompt text.
+func stripInvisiblePreservingJoiners(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if r != '\u200c' && r != '\u200d' && (unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f') {
 			continue
 		}
 		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {

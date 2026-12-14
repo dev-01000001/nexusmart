@@ -157,9 +157,6 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 		}
 		p := strings.TrimSpace(raw)
-		if strings.ContainsAny(p, "<>") {
-			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự < hoặc >.")
-		}
 		n := utf8.RuneCountInString(p)
 		if n == 0 || n > maxProfileStarterPromptRunes {
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), fmt.Sprintf("Câu gợi ý phải từ 1 đến %d ký tự.", maxProfileStarterPromptRunes))
@@ -475,6 +472,9 @@ func profileValidationErr(fieldPath, reason string) error {
 }
 
 func isInvisibleFormatRune(r rune) bool {
+	if r == '\u200c' || r == '\u200d' {
+		return false
+	}
 	return unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f'
 }
 
@@ -482,7 +482,7 @@ func stripInvisibleFormatRunes(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		if isInvisibleFormatRune(r) {
+		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
 			continue
 		}
 		b.WriteRune(r)

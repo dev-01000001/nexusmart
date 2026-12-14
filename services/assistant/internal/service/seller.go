@@ -1259,7 +1259,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		maxSuggestHistoryTotal     = 6000
 	)
 	rawCustomerMsg := strings.TrimSpace(req.CustomerMessage)
-	if stripControlCharsToSingleLine(rawCustomerMsg) == "" {
+	if stripControlCharsToSingleLine(stripInvisibleFormatRunes(rawCustomerMsg)) == "" {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "customer_message is required", 0)
 	}
 	if len([]rune(rawCustomerMsg)) > maxSuggestCustomerMsgRunes {
