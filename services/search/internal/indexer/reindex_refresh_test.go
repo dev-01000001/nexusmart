@@ -868,7 +868,8 @@ func TestProcessReindexBatch_MixedBatchAndS1S4Invariants(t *testing.T) {
 	}
 
 	// Retry after Meilisearch recovers, with p-03 concurrently tombstoned between state load and WithTx:
-	// 1 batch lock call, 4 live docs pushed, both pre-existing (p-04) and mid-batch (p-03) tombstones preserved.
+	// 3 contiguous refresh-run lock calls ([p-01], [p-03], [p-06]) interleaved in ascending product_id order
+	// with upserts (p-02, p-05), 4 live docs pushed, both pre-existing (p-04) and mid-batch (p-03) tombstones preserved.
 	repo.lockCalls = 0
 	repo.beforeTxHook = func(products map[string]memReindexRow) {
 		p3 := products["p-03"]
@@ -886,8 +887,8 @@ func TestProcessReindexBatch_MixedBatchAndS1S4Invariants(t *testing.T) {
 	if indexed != 4 {
 		t.Fatalf("indexed = %d, want 4 (p-01, p-02, p-05, p-06)", indexed)
 	}
-	if repo.lockCalls != 1 {
-		t.Errorf("mixed batch PG lock calls = %d, want 1", repo.lockCalls)
+	if repo.lockCalls != 3 {
+		t.Errorf("mixed batch PG lock calls = %d, want 3 (one per contiguous refresh run in ascending order)", repo.lockCalls)
 	}
 	if meiliStub.upsertCalls != 1 {
 		t.Errorf("mixed batch Meilisearch upsert calls = %d, want 1", meiliStub.upsertCalls)

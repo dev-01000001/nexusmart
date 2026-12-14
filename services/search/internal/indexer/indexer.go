@@ -1557,54 +1557,46 @@ func (idx *Indexer) processReindexBatch(
 			}
 		}
 
-		// When any item in the batch uses the PG-only refresh path, lock all live rows in the batch
-		// in one ORDER BY product_id ASC FOR UPDATE query before any UpsertProductFromReindex runs.
-		// This replaces N per-row lock queries with 1 PG round-trip per batch while keeping row
-		// lock acquisition strictly ascending (deadlock-free with concurrent live event writers).
-		hasRefreshOnly := false
-		for _, p := range prepared {
-			if p.refreshFromPGOnly {
-				hasRefreshOnly = true
-				break
-			}
-		}
-		var lockedByID map[string]db.LockLiveProductsForMeiliRefreshRow
-		if hasRefreshOnly {
-			lockIDs := make([]string, len(prepared))
-			for i, p := range prepared {
-				lockIDs[i] = p.input.ProductID
-			}
-			lockedRows, lockErr := q.LockLiveProductsForMeiliRefresh(ctx, lockIDs)
-			if lockErr != nil {
-				return fmt.Errorf("lock live products batch for meili refresh: %w", lockErr)
-			}
-			lockedByID = make(map[string]db.LockLiveProductsForMeiliRefreshRow, len(lockedRows))
-			for _, row := range lockedRows {
-				lockedByID[row.ProductID] = row
-			}
-		}
-
 		docsToPush := make([]meili.ProductDoc, 0, len(prepared))
 		upsertedDocIdx := make([]int, 0, len(prepared))
-		for _, p := range prepared {
-			if p.refreshFromPGOnly {
-				row, ok := lockedByID[p.input.ProductID]
-				if !ok {
-					// Concurrently deleted/tombstoned or non-public: never resurrect (S4).
-					continue
+		for i := 0; i < len(prepared); {
+			if prepared[i].refreshFromPGOnly {
+				// Group contiguous PG-only refresh items into a single ORDER BY product_id ASC FOR UPDATE
+				// query interleaved at their exact sorted position. Pure refresh batches still issue one
+				// lock query per batch (L-03), while mixed batches never lock a higher product_id before
+				// upserting a lower missing, tombstoned, or non-public product_id (deadlock-free with
+				// concurrent ascending writers such as HandleShopDiscountChanged and reindexCategoryBranchTx).
+				j := i + 1
+				for j < len(prepared) && prepared[j].refreshFromPGOnly {
+					j++
 				}
-				batchIndexed++
-				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
+				lockIDs := make([]string, j-i)
+				for k := i; k < j; k++ {
+					lockIDs[k-i] = prepared[k].input.ProductID
+				}
+				lockedRows, lockErr := q.LockLiveProductsForMeiliRefresh(ctx, lockIDs)
+				if lockErr != nil {
+					return fmt.Errorf("lock live products batch for meili refresh: %w", lockErr)
+				}
+				lockedByID := make(map[string]db.LockLiveProductsForMeiliRefreshRow, len(lockedRows))
+				for _, row := range lockedRows {
+					lockedByID[row.ProductID] = row
+				}
+				for k := i; k < j; k++ {
+					row, ok := lockedByID[prepared[k].input.ProductID]
+					if !ok {
+						// Concurrently deleted/tombstoned or non-public: never resurrect (S4).
+						continue
+					}
+					batchIndexed++
+					docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
+				}
+				i = j
 				continue
 			}
 
-			// If the batch pre-lock already observed a newer live row (a concurrent live event won
-			// before this TX), refresh Meilisearch from the locked authoritative PG row directly.
-			if row, ok := lockedByID[p.input.ProductID]; ok && row.SourceUpdatedAt.After(p.input.UpdatedAt) {
-				batchIndexed++
-				docsToPush = append(docsToPush, meiliDocFromReindexRefreshRow(row, catMap, shopMap))
-				continue
-			}
+			p := prepared[i]
+			i++
 
 			var embPtr *pgvector.Vector
 			if p.embedIdx >= 0 && p.embedIdx < len(computedVecs) {
