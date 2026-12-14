@@ -359,32 +359,38 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		m.completeOrderLocked(ord, params.ActorID, params.ActorRole, params.Note, completedOutbox, now)
 	} else if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
 		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
-		if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
-			return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
-		}
-		if rr.BuyerFeeWithheldVND != nil {
-			nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
-			nextBuyerFeeWithheld = nil
-		}
-		ordCur := statemachine.StringToStatus(ord.Status)
-		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
-			if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
-				return nil, err
+		if params.EscalateRefundShortfall {
+			if rr.RefundDone {
+				return nil, fmt.Errorf("%w: cannot escalate REFUNDING return after refund_done is already true", statemachine.ErrInvalidReturnTransition)
 			}
-			prevOrdStatus := ord.Status
-			ord.Status = statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED)
-			ord.UpdatedAt = now
-			m.orders[ord.ID] = ord
-			m.timelines[ord.ID] = append(m.timelines[ord.ID], db.OrderTimelineEvent{
-				ID:         uuid.NewString(),
-				OrderID:    ord.ID,
-				FromStatus: prevOrdStatus,
-				ToStatus:   ord.Status,
-				ActorID:    params.ActorID,
-				ActorRole:  params.ActorRole,
-				Note:       params.Note,
-				CreatedAt:  now,
-			})
+		} else {
+			if rr.RefundDone || rr.PromoReleased || rr.RestockDone || rr.ReturnFeeRecorded {
+				return nil, fmt.Errorf("%w: cannot re-escalate REFUNDING return after refund/compensation already executed", statemachine.ErrInvalidReturnTransition)
+			}
+			if rr.BuyerFeeWithheldVND != nil {
+				nextRefundAmt = rr.RefundAmountVND + max64(0, *rr.BuyerFeeWithheldVND)
+				nextBuyerFeeWithheld = nil
+			}
+			ordCur := statemachine.StringToStatus(ord.Status)
+			if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURNED {
+				if err := statemachine.ValidateTransition(ordCur, orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED); err != nil {
+					return nil, err
+				}
+				prevOrdStatus := ord.Status
+				ord.Status = statemachine.StatusToString(orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED)
+				ord.UpdatedAt = now
+				m.orders[ord.ID] = ord
+				m.timelines[ord.ID] = append(m.timelines[ord.ID], db.OrderTimelineEvent{
+					ID:         uuid.NewString(),
+					OrderID:    ord.ID,
+					FromStatus: prevOrdStatus,
+					ToStatus:   ord.Status,
+					ActorID:    params.ActorID,
+					ActorRole:  params.ActorRole,
+					Note:       params.Note,
+					CreatedAt:  now,
+				})
+			}
 		}
 	}
 
@@ -456,7 +462,8 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		rr.RefundAttempt++
 	}
 	if curStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDING &&
-		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED {
+		params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_ESCALATED &&
+		!params.EscalateRefundShortfall {
 		rr.RefundLegsJSON = []byte("[]")
 	}
 	if params.UpdateDeadline {

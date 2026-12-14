@@ -2644,9 +2644,8 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 			if encoded, err := MarshalRefundLegs(legs); err == nil {
 				rr.RefundLegsJSON = encoded
 			}
-			if refundDone && AllRefundLegsSettled(legs) {
-				rr.RefundDone = true
-			}
+			// S1-02: Never flip rr.RefundDone=true inside RecordPaymentRefunded. Only
+			// executeRefundingSideEffects may flip refund_done after verifying ListRefunds.
 			if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {
 				rr.RefundApprovalStatus = "APPROVED"
 			}
@@ -2671,6 +2670,9 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 				params.RefundID,
 				params.IdempotencyKey,
 			) == statemachine.ReturnRefundMatchMatched {
+			// S1-02: Never flip rr.RefundDone=true here. For a settled legacy pre-0028 single-payment
+			// row without applied surcharges, persist a 1-element settled leg so FindRefundingReturnRequests
+			// recovers it on crash and executeRefundingSideEffects checks ListRefunds before flipping RefundDone.
 			if refundDone {
 				hasAppliedSurcharge := false
 				for _, ch := range m.addressChanges {
@@ -2680,7 +2682,33 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 					}
 				}
 				if !hasAppliedSurcharge {
-					rr.RefundDone = true
+					legKey := strings.TrimSpace(params.IdempotencyKey)
+					if legKey == "" {
+						legKey = statemachine.ReturnRefundIdempotencyKey(rr.OrderID, rr.RefundAttempt)
+					}
+					legPID := strings.TrimSpace(params.PaymentID)
+					if legPID == "" {
+						if ord, ok := m.orders[rr.OrderID]; ok {
+							legPID = strings.TrimSpace(ord.PaymentID)
+						}
+					}
+					legAmt := params.AmountVND
+					if legAmt <= 0 {
+						legAmt = rr.RefundAmountVND
+					}
+					if enc, mErr := MarshalRefundLegs([]RefundLeg{{
+						PaymentID:      legPID,
+						OrderID:        rr.OrderID,
+						AmountVND:      legAmt,
+						IdempotencyKey: legKey,
+						IsSurcharge:    false,
+						RefundID:       strings.TrimSpace(params.RefundID),
+						Status:         "DONE",
+						Settled:        true,
+						RefundMethod:   NormalizeRefundMethod(params.RefundMethod),
+					}}); mErr == nil {
+						rr.RefundLegsJSON = enc
+					}
 				}
 			}
 			if rr.RequireApprovalIfLarge || strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") {

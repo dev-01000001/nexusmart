@@ -50,9 +50,10 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
 		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 338000})
 		// Unsettled PENDING manual partial VietQR refund of 100,000 VND (ord.RefundedVND is still 0).
-		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+		manResp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
 			PaymentId: p1ID, OrderId: ordID, AmountVnd: 100000, Reason: "CSKH manual 100k", IdempotencyKey: "manual-rv01a-100k",
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatalf("seed manual refund: %v", err)
 		}
 		h.payment.onGetPayment = pm.handleGetPayment
@@ -65,9 +66,22 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			t.Fatalf("ConfirmReturnReceived: %v", err)
 		}
 
+		// S1-01: Must NOT create a shrunk leg while external 100k is still PENDING.
+		if retRefund := pm.byIdemKey["order-return-refund:"+ordID]; retRefund != nil {
+			t.Fatalf("S1-01: must wait while external 100k is PENDING, got %+v", retRefund)
+		}
+
+		// Once external 100k settles DONE, return leg is created capped at 220,000 VND (preserving 18k buyer fee).
+		pm.settle("manual-rv01a-100k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv01a-man", events.PaymentRefundedPayload{
+			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 100000, IdempotencyKey: "manual-rv01a-100k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 100k: %v", err)
+		}
+
 		retRefund := pm.byIdemKey["order-return-refund:"+ordID]
 		if retRefund == nil {
-			t.Fatalf("expected return refund leg to be created")
+			t.Fatalf("expected return refund leg to be created after external 100k settled")
 		}
 		if retRefund.GetAmountVnd() != 220000 {
 			t.Fatalf("return refund leg = %d VND, want 220000 VND (338000 - 100000 manual - 18000 buyer fee)", retRefund.GetAmountVnd())
@@ -111,6 +125,7 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 		// Inject a concurrent 100,000 VND PENDING manual refund right before the first return
 		// CreateRefund call so the first CreateRefund(320,000) is guaranteed to hit REFUND_EXCEEDS_PAID.
 		raced := false
+		var manRefID string
 		var createAmounts []int64
 		h.payment.onGetPayment = pm.handleGetPayment
 		h.payment.onListRefunds = pm.handleListRefunds
@@ -118,11 +133,13 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			createAmounts = append(createAmounts, req.GetAmountVnd())
 			if !raced && req.GetIdempotencyKey() == "order-return-refund:"+ordID {
 				raced = true
-				if _, err := pm.handleCreateRefund(ctx, &paymentv1.CreateRefundRequest{
+				mr, err := pm.handleCreateRefund(ctx, &paymentv1.CreateRefundRequest{
 					PaymentId: p1ID, OrderId: ordID, AmountVnd: 100000, Reason: "Concurrent manual 100k", IdempotencyKey: "manual-rv01b-100k",
-				}); err != nil {
+				})
+				if err != nil {
 					t.Fatalf("inject concurrent manual refund: %v", err)
 				}
+				manRefID = mr.GetRefund().GetRefundId()
 			}
 			return pm.handleCreateRefund(ctx, req)
 		}
@@ -131,6 +148,18 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			ReturnRequestId: "rr-" + ordID,
 		}); err != nil {
 			t.Fatalf("ConfirmReturnReceived: %v", err)
+		}
+
+		// S1-01: First attempt hit REFUND_EXCEEDS_PAID while concurrent manual 100k was PENDING -> waited without shrinking yet.
+		if len(createAmounts) != 1 || createAmounts[0] != 320000 {
+			t.Fatalf("CreateRefund sequence while external PENDING = %v, want [320000]", createAmounts)
+		}
+		// Once concurrent manual 100k settles DONE, recomputes to exact 220,000 VND (preserving 18k buyer fee).
+		pm.settle("manual-rv01b-100k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv01b-man", events.PaymentRefundedPayload{
+			RefundID: manRefID, PaymentID: p1ID, OrderID: ordID, AmountVND: 100000, IdempotencyKey: "manual-rv01b-100k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 100k: %v", err)
 		}
 
 		if len(createAmounts) != 2 || createAmounts[0] != 320000 || createAmounts[1] != 220000 {
@@ -177,9 +206,10 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
 		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 338000})
 		// 10k + 320k = 330k <= 338k would NOT trigger REFUND_EXCEEDS_PAID on its own.
-		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+		manResp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
 			PaymentId: p1ID, OrderId: ordID, AmountVnd: 10000, Reason: "CSKH manual 10k", IdempotencyKey: "manual-rv01c-10k",
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatalf("seed manual 10k: %v", err)
 		}
 		h.payment.onGetPayment = pm.handleGetPayment
@@ -190,6 +220,17 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			ReturnRequestId: "rr-" + ordID,
 		}); err != nil {
 			t.Fatalf("ConfirmReturnReceived: %v", err)
+		}
+		// S1-01: Must wait while external 10k is PENDING.
+		if retRefund := pm.byIdemKey["order-return-refund:"+ordID]; retRefund != nil {
+			t.Fatalf("S1-01: must wait while external 10k is PENDING, got %+v", retRefund)
+		}
+
+		pm.settle("manual-rv01c-10k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv01c-man", events.PaymentRefundedPayload{
+			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 10000, IdempotencyKey: "manual-rv01c-10k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 10k: %v", err)
 		}
 
 		retRefund := pm.byIdemKey["order-return-refund:"+ordID]
@@ -240,9 +281,10 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 
 		// While R1 awaits approval, admin manually refunds 20,000 VND on P2.
 		// Per-payment remaining on P2 is 30,000, but order-wide net cap only allows 1,002,000 - 970,000 - 20,000 = 12,000!
-		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+		manResp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
 			PaymentId: p2ID, OrderId: surRef, AmountVnd: 20000, Reason: "CSKH manual 20k on P2", IdempotencyKey: "manual-rv01d-20k",
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatalf("manual 20k on P2: %v", err)
 		}
 
@@ -252,6 +294,17 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			IdempotencyKey: r1Key, Status: "pending",
 		}); err != nil {
 			t.Fatalf("HandlePaymentRefunded: %v", err)
+		}
+		// S1-01: Must NOT shrink/create R2 while external 20k on P2 is still PENDING.
+		if r2 := pm.byIdemKey[r1Key+":"+p2ID]; r2 != nil {
+			t.Fatalf("S1-01: must wait on R2 while external 20k on P2 is PENDING, got %+v", r2)
+		}
+		// Once external 20k on P2 settles DONE, R2 is shrunk to 12,000 VND and created.
+		pm.settle("manual-rv01d-20k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv01d-man", events.PaymentRefundedPayload{
+			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p2ID, OrderID: surRef, AmountVND: 20000, IdempotencyKey: "manual-rv01d-20k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 20k: %v", err)
 		}
 
 		r2 := pm.byIdemKey[r1Key+":"+p2ID]
@@ -353,9 +406,10 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 		r1Key := "order-return-refund:" + ordID
 		r1 := pm.byIdemKey[r1Key]
 
-		if _, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
+		manResp, err := pm.handleCreateRefund(context.Background(), &paymentv1.CreateRefundRequest{
 			PaymentId: p2ID, OrderId: surRef, AmountVnd: 5000, Reason: "CSKH manual 5k on P2", IdempotencyKey: "manual-rv01f-5k",
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatalf("manual 5k on P2: %v", err)
 		}
 
@@ -365,6 +419,16 @@ func TestRV1412_Ord01_BuyerFeePreservedOnRefundExceedsPaidAndPrecheck(t *testing
 			IdempotencyKey: r1Key, Status: "pending",
 		}); err != nil {
 			t.Fatalf("HandlePaymentRefunded: %v", err)
+		}
+		// S1-01: Must NOT shrink/create R2 while external 5k on P2 is PENDING.
+		if r2 := pm.byIdemKey[r1Key+":"+p2ID]; r2 != nil {
+			t.Fatalf("S1-01: must wait on R2 while external 5k on P2 is PENDING, got %+v", r2)
+		}
+		pm.settle("manual-rv01f-5k")
+		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv01f-man", events.PaymentRefundedPayload{
+			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p2ID, OrderID: surRef, AmountVND: 5000, IdempotencyKey: "manual-rv01f-5k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 5k: %v", err)
 		}
 
 		r2 := pm.byIdemKey[r1Key+":"+p2ID]
@@ -878,16 +942,19 @@ func TestRV1412_Ord02_UnsettledPendingManualRefundDoesNotMarkRefundDone(t *testi
 			t.Fatalf("expected FindRefundingReturnRequests to include deferred return %s, got %v", "rr-"+ordID, foundIDs)
 		}
 
-		// Settle the 50k leg event and external 150k manual refund -> total 200k -> RETURNED + ReleasePromotionShop!
-		retRef := pm.byIdemKey["order-return-refund:"+ordID]
-		if retRef == nil || retRef.GetAmountVnd() != 50000 {
-			t.Fatalf("expected 50k return leg, got %+v", retRef)
+		// S1-01: While external 150k is PENDING, return MUST wait without creating a shrunk 50k leg yet!
+		if retRef := pm.byIdemKey["order-return-refund:"+ordID]; retRef != nil {
+			t.Fatalf("S1-01: expected no return leg created while external 150k is PENDING, got %+v", retRef)
 		}
 		pm.settle("manual-rv02e-150k")
 		if err := h.svc.HandlePaymentRefundSettled(context.Background(), "ev-rv02e-man", events.PaymentRefundedPayload{
 			RefundID: manResp.GetRefund().GetRefundId(), PaymentID: p1ID, OrderID: ordID, AmountVND: 150000, IdempotencyKey: "manual-rv02e-150k",
 		}); err != nil {
 			t.Fatalf("settle manual 150k: %v", err)
+		}
+		retRef := pm.byIdemKey["order-return-refund:"+ordID]
+		if retRef == nil || retRef.GetAmountVnd() != 50000 {
+			t.Fatalf("expected 50k return leg after external 150k settled, got %+v", retRef)
 		}
 		rrDone, _ := h.store.GetReturnRequest(context.Background(), "rr-"+ordID, "")
 		ordDone, _ := h.store.GetOrderWithDetails(context.Background(), ordID)

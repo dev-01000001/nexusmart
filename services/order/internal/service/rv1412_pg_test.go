@@ -65,20 +65,33 @@ func TestRV1412_PG_OrderService_Ord01_Ord02_Ord03_Ord04(t *testing.T) {
 		pm := newRealisticPaymentLedgerMock(paymentv1.RefundStatus_REFUND_STATUS_PENDING)
 		pm.addPayment(p1ID, grpID, map[string]int64{ordID: 338000})
 		raced := false
+		var manRefID string
 		h.payment.onGetPayment = pm.handleGetPayment
 		h.payment.onListRefunds = pm.handleListRefunds
 		h.payment.onCreateRefund = func(c context.Context, req *paymentv1.CreateRefundRequest) (*paymentv1.CreateRefundResponse, error) {
 			if !raced && req.GetIdempotencyKey() == "order-return-refund:"+ordID {
 				raced = true
-				_, _ = pm.handleCreateRefund(c, &paymentv1.CreateRefundRequest{
+				mr, _ := pm.handleCreateRefund(c, &paymentv1.CreateRefundRequest{
 					PaymentId: p1ID, OrderId: ordID, AmountVnd: 100000, Reason: "Concurrent manual 100k", IdempotencyKey: "manual-pg-rv01-100k",
 				})
+				manRefID = mr.GetRefund().GetRefundId()
 			}
 			return pm.handleCreateRefund(c, req)
 		}
 
 		if _, err := svc.ConfirmReturnReceived(sellerCtx, &orderv1.ConfirmReturnReceivedRequest{ReturnRequestId: retID}); err != nil {
 			t.Fatalf("ConfirmReturnReceived: %v", err)
+		}
+		// S1-01: Must NOT create a shrunk 220k leg while concurrent manual 100k is still PENDING.
+		if retRef := pm.byIdemKey["order-return-refund:"+ordID]; retRef != nil {
+			t.Fatalf("PG S1-01: must wait while concurrent manual 100k is PENDING, got %+v", retRef)
+		}
+		// Settle manual 100k -> return leg created at exact 220,000 VND (preserving 18k buyer fee).
+		pm.settle("manual-pg-rv01-100k")
+		if err := svc.HandlePaymentRefundSettled(ctx, "ev-pg-rv01-man-"+ordID, events.PaymentRefundedPayload{
+			RefundID: manRefID, PaymentID: p1ID, OrderID: ordID, AmountVND: 100000, IdempotencyKey: "manual-pg-rv01-100k",
+		}); err != nil {
+			t.Fatalf("HandlePaymentRefundSettled manual 100k: %v", err)
 		}
 		retRef := pm.byIdemKey["order-return-refund:"+ordID]
 		if retRef == nil || retRef.GetAmountVnd() != 220000 || pm.committedOn(p1ID, ordID) != 320000 {

@@ -579,9 +579,13 @@ func TestReview2_P2_And_P3_Fixes(t *testing.T) {
 			ReturnRequestId: retID, Decision: orderv1.ReturnSellerDecision_RETURN_SELLER_DECISION_ACCEPT_REFUND,
 		})
 
-		// Simulate payment.refunded(full amount) arriving before watchdog retry (so remaining = 0).
-		_ = h.svc.HandlePaymentRefunded(context.Background(), "evt-r2-p22-full", events.PaymentRefundedPayload{
-			RefundID: "ref-full-1", PaymentID: ord.PaymentId, OrderID: ord.Id, AmountVND: ord.TotalPayableVnd, Reason: "return refund",
+		// Simulate this return's payment.refunded(full amount) being recorded in order_db right before
+		// a crash (before onPaymentRefundSettledForReturn runs), then watchdog recovers it cleanly
+		// while preserving return.refund_amount_vnd == TotalPayableVnd (P2-2 / S1-02 / S1-05).
+		_, _ = h.store.RecordPaymentRefunded(context.Background(), store.PaymentRefundedParams{
+			EventID: "evt-r2-p22-full", EventType: events.SubjectPaymentRefunded,
+			RefundID: "ref-full-1", PaymentID: ord.PaymentId, OrderID: ord.Id, AmountVND: ord.TotalPayableVnd,
+			IdempotencyKey: "order-return-refund:" + ord.Id, Reason: "return refund",
 		})
 
 		h.payment.refundErr = nil

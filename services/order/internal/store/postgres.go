@@ -3057,7 +3057,9 @@ func markMatchingReturnRefundTx(
 		if mErr != nil {
 			return mErr
 		}
-		nextRefundDone := rrLocked.RefundDone || (refundDone && AllRefundLegsSettled(legs))
+		// S1-02: Never flip refund_done=TRUE inside RecordPaymentRefunded. Only executeRefundingSideEffects
+		// may flip refund_done after querying ListRefunds and checking the net ceiling invariant.
+		nextRefundDone := rrLocked.RefundDone
 		isApprovalGated := rrLocked.RequireApprovalIfLarge || strings.EqualFold(rrLocked.RefundApprovalStatus, "PENDING_APPROVAL")
 		nextApprovalStatus := rrLocked.RefundApprovalStatus
 		if isApprovalGated {
@@ -3114,13 +3116,44 @@ func markMatchingReturnRefundTx(
 	if isApprovalGated {
 		nextApprovalStatus = "APPROVED"
 	}
-	// T27d P1-2: For an upgrade-window pre-0028 REFUNDING row on an order with applied paid
-	// address surcharge(s) where refund_legs_json is still empty, do NOT flip refund_done=TRUE
-	// on R1 settlement alone — let executeRefundingSideEffects hydrate R1 and refund P2..Pn first.
-	nextRefundDone := refundDone
-	if nextRefundDone {
-		if appliedSurcharges, sErr := q.ListAppliedPaidAddressSurchargesByOrderID(ctx, rrLocked.OrderID); sErr == nil && len(appliedSurcharges) > 0 {
-			nextRefundDone = rrLocked.RefundDone
+	// S1-02: Never flip refund_done=TRUE inside RecordPaymentRefunded. For a settled legacy pre-0028
+	// single-payment row without applied surcharges, persist a 1-element settled leg into refund_legs_json
+	// so FindRefundingReturnRequests recovers it on crash and executeRefundingSideEffects verifies
+	// ListRefunds before flipping refund_done=TRUE (while preserving T27d P1-2 empty legs when surcharges exist).
+	nextRefundDone := rrLocked.RefundDone
+	updateLegs := false
+	encodedLegs := []byte("[]")
+	if refundDone {
+		appliedSurcharges, sErr := q.ListAppliedPaidAddressSurchargesByOrderID(ctx, rrLocked.OrderID)
+		if sErr == nil && len(appliedSurcharges) == 0 {
+			legKey := strings.TrimSpace(params.IdempotencyKey)
+			if legKey == "" {
+				legKey = statemachine.ReturnRefundIdempotencyKey(rrLocked.OrderID, rrLocked.RefundAttempt)
+			}
+			legPID := strings.TrimSpace(params.PaymentID)
+			if legPID == "" {
+				if ord, oErr := q.GetOrderByID(ctx, rrLocked.OrderID); oErr == nil {
+					legPID = strings.TrimSpace(ord.PaymentID)
+				}
+			}
+			legAmt := params.AmountVND
+			if legAmt <= 0 {
+				legAmt = rrLocked.RefundAmountVND
+			}
+			if enc, mErr := MarshalRefundLegs([]RefundLeg{{
+				PaymentID:      legPID,
+				OrderID:        rrLocked.OrderID,
+				AmountVND:      legAmt,
+				IdempotencyKey: legKey,
+				IsSurcharge:    false,
+				RefundID:       refID,
+				Status:         "DONE",
+				Settled:        true,
+				RefundMethod:   NormalizeRefundMethod(params.RefundMethod),
+			}}); mErr == nil {
+				updateLegs = true
+				encodedLegs = enc
+			}
 		}
 	}
 	_, uErr := q.UpdateReturnRequestSideEffects(ctx, db.UpdateReturnRequestSideEffectsParams{
@@ -3134,8 +3167,8 @@ func markMatchingReturnRefundTx(
 		RefundID:                   refID,
 		UpdateRefundApprovalStatus: isApprovalGated,
 		RefundApprovalStatus:       nextApprovalStatus,
-		UpdateRefundLegs:           false,
-		RefundLegsJSON:             []byte("[]"),
+		UpdateRefundLegs:           updateLegs,
+		RefundLegsJSON:             encodedLegs,
 	})
 	return uErr
 }

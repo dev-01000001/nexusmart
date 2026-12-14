@@ -446,15 +446,17 @@ func TestW3B2P4_C_ReturnRefundMatching_AndAtomicRecordPaymentRefunded(t *testing
 			t.Fatalf("RecordPaymentRefunded: dup=%v err=%v", dup, err)
 		}
 
-		// IMMEDIATELY after RecordPaymentRefunded's TX (without calling onPaymentRefundApprovedForReturn),
-		// return_requests MUST already have refund_approval_status='APPROVED' and refund_done=TRUE!
+		// IMMEDIATELY after RecordPaymentRefunded's TX (without calling onPaymentRefundSettledForReturn),
+		// return_requests MUST already have refund_approval_status='APPROVED' and its leg settled,
+		// while refund_done remains false until executeRefundingSideEffects verifies ListRefunds (S1-02).
 		rrAfterTX, err := h.store.GetReturnRequest(context.Background(), retID, "")
 		if err != nil {
 			t.Fatalf("GetReturnRequest: %v", err)
 		}
-		if rrAfterTX.Request.RefundApprovalStatus != "APPROVED" || !rrAfterTX.Request.RefundDone {
-			t.Fatalf("Item C (#4c): RecordPaymentRefunded TX must atomically set APPROVED + refund_done=true, got status=%q done=%v",
-				rrAfterTX.Request.RefundApprovalStatus, rrAfterTX.Request.RefundDone)
+		if rrAfterTX.Request.RefundApprovalStatus != "APPROVED" || rrAfterTX.Request.RefundDone ||
+			!store.AllRefundLegsSettled(store.ParseRefundLegs(rrAfterTX.Request.RefundLegsJSON)) {
+			t.Fatalf("Item C (#4c / S1-02): RecordPaymentRefunded TX must atomically set APPROVED + leg settled with refund_done=false, got status=%q done=%v legs=%s",
+				rrAfterTX.Request.RefundApprovalStatus, rrAfterTX.Request.RefundDone, string(rrAfterTX.Request.RefundLegsJSON))
 		}
 
 		// FindRefundingReturnRequests MUST include the APPROVED unfinished return, and ScanRefundingReturns completes it!

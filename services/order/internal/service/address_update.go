@@ -1880,19 +1880,28 @@ func addressSurchargeRefundIdempotencyKey(changeID string, attempt int32) string
 	return fmt.Sprintf("address-surcharge-refund:%s:r%d", changeID, attempt)
 }
 
+type abortedSurchargeRefundInspection struct {
+	CommittedVND       int64
+	HasPendingApproval bool
+	NextAttempt        int32
+}
+
+var errAbortedSurchargeRefundPendingApproval = errors.New("aborted address surcharge refund is pending checker approval")
+
 // inspectAbortedSurchargeRefunds queries PaymentService.ListRefunds for an aborted prepaid
 // address-change surcharge ref, returning:
-//   - committedVND: total non-FAILED, non-REJECTED, escrow-affecting, non-late refunds already
-//     committed against pid/surchargeRef (so retries after a network timeout or manual admin refund
-//     do not create duplicate refunds or spin forever on REFUND_EXCEEDS_PAID);
-//   - nextAttempt: the smallest retry attempt >= 0 whose deterministic idempotency key
+//   - CommittedVND: total committed (non-FAILED, non-REJECTED, non-PENDING_APPROVAL) escrow-affecting,
+//     non-late refunds against pid/surchargeRef (S1-03: PENDING_APPROVAL is never counted as committed);
+//   - HasPendingApproval: true if any PENDING_APPROVAL refund exists for pid/surchargeRef so caller waits;
+//   - NextAttempt: the smallest retry attempt >= 0 whose deterministic idempotency key
 //     (`address-surcharge-refund:<ch>[:r<n>]`) is not already bound to a FAILED/REJECTED refund.
 func (s *OrderService) inspectAbortedSurchargeRefunds(
 	ctx context.Context,
 	pid, surchargeRef, changeID string,
-) (committedVND int64, nextAttempt int32, err error) {
+) (abortedSurchargeRefundInspection, error) {
+	var out abortedSurchargeRefundInspection
 	if s.clients.Payment == nil {
-		return 0, 0, status.Error(codes.Unavailable, "payment service unavailable")
+		return out, status.Error(codes.Unavailable, "payment service unavailable")
 	}
 	seen := make(map[string]struct{})
 	failedKeys := make(map[string]struct{})
@@ -1911,7 +1920,7 @@ func (s *OrderService) inspectAbortedSurchargeRefunds(
 			resp = r
 			return nil
 		}); callErr != nil {
-			return 0, 0, fmt.Errorf("ListRefunds(order_id=%s, page=%d): %w", surchargeRef, page, callErr)
+			return out, fmt.Errorf("ListRefunds(order_id=%s, page=%d): %w", surchargeRef, page, callErr)
 		}
 		refunds := resp.GetRefunds()
 		for _, r := range refunds {
@@ -1939,8 +1948,12 @@ func (s *OrderService) inspectAbortedSurchargeRefunds(
 				}
 				continue
 			}
+			if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL {
+				out.HasPendingApproval = true
+				continue
+			}
 			if r.GetAmountVnd() > 0 {
-				committedVND += r.GetAmountVnd()
+				out.CommittedVND += r.GetAmountVnd()
 			}
 		}
 		if len(refunds) == 0 || int64(page)*int64(pageSize) >= resp.GetTotal() {
@@ -1948,13 +1961,13 @@ func (s *OrderService) inspectAbortedSurchargeRefunds(
 		}
 	}
 	for {
-		key := addressSurchargeRefundIdempotencyKey(changeID, nextAttempt)
+		key := addressSurchargeRefundIdempotencyKey(changeID, out.NextAttempt)
 		if _, failed := failedKeys[key]; !failed {
 			break
 		}
-		nextAttempt++
+		out.NextAttempt++
 	}
-	return committedVND, nextAttempt, nil
+	return out, nil
 }
 
 func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.OrderAddressChange, reason string) error {
@@ -1972,20 +1985,24 @@ func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.O
 	// On the first attempt (ch.Attempts == 0), invoke CreateRefund directly with the legacy base key
 	// `address-surcharge-refund:<ch_id>` (preserving T27i single-call replay semantics).
 	// On retries (ch.Attempts > 0), consult authoritative ListRefunds first so:
-	//  - if a prior attempt already committed a non-FAILED refund (or CSKH manually refunded it),
-	//    we close cleanly without duplicate refunds;
+	//  - if a prior attempt already committed a non-FAILED, non-PENDING_APPROVAL refund (or CSKH
+	//    manually refunded it), we close cleanly without duplicate refunds;
+	//  - if a PENDING_APPROVAL refund exists, we wait without creating duplicates or marking done (S1-03);
 	//  - if the previous key is permanently bound to a FAILED/REJECTED refund in payment_db,
 	//    we advance to the next unused `:r<n>` idempotency key (R2-ord-03).
 	var attempt int32
 	if ch.Attempts > 0 {
-		committedVND, nextAttempt, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID)
+		insp, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID)
 		if lErr != nil {
 			return lErr
 		}
-		if committedVND >= ch.SurchargeAmountVND {
+		if insp.CommittedVND >= ch.SurchargeAmountVND {
 			return nil
 		}
-		attempt = nextAttempt
+		if insp.HasPendingApproval {
+			return fmt.Errorf("%w: change %s (payment %s)", errAbortedSurchargeRefundPendingApproval, ch.ID, pid)
+		}
+		attempt = insp.NextAttempt
 	}
 
 	for probe := 0; probe < maxAbortedSurchargeFailedKeyProbes; probe++ {
@@ -2008,8 +2025,13 @@ func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.O
 		})
 		if err != nil {
 			if isRefundExceedsPaidErr(err) {
-				if committedVND, _, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID); lErr == nil && committedVND >= ch.SurchargeAmountVND {
-					return nil
+				if insp, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID); lErr == nil {
+					if insp.CommittedVND >= ch.SurchargeAmountVND {
+						return nil
+					}
+					if insp.HasPendingApproval {
+						return fmt.Errorf("%w: change %s (payment %s)", errAbortedSurchargeRefundPendingApproval, ch.ID, pid)
+					}
 				}
 			}
 			return err
@@ -2018,6 +2040,9 @@ func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.O
 		st := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
 		if ref := resp.GetRefund(); ref != nil {
 			st = ref.GetStatus()
+		}
+		if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL {
+			return fmt.Errorf("%w: change %s (payment %s, key %s)", errAbortedSurchargeRefundPendingApproval, ch.ID, pid, idemKey)
 		}
 		if st != paymentv1.RefundStatus_REFUND_STATUS_FAILED && st != paymentv1.RefundStatus_REFUND_STATUS_REJECTED {
 			return nil
@@ -2161,10 +2186,11 @@ func (s *OrderService) resolveOrderIDFromRefundPayload(ctx context.Context, payl
 }
 
 type committedOrderRefunds struct {
-	ByPayment          map[string]int64
-	SettledByPayment   map[string]int64
-	UnsettledByPayment map[string]int64
-	ByIdemKey          map[string]*paymentv1.Refund
+	ByPayment                map[string]int64
+	SettledByPayment         map[string]int64
+	UnsettledByPayment       map[string]int64
+	PendingApprovalByPayment map[string]int64
+	ByIdemKey                map[string]*paymentv1.Refund
 }
 
 func protoRefundStatusToLegState(st paymentv1.RefundStatus) (string, bool) {
@@ -2198,10 +2224,11 @@ func (s *OrderService) fetchCommittedRefundsForOrder(
 		return nil, status.Error(codes.Unavailable, "payment client is not configured")
 	}
 	out := &committedOrderRefunds{
-		ByPayment:          make(map[string]int64),
-		SettledByPayment:   make(map[string]int64),
-		UnsettledByPayment: make(map[string]int64),
-		ByIdemKey:          make(map[string]*paymentv1.Refund),
+		ByPayment:                make(map[string]int64),
+		SettledByPayment:         make(map[string]int64),
+		UnsettledByPayment:       make(map[string]int64),
+		PendingApprovalByPayment: make(map[string]int64),
+		ByIdemKey:                make(map[string]*paymentv1.Refund),
 	}
 	seen := make(map[string]struct{})
 	queryOrderIDs := make([]string, 0, 1+len(appliedSurcharges))
@@ -2258,16 +2285,20 @@ func (s *OrderService) fetchCommittedRefundsForOrder(
 					out.ByIdemKey[key] = r
 				}
 				// Matches payment_db's cap query: pending, manual_review, and completed/done consume cap.
-				// Track settled (DONE) vs unsettled (PENDING/MANUAL_REVIEW) separately so return
-				// processing never mistakes an unsettled external refund for a completed one (R2-ord-02).
-				if st != paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL && r.GetAmountVnd() > 0 {
+				// Track settled (DONE), unsettled (PENDING/MANUAL_REVIEW), and PENDING_APPROVAL separately
+				// so return planning waits on any in-flight external refund (R2-ord-02 / S1-01).
+				if r.GetAmountVnd() > 0 {
 					pid := strings.TrimSpace(r.GetPaymentId())
 					if pid != "" {
-						out.ByPayment[pid] += r.GetAmountVnd()
-						if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING || st == paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW {
-							out.UnsettledByPayment[pid] += r.GetAmountVnd()
+						if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL {
+							out.PendingApprovalByPayment[pid] += r.GetAmountVnd()
 						} else {
-							out.SettledByPayment[pid] += r.GetAmountVnd()
+							out.ByPayment[pid] += r.GetAmountVnd()
+							if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING || st == paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW {
+								out.UnsettledByPayment[pid] += r.GetAmountVnd()
+							} else {
+								out.SettledByPayment[pid] += r.GetAmountVnd()
+							}
 						}
 					}
 				}
@@ -2308,6 +2339,9 @@ func planFrozenOrderRefundLegs(
 			return nil
 		}
 		maxRem := maxInt64(0, ord.TotalPayableVND-ord.RefundedVND)
+		if committed != nil && committed.ByPayment != nil {
+			maxRem = min(maxRem, maxInt64(0, ord.TotalPayableVND-committed.ByPayment[pid]))
+		}
 		amt := min(targetRefundVND, maxRem)
 		if amt <= 0 {
 			return nil

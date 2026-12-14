@@ -950,6 +950,10 @@ type ReturnTransitionParams struct {
 	// RequireRefundDone enforces that REFUNDING -> REFUNDED cannot commit while refund_done is still false
 	// (e.g. when an external PENDING manual refund is still unsettled; R2-ord-02).
 	RequireRefundDone bool
+	// EscalateRefundShortfall allows REFUNDING -> ESCALATED when an already-partially-settled return
+	// cannot create a top-up leg to cover the authoritative net refund ceiling (S1-01): preserves
+	// existing settled legs and buyer fee withholding instead of reverting as an F11 rejection.
+	EscalateRefundShortfall bool
 	// SkipOutbox defers order.return_updated emission (used when transitioning to AWAITING_SHIPMENT
 	// so SaveReturnShipmentInfo emits a single notification carrying the return tracking code).
 	SkipOutbox  bool

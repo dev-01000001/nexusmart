@@ -318,6 +318,20 @@ func runRV1412StoreReturnRefundGuardsSuite(
 					}
 				}
 
+				// S1-02: RecordPaymentRefunded marks legs settled (with refund_method) without flipping
+				// RefundDone=true; only executeRefundingSideEffects flips RefundDone after ListRefunds.
+				midRR, err := st.GetReturnRequest(ctx, retID, "")
+				if err != nil {
+					t.Fatalf("GetReturnRequest mid: %v", err)
+				}
+				if midRR.Request.RefundDone || !AllRefundLegsSettled(ParseRefundLegs(midRR.Request.RefundLegsJSON)) {
+					t.Fatalf("S1-02: expected RefundDone=false and all legs settled after RecordPaymentRefunded, got done=%v legs=%s",
+						midRR.Request.RefundDone, string(midRR.Request.RefundLegsJSON))
+				}
+				if _, err := st.UpdateReturnSideEffectProgress(ctx, retID, true, false, false, nil); err != nil {
+					t.Fatalf("UpdateReturnSideEffectProgress(refund_done=true): %v", err)
+				}
+
 				if _, err := st.TransitionReturnRequest(ctx, ReturnTransitionParams{
 					ReturnRequestID:   retID,
 					ExpectedStatus:    orderv1.ReturnStatus_RETURN_STATUS_REFUNDING,

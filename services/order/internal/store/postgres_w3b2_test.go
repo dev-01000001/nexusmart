@@ -902,8 +902,11 @@ func TestPostgresW3B2P4_C_RecordPaymentRefunded_AtomicReturnApproval(t *testing.
 			if err != nil {
 				t.Fatalf("GetReturnRequest: %v", err)
 			}
-			if rr.Request.RefundApprovalStatus != "APPROVED" || !rr.Request.RefundDone || rr.Request.RefundID != tc.eventRefundID {
-				t.Fatalf("Item C (#4c PG): expected APPROVED + refund_done=true + refund_id=%q, got %+v", tc.eventRefundID, rr.Request)
+			// S1-02: RecordPaymentRefunded atomically sets APPROVED + RefundID + settled leg while
+			// keeping RefundDone=false so executeRefundingSideEffects verifies ListRefunds first.
+			if rr.Request.RefundApprovalStatus != "APPROVED" || rr.Request.RefundDone ||
+				rr.Request.RefundID != tc.eventRefundID || !AllRefundLegsSettled(ParseRefundLegs(rr.Request.RefundLegsJSON)) {
+				t.Fatalf("Item C (#4c PG / S1-02): expected APPROVED + refund_done=false + settled leg + refund_id=%q, got %+v", tc.eventRefundID, rr.Request)
 			}
 
 			ids, err := st.FindRefundingReturnRequests(ctx, 50)

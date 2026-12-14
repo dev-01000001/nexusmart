@@ -395,7 +395,7 @@ func TestPostgres_T27_AppliedSurchargesAndRefundAttribution(t *testing.T) {
 	if err != nil || midRR.Request.RefundDone {
 		t.Fatalf("P0-1A PG: RefundDone became true after only leg 0 settled (%+v, %v)", midRR, err)
 	}
-	// Settle leg 1 -> RefundDone MUST become TRUE!
+	// S1-02: Settle leg 1 -> all legs settled while RefundDone remains FALSE until service verifies ListRefunds.
 	if dupLeg1, err := st.RecordPaymentRefunded(ctx, PaymentRefundedParams{
 		EventID:        "ev-pg-r2-settle",
 		EventType:      "payment.refund_settled",
@@ -408,8 +408,23 @@ func TestPostgres_T27_AppliedSurchargesAndRefundAttribution(t *testing.T) {
 		t.Fatalf("RecordPaymentRefunded leg1 settle = (%v, %v), want (false, nil)", dupLeg1, err)
 	}
 	doneRR, err := st.GetReturnRequest(ctx, retID, "")
-	if err != nil || !doneRR.Request.RefundDone || doneRR.Request.Status != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING.String()[len("RETURN_STATUS_"):] {
-		t.Fatalf("after both legs settled: (%+v, %v), want RefundDone=true", doneRR, err)
+	if err != nil || doneRR.Request.RefundDone || !AllRefundLegsSettled(ParseRefundLegs(doneRR.Request.RefundLegsJSON)) ||
+		doneRR.Request.Status != orderv1.ReturnStatus_RETURN_STATUS_REFUNDING.String()[len("RETURN_STATUS_"):] {
+		t.Fatalf("after both legs settled (S1-02): (%+v, %v), want RefundDone=false and AllRefundLegsSettled=true", doneRR, err)
+	}
+	dueAfterLegs, err := st.FindRefundingReturnRequests(ctx, 50)
+	if err != nil {
+		t.Fatalf("FindRefundingReturnRequests after both legs settled: %v", err)
+	}
+	foundRetAfterLegs := false
+	for _, id := range dueAfterLegs {
+		if id == retID {
+			foundRetAfterLegs = true
+			break
+		}
+	}
+	if !foundRetAfterLegs {
+		t.Fatalf("FindRefundingReturnRequests must include all-legs-settled return %s, got %v", retID, dueAfterLegs)
 	}
 }
 
@@ -829,8 +844,22 @@ func TestPostgres_T27d_Upgrade0027To0028_LegacyRowsReadAndWriteCleanly(t *testin
 		t.Fatalf("RecordPaymentRefunded legacy fallback = (%v, %v), want (false, nil)", dup, err)
 	}
 	settledLegacyRR, err := st.GetReturnRequest(ctx, rrRefWithID, "")
-	if err != nil || !settledLegacyRR.Request.RefundDone {
-		t.Fatalf("legacy rr.RefundID fallback did not mark RefundDone=true: (%+v, %v)", settledLegacyRR, err)
+	if err != nil || settledLegacyRR.Request.RefundDone || !AllRefundLegsSettled(ParseRefundLegs(settledLegacyRR.Request.RefundLegsJSON)) {
+		t.Fatalf("legacy rr.RefundID fallback (S1-02): want RefundDone=false + settled leg persisted, got (%+v, %v)", settledLegacyRR, err)
+	}
+	dueAfterLegacy, err := st.FindRefundingReturnRequests(ctx, 50)
+	if err != nil {
+		t.Fatalf("FindRefundingReturnRequests after legacy settle: %v", err)
+	}
+	foundLegacy := false
+	for _, id := range dueAfterLegacy {
+		if id == rrRefWithID {
+			foundLegacy = true
+			break
+		}
+	}
+	if !foundLegacy {
+		t.Fatalf("FindRefundingReturnRequests must include settled legacy return %s, got %v", rrRefWithID, dueAfterLegacy)
 	}
 
 	// 7. Legacy ABORTED paid surcharge is claimed by watchdog, while ABORTED unpaid is NOT.
