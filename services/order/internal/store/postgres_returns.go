@@ -35,6 +35,13 @@ func buildReturnUpdatedOutbox(
 	if rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_EXCHANGED) {
 		returnType = statemachine.ReturnTypeToString(orderv1.ReturnType_RETURN_TYPE_EXCHANGE)
 	}
+	var refundAmountVND *int64
+	var refundMethod string
+	if rr.Status == statemachine.ReturnStatusToString(orderv1.ReturnStatus_RETURN_STATUS_REFUNDED) {
+		amt, method := ResolveReturnRefundedOutboxSummary(rr)
+		refundAmountVND = &amt
+		refundMethod = method
+	}
 	payloadBytes, err := json.Marshal(events.OrderReturnUpdatedPayload{
 		ReturnRequestID:      rr.ID,
 		OrderID:              rr.OrderID,
@@ -52,6 +59,8 @@ func buildReturnUpdatedOutbox(
 		ActorRole:            actorRole,
 		RefundApprovalStatus: rr.RefundApprovalStatus,
 		RefundOnly:           isRefundOnly,
+		RefundAmountVND:      refundAmountVND,
+		RefundMethod:         refundMethod,
 	})
 	if err != nil {
 		return db.InsertOutboxEventParams{}, err
@@ -403,6 +412,12 @@ func (s *PostgresStore) TransitionReturnRequest(ctx context.Context, params Retu
 	} else if params.TargetStatus == orderv1.ReturnStatus_RETURN_STATUS_REFUNDED {
 		if strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") || strings.EqualFold(rr.RefundApprovalStatus, "REJECTED") {
 			return nil, fmt.Errorf("%w: cannot mark return REFUNDED while refund_approval_status is %q", statemachine.ErrInvalidReturnTransition, rr.RefundApprovalStatus)
+		}
+		if params.RequireRefundDone && !rr.RefundDone {
+			return nil, fmt.Errorf("%w: cannot mark return REFUNDED before refund_done is true", statemachine.ErrInvalidReturnTransition)
+		}
+		if legs := ParseRefundLegs(rr.RefundLegsJSON); len(legs) > 0 && !AllRefundLegsSettled(legs) {
+			return nil, fmt.Errorf("%w: cannot mark return REFUNDED while refund legs are still unsettled", statemachine.ErrInvalidReturnTransition)
 		}
 		var timeline []db.OrderTimelineEvent
 		timelineLoaded := false
@@ -934,7 +949,10 @@ func (s *PostgresStore) SaveReturnRefundLegs(ctx context.Context, params SaveRet
 	if err != nil {
 		return nil, err
 	}
-	nextRefundDone := rr.RefundDone || AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0)
+	nextRefundDone := rr.RefundDone
+	if !params.DeferRefundDone {
+		nextRefundDone = rr.RefundDone || AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0)
+	}
 	nextApprovalStatus := rr.RefundApprovalStatus
 	updApproval := false
 	if params.UpdateApprovalStatus {
@@ -951,14 +969,20 @@ func (s *PostgresStore) SaveReturnRefundLegs(ctx context.Context, params SaveRet
 	var updAmt bool
 	var amt int64
 	if params.RefundAmountVND != nil {
-		updAmt = true
 		if len(merged) > 0 {
 			// T27f P3-5: Always derive RefundAmountVND from authoritative merged legs under the row lock
 			// so a stale pod cannot overwrite a reduced leg total with an older caller-side totalOpVND.
+			updAmt = true
 			amt = SumRefundLegsVND(merged)
 		} else if params.AllowAdjustUncreated {
-			amt = 0
+			// Only zero RefundAmountVND when finalizing an empty leg list; preserve the original
+			// target if waiting on unsettled external refunds so a retry after failure still knows it.
+			if params.ForceRefundDoneIfEmpty && !params.DeferRefundDone {
+				updAmt = true
+				amt = 0
+			}
 		} else {
+			updAmt = true
 			amt = max64(0, *params.RefundAmountVND)
 		}
 	}

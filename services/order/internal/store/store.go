@@ -947,6 +947,9 @@ type ReturnTransitionParams struct {
 	BuildCompletedOutboxFn           func(order db.Order) (db.InsertOutboxEventParams, error)
 	BuildPartialCompletedOutboxFn    func(order db.Order, effectiveRefundedVND int64) (db.InsertOutboxEventParams, error)
 	RequirePromoReleasedOnFullReturn bool
+	// RequireRefundDone enforces that REFUNDING -> REFUNDED cannot commit while refund_done is still false
+	// (e.g. when an external PENDING manual refund is still unsettled; R2-ord-02).
+	RequireRefundDone bool
 	// SkipOutbox defers order.return_updated emission (used when transitioning to AWAITING_SHIPMENT
 	// so SaveReturnShipmentInfo emits a single notification carrying the return tracking code).
 	SkipOutbox  bool
@@ -1114,6 +1117,7 @@ type PaymentRefundedParams struct {
 	IdempotencyKey   string
 	AmountVND        int64
 	Reason           string
+	RefundMethod     string
 	IsPostSettlement *bool
 	// PendingOnly records event idempotency (and updates PENDING_APPROVAL -> APPROVED metadata
 	// with refund_done kept false) without accumulating refunded_vnd or marking REFUNDED.
@@ -1352,7 +1356,10 @@ type SaveReturnRefundLegsParams struct {
 	RefundAmountVND        *int64
 	AllowAdjustUncreated   bool
 	ForceRefundDoneIfEmpty bool
-	TimelineNote           string
+	// DeferRefundDone keeps refund_done unchanged (false) even when all persisted legs are settled
+	// or empty, used while an external PENDING/MANUAL_REVIEW refund is still unsettled on the order.
+	DeferRefundDone bool
+	TimelineNote    string
 }
 
 // Store defines the persistence contract for OrderService (Postgres in prod, Memory in unit tests).

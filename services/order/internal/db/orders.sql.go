@@ -1297,6 +1297,14 @@ WHERE status = 'REFUNDING'
           WHERE COALESCE(leg->>'status', '') IN ('', 'FAILED')
       )
       OR (
+          jsonb_array_length(refund_legs_json) > 0
+          AND NOT EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(refund_legs_json) AS leg
+              WHERE NOT COALESCE((leg->>'settled')::boolean, FALSE)
+          )
+      )
+      OR (
           jsonb_array_length(refund_legs_json) = 0
           AND EXISTS (
               SELECT 1

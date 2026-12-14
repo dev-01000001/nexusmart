@@ -567,6 +567,7 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 			prefs = EnforcePreferenceGuard(prefs)
 
 			// Persist in-app notification idempotently (skip if already saved before an earlier SMTP/SMS retry).
+			inAppDeduped := false
 			if d.inApp != nil && shouldSendInApp(prefs, d.inApp.Category) {
 				exists, existErr := tx.HasNotificationForEvent(ctx, env.EventID, d.userID)
 				if existErr != nil {
@@ -576,29 +577,45 @@ func (s *NotificationService) ProcessEvent(ctx context.Context, subject string, 
 					n := *d.inApp
 					n.UserID = d.userID
 					n.EventID = env.EventID
-					if _, insertErr := tx.InsertNotification(ctx, n); insertErr != nil {
+					inserted, insertErr := tx.InsertNotification(ctx, n)
+					if insertErr != nil {
 						return insertErr
+					}
+					if strings.TrimSpace(n.DedupKey) != "" && inserted.ID == "" {
+						inAppDeduped = true
 					}
 				}
 			}
 
 			// Collect Web Push notification when category push preference is enabled and not already sent on retry.
-			if d.inApp != nil && !d.skipPush && shouldSendPush(prefs, d.category) {
+			// Respect d.inApp.DedupKey across distinct event IDs so Web Push never duplicates notifications
+			// deduplicated by in-app/email, while preserving L-18 retry delivery for the winning event_id.
+			if d.inApp != nil && !d.skipPush && !inAppDeduped && shouldSendPush(prefs, d.category) {
 				pushAlreadySent, pErr := tx.HasEmailDedup(ctx, sentPushDedupKey(env.EventID, d.userID))
 				if pErr != nil {
 					return pErr
 				}
 				if !pushAlreadySent {
-					pushesToSend = append(pushesToSend, outboundPush{
-						userID: d.userID,
-						payload: push.Payload{
-							Title:    d.inApp.Title,
-							Body:     d.inApp.Body,
-							Link:     d.inApp.Link,
-							Category: d.category,
-							EventID:  env.EventID,
-						},
-					})
+					allowPush := true
+					if key := pushContentDedupKey(d.userID, d.inApp.DedupKey); key != "" {
+						ownerEventID, dedupErr := tx.ClaimEmailDedup(ctx, key, env.EventID)
+						if dedupErr != nil {
+							return dedupErr
+						}
+						allowPush = ownerEventID == env.EventID
+					}
+					if allowPush {
+						pushesToSend = append(pushesToSend, outboundPush{
+							userID: d.userID,
+							payload: push.Payload{
+								Title:    d.inApp.Title,
+								Body:     d.inApp.Body,
+								Link:     d.inApp.Link,
+								Category: d.category,
+								EventID:  env.EventID,
+							},
+						})
+					}
 				}
 			}
 
@@ -937,6 +954,15 @@ func shouldSendPush(p store.Preferences, category string) bool {
 
 func sentPushDedupKey(eventID, userID string) string {
 	return "push:sent:" + eventID + ":" + userID
+}
+
+func pushContentDedupKey(userID, dedupKey string) string {
+	userID = strings.TrimSpace(userID)
+	dedupKey = strings.TrimSpace(dedupKey)
+	if userID == "" || dedupKey == "" {
+		return ""
+	}
+	return "push:dedup:" + userID + ":" + dedupKey
 }
 
 func sentSMSDedupKey(eventID, userID string) string {
@@ -2471,10 +2497,13 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 		if err := json.Unmarshal(env.Payload, &p); err != nil || p.UserID == "" {
 			return nil, fmt.Errorf("%w: invalid payment.refund_settled payload", ErrMalformedPayload)
 		}
-		// qa-recheck5-01: Share buyer dedup key with order.return_updated(REFUNDED) ONLY when
-		// the refund originates from a return request (idempotency_key prefix "order-return-refund:").
-		// Non-return refunds (order cancellation, manual/partial refunds) keep empty dedupKey.
-		dedupKey := returnRefundDoneDedupKey(returnRefundOrderIDFromKey(p.IdempotencyKey, p.OrderID))
+		// R3-svc-03: Return refund legs ("order-return-refund:<order_id>[:r<n>][:<payment_id>]")
+		// are never notified individually on payment.refund_settled; order.return_updated(REFUNDED)
+		// is the sole buyer completion notification carrying the combined total and refund method.
+		// Non-return refunds (order cancellation, manual/partial refunds) keep existing alerts.
+		if isReturnRefundIdempotencyKey(p.IdempotencyKey) {
+			return &eventPlan{}, nil
+		}
 		amount := FormatVND(p.AmountVND)
 		rawMethod := strings.ToUpper(strings.TrimSpace(p.Method))
 		methodDest := refundMethodDestination(rawMethod)
@@ -2525,7 +2554,6 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 				role:               "buyer",
 				userID:             p.UserID,
 				category:           store.CategoryOrder,
-				emailDedupKey:      dedupKey,
 				useShopSenderName:  true,
 				resolveOrderSite:   true,
 				siteOrderID:        p.OrderID,
@@ -2535,7 +2563,6 @@ func (s *NotificationService) buildNotificationPlan(eventType string, env Envelo
 					Category:  store.CategoryOrder,
 					Title:     title,
 					Body:      body,
-					DedupKey:  dedupKey,
 					CreatedAt: now,
 				},
 				email: &mailer.Message{
@@ -3074,7 +3101,7 @@ type returnUpdatedPayload struct {
 	ActorRole            string `json:"actor_role"`
 	RefundApprovalStatus string `json:"refund_approval_status"`
 	RefundOnly           bool   `json:"refund_only"`
-	RefundAmountVND      int64  `json:"refund_amount_vnd"`
+	RefundAmountVND      *int64 `json:"refund_amount_vnd"`
 	AmountVND            int64  `json:"amount_vnd"`
 	RefundMethod         string `json:"refund_method"`
 	PaymentMethod        string `json:"payment_method"`
@@ -3114,8 +3141,8 @@ func buildReturnUpdatedPlan(eventID string, raw json.RawMessage, now time.Time) 
 
 	var buyerDedupKey string
 	if st == "REFUNDED" {
-		// qa-recheck5-01: Deduplicate buyer completion alert against payment.refund_settled
-		// for the same return order while keeping seller REFUNDED notification untouched.
+		// R3-svc-03 / R3-svc-04: Deduplicate buyer REFUNDED completion alert (in-app, email, push)
+		// per order across distinct event IDs while keeping seller REFUNDED notification untouched.
 		buyerDedupKey = returnRefundDoneDedupKey(p.OrderID)
 	}
 
@@ -3550,10 +3577,14 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 
 	case "REFUNDED":
 		buyerRefundDetail, sellerRefundDetail := formatReturnRefundDetails(p)
+		amtSuffix := ""
+		if amt, hasAmt := returnRefundAmount(p); hasAmt && amt > 0 {
+			amtSuffix = fmt.Sprintf(" (%s)", FormatVND(amt))
+		}
 		if isExchange {
 			buyerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất hoàn tiền đổi hàng", code)
 			buyerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn %s đã hoàn tất hoàn tiền.%s", code, buyerRefundDetail)
-			buyerSubj = fmt.Sprintf("Hoàn tất hoàn tiền đổi hàng đơn %s", code)
+			buyerSubj = fmt.Sprintf("Hoàn tất hoàn tiền đổi hàng đơn %s%s", code, amtSuffix)
 
 			sellerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất hoàn tiền đổi hàng", code)
 			sellerBody = fmt.Sprintf("Yêu cầu đổi hàng cho đơn hàng %s đã hoàn tất hoàn tiền.%s", code, sellerRefundDetail)
@@ -3563,7 +3594,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		if p.RefundOnly {
 			buyerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tiền", code)
 			buyerBody = fmt.Sprintf("Yêu cầu hoàn tiền không cần trả hàng cho đơn %s đã hoàn tất.%s", code, buyerRefundDetail)
-			buyerSubj = fmt.Sprintf("Hoàn tiền đơn %s", code)
+			buyerSubj = fmt.Sprintf("Hoàn tiền đơn %s%s", code, amtSuffix)
 
 			sellerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tiền", code)
 			sellerBody = fmt.Sprintf("Yêu cầu hoàn tiền không cần trả hàng cho đơn hàng %s đã hoàn tất.%s", code, sellerRefundDetail)
@@ -3572,7 +3603,7 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 		}
 		buyerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất trả hàng/hoàn tiền", code)
 		buyerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn %s đã hoàn tất.%s", code, buyerRefundDetail)
-		buyerSubj = fmt.Sprintf("Hoàn tất trả hàng/hoàn tiền đơn %s", code)
+		buyerSubj = fmt.Sprintf("Hoàn tất trả hàng/hoàn tiền đơn %s%s", code, amtSuffix)
 
 		sellerTitle = fmt.Sprintf("Đơn hàng %s đã hoàn tất trả hàng/hoàn tiền", code)
 		sellerBody = fmt.Sprintf("Yêu cầu trả hàng/hoàn tiền cho đơn hàng %s đã hoàn tất.%s", code, sellerRefundDetail)
@@ -3636,23 +3667,48 @@ func formatReturnMessages(p returnUpdatedPayload, code string) (buyerTitle, buye
 	return buyerTitle, buyerBody, buyerSubj, sellerTitle, sellerBody, sellerSubj
 }
 
-func formatReturnRefundDetails(p returnUpdatedPayload) (buyerDetail, sellerDetail string) {
-	amt := p.RefundAmountVND
-	if amt <= 0 {
-		amt = p.AmountVND
+func returnRefundAmount(p returnUpdatedPayload) (amt int64, known bool) {
+	if p.RefundAmountVND != nil {
+		v := *p.RefundAmountVND
+		if v < 0 {
+			v = 0
+		}
+		return v, true
 	}
-	methodDest := refundMethodDestination(firstNonEmpty(p.RefundMethod, p.PaymentMethod))
+	if p.AmountVND > 0 {
+		return p.AmountVND, true
+	}
+	return 0, false
+}
+
+func formatReturnRefundDetails(p returnUpdatedPayload) (buyerDetail, sellerDetail string) {
+	amt, hasAmt := returnRefundAmount(p)
+	rawMethod := strings.ToUpper(strings.TrimSpace(firstNonEmpty(p.RefundMethod, p.PaymentMethod)))
+	methodDest := refundMethodDestination(rawMethod)
 	switch {
-	case amt > 0 && methodDest != "":
+	case hasAmt && amt == 0:
+		buyerDetail = " Số tiền hoàn: 0₫. Sau khi khấu trừ phí vận chuyển và các khoản đã hoàn trước đó, không phát sinh chuyển tiền thêm cho bạn."
+		sellerDetail = " Số tiền hoàn: 0₫."
+	case hasAmt && amt > 0 && rawMethod == "ZALOPAY":
+		buyerDetail = fmt.Sprintf(" Đã hoàn tiền %s về Ví ZaloPay của bạn.", FormatVND(amt))
+		sellerDetail = fmt.Sprintf(" Số tiền hoàn: %s.", FormatVND(amt))
+	case hasAmt && amt > 0 && rawMethod == "BANK_TRANSFER":
+		buyerDetail = fmt.Sprintf(" Đã hoàn tiền %s về tài khoản ngân hàng của bạn.", FormatVND(amt))
+		sellerDetail = fmt.Sprintf(" Số tiền hoàn: %s.", FormatVND(amt))
+	case hasAmt && amt > 0 && methodDest != "":
 		buyerDetail = fmt.Sprintf(" Đã hoàn tiền %s về %s.", FormatVND(amt), methodDest)
 		sellerDetail = fmt.Sprintf(" Số tiền hoàn: %s.", FormatVND(amt))
-	case amt > 0:
-		buyerDetail = fmt.Sprintf(" Số tiền hoàn: %s. Vui lòng kiểm tra tài khoản nhận hoàn tiền.", FormatVND(amt))
+	case hasAmt && amt > 0:
+		buyerDetail = fmt.Sprintf(" Đã hoàn tiền %s cho bạn. Vui lòng kiểm tra tài khoản nhận hoàn tiền.", FormatVND(amt))
 		sellerDetail = fmt.Sprintf(" Số tiền hoàn: %s.", FormatVND(amt))
+	case rawMethod == "ZALOPAY":
+		buyerDetail = " Khoản hoàn được chuyển về Ví ZaloPay của bạn."
+	case rawMethod == "BANK_TRANSFER":
+		buyerDetail = " Khoản hoàn được chuyển về tài khoản ngân hàng của bạn."
 	case methodDest != "":
 		buyerDetail = fmt.Sprintf(" Khoản hoàn được chuyển về %s.", methodDest)
 	default:
-		buyerDetail = " Vui lòng kiểm tra thông tin tài khoản nhận hoàn tiền."
+		buyerDetail = " Vui lòng kiểm tra thông tin tài khoản nhận hoàn tiền của bạn."
 	}
 	return buyerDetail, sellerDetail
 }
@@ -4104,22 +4160,10 @@ func returnRefundDoneDedupKey(orderID string) string {
 	return "return-refund-done:" + orderID
 }
 
-// returnRefundOrderIDFromKey extracts the sub-order ID from a return refund idempotency_key
-// ("order-return-refund:<order_id>" or "order-return-refund:<order_id>:r<attempt>").
-// Returns "" for non-return refunds (e.g. order-cancel-refund, manual/partial refunds).
-func returnRefundOrderIDFromKey(idempotencyKey, fallbackOrderID string) string {
-	key := strings.TrimSpace(idempotencyKey)
-	if !strings.HasPrefix(key, returnRefundIdempotencyPrefix) {
-		return ""
-	}
-	rest := strings.TrimSpace(strings.TrimPrefix(key, returnRefundIdempotencyPrefix))
-	if idx := strings.IndexByte(rest, ':'); idx >= 0 {
-		rest = strings.TrimSpace(rest[:idx])
-	}
-	if rest != "" {
-		return rest
-	}
-	return strings.TrimSpace(fallbackOrderID)
+// isReturnRefundIdempotencyKey reports whether idempotencyKey belongs to an order return
+// refund leg ("order-return-refund:<order_id>[:r<attempt>][:<payment_id>]").
+func isReturnRefundIdempotencyKey(idempotencyKey string) bool {
+	return strings.HasPrefix(strings.TrimSpace(idempotencyKey), returnRefundIdempotencyPrefix)
 }
 
 func voucherExpiringDedupKey(userID, voucherID string) string {

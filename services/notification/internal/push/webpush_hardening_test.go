@@ -196,13 +196,18 @@ func TestWebPushSender_DisallowedIPDialIsNonRetryableAndDoesNotTripBreaker(t *te
 	var dialAttempts atomic.Int32
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		dialAttempts.Add(1)
-		return origDial(ctx, network, addr)
+		// Simulate DNS rebinding of a syntactically valid public hostname to loopback.
+		_, port, splitErr := net.SplitHostPort(addr)
+		if splitErr != nil {
+			return nil, splitErr
+		}
+		return origDial(ctx, network, net.JoinHostPort("127.0.0.1", port))
 	}
 
-	// "localhost." bypasses static ValidateEndpointURL host string check and reaches DialContext,
-	// where DNS resolves to loopback (127.0.0.1 / ::1) and must be rejected as NonRetryable.
+	// Syntactically valid public hostname passes ValidateEndpointURL and reaches DialContext,
+	// where DNS rebinding resolves to loopback (127.0.0.1) and must be rejected as NonRetryable.
 	sub := store.PushSubscription{
-		Endpoint: "https://localhost./push/ssrf",
+		Endpoint: "https://push.rebind.example/push/ssrf",
 		P256DH:   uaPubB64,
 		Auth:     authB64,
 	}
@@ -231,8 +236,8 @@ func TestWebPushSender_DisallowedIPDialIsNonRetryableAndDoesNotTripBreaker(t *te
 			t.Fatalf("call %d: expected exactly 1 dial attempt (no retry), got %d", i, gotAttempts)
 		}
 	}
-	if sender.CircuitState("https://localhost.") != resilience.StateClosed {
-		t.Fatalf("disallowed IP dial must leave breaker closed, got %s", sender.CircuitState("https://localhost."))
+	if sender.CircuitState("https://push.rebind.example") != resilience.StateClosed {
+		t.Fatalf("disallowed IP dial must leave breaker closed, got %s", sender.CircuitState("https://push.rebind.example"))
 	}
 }
 

@@ -280,6 +280,12 @@ func (m *MemoryStore) TransitionReturnRequest(_ context.Context, params ReturnTr
 		if strings.EqualFold(rr.RefundApprovalStatus, "PENDING_APPROVAL") || strings.EqualFold(rr.RefundApprovalStatus, "REJECTED") {
 			return nil, fmt.Errorf("%w: cannot mark return REFUNDED while refund_approval_status is %q", statemachine.ErrInvalidReturnTransition, rr.RefundApprovalStatus)
 		}
+		if params.RequireRefundDone && !rr.RefundDone {
+			return nil, fmt.Errorf("%w: cannot mark return REFUNDED before refund_done is true", statemachine.ErrInvalidReturnTransition)
+		}
+		if legs := ParseRefundLegs(rr.RefundLegsJSON); len(legs) > 0 && !AllRefundLegsSettled(legs) {
+			return nil, fmt.Errorf("%w: cannot mark return REFUNDED while refund legs are still unsettled", statemachine.ErrInvalidReturnTransition)
+		}
 		ordCur := statemachine.StringToStatus(ord.Status)
 		if ordCur == orderv1.OrderStatus_ORDER_STATUS_RETURN_REQUESTED {
 			effectiveRefunded := ComputeEffectiveReturnRefunded(ord, m.timelines[ord.ID], rr)
@@ -694,7 +700,7 @@ func (m *MemoryStore) SaveReturnRefundLegs(_ context.Context, params SaveReturnR
 		return nil, err
 	}
 	rr.RefundLegsJSON = append([]byte(nil), encoded...)
-	if AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0) {
+	if !params.DeferRefundDone && (AllRefundLegsSettled(merged) || (params.ForceRefundDoneIfEmpty && len(merged) == 0)) {
 		rr.RefundDone = true
 	}
 	if params.UpdateApprovalStatus {
@@ -713,7 +719,9 @@ func (m *MemoryStore) SaveReturnRefundLegs(_ context.Context, params SaveReturnR
 		if len(merged) > 0 {
 			rr.RefundAmountVND = SumRefundLegsVND(merged)
 		} else if params.AllowAdjustUncreated {
-			rr.RefundAmountVND = 0
+			if params.ForceRefundDoneIfEmpty && !params.DeferRefundDone {
+				rr.RefundAmountVND = 0
+			}
 		} else {
 			rr.RefundAmountVND = max64(0, *params.RefundAmountVND)
 		}
@@ -1012,7 +1020,8 @@ func (m *MemoryStore) FindRefundingReturnRequests(_ context.Context, limit int32
 				}
 			}
 		}
-		if rr.RefundDone || strings.TrimSpace(rr.RefundID) == "" || HasUncreatedRefundLeg(rr.RefundLegsJSON) || needsUpgradeSurchargeHydrate {
+		if rr.RefundDone || strings.TrimSpace(rr.RefundID) == "" || HasUncreatedRefundLeg(rr.RefundLegsJSON) ||
+			AllRefundLegsSettled(ParseRefundLegs(rr.RefundLegsJSON)) || needsUpgradeSurchargeHydrate {
 			matched = append(matched, rr.ID)
 		}
 	}

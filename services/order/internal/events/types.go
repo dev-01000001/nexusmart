@@ -160,6 +160,8 @@ type OrderReturnUpdatedPayload struct {
 	ActorRole            string `json:"actor_role"`
 	RefundApprovalStatus string `json:"refund_approval_status,omitempty"`
 	RefundOnly           bool   `json:"refund_only,omitempty"`
+	RefundAmountVND      *int64 `json:"refund_amount_vnd,omitempty"`
+	RefundMethod         string `json:"refund_method,omitempty"`
 }
 
 // OrderCompletedPayload matches docs/contracts.md Section 5.
@@ -210,6 +212,7 @@ type PaymentRefundedPayload struct {
 	IsPostSettlement *bool  `json:"is_post_settlement,omitempty"`
 	IsLatePayment    bool   `json:"is_late_payment,omitempty"`
 	AffectsEscrow    *bool  `json:"affects_escrow,omitempty"`
+	Method           string `json:"method,omitempty"`
 }
 
 // PaymentRefundRejectedPayload matches payment.refund_rejected events (F11 large-refund rejection).

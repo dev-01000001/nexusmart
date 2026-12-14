@@ -1871,6 +1871,92 @@ func (s *OrderService) handleAddressChangeSurchargePaymentResult(ctx context.Con
 	}
 }
 
+const maxAbortedSurchargeFailedKeyProbes = 16
+
+func addressSurchargeRefundIdempotencyKey(changeID string, attempt int32) string {
+	if attempt <= 0 {
+		return "address-surcharge-refund:" + changeID
+	}
+	return fmt.Sprintf("address-surcharge-refund:%s:r%d", changeID, attempt)
+}
+
+// inspectAbortedSurchargeRefunds queries PaymentService.ListRefunds for an aborted prepaid
+// address-change surcharge ref, returning:
+//   - committedVND: total non-FAILED, non-REJECTED, escrow-affecting, non-late refunds already
+//     committed against pid/surchargeRef (so retries after a network timeout or manual admin refund
+//     do not create duplicate refunds or spin forever on REFUND_EXCEEDS_PAID);
+//   - nextAttempt: the smallest retry attempt >= 0 whose deterministic idempotency key
+//     (`address-surcharge-refund:<ch>[:r<n>]`) is not already bound to a FAILED/REJECTED refund.
+func (s *OrderService) inspectAbortedSurchargeRefunds(
+	ctx context.Context,
+	pid, surchargeRef, changeID string,
+) (committedVND int64, nextAttempt int32, err error) {
+	if s.clients.Payment == nil {
+		return 0, 0, status.Error(codes.Unavailable, "payment service unavailable")
+	}
+	seen := make(map[string]struct{})
+	failedKeys := make(map[string]struct{})
+	const pageSize int32 = 100
+	for page := int32(1); ; page++ {
+		var resp *paymentv1.ListRefundsResponse
+		if callErr := clients.RetryIdempotent(ctx, 3, func(c context.Context) error {
+			r, lErr := s.clients.Payment.ListRefunds(c, &paymentv1.ListRefundsRequest{
+				OrderId:  surchargeRef,
+				Page:     page,
+				PageSize: pageSize,
+			})
+			if lErr != nil {
+				return lErr
+			}
+			resp = r
+			return nil
+		}); callErr != nil {
+			return 0, 0, fmt.Errorf("ListRefunds(order_id=%s, page=%d): %w", surchargeRef, page, callErr)
+		}
+		refunds := resp.GetRefunds()
+		for _, r := range refunds {
+			if r == nil || r.GetIsLatePayment() {
+				continue
+			}
+			if r.AffectsEscrow != nil && !r.GetAffectsEscrow() {
+				continue
+			}
+			if rpid := strings.TrimSpace(r.GetPaymentId()); pid != "" && rpid != "" && rpid != pid {
+				continue
+			}
+			dedupKey := strings.TrimSpace(r.GetRefundId())
+			if dedupKey == "" {
+				dedupKey = strings.TrimSpace(r.GetPaymentId()) + ":" + strings.TrimSpace(r.GetIdempotencyKey())
+			}
+			if _, dup := seen[dedupKey]; dup {
+				continue
+			}
+			seen[dedupKey] = struct{}{}
+			st := r.GetStatus()
+			if st == paymentv1.RefundStatus_REFUND_STATUS_FAILED || st == paymentv1.RefundStatus_REFUND_STATUS_REJECTED {
+				if key := strings.TrimSpace(r.GetIdempotencyKey()); key != "" {
+					failedKeys[key] = struct{}{}
+				}
+				continue
+			}
+			if r.GetAmountVnd() > 0 {
+				committedVND += r.GetAmountVnd()
+			}
+		}
+		if len(refunds) == 0 || int64(page)*int64(pageSize) >= resp.GetTotal() {
+			break
+		}
+	}
+	for {
+		key := addressSurchargeRefundIdempotencyKey(changeID, nextAttempt)
+		if _, failed := failedKeys[key]; !failed {
+			break
+		}
+		nextAttempt++
+	}
+	return committedVND, nextAttempt, nil
+}
+
 func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.OrderAddressChange, reason string) error {
 	pid := strings.TrimSpace(ch.SurchargePaymentID)
 	if pid == "" || ch.SurchargeAmountVND <= 0 {
@@ -1882,17 +1968,72 @@ func (s *OrderService) refundAddressChangeSurcharge(ctx context.Context, ch db.O
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 	surchargeRef := addressSurchargeRefPrefix + ch.ID
-	return clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
-		_, err := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
-			PaymentId:              pid,
-			OrderId:                surchargeRef,
-			AmountVnd:              ch.SurchargeAmountVND,
-			Reason:                 reason,
-			IdempotencyKey:         "address-surcharge-refund:" + ch.ID,
-			RequireApprovalIfLarge: false,
+
+	// On the first attempt (ch.Attempts == 0), invoke CreateRefund directly with the legacy base key
+	// `address-surcharge-refund:<ch_id>` (preserving T27i single-call replay semantics).
+	// On retries (ch.Attempts > 0), consult authoritative ListRefunds first so:
+	//  - if a prior attempt already committed a non-FAILED refund (or CSKH manually refunded it),
+	//    we close cleanly without duplicate refunds;
+	//  - if the previous key is permanently bound to a FAILED/REJECTED refund in payment_db,
+	//    we advance to the next unused `:r<n>` idempotency key (R2-ord-03).
+	var attempt int32
+	if ch.Attempts > 0 {
+		committedVND, nextAttempt, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID)
+		if lErr != nil {
+			return lErr
+		}
+		if committedVND >= ch.SurchargeAmountVND {
+			return nil
+		}
+		attempt = nextAttempt
+	}
+
+	for probe := 0; probe < maxAbortedSurchargeFailedKeyProbes; probe++ {
+		idemKey := addressSurchargeRefundIdempotencyKey(ch.ID, attempt)
+		var resp *paymentv1.CreateRefundResponse
+		err := clients.RetryIdempotent(compCtx, 3, func(c context.Context) error {
+			r, cErr := s.clients.Payment.CreateRefund(c, &paymentv1.CreateRefundRequest{
+				PaymentId:              pid,
+				OrderId:                surchargeRef,
+				AmountVnd:              ch.SurchargeAmountVND,
+				Reason:                 reason,
+				IdempotencyKey:         idemKey,
+				RequireApprovalIfLarge: false,
+			})
+			if cErr != nil {
+				return cErr
+			}
+			resp = r
+			return nil
 		})
-		return err
-	})
+		if err != nil {
+			if isRefundExceedsPaidErr(err) {
+				if committedVND, _, lErr := s.inspectAbortedSurchargeRefunds(compCtx, pid, surchargeRef, ch.ID); lErr == nil && committedVND >= ch.SurchargeAmountVND {
+					return nil
+				}
+			}
+			return err
+		}
+
+		st := paymentv1.RefundStatus_REFUND_STATUS_UNSPECIFIED
+		if ref := resp.GetRefund(); ref != nil {
+			st = ref.GetStatus()
+		}
+		if st != paymentv1.RefundStatus_REFUND_STATUS_FAILED && st != paymentv1.RefundStatus_REFUND_STATUS_REJECTED {
+			return nil
+		}
+		// If payment replayed an already-existing FAILED/REJECTED refund under this key (e.g. legacy
+		// row or minimal mock without ListRefunds), advance to `:r<n>` immediately; otherwise a
+		// brand-new CreateRefund just failed now, so return an error for watchdog backoff retry.
+		if resp.GetAlreadyExisted() {
+			attempt++
+			continue
+		}
+		return fmt.Errorf("CreateRefund for aborted address surcharge %s (payment %s, key %s) returned %s status",
+			ch.ID, pid, idemKey, st.String())
+	}
+	return fmt.Errorf("CreateRefund for aborted address surcharge %s (payment %s) exhausted %d failed-key probes",
+		ch.ID, pid, maxAbortedSurchargeFailedKeyProbes)
 }
 
 // tryRefundAbortedAddressSurcharge attempts an immediate idempotent refund of an aborted-but-paid
@@ -2020,8 +2161,10 @@ func (s *OrderService) resolveOrderIDFromRefundPayload(ctx context.Context, payl
 }
 
 type committedOrderRefunds struct {
-	ByPayment map[string]int64
-	ByIdemKey map[string]*paymentv1.Refund
+	ByPayment          map[string]int64
+	SettledByPayment   map[string]int64
+	UnsettledByPayment map[string]int64
+	ByIdemKey          map[string]*paymentv1.Refund
 }
 
 func protoRefundStatusToLegState(st paymentv1.RefundStatus) (string, bool) {
@@ -2055,8 +2198,10 @@ func (s *OrderService) fetchCommittedRefundsForOrder(
 		return nil, status.Error(codes.Unavailable, "payment client is not configured")
 	}
 	out := &committedOrderRefunds{
-		ByPayment: make(map[string]int64),
-		ByIdemKey: make(map[string]*paymentv1.Refund),
+		ByPayment:          make(map[string]int64),
+		SettledByPayment:   make(map[string]int64),
+		UnsettledByPayment: make(map[string]int64),
+		ByIdemKey:          make(map[string]*paymentv1.Refund),
 	}
 	seen := make(map[string]struct{})
 	queryOrderIDs := make([]string, 0, 1+len(appliedSurcharges))
@@ -2113,10 +2258,17 @@ func (s *OrderService) fetchCommittedRefundsForOrder(
 					out.ByIdemKey[key] = r
 				}
 				// Matches payment_db's cap query: pending, manual_review, and completed/done consume cap.
+				// Track settled (DONE) vs unsettled (PENDING/MANUAL_REVIEW) separately so return
+				// processing never mistakes an unsettled external refund for a completed one (R2-ord-02).
 				if st != paymentv1.RefundStatus_REFUND_STATUS_PENDING_APPROVAL && r.GetAmountVnd() > 0 {
 					pid := strings.TrimSpace(r.GetPaymentId())
 					if pid != "" {
 						out.ByPayment[pid] += r.GetAmountVnd()
+						if st == paymentv1.RefundStatus_REFUND_STATUS_PENDING || st == paymentv1.RefundStatus_REFUND_STATUS_MANUAL_REVIEW {
+							out.UnsettledByPayment[pid] += r.GetAmountVnd()
+						} else {
+							out.SettledByPayment[pid] += r.GetAmountVnd()
+						}
 					}
 				}
 			}
@@ -2233,14 +2385,16 @@ func isRefundExceedsPaidErr(err error) bool {
 }
 
 // recomputeUncreatedLegAmount checks authoritative ListRefunds state for an uncreated frozen leg
-// that just hit RefundExceedsPaid (T27d P1-1). If the leg's idempotency_key already exists in
-// payment_db, returns existingRefund without altering its amount; otherwise computes the reduced
-// remaining cap for that payment (clamped to [0, leg.AmountVND]).
+// that just hit RefundExceedsPaid or is being pre-checked under a BUYER return fee (T27d P1-1 / R2-ord-01).
+// If the leg's idempotency_key already exists in payment_db, returns existingRefund without altering
+// its amount; otherwise computes the reduced remaining cap clamped to [0, leg.AmountVND], both per-payment
+// and against optional orderNetCapLimit (derived from computeReturnOrderNetCap for return legs).
 func recomputeUncreatedLegAmount(
 	ord db.Order,
 	surcharges []db.OrderAddressChange,
 	leg store.RefundLeg,
 	committed *committedOrderRefunds,
+	orderNetCapLimit *int64,
 ) (int64, *paymentv1.Refund) {
 	if committed != nil && committed.ByIdemKey != nil {
 		if existing, ok := committed.ByIdemKey[strings.TrimSpace(leg.IdempotencyKey)]; ok && existing != nil {
@@ -2275,7 +2429,11 @@ func recomputeUncreatedLegAmount(
 		already = committed.ByPayment[strings.TrimSpace(leg.PaymentID)]
 	}
 	avail := maxInt64(0, capVND-already)
-	return min(leg.AmountVND, avail), nil
+	out := min(leg.AmountVND, avail)
+	if orderNetCapLimit != nil {
+		out = min(out, maxInt64(0, *orderNetCapLimit))
+	}
+	return out, nil
 }
 
 func formatRefundLegReductionNote(leg store.RefundLeg, oldAmt, newAmt int64) string {
@@ -2394,7 +2552,7 @@ func (s *OrderService) refundOrderWithFrozenLegs(
 				if fErr != nil {
 					return rErr
 				}
-				newAmt, existingRef := recomputeUncreatedLegAmount(ord, surList, leg, committed)
+				newAmt, existingRef := recomputeUncreatedLegAmount(ord, surList, leg, committed, nil)
 				if existingRef != nil {
 					refundObj = existingRef
 					rErr = nil

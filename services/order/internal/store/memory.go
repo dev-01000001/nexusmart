@@ -2635,6 +2635,9 @@ func (m *MemoryStore) markMatchingReturnRefundLocked(orderID string, params Paym
 			if refundDone {
 				legs[idx].Status = "DONE"
 				legs[idx].Settled = true
+				if method := NormalizeRefundMethod(params.RefundMethod); method != "" {
+					legs[idx].RefundMethod = method
+				}
 			} else if !legs[idx].Settled && refundLegStatusRank("PENDING") > refundLegStatusRank(legs[idx].Status) {
 				legs[idx].Status = "PENDING"
 			}

@@ -840,7 +840,7 @@ func TestManager09_SameCreatedAtOrderBySeqDesc(t *testing.T) {
 func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("payment.refund_settled first then order.return_updated REFUNDED sends 1 buyer notif+email with amount and keeps seller alert", func(t *testing.T) {
+	t.Run("payment.refund_settled first then order.return_updated REFUNDED sends 1 buyer notif+email with total amount and keeps seller alert", func(t *testing.T) {
 		svc, _, mail := newQAOrder4NotifTestEnv()
 		orderCode := "NM-20261202-81A52FF7"
 		orderID := "ord-rc5-a"
@@ -859,7 +859,7 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 			"user_id":         "buyer-1",
 			"amount_vnd":      537000,
 			"idempotency_key": "order-return-refund:" + orderID,
-			"method":          "VIETQR",
+			"method":          "BANK_TRANSFER",
 		})
 		if _, err := svc.ProcessEvent(ctx, "payment.refund_settled", Envelope{
 			EventID:   "evt-rc5-a-settled",
@@ -867,6 +867,12 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 			Payload:   settledRaw,
 		}); err != nil {
 			t.Fatalf("payment.refund_settled: %v", err)
+		}
+
+		// R3-svc-03: Return refund payment.refund_settled emits zero buyer alerts;
+		// order.return_updated(REFUNDED) is the sole buyer notification source.
+		if _, _, preTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20); preTotal != 0 {
+			t.Fatalf("expected 0 buyer notifications from return payment.refund_settled, got %d", preTotal)
 		}
 
 		retRefundedRaw, _ := json.Marshal(map[string]any{
@@ -878,6 +884,8 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 			"status":            "REFUNDED",
 			"reason":            "return refund and compensations completed",
 			"refund_only":       true,
+			"refund_amount_vnd": 537000,
+			"refund_method":     "BANK_TRANSFER",
 		})
 		if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{
 			EventID:   "evt-rc5-a-ret-refunded",
@@ -891,8 +899,8 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 		if bTotal != 1 || len(buyerNotifs) != 1 {
 			t.Fatalf("expected exactly 1 buyer in-app notification, got %d: %+v", bTotal, buyerNotifs)
 		}
-		if !strings.Contains(buyerNotifs[0].Body, "537.000₫") || !strings.Contains(buyerNotifs[0].Body, orderCode) {
-			t.Errorf("expected buyer notification to keep payment.refund_settled amount & order code, got %q", buyerNotifs[0].Body)
+		if !strings.Contains(buyerNotifs[0].Body, "537.000₫") || !strings.Contains(buyerNotifs[0].Body, orderCode) || !strings.Contains(buyerNotifs[0].Body, "tài khoản ngân hàng của bạn") {
+			t.Errorf("expected buyer notification to include 537.000₫, method, and order code, got %q", buyerNotifs[0].Body)
 		}
 
 		sellerNotifs, _, sTotal, _ := svc.ListNotifications(ctx, "seller-1", store.CategoryOrder, false, 1, 20)
@@ -905,7 +913,7 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 			switch m.To {
 			case "buyer1@nexusmart.local":
 				buyerMails++
-				if !strings.Contains(m.Subject, "537.000₫") || !strings.Contains(m.Body, orderCode) {
+				if !strings.Contains(m.Subject, "537.000₫") || !strings.Contains(m.Body, orderCode) || !strings.Contains(m.Body, "537.000₫") {
 					t.Errorf("expected buyer email to include 537.000₫ and %s, got subj=%q body=%q", orderCode, m.Subject, m.Body)
 				}
 			case "seller1@nexusmart.local":
@@ -917,7 +925,7 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 		}
 	})
 
-	t.Run("order.return_updated REFUNDED first then payment.refund_settled (including retry suffix :r1) still sends 1 buyer notif+email and 1 seller notif+email", func(t *testing.T) {
+	t.Run("order.return_updated REFUNDED first then payment.refund_settled (including retry/leg suffixes) still sends 1 buyer notif+email and 1 seller notif+email", func(t *testing.T) {
 		for _, tc := range []struct {
 			name    string
 			orderID string
@@ -925,6 +933,7 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 		}{
 			{"initial attempt", "ord-rc5-b-0", ""},
 			{"retry attempt :r1", "ord-rc5-b-1", ":r1"},
+			{"surcharge leg :<paymentID>", "ord-rc5-b-2", ":pay-sur-1"},
 		} {
 			svc, repo, mail := newQAOrder4NotifTestEnv()
 			orderCode := "NM-20261202-453291E3"
@@ -945,6 +954,8 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 				"shop_id":           "shop-1",
 				"status":            "REFUNDED",
 				"refund_only":       false,
+				"refund_amount_vnd": 537000,
+				"refund_method":     "BANK_TRANSFER",
 			})
 			if _, err := svc.ProcessEvent(ctx, "order.return_updated", Envelope{
 				EventID:   "evt-rc5-b-ret-" + orderID,
@@ -961,7 +972,7 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 				"user_id":         "buyer-1",
 				"amount_vnd":      537000,
 				"idempotency_key": "order-return-refund:" + orderID + tc.suffix,
-				"method":          "VIETQR",
+				"method":          "BANK_TRANSFER",
 			})
 			if _, err := svc.ProcessEvent(ctx, "payment.refund_settled", Envelope{
 				EventID:   "evt-rc5-b-settled-" + orderID,
@@ -974,6 +985,9 @@ func TestQARecheck5_01_ReturnRefundSettledAndReturnUpdatedDedup(t *testing.T) {
 			buyerNotifs, _, bTotal, _ := svc.ListNotifications(ctx, "buyer-1", store.CategoryOrder, false, 1, 20)
 			if bTotal != 1 || len(buyerNotifs) != 1 {
 				t.Fatalf("%s expected 1 buyer notification, got %d: %+v", tc.name, bTotal, buyerNotifs)
+			}
+			if !strings.Contains(buyerNotifs[0].Body, "537.000₫") {
+				t.Errorf("%s expected buyer notification body to include 537.000₫, got %q", tc.name, buyerNotifs[0].Body)
 			}
 			sellerNotifs, _, sTotal, _ := svc.ListNotifications(ctx, "seller-1", store.CategoryOrder, false, 1, 20)
 			if sTotal != 1 || len(sellerNotifs) != 1 {

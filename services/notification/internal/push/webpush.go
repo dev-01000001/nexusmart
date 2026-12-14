@@ -260,10 +260,13 @@ func ValidateEndpointURL(raw string, allowLoopback bool) (string, error) {
 		return "", ErrInvalidEndpoint
 	}
 	if !allowLoopback {
-		if host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".localhost") {
-			return "", ErrInvalidEndpoint
+		if addr, parseErr := netip.ParseAddr(host); parseErr == nil {
+			if addr.Zone() != "" || isDisallowedPushAddr(addr) {
+				return "", ErrInvalidEndpoint
+			}
+			return ep, nil
 		}
-		if ip := net.ParseIP(host); ip != nil && isDisallowedPushIP(ip) {
+		if isDisallowedPushHostname(host) {
 			return "", ErrInvalidEndpoint
 		}
 	}
@@ -524,23 +527,34 @@ var disallowedPushPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),   // Carrier-grade NAT (RFC 6598)
 	netip.MustParsePrefix("192.0.0.0/24"),    // IETF Protocol Assignments (RFC 6890)
 	netip.MustParsePrefix("192.0.2.0/24"),    // Documentation TEST-NET-1 (RFC 5737)
+	netip.MustParsePrefix("192.88.99.0/24"),  // Deprecated 6to4 Relay Anycast (RFC 7526)
 	netip.MustParsePrefix("198.18.0.0/15"),   // Benchmarking (RFC 2544)
 	netip.MustParsePrefix("198.51.100.0/24"), // Documentation TEST-NET-2 (RFC 5737)
 	netip.MustParsePrefix("203.0.113.0/24"),  // Documentation TEST-NET-3 (RFC 5737)
 	netip.MustParsePrefix("240.0.0.0/4"),     // Reserved / future use, incl. 255.255.255.255 (RFC 1112)
 
 	// IPv6 non-globally-reachable ranges beyond netip.Addr.Is* helpers.
-	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64 well-known prefix (RFC 6052)
-	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 local-use prefix (RFC 8215)
-	netip.MustParsePrefix("100::/64"),       // Discard-Only (RFC 6666)
-	netip.MustParsePrefix("2001::/32"),      // Teredo tunneling (RFC 4380)
-	netip.MustParsePrefix("2001:db8::/32"),  // Documentation (RFC 3849)
-	netip.MustParsePrefix("2002::/16"),      // 6to4 tunneling (RFC 3056)
+	netip.MustParsePrefix("::/96"),           // Deprecated IPv4-compatible IPv6 (RFC 4291)
+	netip.MustParsePrefix("::ffff:0:0:0/96"), // IPv4-translated IPv6 (RFC 2765)
+	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64 well-known prefix (RFC 6052)
+	netip.MustParsePrefix("64:ff9b:1::/48"),  // NAT64 local-use prefix (RFC 8215)
+	netip.MustParsePrefix("100::/64"),        // Discard-Only (RFC 6666)
+	netip.MustParsePrefix("2001::/32"),       // Teredo tunneling (RFC 4380)
+	netip.MustParsePrefix("2001:db8::/32"),   // Documentation (RFC 3849)
+	netip.MustParsePrefix("2002::/16"),       // 6to4 tunneling (RFC 3056)
+	netip.MustParsePrefix("fec0::/10"),       // Deprecated Site-Local (RFC 3879)
 }
 
 func isDisallowedPushIP(ip net.IP) bool {
 	addr, ok := netip.AddrFromSlice(ip)
 	if !ok {
+		return true
+	}
+	return isDisallowedPushAddr(addr)
+}
+
+func isDisallowedPushAddr(addr netip.Addr) bool {
+	if !addr.IsValid() || addr.Zone() != "" {
 		return true
 	}
 	addr = addr.Unmap()
@@ -554,6 +568,44 @@ func isDisallowedPushIP(ip net.IP) bool {
 		}
 	}
 	return false
+}
+
+func isDisallowedPushHostname(host string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if h == "" || strings.HasPrefix(h, ".") || strings.Contains(h, "..") || !strings.Contains(h, ".") {
+		return true
+	}
+	if h == "localhost" || h == "metadata" || h == "metadata.google.internal" || h == "metadata.internal" || h == "metadata.goog" {
+		return true
+	}
+	for _, suffix := range []string{".localhost", ".local", ".internal", ".localdomain", ".home.arpa", ".arpa", ".svc", ".default"} {
+		if strings.HasSuffix(h, suffix) {
+			return true
+		}
+	}
+	labels := strings.Split(h, ".")
+	return isNumericOrHexLabel(labels[len(labels)-1])
+}
+
+func isNumericOrHexLabel(label string) bool {
+	if label == "" {
+		return true
+	}
+	if strings.HasPrefix(label, "0x") && len(label) > 2 {
+		for i := 2; i < len(label); i++ {
+			c := label[i]
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+				return false
+			}
+		}
+		return true
+	}
+	for i := 0; i < len(label); i++ {
+		if label[i] < '0' || label[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func buildPushHTTPClient(base *http.Client, timeout time.Duration, allowLoopback bool) *http.Client {
@@ -605,7 +657,7 @@ func selectAllowedPushIP(ips []net.IPAddr) (net.IP, error) {
 		return nil, errors.New("push endpoint resolved to no IP addresses")
 	}
 	for _, ipAddr := range ips {
-		if isDisallowedPushIP(ipAddr.IP) {
+		if ipAddr.Zone != "" || isDisallowedPushIP(ipAddr.IP) {
 			return nil, fmt.Errorf("%w: resolved to disallowed IP", ErrInvalidEndpoint)
 		}
 	}

@@ -65,6 +65,58 @@ type RefundLeg struct {
 	RefundID       string `json:"refund_id,omitempty"`
 	Status         string `json:"status,omitempty"`
 	Settled        bool   `json:"settled,omitempty"`
+	RefundMethod   string `json:"refund_method,omitempty"`
+}
+
+// NormalizeRefundMethod canonicalizes a settlement method reported by payment.refund_settled.
+// Only explicit settlement methods ("BANK_TRANSFER", "ZALOPAY") are preserved; unknown/empty
+// values normalize to "".
+func NormalizeRefundMethod(raw string) string {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case "BANK_TRANSFER":
+		return "BANK_TRANSFER"
+	case "ZALOPAY":
+		return "ZALOPAY"
+	default:
+		return ""
+	}
+}
+
+// ResolveReturnRefundedOutboxSummary derives refund_amount_vnd and refund_method for an
+// order.return_updated(REFUNDED) event strictly from the return request's settled refund legs
+// (or rr.RefundAmountVND when no legs exist). Never infers refund_method from orders.payment_method.
+func ResolveReturnRefundedOutboxSummary(rr db.ReturnRequest) (int64, string) {
+	legs := ParseRefundLegs(rr.RefundLegsJSON)
+	if len(legs) == 0 {
+		return max64(0, rr.RefundAmountVND), ""
+	}
+	var total int64
+	var method string
+	methodMixedOrUnknown := false
+	hasSettled := false
+	for _, leg := range legs {
+		if !leg.Settled {
+			continue
+		}
+		hasSettled = true
+		if leg.AmountVND > 0 {
+			total += leg.AmountVND
+		}
+		m := NormalizeRefundMethod(leg.RefundMethod)
+		if m == "" {
+			methodMixedOrUnknown = true
+			continue
+		}
+		if method == "" {
+			method = m
+		} else if method != m {
+			methodMixedOrUnknown = true
+		}
+	}
+	if !hasSettled || methodMixedOrUnknown {
+		method = ""
+	}
+	return total, method
 }
 
 // ParseRefundLegs decodes persisted refund_legs_json / compensation_refund_legs_json.
@@ -161,11 +213,14 @@ func refundLegStatusRank(st string) int {
 }
 
 // MergeRefundLegs initializes empty existing legs from incoming, or monotonically merges per-leg
-// progress (RefundID, Status, Settled) by IdempotencyKey without ever downgrading settled legs.
+// progress (RefundID, Status, Settled, RefundMethod) by IdempotencyKey without ever downgrading settled legs.
 func MergeRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 	if len(existing) == 0 {
 		out := make([]RefundLeg, len(incoming))
 		copy(out, incoming)
+		for i := range out {
+			out[i].RefundMethod = NormalizeRefundMethod(out[i].RefundMethod)
+		}
 		return out
 	}
 	out := make([]RefundLeg, len(existing))
@@ -191,6 +246,9 @@ func MergeRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 		} else if !cur.Settled && refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
 			cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
 		}
+		if m := NormalizeRefundMethod(inc.RefundMethod); m != "" && strings.TrimSpace(cur.RefundMethod) == "" {
+			cur.RefundMethod = m
+		}
 		out[idx] = cur
 	}
 	return out
@@ -205,6 +263,9 @@ func ReconcileUncreatedRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 	if len(existing) == 0 {
 		out := make([]RefundLeg, len(incoming))
 		copy(out, incoming)
+		for i := range out {
+			out[i].RefundMethod = NormalizeRefundMethod(out[i].RefundMethod)
+		}
 		return out
 	}
 	incByKey := make(map[string]RefundLeg, len(incoming))
@@ -231,6 +292,9 @@ func ReconcileUncreatedRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 				} else if !cur.Settled && refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
 					cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
 				}
+				if m := NormalizeRefundMethod(inc.RefundMethod); m != "" && strings.TrimSpace(cur.RefundMethod) == "" {
+					cur.RefundMethod = m
+				}
 			}
 			out = append(out, cur)
 			continue
@@ -251,6 +315,9 @@ func ReconcileUncreatedRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 		} else if refundLegStatusRank(inc.Status) > refundLegStatusRank(cur.Status) {
 			cur.Status = strings.ToUpper(strings.TrimSpace(inc.Status))
 		}
+		if m := NormalizeRefundMethod(inc.RefundMethod); m != "" {
+			cur.RefundMethod = m
+		}
 		out = append(out, cur)
 	}
 	for _, inc := range incoming {
@@ -258,6 +325,7 @@ func ReconcileUncreatedRefundLegs(existing, incoming []RefundLeg) []RefundLeg {
 		if _, ok := seen[k]; ok || inc.AmountVND <= 0 {
 			continue
 		}
+		inc.RefundMethod = NormalizeRefundMethod(inc.RefundMethod)
 		out = append(out, inc)
 	}
 	return out

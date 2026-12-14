@@ -3047,6 +3047,9 @@ func markMatchingReturnRefundTx(
 		if refundDone {
 			legs[idx].Status = "DONE"
 			legs[idx].Settled = true
+			if m := NormalizeRefundMethod(params.RefundMethod); m != "" {
+				legs[idx].RefundMethod = m
+			}
 		} else if !legs[idx].Settled && refundLegStatusRank("PENDING") > refundLegStatusRank(legs[idx].Status) {
 			legs[idx].Status = "PENDING"
 		}

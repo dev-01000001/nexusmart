@@ -411,6 +411,7 @@ func (s *OrderService) applySettledPaymentRefund(ctx context.Context, eventID, e
 		IdempotencyKey:   payload.IdempotencyKey,
 		AmountVND:        payload.AmountVND,
 		Reason:           payload.Reason,
+		RefundMethod:     payload.Method,
 		IsPostSettlement: payload.IsPostSettlement,
 	}); err != nil {
 		return err
@@ -446,18 +447,15 @@ func (s *OrderService) clawbackCompletedOrderRewardOnRefund(ctx context.Context,
 		return nil
 	}
 
-	var candidates []db.Order
+	var candidates []store.OrderAggregate
 	if agg, err := s.store.GetOrderWithDetails(ctx, targetID); err == nil {
-		candidates = []db.Order{agg.Order}
+		candidates = []store.OrderAggregate{*agg}
 	} else if errors.Is(err, store.ErrNotFound) {
 		aggs, gErr := s.store.ListOrdersByCheckoutGroup(ctx, targetID)
 		if gErr != nil {
 			return fmt.Errorf("list orders for refunded checkout group %s: %w", targetID, gErr)
 		}
-		candidates = make([]db.Order, 0, len(aggs))
-		for _, a := range aggs {
-			candidates = append(candidates, a.Order)
-		}
+		candidates = aggs
 	} else {
 		return fmt.Errorf("load order %s for reward clawback: %w", targetID, err)
 	}
@@ -465,7 +463,8 @@ func (s *OrderService) clawbackCompletedOrderRewardOnRefund(ctx context.Context,
 	compCtx, cancel := detachedCompensationContext(ctx, s.cfg.GRPCCallTimeout)
 	defer cancel()
 
-	for _, ord := range candidates {
+	for _, cand := range candidates {
+		ord := cand.Order
 		if payload.PaymentID != "" && ord.PaymentID != "" && ord.PaymentID != payload.PaymentID {
 			isSur, sErr := s.isAppliedPaidSurchargePayment(ctx, ord.ID, payload.PaymentID)
 			if sErr != nil {
@@ -478,7 +477,22 @@ func (s *OrderService) clawbackCompletedOrderRewardOnRefund(ctx context.Context,
 		if statemachine.StringToStatus(ord.Status) != orderv1.OrderStatus_ORDER_STATUS_COMPLETED {
 			continue
 		}
-		if ord.TotalPayableVND <= 0 || ord.RefundedVND < ord.TotalPayableVND {
+		if ord.TotalPayableVND <= 0 {
+			continue
+		}
+		fullyRefunded := ord.RefundedVND >= ord.TotalPayableVND || strings.EqualFold(ord.PaymentStatus, "REFUNDED")
+		if !fullyRefunded {
+			// R2-ord-04: Match T38 (shouldMarkOrderRefundedForReturnTx) by accounting for any
+			// buyer-borne return shipping fee withheld on a REFUNDED return.
+			retAgg, rErr := s.store.GetReturnRequest(ctx, "", ord.ID)
+			if rErr != nil && !errors.Is(rErr, store.ErrNotFound) {
+				return fmt.Errorf("load return request for order %s reward clawback: %w", ord.ID, rErr)
+			}
+			if rErr == nil && retAgg != nil {
+				fullyRefunded = store.ShouldMarkOrderRefundedForReturn(ord, cand.Timeline, retAgg.Request)
+			}
+		}
+		if !fullyRefunded {
 			continue
 		}
 		if err := s.clawbackCompletedOrderPromotionErr(
