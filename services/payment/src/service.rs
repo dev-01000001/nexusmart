@@ -18,22 +18,23 @@ use crate::domain::{
     compute_post_settlement_refund_split, compute_reconciliation_assign_split,
     compute_reconciliation_topup_shortfall, compute_settlement_split, compute_shop_discount_vnd,
     compute_suborder_refund_amount, decide_cod_allocation_reconciliation,
-    decide_reconciliation_match_action, decide_return_allocation_action,
-    decide_zalopay_cancel_final_state, decide_zalopay_expiry_query_error,
-    decide_zalopay_watchdog_deferral, decide_zalopay_window_exhausted,
-    effective_large_refund_approval_amount_vnd, find_cod_carrier_mismatch,
-    format_seller_ledger_description_with_order_code, format_settlement_note_with_masked_account,
-    has_conflicting_succeeded_payment, is_address_pending_supersede_idempotency_key,
-    is_address_surcharge_idempotency_key, is_address_surcharge_payment, is_online_method,
-    is_payment_already_cancelled_terminal, is_reconciliation_topup_idempotency_key,
-    is_reconciliation_topup_payment, is_released_escrow_status, late_payment_refund_key,
-    normalize_cod_carrier_code, order_cancel_refund_key, order_cancel_surcharge_refund_key,
-    order_expiry_candidate_indices, parse_reconciliation_topup_item_id,
-    payment_status_eligible_for_settlement, plan_cod_shipping_fee_adjustment, plan_initial_payment,
-    plan_reconciliation_refund, reconciliation_channel_matches, reconciliation_overpay_key,
+    decide_cod_row_error_action, decide_reconciliation_match_action,
+    decide_return_allocation_action, decide_zalopay_cancel_final_state,
+    decide_zalopay_expiry_query_error, decide_zalopay_watchdog_deferral,
+    decide_zalopay_window_exhausted, effective_large_refund_approval_amount_vnd,
+    find_cod_carrier_mismatch, format_seller_ledger_description_with_order_code,
+    format_settlement_note_with_masked_account, has_conflicting_succeeded_payment,
+    is_address_pending_supersede_idempotency_key, is_address_surcharge_idempotency_key,
+    is_address_surcharge_payment, is_online_method, is_payment_already_cancelled_terminal,
+    is_reconciliation_topup_idempotency_key, is_reconciliation_topup_payment,
+    is_released_escrow_status, late_payment_refund_key, normalize_cod_carrier_code,
+    order_cancel_refund_key, order_cancel_surcharge_refund_key, order_expiry_candidate_indices,
+    parse_reconciliation_topup_item_id, payment_status_eligible_for_settlement,
+    plan_cod_shipping_fee_adjustment, plan_initial_payment, plan_reconciliation_refund,
+    reconciliation_channel_matches, reconciliation_overpay_key,
     reconciliation_provider_matches_method, reconciliation_refund_key,
     reconciliation_topup_idempotency_key, reconciliation_topup_order_ref,
-    resolve_cod_payment_status, select_payment_for_group_action,
+    resolve_cod_payment_status, resolve_f11_linkage_target, select_payment_for_group_action,
     should_require_large_refund_approval, utc_to_vn_date,
     validate_address_pending_supersede_create_payment, validate_address_surcharge_create_payment,
     validate_adjust_cod_shipping_fee_input, validate_allocations_sum,
@@ -44,32 +45,34 @@ use crate::domain::{
     validate_payout_decision_actor, validate_payout_decision_input,
     validate_payout_idempotency_match, validate_payout_request_input,
     validate_reconciliation_provider_tx_accountable, validate_record_return_shipping_fee,
-    validate_refund_bank_account, validate_refund_eligibility, validate_refund_idempotency_match,
-    validate_resolve_reconciliation_idempotency_match, validate_seller_payout_balance,
-    validate_set_fee_config, validate_settle_refund_idempotency_match,
-    validate_suborder_refund_cap, validate_supersede_allocation_parity_with_mode,
-    validate_supersede_previous_payments_with_mode, validate_surcharge_group_can_create_payment,
-    validate_update_payment_method_config, vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff,
-    AdjustCodShippingFeeInput, AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo,
-    ChannelAttribution, CodAllocationMatchDecision, CodFeeAdjustmentRecord,
-    CodReconciliationRowInput, CreatePaymentInput, CreateRefundInput, CreateRefundOutput,
-    DecideRefundApprovalInput, DecideSellerPayoutInput, GetFeeConfigFilter, GetFeeConfigResult,
-    GetReconciliationRunItemsResult, GroupPaymentSelection, ImportCodReconciliationInput,
-    ListReconciliationQueueResult, ListReconciliationRunsFilter, ListReconciliationRunsResult,
-    ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter, ListSellerLedgerResult,
-    ListSellerPayoutsFilter, ListSellerPayoutsResult, PaymentFeeConfigRecord, PaymentMethod,
-    PaymentMethodConfigRecord, PaymentRecord, PaymentSseEvent, PaymentWithAllocations,
-    PayoutDecision, PostSettlementRefundSplit, ProviderTxAccountingState, ReconciliationActionKind,
-    ReconciliationDecision, ReconciliationItemRecord, ReconciliationQueueItem,
-    ReconciliationRefundPlan, ReconciliationReport, ReconciliationResolvedContext,
-    ReconciliationRunRecord, RecordReturnShippingFeeInput, RecordReturnShippingFeeOutput,
-    RefundRecord, RequestSellerPayoutInput, ResolveReconciliationInput,
-    ResolveReconciliationOutput, ReturnAllocationAction, ReturnFeeBearer, SalesChannel,
-    SellerLedgerAccountFilter, SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput,
-    SettleRefundInput, SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput,
-    SupersedeParityMode, UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction,
-    ZaloPayExpiryQueryErrorDecision, ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind,
-    ZaloPayWindowExhaustedDecision, ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED,
+    validate_refund_bank_account, validate_refund_idempotency_match,
+    validate_resolve_reconciliation_idempotency_match, validate_seller_payout_approval_balance,
+    validate_seller_payout_balance, validate_set_fee_config,
+    validate_settle_refund_idempotency_match, validate_suborder_refund_cap,
+    validate_supersede_allocation_parity_with_mode, validate_supersede_previous_payments_with_mode,
+    validate_surcharge_group_can_create_payment, validate_update_payment_method_config,
+    vn_day_utc_bounds, vn_today, zalopay_late_sweep_backoff, AdjustCodShippingFeeInput,
+    AdjustCodShippingFeeOutput, AssignAmountSplit, AwaitingTopupInfo, ChannelAttribution,
+    CodAllocationMatchDecision, CodFeeAdjustmentRecord, CodReconciliationRowInput,
+    CodRowErrorAction, CreatePaymentInput, CreateRefundInput, CreateRefundOutput,
+    DecideRefundApprovalInput, DecideSellerPayoutInput, F11AllocationLinkageMeta,
+    GetFeeConfigFilter, GetFeeConfigResult, GetReconciliationRunItemsResult, GroupPaymentSelection,
+    ImportCodReconciliationInput, ListReconciliationQueueResult, ListReconciliationRunsFilter,
+    ListReconciliationRunsResult, ListRefundsFilter, ListRefundsResult, ListSellerLedgerFilter,
+    ListSellerLedgerResult, ListSellerPayoutsFilter, ListSellerPayoutsResult,
+    PaymentFeeConfigRecord, PaymentMethod, PaymentMethodConfigRecord, PaymentRecord,
+    PaymentSseEvent, PaymentWithAllocations, PayoutDecision, PostSettlementRefundSplit,
+    ProviderTxAccountingState, ReconciliationActionKind, ReconciliationDecision,
+    ReconciliationItemRecord, ReconciliationQueueItem, ReconciliationRefundPlan,
+    ReconciliationReport, ReconciliationResolvedContext, ReconciliationRunRecord,
+    RecordReturnShippingFeeInput, RecordReturnShippingFeeOutput, RefundRecord,
+    RequestSellerPayoutInput, ResolveReconciliationInput, ResolveReconciliationOutput,
+    ReturnAllocationAction, ReturnFeeBearer, SalesChannel, SellerLedgerAccountFilter,
+    SellerLedgerEntryRecord, SellerPayoutRecord, SetFeeConfigInput, SettleRefundInput,
+    SettleRefundOutput, ShopAllocationRecord, SubmitRefundBankAccountInput, SupersedeParityMode,
+    UpdatePaymentMethodConfigInput, ZaloPayCancelFinalStateAction, ZaloPayExpiryQueryErrorDecision,
+    ZaloPayWatchdogDeferralAction, ZaloPayWatchdogDeferralKind, ZaloPayWindowExhaustedDecision,
+    COD_RECONCILE_DEADLOCK_MAX_RETRIES, ERR_COD_ALREADY_COLLECTED, EVENT_PAYMENT_PAYOUT_DECIDED,
     EVENT_PAYMENT_RECONCILIATION_RESOLVED, PROVIDER_FINAL_STATUS_AMOUNT_MISMATCH,
     PROVIDER_FINAL_STATUS_LATE_REFUND_QUEUED, PROVIDER_FINAL_STATUS_MANUAL_REVIEW,
     PROVIDER_FINAL_STATUS_NOT_PAID, PROVIDER_FINAL_STATUS_PAID_CONFIRMED,
@@ -3374,18 +3377,23 @@ impl PaymentService {
             });
         }
 
-        // D9-bis point 9: locate target payment read-only first, then lock the entire checkout
-        // payment group in ascending id order (`lock_payment_group_tx`) BEFORE locking allocations
-        // and inserting `payment.refunded` with `aggregate_id = payment.order_group_id`.
-        let target_meta: Option<(Uuid, String, String)> = if let Some(pid) = input.payment_id {
-            sqlx::query_as("SELECT id, order_id, order_group_id FROM payments WHERE id = $1")
+        // D9-bis point 9 + R1-pay-03: locate target payment read-only first, then lock the entire
+        // checkout payment group (plus any T27j-linked primary/address-surcharge payment groups
+        // when F11 two-person approval applies) in ascending id order (`lock_payment_groups_tx`)
+        // BEFORE locking allocations and inserting `payment.refunded` with
+        // `aggregate_id = payment.order_group_id`.
+        let target_meta: Option<(Uuid, String, String, String)> =
+            if let Some(pid) = input.payment_id {
+                sqlx::query_as(
+                    "SELECT id, order_id, order_group_id, user_id FROM payments WHERE id = $1",
+                )
                 .bind(pid)
                 .fetch_optional(&mut *tx)
                 .await?
-        } else if !input.order_id.trim().is_empty() {
-            sqlx::query_as(
-                r#"
-                SELECT p.id, p.order_id, p.order_group_id
+            } else if !input.order_id.trim().is_empty() {
+                sqlx::query_as(
+                    r#"
+                SELECT p.id, p.order_id, p.order_group_id, p.user_id
                 FROM payments p
                 LEFT JOIN payment_shop_allocations a ON a.payment_id = p.id
                 WHERE (p.order_id = $1 OR p.order_group_id = $1 OR a.order_id = $1)
@@ -3399,23 +3407,73 @@ impl PaymentService {
                     p.created_at DESC
                 LIMIT 1
                 "#,
-            )
-            .bind(input.order_id.trim())
-            .fetch_optional(&mut *tx)
-            .await?
-        } else {
-            return Err(PaymentError::Validation(
-                "payment_id or order_id is required for refund".to_string(),
-            ));
-        };
+                )
+                .bind(input.order_id.trim())
+                .fetch_optional(&mut *tx)
+                .await?
+            } else {
+                return Err(PaymentError::Validation(
+                    "payment_id or order_id is required for refund".to_string(),
+                ));
+            };
 
-        let Some((target_payment_id, pay_order_id, pay_group_id)) = target_meta else {
+        let Some((target_payment_id, pay_order_id, pay_group_id, pay_user_id)) = target_meta else {
             return Err(PaymentError::NotFound(
                 "payment not found for refund".to_string(),
             ));
         };
 
-        let group = lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?;
+        let group = if input.require_approval_if_large {
+            let mut lock_group_keys: Vec<(String, String)> =
+                vec![(pay_order_id.clone(), pay_group_id.clone())];
+            let pre_alloc_rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+                r#"
+                SELECT order_id, shop_id, order_code
+                FROM payment_shop_allocations
+                WHERE payment_id = $1
+                ORDER BY id ASC
+                "#,
+            )
+            .bind(target_payment_id)
+            .fetch_all(&mut *tx)
+            .await?;
+            let pre_allocs: Vec<F11AllocationLinkageMeta> = pre_alloc_rows
+                .into_iter()
+                .map(|(order_id, shop_id, order_code)| F11AllocationLinkageMeta {
+                    order_id,
+                    shop_id,
+                    order_code,
+                })
+                .collect();
+            if let Some((alloc_order_id, alloc_shop_id, alloc_order_code)) =
+                resolve_f11_linkage_target(
+                    &pre_allocs,
+                    input.order_id.trim(),
+                    &pay_order_id,
+                    &pay_group_id,
+                )
+            {
+                let linked = find_linked_f11_payments_tx(
+                    &mut tx,
+                    alloc_order_id,
+                    alloc_shop_id,
+                    alloc_order_code,
+                    &pay_user_id,
+                )
+                .await?;
+                for (_, linked_oid, linked_gid) in linked {
+                    if !lock_group_keys
+                        .iter()
+                        .any(|(o, g)| o == &linked_oid && g == &linked_gid)
+                    {
+                        lock_group_keys.push((linked_oid, linked_gid));
+                    }
+                }
+            }
+            lock_payment_groups_tx(&mut tx, &lock_group_keys).await?
+        } else {
+            lock_payment_group_tx(&mut tx, &pay_order_id, &pay_group_id).await?
+        };
         let payment = group
             .into_iter()
             .find(|p| p.id == target_payment_id)
@@ -3541,15 +3599,40 @@ impl PaymentService {
             input.amount_vnd,
         )?;
 
-        // F11: Under the payment group lock (strictly serializing concurrent split-refund races),
-        // evaluate 24-hour rolling manual refund total for this payment_id (counting pending_approval
-        // + executed manual refunds, excluding rejected).
+        // F11 + R1-pay-03: Under the linked payment-groups lock (strictly serializing concurrent
+        // split-refund races across primary and `address-surcharge:*` payments), evaluate the
+        // 24-hour rolling manual refund total across all payment_ids linked to the same order
+        // (counting pending_approval + executed manual refunds, excluding rejected).
         if input.require_approval_if_large {
+            let mut rolling_payment_ids: Vec<Uuid> = vec![payment.id];
+            if let Some(alloc) = target_alloc {
+                if let Some(code) = alloc
+                    .order_code
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let linked = find_linked_f11_payments_tx(
+                        &mut tx,
+                        &alloc.order_id,
+                        &alloc.shop_id,
+                        code,
+                        &payment.user_id,
+                    )
+                    .await?;
+                    for (pid, _, _) in linked {
+                        if !rolling_payment_ids.contains(&pid) {
+                            rolling_payment_ids.push(pid);
+                        }
+                    }
+                }
+            }
+
             let rolling_24h_manual_sum_vnd: i64 = sqlx::query_scalar(
                 r#"
                 SELECT COALESCE(SUM(amount_vnd), 0)::BIGINT
                 FROM refunds
-                WHERE payment_id = $1
+                WHERE payment_id = ANY($1)
                   AND requested_by IS NOT NULL
                   AND requested_by <> ''
                   AND NOT is_late_payment
@@ -3557,7 +3640,7 @@ impl PaymentService {
                   AND created_at >= NOW() - INTERVAL '24 hours'
                 "#,
             )
-            .bind(payment.id)
+            .bind(&rolling_payment_ids)
             .fetch_one(&mut *tx)
             .await?;
 
@@ -3991,11 +4074,13 @@ impl PaymentService {
             )));
         };
 
-        validate_refund_eligibility(
+        validate_create_refund_eligibility(
             &payment.method,
             &payment.status,
             payment.amount_vnd,
             target_alloc.map(|a| a.escrow_status.as_str()),
+            refund.amount_vnd,
+            false,
         )?;
 
         let payment_collected_vnd = if payment.method == "COD" && !allocations.is_empty() {
@@ -6123,7 +6208,10 @@ impl PaymentService {
         // ponytail: maker-checker bắt buộc trước khi nối ngân hàng thật
         validate_payout_decision_actor(&payout.requested_by, decided_by)?;
 
-        ledger::lock_seller_payout_accounts_tx(&mut tx, &payout.shop_id).await?;
+        // Lock seller_available, seller_fee_receivable, and seller_payout_hold in ascending
+        // alphabetical order (R1-pay-01 / L-31) to serialize with return-fee debt postings.
+        let (available_vnd, fee_receivable_vnd) =
+            ledger::lock_seller_payout_accounts_tx(&mut tx, &payout.shop_id).await?;
         let channel = ChannelAttribution::storefront(&payout.shop_id)?;
 
         let updated = match input.decision {
@@ -6138,6 +6226,9 @@ impl PaymentService {
                         &live_bank.account_holder_name,
                     )?;
                 }
+                // R1-pay-01 (L-31): Refuse approval if outstanding seller_fee_receivable exceeds
+                // remaining seller_available (do not disburse held funds or auto-offset debt).
+                validate_seller_payout_approval_balance(available_vnd, fee_receivable_vnd)?;
                 let transfer_ref = format!("MOCKBANK-{}", Uuid::new_v4());
                 let rec = sqlx::query_as::<_, SellerPayoutRecord>(
                     r#"
@@ -10735,15 +10826,20 @@ impl PaymentService {
             } else {
                 (idx as i32) + 1
             };
-            match self
-                .process_single_cod_reconciliation_row(
-                    run_id,
-                    run_created_at,
-                    &carrier_code,
-                    line_number,
-                    row,
-                )
-                .await
+            match run_cod_row_with_deadlock_retry(
+                COD_RECONCILE_DEADLOCK_MAX_RETRIES,
+                std::time::Duration::from_millis(25),
+                || {
+                    self.process_single_cod_reconciliation_row(
+                        run_id,
+                        run_created_at,
+                        &carrier_code,
+                        line_number,
+                        row,
+                    )
+                },
+            )
+            .await
             {
                 Ok(CodRowOutcome::Matched { item, matched_vnd }) => {
                     matched_count += 1;
@@ -10765,6 +10861,23 @@ impl PaymentService {
                 Ok(CodRowOutcome::NotDelivered(item)) => {
                     not_delivered_count += 1;
                     items.push(item);
+                }
+                Err(row_err) if row_err.is_pg_deadlock() => {
+                    error!(
+                        run_id = %run_id,
+                        carrier = %carrier_code,
+                        line_number = line_number,
+                        tracking_code = %row.tracking_code.trim(),
+                        error = %row_err,
+                        "COD reconciliation row failed with PostgreSQL deadlock (40P01) after retries; failing run without recording fake missing_local/cod_row_error"
+                    );
+                    let _ = sqlx::query(
+                        "UPDATE reconciliation_runs SET status = 'failed', completed_at = NOW() WHERE id = $1 AND status = 'running'",
+                    )
+                    .bind(run_id)
+                    .execute(&self.pool)
+                    .await;
+                    return Err(row_err);
                 }
                 Err(row_err) => {
                     warn!(
@@ -10967,41 +11080,91 @@ impl PaymentService {
         let mut tx = self.pool.begin().await?;
 
         // Serialize concurrent imports / queue resolutions for this (carrier, tracking_code)
-        // BEFORE locking payment_shop_allocations so the global lock order remains strictly acyclic.
+        // BEFORE locking payments / payment_shop_allocations so the global lock order remains
+        // strictly acyclic (`provider_tx advisory -> payments -> payment_shop_allocations -> ledger_accounts`).
         lock_provider_tx_xact(&mut tx, &cod_tx_id).await?;
 
-        // Primary lookup strictly by tracking_code on live COD allocations.
-        let mut allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+        // R1-pay-02: Discover matching COD payment groups read-only first, then lock `payments`
+        // (`ORDER BY id ASC FOR UPDATE`) BEFORE locking `payment_shop_allocations` so FK checks
+        // (`reconciliation_items` / `reconciliation_queue` -> `payments(id)`) never AB-BA deadlock
+        // with concurrent `payments -> payment_shop_allocations` flows.
+        let mut group_keys: Vec<(String, String)> = sqlx::query_as(
             r#"
-            SELECT a.*
+            SELECT DISTINCT p.order_id, p.order_group_id
             FROM payment_shop_allocations a
             JOIN payments p ON p.id = a.payment_id
             WHERE p.method = 'COD'
               AND p.status <> 'superseded'
               AND a.tracking_code = $1
-            ORDER BY a.id ASC
-            FOR UPDATE OF a
             "#,
         )
         .bind(tracking_code)
         .fetch_all(&mut *tx)
         .await?;
 
-        // E20 fallback: `order_code` is used ONLY when the COD allocation does not yet store a tracking_code.
-        if allocs.is_empty() && !order_code.is_empty() {
-            allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+        // E20 fallback discovery: `order_code` is used ONLY when the COD allocation does not yet store a tracking_code.
+        if group_keys.is_empty() && !order_code.is_empty() {
+            group_keys = sqlx::query_as(
                 r#"
-                SELECT a.*
+                SELECT DISTINCT p.order_id, p.order_group_id
                 FROM payment_shop_allocations a
                 JOIN payments p ON p.id = a.payment_id
                 WHERE p.method = 'COD'
                   AND p.status <> 'superseded'
                   AND COALESCE(BTRIM(a.tracking_code), '') = ''
                   AND (a.order_id = $1 OR a.order_code = $1)
+                "#,
+            )
+            .bind(order_code)
+            .fetch_all(&mut *tx)
+            .await?;
+        }
+
+        let locked_cod_payment_ids: Vec<Uuid> = if group_keys.is_empty() {
+            Vec::new()
+        } else {
+            lock_payment_groups_tx(&mut tx, &group_keys)
+                .await?
+                .into_iter()
+                .filter(|p| p.method == "COD" && p.status != "superseded")
+                .map(|p| p.id)
+                .collect()
+        };
+
+        // Primary lookup strictly by tracking_code on locked live COD payments.
+        let mut allocs = if locked_cod_payment_ids.is_empty() {
+            Vec::new()
+        } else {
+            sqlx::query_as::<_, ShopAllocationRecord>(
+                r#"
+                SELECT a.*
+                FROM payment_shop_allocations a
+                WHERE a.payment_id = ANY($1)
+                  AND a.tracking_code = $2
                 ORDER BY a.id ASC
                 FOR UPDATE OF a
                 "#,
             )
+            .bind(&locked_cod_payment_ids)
+            .bind(tracking_code)
+            .fetch_all(&mut *tx)
+            .await?
+        };
+
+        // E20 fallback: `order_code` is used ONLY when the COD allocation does not yet store a tracking_code.
+        if allocs.is_empty() && !order_code.is_empty() && !locked_cod_payment_ids.is_empty() {
+            allocs = sqlx::query_as::<_, ShopAllocationRecord>(
+                r#"
+                SELECT a.*
+                FROM payment_shop_allocations a
+                WHERE a.payment_id = ANY($1)
+                  AND COALESCE(BTRIM(a.tracking_code), '') = ''
+                  AND (a.order_id = $2 OR a.order_code = $2)
+                ORDER BY a.id ASC
+                FOR UPDATE OF a
+                "#,
+            )
+            .bind(&locked_cod_payment_ids)
             .bind(order_code)
             .fetch_all(&mut *tx)
             .await?;
@@ -12576,6 +12739,75 @@ async fn lock_payment_groups_tx(
     .fetch_all(&mut **tx)
     .await?;
     Ok(rows)
+}
+
+/// Discovers linked `(payment_id, order_id, order_group_id)` rows for F11 rolling-24h aggregation
+/// across a primary order payment and its `address-surcharge:*` payments using the strict T27j
+/// matching rule (`service.rs:5043-5056`): non-empty trimmed `order_code` (case-insensitive) +
+/// exact `shop_id` + exact buyer `payments.user_id` (R1-pay-03).
+async fn find_linked_f11_payments_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    target_order_id: &str,
+    shop_id: &str,
+    order_code: &str,
+    buyer_user_id: &str,
+) -> Result<Vec<(Uuid, String, String)>> {
+    let clean_code = order_code.trim();
+    if clean_code.is_empty() || shop_id.trim().is_empty() || buyer_user_id.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let target_is_surcharge = is_address_surcharge_idempotency_key(Some(target_order_id));
+    let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
+        r#"
+        SELECT DISTINCT p.id, p.order_id, p.order_group_id
+        FROM payment_shop_allocations a
+        JOIN payments p ON p.id = a.payment_id
+        WHERE a.shop_id = $1
+          AND a.order_code IS NOT NULL
+          AND BTRIM(a.order_code) <> ''
+          AND LOWER(BTRIM(a.order_code)) = LOWER($2)
+          AND p.user_id = $3
+          AND ($4::BOOLEAN OR a.order_id LIKE 'address-surcharge:%')
+        "#,
+    )
+    .bind(shop_id)
+    .bind(clean_code)
+    .bind(buyer_user_id)
+    .bind(target_is_surcharge)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows)
+}
+
+/// Runs a COD reconciliation row operation with bounded retry on PostgreSQL deadlock (`40P01`)
+/// and propagates any persistent `40P01` without converting it into a fake row error (R1-pay-02).
+pub async fn run_cod_row_with_deadlock_retry<T, F, Fut>(
+    max_retries: u32,
+    base_backoff: std::time::Duration,
+    mut op: F,
+) -> Result<T>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<T>>,
+{
+    let mut attempt = 0_u32;
+    loop {
+        match op().await {
+            Ok(val) => return Ok(val),
+            Err(err) => match decide_cod_row_error_action(&err, attempt, max_retries) {
+                CodRowErrorAction::RetryDeadlock => {
+                    attempt += 1;
+                    let delay = base_backoff.saturating_mul(attempt);
+                    if !delay.is_zero() {
+                        tokio::time::sleep(delay).await;
+                    }
+                }
+                CodRowErrorAction::FailRunOnDeadlock | CodRowErrorAction::IsolateRowError => {
+                    return Err(err);
+                }
+            },
+        }
+    }
 }
 
 fn build_order_ref_set(order_id: &str, surcharge_refs: &[String]) -> Vec<String> {

@@ -1101,6 +1101,40 @@ pub struct ReconciliationReport {
 /// Maximum number of CSV rows accepted by a single `ImportCodReconciliation` RPC (E20).
 pub const MAX_COD_RECONCILIATION_ROWS: usize = 5000;
 
+/// Maximum retry attempts for a single COD reconciliation row when PostgreSQL reports
+/// `deadlock_detected` (`40P01`) (R1-pay-02).
+pub const COD_RECONCILE_DEADLOCK_MAX_RETRIES: u32 = 3;
+
+/// Decision for handling an error returned while processing a single COD reconciliation row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodRowErrorAction {
+    /// Retry the row transaction after a brief backoff (PostgreSQL deadlock `40P01`).
+    RetryDeadlock,
+    /// Propagate the deadlock error and mark the run failed; never swallow `40P01` as
+    /// `missing_local` or `cod_row_error`.
+    FailRunOnDeadlock,
+    /// Isolate non-deadlock row errors as a manual-review item and continue remaining rows.
+    IsolateRowError,
+}
+
+/// Decides how `execute_cod_reconciliation_run` handles a row-level error at `attempt`
+/// (0-based: `0` is the initial execution, `1..=max_retries` are retries).
+pub fn decide_cod_row_error_action(
+    err: &PaymentError,
+    attempt: u32,
+    max_retries: u32,
+) -> CodRowErrorAction {
+    if err.is_pg_deadlock() {
+        if attempt < max_retries {
+            CodRowErrorAction::RetryDeadlock
+        } else {
+            CodRowErrorAction::FailRunOnDeadlock
+        }
+    } else {
+        CodRowErrorAction::IsolateRowError
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct CodReconciliationRowInput {
     pub line_number: i32,
@@ -1498,6 +1532,30 @@ pub fn validate_seller_payout_balance(
         return Err(PaymentError::InsufficientBalance {
             available_vnd: withdrawable_vnd,
             requested_vnd,
+        });
+    }
+    Ok(())
+}
+
+/// Validates at payout approval time that the shop's remaining `seller_available:<shop>`
+/// balance still covers any outstanding `seller_fee_receivable:<shop>` debt (R1-pay-01 / L-31).
+///
+/// When a payout was requested before a return-shipping fee debt was booked (leaving
+/// `available_vnd < fee_receivable_vnd`), approving the held payout would disburse unencumbered
+/// funds while leaving the platform with uncovered fee debt. Approval is therefore rejected with
+/// `PaymentError::PayoutBlockedByFeeDebt` (`FailedPrecondition("PAYOUT_BLOCKED_BY_FEE_DEBT: ...")`)
+/// so the accountant can reject the payout (returning held funds to `seller_available`) and the
+/// seller can re-request net of debt. Does not auto-offset debt during approval.
+pub fn validate_seller_payout_approval_balance(
+    available_vnd: i64,
+    fee_receivable_vnd: i64,
+) -> Result<()> {
+    let debt_vnd = fee_receivable_vnd.max(0);
+    let remaining_available_vnd = available_vnd.max(0);
+    if debt_vnd > 0 && remaining_available_vnd < debt_vnd {
+        return Err(PaymentError::PayoutBlockedByFeeDebt {
+            available_vnd: remaining_available_vnd,
+            fee_receivable_vnd: debt_vnd,
         });
     }
     Ok(())
@@ -3403,6 +3461,88 @@ pub fn effective_large_refund_approval_amount_vnd(
     } else {
         Ok(amount_vnd)
     }
+}
+
+/// Allocation metadata used to resolve F11 rolling-24h linked payments between a primary order
+/// payment and its `address-surcharge:*` payments (R1-pay-03).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F11AllocationLinkageMeta {
+    pub order_id: String,
+    pub shop_id: String,
+    pub order_code: Option<String>,
+}
+
+/// Resolves the target allocation's `(order_id, shop_id, trimmed_order_code)` for F11
+/// cross-payment linkage discovery before acquiring payment row locks (R1-pay-03).
+/// Returns `None` when no unambiguous target allocation exists or its `order_code` is blank.
+pub fn resolve_f11_linkage_target<'a>(
+    allocs: &'a [F11AllocationLinkageMeta],
+    requested_order_id: &str,
+    payment_order_id: &str,
+    payment_order_group_id: &str,
+) -> Option<(&'a str, &'a str, &'a str)> {
+    let req = requested_order_id.trim();
+    let target = if allocs.is_empty() {
+        None
+    } else if let Some(a) = allocs.iter().find(|a| a.order_id == req) {
+        Some(a)
+    } else if allocs.len() == 1
+        && (req.is_empty() || req == payment_order_id || req == payment_order_group_id)
+    {
+        Some(&allocs[0])
+    } else {
+        None
+    }?;
+    let code = target
+        .order_code
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?;
+    let shop = target.shop_id.trim();
+    if shop.is_empty() {
+        return None;
+    }
+    Some((target.order_id.as_str(), shop, code))
+}
+
+/// Returns `true` when `candidate` allocation belongs to the same F11 refund-approval group as
+/// `target` under the strict T27j matching predicate (`service.rs:5043-5056`): non-empty
+/// case-insensitive trimmed `order_code` + exact `shop_id` + exact buyer `user_id`, scoping
+/// primary targets strictly to peer `address-surcharge:*` allocations (and surcharge targets to
+/// the primary order plus sibling `address-surcharge:*` allocations).
+#[allow(clippy::too_many_arguments)]
+pub fn is_f11_linked_allocation_match(
+    target_order_id: &str,
+    target_shop_id: &str,
+    target_order_code: &str,
+    target_user_id: &str,
+    candidate_order_id: &str,
+    candidate_shop_id: &str,
+    candidate_order_code: Option<&str>,
+    candidate_user_id: &str,
+) -> bool {
+    let t_code = target_order_code.trim();
+    let c_code = candidate_order_code.map(str::trim).unwrap_or("");
+    if t_code.is_empty()
+        || c_code.is_empty()
+        || target_shop_id.trim().is_empty()
+        || target_user_id.trim().is_empty()
+    {
+        return false;
+    }
+    if candidate_shop_id != target_shop_id
+        || candidate_user_id != target_user_id
+        || c_code.to_lowercase() != t_code.to_lowercase()
+    {
+        return false;
+    }
+    let target_is_surcharge = target_order_id
+        .trim()
+        .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX);
+    let candidate_is_surcharge = candidate_order_id
+        .trim()
+        .starts_with(ADDRESS_SURCHARGE_IDEMPOTENCY_PREFIX);
+    target_is_surcharge || candidate_is_surcharge
 }
 
 /// Reports whether a locked `payment_shop_allocations` row belongs to `match_refs`

@@ -1592,24 +1592,33 @@ pub async fn lock_and_get_seller_fee_accounts_tx(
     Ok((pending_vnd, available_vnd, fee_receivable_vnd))
 }
 
-/// Locks `seller_available:<shop_id>` and `seller_payout_hold:<shop_id>` in deterministic
-/// alphabetical order inside an active DB transaction to serialize payout mutations.
+/// Locks `seller_available:<shop_id>`, `seller_fee_receivable:<shop_id>`, and
+/// `seller_payout_hold:<shop_id>` in deterministic alphabetical order
+/// (`seller_available < seller_fee_receivable < seller_payout_hold < seller_pending`) inside an
+/// active DB transaction to serialize payout mutations with fee-receivable postings, and returns
+/// `(available_vnd, fee_receivable_vnd)` (R1-pay-01 / L-31).
 pub async fn lock_seller_payout_accounts_tx(
     tx: &mut Transaction<'_, Postgres>,
     shop_id: &str,
-) -> Result<()> {
+) -> Result<(i64, i64)> {
     let available_acct = account_seller_available(shop_id);
+    let fee_receivable_acct = account_seller_fee_receivable(shop_id);
     let payout_hold_acct = account_seller_payout_hold(shop_id);
 
-    for acct in [&available_acct, &payout_hold_acct] {
+    for (acct, acct_type) in [
+        (&available_acct, "LIABILITY"),
+        (&fee_receivable_acct, "ASSET"),
+        (&payout_hold_acct, "LIABILITY"),
+    ] {
         sqlx::query(
             r#"
             INSERT INTO ledger_accounts (id, account_type, shop_id)
-            VALUES ($1, 'LIABILITY', $2)
+            VALUES ($1, $2, $3)
             ON CONFLICT (id) DO NOTHING
             "#,
         )
         .bind(acct)
+        .bind(acct_type)
         .bind(shop_id)
         .execute(&mut **tx)
         .await?;
@@ -1618,17 +1627,35 @@ pub async fn lock_seller_payout_accounts_tx(
     sqlx::query(
         r#"
         SELECT id FROM ledger_accounts
-        WHERE id IN ($1, $2)
+        WHERE id IN ($1, $2, $3)
         ORDER BY id ASC
         FOR UPDATE
         "#,
     )
     .bind(&available_acct)
+    .bind(&fee_receivable_acct)
     .bind(&payout_hold_acct)
     .fetch_all(&mut **tx)
     .await?;
 
-    Ok(())
+    let row = sqlx::query(
+        r#"
+        SELECT
+            COALESCE(SUM(CASE WHEN account_id = $1 THEN credit_vnd - debit_vnd ELSE 0 END), 0)::BIGINT AS available_vnd,
+            COALESCE(SUM(CASE WHEN account_id = $2 THEN debit_vnd - credit_vnd ELSE 0 END), 0)::BIGINT AS fee_receivable_vnd
+        FROM ledger_entries
+        WHERE account_id IN ($1, $2)
+        "#,
+    )
+    .bind(&available_acct)
+    .bind(&fee_receivable_acct)
+    .fetch_one(&mut **tx)
+    .await?;
+
+    let available_vnd: i64 = row.try_get("available_vnd")?;
+    let fee_receivable_vnd: i64 = row.try_get("fee_receivable_vnd")?;
+
+    Ok((available_vnd, fee_receivable_vnd))
 }
 
 /// Queries available balance inside an active DB transaction (locking the account row to prevent
@@ -2943,8 +2970,8 @@ mod tests {
         use crate::domain::{
             validate_payout_decision_actor, validate_payout_decision_input,
             validate_payout_idempotency_match, validate_payout_request_input,
-            validate_seller_payout_balance, DecideSellerPayoutInput, PayoutDecision,
-            RequestSellerPayoutInput, SellerPayoutRecord,
+            validate_seller_payout_approval_balance, validate_seller_payout_balance,
+            DecideSellerPayoutInput, PayoutDecision, RequestSellerPayoutInput, SellerPayoutRecord,
         };
         use chrono::Utc;
 
@@ -3039,6 +3066,11 @@ mod tests {
                 let now = Utc::now();
                 match input.decision {
                     PayoutDecision::Approve => {
+                        let avail = self.ledger.seller_balance(&payout.shop_id).available_vnd;
+                        let fee_receivable = self
+                            .ledger
+                            .balance_of(&account_seller_fee_receivable(&payout.shop_id));
+                        validate_seller_payout_approval_balance(avail, fee_receivable)?;
                         let draft = build_seller_payout_approve_tx(
                             payout.id,
                             &payout.shop_id,
@@ -3346,6 +3378,132 @@ mod tests {
         assert_ne!(pb1.id, p1.id);
         assert_eq!(pb1.shop_id, shop_b);
         assert_eq!(pb1.amount_vnd, 120_000);
+        assert!(engine.ledger.summary().is_balanced);
+
+        // 12. R1-pay-01: Approving a PENDING payout when outstanding seller_fee_receivable exceeds
+        // remaining seller_available MUST be rejected (funds remain in seller_payout_hold until
+        // accountant rejects and seller re-requests net of debt).
+        let shop_c = "shop-payout-rv1412-01";
+        let sf_c = ChannelAttribution::storefront(shop_c).unwrap();
+        engine
+            .ledger
+            .post(&build_vietqr_confirm_tx(
+                Uuid::new_v4(),
+                500_000,
+                sf_c.clone(),
+            ))
+            .unwrap();
+        engine
+            .ledger
+            .post(
+                &build_escrow_settle_tx("ord-pc", shop_c, 500_000, 0, 500_000, 0, 0, sf_c.clone())
+                    .unwrap(),
+            )
+            .unwrap();
+        engine
+            .ledger
+            .post(&build_escrow_release_tx("ord-pc", shop_c, 500_000, sf_c.clone()).unwrap())
+            .unwrap();
+        let pc1 = engine
+            .request(
+                RequestSellerPayoutInput {
+                    shop_id: shop_c.into(),
+                    amount_vnd: 500_000,
+                    idempotency_key: "key-pc1".into(),
+                    requested_by_user_id: "seller-uc".into(),
+                },
+                true,
+            )
+            .unwrap();
+        // Book 35,000 VND seller return shipping fee while available=0, pending=0 -> receivable=35k.
+        engine
+            .ledger
+            .post(
+                &build_return_shipping_fee_tx(
+                    "ret-pc1",
+                    "ord-pc",
+                    shop_c,
+                    35_000,
+                    crate::domain::ReturnFeeBearer::Seller,
+                    0,
+                    0,
+                    true,
+                    sf_c,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(
+            engine
+                .ledger
+                .balance_of(&account_seller_fee_receivable(shop_c)),
+            35_000
+        );
+        let approve_blocked = engine
+            .decide(DecideSellerPayoutInput {
+                payout_id: pc1.id,
+                decision: PayoutDecision::Approve,
+                reason: String::new(),
+                decided_by_user_id: "accountant-1".into(),
+            })
+            .expect_err("R1-pay-01: Approve MUST fail when seller_fee_receivable (35k) > seller_available (0)");
+        assert!(matches!(
+            approve_blocked,
+            PaymentError::PayoutBlockedByFeeDebt {
+                available_vnd: 0,
+                fee_receivable_vnd: 35_000
+            }
+        ));
+        assert_eq!(
+            engine
+                .ledger
+                .balance_of(&account_seller_payout_hold(shop_c)),
+            500_000
+        );
+        assert_eq!(
+            engine
+                .ledger
+                .balance_of(&account_seller_fee_receivable(shop_c)),
+            35_000
+        );
+
+        // Reject returns 500k to available -> seller re-requests 465k (net of 35k debt) -> Approve succeeds.
+        let pc1_rej = engine
+            .decide(DecideSellerPayoutInput {
+                payout_id: pc1.id,
+                decision: PayoutDecision::Reject,
+                reason: "outstanding fee debt".into(),
+                decided_by_user_id: "accountant-1".into(),
+            })
+            .unwrap();
+        assert_eq!(pc1_rej.status, "REJECTED");
+        let pc2 = engine
+            .request(
+                RequestSellerPayoutInput {
+                    shop_id: shop_c.into(),
+                    amount_vnd: 465_000,
+                    idempotency_key: "key-pc2".into(),
+                    requested_by_user_id: "seller-uc".into(),
+                },
+                true,
+            )
+            .unwrap();
+        let pc2_ok = engine
+            .decide(DecideSellerPayoutInput {
+                payout_id: pc2.id,
+                decision: PayoutDecision::Approve,
+                reason: String::new(),
+                decided_by_user_id: "accountant-1".into(),
+            })
+            .unwrap();
+        assert_eq!(pc2_ok.status, "COMPLETED");
+        assert_eq!(engine.ledger.seller_balance(shop_c).available_vnd, 35_000);
+        assert_eq!(
+            engine
+                .ledger
+                .balance_of(&account_seller_fee_receivable(shop_c)),
+            35_000
+        );
         assert!(engine.ledger.summary().is_balanced);
     }
 }

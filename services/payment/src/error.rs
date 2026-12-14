@@ -39,6 +39,12 @@ pub enum PaymentError {
     #[error("payout pending exists: {0}")]
     PayoutPendingExists(String),
 
+    #[error("payout approval blocked by outstanding seller fee debt: available={available_vnd} fee_receivable={fee_receivable_vnd}")]
+    PayoutBlockedByFeeDebt {
+        available_vnd: i64,
+        fee_receivable_vnd: i64,
+    },
+
     #[error("bank account not ready: {0}")]
     BankAccountNotReady(String),
 
@@ -77,6 +83,7 @@ impl PaymentError {
             | Self::ReconciliationTopupNotApplicable(_)
             | Self::InsufficientBalance { .. }
             | Self::PayoutPendingExists(_)
+            | Self::PayoutBlockedByFeeDebt { .. }
             | Self::RefundExceedsPaid { .. }
             | Self::ProviderUnsupported(_) => StatusCode::CONFLICT,
             Self::BankAccountNotReady(_) => StatusCode::PRECONDITION_FAILED,
@@ -102,6 +109,7 @@ impl PaymentError {
             Self::LedgerInvariant(_) => "LEDGER_INVARIANT_ERROR",
             Self::InsufficientBalance { .. } => "INSUFFICIENT_BALANCE",
             Self::PayoutPendingExists(_) => "PAYOUT_PENDING_EXISTS",
+            Self::PayoutBlockedByFeeDebt { .. } => "PAYOUT_BLOCKED_BY_FEE_DEBT",
             Self::BankAccountNotReady(_) => "BANK_ACCOUNT_NOT_READY",
             Self::RefundExceedsPaid { .. } => "REFUND_EXCEEDS_PAID",
             Self::Provider(_) => "PROVIDER_ERROR",
@@ -133,6 +141,12 @@ impl PaymentError {
             Self::PayoutPendingExists(m) => {
                 tonic::Status::failed_precondition(format!("PAYOUT_PENDING_EXISTS: {m}"))
             }
+            Self::PayoutBlockedByFeeDebt {
+                available_vnd,
+                fee_receivable_vnd,
+            } => tonic::Status::failed_precondition(format!(
+                "PAYOUT_BLOCKED_BY_FEE_DEBT: available_vnd={available_vnd} fee_receivable_vnd={fee_receivable_vnd}; reject payout so seller can re-request net of outstanding fee debt"
+            )),
             Self::BankAccountNotReady(m) => {
                 tonic::Status::failed_precondition(format!("BANK_ACCOUNT_NOT_READY: {m}"))
             }
@@ -152,6 +166,23 @@ impl PaymentError {
             Self::Internal(m) => tonic::Status::internal(m.clone()),
         }
     }
+
+    /// Returns `true` when this error wraps a PostgreSQL deadlock (`SQLSTATE 40P01`).
+    pub fn is_pg_deadlock(&self) -> bool {
+        matches!(
+            self,
+            Self::Database(sqlx::Error::Database(db_err))
+                if is_pg_deadlock_sqlstate(db_err.code().as_deref())
+        )
+    }
+}
+
+/// PostgreSQL SQLSTATE code for `deadlock_detected`.
+pub const PG_SQLSTATE_DEADLOCK_DETECTED: &str = "40P01";
+
+/// Returns `true` when `sqlstate` is PostgreSQL's `deadlock_detected` (`40P01`).
+pub fn is_pg_deadlock_sqlstate(sqlstate: Option<&str>) -> bool {
+    sqlstate == Some(PG_SQLSTATE_DEADLOCK_DETECTED)
 }
 
 impl IntoResponse for PaymentError {
@@ -242,6 +273,15 @@ mod tests {
                 PaymentError::PayoutPendingExists("one pending per shop".into()),
                 StatusCode::CONFLICT,
                 "PAYOUT_PENDING_EXISTS",
+                tonic::Code::FailedPrecondition,
+            ),
+            (
+                PaymentError::PayoutBlockedByFeeDebt {
+                    available_vnd: 0,
+                    fee_receivable_vnd: 35_000,
+                },
+                StatusCode::CONFLICT,
+                "PAYOUT_BLOCKED_BY_FEE_DEBT",
                 tonic::Code::FailedPrecondition,
             ),
             (
@@ -363,6 +403,13 @@ mod tests {
             .to_tonic_status()
             .message()
             .starts_with("PAYOUT_PENDING_EXISTS: "));
+        assert!(PaymentError::PayoutBlockedByFeeDebt {
+            available_vnd: 0,
+            fee_receivable_vnd: 35_000,
+        }
+        .to_tonic_status()
+        .message()
+        .starts_with("PAYOUT_BLOCKED_BY_FEE_DEBT: "));
         assert!(PaymentError::BankAccountNotReady("locked".into())
             .to_tonic_status()
             .message()
