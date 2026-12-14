@@ -7,6 +7,7 @@ WORKDIR /app/web
 
 COPY web/package.json web/package-lock.json ./
 COPY web/scripts/patch-next-middleware-body.mjs ./scripts/patch-next-middleware-body.mjs
+COPY web/scripts/patch-next-react-replay-hydration.mjs ./scripts/patch-next-react-replay-hydration.mjs
 RUN npm ci --no-audit --no-fund
 
 FROM node:24-alpine AS builder
