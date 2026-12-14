@@ -125,6 +125,9 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		return nil, profileValidationErr("display_name", "Tên trợ lý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 	}
 	displayName := strings.TrimSpace(in.DisplayName)
+	if strings.ContainsAny(displayName, "<>") {
+		return nil, profileValidationErr("display_name", "Tên trợ lý không được chứa ký tự < hoặc >.")
+	}
 	if utf8.RuneCountInString(displayName) > maxProfileDisplayNameRunes {
 		return nil, profileValidationErr("display_name", fmt.Sprintf("Tên trợ lý tối đa %d ký tự.", maxProfileDisplayNameRunes))
 	}
@@ -154,6 +157,9 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 		}
 		p := strings.TrimSpace(raw)
+		if strings.ContainsAny(p, "<>") {
+			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự < hoặc >.")
+		}
 		n := utf8.RuneCountInString(p)
 		if n == 0 || n > maxProfileStarterPromptRunes {
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), fmt.Sprintf("Câu gợi ý phải từ 1 đến %d ký tự.", maxProfileStarterPromptRunes))
@@ -190,6 +196,9 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), "Chủ đề chuyển cho nhân viên cửa hàng không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 		}
 		t := strings.TrimSpace(raw)
+		if strings.ContainsAny(t, "<>") {
+			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), "Chủ đề chuyển cho nhân viên cửa hàng không được chứa ký tự < hoặc >.")
+		}
 		n := utf8.RuneCountInString(t)
 		if n == 0 || n > maxProfileCustomTopicRunes {
 			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), fmt.Sprintf("Chủ đề chuyển cho nhân viên cửa hàng phải từ 1 đến %d ký tự.", maxProfileCustomTopicRunes))
@@ -465,8 +474,24 @@ func profileValidationErr(fieldPath, reason string) error {
 	return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", fieldPath+": "+reason, 0)
 }
 
+func isInvisibleFormatRune(r rune) bool {
+	return unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f'
+}
+
+func stripInvisibleFormatRunes(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if isInvisibleFormatRune(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 func isImpersonatingDisplayName(name string) bool {
-	norm := textnorm.NormalizeSearchText(name)
+	norm := textnorm.NormalizeSearchText(stripInvisibleFormatRunes(name))
 	if norm == "" {
 		return false
 	}
@@ -484,7 +509,7 @@ func isImpersonatingDisplayName(name string) bool {
 
 func containsControlChar(s string) bool {
 	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || unicode.IsControl(r) {
+		if r == '\r' || r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029' || unicode.IsControl(r) || isInvisibleFormatRune(r) {
 			return true
 		}
 	}
@@ -496,14 +521,10 @@ func stripControlCharsToSingleLine(s string) string {
 	b.Grow(len(s))
 	lastSpace := false
 	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || unicode.IsControl(r) {
-			if !lastSpace {
-				b.WriteByte(' ')
-				lastSpace = true
-			}
+		if isInvisibleFormatRune(r) {
 			continue
 		}
-		if unicode.IsSpace(r) {
+		if r == '\r' || r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029' || unicode.IsControl(r) || unicode.IsSpace(r) {
 			if !lastSpace {
 				b.WriteByte(' ')
 				lastSpace = true
@@ -517,11 +538,12 @@ func stripControlCharsToSingleLine(s string) string {
 }
 
 func containsDisallowedLinkOrDomain(s string) bool {
-	if profileSchemeRe.MatchString(s) {
+	cleaned := stripInvisibleFormatRunes(s)
+	if profileSchemeRe.MatchString(cleaned) {
 		return true
 	}
-	if profileMarkdownLinkRe.MatchString(s) {
+	if profileMarkdownLinkRe.MatchString(cleaned) {
 		return true
 	}
-	return profileDomainRe.MatchString(strings.ToLower(s))
+	return profileDomainRe.MatchString(strings.ToLower(cleaned))
 }

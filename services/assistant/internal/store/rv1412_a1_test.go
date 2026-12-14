@@ -192,3 +192,91 @@ func TestRV1412_A1_Store_Postgres(t *testing.T) {
 	}
 	runRV1412A1StoreSuite(t, store.NewPGStore(pool))
 }
+
+func runRV1412A1S3FeedbackQualityStatsSuite(t *testing.T, st store.Store) {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	pvKey := "pv-s3-01-" + uuid.NewString()[:8]
+	shopID := "shop-s3-01-" + uuid.NewString()[:8]
+
+	realConvID := uuid.NewString()
+	previewConvID := uuid.NewString()
+	fakeConvID := "00000000-0000-0000-0000-" + uuid.NewString()[:12]
+
+	for _, c := range []store.Conversation{
+		{ID: realConvID, UserID: "buyer-s3", ShopID: shopID, IsPreview: false, CreatedAt: now.Add(-10 * time.Minute), UpdatedAt: now.Add(-10 * time.Minute)},
+		{ID: previewConvID, UserID: "seller-s3", ShopID: shopID, IsPreview: true, CreatedAt: now.Add(-9 * time.Minute), UpdatedAt: now.Add(-9 * time.Minute)},
+	} {
+		if _, err := st.EnsureConversation(ctx, c); err != nil {
+			t.Fatalf("EnsureConversation(%s): %v", c.ID, err)
+		}
+	}
+
+	realMsgID := uuid.NewString()
+	previewMsgID := uuid.NewString()
+	if err := st.SaveMessage(ctx, store.Message{ID: realMsgID, ConversationID: realConvID, Role: "assistant", Content: "Câu trả lời thật", CreatedAt: now.Add(-10 * time.Minute)}); err != nil {
+		t.Fatalf("SaveMessage real: %v", err)
+	}
+	if err := st.SaveMessage(ctx, store.Message{ID: previewMsgID, ConversationID: previewConvID, Role: "assistant", Content: "Câu trả lời preview", CreatedAt: now.Add(-9 * time.Minute)}); err != nil {
+		t.Fatalf("SaveMessage preview: %v", err)
+	}
+
+	// 1. S3-01 exploit: non-existent conversation_id + preview message_id -> MUST be excluded.
+	// 2. S3-01 exploit: real non-preview conversation_id + preview message_id -> MUST be excluded.
+	// 3. Preview conversation_id + real message_id -> MUST be excluded.
+	// 4. Empty conversation_id + preview message_id -> MUST be excluded.
+	// 5. Real conversation_id + real message_id -> MUST be counted (the only row counted).
+	rows := []store.Feedback{
+		{ConversationID: fakeConvID, MessageID: previewMsgID, UserID: "seller-s3", Helpful: false, PromptVersion: pvKey, Model: "mock", CreatedAt: now.Add(-5 * time.Minute)},
+		{ConversationID: realConvID, MessageID: previewMsgID, UserID: "seller-s3", Helpful: false, PromptVersion: pvKey, Model: "mock", CreatedAt: now.Add(-4 * time.Minute)},
+		{ConversationID: previewConvID, MessageID: realMsgID, UserID: "seller-s3", Helpful: false, PromptVersion: pvKey, Model: "mock", CreatedAt: now.Add(-3 * time.Minute)},
+		{ConversationID: "", MessageID: previewMsgID, UserID: "seller-s3", Helpful: false, PromptVersion: pvKey, Model: "mock", CreatedAt: now.Add(-2 * time.Minute)},
+		{ConversationID: realConvID, MessageID: realMsgID, UserID: "buyer-s3", Helpful: true, PromptVersion: pvKey, Model: "mock", CreatedAt: now.Add(-1 * time.Minute)},
+	}
+	for i, fb := range rows {
+		if err := st.SaveFeedback(ctx, fb); err != nil {
+			t.Fatalf("SaveFeedback[%d]: %v", i, err)
+		}
+	}
+
+	buckets, err := st.GetFeedbackQualityStats(ctx, now.Add(-time.Hour), now.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("GetFeedbackQualityStats: %v", err)
+	}
+	var matched *store.FeedbackQualityBucket
+	for i := range buckets {
+		if buckets[i].PromptVersion == pvKey {
+			matched = &buckets[i]
+			break
+		}
+	}
+	if matched == nil || matched.TotalFeedback != 1 || matched.HelpfulCount != 1 || matched.UnhelpfulCount != 0 {
+		t.Fatalf("S3-01 GetFeedbackQualityStats leaked preview message_id feedback: got %+v, want Total=1 Helpful=1 Unhelpful=0", matched)
+	}
+}
+
+func TestRV1412_A1_S3_01_GetFeedbackQualityStatsExcludesPreviewByMessageID_Memory(t *testing.T) {
+	t.Parallel()
+	runRV1412A1S3FeedbackQualityStatsSuite(t, store.NewMemoryStore())
+}
+
+func TestRV1412_A1_S3_01_GetFeedbackQualityStatsExcludesPreviewByMessageID_Postgres(t *testing.T) {
+	dsn := strings.TrimSpace(os.Getenv("TEST_ASSISTANT_DB_URL"))
+	if dsn == "" {
+		t.Skip("TEST_ASSISTANT_DB_URL not set; skipping real Postgres integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("pgxpool.New: %v", err)
+	}
+	defer pool.Close()
+
+	if err := migrations.Apply(ctx, pool); err != nil {
+		t.Fatalf("migrations.Apply: %v", err)
+	}
+	runRV1412A1S3FeedbackQualityStatsSuite(t, store.NewPGStore(pool))
+}

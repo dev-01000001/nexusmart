@@ -183,10 +183,11 @@ func (s *PGStore) GetFeedbackQualityStats(ctx context.Context, from, to time.Tim
 			COUNT(*) FILTER (WHERE f.helpful = FALSE)::BIGINT AS unhelpful_count
 		FROM assistant_feedback f
 		LEFT JOIN assistant_conversations c ON c.id = f.conversation_id AND f.conversation_id <> ''
-		LEFT JOIN assistant_messages m ON m.id = f.message_id AND f.message_id <> '' AND f.conversation_id = ''
+		LEFT JOIN assistant_messages m ON m.id = f.message_id AND f.message_id <> ''
 		LEFT JOIN assistant_conversations mc ON mc.id = m.conversation_id
 		WHERE f.created_at >= $1 AND f.created_at <= $2
-		  AND COALESCE(c.is_preview, mc.is_preview, FALSE) = FALSE
+		  AND NOT COALESCE(c.is_preview, FALSE)
+		  AND NOT COALESCE(mc.is_preview, FALSE)
 		GROUP BY 1, 2
 		ORDER BY total_feedback DESC, prompt_version ASC, model ASC
 	`, from.UTC(), to.UTC())

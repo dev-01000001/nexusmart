@@ -1259,7 +1259,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		maxSuggestHistoryTotal     = 6000
 	)
 	rawCustomerMsg := strings.TrimSpace(req.CustomerMessage)
-	if rawCustomerMsg == "" {
+	if stripControlCharsToSingleLine(rawCustomerMsg) == "" {
 		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "customer_message is required", 0)
 	}
 	if len([]rune(rawCustomerMsg)) > maxSuggestCustomerMsgRunes {
@@ -1281,6 +1281,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 			injectionDetected = true
 		}
 	}
+	sanitizedCustomerMsg = sanitizeSuggestPromptText(sanitizedCustomerMsg)
 
 	historySrc := req.History
 	if len(historySrc) > maxSuggestHistoryMessages {
@@ -1309,6 +1310,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 				body = hRes.SanitizedText
 			}
 		}
+		body = sanitizeSuggestPromptText(body)
 		sender, senderKnown := normalizeSuggestHistorySender(h.Sender)
 		if !senderKnown && s.guardrail != nil && strings.TrimSpace(h.Sender) != "" {
 			sRes := s.guardrail.SanitizeUntrustedData("chat_message", h.Sender)
@@ -1606,6 +1608,16 @@ func normalizeSuggestHistorySender(raw string) (string, bool) {
 	default:
 		return "buyer", false
 	}
+}
+
+var suggestPromptAngleEscaper = strings.NewReplacer("<", "&lt;", ">", "&gt;")
+
+func sanitizeSuggestPromptText(s string) string {
+	single := stripControlCharsToSingleLine(s)
+	if single == "" {
+		return ""
+	}
+	return suggestPromptAngleEscaper.Replace(single)
 }
 
 func requireVerifiedSeller(cc tools.CallContext) error {

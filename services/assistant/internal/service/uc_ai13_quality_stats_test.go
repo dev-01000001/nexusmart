@@ -79,11 +79,31 @@ func TestUCAI13_FeedbackRecordsVersionModelMetricsAndAggregatesQualityStats(t *t
 		Now:     func() time.Time { return now },
 	})
 
+	if _, err := st.EnsureConversation(ctx, store.Conversation{
+		ID:        "conv-1",
+		UserID:    "buyer-1",
+		ShopID:    "shop-1",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("EnsureConversation: %v", err)
+	}
+
 	// Submit 3 helpful + 1 unhelpful feedback entries -> recorded with prompt_v1 / mock and Prometheus counter incremented.
 	for i, helpful := range []bool{true, true, true, false} {
+		msgID := "msg-" + string(rune('1'+i))
+		if err := st.SaveMessage(ctx, store.Message{
+			ID:             msgID,
+			ConversationID: "conv-1",
+			Role:           llm.RoleAssistant,
+			Content:        "Trả lời thử nghiệm",
+			CreatedAt:      now,
+		}); err != nil {
+			t.Fatalf("SaveMessage(%d): %v", i, err)
+		}
 		if err := svc.SubmitFeedback(ctx, "buyer-1", FeedbackRequest{
 			ConversationID: "conv-1",
-			MessageID:      "msg-" + string(rune('1'+i)),
+			MessageID:      msgID,
 			Helpful:        helpful,
 			Comment:        "Phản hồi thử nghiệm",
 		}); err != nil {

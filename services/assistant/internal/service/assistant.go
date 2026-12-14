@@ -311,33 +311,46 @@ func (s *Service) SubmitFeedback(ctx context.Context, userID string, req Feedbac
 		return nil
 	}
 	callerID := strings.TrimSpace(userID)
-	var conv *store.Conversation
+	var convByID *store.Conversation
 	if convID != "" {
 		found, err := s.store.GetConversation(ctx, convID)
 		if err != nil {
-			if !errors.Is(err, store.ErrNotFound) {
-				return fmt.Errorf("lookup conversation for feedback: %w", err)
+			if errors.Is(err, store.ErrNotFound) {
+				return newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy hội thoại để gửi phản hồi.", 0)
 			}
-		} else {
-			conv = found
+			return fmt.Errorf("lookup conversation for feedback: %w", err)
 		}
-	} else if msgID != "" {
+		convByID = found
+	}
+	var convByMsg *store.Conversation
+	if msgID != "" {
 		found, err := s.store.GetConversationByMessageID(ctx, msgID)
 		if err != nil {
-			if !errors.Is(err, store.ErrNotFound) {
-				return fmt.Errorf("lookup conversation by message for feedback: %w", err)
+			if errors.Is(err, store.ErrNotFound) {
+				return newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy tin nhắn để gửi phản hồi.", 0)
 			}
-		} else {
-			conv = found
+			return fmt.Errorf("lookup conversation by message for feedback: %w", err)
 		}
+		convByMsg = found
 	}
-	if conv != nil {
-		if conv.IsPreview {
-			return newDomainErr(ErrInvalidArgument, "PREVIEW_FEEDBACK_NOT_ALLOWED", "Phiên chạy thử không hỗ trợ gửi đánh giá phản hồi.", 0)
-		}
-		if strings.TrimSpace(conv.UserID) != "" && conv.UserID != callerID {
-			return newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền gửi phản hồi cho hội thoại này.", 0)
-		}
+	if convByID != nil && convByMsg != nil && convByID.ID != convByMsg.ID {
+		return newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Tin nhắn không thuộc hội thoại đã chọn.", 0)
+	}
+	conv := convByID
+	if conv == nil {
+		conv = convByMsg
+	}
+	if conv == nil {
+		return newDomainErr(ErrNotFound, "NOT_FOUND", "Không tìm thấy hội thoại để gửi phản hồi.", 0)
+	}
+	if conv.IsPreview {
+		return newDomainErr(ErrInvalidArgument, "PREVIEW_FEEDBACK_NOT_ALLOWED", "Phiên chạy thử không hỗ trợ gửi đánh giá phản hồi.", 0)
+	}
+	if strings.TrimSpace(conv.UserID) == "" || callerID == "" || strings.TrimSpace(conv.UserID) != callerID {
+		return newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền gửi phản hồi cho hội thoại này.", 0)
+	}
+	if convID == "" {
+		convID = conv.ID
 	}
 	if err := s.store.SaveFeedback(ctx, store.Feedback{
 		ConversationID: convID,

@@ -205,13 +205,16 @@ func (m *MemoryStore) GetFeedbackQualityStats(_ context.Context, from, to time.T
 		if ts.Before(fromUTC) || ts.After(toUTC) {
 			continue
 		}
-		convID := strings.TrimSpace(fb.ConversationID)
-		if convID == "" && strings.TrimSpace(fb.MessageID) != "" {
-			convID = msgConv[strings.TrimSpace(fb.MessageID)]
-		}
-		if convID != "" {
+		if convID := strings.TrimSpace(fb.ConversationID); convID != "" {
 			if conv, ok := m.conversations[convID]; ok && conv.IsPreview {
 				continue
+			}
+		}
+		if msgID := strings.TrimSpace(fb.MessageID); msgID != "" {
+			if msgConvID := msgConv[msgID]; msgConvID != "" {
+				if conv, ok := m.conversations[msgConvID]; ok && conv.IsPreview {
+					continue
+				}
 			}
 		}
 		pv := strings.TrimSpace(fb.PromptVersion)

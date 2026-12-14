@@ -266,7 +266,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				slog.Int64("strikes", abuseDec.Strikes),
 			)
 			if cc.Preview {
-				s.ensurePreviewConversation(ctx, convID, cc)
+				convID = s.ensurePreviewConversation(ctx, convID, cc)
 			}
 			s.recordUsageLogWithConv(ctx, cc.UserID, cc.ShopID, convID, "chat", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
 			return newDomainErr(
@@ -305,7 +305,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject)
 			if strikeErr == nil && strikeDec.Locked {
 				if cc.Preview {
-					s.ensurePreviewConversation(ctx, convID, cc)
+					convID = s.ensurePreviewConversation(ctx, convID, cc)
 				}
 				s.recordUsageLogWithConv(ctx, cc.UserID, cc.ShopID, convID, "chat", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
 				return newDomainErr(
@@ -643,7 +643,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			s.reconcileQuotaForShop(cleanupCtx, subject, cc.ShopID, estimatedTokens, totalUsage, shopCostLimit)
 			quotaReconciled = true
 			if cc.Preview {
-				s.ensurePreviewConversation(cleanupCtx, convID, cc)
+				convID = s.ensurePreviewConversation(cleanupCtx, convID, cc)
 			}
 			s.recordUsageLogWithConv(cleanupCtx, cc.UserID, cc.ShopID, convID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
 			cleanupCancel()
@@ -1145,12 +1145,12 @@ func (s *Service) resolveOwnedConversationID(ctx context.Context, cc tools.CallC
 	return convID
 }
 
-func (s *Service) ensurePreviewConversation(ctx context.Context, convID string, cc tools.CallContext) {
+func (s *Service) ensurePreviewConversation(ctx context.Context, convID string, cc tools.CallContext) string {
 	if s.store == nil || convID == "" || !cc.Preview {
-		return
+		return convID
 	}
 	now := s.now().UTC()
-	_, _ = s.store.EnsureConversation(ctx, store.Conversation{
+	_, err := s.store.EnsureConversation(ctx, store.Conversation{
 		ID:        convID,
 		UserID:    cc.UserID,
 		ShopID:    cc.ShopID,
@@ -1158,6 +1158,28 @@ func (s *Service) ensurePreviewConversation(ctx context.Context, convID string, 
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
+	if errors.Is(err, store.ErrConversationOwnershipMismatch) {
+		newConvID := uuid.NewString()
+		s.logger.WarnContext(ctx, "preview conversation_id ownership mismatch; allocating new conversation",
+			slog.String("shop_id", cc.ShopID),
+		)
+		if _, createErr := s.store.EnsureConversation(ctx, store.Conversation{
+			ID:        newConvID,
+			UserID:    cc.UserID,
+			ShopID:    cc.ShopID,
+			IsPreview: true,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}); createErr != nil {
+			s.logger.WarnContext(ctx, "failed to create replacement preview assistant conversation", slog.String("error", createErr.Error()))
+			return newConvID
+		}
+		return newConvID
+	}
+	if err != nil {
+		s.logger.WarnContext(ctx, "failed to ensure preview assistant conversation", slog.String("error", err.Error()))
+	}
+	return convID
 }
 
 func (s *Service) persistChatTurn(
@@ -1475,16 +1497,28 @@ func buildChatSystemPromptPartsWithProfile(
 		if !prof.KnowledgeDisabled {
 			for _, raw := range prof.HandoffCustomTopics {
 				clean := stripControlCharsToSingleLine(raw)
-				if clean == "" {
+				if clean == "" || strings.ContainsAny(clean, "<>") || profileSystemColonRe.MatchString(clean) {
 					continue
 				}
 				if g != nil {
+					chk := g.CheckUserInput(clean)
+					if chk.Blocked || !chk.Allowed {
+						continue
+					}
 					san := g.SanitizeUntrustedData("handoff_topics", clean)
-					clean = stripControlCharsToSingleLine(san.SanitizedText)
+					if san.InjectionFound {
+						continue
+					}
+					filtered, redacted := g.FilterOutput(san.SanitizedText)
+					if redacted {
+						continue
+					}
+					clean = stripControlCharsToSingleLine(filtered)
 				}
-				if clean != "" && !isSanitizedPlaceholderOnly(clean) {
-					customLabels = append(customLabels, clean)
+				if clean == "" || strings.ContainsAny(clean, "<>") || isSanitizedPlaceholderOnly(clean) || profileSystemColonRe.MatchString(clean) {
+					continue
 				}
+				customLabels = append(customLabels, clean)
 			}
 		}
 		if len(presetLabels) > 0 || len(customLabels) > 0 {
@@ -1766,22 +1800,27 @@ func sanitizePromptAssistantDisplayName(raw string, knowledgeDisabled bool, g gu
 	if knowledgeDisabled {
 		return defaultAssistantDisplayName
 	}
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	base := stripControlCharsToSingleLine(raw)
+	if base == "" {
 		return defaultAssistantDisplayName
 	}
+	candidate := base
 	if g != nil {
-		chk := g.CheckUserInput(trimmed)
-		_, redacted := g.FilterOutput(trimmed)
-		san := g.SanitizeUntrustedData("assistant_name", trimmed)
-		if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(trimmed) {
+		chk := g.CheckUserInput(base)
+		_, redacted := g.FilterOutput(base)
+		san := g.SanitizeUntrustedData("assistant_name", base)
+		if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(base) {
 			return defaultAssistantDisplayName
 		}
-	} else if profileSystemColonRe.MatchString(trimmed) {
+		candidate = san.SanitizedText
+		if _, postRedacted := g.FilterOutput(candidate); postRedacted || profileSystemColonRe.MatchString(candidate) {
+			return defaultAssistantDisplayName
+		}
+	} else if profileSystemColonRe.MatchString(base) {
 		return defaultAssistantDisplayName
 	}
-	clean := stripControlCharsToSingleLine(trimmed)
-	if clean == "" || strings.ContainsAny(clean, "<>") {
+	clean := stripControlCharsToSingleLine(candidate)
+	if clean == "" || strings.ContainsAny(clean, "<>") || isSanitizedPlaceholderOnly(clean) {
 		return defaultAssistantDisplayName
 	}
 	return truncateRunes(clean, maxProfileDisplayNameRunes)
