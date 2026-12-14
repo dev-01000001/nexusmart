@@ -777,7 +777,9 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 			if rtErr != nil && !isNotFoundErr(rtErr) {
 				return rtErr
 			}
-			if rtErr == nil && rt.UserID == u.ID && rt.RevokedAt == nil && !revokedAt.After(rt.ExpiresAt) {
+			if rtErr == nil && rt.UserID == u.ID && rt.RevokedAt == nil &&
+				!revokedAt.After(rt.ExpiresAt) &&
+				(rt.ExpiresCapAt == nil || !revokedAt.After(*rt.ExpiresCapAt)) {
 				rPlain, rHash, genErr := generateOpaqueToken()
 				if genErr != nil {
 					return genErr
@@ -805,15 +807,17 @@ func (s *Server) ChangePassword(ctx context.Context, req *userv1.ChangePasswordR
 					if ip == "" {
 						ip = rt.IPAddress
 					}
+					nextExpiresAt, nextExpiresCapAt := cappedRefreshExpiry(revokedAt, s.opts.RefreshTTL, rt.ExpiresCapAt)
 					if _, crErr := q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
-						ID:         newID,
-						UserID:     u.ID,
-						FamilyID:   rt.FamilyID,
-						TokenHash:  rHash,
-						ExpiresAt:  revokedAt.Add(s.opts.RefreshTTL),
-						UserAgent:  ua,
-						IPAddress:  ip,
-						LastUsedAt: revokedAt,
+						ID:           newID,
+						UserID:       u.ID,
+						FamilyID:     rt.FamilyID,
+						TokenHash:    rHash,
+						ExpiresAt:    nextExpiresAt,
+						ExpiresCapAt: nextExpiresCapAt,
+						UserAgent:    ua,
+						IPAddress:    ip,
+						LastUsedAt:   revokedAt,
 					}); crErr != nil {
 						return crErr
 					}

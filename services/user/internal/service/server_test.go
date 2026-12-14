@@ -1410,16 +1410,22 @@ func (m *memStore) CreateRefreshToken(_ context.Context, arg db.CreateRefreshTok
 	if lastUsed.IsZero() {
 		lastUsed = time.Now().UTC()
 	}
+	var expiresCapAt *time.Time
+	if arg.ExpiresCapAt != nil {
+		cp := arg.ExpiresCapAt.UTC()
+		expiresCapAt = &cp
+	}
 	rt := db.RefreshToken{
-		ID:         arg.ID,
-		UserID:     arg.UserID,
-		FamilyID:   arg.FamilyID,
-		TokenHash:  arg.TokenHash,
-		ExpiresAt:  arg.ExpiresAt,
-		UserAgent:  arg.UserAgent,
-		IPAddress:  arg.IPAddress,
-		LastUsedAt: lastUsed,
-		CreatedAt:  time.Now().UTC(),
+		ID:           arg.ID,
+		UserID:       arg.UserID,
+		FamilyID:     arg.FamilyID,
+		TokenHash:    arg.TokenHash,
+		ExpiresAt:    arg.ExpiresAt,
+		ExpiresCapAt: expiresCapAt,
+		UserAgent:    arg.UserAgent,
+		IPAddress:    arg.IPAddress,
+		LastUsedAt:   lastUsed,
+		CreatedAt:    time.Now().UTC(),
 	}
 	m.refreshTokens[rt.ID] = rt
 	return rt, nil

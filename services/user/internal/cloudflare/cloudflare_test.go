@@ -170,7 +170,7 @@ func TestLiveEnsureSubdomainRecordCreateAndIdempotentReuse(t *testing.T) {
 		switch r.Method {
 		case http.MethodGet:
 			getCalls.Add(1)
-			if r.URL.Query().Get("type") != "CNAME" || r.URL.Query().Get("name") != "bach-dang.nexusmart.vn" {
+			if r.URL.Query().Get("type") != "" || r.URL.Query().Get("name") != "bach-dang.nexusmart.vn" {
 				t.Errorf("unexpected query %s", r.URL.RawQuery)
 			}
 			w.Header().Set("Content-Type", "application/json")

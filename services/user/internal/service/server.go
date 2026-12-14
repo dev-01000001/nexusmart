@@ -983,7 +983,7 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 		return nil, status.Error(codes.Unauthenticated, "refresh token reuse detected; session revoked")
 	}
 
-	if s.now().After(existing.ExpiresAt) {
+	if s.now().After(existing.ExpiresAt) || (existing.ExpiresCapAt != nil && s.now().After(*existing.ExpiresCapAt)) {
 		_ = s.store.RevokeRefreshTokenByHash(ctx, tokenHash)
 		return nil, status.Error(codes.Unauthenticated, "refresh token expired")
 	}
@@ -1041,15 +1041,20 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 			ip = existing.IPAddress
 		}
 		now := s.now()
+		nextExpiresAt, nextExpiresCapAt := cappedRefreshExpiry(now, s.opts.RefreshTTL, existing.ExpiresCapAt)
+		if now.After(nextExpiresAt) {
+			return status.Error(codes.Unauthenticated, "refresh token expired")
+		}
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
-			ID:         newID,
-			UserID:     user.ID,
-			FamilyID:   existing.FamilyID,
-			TokenHash:  newHash,
-			ExpiresAt:  now.Add(s.opts.RefreshTTL),
-			UserAgent:  ua,
-			IPAddress:  ip,
-			LastUsedAt: now,
+			ID:           newID,
+			UserID:       user.ID,
+			FamilyID:     existing.FamilyID,
+			TokenHash:    newHash,
+			ExpiresAt:    nextExpiresAt,
+			ExpiresCapAt: nextExpiresCapAt,
+			UserAgent:    ua,
+			IPAddress:    ip,
+			LastUsedAt:   now,
 		}); txErr != nil {
 			return txErr
 		}
@@ -1083,6 +1088,21 @@ func (s *Server) RefreshToken(ctx context.Context, req *userv1.RefreshTokenReque
 		RefreshToken:     newPlain,
 		ExpiresInSeconds: int64(s.opts.AccessTTL.Seconds()),
 	}, nil
+}
+
+// cappedRefreshExpiry computes the next refresh token expiry and preserves any
+// upper bound inherited from a login-handoff session. Normal login sessions
+// carry a nil capAt and keep sliding RefreshTTL rotation.
+func cappedRefreshExpiry(now time.Time, ttl time.Duration, capAt *time.Time) (time.Time, *time.Time) {
+	nextExpiry := now.Add(ttl)
+	if capAt == nil {
+		return nextExpiry, nil
+	}
+	capCopy := capAt.UTC()
+	if capCopy.Before(nextExpiry) {
+		nextExpiry = capCopy
+	}
+	return nextExpiry, &capCopy
 }
 
 func (s *Server) Logout(ctx context.Context, req *userv1.LogoutRequest) (*userv1.LogoutResponse, error) {

@@ -152,9 +152,9 @@ WHERE (
 
 -- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (
-    id, user_id, family_id, token_hash, expires_at, user_agent, ip_address, last_used_at
+    id, user_id, family_id, token_hash, expires_at, expires_cap_at, user_agent, ip_address, last_used_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING *;
 

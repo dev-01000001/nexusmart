@@ -216,7 +216,7 @@ func (c *LiveClient) EnsureSubdomainRecord(ctx context.Context, host string) (st
 		return "", false, errors.New("cloudflare: host is required")
 	}
 
-	queryPath := fmt.Sprintf("/zones/%s/dns_records?type=CNAME&name=%s",
+	queryPath := fmt.Sprintf("/zones/%s/dns_records?name=%s",
 		url.PathEscape(c.zoneID),
 		url.QueryEscape(h),
 	)

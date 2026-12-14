@@ -102,6 +102,7 @@ type RefreshToken struct {
 	UserAgent    string     `json:"user_agent"`
 	IPAddress    string     `json:"ip_address"`
 	LastUsedAt   time.Time  `json:"last_used_at"`
+	ExpiresCapAt *time.Time `json:"expires_cap_at"`
 }
 
 type Shop struct {

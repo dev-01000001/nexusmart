@@ -641,22 +641,23 @@ func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordRes
 
 const createRefreshToken = `-- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (
-    id, user_id, family_id, token_hash, expires_at, user_agent, ip_address, last_used_at
+    id, user_id, family_id, token_hash, expires_at, expires_cap_at, user_agent, ip_address, last_used_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at
+RETURNING id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at, expires_cap_at
 `
 
 type CreateRefreshTokenParams struct {
-	ID         string    `json:"id"`
-	UserID     string    `json:"user_id"`
-	FamilyID   string    `json:"family_id"`
-	TokenHash  string    `json:"token_hash"`
-	ExpiresAt  time.Time `json:"expires_at"`
-	UserAgent  string    `json:"user_agent"`
-	IPAddress  string    `json:"ip_address"`
-	LastUsedAt time.Time `json:"last_used_at"`
+	ID           string     `json:"id"`
+	UserID       string     `json:"user_id"`
+	FamilyID     string     `json:"family_id"`
+	TokenHash    string     `json:"token_hash"`
+	ExpiresAt    time.Time  `json:"expires_at"`
+	ExpiresCapAt *time.Time `json:"expires_cap_at"`
+	UserAgent    string     `json:"user_agent"`
+	IPAddress    string     `json:"ip_address"`
+	LastUsedAt   time.Time  `json:"last_used_at"`
 }
 
 func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error) {
@@ -666,6 +667,7 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		arg.FamilyID,
 		arg.TokenHash,
 		arg.ExpiresAt,
+		arg.ExpiresCapAt,
 		arg.UserAgent,
 		arg.IPAddress,
 		arg.LastUsedAt,
@@ -683,6 +685,7 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		&i.UserAgent,
 		&i.IPAddress,
 		&i.LastUsedAt,
+		&i.ExpiresCapAt,
 	)
 	return i, err
 }
@@ -1326,7 +1329,7 @@ func (q *Queries) GetPendingShopSuspensionApprovalByShopID(ctx context.Context, 
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
-SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at FROM refresh_tokens
+SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at, expires_cap_at FROM refresh_tokens
 WHERE token_hash = $1
 LIMIT 1
 `
@@ -1346,6 +1349,7 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (
 		&i.UserAgent,
 		&i.IPAddress,
 		&i.LastUsedAt,
+		&i.ExpiresCapAt,
 	)
 	return i, err
 }
@@ -2221,7 +2225,7 @@ func (q *Queries) ListActiveUserIDsByRoles(ctx context.Context, arg ListActiveUs
 }
 
 const listActiveUserSessions = `-- name: ListActiveUserSessions :many
-SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at FROM refresh_tokens
+SELECT id, user_id, family_id, token_hash, expires_at, revoked_at, replaced_by_id, created_at, user_agent, ip_address, last_used_at, expires_cap_at FROM refresh_tokens
 WHERE user_id = $1
   AND revoked_at IS NULL
   AND expires_at > NOW()
@@ -2249,6 +2253,7 @@ func (q *Queries) ListActiveUserSessions(ctx context.Context, userID string) ([]
 			&i.UserAgent,
 			&i.IPAddress,
 			&i.LastUsedAt,
+			&i.ExpiresCapAt,
 		); err != nil {
 			return nil, err
 		}

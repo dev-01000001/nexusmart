@@ -1114,13 +1114,17 @@ func (s *Server) CreateLoginHandoff(ctx context.Context, req *userv1.CreateLogin
 	if err != nil {
 		return nil, status.Error(codes.Internal, "failed to generate handoff code")
 	}
+	sourceExpiresAt := sourceSession.ExpiresAt.UTC()
+	if sourceSession.ExpiresCapAt != nil && sourceSession.ExpiresCapAt.Before(sourceExpiresAt) {
+		sourceExpiresAt = sourceSession.ExpiresCapAt.UTC()
+	}
 	rec := security.LoginHandoffRecord{
 		UserID:          user.ID,
 		TargetHost:      targetHost,
 		SourceJTI:       sourceJTI,
 		SourceIAT:       claims.IssuedAt.Time.Unix(),
 		SourceSessionID: sourceSession.FamilyID,
-		SourceExpiresAt: sourceSession.ExpiresAt.UTC(),
+		SourceExpiresAt: sourceExpiresAt,
 	}
 	if err := s.sec.SaveLoginHandoff(ctx, codeHash, rec, loginHandoffTTL); err != nil {
 		s.log.ErrorContext(ctx, "create_login_handoff: failed to store handoff in redis",
@@ -1219,12 +1223,16 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		if sourceSession.ExpiresAt.Before(refreshExpiresAt) {
 			refreshExpiresAt = sourceSession.ExpiresAt
 		}
+		if sourceSession.ExpiresCapAt != nil && sourceSession.ExpiresCapAt.Before(refreshExpiresAt) {
+			refreshExpiresAt = *sourceSession.ExpiresCapAt
+		}
 		if !rec.SourceExpiresAt.IsZero() && rec.SourceExpiresAt.Before(refreshExpiresAt) {
 			refreshExpiresAt = rec.SourceExpiresAt
 		}
 		if !refreshExpiresAt.After(now) {
 			return status.Error(codes.InvalidArgument, errMsgHandoffInvalid)
 		}
+		expiresCapAt := refreshExpiresAt.UTC()
 
 		tok, jti, _, signErr := s.authMgr.SignAccessToken(u.ID, u.Role, effectiveSellerShopID(u))
 		if signErr != nil {
@@ -1236,14 +1244,15 @@ func (s *Server) RedeemLoginHandoff(ctx context.Context, req *userv1.RedeemLogin
 		}
 		famID := uuid.NewString()
 		if _, txErr = q.CreateRefreshToken(ctx, db.CreateRefreshTokenParams{
-			ID:         uuid.NewString(),
-			UserID:     u.ID,
-			FamilyID:   famID,
-			TokenHash:  rHash,
-			ExpiresAt:  refreshExpiresAt,
-			UserAgent:  userAgent,
-			IPAddress:  rawIP,
-			LastUsedAt: now,
+			ID:           uuid.NewString(),
+			UserID:       u.ID,
+			FamilyID:     famID,
+			TokenHash:    rHash,
+			ExpiresAt:    refreshExpiresAt,
+			ExpiresCapAt: &expiresCapAt,
+			UserAgent:    userAgent,
+			IPAddress:    rawIP,
+			LastUsedAt:   now,
 		}); txErr != nil {
 			return txErr
 		}
