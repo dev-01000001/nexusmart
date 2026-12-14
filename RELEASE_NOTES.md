@@ -1,5 +1,102 @@
 # Ghi chú phát hành NexusMart
 
+## v1.0.2 (ứng viên, chưa phát hành)
+
+- **Phiên bản:** `v1.0.2` *(ứng viên, chưa lên môi trường vận hành; chờ chủ dự án duyệt)*
+- **Mã nguồn đối chiếu (SHA):** `6702fdfd` (nhánh `release/review-1412`), cùng cây với `717ad7dc` của `fix/review-1412` đã chạy gate *(tree `fb8fa936`; đối chiếu trên `8e19863c`, `v1.0.1`)*
+- **Phạm vi thay đổi so với `v1.0.1`:**
+  - **Một migration mới:** `services/user/migrations/0021_refresh_token_expires_cap.sql`. Chỉ thêm cột cho phép `NULL` (`ADD COLUMN IF NOT EXISTS`), chạy tự động khi khởi động; quay về `v1.0.1` thì cột mới bị bỏ qua, không cần gỡ.
+  - **Hợp đồng sự kiện:** `order.return_updated` bổ sung `refund_amount_vnd` và `refund_method`.
+  - **Mã lỗi mới:** `PAYOUT_BLOCKED_BY_FEE_DEBT` (`409`) và `PROVIDER_CIRCUIT_OPEN` (`503`); `docs/contracts.md` đã ghi.
+  - **Web:** `postinstall` vá React đóng gói trong `next@15.5.29` (lỗi hydration `#418`). Không đổi proto, Docker Compose hay `.env`.
+
+### Sửa lỗi
+
+#### 1. Tiền, sổ cái và hoàn tiền
+
+- **Giữ đúng phần trừ phí trả hàng khách hàng chịu khi hoàn tiền (`R2-ord-01`, P0 — `773688dc`):** tính trần hoàn tiền ròng trên toàn đơn hàng đã trừ phí trả hàng khách hàng chịu cho cả đơn một thanh toán lẫn đơn có phụ phí đổi địa chỉ, tránh hoàn thừa khi trước đó đã có lệnh hoàn thủ công.
+- **Chờ lệnh hoàn ngoài tất toán trước khi chốt trả hàng (`R2-ord-02`, P1 — `773688dc`):** không chuyển sớm yêu cầu trả hàng sang "Đã hoàn tiền" hay đơn trả một phần sang "Hoàn tất" khi khoản hoàn thủ công bên ngoài còn chờ xử lý; đồng thời cho phép hoàn tất đơn trả một phần món quà tặng `0₫` thay vì kẹt trạng thái.
+- **Chặn duyệt rút tiền khi cửa hàng còn nợ phí trả hàng (`R1-pay-01`, P1 — `fbd4caff`, `500a5c36`, `3628b7f7`):** chặn kế toán duyệt yêu cầu rút tiền đang chờ nếu công nợ phí trả hàng vượt quá số dư khả dụng của cửa hàng (trả mã `409 PAYOUT_BLOCKED_BY_FEE_DEBT`, nhánh từ chối không bị ảnh hưởng); hộp thoại duyệt trên Trang quản trị hiển thị cảnh báo kèm nút "Chuyển sang từ chối" với lý do điền sẵn.
+- **Tránh khóa chéo khi nhập tệp đối soát COD (`R1-pay-02`, P2 — `fbd4caff`):** thống nhất thứ tự khóa giao dịch khi nhập đối soát COD và tự thử lại khi gặp khóa chéo; nếu hết lượt thử thì đánh dấu phiên đối soát thất bại thay vì ghi nhầm dòng lệch.
+- **Cộng dồn ngưỡng phê duyệt 2 người trên toàn bộ thanh toán của đơn (`R1-pay-03`, P2 — `fbd4caff`):** tổng hoàn tiền 24 giờ cho quy tắc phê duyệt 2 người được tính gộp giữa thanh toán gốc và phụ phí đổi địa chỉ cùng đơn hàng, tránh chia nhỏ lệnh vượt ngưỡng.
+- **Thử lại khi lệnh hoàn phụ phí đổi địa chỉ bị hủy thất bại (`R2-ord-03`, P2 — `773688dc`):** không đánh dấu xong khi cổng thanh toán trả trạng thái thất bại; hệ thống tự thử lại bằng khóa mới hoặc đóng sạch nếu khoản phụ phí đã được hoàn thủ công đủ trước đó.
+- **Thu hồi xu thưởng trên đơn hoàn tất đã hoàn đủ có trừ phí trả hàng (`R2-ord-04`, P3 — `773688dc`):** thu hồi đúng xu thưởng khi đơn đã hoàn tất chuyển sang trạng thái "Đã hoàn tiền" nhờ khoản phí trả hàng khách hàng chịu.
+- **Giữ nguyên thông báo gián đoạn cổng thanh toán (`R1-pay-04`, P3 — `500a5c36`, `3628b7f7`):** chuyển tiếp mã `503 PROVIDER_CIRCUIT_OPEN` kèm câu báo "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút." tới trang thanh toán, trang chờ thanh toán và luồng đổi địa chỉ mà vẫn che các lỗi máy chủ khác.
+- **Thống nhất mã lỗi khi duyệt lệnh hoàn tiền vượt mức (`R1-pay-05`, P3 — `fbd4caff`):** trả mã `REFUND_EXCEEDS_PAID` khi duyệt lệnh hoàn trên đơn đã hoàn hết, đồng nhất với luồng tạo lệnh hoàn thủ công (`L-39`).
+
+#### 2. Bảo mật
+
+- **Kiểm soát nội dung hồ sơ Trợ lý AI của cửa hàng (`R4-ai-01`, P1 — `500a5c36`):** áp dụng bộ lọc chống chèn chỉ thị gián tiếp, chặn ký tự xuống dòng và điều khiển trên tên trợ lý, câu hỏi gợi ý, chủ đề chuyển nhân viên, đồng thời cô lập tên trợ lý trong lời nhắc hệ thống.
+- **Giữ hạn trần phiên chuyển đăng nhập khi xoay phiên (`R3-svc-02`, P2 — `2102e311`):** phiên tạo từ chuyển đăng nhập giữ nguyên thời hạn tối đa của phiên nguồn qua các lần làm mới phiên và đổi mật khẩu giữ phiên (đăng nhập trực tiếp vẫn giữ hạn trượt 7 ngày).
+- **Gia cố chống SSRF khi đăng ký Web Push (`R3-svc-05`, P2 — `773688dc`):** chặn thêm 4 dải IP đặc biệt (`::/96`, `::ffff:0:0:0/96`, `fec0::/10`, `192.88.99.0/24`), IPv6 có zone ID, tên miền có dấu chấm cuối, tên máy nội bộ một nhãn và hậu tố nội bộ ngay lúc đăng ký.
+- **Chặn thoát khung dữ liệu trong gợi ý trả lời Tin nhắn (`R4-ai-03` một phần, P2 — `500a5c36`):** chuẩn hóa vai trò người gửi lịch sử hội thoại về giá trị cố định trước khi đưa vào lời nhắc gợi ý trả lời cho người bán.
+- **Chống đầu độc bộ nhớ đệm chính sách cửa hàng (`R4-ai-04`, P2 — `500a5c36`):** luôn tra tên miền chính thức từ dữ liệu cửa hàng thay vì dùng host do phía gọi gửi lên, không lưu đệm cửa hàng không tồn tại và đặt trần kích thước bộ nhớ đệm.
+
+#### 3. Nghiệp vụ backend và thông báo
+
+- **Một thông báo mang tổng tiền hoàn cho trả hàng nhiều khoản (`R3-svc-03`, P2 — `773688dc`, `500a5c36`):** khi hoàn tiền trả hàng gồm nhiều giao dịch (tiền hàng gốc và phụ phí đổi địa chỉ), khách hàng chỉ nhận một thông báo trong ứng dụng, một email và một Web Push ghi đủ tổng số tiền đã hoàn và phương thức hoàn, không còn bị mất thông báo khoản tiền chính.
+- **Khử trùng lặp Web Push đồng bộ với thông báo trong ứng dụng (`R3-svc-04`, P2 — `773688dc`):** không gửi lặp Web Push khi nhiều sự kiện dùng chung khóa khử trùng lặp, đồng thời vẫn gửi đúng một lần khi email phải thử lại (`L-18`).
+- **Dựng lại chỉ mục tìm kiếm không gây khóa chéo (`R3-svc-01`, P2 — `b1bccc0a`):** giữ thứ tự khóa tăng dần theo mã sản phẩm khi trộn cập nhật và làm mới chỉ mục, tránh dừng phiên dựng lại chỉ mục do khóa chéo với sự kiện giảm giá hoặc danh mục.
+- **Phát hiện xung đột bản ghi DNS ngoài `CNAME` (`R3-svc-06`, P2 — `2102e311`):** kiểm tra mọi loại bản ghi DNS trùng tên trên Cloudflare ở chế độ chạy thật để trả `409 SUBDOMAIN_TAKEN` thay vì lỗi máy chủ `503`.
+
+#### 4. Trợ lý AI
+
+*(Các bản vá bảo mật `R4-ai-01`, `R4-ai-03` và `R4-ai-04` xem ở mục Bảo mật phía trên.)*
+
+- **Ghi nhận đủ chi phí và kiểm soát gọi mô hình dự phòng (`R4-ai-02`, P1 — `500a5c36`):** cộng đủ token và chi phí thực tế kể cả khi khách hàng ngắt kết nối hoặc luồng trả lời lỗi giữa chừng; không gọi mô hình dự phòng khi phiên đã bị hủy hoặc đã trả chữ cho khách hàng.
+- **Tách phiên hỏi thử của người bán khỏi số liệu thật (`R4-ai-05`, P2 — `500a5c36`):** không cho gửi phản hồi trên hội thoại hỏi thử, loại lượt hỏi thử khỏi báo cáo chất lượng và lượt dùng trên Trang quản trị, không ghép chung với hội thoại khách hàng thật.
+- **Không đếm lỗi kỹ thuật vào chỉ số hội thoại bị chặn (`R4-ai-06`, P2 — `500a5c36`):** lỗi kết nối mô hình không còn bị tính là bị bộ lọc chặn trên màn hình Kênh Người Bán và Trang quản trị.
+- **Áp hạn mức chi phí ngày của cửa hàng cho chuyển nhân viên và tóm tắt đánh giá (`R4-ai-07`, P2 — `500a5c36`):** dừng gọi mô hình tóm tắt khi cửa hàng chạm hạn mức ngày (dùng bản tóm tắt dự phòng, không chặn chuyển nhân viên) và ghi đủ chi phí tóm tắt đánh giá vào hạn mức theo cửa hàng.
+- **Tôn trọng công tắc tắt nội dung riêng của cửa hàng khi gặp lỗi đọc (`R4-ai-08`, P2 — `500a5c36`):** chỉ dùng chính sách nền tảng nếu không xác minh được cờ cho phép sử dụng nội dung riêng của cửa hàng.
+- **Chặn đặt lại ngoài ý muốn cài đặt cửa hàng và giữ nguyên mã lỗi (`R4-ai-09`, P2 — `500a5c36`, `3628b7f7`):** yêu cầu gửi đủ hai trường hạn mức chi phí và trạng thái nội dung riêng khi quản trị cập nhật kiểm soát cửa hàng; giữ đúng mã `400 GUARDRAIL_BLOCKED` và `429 SHOP_BUDGET_EXCEEDED` với câu báo riêng cho người bán khi cửa hàng đạt hạn mức chi phí trong ngày.
+- **Chuẩn hóa câu chữ Trợ lý AI (`R4-ai-10`, P3 — `500a5c36`):** không hiển thị mã sản phẩm nội bộ trong câu trả lời dự phòng, bỏ chữ `(SKU)` trong thông báo chọn phân loại thêm giỏ và thống nhất cụm "chuyển cho nhân viên cửa hàng" trên lỗi nhập hồ sơ trợ lý.
+
+#### 5. Website cửa hàng, Kênh Người Bán và Trang quản trị
+
+- **Giới hạn lượt mua Flash Sale theo từng khách hàng trên giao diện mua hàng (`L-27`, P1 — `3628b7f7`):** sau khi khách hàng dùng hết lượt Flash Sale của mình, trang chi tiết sản phẩm báo đã hết lượt và chuyển về giá thường (hoặc giảm giá cửa hàng), `/flash-sale` hiện nút "Đã dùng hết lượt", giỏ hàng và trang thanh toán tự dùng giá thường.
+- **Vá lỗi hydration `#418` chập chờn trên trang chủ website cửa hàng (cùng họ `L-08`, P2 — `3cc2a634`):** thêm bản vá `postinstall` cho React 19 đóng gói trong `next@15.5.29` khắc phục lỗi lệch con trỏ hydration khi tải trang chủ có nhiều khối dữ liệu, đồng thời chỉnh `instrumentation.ts` để môi trường phát triển biên dịch sạch.
+- **Giá Flash Sale, giảm giá cửa hàng và tổng số sản phẩm trên trang chủ (`R6-ui-02`, `R5-bff-04`, `R5-bff-05`, `R6-ui-04`, P2 — `3628b7f7`):** giữ giá giảm cửa hàng khi sản phẩm nằm trong khung Flash Sale sắp mở hoặc đã hết suất; giữ đủ sản phẩm Flash Sale ngoài 500 sản phẩm đầu ở nhánh dự phòng và khi danh sách sản phẩm vừa đổi; hiển thị đúng tổng số sản phẩm sẵn kho theo định dạng dấu chấm hàng nghìn.
+- **Câu báo lỗi rõ ràng cho hàng chờ Flash Sale, giỏ hàng và mã giảm giá khách mới (`R5-bff-01`, `R5-bff-02`, `R5-bff-03`, P2 — `3628b7f7`):** hiển thị đúng thông báo khi hàng chờ Flash Sale đầy (tách khỏi lỗi giới hạn tần suất), khi giỏ đạt tối đa 50 mặt hàng hoặc gặp giá không hợp lệ, và khi áp mã giảm giá chỉ dành cho đơn hàng đầu tiên tại cửa hàng.
+- **Tiền hoàn dự kiến khi trả hàng và danh sách phân loại đổi hàng (`R6-ui-01`, `R6-ui-06`, P2 — `3628b7f7`):** tiền hoàn dự kiến không bị trừ nhầm khoản hoàn phụ phí đổi địa chỉ đã hủy hay thanh toán muộn; danh sách đổi phân loại hiển thị giá VND, khóa các phân loại giá cao hơn hoặc không đủ tồn kho và không tự chọn sẵn lựa chọn không hợp lệ.
+- **Ngăn kéo xác nhận thêm vào giỏ (`R6-ui-07`, P2 — `3628b7f7`):** bỏ dòng tạm tính cả giỏ theo giá niêm yết gây lệch với giá đã giảm của món vừa thêm; chỉ hiện món vừa thêm theo giá hiệu lực và tổng số món trên nút "Xem giỏ hàng".
+- **Trình chỉnh sửa giao diện và menu website cửa hàng (`R6-ui-05`, `R6-ui-10`, P2/P3 — `3628b7f7`):** hiển thị lỗi kiểm tra bản nháp ngay trong hộp thoại Xuất bản và Khôi phục phiên bản; không tạo mục trùng khi thêm trang Giới thiệu hoặc Chính sách vào menu đầu trang.
+- **Số dư có thể rút, nhãn sổ cái và thực nhận đơn hủy/trả trên Kênh Người Bán (`R6-ui-08`, P2; `L-41`, P3 — `3628b7f7`):** trang Tổng quan hiển thị "Có thể rút" kèm ghi chú công nợ phí khớp trang Tài chính; sổ cái gắn nhãn "Công nợ phí trả hàng" thay vì "Khác"; đơn `RETURNED` hoặc `CANCELLED` hiển thị "Thực nhận" `0₫` (trả hàng một phần còn giữ lại hàng thì đơn chuyển `COMPLETED`, không phải `RETURNED`, nên không làm thiếu phần tiền người bán được giữ).
+- **Chuẩn hóa giọng văn và đồng bộ bộ kiểm thử giao diện (`R6-ui-11`, P3 — `3628b7f7`; `L-12`, `L-13`, P3 — `6702fdfd`):** chỉnh 4 câu chữ Kênh Người Bán và Trang quản trị đúng giọng trang trọng; đồng bộ bộ kiểm thử `ui-flows` với giao diện hiện tại và đi trọn luồng hoàn tiền VietQR 2 bước.
+
+### Kiểm chứng
+
+Gate chạy trên `fix/review-1412`; `717ad7dc` cùng cây với `6702fdfd` (tree `fb8fa936`).
+
+- **`make up` (`18819cb4`):** `rc=0`.
+- **`make e2e` (`18819cb4`):** 481 `PASS`, 0 `FAIL`, 1 `SKIP` (`TestE2E_W3B3_B1_ManualFault_SearchStoppedFallback`, cần chạy tay, như `v1.0.1`). Hai commit sau chỉ đổi web và test.
+- **`make e2e-web` (`06970d57`):** 97/97.
+- **`make test-db` (`717ad7dc`):** 11/11 service, 0 skip (`order` 1028 ca, `payment` 347 test Rust).
+- **Kiểm tra tĩnh và đơn vị (`717ad7dc`):** `make lint` `rc=0`; `make test` `rc=0` (122 gói Go `ok`, 396 test Rust, 0 fail); web `lint` 0, `format:check` 0, `tsc` 0, `test:unit` 1617/1617, `check:data` 12/12.
+- **Migration mới:** số migration `0021` (`services/user/migrations/0021_refresh_token_expires_cap.sql`) nối sau `0020` của `main`, không trùng số.
+- **`ui-flows` (Playwright, stack audit `:43000`; `06970d57` web, `18819cb4` backend):** `platform` 5/5, `site` 36/36, `admin` 6/6, `seller` 13/13, `templates` 8/8, `journey` 22/22 (90/90).
+- **Lỗi `#418` (`drip-repro`, tải lại trang chủ website cửa hàng, image web `06970d57`):** 0/48 (3 website, 1440 px) và 0/16 (390 px); trước khi vá 6/48.
+- **Eval Trợ lý AI (`28d7f22d` trở đi):** 109/109; prompt injection 45/45.
+- **Trình duyệt thật, 1440 và 390 px, console sạch, ĐẠT:**
+  - **L-27:** sau khi người mua dùng hết lượt Flash Sale (`per_user_limit=1`), trang sản phẩm báo đã hết lượt, `/flash-sale` có nút "Đã dùng hết lượt", giỏ hàng và thanh toán dùng giá thường.
+  - **L-41:** kiểm đúng ca đã báo là đơn `RETURNED` đã hoàn tiền xong (`payment_status=REFUNDED`) và kiểm thêm đơn đã hủy; cả hai đều hiển thị "Thực nhận dự kiến 0₫" ở chi tiết đơn và "Thực nhận 0₫" ở danh sách đơn của người bán (1440 và 390 px).
+  - **Trang chủ website cửa hàng:** hiện giá Flash Sale đang chạy.
+  - **Quản trị duyệt rút tiền khi cửa hàng còn nợ phí (đã kiểm từng chặng, chưa có e2e xuyên suốt):**
+    - `payment` trả `FailedPrecondition` với thông điệp bắt đầu bằng `PAYOUT_BLOCKED_BY_FEE_DEBT:` (`services/payment/src/error.rs:144`, test PG `pg_rv1412_*`);
+    - `gateway` bắt tiền tố đó, trả `409` (`services/gateway/internal/httpx/response.go:174`), test `rv1412_a1_test.go:69` dùng đúng chuỗi của `payment`;
+    - giao diện quản trị kiểm trên trình duyệt thật 1440 và 390 px với phản hồi `409` giả lập trong Playwright: hiện câu báo lỗi và nút "Chuyển sang từ chối" kèm lý do điền sẵn.
+
+### Lỗi đã biết
+
+- **`R3-svc-07` (P3):** tra cứu danh sách sản phẩm theo `sku_ids` kết hợp lọc sắp hết hàng (`low_stock=true`) lệch hành vi giữa PostgreSQL và bộ nhớ (gateway hiện không truyền `low_stock`, chỉ ảnh hưởng lời gọi gRPC trực tiếp).
+- **`R6-ui-03` (P2/P3):** giỏ hàng và trang thanh toán với sản phẩm ngoài 500 sản phẩm đầu vẫn dùng bản cắt danh mục/thuộc tính (điều phối đã chấp nhận là lỗi hiển thị); riêng `/account` thiếu `skuAttributesById` (P3).
+- **`R6-ui-09` (P3):** một số màn hình tài chính người bán và đơn hàng người mua còn gọi giờ hệ thống trực tiếp khi kết xuất phía máy chủ (nguy cơ lệch hydration hiếm gặp).
+- **Lệch câu lỗi `PAYOUT_BLOCKED_BY_FEE_DEBT`:** câu báo lỗi của gateway dùng cụm `"lệnh rút tiền"`, lệch nhẹ với câu của web dùng cụm `"chi trả"`.
+- **Ghi chú biên đổi hàng và hoàn tiền phía web:** `orderView.ts:489` gộp giá hiệu lực với giá niêm yết lúc đặt (nếu sản phẩm mua Flash Sale rồi giảm giá niêm yết thấp hơn giá niêm yết lúc đặt thì trần đổi hàng phía web thận trọng hơn máy chủ); gateway chưa trả `affects_escrow` (web đang lọc dự phòng theo tiền tố `idempotency_key` và `is_late_payment`).
+- **Tab "Trả hàng/Hoàn tiền" ở `/seller/orders` khung 1440 px (P3, có từ trước):** bị dòng "Hiển thị 1–9 / 9" đè lên.
+- *(Hai hạng mục chờ chủ dự án quyết định — chính sách gửi PII sang LLM ở `R4-ai-03` và giữ bản vá `postinstall` cho React `#418` hay nâng Next 16 — được ghi chi tiết tại [docs/research/on-dinh-dong-goi/loi.md](docs/research/on-dinh-dong-goi/loi.md).)*
+
+---
+
 ## v1.0.1 (14/12/2026)
 
 - **Phiên bản:** `v1.0.1`
