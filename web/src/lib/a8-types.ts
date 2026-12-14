@@ -470,6 +470,9 @@ export function translateAddressUpdateError(err: unknown): string {
   ) {
     return "Tổng tiền thu hộ COD sau khi cập nhật phí vận chuyển vượt quá hạn mức cho phép.";
   }
+  if (code === "PROVIDER_CIRCUIT_OPEN" || lower.includes("provider_circuit_open")) {
+    return "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút.";
+  }
   return "Không thể cập nhật địa chỉ giao hàng. Vui lòng thử lại.";
 }
 

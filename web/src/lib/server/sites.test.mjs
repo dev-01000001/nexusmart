@@ -18,7 +18,14 @@ const VIRTUAL_MODULES = {
   `,
   "virtual:next-headers": `
     export async function headers() { return globalThis.__testNextHeaders ?? new Headers(); }
-    export async function cookies() { return { get() { return undefined; } }; }
+    export async function cookies() {
+      return {
+        get(name) {
+          const val = globalThis.__testNextCookies?.[name];
+          return val ? { value: val } : undefined;
+        },
+      };
+    }
   `,
   "virtual:next-navigation": `
     export function notFound() { throw new Error("NEXT_NOT_FOUND"); }
@@ -209,6 +216,90 @@ test("Mục 4: loadShopLiveFlashSales filters shop_id fail-closed and distinguis
     assert.deepEqual(failRes.sales, []);
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test("L-27 (Vòng 3): loadShopLiveFlashSales supports auth:'user' with fallback to auth:'none' on unauthenticated and keeps 'none' default", async () => {
+  const origFetch = globalThis.fetch;
+  const origCookies = globalThis.__testNextCookies;
+  const authHeaders = [];
+  const sampleItem = {
+    id: "fsi-shop-a",
+    flash_sale_id: "fs-live-1",
+    shop_id: SHOP_A,
+    sku_id: "sku-a-1",
+    flash_price_vnd: 149000,
+    original_price_vnd: 219000,
+    total_slots: 10,
+    remaining_slots: 4,
+    per_user_limit: 1,
+    status: "APPROVED",
+    rejection_reason: "",
+  };
+  const makePayload = (withUsage) => ({
+    flash_sales: [
+      {
+        id: "fs-live-1",
+        name: "Flash 12h",
+        starts_at: "2026-11-26T05:00:00Z",
+        ends_at: "2026-11-26T08:00:00Z",
+        status: "ACTIVE",
+        items: [withUsage ? { ...sampleItem, user_used_count: 1, user_remaining: 0 } : sampleItem],
+      },
+    ],
+  });
+
+  const readAuth = (init) =>
+    init?.headers instanceof Headers
+      ? init.headers.get("authorization")
+      : (init?.headers?.Authorization ?? init?.headers?.authorization ?? null);
+
+  try {
+    globalThis.__testNextCookies = { nm_at: "buyer-jwt" };
+
+    // 1. Default call keeps auth:'none' even when session cookie is present
+    authHeaders.length = 0;
+    globalThis.fetch = async (_url, init) => {
+      authHeaders.push(readAuth(init));
+      return jsonRes(makePayload(false));
+    };
+    const defaultRes = await loadShopLiveFlashSales(SHOP_A);
+    assert.equal(defaultRes.ok, true);
+    assert.deepEqual(authHeaders, [null]);
+
+    // 2. Explicit auth:'user' forwards buyer JWT and preserves user_remaining
+    authHeaders.length = 0;
+    globalThis.fetch = async (_url, init) => {
+      const auth = readAuth(init);
+      authHeaders.push(auth);
+      return jsonRes(makePayload(Boolean(auth)));
+    };
+    const authedRes = await loadShopLiveFlashSales(SHOP_A, { auth: "user" });
+    assert.equal(authedRes.ok, true);
+    assert.deepEqual(authHeaders, ["Bearer buyer-jwt"]);
+    assert.equal(authedRes.sales[0]?.items[0]?.user_remaining, 0);
+
+    // 3. auth:'user' retries once with auth:'none' when gateway responds 401 UNAUTHENTICATED
+    authHeaders.length = 0;
+    globalThis.fetch = async (_url, init) => {
+      const auth = readAuth(init);
+      authHeaders.push(auth);
+      if (auth) {
+        return jsonRes(
+          { error: { code: "UNAUTHENTICATED", message: "invalid or expired access token" } },
+          401
+        );
+      }
+      return jsonRes(makePayload(false));
+    };
+    const fallbackRes = await loadShopLiveFlashSales(SHOP_A, { auth: "user" });
+    assert.equal(fallbackRes.ok, true);
+    assert.deepEqual(authHeaders, ["Bearer buyer-jwt", null]);
+    assert.equal(fallbackRes.sales.length, 1);
+    assert.equal(fallbackRes.sales[0]?.items[0]?.user_remaining, undefined);
+  } finally {
+    globalThis.fetch = origFetch;
+    globalThis.__testNextCookies = origCookies;
   }
 });
 

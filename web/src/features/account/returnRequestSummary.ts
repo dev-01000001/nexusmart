@@ -3,7 +3,11 @@
 // post-submit refund calculations and backend rules (`services/order`, `services/payment`).
 // Safe for client components and `node --test` (type stripping).
 import { formatVnd } from "../../lib/format.ts";
-import { normalizeEnumSuffix, resolveBuyerReturnRefundSummary } from "./orderMeta.ts";
+import {
+  resolveBuyerReturnRefundSummary,
+  sumOrderTotalRefundsVnd,
+  type OrderTotalRefundLeg,
+} from "./orderMeta.ts";
 import {
   isBuyerReturnReasonSelected,
   normalizeReturnType,
@@ -18,11 +22,7 @@ export interface ReturnConfirmationSummaryInput {
   };
   reason: string | null | undefined;
   returnType?: ReturnRequestType | string | null;
-  refunds?: ReadonlyArray<{
-    amount_vnd?: number | null;
-    status?: string | null;
-    is_late_payment?: boolean | null;
-  }> | null;
+  refunds?: ReadonlyArray<OrderTotalRefundLeg> | null;
 }
 
 export interface ReturnConfirmationSummary {
@@ -46,16 +46,7 @@ function toNonNegativeIntVnd(value: number | null | undefined): number {
 }
 
 function sumSettledRefundsVnd(refunds: ReturnConfirmationSummaryInput["refunds"]): number {
-  if (!Array.isArray(refunds) || refunds.length === 0) return 0;
-  let sum = 0;
-  for (const rf of refunds) {
-    if (!rf || rf.is_late_payment === true) continue;
-    const status = normalizeEnumSuffix(rf.status ?? undefined, "REFUND_STATUS_");
-    if (status === "DONE" || status === "COMPLETED") {
-      sum += toNonNegativeIntVnd(rf.amount_vnd);
-    }
-  }
-  return sum;
+  return sumOrderTotalRefundsVnd(refunds, "settled");
 }
 
 export function buildReturnConfirmationSummary(

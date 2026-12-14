@@ -196,17 +196,47 @@ test("H-doi-hang: gateway product outside bundle builds in-stock options and fil
   );
 
   assert.deepEqual(
-    options.map((o) => ({ skuId: o.skuId, label: o.label, stock: o.stock, priceVnd: o.priceVnd })),
+    options.map((o) => ({
+      skuId: o.skuId,
+      label: o.label,
+      stock: o.stock,
+      priceVnd: o.priceVnd,
+      disabled: o.disabled,
+      ineligibleReason: o.ineligibleReason,
+    })),
     [
       {
         skuId: "sku-b",
         label: "Áo khoác gió · Màu sắc: Xanh navy · Kích cỡ: L",
         stock: 12,
         priceVnd: 390000,
+        disabled: false,
+        ineligibleReason: null,
       },
-      { skuId: "sku-c", label: "Áo khoác gió · Hộp 2 chiếc", stock: 4, priceVnd: 410000 },
-      { skuId: "sku-d", label: "Áo khoác gió · SKU-D", stock: 2, priceVnd: 420000 },
-      { skuId: "sku-oos", label: "Nắp thay thế · Nắp đen", stock: 2, priceVnd: 45000 },
+      {
+        skuId: "sku-oos",
+        label: "Nắp thay thế · Nắp đen",
+        stock: 2,
+        priceVnd: 45000,
+        disabled: false,
+        ineligibleReason: null,
+      },
+      {
+        skuId: "sku-c",
+        label: "Áo khoác gió · Hộp 2 chiếc",
+        stock: 4,
+        priceVnd: 410000,
+        disabled: true,
+        ineligibleReason: "PRICE_HIGHER",
+      },
+      {
+        skuId: "sku-d",
+        label: "Áo khoác gió · SKU-D",
+        stock: 2,
+        priceVnd: 420000,
+        disabled: true,
+        ineligibleReason: "PRICE_HIGHER",
+      },
     ]
   );
 });

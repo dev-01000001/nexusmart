@@ -210,6 +210,10 @@ export function translateCheckoutError(err: unknown, ctx?: CheckoutErrorContext)
     return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục đặt hàng.";
   }
 
+  if (err instanceof ApiError && err.code === "PROVIDER_CIRCUIT_OPEN") {
+    return err.message || "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút.";
+  }
+
   if (isAmbiguousCheckoutSubmitError(err)) {
     return AMBIGUOUS_CHECKOUT_MESSAGE;
   }

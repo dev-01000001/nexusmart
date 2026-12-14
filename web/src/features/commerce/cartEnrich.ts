@@ -149,12 +149,15 @@ export function formatVoucherIneligibleReason(
     return "Mã giảm giá chưa đến thời gian áp dụng.";
   }
   if (v.ends_at && Date.parse(v.ends_at) < referenceNow) return "Mã giảm giá đã hết hạn sử dụng.";
+  const raw = (v.ineligible_reason ?? "").toLowerCase();
+  if (raw.includes("voucher_new_user_only") || raw.includes("new_user_only")) {
+    return "Mã giảm giá này chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng.";
+  }
   const safeBase = Number.isFinite(currentAmount) ? Math.max(0, Math.trunc(currentAmount)) : 0;
   if (v.min_order_vnd > 0 && safeBase < v.min_order_vnd) {
     const missing = v.min_order_vnd - safeBase;
     return `Mua thêm ${formatVnd(missing)} để dùng mã này`;
   }
-  const raw = (v.ineligible_reason ?? "").toLowerCase();
   if (raw.includes("limit") || raw.includes("per-user")) {
     return "Bạn đã dùng hết lượt áp dụng cho mã này.";
   }
@@ -199,11 +202,14 @@ export function shortVoucherHint(v: GwVoucher, currentAmount: number, nowMs?: nu
   const referenceNow = nowMs ?? Date.now();
   if (v.starts_at && Date.parse(v.starts_at) > referenceNow) return "Chưa mở";
   if (v.ends_at && Date.parse(v.ends_at) < referenceNow) return "Hết hạn";
+  const raw = (v.ineligible_reason ?? "").toLowerCase();
+  if (raw.includes("voucher_new_user_only") || raw.includes("new_user_only")) {
+    return "Khách mới";
+  }
   const safeBase = Number.isFinite(currentAmount) ? Math.max(0, Math.trunc(currentAmount)) : 0;
   if (v.min_order_vnd > 0 && safeBase < v.min_order_vnd) {
     return `Thêm ${formatVnd(v.min_order_vnd - safeBase)}`;
   }
-  const raw = (v.ineligible_reason ?? "").toLowerCase();
   if (raw.includes("limit") || raw.includes("per-user")) return "Đã dùng";
   if (raw.includes("quota") || raw.includes("budget")) return "Hết lượt";
   if (raw.includes("expired")) return "Hết hạn";

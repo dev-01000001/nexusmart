@@ -2954,6 +2954,7 @@ export function SellerSiteEditorClient({
                               size="sm"
                               disabled={isSuspended || isRolling || Boolean(rollingBackId)}
                               onClick={() => {
+                                setFormError(null);
                                 setRollbackNote("");
                                 setRollbackTarget(ver);
                               }}
@@ -3001,6 +3002,7 @@ export function SellerSiteEditorClient({
                               size="sm"
                               disabled={isSuspended || isRolling || Boolean(rollingBackId)}
                               onClick={() => {
+                                setFormError(null);
                                 setRollbackNote("");
                                 setRollbackTarget(ver);
                               }}
@@ -3035,6 +3037,13 @@ export function SellerSiteEditorClient({
               Bản nháp hiện tại sẽ được xuất bản công khai lên <strong>{activeHostDisplay}</strong>.
             </DialogDescription>
           </DialogHeader>
+
+          {formError && (
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" aria-hidden="true" />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          )}
 
           <Field className="gap-1.5">
             <FieldLabel htmlFor="publish-note-input">
@@ -3094,6 +3103,13 @@ export function SellerSiteEditorClient({
                   và bản đang hiển thị.
                 </AlertDialogDescription>
               </AlertDialogHeader>
+
+              {formError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="size-4" aria-hidden="true" />
+                  <AlertDescription>{formError}</AlertDescription>
+                </Alert>
+              )}
 
               <Field className="gap-1.5">
                 <FieldLabel htmlFor="rollback-note">Ghi chú khi khôi phục (tùy chọn)</FieldLabel>

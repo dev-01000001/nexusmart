@@ -181,8 +181,23 @@ export async function errorFromResponse(
   }
   const retryAfter = res.headers.get("retry-after")?.trim() || undefined;
 
-  // Internal failures (5xx / network) never expose the backend code or detail.
+  // Internal failures (5xx / network) never expose the backend code or detail,
+  // except explicitly whitelisted 503 codes that carry a curated safe copy.
   if (kind === "unavailable") {
+    if (res.status === 503 && rawCode.trim() === "PROVIDER_CIRCUIT_OPEN") {
+      const sanitized = sanitizeGatewayError(res.status, parsedBody);
+      return new GatewayError("unavailable", sanitized.code, detail, traceId, {
+        retryAfter,
+        safeMessage: sanitized.message,
+        safeMessageSpecific: sanitized.specific,
+        diagnostics: {
+          method: diagnostics?.method,
+          path: diagnostics?.path,
+          upstreamStatus: res.status,
+          reason: "http_5xx",
+        },
+      });
+    }
     const serverDetail =
       rawCode === "MODERATION_UNAVAILABLE" &&
       !detail.toUpperCase().includes("MODERATION_UNAVAILABLE")

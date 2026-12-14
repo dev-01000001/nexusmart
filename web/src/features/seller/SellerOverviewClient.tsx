@@ -47,6 +47,11 @@ import type { SiteDomainDTO } from "@/lib/site/domains";
 import { cn } from "@/lib/utils";
 import { deriveSellerSetupSteps } from "./ops/sellerSetup";
 import { resolveSellerOrderTone } from "./ops/sellerTone";
+import {
+  resolveWithdrawableHint,
+  resolveWithdrawableVnd,
+  withdrawableShortfallVnd,
+} from "./SellerFinancePayoutHelpers";
 import { SellerOrderQuickDrawer } from "./SellerOrderQuickDrawer";
 import { SellerTrendChart } from "./SellerTrendChart";
 import { useSellerContext } from "./SellerShell";
@@ -504,6 +509,17 @@ export function SellerOverviewClient({
   };
 
   const availableVnd = initialBalance?.available_vnd ?? 0;
+  const withdrawableVnd = resolveWithdrawableVnd(initialBalance);
+  const withdrawableShortfall = withdrawableShortfallVnd(initialBalance);
+  const withdrawableDebtNote =
+    initialBalance && withdrawableShortfall > 0
+      ? resolveWithdrawableHint({
+          hasBalance: true,
+          withdrawableVnd,
+          shortfallVnd: withdrawableShortfall,
+          availableVnd,
+        })
+      : null;
   const pendingVnd = initialBalance?.pending_vnd ?? 0;
   const totalFeesVnd = (report?.commission_vnd ?? 0) + (report?.payment_fee_vnd ?? 0);
   const maxTopProductRevenue = useMemo(
@@ -585,26 +601,33 @@ export function SellerOverviewClient({
             </h2>
             <Link
               href="/seller/finance"
-              className="inline-flex flex-wrap items-baseline gap-1.5 rounded-md border border-border bg-card px-3 py-1 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
+              className="inline-flex flex-col items-start gap-0.5 rounded-md border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-card transition-colors hover:border-brand/50 hover:text-foreground"
             >
-              <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
-              <span>Khả dụng</span>
-              {initialBalance ? (
-                <>
-                  <strong className="font-semibold text-foreground tabular-nums">
-                    {formatVnd(availableVnd)}
-                  </strong>
-                  {pendingVnd > 0 ? (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      (Tạm giữ {formatVnd(pendingVnd)})
-                    </span>
-                  ) : null}
-                </>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  {balanceError ? "Đang chờ đồng bộ" : "0₫"}
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <Wallet className="size-3.5 self-center text-brand" aria-hidden="true" />
+                <span>Có thể rút</span>
+                {initialBalance ? (
+                  <>
+                    <strong className="font-semibold text-foreground tabular-nums">
+                      {formatVnd(withdrawableVnd)}
+                    </strong>
+                    {pendingVnd > 0 ? (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        (Tạm giữ {formatVnd(pendingVnd)})
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    {balanceError ? "Đang chờ đồng bộ" : "0₫"}
+                  </span>
+                )}
+              </span>
+              {withdrawableDebtNote ? (
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {withdrawableDebtNote}
                 </span>
-              )}
+              ) : null}
             </Link>
           </div>
 

@@ -46,7 +46,7 @@ export default async function SiteCartPage({ params }: PageProps) {
   const brandName = bundle.templateConfig.theme.brand_name?.trim() || bundle.payload.shop.name;
   const catalogShops = bundle.shopProfile ? [bundle.shopProfile] : [];
   const [liveFlashRes, skuAttributesById] = await Promise.all([
-    loadShopLiveFlashSales(bundle.payload.site.shop_id),
+    loadShopLiveFlashSales(bundle.payload.site.shop_id, { auth: "user" }),
     loadShopSkuAttributesMap(bundle.payload.site.shop_id),
   ]);
   const initialFlashSales = liveFlashRes.sales;

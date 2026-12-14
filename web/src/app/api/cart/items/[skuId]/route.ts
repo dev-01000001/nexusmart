@@ -4,7 +4,7 @@ import { apiRoute, readJson } from "@/lib/server/http";
 import { assertSessionCookie } from "@/lib/server/session";
 import { requireRequestSite, type RequestSite } from "@/lib/server/sites";
 import { cartHasSku, scopeCartToShop } from "@/lib/server/storefront";
-import { mapCartError } from "@/features/commerce/checkoutErrors";
+import { resolveCartRouteError } from "@/features/commerce/checkoutErrors";
 import type { GwCart } from "@/features/commerce/types";
 
 type RouteCtx = { params: Promise<{ skuId: string }> };
@@ -32,12 +32,14 @@ async function requireSiteLine(req: Request, params: RouteCtx["params"]) {
 }
 
 function cartErrorResponse(err: unknown): Response {
-  if (err instanceof GatewayError && (err.kind === "conflict" || err.kind === "not_found")) {
-    const mapped = mapCartError(err.code, err.detail);
-    return Response.json(
-      { error: { code: mapped.code, message: mapped.message } },
-      { status: mapped.status ?? err.status, headers: { "Cache-Control": "no-store" } }
-    );
+  if (err instanceof GatewayError) {
+    const decision = resolveCartRouteError(err);
+    if (decision.action === "respond") {
+      return Response.json(
+        { error: { code: decision.code, message: decision.message } },
+        { status: decision.status, headers: { "Cache-Control": "no-store" } }
+      );
+    }
   }
   throw err;
 }

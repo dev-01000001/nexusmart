@@ -5,6 +5,7 @@ import type {
   GatewayReconciliationQueueItem,
   GatewayRefund,
 } from "../../lib/gateway-types.ts";
+import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { formatVnd } from "../../lib/format.ts";
 import {
   isAmbiguousCheckoutSubmitError,
@@ -525,6 +526,50 @@ export function validateSellerPayoutDecisionInput(
       decision,
       reason,
     },
+  };
+}
+
+export const PAYOUT_BLOCKED_BY_FEE_DEBT_ADMIN_MESSAGE =
+  "Không thể duyệt chi trả do cửa hàng còn công nợ phí trả hàng lớn hơn số dư khả dụng. Vui lòng từ chối yêu cầu rút tiền này để người bán gửi lại yêu cầu sau khi trừ công nợ.";
+
+export const PAYOUT_FEE_DEBT_REJECT_REASON =
+  "Cửa hàng còn công nợ phí trả hàng vượt quá số dư khả dụng. Vui lòng gửi lại yêu cầu rút tiền sau khi trừ công nợ.";
+
+export interface ResolvedAdminPayoutDecisionError {
+  code: string | null;
+  message: string;
+  requiresReject: boolean;
+  suggestedRejectReason: string | null;
+}
+
+export function resolveAdminPayoutDecisionError(
+  err: unknown,
+  fallback = "Không thể cập nhật quyết định chi trả. Vui lòng thử lại."
+): ResolvedAdminPayoutDecisionError {
+  const rec =
+    err && typeof err === "object" ? (err as { code?: unknown; message?: unknown }) : null;
+  const code = typeof rec?.code === "string" ? rec.code.trim().toUpperCase() : "";
+  const rawMessage = typeof rec?.message === "string" ? rec.message.trim() : "";
+  const lower = rawMessage.toLowerCase();
+
+  if (code === "PAYOUT_BLOCKED_BY_FEE_DEBT" || lower.includes("payout_blocked_by_fee_debt")) {
+    const safeMessage =
+      err instanceof ApiError && rawMessage && !lower.includes("payout_blocked_by_fee_debt")
+        ? rawMessage
+        : PAYOUT_BLOCKED_BY_FEE_DEBT_ADMIN_MESSAGE;
+    return {
+      code: "PAYOUT_BLOCKED_BY_FEE_DEBT",
+      message: safeMessage,
+      requiresReject: true,
+      suggestedRejectReason: PAYOUT_FEE_DEBT_REJECT_REASON,
+    };
+  }
+
+  return {
+    code: err instanceof ApiError && code ? code : null,
+    message: getErrorMessage(err, fallback),
+    requiresReject: false,
+    suggestedRejectReason: null,
   };
 }
 

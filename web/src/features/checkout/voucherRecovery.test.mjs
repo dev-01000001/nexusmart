@@ -116,6 +116,26 @@ test("S1: resolveCheckoutVoucherFailure drops voucher on VOUCHER_* / exhausted /
   assert.equal(flashRes.shouldDropVoucher, false);
 });
 
+test("L-19 (Vòng 5): resolveCheckoutVoucherFailure explains VOUCHER_NEW_USER_ONLY with exact first-order copy", () => {
+  const vouchers = [{ id: "11111111-1111-4111-8111-111111111111", code: "CHAO50K" }];
+  const err = new ApiError(
+    409,
+    "VOUCHER_NEW_USER_ONLY",
+    "Mã giảm giá này chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng. Vui lòng chọn mã giảm giá khác."
+  );
+
+  const res = resolveCheckoutVoucherFailure({
+    error: err,
+    selectedVoucherId: "11111111-1111-4111-8111-111111111111",
+    vouchers,
+  });
+  assert.equal(res.shouldDropVoucher, true);
+  assert.equal(res.droppedCode, "CHAO50K");
+  assert.match(res.message, /CHAO50K/);
+  assert.match(res.message, /chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng/);
+  assert.doesNotMatch(res.message, /chưa đủ điều kiện áp dụng/);
+});
+
 test("S1: pruneInvalidSelectedVoucher drops exhausted/inactive listed vouchers while keeping valid or unlisted codes", () => {
   const refreshed = [
     { id: "v-exhausted", code: "HETLUOT", is_active: true, status: "ACTIVE", remaining_quota: 0 },

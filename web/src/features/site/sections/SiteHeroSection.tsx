@@ -186,7 +186,7 @@ export function renderHeroSection(
             brandName={brandName}
             shopId={shop.id}
             categories={categories}
-            productCount={products.length}
+            productCount={productTotal ?? products.length}
             isFirstHeading={isFirstHeading}
             previewMode={previewMode}
           />

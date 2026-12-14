@@ -4,6 +4,7 @@ import type {
   GatewayCheckoutResponse,
   GatewayDiscountBreakdown,
   GatewayFlashSale,
+  GatewayFlashSaleItem,
   GatewayPaymentMethod,
   GatewayPaymentMethodConfig,
   GatewayShopDiscountBreakdown,
@@ -280,9 +281,19 @@ export interface ResolvedLiveFlashItem {
   endsAt?: string;
 }
 
+function isFlashItemUserLimitExhausted(
+  item: Pick<GatewayFlashSaleItem, "user_remaining">
+): boolean {
+  return (
+    typeof item.user_remaining === "number" &&
+    Number.isFinite(item.user_remaining) &&
+    item.user_remaining === 0
+  );
+}
+
 /**
  * Validates that a requested flash sale item is live right now, approved, matches the
- * target SKU, still has remaining slots, and strictly discounts the SKU's regular price.
+ * target SKU, still has remaining slots and per-user quota, and strictly discounts the SKU's regular price.
  */
 export function resolveLiveFlashSaleItem(
   flashSales: GatewayFlashSale[],
@@ -308,6 +319,7 @@ export function resolveLiveFlashSaleItem(
     if (!isApproved) return null;
     if (matched.sku_id && matched.sku_id !== skuId) return null;
     if ((matched.remaining_slots ?? 0) <= 0) return null;
+    if (isFlashItemUserLimitExhausted(matched)) return null;
     const flashPrice = Math.trunc(matched.flash_price_vnd ?? 0);
     if (flashPrice <= 0 || flashPrice >= skuPriceVnd) return null;
 
@@ -325,7 +337,7 @@ export function resolveLiveFlashSaleItem(
 
 /**
  * Resolves the currently live, approved, in-stock flash sale item for a SKU (used in Cart & Checkout).
- * Strictly ignores upcoming or ended windows and sold-out items.
+ * Strictly ignores upcoming or ended windows, sold-out items, and items with `user_remaining === 0`.
  */
 export function resolveLiveFlashSaleForSku(
   flashSales: GatewayFlashSale[],
@@ -346,6 +358,7 @@ export function resolveLiveFlashSaleForSku(
       const status = (item.status ?? "").trim().toUpperCase();
       if (status !== "" && status !== "APPROVED") continue;
       if ((item.remaining_slots ?? 0) <= 0) continue;
+      if (isFlashItemUserLimitExhausted(item)) continue;
       const flashPrice = Math.trunc(item.flash_price_vnd ?? 0);
       if (flashPrice <= 0 || flashPrice >= skuPriceVnd) continue;
       return {
@@ -361,7 +374,7 @@ export function resolveLiveFlashSaleForSku(
 }
 
 export interface FlashSaleSkuInspection {
-  state: "live" | "sold_out" | "upcoming" | "ended" | "none";
+  state: "live" | "sold_out" | "user_limit_reached" | "upcoming" | "ended" | "none";
   message: string;
 }
 
@@ -376,6 +389,7 @@ export function inspectFlashSaleStatusForSku(
   nowMs = Date.now()
 ): FlashSaleSkuInspection {
   const cleanId = requestedFlashItemId?.trim() || "";
+  let foundUserLimitReached = false;
   let foundSoldOut = false;
   let foundUpcoming = false;
   let foundEnded = false;
@@ -399,12 +413,23 @@ export function inspectFlashSaleStatusForSku(
       foundEnded = true;
       continue;
     }
+    if (isFlashItemUserLimitExhausted(matched)) {
+      foundUserLimitReached = true;
+      continue;
+    }
     if ((matched.remaining_slots ?? 0) > 0) {
       return { state: "live", message: "" };
     }
     foundSoldOut = true;
   }
 
+  if (foundUserLimitReached) {
+    return {
+      state: "user_limit_reached",
+      message:
+        "Bạn đã dùng hết lượt mua giá Flash Sale cho sản phẩm này, sản phẩm được tính theo giá thường.",
+    };
+  }
   if (foundSoldOut) {
     return {
       state: "sold_out",
@@ -2634,6 +2659,7 @@ function describeDroppedVoucherReason(code: string, rawMessage: string): string 
     return "bạn đã dùng hết lượt cho phép";
   }
   if (code === "VOUCHER_MIN_ORDER") return "đơn hàng chưa đạt giá trị tối thiểu";
+  if (code === "VOUCHER_NEW_USER_ONLY") return "chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng";
   if (code === "VOUCHER_UNAVAILABLE_ON_COMMIT") return "vừa hết lượt hoặc không còn hiệu lực";
   if (code === "FOREIGN_SHOP_VOUCHER" || code === "STOREFRONT_VOUCHER_SHOP_MISMATCH") {
     return "không áp dụng cho cửa hàng này";
@@ -2645,6 +2671,13 @@ function describeDroppedVoucherReason(code: string, rawMessage: string): string 
     code === "STOREFRONT_FREESHIP_VOUCHER_NOT_ALLOWED"
   ) {
     return "không áp dụng trên website cửa hàng này";
+  }
+  if (
+    lower.includes("voucher_new_user_only") ||
+    lower.includes("new_user_only") ||
+    lower.includes("đơn hàng đầu tiên")
+  ) {
+    return "chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng";
   }
   if (lower.includes("danh mục") || lower.includes("category")) {
     return "không áp dụng cho danh mục sản phẩm đang chọn";

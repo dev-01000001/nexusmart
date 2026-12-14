@@ -71,19 +71,52 @@ export function filterShopLiveFlashSales(
     .filter((fs) => (fs.items?.length ?? 0) > 0);
 }
 
+export interface LoadShopLiveFlashSalesOptions {
+  /**
+   * "none" (default): anonymous public read for home, PDP, catalog, and search.
+   * "user": forward buyer JWT so gateway populates per-user `user_used_count` / `user_remaining`,
+   * falling back to "none" when the session is stale or unauthenticated.
+   */
+  auth?: "none" | "user";
+}
+
 /**
  * Fetches currently live flash sales filtered strictly to approved items of `shopId`.
  * Uncached so Cart, Checkout, Catalog, Search, and PDP always reflect live remaining_slots and prices.
  * Distinguishes gateway failures (`ok: false`) from valid empty lists (`ok: true, sales: []`).
  */
-export async function loadShopLiveFlashSales(shopId: string): Promise<LiveFlashSalesResult> {
+export async function loadShopLiveFlashSales(
+  shopId: string,
+  opts?: LoadShopLiveFlashSalesOptions
+): Promise<LiveFlashSalesResult> {
   const cleanShopId = shopId.trim();
   if (!cleanShopId) return { ok: true, sales: [] };
+  const authMode = opts?.auth === "user" ? "user" : "none";
+  const query = { include_upcoming: false };
   try {
-    const res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
-      auth: "none",
-      query: { include_upcoming: false },
-    });
+    let res: { flash_sales?: GatewayFlashSale[] | null };
+    if (authMode === "user") {
+      try {
+        res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
+          auth: "user",
+          query,
+        });
+      } catch (err) {
+        if (err instanceof GatewayError && err.kind === "unauthenticated") {
+          res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
+            auth: "none",
+            query,
+          });
+        } else {
+          throw err;
+        }
+      }
+    } else {
+      res = await gw<{ flash_sales?: GatewayFlashSale[] | null }>("/api/v1/flash-sales", {
+        auth: "none",
+        query,
+      });
+    }
     return { ok: true, sales: filterShopLiveFlashSales(res.flash_sales, cleanShopId) };
   } catch {
     return { ok: false, sales: [] };

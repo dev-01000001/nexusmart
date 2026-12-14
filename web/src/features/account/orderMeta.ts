@@ -1342,6 +1342,65 @@ export function getReturnFeeBearerLabel(rawBearer: string | undefined): string {
   }
 }
 
+export interface OrderTotalRefundLeg {
+  amount_vnd?: number | null;
+  status?: string | null;
+  idempotency_key?: string | null;
+  is_late_payment?: boolean | null;
+  affects_escrow?: boolean | null;
+}
+
+const NON_ORDER_TOTAL_REFUND_KEY_PREFIXES = [
+  "address-surcharge-refund:",
+  "recon-overpay:",
+  "recon-refund:",
+] as const;
+
+/**
+ * Returns true when a refund leg draws from the order's `total_payable_vnd` escrow.
+ * Excludes late-payment refunds, non-escrow reconciliation refunds (`affects_escrow === false`,
+ * `recon-overpay:*`, `recon-refund:*`), and aborted address-change surcharge refunds
+ * (`idempotency_key` starting with `address-surcharge-refund:`).
+ * Applied address-surcharge refund legs remain included because their surcharge is part of `order.total`.
+ */
+export function isOrderTotalRefundLeg(refund: OrderTotalRefundLeg | null | undefined): boolean {
+  if (!refund) return false;
+  if (refund.is_late_payment === true) return false;
+  if (refund.affects_escrow === false) return false;
+  const key = (refund.idempotency_key ?? "").trim().toLowerCase();
+  if (key && NON_ORDER_TOTAL_REFUND_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Sums integer VND amounts across refund legs belonging to `order.total`.
+ * - `mode: "settled"` counts only `DONE` / `COMPLETED` legs.
+ * - `mode: "active"` counts all non-`FAILED` / non-`REJECTED` legs.
+ */
+export function sumOrderTotalRefundsVnd(
+  refunds: ReadonlyArray<OrderTotalRefundLeg | null | undefined> | null | undefined,
+  mode: "settled" | "active"
+): number {
+  if (!Array.isArray(refunds) || refunds.length === 0) return 0;
+  let sum = 0;
+  for (const rf of refunds) {
+    if (!isOrderTotalRefundLeg(rf)) continue;
+    const status = normalizeEnumSuffix(rf?.status ?? undefined, "REFUND_STATUS_");
+    if (mode === "settled") {
+      if (status !== "DONE" && status !== "COMPLETED") continue;
+    } else if (status === "FAILED" || status === "REJECTED") {
+      continue;
+    }
+    const rawAmt = rf?.amount_vnd;
+    if (typeof rawAmt === "number" && Number.isFinite(rawAmt) && rawAmt > 0) {
+      sum += Math.trunc(rawAmt);
+    }
+  }
+  return sum;
+}
+
 export interface BuyerReturnRefundSummary {
   /** True when `return_fee_vnd > 0` and `return_fee_bearer` resolves to `"BUYER"`. */
   buyerPaysReturnFee: boolean;
@@ -1370,7 +1429,7 @@ export function resolveBuyerReturnRefundSummary(
       }
     | null
     | undefined,
-  refunds?: ReadonlyArray<{ amount_vnd?: number | null; status?: string | null }> | null
+  refunds?: ReadonlyArray<OrderTotalRefundLeg> | null
 ): BuyerReturnRefundSummary {
   const rawFee = returnRequest?.return_fee_vnd;
   const returnFeeVnd =
@@ -1388,10 +1447,9 @@ export function resolveBuyerReturnRefundSummary(
   const isExchange = returnType === "EXCHANGE" || returnType === "RETURN_TYPE_EXCHANGE";
 
   const rawRefund = returnRequest?.refund_amount_vnd;
-  const refundAmountVnd =
-    typeof rawRefund === "number" && Number.isFinite(rawRefund) && rawRefund > 0
-      ? Math.trunc(rawRefund)
-      : 0;
+  const hasExplicitRefundAmount =
+    typeof rawRefund === "number" && Number.isFinite(rawRefund) && rawRefund >= 0;
+  const refundAmountVnd = hasExplicitRefundAmount ? Math.trunc(rawRefund) : 0;
 
   if (isExchange) {
     return {
@@ -1404,7 +1462,7 @@ export function resolveBuyerReturnRefundSummary(
   }
 
   if (isNetFinalized) {
-    if (refundAmountVnd > 0) {
+    if (hasExplicitRefundAmount) {
       return {
         buyerPaysReturnFee,
         returnFeeVnd,
@@ -1413,19 +1471,7 @@ export function resolveBuyerReturnRefundSummary(
         isNetFinalized: true,
       };
     }
-    let activeRefundTotal = 0;
-    for (const r of refunds ?? []) {
-      const st = normalizeEnumSuffix(r?.status ?? undefined, "REFUND_STATUS_");
-      if (
-        st !== "FAILED" &&
-        st !== "REJECTED" &&
-        typeof r?.amount_vnd === "number" &&
-        Number.isFinite(r.amount_vnd) &&
-        r.amount_vnd > 0
-      ) {
-        activeRefundTotal += Math.trunc(r.amount_vnd);
-      }
-    }
+    const activeRefundTotal = sumOrderTotalRefundsVnd(refunds, "active");
     if (activeRefundTotal > 0) {
       return {
         buyerPaysReturnFee,
@@ -1444,7 +1490,7 @@ export function resolveBuyerReturnRefundSummary(
     };
   }
 
-  if (refundAmountVnd > 0) {
+  if (hasExplicitRefundAmount && (refundAmountVnd > 0 || buyerPaysReturnFee)) {
     const netRefundAmountVnd = buyerPaysReturnFee
       ? Math.max(0, refundAmountVnd - returnFeeVnd)
       : refundAmountVnd;
@@ -1461,7 +1507,7 @@ export function resolveBuyerReturnRefundSummary(
     buyerPaysReturnFee,
     returnFeeVnd,
     returnFeeBearer,
-    netRefundAmountVnd: null,
+    netRefundAmountVnd: hasExplicitRefundAmount ? 0 : null,
     isNetFinalized: false,
   };
 }

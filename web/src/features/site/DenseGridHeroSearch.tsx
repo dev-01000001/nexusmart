@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import type { CategoryInfo } from "@/data/products";
 import { SiteSearchBar } from "@/features/search/SiteSearchBar";
+import { formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface DenseGridHeroSearchProps {
@@ -34,6 +35,7 @@ export function DenseGridHeroSearch({
   previewMode = false,
 }: DenseGridHeroSearchProps) {
   const HeadingTag = isFirstHeading ? "h1" : "h2";
+  const formattedProductCount = formatInt(productCount);
   const pillBase =
     "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors";
   const pillActive = "bg-primary text-primary-foreground";
@@ -50,7 +52,7 @@ export function DenseGridHeroSearch({
           {subtitle?.trim() && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         <span className="text-sm font-semibold text-muted-foreground tabular-nums">
-          {productCount} sản phẩm sẵn kho
+          {formattedProductCount} sản phẩm sẵn kho
         </span>
       </div>
 
@@ -72,7 +74,7 @@ export function DenseGridHeroSearch({
           <SiteSearchBar
             brandName={brandName}
             shopId={shopId}
-            placeholder={`Tìm nhanh trong ${productCount} sản phẩm của ${brandName}...`}
+            placeholder={`Tìm nhanh trong ${formattedProductCount} sản phẩm của ${brandName}...`}
           />
         )}
       </div>
@@ -84,10 +86,12 @@ export function DenseGridHeroSearch({
           aria-label="Danh mục nhanh"
         >
           {previewMode ? (
-            <span className={cn(pillBase, pillActive)}>Tất cả ({productCount})</span>
+            <span className={cn(pillBase, pillActive, "tabular-nums")}>
+              Tất cả ({formattedProductCount})
+            </span>
           ) : (
-            <Link href="/products" className={cn(pillBase, pillActive)}>
-              Tất cả ({productCount})
+            <Link href="/products" className={cn(pillBase, pillActive, "tabular-nums")}>
+              Tất cả ({formattedProductCount})
             </Link>
           )}
           {categories.slice(0, 7).map((cat) =>

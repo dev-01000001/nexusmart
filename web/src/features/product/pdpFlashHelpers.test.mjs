@@ -3,10 +3,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buildFlashSaleUserRemainingMap,
   getPdpSkuKey,
+  isFlashSaleItemQuotaExhaustedForUser,
   isOptionValueOnFlashSale,
   listActivePdpFlashOptions,
   resolveInitialPdpSku,
+  resolvePdpSkuPromotion,
   resolveSelectedPdpSku,
 } from "./pdpFlashHelpers.ts";
 
@@ -357,4 +360,117 @@ test("L9: resolveSelectedPdpSku keeps incomplete selection unselected while pres
     defaultSkuMeta,
   });
   assert.equal(outOfStockExact?.sku.skuId, "sku-g-l");
+});
+
+test("L-27: resolvePdpSkuPromotion handles per-user Flash Sale exhaustion, fallback to regular/shop discount, and missing usage", () => {
+  const flashDetail = {
+    id: "fsi-wm",
+    skuId: "sku-w-m",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 34,
+    remainingQuota: 12,
+    limitPerBuyer: 1,
+  };
+  const shopDiscount = {
+    item_id: "sdi-wm",
+    program_id: "sdp-1",
+    program_name: "Giảm cuối tuần",
+    shop_id: "shop-a",
+    sku_id: "sku-w-m",
+    original_price_vnd: 179000,
+    discounted_price_vnd: 159000,
+    discount_percent: 11,
+    per_user_limit: 0,
+  };
+
+  // 1. user_remaining = 0 (no shop discount) -> regular price, flashSaleItemId omitted, exhausted notice shown
+  const exhaustedRegular = resolvePdpSkuPromotion({
+    regularPriceVnd: 179000,
+    skuStock: 28,
+    flashDetail,
+    activeShopDiscount: null,
+    userRemainingByItemId: { "fsi-wm": 0 },
+  });
+  assert.equal(exhaustedRegular.flashLimitExhausted, true);
+  assert.equal(exhaustedRegular.promo.kind, "none");
+  assert.equal(exhaustedRegular.promo.effectiveUnitPriceVnd, 179000);
+  assert.equal(exhaustedRegular.promo.flashSaleItemId, undefined);
+
+  // 2. user_remaining > 0 -> Flash Sale price kept
+  const withRemaining = resolvePdpSkuPromotion({
+    regularPriceVnd: 179000,
+    skuStock: 28,
+    flashDetail,
+    activeShopDiscount: shopDiscount,
+    userRemainingByItemId: { "fsi-wm": 1 },
+  });
+  assert.equal(withRemaining.flashLimitExhausted, false);
+  assert.equal(withRemaining.promo.kind, "flash");
+  assert.equal(withRemaining.promo.effectiveUnitPriceVnd, 149000);
+  assert.equal(withRemaining.promo.flashSaleItemId, "fsi-wm");
+
+  // 3. No usage data (guest / API failure / unlimited item) -> Flash Sale price kept
+  const withoutUsageData = resolvePdpSkuPromotion({
+    regularPriceVnd: 179000,
+    skuStock: 28,
+    flashDetail,
+    activeShopDiscount: shopDiscount,
+    userRemainingByItemId: {},
+  });
+  assert.equal(withoutUsageData.flashLimitExhausted, false);
+  assert.equal(withoutUsageData.promo.kind, "flash");
+  assert.equal(withoutUsageData.promo.effectiveUnitPriceVnd, 149000);
+  assert.equal(withoutUsageData.promo.flashSaleItemId, "fsi-wm");
+
+  // 4. user_remaining = 0 with active shop discount -> falls back to shop discount price
+  const exhaustedWithShopDiscount = resolvePdpSkuPromotion({
+    regularPriceVnd: 179000,
+    skuStock: 28,
+    flashDetail,
+    activeShopDiscount: shopDiscount,
+    userRemainingByItemId: { "fsi-wm": 0 },
+  });
+  assert.equal(exhaustedWithShopDiscount.flashLimitExhausted, true);
+  assert.equal(exhaustedWithShopDiscount.promo.kind, "shop_discount");
+  assert.equal(exhaustedWithShopDiscount.promo.effectiveUnitPriceVnd, 159000);
+  assert.equal(exhaustedWithShopDiscount.promo.shopProgramItemId, "sdi-wm");
+  assert.equal(exhaustedWithShopDiscount.promo.flashSaleItemId, undefined);
+
+  // Usage map helper + listActivePdpFlashOptions exclude exhausted SKUs from active flash hints
+  const remainingMap = buildFlashSaleUserRemainingMap([
+    { id: "fsi-wm", user_used_count: 1, user_remaining: 0 },
+    { id: "fsi-gm", user_used_count: 0, user_remaining: 2 },
+    { id: "fsi-bad", user_used_count: 0 },
+  ]);
+  assert.deepEqual(remainingMap, { "fsi-wm": 0, "fsi-gm": 2 });
+  assert.equal(isFlashSaleItemQuotaExhaustedForUser("fsi-wm", remainingMap), true);
+  assert.equal(isFlashSaleItemQuotaExhaustedForUser("fsi-gm", remainingMap), false);
+  assert.equal(isFlashSaleItemQuotaExhaustedForUser("fsi-unknown", remainingMap), false);
+
+  const liveFlashItem = {
+    id: "fsi-wm",
+    productId: "p-1",
+    flashPrice: 149000,
+    originalPrice: 179000,
+    totalQuota: 34,
+    remainingQuota: 12,
+    limitPerBuyer: 1,
+    skuDetailsBySku: {
+      "sku-w-m": flashDetail,
+      "sku-g-m": {
+        id: "fsi-gm",
+        skuId: "sku-g-m",
+        flashPrice: 159000,
+        originalPrice: 189000,
+        totalQuota: 20,
+        remainingQuota: 10,
+        limitPerBuyer: 2,
+      },
+    },
+  };
+  assert.deepEqual(
+    listActivePdpFlashOptions(SAMPLE_SKUS, liveFlashItem, remainingMap).map((o) => o.skuId),
+    ["sku-g-m"]
+  );
 });

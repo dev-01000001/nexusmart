@@ -1,6 +1,6 @@
 // UC-B09 return/exchange helpers and private evidence key/file validation.
+import { formatVnd } from "../../lib/format.ts";
 import { formatVariantLabel } from "../../lib/formatVariant.ts";
-import type { OrderView } from "./orderView";
 
 export const EVIDENCE_MAX_COUNT = 5;
 export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
@@ -93,6 +93,21 @@ export interface ExchangeSourceProduct {
   skus?: ReadonlyArray<ExchangeSourceSku | null | undefined> | null;
 }
 
+export type ExchangeSkuIneligibleReason = "PRICE_HIGHER" | "INSUFFICIENT_STOCK";
+
+export interface ExchangeOrderItemInput {
+  productId?: string | null;
+  skuCode?: string | null;
+  unitPrice?: number | null;
+  quantity?: number | null;
+}
+
+export interface ExchangeOrderInput {
+  shopId?: string | null;
+  items: ReadonlyArray<ExchangeOrderItemInput>;
+  itemSkuIds?: Record<string, string> | null;
+}
+
 export interface ExchangeSkuOption {
   skuId: string;
   skuCode: string;
@@ -102,6 +117,11 @@ export interface ExchangeSkuOption {
   stock: number;
   priceVnd: number;
   isCurrentSku: boolean;
+  requiredQuantity: number;
+  maxPriceVnd: number | null;
+  disabled: boolean;
+  ineligibleReason: ExchangeSkuIneligibleReason | null;
+  disabledReason: string | null;
 }
 
 export function normalizeEvidenceMimeType(raw: string | null | undefined): string | null {
@@ -322,15 +342,71 @@ export function mapEvidenceUploadError(status: number, code?: string): string {
   return "Không thể tải ảnh bằng chứng lúc này. Vui lòng thử lại sau.";
 }
 
+function toNonNegativeInt(value: number | null | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+}
+
+export function isExchangeSkuOptionSelectable(
+  opt: Pick<ExchangeSkuOption, "disabled"> | null | undefined
+): boolean {
+  return Boolean(opt && !opt.disabled);
+}
+
+export function getSelectableExchangeSkuOptions(
+  options: ReadonlyArray<ExchangeSkuOption>
+): ExchangeSkuOption[] {
+  return options.filter((opt) => !opt.disabled);
+}
+
+export function getDefaultExchangeSkuId(options: ReadonlyArray<ExchangeSkuOption>): string {
+  return options.find((opt) => !opt.disabled)?.skuId ?? "";
+}
+
+export function findSelectableExchangeSkuOption(
+  options: ReadonlyArray<ExchangeSkuOption>,
+  skuId: string | null | undefined
+): ExchangeSkuOption | null {
+  const clean = (skuId ?? "").trim();
+  if (!clean) return null;
+  return options.find((opt) => opt.skuId === clean && !opt.disabled) ?? null;
+}
+
+export function formatExchangeSkuOptionText(
+  opt: Pick<ExchangeSkuOption, "label" | "priceVnd" | "stock" | "disabled" | "disabledReason">
+): string {
+  const priceLabel = formatVnd(opt.priceVnd);
+  if (opt.disabled && opt.disabledReason) {
+    return `${opt.label} · ${priceLabel} (${opt.disabledReason})`;
+  }
+  return `${opt.label} · ${priceLabel} (Còn ${opt.stock})`;
+}
+
 export function buildExchangeSkuOptionsForOrder(
-  order: Pick<OrderView, "items" | "itemSkuIds"> | null | undefined,
+  order: ExchangeOrderInput | null | undefined,
   products: ReadonlyArray<ExchangeSourceProduct | null | undefined>
 ): ExchangeSkuOption[] {
   if (!order || !Array.isArray(order.items) || order.items.length === 0) return [];
-  const productIds = new Set(order.items.map((it) => (it.productId ?? "").trim()).filter(Boolean));
-  if (productIds.size === 0) return [];
+
+  const orderShopId = (order.shopId ?? "").trim();
+  const itemSkuIds = order.itemSkuIds ?? {};
+  const itemsByProductId = new Map<
+    string,
+    Array<{ item: ExchangeOrderItemInput; index: number }>
+  >();
+  order.items.forEach((item, index) => {
+    const pid = (item?.productId ?? "").trim();
+    if (!pid) return;
+    const list = itemsByProductId.get(pid);
+    if (list) {
+      list.push({ item, index });
+    } else {
+      itemsByProductId.set(pid, [{ item, index }]);
+    }
+  });
+  if (itemsByProductId.size === 0) return [];
+
   const currentSkuIds = new Set(
-    Object.values(order.itemSkuIds ?? {})
+    Object.values(itemSkuIds)
       .map((id) => (id ?? "").trim())
       .filter(Boolean)
   );
@@ -341,11 +417,70 @@ export function buildExchangeSkuOptionsForOrder(
   for (const product of products) {
     if (!product) continue;
     const prodId = (product.id ?? "").trim();
-    if (!prodId || !productIds.has(prodId)) continue;
+    const matchingItems = prodId ? itemsByProductId.get(prodId) : undefined;
+    if (!prodId || !matchingItems || matchingItems.length === 0) continue;
+
+    const productShopId = (product.shop_id ?? "").trim();
+    if (orderShopId && productShopId && productShopId !== orderShopId) continue;
+
     if (product.status && product.status !== "APPROVED" && product.status !== "OUT_OF_STOCK") {
       continue;
     }
 
+    // Index all SKUs of this product (including inactive/out-of-stock original SKUs) so we can
+    // compute the backend price ceiling: weighted avg of max(paidUnitPrice, origSku.price_vnd).
+    const skuById = new Map<string, ExchangeSourceSku>();
+    for (const sku of product.skus ?? []) {
+      const sid = (sku?.id ?? "").trim();
+      if (sid && !skuById.has(sid)) {
+        skuById.set(sid, sku!);
+      }
+    }
+    const productCurrentSkuIds = Array.from(currentSkuIds).filter((sid) => skuById.has(sid));
+
+    let requiredQuantity = 0;
+    let totalAllowedVnd = 0;
+    let allLinesHavePrice = true;
+
+    for (const { item, index } of matchingItems) {
+      let lineQty: number;
+      if (typeof item.quantity === "number" && Number.isFinite(item.quantity)) {
+        lineQty = Math.trunc(item.quantity);
+        if (lineQty <= 0) continue;
+      } else {
+        lineQty = 1;
+      }
+
+      const skuCodeKey = (item.skuCode ?? "").trim();
+      let origSkuId =
+        (skuCodeKey ? (itemSkuIds[skuCodeKey] ?? "").trim() : "") ||
+        (itemSkuIds[String(index)] ?? "").trim();
+      if (!origSkuId && skuCodeKey && skuById.has(skuCodeKey)) {
+        origSkuId = skuCodeKey;
+      }
+      if (!origSkuId && matchingItems.length === 1 && productCurrentSkuIds.length === 1) {
+        origSkuId = productCurrentSkuIds[0] ?? "";
+      }
+      const origSku = origSkuId ? skuById.get(origSkuId) : undefined;
+
+      const hasPaidPrice = typeof item.unitPrice === "number" && Number.isFinite(item.unitPrice);
+      const paidVnd = hasPaidPrice ? Math.max(0, Math.trunc(item.unitPrice!)) : null;
+      const origPriceVnd =
+        origSku && typeof origSku.price_vnd === "number" && Number.isFinite(origSku.price_vnd)
+          ? Math.max(0, Math.trunc(origSku.price_vnd))
+          : null;
+
+      if (paidVnd === null && origPriceVnd === null) {
+        allLinesHavePrice = false;
+      } else {
+        const itemCapVnd = Math.max(paidVnd ?? 0, origPriceVnd ?? 0);
+        totalAllowedVnd += itemCapVnd * lineQty;
+      }
+      requiredQuantity += lineQty;
+    }
+
+    if (requiredQuantity <= 0) continue;
+    const maxPriceVnd = allLinesHavePrice ? Math.floor(totalAllowedVnd / requiredQuantity) : null;
     const productName = (product.name ?? "").trim();
 
     for (const sku of product.skus ?? []) {
@@ -354,7 +489,7 @@ export function buildExchangeSkuOptionsForOrder(
       if (!skuId || seenSkuIds.has(skuId)) continue;
       if (sku.is_active === false) continue;
 
-      const availableStock = sku.available_stock ?? 0;
+      const availableStock = toNonNegativeInt(sku.available_stock);
       if (availableStock <= 0) continue;
       seenSkuIds.add(skuId);
 
@@ -365,10 +500,24 @@ export function buildExchangeSkuOptionsForOrder(
           skuName: sku.name,
           fallback: skuCode || "Mặc định",
         }) || "Mặc định";
-      const priceVnd = sku.price_vnd ?? 0;
+      const priceVnd = toNonNegativeInt(sku.price_vnd);
       const isCurrentSku = currentSkuIds.has(skuId);
       const baseLabel =
-        productIds.size > 1 && productName ? `${productName} · ${variantLabel}` : variantLabel;
+        itemsByProductId.size > 1 && productName
+          ? `${productName} · ${variantLabel}`
+          : variantLabel;
+
+      // Match backend check order (`services/order/internal/service/returns.go:2533-2538`):
+      // price ceiling first (`EXCHANGE_PRICE_HIGHER`), then stock >= requiredQuantity (`EXCHANGE_OUT_OF_STOCK`).
+      let ineligibleReason: ExchangeSkuIneligibleReason | null = null;
+      let disabledReason: string | null = null;
+      if (maxPriceVnd !== null && priceVnd > maxPriceVnd) {
+        ineligibleReason = "PRICE_HIGHER";
+        disabledReason = "Giá cao hơn phân loại đã mua";
+      } else if (availableStock < requiredQuantity) {
+        ineligibleReason = "INSUFFICIENT_STOCK";
+        disabledReason = `Không đủ tồn kho · còn ${availableStock}/${requiredQuantity}`;
+      }
 
       options.push({
         skuId,
@@ -379,11 +528,19 @@ export function buildExchangeSkuOptionsForOrder(
         stock: availableStock,
         priceVnd,
         isCurrentSku,
+        requiredQuantity,
+        maxPriceVnd,
+        disabled: ineligibleReason !== null,
+        ineligibleReason,
+        disabledReason,
       });
     }
   }
 
-  // Prefer alternate variants of the same product first, then current SKU for defective replacement.
-  options.sort((a, b) => Number(a.isCurrentSku) - Number(b.isCurrentSku));
+  // Put eligible options first; within each group prefer alternate variants before current SKU.
+  options.sort(
+    (a, b) =>
+      Number(a.disabled) - Number(b.disabled) || Number(a.isCurrentSku) - Number(b.isCurrentSku)
+  );
   return options;
 }

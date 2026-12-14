@@ -1,9 +1,8 @@
 import {
   FLASH_SALE_NOT_ACTIVE_MESSAGE,
-  formatQueueRateLimitMessage,
   normalizeFlashSaleQueueResponse,
-  parseRetryAfterSeconds,
 } from "@/features/checkout/flashSaleQueue";
+import { resolveFlashSaleQueueRouteError } from "@/features/commerce/checkoutErrors";
 import { GatewayError } from "@/lib/server/errors";
 import { gw } from "@/lib/server/gateway";
 import { apiRoute } from "@/lib/server/http";
@@ -16,39 +15,22 @@ type RouteCtx = { params: Promise<{ id: string }> };
 
 function handleQueueError(err: unknown): Response | null {
   if (!(err instanceof GatewayError)) return null;
-  const code = (err.code ?? "").trim().toUpperCase();
-  const detailUpper = (err.detail ?? "").toUpperCase();
+  const decision = resolveFlashSaleQueueRouteError(err);
+  if (decision.action !== "respond") return null;
 
-  if (err.kind === "rate_limited" || err.status === 429 || code === "RATE_LIMITED") {
-    const retrySeconds = parseRetryAfterSeconds(err.retryAfter);
-    const headers: Record<string, string> = { "Cache-Control": "no-store" };
-    if (err.retryAfter) {
-      headers["Retry-After"] = err.retryAfter;
-    }
-    return Response.json(
-      {
-        error: {
-          code: "RATE_LIMITED",
-          message: formatQueueRateLimitMessage(retrySeconds),
-        },
-      },
-      { status: 429, headers }
-    );
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  if (decision.retryAfter && decision.status === 429) {
+    headers["Retry-After"] = decision.retryAfter;
   }
-
-  if (code === "FLASH_SALE_NOT_ACTIVE" || detailUpper.includes("FLASH_SALE_NOT_ACTIVE")) {
-    return Response.json(
-      {
-        error: {
-          code: "FLASH_SALE_NOT_ACTIVE",
-          message: FLASH_SALE_NOT_ACTIVE_MESSAGE,
-        },
+  return Response.json(
+    {
+      error: {
+        code: decision.code,
+        message: decision.message,
       },
-      { status: 409, headers: { "Cache-Control": "no-store" } }
-    );
-  }
-
-  return null;
+    },
+    { status: decision.status, headers }
+  );
 }
 
 export const POST = apiRoute<RouteCtx>(

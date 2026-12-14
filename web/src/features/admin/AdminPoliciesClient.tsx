@@ -316,8 +316,8 @@ export function AdminPoliciesClient({
       {!canWrite && (
         <Alert>
           <AlertDescription className="text-sm">
-            Tài khoản của bạn hiện chỉ có quyền xem tài liệu chính sách. Liên hệ quản trị viên để
-            chỉnh sửa nội dung.
+            Tài khoản hiện tại chỉ có quyền xem tài liệu chính sách. Liên hệ quản trị viên để chỉnh
+            sửa nội dung.
           </AlertDescription>
         </Alert>
       )}

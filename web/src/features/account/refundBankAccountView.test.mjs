@@ -120,12 +120,19 @@ test("T27j: summarizeBuyerOrderRefunds merges primary + surcharge legs, sums tot
   const leakedReason = localizeRefundReason("Refund for address-surcharge:ch-123 failed");
   assert.equal(leakedReason.includes("address-surcharge:"), false);
 
-  // Multi-leg fallback in resolveBuyerReturnRefundSummary sums all active legs when refund_amount_vnd is 0.
+  // Multi-leg fallback in resolveBuyerReturnRefundSummary only runs when refund_amount_vnd is missing.
   const fallbackSummary = resolveBuyerReturnRefundSummary(
-    { status: "REFUNDING", return_type: "REFUND", refund_amount_vnd: 0 },
+    { status: "REFUNDING", return_type: "REFUND" },
     [primaryLeg, surchargeLeg, rejectedLeg]
   );
   assert.equal(fallbackSummary.netRefundAmountVnd, 346000);
+
+  // Explicit refund_amount_vnd === 0 is a valid zero net refund and must not fall back to leg sum.
+  const explicitZeroSummary = resolveBuyerReturnRefundSummary(
+    { status: "REFUNDING", return_type: "REFUND", refund_amount_vnd: 0 },
+    [primaryLeg, surchargeLeg, rejectedLeg]
+  );
+  assert.equal(explicitZeroSummary.netRefundAmountVnd, 0);
 });
 
 test("T27j: bindSurchargeRefundToVerifiedOrder binds ONLY surcharge legs with matching order_code", () => {

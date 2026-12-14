@@ -157,7 +157,9 @@ import {
   mapEscrowReleaseErrorMessage,
   nextAdminMoneyIdempotencyCacheAfterError,
   normalizeReconciliationQueueItem,
+  PAYOUT_FEE_DEBT_REJECT_REASON,
   resolveAdminMoneyIdempotencyKey,
+  resolveAdminPayoutDecisionError,
   type AdminEscrowReleaseResponse,
   type AdminReconciliationAction,
   type AdminReconciliationQueueItem,
@@ -734,6 +736,7 @@ function ReconciliationContent({
   } | null>(null);
   const [payoutRejectReason, setPayoutRejectReason] = useState("");
   const [payoutDecisionError, setPayoutDecisionError] = useState<string | null>(null);
+  const [payoutDecisionBlockedByFeeDebt, setPayoutDecisionBlockedByFeeDebt] = useState(false);
   const [payoutDecisionBusy, setPayoutDecisionBusy] = useState(false);
 
   // --- Early escrow release (escrow.release) ---
@@ -878,6 +881,7 @@ function ReconciliationContent({
     }
 
     setPayoutDecisionError(null);
+    setPayoutDecisionBlockedByFeeDebt(false);
     setPayoutDecisionBusy(true);
     try {
       await api<GatewaySellerPayoutResponse>(
@@ -889,6 +893,7 @@ function ReconciliationContent({
       );
       setPayoutDecisionTarget(null);
       setPayoutRejectReason("");
+      setPayoutDecisionBlockedByFeeDebt(false);
       showToast(
         decision === "APPROVE"
           ? "Đã duyệt chi trả cho người bán."
@@ -911,9 +916,12 @@ function ReconciliationContent({
         if (freshLedger) setLedger(freshLedger);
       }
     } catch (err) {
-      setPayoutDecisionError(
-        getErrorMessage(err, "Không thể cập nhật quyết định chi trả. Vui lòng thử lại.")
+      const resolved = resolveAdminPayoutDecisionError(
+        err,
+        "Không thể cập nhật quyết định chi trả. Vui lòng thử lại."
       );
+      setPayoutDecisionError(resolved.message);
+      setPayoutDecisionBlockedByFeeDebt(resolved.requiresReject);
     } finally {
       setPayoutDecisionBusy(false);
     }
@@ -3035,6 +3043,7 @@ function ReconciliationContent({
                                       onClick={() => {
                                         setPayoutRejectReason("");
                                         setPayoutDecisionError(null);
+                                        setPayoutDecisionBlockedByFeeDebt(false);
                                         setPayoutDecisionTarget({
                                           payout: po,
                                           decision: "APPROVE",
@@ -3050,6 +3059,7 @@ function ReconciliationContent({
                                       onClick={() => {
                                         setPayoutRejectReason("");
                                         setPayoutDecisionError(null);
+                                        setPayoutDecisionBlockedByFeeDebt(false);
                                         setPayoutDecisionTarget({
                                           payout: po,
                                           decision: "REJECT",
@@ -3113,6 +3123,7 @@ function ReconciliationContent({
                                 onClick={() => {
                                   setPayoutRejectReason("");
                                   setPayoutDecisionError(null);
+                                  setPayoutDecisionBlockedByFeeDebt(false);
                                   setPayoutDecisionTarget({ payout: po, decision: "APPROVE" });
                                 }}
                               >
@@ -3125,6 +3136,7 @@ function ReconciliationContent({
                                 onClick={() => {
                                   setPayoutRejectReason("");
                                   setPayoutDecisionError(null);
+                                  setPayoutDecisionBlockedByFeeDebt(false);
                                   setPayoutDecisionTarget({ payout: po, decision: "REJECT" });
                                 }}
                               >
@@ -3419,6 +3431,7 @@ function ReconciliationContent({
           if (!open && !payoutDecisionBusy) {
             setPayoutDecisionTarget(null);
             setPayoutDecisionError(null);
+            setPayoutDecisionBlockedByFeeDebt(false);
           }
         }}
       >
@@ -3464,7 +3477,34 @@ function ReconciliationContent({
                   </Field>
                 </FieldGroup>
               ) : payoutDecisionError ? (
-                <FieldError>{payoutDecisionError}</FieldError>
+                <Alert variant="destructive" role="alert">
+                  <AlertCircle className="size-4" aria-hidden="true" />
+                  <AlertDescription className="space-y-2">
+                    <p>{payoutDecisionError}</p>
+                    {payoutDecisionBlockedByFeeDebt ? (
+                      <div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          disabled={payoutDecisionBusy}
+                          onClick={() => {
+                            setPayoutDecisionError(null);
+                            setPayoutDecisionBlockedByFeeDebt(false);
+                            setPayoutRejectReason(
+                              (prev) => prev.trim() || PAYOUT_FEE_DEBT_REJECT_REASON
+                            );
+                            setPayoutDecisionTarget((prev) =>
+                              prev ? { ...prev, decision: "REJECT" } : null
+                            );
+                          }}
+                        >
+                          Chuyển sang từ chối
+                        </Button>
+                      </div>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
               ) : null}
 
               <AlertDialogFooter>
@@ -3725,7 +3765,7 @@ function ReconciliationContent({
                               <p className="text-foreground">
                                 Hệ thống đã tạo giao dịch chuyển bù và gửi thông báo cho khách hàng.
                                 Nếu giao dịch chuyển bù hết hạn hoặc thất bại, mục này sẽ quay lại
-                                trạng thái chờ xử lý để bạn hoàn tiền hoặc gửi lại.
+                                trạng thái chờ xử lý để hoàn tiền hoặc gửi lại.
                               </p>
                               {topupPayment ? (
                                 <div className="space-y-1 border-t border-badge-warning-ink/20 pt-2 text-xs text-muted-foreground tabular-nums">

@@ -560,6 +560,9 @@ export interface GatewayFlashSaleItem {
   total_slots: number;
   remaining_slots: number;
   per_user_limit: number;
+  /** Populated only when called with a buyer JWT (`user_remaining` only when `per_user_limit > 0`). */
+  user_used_count?: number;
+  user_remaining?: number;
   status: "PENDING" | "APPROVED" | "REJECTED" | string;
   rejection_reason: string;
   created_at?: string;

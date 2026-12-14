@@ -1,6 +1,10 @@
 import type { GatewayErrorEnvelope } from "@/lib/gateway-types";
 
 export const UNAVAILABLE_MESSAGE = "Hệ thống đang tạm bận. Vui lòng thử lại sau ít phút.";
+export const PROVIDER_CIRCUIT_OPEN_MESSAGE =
+  "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút.";
+export const PAYOUT_BLOCKED_BY_FEE_DEBT_MESSAGE =
+  "Không thể duyệt chi trả do cửa hàng còn công nợ phí trả hàng lớn hơn số dư khả dụng. Vui lòng từ chối yêu cầu rút tiền này để người bán gửi lại yêu cầu sau khi trừ công nợ.";
 const CODE_PATTERN = /^[A-Z0-9_]{2,64}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/g;
 
@@ -88,6 +92,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "REINDEX_ALREADY_RUNNING",
   "INSUFFICIENT_BALANCE",
   "PAYOUT_PENDING_EXISTS",
+  "PAYOUT_BLOCKED_BY_FEE_DEBT",
   "BANK_ACCOUNT_NOT_READY",
   "REFUND_EXCEEDS_PAID",
   "ZALOPAY_REFUND_AUTO_MANAGED",
@@ -114,6 +119,7 @@ const KNOWN_PREFIXED_ERROR_CODES = new Set<string>([
   "BUYER_BLOCKED_BY_SHOP",
   "EXCHANGE_PRICE_HIGHER",
   "GUARDRAIL_BLOCKED",
+  "SHOP_BUDGET_EXCEEDED",
 ]);
 
 const PRODUCT_IMPORT_CODES = new Set<string>([
@@ -251,6 +257,11 @@ function resolveSpecificVietnameseMessage(
       }
     }
     return "Nội dung có từ ngữ không được phép. Vui lòng sửa lại rồi thử lại.";
+  }
+
+  // AI assistant per-shop daily cost limit (services/assistant/internal/service/assistant.go)
+  if (code === "SHOP_BUDGET_EXCEEDED" || /^shop_budget_exceeded\b/.test(lower.trim())) {
+    return "Trợ lý AI của cửa hàng đã đạt hạn mức chi phí trong ngày. Vui lòng thử lại vào ngày mai.";
   }
 
   // Auth, lock reason, password reset & OTP domain mappings (services/user)
@@ -548,6 +559,9 @@ function resolveSpecificVietnameseMessage(
   if (code === "PAYOUT_PENDING_EXISTS" || lower.includes("payout_pending_exists")) {
     return "Cửa hàng đang có một yêu cầu rút tiền chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo yêu cầu mới.";
   }
+  if (code === "PAYOUT_BLOCKED_BY_FEE_DEBT" || lower.includes("payout_blocked_by_fee_debt")) {
+    return PAYOUT_BLOCKED_BY_FEE_DEBT_MESSAGE;
+  }
   if (code === "INSUFFICIENT_BALANCE" || lower.includes("insufficient_balance")) {
     return "Số tiền rút vượt quá số dư có thể rút. Vui lòng nhập số tiền nhỏ hơn hoặc bằng số dư có thể rút.";
   }
@@ -585,7 +599,7 @@ function resolveSpecificVietnameseMessage(
     return "Giao dịch COD của đơn hàng này đã được đối soát và ghi nhận thu hộ trước đó.";
   }
   if (code === "PROVIDER_CIRCUIT_OPEN" || lower.includes("provider_circuit_open")) {
-    return "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút.";
+    return PROVIDER_CIRCUIT_OPEN_MESSAGE;
   }
   if (lower.includes("order already has a succeeded payment")) {
     return "Đơn hàng này đã được thanh toán. Vui lòng tải lại trang để xem trạng thái đơn hàng.";
@@ -1222,6 +1236,16 @@ export function sanitizeGatewayError(
     };
   }
   if (status >= 500 || status <= 0) {
+    const envelope = body as Partial<GatewayErrorEnvelope> | null;
+    const rawCode = typeof envelope?.error?.code === "string" ? envelope.error.code.trim() : "";
+    if (status === 503 && rawCode === "PROVIDER_CIRCUIT_OPEN") {
+      return {
+        status: 503,
+        code: "PROVIDER_CIRCUIT_OPEN",
+        message: PROVIDER_CIRCUIT_OPEN_MESSAGE,
+        specific: true,
+      };
+    }
     return { status: 503, code: "UNAVAILABLE", message: UNAVAILABLE_MESSAGE, specific: false };
   }
 

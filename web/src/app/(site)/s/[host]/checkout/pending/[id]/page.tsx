@@ -99,7 +99,7 @@ export default async function SitePaymentWaitingPage({ params, searchParams }: P
       if (err.kind === "not_found" || err.kind === "forbidden") {
         notFound();
       }
-      initialError = SAFE_MESSAGES[err.kind];
+      initialError = (err.safeMessageSpecific && err.safeMessage) || SAFE_MESSAGES[err.kind];
     } else {
       initialError = SAFE_MESSAGES.unavailable;
     }

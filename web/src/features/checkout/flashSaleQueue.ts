@@ -12,6 +12,9 @@ export const FLASH_SALE_ADMISSION_REQUIRED_MESSAGE =
 export const FLASH_SALE_ADMISSION_INVALID_MESSAGE =
   "Lượt mua Flash Sale đã hết hạn hoặc không hợp lệ. Vui lòng xếp hàng lại.";
 
+export const FLASH_SALE_QUEUE_FULL_MESSAGE =
+  "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.";
+
 export type FlashSaleQueueStatus = "NOT_IN_QUEUE" | "WAITING" | "ADMITTED" | "ENDED";
 
 export interface FlashSaleQueueStatusDTO {
@@ -129,6 +132,80 @@ export function formatQueueRateLimitMessage(retryAfterSeconds?: number | null): 
     return `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${Math.ceil(retryAfterSeconds)} giây.`;
   }
   return "Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.";
+}
+
+export type FlashSaleQueueErrorKind = "unauthenticated" | "queue_full" | "rate_limited" | "other";
+
+export interface FlashSaleQueueClientErrorDecision {
+  kind: FlashSaleQueueErrorKind;
+  title: string;
+  message: string;
+  /** True only when the buyer is rate-limited on queue calls so auto-polling pauses for manual retry. */
+  pausePolling: boolean;
+  /** True when the UI should retain/set `queuePendingTarget` for manual poll retry. */
+  keepPendingTarget: boolean;
+}
+
+/**
+ * Classifies client errors from `POST` ("join") and `GET` ("poll") `/api/checkout/flash-sales/[id]/queue`:
+ * - `401` -> `unauthenticated` (caller redirects to login).
+ * - `FLASH_SALE_QUEUE_FULL` (429) -> `queue_full` (buyer has NOT entered the queue; never pauses
+ *   polling or sets `queuePendingTarget`, and uses a queue-full alert title instead of rate-limit).
+ * - Other `429` / `RATE_LIMITED` / `RATE_LIMIT_EXCEEDED` -> `rate_limited` (pauses polling with
+ *   rate-limit title).
+ * - All other errors -> `other` (generic queue error title, never mislabeled as rate-limiting).
+ */
+export function classifyFlashSaleQueueClientError(input: {
+  phase: "join" | "poll";
+  status?: number | null;
+  code?: string | null;
+  message?: string | null;
+}): FlashSaleQueueClientErrorDecision {
+  const status = typeof input.status === "number" ? input.status : 0;
+  const code = (input.code ?? "").trim().toUpperCase();
+  const rawMessage = (input.message ?? "").trim();
+
+  if (status === 401 || code === "UNAUTHENTICATED") {
+    return {
+      kind: "unauthenticated",
+      title: "",
+      message: rawMessage,
+      pausePolling: false,
+      keepPendingTarget: false,
+    };
+  }
+
+  if (code === "FLASH_SALE_QUEUE_FULL") {
+    return {
+      kind: "queue_full",
+      title: "Hàng chờ Flash Sale đã đầy",
+      message: rawMessage || FLASH_SALE_QUEUE_FULL_MESSAGE,
+      pausePolling: false,
+      keepPendingTarget: false,
+    };
+  }
+
+  if (status === 429 || code === "RATE_LIMITED" || code === "RATE_LIMIT_EXCEEDED") {
+    return {
+      kind: "rate_limited",
+      title: "Tạm giới hạn lượt kiểm tra hàng đợi",
+      message: rawMessage || formatQueueRateLimitMessage(),
+      pausePolling: true,
+      keepPendingTarget: true,
+    };
+  }
+
+  return {
+    kind: "other",
+    title: "Không thể xếp hàng mua Flash Sale",
+    message:
+      rawMessage ||
+      (input.phase === "poll"
+        ? "Không thể kiểm tra vị trí hàng đợi lúc này. Vui lòng thử lại."
+        : "Không thể vào hàng đợi Flash Sale lúc này. Vui lòng thử lại sau."),
+    pausePolling: false,
+    keepPendingTarget: input.phase === "poll",
+  };
 }
 
 export function extractQueueEnabledByFlashSaleId(

@@ -19,7 +19,6 @@ import {
   createTtlCache,
   extendCategoryIndexForShopProducts,
   getCategoryAncestors,
-  markFlashProducts,
   mergeCategories,
   mergeProducts,
   mergeShops,
@@ -283,6 +282,7 @@ export interface ShopSiteRenderData {
   productTotal: number | null;
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
+  flashProducts: Product[];
 }
 
 /**
@@ -368,10 +368,35 @@ export interface BuildShopFlashSlotsInput {
 }
 
 /**
+ * Returns sorted unique Flash Sale SKU IDs that are not yet present in `products`.
+ * Used to key the per-shop missing-SKU cache and skip cache/gateway calls when 0 SKUs are missing.
+ */
+export function collectMissingFlashSkuIds(
+  sales: readonly GwFlashSale[],
+  products: readonly Product[]
+): string[] {
+  const knownSkuIds = new Set<string>();
+  for (const p of products) {
+    for (const s of p.skus ?? []) {
+      const skuId = (s.skuId ?? "").trim();
+      if (skuId) knownSkuIds.add(skuId);
+    }
+  }
+  return [
+    ...new Set(
+      sales
+        .flatMap((fs) => (fs.items ?? []).map((it) => (it.sku_id ?? "").trim()))
+        .filter((id) => id !== "" && !knownSkuIds.has(id))
+    ),
+  ].sort();
+}
+
+/**
  * Builds shop-scoped Flash Sale slots by supplementing `products` with any missing flash SKU
  * products via `/api/v1/products?sku_ids=...` without mutating `products`. Caches only the
- * per-shop extra product lookup for 15s (invalidated when flash SKU list changes or a batch
- * fails); slots are always rebuilt against `nowMs`.
+ * per-shop missing-SKU lookup for 15s (keyed by the missing SKU IDs relative to `products`,
+ * bypassed completely when 0 SKUs are missing, and cleared when a batch fails); slots are always
+ * rebuilt against `nowMs`.
  */
 export async function buildShopFlashSlots({
   sales,
@@ -384,15 +409,14 @@ export async function buildShopFlashSlots({
 }: BuildShopFlashSlotsInput): Promise<{ slots: SiteFlashSaleSlot[]; extraProducts: Product[] }> {
   if (sales.length === 0) return { slots: [], extraProducts: [] };
   const cleanShopId = shopId.trim();
-  const flashSkuIds = [
-    ...new Set(
-      sales.flatMap((fs) => (fs.items ?? []).map((it) => (it.sku_id ?? "").trim())).filter(Boolean)
-    ),
-  ].sort();
-  if (!cleanShopId || flashSkuIds.length === 0) {
+  if (!cleanShopId) {
     return { slots: buildFlashSlots(sales, products, nowMs), extraProducts: [] };
   }
-  const key = flashSkuIds.join(",");
+  const missingSkuIds = collectMissingFlashSkuIds(sales, products);
+  if (missingSkuIds.length === 0) {
+    return { slots: buildFlashSlots(sales, products, nowMs), extraProducts: [] };
+  }
+  const key = missingSkuIds.join(",");
   let entry = flashExtraProductsCacheByShop.get(cleanShopId);
   if (!entry || entry.key !== key) {
     entry = {
@@ -404,7 +428,7 @@ export async function buildShopFlashSlots({
     flashExtraProductsCacheByShop.set(cleanShopId, entry);
   }
   const { products: extraFlash, complete } = await entry.cache.get(async () => {
-    const res = await fetchMissingSkuProducts(products, flashSkuIds, cleanShopId, mergeCtx, {
+    const res = await fetchMissingSkuProducts([], missingSkuIds, cleanShopId, mergeCtx, {
       gwCats,
       cacheOpts,
     });
@@ -511,24 +535,28 @@ export async function loadShopSiteRenderData(
     (p) => p.shopId === (shopProfile?.id ?? shop.id)
   );
 
+  const nowMs = Date.now();
   let flashSlots: SiteFlashSaleSlot[] = [];
+  let flashProducts: Product[] = [];
   if (flashRes.status === "fulfilled" && (flashRes.value.flash_sales?.length ?? 0) > 0) {
     const shopLiveSales = filterShopLiveFlashSales(
       flashRes.value.flash_sales as GatewayFlashSale[],
       shop.id
     );
     if (shopLiveSales.length > 0) {
-      const { slots } = await buildShopFlashSlots({
+      const { slots, extraProducts } = await buildShopFlashSlots({
         sales: shopLiveSales,
         products,
         shopId: shop.id,
         mergeCtx,
         cacheOpts,
         gwCats,
+        nowMs,
       });
       flashSlots = slots;
+      flashProducts = extraProducts;
       if (flashSlots.length > 0) {
-        products = markFlashProducts(products, flashSlots);
+        products = enrichProductsWithLiveFlashSale(products, flashSlots, nowMs);
       }
     }
   }
@@ -568,6 +596,7 @@ export async function loadShopSiteRenderData(
     productTotal,
     vouchers,
     flashSlots,
+    flashProducts,
   };
 }
 
@@ -578,6 +607,7 @@ export interface PublicSitePageBundle {
   products: Product[];
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
+  flashProducts: Product[];
 }
 
 /**

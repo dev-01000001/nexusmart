@@ -838,12 +838,14 @@ export function computeSellerOrderDeductions(
 
 /**
  * Computes seller net receivable in integer VND.
- * Uses server-provided `seller_net_receivable_vnd` when present; otherwise deducts
+ * Returns `0` for `RETURNED` or `CANCELLED` orders (case-insensitive).
+ * Otherwise uses server-provided `seller_net_receivable_vnd` when present; else deducts
  * flash sale, shop discount program, shop voucher, shop freeship, commission, and payment fee.
  */
 export function computeSellerNetReceivable(
   order: Pick<
     GwSellerOrder,
+    | "status"
     | "subtotal_vnd"
     | "flash_sale_discount_vnd"
     | "shop_program_discount_vnd"
@@ -854,6 +856,10 @@ export function computeSellerNetReceivable(
     | "seller_net_receivable_vnd"
   >
 ): number {
+  const normalizedStatus = (order.status ?? "").trim().toUpperCase();
+  if (normalizedStatus === "RETURNED" || normalizedStatus === "CANCELLED") {
+    return 0;
+  }
   if (
     typeof order.seller_net_receivable_vnd === "number" &&
     Number.isFinite(order.seller_net_receivable_vnd) &&

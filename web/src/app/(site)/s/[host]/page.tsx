@@ -38,7 +38,8 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
   const bundle = await loadSiteTemplateBundle(host);
   if (!bundle) notFound();
 
-  const { payload, templateConfig, products, vouchers, categories, flashSlots } = bundle;
+  const { payload, templateConfig, products, vouchers, categories, flashSlots, flashProducts } =
+    bundle;
   const collectionSlugs = templateConfig.sections
     .filter((sec) => sec.visible !== false && sec.type === "collection")
     .map((sec) => (sec.type === "collection" ? (sec.props.collection_slug ?? "").trim() : ""))
@@ -63,7 +64,7 @@ export default async function SubdomainSiteHomePage({ params }: PageProps) {
         mergeCtx: { content: PRODUCTS, shopIdByBackend },
         nowMs,
       })
-    : { slots: flashSlots, extraProducts: [] };
+    : { slots: flashSlots, extraProducts: flashProducts };
 
   return (
     <SiteRenderer

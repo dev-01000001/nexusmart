@@ -221,18 +221,36 @@ test("L3: computeFullCartSummary sums all 5 available lines matching /cart when 
   assert.deepEqual(computeFullCartSummary(makeCart([])), { itemCount: 0, subtotalVnd: 0 });
 });
 
-test("L3: CartConfirmSheet and SitePdpView display full cart subtotal & item count alongside added item price", () => {
+test("R6-ui-07: CartConfirmSheet and SitePdpView show added item effective price and cart item count without undiscounted cart subtotal", () => {
   const sheetSrc = readFileSync(CART_CONFIRM_SHEET_PATH, "utf8");
   const pdpSrc = readFileSync(SITE_PDP_VIEW_PATH, "utf8");
 
   assert.match(sheetSrc, /addedSubtotalVnd/, "CartConfirmSheet must accept addedSubtotalVnd");
-  assert.match(sheetSrc, /cartSubtotalVnd/, "CartConfirmSheet must accept cartSubtotalVnd");
   assert.match(sheetSrc, /cartItemCount/, "CartConfirmSheet must accept cartItemCount");
-  assert.match(sheetSrc, /Tạm tính giỏ hàng/, "CartConfirmSheet footer must label cart subtotal");
+  assert.doesNotMatch(
+    sheetSrc,
+    /cartSubtotalVnd/,
+    "CartConfirmSheet must not accept or render undiscounted cartSubtotalVnd"
+  );
+  assert.doesNotMatch(
+    sheetSrc,
+    /Tạm tính giỏ hàng/,
+    "CartConfirmSheet must not display full cart subtotal that diverges from effective promo price"
+  );
+  assert.match(
+    sheetSrc,
+    /Xem giỏ hàng\s*\(\s*<span[^>]*>\s*\{formatInt\(cartItemCount\)\}\s*<\/span>\s*\)/,
+    "CartConfirmSheet primary cart link must show 'Xem giỏ hàng (n)' when cartItemCount > 0"
+  );
   assert.match(
     pdpSrc,
     /computeFullCartSummary\s*\(/,
-    "SitePdpView must compute full cart summary from res.cart via computeFullCartSummary"
+    "SitePdpView must compute full cart item count from res.cart via computeFullCartSummary"
+  );
+  assert.doesNotMatch(
+    pdpSrc,
+    /cartSubtotalVnd/,
+    "SitePdpView must not store or pass cartSubtotalVnd to CartConfirmSheet"
   );
 });
 

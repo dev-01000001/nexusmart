@@ -1084,7 +1084,7 @@ function SellerProfileContent({
                                 className="max-w-xs tabular-nums"
                               />
                               <FieldDescription className="text-xs">
-                                Theo giờ Việt Nam (UTC+7). Để trống nếu bạn muốn tự tắt thủ công.
+                                Theo giờ Việt Nam (UTC+7). Để trống nếu muốn tự tắt thủ công.
                               </FieldDescription>
                             </Field>
                           </div>
@@ -1725,8 +1725,8 @@ function SellerProfileContent({
                       <Alert>
                         <Info className="size-4" aria-hidden="true" />
                         <AlertDescription>
-                          Dịch vụ tin nhắn hiện chưa phản hồi. Bạn vẫn có thể soạn sẵn lời chào và
-                          thử lưu lại sau.
+                          Dịch vụ tin nhắn hiện chưa phản hồi. Cửa hàng vẫn có thể soạn sẵn lời chào
+                          và thử lưu lại sau.
                         </AlertDescription>
                       </Alert>
                     )}

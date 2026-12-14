@@ -58,7 +58,6 @@ import { buildDynamicOptionGroups, formatVariantLabel, getSkuOptionMap } from "@
 import type { SitePublicShopDTO } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 import { dispatchOpenSiteChat } from "@/features/chat/chatEvents";
-import { resolveSkuEffectivePromotion } from "@/features/checkout/helpers";
 import { formatServiceLabel } from "@/features/commerce/cartEnrich";
 import {
   computeFullCartSummary,
@@ -66,14 +65,15 @@ import {
   selectOnlyBuyNowSku,
 } from "@/features/commerce/cartSelection";
 import {
+  buildFlashSaleUserRemainingMap,
   getPdpSkuKey,
   isOptionValueOnFlashSale,
   listActivePdpFlashOptions,
   resolveInitialPdpSku,
+  resolvePdpSkuPromotion,
   resolveSelectedPdpSku,
 } from "@/features/product/pdpFlashHelpers";
 import { parseSafeReviewImageUrl } from "@/features/product/reviewHelpers";
-import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "./homeDiscovery";
 import {
   resolveMissingPdpOptionPrompt,
   resolvePdpOptionGroupSelection,
@@ -192,6 +192,7 @@ export function SitePdpView({
     extractNewUserOnlyVoucherKeys(shopVouchers)
   );
   const [savingVoucherKey, setSavingVoucherKey] = useState<string | null>(null);
+  const [flashUserRemainingById, setFlashUserRemainingById] = useState<Record<string, number>>({});
 
   const layout = pageConfig?.layout ?? templateConfig?.pages.pdp.layout ?? "classic-split";
   const galleryStyle =
@@ -323,7 +324,6 @@ export function SitePdpView({
   const [drawerSummary, setDrawerSummary] = useState<{
     variantLabel: string;
     addedSubtotalVnd: number;
-    cartSubtotalVnd: number;
     cartItemCount: number;
     imageSrc: string;
   } | null>(null);
@@ -366,8 +366,8 @@ export function SitePdpView({
   ]);
 
   const activeFlashOptions = useMemo(
-    () => listActivePdpFlashOptions(skuMetaList, liveFlashItem),
-    [skuMetaList, liveFlashItem]
+    () => listActivePdpFlashOptions(skuMetaList, liveFlashItem, flashUserRemainingById),
+    [skuMetaList, liveFlashItem, flashUserRemainingById]
   );
 
   const selectedSkuMeta = useMemo(
@@ -404,35 +404,26 @@ export function SitePdpView({
       const stock = Math.max(0, meta?.sku.stock ?? 0);
       const price = meta?.sku.price ?? product.price;
       const flashDetail = getFlashSaleSkuDetail(liveFlashItem, id);
-      const flashQuota = flashDetail
-        ? resolveDisplayFlashQuota({
-            remainingQuota: flashDetail.remainingQuota,
-            totalQuota: flashDetail.totalQuota,
-            skuStock: stock,
-          })
-        : null;
       const shopDiscount = id ? (activeShopDiscountBySkuId[id] ?? null) : null;
-      const promo = resolveSkuEffectivePromotion({
+      return resolvePdpSkuPromotion({
         regularPriceVnd: price,
-        liveFlash: flashDetail
-          ? {
-              flashSaleItemId: flashDetail.id,
-              flashPriceVnd: flashDetail.flashPrice,
-              remainingSlots: flashQuota?.remainingSlots ?? 0,
-              perUserLimit: flashDetail.limitPerBuyer,
-            }
-          : null,
+        skuStock: stock,
+        flashDetail,
         activeShopDiscount: shopDiscount,
+        userRemainingByItemId: flashUserRemainingById,
       });
-      return { flashDetail, flashQuota, promo };
     },
-    [product.price, liveFlashItem, activeShopDiscountBySkuId]
+    [product.price, liveFlashItem, activeShopDiscountBySkuId, flashUserRemainingById]
   );
 
   const maxStock = Math.max(0, selectedSku?.stock ?? 0);
   const clampedQty = maxStock > 0 ? Math.min(qty, maxStock) : 1;
   const skuId = selectedSku?.skuId || "";
-  const { flashQuota: pdpFlashQuota, promo: effectivePromo } = resolvePromoForSku(selectedSkuMeta);
+  const {
+    flashQuota: pdpFlashQuota,
+    promo: effectivePromo,
+    flashLimitExhausted: pdpFlashLimitExhausted,
+  } = resolvePromoForSku(selectedSkuMeta);
   const flashSaleItemId =
     effectivePromo.kind === "flash" ? effectivePromo.flashSaleItemId : undefined;
   const displayPrice = effectivePromo.effectiveUnitPriceVnd;
@@ -599,6 +590,33 @@ export function SitePdpView({
       cancelled = true;
     };
   }, [isAuthenticated, previewMode, shopVouchers, validShopVouchers.length]);
+
+  // Hydrate per-buyer Flash Sale remaining limit when authenticated (SSR PDP has no buyer JWT).
+  useEffect(() => {
+    if (previewMode || !liveFlashItem) return;
+    if (!isAuthenticated) {
+      setFlashUserRemainingById({});
+      return;
+    }
+    let cancelled = false;
+    api<{
+      items?: Array<{
+        id?: string;
+        user_used_count?: number;
+        user_remaining?: number;
+      }>;
+    }>("/api/checkout/flash-sales/usage", { retryOn401: false })
+      .then((res) => {
+        if (cancelled || !Array.isArray(res.items)) return;
+        setFlashUserRemainingById(buildFlashSaleUserRemainingMap(res.items));
+      })
+      .catch(() => {
+        // Keep initial SSR Flash Sale display on transient error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, previewMode, liveFlashItem]);
 
   const handleSavePdpVoucher = async (voucher: Voucher) => {
     if (previewMode) return;
@@ -803,7 +821,6 @@ export function SitePdpView({
             .filter(Boolean)
             .join(" · "),
           addedSubtotalVnd,
-          cartSubtotalVnd: fullCart.itemCount > 0 ? fullCart.subtotalVnd : addedSubtotalVnd,
           cartItemCount: fullCart.itemCount > 0 ? fullCart.itemCount : actualAdded,
           imageSrc: target.imageSrc,
         });
@@ -1064,12 +1081,8 @@ export function SitePdpView({
                 const { sku } = meta;
                 const isSelected = selectedSkuMeta?.sku === sku;
                 const available = sku.stock > 0;
-                const rowFlashDetail = getFlashSaleSkuDetail(liveFlashItem, sku.skuId);
-                const rowHasFlash = isValidLiveFlashSkuOffer({
-                  regularPriceVnd: sku.price,
-                  stock: sku.stock,
-                  detail: rowFlashDetail,
-                });
+                const { promo: rowPromo } = resolvePromoForSku(meta);
+                const rowHasFlash = rowPromo.kind === "flash";
                 return (
                   <TableRow
                     key={sku.skuId || sku.skuCode}
@@ -1095,8 +1108,13 @@ export function SitePdpView({
                     </TableCell>
                     <TableCell>
                       <Money
-                        vnd={rowHasFlash && rowFlashDetail ? rowFlashDetail.flashPrice : sku.price}
-                        compareAtVnd={rowHasFlash ? sku.price : undefined}
+                        vnd={rowPromo.effectiveUnitPriceVnd}
+                        compareAtVnd={
+                          rowPromo.kind !== "none" &&
+                          rowPromo.originalUnitPriceVnd > rowPromo.effectiveUnitPriceVnd
+                            ? rowPromo.originalUnitPriceVnd
+                            : undefined
+                        }
                         size="sm"
                       />
                     </TableCell>
@@ -1501,6 +1519,12 @@ export function SitePdpView({
             <Badge variant="success">{effectivePromo.programName || "Giảm giá cửa hàng"}</Badge>
           )}
         </div>
+
+        {pdpFlashLimitExhausted && (
+          <p className="text-xs text-muted-foreground" data-slot="pdp-flash-limit-exhausted">
+            Bạn đã dùng hết lượt mua giá Flash Sale cho sản phẩm này.
+          </p>
+        )}
 
         {effectivePromo.kind !== "flash" && activeFlashOptions.length > 0 && (
           <div
@@ -2163,7 +2187,6 @@ export function SitePdpView({
           imageSrc={drawerSummary?.imageSrc ?? activeImage}
           variantLabel={drawerSummary?.variantLabel ?? drawerVariantLabel}
           addedSubtotalVnd={drawerSummary?.addedSubtotalVnd ?? displayPrice * clampedQty}
-          cartSubtotalVnd={drawerSummary?.cartSubtotalVnd ?? displayPrice * clampedQty}
           cartItemCount={drawerSummary?.cartItemCount ?? clampedQty}
           addedNotice={addedNotice}
         />

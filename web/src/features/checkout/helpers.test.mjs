@@ -16,6 +16,7 @@ import {
   evaluateShopFlashLines,
   formatCodShippingFeeNote,
   INITIAL_CHECKOUT_SUBMIT_GUARD_STATE,
+  inspectFlashSaleStatusForSku,
   PENDING_CHECKOUT_KEY_TTL_MS,
   prunePendingCheckoutKeyForUser,
   readOptedOutFlashSkus,
@@ -24,6 +25,8 @@ import {
   resolveCartFlashSaleState,
   resolveDefaultCheckoutMethod,
   resolveDisplayedLinePricing,
+  resolveLiveFlashSaleForSku,
+  resolveLiveFlashSaleItem,
   resolveRetryPaymentSwitchState,
   saveOptedOutFlashSkus,
   savePendingCheckoutKey,
@@ -207,6 +210,124 @@ test("Item 5: sold-out flash SKU is not sent as flash_sale_item_id and surfaces 
   assert.equal(flashPricing.appliedKind, "flash");
   assert.equal(flashPricing.effectiveUnitPriceVnd, 149000);
   assert.equal(flashPricing.originalUnitPriceVnd, 219000);
+});
+
+test("L-27 (Vòng 3): resolveCartFlashSaleState skips user_remaining=0 with user_limit_reached inspection and keeps user_remaining=1 or omitted live", () => {
+  const flashSalesWithUsage = [
+    {
+      ...LIVE_FLASH_SALES_FIXTURE[0],
+      items: [
+        {
+          ...LIVE_FLASH_SALES_FIXTURE[0].items[0],
+          id: "fsi-exhausted",
+          sku_id: "sku-exhausted",
+          remaining_slots: 5,
+          per_user_limit: 1,
+          user_used_count: 1,
+          user_remaining: 0,
+        },
+        {
+          ...LIVE_FLASH_SALES_FIXTURE[0].items[0],
+          id: "fsi-remaining-1",
+          sku_id: "sku-remaining-1",
+          remaining_slots: 5,
+          per_user_limit: 2,
+          user_used_count: 1,
+          user_remaining: 1,
+        },
+        {
+          ...LIVE_FLASH_SALES_FIXTURE[0].items[0],
+          id: "fsi-no-field",
+          sku_id: "sku-no-field",
+          remaining_slots: 5,
+          per_user_limit: 0,
+        },
+      ],
+    },
+  ];
+
+  // Direct resolver checks
+  assert.equal(
+    resolveLiveFlashSaleItem(
+      flashSalesWithUsage,
+      "fsi-exhausted",
+      "sku-exhausted",
+      219000,
+      NOW_LIVE_MS
+    ),
+    null
+  );
+  assert.equal(
+    resolveLiveFlashSaleForSku(flashSalesWithUsage, "sku-exhausted", 219000, NOW_LIVE_MS),
+    null
+  );
+  assert.equal(
+    resolveLiveFlashSaleForSku(flashSalesWithUsage, "sku-remaining-1", 219000, NOW_LIVE_MS)
+      ?.flashSaleItemId,
+    "fsi-remaining-1"
+  );
+  assert.equal(
+    resolveLiveFlashSaleForSku(flashSalesWithUsage, "sku-no-field", 219000, NOW_LIVE_MS)
+      ?.flashSaleItemId,
+    "fsi-no-field"
+  );
+
+  // Direct inspection checks
+  assert.deepEqual(
+    inspectFlashSaleStatusForSku(flashSalesWithUsage, "sku-exhausted", undefined, NOW_LIVE_MS),
+    {
+      state: "user_limit_reached",
+      message:
+        "Bạn đã dùng hết lượt mua giá Flash Sale cho sản phẩm này, sản phẩm được tính theo giá thường.",
+    }
+  );
+  assert.equal(
+    inspectFlashSaleStatusForSku(flashSalesWithUsage, "sku-remaining-1", undefined, NOW_LIVE_MS)
+      .state,
+    "live"
+  );
+  assert.equal(
+    inspectFlashSaleStatusForSku(flashSalesWithUsage, "sku-no-field", undefined, NOW_LIVE_MS).state,
+    "live"
+  );
+
+  // Full resolveCartFlashSaleState: exhausted SKU is excluded even if storedFlashItemIdBySku carries its old ID
+  const exhaustedOnly = resolveCartFlashSaleState({
+    items: [{ skuId: "sku-exhausted", quantity: 1, regularUnitPriceVnd: 219000 }],
+    serverFlashSales: flashSalesWithUsage,
+    storedFlashItemIdBySku: { "sku-exhausted": "fsi-exhausted" },
+    optedOutFlashSkus: {},
+    nowMs: NOW_LIVE_MS,
+  });
+  assert.equal(exhaustedOnly.hasFlashSaleItem, false);
+  assert.deepEqual(exhaustedOnly.activeFlashItemIdBySku, {});
+  assert.equal(exhaustedOnly.liveFlashBySku["sku-exhausted"], undefined);
+  assert.equal(exhaustedOnly.availableLiveFlashBySku["sku-exhausted"], undefined);
+  assert.deepEqual(exhaustedOnly.inspectionBySku["sku-exhausted"], {
+    state: "user_limit_reached",
+    message:
+      "Bạn đã dùng hết lượt mua giá Flash Sale cho sản phẩm này, sản phẩm được tính theo giá thường.",
+  });
+
+  // Mixed cart: exhausted SKU drops Flash Sale, while user_remaining=1 and omitted-field SKUs stay live
+  const mixed = resolveCartFlashSaleState({
+    items: [
+      { skuId: "sku-exhausted", quantity: 1, regularUnitPriceVnd: 219000 },
+      { skuId: "sku-remaining-1", quantity: 1, regularUnitPriceVnd: 219000 },
+      { skuId: "sku-no-field", quantity: 1, regularUnitPriceVnd: 219000 },
+    ],
+    serverFlashSales: flashSalesWithUsage,
+    storedFlashItemIdBySku: {},
+    optedOutFlashSkus: {},
+    nowMs: NOW_LIVE_MS,
+  });
+  assert.equal(mixed.hasFlashSaleItem, true);
+  assert.equal(mixed.activeFlashItemIdBySku["sku-exhausted"], undefined);
+  assert.equal(mixed.inspectionBySku["sku-exhausted"]?.state, "user_limit_reached");
+  assert.equal(mixed.activeFlashItemIdBySku["sku-remaining-1"], "fsi-remaining-1");
+  assert.equal(mixed.inspectionBySku["sku-remaining-1"], undefined);
+  assert.equal(mixed.activeFlashItemIdBySku["sku-no-field"], "fsi-no-field");
+  assert.equal(mixed.inspectionBySku["sku-no-field"], undefined);
 });
 
 test("Item 6: CHECKOUT_FAILED rotates idempotency key; ambiguous error preserves key across F5; 429 translates cleanly without voucher false-positive", () => {

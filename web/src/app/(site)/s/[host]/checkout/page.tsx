@@ -75,7 +75,7 @@ export default async function SiteCheckoutPage({ params }: PageProps) {
       auth: "none",
       query: { shop_id: shopId },
     }),
-    loadShopLiveFlashSales(shopId),
+    loadShopLiveFlashSales(shopId, { auth: "user" }),
     loadShopSkuAttributesMap(shopId),
   ]);
   const skuAttributesById = skuAttrsRes.status === "fulfilled" ? skuAttrsRes.value : {};

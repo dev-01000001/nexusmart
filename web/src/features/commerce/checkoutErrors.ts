@@ -3,6 +3,56 @@
 // gateway internals never reach the browser.
 
 import { formatVnd } from "../../lib/format.ts";
+import {
+  FLASH_SALE_NOT_ACTIVE_MESSAGE,
+  formatQueueRateLimitMessage,
+  parseRetryAfterSeconds,
+} from "../checkout/flashSaleQueue.ts";
+
+const GENERIC_GATEWAY_ERROR_CODES = new Set<string>([
+  "INVALID_ARGUMENT",
+  "INVALID_JSON",
+  "UNAUTHENTICATED",
+  "PERMISSION_DENIED",
+  "NOT_FOUND",
+  "CONFLICT",
+  "ALREADY_EXISTS",
+  "FAILED_PRECONDITION",
+  "ABORTED",
+  "CANCELED",
+  "CANCELLED",
+  "RESOURCE_EXHAUSTED",
+  "PAYLOAD_TOO_LARGE",
+  "UNSUPPORTED_MEDIA_TYPE",
+  "UNAVAILABLE",
+  "DEADLINE_EXCEEDED",
+  "BAD_REQUEST",
+]);
+
+const RATE_LIMIT_ERROR_CODES = new Set<string>(["RATE_LIMITED", "RATE_LIMIT_EXCEEDED"]);
+
+const FLASH_SALE_QUEUE_FULL_MESSAGE = "Hàng chờ Flash Sale đã đầy. Vui lòng thử lại sau ít phút.";
+
+const VOUCHER_NEW_USER_ONLY_MESSAGE =
+  "Mã giảm giá này chỉ áp dụng cho đơn hàng đầu tiên tại cửa hàng. Vui lòng chọn mã giảm giá khác.";
+
+/**
+ * True when `error-map.ts` matched a specific domain rule for a canonical (non-generic) code,
+ * so BFF route mappers should preserve its code and Vietnamese message rather than overwriting it.
+ */
+function hasSpecificGatewayMessage(err: {
+  code: string;
+  safeMessage?: string;
+  safeMessageSpecific?: boolean;
+}): err is { code: string; safeMessage: string; safeMessageSpecific: true } {
+  const normCode = (err.code ?? "").trim().toUpperCase();
+  return Boolean(
+    err.safeMessageSpecific &&
+    err.safeMessage &&
+    normCode &&
+    !GENERIC_GATEWAY_ERROR_CODES.has(normCode)
+  );
+}
 
 export interface MappedClientError {
   code: string;
@@ -57,6 +107,9 @@ export function translatePromotionWarning(raw: string): string {
       return "Suất ưu đãi Flash Sale cho một số sản phẩm đã hết lượt.";
     }
     return "Ưu đãi khung giờ Flash Sale cho một số sản phẩm không còn khả dụng.";
+  }
+  if (s.includes("voucher_new_user_only") || s.includes("new_user_only")) {
+    return VOUCHER_NEW_USER_ONLY_MESSAGE;
   }
   if (s.includes("not found")) return "Mã giảm giá không tồn tại hoặc đã bị gỡ.";
   if (s.includes("inactive")) return "Mã giảm giá hiện không còn hiệu lực.";
@@ -462,7 +515,8 @@ export type CheckoutRouteErrorDecision =
  * - Preserves HTTP 429 (and Retry-After via apiRoute) for rate-limit responses instead of
  *   misclassifying them as 409 VOUCHER_EXHAUSTED.
  * - Keeps 429 with flash-specific Vietnamese copy when PromotionService Lua returns FLASH_SOLD_OUT.
- * - Maps conflict/invalid/not_found errors via `mapCheckoutError`.
+ * - Preserves specific domain errors mapped by `error-map.ts` (e.g. `VOUCHER_NEW_USER_ONLY`, `INVALID_PRICE`)
+ *   before falling back to `mapCheckoutError`.
  */
 export function resolveCheckoutRouteError(err: {
   kind: string;
@@ -470,6 +524,8 @@ export function resolveCheckoutRouteError(err: {
   code: string;
   detail: string;
   retryAfter?: string;
+  safeMessage?: string;
+  safeMessageSpecific?: boolean;
 }): CheckoutRouteErrorDecision {
   if (err.kind === "rate_limited") {
     if (/flash/i.test(err.detail)) {
@@ -499,6 +555,14 @@ export function resolveCheckoutRouteError(err: {
     return { action: "rethrow" };
   }
   if (err.kind === "conflict" || err.kind === "invalid" || err.kind === "not_found") {
+    if (hasSpecificGatewayMessage(err)) {
+      return {
+        action: "respond",
+        status: err.status,
+        code: err.code.trim().toUpperCase(),
+        message: err.safeMessage,
+      };
+    }
     const mapped = mapCheckoutError(err.code, err.detail);
     return {
       action: "respond",
@@ -507,5 +571,102 @@ export function resolveCheckoutRouteError(err: {
       message: mapped.message,
     };
   }
+  return { action: "rethrow" };
+}
+
+/**
+ * Pure decision helper for POST /api/cart/items and PATCH/PUT /api/cart/items/[skuId]:
+ * - Preserves specific domain errors mapped by `error-map.ts` (e.g. `CART_LIMIT_EXCEEDED`, `INVALID_PRICE`)
+ *   with their original HTTP status and code.
+ * - Falls back to `mapCartError` for generic conflict/not_found responses.
+ */
+export function resolveCartRouteError(err: {
+  kind: string;
+  status: number;
+  code: string;
+  detail: string;
+  safeMessage?: string;
+  safeMessageSpecific?: boolean;
+}): CheckoutRouteErrorDecision {
+  if (err.kind === "conflict" || err.kind === "not_found") {
+    if (hasSpecificGatewayMessage(err)) {
+      return {
+        action: "respond",
+        status: err.status,
+        code: err.code.trim().toUpperCase(),
+        message: err.safeMessage,
+      };
+    }
+    const mapped = mapCartError(err.code, err.detail);
+    return {
+      action: "respond",
+      status: mapped.status ?? err.status,
+      code: mapped.code,
+      message: mapped.message,
+    };
+  }
+  return { action: "rethrow" };
+}
+
+/**
+ * Pure decision helper for POST/GET /api/checkout/flash-sales/[id]/queue:
+ * - Maps `FLASH_SALE_NOT_ACTIVE` to 409 with queue-specific copy.
+ * - Preserves specific 429 domain errors mapped by `error-map.ts` (e.g. `FLASH_SALE_QUEUE_FULL`)
+ *   with their original HTTP status, code, Vietnamese copy, and `Retry-After`.
+ * - Formats generic 429 rate-limit errors with `Retry-After` countdown copy.
+ */
+export function resolveFlashSaleQueueRouteError(err: {
+  kind: string;
+  status: number;
+  code: string;
+  detail: string;
+  retryAfter?: string;
+  safeMessage?: string;
+  safeMessageSpecific?: boolean;
+}): CheckoutRouteErrorDecision {
+  const code = (err.code ?? "").trim().toUpperCase();
+  const detailUpper = (err.detail ?? "").toUpperCase();
+
+  if (code === "FLASH_SALE_NOT_ACTIVE" || detailUpper.includes("FLASH_SALE_NOT_ACTIVE")) {
+    return {
+      action: "respond",
+      status: 409,
+      code: "FLASH_SALE_NOT_ACTIVE",
+      message: FLASH_SALE_NOT_ACTIVE_MESSAGE,
+    };
+  }
+
+  if (err.kind === "rate_limited" || err.status === 429 || code === "RATE_LIMITED") {
+    if (hasSpecificGatewayMessage(err) && !RATE_LIMIT_ERROR_CODES.has(code)) {
+      return {
+        action: "respond",
+        status: err.status || 429,
+        code,
+        message: err.safeMessage,
+        retryAfter: err.retryAfter,
+      };
+    }
+    if (code === "FLASH_SALE_QUEUE_FULL" || detailUpper.includes("FLASH_SALE_QUEUE_FULL")) {
+      return {
+        action: "respond",
+        status: 429,
+        code: "FLASH_SALE_QUEUE_FULL",
+        message:
+          err.safeMessageSpecific && err.safeMessage
+            ? err.safeMessage
+            : FLASH_SALE_QUEUE_FULL_MESSAGE,
+        retryAfter: err.retryAfter,
+      };
+    }
+    const retrySeconds = parseRetryAfterSeconds(err.retryAfter);
+    return {
+      action: "respond",
+      status: 429,
+      code: "RATE_LIMITED",
+      message: formatQueueRateLimitMessage(retrySeconds),
+      retryAfter: err.retryAfter,
+    };
+  }
+
   return { action: "rethrow" };
 }

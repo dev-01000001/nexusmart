@@ -6,7 +6,6 @@ import { CheckCircle2 } from "lucide-react";
 import { Money } from "@/components/app/Money";
 import { formatInt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -24,7 +23,6 @@ export interface CartConfirmSheetProps {
   imageSrc: string;
   variantLabel: string;
   addedSubtotalVnd: number;
-  cartSubtotalVnd: number;
   cartItemCount: number;
   addedNotice: string | null;
 }
@@ -37,7 +35,6 @@ export function CartConfirmSheet({
   imageSrc,
   variantLabel,
   addedSubtotalVnd,
-  cartSubtotalVnd,
   cartItemCount,
   addedNotice,
 }: CartConfirmSheetProps) {
@@ -85,23 +82,6 @@ export function CartConfirmSheet({
               {addedNotice}
             </p>
           )}
-
-          <div className="mt-auto space-y-3 pt-2">
-            <Separator />
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm text-muted-foreground">
-                {cartItemCount > 0 ? (
-                  <>
-                    Tạm tính giỏ hàng (
-                    <span className="tabular-nums">{formatInt(cartItemCount)}</span> sản phẩm)
-                  </>
-                ) : (
-                  "Tạm tính giỏ hàng"
-                )}
-              </span>
-              <Money vnd={cartSubtotalVnd} size="lg" className="shrink-0" />
-            </div>
-          </div>
         </div>
 
         <SheetFooter className="flex-col gap-2.5 border-t border-border bg-muted/40 px-5 py-4">
@@ -110,7 +90,15 @@ export function CartConfirmSheet({
             asChild
             onClick={() => onOpenChange(false)}
           >
-            <Link href="/cart">Xem giỏ hàng</Link>
+            <Link href="/cart">
+              {cartItemCount > 0 ? (
+                <>
+                  Xem giỏ hàng (<span className="tabular-nums">{formatInt(cartItemCount)}</span>)
+                </>
+              ) : (
+                "Xem giỏ hàng"
+              )}
+            </Link>
           </Button>
           <Button
             variant="outline"

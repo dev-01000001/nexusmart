@@ -393,6 +393,34 @@ test("computeSellerNetReceivable deducts all 6 seller costs and prefers server f
   assert.equal(computeSellerNetReceivable({ ...order, subtotal_vnd: 50_000 }), 0);
 });
 
+test("L-41: computeSellerNetReceivable returns 0 for RETURNED and CANCELLED orders (case-insensitive) and preserves COMPLETED", () => {
+  const baseOrder = {
+    subtotal_vnd: 500_000,
+    flash_sale_discount_vnd: 20_000,
+    shop_program_discount_vnd: 15_000,
+    shop_voucher_discount_vnd: 30_000,
+    shop_freeship_discount_vnd: 10_000,
+    commission_vnd: 25_000,
+    payment_fee_vnd: 12_500,
+  };
+
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "RETURNED" }), 0);
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "CANCELLED" }), 0);
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "COMPLETED" }), 387_500);
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "returned" }), 0);
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "cancelled" }), 0);
+  assert.equal(
+    computeSellerNetReceivable({
+      ...baseOrder,
+      status: "RETURNED",
+      seller_net_receivable_vnd: 387_500,
+    }),
+    0
+  );
+  // Partial-return / in-flight non-RETURNED orders remain estimated via subtotal minus deductions
+  assert.equal(computeSellerNetReceivable({ ...baseOrder, status: "RETURN_REQUESTED" }), 387_500);
+});
+
 test("getSellerOrderStatusMeta, getNextBackendOrderAction, and formatPaymentStatusVi align with real backend order lifecycle", () => {
   // Real backend keeps CONFIRMED when async shipment creation queues/fails (lifecycle.go:852-891)
   const confirmedQueued = getSellerOrderStatusMeta("CONFIRMED", "QUEUED", "");

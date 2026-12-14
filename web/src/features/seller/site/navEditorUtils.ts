@@ -3,6 +3,7 @@
 
 import type { SiteNavigationLink } from "../../../lib/site/types.ts";
 import type { SiteHeaderStyle } from "../../site/templateTypes.ts";
+import { resolveNavigationLinkHref } from "../../site/templateValidator.ts";
 import {
   MAX_NAV_HEADER_LINKS,
   MAX_NAV_LABEL_RUNES,
@@ -114,8 +115,29 @@ export function navDeleteHeaderLink(
   return base.filter((_, idx) => idx !== index);
 }
 
+function resolveNormalizedLinkHref(
+  item: Pick<SiteNavigationLink, "kind" | "target">
+): string | null {
+  const direct = resolveNavigationLinkHref(item);
+  if (direct) return direct.href;
+  if (item.kind === "page") {
+    const lowered = item.target.trim().toLowerCase();
+    if (!lowered) return null;
+    return resolveNavigationLinkHref({ kind: "page", target: lowered })?.href ?? null;
+  }
+  return null;
+}
+
+function resolvePageSlugHref(slug: string): string | null {
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!cleanSlug) return null;
+  return resolveNavigationLinkHref({ kind: "page", target: cleanSlug })?.href ?? null;
+}
+
 /**
- * Returns true when the header already contains a `kind: "page"` link targeting `slug`.
+ * Returns true when the header already contains a link resolving to the same storefront href
+ * as page `slug` (for example builtin `/about` matching system page `about`, or builtin
+ * `/policies` matching `policies`).
  */
 export function navHasHeaderPageTarget(
   header: readonly SiteNavigationLink[] | undefined,
@@ -123,27 +145,48 @@ export function navHasHeaderPageTarget(
 ): boolean {
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) return false;
-  return navEditableHeader(header).some(
-    (item) => item.kind === "page" && item.target.trim().toLowerCase() === cleanSlug
-  );
+  const targetHref = resolvePageSlugHref(cleanSlug);
+  return navEditableHeader(header).some((item) => {
+    if (targetHref) {
+      const itemHref = resolveNormalizedLinkHref(item);
+      if (itemHref !== null) {
+        return itemHref === targetHref;
+      }
+    }
+    return item.kind === "page" && item.target.trim().toLowerCase() === cleanSlug;
+  });
 }
 
 /**
- * Filters `sitePages` to those with a non-empty slug that are not yet linked in the header
- * as a `kind: "page"` item.
+ * Filters `sitePages` to those with a non-empty slug whose resolved storefront href is not
+ * yet present in the header (checking both `kind: "page"` and equivalent `kind: "builtin"` links).
  */
 export function navAvailablePagesForHeader<T extends { slug?: string | null }>(
   sitePages: readonly T[],
   header: readonly SiteNavigationLink[] | undefined
 ): T[] {
-  const existingSlugs = new Set(
-    navEditableHeader(header)
-      .filter((item) => item.kind === "page")
-      .map((item) => item.target.trim().toLowerCase())
-  );
+  const editable = navEditableHeader(header);
+  const existingHrefs = new Set<string>();
+  const existingPageSlugs = new Set<string>();
+  for (const item of editable) {
+    const href = resolveNormalizedLinkHref(item);
+    if (href !== null) {
+      existingHrefs.add(href);
+    }
+    if (item.kind === "page") {
+      const slug = item.target.trim().toLowerCase();
+      if (slug) existingPageSlugs.add(slug);
+    }
+  }
   return sitePages.filter((page) => {
-    const slug = page.slug?.trim();
-    return Boolean(slug) && !existingSlugs.has(slug!.toLowerCase());
+    const rawSlug = page.slug?.trim();
+    if (!rawSlug) return false;
+    const cleanSlug = rawSlug.toLowerCase();
+    const pageHref = resolvePageSlugHref(cleanSlug);
+    if (pageHref !== null) {
+      return !existingHrefs.has(pageHref);
+    }
+    return !existingPageSlugs.has(cleanSlug);
   });
 }
 

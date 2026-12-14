@@ -170,6 +170,9 @@ export function formatLedgerAccountLabel(accountCode: string | null | undefined)
   if (normalized === "seller_payout_hold" || normalized.startsWith("seller_payout_hold:")) {
     return "Tạm giữ rút tiền";
   }
+  if (normalized === "seller_fee_receivable" || normalized.startsWith("seller_fee_receivable:")) {
+    return "Công nợ phí trả hàng";
+  }
   return LEDGER_ACCOUNT_EXACT_LABELS[normalized] ?? "Khác";
 }
 

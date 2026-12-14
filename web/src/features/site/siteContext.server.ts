@@ -249,6 +249,7 @@ export interface SiteTemplateBundle {
   productTotal: number | null;
   vouchers: Voucher[];
   flashSlots: SiteFlashSaleSlot[];
+  flashProducts: Product[];
   followerCount: number | null;
   vacation: ShopVacationState;
 }

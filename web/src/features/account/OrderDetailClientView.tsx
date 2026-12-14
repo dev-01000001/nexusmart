@@ -148,9 +148,13 @@ import {
   SELECT_RETURN_REASON_HINT,
   buildEvidenceDownloadPath,
   canAdvanceReturnWizardStep,
+  findSelectableExchangeSkuOption,
+  formatExchangeSkuOptionText,
   getBuyerReturnCopy,
   getBuyerReturnStatusDescription,
+  getDefaultExchangeSkuId,
   getReturnTypeLabel,
+  getSelectableExchangeSkuOptions,
   isBuyerReturnReasonSelected,
   normalizeReturnType,
   type ExchangeSkuOption,
@@ -472,7 +476,9 @@ function OrderDetailInner({
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
   const [returnWizardStep, setReturnWizardStep] = useState<1 | 2 | 3>(1);
   const [returnType, setReturnType] = useState<ReturnRequestType>("REFUND");
-  const [exchangeSkuId, setExchangeSkuId] = useState<string>(exchangeOptions[0]?.skuId ?? "");
+  const [exchangeSkuId, setExchangeSkuId] = useState<string>(() =>
+    getDefaultExchangeSkuId(exchangeOptions)
+  );
   const [returnReason, setReturnReason] = useState<string>(INITIAL_BUYER_RETURN_REASON);
   const [returnDetail, setReturnDetail] = useState("");
   const [returnEvidenceItems, setReturnEvidenceItems] = useState<UploadedEvidenceItem[]>([]);
@@ -689,7 +695,10 @@ function OrderDetailInner({
         setReturnError("Vui lòng chọn lý do trả hàng.");
         return;
       }
-      if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
+      if (
+        returnType === "EXCHANGE" &&
+        !findSelectableExchangeSkuOption(exchangeOptions, exchangeSkuId)
+      ) {
         setReturnError("Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.");
         return;
       }
@@ -719,7 +728,10 @@ function OrderDetailInner({
       setReturnWizardStep(1);
       return;
     }
-    if (returnType === "EXCHANGE" && !exchangeSkuId.trim()) {
+    if (
+      returnType === "EXCHANGE" &&
+      !findSelectableExchangeSkuOption(exchangeOptions, exchangeSkuId)
+    ) {
       setReturnError("Vui lòng chọn phân loại sản phẩm thay thế để đổi hàng.");
       setReturnWizardStep(1);
       return;
@@ -774,7 +786,7 @@ function OrderDetailInner({
         );
       }
       setReturnType("REFUND");
-      setExchangeSkuId(exchangeOptions[0]?.skuId ?? "");
+      setExchangeSkuId(getDefaultExchangeSkuId(exchangeOptions));
       setReturnReason(INITIAL_BUYER_RETURN_REASON);
       setReturnDetail("");
       setReturnEvidenceItems([]);
@@ -1501,7 +1513,8 @@ function OrderDetailInner({
         (k): k is string => typeof k === "string" && Boolean(k.trim())
       )
     : [];
-  const selectedExchangeOption = exchangeOptions.find((opt) => opt.skuId === exchangeSkuId) ?? null;
+  const selectableExchangeOptions = getSelectableExchangeSkuOptions(exchangeOptions);
+  const selectedExchangeOption = findSelectableExchangeSkuOption(exchangeOptions, exchangeSkuId);
   const requestedExchangeOption = returnExtras?.exchange_sku_id
     ? (exchangeOptions.find((opt) => opt.skuId === returnExtras.exchange_sku_id) ?? null)
     : null;
@@ -3462,10 +3475,9 @@ function OrderDetailInner({
                                 setReturnType(opt.value);
                                 if (
                                   opt.value === "EXCHANGE" &&
-                                  !exchangeSkuId &&
-                                  exchangeOptions[0]
+                                  !findSelectableExchangeSkuOption(exchangeOptions, exchangeSkuId)
                                 ) {
-                                  setExchangeSkuId(exchangeOptions[0].skuId);
+                                  setExchangeSkuId(getDefaultExchangeSkuId(exchangeOptions));
                                 }
                                 if (returnError) setReturnError(null);
                               }}
@@ -3493,10 +3505,11 @@ function OrderDetailInner({
                         <FieldLabel htmlFor="return-exchange-sku">
                           Phân loại sản phẩm thay thế
                         </FieldLabel>
-                        {exchangeOptions.length > 0 ? (
+                        {selectableExchangeOptions.length > 0 ? (
                           <Select
                             value={exchangeSkuId}
                             onValueChange={(val) => {
+                              if (!findSelectableExchangeSkuOption(exchangeOptions, val)) return;
                               setExchangeSkuId(val);
                               if (returnError) setReturnError(null);
                             }}
@@ -3510,8 +3523,13 @@ function OrderDetailInner({
                             </SelectTrigger>
                             <SelectContent>
                               {exchangeOptions.map((opt) => (
-                                <SelectItem key={opt.skuId} value={opt.skuId}>
-                                  {opt.label} (Còn {opt.stock})
+                                <SelectItem
+                                  key={opt.skuId}
+                                  value={opt.skuId}
+                                  disabled={opt.disabled}
+                                  className="tabular-nums"
+                                >
+                                  {formatExchangeSkuOptionText(opt)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -3520,8 +3538,8 @@ function OrderDetailInner({
                           <Alert className="border-border">
                             <AlertCircle className="size-4" aria-hidden="true" />
                             <AlertDescription>
-                              Sản phẩm hiện không còn phân loại thay thế còn hàng. Vui lòng chọn Trả
-                              hàng hoàn tiền.
+                              Sản phẩm hiện không còn phân loại thay thế phù hợp để đổi hàng. Vui
+                              lòng chọn Trả hàng hoàn tiền.
                             </AlertDescription>
                           </Alert>
                         )}
@@ -3663,7 +3681,7 @@ function OrderDetailInner({
                         <p className="font-medium text-foreground">
                           {getReturnTypeLabel(returnType)}
                           {returnType === "EXCHANGE" && selectedExchangeOption
-                            ? ` · ${selectedExchangeOption.label}`
+                            ? ` · ${selectedExchangeOption.label} · ${formatVnd(selectedExchangeOption.priceVnd)}`
                             : ""}
                         </p>
                       </div>

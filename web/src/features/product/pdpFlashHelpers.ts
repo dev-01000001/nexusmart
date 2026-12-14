@@ -1,12 +1,14 @@
 // Pure PDP variant selection & Flash Sale option helpers.
 // Zero Next.js or DOM imports so Node runs unit tests directly.
 import type { FlashSaleItem } from "../../data/flash-sale.ts";
+import type { GatewayActiveShopDiscount } from "../../lib/gateway-types.ts";
 import {
   getFlashSaleSkuDetail,
   type FlashSaleSkuDetail,
   type SiteFlashSaleItem,
 } from "../../lib/catalog-map.ts";
-import { isValidLiveFlashSkuOffer } from "../site/homeDiscovery.ts";
+import { resolveSkuEffectivePromotion, type EffectiveSkuPromotion } from "../checkout/helpers.ts";
+import { isValidLiveFlashSkuOffer, resolveDisplayFlashQuota } from "../site/homeDiscovery.ts";
 
 export interface PdpSkuMetaLike {
   sku: {
@@ -153,13 +155,110 @@ export function resolveSelectedPdpSku<T extends PdpSkuMetaLike>(input: {
   );
 }
 
+export interface PdpSkuPromotionDecision {
+  flashDetail: FlashSaleSkuDetail | null;
+  flashQuota: ReturnType<typeof resolveDisplayFlashQuota> | null;
+  promo: EffectiveSkuPromotion;
+  flashLimitExhausted: boolean;
+}
+
+/**
+ * Indexes per-buyer Flash Sale remaining quota (`user_remaining`) by flash sale item ID.
+ * Entries missing a finite `user_remaining` (e.g. unlimited items) are ignored.
+ */
+export function buildFlashSaleUserRemainingMap(
+  items: ReadonlyArray<{ id?: string; user_remaining?: number }> | null | undefined
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!Array.isArray(items)) return out;
+  for (const item of items) {
+    const id = (item?.id ?? "").trim();
+    if (!id) continue;
+    if (typeof item.user_remaining !== "number" || !Number.isFinite(item.user_remaining)) {
+      continue;
+    }
+    out[id] = Math.max(0, Math.trunc(item.user_remaining));
+  }
+  return out;
+}
+
+/**
+ * True strictly when per-buyer usage data explicitly reports `user_remaining === 0` for
+ * `flashSaleItemId`. Missing usage (guest, API error, or unlimited item) returns false.
+ */
+export function isFlashSaleItemQuotaExhaustedForUser(
+  flashSaleItemId: string | null | undefined,
+  userRemainingByItemId?: Readonly<Record<string, number>> | null
+): boolean {
+  const id = (flashSaleItemId ?? "").trim();
+  if (!id || !userRemainingByItemId) return false;
+  if (!Object.prototype.hasOwnProperty.call(userRemainingByItemId, id)) return false;
+  const remaining = userRemainingByItemId[id];
+  return typeof remaining === "number" && Number.isFinite(remaining) && remaining <= 0;
+}
+
+/**
+ * Resolves effective PDP SKU pricing with per-buyer Flash Sale limit enforcement:
+ * when the current buyer has `user_remaining === 0` on a live Flash Sale item, passes
+ * `liveFlash: null` to `resolveSkuEffectivePromotion` so price falls back to any active
+ * shop discount or regular price and `flashSaleItemId` is omitted.
+ */
+export function resolvePdpSkuPromotion(input: {
+  regularPriceVnd: number;
+  skuStock: number;
+  flashDetail: FlashSaleSkuDetail | null | undefined;
+  activeShopDiscount?: GatewayActiveShopDiscount | null;
+  userRemainingByItemId?: Readonly<Record<string, number>> | null;
+}): PdpSkuPromotionDecision {
+  const regular = Math.max(0, Math.trunc(input.regularPriceVnd || 0));
+  const flashDetail = input.flashDetail ?? null;
+  const flashQuota = flashDetail
+    ? resolveDisplayFlashQuota({
+        remainingQuota: flashDetail.remainingQuota,
+        totalQuota: flashDetail.totalQuota,
+        skuStock: input.skuStock,
+      })
+    : null;
+  const isQualifyingFlashOffer = isValidLiveFlashSkuOffer({
+    regularPriceVnd: regular,
+    stock: input.skuStock,
+    detail: flashDetail,
+  });
+  const flashLimitExhausted =
+    isQualifyingFlashOffer &&
+    isFlashSaleItemQuotaExhaustedForUser(flashDetail?.id, input.userRemainingByItemId);
+
+  const promo = resolveSkuEffectivePromotion({
+    regularPriceVnd: regular,
+    liveFlash:
+      flashDetail && !flashLimitExhausted
+        ? {
+            flashSaleItemId: flashDetail.id,
+            flashPriceVnd: flashDetail.flashPrice,
+            remainingSlots: flashQuota?.remainingSlots ?? 0,
+            perUserLimit: flashDetail.limitPerBuyer,
+          }
+        : null,
+    activeShopDiscount: input.activeShopDiscount,
+  });
+
+  return {
+    flashDetail,
+    flashQuota,
+    promo,
+    flashLimitExhausted,
+  };
+}
+
 /**
  * Lists all purchasable SKUs of the product that currently qualify for Flash Sale pricing
  * under the shared `isValidLiveFlashSkuOffer` predicate, sorted by lowest `flashPrice` first.
+ * Excludes items whose per-buyer limit is exhausted (`user_remaining === 0`).
  */
 export function listActivePdpFlashOptions<T extends PdpSkuMetaLike>(
   skuMetaList: readonly T[],
-  liveFlashItem: FlashSaleItem | SiteFlashSaleItem | null | undefined
+  liveFlashItem: FlashSaleItem | SiteFlashSaleItem | null | undefined,
+  userRemainingByItemId?: Readonly<Record<string, number>> | null
 ): ActivePdpFlashOption<T>[] {
   if (!liveFlashItem) return [];
   const entries: Array<ActivePdpFlashOption<T> & { idx: number }> = [];
@@ -169,7 +268,12 @@ export function listActivePdpFlashOptions<T extends PdpSkuMetaLike>(
     const detail = getFlashSaleSkuDetail(liveFlashItem, skuId);
     if (
       !detail ||
-      !isValidLiveFlashSkuOffer({ regularPriceVnd: meta.sku.price, stock: meta.sku.stock, detail })
+      !isValidLiveFlashSkuOffer({
+        regularPriceVnd: meta.sku.price,
+        stock: meta.sku.stock,
+        detail,
+      }) ||
+      isFlashSaleItemQuotaExhaustedForUser(detail.id, userRemainingByItemId)
     ) {
       return;
     }
