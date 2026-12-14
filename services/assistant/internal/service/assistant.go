@@ -311,13 +311,31 @@ func (s *Service) SubmitFeedback(ctx context.Context, userID string, req Feedbac
 		return nil
 	}
 	callerID := strings.TrimSpace(userID)
+	var conv *store.Conversation
 	if convID != "" {
-		conv, err := s.store.GetConversation(ctx, convID)
+		found, err := s.store.GetConversation(ctx, convID)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) {
 				return fmt.Errorf("lookup conversation for feedback: %w", err)
 			}
-		} else if conv != nil && strings.TrimSpace(conv.UserID) != "" && conv.UserID != callerID {
+		} else {
+			conv = found
+		}
+	} else if msgID != "" {
+		found, err := s.store.GetConversationByMessageID(ctx, msgID)
+		if err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return fmt.Errorf("lookup conversation by message for feedback: %w", err)
+			}
+		} else {
+			conv = found
+		}
+	}
+	if conv != nil {
+		if conv.IsPreview {
+			return newDomainErr(ErrInvalidArgument, "PREVIEW_FEEDBACK_NOT_ALLOWED", "Phiên chạy thử không hỗ trợ gửi đánh giá phản hồi.", 0)
+		}
+		if strings.TrimSpace(conv.UserID) != "" && conv.UserID != callerID {
 			return newDomainErr(ErrForbidden, "FORBIDDEN", "Bạn không có quyền gửi phản hồi cho hội thoại này.", 0)
 		}
 	}

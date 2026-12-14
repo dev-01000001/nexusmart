@@ -22,14 +22,16 @@ import (
 )
 
 const (
-	maxShopPolicyChunks      = policy.MaxShopPolicyChunks
-	maxShopPolicySectionRune = policy.MaxShopPolicySectionRune
-	maxShopPolicyContentRune = policy.MaxShopPolicyContentRune
-	sanitizedMarkerText      = "[nội dung đã được lọc]"
-	sanitizedGuardrailMarker = "[nội dung không hợp lệ đã bị lọc]"
-	publicShopPolicyCacheTTL = 60 * time.Second
-	publicShopsListCacheTTL  = 10 * time.Minute
-	publicShopNameCacheTTL   = 5 * time.Minute
+	maxShopPolicyChunks             = policy.MaxShopPolicyChunks
+	maxShopPolicySectionRune        = policy.MaxShopPolicySectionRune
+	maxShopPolicyContentRune        = policy.MaxShopPolicyContentRune
+	sanitizedMarkerText             = "[nội dung đã được lọc]"
+	sanitizedGuardrailMarker        = "[nội dung không hợp lệ đã bị lọc]"
+	publicShopPolicyCacheTTL        = 60 * time.Second
+	publicShopsListCacheTTL         = 10 * time.Minute
+	publicShopNameCacheTTL          = 5 * time.Minute
+	maxPublicShopPolicyCacheEntries = 512
+	maxPublicShopNameCacheEntries   = 1024
 )
 
 // PublicShopInfo carries minimal public shop metadata (ID + name) for cross-shop detection.
@@ -157,11 +159,15 @@ func (p *GRPCShopPolicyProvider) GetPublicShopPolicies(ctx context.Context, shop
 	p.pubCacheMu.RUnlock()
 
 	var (
-		chunks   []policy.Chunk
-		firstErr error
+		chunks       []policy.Chunk
+		firstErr     error
+		resolvedHost string
+		siteFound    bool
 	)
 
-	resolvedHost := strings.TrimSpace(host)
+	// Always resolve authoritative storefront host from GetSiteByShop for shopID — never trust
+	// caller-supplied host to fetch or populate the shopID-keyed cache (prevents cache poisoning).
+	_ = host
 	siteResp, err := resilience.CallWithRetry(
 		ctx,
 		p.cb,
@@ -179,13 +185,12 @@ func (p *GRPCShopPolicyProvider) GetPublicShopPolicies(ctx context.Context, shop
 			firstErr = err
 		}
 	} else if site := siteResp.GetSite(); site != nil && strings.TrimSpace(site.GetShopId()) == shopID {
+		siteFound = true
 		chunks = append(chunks, extractSiteConfigPolicyChunks(site.GetConfigJson())...)
-		if resolvedHost == "" {
-			if ph := strings.TrimSpace(site.GetPrimaryHost()); ph != "" {
-				resolvedHost = ph
-			} else if sub := strings.TrimSpace(site.GetSubdomain()); sub != "" {
-				resolvedHost = sub
-			}
+		if ph := strings.TrimSpace(site.GetPrimaryHost()); ph != "" {
+			resolvedHost = ph
+		} else if sub := strings.TrimSpace(site.GetSubdomain()); sub != "" {
+			resolvedHost = sub
 		}
 	}
 
@@ -217,11 +222,36 @@ func (p *GRPCShopPolicyProvider) GetPublicShopPolicies(ctx context.Context, shop
 	}
 
 	chunks = dedupeShopPolicyChunks(chunks)
-	if len(chunks) > 0 || firstErr == nil {
+	if siteFound && (len(chunks) > 0 || firstErr == nil) {
+		cacheNow := p.nowTime()
 		p.pubCacheMu.Lock()
+		if p.pubCache == nil {
+			p.pubCache = make(map[string]cachedPolicyEntry)
+		}
+		if _, exists := p.pubCache[shopID]; !exists && len(p.pubCache) >= maxPublicShopPolicyCacheEntries {
+			for k, v := range p.pubCache {
+				if !cacheNow.Before(v.expiresAt) {
+					delete(p.pubCache, k)
+				}
+			}
+			for len(p.pubCache) >= maxPublicShopPolicyCacheEntries {
+				evictKey := ""
+				var oldestExp time.Time
+				for k, v := range p.pubCache {
+					if evictKey == "" || v.expiresAt.Before(oldestExp) {
+						evictKey = k
+						oldestExp = v.expiresAt
+					}
+				}
+				if evictKey == "" {
+					break
+				}
+				delete(p.pubCache, evictKey)
+			}
+		}
 		p.pubCache[shopID] = cachedPolicyEntry{
 			chunks:    append([]policy.Chunk(nil), chunks...),
-			expiresAt: p.nowTime().Add(publicShopPolicyCacheTTL),
+			expiresAt: cacheNow.Add(publicShopPolicyCacheTTL),
 		}
 		p.pubCacheMu.Unlock()
 	}
@@ -325,10 +355,35 @@ func (p *GRPCShopPolicyProvider) GetShopName(ctx context.Context, shopID string)
 		return "", err
 	}
 	name := strings.TrimSpace(resp.GetShop().GetName())
+	cacheNow := p.nowTime()
 	p.shopNameMu.Lock()
+	if p.shopNameCache == nil {
+		p.shopNameCache = make(map[string]cachedShopNameEntry)
+	}
+	if _, exists := p.shopNameCache[shopID]; !exists && len(p.shopNameCache) >= maxPublicShopNameCacheEntries {
+		for k, v := range p.shopNameCache {
+			if !cacheNow.Before(v.expiresAt) {
+				delete(p.shopNameCache, k)
+			}
+		}
+		for len(p.shopNameCache) >= maxPublicShopNameCacheEntries {
+			evictKey := ""
+			var oldestExp time.Time
+			for k, v := range p.shopNameCache {
+				if evictKey == "" || v.expiresAt.Before(oldestExp) {
+					evictKey = k
+					oldestExp = v.expiresAt
+				}
+			}
+			if evictKey == "" {
+				break
+			}
+			delete(p.shopNameCache, evictKey)
+		}
+	}
 	p.shopNameCache[shopID] = cachedShopNameEntry{
 		name:      name,
-		expiresAt: p.nowTime().Add(publicShopNameCacheTTL),
+		expiresAt: cacheNow.Add(publicShopNameCacheTTL),
 	}
 	p.shopNameMu.Unlock()
 	return name, nil

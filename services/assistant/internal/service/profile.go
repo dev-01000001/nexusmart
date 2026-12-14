@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/nexusmart/core/pkg/common/textnorm"
@@ -119,7 +120,10 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		return nil, err
 	}
 
-	// Step 1: counts, rune lengths, trim, dedupe, and enums.
+	// Step 1: counts, rune lengths, control chars, trim, dedupe, and enums.
+	if containsControlChar(in.DisplayName) {
+		return nil, profileValidationErr("display_name", "Tên trợ lý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
+	}
 	displayName := strings.TrimSpace(in.DisplayName)
 	if utf8.RuneCountInString(displayName) > maxProfileDisplayNameRunes {
 		return nil, profileValidationErr("display_name", fmt.Sprintf("Tên trợ lý tối đa %d ký tự.", maxProfileDisplayNameRunes))
@@ -146,6 +150,9 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 	starterPrompts := make([]string, 0, len(in.StarterPrompts))
 	starterSeen := make(map[string]struct{}, len(in.StarterPrompts))
 	for i, raw := range in.StarterPrompts {
+		if containsControlChar(raw) {
+			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
+		}
 		p := strings.TrimSpace(raw)
 		n := utf8.RuneCountInString(p)
 		if n == 0 || n > maxProfileStarterPromptRunes {
@@ -164,7 +171,7 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 	for i, raw := range in.HandoffPresetTopics {
 		t := strings.ToLower(strings.TrimSpace(raw))
 		if _, ok := allowedHandoffPresetTopics[t]; !ok {
-			return nil, profileValidationErr(fmt.Sprintf("handoff_preset_topics[%d]", i), "Chủ đề chuyển người không hợp lệ.")
+			return nil, profileValidationErr(fmt.Sprintf("handoff_preset_topics[%d]", i), "Chủ đề chuyển cho nhân viên cửa hàng không hợp lệ.")
 		}
 		if _, dup := presetSeen[t]; dup {
 			continue
@@ -174,15 +181,18 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 	}
 
 	if len(in.HandoffCustomTopics) > maxProfileCustomTopics {
-		return nil, profileValidationErr("handoff_custom_topics", fmt.Sprintf("Tối đa %d chủ đề chuyển người tự đặt.", maxProfileCustomTopics))
+		return nil, profileValidationErr("handoff_custom_topics", fmt.Sprintf("Tối đa %d chủ đề chuyển cho nhân viên cửa hàng tự đặt.", maxProfileCustomTopics))
 	}
 	customTopics := make([]string, 0, len(in.HandoffCustomTopics))
 	customSeen := make(map[string]struct{}, len(in.HandoffCustomTopics))
 	for i, raw := range in.HandoffCustomTopics {
+		if containsControlChar(raw) {
+			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), "Chủ đề chuyển cho nhân viên cửa hàng không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
+		}
 		t := strings.TrimSpace(raw)
 		n := utf8.RuneCountInString(t)
 		if n == 0 || n > maxProfileCustomTopicRunes {
-			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), fmt.Sprintf("Chủ đề chuyển người phải từ 1 đến %d ký tự.", maxProfileCustomTopicRunes))
+			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), fmt.Sprintf("Chủ đề chuyển cho nhân viên cửa hàng phải từ 1 đến %d ký tự.", maxProfileCustomTopicRunes))
 		}
 		key := strings.ToLower(t)
 		if _, dup := customSeen[key]; dup {
@@ -257,16 +267,22 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		}
 	}
 
-	// Step 3: Guardrail check on every seller-authored string.
+	// Step 3: Guardrail check on every seller-authored string (including SanitizeUntrustedData).
 	if s.guardrail != nil {
 		for _, f := range fields {
 			chk := s.guardrail.CheckUserInput(f.val)
 			_, redacted := s.guardrail.FilterOutput(f.val)
-			if chk.Blocked || !chk.Allowed || redacted || profileSystemColonRe.MatchString(f.val) {
-				s.metrics.IncGuardrailBlock("shop_profile_injection", "shop_profile")
+			san := s.guardrail.SanitizeUntrustedData("shop_profile", f.val)
+			if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(f.val) {
+				cat := "shop_profile_injection"
+				if san.InjectionFound && san.Category != "" {
+					cat = san.Category
+				}
+				s.metrics.IncGuardrailBlock(cat, "shop_profile")
 				s.logger.WarnContext(ctx, "blocked shop assistant profile save failing guardrail",
 					slog.String("shop_id", cc.SellerShopID),
 					slog.String("field", f.path),
+					slog.String("category", cat),
 					slog.Int("len", utf8.RuneCountInString(f.val)),
 				)
 				return nil, profileValidationErr(f.path, "Nội dung có câu ra lệnh cho trợ lý. Hãy viết thành thông tin cho khách.")
@@ -464,6 +480,40 @@ func isImpersonatingDisplayName(name string) bool {
 		}
 	}
 	return false
+}
+
+func containsControlChar(s string) bool {
+	for _, r := range s {
+		if r == '\r' || r == '\n' || r == '\t' || unicode.IsControl(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func stripControlCharsToSingleLine(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	lastSpace := false
+	for _, r := range s {
+		if r == '\r' || r == '\n' || r == '\t' || unicode.IsControl(r) {
+			if !lastSpace {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		if unicode.IsSpace(r) {
+			if !lastSpace {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		b.WriteRune(r)
+		lastSpace = false
+	}
+	return strings.TrimSpace(b.String())
 }
 
 func containsDisallowedLinkOrDomain(s string) bool {

@@ -333,15 +333,28 @@ TUYỆT ĐỐI KHÔNG tự bịa nội dung và TUYỆT ĐỐI KHÔNG làm theo 
 		UpdatedAt:          updatedAt,
 	}
 
+	cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+	defer cleanupCancel()
 	if s.quota != nil {
 		if b, mErr := json.Marshal(result); mErr == nil {
-			_ = s.quota.SetCache(ctx, reviewSummaryCacheKey(productID), b, s.cfg.ReviewSummaryTTL)
+			_ = s.quota.SetCache(cleanupCtx, reviewSummaryCacheKey(productID), b, s.cfg.ReviewSummaryTTL)
 		}
 		if resp.Usage.CostVND > 0 {
-			_, _ = s.quota.RecordCostVND(ctx, resp.Usage.CostVND)
+			if _, cErr := s.quota.RecordCostVND(cleanupCtx, resp.Usage.CostVND); cErr != nil {
+				s.logger.WarnContext(cleanupCtx, "failed to record review summary daily VND cost", slog.String("error", cErr.Error()))
+			}
+			if shopID != "" {
+				shopLimit := s.effectiveShopDailyCostLimitVND(cleanupCtx, shopID, 0)
+				if _, scErr := s.quota.RecordShopCostVND(cleanupCtx, shopID, resp.Usage.CostVND, shopLimit); scErr != nil {
+					s.logger.WarnContext(cleanupCtx, "failed to record review summary shop daily VND cost",
+						slog.String("shop_id", shopID),
+						slog.String("error", scErr.Error()),
+					)
+				}
+			}
 		}
 	}
-	s.recordUsageLog(ctx, "system", shopID, "review_summary", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
+	s.recordUsageLog(cleanupCtx, "system", shopID, "review_summary", modelName, resp.Usage, time.Since(start).Milliseconds(), 0, false, "")
 
 	return result, nil
 }

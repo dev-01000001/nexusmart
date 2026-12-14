@@ -366,12 +366,11 @@ func (r *Registry) execSearchPolicies(ctx context.Context, cc CallContext, args 
 	if shopID != "" && r.shopPolicyLookup != nil {
 		faqChunks, knowledgeDisabled, faqErr := r.shopPolicyLookup.GetShopFAQChunks(ctx, shopID)
 		if faqErr != nil {
-			r.log.WarnContext(ctx, "search_policies load shop FAQ failed; continuing",
+			r.log.WarnContext(ctx, "search_policies load shop FAQ failed; failing closed for shop policies",
 				slog.String("shop_id", shopID),
 				slog.String("error", faqErr.Error()),
 			)
-		}
-		if !knowledgeDisabled {
+		} else if !knowledgeDisabled {
 			rawShopPolicy, spErr := r.shopPolicyLookup.GetPublicShopPolicies(ctx, shopID, cc.SiteHost)
 			if spErr != nil {
 				r.log.WarnContext(ctx, "search_policies load public shop policies failed; continuing",
@@ -948,7 +947,7 @@ func (r *Registry) prepareAddToCart(ctx context.Context, cc CallContext, args ma
 			Name:    ToolAddToCart,
 			OK:      false,
 			Private: true,
-			Error:   "vui lòng chọn phân loại (SKU) cụ thể trước khi thêm vào giỏ hàng",
+			Error:   "vui lòng chọn phân loại sản phẩm cụ thể trước khi thêm vào giỏ hàng",
 		}
 		return preparedAddToCart{}, &res
 	}

@@ -1309,9 +1309,19 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 				body = hRes.SanitizedText
 			}
 		}
+		sender, senderKnown := normalizeSuggestHistorySender(h.Sender)
+		if !senderKnown && s.guardrail != nil && strings.TrimSpace(h.Sender) != "" {
+			sRes := s.guardrail.SanitizeUntrustedData("chat_message", h.Sender)
+			if sRes.InjectionFound {
+				injectionDetected = true
+			}
+			if _, redacted := s.guardrail.FilterOutput(h.Sender); redacted {
+				injectionDetected = true
+			}
+		}
 		historyRunesTotal += len([]rune(body))
 		sanitizedHistory = append(sanitizedHistory, ChatHistoryMessage{
-			Sender: strings.TrimSpace(h.Sender),
+			Sender: sender,
 			Body:   body,
 		})
 	}
@@ -1585,6 +1595,17 @@ QUY TẮC BẮT BUỘC:
 		AIGenerated:       true,
 		Usage:             resp.Usage,
 	}, nil
+}
+
+func normalizeSuggestHistorySender(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "seller", "shop", "assistant", "staff", "support", "agent":
+		return "seller", true
+	case "buyer", "customer", "user", "":
+		return "buyer", true
+	default:
+		return "buyer", false
+	}
 }
 
 func requireVerifiedSeller(cc tools.CallContext) error {

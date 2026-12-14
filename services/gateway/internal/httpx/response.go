@@ -128,6 +128,7 @@ func MapGRPCError(err error) (int, string, string) {
 			"INVALID_POLICY_SLUG",
 			"POLICY_BODY_TOO_LARGE",
 			"INVALID_DATE_RANGE",
+			"GUARDRAIL_BLOCKED",
 		); code != "" {
 			return http.StatusBadRequest, code, msg
 		}
@@ -169,6 +170,9 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.FailedPrecondition:
 		if code := extractDomainCode(msg, "BANK_ACCOUNT_NOT_READY"); code != "" {
 			return http.StatusPreconditionFailed, code, msg
+		}
+		if code := extractDomainCode(msg, "PAYOUT_BLOCKED_BY_FEE_DEBT"); code != "" {
+			return http.StatusConflict, code, payoutBlockedByFeeDebtClientMessage
 		}
 		if code := extractDomainCode(msg,
 			"OAUTH_DISABLED",
@@ -227,7 +231,7 @@ func MapGRPCError(err error) (int, string, string) {
 		}
 		return http.StatusConflict, "FAILED_PRECONDITION", msg
 	case codes.ResourceExhausted:
-		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL"); code != "" {
+		if code := extractDomainCode(msg, "FLASH_SALE_QUEUE_FULL", "SHOP_BUDGET_EXCEEDED"); code != "" {
 			return http.StatusTooManyRequests, code, msg
 		}
 		return http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", msg
@@ -236,6 +240,9 @@ func MapGRPCError(err error) (int, string, string) {
 	case codes.Unavailable:
 		if code := extractDomainCode(msg, "MODERATION_UNAVAILABLE"); code != "" {
 			return http.StatusServiceUnavailable, code, msg
+		}
+		if code := extractDomainCode(msg, "PROVIDER_CIRCUIT_OPEN"); code != "" {
+			return http.StatusServiceUnavailable, code, providerCircuitOpenClientMessage
 		}
 		return http.StatusServiceUnavailable, "UNAVAILABLE", "service temporarily unavailable"
 	case codes.Unimplemented:
@@ -250,7 +257,11 @@ func MapGRPCError(err error) (int, string, string) {
 	}
 }
 
-const addressFeeChangedClientMessage = "shipping fee changed, please confirm the updated quote"
+const (
+	addressFeeChangedClientMessage      = "shipping fee changed, please confirm the updated quote"
+	providerCircuitOpenClientMessage    = "Cổng thanh toán đang tạm gián đoạn. Vui lòng thử lại sau ít phút."
+	payoutBlockedByFeeDebtClientMessage = "Không thể duyệt lệnh rút tiền do cửa hàng còn công nợ phí trả hàng vượt quá số dư khả dụng. Vui lòng từ chối lệnh rút để người bán gửi lại yêu cầu sau khi trừ công nợ."
+)
 
 // extractAddressFeeQuote parses the single canonical JSON payload emitted by order service
 // on ADDRESS_FEE_CHANGED: `ADDRESS_FEE_CHANGED: {json}` (G2).

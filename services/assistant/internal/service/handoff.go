@@ -112,7 +112,7 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 	}
 	if convID != "" && s.store != nil {
 		if existingConv, err := s.store.GetConversation(ctx, convID); err == nil && existingConv != nil {
-			if existingConv.UserID != cc.UserID || existingConv.ShopID != shopID {
+			if existingConv.UserID != cc.UserID || existingConv.ShopID != shopID || existingConv.IsPreview {
 				s.logger.WarnContext(ctx, "handoff conversation_id ownership mismatch; clearing conversation link",
 					slog.String("shop_id", shopID),
 				)
@@ -427,6 +427,14 @@ func (s *Service) summarizeForHandoff(ctx context.Context, cc tools.CallContext,
 	}
 
 	promptText := transcript.String()
+	shopCostLimit, err := s.checkShopDailyCost(ctx, cc.ShopID, 0)
+	if err != nil {
+		s.logger.WarnContext(ctx, "handoff summary skipping LLM: shop daily cost exceeded",
+			slog.String("shop_id", cc.ShopID),
+			slog.String("error", err.Error()),
+		)
+		return fallbackSummary, llm.Usage{}, "fallback"
+	}
 	estimatedTokens := int64(256 + llm.EstimateTokens(promptText))
 	if err := s.checkAndReserveQuota(ctx, subject, estimatedTokens); err != nil {
 		s.logger.WarnContext(ctx, "handoff summary skipping LLM: token quota exceeded", slog.String("error", err.Error()))
@@ -435,7 +443,9 @@ func (s *Service) summarizeForHandoff(ctx context.Context, cc tools.CallContext,
 
 	var usage llm.Usage
 	defer func() {
-		s.reconcileQuotaForShop(ctx, subject, cc.ShopID, estimatedTokens, usage, 0)
+		cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
+		defer cleanupCancel()
+		s.reconcileQuotaForShop(cleanupCtx, subject, cc.ShopID, estimatedTokens, usage, shopCostLimit)
 	}()
 
 	provider, modelName, err := s.selectProvider(ctx)
@@ -457,8 +467,9 @@ func (s *Service) summarizeForHandoff(ctx context.Context, cc tools.CallContext,
 		Temperature: 0.1,
 	})
 	if err != nil {
+		usage = resp.Usage
 		s.logger.WarnContext(ctx, "handoff summary LLM failed; using deterministic summary", slog.String("error", err.Error()))
-		return fallbackSummary, llm.Usage{}, "fallback"
+		return fallbackSummary, resp.Usage, "fallback"
 	}
 	usage = resp.Usage
 

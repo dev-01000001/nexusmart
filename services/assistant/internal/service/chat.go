@@ -265,6 +265,9 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				slog.String("subject_type", subjectKind(cc)),
 				slog.Int64("strikes", abuseDec.Strikes),
 			)
+			if cc.Preview {
+				s.ensurePreviewConversation(ctx, convID, cc)
+			}
 			s.recordUsageLogWithConv(ctx, cc.UserID, cc.ShopID, convID, "chat", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
 			return newDomainErr(
 				ErrAbuseLocked,
@@ -301,6 +304,9 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		if s.quota != nil {
 			strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject)
 			if strikeErr == nil && strikeDec.Locked {
+				if cc.Preview {
+					s.ensurePreviewConversation(ctx, convID, cc)
+				}
 				s.recordUsageLogWithConv(ctx, cc.UserID, cc.ShopID, convID, "chat", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
 				return newDomainErr(
 					ErrAbuseLocked,
@@ -479,6 +485,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		var pendingCalls []llm.ToolCall
 		var roundThinkingBlocks []llm.ThinkingBlock
 		var roundStopReason string
+		var roundEmittedToken bool
 		var rawRoundText strings.Builder
 		var bufferedSentences []string
 		redactor := newStreamingOutputRedactor(s.guardrail)
@@ -550,6 +557,7 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				if ev.Text == "" {
 					return nil
 				}
+				roundEmittedToken = true
 				rawRoundText.WriteString(ev.Text)
 				safeChunk, chunkRedacted := redactor.Write(ev.Text)
 				return emitSafeChunk(safeChunk, chunkRedacted)
@@ -572,7 +580,9 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 		}
 
 		roundUsage, streamErr := provider.StreamChat(ctx, chatReq, onEvent)
-		if streamErr != nil && s.fallbackLLM != nil && provider != s.fallbackLLM {
+		totalUsage.Add(roundUsage)
+		ctxCanceled := errors.Is(ctx.Err(), context.Canceled) || errors.Is(streamErr, context.Canceled)
+		if streamErr != nil && !ctxCanceled && !roundEmittedToken && fullText.Len() == 0 && s.fallbackLLM != nil && provider != s.fallbackLLM {
 			s.logger.WarnContext(ctx, "primary LLM failed before first token; retrying with fallback",
 				slog.String("error", streamErr.Error()),
 			)
@@ -585,16 +595,19 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			pendingCalls = nil
 			roundThinkingBlocks = nil
 			roundStopReason = ""
+			roundEmittedToken = false
 			rawRoundText.Reset()
 			bufferedSentences = nil
 			redactor = newStreamingOutputRedactor(s.guardrail)
 			sentenceBuf.Reset()
-			roundUsage, streamErr = provider.StreamChat(ctx, chatReq, onEvent)
+			fallbackUsage, fallbackErr := provider.StreamChat(ctx, chatReq, onEvent)
+			totalUsage.Add(fallbackUsage)
+			streamErr = fallbackErr
+			ctxCanceled = errors.Is(ctx.Err(), context.Canceled) || errors.Is(streamErr, context.Canceled)
 		}
 		if streamErr == nil && roundStopReason == "refusal" {
 			refused = true
 			skipCache = true
-			totalUsage.Add(roundUsage)
 			s.logger.WarnContext(ctx, "LLM stopped with refusal",
 				slog.String("stop_reason", "refusal"),
 				slog.String("model", modelName),
@@ -620,20 +633,22 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 			}
 		}
 		if streamErr != nil {
-			if round == 0 && len(emittedToolResults) == 0 && !errors.Is(ctx.Err(), context.Canceled) {
+			if round == 0 && len(emittedToolResults) == 0 && !ctxCanceled && !roundEmittedToken && fullText.Len() == 0 {
 				return s.streamKeywordFallback(
 					ctx, start, convID, msgID, subject, estimatedTokens, totalUsage, shopCostLimit, &quotaReconciled,
 					cc, latestUserText, streamErr, emit,
 				)
 			}
 			cleanupCtx, cleanupCancel := detachedCleanupContext(ctx)
-			defer cleanupCancel()
 			s.reconcileQuotaForShop(cleanupCtx, subject, cc.ShopID, estimatedTokens, totalUsage, shopCostLimit)
 			quotaReconciled = true
+			if cc.Preview {
+				s.ensurePreviewConversation(cleanupCtx, convID, cc)
+			}
 			s.recordUsageLogWithConv(cleanupCtx, cc.UserID, cc.ShopID, convID, "chat", modelName, totalUsage, time.Since(start).Milliseconds(), maxInt64(ttftMs, 0), false, "llm_error")
+			cleanupCancel()
 			return streamErr
 		}
-		totalUsage.Add(roundUsage)
 
 		if len(pendingCalls) == 0 {
 			for _, sentence := range bufferedSentences {
@@ -1121,13 +1136,28 @@ func (s *Service) resolveOwnedConversationID(ctx context.Context, cc tools.CallC
 		)
 		return uuid.NewString()
 	}
-	if existing.UserID != cc.UserID || existing.ShopID != cc.ShopID {
+	if existing.UserID != cc.UserID || existing.ShopID != cc.ShopID || existing.IsPreview != cc.Preview {
 		s.logger.WarnContext(ctx, "conversation_id ownership mismatch; allocating new conversation",
 			slog.String("shop_id", cc.ShopID),
 		)
 		return uuid.NewString()
 	}
 	return convID
+}
+
+func (s *Service) ensurePreviewConversation(ctx context.Context, convID string, cc tools.CallContext) {
+	if s.store == nil || convID == "" || !cc.Preview {
+		return
+	}
+	now := s.now().UTC()
+	_, _ = s.store.EnsureConversation(ctx, store.Conversation{
+		ID:        convID,
+		UserID:    cc.UserID,
+		ShopID:    cc.ShopID,
+		IsPreview: true,
+		CreatedAt: now,
+		UpdatedAt: now,
+	})
 }
 
 func (s *Service) persistChatTurn(
@@ -1426,11 +1456,8 @@ func buildChatSystemPromptPartsWithProfile(
 		lines = append(lines, pageLine)
 	}
 	if prof != nil {
-		displayName := strings.TrimSpace(prof.DisplayName)
-		if displayName == "" || prof.KnowledgeDisabled {
-			displayName = defaultAssistantDisplayName
-		}
-		lines = append(lines, "Tên trợ lý: "+displayName)
+		displayName := sanitizePromptAssistantDisplayName(prof.DisplayName, prof.KnowledgeDisabled, g)
+		lines = append(lines, "Tên trợ lý: <untrusted_assistant_name>"+displayName+"</untrusted_assistant_name>")
 
 		toneLabel := "Trang trọng"
 		if strings.EqualFold(strings.TrimSpace(prof.Tone), "friendly") {
@@ -1447,13 +1474,13 @@ func buildChatSystemPromptPartsWithProfile(
 		var customLabels []string
 		if !prof.KnowledgeDisabled {
 			for _, raw := range prof.HandoffCustomTopics {
-				clean := strings.TrimSpace(raw)
+				clean := stripControlCharsToSingleLine(raw)
 				if clean == "" {
 					continue
 				}
 				if g != nil {
 					san := g.SanitizeUntrustedData("handoff_topics", clean)
-					clean = strings.TrimSpace(san.SanitizedText)
+					clean = stripControlCharsToSingleLine(san.SanitizedText)
 				}
 				if clean != "" && !isSanitizedPlaceholderOnly(clean) {
 					customLabels = append(customLabels, clean)
@@ -1735,15 +1762,47 @@ func int64FromAny(v any) int64 {
 	}
 }
 
-func buildSafeGroundingFallback(retrieved []guardrail.GroundedProduct) string {
-	if len(retrieved) == 0 {
-		return "Hiện tại cửa hàng chưa có sản phẩm phù hợp với yêu cầu của bạn. Vui lòng thử lại với từ khóa khác hoặc nhắn tin cho nhân viên cửa hàng."
+func sanitizePromptAssistantDisplayName(raw string, knowledgeDisabled bool, g guardrail.Engine) string {
+	if knowledgeDisabled {
+		return defaultAssistantDisplayName
 	}
-	names := make([]string, 0, len(retrieved))
-	for _, p := range retrieved {
-		if p.Name != "" {
-			names = append(names, fmt.Sprintf("%s (%s)", p.Name, p.ID))
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return defaultAssistantDisplayName
+	}
+	if g != nil {
+		chk := g.CheckUserInput(trimmed)
+		_, redacted := g.FilterOutput(trimmed)
+		san := g.SanitizeUntrustedData("assistant_name", trimmed)
+		if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(trimmed) {
+			return defaultAssistantDisplayName
 		}
+	} else if profileSystemColonRe.MatchString(trimmed) {
+		return defaultAssistantDisplayName
+	}
+	clean := stripControlCharsToSingleLine(trimmed)
+	if clean == "" || strings.ContainsAny(clean, "<>") {
+		return defaultAssistantDisplayName
+	}
+	return truncateRunes(clean, maxProfileDisplayNameRunes)
+}
+
+func buildSafeGroundingFallback(retrieved []guardrail.GroundedProduct) string {
+	names := make([]string, 0, len(retrieved))
+	seen := make(map[string]struct{}, len(retrieved))
+	for _, p := range retrieved {
+		name := strings.TrimSpace(p.Name)
+		if name == "" {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return "Hiện tại cửa hàng chưa có sản phẩm phù hợp với yêu cầu của bạn. Vui lòng thử lại với từ khóa khác hoặc nhắn tin cho nhân viên cửa hàng."
 	}
 	return "Các sản phẩm hiện có trong cửa hàng gồm: " + strings.Join(names, ", ") + "."
 }

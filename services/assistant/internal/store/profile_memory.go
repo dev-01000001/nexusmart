@@ -239,7 +239,7 @@ func (m *MemoryStore) buildConversationSummaryLocked(conv Conversation) ShopConv
 
 	blocked := false
 	for _, ul := range m.usageLogs {
-		if ul.ConversationID == conv.ID && strings.TrimSpace(ul.BlockedReason) != "" {
+		if ul.ConversationID == conv.ID && isGuardrailBlockedReason(ul.BlockedReason) {
 			blocked = true
 			break
 		}
@@ -329,7 +329,7 @@ func (m *MemoryStore) ListShopConversations(_ context.Context, filter ListShopCo
 	}
 
 	for _, ul := range m.usageLogs {
-		if ul.ShopID != shopID || strings.TrimSpace(ul.BlockedReason) == "" {
+		if ul.ShopID != shopID || !isGuardrailBlockedReason(ul.BlockedReason) {
 			continue
 		}
 		if !sinceUTC.IsZero() && ul.CreatedAt.UTC().Before(sinceUTC) {
@@ -467,13 +467,21 @@ func (m *MemoryStore) AdminListShopAssistantUsage(_ context.Context, filter Admi
 		if !inWindow && !inToday {
 			continue
 		}
+		isPreview := false
+		if ul.ConversationID != "" {
+			if c, ok := m.conversations[ul.ConversationID]; ok && c.IsPreview {
+				isPreview = true
+			}
+		}
 		row := ensure(ul.ShopID)
 		if inWindow {
-			row.Requests++
-			row.CostVND += ul.CostVND
-			if strings.TrimSpace(ul.BlockedReason) != "" {
-				row.Blocked++
+			if !isPreview {
+				row.Requests++
+				if isGuardrailBlockedReason(ul.BlockedReason) {
+					row.Blocked++
+				}
 			}
+			row.CostVND += ul.CostVND
 		}
 		if inToday {
 			row.TodayCostVND += ul.CostVND

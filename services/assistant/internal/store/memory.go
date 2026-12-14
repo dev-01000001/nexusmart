@@ -95,6 +95,28 @@ func (m *MemoryStore) GetConversation(_ context.Context, id string) (*Conversati
 	return &cp, nil
 }
 
+func (m *MemoryStore) GetConversationByMessageID(_ context.Context, messageID string) (*Conversation, error) {
+	msgID := strings.TrimSpace(messageID)
+	if msgID == "" {
+		return nil, ErrNotFound
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	for convID, list := range m.messages {
+		for _, msg := range list {
+			if msg.ID == msgID {
+				if conv, ok := m.conversations[convID]; ok {
+					cp := conv
+					return &cp, nil
+				}
+				return nil, ErrNotFound
+			}
+		}
+	}
+	return nil, ErrNotFound
+}
+
 func (m *MemoryStore) SaveMessage(_ context.Context, msg Message) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -169,11 +191,28 @@ func (m *MemoryStore) GetFeedbackQualityStats(_ context.Context, from, to time.T
 		promptVersion string
 		model         string
 	}
+	msgConv := make(map[string]string)
+	for convID, list := range m.messages {
+		for _, msg := range list {
+			if msg.ID != "" {
+				msgConv[msg.ID] = convID
+			}
+		}
+	}
 	agg := make(map[bucketKey]*FeedbackQualityBucket)
 	for _, fb := range m.feedback {
 		ts := fb.CreatedAt.UTC()
 		if ts.Before(fromUTC) || ts.After(toUTC) {
 			continue
+		}
+		convID := strings.TrimSpace(fb.ConversationID)
+		if convID == "" && strings.TrimSpace(fb.MessageID) != "" {
+			convID = msgConv[strings.TrimSpace(fb.MessageID)]
+		}
+		if convID != "" {
+			if conv, ok := m.conversations[convID]; ok && conv.IsPreview {
+				continue
+			}
 		}
 		pv := strings.TrimSpace(fb.PromptVersion)
 		if pv == "" {

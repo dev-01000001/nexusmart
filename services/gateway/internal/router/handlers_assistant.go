@@ -1732,15 +1732,23 @@ func (h *assistantHandler) handleAdminUpdateShopAssistantControls(w http.Respons
 		return
 	}
 	var body struct {
-		DailyCostLimitVND int64 `json:"daily_cost_limit_vnd"`
-		KnowledgeDisabled bool  `json:"knowledge_disabled"`
+		DailyCostLimitVND *int64 `json:"daily_cost_limit_vnd"`
+		KnowledgeDisabled *bool  `json:"knowledge_disabled"`
 	}
 	if err := httpx.DecodeJSON(r, &body); err != nil {
 		httpx.WriteDecodeError(w, r, err)
 		return
 	}
-	if body.DailyCostLimitVND < 0 {
+	if body.DailyCostLimitVND == nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "daily_cost_limit_vnd is required")
+		return
+	}
+	if *body.DailyCostLimitVND < 0 {
 		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "daily_cost_limit_vnd must be >= 0")
+		return
+	}
+	if body.KnowledgeDisabled == nil {
+		httpx.WriteError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "knowledge_disabled is required")
 		return
 	}
 
@@ -1755,8 +1763,8 @@ func (h *assistantHandler) handleAdminUpdateShopAssistantControls(w http.Respons
 
 	resp, err := c.AdminUpdateShopAssistantControls(ctx, &assistantv1.AdminUpdateShopAssistantControlsRequest{
 		ShopId:            shopID,
-		DailyCostLimitVnd: body.DailyCostLimitVND,
-		KnowledgeDisabled: body.KnowledgeDisabled,
+		DailyCostLimitVnd: *body.DailyCostLimitVND,
+		KnowledgeDisabled: *body.KnowledgeDisabled,
 	})
 	if err != nil {
 		httpx.WriteGRPCError(w, r, err)

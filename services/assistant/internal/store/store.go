@@ -323,6 +323,7 @@ type OutboxProcessOptions struct {
 type Store interface {
 	EnsureConversation(ctx context.Context, conv Conversation) (Conversation, error)
 	GetConversation(ctx context.Context, id string) (*Conversation, error)
+	GetConversationByMessageID(ctx context.Context, messageID string) (*Conversation, error)
 	SaveMessage(ctx context.Context, msg Message) error
 	ListMessages(ctx context.Context, conversationID string, limit int) ([]Message, error)
 	CountConversationUserMessages(ctx context.Context, conversationID string) (int, error)
@@ -413,6 +414,17 @@ func digitsOnly(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// isGuardrailBlockedReason reports whether a usage log's blocked_reason represents
+// a real guardrail/safety block (excluding technical LLM or parse failures).
+func isGuardrailBlockedReason(reason string) bool {
+	switch strings.ToLower(strings.TrimSpace(reason)) {
+	case "", "llm_error", "llm_error_keyword_fallback", "invalid_response":
+		return false
+	default:
+		return true
+	}
 }
 
 func normalizeJSONArray(raw json.RawMessage) json.RawMessage {

@@ -312,6 +312,7 @@ func (s *PGStore) ListShopConversations(ctx context.Context, filter ListShopConv
 			 LEFT JOIN assistant_conversations c ON c.id = u.conversation_id AND u.conversation_id <> ''
 			 WHERE u.shop_id = $1
 			   AND u.blocked_reason <> ''
+			   AND LOWER(TRIM(u.blocked_reason)) NOT IN ('llm_error', 'llm_error_keyword_fallback', 'invalid_response')
 			   AND u.created_at >= $2
 			   AND COALESCE(c.is_preview, FALSE) = FALSE)
 	`, shopID, sinceUTC).Scan(
@@ -377,7 +378,9 @@ func (s *PGStore) ListShopConversations(ctx context.Context, filter ListShopConv
 			LEFT JOIN LATERAL (
 				SELECT EXISTS(
 					SELECT 1 FROM assistant_usage_logs u
-					WHERE u.conversation_id = c.id AND u.blocked_reason <> ''
+					WHERE u.conversation_id = c.id
+					  AND u.blocked_reason <> ''
+					  AND LOWER(TRIM(u.blocked_reason)) NOT IN ('llm_error', 'llm_error_keyword_fallback', 'invalid_response')
 				) AS blocked
 			) bl ON TRUE
 			WHERE c.shop_id = $1
@@ -533,7 +536,9 @@ func (s *PGStore) GetShopConversationDetail(ctx context.Context, conversationID 
 	if err := s.pool.QueryRow(ctx, `
 		SELECT EXISTS(
 			SELECT 1 FROM assistant_usage_logs
-			WHERE conversation_id = $1 AND blocked_reason <> ''
+			WHERE conversation_id = $1
+			  AND blocked_reason <> ''
+			  AND LOWER(TRIM(blocked_reason)) NOT IN ('llm_error', 'llm_error_keyword_fallback', 'invalid_response')
 		)
 	`, conversationID).Scan(&blocked); err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("check conversation blocked: %w", err)
@@ -583,14 +588,20 @@ func (s *PGStore) AdminListShopAssistantUsage(ctx context.Context, filter AdminS
 		),
 		usage_agg AS (
 			SELECT
-				shop_id,
-				COUNT(*) FILTER (WHERE created_at >= $1)::BIGINT AS requests,
-				COALESCE(SUM(cost_vnd) FILTER (WHERE created_at >= $1), 0)::BIGINT AS cost_vnd,
-				COALESCE(SUM(cost_vnd) FILTER (WHERE created_at >= $2), 0)::BIGINT AS today_cost_vnd,
-				COUNT(*) FILTER (WHERE created_at >= $1 AND blocked_reason <> '')::BIGINT AS blocked
-			FROM assistant_usage_logs
-			WHERE shop_id <> '' AND (created_at >= $1 OR created_at >= $2)
-			GROUP BY shop_id
+				u.shop_id,
+				COUNT(*) FILTER (WHERE u.created_at >= $1 AND COALESCE(c.is_preview, FALSE) = FALSE)::BIGINT AS requests,
+				COALESCE(SUM(u.cost_vnd) FILTER (WHERE u.created_at >= $1), 0)::BIGINT AS cost_vnd,
+				COALESCE(SUM(u.cost_vnd) FILTER (WHERE u.created_at >= $2), 0)::BIGINT AS today_cost_vnd,
+				COUNT(*) FILTER (
+					WHERE u.created_at >= $1
+					  AND COALESCE(c.is_preview, FALSE) = FALSE
+					  AND u.blocked_reason <> ''
+					  AND LOWER(TRIM(u.blocked_reason)) NOT IN ('llm_error', 'llm_error_keyword_fallback', 'invalid_response')
+				)::BIGINT AS blocked
+			FROM assistant_usage_logs u
+			LEFT JOIN assistant_conversations c ON c.id = u.conversation_id AND u.conversation_id <> ''
+			WHERE u.shop_id <> '' AND (u.created_at >= $1 OR u.created_at >= $2)
+			GROUP BY u.shop_id
 		),
 		conv_agg AS (
 			SELECT shop_id, COUNT(*)::BIGINT AS conversations

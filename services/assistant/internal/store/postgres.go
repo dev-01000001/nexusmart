@@ -77,6 +77,23 @@ func (s *PGStore) GetConversation(ctx context.Context, id string) (*Conversation
 	return &out, nil
 }
 
+func (s *PGStore) GetConversationByMessageID(ctx context.Context, messageID string) (*Conversation, error) {
+	var out Conversation
+	err := s.pool.QueryRow(ctx, `
+		SELECT c.id, c.user_id, c.shop_id, c.is_preview, c.created_at, c.updated_at
+		FROM assistant_messages m
+		JOIN assistant_conversations c ON c.id = m.conversation_id
+		WHERE m.id = $1
+	`, strings.TrimSpace(messageID)).Scan(&out.ID, &out.UserID, &out.ShopID, &out.IsPreview, &out.CreatedAt, &out.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("get conversation by message_id: %w", err)
+	}
+	return &out, nil
+}
+
 func (s *PGStore) SaveMessage(ctx context.Context, msg Message) error {
 	if msg.ID == "" {
 		msg.ID = uuid.NewString()
@@ -159,13 +176,17 @@ func (s *PGStore) SaveFeedback(ctx context.Context, fb Feedback) error {
 func (s *PGStore) GetFeedbackQualityStats(ctx context.Context, from, to time.Time) ([]FeedbackQualityBucket, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT
-			COALESCE(NULLIF(TRIM(prompt_version), ''), 'unknown') AS prompt_version,
-			COALESCE(NULLIF(TRIM(model), ''), 'unknown') AS model,
+			COALESCE(NULLIF(TRIM(f.prompt_version), ''), 'unknown') AS prompt_version,
+			COALESCE(NULLIF(TRIM(f.model), ''), 'unknown') AS model,
 			COUNT(*)::BIGINT AS total_feedback,
-			COUNT(*) FILTER (WHERE helpful = TRUE)::BIGINT AS helpful_count,
-			COUNT(*) FILTER (WHERE helpful = FALSE)::BIGINT AS unhelpful_count
-		FROM assistant_feedback
-		WHERE created_at >= $1 AND created_at <= $2
+			COUNT(*) FILTER (WHERE f.helpful = TRUE)::BIGINT AS helpful_count,
+			COUNT(*) FILTER (WHERE f.helpful = FALSE)::BIGINT AS unhelpful_count
+		FROM assistant_feedback f
+		LEFT JOIN assistant_conversations c ON c.id = f.conversation_id AND f.conversation_id <> ''
+		LEFT JOIN assistant_messages m ON m.id = f.message_id AND f.message_id <> '' AND f.conversation_id = ''
+		LEFT JOIN assistant_conversations mc ON mc.id = m.conversation_id
+		WHERE f.created_at >= $1 AND f.created_at <= $2
+		  AND COALESCE(c.is_preview, mc.is_preview, FALSE) = FALSE
 		GROUP BY 1, 2
 		ORDER BY total_feedback DESC, prompt_version ASC, model ASC
 	`, from.UTC(), to.UTC())
