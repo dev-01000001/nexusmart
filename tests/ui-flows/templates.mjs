@@ -459,7 +459,8 @@ async function applyAndPublishTemplate(
     const alertDialog = sellerPage.getByRole("alertdialog");
     await alertDialog.waitFor({ state: "visible", timeout: 10_000 });
     const confirmBtn = alertDialog.getByRole("button", {
-      name: /Áp dụng vào bản nháp/i,
+      name: "Áp dụng mẫu này",
+      exact: true,
     });
 
     const applyResPromise = sellerPage

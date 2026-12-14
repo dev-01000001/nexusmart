@@ -81,7 +81,9 @@ export async function buildSellerFlows({ browser, port }) {
           /Đang chuẩn bị/i,
           /Đang giao/i,
           /Đã giao \/ Hoàn tất/i,
-          /Chờ thanh toán \/ Hủy \/ Trả/i,
+          /Chờ thanh toán/i,
+          /Đã hủy/i,
+          /Trả hàng\/Hoàn tiền/i,
           /Tất cả/i,
         ];
         for (const label of groups) {
@@ -95,7 +97,7 @@ export async function buildSellerFlows({ browser, port }) {
             `Tab ${label} không chuyển aria-selected=true`,
           );
         }
-        return "6 nhóm lọc";
+        return "8 nhóm lọc";
       },
     },
     {
@@ -522,7 +524,11 @@ export async function buildSellerFlows({ browser, port }) {
       fn: async () => {
         await gotoPage(page, `${origin}/seller/profile`);
         await page
-          .getByRole("heading", { level: 1, name: /Hồ sơ/i })
+          .getByRole("heading", {
+            level: 1,
+            name: "Cài đặt cửa hàng",
+            exact: true,
+          })
           .waitFor({ state: "visible" });
         const shipTab = page.getByRole("tab", { name: /Vận chuyển/i }).first();
         if (await shipTab.isVisible().catch(() => false)) {

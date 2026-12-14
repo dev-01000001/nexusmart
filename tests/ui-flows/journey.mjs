@@ -860,7 +860,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           await slugInput.fill(st.sub);
         }
         await page
-          .getByLabel("Giấy phép kinh doanh")
+          .getByLabel("Giấy phép kinh doanh", { exact: true })
           .fill("0109876543 — Hộ kinh doanh gốm Bát Tràng");
         await page
           .getByLabel(/Mô tả cửa hàng/i)
@@ -1338,7 +1338,7 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
           .click();
         const confirmTpl = page
           .getByRole("alertdialog")
-          .getByRole("button", { name: /Áp dụng vào bản nháp|Xác nhận/i });
+          .getByRole("button", { name: "Áp dụng mẫu này", exact: true });
         if (
           await confirmTpl
             .first()
@@ -2000,7 +2000,12 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await dlg
           .getByText(/Bước 1 \/ 3/)
           .waitFor({ state: "visible", timeout: 5_000 });
-        await radixSelect(page, dlg.getByLabel("Lý do trả hàng/hoàn tiền"), null, 0);
+        await radixSelect(
+          page,
+          dlg.getByLabel("Lý do trả hàng/đổi hàng", { exact: true }),
+          null,
+          0,
+        );
         await dlg
           .getByLabel(/Mô tả chi tiết tình trạng sản phẩm/i)
           .fill("Một chén bị mẻ miệng khi nhận hàng.");
@@ -2094,24 +2099,189 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         }
 
         const buyerTok = await ensureBuyerToken();
+        const adminTok = await ensureAdminToken();
+
+        // Commit 5f8d24b1: VietQR bank refunds stay in return_status=REFUNDING + refund status=PENDING
+        // until the transfer is settled (buyer bank account + admin SettleRefund -> payment.refund_settled).
+        const returningOrder = await pollUntil(
+          `Đơn VietQR ${st.qrOrderId} chuyển status=RETURNED và tạo lệnh hoàn tiền`,
+          async () => {
+            const r = await gwJson("GET", `/api/v1/orders/${st.qrOrderId}`, {
+              token: buyerTok,
+            });
+            const o = r.data?.order ?? {};
+            const stUpper = (o.status || "").toUpperCase();
+            const retUpper = (o.return_status || "").toUpperCase();
+            return {
+              ok:
+                stUpper === "RETURNED" &&
+                (retUpper === "REFUNDING" || retUpper === "REFUNDED"),
+              value: o,
+              detail: `HTTP ${r.status} status=${o.status} return_status=${o.return_status} payment_status=${o.payment_status}`,
+            };
+          },
+          25_000,
+          700,
+        );
+
+        const expectedRefundVnd = Number(returningOrder.total_payable_vnd ?? 0);
+        assert(
+          expectedRefundVnd > 0,
+          `Không xác định được total_payable_vnd đơn VietQR ${st.qrOrderId}`,
+        );
+
+        const refundRow = await pollUntil(
+          `Lệnh hoàn tiền cho đơn ${st.qrOrderId} xuất hiện ở payment`,
+          async () => {
+            const r = await gwJson(
+              "GET",
+              `/api/v1/admin/refunds?order_id=${encodeURIComponent(st.qrOrderId)}&page=1&page_size=10`,
+              { token: adminTok },
+            );
+            const item = (r.data?.items || []).find(
+              (x) => x.order_id === st.qrOrderId,
+            );
+            return {
+              ok: r.status === 200 && Boolean(item?.refund_id),
+              value: item,
+              detail: `HTTP ${r.status} total=${r.data?.total ?? 0}`,
+            };
+          },
+          20_000,
+          700,
+        );
+        assert(
+          Number(refundRow.amount_vnd) === expectedRefundVnd,
+          `Số tiền hoàn kỳ vọng ${expectedRefundVnd}₫, nhận ${refundRow.amount_vnd}₫`,
+        );
+
+        if ((refundRow.status || "").toUpperCase() === "PENDING") {
+          const buyerCtx = await getActorContext("buyer");
+          const buyerRefundPage = await buyerCtx.newPage();
+          try {
+            seg.cap("[Khách] Cung cấp tài khoản ngân hàng nhận hoàn tiền VietQR");
+            await gotoPage(
+              buyerRefundPage,
+              `${st.siteUrl}/orders/${st.qrOrderId}`,
+            );
+            const acctInput = buyerRefundPage.getByRole("textbox", {
+              name: "Số tài khoản (6–19 chữ số)",
+              exact: true,
+            });
+            await acctInput.waitFor({ state: "visible", timeout: 15_000 });
+            await acctInput.fill(`1903${randomDigits(10)}`);
+            await buyerRefundPage
+              .getByRole("textbox", { name: "Tên chủ tài khoản", exact: true })
+              .fill("LE THU HA");
+            const bankResp = await clickAndAwaitBff(
+              buyerRefundPage,
+              buyerRefundPage.getByRole("button", {
+                name: "Lưu tài khoản nhận hoàn tiền",
+                exact: true,
+              }),
+              "/bank-account",
+              "POST",
+            );
+            assert(
+              bankResp.ok(),
+              `Lưu tài khoản nhận hoàn tiền thất bại: HTTP ${bankResp.status()} ${(await bankResp.text().catch(() => "")).slice(0, 250)}`,
+            );
+          } finally {
+            await buyerRefundPage.close().catch(() => {});
+          }
+
+          const adminCtx = await getActorContext("admin");
+          const adminRefundPage = await adminCtx.newPage();
+          try {
+            seg.cap("[Admin] Tất toán lệnh hoàn tiền VietQR trên Đối soát");
+            await gotoPage(adminRefundPage, `${origin}/admin/reconciliation`);
+            await adminRefundPage
+              .getByRole("tab", { name: /^Hoàn tiền/i })
+              .first()
+              .click();
+            const refundsPanel = adminRefundPage.getByRole("tabpanel").first();
+            const orderFilterInput = refundsPanel
+              .getByRole("searchbox", {
+                name: "Lọc lệnh hoàn tiền theo mã đơn hàng",
+                exact: true,
+              })
+              .or(
+                refundsPanel.getByRole("textbox", {
+                  name: "Lọc lệnh hoàn tiền theo mã đơn hàng",
+                  exact: true,
+                }),
+              )
+              .first();
+            await orderFilterInput.waitFor({
+              state: "visible",
+              timeout: 12_000,
+            });
+            const lookupKey =
+              returningOrder.order_code || refundRow.refund_id.slice(0, 12);
+            await orderFilterInput.fill(lookupKey);
+            await refundsPanel
+              .getByRole("button", { name: "Lọc", exact: true })
+              .click();
+
+            const rfRow = refundsPanel
+              .getByRole("row", { name: new RegExp(escapeRe(lookupKey)) })
+              .first();
+            await rfRow.waitFor({ state: "visible", timeout: 15_000 });
+            await rfRow
+              .getByRole("button", { name: "Tất toán", exact: true })
+              .click();
+
+            const rfDlg = adminRefundPage.getByRole("dialog").first();
+            await rfDlg.waitFor({ state: "visible", timeout: 10_000 });
+            await rfDlg
+              .getByText("Tài khoản ngân hàng nhận hoàn tiền của khách hàng", {
+                exact: true,
+              })
+              .waitFor({ state: "visible", timeout: 10_000 });
+            await rfDlg
+              .getByRole("textbox", {
+                name: "Mã giao dịch chuyển khoản ngân hàng",
+                exact: true,
+              })
+              .fill(`FTJR${st.tag.toUpperCase()}`);
+            const settleResp = await clickAndAwaitBff(
+              adminRefundPage,
+              rfDlg.getByRole("button", {
+                name: "Xác nhận đã chuyển khoản",
+                exact: true,
+              }),
+              "/settle",
+              "POST",
+            );
+            assert(
+              settleResp.ok(),
+              `POST /api/admin/refunds/${refundRow.refund_id}/settle thất bại: HTTP ${settleResp.status()} ${(await settleResp.text().catch(() => "")).slice(0, 250)}`,
+            );
+          } finally {
+            await adminRefundPage.close().catch(() => {});
+          }
+        }
+
         const refundedOrder = await pollUntil(
-          `Đơn VietQR ${st.qrOrderId} chuyển payment_status=REFUNDED qua API`,
+          `Đơn VietQR ${st.qrOrderId} chuyển payment_status=REFUNDED và return_status=REFUNDED qua API`,
           async () => {
             const r = await gwJson("GET", `/api/v1/orders/${st.qrOrderId}`, {
               token: buyerTok,
             });
             const o = r.data?.order ?? {};
             return {
-              ok: (o.payment_status || "").toUpperCase() === "REFUNDED",
+              ok:
+                (o.payment_status || "").toUpperCase() === "REFUNDED" &&
+                (o.return_status || "").toUpperCase() === "REFUNDED",
               value: o,
-              detail: `HTTP ${r.status} status=${o.status} payment_status=${o.payment_status}`,
+              detail: `HTTP ${r.status} status=${o.status} return_status=${o.return_status} payment_status=${o.payment_status}`,
             };
           },
           25_000,
           800,
         );
         seg.cap("[Người bán] Hoàn tiền thành công (payment_status=REFUNDED)");
-        return `order=${st.qrOrderId} status=${refundedOrder.status} payment=${refundedOrder.payment_status}`;
+        return `order=${st.qrOrderId} status=${refundedOrder.status} return=${refundedOrder.return_status} payment=${refundedOrder.payment_status} amount=${expectedRefundVnd}`;
       },
     },
     {
@@ -2420,7 +2590,11 @@ export async function buildJourneyFlows({ browser, port, videoDir = "" }) {
         await payoutsPanel.getByRole("button", { name: /^Lọc$/ }).click();
 
         const row = payoutsPanel
-          .getByRole("row", { name: new RegExp(escapeRe(st.shopId)) })
+          .getByRole("row", {
+            name: new RegExp(
+              `${escapeRe(st.shopName)}|#${escapeRe(st.shopId.slice(0, 8))}`,
+            ),
+          })
           .first();
         await row.waitFor({ state: "visible", timeout: 12_000 });
         seg.cap(`[Admin] Duyệt chi trả cho gian hàng ${st.shopId}`);
