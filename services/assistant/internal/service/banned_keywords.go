@@ -13,6 +13,7 @@ import (
 	"github.com/nexusmart/core/pkg/common/auth"
 	"github.com/nexusmart/core/pkg/common/moderation"
 	"github.com/nexusmart/core/pkg/common/telemetry"
+	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/resilience"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -119,6 +120,7 @@ func (c *GRPCBannedKeywordClient) Close() error {
 // never logging seller text) when no signer is configured or ListBannedKeywords fails without a
 // warm cache. Cached rules remain active while fresh and are reused if a background refresh fails.
 func (c *GRPCBannedKeywordClient) CheckBlocked(ctx context.Context, text string) (bool, []string, error) {
+	text = guardrail.StripInvisible(text)
 	if strings.TrimSpace(text) == "" {
 		return false, nil, nil
 	}

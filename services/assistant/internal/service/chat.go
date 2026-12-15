@@ -292,6 +292,8 @@ func (s *Service) StreamChat(ctx context.Context, cc tools.CallContext, req Chat
 				blockedCategory = "input_blocked"
 			}
 		}
+	} else if strings.TrimSpace(guardrail.StripInvisible(latestRaw)) == "" {
+		blockedCategory = "empty_input"
 	}
 	if blockedCategory != "" {
 		s.metrics.IncGuardrailBlock(blockedCategory, "input")
@@ -967,10 +969,12 @@ func (s *Service) streamKeywordFallback(
 				if cc.ShopID != "" && h.ShopID != cc.ShopID {
 					continue
 				}
-				if s.guardrail != nil && h.Description != "" {
-					san := s.guardrail.SanitizeUntrustedData("product_description", h.Description)
-					if san.InjectionFound || san.SanitizedText != "" {
+				if h.Description != "" {
+					if s.guardrail != nil {
+						san := s.guardrail.SanitizeUntrustedData("product_description", h.Description)
 						h.Description = san.SanitizedText
+					} else {
+						h.Description = guardrail.StripInvisible(h.Description)
 					}
 				}
 				safeHits = append(safeHits, h)
@@ -1074,16 +1078,19 @@ func (s *Service) prepareChatMessages(msgs []ChatMessage, latestUserIdx int) []l
 				continue
 			}
 			content := truncateRunes(m.Content, maxAssistantMsgRunes)
-			if s.guardrail != nil && strings.TrimSpace(content) != "" {
+			if s.guardrail != nil {
 				san := s.guardrail.SanitizeUntrustedData("assistant_history", content)
 				if san.InjectionFound {
 					s.metrics.IncGuardrailBlock("assistant_history_injection", "untrusted_data")
 				}
-				if san.InjectionFound || san.SanitizedText != "" {
-					content = san.SanitizedText
-				}
+				content = san.SanitizedText
 				content, _ = s.guardrail.FilterOutput(content)
 				content = truncateRunes(content, maxAssistantMsgRunes)
+			} else {
+				content = guardrail.StripInvisible(content)
+			}
+			if strings.TrimSpace(content) == "" {
+				content = redactedHistoryUserText
 			}
 			llmMsgs = append(llmMsgs, llm.Message{
 				Role:    llm.RoleAssistant,
@@ -1092,9 +1099,16 @@ func (s *Service) prepareChatMessages(msgs []ChatMessage, latestUserIdx int) []l
 			continue
 		}
 
-		content := m.Content
-		if i != latestUserIdx && s.isViolatingUserHistory(content) {
-			content = redactedHistoryUserText
+		content, violating := s.sanitizeUserMessageForLLM(m.Content)
+		if violating {
+			if i != latestUserIdx {
+				content = redactedHistoryUserText
+			} else {
+				content = guardrail.StripInvisible(m.Content)
+				if strings.TrimSpace(content) == "" {
+					content = redactedHistoryUserText
+				}
+			}
 		}
 		llmMsgs = append(llmMsgs, llm.Message{
 			Role:    llm.RoleUser,
@@ -1104,17 +1118,28 @@ func (s *Service) prepareChatMessages(msgs []ChatMessage, latestUserIdx int) []l
 	return llmMsgs
 }
 
-func (s *Service) isViolatingUserHistory(content string) bool {
+func (s *Service) sanitizeUserMessageForLLM(content string) (string, bool) {
 	if utf8.RuneCountInString(content) > guardrail.MaxUserInputRunes {
-		return true
+		return "", true
+	}
+	stripped := guardrail.StripInvisible(content)
+	if strings.TrimSpace(stripped) == "" {
+		return "", true
 	}
 	if s.guardrail != nil {
 		check := s.guardrail.CheckUserInput(content)
 		if check.Blocked || !check.Allowed {
-			return true
+			return "", true
+		}
+		if check.SanitizedText != "" {
+			cleaned := guardrail.StripInvisible(check.SanitizedText)
+			if strings.TrimSpace(cleaned) == "" {
+				return "", true
+			}
+			return cleaned, false
 		}
 	}
-	return false
+	return stripped, false
 }
 
 func (s *Service) resolveOwnedConversationID(ctx context.Context, cc tools.CallContext, rawConvID string) string {

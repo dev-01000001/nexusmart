@@ -268,6 +268,19 @@ func compactSearchPoliciesData(data map[string]any, g guardrail.Engine) map[stri
 		if src == "shop_policy" || src == "shop_faq" {
 			sec = sanitizeCompactSellerText(g, src, sec)
 			body = sanitizeCompactSellerText(g, src, body)
+			if sec != "" {
+				if _, redacted := g.FilterOutput(sec); redacted {
+					continue
+				}
+			}
+			if body != "" {
+				if _, redacted := g.FilterOutput(body); redacted {
+					continue
+				}
+			}
+			if isSanitizedPlaceholderOnly(body) {
+				continue
+			}
 		}
 		compactChunks = append(compactChunks, llmCompactPolicyChunk{
 			DocTitle: strings.TrimSpace(c.DocTitle),

@@ -99,15 +99,17 @@ func safeEmitBoundary(raw string, holdRunes int) int {
 
 // capCutOutsidePEM prevents cutting inside any open or boundary-straddling PEM
 // block so everything from "-----BEGIN" through "-----END ...-----" (or Flush)
-// stays intact in r.buf. Uses byte-for-byte ASCII lowercasing so offsets match
-// raw 1:1 regardless of multi-byte Unicode characters (e.g. 'İ').
+// stays intact in r.buf. It strips invisible runes (matching guardrail.StripInvisible)
+// and applies byte-for-byte ASCII lowercasing while tracking exact original byte
+// offsets in raw so neither multi-byte UTF-8 characters (e.g. 'İ') nor ZWJ/Cf runes
+// injected inside "-----BEGIN" can skew offsets or split a PEM block.
 func capCutOutsidePEM(raw string, maxCut int) int {
 	const (
 		beginMarker  = "-----begin"
 		endMarker    = "-----end"
 		footerDashes = "-----"
 	)
-	lower := asciiLower(raw)
+	lower, origPos := normalizeForPEMScan(raw)
 	searchFrom := 0
 	for {
 		relBegin := strings.Index(lower[searchFrom:], beginMarker)
@@ -115,37 +117,57 @@ func capCutOutsidePEM(raw string, maxCut int) int {
 			return maxCut
 		}
 		beginIdx := searchFrom + relBegin
-		if beginIdx >= maxCut {
+		rawBeginIdx := origPos[beginIdx]
+		if rawBeginIdx >= maxCut {
 			return maxCut
 		}
 		afterBegin := beginIdx + len(beginMarker)
 		relEnd := strings.Index(lower[afterBegin:], endMarker)
 		if relEnd < 0 {
-			return beginIdx
+			return rawBeginIdx
 		}
 		afterEnd := afterBegin + relEnd + len(endMarker)
 		relDashes := strings.Index(lower[afterEnd:], footerDashes)
 		if relDashes < 0 {
-			return beginIdx
+			return rawBeginIdx
 		}
 		closeEnd := afterEnd + relDashes + len(footerDashes)
-		if closeEnd > maxCut {
-			return beginIdx
+		rawCloseEnd := len(raw)
+		if closeEnd < len(origPos) {
+			rawCloseEnd = origPos[closeEnd]
+		}
+		if rawCloseEnd > maxCut {
+			return rawBeginIdx
 		}
 		searchFrom = closeEnd
 	}
 }
 
-func asciiLower(s string) string {
-	b := make([]byte, len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
+func normalizeForPEMScan(s string) (string, []int) {
+	b := make([]byte, 0, len(s))
+	origPos := make([]int, 0, len(s))
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if guardrail.IsInvisibleRune(r) {
+			i += size
+			continue
 		}
-		b[i] = c
+		if size == 1 {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			b = append(b, c)
+			origPos = append(origPos, i)
+		} else {
+			for j := 0; j < size; j++ {
+				b = append(b, s[i+j])
+				origPos = append(origPos, i)
+			}
+		}
+		i += size
 	}
-	return string(b)
+	return string(b), origPos
 }
 
 func lastWhitespaceEnd(s string) int {
@@ -174,7 +196,7 @@ func isSecretLeadInTrailingPunct(b byte) bool {
 }
 
 func endsWithSecretLeadIn(prefix string) bool {
-	trimmed := strings.TrimRightFunc(prefix, unicode.IsSpace)
+	trimmed := strings.TrimRightFunc(guardrail.StripInvisible(prefix), unicode.IsSpace)
 	if trimmed == "" {
 		return false
 	}

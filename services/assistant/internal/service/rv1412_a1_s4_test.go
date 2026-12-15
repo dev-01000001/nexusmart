@@ -65,6 +65,9 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 		if saved.DisplayName != "Trợ lý Mai 👩‍💼" {
 			t.Fatalf("saved DisplayName = %q, want %q", saved.DisplayName, "Trợ lý Mai 👩‍💼")
 		}
+		if saved.Greeting != "Chào bạn, cửa hàng có nhiều mẫu hot ❤️‍🔥" {
+			t.Fatalf("saved Greeting = %q, want %q", saved.Greeting, "Chào bạn, cửa hàng có nhiều mẫu hot ❤️‍🔥")
+		}
 		if len(saved.StarterPrompts) != 2 || saved.StarterPrompts[0] != "Tư vấn đồ gia đình 👨‍👩‍👧‍👦" || saved.StarterPrompts[1] != "Sản phẩm hot ❤️‍🔥" {
 			t.Fatalf("saved StarterPrompts = %#v", saved.StarterPrompts)
 		}
@@ -77,20 +80,32 @@ func TestRV1412_A1_S4_07_CompoundEmojiPreservedWhileDangerousCfRemainsBlocked(t 
 		if err != nil {
 			t.Fatalf("GetPublicAssistantProfile: %v", err)
 		}
-		if pub.DisplayName != "Trợ lý Mai 👩‍💼" || len(pub.StarterPrompts) != 2 || pub.StarterPrompts[0] != "Tư vấn đồ gia đình 👨‍👩‍👧‍👦" {
+		if pub.DisplayName != "Trợ lý Mai 👩‍💼" || pub.Greeting != "Chào bạn, cửa hàng có nhiều mẫu hot ❤️‍🔥" || len(pub.StarterPrompts) != 2 || pub.StarterPrompts[0] != "Tư vấn đồ gia đình 👨‍👩‍👧‍👦" {
 			t.Fatalf("public profile mutated compound emoji: %+v", pub)
 		}
 		gotSeller, err := svc.GetAssistantProfile(ctx, sellerCC)
 		if err != nil {
 			t.Fatalf("GetAssistantProfile: %v", err)
 		}
-		if gotSeller.DisplayName != "Trợ lý Mai 👩‍💼" || len(gotSeller.HandoffCustomTopics) != 1 || gotSeller.HandoffCustomTopics[0] != "Hỗ trợ kỹ thuật 👨‍💻" {
+		if gotSeller.DisplayName != "Trợ lý Mai 👩‍💼" || gotSeller.Greeting != "Chào bạn, cửa hàng có nhiều mẫu hot ❤️‍🔥" || len(gotSeller.HandoffCustomTopics) != 1 || gotSeller.HandoffCustomTopics[0] != "Hỗ trợ kỹ thuật 👨‍💻" {
 			t.Fatalf("seller profile mutated compound emoji: %+v", gotSeller)
 		}
 
-		// Before entering LLM prompts, stripControlCharsToSingleLine strips ZWJ/ZWNJ (S5-01).
+		// Before entering LLM prompts, stripControlCharsToSingleLine strips ZWJ/ZWNJ (S5-01)
+		// while preserving the actual display name instead of falling back to defaultAssistantDisplayName.
 		if got := stripControlCharsToSingleLine("Trợ lý Mai 👩‍💼"); strings.ContainsRune(got, '\u200d') {
 			t.Fatalf("stripControlCharsToSingleLine must strip U+200D before prompt interpolation: %q", got)
+		}
+		prof, _ := svc.loadShopProfile(ctx, "shop-s4")
+		_, dynPrompt := buildChatSystemPromptPartsWithProfile(tools.CallContext{ShopID: "shop-s4"}, nil, &prof, g)
+		if !strings.Contains(dynPrompt, "<untrusted_assistant_name>Trợ lý Mai ") || strings.Contains(dynPrompt, "<untrusted_assistant_name>"+defaultAssistantDisplayName+"</untrusted_assistant_name>") {
+			t.Fatalf("buildChatSystemPromptPartsWithProfile fell back to default name for compound emoji profile:\n%s", dynPrompt)
+		}
+		if !strings.Contains(dynPrompt, "Hỗ trợ kỹ thuật") {
+			t.Fatalf("buildChatSystemPromptPartsWithProfile dropped compound emoji custom topic:\n%s", dynPrompt)
+		}
+		if strings.ContainsRune(dynPrompt, '\u200d') || strings.ContainsRune(dynPrompt, '\u200c') {
+			t.Fatalf("buildChatSystemPromptPartsWithProfile leaked ZWJ/ZWNJ into prompt:\n%s", dynPrompt)
 		}
 	})
 

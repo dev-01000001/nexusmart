@@ -595,6 +595,7 @@ func isSanitizedPlaceholderOnly(s string) bool {
 	}
 	cleaned = strings.ReplaceAll(cleaned, sanitizedGuardrailMarker, "")
 	cleaned = strings.ReplaceAll(cleaned, sanitizedMarkerText, "")
+	cleaned = strings.ReplaceAll(cleaned, "[REDACTED]", "")
 	cleaned = strings.TrimSpace(strings.Trim(cleaned, ".,;:!?-\n\t "))
 	return cleaned == ""
 }
@@ -613,20 +614,39 @@ func sanitizeShopPolicyChunks(chunks []policy.Chunk, g guardrail.Engine) ([]poli
 			src = "shop_policy"
 		}
 		if g != nil {
+			chunkRedacted := false
 			if sec != "" {
 				secRes := g.SanitizeUntrustedData(src, sec)
 				if secRes.InjectionFound {
 					injectionFound = true
 				}
 				sec = strings.TrimSpace(secRes.SanitizedText)
+				if sec != "" {
+					if _, redacted := g.FilterOutput(sec); redacted {
+						injectionFound = true
+						chunkRedacted = true
+					}
+				}
 			}
-			if body != "" {
+			if body != "" && !chunkRedacted {
 				bodyRes := g.SanitizeUntrustedData(src, body)
 				if bodyRes.InjectionFound {
 					injectionFound = true
 				}
 				body = strings.TrimSpace(bodyRes.SanitizedText)
+				if body != "" {
+					if _, redacted := g.FilterOutput(body); redacted {
+						injectionFound = true
+						chunkRedacted = true
+					}
+				}
 			}
+			if chunkRedacted {
+				continue
+			}
+		} else {
+			sec = strings.TrimSpace(guardrail.StripInvisible(sec))
+			body = strings.TrimSpace(guardrail.StripInvisible(body))
 		}
 		if isSanitizedPlaceholderOnly(body) {
 			continue

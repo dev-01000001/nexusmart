@@ -425,10 +425,23 @@ func sanitizeToolShopChunks(chunks []policy.Chunk, g guardrail.Engine, source, d
 		if g != nil {
 			if sec != "" {
 				sec = strings.TrimSpace(g.SanitizeUntrustedData(source, sec).SanitizedText)
+				if sec != "" {
+					if _, redacted := g.FilterOutput(sec); redacted {
+						continue
+					}
+				}
 			}
 			if body != "" {
 				body = strings.TrimSpace(g.SanitizeUntrustedData(source, body).SanitizedText)
+				if body != "" {
+					if _, redacted := g.FilterOutput(body); redacted {
+						continue
+					}
+				}
 			}
+		} else {
+			sec = strings.TrimSpace(guardrail.StripInvisible(sec))
+			body = strings.TrimSpace(guardrail.StripInvisible(body))
 		}
 		if isOnlySanitizedPlaceholder(body) {
 			continue
@@ -453,6 +466,7 @@ func isOnlySanitizedPlaceholder(s string) bool {
 	}
 	cleaned = strings.ReplaceAll(cleaned, "[nội dung không hợp lệ đã bị lọc]", "")
 	cleaned = strings.ReplaceAll(cleaned, "[nội dung đã được lọc]", "")
+	cleaned = strings.ReplaceAll(cleaned, "[REDACTED]", "")
 	cleaned = strings.TrimSpace(strings.Trim(cleaned, ".,;:!?-\n\t "))
 	return cleaned == ""
 }

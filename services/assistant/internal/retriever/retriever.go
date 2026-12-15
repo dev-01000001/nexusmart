@@ -725,9 +725,9 @@ func SanitizeProductHit(hit ProductHit, g guardrail.Engine) ProductHit {
 		}
 		if g != nil {
 			res := g.SanitizeUntrustedData(source, val)
-			if res.InjectionFound || res.SanitizedText != "" {
-				val = res.SanitizedText
-			}
+			val = res.SanitizedText
+		} else {
+			val = guardrail.StripInvisible(val)
 		}
 		return stripPromptTagDelimiters(val)
 	}
@@ -744,9 +744,17 @@ func SanitizeProductHit(hit ProductHit, g guardrail.Engine) ProductHit {
 			if len(sk.Attributes) > 0 {
 				attrs := make(map[string]string, len(sk.Attributes))
 				for k, v := range sk.Attributes {
-					attrs[sanitizeField("sku_attr_key", k)] = sanitizeField("sku_attr_val", v)
+					cleanK := sanitizeField("sku_attr_key", k)
+					cleanV := sanitizeField("sku_attr_val", v)
+					if cleanK != "" && cleanV != "" {
+						attrs[cleanK] = cleanV
+					}
 				}
-				sk.Attributes = attrs
+				if len(attrs) > 0 {
+					sk.Attributes = attrs
+				} else {
+					sk.Attributes = nil
+				}
 			}
 			skus[i] = sk
 		}

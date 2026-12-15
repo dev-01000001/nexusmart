@@ -184,6 +184,9 @@ func TestRV1412_A1_S5_01_ZWJCannotBypassFilterOutputInProfilePromptOrChatHistory
 		}); err != nil {
 			t.Fatalf("SuggestReply with ZWJ history body: %v", err)
 		}
+		if capturedSuggestPrompt == "" {
+			t.Fatalf("SuggestReply did not invoke LLM with a non-empty prompt")
+		}
 		if strings.ContainsRune(capturedSuggestPrompt, '\u200d') || strings.ContainsRune(capturedSuggestPrompt, '\u200c') {
 			t.Fatalf("SuggestReply prompt must not contain raw ZWJ/ZWNJ:\n%s", capturedSuggestPrompt)
 		}

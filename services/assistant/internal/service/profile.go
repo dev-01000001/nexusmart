@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nexusmart/core/pkg/common/textnorm"
+	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/store"
 	"github.com/nexusmart/core/services/assistant/internal/tools"
 	"google.golang.org/grpc/status"
@@ -125,6 +126,9 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		return nil, profileValidationErr("display_name", "Tên trợ lý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 	}
 	displayName := strings.TrimSpace(in.DisplayName)
+	if displayName != "" && strings.TrimSpace(guardrail.StripInvisible(displayName)) == "" {
+		return nil, profileValidationErr("display_name", "Tên trợ lý không được để trống.")
+	}
 	if strings.ContainsAny(displayName, "<>") {
 		return nil, profileValidationErr("display_name", "Tên trợ lý không được chứa ký tự < hoặc >.")
 	}
@@ -132,7 +136,13 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		return nil, profileValidationErr("display_name", fmt.Sprintf("Tên trợ lý tối đa %d ký tự.", maxProfileDisplayNameRunes))
 	}
 
+	if containsMultilineControlChar(in.Greeting) {
+		return nil, profileValidationErr("greeting", "Lời chào không được chứa ký tự điều khiển hoặc ký tự định dạng ẩn không hợp lệ.")
+	}
 	greeting := strings.TrimSpace(in.Greeting)
+	if greeting != "" && strings.TrimSpace(guardrail.StripInvisible(greeting)) == "" {
+		return nil, profileValidationErr("greeting", "Lời chào không được để trống.")
+	}
 	if utf8.RuneCountInString(greeting) > maxProfileGreetingRunes {
 		return nil, profileValidationErr("greeting", fmt.Sprintf("Lời chào tối đa %d ký tự.", maxProfileGreetingRunes))
 	}
@@ -157,11 +167,14 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
 		}
 		p := strings.TrimSpace(raw)
-		n := utf8.RuneCountInString(p)
-		if n == 0 || n > maxProfileStarterPromptRunes {
+		cleanP := strings.TrimSpace(guardrail.StripInvisible(p))
+		if cleanP == "" {
+			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), "Câu gợi ý không được để trống.")
+		}
+		if utf8.RuneCountInString(p) > maxProfileStarterPromptRunes {
 			return nil, profileValidationErr(fmt.Sprintf("starter_prompts[%d]", i), fmt.Sprintf("Câu gợi ý phải từ 1 đến %d ký tự.", maxProfileStarterPromptRunes))
 		}
-		key := strings.ToLower(p)
+		key := strings.ToLower(cleanP)
 		if _, dup := starterSeen[key]; dup {
 			continue
 		}
@@ -200,7 +213,11 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		if n == 0 || n > maxProfileCustomTopicRunes {
 			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), fmt.Sprintf("Chủ đề chuyển cho nhân viên cửa hàng phải từ 1 đến %d ký tự.", maxProfileCustomTopicRunes))
 		}
-		key := strings.ToLower(t)
+		cleanT := strings.TrimSpace(guardrail.StripInvisible(t))
+		if cleanT == "" {
+			return nil, profileValidationErr(fmt.Sprintf("handoff_custom_topics[%d]", i), "Chủ đề chuyển cho nhân viên cửa hàng không được để trống.")
+		}
+		key := strings.ToLower(cleanT)
 		if _, dup := customSeen[key]; dup {
 			continue
 		}
@@ -217,15 +234,27 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		if !allowedKnowledgeCategories[cat] {
 			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].category", i), "Nhóm câu hỏi thường gặp không hợp lệ.")
 		}
+		if containsControlChar(raw.Question) {
+			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].question", i), "Câu hỏi không được chứa ký tự xuống dòng hoặc ký tự điều khiển.")
+		}
 		q := strings.TrimSpace(raw.Question)
 		qn := utf8.RuneCountInString(q)
 		if qn == 0 || qn > maxProfileKnowledgeQuestionLen {
 			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].question", i), fmt.Sprintf("Câu hỏi phải từ 1 đến %d ký tự.", maxProfileKnowledgeQuestionLen))
 		}
+		if strings.TrimSpace(guardrail.StripInvisible(q)) == "" {
+			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].question", i), "Câu hỏi không được để trống.")
+		}
+		if containsMultilineControlChar(raw.Answer) {
+			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].answer", i), "Câu trả lời không được chứa ký tự điều khiển hoặc ký tự định dạng ẩn không hợp lệ.")
+		}
 		a := strings.TrimSpace(raw.Answer)
 		an := utf8.RuneCountInString(a)
 		if an == 0 || an > maxProfileKnowledgeAnswerLen {
 			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].answer", i), fmt.Sprintf("Câu trả lời phải từ 1 đến %d ký tự.", maxProfileKnowledgeAnswerLen))
+		}
+		if strings.TrimSpace(guardrail.StripInvisible(a)) == "" {
+			return nil, profileValidationErr(fmt.Sprintf("knowledge[%d].answer", i), "Câu trả lời không được để trống.")
 		}
 		knowledge = append(knowledge, store.ShopKnowledgeItem{
 			ID:       strings.TrimSpace(raw.ID),
@@ -273,13 +302,13 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 		}
 	}
 
-	// Step 3: Guardrail check on every seller-authored string (including SanitizeUntrustedData).
+	// Step 3: Guardrail check on every seller-authored string (all matches run on StripInvisible).
 	if s.guardrail != nil {
 		for _, f := range fields {
-			cleanForMatch := stripInvisibleFormatRunes(f.val)
-			chk := s.guardrail.CheckUserInput(f.val)
+			cleanForMatch := guardrail.StripInvisible(f.val)
+			chk := s.guardrail.CheckUserInput(cleanForMatch)
 			_, redacted := s.guardrail.FilterOutput(cleanForMatch)
-			san := s.guardrail.SanitizeUntrustedData("shop_profile", f.val)
+			san := s.guardrail.SanitizeUntrustedData("shop_profile", cleanForMatch)
 			if chk.Blocked || !chk.Allowed || redacted || san.InjectionFound || profileSystemColonRe.MatchString(cleanForMatch) {
 				cat := "shop_profile_injection"
 				if san.InjectionFound && san.Category != "" {
@@ -300,7 +329,7 @@ func (s *Service) UpdateAssistantProfile(ctx context.Context, cc tools.CallConte
 	// Step 4: Banned keywords moderation filter (fail-closed: reject save when unavailable).
 	if s.bannedKeywords != nil {
 		for _, f := range fields {
-			blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, f.val)
+			blocked, terms, err := s.bannedKeywords.CheckBlocked(ctx, guardrail.StripInvisible(f.val))
 			if err != nil {
 				s.logger.ErrorContext(ctx, "shop assistant profile save rejected: banned keyword check unavailable",
 					slog.String("shop_id", cc.SellerShopID),
@@ -381,7 +410,7 @@ func (s *Service) GetPublicAssistantProfile(ctx context.Context, shopID string) 
 		}, nil
 	}
 	displayName := strings.TrimSpace(prof.DisplayName)
-	if displayName == "" {
+	if strings.TrimSpace(guardrail.StripInvisible(displayName)) == "" {
 		displayName = defaultAssistantDisplayName
 	}
 	starters := append([]string{}, prof.StarterPrompts...)
@@ -424,7 +453,7 @@ func (s *Service) loadShopProfile(ctx context.Context, shopID string) (store.Sho
 
 func toAssistantProfileRecord(prof store.ShopAssistantProfile, items []store.ShopKnowledgeItem) AssistantProfileRecord {
 	displayName := strings.TrimSpace(prof.DisplayName)
-	if displayName == "" {
+	if strings.TrimSpace(guardrail.StripInvisible(displayName)) == "" {
 		displayName = defaultAssistantDisplayName
 	}
 	tone := strings.TrimSpace(prof.Tone)
@@ -479,20 +508,8 @@ func isInvisibleFormatRune(r rune) bool {
 	return unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f'
 }
 
-func stripInvisibleFormatRunes(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
 func isImpersonatingDisplayName(name string) bool {
-	norm := textnorm.NormalizeSearchText(stripInvisibleFormatRunes(name))
+	norm := textnorm.NormalizeSearchText(guardrail.StripInvisible(name))
 	if norm == "" {
 		return false
 	}
@@ -517,14 +534,24 @@ func containsControlChar(s string) bool {
 	return false
 }
 
-func stripControlCharsToSingleLine(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	lastSpace := false
+func containsMultilineControlChar(s string) bool {
 	for _, r := range s {
-		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
-			continue
+		if r == '\u2028' || r == '\u2029' || isInvisibleFormatRune(r) {
+			return true
 		}
+		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
+			return true
+		}
+	}
+	return false
+}
+
+func stripControlCharsToSingleLine(s string) string {
+	stripped := guardrail.StripInvisible(s)
+	var b strings.Builder
+	b.Grow(len(stripped))
+	lastSpace := false
+	for _, r := range stripped {
 		if r == '\r' || r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029' || unicode.IsControl(r) || unicode.IsSpace(r) {
 			if !lastSpace {
 				b.WriteByte(' ')
@@ -539,7 +566,7 @@ func stripControlCharsToSingleLine(s string) string {
 }
 
 func containsDisallowedLinkOrDomain(s string) bool {
-	cleaned := stripInvisibleFormatRunes(s)
+	cleaned := guardrail.StripInvisible(s)
 	if profileSchemeRe.MatchString(cleaned) {
 		return true
 	}

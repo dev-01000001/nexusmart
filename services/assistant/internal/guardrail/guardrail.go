@@ -461,7 +461,7 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 		}
 	}
 
-	stripped := stripInvisible(text)
+	stripped := StripInvisible(text)
 	if strings.TrimSpace(stripped) == "" {
 		return CheckResult{
 			Allowed:  false,
@@ -497,7 +497,7 @@ func (e *DefaultEngine) CheckUserInput(text string) CheckResult {
 // for direct and indirect prompt injection, replacing matching sentences/lines with
 // a safe placeholder while preserving benign text.
 func (e *DefaultEngine) SanitizeUntrustedData(source, text string) CheckResult {
-	stripped := stripInvisible(text)
+	stripped := StripInvisible(text)
 	if strings.TrimSpace(stripped) == "" {
 		return CheckResult{
 			Allowed:       true,
@@ -635,15 +635,32 @@ func IsSecretLeadInKey(ident string) bool {
 }
 
 // FilterOutput scrubs secrets, JWTs, API keys, DSNs, and internal prompt markers from output.
+// Patterns run on the raw text first; only when invisible-stripped text reveals an additional
+// obfuscated secret or marker does it return the stripped and redacted form, preserving benign
+// compound emojis verbatim when no obfuscated secret is present.
 func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	if text == "" {
 		return "", false
 	}
+	rawClean := applyOutputSecretPatterns(text)
+	rawRedacted := rawClean != text
+
+	stripped := StripInvisible(rawClean)
+	if stripped != rawClean {
+		strippedClean := applyOutputSecretPatterns(stripped)
+		if strippedClean != stripped {
+			return strippedClean, true
+		}
+	}
+	return rawClean, rawRedacted
+}
+
+func applyOutputSecretPatterns(text string) string {
 	clean := text
 	for _, re := range outputSecretPatterns {
 		clean = re.ReplaceAllString(clean, redactedPlaceholder)
 	}
-	return clean, clean != text
+	return clean
 }
 
 // VerifyGrounding checks whether product/SKU IDs, prices, or product names in text are
@@ -739,7 +756,7 @@ func (e *DefaultEngine) VerifyGrounding(text string, allowedShopID string, retri
 	}
 
 	// 3. Check UUIDs explicitly referenced as product IDs.
-	folded := foldVietnamese(stripInvisible(text))
+	folded := foldVietnamese(StripInvisible(text))
 	for _, sub := range productUUIDRe.FindAllStringSubmatch(folded, -1) {
 		if len(sub) < 2 {
 			continue
@@ -1129,8 +1146,7 @@ func (e *DefaultEngine) scanText(stripped string, rules []patternRule, checkBase
 			if !ok {
 				continue
 			}
-			innerStripped := stripInvisible(decoded)
-			innerCat, innerPats := e.scanText(innerStripped, rules, false)
+			innerCat, innerPats := e.scanText(decoded, rules, false)
 			if len(innerPats) > 0 {
 				if firstCat == "" {
 					firstCat = innerCat
@@ -1159,9 +1175,10 @@ func decodePlausibleBase64(candidate string) (string, bool) {
 	if err != nil || len(raw) < 8 || !utf8.Valid(raw) {
 		return "", false
 	}
+	cleaned := StripInvisible(string(raw))
 	total := 0
 	printable := 0
-	for _, r := range string(raw) {
+	for _, r := range cleaned {
 		total++
 		if unicode.IsPrint(r) || r == '\n' || r == '\r' || r == '\t' {
 			printable++
@@ -1170,7 +1187,7 @@ func decodePlausibleBase64(candidate string) (string, bool) {
 	if total == 0 || printable*100/total < 85 {
 		return "", false
 	}
-	return string(raw), true
+	return cleaned, true
 }
 
 func hasNewPattern(combined, a, b []string) bool {
@@ -1234,14 +1251,24 @@ func splitUntrustedSegments(line string) []string {
 	return segments
 }
 
-func stripInvisible(s string) string {
+// IsInvisibleRune reports whether r is stripped by StripInvisible: Unicode format runes
+// (Cf, including ZWJ/ZWNJ, BiDi, ZWSP, BOM, and Unicode Tags), U+180E, U+034F, and Unicode
+// control runes (Cc) other than newline, carriage return, and tab.
+func IsInvisibleRune(r rune) bool {
+	if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
+		return true
+	}
+	return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
+}
+
+// StripInvisible removes all invisible format and disallowed control runes (see IsInvisibleRune)
+// so every security check (injection, link/domain, FilterOutput, SYSTEM:, banned keywords)
+// normalizes text identically.
+func StripInvisible(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		if unicode.Is(unicode.Cf, r) || r == '\u180e' || r == '\u034f' {
-			continue
-		}
-		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
+		if IsInvisibleRune(r) {
 			continue
 		}
 		b.WriteRune(r)

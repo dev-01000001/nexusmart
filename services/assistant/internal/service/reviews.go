@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nexusmart/core/pkg/common/auth"
+	"github.com/nexusmart/core/services/assistant/internal/guardrail"
 	"github.com/nexusmart/core/services/assistant/internal/llm"
 	"github.com/nexusmart/core/services/assistant/internal/retriever"
 	"github.com/nexusmart/core/services/assistant/internal/store"
@@ -239,14 +240,19 @@ func (s *Service) RefreshReviewSummary(ctx context.Context, productID, shopID st
 	promptBuf.WriteString(fmt.Sprintf("Sản phẩm %s có %d đánh giá (điểm trung bình %.2f/5).\n<untrusted_reviews>\n", productID, reviewCount, avgRating))
 	for _, r := range allReviews {
 		comment := r.Comment
-		if s.guardrail != nil && comment != "" {
-			san := s.guardrail.SanitizeUntrustedData("review", comment)
-			if san.InjectionFound {
-				s.metrics.IncGuardrailBlock("review_injection", "untrusted_data")
-			}
-			if san.SanitizedText != "" {
+		if comment != "" {
+			if s.guardrail != nil {
+				san := s.guardrail.SanitizeUntrustedData("review", comment)
+				if san.InjectionFound {
+					s.metrics.IncGuardrailBlock("review_injection", "untrusted_data")
+				}
 				comment = san.SanitizedText
+			} else {
+				comment = guardrail.StripInvisible(comment)
 			}
+		}
+		if strings.TrimSpace(comment) == "" {
+			continue
 		}
 		sanitizedMeta = append(sanitizedMeta, map[string]any{
 			"review_id": r.ID,

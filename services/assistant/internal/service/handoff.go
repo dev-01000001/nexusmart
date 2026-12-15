@@ -233,8 +233,12 @@ func (s *Service) handoff(ctx context.Context, cc tools.CallContext, req Handoff
 	if reason == "" && len(boundedMsgs) > 0 {
 		reason = strings.TrimSpace(boundedMsgs[len(boundedMsgs)-1].Content)
 	}
-	if reason != "" && s.isViolatingUserHistory(reason) {
-		reason = redactedHistoryUserText
+	if reason != "" {
+		if sanitizedReason, violating := s.sanitizeUserMessageForLLM(reason); violating {
+			reason = redactedHistoryUserText
+		} else {
+			reason = sanitizedReason
+		}
 	}
 	if reason == "" {
 		reason = "Người dùng yêu cầu gặp nhân viên cửa hàng"
@@ -512,10 +516,10 @@ func (s *Service) boundHandoffMessages(msgs []ChatMessage) []ChatMessage {
 	out := make([]ChatMessage, 0, len(userOnly)-start)
 	for _, m := range userOnly[start:] {
 		var clean string
-		if s.isViolatingUserHistory(m.Content) {
+		if sanitized, violating := s.sanitizeUserMessageForLLM(m.Content); violating {
 			clean = redactedHistoryUserText
 		} else {
-			clean = truncateRunes(m.Content, maxHandoffMessageRunes)
+			clean = truncateRunes(sanitized, maxHandoffMessageRunes)
 		}
 		if clean == "" {
 			continue

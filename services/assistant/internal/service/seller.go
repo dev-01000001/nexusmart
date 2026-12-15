@@ -86,16 +86,25 @@ func (s *Service) SellerReport(ctx context.Context, cc tools.CallContext, questi
 		return nil, err
 	}
 
-	if s.guardrail != nil && question != "" {
-		check := s.guardrail.CheckUserInput(question)
-		if check.Blocked || !check.Allowed {
-			s.metrics.IncGuardrailBlock(check.Category, "input")
-			if s.quota != nil {
-				if strikeDec, err := s.quota.RecordAbuseStrike(ctx, subject); err == nil && strikeDec.Locked {
-					return nil, newDomainErr(ErrAbuseLocked, "ABUSE_LOCKED", "Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại.", strikeDec.RetryAfterSec)
+	if question != "" {
+		if s.guardrail != nil {
+			check := s.guardrail.CheckUserInput(question)
+			if check.Blocked || !check.Allowed {
+				s.metrics.IncGuardrailBlock(check.Category, "input")
+				if s.quota != nil {
+					if strikeDec, err := s.quota.RecordAbuseStrike(ctx, subject); err == nil && strikeDec.Locked {
+						return nil, newDomainErr(ErrAbuseLocked, "ABUSE_LOCKED", "Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại.", strikeDec.RetryAfterSec)
+					}
 				}
+				return nil, newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", "Yêu cầu không hợp lệ hoặc vượt ngoài phạm vi báo cáo của cửa hàng.", 0)
 			}
-			return nil, newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", "Yêu cầu không hợp lệ hoặc vượt ngoài phạm vi báo cáo của cửa hàng.", 0)
+			if check.SanitizedText != "" {
+				question = guardrail.StripInvisible(check.SanitizedText)
+			} else {
+				question = guardrail.StripInvisible(question)
+			}
+		} else {
+			question = guardrail.StripInvisible(question)
 		}
 	}
 
@@ -789,19 +798,22 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 	sort.Strings(attrKeys)
 
 	if s.guardrail != nil {
-		checkInput := func(fieldVal, errMsg string) error {
+		checkInput := func(fieldVal, errMsg string) (string, error) {
 			if fieldVal == "" {
-				return nil
+				return "", nil
 			}
 			chk := s.guardrail.CheckUserInput(fieldVal)
 			if !chk.Blocked && chk.Allowed {
-				return nil
+				if chk.SanitizedText != "" {
+					return guardrail.StripInvisible(chk.SanitizedText), nil
+				}
+				return guardrail.StripInvisible(fieldVal), nil
 			}
 			s.metrics.IncGuardrailBlock(chk.Category, "input")
 			if s.quota != nil {
 				if strikeDec, strikeErr := s.quota.RecordAbuseStrike(ctx, subject); strikeErr == nil && strikeDec.Locked {
 					s.recordUsageLog(ctx, cc.UserID, cc.SellerShopID, "describe_product", "", llm.Usage{}, time.Since(start).Milliseconds(), 0, false, "abuse_locked")
-					return newDomainErr(
+					return "", newDomainErr(
 						ErrAbuseLocked,
 						"ABUSE_LOCKED",
 						"Tài khoản tạm thời bị khóa tính năng Trợ lý AI do phát hiện yêu cầu vi phạm chính sách lặp lại. Vui lòng thử lại sau.",
@@ -809,26 +821,41 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 					)
 				}
 			}
-			return newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", errMsg, 0)
+			return "", newDomainErr(ErrInvalidArgument, "GUARDRAIL_BLOCKED", errMsg, 0)
 		}
-		if err := checkInput(name, "Tên sản phẩm chứa nội dung không hợp lệ."); err != nil {
+		var err error
+		if name, err = checkInput(name, "Tên sản phẩm chứa nội dung không hợp lệ."); err != nil {
 			return nil, err
 		}
-		if err := checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
+		if category, err = checkInput(category, "Danh mục sản phẩm chứa nội dung không hợp lệ."); err != nil {
 			return nil, err
 		}
+		sanitizedAttrs := make(map[string]string, len(cleanAttrs))
+		sanitizedKeys := make([]string, 0, len(attrKeys))
 		for _, k := range attrKeys {
 			v := cleanAttrs[k]
-			if err := checkInput(k, "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
-				return nil, err
+			cleanK, kErr := checkInput(k, "Tên thuộc tính sản phẩm chứa nội dung không hợp lệ.")
+			if kErr != nil {
+				return nil, kErr
 			}
-			if err := checkInput(v, "Giá trị thuộc tính sản phẩm chứa nội dung không hợp lệ."); err != nil {
-				return nil, err
+			cleanV, vErr := checkInput(v, "Giá trị thuộc tính sản phẩm chứa nội dung không hợp lệ.")
+			if vErr != nil {
+				return nil, vErr
 			}
-			san := s.guardrail.SanitizeUntrustedData("product_description", v)
-			if san.SanitizedText != "" {
-				cleanAttrs[k] = san.SanitizedText
+			san := s.guardrail.SanitizeUntrustedData("product_description", cleanV)
+			cleanV = san.SanitizedText
+			if strings.TrimSpace(cleanK) != "" && strings.TrimSpace(cleanV) != "" {
+				sanitizedAttrs[cleanK] = cleanV
+				sanitizedKeys = append(sanitizedKeys, cleanK)
 			}
+		}
+		cleanAttrs = sanitizedAttrs
+		attrKeys = sanitizedKeys
+	} else {
+		name = guardrail.StripInvisible(name)
+		category = guardrail.StripInvisible(category)
+		for _, k := range attrKeys {
+			cleanAttrs[k] = guardrail.StripInvisible(cleanAttrs[k])
 		}
 	}
 
@@ -1274,14 +1301,15 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		if sanRes.InjectionFound {
 			injectionDetected = true
 		}
-		if sanRes.SanitizedText != "" {
-			sanitizedCustomerMsg = sanRes.SanitizedText
-		}
+		sanitizedCustomerMsg = sanRes.SanitizedText
 		if inpRes := s.guardrail.CheckUserInput(rawCustomerMsg); inpRes.InjectionFound || inpRes.Blocked {
 			injectionDetected = true
 		}
 	}
 	sanitizedCustomerMsg = sanitizeSuggestPromptText(sanitizedCustomerMsg)
+	if sanitizedCustomerMsg == "" {
+		return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "customer_message is required", 0)
+	}
 
 	historySrc := req.History
 	if len(historySrc) > maxSuggestHistoryMessages {
@@ -1306,9 +1334,7 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 			if hRes.InjectionFound {
 				injectionDetected = true
 			}
-			if hRes.SanitizedText != "" {
-				body = hRes.SanitizedText
-			}
+			body = hRes.SanitizedText
 		}
 		body = sanitizeSuggestPromptText(body)
 		sender, senderKnown := normalizeSuggestHistorySender(h.Sender)
@@ -1317,9 +1343,12 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 			if sRes.InjectionFound {
 				injectionDetected = true
 			}
-			if _, redacted := s.guardrail.FilterOutput(h.Sender); redacted {
+			if _, redacted := s.guardrail.FilterOutput(guardrail.StripInvisible(sRes.SanitizedText)); redacted {
 				injectionDetected = true
 			}
+		}
+		if body == "" {
+			continue
 		}
 		historyRunesTotal += len([]rune(body))
 		sanitizedHistory = append(sanitizedHistory, ChatHistoryMessage{
@@ -1449,8 +1478,19 @@ func (s *Service) SuggestReply(ctx context.Context, cc tools.CallContext, req Su
 		promptBuf.WriteString("</untrusted_chat_history>\n")
 	}
 	if productHit != nil {
-		promptBuf.WriteString(fmt.Sprintf("<untrusted_product_data>\nTên: %s\nGiá: %s\nCòn hàng: %v\nMô tả: %s\n</untrusted_product_data>\n",
-			productHit.Name, formatVND(productHit.MinPriceVND), productHit.InStock, productHit.Description))
+		promptBuf.WriteString("<untrusted_product_data>\n")
+		if productHit.Name != "" {
+			promptBuf.WriteString("Tên: ")
+			promptBuf.WriteString(productHit.Name)
+			promptBuf.WriteByte('\n')
+		}
+		promptBuf.WriteString(fmt.Sprintf("Giá: %s\nCòn hàng: %v\n", formatVND(productHit.MinPriceVND), productHit.InStock))
+		if productHit.Description != "" {
+			promptBuf.WriteString("Mô tả: ")
+			promptBuf.WriteString(productHit.Description)
+			promptBuf.WriteByte('\n')
+		}
+		promptBuf.WriteString("</untrusted_product_data>\n")
 	}
 	if len(policyChunks) > 0 {
 		if policySource == "shop" {
