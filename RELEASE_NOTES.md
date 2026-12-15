@@ -1,9 +1,10 @@
 # Ghi chú phát hành NexusMart
 
-## v1.0.2 (ứng viên, chưa phát hành)
+## v1.0.2 (15/12/2026)
 
-- **Phiên bản:** `v1.0.2` *(ứng viên, chưa lên môi trường vận hành; chờ chủ dự án duyệt)*
-- **Mã nguồn đối chiếu (SHA):** `593ec39a` *(nhánh `fix/hardening-1512`, nối tiếp `release/review-1412` `d1ffc4d4`/`b7c90310`; đối chiếu môi trường vận hành `8e19863c`, `v1.0.1`)*
+- **Phiên bản:** `v1.0.2`
+- **Ngày phát hành:** `15/12/2026`
+- **Mã nguồn đối chiếu (SHA):** `1a00d288` *(đã lên môi trường vận hành tại nhánh `main`, mã nguồn như `593ec39a` từ nhánh `fix/hardening-1512`, nối tiếp `release/review-1412` `d1ffc4d4`/`b7c90310`; bản đối chiếu `8e19863c`, `v1.0.1`)*
 - **Phạm vi thay đổi so với `v1.0.1`:**
   - **Một migration mới:** `services/user/migrations/0021_refresh_token_expires_cap.sql`. Chỉ thêm cột cho phép `NULL` (`ADD COLUMN IF NOT EXISTS`), chạy tự động khi khởi động; quay về `v1.0.1` thì cột mới bị bỏ qua, không cần gỡ.
   - **Hợp đồng sự kiện:** `order.return_updated` bổ sung `refund_amount_vnd` và `refund_method`.

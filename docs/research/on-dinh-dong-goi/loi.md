@@ -399,3 +399,11 @@ Mã nguồn đối chiếu mới cho ứng viên `v1.0.2`: `593ec39a` (nhánh `f
 - **Thay đổi hành vi (P3):** đoạn chính sách/câu hỏi thường gặp của cửa hàng khớp mẫu bí mật rộng (ví dụ `"Victoria Secret: 299.000₫"`) bị che phần khớp trước khi đưa vào mô hình. Kiểm tra chỉ đọc trên môi trường vận hành ngày 15/12: 0/158 chuỗi chính sách của 15 website đã xuất bản bị khớp.
 
 *(Các mục `Để sau` khác và `Cần chủ dự án quyết` ở Bước 6 giữ nguyên.)*
+
+### Phát hành v1.0.2
+
+- **Duyệt và push `main`:** chủ dự án duyệt phát hành ngày `15/12/2026`; push `main` `8e19863c..1a00d288` lúc 13:54 ngày 15/12/2026 (`1a00d288` = mã nguồn `593ec39a` + commit tài liệu).
+- **Triển khai môi trường vận hành:** cơ chế tự triển khai build xong và chuyển bản lúc 14:08 ngày 15/12/2026 (`rc=0`, không quay về bản trước); `src/.deployed-sha` = `1a00d288`.
+- **Trạng thái container:** 21/21 container NexusMart có healthcheck báo `healthy`; `cloudflared` không có healthcheck.
+- **Migration `user`:** `0021_refresh_token_expires_cap.sql` đã áp dụng, cột `expires_cap_at` có trong bảng `refresh_tokens`.
+- **Kiểm tra chỉ đọc sau chuyển bản:** trang chủ, `/shops`, `/login` và hai website cửa hàng `bach-dang`, `bep-nho-tien-ich` (trang chủ và `/cart`) trả `200`; log 3 phút đầu của `assistant`, `order`, `payment`, `user`, `gateway`, `web` không có dòng lỗi.
