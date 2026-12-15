@@ -29,7 +29,6 @@ const HOME_SOURCE_FILES = [
   "HomeHeroVideo.tsx",
   "HomePinnedShop.tsx",
   "HomeFeatures.tsx",
-  "HomeStudioSection.tsx",
   "HomeShopsSection.tsx",
 ];
 

@@ -1,11 +1,11 @@
 import React from "react";
+import Image from "next/image";
 import { ChevronDown, MessageSquare, Package, Sparkles } from "lucide-react";
 import type { DirectoryResult } from "./directory.server";
 import { HomeFeatures } from "./HomeFeatures";
 import { HomeHero } from "./HomeHero";
 import { HomePinnedShop } from "./HomePinnedShop";
 import { HomeShopsSection } from "./HomeShopsSection";
-import { HomeStudioSection } from "./HomeStudioSection";
 import { HOME_SECTION_H2, PLATFORM_CONTAINER } from "./platformStyles";
 import { SubdomainPreview } from "./SubdomainPreview";
 
@@ -76,6 +76,8 @@ const LAUNCH_STEPS = [
   { num: "03", title: "Nhận đơn và thanh toán VietQR" },
 ] as const;
 
+const PANEL_IMAGE_SIZES = "(max-width: 1280px) calc(100vw - 2rem), 1216px";
+
 export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
   return (
     <div className="w-full overflow-x-clip bg-background text-foreground">
@@ -85,38 +87,50 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
       {/* 2. Dải cửa hàng ghim */}
       <HomePinnedShop directory={directory} />
 
-      {/* 3. Tính năng (2×2 tấm bg-muted không viền) */}
+      {/* 3. Tính năng (4 hàng ảnh thật zig-zag có mảnh UI nổi) */}
       <HomeFeatures rootDomain={rootDomain} />
 
-      {/* 3. Thiết kế website */}
-      <HomeStudioSection />
-
-      {/* 4. Kênh Người Bán */}
+      {/* 4. Kênh Người Bán (tấm ảnh tối trong container) */}
       <section className="bg-background py-20 md:py-28" aria-labelledby="platform-seller-heading">
-        <div className={`${PLATFORM_CONTAINER} flex flex-col gap-10 md:gap-12`}>
-          <h2
-            id="platform-seller-heading"
-            className={`${HOME_SECTION_H2} max-w-2xl text-foreground`}
-            data-reveal=""
-          >
-            Vận hành gọn trong Kênh Người Bán
-          </h2>
+        <div className={PLATFORM_CONTAINER}>
+          <div className="relative flex flex-col justify-between gap-12 overflow-hidden rounded-2xl bg-foreground p-8 text-background md:p-12 lg:min-h-140 lg:p-16">
+            <Image
+              src="/banners/campaign-green-fiber.jpg"
+              alt=""
+              fill
+              sizes={PANEL_IMAGE_SIZES}
+              className="pointer-events-none object-cover object-center"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-foreground/75"
+              aria-hidden="true"
+            />
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3" data-reveal="rows">
-            {SELLER_CAPABILITIES.map(({ id, icon: Icon, title, description }) => (
-              <div
-                key={id}
-                className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-6 md:p-8"
-              >
-                <span className="inline-flex size-10 items-center justify-center rounded-md bg-muted text-brand">
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <div className="flex flex-col gap-2">
-                  <h3 className="text-lg font-medium tracking-tight text-foreground">{title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+            <h2
+              id="platform-seller-heading"
+              className={`${HOME_SECTION_H2} relative z-10 max-w-2xl text-background`}
+              data-reveal=""
+            >
+              Vận hành gọn trong Kênh Người Bán
+            </h2>
+
+            <div
+              className="relative z-10 grid grid-cols-1 gap-8 border-t border-background/20 pt-8 md:grid-cols-3 md:gap-10"
+              data-reveal="rows"
+            >
+              {SELLER_CAPABILITIES.map(({ id, icon: Icon, title, description }) => (
+                <div key={id} className="flex min-w-0 flex-col gap-4">
+                  <span className="inline-flex size-11 items-center justify-center rounded-full border border-background/30 text-background">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-lg font-medium tracking-tight text-background">{title}</h3>
+                    <p className="text-sm leading-relaxed text-background">{description}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -162,36 +176,53 @@ export function PlatformHome({ directory, rootDomain }: PlatformHomeProps) {
         </div>
       </section>
 
-      {/* 7. CTA cuối (dải tối) */}
+      {/* 7. CTA cuối (tấm ảnh tối trong container) */}
       <section
-        className="bg-foreground py-20 text-background md:py-28"
+        className="bg-background pt-4 pb-20 md:pt-8 md:pb-28"
         aria-labelledby="platform-steps-heading"
       >
-        <div className={`${PLATFORM_CONTAINER} flex flex-col gap-10 md:gap-12`}>
-          <h2
-            id="platform-steps-heading"
-            className="max-w-2xl text-3xl font-light tracking-tight leading-tight text-background sm:text-4xl lg:text-5xl"
-            data-reveal=""
-          >
-            Mở cửa hàng trong ba bước
-          </h2>
+        <div className={PLATFORM_CONTAINER}>
+          <div className="relative overflow-hidden rounded-2xl bg-foreground p-8 text-background md:p-16">
+            <Image
+              src="/atmosphere/cotton-jersey-drape.webp"
+              alt=""
+              fill
+              sizes={PANEL_IMAGE_SIZES}
+              className="pointer-events-none object-cover object-center"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-foreground/75"
+              aria-hidden="true"
+            />
 
-          <ol
-            className="grid grid-cols-1 gap-6 border-y border-background/15 py-8 md:grid-cols-3 md:gap-8"
-            data-reveal="rows"
-          >
-            {LAUNCH_STEPS.map((step) => (
-              <li key={step.num} className="flex flex-col gap-2">
-                <span className="text-xs font-medium text-background/70 tabular-nums">
-                  {step.num}
-                </span>
-                <span className="text-lg font-normal text-background">{step.title}</span>
-              </li>
-            ))}
-          </ol>
+            <div className="relative z-10 flex flex-col gap-10 md:gap-12">
+              <h2
+                id="platform-steps-heading"
+                className="max-w-2xl text-3xl leading-tight font-light tracking-tight text-background sm:text-4xl lg:text-5xl"
+                data-reveal=""
+              >
+                Mở cửa hàng trong ba bước
+              </h2>
 
-          <div className="w-full max-w-xl">
-            <SubdomainPreview rootDomain={rootDomain} />
+              <ol
+                className="grid grid-cols-1 gap-6 border-y border-background/20 py-8 md:grid-cols-3 md:gap-8"
+                data-reveal="rows"
+              >
+                {LAUNCH_STEPS.map((step) => (
+                  <li key={step.num} className="flex flex-col gap-2">
+                    <span className="text-xs font-medium text-background tabular-nums">
+                      {step.num}
+                    </span>
+                    <span className="text-lg font-normal text-background">{step.title}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="w-full max-w-xl">
+                <SubdomainPreview rootDomain={rootDomain} />
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -136,13 +136,19 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.equal(res.text.includes("Thêm vào giỏ"), false, `${host}/ must not offer add-to-cart`);
     }
 
-    // Directory is real backend data: newest published sites appear on '/', all 4 seeded sites
-    // appear across /shops directory pages, and no unpublished host is linked.
+    // Directory is real backend data: newest published sites (excluding ha-noi and pinned sai-gon)
+    // appear in the home strip, pinned sai-gon is linked in its spotlight when present, all 4 seeded
+    // sites appear across /shops directory pages, and no unpublished host is linked.
     const page1 = await root.page("/");
     expectStatus(page1, 200, `GET ${ROOT_HOST}/`);
     const linkedPage1 = linkedSiteHosts(page1.text);
     const published = new Set(directory.sites.map((s) => s.primary_host));
-    for (const s of directory.sites.slice(0, Math.min(8, directory.sites.length))) {
+    const homePage1Sites = directory.sites.slice(0, 24);
+    const homeExcludedSubdomains = new Set(["ha-noi", "sai-gon"]);
+    const expectedHomeStrip = homePage1Sites
+      .filter((s) => !homeExcludedSubdomains.has(String(s.subdomain || "").toLowerCase()))
+      .slice(0, 8);
+    for (const s of expectedHomeStrip) {
       assert.ok(
         linkedPage1.has(s.primary_host),
         `root / directory must link newest published site ${s.primary_host}`
@@ -150,6 +156,19 @@ describe("01. Root host = NexusMart platform only (intro, site directory, redire
       assert.ok(
         htmlIncludesText(page1.text, s.shop_name),
         `root / directory must show shop name ${s.shop_name}`
+      );
+    }
+    const pinnedSite = homePage1Sites.find(
+      (s) => String(s.subdomain || "").toLowerCase() === "sai-gon"
+    );
+    if (pinnedSite) {
+      assert.ok(
+        linkedPage1.has(pinnedSite.primary_host),
+        `root / pinned shop must link ${pinnedSite.primary_host}`
+      );
+      assert.ok(
+        htmlIncludesText(page1.text, pinnedSite.shop_name),
+        `root / pinned shop must show shop name ${pinnedSite.shop_name}`
       );
     }
     for (const host of linkedPage1) {
