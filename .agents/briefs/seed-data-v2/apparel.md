@@ -29,6 +29,11 @@
 - **Không đổi** SP cũ, id, `sku_code` cũ; không sửa `orders.ts`, `vouchers.ts`, `flash-sale.ts`, `shops.ts`.
 - SP mới: id, slug, `sku_code` duy nhất toàn repo. Tiền tố SKU theo kiểu hiện có của từng shop.
 
+## Giới hạn ảnh trong phiên (bắt buộc)
+
+Làm đúng mục "Giới hạn ảnh trong phiên" của `.agents/briefs/seed-data-v2/content.md`: chỉ xem bảng ảnh từ `sheet.sh`, và ghi
+ngay vào `products.ts` cùng file mảnh sau mỗi SP. Lượt đầu bạn chết vì vượt 24 MB ảnh mà chưa ghi gì.
+
 ## Kiểm
 
 ```bash

@@ -1,8 +1,9 @@
 # Wnn: nội dung shop đa ngành (2 shop mỗi worker)
 
 Đọc trước `.agents/briefs/seed-data-v2/contract.md` (bắt buộc) và `.agents/briefs/seed-data-v2/leaves.md` (danh sách lá cấp 3).
-Prompt khởi chạy cho biết tên worker (`W01`…`W10`) và 2 shop bạn phụ trách. Chỉ sửa đúng 2 file shop đó cùng file mảnh ảnh
-`.agents/briefs/seed-data-v2/images/<Wnn>.json`. 9 worker khác đang chạy song song trên các shop khác.
+Prompt khởi chạy cho biết shop bạn phụ trách (từ lượt 2: **một shop mỗi phiên**) và tên file mảnh ảnh của bạn. Chỉ sửa file
+shop đó cùng file mảnh ảnh được giao (`<Wnn>` trong brief này là tên file mảnh). Nhiều worker khác đang chạy song song trên
+các shop khác.
 
 ## Mẫu dữ liệu
 
@@ -38,6 +39,22 @@ Prompt khởi chạy cho biết tên worker (`W01`…`W10`) và 2 shop bạn ph�
   - `site`: chọn template **khác** template của shop còn lại của bạn nếu được, chép cấu trúc `site.config` từ một shop cũ
     cùng template rồi viết lại toàn bộ chữ.
 - Màu `theme` hợp ngành, tương phản chữ/nền đạt AA (chữ thường ≥ 4.5:1).
+
+## Giới hạn ảnh trong phiên (bắt buộc)
+
+Lượt chạy đầu tiên, 9/11 worker chết vì lỗi `request inline media budget exceeded`: mỗi phiên agy chỉ được tổng **24 MB**
+ảnh đã xem, mà mỗi tệp `tools/seed/.cache/pixabay-preview/<id>.jpg` nặng tới 750 KB.
+
+- **Cấm** mở trực tiếp tệp trong `pixabay-preview/` và tệp `.webp` cỡ lớn.
+- Chỉ xem **bảng ảnh**:
+  - tạo bằng `.agents/briefs/seed-data-v2/sheet.sh <scratch>/<tên>.jpg <id1> … <id12>`, khoảng 80 KB một bảng;
+  - lưới 4×3 đọc theo hàng, script in thứ tự vị trí → id;
+  - đặt tệp bảng ngoài repo, ví dụ `/tmp/agy-<slug>/`;
+  - tối đa khoảng 150 bảng mỗi phiên.
+- Kiểm ảnh cuối sau `fetch-images`: ghép tệp `.webp` đã tải thành bảng theo cùng cách (dùng ffmpeg, scale 240 px), không mở
+  từng tệp.
+- **Ghi ngay, không giữ trong đầu:** chọn xong ảnh của mỗi SP thì ghi luôn vào file mảnh ảnh và file shop. Phiên chết giữa
+  chừng thì phần đã làm vẫn còn trên đĩa. Khi bắt đầu, nếu file shop hay file mảnh đã có phần làm dở thì làm tiếp từ đó.
 
 ## Ảnh
 
