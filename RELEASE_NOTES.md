@@ -3,7 +3,7 @@
 ## v1.0.2 (ứng viên, chưa phát hành)
 
 - **Phiên bản:** `v1.0.2` *(ứng viên, chưa lên môi trường vận hành; chờ chủ dự án duyệt)*
-- **Mã nguồn đối chiếu (SHA):** `d1ffc4d4` *(nhánh `release/review-1412`; đối chiếu trên `8e19863c`, `v1.0.1`)*
+- **Mã nguồn đối chiếu (SHA):** `593ec39a` *(nhánh `fix/hardening-1512`, nối tiếp `release/review-1412` `d1ffc4d4`/`b7c90310`; đối chiếu môi trường vận hành `8e19863c`, `v1.0.1`)*
 - **Phạm vi thay đổi so với `v1.0.1`:**
   - **Một migration mới:** `services/user/migrations/0021_refresh_token_expires_cap.sql`. Chỉ thêm cột cho phép `NULL` (`ADD COLUMN IF NOT EXISTS`), chạy tự động khi khởi động; quay về `v1.0.1` thì cột mới bị bỏ qua, không cần gỡ.
   - **Hợp đồng sự kiện:** `order.return_updated` bổ sung `refund_amount_vnd` và `refund_method`.
@@ -28,6 +28,7 @@
 - **Không chốt hoàn phụ phí đổi địa chỉ khi lệnh hoàn thủ công còn chờ duyệt (`S1-03`, P1 — `f0f14bd5`):** không đánh dấu đã hoàn phụ phí đổi địa chỉ bị hủy khi mới có lệnh hoàn thủ công ở trạng thái chờ phê duyệt 2 người, đảm bảo hệ thống tự thử lại nếu người duyệt thứ hai từ chối.
 - **Kiểm tra lại hoàn tiền ngoài trước từng khoản hoàn phụ phí (`S1-04`, P2 — `f0f14bd5`):** đơn trả hàng hoàn qua nhiều thanh toán kiểm tra lại danh sách hoàn tiền trước mỗi khoản tiếp theo, tránh hoàn thừa vượt phần phí trả hàng khách hàng chịu khi có hoàn thủ công chen ngang.
 - **Ghi đúng số tiền hoàn `0₫` khi hoàn ngoài đã phủ đủ đơn trả hàng (`S1-05`, P3 — `f0f14bd5`):** khi khoản hoàn thủ công ngoài đã tất toán đủ toàn bộ mức hoàn và yêu cầu trả hàng không tạo thêm lệnh hoàn nào, sự kiện `order.return_updated(REFUNDED)` và thông báo khách hàng ghi đúng `0₫` thay vì số tiền dự kiến ban đầu.
+- **Ghi nhận người tạo lệnh và cộng đủ tổng 24 giờ phê duyệt 2 người trên mọi leg hoàn trả hàng (`PRE-01`, P2 — `d67fb3af`):** với yêu cầu trả hàng hoàn qua nhiều thanh toán do quản trị quyết định, `order` gửi người tạo lệnh (`requested_by`) trên mọi leg (phê duyệt 2 người và tổng thao tác vẫn chỉ ở leg 0); `payment` lưu `requested_by` từ service kể cả khi không bật phê duyệt, chỉ để ghi nhận người tạo và cộng vào tổng 24 giờ F11, không bao giờ đưa leg vào chờ duyệt; `requested_by` rỗng vẫn lưu `NULL` (hủy đơn, hoàn phụ phí). Không đổi proto, không migration, triển khai lệch phiên bản an toàn hai chiều. Hệ quả có chủ đích: màn hình duyệt hoàn tiền và Đối soát & sổ cái trên Trang quản trị nay hiển thị người tạo lệnh trên leg `1..N`.
 
 #### 2. Bảo mật
 
@@ -38,6 +39,8 @@
 - **Chống đầu độc bộ nhớ đệm chính sách cửa hàng (`R4-ai-04`, P2 — `500a5c36`):** luôn tra tên miền chính thức từ dữ liệu cửa hàng thay vì dùng host do phía gọi gửi lên, không lưu đệm cửa hàng không tồn tại và đặt trần kích thước bộ nhớ đệm.
 - **Ràng buộc phản hồi đánh giá Trợ lý AI với hội thoại thật của chính người dùng (`S3-1`, P1 — `6f1bb0d3`):** kiểm tra độc lập cả mã hội thoại và mã tin nhắn (phải thuộc cùng một hội thoại thật của người gọi, từ chối khi không tồn tại hoặc thuộc phiên hỏi thử), đồng thời loại triệt để phản hồi gắn tin nhắn hỏi thử khỏi thống kê chất lượng trên Trang quản trị.
 - **Chặn thẻ góc nhọn và ký tự định dạng ẩn trên hồ sơ Trợ lý AI và gợi ý trả lời Tin nhắn (`S3-3`, `S3-4`, `S3-5`, P2 — `6f1bb0d3`, `d1ffc4d4`):** chặn `<` `>` trên tên trợ lý và chủ đề chuyển nhân viên (lọc lại cả dữ liệu cũ trước khi đưa vào lời nhắc hệ thống); chặn các ký tự định dạng ẩn/đảo chiều/tách dòng nguy hiểm trên hồ sơ và gộp dòng kèm thoát `<` `>` trong nội dung gợi ý trả lời Tin nhắn để tránh giả mạo lượt người bán. Emoji ghép (ZWJ) vẫn lưu được và hiển thị bình thường trong hồ sơ trợ lý, nhưng bị bỏ ký tự ZWJ trước khi đưa vào lời nhắc và bộ lọc đầu ra; câu hỏi gợi ý (`starter_prompts`) được chứa `<` `>`, không vào lời nhắc hệ thống, nhưng khi khách hàng chọn nút gợi ý thì nội dung được gửi nguyên văn như tin nhắn của khách hàng.
+- **Làm cứng bộ lọc Trợ lý AI (`S6-01`..`S6-10`, P2/P3 — `32da3ebb`):** dùng một hàm chuẩn hóa ký tự ẩn duy nhất cho mọi phép kiểm; luôn gửi bản đã làm sạch cho mô hình (không còn lượt rỗng hay chỉ gồm ký tự ẩn); tin nhắn khách hàng gửi mô hình bản đã làm sạch trong khi lịch sử hội thoại vẫn lưu bản gốc (emoji ghép giữ nguyên); chuỗi Base64 chứa ký tự ẩn không còn lách bộ giải mã; lời chào và câu trả lời trong câu hỏi thường gặp cho phép xuống dòng, ZWJ, ZWNJ nhưng từ chối ký tự đảo chiều, ZWSP, BOM, Unicode Tags và ký tự điều khiển khác (câu hỏi giữ một dòng); trường chỉ gồm ZWJ/ZWNJ báo "không được để trống" và gộp trùng theo bản chuẩn hóa; bộ lọc đầu ra và bộ lọc luồng phản hồi bắt bí mật bị chèn ký tự ẩn; nội dung câu hỏi thường gặp/chính sách cửa hàng đi qua bộ lọc đầu ra lúc dựng lời nhắc; kiểm tra người gửi trong gợi ý trả lời Tin nhắn trên bản chuẩn hóa; bổ sung ca kiểm thử.
+- **Sửa theo rà soát độc lập bộ lọc Trợ lý AI (`R-01`, `R-02`, `R-03`, `R-05`, `R-06`, `R2-01`, `R2-02`, `R2-03` — `a577d864`, `593ec39a`):** bộ lọc đầu ra không còn lộ đuôi bí mật khi ký tự ẩn nằm sau phần đã khớp (`R-01`) và không bao giờ che ít hơn lượt quét trên chuỗi gốc (`R2-01`); đoạn chính sách cửa hàng khớp nhầm mẫu bí mật được che tại chỗ thay vì bị bỏ cả đoạn, và việc che không còn bị tính là tấn công chèn lệnh (`R-02`); chuỗi Base64 chèn khoảng trắng Unicode không còn lách (`R-03`); bộ lọc luồng giữ trọn từ khóa dẫn bí mật có ký tự ẩn (`R2-02`); số tiền khách hàng nêu được đọc trên bản đã làm sạch (`R-06`); tạo mô tả sản phẩm bằng AI chuẩn hóa đủ khóa thuộc tính (`R-05`, `R2-03`).
 
 #### 3. Nghiệp vụ backend và thông báo
 
@@ -48,7 +51,7 @@
 
 #### 4. Trợ lý AI
 
-*(Các bản vá bảo mật `R4-ai-01`, `R4-ai-03`, `R4-ai-04`, `S3-1`, `S3-3`, `S3-4`, `S3-5` xem ở mục Bảo mật phía trên.)*
+*(Các bản vá bảo mật và làm cứng bộ lọc `R4-ai-01`, `R4-ai-03`, `R4-ai-04`, `S3-1`, `S3-3`, `S3-4`, `S3-5`, `S6-01`..`S6-10` và đợt sửa theo rà soát độc lập `a577d864`, `593ec39a` xem ở mục Bảo mật phía trên.)*
 
 - **Ghi nhận đủ chi phí và kiểm soát gọi mô hình dự phòng (`R4-ai-02`, P1 — `500a5c36`):** cộng đủ token và chi phí thực tế kể cả khi khách hàng ngắt kết nối hoặc luồng trả lời lỗi giữa chừng; không gọi mô hình dự phòng khi phiên đã bị hủy hoặc đã trả chữ cho khách hàng.
 - **Áp hạn mức chi phí ngày của cửa hàng trước khi làm mới tóm tắt đánh giá (`S3-2`, P1 — `6f1bb0d3`):** kiểm tra hạn mức chi phí ngày của cửa hàng trước khi gọi mô hình cho tác vụ tóm tắt đánh giá sản phẩm (giữ bản tóm tắt hiện có nếu đã chạm trần) và ghi đủ chi phí ngay sau khi mô hình phản hồi kể cả khi lưu cơ sở dữ liệu gặp lỗi.
@@ -73,31 +76,32 @@
 
 ### Kiểm chứng
 
-Gate cuối chạy trực tiếp trên `d1ffc4d4` (`release/review-1412`).
+Vòng làm cứng `hardening-1512` trên nhánh `fix/hardening-1512` (mã nguồn `593ec39a`, nối tiếp mốc `release/review-1412` `d1ffc4d4`/`b7c90310`).
 
-- **`make up` (`d1ffc4d4`):** `rc=0`.
-- **`make test-db` (`d1ffc4d4`):** 11/11 service, 0 skip.
-- **`make e2e` (`d1ffc4d4`):** 481 `PASS`, 0 `FAIL`, 1 `SKIP` (`TestE2E_W3B3_B1_ManualFault_SearchStoppedFallback`, cần chạy tay, như `v1.0.1`).
-- **`make e2e-web` (`d1ffc4d4`):** 97/97.
-- **`make lint` và `make test` (`d1ffc4d4`):** `make lint` `rc=0`; `make test` `rc=0` (122 gói Go `ok`, 396 test Rust, 0 fail).
+- **Gate `32da3ebb`:** `make up` `rc=0`; `make test-db` 11/11 service, 0 skip; `make e2e` 481 `PASS`, 0 `FAIL`, 1 `SKIP` chạy tay (`TestE2E_W3B3_B1_ManualFault_SearchStoppedFallback`); `make e2e-web` 97/97.
+- **Gate `593ec39a`:** `make up` `rc=0`; `make test-db` 11/11 service, 0 skip; `make e2e` 481 `PASS`, 0 `FAIL`, 1 `SKIP` chạy tay (`TestE2E_W3B3_B1_ManualFault_SearchStoppedFallback`); `make e2e-web` 97/97.
+- **`make lint` và `make test` (`593ec39a`):** `make lint` `rc=0`; `make test`: `rc=0` (122 gói Go `ok`, 399 test Rust, 0 fail).
+- **Kiểm theo module trên PostgreSQL thật (DB mới):** `payment` fmt + clippy + 350 test, 0 skip; `order` 0 skip; `assistant` `-race` + PG 16 gói `ok` (chỉ bỏ qua test Redis); test `PRE-01` đỏ trên mã `payment` cũ (2/3 ca) và xanh sau sửa.
+- **Eval Trợ lý AI (chế độ `mock`, `593ec39a`):** 109/109; prompt injection 51/51 (thêm 6 ca `INJ-046`..`INJ-051`, trước là 45/45). Chưa chạy eval trên model thật (`LLM_MODE=anthropic`).
+- **Rà soát độc lập chỉ đọc vòng làm cứng (3 lượt):** lượt 1 (`54050335..32da3ebb`) 0 P0, 2 P1 (`R-01`, `R-02`) đã sửa; lượt 2 (`..a577d864`) 1 P1 mới (`R2-01`) đã sửa; lượt 3 (`..593ec39a`) 0 P0/P1 → dừng theo quy tắc.
+- **Mốc trước vòng làm cứng (`d1ffc4d4`, `release/review-1412`):** gate đầy đủ xanh (`make up` `rc=0`, `make test-db` 11/11 service 0 skip, `make e2e` 481 `PASS` / 0 `FAIL` / 1 `SKIP` chạy tay, `make e2e-web` 97/97, `make lint` và `make test` `rc=0`, `ui-flows` 90/90) cùng 6 lượt rà bảo mật `S1`–`S6` không còn P0/P1.
 - **Kiểm tra tĩnh và đơn vị `web/`:** `lint` 0, `format:check` 0, `tsc` 0, `test:unit` 1617/1617, `check:data` 12/12 (`web/` không đổi kể từ `06970d57`).
-- **Migration mới:** số migration `0021` (`services/user/migrations/0021_refresh_token_expires_cap.sql`) nối sau `0020` của `main`, không trùng số.
-- **`ui-flows` (`d1ffc4d4`):** Playwright trên stack audit `:43000` chạy `d1ffc4d4`: `platform` 5/5, `site` 36/36, `admin` 6/6, `seller` 13/13, `templates` 8/8, `journey` 22/22 (90/90).
+- **Migration mới:** số migration `0021` (`services/user/migrations/0021_refresh_token_expires_cap.sql`) nối sau `0020` của `main`, không trùng số (vòng làm cứng không thêm migration).
 - **Lỗi `#418` (`drip-repro`, tải lại trang chủ website cửa hàng, image web `06970d57`):** 0/48 (3 website, 1440 px) và 0/16 (390 px); trước khi vá 6/48 (`web/` không đổi kể từ `06970d57`).
-- **Eval Trợ lý AI (chế độ `mock`, `d1ffc4d4`):** 109/109; prompt injection 45/45 (chạy ở vòng 6 trên mã nguồn `d1ffc4d4`). Chưa chạy eval trên model thật (`LLM_MODE=anthropic`).
-- **Rà bảo mật độc lập chỉ đọc (6 lượt, `S1`–`S6`):** các phát hiện của `S1`–`S4` đã được xử lý và kiểm chứng lại; lượt `S5` và `S6` không còn P0/P1. Lượt `S6` xác nhận `d1ffc4d4` không có hồi quy so với `6f1bb0d3` và prod `8e19863c` (0 P0/P1; các phát hiện P2/P3 đều có từ trước, ghi ở Lỗi đã biết).
-- **Trình duyệt thật, 1440 và 390 px, console sạch, ĐẠT** *(kiểm trên web `06970d57`, giống hệt `web/` ở `d1ffc4d4`)*:
-  - **L-27:** sau khi người mua dùng hết lượt Flash Sale (`per_user_limit=1`), trang sản phẩm báo đã hết lượt, `/flash-sale` có nút "Đã dùng hết lượt", giỏ hàng và thanh toán dùng giá thường.
-  - **L-41:** kiểm đúng ca đã báo là đơn `RETURNED` đã hoàn tiền xong (`payment_status=REFUNDED`) và kiểm thêm đơn đã hủy; cả hai đều hiển thị "Thực nhận dự kiến 0₫" ở chi tiết đơn và "Thực nhận 0₫" ở danh sách đơn của người bán (1440 và 390 px).
-  - **Trang chủ website cửa hàng:** hiện giá Flash Sale đang chạy.
-  - **Quản trị duyệt rút tiền khi cửa hàng còn nợ phí (đã kiểm từng chặng, chưa có e2e xuyên suốt):**
-    - `payment` trả `FailedPrecondition` với thông điệp bắt đầu bằng `PAYOUT_BLOCKED_BY_FEE_DEBT:` (`services/payment/src/error.rs:144`, test PG `pg_rv1412_*`);
-    - `gateway` bắt tiền tố đó, trả `409` (`services/gateway/internal/httpx/response.go:174`), test `rv1412_a1_test.go:69` dùng đúng chuỗi của `payment`;
-    - giao diện quản trị kiểm trên trình duyệt thật 1440 và 390 px với phản hồi `409` giả lập trong Playwright: hiện câu báo lỗi và nút "Chuyển sang từ chối" kèm lý do điền sẵn.
+- **Trình duyệt thật, 1440 và 390 px, console sạch, ĐẠT:**
+  - **Hồ sơ Trợ lý AI và widget cửa hàng (vòng làm cứng):** lưu lời chào và câu trả lời nhiều dòng có emoji ghép, tải lại giữ nguyên, widget cửa hàng hiện đủ hai dòng; lời chào có ký tự đảo chiều bị từ chối kèm lỗi tại trường; tên trợ lý có emoji ghép và câu gợi ý có `<` vẫn đúng (28/28 và 24/24).
+  - **`ui-flows` và chạy lại trên `593ec39a`:** `ui-flows` trên stack audit `:43000` chạy `593ec39a`: `platform` 5/5, `site` 36/36, `admin` 6/6, `seller` 13/13, `templates` 8/8, `journey` 22/22 (90/90); chạy lại hai bài kiểm hồ sơ Trợ lý AI trên `593ec39a`: 28/28 và 24/24.
+  - **Các ca web `review-1412`** *(kiểm trên web `06970d57`, giống hệt `web/` ở `593ec39a`)*:
+    - **L-27:** sau khi người mua dùng hết lượt Flash Sale (`per_user_limit=1`), trang sản phẩm báo đã hết lượt, `/flash-sale` có nút "Đã dùng hết lượt", giỏ hàng và thanh toán dùng giá thường.
+    - **L-41:** kiểm đúng ca đã báo là đơn `RETURNED` đã hoàn tiền xong (`payment_status=REFUNDED`) và kiểm thêm đơn đã hủy; cả hai đều hiển thị "Thực nhận dự kiến 0₫" ở chi tiết đơn và "Thực nhận 0₫" ở danh sách đơn của người bán (1440 và 390 px).
+    - **Trang chủ website cửa hàng:** hiện giá Flash Sale đang chạy.
+    - **Quản trị duyệt rút tiền khi cửa hàng còn nợ phí (đã kiểm từng chặng, chưa có e2e xuyên suốt):**
+      - `payment` trả `FailedPrecondition` với thông điệp bắt đầu bằng `PAYOUT_BLOCKED_BY_FEE_DEBT:` (`services/payment/src/error.rs:144`, test PG `pg_rv1412_*`);
+      - `gateway` bắt tiền tố đó, trả `409` (`services/gateway/internal/httpx/response.go:174`), test `rv1412_a1_test.go:69` dùng đúng chuỗi của `payment`;
+      - giao diện quản trị kiểm trên trình duyệt thật 1440 và 390 px với phản hồi `409` giả lập trong Playwright: hiện câu báo lỗi và nút "Chuyển sang từ chối" kèm lý do điền sẵn.
 
 ### Lỗi đã biết
 
-- **`PRE-01` (P2, có từ trước, chưa sửa):** với yêu cầu trả hàng hoàn qua nhiều thanh toán, ngưỡng phê duyệt 2 người (F11) chỉ áp ở leg 0; các leg `1..N` gọi bằng token service và `payment` bỏ qua `requested_by` khi lời gọi không bật `require_approval_if_large` (`services/payment/src/grpc.rs:418-432`), khiến leg `1..N` lưu `requested_by = NULL` và không cộng vào tổng 24 giờ F11. Muốn sửa phải đổi `services/payment`.
 - **`PRE-02` (P3, có từ trước, chưa sửa):** đơn hàng cũ tạo trước khi `CreatePayment` truyền `order_code` mà chưa giao (`payment_shop_allocations.order_code IS NULL` trên thanh toán gốc) không liên kết được với phụ phí đổi địa chỉ trong tổng 24 giờ F11; mọi đơn mới đều đã gán `order_code` ngay lúc tạo thanh toán.
 - **`S2-P3` (P3):** phiên chuyển đăng nhập (login handoff) tạo trước thời điểm nâng cấp có `expires_cap_at` là `NULL`, còn trượt hạn tối đa 7 ngày khi xoay token; mọi phiên mới sau nâng cấp đều giữ hạn trần theo phiên nguồn.
 - **`S4-04` (P2):** yêu cầu trả hàng kẹt ở `REFUNDING` hiện chỉ được ghi log `WARN` sau 24 giờ; chưa có cơ chế tự động leo thang hay hết hạn. Dòng dở dang từ trước bản vá mà thiếu tiền thì bị giữ ở `REFUNDING` kèm log `ERROR`, cần CSKH hoàn thủ công phần thiếu. Môi trường vận hành hiện có 0 dòng `return_requests` (đếm chỉ đọc ngày 15/12).
@@ -105,8 +109,12 @@ Gate cuối chạy trực tiếp trên `d1ffc4d4` (`release/review-1412`).
 - **`S5-02` (P2, có từ trước):** `UpdateReturnSideEffectProgress` không kiểm tra `status` và `refund_legs_json` dưới khóa hàng, nên có TOCTOU khi chạy nhiều replica `order`. Môi trường vận hành chạy 1 container `order`; hướng sửa là bổ sung lease `claimed_until` cho `FindRefundingReturnRequests` và chốt kiểm tra ở tầng lưu trữ.
 - **TOCTOU giữa `ListRefunds` và lúc chốt hoàn tiền (có từ trước):** khi CSKH mở một khoản hoàn thủ công ngoài trong cửa sổ vài mili giây giữa lúc đọc `ListRefunds` và lúc ghi chốt `refund_done`, khoản hoàn ngoài vừa mở không kịp chặn `order.completed` (tồn tại ở cả 1 replica lẫn nhiều replica).
 - **`S5-05` (P3):** còn sót mã chết (`Done`/`Legs` và tham số `legs`) trong `verifyAndFinalizeReturnRefundDone`.
-- **Làm cứng bộ lọc Trợ lý AI với ký tự ẩn (`S6-01`..`S6-06`, P2, có từ trước, giống `v1.0.1`):** lượt chỉ gồm ký tự ẩn đi thẳng vào mô hình (`S6-01`); tin nhắn của khách hàng gửi bản thô chứ không phải bản đã làm sạch (`S6-02`); chuỗi Base64 chứa ký tự ẩn lách bộ giải mã (`S6-03`); lời chào và kiến thức cửa hàng không chặn ký tự đảo chiều (`S6-04`); ký tự điều khiển trong lời chào và kiến thức lách được bước kiểm lúc lưu (`S6-05`); bộ lọc đầu ra không xóa ký tự ẩn (`S6-06`).
-- **Các mục biên khác của rà soát Trợ lý AI (`S6-07`..`S6-10`, P3):** kiểm tra người gửi trong lịch sử gợi ý trả lời còn chạy trên chuỗi thô (`S6-07`, có từ trước); kiến thức cửa hàng cũ trong cơ sở dữ liệu chưa qua lớp lọc đầu ra lúc dựng lời nhắc (`S6-08`, có từ trước); tên hoặc gợi ý chỉ gồm ZWJ/ZWNJ báo lỗi sai ngữ cảnh hoặc chưa gộp trùng (`S6-09`, giống hành vi môi trường vận hành); bộ kiểm thử vòng 4/5 còn thiếu vài ca biên cho ZWNJ, lời chào/kiến thức và người gửi (`S6-10`, chỉ ở kiểm thử).
+- **`R3-01` (P2, có từ trước):** bộ lọc luồng phản hồi có thể tách giá trị sau biến môi trường có tiền tố như `ORDER_DATABASE_URL: <giá trị không phải DSN, dài hơn 32 ký tự>` ra đoạn riêng nên không bị che; bộ lọc đầu ra toàn văn vẫn che.
+- **`R3-02` (P3, có từ trước, hiếm):** `Bearer` + ký tự form feed + ký tự ẩn trong thân token có thể lộ phần đuôi.
+- **`R3-03` (P3, hiệu năng):** bộ lọc đầu ra cấp phát bảng vị trí trên mỗi lần gọi kể cả khi chuỗi không có ký tự ẩn; không đáng kể ở kích thước đoạn phản hồi hiện tại.
+- **`R-04` (P3, có từ trước):** Báo cáo AI cho người bán chưa làm sạch tên cửa hàng và tên sản phẩm bán chạy trước khi đưa vào lời nhắc (dữ liệu của chính người bán).
+- **`R-07` (P3, có từ trước):** tài liệu chính sách cấp nền tảng (chỉ quản trị có quyền ghi) chưa loại ký tự ẩn lành tính khi dựng lời nhắc.
+- **Thay đổi hành vi (P3):** đoạn chính sách/câu hỏi thường gặp của cửa hàng khớp mẫu bí mật rộng (ví dụ `"Victoria Secret: 299.000₫"`) bị che phần khớp trước khi đưa vào mô hình. Kiểm tra chỉ đọc trên môi trường vận hành ngày 15/12: 0/158 chuỗi chính sách của 15 website đã xuất bản bị khớp.
 - **`R3-svc-07` (P3):** tra cứu danh sách sản phẩm theo `sku_ids` kết hợp lọc sắp hết hàng (`low_stock=true`) lệch hành vi giữa PostgreSQL và bộ nhớ (gateway hiện không truyền `low_stock`, chỉ ảnh hưởng lời gọi gRPC trực tiếp).
 - **`R6-ui-03` (P2/P3):** giỏ hàng và trang thanh toán với sản phẩm ngoài 500 sản phẩm đầu vẫn dùng bản cắt danh mục/thuộc tính (điều phối đã chấp nhận là lỗi hiển thị); riêng `/account` thiếu `skuAttributesById` (P3).
 - **`R6-ui-09` (P3):** một số màn hình tài chính người bán và đơn hàng người mua còn gọi giờ hệ thống trực tiếp khi kết xuất phía máy chủ (nguy cơ lệch hydration hiếm gặp).
