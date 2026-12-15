@@ -196,7 +196,17 @@ func isSecretLeadInTrailingPunct(b byte) bool {
 }
 
 func endsWithSecretLeadIn(prefix string) bool {
-	trimmed := strings.TrimRightFunc(guardrail.StripInvisible(prefix), unicode.IsSpace)
+	if matchSecretLeadIn(prefix) {
+		return true
+	}
+	stripped := guardrail.StripInvisible(prefix)
+	return stripped != prefix && matchSecretLeadIn(stripped)
+}
+
+func matchSecretLeadIn(text string) bool {
+	trimmed := strings.TrimRightFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || guardrail.IsInvisibleRune(r)
+	})
 	if trimmed == "" {
 		return false
 	}

@@ -35,6 +35,7 @@ var (
 // "1tr", "1,5 triệu"). It never extracts SKU/product codes, voucher codes, phone numbers,
 // years, or non-price shorthand (e.g. "4K", "10k lượt bán").
 func ExtractUserAmountsVND(text string) []int64 {
+	text = StripInvisible(text)
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}

@@ -1296,3 +1296,180 @@ func TestH1512_R06_StreamChatUserTurnAmountsStripsInvisible(t *testing.T) {
 		t.Fatalf("user-stated amount with ZWJ (300\\u200d000đ) was falsely blocked by grounding; got %q", out.String())
 	}
 }
+
+func TestH1512_R2_02_StreamRedactorRawLeadInWithGluedInvisiblePrefix(t *testing.T) {
+	g := guardrail.New()
+
+	cases := []struct {
+		name   string
+		leadIn string
+		secret string
+		tail   string
+	}{
+		{
+			name:   "Auth ZWJ Bearer with >32 rune secret value",
+			leadIn: "Header: Auth\u200dBearer ",
+			secret: "SecretBearerLongValueExceeding32Runes12345678901234567890",
+			tail:   " kết thúc.",
+		},
+		{
+			name:   "my ZWJ token colon with >32 rune secret value",
+			leadIn: "Cấu hình my\u200dtoken: ",
+			secret: "SuperSecretTokenLongValueOver32Runes12345678901234567890",
+			tail:   " kết thúc.",
+		},
+		{
+			name:   "x ZWJ DATABASE_URL colon with >32 rune secret value",
+			leadIn: "Kết nối x\u200dDATABASE_URL: ",
+			secret: "SuperSecretDbConnLongValueOver32Runes12345678901234567890",
+			tail:   " kết thúc.",
+		},
+		{
+			name:   "Bearer form-feed with >32 rune secret value",
+			leadIn: "Header: Bearer\f",
+			secret: "FormFeedBearerLongValueOver32Runes12345678901234567890",
+			tail:   " kết thúc.",
+		},
+	}
+
+	t.Run("explicit chunk cut right before long secret value", func(t *testing.T) {
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				red := newStreamingOutputRedactor(g)
+				var out strings.Builder
+				redactedAny := false
+				for _, ch := range []string{tc.leadIn, tc.secret + tc.tail} {
+					s, did := red.Write(ch)
+					if did {
+						redactedAny = true
+					}
+					out.WriteString(s)
+				}
+				tailOut, did := red.Flush()
+				if did {
+					redactedAny = true
+				}
+				out.WriteString(tailOut)
+
+				got := out.String()
+				if !redactedAny || !strings.Contains(got, "[REDACTED]") {
+					t.Fatalf("expected [REDACTED], got redacted=%v out=%q", redactedAny, got)
+				}
+				assertNoSecretSubstringLeaked(t, got, tc.secret, 4)
+			})
+		}
+	})
+
+	t.Run("random chunk splits fixed seed never leak glued lead-in secrets", func(t *testing.T) {
+		rng := rand.New(rand.NewSource(2026121504))
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				full := tc.leadIn + tc.secret + tc.tail
+				runes := []rune(full)
+				for iter := 0; iter < 100; iter++ {
+					red := newStreamingOutputRedactor(g)
+					var out strings.Builder
+					for pos := 0; pos < len(runes); {
+						sz := 1 + rng.Intn(7)
+						if pos+sz > len(runes) {
+							sz = len(runes) - pos
+						}
+						s, _ := red.Write(string(runes[pos : pos+sz]))
+						if !utf8.ValidString(s) {
+							t.Fatalf("iter=%d invalid UTF-8 chunk %q", iter, s)
+						}
+						out.WriteString(s)
+						pos += sz
+					}
+					tailOut, _ := red.Flush()
+					out.WriteString(tailOut)
+					assertNoSecretSubstringLeaked(t, out.String(), tc.secret, 4)
+				}
+			})
+		}
+	})
+}
+
+func TestH1512_R2_03_DescribeProductRejectsPostStripEmptyNameOrSparseInput(t *testing.T) {
+	ctx := context.Background()
+	sellerCC := tools.CallContext{UserID: "seller-r203", UserRole: "seller", SellerShopID: "shop-r203", RawBearer: "tok"}
+
+	llmCalls := 0
+	capLLM := &rv1412A1CaptureLLM{
+		name: "anthropic",
+		completeFn: func(_ context.Context, _ llm.CompleteRequest) (llm.CompleteResponse, error) {
+			llmCalls++
+			return llm.CompleteResponse{Text: `{"title_suggestion":"Áo thun","description":"Áo thun cotton thoáng mát.","highlights":["Cotton"]}`}, nil
+		},
+	}
+	svc := New(Deps{
+		Config: config.Load(),
+		LLM:    capLLM,
+	})
+
+	cases := []struct {
+		name    string
+		req     DescribeProductRequest
+		wantMsg string
+	}{
+		{
+			name: "pure invisible name",
+			req: DescribeProductRequest{
+				Name:     "\u200d\u200c\u200b",
+				Category: "Thời trang",
+			},
+			wantMsg: "Vui lòng nhập tên sản phẩm.",
+		},
+		{
+			name: "pure invisible category with no attributes",
+			req: DescribeProductRequest{
+				Name:     "Áo thun cotton",
+				Category: "\u200d\u200c",
+			},
+			wantMsg: "Thông tin đầu vào quá ít: vui lòng bổ sung danh mục hoặc ít nhất một thuộc tính chính của sản phẩm.",
+		},
+		{
+			name: "pure invisible category and attributes stripped to empty",
+			req: DescribeProductRequest{
+				Name:     "Áo thun cotton",
+				Category: "\u200b\u200d",
+				Attributes: map[string]string{
+					"\u200d\u200c": "Xanh",
+					"Màu":          "\u200b\u200d",
+				},
+			},
+			wantMsg: "Thông tin đầu vào quá ít: vui lòng bổ sung danh mục hoặc ít nhất một thuộc tính chính của sản phẩm.",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := svc.DescribeProduct(ctx, sellerCC, tc.req)
+			if !errors.Is(err, ErrInvalidArgument) {
+				t.Fatalf("want ErrInvalidArgument, got %v", err)
+			}
+			if ErrorCode(err) != "INVALID_ARGUMENT" {
+				t.Fatalf("ErrorCode = %q, want INVALID_ARGUMENT", ErrorCode(err))
+			}
+			var de *DomainError
+			if !errors.As(err, &de) || de.Message != tc.wantMsg {
+				t.Fatalf("DomainError.Message = %q, want %q", err.Error(), tc.wantMsg)
+			}
+		})
+	}
+	if llmCalls != 0 {
+		t.Fatalf("invalid post-strip DescribeProduct inputs must not invoke LLM, got %d calls", llmCalls)
+	}
+
+	// Non-empty attribute still allows DescribeProduct when category strips to empty.
+	if _, err := svc.DescribeProduct(ctx, sellerCC, DescribeProductRequest{
+		Name:       "Áo thun cotton",
+		Category:   "\u200d\u200c",
+		Attributes: map[string]string{"Chất liệu": "Cotton"},
+	}); err != nil {
+		t.Fatalf("DescribeProduct with valid attribute and invisible category should succeed, got %v", err)
+	}
+	if llmCalls != 1 {
+		t.Fatalf("expected 1 LLM call for valid request, got %d", llmCalls)
+	}
+}

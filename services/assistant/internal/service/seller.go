@@ -854,8 +854,8 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		cleanAttrs = sanitizedAttrs
 		attrKeys = sanitizedKeys
 	} else {
-		name = guardrail.StripInvisible(name)
-		category = guardrail.StripInvisible(category)
+		name = strings.TrimSpace(guardrail.StripInvisible(name))
+		category = strings.TrimSpace(guardrail.StripInvisible(category))
 		sanitizedAttrs := make(map[string]string, len(cleanAttrs))
 		sanitizedKeys := make([]string, 0, len(attrKeys))
 		for _, k := range attrKeys {
@@ -870,6 +870,12 @@ func (s *Service) DescribeProduct(ctx context.Context, cc tools.CallContext, req
 		}
 		cleanAttrs = sanitizedAttrs
 		attrKeys = sanitizedKeys
+		if name == "" {
+			return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Vui lòng nhập tên sản phẩm.", 0)
+		}
+		if category == "" && len(cleanAttrs) == 0 {
+			return nil, newDomainErr(ErrInvalidArgument, "INVALID_ARGUMENT", "Thông tin đầu vào quá ít: vui lòng bổ sung danh mục hoặc ít nhất một thuộc tính chính của sản phẩm.", 0)
+		}
 	}
 
 	// F7: reject seller input containing admin BLOCK banned keywords (fail-open when unavailable/before D11).

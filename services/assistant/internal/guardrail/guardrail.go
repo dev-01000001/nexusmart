@@ -3,6 +3,7 @@ package guardrail
 import (
 	"encoding/base64"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -634,11 +635,18 @@ func IsSecretLeadInKey(ident string) bool {
 	return false
 }
 
+type byteSpan struct {
+	start int
+	end   int
+}
+
 // FilterOutput scrubs secrets, JWTs, API keys, DSNs, and internal prompt markers from output.
-// Patterns run on the raw text first, and also on StripInvisible(text) so invisible runes placed
-// either before or after a pattern's match threshold cannot leak secret tails. Only when the
-// stripped pass catches more than raw redaction does it return the stripped and redacted form,
-// preserving benign compound emojis verbatim when no obfuscated secret is present.
+// Patterns run on both raw text and StripInvisible(text), and raw match spans are projected onto
+// stripped coordinates and unioned with stripped match spans so stripping invisible runes can never
+// unredact a secret matched in raw text (e.g. \b broken by joining across ZWJ, or \f removed from \s)
+// while still catching secrets obfuscated with invisible runes before or after a pattern's threshold.
+// When every stripped match is already covered by raw matches, rawClean is returned verbatim so
+// benign compound emojis stay intact.
 func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	if text == "" {
 		return "", false
@@ -646,14 +654,35 @@ func (e *DefaultEngine) FilterOutput(text string) (string, bool) {
 	rawClean := applyOutputSecretPatterns(text)
 	rawRedacted := rawClean != text
 
-	stripped := StripInvisible(text)
-	if stripped != text {
-		strippedClean := applyOutputSecretPatterns(stripped)
-		if strippedClean != StripInvisible(rawClean) {
-			return strippedClean, true
+	stripped, rawToStripped := stripInvisibleWithOffsetMap(text)
+	if stripped == text {
+		return rawClean, rawRedacted
+	}
+
+	strippedSpans := mergeSpans(collectOutputSecretSpans(stripped))
+	if len(strippedSpans) == 0 {
+		return rawClean, rawRedacted
+	}
+
+	rawSpans := collectOutputSecretSpans(text)
+	projectedRawSpans := make([]byteSpan, 0, len(rawSpans))
+	for _, sp := range rawSpans {
+		ps, pe := rawToStripped[sp.start], rawToStripped[sp.end]
+		if ps < pe {
+			projectedRawSpans = append(projectedRawSpans, byteSpan{start: ps, end: pe})
 		}
 	}
-	return rawClean, rawRedacted
+	projectedRawSpans = mergeSpans(projectedRawSpans)
+
+	if spansCoveredBy(strippedSpans, projectedRawSpans) {
+		return rawClean, rawRedacted
+	}
+
+	combined := make([]byteSpan, 0, len(projectedRawSpans)+len(strippedSpans))
+	combined = append(combined, projectedRawSpans...)
+	combined = append(combined, strippedSpans...)
+	combined = mergeSpans(combined)
+	return replaceSpans(stripped, combined, redactedPlaceholder), true
 }
 
 func applyOutputSecretPatterns(text string) string {
@@ -662,6 +691,104 @@ func applyOutputSecretPatterns(text string) string {
 		clean = re.ReplaceAllString(clean, redactedPlaceholder)
 	}
 	return clean
+}
+
+func collectOutputSecretSpans(text string) []byteSpan {
+	var spans []byteSpan
+	for _, re := range outputSecretPatterns {
+		for _, loc := range re.FindAllStringIndex(text, -1) {
+			if len(loc) == 2 && loc[0] < loc[1] {
+				spans = append(spans, byteSpan{start: loc[0], end: loc[1]})
+			}
+		}
+	}
+	return spans
+}
+
+func mergeSpans(spans []byteSpan) []byteSpan {
+	if len(spans) <= 1 {
+		return spans
+	}
+	sort.Slice(spans, func(i, j int) bool {
+		if spans[i].start != spans[j].start {
+			return spans[i].start < spans[j].start
+		}
+		return spans[i].end < spans[j].end
+	})
+	merged := spans[:0]
+	cur := spans[0]
+	for _, sp := range spans[1:] {
+		if sp.start <= cur.end {
+			if sp.end > cur.end {
+				cur.end = sp.end
+			}
+			continue
+		}
+		merged = append(merged, cur)
+		cur = sp
+	}
+	merged = append(merged, cur)
+	return merged
+}
+
+// spansCoveredBy reports whether every span in need is contained in some span of cover.
+// Both inputs must be sorted and merged (with overlapping/adjacent spans coalesced).
+func spansCoveredBy(need, cover []byteSpan) bool {
+	j := 0
+	for _, n := range need {
+		for j < len(cover) && cover[j].end < n.start {
+			j++
+		}
+		if j >= len(cover) || cover[j].start > n.start || cover[j].end < n.end {
+			return false
+		}
+	}
+	return true
+}
+
+func replaceSpans(s string, spans []byteSpan, replacement string) string {
+	if len(spans) == 0 {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	pos := 0
+	for _, sp := range spans {
+		if sp.start > pos {
+			b.WriteString(s[pos:sp.start])
+		}
+		b.WriteString(replacement)
+		pos = sp.end
+	}
+	if pos < len(s) {
+		b.WriteString(s[pos:])
+	}
+	return b.String()
+}
+
+func stripInvisibleWithOffsetMap(s string) (string, []int) {
+	var b strings.Builder
+	b.Grow(len(s))
+	rawToStripped := make([]int, len(s)+1)
+	outPos := 0
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if IsInvisibleRune(r) {
+			for k := 0; k < size; k++ {
+				rawToStripped[i+k] = outPos
+			}
+			i += size
+			continue
+		}
+		b.WriteString(s[i : i+size])
+		for k := 0; k < size; k++ {
+			rawToStripped[i+k] = outPos + k
+		}
+		outPos += size
+		i += size
+	}
+	rawToStripped[len(s)] = outPos
+	return b.String(), rawToStripped
 }
 
 // VerifyGrounding checks whether product/SKU IDs, prices, or product names in text are
